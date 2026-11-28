@@ -12,8 +12,8 @@ export async function setupNotifications() {
   if (prefs.notifAsked || !prefs.desktopNotifications) return
   // Un navigateur ignore la demande de permission sans geste de l'utilisateur : on attend le premier clic ou la première touche.
   if (platform.notifications.needsGesture()) {
-    const go = () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); void askAndSubscribe() }
-    addEventListener('pointerdown', go)
+    const go = () => { removeEventListener('click', go); removeEventListener('keydown', go); void askAndSubscribe() }
+    addEventListener('click', go)
     addEventListener('keydown', go)
     return
   }

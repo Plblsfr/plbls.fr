@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
 import { medias } from '../../lib/medias'
 import { contexteDe, Lecteur, sourceDe, type ContexteAudio, type DetailsAction, type ElementAudio, type Environnement, type NoeudGain, type ServeurFile } from './sillon.svelte'
-import { anneeEtType, debut, deplacerListe, dureeExacte, gainLineaire, marqueDe, octets, refusAjout, sections, sillonApi, support, totalAlbum, vignetteAbsent, type EcouteEnvoyee, type ElementFile, type FileServeur, type Lecture, type Piste } from './sillon'
+import { anneeEtType, debut, deplacerListe, dureeExacte, gainLineaire, lienSillonActif, liensSillon, marqueDe, octets, refusAjout, sections, sillonApi, support, totalAlbum, vignetteAbsent, type EcouteEnvoyee, type ElementFile, type FileServeur, type Lecture, type Piste } from './sillon'
 
 class FauxAudio implements ElementAudio {
   src = ''
@@ -595,5 +595,17 @@ describe('playlists, ajouts et administration', () => {
     expect(contexteDe({ type: 'search', id: null, name: 'daft' })).toEqual({ type: 'pistes', query: 'daft' })
     expect(contexteDe({ type: 'playlist', id: 'x', name: 'P' })).toEqual({ type: 'playlist', id: 'x' })
     expect(contexteDe(null)).toEqual({ type: 'pistes' })
+  })
+})
+
+describe('liensSillon', () => {
+  it('n’ajoute les rubriques d’ajout et d’administration qu’avec le droit', () => {
+    expect(liensSillon().map((l) => l.label)).toEqual(['Accueil', 'Artistes', 'Rechercher', 'File de lecture', 'Historique'])
+    expect(liensSillon({ add: true, admin: true }).map((l) => l.id)).toEqual([undefined, 'artists', 'search', 'queue', 'history', 'add', 'additions', 'admin'])
+  })
+  it('garde Artistes actif sur la page d’un artiste', () => {
+    expect(lienSillonActif('artists', 'artist')).toBe(true)
+    expect(lienSillonActif(undefined, undefined)).toBe(true)
+    expect(lienSillonActif('history', 'queue')).toBe(false)
   })
 })

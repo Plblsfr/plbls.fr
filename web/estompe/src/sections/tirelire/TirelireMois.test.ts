@@ -123,7 +123,6 @@ describe('vue du mois', () => {
     expect(table.getByRole('link', { name: /Restaurants/ })).toHaveAttribute('href', '#/tirelire/categorie/3?periode=2026-11')
     expect(table.getByRole('link', { name: /À classer/ })).toHaveAttribute('href', '#/tirelire/a-classer')
     expect(within(vue.getByRole('region', { name: 'Par catégorie' })).getByRole('link', { name: 'Opérations' })).toHaveAttribute('href', '#/tirelire/operations?from=2026-11-01&to=2026-11-30&date=purchase')
-    expect(within(vue.getByRole('navigation', { name: 'Sections de Tirelire' })).getByRole('link', { name: 'Mois' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('bascule par relevé : mémorisée, la période la plus récente est rechargée', async () => {

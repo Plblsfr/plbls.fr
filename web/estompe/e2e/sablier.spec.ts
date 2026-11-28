@@ -173,16 +173,17 @@ test.describe('au téléphone', () => {
     await expect(tableau.getByRole('link', { name: 'Modifier Cinéphile' })).toBeInViewport()
   })
 
-  test('la section tient dans l’écran et la navigation s’ouvre par le menu', async ({ page }) => {
+  test('la section tient dans l’écran, ses onglets restent en haut et le menu ouvre le rail', async ({ page }) => {
     await simuler(page, { admin: true }, toutVu())
     await page.goto('/#/stats')
     await expect(page.getByRole('heading', { name: 'Ton mois de novembre, domaine par domaine', level: 2 })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     expect(await page.locator('.film-page.sab').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
-    await page.getByRole('button', { name: 'Menu' }).tap()
-    await page.getByRole('link', { name: 'Administration', exact: true }).tap()
+    await page.getByRole('navigation', { name: 'Stats' }).getByRole('link', { name: 'Administration', exact: true }).tap()
     await expect(page).toHaveURL(/#\/stats\/admin$/)
     await expect(page.getByRole('heading', { name: 'Administration des stats', level: 1 })).toBeVisible()
+    await page.getByRole('button', { name: 'Menu' }).tap()
+    await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Stats', exact: true })).toBeInViewport()
   })
 })
 

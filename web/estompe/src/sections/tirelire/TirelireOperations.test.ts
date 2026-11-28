@@ -382,16 +382,12 @@ describe('TirelireOperation', () => {
 describe('TirelireSpace', () => {
   const monter = (section?: string, id?: string) => render(TirelireSpace, { section, id, onmenu: () => {} })
 
-  it('premier lancement : aucun relevé, invitation à importer et navigation à cinq onglets', async () => {
+  it('premier lancement : aucun relevé et invitation à importer', async () => {
     vi.spyOn(tirelireApi, 'releves').mockResolvedValue([])
     const vue = monter()
     expect(await vue.findByRole('heading', { name: 'Aucun relevé pour l’instant' })).toBeInTheDocument()
     expect(vue.getByRole('heading', { name: 'Bienvenue', level: 1 })).toBeInTheDocument()
     expect(vue.getByRole('link', { name: 'Importer un relevé PDF' })).toHaveAttribute('href', '#/tirelire/import')
-    const onglets = within(vue.getByRole('navigation', { name: 'Sections de Tirelire' })).getAllByRole('link')
-    expect(onglets.map((a) => [texte(a), a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
-      ['Accueil', '#/tirelire', 'page'], ['Mois', '#/tirelire/mois', null], ['Évolution', '#/tirelire/evolution', null], ['Habitudes', '#/tirelire/habitudes', null], ['Opérations', '#/tirelire/operations', null],
-    ])
   })
 
   it('Habitudes affiche ses blocs et la carte d’accès aux abonnements', async () => {
@@ -427,11 +423,10 @@ describe('TirelireSpace', () => {
     expect(etapes.queryByText('à venir')).toBeNull()
   })
 
-  it('Tirelire injoignable : message et relance, sans bloquer la navigation', async () => {
+  it('Tirelire injoignable : message et relance', async () => {
     const lire = vi.spyOn(tirelireApi, 'releves').mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue([])
     const vue = monter()
     expect(texte(await vue.findByRole('alert'))).toContain('Tirelire est injoignable. Vérifie ta connexion. Le reste de l’app fonctionne normalement.')
-    expect(vue.getByRole('navigation', { name: 'Sections de Tirelire' })).toBeInTheDocument()
     await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
     expect(await vue.findByRole('heading', { name: 'Aucun relevé pour l’instant' })).toBeInTheDocument()
     expect(lire).toHaveBeenCalledTimes(2)
@@ -442,6 +437,5 @@ describe('TirelireSpace', () => {
     const vue = monter('operations', '3')
     expect(await vue.findByText('24 nov. 2026 · débit · carte')).toBeInTheDocument()
     expect(vue.getByRole('link', { name: 'Retour aux opérations' })).toHaveAttribute('href', '#/tirelire/operations')
-    expect(within(vue.getByRole('navigation', { name: 'Sections de Tirelire' })).getByRole('link', { name: 'Opérations' })).toHaveAttribute('aria-current', 'page')
   })
 })

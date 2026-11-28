@@ -9,17 +9,19 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 |---|---|
 | `v3-jetons.css` | Jetons des thèmes « Papier » (clair) et « Fusain » (sombre), `auto` suit le système ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
 | `v3-kit.css` | Apparence v3 des composants `plbls-*` et utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…) |
-| `gabarit.css` | Rail, panneau de navigation, contenu, marge, Dock, tiroir et barre d'onglets mobiles |
+| `gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail et la bande d'onglets des services ont leur style dans `ServerRail` et `ServiceBande` |
 | `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
 
 `src/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
 
 ## Principes
 
-1. **Trois calques** : navigation (rail de pavés + panneau), contenu, et une marge à onglets (Membres, Épinglés) masquable par Ctrl+. ; sa largeur est mémorisée.
+1. **Trois calques** : navigation, contenu, et une marge à onglets (Membres, Épinglés) masquable par Ctrl+. ; sa largeur est mémorisée.
+   La navigation est un rail d'encre étiqueté (services, puis serveurs) : déplié dans un service, dont les rubriques deviennent des onglets en haut du contenu ;
+   replié en icônes dans la messagerie, à côté du panneau des salons. Le choix replié ou déplié de chaque contexte est mémorisé.
 2. **Le rose surligne** l'actif, une mention, une sélection, la voix qui parle ; `--rose-fonce` pour les aplats et traits, `--rose-texte` dès qu'il y a du texte, `--rose-doux` pour le survol.
    Les états (`--ok`, `--attention`, `--danger`, `--info`) ont un fond et une encre, toujours doublés d'une icône.
-3. **Un seul Dock** d'encre en bas du panneau : vocal, musique partagée, écoute personnelle, mise à jour, puis ma carte.
+3. **Un seul Dock** d'encre en bas du panneau, ou du rail dans un service : vocal, musique partagée, écoute personnelle, mise à jour, puis ma carte ; rail replié, il se réduit à ma carte, aux réglages et aux boutons du vocal.
 4. **Tout passe par Ctrl K** : la palette va à un serveur, un salon, un MP ou un espace, lance une action existante, ou cherche dans les messages avec les filtres.
 5. **Lisible sans couleur** : présence par formes (disque, demi-lune, barre, anneau), contraste AA dans les deux thèmes, cibles de 44 px au toucher, focus visible.
 6. **Un code, quatre écrans** : sous 1200 px la marge passe par-dessus le contenu, sous 900 px la navigation devient un tiroir avec barre d'onglets et la marge une feuille.

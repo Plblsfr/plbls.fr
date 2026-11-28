@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon.svelte'
 import { ApiError, imageAt, requestAt } from '../../lib/api'
 import { config } from '../../lib/config'
 
@@ -322,3 +323,17 @@ export function anneeEtType(a: Pick<Album, 'year' | 'type' | 'secondary_types'>)
 export const totalAlbum = (pistes: Piste[]) => dureeTotale(pistes.reduce((n, p) => n + (p.available ? p.duration ?? 0 : 0), 0))
 
 export const titresDe = (n: number) => `${n} titre${n > 1 ? 's' : ''}`
+
+export interface LienSillon { id: string | undefined; label: string; icon: IconName }
+
+export const liensSillon = (droits?: { add: boolean; admin: boolean }): LienSillon[] => [
+  { id: undefined, label: 'Accueil', icon: 'maison' },
+  { id: 'artists', label: 'Artistes', icon: 'perso' },
+  { id: 'search', label: 'Rechercher', icon: 'cherche' },
+  { id: 'queue', label: 'File de lecture', icon: 'list' },
+  { id: 'history', label: 'Historique', icon: 'horloge' },
+  ...(droits?.add ? [{ id: 'add', label: 'Ajouter de la musique', icon: 'telecharge' as IconName }, { id: 'additions', label: 'Mes ajouts', icon: 'boite' as IconName }] : []),
+  ...(droits?.admin ? [{ id: 'admin', label: 'Administration', icon: 'bouclier' as IconName }] : []),
+]
+
+export const lienSillonActif = (id: string | undefined, section: string | undefined) => section === id || (id === 'artists' && section === 'artist')

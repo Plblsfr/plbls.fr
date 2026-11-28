@@ -4,7 +4,7 @@ import { serveurTirelire, simulerTirelire } from './faux-tirelire'
 
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 essai') })
 const entree = (page: Page) => page.getByRole('link', { name: 'Tirelire, comptes' })
-const onglets = (page: Page) => page.getByRole('navigation', { name: 'Sections de Tirelire' })
+const onglets = (page: Page) => page.getByRole('navigation', { name: 'Tirelire', exact: true })
 const liste = (page: Page) => page.getByRole('region', { name: 'Liste des opérations' })
 const resume = (page: Page) => page.getByRole('group', { name: /^(Résumé|Total de la sélection)$/ })
 const requetes = (srv: ReturnType<typeof serveurTirelire>) => srv.appels.filter((a) => a.chemin === '/operations').map((a) => a.requete)
@@ -465,7 +465,7 @@ test('captures de l’aide à la décision', async ({ page }) => {
   }
 })
 
-test('téléphone (390 px) : barre d’onglets, cibles de 44 px, rien ne déborde ; bureau : menu latéral', async ({ page }) => {
+test('téléphone (390 px) : onglets, cibles de 44 px, rien ne déborde ; bureau : mêmes onglets', async ({ page }) => {
   await simulerTirelire(page, {}, serveurTirelire(true))
   await page.setViewportSize({ width: 390, height: 844 })
   for (const chemin of ['/#/tirelire', '/#/tirelire/mois', '/#/tirelire/mois/2026-10', '/#/tirelire/categorie/2?periode=2026-11', '/#/tirelire/categorie/3', '/#/tirelire/mois/2020-01', '/#/tirelire/evolution', '/#/tirelire/operations', '/#/tirelire/operations?statement=110&from=2026-10-01&to=2026-10-26&category=2&q=boulangerie+du+pont&min=500&max=6000&direction=debit&type=carte', '/#/tirelire/import', '/#/tirelire/a-classer', '/#/tirelire/categories', '/#/tirelire/categories/regles', '/#/tirelire/categories/commercants', '/#/tirelire/operations/104', '/#/tirelire/habitudes', '/#/tirelire/habitudes/abonnements', '/#/tirelire/decision', '/#/tirelire/decision?cible=3:15000&arret=54-monthly', '/#/tirelire/operations/1']) {
@@ -479,12 +479,10 @@ test('téléphone (390 px) : barre d’onglets, cibles de 44 px, rien ne débord
     expect(mesures, chemin).toEqual({ deborde: [], petites: [] })
   }
   await page.goto('/#/tirelire/operations')
-  await expect(onglets(page)).toBeVisible()
+  await expect(onglets(page).getByRole('link', { name: 'Opérations' })).toHaveAttribute('aria-current', 'page')
   await page.setViewportSize({ width: 1280, height: 900 })
-  await expect(onglets(page)).toBeHidden()
-  const menu = page.getByRole('navigation', { name: 'Tirelire', exact: true })
-  await expect(menu.getByRole('link', { name: 'Opérations' })).toHaveAttribute('aria-current', 'page')
-  await menu.getByRole('link', { name: 'Import' }).click()
+  await expect(onglets(page).getByRole('link', { name: 'Opérations' })).toHaveAttribute('aria-current', 'page')
+  await onglets(page).getByRole('link', { name: 'Import' }).click()
   await expect(page).toHaveURL(/#\/tirelire\/import$/)
 })
 

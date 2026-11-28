@@ -14,7 +14,7 @@
   const nouveau = $derived(sablier.nonVus.recaps > 0 && section !== 'recaps')
 </script>
 
-<header class="main-head film-head">
+<header class="main-head main-head--service film-head">
   <button class="ib burger sab-ancre" onclick={onmenu} aria-label={nouveau ? 'Menu, nouveau récap' : 'Menu'}><Icon name="menu" />{#if nouveau}<span class="sab-pip sab-pip--coin"></span>{/if}</button>
   <h1>Stats</h1>
 </header>

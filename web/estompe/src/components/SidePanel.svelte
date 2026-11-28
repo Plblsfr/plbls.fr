@@ -22,37 +22,25 @@
   import { draftKeys } from '../lib/drafts.svelte'
   import Watchers from '../blocks/regarder-ensemble/Watchers.svelte'
   import MusicMini from '../blocks/musique/MusicMini.svelte'
-  import SoloMini from '../blocks/videos/SoloMini.svelte'
-  import { solo } from '../blocks/videos/solo.svelte'
   import { marge } from '../lib/marge.svelte'
   import { participantMenu } from '../lib/volume'
   import { prefs } from '../lib/prefs.svelte'
   import VoiceTimer from './VoiceTimer.svelte'
   import RoleBadge from './RoleBadge.svelte'
-  import { STATUS_LABEL, badge, isBot, oldestSince } from '../lib/format'
+  import { badge, isBot, oldestSince } from '../lib/format'
   import { router, hrefs } from '../lib/route.svelte'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import { voice } from '../blocks/vocal/voice.svelte'
-  import { ctx, ctxmenu, menuFrom } from '../lib/ctxmenu.svelte'
+  import { ctx, menuFrom } from '../lib/ctxmenu.svelte'
   import ServerIcon from './ServerIcon.svelte'
-  import UpdateNotice from './UpdateNotice.svelte'
+  import Dock from './Dock.svelte'
   import Avatar from './Avatar.svelte'
-  import VoiceControls from '../blocks/vocal/VoiceControls.svelte'
-  import Quality from './Quality.svelte'
-  import { adminSection } from '../lib/admin'
   import { platform } from '../lib/platform'
   import { outranks } from '../lib/roles'
   import { api } from '../lib/api'
   import { channelMod } from '../lib/moderation.svelte'
   import type { Channel, ChannelKind } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
-  import FilmsNav from '../sections/entracte/FilmsNav.svelte'
-  import SillonNav from '../sections/sillon/SillonNav.svelte'
-  import RegieNav from '../sections/regie/RegieNav.svelte'
-  import SablierNav from '../sections/sablier/SablierNav.svelte'
-  import TirelireNav from '../sections/tirelire/TirelireNav.svelte'
-  import SillonMini from '../sections/sillon/SillonMini.svelte'
-  import { lecteur } from '../sections/sillon/sillon.svelte'
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
@@ -102,14 +90,8 @@
     ...(detail && !isVoiceKind(c.kind) && (app.can(detail.server.id, 'manage_channels') || app.can(detail.server.id, 'manage_messages', c.id)) ? [{ label: 'Modération du salon…', run: () => (channelMod.at = { serverId: detail.server.id, channelId: c.id }) }] : []),
   ]
 
-  let meBtn = $state<HTMLElement>()
-  const mic = $derived(voice.muted ? 'Réactiver le micro' : 'Couper le micro')
-  const ear = $derived(voice.deafened ? 'Réactiver le son' : 'Sourdine casque')
-  const openMeMenu = () => menuFrom(meBtn!, menuMoi(serverId), true)
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
   const musiqueIci = $derived(enVocal && app.on('musique') && !!voice.channelId && !!app.music[voice.channelId]?.state?.meta)
-  const joue = $derived(enVocal || musiqueIci || !!solo.current || !!lecteur.piste)
-  const sousTitre = $derived(app.activityOf(app.meId) ? `🎮 ${app.activityOf(app.meId)}` : app.listeningOf(app.meId) ? `🎵 Écoute ${app.listeningOf(app.meId)}` : STATUS_LABEL[app.presenceOf(app.meId)])
   const modere = (p: { mic_off?: boolean; sound_off?: boolean }) => !!(p.mic_off || p.sound_off)
 
   const copy = (label: string, text: string) => [{ label, run: () => void navigator.clipboard.writeText(text).catch((e) => notify.error(e, 'Copie impossible')) }]
@@ -129,28 +111,7 @@
 {/snippet}
 
 <aside class="side">
-  {#if route.name === 'admin' && app.adminSections.length}
-    <div class="side-head"><h2>Estompe</h2></div>
-    <div class="side-list">
-      <div class="side-title">Administration</div>
-      {#each app.adminSections as s (s.id)}
-        {@const actif = adminSection(route.section, app.adminSections) === s.id}
-        <a class="nav-item" class:active={actif} href={hrefs.admin(s.id)} aria-current={actif ? 'page' : undefined}>
-          <Icon name={s.icon} size={16} /><span class="truncate">{s.label}</span>
-        </a>
-      {/each}
-    </div>
-  {:else if route.name === 'films' && app.movies}
-    <FilmsNav />
-  {:else if route.name === 'musique' && app.musique}
-    <SillonNav />
-  {:else if route.name === 'regie' && app.regie}
-    <RegieNav />
-  {:else if route.name === 'stats' && app.stats}
-    <SablierNav />
-  {:else if route.name === 'tirelire' && app.tirelire}
-    <TirelireNav />
-  {:else if space?.visible()}
+  {#if space?.visible()}
     <space.nav />
   {:else if detail}
     <div class="side-head">
@@ -226,43 +187,5 @@
     </div>
   {/if}
 
-  <div class="dock-w">
-    {#if joue}
-      <div class="dock">
-        {#if musiqueIci && voice.channelId}<MusicMini channelId={voice.channelId} salon />{/if}
-        <SoloMini />
-        <SillonMini />
-        {#if enVocal && voiceChannel}
-          <div class="voice-bar" role="region" aria-label="Vocal">
-            <div class="voice-head">
-              <span class="live-dot" class:wait={voice.state === 'connecting'} aria-hidden="true"></span>
-              <a class="voice-where" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)}>
-                <strong>{voice.state === 'connecting' ? 'Connexion…' : 'Vocal connecté'}</strong>
-                <span class="truncate">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
-              </a>
-              <Quality q={app.meId ? voice.quality[app.meId] : undefined} />
-            </div>
-            <VoiceControls panel />
-          </div>
-        {/if}
-      </div>
-    {/if}
-
-    <UpdateNotice />
-
-    <div class="me-bar">
-      <button class="me-id" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} title={app.pseudo}>
-        <Avatar pseudo={app.pseudo} userId={app.meId} size="sm" status={app.presenceOf(app.meId)} speaking={!!voice.speaking[app.meId] && !voice.muted} />
-        <span class="me-text">
-          <strong>{app.pseudo}</strong>
-          <span>{sousTitre}</span>
-        </span>
-      </button>
-      {#if voice.state === 'idle'}
-      <button class="ib sm" class:off={voice.muted} disabled={voice.state === 'idle'} onclick={() => voice.toggleMute()} aria-label={mic} title={voice.state === 'idle' ? 'Micro (hors vocal)' : mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
-      <button class="ib sm" class:off={voice.deafened} disabled={voice.state === 'idle'} onclick={() => voice.toggleDeafen()} aria-label={ear} title={voice.state === 'idle' ? 'Casque (hors vocal)' : ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
-      {/if}
-      <button class="ib sm" onclick={onsettings} aria-label="Paramètres" title="Paramètres"><Icon name="reglages" size={18} /></button>
-    </div>
-  </div>
+  <Dock {serverId} {onsettings} />
 </aside>

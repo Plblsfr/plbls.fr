@@ -28,7 +28,7 @@
   })
 </script>
 
-<header class="main-head film-head">
+<header class="main-head main-head--service film-head">
   <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
   <h1>Sillon</h1>
 </header>
