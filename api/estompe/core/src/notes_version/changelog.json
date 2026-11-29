@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.126.0",
+    "date": "2026-11-29",
+    "new": [
+      "Deux thèmes de plus dans Paramètres › Apparence : Sépia, un clair chaud façon liseuse, et Noir pur, un sombre à fond noir pour les écrans OLED."
+    ],
+    "fixes": []
+  },
+  {
     "version": "0.125.1",
     "date": "2026-11-29",
     "new": [
