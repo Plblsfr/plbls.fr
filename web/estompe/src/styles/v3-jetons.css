@@ -14,7 +14,23 @@
   --av-1-t: var(--encre); --av-2-t: var(--encre); --av-3-t: var(--encre); --av-4-t: var(--encre); --av-5-t: var(--encre); --av-6-t: var(--encre);
   color-scheme: light;
 }
-:root[data-theme='dark'] {
+:root[data-theme='sepia'] {
+  --papier: #ece2cf; --papier-2: #e3d7c1; --papier-3: #d9ccb4; --surface: #f3ebdc; --surface-2: #efe6d5;
+  --dock-fond: #3a2e21; --dock-texte: #f3ebdc; --dock-trait: transparent;
+  --encre: #3a2e21; --encre-2: #55473a; --gris: #5d4f42; --gris-2: #5f5144; --trait: #d6c8af; --trait-fort: #c2b296;
+  --rose: #ecc0c4; --rose-doux: #f0d6d3; --rose-fonce: #b4566a; --rose-texte: #8a2c40;
+  --ok: #285530; --ok-fond: #d3dfc1; --attention: #6a4300; --attention-fond: #ecd6a8; --danger: #962e21; --danger-fond: #edc8bb; --info: #264b70; --info-fond: #cfd6d6;
+  --voix: #b4566a; --role-bleu: #2a4a72; --sur-danger: #fff;
+  --ombre: 58 46 33;
+  --o1: 0 0 0 1px rgb(var(--ombre) / 8%), 0 1px 2px rgb(var(--ombre) / 6%);
+  --o2: 0 0 0 1px rgb(var(--ombre) / 9%), 0 6px 18px rgb(var(--ombre) / 10%);
+  --o3: 0 0 0 1px rgb(var(--ombre) / 10%), 0 24px 60px rgb(var(--ombre) / 20%);
+  --av-1: #ecc0c4; --av-2: #d0dcbc; --av-3: #cdd3dc; --av-4: #ead3a6; --av-5: #dccbd9; --av-6: #c8dad3;
+  --av-1-t: var(--encre); --av-2-t: var(--encre); --av-3-t: var(--encre); --av-4-t: var(--encre); --av-5-t: var(--encre); --av-6-t: var(--encre);
+  color-scheme: light;
+}
+:root[data-theme='dark'],
+:root[data-theme='oled'] {
   --papier: #131110; --papier-2: #1b1816; --papier-3: #252220; --surface: #1e1b19; --surface-2: #24211e;
   --dock-fond: #2c2724; --dock-texte: #f1ece6; --dock-trait: rgb(255 255 255 / 9%);
   --encre: #f1ece6; --encre-2: #d5cec6; --gris: #a9a097; --gris-2: #968c83; --trait: #2f2b28; --trait-fort: #433d38;
@@ -45,6 +61,16 @@
     --av-1-t: #f5d8e2; --av-2-t: #cdeedb; --av-3-t: #d9e0f6; --av-4-t: #f5e3c2; --av-5-t: #ead9f3; --av-6-t: #d4eef1;
     color-scheme: dark;
   }
+}
+:root[data-theme='oled'] {
+  --papier: #000; --papier-2: #0a0909; --papier-3: #161514; --surface: #0f0e0d; --surface-2: #141312;
+  --dock-fond: #000; --dock-texte: #e8e2dc; --dock-trait: rgb(255 255 255 / 12%);
+  --encre: #e8e2dc; --encre-2: #cdc6be; --gris: #a39a91; --gris-2: #8f857c; --trait: #24211f; --trait-fort: #3a3532;
+  --rose-doux: #2a1620; --ok-fond: #0f241a; --attention-fond: #261d09; --danger-fond: #2c1210; --info-fond: #0f1b2b;
+  --sur-danger: #000;
+  --o1: 0 0 0 1px rgb(255 255 255 / 9%);
+  --o2: 0 0 0 1px rgb(255 255 255 / 11%);
+  --o3: 0 0 0 1px rgb(255 255 255 / 13%);
 }
 
 :root {

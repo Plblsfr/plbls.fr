@@ -7,7 +7,7 @@ export type OverlayMode = 'all' | 'speaking'
 export type MsgOverlayKinds = 'both' | 'dm' | 'mention' | 'off'
 
 export type Density = 'confortable' | 'compacte'
-export type Theme = 'auto' | 'light' | 'dark'
+export type Theme = 'auto' | 'light' | 'sepia' | 'dark' | 'oled'
 export type NoiseMode = 'off' | 'standard' | 'strong'
 export type ScreenRes = '720p' | '1080p' | '1440p' | '2160p'
 export type ScreenFps = 30 | 60 | 120

@@ -146,7 +146,7 @@ a.tir-li:focus-visible { outline: none; box-shadow: var(--anneau-in); border-rad
 }
 
 .tir { --tir-c1: #257de0; --tir-c2: #f47230; --tir-c3: #00b894; --tir-c4: #f2a600; --tir-c5: #ee7fac; --tir-c6: #008a17; --tir-c7: #6a4ce2; --tir-c8: #ec4647; }
-:root[data-theme='dark'] .tir { --tir-c1: #338ced; --tir-c2: #e76624; --tir-c3: #00a888; --tir-c4: #d28e05; --tir-c5: #e24d8b; --tir-c6: #0aac23; --tir-c7: #9887ef; --tir-c8: #eb6263; }
+:root:is([data-theme='dark'], [data-theme='oled']) .tir { --tir-c1: #338ced; --tir-c2: #e76624; --tir-c3: #00a888; --tir-c4: #d28e05; --tir-c5: #e24d8b; --tir-c6: #0aac23; --tir-c7: #9887ef; --tir-c8: #eb6263; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='auto'] .tir { --tir-c1: #338ced; --tir-c2: #e76624; --tir-c3: #00a888; --tir-c4: #d28e05; --tir-c5: #e24d8b; --tir-c6: #0aac23; --tir-c7: #9887ef; --tir-c8: #eb6263; }
 }
