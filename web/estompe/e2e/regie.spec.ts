@@ -38,10 +38,10 @@ function telechargements() {
     error: null,
     categories: ['radarr', 'sonarr'],
     tags: ['vf'],
-    transfer: { download_speed: 3 * 1024 * 1024, upload_speed: 512 * 1024, download_limit: 0, upload_limit: 0, alternative: false, free_space: 250 * 1024 ** 3, connection: 'connected' },
+    transfer: { download_speed: 3 * 1024 * 1024, upload_speed: 512 * 1024, download_limit: 0, upload_limit: 0, alternative: false, free_space: 250 * 1024 ** 3, connection: 'connected', peers: 42, dht_nodes: 300 },
     torrents: [
-      torrent({ hash: H1, name: 'Le.Film.du.soir.2021.1080p', progress: 0.42, size: 4 * 1024 ** 3, download_speed: 3 * 1024 * 1024, eta: 780, category: 'radarr', tags: ['vf'], seeds: 12, title: { service: 'radarr', title: 'Le Film du soir (2021)', detail: null } }),
-      torrent({ hash: H2, name: 'Ancien.Film.1999', state: 'stalledUP', progress: 1, size: 700 * 1024 ** 2, ratio: 2.5, seeding_time: 187_200, uploaded: 1750 * 1024 ** 2 }),
+      torrent({ hash: H1, name: 'Le.Film.du.soir.2021.1080p', progress: 0.42, size: 4 * 1024 ** 3, download_speed: 3 * 1024 * 1024, eta: 780, category: 'radarr', tags: ['vf'], seeds: 12, tracker: 'tracker.exemple.fr', title: { service: 'radarr', title: 'Le Film du soir (2021)', detail: null } }),
+      torrent({ hash: H2, name: 'Ancien.Film.1999', state: 'stalledUP', progress: 1, size: 700 * 1024 ** 2, ratio: 2.5, seeding_time: 187_200, uploaded: 1750 * 1024 ** 2, tracker: 'tracker.exemple.fr', ratio_limit: 3, seeding_time_limit: 604_800 }),
     ],
   }
 }
@@ -201,23 +201,36 @@ test('Téléchargements : suivi en direct, pause, priorité d’un fichier, supp
   const s = await simuler(page, true)
   await page.goto('/#/regie/downloads')
   await expect(page.getByRole('heading', { name: 'Téléchargements' })).toBeVisible()
-  const lignes = page.locator('.rg-torrent')
+  const lignes = page.locator('.rg-item')
   await expect(lignes).toHaveCount(2)
   await expect(lignes.nth(0)).toContainText('Le Film du soir (2021)')
-  await expect(lignes.nth(0)).toContainText('Radarr · Le.Film.du.soir.2021.1080p')
-  await expect(lignes.nth(0)).toContainText('42 % de 4 Go · 3 Mo/s · reste 13 min')
-  await expect(lignes.nth(1)).toContainText('100 % de 700 Mo · ratio 2,5 · partagé 2 j 4 h')
-  await expect(page.getByText('250 Go libres')).toBeVisible()
+  await expect(lignes.nth(0)).toContainText('42 % · fin vers')
+  await expect(lignes.nth(0)).toContainText('tracker.exemple.fr')
+  await expect(lignes.nth(0)).toContainText('partage pas encore')
+  await expect(lignes.nth(1)).toContainText('En partage')
+  await expect(lignes.nth(1)).toContainText('ratio 2,5 sur 3')
+  await expect(lignes.nth(1)).toContainText('partage 2 j 4 h sur 7 j')
+  const bandeau = page.getByLabel('Session qBittorrent')
+  await expect(bandeau).toContainText('250 Go libres')
+  await expect(bandeau).toContainText('ouverte')
+  await expect(bandeau).toContainText('300 nœuds DHT')
 
-  await page.getByRole('button', { name: /En partage/ }).click()
+  const filtres = page.getByRole('group', { name: 'État' })
+  await filtres.getByRole('button', { name: /En partage/ }).click()
   await expect(lignes).toHaveCount(1)
-  await page.getByRole('button', { name: /Tous/ }).click()
+  await filtres.getByRole('button', { name: /Tous/ }).click()
 
-  await page.getByRole('button', { name: 'Suspendre Le Film du soir (2021)' }).click()
-  await expect(page.getByRole('button', { name: 'Reprendre Le Film du soir (2021)' })).toBeVisible()
+  await lignes.nth(0).locator('.rg-ligne').click()
+  await expect(lignes.nth(0)).toContainText('Radarr · Le.Film.du.soir.2021.1080p')
+  await expect(lignes.nth(0)).toContainText('12 sources sur')
+  await lignes.nth(0).getByRole('button', { name: 'Suspendre' }).click()
+  await expect(lignes.nth(0).getByRole('button', { name: 'Reprendre' })).toBeVisible()
   await expect(lignes.nth(0)).toContainText('Suspendu')
 
-  await page.getByRole('button', { name: 'Détails de Ancien.Film.1999' }).click()
+  await lignes.nth(1).locator('.rg-ligne').click()
+  await expect(lignes.nth(0).getByRole('button', { name: 'Reprendre' })).toBeHidden()
+  await expect(lignes.nth(1)).toContainText('Objectif : ratio 3 ou 7 j')
+  await lignes.nth(1).getByRole('button', { name: 'Fichiers et réglages' }).click()
   const fiche = page.getByRole('dialog')
   await expect(fiche).toContainText('Ancien Film (1999)')
   await expect(fiche).toContainText('Partage actif : 2 j 4 h · ratio 2,5 · 1,7 Go envoyés')
@@ -226,7 +239,7 @@ test('Téléchargements : suivi en direct, pause, priorité d’un fichier, supp
   await expect(fiche.getByLabel('Priorité de Ancien.Film.1999/sample.mkv')).toHaveValue('7')
   await page.keyboard.press('Escape')
 
-  await page.getByRole('button', { name: 'Actions sur Ancien.Film.1999' }).click()
+  await lignes.nth(1).getByRole('button', { name: 'Supprimer…' }).click()
   await page.getByRole('menuitem', { name: 'Supprimer avec les fichiers' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Supprimer avec les fichiers' }).click()
   await expect(lignes).toHaveCount(1)
