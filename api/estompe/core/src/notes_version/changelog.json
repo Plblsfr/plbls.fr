@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.128.0",
+    "date": "2026-11-29",
+    "new": [
+      "Régie : nouvelle page Téléchargements. Un bandeau affiche la réception, l'envoi, les pairs et l'espace libre, et chaque torrent montre son avancement et son état. Un appui déplie son détail."
+    ],
+    "fixes": [
+      "Fenêtre Windows : la barre de titre blanche est remplacée par une barre fine aux couleurs de l'app.",
+      "Régie s'affiche dans les apps Windows et Android pour les comptes administrateurs."
+    ]
+  },
+  {
     "version": "0.126.1",
     "date": "2026-11-29",
     "new": [],
