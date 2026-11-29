@@ -1,0 +1,1 @@
+- [x] Régie dans les apps Windows et Android. La CSP des deux apps autorise désormais l'API de Régie (`https://regie-api.plbls.fr`) : l'appel `GET /me` n'était plus bloqué par la webview et la section Régie s'affiche pour les comptes `regie:admin`, comme sur le web. Non fait : aucun changement d'interface. Non vérifié : build Tauri, app Windows et Android réelles.
