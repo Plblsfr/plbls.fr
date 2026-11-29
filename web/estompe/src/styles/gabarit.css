@@ -164,6 +164,19 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
 :root[data-density='compacte'] .main-head { min-height: 52px; }
 @media (pointer: coarse) { :root[data-density='compacte'] .nav-item, :root[data-density='compacte'] .vp { min-height: 44px; } }
 
+:root[data-rail-anim] .rail { view-transition-name: rail; }
+:root[data-rail-anim] .side { view-transition-name: panneau; }
+:root[data-rail-anim] .main { view-transition-name: contenu; }
+:root[data-rail-anim] .plbls-toast-pile { view-transition-name: notifications; }
+::view-transition-group(rail), ::view-transition-group(panneau), ::view-transition-group(contenu) { overflow: hidden; animation-duration: var(--d-l); animation-timing-function: var(--sortie); }
+::view-transition-old(rail), ::view-transition-new(rail), ::view-transition-old(panneau), ::view-transition-new(panneau), ::view-transition-old(contenu), ::view-transition-new(contenu) { width: auto; height: 100%; object-fit: none; object-position: left top; }
+::view-transition-old(panneau), ::view-transition-old(contenu) { animation: none; opacity: 0; }
+::view-transition-new(panneau), ::view-transition-new(contenu) { animation: none; mix-blend-mode: normal; }
+::view-transition-group(rail) { background: var(--dock-fond); }
+::view-transition-old(rail) { animation: var(--d-l) var(--sortie) both vt-rail-part; }
+::view-transition-new(rail) { animation: var(--d-l) var(--sortie) both vt-rail-vient; mix-blend-mode: normal; }
+@keyframes vt-rail-part { 50%, to { opacity: 0; } }
+@keyframes vt-rail-vient { 0%, 35% { opacity: 0; } to { opacity: 1; } }
 .main > .svc ~ .main-head--service { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (min-width: 900.02px) { .nav-drawer { display: contents; } .app[data-contexte='service'] { grid-template-columns: auto minmax(0, 1fr); } }
 @media (max-width: 900px) {

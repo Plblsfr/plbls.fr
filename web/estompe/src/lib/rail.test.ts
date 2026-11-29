@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { basculerRail, contexteNav, RAIL_DEFAUT, railReplie } from './rail'
+import { describe, expect, it, vi } from 'vitest'
+import { animerRail, basculerRail, contexteNav, RAIL_DEFAUT, railReplie, type DocTransition } from './rail'
 
 const tout = { films: true, musique: true, regie: true, stats: true, tirelire: true, admin: true }
 
@@ -33,5 +33,45 @@ describe('railReplie', () => {
   it('replie dans la messagerie et déplie dans les services sur petit écran, quel que soit le choix', () => {
     expect(railReplie({ service: true, messagerie: false }, 'messagerie', true)).toBe(true)
     expect(railReplie({ service: true, messagerie: false }, 'service', true)).toBe(false)
+  })
+})
+
+describe('animerRail', () => {
+  const doc = (avec: boolean) => {
+    const d: DocTransition = { documentElement: { dataset: {} } }
+    if (avec) d.startViewTransition = vi.fn((maj: () => Promise<void>) => ({ finished: maj() }))
+    return d
+  }
+
+  it('applique tout de suite sans View Transitions', async () => {
+    const d = doc(false)
+    const maj = vi.fn(async () => {})
+    await animerRail(d, false, maj)
+    expect(maj).toHaveBeenCalledOnce()
+    expect(d.documentElement.dataset.railAnim).toBeUndefined()
+  })
+
+  it('applique tout de suite quand le mouvement est réduit', async () => {
+    const d = doc(true)
+    const maj = vi.fn(async () => {})
+    await animerRail(d, true, maj)
+    expect(maj).toHaveBeenCalledOnce()
+    expect(d.startViewTransition).not.toHaveBeenCalled()
+  })
+
+  it('nomme le rail le temps de la transition puis retire le marqueur', async () => {
+    const d = doc(true)
+    let pendant: string | undefined
+    const fin = animerRail(d, false, async () => { pendant = d.documentElement.dataset.railAnim })
+    expect(d.startViewTransition).toHaveBeenCalledOnce()
+    await fin
+    expect(pendant).toBe('')
+    expect(d.documentElement.dataset.railAnim).toBeUndefined()
+  })
+
+  it('retire le marqueur même si la transition est abandonnée', async () => {
+    const d: DocTransition = { documentElement: { dataset: {} }, startViewTransition: () => ({ finished: Promise.reject(new Error('sautée')) }) }
+    await animerRail(d, false, async () => {})
+    expect(d.documentElement.dataset.railAnim).toBeUndefined()
   })
 })

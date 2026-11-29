@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { router, hrefs } from '../lib/route.svelte'
@@ -9,7 +9,7 @@
   import Dock from '../components/Dock.svelte'
   import ServiceBande from '../components/ServiceBande.svelte'
   import { prefs } from '../lib/prefs.svelte'
-  import { basculerRail, contexteNav, railReplie } from '../lib/rail'
+  import { animerRail, basculerRail, contexteNav, railReplie } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
   import SoloDock from '../blocks/videos/SoloDock.svelte'
   import ChatView from '../components/ChatView.svelte'
@@ -108,7 +108,8 @@
     return () => mq.removeEventListener('change', suivre)
   })
   const replie = $derived(railReplie(prefs.railReplie, contexte, etroit))
-  const basculer = () => { prefs.railReplie = basculerRail(prefs.railReplie, contexte); prefs.save() }
+  const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, contexte); prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
