@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { seedingTime, sheetGroups, sheetText, type Sheet, depositComplete, depositState, invalidFiles, matchFiles, eta, filterTorrents, groupCounts, limitBytes, limitInput, percent, torrentLabel, torrentState, bytes, indexerState, problems, serviceState, sortIndexers, speed, type Deposit, type DepositFile, type Downloads, type Indexer, type RegieStatus, type Service, type Torrent } from './regie'
+import { avancementPartage, connexionTexte, objectifTexte, finEstimee, partageTexte, ratioTexte, resumeTorrent, seedingTime, sheetGroups, sheetText, type Sheet, depositComplete, depositState, invalidFiles, matchFiles, eta, filterTorrents, groupCounts, limitBytes, limitInput, percent, torrentLabel, torrentState, bytes, indexerState, problems, serviceState, sortIndexers, speed, type Deposit, type DepositFile, type Downloads, type Indexer, type RegieStatus, type Service, type Torrent } from './regie'
 import { Suivi, envoyerFichier } from './regie.svelte'
 import { ApiError } from '../../lib/api'
 
@@ -68,6 +68,32 @@ describe('régie', () => {
     expect(filterTorrents([libre, lie], '', 'série pilote')).toEqual([lie])
     expect(filterTorrents([libre, lie], '', 'LINUX')).toEqual([libre])
     expect(filterTorrents([libre, lie], 'seeding', 'ubuntu')).toEqual([])
+  })
+
+  it('résume un torrent sur deux lignes : état, tracker, ratio et partage', () => {
+    const midi = new Date(2026, 10, 29, 12, 0)
+    expect(finEstimee(0, midi)).toBe('')
+    expect(finEstimee(3120, midi)).toBe('fin vers 12 h 52')
+    expect(finEstimee(90_000, midi)).toBe('fin dans 1 j 1 h')
+    expect(resumeTorrent(torrent({ progress: 0.62, eta: 3120 }), midi)).toEqual({ texte: '62 % · fin vers 12 h 52', alerte: false })
+    expect(resumeTorrent(torrent({ state: 'stalledDL', progress: 0.1 }), midi).texte).toBe('En attente de sources · 10 %')
+    expect(resumeTorrent(torrent({ state: 'error', progress: 0.91 }), midi)).toEqual({ texte: 'En erreur à 91 %', alerte: true })
+    expect(resumeTorrent(torrent({ state: 'uploading', progress: 1, upload_speed: 2048 }), midi).texte).toBe('En partage · ↑ 2 Ko/s')
+    expect(resumeTorrent(torrent({ state: 'stoppedUP', progress: 1 }), midi).texte).toBe('Terminé, suspendu')
+    const partage = torrent({ state: 'stalledUP', progress: 1, ratio: 1.484, ratio_limit: 2, seeding_time: 273_600, seeding_time_limit: 604_800 })
+    expect(ratioTexte(partage)).toBe('1,48 sur 2')
+    expect(ratioTexte(torrent({ ratio: 0.04 }))).toBe('0,04')
+    expect(partageTexte(partage)).toBe('3 j 4 h sur 7 j')
+    expect(partageTexte(torrent({ progress: 0.5 }))).toBe('pas encore')
+    expect(partageTexte(torrent({ progress: 1, seeding_time: 10 }))).toBe('moins d’une minute')
+    expect(objectifTexte(partage)).toBe('ratio 2 ou 7 j')
+    expect(objectifTexte(torrent({}))).toBe('')
+    expect(connexionTexte('firewalled')).toBe('derrière un pare-feu')
+    expect(connexionTexte('autre')).toBe('inconnue')
+    expect(avancementPartage(partage)).toBeCloseTo(0.742, 3)
+    expect(avancementPartage(torrent({ progress: 1, ratio: 3, ratio_limit: 2 }))).toBe(1)
+    expect(avancementPartage(torrent({ progress: 1 }))).toBe(1)
+    expect(filterTorrents([torrent({ tracker: 'tracker.exemple.fr' }), torrent({ hash: 'c'.repeat(40) })], '', 'exemple')).toHaveLength(1)
   })
 
   it('formate durée restante, pourcentage et limites', () => {

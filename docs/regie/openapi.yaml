@@ -103,11 +103,16 @@ paths:
         Sans `since` : l'instantané courant. Avec `since=<version>` : la réponse attend qu'il change (20 s au plus), puis le rend ;
         l'app enchaîne les appels avec la dernière `version` reçue. qBittorrent est relu toutes les `REGIE_SUIVI_MS` tant qu'un appel attend.
         - `torrents` (plus récents d'abord) : `{hash, name, state, progress, size, download_speed, upload_speed, eta, ratio, category, tags,
-          added_at, seeds, peers, download_limit, upload_limit, seeding_time, uploaded, title}` ; `seeding_time` : temps de partage
-          actif en secondes, `uploaded` : octets envoyés ; `state` est celui de qBittorrent ; `title` : `{service, title, detail}`
-          quand le torrent est dans la file de Radarr, Sonarr ou Lidarr, sinon `null`.
+          added_at, seeds, peers, download_limit, upload_limit, seeding_time, uploaded, downloaded, tracker, ratio_limit, seeding_time_limit,
+          completed_at, swarm_seeds, swarm_peers, availability, title}` ; `seeding_time` : temps de partage actif en secondes,
+          `uploaded` et `downloaded` : octets envoyés et reçus ; `tracker` : nom d'hôte du tracker en service (jamais l'URL, qui peut porter
+          une clé), `null` sans tracker joignable ; `ratio_limit` et `seeding_time_limit` (secondes) : limites de partage effectives, `null`
+          sans limite ; `completed_at` : fin du téléchargement (horodatage Unix) ou `null` ; `swarm_seeds`, `swarm_peers` : sources et
+          clients annoncés par l'essaim ; `availability` : copies complètes visibles, `null` si inconnue ; `state` est celui de
+          qBittorrent ; `title` : `{service, title, detail}` quand le torrent est dans la file de Radarr, Sonarr ou Lidarr, sinon `null`.
         - `categories`, `tags` : ceux de qBittorrent.
-        - `transfer` : `{download_speed, upload_speed, download_limit, upload_limit, alternative, free_space, connection}`.
+        - `transfer` : `{download_speed, upload_speed, download_limit, upload_limit, alternative, free_space, connection, peers, dht_nodes}` ;
+          `peers` : pairs connectés, `dht_nodes` : nœuds DHT.
         - `error` : raison quand qBittorrent ne répond pas (le dernier instantané reste servi).
       parameters:
         - { name: since, in: query, schema: { type: integer } }
