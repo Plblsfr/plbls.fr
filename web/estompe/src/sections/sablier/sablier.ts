@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon.svelte'
 import { fichierAt, requestAt } from '../../lib/api'
 import type { GenreBadge } from '../entracte/badges'
 import { config } from '../../lib/config'
@@ -256,3 +257,15 @@ export function enregistrer(blob: Blob, nom: string) {
   lien.click()
   URL.revokeObjectURL(lien.href)
 }
+
+export interface LienSablier { id: string | undefined; label: string; icon: IconName; nouveau: string }
+
+export const liensSablier = (nonVus: { trophies: number; recaps: number }, admin: boolean): LienSablier[] => [
+  { id: undefined, label: 'Jeu et trophées', icon: 'trophee', nouveau: nonVus.trophies > 0 ? 'Nouveau trophée' : '' },
+  { id: 'recaps', label: 'Récaps', icon: 'histoire', nouveau: nonVus.recaps > 0 ? 'Nouveau récap' : '' },
+  { id: 'partage', label: 'Partage et données', icon: 'curseurs', nouveau: '' },
+  ...(admin ? [{ id: 'admin', label: 'Administration', icon: 'bouclier' as IconName, nouveau: '' }] : []),
+]
+
+export const lienSablierActif = (id: string | undefined, section: string | undefined, liens: LienSablier[]) =>
+  id === undefined ? !liens.some((l) => l.id !== undefined && l.id === section) : section === id

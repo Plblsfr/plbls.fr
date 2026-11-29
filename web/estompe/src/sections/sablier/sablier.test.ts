@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUnauthorizedHandler } from '../../lib/api'
 import { AUJOURDHUI, fauxClient, recaps, statsPleines, statsVides, trophees, usage } from './essais'
-import { adminApi, lecturesDe, sablierApi, type Periode } from './sablier'
+import { adminApi, lecturesDe, lienSablierActif, liensSablier, sablierApi, type Periode } from './sablier'
 import { EtatSablier } from './sablier.svelte'
 
 const json = (status: number, body?: unknown) =>
@@ -262,5 +262,19 @@ describe('état de la section', () => {
     expect(partager).toHaveBeenCalledWith({ trophies: { 2: true } })
     expect(etat.trophees?.unlocked.find((t) => t.id === 2)?.shared).toBe(true)
     expect(etat.partage?.trophies[0].shared).toBe(true)
+  })
+})
+
+describe('liensSablier', () => {
+  it('signale les trophées et récaps non vus et réserve l’administration', () => {
+    const liens = liensSablier({ trophies: 1, recaps: 0 }, false)
+    expect(liens.map((l) => l.nouveau)).toEqual(['Nouveau trophée', '', ''])
+    expect(liensSablier({ trophies: 0, recaps: 2 }, true).map((l) => l.id)).toEqual([undefined, 'recaps', 'partage', 'admin'])
+  })
+  it('active l’accueil pour une rubrique inconnue', () => {
+    const liens = liensSablier({ trophies: 0, recaps: 0 }, false)
+    expect(lienSablierActif(undefined, 'trophee', liens)).toBe(true)
+    expect(lienSablierActif(undefined, 'recaps', liens)).toBe(false)
+    expect(lienSablierActif('recaps', 'recaps', liens)).toBe(true)
   })
 })

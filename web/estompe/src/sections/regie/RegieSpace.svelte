@@ -8,7 +8,7 @@
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
 </script>
 
-<header class="main-head">
+<header class="main-head main-head--service">
   <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
   <h1>Régie</h1>
 </header>

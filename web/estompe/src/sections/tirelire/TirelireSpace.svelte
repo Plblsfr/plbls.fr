@@ -5,7 +5,7 @@
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { dateCourte, euros, periode, pluriel } from './formats'
-  import { estOutil, ONGLETS, ongletActif, periodeDe, periodeValide, voletDe, vueDe } from './onglets'
+  import { ONGLETS, ongletActif, periodeDe, periodeValide, voletDe, vueDe } from './onglets'
   import { titrePeriode } from './stats'
   import TirelireAccueil from './TirelireAccueil.svelte'
   import TirelireCategorie from './TirelireCategorie.svelte'
@@ -18,7 +18,6 @@
   import TirelireHabitudes from './TirelireHabitudes.svelte'
   import TirelireImport from './TirelireImport.svelte'
   import TirelireMois from './TirelireMois.svelte'
-  import TirelireOnglets from './TirelireOnglets.svelte'
   import TirelireOperation from './TirelireOperation.svelte'
   import TirelireOperations from './TirelireOperations.svelte'
   import TirelireTete from './TirelireTete.svelte'
@@ -181,5 +180,4 @@
     </div>
   </div>
 
-  {#if !estOutil(vue)}<TirelireOnglets {actif} />{/if}
 </div>

@@ -35,6 +35,14 @@ système de Chromium doivent être présentes).
 - Un nouveau comportement propre à une plateforme : ajouter une capacité optionnelle à `Platform` (absente = rien à faire), l'implémenter dans le dossier concerné, jamais un `if` dans `src/`. Une page de réglages entière propre à une plateforme passe par `slots.settingsPages` : chaque entrée (`id`, `label`, `icon`, `badge`, `index` pour la recherche, `visible()`, `page`) devient un onglet des paramètres après ceux du cœur, ouvert par `openSettings(id)`. Les tests de `plateforme/`, `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/core/ts/` tournent avec ceux du frontend (`npm test`).
 - `src/blocks/<nom>` : un dossier par bloc optionnel (composants, état, tests), avec les noms et dépendances des blocs du backend (`registry.ts`). Le serveur annonce les blocs actifs dans `blocks` de `GET /me` ; `app.on('<nom>')` masque l'interface d'un bloc désactivé ou dont une dépendance l'est. Un nouveau bloc : l'ajouter à `BLOCKS` (le test échoue pour un dossier non déclaré).
 - `src/components`, `src/views` : interface du cœur.
+- Navigation de la messagerie (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Sillon, Stats, Tirelire, Régie,
+  espaces de plateforme, administration) puis les serveurs. Dans un service (`contexteNav` de `lib/rail.ts` : `service`), il est déplié, le panneau latéral
+  disparaît, le Dock (`Dock`) passe en bas du rail et la navigation du service devient une bande d'onglets en haut du contenu (`ServiceBande`, liens
+  communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSillon`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`). Dans la messagerie (messages privés,
+  serveurs, espaces de plateforme), il est replié en icônes à côté du panneau (`SidePanel`). Le bouton du rail inverse ce choix pour le contexte courant,
+  mémorisé dans `prefs.railReplie` ; sous 900 px, le tiroir montre le rail replié et le panneau dans la messagerie, le rail déplié seul dans un service.
+  Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Sillon, Stats, Régie) est masqué à l'écran mais garde son titre pour
+  les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
 - `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.
 - `src/sections/entracte` : section Entracte (films et séries, API à part, [`docs/entracte`](../../docs/entracte/README.md)). L'app est
   celle de plbls.fr : la messagerie d'Estompe et Entracte en sont deux sections, chacune affichée selon les permissions. Au démarrage,
@@ -92,7 +100,7 @@ système de Chromium doivent être présentes).
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
-  rail (`ServerRail`) et dans `SectionsShell`, navigation `SablierNav`, coque `SablierSpace` :
+  rail (`ServerRail`) et dans `SectionsShell`, onglets dans `ServiceBande` (`SablierNav` dans `SectionsShell`), coque `SablierSpace` :
   - `#/stats` : `SablierJeu`, jeu et trophées, de haut en bas : `SablierSerieJours` (série en cours, record, calendrier des quatre
     dernières semaines), `SablierActivite` (grille des douze derniers mois, une case par jour, teinte selon le temps actif),
     `SablierVitrine` (« Presque là » : les trois trophées les plus proches ; « Collection » : une carte par trophée, médaille à la matière
@@ -139,10 +147,10 @@ système de Chromium doivent être présentes).
   route `tirelire`. Affichée selon `GET /me` de Tirelire (`permissions.access`, lu au démarrage par `app.loadTirelire` : `app.tirelireMe`, `app.tirelire`) ;
   `/me` en échec ou Tirelire absent : pas de section, rien d'autre ne change. `tirelireUrl` : `TIRELIRE_PUBLIC_URL` de l'image, `VITE_TIRELIRE_URL` au build
   des apps ; sans elle, pas de section. Entrée dans le rail (`ServerRail`) et dans `SectionsShell` ; comme Stats, elle ne suffit pas à ouvrir la phase `sections`.
-  - Coque `TirelireSpace` : en-tête (`TirelireTete`), contenu, et barre d'onglets en bas sous 900 px (`TirelireOnglets` : Accueil, Mois, Évolution,
-    Habitudes, Opérations) ; au-dessus, les mêmes entrées et les outils (« À classer » avec son compteur, « Catégories et règles », « Import ») sont
-    dans le panneau latéral (`TirelireNav`). Sous 900 px, l'en-tête porte une icône « à classer » avec le compteur tant que la file n'est pas vide.
-    Les écrans d'outil n'ont pas de barre d'onglets, mais un retour. Cibles tactiles de 44 px au moins.
+  - Coque `TirelireSpace` : en-tête (`TirelireTete`) et contenu. Les onglets (Accueil, Mois, Évolution, Habitudes, Opérations, puis les outils « À classer »
+    avec son compteur, « Catégories et règles », « Import ») sont dans la bande `ServiceBande`, à toutes les largeurs ; dans `SectionsShell`, dans le panneau
+    latéral (`TirelireNav`). Sous 900 px, l'en-tête porte une icône « à classer » avec le compteur tant que la file n'est pas vide.
+    Les écrans d'outil ont un retour. Cibles tactiles de 44 px au moins.
   - `#/tirelire` : sans relevé, `TirelireVide` (premier lancement) ; sinon `TirelireAccueil`, le tableau de bord de la période la plus récente
     (`GET /stats/month`) : état de la période, bandeau « N opérations à classer » (`GET /unclassified/count`) tant que la file n'est pas vide, anneau
     de budget (ou une invitation à fixer des plafonds s'il n'y en a aucun), projection de fin de mois quand le service en donne une (barre

@@ -1,25 +1,17 @@
 <script lang="ts">
-  import Icon, { type IconName } from '../../components/Icon.svelte'
+  import Icon from '../../components/Icon.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { app } from '../../lib/store.svelte'
   import SillonMosaique from './SillonMosaique.svelte'
   import { collection, lecteur } from './sillon.svelte'
-  import { QUALITES, type Qualite } from './sillon'
+  import { lienSillonActif, liensSillon, QUALITES, type Qualite } from './sillon'
 
   const route = $derived(router.current)
   const section = $derived(route.name === 'musique' ? route.section : undefined)
-  const actif = (id: string | undefined) => section === id || (id === 'artists' && section === 'artist')
+  const actif = (id: string | undefined) => lienSillonActif(id, section)
   const droits = $derived(app.sillonMe?.permissions)
-  const links = $derived<{ id: string | undefined; label: string; icon: IconName }[]>([
-    { id: undefined, label: 'Accueil', icon: 'maison' },
-    { id: 'artists', label: 'Artistes', icon: 'perso' },
-    { id: 'search', label: 'Rechercher', icon: 'cherche' },
-    { id: 'queue', label: 'File de lecture', icon: 'list' },
-    { id: 'history', label: 'Historique', icon: 'horloge' },
-    ...(droits?.add ? [{ id: 'add', label: 'Ajouter de la musique', icon: 'telecharge' as IconName }, { id: 'additions', label: 'Mes ajouts', icon: 'boite' as IconName }] : []),
-    ...(droits?.admin ? [{ id: 'admin', label: 'Administration', icon: 'bouclier' as IconName }] : []),
-  ])
+  const links = $derived(liensSillon(droits))
   const playlistActive = (id: string) => section === 'playlist' && route.name === 'musique' && route.id === id
   const creer = () => void collection.creer().then((p) => { if (p) router.go(hrefs.musique('playlist', p.id)) })
   const changer = (q: Qualite) => void lecteur.changerQualite(q).then(() => notify.ok('Qualité de lecture enregistrée.')).catch((e) => notify.error(e, 'La qualité n’a pas pu être changée'))

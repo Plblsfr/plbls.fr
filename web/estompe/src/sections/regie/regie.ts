@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon.svelte'
 import { requestAt } from '../../lib/api'
 import { config } from '../../lib/config'
 
@@ -371,3 +372,10 @@ export const regieApi = {
   sheet: (service: LibraryKey, id: number) => get<Sheet>(`/admin/library/${service}/${id}/sheet`),
   removeFromQueue: (service: ServiceKey, id: number, retry: boolean) => requestAt<void>(REGIE_URL, 'DELETE', `/admin/queue/${service}/${id}${retry ? '?retry=true' : ''}`),
 }
+
+export const LIENS_REGIE: { id: string | undefined; label: string; icon: IconName }[] = [
+  { id: undefined, label: 'Santé', icon: 'chart' },
+  { id: 'downloads', label: 'Téléchargements', icon: 'telecharge' },
+  { id: 'deposits', label: 'Dépôts', icon: 'envoie' },
+  { id: 'sheet', label: 'Fiche technique', icon: 'info' },
+]
