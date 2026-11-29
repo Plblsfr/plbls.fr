@@ -121,6 +121,8 @@ export interface Platform {
     settingsDebug?: Component
     settingsPages?: SettingsPage[]
   }
+  /** Barre de fenêtre dessinée par l'app (fenêtre sans décorations système), affichée au-dessus de l'interface. */
+  chrome?: Component
   /** Démarrage de l'app principale (overlays, liens, activité…). */
   start(): void
   /** Fenêtres annexes (overlays) : `#hash` → composant ; page légère, sans session. */

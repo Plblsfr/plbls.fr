@@ -10,6 +10,7 @@ import { notifications } from './notifications'
 import Overlay from './Overlay.svelte'
 import { overlayUi, startOverlay, toggleOverlay } from './overlay.svelte'
 import { demarrerMontage } from './montage.svelte'
+import FenetreBarre from './FenetreBarre.svelte'
 import { globalPtt } from './ptt-global'
 import { ESPACE, PAGE_REGLAGES } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
@@ -31,6 +32,7 @@ export const platform: Platform = {
   notifications,
   capture,
   globalPtt,
+  chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
   spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie }],
