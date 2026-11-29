@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.94.0 / applis 0.126.0 - 2026-11-29
+
+- [x] Thèmes Sépia et Noir pur. Deux thèmes s'ajoutent dans Paramètres › Apparence : Sépia, un clair chaud façon liseuse (encre brune sur papier crème, moins lumineux que Clair, contrastes du texte au-dessus de 4,5:1), et Noir pur, un sombre sur fond #000 pour les écrans OLED (surfaces à peine relevées, encre légèrement adoucie, ombres remplacées par des contours). Les réglages propres au sombre (onglets d'emojis, médailles du Sablier, couleurs de Tirelire) valent aussi pour Noir pur. Non fait : pas de variante « auto » pour ces thèmes. Non vérifié : rendu de l'app complète (seuls les jetons ont été rendus en capture), apps Windows et Android, vrai écran OLED.
+
 ## api 0.94.0 / applis 0.125.1 - 2026-11-29
 
 - [x] Navigation : rail étiqueté et services en onglets. Le rail de gauche liste avec leurs noms les services (messages privés, Entracte, Sillon, Stats, Tirelire, Régie, administration) puis les serveurs, avec mentions, non-lus et vocal. Dans un service, il est déplié, le panneau latéral disparaît, le Dock (vocal, lecteurs, ma carte) passe en bas du rail et les rubriques du service deviennent une bande d'onglets en haut du contenu ; Sillon y ajoute un menu Playlists et la qualité de lecture, Entracte la cloche des demandes. Dans les messages privés et les serveurs, le rail est replié en icônes à côté du panneau des salons. Un bouton inverse ce choix, mémorisé par contexte. Sous 900 px, le tiroir montre le rail déplié seul dans un service, et Tirelire perd sa barre d'onglets du bas au profit de la bande. La demande d'autorisation des notifications attend la fin du premier clic au lieu du premier appui : son message ne recouvre plus ce qu'on est en train de cliquer. Non fait : l'écran sans messagerie (`SectionsShell`) garde son panneau latéral ; l'attribution TMDB n'est plus affichée que sur la recherche d'Entracte. Non vérifié : rendu sur Windows et Android, glisser-déposer des serveurs dans le rail.
