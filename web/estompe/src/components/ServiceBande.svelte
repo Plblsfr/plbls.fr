@@ -26,7 +26,7 @@
   const service = $derived.by<Service | undefined>(() => {
     const r = route
     if (r.name === 'films' && !(r.section === 'watch' && r.id)) {
-      return { titre: 'Entracte', icon: 'film', liens: rubriques(app.entracteMe?.permissions, films).map((l) => ({ href: hrefs.films(l.id), label: l.label, actif: rubriqueActive(l.id, r.section), compte: l.count, alerte: l.alerte })) }
+      return { titre: 'Entracte', icon: 'clap', liens: rubriques(app.entracteMe?.permissions, films).map((l) => ({ href: hrefs.films(l.id), label: l.label, actif: rubriqueActive(l.id, r.section), compte: l.count, alerte: l.alerte })) }
     }
     if (r.name === 'musique') {
       return { titre: 'Sillon', icon: 'note', liens: app.musique ? liensSillon(app.sillonMe?.permissions).map((l) => ({ href: hrefs.musique(l.id), label: l.label, actif: lienSillonActif(l.id, r.section) })) : [] }
