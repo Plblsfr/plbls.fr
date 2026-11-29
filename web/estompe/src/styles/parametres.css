@@ -88,6 +88,8 @@ legend.p-sec { margin-bottom: 14px; }
 .p-apercu i:nth-child(3) { background: linear-gradient(var(--a-encre), var(--a-encre)) 10px 16px / 60% 6px no-repeat, linear-gradient(var(--a-rose), var(--a-rose)) 10px 30px / 45% 6px no-repeat, linear-gradient(var(--a-trait), var(--a-trait)) 10px 44px / 55% 6px no-repeat; }
 .p-apercu-light { --a-fond: #f7f3ee; --a-cote: #efe9e3; --a-trait: #e2dad2; --a-encre: #16130f; --a-rose: #f6c6d6; }
 .p-apercu-dark { --a-fond: #131110; --a-cote: #1b1816; --a-trait: #2f2b28; --a-encre: #f1ece6; --a-rose: #5e2b40; }
+.p-apercu-sepia { --a-fond: #ece2cf; --a-cote: #e3d7c1; --a-trait: #d6c8af; --a-encre: #3a2e21; --a-rose: #ecc0c4; }
+.p-apercu-oled { --a-fond: #000; --a-cote: #0a0909; --a-trait: #24211f; --a-encre: #e8e2dc; --a-rose: #5e2b40; }
 .p-apercu-auto { --a-fond: linear-gradient(90deg, #f7f3ee 50%, #131110 50%); --a-cote: transparent; --a-trait: transparent; --a-encre: transparent; --a-rose: transparent; }
 .p-lignes { display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 16px; }
 .p-densite-compacte .p-lignes { gap: 4px; }

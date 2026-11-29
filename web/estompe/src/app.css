@@ -137,8 +137,8 @@ plbls-modal[data-wide] .plbls-modal__corps { height: min(560px, 76dvh); max-heig
 
 
 /* Listes déroulantes natives : suivent le thème (sinon surbrillance bleue du système sur fond sombre) */
-:root, :root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
+:root, :root[data-theme='light'], :root[data-theme='sepia'] { color-scheme: light; }
+:root[data-theme='dark'], :root[data-theme='oled'] { color-scheme: dark; }
 @media (prefers-color-scheme: dark) { :root[data-theme='auto'] { color-scheme: dark; } }
 select option { background: var(--surface); color: var(--noir); }
 select option:checked { background: var(--rose); color: var(--noir); }

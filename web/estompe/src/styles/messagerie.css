@@ -283,7 +283,7 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .ep .ep-tabs button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 17px; filter: grayscale(1); opacity: 0.8; cursor: pointer; }
 .ep .ep-tabs button:hover { opacity: 1; }
 .ep .ep-tabs button.on { background: var(--rose); filter: none; opacity: 1; }
-:root[data-theme='dark'] .ep .ep-tabs button:not(.on) { filter: grayscale(1) brightness(1.9); opacity: 0.85; }
+:root:is([data-theme='dark'], [data-theme='oled']) .ep .ep-tabs button:not(.on) { filter: grayscale(1) brightness(1.9); opacity: 0.85; }
 @media (prefers-color-scheme: dark) { :root[data-theme='auto'] .ep .ep-tabs button:not(.on) { filter: grayscale(1) brightness(1.9); opacity: 0.85; } }
 :root[data-theme] .ep .ep-tabs button:not(.on):hover { opacity: 1; }
 .ep .ep-tabs button:focus-visible { outline: none; box-shadow: var(--anneau); }

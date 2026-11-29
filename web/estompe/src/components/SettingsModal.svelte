@@ -171,7 +171,7 @@
     pttChanged()
   }
 
-  const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['dark', 'Sombre', 'Fusain']] as const satisfies readonly (readonly [Theme, string, string])[]
+  const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['sepia', 'Sépia', 'Liseuse'], ['dark', 'Sombre', 'Fusain'], ['oled', 'Noir pur', 'Écrans OLED']] as const satisfies readonly (readonly [Theme, string, string])[]
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
 </script>
 

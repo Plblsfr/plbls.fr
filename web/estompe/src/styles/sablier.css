@@ -72,7 +72,7 @@
 .sab-pal i.on { background: var(--rose-fonce); }
 
 .sab { --bronze: #8a4f24; --bronze-fond: #f1d9c6; --argent: #5d5750; --argent-fond: #e4dfd8; --or: #7a5a08; --or-fond: #f6e3b0; }
-:root[data-theme='dark'] .sab { --bronze: #d99a6c; --bronze-fond: #3b2718; --argent: #d5cec6; --argent-fond: #34302c; --or: #f0bf62; --or-fond: #33280f; }
+:root:is([data-theme='dark'], [data-theme='oled']) .sab { --bronze: #d99a6c; --bronze-fond: #3b2718; --argent: #d5cec6; --argent-fond: #34302c; --or: #f0bf62; --or-fond: #33280f; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='auto'] .sab { --bronze: #d99a6c; --bronze-fond: #3b2718; --argent: #d5cec6; --argent-fond: #34302c; --or: #f0bf62; --or-fond: #33280f; }
 }
