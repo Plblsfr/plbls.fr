@@ -96,6 +96,17 @@ fn erreur(e: reqwest::Error) -> String {
     format!("injoignable ({})", commun::http::cause(&e.without_url()))
 }
 
+fn hote(url: &str) -> Option<String> {
+    reqwest::Url::parse(url)
+        .ok()?
+        .host_str()
+        .map(|h| h.to_ascii_lowercase())
+}
+
+fn positif(v: &Value) -> Option<f64> {
+    v.as_f64().filter(|x| *x >= 0.0)
+}
+
 pub fn hash_valide(h: &str) -> bool {
     matches!(h.len(), 40 | 64) && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -127,6 +138,14 @@ fn torrent(t: &Value, hash: &str) -> Value {
         "upload_limit": entier("up_limit").max(0),
         "seeding_time": entier("seeding_time").max(0),
         "uploaded": entier("uploaded").max(0),
+        "downloaded": entier("downloaded").max(0),
+        "tracker": hote(texte("tracker")),
+        "ratio_limit": positif(&t["max_ratio"]),
+        "seeding_time_limit": t["max_seeding_time"].as_i64().filter(|m| *m >= 0).map(|m| m * 60),
+        "completed_at": t["completion_on"].as_i64().filter(|x| *x > 0),
+        "swarm_seeds": entier("num_complete").max(0),
+        "swarm_peers": entier("num_incomplete").max(0),
+        "availability": positif(&t["availability"]),
     })
 }
 
@@ -172,6 +191,8 @@ pub fn instantane(v: &Value) -> Value {
             "alternative": s["use_alt_speed_limits"].as_bool().unwrap_or(false),
             "free_space": s["free_space_on_disk"].as_i64(),
             "connection": s["connection_status"].as_str().unwrap_or("unknown"),
+            "peers": entier("total_peer_connections"),
+            "dht_nodes": entier("dht_nodes"),
         },
     })
 }
@@ -528,7 +549,8 @@ mod tests {
         let v = json!({
             "torrents": {
                 a.clone(): {"name": "Ancien", "state": "stalledUP", "progress": 1.0, "size": 10, "added_on": 1, "tags": "vf, 4k", "dl_limit": -1,
-                    "seeding_time": 93600, "uploaded": 2048},
+                    "seeding_time": 93600, "uploaded": 2048, "downloaded": 4096, "tracker": "https://Tracker.Exemple.fr:8443/a1b2c3passkey/announce",
+                    "max_ratio": 2.0, "max_seeding_time": 10080, "completion_on": 50, "num_complete": 12, "num_incomplete": 3, "availability": -1},
                 b.clone(): {"name": "Récent", "state": "downloading", "progress": 0.5, "dlspeed": 2048, "added_on": 9, "category": "radarr", "tags": ""},
                 "pas-un-hash": {"name": "x"}
             },
@@ -554,12 +576,46 @@ mod tests {
             (&t[0]["seeding_time"], &t[0]["uploaded"]),
             (&json!(0), &json!(0))
         );
+        assert_eq!(
+            (
+                &t[1]["tracker"],
+                &t[1]["ratio_limit"],
+                &t[1]["seeding_time_limit"]
+            ),
+            (&json!("tracker.exemple.fr"), &json!(2.0), &json!(604800))
+        );
+        assert_eq!(
+            (
+                &t[1]["completed_at"],
+                &t[1]["swarm_seeds"],
+                &t[1]["swarm_peers"],
+                &t[1]["availability"],
+                &t[1]["downloaded"]
+            ),
+            (
+                &json!(50),
+                &json!(12),
+                &json!(3),
+                &Value::Null,
+                &json!(4096)
+            )
+        );
+        assert!(!i.to_string().contains("passkey"));
+        assert_eq!(
+            (
+                &t[0]["tracker"],
+                &t[0]["ratio_limit"],
+                &t[0]["seeding_time_limit"],
+                &t[0]["completed_at"]
+            ),
+            (&Value::Null, &Value::Null, &Value::Null, &Value::Null)
+        );
         assert_eq!(i["categories"], json!(["radarr", "sonarr"]));
         assert_eq!(i["tags"], json!(["4k", "vf"]));
         assert_eq!(
             i["transfer"],
             json!({"download_speed": 2048, "upload_speed": 0, "download_limit": 0, "upload_limit": 100,
-                "alternative": true, "free_space": 5, "connection": "unknown"})
+                "alternative": true, "free_space": 5, "connection": "unknown", "peers": 0, "dht_nodes": 0})
         );
     }
 }

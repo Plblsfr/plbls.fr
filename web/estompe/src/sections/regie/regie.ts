@@ -106,9 +106,17 @@ export interface Torrent {
   upload_limit: number
   seeding_time?: number
   uploaded?: number
+  downloaded?: number
+  tracker?: string | null
+  ratio_limit?: number | null
+  seeding_time_limit?: number | null
+  completed_at?: number | null
+  swarm_seeds?: number
+  swarm_peers?: number
+  availability?: number | null
   title: TorrentTitle | null
 }
-export interface GlobalTransfer { download_speed: number; upload_speed: number; download_limit: number; upload_limit: number; alternative: boolean; free_space: number | null; connection: string }
+export interface GlobalTransfer { download_speed: number; upload_speed: number; download_limit: number; upload_limit: number; alternative: boolean; free_space: number | null; connection: string; peers?: number; dht_nodes?: number }
 export interface Downloads { version: number; torrents?: Torrent[]; categories?: string[]; tags?: string[]; transfer?: GlobalTransfer; error: string | null }
 export interface TorrentFile { index: number; name: string; size: number; progress: number; priority: number }
 export interface TorrentDetail { hash: string; files: TorrentFile[]; title: TorrentTitle | null }
@@ -148,13 +156,13 @@ export function torrentLabel(t: Torrent): { title: string; sub: string } {
   return { title: [t.title.title, t.title.detail].filter(Boolean).join(' · '), sub: `${serviceName(t.title.service)} · ${t.name}` }
 }
 
-/** Filtre par groupe (vide = tous) et par texte, sur le nom du torrent, le titre rattaché, la catégorie et les tags. */
+/** Filtre par groupe (vide = tous) et par texte, sur le nom du torrent, le titre rattaché, la catégorie, le tracker et les tags. */
 export function filterTorrents(items: Torrent[], group: TorrentGroup | '', query: string): Torrent[] {
   const mots = query.toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
   return items.filter((t) => {
     if (group && torrentState(t.state).group !== group) return false
     if (!mots.length) return true
-    const texte = [t.name, t.title?.title, t.title?.detail, t.category, ...t.tags].filter(Boolean).join(' ').toLocaleLowerCase('fr')
+    const texte = [t.name, t.title?.title, t.title?.detail, t.category, t.tracker, ...t.tags].filter(Boolean).join(' ').toLocaleLowerCase('fr')
     return mots.every((m) => texte.includes(m))
   })
 }
@@ -184,6 +192,54 @@ export function seedingTime(secondes: number | undefined): string {
   const h = Math.floor(m / 60)
   if (h < 24) return `${h} h ${String(m % 60).padStart(2, '0')}`
   return `${Math.floor(h / 24)} j ${h % 24} h`
+}
+
+const duree = (secondes: number) => seedingTime(secondes).replace(/ 0 h$/, '') || 'moins d’une minute'
+
+/** Heure de fin estimée (« fin vers 17 h 52 ») ; au-delà d'un jour, la durée restante ; vide si inconnue. */
+export function finEstimee(secondes: number, maintenant: Date): string {
+  const reste = eta(secondes)
+  if (!reste) return ''
+  if (secondes >= 86_400) return `fin dans ${reste}`
+  const fin = new Date(maintenant.getTime() + secondes * 1000)
+  return `fin vers ${fin.getHours()} h ${String(fin.getMinutes()).padStart(2, '0')}`
+}
+
+/** Ratio, suivi de l'objectif de partage quand qBittorrent en applique un. */
+export const ratioTexte = (t: Torrent) => (t.ratio_limit ? `${nombre(t.ratio, 2)} sur ${nombre(t.ratio_limit, 2)}` : nombre(t.ratio, 2))
+
+/** Temps de partage, suivi de la limite ; « pas encore » tant que le téléchargement n'est pas fini. */
+export function partageTexte(t: Torrent): string {
+  if (t.progress < 1 && !t.seeding_time) return 'pas encore'
+  const temps = duree(t.seeding_time ?? 0)
+  return t.seeding_time_limit ? `${temps} sur ${duree(t.seeding_time_limit)}` : temps
+}
+
+/** Objectif de partage en clair : « ratio 2 ou 7 j », vide sans objectif. */
+export const objectifTexte = (t: Torrent) => [t.ratio_limit ? `ratio ${nombre(t.ratio_limit, 2)}` : '', t.seeding_time_limit ? duree(t.seeding_time_limit) : ''].filter(Boolean).join(' ou ')
+
+const CONNEXIONS: Record<string, string> = { connected: 'ouverte', firewalled: 'derrière un pare-feu', disconnected: 'coupée' }
+export const connexionTexte = (etat: string) => CONNEXIONS[etat] ?? 'inconnue'
+
+export const dateCourte = (horodatage: number) => new Date(horodatage * 1000).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+
+/** Avancement du partage vers son objectif (ratio ou durée, le plus avancé), entre 0 et 1 ; 1 sans objectif. */
+export function avancementPartage(t: Torrent): number {
+  const parts = [t.ratio_limit ? t.ratio / t.ratio_limit : null, t.seeding_time_limit ? (t.seeding_time ?? 0) / t.seeding_time_limit : null].filter((x): x is number => x !== null)
+  return parts.length ? Math.min(Math.max(...parts), 1) : 1
+}
+
+/** Première ligne d'un torrent : où il en est, en quelques mots. */
+export function resumeTorrent(t: Torrent, maintenant: Date): { texte: string; alerte: boolean } {
+  const etat = torrentState(t.state)
+  if (etat.group === 'error') return { texte: `${etat.label} à ${percent(t.progress)}`, alerte: true }
+  if (etat.group === 'seeding') return { texte: t.upload_speed ? `En partage · ↑ ${speed(t.upload_speed)}` : 'En partage', alerte: false }
+  if (etat.group === 'downloading' && (t.state === 'downloading' || t.state === 'forcedDL')) {
+    const fin = finEstimee(t.eta, maintenant)
+    return { texte: [percent(t.progress), fin].filter(Boolean).join(' · '), alerte: false }
+  }
+  if (etat.group === 'downloading' || etat.group === 'checking') return { texte: `${etat.label} · ${percent(t.progress)}`, alerte: false }
+  return { texte: etat.label, alerte: false }
 }
 
 export const percent = (p: number) => `${(Math.floor(Math.min(Math.max(p, 0), 1) * 1000) / 10).toLocaleString('fr-FR')} %`
