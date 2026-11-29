@@ -40,7 +40,8 @@ système de Chromium doivent être présentes).
   disparaît, le Dock (`Dock`) passe en bas du rail et la navigation du service devient une bande d'onglets en haut du contenu (`ServiceBande`, liens
   communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSillon`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`). Dans la messagerie (messages privés,
   serveurs, espaces de plateforme), il est replié en icônes à côté du panneau (`SidePanel`). Le bouton du rail inverse ce choix pour le contexte courant,
-  mémorisé dans `prefs.railReplie` ; sous 900 px, le tiroir montre le rail replié et le panneau dans la messagerie, le rail déplié seul dans un service.
+  mémorisé dans `prefs.railReplie`, avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
+  de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau dans la messagerie, le rail déplié seul dans un service.
   Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Sillon, Stats, Régie) est masqué à l'écran mais garde son titre pour
   les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
 - `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.
