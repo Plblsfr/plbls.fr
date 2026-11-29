@@ -25,6 +25,7 @@
         "minWidth": 420,
         "minHeight": 560,
         "useHttpsScheme": true,
+        "decorations": false,
         "dragDropEnabled": false
       }
     ],

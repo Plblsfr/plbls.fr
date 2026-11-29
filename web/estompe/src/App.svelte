@@ -22,6 +22,7 @@
   void loadDrafts()
   platform.notifications.listenActions?.((conv) => app.readConv(conv))
 
+  const Barre = platform.chrome
   const connecte = $derived(sessionOuverte(app.phase))
   $effect(() => {
     if (connecte) return suivreUtilisation(() => sectionOuverte(app.phase, router.current.name))
@@ -43,6 +44,8 @@
     void platform.notifications.setBadge?.(n)
   })
 </script>
+
+{#if Barre}<Barre />{/if}
 
 {#if app.phase === 'loading'}
   <div class="acces">
