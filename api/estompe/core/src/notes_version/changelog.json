@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.125.1",
+    "date": "2026-11-29",
+    "new": [
+      "Navigation repensée : la barre de gauche affiche le nom de chaque service. Dans un service, ses rubriques passent en bande d'onglets en haut. Le rail peut aussi se replier en icônes, au choix mémorisé selon l'endroit.",
+      "Nouvelles icônes : Entracte devient un clap, Stats garde un sablier plus net, Tirelire devient une tirelire."
+    ],
+    "fixes": [
+      "La demande d'autorisation des notifications ne recouvre plus le bouton sur lequel on vient de cliquer."
+    ]
+  },
+  {
     "version": "0.124.1",
     "date": "2026-11-27",
     "new": [],
