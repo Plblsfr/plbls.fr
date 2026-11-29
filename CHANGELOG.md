@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.94.0 / applis 0.126.1 - 2026-11-29
+
+- [x] Navigation : animation du rail replié et déplié. Le bouton du rail ne fait plus passer d'un état à l'autre d'un coup : le rail s'élargit ou se resserre en fondu, et le panneau et le contenu glissent avec lui (transition de vue, 280 ms). Sans l'API View Transitions ou avec le mouvement réduit (réglage de l'app ou du système), le changement reste immédiat. Non fait : le passage automatique entre un service et la messagerie (changement de page) n'est pas animé. Non vérifié : rendu dans les apps Windows et Android, Safari et Firefox.
+
 ## api 0.94.0 / applis 0.126.0 - 2026-11-29
 
 - [x] Thèmes Sépia et Noir pur. Deux thèmes s'ajoutent dans Paramètres › Apparence : Sépia, un clair chaud façon liseuse (encre brune sur papier crème, moins lumineux que Clair, contrastes du texte au-dessus de 4,5:1), et Noir pur, un sombre sur fond #000 pour les écrans OLED (surfaces à peine relevées, encre légèrement adoucie, ombres remplacées par des contours). Les réglages propres au sombre (onglets d'emojis, médailles du Sablier, couleurs de Tirelire) valent aussi pour Noir pur. Non fait : pas de variante « auto » pour ces thèmes. Non vérifié : rendu de l'app complète (seuls les jetons ont été rendus en capture), apps Windows et Android, vrai écran OLED.
