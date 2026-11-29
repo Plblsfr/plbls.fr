@@ -3,25 +3,41 @@
 
   let maximisee = $state(false)
 
+  const ENTETES = '.main-head, .marge-tete, .svc-tete, .side-head, .rail-tete, .acces'
+  const INTERACTIFS = 'button, a, input, select, textarea, label, summary, [role="tab"], [role="button"], [contenteditable], [tabindex]:not([tabindex="-1"]), plbls-modal'
+
   const fenetre = async () => (await import('@tauri-apps/api/window')).getCurrentWindow()
 
   async function majEtat() {
     maximisee = await (await fenetre()).isMaximized().catch(() => maximisee)
   }
 
+  function saisir(e: MouseEvent) {
+    if (e.button !== 0 || !(e.target instanceof Element)) return
+    const entete = e.target.closest(ENTETES)
+    if (!entete) return
+    const interactif = e.target.closest(INTERACTIFS)
+    if (interactif && entete.contains(interactif)) return
+    if (entete.classList.contains('acces') && e.clientY > 60) return
+    e.preventDefault()
+    void fenetre().then((f) => (e.detail === 2 ? f.toggleMaximize() : f.startDragging()))
+  }
+
   onMount(() => {
     document.documentElement.dataset.cadre = 'sans-cadre'
+    document.addEventListener('mousedown', saisir)
     void majEtat()
     let retire: (() => void) | undefined
     void fenetre().then((f) => f.onResized(() => void majEtat())).then((r) => (retire = r))
     return () => {
       delete document.documentElement.dataset.cadre
+      document.removeEventListener('mousedown', saisir)
       retire?.()
     }
   })
 </script>
 
-<div class="barre-fenetre" data-tauri-drag-region>
+<div class="barre-fenetre">
   <button type="button" class="barre-fenetre-bouton" aria-label="Réduire" title="Réduire" onclick={async () => (await fenetre()).minimize()}>
     <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" /></svg>
   </button>
@@ -38,11 +54,19 @@
 </div>
 
 <style>
-  :global(html[data-cadre='sans-cadre'] #app) { box-sizing: border-box; padding-top: 32px; }
-  .barre-fenetre { position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-barre); height: 32px; display: flex; justify-content: flex-end; align-items: stretch; user-select: none; -webkit-user-select: none; }
-  .barre-fenetre-bouton { width: 46px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: var(--encre); cursor: default; }
-  .barre-fenetre-bouton:hover { background: color-mix(in srgb, var(--encre) 10%, transparent); }
-  .barre-fenetre-bouton:focus-visible { outline: 2px solid var(--encre); outline-offset: -2px; }
+  :global(html[data-cadre='sans-cadre']) { --cadre-boutons: 138px; --cadre-h: 60px; }
+  :global(html[data-cadre='sans-cadre'][data-density='compacte']) { --cadre-h: 52px; }
+  :global(html[data-cadre='sans-cadre'] .main-head) { padding-right: calc(var(--espace-3) + var(--cadre-boutons)); }
+  :global(html[data-cadre='sans-cadre'] .svc-tete) { padding-right: var(--cadre-boutons); }
+  :global(html[data-cadre='sans-cadre'] .marge-tete) { padding-right: calc(var(--espace-2) + var(--cadre-boutons)); }
+  @media (min-width: 1200px) {
+    :global(html[data-cadre='sans-cadre'] .app[data-marge='ouverte'] .main-head) { padding-right: var(--espace-3); }
+    :global(html[data-cadre='sans-cadre'] .app[data-marge='ouverte'] .svc-tete) { padding-right: 0; }
+  }
+  .barre-fenetre { position: fixed; top: 0; right: 0; z-index: calc(var(--z-notification) - 1); height: var(--cadre-h); display: flex; align-items: stretch; user-select: none; -webkit-user-select: none; }
+  .barre-fenetre-bouton { width: 46px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: var(--gris); cursor: default; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
+  .barre-fenetre-bouton:hover { background: color-mix(in srgb, var(--encre) 8%, transparent); color: var(--encre); }
+  .barre-fenetre-bouton:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .barre-fenetre-bouton.fermer:hover { background: #c42b1c; color: #fff; }
   .barre-fenetre-bouton svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
 </style>
