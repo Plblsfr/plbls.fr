@@ -6,6 +6,7 @@ use crate::{
     config::Config,
     droits::{Aegis, Droits, Injoignable},
     identite::{Identite, Resolveur},
+    sirene::{self, Sirene},
 };
 
 pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
@@ -15,6 +16,8 @@ pub struct Inner {
     pool: PgPool,
     identites: Resolveur,
     aegis: Option<Aegis>,
+    sirene: Option<Arc<Sirene>>,
+    reveil: Arc<tokio::sync::Notify>,
 }
 
 #[derive(Clone)]
@@ -31,11 +34,17 @@ impl AppState {
             .aegis
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
+        let sirene = cfg
+            .sirene_url
+            .as_deref()
+            .map(|url| Arc::new(Sirene::new(url, sirene::DELAI, sirene::INTERVALLE)));
         Self(Arc::new(Inner {
             identites: Resolveur::new(&cfg.gateway_url, http),
             cfg,
             pool,
             aegis,
+            sirene,
+            reveil: Arc::default(),
         }))
     }
 
@@ -62,7 +71,22 @@ impl AppState {
         }
     }
 
+    pub fn sirene(&self) -> Option<&Sirene> {
+        self.0.sirene.as_deref()
+    }
+
+    pub fn relancer_sirene(&self) {
+        self.0.reveil.notify_one();
+    }
+
     pub fn demarrer_taches(&self) {
+        if let Some(s) = &self.0.sirene {
+            tokio::spawn(sirene::tourner(
+                self.0.pool.clone(),
+                s.clone(),
+                self.0.reveil.clone(),
+            ));
+        }
         if self.aegis().is_none() {
             return;
         }

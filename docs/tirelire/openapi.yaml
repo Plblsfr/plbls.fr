@@ -164,6 +164,107 @@ paths:
         "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /operations/{id}/category:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      summary: "Corriger la catégorie d'une opération (`tirelire:access`)"
+      description: |
+        Corps `{category, scope}`. `category` : clé de catégorie, ou `null` pour retirer la correction et revenir au classement
+        automatique (l'opération redevient à confirmer si rien ne s'applique) ; champ obligatoire. `scope` : `operation` (défaut) ou `merchant`.
+        - `operation` : l'opération seule, origine `manuelle` ; jamais modifiée ensuite par le classement automatique.
+          Avec `null`, l'opération est reclassée automatiquement.
+        - `merchant` : `category` devient la catégorie du commerçant de l'opération (et retire son marquage ambigu si elle n'est
+          pas `null`) ; l'opération et toutes les opérations du commerçant non corrigées à la main sont reclassées (origine `commercant`).
+          Avec `null`, la catégorie du commerçant est retirée et ses opérations reclassées.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: { type: [string, "null"] }
+                scope: { type: string, enum: [operation, merchant] }
+      responses:
+        "200": { description: "`{operation: Operation, questions}` ; `questions` : nombre d'opérations encore à confirmer" }
+        "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /questions:
+    get:
+      summary: "Opérations à confirmer, groupées par commerçant (`tirelire:access`)"
+      description: |
+        `{questions: [{merchant_id, merchant_name, reason, suggestion, count, operations: [{id, date, amount, direction, type, label}]}], total}`.
+        Une opération sans commerçant forme son propre groupe (`merchant_id` et `merchant_name` `null`). Groupes du plus récent au
+        plus ancien, opérations de même ; `date` : date à laquelle l'opération compte ; `total` : nombre d'opérations à confirmer.
+        `reason` : `ambigu` (commerçant marqué ambigu par la personne : chaque nouvelle opération est une question),
+        `naf_ambigu` (activité SIRENE trouvée mais qui ne désigne pas une seule catégorie : station-service, tabac, hypermarché…),
+        `introuvable` (rien trouvé, ou pas encore cherché), `sans_commercant`. `suggestion` : catégorie proposée ou `null`
+        (`ambigu` : catégorie du commerçant ou celle que suggère son activité ; `naf_ambigu` : celle que suggère l'activité).
+      responses:
+        "200": { description: "`{questions, total}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /questions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer }, description: "identifiant de l'opération" }
+    post:
+      summary: "Répondre à une question (`tirelire:access`)"
+      description: |
+        Corps `{category, scope}` : comme `PUT /operations/{id}/category`, mais `category` est une clé de catégorie (pas `null`).
+        `scope: merchant` (« tout ce commerçant ») classe aussi les autres opérations du commerçant non corrigées à la main, et les suivantes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: { type: string }
+                scope: { type: string, enum: [operation, merchant] }
+      responses:
+        "200": { description: "`{operation: Operation, questions}`" }
+        "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie absente ou inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /merchants/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      summary: "Marquer un commerçant ambigu, ou lui donner une catégorie (`tirelire:access`)"
+      description: |
+        Corps `{ambiguous?, category?}`, au moins un des deux. `ambiguous: true` : les opérations déjà classées du commerçant
+        gardent leur catégorie, chaque nouvelle opération est une question ; `false` : retire le marquage et reclasse ses opérations.
+        `category` : catégorie du commerçant (ou `null` pour la retirer), appliquée à ses opérations non corrigées à la main, sauf
+        s'il est marqué ambigu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ambiguous: { type: boolean }
+                category: { type: [string, "null"] }
+      responses:
+        "200": { description: "`{merchant: {id, name, category, ambiguous, suggestion, naf, operations}, questions}` ; `naf` : code d'activité SIRENE (`null` si inconnu) ; `operations` : nombre d'opérations du commerçant" }
+        "400": { description: "`invalid` : corps illisible, vide, champ inconnu ou catégorie inconnue" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
   /categories:
     get:
       summary: "Catégories, liste fixe dans l'ordre d'affichage (`tirelire:access`)"

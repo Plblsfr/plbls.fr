@@ -19,7 +19,11 @@ pub mod releves;
 pub mod routes;
 
 pub mod classement;
+pub mod naf;
 pub mod questions;
+pub mod sirene;
+#[cfg(test)]
+mod tests_classement;
 
 pub mod tableau;
 
