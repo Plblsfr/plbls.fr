@@ -78,7 +78,7 @@ Détails :
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
-  unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services :
+  unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version`, les manifestes des services et `changelog.json` (entrée de la version applis, sans texte par défaut ; une note se rédige en modifiant cette PR) :
   dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Fusionner cette PR (« merge ») avant de poser un tag de livraison.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie les versions de `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`

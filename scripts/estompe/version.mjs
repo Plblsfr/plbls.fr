@@ -54,3 +54,31 @@ export function nextVersions(versions, subject, files) {
 export function pendingVersions(versions, fusions) {
   return fusions.reduce((v, { subject, files }) => nextVersions(v, subject, files), versions)
 }
+
+/** Une entrée a du texte si elle a au moins une nouveauté ou un correctif. */
+export const avecTexte = (r) => (r.new?.length ?? 0) + (r.fixes?.length ?? 0) > 0
+
+const versionDesc = (a, b) => {
+  const [a1, a2, a3] = a.version.split('.').map(Number)
+  const [b1, b2, b3] = b.version.split('.').map(Number)
+  return b1 - a1 || b2 - a2 || b3 - a3
+}
+
+/**
+ * Notes de version de la PR de version : l'entrée de la version applis courante existe toujours (sans texte tant que personne n'en écrit),
+ * le texte saisi dans la PR est gardé d'une mise à jour à l'autre, et les entrées vides d'anciennes versions sont retirées.
+ * @param {{ version: string, date: string, new?: string[], fixes?: string[] }[]} base notes de main
+ * @param {typeof base} branche notes de la PR de version (texte saisi), vide si la PR n'existe pas encore
+ * @param {string} web version applis courante (.version)
+ * @param {string} date AAAA-MM-JJ, pour une entrée créée
+ */
+export function fusionnerNotes(base, branche, web, date) {
+  const parVersion = new Map()
+  for (const r of base) if (!parVersion.has(r.version) || (avecTexte(r) && !avecTexte(parVersion.get(r.version)))) parVersion.set(r.version, r)
+  for (const r of branche) if (avecTexte(r) && !avecTexte(parVersion.get(r.version) ?? {})) parVersion.set(r.version, r)
+  if (!parVersion.has(web)) parVersion.set(web, { version: web, date, new: [], fixes: [] })
+  return [...parVersion.values()]
+    .filter((r) => avecTexte(r) || r.version === web)
+    .map(({ version, date: d, new: nouveautes = [], fixes = [] }) => ({ version, date: d, new: nouveautes, fixes }))
+    .sort(versionDesc)
+}
