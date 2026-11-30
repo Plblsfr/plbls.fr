@@ -7,6 +7,7 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
+    pub sirene_url: Option<String>,
 }
 
 fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
@@ -39,6 +40,11 @@ impl Config {
                 .map(|o| o.trim().trim_end_matches('/').to_string())
                 .filter(|o| !o.is_empty())
                 .collect(),
+            sirene_url: match brut("TIRELIRE_SIRENE_URL").map(|v| nettoie(&v)) {
+                None => Some(crate::sirene::URL_PUBLIQUE.to_string()),
+                Some(v) if v.is_empty() => None,
+                Some(v) => Some(v),
+            },
         })
     }
 
@@ -47,6 +53,7 @@ impl Config {
             Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
                 .expect("configuration de test");
         c.database_url = database_url.to_string();
+        c.sirene_url = None;
         c
     }
 }
@@ -73,6 +80,22 @@ mod tests {
         assert_eq!(c.gateway_url, "https://security.plbls.fr");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
+        assert_eq!(
+            c.sirene_url.as_deref(),
+            Some("https://recherche-entreprises.api.gouv.fr/search")
+        );
+    }
+
+    #[test]
+    fn sirene_desactivee_par_une_valeur_vide() {
+        let base = ("DATABASE_URL", "postgres://x");
+        let c = charge(&[base, ("TIRELIRE_SIRENE_URL", "")]).unwrap();
+        assert_eq!(c.sirene_url, None);
+        let c = charge(&[base, ("TIRELIRE_SIRENE_URL", "\"\"")]).unwrap();
+        assert_eq!(c.sirene_url, None);
+        let c = charge(&[base, ("TIRELIRE_SIRENE_URL", "http://faux:9000/search")]).unwrap();
+        assert_eq!(c.sirene_url.as_deref(), Some("http://faux:9000/search"));
+        assert_eq!(Config::pour_tests("postgres://t").sirene_url, None);
     }
 
     #[test]

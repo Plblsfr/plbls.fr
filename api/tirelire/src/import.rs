@@ -279,6 +279,7 @@ pub async fn importer(
     if resultats.is_empty() {
         return Err(invalide("aucun fichier : champ multipart « file » attendu"));
     }
+    state.relancer_sirene();
     let questions = a_confirmer(state.pool(), p.sub()).await.map_err(bd)?;
     Ok(ok(&json!({ "results": resultats, "questions": questions })))
 }

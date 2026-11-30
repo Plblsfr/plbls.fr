@@ -2,7 +2,9 @@
 
 Suivi des comptes bancaires de plbls.fr : savoir où part l'argent. Ce document décrit ce qui existe aujourd'hui : l'import des relevés
 de compte PDF du Crédit Mutuel de Bretagne (CMB), les comptes, les relevés et le détail d'une opération, la suppression d'un relevé,
-la liste fixe des catégories, les commerçants déduits des libellés et l'application de la catégorie d'un commerçant à ses opérations.
+la liste fixe des catégories, les commerçants déduits des libellés, le classement automatique (corrections de la personne, type
+d'opération, code d'activité trouvé dans la base SIRENE), les questions et les corrections, le réglage de période, l'accueil, le détail
+d'une catégorie, l'évolution sur 12 périodes et les abonnements détectés.
 
 | Où | Quoi |
 |---|---|
@@ -19,7 +21,7 @@ Déclarée à aegis par manifeste (application `tirelire`, renvoyé toutes les 1
 
 | Permission | Ouvre |
 |---|---|
-| `tirelire:access` | importer ses relevés, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories |
+| `tirelire:access` | importer ses relevés, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories, répondre aux questions et corriger une catégorie, marquer un commerçant ambigu, régler sa période, voir l'accueil, le détail d'une catégorie, l'évolution et les abonnements |
 
 Chaque route relève de cette permission ou d'une exception motivée (santé, `GET /me`) : la table des routes l'impose
 (`api/tirelire/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission).
@@ -38,6 +40,8 @@ chemin, 400 dans un corps. Seule la table `sirene_cache` est commune : elle ne c
 
 - Le PDF n'est pas conservé : il est lu en mémoire, puis seuls restent en base son empreinte SHA-256, les métadonnées du relevé,
   ses opérations et le rapport de contrôle. La lecture du PDF est faite dans le processus, sans service tiers.
+- Seuls le nom et la commune d'un commerçant inconnu sortent du service, vers l'API publique de l'État (voir
+  [Ce que voit l'API de l'État](#ce-que-voit-lapi-de-létat)) ; jamais un montant, une date, un compte ni l'identité de la personne.
 - Les journaux ne contiennent ni libellé, ni commerçant, ni montant, ni IBAN, ni nom de fichier : un import y laisse le nombre d'opérations et de pages.
   Les lignes non reconnues d'un relevé refusé ne sont rendues qu'à la personne qui l'a envoyé, dans la réponse.
 - L'IBAN, le numéro de compte et le titulaire sont en base (ils distinguent les comptes) et rendus à leur seul propriétaire.
@@ -130,9 +134,109 @@ Un commerçant est créé par personne et par clé, au premier import qui la ren
 
 ### Catégorie du commerçant
 
-À la fin de chaque import et après chaque suppression de relevé (`classement::classer_personne`), chaque opération de la personne dont
-le commerçant a une catégorie prend cette catégorie (origine `commercant`), sauf si le commerçant est marqué ambigu ou si l'opération a
-été classée à la main (`manuelle`).
+La personne peut donner une catégorie à un commerçant (`PATCH /merchants/{id}`, ou une réponse « tout ce commerçant ») : elle
+s'applique à toutes ses opérations non corrigées à la main (origine `commercant`), sauf si le commerçant est marqué ambigu.
+Elle ne sert qu'à cette personne.
+
+### Classement automatique
+
+`classement::classer_personne` reclasse toutes les opérations de la personne, sauf celles classées à la main (`manuelle`), que le
+classement ne modifie jamais. Il est appelé à la fin de chaque import, après la suppression d'un relevé, après chaque réponse ou
+correction, et quand la recherche SIRENE a trouvé un commerçant. Il est idempotent : relancé sans changement, il n'écrit rien.
+Pour chaque opération, la première règle qui s'applique décide :
+
+1. **Commerçant marqué ambigu** par la personne : l'opération garde ce qu'elle a. Une nouvelle opération reste donc à confirmer
+   (une question) ; les opérations déjà classées ne bougent pas.
+2. **Correction de la personne** : la catégorie du commerçant (origine `commercant`).
+3. **Type d'opération et mots génériques** (`classement::regle_de_type`, origine `type`), cherchés en mots entiers dans le libellé et
+   les détails normalisés, dans cet ordre :
+   - échéance de prêt (type `echeance_pret`, ou `ECHEANCE PRET` dans le libellé hors carte) → `logement` ;
+   - virement émis ou reçu mentionnant `LIVRET`, `LDD`, `LDDS`, `LEP`, `PEL`, `CEL`, `EPARGNE`, ou l'IBAN ou le numéro d'un compte
+     de la personne marqué épargne (`comptes.epargne`) → `epargne` ;
+   - virement reçu mentionnant `SALAIRE`, `PAIE`, `CAF`, `ALLOCATIONS FAMILIALES`, `POLE EMPLOI`, `FRANCE TRAVAIL`, `RETRAITE`,
+     `PENSION`, `CARSAT`, `AGIRC`, `ARRCO`, `PRIME ACTIVITE` ou `INDEMNITES JOURNALIERES` → `revenus` ;
+   - hors carte, `DGFIP`, `IMPOT`, `IMPOTS`, `TRESOR PUBLIC`, `FINANCES PUBLIQUES`, `TAXE FONCIERE`, `TAXE HABITATION` ou `AMENDE` → `impots_banque` ;
+   - cotisation (type `cotisation`) et, hors carte et hors virement, une opération de la section des frais bancaires ou dont le libellé
+     contient `FRAIS`, `COMMISSION`, `AGIOS`, `INTERETS DEBITEURS` ou `COM INTERVENTION` → `impots_banque`.
+4. **SIRENE** (origine `sirene`) : le code NAF trouvé pour le commerçant donne la catégorie par la table de `naf.rs`, sauf code ambigu.
+5. Sinon l'opération reste à confirmer : c'est une question.
+
+### Codes NAF
+
+`naf.rs` associe un code NAF rév. 2 (activité principale, `47.11D`) à une catégorie par le plus long préfixe connu : commerce
+alimentaire, boulangeries et marchés (`courses`) ; restauration et débits de boissons (`restaurants`) ; transports de voyageurs,
+parkings et péages, garages, location de voitures, auto-écoles (`transport`) ; pharmacies, optique, santé humaine, vétérinaires
+(`sante`) ; télécoms, télévision payante, logiciels (`abonnements`) ; livres, presse, articles de sport, jouets, cinémas, spectacles,
+salles de sport, hébergement, agences de voyage, jeux (`loisirs`) ; habillement, équipement de la maison, bricolage, parfumerie,
+bijouterie (`shopping`) ; énergie, eau, déchets, travaux, location et gestion immobilière (`logement`) ; banques, crédit, assurances,
+administration (`impots_banque`) ; Poste et coiffure (`divers`).
+
+Codes ambigus : le commerçant reçoit une suggestion (`commercants.suggestion`) et ses opérations deviennent des questions (`naf_ambigu`).
+
+| Code | Activité | Suggestion |
+|---|---|---|
+| `47.30Z` | stations-service (carburant, mais aussi boutique et lavage) | `transport` |
+| `47.26Z` | tabac-presse (tabac, presse, jeux, timbres) | `divers` |
+| `47.11F` | hypermarchés (alimentation, mais aussi carburant, équipement, voyages) | `courses` |
+| `47.19A`, `47.19B` | grands magasins, bazars et commerces multiples | `shopping` |
+| `47.91A`, `47.91B` | vente à distance (dont places de marché en ligne) | `shopping` |
+| `47.99A` | vente à domicile | aucune |
+| `70.10Z` | sièges sociaux (l'activité réelle est celle des filiales) | aucune |
+| `82.99Z` | services aux entreprises divers, dont des intermédiaires de paiement | aucune |
+
+Les supermarchés (`47.11D`) et supérettes (`47.11B`, `47.11C`) restent `courses` : on y achète surtout de l'alimentation. Un code
+absent de la table (commerce de gros, agriculture…) est traité comme ambigu, sans suggestion.
+
+### Recherche SIRENE
+
+`sirene.rs` interroge l'API publique Recherche d'entreprises (`GET <TIRELIRE_SIRENE_URL>?q=<nom commune>&page=1&per_page=10`, sans
+clé), en tâche de fond, hors de la transaction d'import :
+
+- **Commerçants cherchés** : sans catégorie, sans code NAF, non marqués ambigus, avec au moins une opération à confirmer payée par
+  carte ou prélevée. Jamais le tiers d'un virement (souvent une personne), ni un retrait.
+- **Nom et commune** (`sirene::requete`) : tirés de la clé du commerçant. Pour une carte, le dernier mot est la commune, avec les
+  mots qui la précèdent quand ils en font partie (`LA ROCHE SUR YON`, `LE MANS`, `ST MALO` écrit `SAINT MALO`) ; `CEDEX`, `FRANCE`
+  et les numéros de département sont retirés ; le reste est le nom (60 caractères au plus). Un prélèvement n'envoie que le nom.
+- **Choix de l'établissement** (`sirene::choisir`) : parmi les résultats dont le nom, le sigle, le nom commercial ou une enseigne
+  contient un mot significatif du nom cherché, le premier établissement situé dans la commune (ceux qui correspondent à la recherche,
+  puis le siège), ouvert de préférence ; à défaut, le siège d'un résultat qui contient tous les mots du nom ; sans commune, le siège.
+  Le code NAF est celui de l'établissement, sinon celui de l'entreprise. Réponse incomplète ou sans établissement retenu : non trouvé.
+- **Cache commun** (`sirene_cache`, clé `NOM|COMMUNE`) : un résultat trouvé est gardé ; « non trouvé » aussi, re-tenté après 30 jours.
+  Il ne contient que des données publiques, sert à toutes les personnes et est appliqué dès l'import : un commerçant déjà trouvé pour
+  quelqu'un est classé tout de suite. Une correction, elle, ne sert qu'à la personne qui l'a faite.
+- **Cadence et pannes** : 3 s au plus par requête, 5 requêtes par seconde au plus, 300 par passe. Une réponse 429 arrête la passe ;
+  une panne, un délai dépassé ou une réponse illisible ne laisse rien en cache : le commerçant sera re-cherché à la passe suivante.
+- **Quand** : la tâche est réveillée à la fin de chaque import et tourne aussi toutes les 10 minutes. Le nombre de questions rendu par
+  l'import compte donc les opérations des commerçants pas encore cherchés ; ils sont classés quelques secondes plus tard (environ
+  0,2 s par commerçant nouveau, 10 s pour 50) et le compteur de l'accueil baisse d'autant. L'import ne dépend jamais de SIRENE.
+- `TIRELIRE_SIRENE_URL` vide : recherche désactivée ; seuls les corrections et les règles de type classent.
+
+### Ce que voit l'API de l'État
+
+L'API Recherche d'entreprises (`recherche-entreprises.api.gouv.fr`, service public de l'État) reçoit, pour chaque commerçant nouveau
+payé par carte ou prélevé, une requête `GET` dont le seul contenu est le texte `q` : le nom du commerçant normalisé à partir du
+relevé, suivi pour une carte de la commune lue à la fin du libellé (par exemple `BOULANGERIE DUPAIN RENNES`), plus `page=1` et
+`per_page=10`. Elle ne reçoit ni montant, ni date, ni libellé complet, ni IBAN, ni numéro de compte, ni titulaire, ni tiers d'un
+virement, ni identité de la personne (aucun en-tête d'authentification ni cookie) ; la requête part du serveur de Tirelire, pas de
+l'appareil de la personne. Grâce au cache commun, un même commerçant n'est demandé qu'une fois pour toutes les personnes (puis une
+fois par 30 jours s'il n'a pas été trouvé) : l'API peut apprendre qu'un utilisateur de Tirelire a payé chez ce commerçant, sans savoir
+qui, quand ni combien. Les journaux de Tirelire n'en gardent que des nombres (requêtes, trouvés, non trouvés, échecs, personnes reclassées).
+
+### Questions et corrections
+
+`GET /questions` rend les opérations à confirmer, groupées par commerçant, avec la raison (`ambigu` ; `naf_ambigu` ; `introuvable` :
+rien trouvé, pas encore cherché, ou tiers d'un virement ; `sans_commercant`) et une suggestion éventuelle. `questions::nombre` en
+donne le nombre (opérations sans catégorie), rendu aussi par l'import et après chaque réponse.
+
+- `POST /questions/{id}` (`{category, scope}`) répond pour l'opération `id` : `scope: operation` (défaut) la classe seule, à la main ;
+  `scope: merchant` (« tout ce commerçant ») fait de la catégorie celle du commerçant, retire son marquage ambigu et reclasse ses
+  opérations non corrigées à la main.
+- `PUT /operations/{id}/category` corrige n'importe quelle opération de la même façon ; `category: null` retire la correction
+  (de l'opération, ou du commerçant avec `scope: merchant`) et rend l'opération au classement automatique.
+- `PATCH /merchants/{id}` (`{ambiguous?, category?}`) marque un commerçant ambigu ou retire ce marquage, lui donne ou lui retire une catégorie.
+
+Chaque écriture prend le verrou de la personne (`personnes::verrouiller`), puis reclasse ses opérations dans la même transaction.
+Un identifiant d'une autre personne répond 404.
 
 ## Comptes, relevés et opérations
 
@@ -237,6 +341,7 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 |---|---|
 | `TIRELIRE_PORT` | port d'écoute (8080) |
 | `TIRELIRE_ALLOWED_ORIGINS` | origines des fronts (CORS, CSRF) |
+| `TIRELIRE_SIRENE_URL` | recherche SIRENE (`https://recherche-entreprises.api.gouv.fr/search` si absente ; vide = désactivée) |
 | `AEGIS_TOKEN_TIRELIRE` | jeton de l'application `tirelire` chez aegis (secret) |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes, voir [`deploy/README.md`](../../deploy/README.md) |
 

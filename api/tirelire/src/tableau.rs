@@ -53,13 +53,6 @@ pub fn routes_stats() -> Vec<Entree> {
     ]
 }
 
-pub async fn questions_en_attente(pool: &PgPool, sub: &str) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("SELECT count(*) FROM operations WHERE sub = $1 AND categorie IS NULL")
-        .bind(sub)
-        .fetch_one(pool)
-        .await
-}
-
 struct Contexte {
     periodes: Vec<Periode>,
     releves: Vec<(NaiveDate, NaiveDate)>,
@@ -211,7 +204,7 @@ pub async fn resume(
     let pool = state.pool();
     let ctx = contexte(pool, p.sub()).await.map_err(bd)?;
     let choix = ctx.choisir(&q)?;
-    let questions = questions_en_attente(pool, p.sub()).await.map_err(bd)?;
+    let questions = crate::questions::nombre(pool, p.sub()).await.map_err(bd)?;
     let Some(i) = choix else {
         let (categories, a_confirmer) = Bilan::default().repartition().json();
         return Ok(ok(&json!({

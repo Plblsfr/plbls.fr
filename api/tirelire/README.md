@@ -8,7 +8,7 @@ routes dans [`openapi.yaml`](../../docs/tirelire/openapi.yaml).
 | `config.rs` | variables `TIRELIRE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example)) |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`), CORS et CSRF |
-| `etat.rs` | état partagé (configuration, base, aegis) et envoi périodique du manifeste |
+| `etat.rs` | état partagé (configuration, base, aegis, client SIRENE) et tâches de fond : envoi périodique du manifeste, recherche SIRENE (réveillée par `relancer_sirene`) |
 | `interne.rs` | santé, disponibilité, `GET /me` |
 | `http.rs` | réponses JSON et erreurs `{error, message}` |
 | `mots.rs` | mots positionnés d'une page (`Mot`, `Page`), regroupement en lignes, lecture du format texte des fixtures (`lire`) |
@@ -20,9 +20,11 @@ routes dans [`openapi.yaml`](../../docs/tirelire/openapi.yaml).
 | `personnes.rs` | ligne de la personne créée au besoin et verrouillée pour la transaction (`verrouiller`), réglage de période (`reglage`, `regler`) |
 | `normalisation.rs` | texte normalisé d'un libellé (`texte`, `contient` en mots entiers) et clé de commerçant ou de tiers d'une opération (`tiers`, `nom`) |
 | `categories.rs` | liste fixe des catégories (`CATEGORIES` : clé, nom, genre, rang), validation d'une clé (`valide`, `est_depense`), `GET /categories` |
-| `classement.rs` | `classer_personne`, appelé à la fin de l'import et après la suppression d'un relevé : catégorie du commerçant appliquée à ses opérations |
-| `questions.rs` | routes du classement (`routes_classement`, aucune aujourd'hui), ajoutées à la table de `routes.rs` après celles du socle (`socle`) |
-| `tableau.rs` | routes des statistiques (`routes_stats`, ajoutées à la table de `routes.rs` après celles du classement) : `GET` et `PUT /settings`, `GET /periods`, `GET /summary`, `GET /summary/categories/{key}`, `GET /history`, `GET /subscriptions` ; lecture des relevés, des opérations agrégées par jour, sens et catégorie, et des débits par commerçant, nombre de questions en attente (`questions_en_attente`), puis `periodes.rs`, `depenses.rs` et `abonnements.rs` |
+| `classement.rs` | `classer_personne` : reclassement idempotent des opérations non manuelles d'une personne (commerçant ambigu, catégorie du commerçant, règles de type `regle_de_type`, code NAF) et cache SIRENE appliqué à ses commerçants (`appliquer_cache`) |
+| `naf.rs` | table code NAF → catégorie (`TABLE`, plus long préfixe), codes ambigus et leur suggestion (`AMBIGUS`) : `activite`, `categorie`, `suggestion` |
+| `sirene.rs` | client de l'API Recherche d'entreprises (`Sirene` : délai, cadence, 429), nom et commune d'un commerçant (`requete`), choix de l'établissement (`choisir`), commerçants à chercher (`candidats`), passe de recherche avec le cache commun (`resoudre`), tâche de fond (`tourner`) |
+| `questions.rs` | routes du classement (`routes_classement`, ajoutées à la table de `routes.rs` après celles du socle) : `GET /questions`, `POST /questions/{id}`, `PUT /operations/{id}/category`, `PATCH /merchants/{id}` ; nombre de questions d'une personne (`nombre`) |
+| `tableau.rs` | routes des statistiques (`routes_stats`, ajoutées à la table de `routes.rs` après celles du classement) : `GET` et `PUT /settings`, `GET /periods`, `GET /summary`, `GET /summary/categories/{key}`, `GET /history`, `GET /subscriptions` ; lecture des relevés, des opérations agrégées par jour, sens et catégorie, et des débits par commerçant, nombre de questions en attente (`questions::nombre`), puis `periodes.rs`, `depenses.rs` et `abonnements.rs` |
 | `periodes.rs` | périodes, sans accès à la base : réglage (`Reglage` : `calendaire`, `jour`, `paie`), jours de paie et découpage (`decouper`), couverture par les relevés et état (`etat` : en cours, complète), identifiant et libellé |
 | `depenses.rs` | grandeurs d'une période, sans accès à la base : bilan par catégorie, « à confirmer », revenus et épargne (`bilan`, `bilans`), répartition triée et parts en points de base au plus fort reste (`parts`), moyenne et écarts arrondis |
 | `abonnements.rs` | paiements récurrents, sans accès à la base (`detecter`) : regroupement par commerçant et montants proches, séries mensuelles ou annuelles, activité, montant habituel, prochaine échéance, équivalent mensuel |

@@ -308,15 +308,24 @@ async fn accueil_et_detail_sur_un_releve_importe() {
         .iter()
         .map(|l| l["key"].as_str().unwrap())
         .collect();
-    assert_eq!(cles, ["abonnements", "loisirs", "courses", "sante"]);
+    assert_eq!(
+        cles,
+        [
+            "abonnements",
+            "loisirs",
+            "courses",
+            "impots_banque",
+            "sante"
+        ]
+    );
     assert_eq!(ligne(&fev, "loisirs")["amount"], 875);
     assert_eq!(ligne(&fev, "loisirs")["operations"], 3);
     assert_eq!(ligne(&fev, "sante")["amount"], -1_240);
     assert_eq!(ligne(&fev, "abonnements")["name"], "Abonnements et télécom");
     assert_eq!(
         fev["to_confirm"],
-        json!({"key": "a_confirmer", "name": "À confirmer", "amount": 4_115, "share_bp": 6_627,
-            "operations": 3})
+        json!({"key": "a_confirmer", "name": "À confirmer", "amount": 3_865, "share_bp": 6_225,
+            "operations": 2})
     );
     let lignes = fev["categories"].as_array().unwrap();
     let somme: i64 = lignes
@@ -338,7 +347,7 @@ async fn accueil_et_detail_sur_un_releve_importe() {
     .await
     .unwrap();
     assert_eq!(fev["questions"], questions);
-    assert_eq!(questions, 5);
+    assert_eq!(questions, 4);
 
     let mars = e.get("alice", "/summary").await.json();
     assert_eq!(mars["period"]["id"], "2025-03-01");
@@ -390,8 +399,8 @@ async fn accueil_et_detail_sur_un_releve_importe() {
         .await
         .json();
     assert_eq!(a_confirmer["category"]["key"], "a_confirmer");
-    assert_eq!(a_confirmer["total"], 4_115);
-    assert_eq!(a_confirmer["operations"].as_array().unwrap().len(), 3);
+    assert_eq!(a_confirmer["total"], 3_865);
+    assert_eq!(a_confirmer["operations"].as_array().unwrap().len(), 2);
     for o in a_confirmer["operations"].as_array().unwrap() {
         assert_eq!(o["direction"], "debit");
         assert_eq!(o["category"], Value::Null);
@@ -632,14 +641,14 @@ async fn tableau_cloisonne_par_personne() {
     let b = e.get("bruno", "/summary").await.json();
     assert_eq!(b["period"]["id"], "2025-03-01");
     assert_eq!(b["known_through"], "2025-03-07");
-    assert_eq!(b["questions"], 15);
+    assert_eq!(b["questions"], 12);
     assert_eq!(b["total"], 76_385);
     assert_eq!(b["income"], 0);
     let detail = e
         .get("bruno", "/summary/categories/a_confirmer")
         .await
         .json();
-    assert_eq!(detail["total"], 76_385);
+    assert_eq!(detail["total"], b["to_confirm"]["amount"]);
     assert!(
         detail["operations"]
             .as_array()

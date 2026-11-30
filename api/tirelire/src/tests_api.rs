@@ -211,7 +211,7 @@ async fn import_de_plusieurs_fichiers_traites_independamment() {
         )
     );
     assert_eq!(operations(&e, "sub-alice").await, 20);
-    assert_eq!(r.json()["questions"], 20);
+    assert_eq!(r.json()["questions"], 16);
     let personne: (String, Option<i32>) =
         sqlx::query_as("SELECT periode, jour_debut FROM personnes WHERE sub = 'sub-alice'")
             .fetch_one(e.state.pool())
@@ -348,7 +348,7 @@ async fn categorie_du_commercant_appliquee_a_l_import_et_apres_suppression() {
         .await
         .json();
     let mars = r["results"][0]["statement"]["id"].as_i64().unwrap();
-    assert_eq!(r["questions"], 15);
+    assert_eq!(r["questions"], 12);
     let telecom = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
     sqlx::query(
         "UPDATE commercants SET categorie = 'abonnements'
@@ -380,7 +380,7 @@ async fn categorie_du_commercant_appliquee_a_l_import_et_apres_suppression() {
     )
     .await;
     assert!(classees >= 1);
-    assert_eq!(r["questions"], 20 - classees);
+    assert_eq!(r["questions"], 16 - classees);
 
     sqlx::query("UPDATE operations SET categorie = 'divers', origine = 'manuelle' WHERE id = $1")
         .bind(telecom)
@@ -439,7 +439,7 @@ async fn commercant_ambigu_ignore() {
         .importer("alice", &[("a.pdf", &trois_pages())])
         .await
         .json();
-    assert_eq!(r["questions"], 15);
+    assert_eq!(r["questions"], 12);
     let telecom = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
     let o = e
         .get("alice", &format!("/operations/{telecom}"))
@@ -488,7 +488,7 @@ async fn reimport_idempotent() {
         1
     );
     assert_eq!(operations(&e, "sub-alice").await, 15);
-    assert_eq!(second["questions"], 15);
+    assert_eq!(second["questions"], 12);
 }
 
 #[tokio::test]
@@ -545,7 +545,7 @@ async fn donnees_cloisonnees_par_personne() {
         .await
         .json();
     assert_eq!(bruno["results"][0]["status"], "imported");
-    assert_eq!(bruno["questions"], 15);
+    assert_eq!(bruno["questions"], 12);
     sqlx::query("UPDATE commercants SET categorie = 'abonnements' WHERE sub = 'sub-alice'")
         .execute(e.state.pool())
         .await
