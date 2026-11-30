@@ -24,8 +24,8 @@ vi.mock('../sections/sablier/sablier', async (orig) => ({
   sablierApi: { me: vi.fn(async () => { if (!sablierMock.me) throw new TypeError('Failed to fetch'); return sablierMock.me }), nonVus: vi.fn(async () => ({ trophies: sablierMock.nonVus, recaps: 0 })) },
 }))
 const tirelireMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean } } }))
-vi.mock('../sections/tirelire/tirelire', async (orig) => ({
-  ...(await orig<typeof import('../sections/tirelire/tirelire')>()),
+vi.mock('../sections/tirelire/api', async (orig) => ({
+  ...(await orig<typeof import('../sections/tirelire/api')>()),
   tirelireOn: () => tirelireMock.on,
   tirelireApi: { me: vi.fn(async () => { if (!tirelireMock.me) throw new TypeError('Failed to fetch'); return tirelireMock.me }) },
 }))

@@ -37,8 +37,7 @@ just tirelire-dev-run   # 127.0.0.1:8096, variables de deploy/dev.env
 ```
 
 Aucun PDF dans le dépôt : les fixtures de `tests/fixtures/*.mots` sont des mots positionnés aux données inventées (format décrit en
-tête de chaque fichier), et les tests d'API fabriquent leurs PDF à partir d'elles (`testutil::pdf`). `tests/fixtures/simulation.json`
-n'est lu que par un test de l'app Estompe (`web/estompe/src/sections/tirelire/decision.test.ts`).
+tête de chaque fichier), et les tests d'API fabriquent leurs PDF à partir d'elles (`testutil::pdf`).
 `TIRELIRE_RELEVES_REELS=<dossier hors du dépôt> cargo test -p tirelire releves_reels -- --nocapture` lit chaque PDF du dossier et échoue
 si un relevé est refusé ; il n'affiche que des nombres (opérations, pages), jamais un libellé ni un montant. Sans la variable, ce test ne
 fait rien.
