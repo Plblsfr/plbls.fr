@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.128.2",
+    "date": "2026-11-30",
+    "new": [],
+    "fixes": [
+      "Fenêtre Windows : la barre de fenêtre est intégrée aux en-têtes de l'app, sans bande au-dessus et sans recouvrir les onglets ni les commandes. Le plein écran couvre tout l'écran, sans ombre ni bordure."
+    ]
+  },
+  {
     "version": "0.128.0",
     "date": "2026-11-29",
     "new": [

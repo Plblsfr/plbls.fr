@@ -4,6 +4,12 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.94.1 / applis 0.128.2 - 2026-11-30
+
+- [x] Barre de fenêtre Windows : recouvrements et plein écran. Boutons de fenêtre plus étroits (40 px) ; les onglets de la marge se resserrent au lieu de passer sous la croix ; place réservée dans l'en-tête des paramètres, du lecteur de film, de la visionneuse et du récap Sablier ; boutons clairs sur le lecteur et la visionneuse, masqués quand les commandes du lecteur s'effacent, et en mode théâtre jusqu'au survol ; en plein écran, la fenêtre passe elle-même en plein écran sans ombre ni bordure (permissions set-fullscreen et set-shadow). Non vérifié : rendu et plein écran sur Windows réel, build Tauri.
+- [x] Barre de fenêtre Windows intégrée aux en-têtes. Plus de bande de 32 px au-dessus de l'interface : les boutons Réduire, Agrandir et Fermer se placent dans le coin droit de l'en-tête le plus à droite (vue, service ou marge ouverte), qui leur réserve la place, et la fenêtre se déplace (double-clic : agrandir) depuis les zones vides des en-têtes. Le bas de l'app n'est plus coupé (la bande décalait tout de 32 px). Non vérifié : rendu et déplacement sur Windows réel, build Tauri.
+- [x] Notes de version (API 0.94.1) : une entrée sans texte n'est plus annoncée. La PR de version crée l'entrée de la version applis sans texte, qui attend le texte sans rien envoyer. Non vérifié : déploiement de l'API.
+
 ## api 0.94.0 / applis 0.128.0 - 2026-11-29
 
 - [x] Fenêtre Windows : barre intégrée à l'interface. La barre de titre native blanche et ses boutons sont remplacés par une barre fine, sur le fond de l'app, avec une zone de déplacement et les boutons réduire, agrandir et fermer. Fermer masque la fenêtre comme avant. Non fait : barre sur Android et dans le web (sans objet). Non vérifié : rendu réel sous Windows, déplacement, double-clic pour agrandir, redimensionnement aux bords, mode plein écran et thème sombre, build Tauri.
