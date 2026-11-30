@@ -141,6 +141,79 @@ le commerçant a une catégorie prend cette catégorie (origine `commercant`), s
 avec la date à laquelle elle compte (`counted_date` : date d'achat d'un paiement par carte, sinon date d'opération), son commerçant et
 sa catégorie.
 
+## Périodes
+
+Chaque personne règle le découpage de ses périodes (`GET` et `PUT /settings`, colonnes `periode` et `jour_debut` de `personnes`) ;
+le calcul est fait sans accès à la base dans `periodes.rs`. Une opération compte à sa date comptée (`date_comptee` : date d'achat d'un
+paiement par carte, sinon date d'opération).
+
+| Mode | Une période commence |
+|---|---|
+| `calendaire` (défaut) | le 1er du mois, et finit le dernier jour |
+| `jour` | le `start_day` du mois (1 à 28, pour exister dans chaque mois), et finit la veille du même jour du mois suivant |
+| `paie` | le jour du plus gros crédit classé `revenus` de chaque mois (à montant égal, le plus tôt), et finit la veille du début suivant |
+
+En mode `paie`, un mois sans revenu reprend le jour de paie du dernier mois qui en a un (ou, avant le premier, celui du premier),
+ramené au dernier jour du mois s'il n'y existe pas : un mois de chômage ou un salaire versé en retard ne casse pas le découpage. Deux
+débuts à moins de 15 jours d'écart (salaire du 31 janvier, puis du 2 mars, février repris au 28) n'en font qu'un : le jour de paie
+détecté l'emporte sur le jour repris. Sans aucun crédit classé `revenus`, le mode `paie` découpe comme le mode `calendaire`.
+
+Les périodes disponibles (`GET /periods`) vont de celle qui contient la première opération de la personne (ou le lendemain du début de
+son premier relevé) à celle qui contient `known_through`, la date d'arrêté de son dernier relevé, tous comptes confondus. Une période est
+identifiée par sa date de début (`2025-03-01`) ; les routes qui prennent `period` acceptent aussi tout autre jour de la période, ce qui
+garde un lien valable après un changement de réglage. Elle est :
+
+- **en cours** (`current`) si elle finit après `known_through` : les relevés suivants la compléteront ;
+- **complète** (`complete`) si elle n'est pas en cours et que les relevés de la personne la couvrent sans trou (un relevé couvre du
+  lendemain de son ancien solde à sa date d'arrêté, les opérations du jour de l'ancien solde étant sur le relevé précédent) ;
+- **partielle** sinon (relevé manquant, début de l'historique).
+
+## Accueil, détail et évolution
+
+Grandeurs d'une période (`depenses.rs`, sans accès à la base ; montants en centimes) :
+
+| Grandeur | Définition |
+|---|---|
+| ligne d'une catégorie de dépense | débits moins crédits de la catégorie : un remboursement est déduit de la catégorie de son achat |
+| à confirmer (`a_confirmer`) | débits sans catégorie ; un crédit sans catégorie (remboursement ou revenu, on ne sait pas) n'est compté nulle part tant qu'il n'est pas classé |
+| dépenses (`total`) | somme des lignes des catégories de dépense et de la ligne « à confirmer » |
+| revenus (`income`) | crédits moins débits classés `revenus`, hors dépenses |
+| épargne (`savings`) | débits moins crédits classés `epargne` (un virement vers un livret ajoute, un retrait retire), hors dépenses |
+| part (`share_bp`) | part d'une ligne dans les dépenses, en points de base ; arrondie par la méthode du plus fort reste pour que la somme des parts fasse exactement 10 000 ; `null` si les dépenses ne sont pas positives |
+
+Une catégorie dont les remboursements dépassent les débits sur la période garde son montant négatif : la somme des lignes reste égale aux
+dépenses telles qu'elles sont définies, et la ligne vient en dernier dans la répartition, avec une part négative. Une catégorie sans
+aucune opération sur la période n'est pas listée ; une catégorie dont les crédits annulent exactement les débits l'est, à 0.
+
+- **Accueil** (`GET /summary?period=`, par défaut la période la plus récente) : dépenses de la période, comparées à la période qui
+  précède (quel que soit son état) et à la moyenne des 3 dernières périodes **complètes** qui la précèdent (moins s'il n'y en a pas 3,
+  absente s'il n'y en a aucune), avec l'écart en centimes et en points de base ; répartition par catégorie de dépense triée par montant
+  décroissant ; ligne « à confirmer » à part ; revenus et épargne ; nombre de questions en attente (opérations sans catégorie de la
+  personne, toutes périodes confondues) et `known_through`.
+- **Détail d'une catégorie** (`GET /summary/categories/{key}?period=`) : les opérations de la catégorie sur la période, de la plus récente
+  à la plus ancienne, et leur total, égal à la ligne de l'accueil ; `a_confirmer` donne les débits sans catégorie.
+- **Évolution** (`GET /history`) : les 12 dernières périodes, de la plus ancienne à la plus récente, chacune avec ses dépenses, le
+  montant de chacune des 10 catégories de dépense (à 0 si besoin), « à confirmer », revenus et épargne, et ses états `current` et
+  `complete` : données brutes, le graphique est choisi par le front.
+
+## Abonnements
+
+`GET /subscriptions` rend les paiements récurrents détectés à la volée (`abonnements.rs`, sans accès à la base ni état enregistré, sans
+alerte), sur les débits des 800 jours qui précèdent `known_through`, hors épargne :
+
+- les débits d'un même commerçant sont regroupés par montants proches : un écart d'au plus 2 € ou 10 % du plus grand des deux montants ;
+  deux abonnements de montants différents chez un même commerçant sont deux séries ;
+- dans chaque groupe, une série est cherchée en remontant depuis l'occurrence la plus récente, chaque fois vers l'occurrence précédente
+  la plus proche de la cadence : **mensuelle** (au moins 3 occurrences espacées de 25 à 35 jours), sinon **annuelle** (au moins 2,
+  espacées de 350 à 380 jours) ; un achat isolé de même montant chez le même commerçant ne rompt pas la série ;
+- la série est **encore active** si sa dernière occurrence date d'au plus 1,5 cadence avant `known_through` (45 jours, 547 jours) ;
+  sinon l'abonnement est considéré comme arrêté et n'est pas rendu.
+
+Pour chacun : nom et catégorie du commerçant (celle de la dernière occurrence), montant habituel (médiane des 3 dernières occurrences,
+moyenne arrondie des deux s'il n'y en a que 2 : suit une hausse de prix dès la deuxième occurrence et ignore une occurrence isolée),
+cadence, nombre d'occurrences, première et dernière, prochaine échéance estimée (dernière occurrence plus un mois ou un an) et équivalent
+mensuel (montant, ou montant ÷ 12 arrondi pour un annuel) ; le total mensuel est la somme de ces équivalents.
+
 ## Données
 
 Migrations `api/tirelire/migrations/` : `0001_tirelire.sql` à `0003_recurrents.sql` (schéma de la version précédente, déjà appliqué en

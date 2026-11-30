@@ -173,3 +173,129 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /settings:
+    get:
+      summary: "Réglage de période de la personne (`tirelire:access`)"
+      responses:
+        "200": { description: "`{period, start_day}` ; `{period: calendaire, start_day: null}` tant que la personne n'a rien réglé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Changer le réglage de période (`tirelire:access`)"
+      description: |
+        Corps `{period, start_day}` : `calendaire` (du 1er au dernier jour du mois), `jour` (commence le `start_day` du mois, entier
+        de 1 à 28, exigé) ou `paie` (commence au jour du plus gros crédit classé `revenus` de chaque mois). `start_day` absent ou `null`
+        hors du mode `jour`. Les identifiants de période changent avec le réglage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period]
+              properties:
+                period: { type: string, enum: [calendaire, jour, paie] }
+                start_day: { type: [integer, "null"], minimum: 1, maximum: 28 }
+      responses:
+        "200": { description: "`{period, start_day}` enregistré" }
+        "400": { description: "`invalid` : corps illisible, mode inconnu, `start_day` hors de 1 à 28, absent en mode `jour` ou donné dans un autre mode" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /periods:
+    get:
+      summary: "Périodes disponibles, de la plus récente à la plus ancienne (`tirelire:access`)"
+      description: |
+        `{periods: [period], known_through}`. `period` : `{id, start, end, label, current, complete}` ; `id` : date de début
+        (`AAAA-MM-JJ`), à passer en `period` aux autres routes ; `end` : dernier jour inclus ; `label` : `mars 2025` pour un mois
+        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ;
+        `complete` : pas en cours et entièrement couverte par les relevés, sans trou.
+        Selon le réglage de la personne, de la période qui contient la première opération (ou le lendemain du début du premier relevé)
+        à celle qui contient `known_through`. Liste vide et `known_through: null` sans relevé.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /summary:
+    get:
+      summary: "Accueil : dépenses d'une période et leur répartition (`tirelire:access`)"
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, format: date }, description: "une date de la période voulue (son `id` ou tout autre jour) ; par défaut la plus récente" }
+      description: |
+        `{period, known_through, questions, total, previous, average, categories: [ligne], to_confirm: ligne, income, savings}` ;
+        `period` : comme dans `GET /periods` ; `ligne` : `{key, name, amount, share_bp, operations}`, `share_bp` : part de `total` en
+        points de base (somme exacte de 10 000 sur `categories` et `to_confirm`, `null` si `total` n'est pas positif).
+        `total` : dépenses de la période, débits moins crédits des catégories de dépense plus débits sans catégorie ; il égale la somme
+        de `categories` et de `to_confirm`. `categories` : catégories de dépense ayant au moins une opération sur la période, par
+        montant décroissant (une catégorie dont les remboursements dépassent les débits a un montant négatif et vient en dernier).
+        `to_confirm` : débits sans catégorie (`key: a_confirmer`). `income` : crédits moins débits classés `revenus` ; `savings` :
+        débits moins crédits classés `epargne` ; ni l'un ni l'autre ne compte dans `total`. `questions` : opérations de la personne
+        sans catégorie, toutes périodes confondues.
+        `previous` : `{period, total, difference, change_bp}` pour la période qui précède, ou `null` ;
+        `average` : `{periods: [id], total, difference, change_bp}` sur les 3 dernières périodes complètes qui précèdent (moins s'il
+        n'y en a pas 3, `null` s'il n'y en a aucune), arrondie au centime ; `difference` : `total` moins celui de la référence ;
+        `change_bp` : écart rapporté à la référence en points de base (`null` si la référence n'est pas positive).
+        Sans relevé : `period: null`, montants à 0, `categories: []`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "400": { description: "`invalid` : `period` n'est pas une date `AAAA-MM-JJ`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : aucune période disponible ne contient cette date" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /summary/categories/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string }, description: "clé de catégorie, ou `a_confirmer`" }
+      - { name: period, in: query, required: false, schema: { type: string, format: date }, description: "comme pour `GET /summary`" }
+    get:
+      summary: "Opérations d'une catégorie sur une période (`tirelire:access`)"
+      description: |
+        `{category, period, total, operations: [Operation]}`, opérations de la plus récente à la plus ancienne (date comptée).
+        `category` : `Categorie`, ou `{key: a_confirmer, name: "À confirmer", kind: null}` pour les débits sans catégorie (les crédits
+        sans catégorie ne comptent pas dans les dépenses et n'y figurent pas). `total` : débits moins crédits (crédits moins débits pour
+        `revenus`), égal au montant de la ligne de `GET /summary`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "400": { description: "`invalid` : `period` n'est pas une date `AAAA-MM-JJ`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : clé inconnue, aucune période disponible, ou aucune ne contient cette date" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /history:
+    get:
+      summary: "Évolution : dépenses des 12 dernières périodes (`tirelire:access`)"
+      description: |
+        `{periods: [{id, start, end, label, current, complete, total, categories: [{key, amount}], to_confirm, income, savings}],
+        known_through}`, de la plus ancienne à la plus récente. `categories` : les 10 catégories de dépense dans l'ordre d'affichage,
+        à 0 si besoin ; `total` égale la somme de `categories` et de `to_confirm`, comme dans `GET /summary`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /subscriptions:
+    get:
+      summary: "Abonnements : paiements récurrents détectés et encore actifs (`tirelire:access`)"
+      description: |
+        `{subscriptions: [{merchant_id, name, category, category_name, cadence, amount, occurrences, first, last, next, monthly}],
+        monthly_total, known_through}`, par équivalent mensuel décroissant. Débits d'un même commerçant, hors `epargne`, sur les
+        800 jours qui précèdent `known_through`, de montants proches (écart d'au plus 2 € ou 10 % du plus grand) ; `cadence` :
+        `monthly` (au moins 3 occurrences espacées de 25 à 35 jours) ou `yearly` (au moins 2, espacées de 350 à 380 jours) ; encore
+        actif si la dernière occurrence date d'au plus 1,5 cadence (45 ou 547 jours) avant `known_through`. `category` : celle de la
+        dernière occurrence ; `amount` : médiane des 3 dernières occurrences (moyenne arrondie des deux s'il n'y en a que 2) ;
+        `next` : dernière occurrence plus un mois ou un an ; `monthly` : `amount`, ou `amount` ÷ 12 arrondi ; `monthly_total` : somme
+        des `monthly`. Rien n'est enregistré : la liste est recalculée à chaque appel.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }

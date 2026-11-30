@@ -17,12 +17,15 @@ routes dans [`openapi.yaml`](../../docs/tirelire/openapi.yaml).
 | `cmb.rs` | parseur des relevés du Crédit Mutuel de Bretagne (`analyser`), sur les mots positionnés seulement : en-tête, sections, opérations et détails, soldes, totaux, contrôles |
 | `import.rs` | `POST /statements/import` : empreinte, lecture hors du fil asynchrone, parseur de chaque banque (`BANQUES`), enregistrement en une transaction (personne, compte, relevé, opérations et leur commerçant), réponse par fichier et nombre d'opérations à confirmer |
 | `releves.rs` | `GET /accounts`, `GET /statements`, `DELETE /statements/{id}`, `GET /operations/{id}` ; forme JSON d'une opération (`OPERATION`, `OPERATIONS`) |
-| `personnes.rs` | ligne de la personne créée au besoin et verrouillée pour la transaction (`verrouiller`) |
+| `personnes.rs` | ligne de la personne créée au besoin et verrouillée pour la transaction (`verrouiller`), réglage de période (`reglage`, `regler`) |
 | `normalisation.rs` | texte normalisé d'un libellé (`texte`, `contient` en mots entiers) et clé de commerçant ou de tiers d'une opération (`tiers`, `nom`) |
 | `categories.rs` | liste fixe des catégories (`CATEGORIES` : clé, nom, genre, rang), validation d'une clé (`valide`, `est_depense`), `GET /categories` |
 | `classement.rs` | `classer_personne`, appelé à la fin de l'import et après la suppression d'un relevé : catégorie du commerçant appliquée à ses opérations |
 | `questions.rs` | routes du classement (`routes_classement`, aucune aujourd'hui), ajoutées à la table de `routes.rs` après celles du socle (`socle`) |
-| `tableau.rs` | routes des statistiques (`routes_stats`, aucune aujourd'hui), ajoutées à la table de `routes.rs` après celles du classement |
+| `tableau.rs` | routes des statistiques (`routes_stats`, ajoutées à la table de `routes.rs` après celles du classement) : `GET` et `PUT /settings`, `GET /periods`, `GET /summary`, `GET /summary/categories/{key}`, `GET /history`, `GET /subscriptions` ; lecture des relevés, des opérations agrégées par jour, sens et catégorie, et des débits par commerçant, nombre de questions en attente (`questions_en_attente`), puis `periodes.rs`, `depenses.rs` et `abonnements.rs` |
+| `periodes.rs` | périodes, sans accès à la base : réglage (`Reglage` : `calendaire`, `jour`, `paie`), jours de paie et découpage (`decouper`), couverture par les relevés et état (`etat` : en cours, complète), identifiant et libellé |
+| `depenses.rs` | grandeurs d'une période, sans accès à la base : bilan par catégorie, « à confirmer », revenus et épargne (`bilan`, `bilans`), répartition triée et parts en points de base au plus fort reste (`parts`), moyenne et écarts arrondis |
+| `abonnements.rs` | paiements récurrents, sans accès à la base (`detecter`) : regroupement par commerçant et montants proches, séries mensuelles ou annuelles, activité, montant habituel, prochaine échéance, équivalent mensuel |
 
 ## Développement
 

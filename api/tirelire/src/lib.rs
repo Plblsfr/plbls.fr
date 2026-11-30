@@ -23,6 +23,12 @@ pub mod questions;
 
 pub mod tableau;
 
+pub mod abonnements;
+pub mod depenses;
+pub mod periodes;
+#[cfg(test)]
+mod tests_tableau;
+
 #[cfg(test)]
 mod tests_api;
 #[cfg(test)]
