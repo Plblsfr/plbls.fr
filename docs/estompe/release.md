@@ -8,7 +8,10 @@
     changements visibles par les utilisateurs le justifieraient.
   - Texte court, en français simple, sans jargon, orienté bénéfice.
   - Ne jamais modifier une entrée déjà publiée (elle a déjà été envoyée) : en ajouter une nouvelle.
-  - Ne se modifie que dans la PR de release, jamais dans celle d'un ticket.
+  - L'entrée de la version applis courante est créée **sans texte** par la PR de version (`ci/version`, job `estompe-version`). Le texte
+    s'écrit dans cette PR de version, pas dans la PR de release : la PR de release ne fait que vérifier qu'il est là.
+  - Une entrée sans texte n'est jamais envoyée (`annoncer_toutes` ignore les entrées vides) : elle peut attendre sans risque.
+  - Ne se modifie que dans la PR de version ou de release, jamais dans celle d'un ticket.
 - `CHANGELOG.md` : les entrées de `changelog.d/` y sont regroupées à la release (voir `changelog.d/README.md`).
 - Mise à jour forcée : `api/estompe/core/updates.json` (`mandatory`, `minVersion`, `message`, surcharge par `platforms.web|android|windows|natif`).
   L'API refuse (426) les clients sous `minVersion` dès son déploiement. Sans forçage, le fichier revient à `mandatory: false`, `minVersion: ""`, `message: ""`.

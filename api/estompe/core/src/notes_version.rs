@@ -22,6 +22,10 @@ pub fn toutes() -> Vec<Release> {
 }
 
 impl Release {
+    pub fn avec_texte(&self) -> bool {
+        !self.nouveautes.is_empty() || !self.correctifs.is_empty()
+    }
+
     pub fn markdown(&self) -> String {
         let mut b = format!("**Estompe {}** ({})\n", self.version, self.date);
         for t in &self.nouveautes {
@@ -70,7 +74,7 @@ pub async fn annoncer(pool: &PgPool, version: &str, contenu: &str) -> Result<boo
 }
 
 pub async fn annoncer_toutes(pool: &PgPool) {
-    for r in toutes() {
+    for r in toutes().into_iter().filter(|r| r.avec_texte()) {
         match annoncer(pool, &r.version, &r.markdown()).await {
             Ok(true) => tracing::info!("notes de version {} envoyées", r.version),
             Ok(false) => {}
@@ -114,6 +118,18 @@ mod tests {
     }
 
     #[test]
+    fn entree_sans_texte_non_annoncee() {
+        let vide = Release {
+            version: "1.2.4".into(),
+            date: "2026-01-03".into(),
+            nouveautes: vec![],
+            correctifs: vec![],
+        };
+        assert!(!vide.avec_texte());
+        assert!(release(&[]).avec_texte());
+    }
+
+    #[test]
     fn de_la_plus_ancienne_a_la_plus_recente() {
         let l = toutes();
         assert!(l.len() > 1);
@@ -142,10 +158,11 @@ mod tests {
         annoncer_toutes(pool).await;
         annoncer_toutes(pool).await;
         let recus = messages_du_bot(&e, "alice").await;
-        assert_eq!(recus.len(), toutes().len());
-        assert_eq!(recus[0], toutes()[0].markdown());
+        let annonces: Vec<Release> = toutes().into_iter().filter(|r| r.avec_texte()).collect();
+        assert_eq!(recus.len(), annonces.len());
+        assert_eq!(recus[0], annonces[0].markdown());
         let envoyees = envoyees(pool).await.unwrap();
-        assert_eq!(envoyees.len(), toutes().len().min(30));
+        assert_eq!(envoyees.len(), annonces.len().min(30));
     }
 
     #[tokio::test]

@@ -57,7 +57,7 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - `cargo test -p estompe-core` doit passer. Si `minVersion` est posé, le rappeler dans la PR : l'API refuse (426) les clients plus anciens dès son déploiement.
 
 ## 5. Fichiers de release
-- `api/estompe/core/src/notes_version/changelog.json` (du plus récent au plus ancien) : ajouter en tête `{ "version", "date", "new": [], "fixes": [] }`, `date` au format `AAAA-MM-JJ`, `version` = version **applis**. Si la version applis ne change pas, n'ajouter aucune entrée ; poser la question si des changements visibles par les utilisateurs le justifieraient.
+- `api/estompe/core/src/notes_version/changelog.json` (du plus récent au plus ancien) : l'entrée de la version applis courante existe déjà, créée sans texte par la PR de version (`ci/version`) : ne pas en ajouter, ni la modifier ici. Si elle est absente, la stopper et le dire. Si la version applis ne change pas, aucune entrée ; poser la question si des changements visibles par les utilisateurs le justifieraient. Le texte se rédige dans la PR de version, pas ici.
   - Texte court, en français simple, sans jargon, orienté bénéfice : il est envoyé en message privé à chaque utilisateur par le compte « Estompe ».
   - Ne jamais modifier une entrée déjà publiée (elle a déjà été envoyée) : en ajouter une nouvelle.
   - Faire relire le texte à l'utilisateur avec AskUserQuestion avant de l'écrire.
