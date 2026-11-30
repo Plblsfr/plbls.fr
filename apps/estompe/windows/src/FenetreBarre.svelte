@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { pleinEcranFenetre } from './plein-ecran'
 
   let maximisee = $state(false)
 
@@ -23,11 +24,10 @@
     void fenetre().then((f) => (e.detail === 2 ? f.toggleMaximize() : f.startDragging()))
   }
 
+  const basculer = pleinEcranFenetre()
+
   async function pleinEcran() {
-    const actif = !!document.fullscreenElement
-    const f = await fenetre()
-    await f.setShadow(!actif).catch(() => {})
-    await f.setFullscreen(actif).catch(() => {})
+    await basculer(await fenetre(), !!document.fullscreenElement)
   }
 
   onMount(() => {
