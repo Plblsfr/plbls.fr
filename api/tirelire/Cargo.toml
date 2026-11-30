@@ -14,7 +14,6 @@ commun.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true
-futures-util.workspace = true
 lopdf.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true

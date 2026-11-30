@@ -5,23 +5,33 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use crate::{
     classement,
-    cmb::{self, Refus, Releve, Sens},
+    cmb::{self, Refus, Releve},
     etat::AppState,
     extraction::{self, Erreur},
     garde::Personne,
     http::{bd, erreur, invalide, ok},
-    normalisation, releves,
+    mots::Page,
+    normalisation, personnes, releves,
 };
 
-pub const BANQUE: &str = "cmb";
 pub const REQUETE_MAX: usize = 32 * 1024 * 1024;
 pub const FICHIER_MAX: usize = 8 * 1024 * 1024;
 pub const FICHIERS_MAX: usize = 24;
 const NOM_MAX: usize = 200;
+
+type Parseur = fn(&[Page]) -> Result<Releve, Refus>;
+
+pub const BANQUES: [(&str, Parseur); 1] = [("cmb", cmb::analyser)];
+
+#[derive(Debug)]
+pub struct Lu {
+    pub banque: &'static str,
+    pub releve: Releve,
+}
 
 pub fn empreinte(octets: &[u8]) -> String {
     Sha256::digest(octets)
@@ -43,12 +53,6 @@ fn refus_d_extraction(e: Erreur) -> Value {
 }
 
 fn refus_d_analyse(r: &Refus) -> Value {
-    if r.format_inconnu {
-        return refus(
-            "unknown_format",
-            "ce PDF n'est pas un relevé de compte du Crédit Mutuel de Bretagne",
-        );
-    }
     json!({
         "status": "rejected",
         "error": {
@@ -61,9 +65,19 @@ fn refus_d_analyse(r: &Refus) -> Value {
     })
 }
 
-pub fn lire(octets: &[u8]) -> Result<Releve, Value> {
+pub fn lire(octets: &[u8]) -> Result<Lu, Value> {
     let pages = extraction::mots_du_pdf(octets).map_err(refus_d_extraction)?;
-    cmb::analyser(&pages).map_err(|r| refus_d_analyse(&r))
+    for (banque, analyser) in BANQUES {
+        match analyser(&pages) {
+            Ok(releve) => return Ok(Lu { banque, releve }),
+            Err(r) if r.format_inconnu => continue,
+            Err(r) => return Err(refus_d_analyse(&r)),
+        }
+    }
+    Err(refus(
+        "unknown_format",
+        "ce PDF n'est pas un relevé de compte du Crédit Mutuel de Bretagne",
+    ))
 }
 
 fn controle(r: &Releve) -> Value {
@@ -77,14 +91,37 @@ fn controle(r: &Releve) -> Value {
     })
 }
 
+async fn commercant(
+    c: &mut PgConnection,
+    sub: &str,
+    op: &cmb::Operation,
+) -> Result<Option<i64>, sqlx::Error> {
+    let Some(t) = normalisation::tiers(op.genre.cle(), &op.libelle, op.commercant.as_deref())
+    else {
+        return Ok(None);
+    };
+    sqlx::query_scalar(
+        "INSERT INTO commercants (sub, cle, nom) VALUES ($1, $2, $3)
+         ON CONFLICT (sub, cle) DO UPDATE SET cle = EXCLUDED.cle
+         RETURNING id",
+    )
+    .bind(sub)
+    .bind(&t.cle)
+    .bind(&t.nom)
+    .fetch_one(&mut *c)
+    .await
+    .map(Some)
+}
+
 async fn enregistrer(
     pool: &PgPool,
     sub: &str,
     empreinte: &str,
-    r: &Releve,
+    lu: &Lu,
 ) -> Result<Option<i64>, sqlx::Error> {
+    let r = &lu.releve;
     let mut tx = pool.begin().await?;
-    classement::verrouiller(&mut tx, sub).await?;
+    personnes::verrouiller(&mut tx, sub).await?;
     let compte: i64 = sqlx::query_scalar(
         "INSERT INTO comptes (sub, banque, iban, bic, numero, reference, titulaire)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -93,7 +130,7 @@ async fn enregistrer(
          RETURNING id",
     )
     .bind(sub)
-    .bind(BANQUE)
+    .bind(lu.banque)
     .bind(&r.compte.iban)
     .bind(&r.compte.bic)
     .bind(&r.compte.numero)
@@ -128,37 +165,32 @@ async fn enregistrer(
         return Ok(None);
     };
     for (rang, op) in r.operations.iter().enumerate() {
+        let commercant = commercant(&mut tx, sub, op).await?;
         sqlx::query(
-            "INSERT INTO operations (releve_id, compte_id, sub, rang, page, date_operation, date_valeur, date_achat,
-                                     section, type, libelle, details, commercant_brut, montant, sens, commercant_cle)
+            "INSERT INTO operations (sub, compte_id, releve_id, rang, page, date_operation, date_valeur, date_achat,
+                                     type, section, libelle, details, commercant_brut, montant, sens, commercant_id)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
         )
-        .bind(releve)
-        .bind(compte)
         .bind(sub)
+        .bind(compte)
+        .bind(releve)
         .bind(i32::try_from(rang).unwrap_or(i32::MAX))
         .bind(i32::try_from(op.page).unwrap_or(i32::MAX))
         .bind(op.date_operation)
         .bind(op.date_valeur)
         .bind(op.date_achat)
-        .bind(&op.section)
         .bind(op.genre.cle())
+        .bind(&op.section)
         .bind(&op.libelle)
         .bind(&op.details)
         .bind(&op.commercant)
         .bind(op.montant)
-        .bind(match op.sens {
-            Sens::Debit => "debit",
-            Sens::Credit => "credit",
-        })
-        .bind(
-            normalisation::tiers(op.genre.cle(), &op.libelle, op.commercant.as_deref())
-                .map(|t| t.cle),
-        )
+        .bind(op.sens.cle())
+        .bind(commercant)
         .execute(&mut *tx)
         .await?;
     }
-    classement::rejouer(&mut tx, sub).await?;
+    classement::classer_personne(&mut tx, sub).await?;
     tx.commit().await?;
     Ok(Some(releve))
 }
@@ -176,25 +208,32 @@ pub async fn traiter(pool: &PgPool, sub: &str, octets: Vec<u8>) -> Result<Value,
         return deja(pool, sub, id).await;
     }
     let lecture = tokio::task::spawn_blocking(move || lire(&octets)).await;
-    let releve = match lecture {
-        Ok(Ok(r)) => r,
+    let lu = match lecture {
+        Ok(Ok(lu)) => lu,
         Ok(Err(refus)) => return Ok(refus),
         Err(_) => return Ok(refus_d_extraction(Erreur::Illisible)),
     };
-    match enregistrer(pool, sub, &empreinte, &releve).await? {
+    match enregistrer(pool, sub, &empreinte, &lu).await? {
         Some(id) => {
             tracing::info!(
                 "relevé importé : {} opérations, {} pages",
-                releve.operations.len(),
-                releve.pages
+                lu.releve.operations.len(),
+                lu.releve.pages
             );
             Ok(json!({ "status": "imported", "statement": releves::lire(pool, sub, id).await? }))
         }
-        None => match releves::par_identite(pool, sub, &releve).await? {
+        None => match releves::par_identite(pool, sub, lu.banque, &lu.releve).await? {
             Some(id) => deja(pool, sub, id).await,
             None => Ok(refus("conflict", "relevé en cours d'import, à renvoyer")),
         },
     }
+}
+
+pub async fn a_confirmer(pool: &PgPool, sub: &str) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("SELECT count(*) FROM operations WHERE sub = $1 AND categorie IS NULL")
+        .bind(sub)
+        .fetch_one(pool)
+        .await
 }
 
 fn nom_de(champ: &axum::extract::multipart::Field<'_>) -> String {
@@ -240,7 +279,8 @@ pub async fn importer(
     if resultats.is_empty() {
         return Err(invalide("aucun fichier : champ multipart « file » attendu"));
     }
-    Ok(ok(&json!({ "results": resultats })))
+    let questions = a_confirmer(state.pool(), p.sub()).await.map_err(bd)?;
+    Ok(ok(&json!({ "results": resultats, "questions": questions })))
 }
 
 #[cfg(test)]
@@ -260,7 +300,8 @@ mod tests {
     fn pdf_lu_comme_sa_fixture() {
         for fixture in [TROIS_PAGES, PASSAGE_ANNEE] {
             let attendu = cmb::analyser(&pages(fixture)).unwrap();
-            assert_eq!(lire(&pdf(&pages(fixture), "a")).unwrap(), attendu);
+            let lu = lire(&pdf(&pages(fixture), "a")).unwrap();
+            assert_eq!((lu.banque, lu.releve), ("cmb", attendu));
         }
     }
 
@@ -310,10 +351,10 @@ mod tests {
             }
             lus += 1;
             match lire(&std::fs::read(&chemin).unwrap()) {
-                Ok(r) => eprintln!(
+                Ok(lu) => eprintln!(
                     "relevé réel {lus} : {} opérations, {} pages, contrôles passés",
-                    r.operations.len(),
-                    r.pages
+                    lu.releve.operations.len(),
+                    lu.releve.pages
                 ),
                 Err(refus) => {
                     let e = &refus["error"];

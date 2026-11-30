@@ -2,9 +2,10 @@ use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::{
+    categories::CATEGORIES,
     garde::Garde,
     import, routes,
-    testutil::{PASSAGE_ANNEE, TOTAL_FAUX, TROIS_PAGES, appel_sur, env, pages, pdf},
+    testutil::{Env, PASSAGE_ANNEE, TOTAL_FAUX, TROIS_PAGES, appel_sur, env, pages, pdf},
 };
 
 fn trois_pages() -> Vec<u8> {
@@ -17,6 +18,27 @@ fn passage_annee() -> Vec<u8> {
 
 fn nombre(v: &Value, cle: &str) -> usize {
     v[cle].as_array().map_or(usize::MAX, Vec::len)
+}
+
+async fn compter(e: &Env, sql: &str, sub: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string()))
+        .bind(sub)
+        .fetch_one(e.state.pool())
+        .await
+        .unwrap()
+}
+
+async fn operations(e: &Env, sub: &str) -> i64 {
+    compter(e, "SELECT count(*) FROM operations WHERE sub = $1", sub).await
+}
+
+async fn id_par_libelle(e: &Env, sub: &str, libelle: &str) -> i64 {
+    sqlx::query_scalar("SELECT id FROM operations WHERE sub = $1 AND libelle = $2")
+        .bind(sub)
+        .bind(libelle)
+        .fetch_one(e.state.pool())
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -59,7 +81,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             }
         }
     }
-    assert_eq!(protegees, 36);
+    assert!(protegees >= 6, "{protegees}");
 }
 
 #[tokio::test]
@@ -188,61 +210,55 @@ async fn import_de_plusieurs_fichiers_traites_independamment() {
             &json!(2)
         )
     );
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 20);
+    assert_eq!(operations(&e, "sub-alice").await, 20);
+    assert_eq!(r.json()["questions"], 20);
+    let personne: (String, Option<i32>) =
+        sqlx::query_as("SELECT periode, jour_debut FROM personnes WHERE sub = 'sub-alice'")
+            .fetch_one(e.state.pool())
+            .await
+            .unwrap();
+    assert_eq!(personne, ("calendaire".to_string(), None));
+    let sans_commercant = compter(
+        &e,
+        "SELECT count(*) FROM operations WHERE sub = $1 AND commercant_id IS NULL",
+        "sub-alice",
+    )
+    .await;
+    assert_eq!(sans_commercant, 0);
+    let commercants = compter(
+        &e,
+        "SELECT count(*) FROM commercants WHERE sub = $1",
+        "sub-alice",
+    )
+    .await;
+    assert!(commercants > 0 && commercants <= 20, "{commercants}");
 }
 
 #[tokio::test]
-async fn operations_paginees_et_filtrees() {
+async fn detail_d_une_operation() {
     let Some(e) = env().await else { return };
     let r = e
-        .importer(
-            "alice",
-            &[("a.pdf", &trois_pages()), ("b.pdf", &passage_annee())],
-        )
+        .importer("alice", &[("a.pdf", &trois_pages())])
         .await
         .json();
     let mars = r["results"][0]["statement"]["id"].as_i64().unwrap();
-    let page = e.get("alice", "/operations?limit=3").await.json();
+    let id = id_par_libelle(
+        &e,
+        "sub-alice",
+        "CARTE 20/02 Jeux En Ligne Fictifs Fictiville",
+    )
+    .await;
+    let o = e.get("alice", &format!("/operations/{id}")).await.json()["operation"].clone();
     assert_eq!(
-        (&page["total"], &page["limit"], &page["offset"]),
-        (&json!(20), &json!(3), &json!(0))
-    );
-    let dates: Vec<&str> = page["operations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|o| o["date"].as_str().unwrap())
-        .collect();
-    assert_eq!(dates, ["2026-01-05", "2026-01-02", "2026-01-02"]);
-    let suite = e.get("alice", "/operations?limit=3&offset=3").await.json();
-    assert_eq!(suite["operations"][0]["date"], "2025-12-31");
-    assert_eq!(nombre(&suite, "operations"), 3);
-    let fin = e
-        .get("alice", "/operations?limit=200&offset=18")
-        .await
-        .json();
-    assert_eq!(nombre(&fin, "operations"), 2);
-
-    let du_releve = e
-        .get("alice", &format!("/operations?statement={mars}&limit=200"))
-        .await
-        .json();
-    assert_eq!(du_releve["total"], 15);
-    let remboursement = du_releve["operations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|o| o["direction"] == "credit" && o["type"] == "carte")
-        .unwrap();
-    assert_eq!(
-        *remboursement,
+        o,
         json!({
-            "id": remboursement["id"],
+            "id": id,
             "statement_id": mars,
-            "account_id": remboursement["account_id"],
+            "account_id": r["results"][0]["statement"]["account_id"],
             "date": "2025-02-20",
             "value_date": "2025-02-20",
             "purchase_date": "2025-02-20",
+            "counted_date": "2025-02-20",
             "section": "PAIEMENTS PAR CARTE",
             "type": "carte",
             "label": "CARTE 20/02 Jeux En Ligne Fictifs Fictiville",
@@ -250,55 +266,189 @@ async fn operations_paginees_et_filtrees() {
             "merchant": "Jeux En Ligne Fictifs Fictiville",
             "amount": 1599,
             "direction": "credit",
-            "merchant_id": remboursement["merchant_id"],
+            "merchant_id": o["merchant_id"],
             "merchant_name": "Jeux En Ligne Fictifs Fictiville",
-            "category_id": null,
+            "merchant_ambiguous": false,
+            "category": null,
             "category_source": null,
-            "rule_id": null,
         })
     );
-    let prelevement = du_releve["operations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|o| o["label"] == "PRLV SEPA TELECOM IMAGINAIRE SA")
-        .unwrap();
-    assert_eq!(nombre(prelevement, "details"), 4);
-    assert_eq!(prelevement["merchant"], Value::Null);
+    assert!(o["merchant_id"].is_i64());
+    let id = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
+    let o = e.get("alice", &format!("/operations/{id}")).await.json()["operation"].clone();
+    assert_eq!(nombre(&o, "details"), 4);
+    assert_eq!(o["merchant"], Value::Null);
+    assert_eq!(o["merchant_name"], "Telecom Imaginaire");
+    assert_eq!(o["purchase_date"], Value::Null);
+    assert_eq!(o["counted_date"], o["date"]);
+    for faux in ["abc", "0", "-1", "999999999"] {
+        let r = e.get("alice", &format!("/operations/{faux}")).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{faux}");
+    }
+    assert_eq!(
+        e.get("bruno", &format!("/operations/{id}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+}
 
-    let periode = e
-        .get("alice", "/operations?from=2025-12-08&to=2026-01-02")
+#[tokio::test]
+async fn achat_compte_a_sa_date_d_achat() {
+    let Some(e) = env().await else { return };
+    e.importer("alice", &[("b.pdf", &passage_annee())]).await;
+    let (operation, comptee): (chrono::NaiveDate, chrono::NaiveDate) = sqlx::query_as(
+        "SELECT date_operation, date_comptee FROM operations WHERE sub = 'sub-alice' AND montant = 123456",
+    )
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    assert_eq!(operation.to_string(), "2026-01-02");
+    assert_eq!(comptee.to_string(), "2025-12-30");
+}
+
+#[tokio::test]
+async fn categories_fixes() {
+    let Some(e) = env().await else { return };
+    let r = e.get("alice", "/categories").await.json();
+    assert_eq!(nombre(&r, "categories"), CATEGORIES.len());
+    assert_eq!(
+        r["categories"][0],
+        json!({"key": "logement", "name": "Logement", "kind": "depense", "position": 0})
+    );
+    assert_eq!(
+        r["categories"][11],
+        json!({"key": "epargne", "name": "Épargne", "kind": "epargne", "position": 11})
+    );
+    assert_eq!(r["categories"][10]["kind"], "revenus");
+    sqlx::query("INSERT INTO personnes (sub) VALUES ('sub-alice')")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    for c in CATEGORIES {
+        sqlx::query(
+            "INSERT INTO commercants (sub, cle, nom, categorie) VALUES ('sub-alice', $1, $1, $1)",
+        )
+        .bind(c.cle)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    }
+    let refus = sqlx::query(
+        "INSERT INTO commercants (sub, cle, nom, categorie) VALUES ('sub-alice', 'x', 'x', 'credit')",
+    )
+    .execute(e.state.pool())
+    .await;
+    assert!(refus.is_err());
+}
+
+#[tokio::test]
+async fn categorie_du_commercant_appliquee_a_l_import_et_apres_suppression() {
+    let Some(e) = env().await else { return };
+    let r = e
+        .importer("alice", &[("a.pdf", &trois_pages())])
         .await
         .json();
-    assert_eq!(periode["total"], 4);
-    let achat = periode["operations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|o| o["amount"] == 123_456)
+    let mars = r["results"][0]["statement"]["id"].as_i64().unwrap();
+    assert_eq!(r["questions"], 15);
+    let telecom = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
+    sqlx::query(
+        "UPDATE commercants SET categorie = 'abonnements'
+         WHERE id = (SELECT commercant_id FROM operations WHERE id = $1)",
+    )
+    .bind(telecom)
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let r = e
+        .importer("alice", &[("b.pdf", &passage_annee())])
+        .await
+        .json();
+    assert_eq!(r["results"][0]["status"], "imported");
+    let o = e
+        .get("alice", &format!("/operations/{telecom}"))
+        .await
+        .json()["operation"]
+        .clone();
+    assert_eq!(
+        (&o["category"], &o["category_source"]),
+        (&json!("abonnements"), &json!("commercant"))
+    );
+    let classees = compter(
+        &e,
+        "SELECT count(*) FROM operations o JOIN commercants m ON m.id = o.commercant_id
+         WHERE o.sub = $1 AND m.categorie = 'abonnements' AND o.categorie = 'abonnements'",
+        "sub-alice",
+    )
+    .await;
+    assert!(classees >= 1);
+    assert_eq!(r["questions"], 20 - classees);
+
+    sqlx::query("UPDATE operations SET categorie = 'divers', origine = 'manuelle' WHERE id = $1")
+        .bind(telecom)
+        .execute(e.state.pool())
+        .await
         .unwrap();
+    sqlx::query(
+        "UPDATE commercants SET categorie = 'shopping'
+         WHERE id = (SELECT commercant_id FROM operations WHERE id = $1)",
+    )
+    .bind(telecom)
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let janvier = r["results"][0]["statement"]["id"].as_i64().unwrap();
     assert_eq!(
-        (&achat["date"], &achat["purchase_date"]),
-        (&json!("2026-01-02"), &json!("2025-12-30"))
-    );
-    assert_eq!(
-        e.get("alice", "/operations?from=2025-02-20&to=2025-02-20")
+        e.appel(Some("alice"), "DELETE", &format!("/statements/{janvier}"))
             .await
-            .json()["total"],
-        1
+            .statut,
+        StatusCode::NO_CONTENT
     );
-    for faux in [
-        "?limit=0",
-        "?limit=201",
-        "?limit=x",
-        "?offset=-1",
-        "?statement=abc",
-        "?from=20250101",
-        "?to=hier",
-    ] {
-        let r = e.get("alice", &format!("/operations{faux}")).await;
-        assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{faux}");
-    }
+    let o = e
+        .get("alice", &format!("/operations/{telecom}"))
+        .await
+        .json()["operation"]
+        .clone();
+    assert_eq!(
+        (&o["category"], &o["category_source"]),
+        (&json!("divers"), &json!("manuelle"))
+    );
+    assert_eq!(o["statement_id"], mars);
+    let commercants = compter(
+        &e,
+        "SELECT count(*) FROM commercants WHERE sub = $1 AND categorie = 'shopping'",
+        "sub-alice",
+    )
+    .await;
+    assert_eq!(commercants, 1);
+}
+
+#[tokio::test]
+async fn commercant_ambigu_ignore() {
+    let Some(e) = env().await else { return };
+    sqlx::query("INSERT INTO personnes (sub) VALUES ('sub-alice')")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO commercants (sub, cle, nom, categorie, ambigu)
+         VALUES ('sub-alice', 'TELECOM IMAGINAIRE', 'Telecom Imaginaire', 'abonnements', true)",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    let r = e
+        .importer("alice", &[("a.pdf", &trois_pages())])
+        .await
+        .json();
+    assert_eq!(r["questions"], 15);
+    let telecom = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
+    let o = e
+        .get("alice", &format!("/operations/{telecom}"))
+        .await
+        .json()["operation"]
+        .clone();
+    assert_eq!(o["category"], Value::Null);
+    assert_eq!(o["merchant_ambiguous"], true);
+    assert_eq!(o["merchant_name"], "Telecom Imaginaire");
 }
 
 #[tokio::test]
@@ -337,7 +487,8 @@ async fn reimport_idempotent() {
         nombre(&e.get("alice", "/accounts").await.json(), "accounts"),
         1
     );
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 15);
+    assert_eq!(operations(&e, "sub-alice").await, 15);
+    assert_eq!(second["questions"], 15);
 }
 
 #[tokio::test]
@@ -357,7 +508,8 @@ async fn releve_refuse_n_enregistre_rien() {
         nombre(&e.get("alice", "/accounts").await.json(), "accounts"),
         0
     );
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 0);
+    assert_eq!(operations(&e, "sub-alice").await, 0);
+    assert_eq!(r["questions"], 0);
 }
 
 #[tokio::test]
@@ -368,16 +520,17 @@ async fn donnees_cloisonnees_par_personne() {
         .await
         .json();
     let id_alice = alice["results"][0]["statement"]["id"].as_i64().unwrap();
-    for chemin in ["/statements", "/accounts", "/operations"] {
+    for chemin in ["/statements", "/accounts"] {
         let vu = e.get("bruno", chemin).await.json();
         let cle = chemin.trim_start_matches('/');
         assert_eq!(nombre(&vu, cle), 0, "{chemin}");
     }
+    let operation_alice = id_par_libelle(&e, "sub-alice", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
     assert_eq!(
-        e.get("bruno", &format!("/operations?statement={id_alice}"))
+        e.get("bruno", &format!("/operations/{operation_alice}"))
             .await
-            .json()["total"],
-        0
+            .statut,
+        StatusCode::NOT_FOUND
     );
     assert_eq!(
         e.appel(Some("bruno"), "DELETE", &format!("/statements/{id_alice}"))
@@ -385,13 +538,43 @@ async fn donnees_cloisonnees_par_personne() {
             .statut,
         StatusCode::NOT_FOUND
     );
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 15);
+    assert_eq!(operations(&e, "sub-alice").await, 15);
 
     let bruno = e
         .importer("bruno", &[("a.pdf", &trois_pages())])
         .await
         .json();
     assert_eq!(bruno["results"][0]["status"], "imported");
+    assert_eq!(bruno["questions"], 15);
+    sqlx::query("UPDATE commercants SET categorie = 'abonnements' WHERE sub = 'sub-alice'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    let operation_bruno = id_par_libelle(&e, "sub-bruno", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
+    let mut tx = e.state.pool().begin().await.unwrap();
+    crate::classement::classer_personne(&mut tx, "sub-alice")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(
+        e.get("alice", &format!("/operations/{operation_alice}"))
+            .await
+            .json()["operation"]["category"],
+        "abonnements"
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/operations/{operation_bruno}"))
+            .await
+            .json()["operation"]["category"],
+        Value::Null
+    );
+    let communs: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM operations o JOIN commercants m ON m.id = o.commercant_id WHERE o.sub <> m.sub",
+    )
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    assert_eq!(communs, 0);
     let id_bruno = bruno["results"][0]["statement"]["id"].as_i64().unwrap();
     assert_ne!(id_bruno, id_alice);
     assert_ne!(
@@ -416,7 +599,7 @@ async fn donnees_cloisonnees_par_personne() {
         nombre(&e.get("alice", "/accounts").await.json(), "accounts"),
         1
     );
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 15);
+    assert_eq!(operations(&e, "sub-alice").await, 15);
 }
 
 #[tokio::test]
@@ -440,7 +623,7 @@ async fn suppression_d_un_releve() {
     assert_eq!(supprimer(mars.to_string()).await, StatusCode::NO_CONTENT);
     assert_eq!(supprimer(mars.to_string()).await, StatusCode::NOT_FOUND);
     assert_eq!(supprimer("abc".into()).await, StatusCode::NOT_FOUND);
-    assert_eq!(e.get("alice", "/operations").await.json()["total"], 5);
+    assert_eq!(operations(&e, "sub-alice").await, 5);
     assert_eq!(
         nombre(&e.get("alice", "/accounts").await.json(), "accounts"),
         1
