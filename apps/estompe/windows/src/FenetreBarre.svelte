@@ -26,8 +26,20 @@
 
   const basculer = pleinEcranFenetre()
 
+  let transition = false
+
   async function pleinEcran() {
-    await basculer(await fenetre(), !!document.fullscreenElement)
+    if (transition) return
+    const element = document.fullscreenElement
+    transition = true
+    try {
+      await basculer(await fenetre(), !!element)
+      if (element && element.isConnected && !document.fullscreenElement) await element.requestFullscreen().catch(() => {})
+    } finally {
+      transition = false
+    }
+    if (!document.fullscreenElement && !element) return
+    if (!document.fullscreenElement) await basculer(await fenetre(), false)
   }
 
   onMount(() => {
