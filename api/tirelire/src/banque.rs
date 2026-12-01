@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
 use crate::{
+    chiffrement::{self, Coffre},
     classement,
     cmb::{self, Genre, Sens},
     enablebanking::{Aspsp, EnableBanking, Panne, Session, Transaction},
@@ -291,31 +292,55 @@ const LIAISON: &str = "SELECT jsonb_build_object(
         'state', CASE WHEN l.etat = 'active' AND l.valide_jusqu_au < now() THEN 'expiree' ELSE l.etat END,
         'synced_at', l.synchro_le, 'error', l.erreur, 'created_at', l.cree_le,
         'accounts', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-            'id', c.id, 'iban', c.iban, 'name', c.nom, 'synced_from', c.synchro_debut, 'synced_through', c.synchro_fin,
+            'id', c.id, 'chiffre', encode(c.iban_chiffre, 'base64'), 'name', c.nom, 'synced_from', c.synchro_debut, 'synced_through', c.synchro_fin,
             'operations', (SELECT count(*) FROM operations o WHERE o.compte_id = c.id AND o.reference IS NOT NULL))
             ORDER BY c.id) FROM comptes c WHERE c.liaison_id = l.id), '[]'::jsonb))
     FROM liaisons l
     WHERE l.sub = $1 AND ($2::bigint IS NULL OR l.id = $2)
     ORDER BY l.id";
 
-async fn liaison_json(pool: &PgPool, sub: &str, id: i64) -> Result<Option<Value>, sqlx::Error> {
-    sqlx::query_scalar(LIAISON)
+fn ouvrir_liaison(coffre: &Coffre, liaison: &mut Value) -> Result<(), sqlx::Error> {
+    for c in liaison
+        .get_mut("accounts")
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
+    {
+        chiffrement::ouvrir_json(coffre, c)?;
+    }
+    Ok(())
+}
+
+async fn liaison_json(
+    pool: &PgPool,
+    coffre: &Coffre,
+    sub: &str,
+    id: i64,
+) -> Result<Option<Value>, sqlx::Error> {
+    let mut liaison: Option<Value> = sqlx::query_scalar(LIAISON)
         .bind(sub)
         .bind(Some(id))
         .fetch_optional(pool)
-        .await
+        .await?;
+    if let Some(l) = liaison.as_mut() {
+        ouvrir_liaison(coffre, l)?;
+    }
+    Ok(liaison)
 }
 
 pub async fn lister_liaisons(
     State(state): State<AppState>,
     p: Personne,
 ) -> Result<Response, Response> {
-    let liaisons: Vec<Value> = sqlx::query_scalar(LIAISON)
+    let mut liaisons: Vec<Value> = sqlx::query_scalar(LIAISON)
         .bind(p.sub())
         .bind(None::<i64>)
         .fetch_all(state.pool())
         .await
         .map_err(bd)?;
+    for l in liaisons.iter_mut() {
+        ouvrir_liaison(state.coffre(), l).map_err(bd)?;
+    }
     Ok(ok(
         &json!({ "enabled": state.banque().is_some(), "links": liaisons }),
     ))
@@ -406,6 +431,7 @@ fn vers_app(app: &str, issue: &str) -> Response {
 
 pub async fn enregistrer_session(
     pool: &PgPool,
+    coffre: &Coffre,
     sub: &str,
     s: &Session,
 ) -> Result<(i64, usize, Vec<String>), sqlx::Error> {
@@ -452,15 +478,16 @@ pub async fn enregistrer_session(
             .and_then(|s| s.bic_fi.clone())
             .unwrap_or_default();
         sqlx::query(
-            "INSERT INTO comptes (sub, banque, iban, bic, nom, liaison_id, uid)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)
-             ON CONFLICT (sub, iban) DO UPDATE
+            "INSERT INTO comptes (sub, banque, iban_chiffre, iban_empreinte, bic, nom, liaison_id, uid)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             ON CONFLICT (sub, iban_empreinte) DO UPDATE
              SET liaison_id = EXCLUDED.liaison_id, uid = EXCLUDED.uid, nom = EXCLUDED.nom,
                  bic = CASE WHEN comptes.bic = '' THEN EXCLUDED.bic ELSE comptes.bic END",
         )
         .bind(sub)
         .bind(NOM_BANQUE)
-        .bind(&iban)
+        .bind(coffre.chiffrer(&iban))
+        .bind(coffre.empreinte(&iban))
         .bind(&bic)
         .bind(&nom)
         .bind(liaison)
@@ -495,6 +522,7 @@ pub async fn retour(
         return vers_app(&app, "refus");
     };
     let pool = state.pool();
+    let coffre = state.coffre();
     let autorisation: Option<String> = match sqlx::query_scalar(
         "DELETE FROM autorisations WHERE etat = $1 AND expire_le > now() RETURNING sub",
     )
@@ -530,10 +558,11 @@ pub async fn retour(
             return vers_app(&app, "erreur");
         }
     };
-    let (liaison, lies, mut a_fermer) = match enregistrer_session(pool, &sub, &session).await {
-        Ok(r) => r,
-        Err(e) => return bd(e),
-    };
+    let (liaison, lies, mut a_fermer) =
+        match enregistrer_session(pool, coffre, &sub, &session).await {
+            Ok(r) => r,
+            Err(e) => return bd(e),
+        };
     tracing::info!("banque liée : {lies} compte(s)");
     if lies == 0 {
         if let Err(e) = sqlx::query("DELETE FROM liaisons WHERE id = $1")
@@ -585,6 +614,7 @@ async fn marquer(pool: &PgPool, liaison: i64, p: &Panne) -> Result<(), sqlx::Err
 
 async fn inserer(
     pool: &PgPool,
+    coffre: &Coffre,
     sub: &str,
     compte: i64,
     lignes: &[Ligne],
@@ -653,7 +683,7 @@ async fn inserer(
     .bind(aujourd_hui)
     .execute(&mut *tx)
     .await?;
-    classement::classer_personne(&mut tx, sub).await?;
+    classement::classer_personne(&mut tx, coffre, sub).await?;
     tx.commit().await?;
     Ok(ajoutees)
 }
@@ -690,7 +720,16 @@ pub async fn synchroniser(state: &AppState, liaison: i64) -> Result<Bilan, Synch
             }
         };
         let lignes = lignes(&transactions);
-        bilan.ajoutees += inserer(pool, &sub, compte, &lignes, fin.is_none(), aujourd_hui).await?;
+        bilan.ajoutees += inserer(
+            pool,
+            state.coffre(),
+            &sub,
+            compte,
+            &lignes,
+            fin.is_none(),
+            aujourd_hui,
+        )
+        .await?;
         bilan.comptes += 1;
     }
     sqlx::query("UPDATE liaisons SET synchro_le = now(), erreur = NULL WHERE id = $1")
@@ -775,7 +814,7 @@ pub async fn synchroniser_maintenant(
         Err(SynchroErreur::Introuvable) => return Err(introuvable()),
         Err(SynchroErreur::Indisponible) => return Err(indisponible()),
     };
-    let liaison = liaison_json(state.pool(), p.sub(), id)
+    let liaison = liaison_json(state.pool(), state.coffre(), p.sub(), id)
         .await
         .map_err(bd)?
         .ok_or_else(introuvable)?;

@@ -286,6 +286,10 @@ pub async fn env() -> Option<Env> {
     env_avec(|_| {}).await
 }
 
+pub fn coffre() -> crate::chiffrement::Coffre {
+    crate::chiffrement::Coffre::new(&crate::chiffrement::Cle::pour_tests())
+}
+
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     let (base, url) = postgres().await?;
     let pool = PgPoolOptions::new()
@@ -294,6 +298,7 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
         .await
         .unwrap();
     crate::MIGRATIONS.run(&pool).await.unwrap();
+    crate::chiffrement::migrer(&pool, &coffre()).await.unwrap();
     Some(monter_avec(base, &url, pool, regler).await)
 }
 
