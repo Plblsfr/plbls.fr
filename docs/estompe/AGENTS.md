@@ -57,7 +57,7 @@ Règles du cycle :
 
 ## Nom de la branche = numéro de version
 
-Le préfixe de la branche pilote la version de chaque élément (`api`, `web`, `windows`, `android` pour Estompe ; `security`, `aegis`, `entracte`,
+Le préfixe de la branche pilote la version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`,
 `sillon`, `sablier`, `regie`, `tirelire`, `ui` pour les services), stockée dans `.version` et mise à jour
 par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version` de `livraison.yml`) :
 
@@ -69,9 +69,9 @@ par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version
 | majeure | **à la main** : modifier la valeur dans `.version` |
 
 Détails :
-- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/plateforme/` → web ; `apps/estompe/windows/` → windows ;
-  `apps/estompe/android/` → android ; le reste de `web/estompe/` → web, windows et android ; `apps/estompe/crates/` → windows et android,
-  sauf `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
+  `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces ;
+  `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
   part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` une ancienne clé `natif`, que `version-seule` accepte encore.
 - Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui. Les fichiers `.md` de ces dossiers ne comptent pas.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
@@ -81,7 +81,7 @@ Détails :
   unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version`, les manifestes des services et `changelog.json` (entrée de la version applis, sans texte par défaut ; une note se rédige en modifiant cette PR) :
   dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Fusionner cette PR (« merge ») avant de poser un tag de livraison.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
-  Au build, `bump-version.mjs --apply` recopie les versions de `windows` et `android` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock`
+  Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
   (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
 - Le nom de la branche est lu dans le message du commit de fusion de GitHub (« … from feat/x into main »). **Fusionner en
   « merge » classique** : en squash ou rebase, le nom est perdu et la version monte en patch.
@@ -158,7 +158,7 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).
 - `apps/estompe/natif/` : app de bureau native en Slint, sans webview, en beta à côté de l'app Tauri ; `apps/estompe/crates/client/` (logique sans
   interface) et `apps/estompe/crates/plateforme/` (seul endroit où du code propre à un OS est permis). Workspace Cargo à part. Voir `docs/estompe/natif.md`.
-- `.version` (racine du dépôt) : version de chaque élément (api, web, windows, android).
+- `.version` (racine du dépôt) : version de chaque élément (api, app).
 - `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
 - Déploiement : services `estompe-*` et `livekit` de `deploy/docker-compose.yml` (voir `deploy/README.md`, « Variables ») : `estompe-api` charge tout le `.env`, `estompe-web` et `livekit` ne reçoivent que les variables de leur section `environment` (interpolées `${VAR}`) ; la base est `estompe` sur le PostgreSQL partagé (`postgres-main`), le Redis est le service `redis` commun. Nouvelle variable : valeur non secrète dans `plbls.env` (section Estompe), secret dans `deploy/estompe/.env.example` (valeur dans `secret/estompe` de Vault, référence `${{vault.plbls.estompe:CLE}}`), jamais en valeur dans le compose ; une variable lue par `estompe-web` ou `livekit` s'ajoute aussi à sa section `environment` ; aucun nom déjà utilisé par un autre projet de la stack, sauf les communes (`DATABASE_*`, `REDIS_*`, `VAPID_*`…).

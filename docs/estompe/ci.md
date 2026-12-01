@@ -48,7 +48,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 ## `ci.yml` (PR)
 
 - `version-seule` : seul job de la PR de version (branche `ci/version`, `changements` et donc tous les autres jobs sont ignorés) ; échoue si un
-  autre fichier que `.version` et les manifestes des services (`bump-version.mjs --fichiers`) change, si `.version` n'a pas les éléments `api`, `web`, `windows`, `android`,
+  autre fichier que `.version` et les manifestes des services (`bump-version.mjs --fichiers`) change, si `.version` n'a pas les éléments `api` et `app`,
   `security`, `aegis`, `entracte`, `sillon`, `sablier`, `regie`, `tirelire`, `ui` (plus `natif`, facultatif : ancienne clé de l'app native, que `bump-version.mjs` ne calcule plus et retire) au format `x.y.z`,
   ou si un manifeste ne reprend pas la version de `.version` (`bump-version.mjs --manifestes` ne doit rien changer).
 - `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/`, `release/` et Dependabot.

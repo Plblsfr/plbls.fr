@@ -277,7 +277,7 @@ jobs:
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
       - run: |
           f=api/estompe/core/src/notes_version/changelog.json
-          v=$(node -p 'JSON.parse(require("fs").readFileSync(".version", "utf8")).web')
+          v=$(node -p 'JSON.parse(require("fs").readFileSync(".version", "utf8")).app')
           grep -q "\"version\": \"$v\"" "$f" || echo "::warning::pas d'entrée $v dans $f"
 
   # Image de job des builds natifs d'Estompe : incrémenter :4 ici, dans deploy/estompe/ci/Dockerfile et dans estompe-livraison-app.yml
