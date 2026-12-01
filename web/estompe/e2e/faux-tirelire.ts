@@ -78,6 +78,7 @@ export function serveurTirelire(avecReleves = false) {
     operations: [] as Op[],
     fichiers: new Map<string, number>(),
     appels: [] as { methode: string; chemin: string; requete: string; corps?: unknown }[],
+    banque: { enabled: true, liaisons: [] as Record<string, unknown>[], ajout: 0 },
     importerMois(mois: string): Releve {
       const [a, m] = mois.split('-').map(Number)
       const rid = 100 + MOIS_DISPO.indexOf(mois)
@@ -185,6 +186,20 @@ export async function simulerTirelire(page: Page, p: Profil & { tirelire?: boole
     if (!srv.acces) return json(route, { error: 'forbidden', message: 'permission tirelire:access manquante' }, 403)
     if (url.pathname === '/accounts') return json(route, { accounts: srv.releves.length ? [{ id: 1, bank: 'cmb', iban: 'FR00 0000 0000 0000 0000 0000 000', bic: null, number: null, reference: null, holder: 'Camille Exemple', savings: false, statements: srv.releves.length }] : [] })
     if (url.pathname === '/categories') return json(route, { categories: CATEGORIES })
+    if (url.pathname === '/bank/links' && methode === 'GET') return json(route, { enabled: srv.banque.enabled, links: srv.banque.liaisons })
+    if (url.pathname === '/bank/banks') return json(route, { banks: ['Banque Exemple', 'Crédit Mutuel de Bretagne', 'Société Générale'].map((name) => ({ name, country: 'FR', logo: null, bic: null, beta: false })) })
+    if (url.pathname === '/bank/links' && methode === 'POST') return json(route, { url: `http://banque.test/auth?banque=${encodeURIComponent((corps() as { bank: string }).bank)}` })
+    const lien = /^\/bank\/links\/(\d+)(\/sync)?$/.exec(url.pathname)
+    if (lien) {
+      const l = srv.banque.liaisons.find((x) => x.id === Number(lien[1]))
+      if (!l) return inconnu()
+      if (methode === 'DELETE') {
+        srv.banque.liaisons = srv.banque.liaisons.filter((x) => x !== l)
+        return route.fulfill({ status: 204, headers: cors })
+      }
+      l.synced_at = '2026-12-01T12:00:00Z'
+      return json(route, { link: l, added: srv.banque.ajout, questions: srv.questions() })
+    }
     if (url.pathname === '/statements' && methode === 'GET') return json(route, { statements: srv.releves })
     if (url.pathname === '/statements/import') {
       const brut = req.postDataBuffer()?.toString('latin1') ?? ''

@@ -3,8 +3,10 @@ use std::{sync::Arc, time::Duration};
 use sqlx::PgPool;
 
 use crate::{
+    banque::{self, Banque},
     config::Config,
     droits::{Aegis, Droits, Injoignable},
+    enablebanking::{self, EnableBanking},
     identite::{Identite, Resolveur},
     sirene::{self, Sirene},
 };
@@ -17,6 +19,7 @@ pub struct Inner {
     identites: Resolveur,
     aegis: Option<Aegis>,
     sirene: Option<Arc<Sirene>>,
+    banque: Option<Banque>,
     reveil: Arc<tokio::sync::Notify>,
 }
 
@@ -38,7 +41,22 @@ impl AppState {
             .sirene_url
             .as_deref()
             .map(|url| Arc::new(Sirene::new(url, sirene::DELAI, sirene::INTERVALLE)));
+        let banque = cfg
+            .banque
+            .as_ref()
+            .and_then(|b| match enablebanking::cle_privee(&b.cle) {
+                Ok(cle) => Some(Banque::new(
+                    EnableBanking::new(&b.url, &b.app, cle),
+                    &b.retour,
+                    &b.app_url,
+                )),
+                Err(e) => {
+                    tracing::error!("connexion bancaire désactivée : {e}");
+                    None
+                }
+            });
         Self(Arc::new(Inner {
+            banque,
             identites: Resolveur::new(&cfg.gateway_url, http),
             cfg,
             pool,
@@ -75,6 +93,10 @@ impl AppState {
         self.0.sirene.as_deref()
     }
 
+    pub fn banque(&self) -> Option<&Banque> {
+        self.0.banque.as_ref()
+    }
+
     pub fn relancer_sirene(&self) {
         self.0.reveil.notify_one();
     }
@@ -86,6 +108,9 @@ impl AppState {
                 s.clone(),
                 self.0.reveil.clone(),
             ));
+        }
+        if self.banque().is_some() {
+            tokio::spawn(banque::tourner(self.clone()));
         }
         if self.aegis().is_none() {
             return;

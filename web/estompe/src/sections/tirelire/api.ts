@@ -15,7 +15,14 @@ export type CleCategorie = 'logement' | 'courses' | 'restaurants' | 'transport' 
 export type Genre = 'depense' | 'revenus' | 'epargne'
 export interface Categorie { key: CleCategorie; name: string; kind: Genre; position: number }
 
-export interface Compte { id: number; bank: string; iban: string; bic: string | null; number: string | null; reference: string | null; holder: string | null; savings: boolean; statements: number }
+export interface Compte { id: number; bank: string; iban: string; bic: string | null; number: string | null; reference: string | null; holder: string | null; savings: boolean; name: string; link_id: number | null; synced_from: string | null; synced_through: string | null; statements: number }
+
+export interface Banque { name: string; country: string; logo: string | null; bic: string | null; beta: boolean }
+export type EtatLiaison = 'active' | 'expiree' | 'revoquee'
+export interface CompteLie { id: number; iban: string; name: string; synced_from: string | null; synced_through: string | null; operations: number }
+export interface Liaison { id: number; bank: string; country: string; valid_until: string; state: EtatLiaison; synced_at: string | null; error: string | null; created_at: string; accounts: CompteLie[] }
+export interface Liaisons { enabled: boolean; links: Liaison[] }
+export interface Synchro { link: Liaison; added: number; questions: number }
 
 export type Controle = 'total_debits' | 'total_credits' | 'new_balance'
 export interface Lecture { expected: number; read: number }
@@ -56,7 +63,7 @@ export type SourceCategorie = 'manuelle' | 'commercant' | 'type' | 'sirene'
 
 export interface Operation {
   id: number
-  statement_id: number
+  statement_id: number | null
   account_id: number
   date: string
   value_date: string
@@ -150,6 +157,11 @@ export const tirelireApi = {
   questions: () => get<Questions>('/questions'),
   repondre: (operation: number, c: Classement) => envoyer<ResultatClassement>('POST', `/questions/${operation}`, c),
   classer: (operation: number, c: Classement) => envoyer<ResultatClassement>('PUT', `/operations/${operation}/category`, c),
+  banques: async () => (await get<{ banks: Banque[] }>('/bank/banks')).banks,
+  liaisons: () => get<Liaisons>('/bank/links'),
+  lier: (banque: string) => envoyer<{ url: string }>('POST', '/bank/links', { bank: banque }),
+  synchroniser: (id: number) => envoyer<Synchro>('POST', `/bank/links/${id}/sync`),
+  delier: (id: number) => requestAt<void>(TIRELIRE_URL, 'DELETE', `/bank/links/${id}`),
   marquerAmbigu: (commercant: number, ambigu: boolean) => envoyer<{ merchant: Commercant; questions: number }>('PATCH', `/merchants/${commercant}`, { ambiguous: ambigu }),
 }
 
@@ -159,6 +171,12 @@ export function messageErreur(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 401) return 'Ta session a expiré. Reconnecte-toi pour continuer.'
     if (e.code === 'bad_origin') return 'Cette adresse de l’app n’est pas autorisée par Tirelire.'
+    if (e.code === 'too_soon') return 'Déjà synchronisé il y a moins d’un quart d’heure.'
+    if (e.code === 'bank_rate_limited') return 'Ta banque limite le nombre de lectures par jour. Réessaie dans quelques heures.'
+    if (e.code === 'link_inactive') return 'L’accès à ta banque a expiré. Reconnecte-la pour reprendre la synchronisation.'
+    if (e.code === 'bank_unavailable') return 'La connexion bancaire n’est pas configurée sur le serveur.'
+    if (e.code === 'bank_error') return 'Ta banque ou Enable Banking n’a pas répondu. Réessaie plus tard.'
+    if (e.code === 'unknown_bank') return 'Cette banque n’est plus proposée.'
     if (e.status === 403) return 'Tu n’as pas accès à Tirelire.'
     if (e.status === 404) return 'Cet élément n’existe plus.'
     if (e.status === 413 || e.code === 'too_large') return 'Envoi trop volumineux : 8 Mo au plus par fichier, 32 Mo par envoi.'

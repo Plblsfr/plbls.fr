@@ -409,7 +409,14 @@ fn section(mots: &[&Mot]) -> Option<String> {
 
 fn genre(mots: &[&Mot], date_operation: NaiveDate) -> (Genre, Option<NaiveDate>, Option<String>) {
     let textes: Vec<&str> = mots.iter().map(|m| m.texte.as_str()).collect();
-    match textes.as_slice() {
+    genre_des_mots(&textes, date_operation)
+}
+
+pub fn genre_des_mots(
+    textes: &[&str],
+    date_operation: NaiveDate,
+) -> (Genre, Option<NaiveDate>, Option<String>) {
+    match textes {
         ["CARTE", date, commercant @ ..] if !commercant.is_empty() && jour_mois(date).is_some() => {
             let achat = jour_mois(date).and_then(|(j, m)| date_proche(j, m, date_operation));
             match achat {

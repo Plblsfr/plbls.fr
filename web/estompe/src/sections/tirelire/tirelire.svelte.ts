@@ -1,4 +1,4 @@
-import { introuvable, messageErreur, tirelireApi, type Abonnements, type Categorie, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
+import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
 import { apresReponse, cartesDe, frequentesDe, portees, restantes, type Carte } from './calculs'
 import { lots, type Issue } from './envoi'
 import type { CleDetail } from './vues'
@@ -37,13 +37,23 @@ export class EtatTirelire {
   questionsImport = $state<number | null>(null)
   erreurSuppression = $state('')
   version = $state(0)
+  comptes = $state.raw<Compte[] | null>(null)
+  liaisons = $state.raw<Liaisons | null>(null)
+  erreurBanque = $state('')
+  banques = $state.raw<Banque[] | null>(null)
+  erreurBanques = $state('')
+  liaison = $state(false)
+  synchro = $state<number | null>(null)
+  ajoutees = $state<number | null>(null)
   private sources = new Map<Issue, File>()
-  private tours = { releves: 0, periodes: 0, resume: 0, detail: 0, historique: 0, abonnements: 0, questions: 0 }
+  private tours = { releves: 0, comptes: 0, liaisons: 0, periodes: 0, resume: 0, detail: 0, historique: 0, abonnements: 0, questions: 0 }
 
   constructor(private api: ClientTirelire = tirelireApi) {}
 
   cartes = $derived<Carte[]>(cartesDe(this.questions ?? []))
   aFaire = $derived<Carte[]>(restantes(this.cartes, this.faites))
+  donnees = $derived(!!this.releves?.length || !!this.comptes?.some((c) => c.synced_through))
+  charge = $derived(this.releves !== null && this.comptes !== null)
 
   reinitialiser() {
     for (const k of Object.keys(this.tours) as (keyof typeof this.tours)[]) this.tours[k]++
@@ -67,6 +77,14 @@ export class EtatTirelire {
     this.issues = []
     this.questionsImport = null
     this.erreurSuppression = ''
+    this.comptes = null
+    this.liaisons = null
+    this.erreurBanque = ''
+    this.banques = null
+    this.erreurBanques = ''
+    this.liaison = false
+    this.synchro = null
+    this.ajoutees = null
     this.sources.clear()
     this.oublier()
   }
@@ -88,7 +106,99 @@ export class EtatTirelire {
 
   async ouvrir() {
     if (this.releves) return
-    await Promise.all([this.chargerReleves(), this.chargerCategories()])
+    await Promise.all([this.chargerReleves(), this.chargerComptes(), this.chargerCategories()])
+  }
+
+  async chargerComptes() {
+    const tour = ++this.tours.comptes
+    try {
+      const comptes = await this.api.comptes()
+      if (tour === this.tours.comptes) this.comptes = comptes
+    } catch {
+      if (tour === this.tours.comptes) this.comptes = this.comptes ?? []
+    }
+  }
+
+  async chargerLiaisons() {
+    const tour = ++this.tours.liaisons
+    this.erreurBanque = ''
+    try {
+      const l = await this.api.liaisons()
+      if (tour === this.tours.liaisons) this.liaisons = l
+    } catch (e) {
+      if (tour === this.tours.liaisons) this.erreurBanque = messageErreur(e)
+    }
+  }
+
+  async chargerBanques() {
+    if (this.banques) return
+    this.erreurBanques = ''
+    try { this.banques = await this.api.banques() } catch (e) { this.erreurBanques = messageErreur(e) }
+  }
+
+  async lier(banque: string): Promise<string | null> {
+    if (this.liaison) return null
+    this.liaison = true
+    this.erreurBanque = ''
+    try {
+      return (await this.api.lier(banque)).url
+    } catch (e) {
+      this.erreurBanque = messageErreur(e)
+      return null
+    } finally {
+      this.liaison = false
+    }
+  }
+
+  private async apresDonnees() {
+    this.periodes = null
+    this.questions = null
+    this.oublier()
+    await Promise.all([this.chargerComptes(), this.chargerPeriodes()])
+  }
+
+  async synchroniser(id: number): Promise<boolean> {
+    if (this.synchro !== null) return false
+    this.synchro = id
+    this.erreurBanque = ''
+    this.ajoutees = null
+    try {
+      const r = await this.api.synchroniser(id)
+      if (this.liaisons) this.liaisons = { ...this.liaisons, links: this.liaisons.links.map((l) => (l.id === id ? r.link : l)) }
+      this.ajoutees = r.added
+      this.compteQuestions = r.questions
+      await this.apresDonnees()
+      return true
+    } catch (e) {
+      await this.chargerLiaisons()
+      this.erreurBanque = messageErreur(e)
+      return false
+    } finally {
+      this.synchro = null
+    }
+  }
+
+  async attendrePremiereSynchro(essais = 20, pause = 3000) {
+    for (let i = 0; i < essais; i++) {
+      await this.chargerLiaisons()
+      const l = this.liaisons?.links ?? []
+      if (l.length && l.every((x) => x.synced_at || x.error)) break
+      await new Promise((r) => setTimeout(r, pause))
+    }
+    await this.apresDonnees()
+  }
+
+  async delier(id: number): Promise<boolean> {
+    this.erreurBanque = ''
+    try {
+      await this.api.delier(id)
+    } catch (e) {
+      this.erreurBanque = messageErreur(e)
+      return false
+    }
+    if (this.liaisons) this.liaisons = { ...this.liaisons, links: this.liaisons.links.filter((l) => l.id !== id) }
+    await this.chargerComptes()
+    return true
   }
 
   async chargerReleves() {
@@ -283,7 +393,7 @@ export class EtatTirelire {
     this.periodes = null
     this.questions = null
     this.oublier()
-    await Promise.all([this.chargerReleves(), this.chargerPeriodes()])
+    await Promise.all([this.chargerReleves(), this.chargerComptes(), this.chargerPeriodes()])
   }
 
   async importer(fichiers: File[]) {
@@ -338,7 +448,7 @@ export class EtatTirelire {
     this.periodes = null
     this.questions = null
     this.oublier()
-    await Promise.all([this.chargerReleves(), this.chargerPeriodes()])
+    await Promise.all([this.chargerReleves(), this.chargerComptes(), this.chargerPeriodes()])
     return true
   }
 }

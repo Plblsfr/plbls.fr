@@ -1,9 +1,11 @@
 #![allow(clippy::result_large_err)]
 
+pub mod banque;
 pub mod categories;
 pub mod cmb;
 pub mod config;
 pub mod droits;
+pub mod enablebanking;
 pub mod etat;
 pub mod extraction;
 pub mod garde;
@@ -14,6 +16,7 @@ pub mod interne;
 pub mod metriques;
 pub mod mots;
 pub mod normalisation;
+pub mod pages;
 pub mod personnes;
 pub mod releves;
 pub mod routes;
@@ -35,6 +38,8 @@ mod tests_tableau;
 
 #[cfg(test)]
 mod tests_api;
+#[cfg(test)]
+mod tests_banque;
 #[cfg(test)]
 mod testutil;
 
