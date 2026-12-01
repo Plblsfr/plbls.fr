@@ -207,3 +207,15 @@ button.tir-anneau { cursor: pointer; }
 .tir-nav-bas a[aria-current='page'] { color: var(--rose-texte); font-weight: 600; }
 .tir-nav-bas a .pip { position: absolute; }
 @media (max-width: 720px) { .tir-nav-bas { display: flex; } }
+.tir-liaisons { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tir-liaison { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-top: 10px; border-top: 1px solid var(--trait); }
+.tir-liaison-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tir-liaison-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tir-choix-banque { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--trait); }
+.tir-champ { min-height: 44px; padding: 0 12px; border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--surface); color: var(--encre); font: inherit; }
+.tir-banques { display: flex; flex-direction: column; max-height: 320px; margin: 0; padding: 0; overflow-y: auto; list-style: none; border: 1px solid var(--trait); border-radius: 12px; }
+.tir-banques li + li { border-top: 1px solid var(--trait); }
+.tir-banque { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 12px; border: 0; background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
+.tir-banque > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tir-banque:hover:not(:disabled) { background: var(--papier-2); }
+.tir-banque:disabled { opacity: 0.55; cursor: default; }

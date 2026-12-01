@@ -77,7 +77,9 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                 assert_eq!(appel(Some("personne")).await.statut, StatusCode::OK);
             }
             Garde::Public(_) => {
-                assert_eq!(appel(None).await.statut, StatusCode::OK, "{m} {chemin}");
+                let statut = appel(None).await.statut;
+                assert_ne!(statut, StatusCode::UNAUTHORIZED, "{m} {chemin}");
+                assert_ne!(statut, StatusCode::FORBIDDEN, "{m} {chemin}");
             }
         }
     }

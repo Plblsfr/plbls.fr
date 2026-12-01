@@ -8,11 +8,11 @@ use axum::{
 };
 
 use crate::{
-    categories,
+    banque, categories,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, questions, releves, tableau,
+    import, interne, pages, questions, releves, tableau,
 };
 
 pub struct Route {
@@ -100,10 +100,66 @@ pub fn socle() -> Vec<Entree> {
     ]
 }
 
+pub fn routes_banque() -> Vec<Entree> {
+    vec![
+        entree(
+            Method::GET,
+            "/privacy",
+            Garde::Public("politique de confidentialité publique, exigée par Enable Banking"),
+            get(pages::confidentialite),
+        ),
+        entree(
+            Method::GET,
+            "/terms",
+            Garde::Public("conditions d'utilisation publiques, exigées par Enable Banking"),
+            get(pages::conditions),
+        ),
+        entree(
+            Method::GET,
+            "/bank/callback",
+            Garde::Public(
+                "retour du navigateur depuis la banque, authentifié par le state à usage unique de POST /bank/links",
+            ),
+            get(banque::retour),
+        ),
+        entree(
+            Method::GET,
+            "/bank/banks",
+            Garde::Droit(Droit::Acces),
+            get(banque::lister_banques),
+        ),
+        entree(
+            Method::GET,
+            "/bank/links",
+            Garde::Droit(Droit::Acces),
+            get(banque::lister_liaisons),
+        ),
+        entree(
+            Method::POST,
+            "/bank/links",
+            Garde::Droit(Droit::Acces),
+            post(banque::lier),
+        ),
+        entree(
+            Method::POST,
+            "/bank/links/{id}/sync",
+            Garde::Droit(Droit::Acces),
+            post(banque::synchroniser_maintenant),
+        ),
+        entree(
+            Method::DELETE,
+            "/bank/links/{id}",
+            Garde::Droit(Droit::Acces),
+            delete(banque::delier),
+        ),
+    ]
+}
+
 pub fn table() -> Vec<Entree> {
     let mut t = socle();
     t.extend(questions::routes_classement());
     t.extend(tableau::routes_stats());
+    t.extend(routes_banque());
     t
 }
 

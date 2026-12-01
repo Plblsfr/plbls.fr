@@ -4,12 +4,15 @@
   import { confirmer } from '../../lib/confirm.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
+  import { retourDe } from './banque'
   import { bilan, parGravite } from './envoi'
   import { instant, intervalle, pluriel } from './formats'
+  import TirelireBanque from './TirelireBanque.svelte'
   import TirelireFichier from './TirelireFichier.svelte'
   import { tirelire } from './tirelire.svelte'
 
-  let { onmenu }: { onmenu?: () => void } = $props()
+  let { onmenu, requete }: { onmenu?: () => void; requete?: string } = $props()
+  const retour = $derived(retourDe(requete))
 
   let champ = $state<HTMLInputElement>()
   let survol = $state(false)
@@ -48,10 +51,12 @@
     {#if onmenu}<button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>{/if}
     <h1 class="tir-titre">Importer</h1>
   </div>
-  <p class="tir-note" style:font-size="14px">Relevés de compte PDF du Crédit Mutuel de Bretagne</p>
+  <p class="tir-note" style:font-size="14px">Ta banque par Enable Banking, ou tes relevés de compte PDF du Crédit Mutuel de Bretagne</p>
 </header>
 
 <div class="tir-corps tir-etroit">
+  <TirelireBanque {retour} />
+
   <section class="tir-depot" class:tir-depot--survol={survol} aria-label="Dépôt de fichiers" role="group"
     ondragover={(e) => { e.preventDefault(); survol = true }} ondragleave={() => (survol = false)} ondrop={deposer}>
     <span class="tir-rond"><Icon name="envoie" size={22} /></span>

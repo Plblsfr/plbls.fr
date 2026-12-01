@@ -27,6 +27,9 @@ routes dans [`openapi.yaml`](../../docs/tirelire/openapi.yaml).
 | `tableau.rs` | routes des statistiques (`routes_stats`, ajoutées à la table de `routes.rs` après celles du classement) : `GET` et `PUT /settings`, `GET /periods`, `GET /summary`, `GET /summary/categories/{key}`, `GET /history`, `GET /subscriptions` ; lecture des relevés, des opérations agrégées par jour, sens et catégorie, et des débits par commerçant, nombre de questions en attente (`questions::nombre`), puis `periodes.rs`, `depenses.rs` et `abonnements.rs` |
 | `periodes.rs` | périodes, sans accès à la base : réglage (`Reglage` : `calendaire`, `jour`, `paie`), jours de paie et découpage (`decouper`), couverture par les relevés et état (`etat` : en cours, complète), identifiant et libellé |
 | `depenses.rs` | grandeurs d'une période, sans accès à la base : bilan par catégorie, « à confirmer », revenus et épargne (`bilan`, `bilans`), répartition triée et parts en points de base au plus fort reste (`parts`), moyenne et écarts arrondis |
+| `enablebanking.rs` | client de l'API Enable Banking (`EnableBanking`) : JWT RS256 de l'application (`jeton`), lecture de la clé (`cle_privee`), banques, lien d'autorisation, session, transactions (pages suivies), fermeture ; pannes (`Panne` : session finie, limite, refus, réseau) |
+| `banque.rs` | liaison bancaire : routes `/bank/…` (banques, liaisons, retour de la banque, synchronisation, suppression), conversion d'une transaction en opération (`convertir`, `lignes`), synchronisation d'une liaison (`synchroniser`, le relevé fait foi) et tâche de fond toutes les 6 heures (`tourner`) |
+| `pages.rs` | pages HTML publiques `/privacy` et `/terms`, exigées par Enable Banking |
 | `abonnements.rs` | paiements récurrents, sans accès à la base (`detecter`) : regroupement par commerçant et montants proches, séries mensuelles ou annuelles, activité, montant habituel, prochaine échéance, équivalent mensuel |
 
 ## Développement

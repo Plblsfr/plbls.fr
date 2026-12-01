@@ -8,7 +8,21 @@ pub struct Config {
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub sirene_url: Option<String>,
+    pub banque: Option<ConfigBanque>,
+    pub contact: Option<String>,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConfigBanque {
+    pub url: String,
+    pub app: String,
+    pub cle: String,
+    pub retour: String,
+    pub app_url: String,
+}
+
+pub const RETOUR_PUBLIC: &str = "https://tirelire-api.plbls.fr/bank/callback";
+pub const APP_PUBLIQUE: &str = "https://estompe.plbls.fr/#/tirelire/import";
 
 fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
     match valeur {
@@ -45,6 +59,20 @@ impl Config {
                 Some(v) if v.is_empty() => None,
                 Some(v) => Some(v),
             },
+            banque: env("TIRELIRE_ENABLEBANKING_APP_ID")
+                .zip(env("TIRELIRE_ENABLEBANKING_KEY"))
+                .map(|(app, cle)| ConfigBanque {
+                    url: sans_slash(
+                        env("TIRELIRE_ENABLEBANKING_URL")
+                            .unwrap_or_else(|| crate::enablebanking::URL_PUBLIQUE.into()),
+                    ),
+                    app,
+                    cle,
+                    retour: env("TIRELIRE_ENABLEBANKING_REDIRECT_URL")
+                        .unwrap_or_else(|| RETOUR_PUBLIC.into()),
+                    app_url: env("TIRELIRE_APP_URL").unwrap_or_else(|| APP_PUBLIQUE.into()),
+                }),
+            contact: env("TIRELIRE_CONTACT"),
         })
     }
 
@@ -80,6 +108,8 @@ mod tests {
         assert_eq!(c.gateway_url, "https://security.plbls.fr");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
+        assert!(c.banque.is_none());
+        assert!(c.contact.is_none());
         assert_eq!(
             c.sirene_url.as_deref(),
             Some("https://recherche-entreprises.api.gouv.fr/search")
@@ -123,6 +153,60 @@ mod tests {
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
         assert_eq!(c.aegis, Some(("http://aegis:8080".into(), "tok".into())));
         assert_eq!(c.origines, vec!["https://a.fr", "https://tauri.localhost"]);
+    }
+
+    #[test]
+    fn banque_activee_par_l_application_et_la_cle() {
+        let base = ("DATABASE_URL", "postgres://x");
+        assert!(
+            charge(&[base, ("TIRELIRE_ENABLEBANKING_APP_ID", "app")])
+                .unwrap()
+                .banque
+                .is_none()
+        );
+        assert!(
+            charge(&[base, ("TIRELIRE_ENABLEBANKING_KEY", "cle")])
+                .unwrap()
+                .banque
+                .is_none()
+        );
+        let c = charge(&[
+            base,
+            ("TIRELIRE_ENABLEBANKING_APP_ID", "app"),
+            ("TIRELIRE_ENABLEBANKING_KEY", "cle"),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.banque,
+            Some(ConfigBanque {
+                url: "https://api.enablebanking.com".into(),
+                app: "app".into(),
+                cle: "cle".into(),
+                retour: "https://tirelire-api.plbls.fr/bank/callback".into(),
+                app_url: "https://estompe.plbls.fr/#/tirelire/import".into(),
+            })
+        );
+        let c = charge(&[
+            base,
+            ("TIRELIRE_ENABLEBANKING_APP_ID", "app"),
+            ("TIRELIRE_ENABLEBANKING_KEY", "cle"),
+            ("TIRELIRE_ENABLEBANKING_URL", "http://faux:9000/"),
+            (
+                "TIRELIRE_ENABLEBANKING_REDIRECT_URL",
+                "http://localhost:8096/bank/callback",
+            ),
+            (
+                "TIRELIRE_APP_URL",
+                "http://localhost:5173/#/tirelire/import",
+            ),
+            ("TIRELIRE_CONTACT", "contact@exemple.fr"),
+        ])
+        .unwrap();
+        let b = c.banque.unwrap();
+        assert_eq!(b.url, "http://faux:9000");
+        assert_eq!(b.retour, "http://localhost:8096/bank/callback");
+        assert_eq!(b.app_url, "http://localhost:5173/#/tirelire/import");
+        assert_eq!(c.contact.as_deref(), Some("contact@exemple.fr"));
     }
 
     #[test]

@@ -18,7 +18,7 @@ npm run e2e:entracte # sections selon les permissions (Entracte seul, Estompe se
 npm run e2e:sillon   # section Sillon : permissions, lecture, playlists, file, reprise, ajout, administration, URL à froid : API simulées
 npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphone (portrait et paysage) : API simulées, serveur de dev
 npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
-npm run e2e:tirelire # section Tirelire : permission, import, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
+npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
 ```
 
 `npm run e2e` compile le backend, lance PostgreSQL dans Docker, un faux auth-gateway qui sert aussi de faux aegis
@@ -144,7 +144,7 @@ système de Chromium doivent être présentes).
     `chargerPartage`, `partager`. Sablier injoignable : `erreur` et l'écran `SablierErreur` avec « Réessayer », le reste de l'app continue.
   - Styles : `src/styles/sablier.css` (classes `sab-*`, jetons de l'app, requêtes de conteneur). Icônes des trophées : noms d'`Icon.svelte`,
     `trophee` en repli pour un nom inconnu (`SablierMedaille`).
-- `src/sections/tirelire` : section Tirelire (dépenses tirées des relevés de compte, API à part : service `tirelire`, permission `tirelire:access`),
+- `src/sections/tirelire` : section Tirelire (dépenses tirées des relevés de compte ou de la banque reliée, API à part : service `tirelire`, permission `tirelire:access`),
   `#/tirelire[/<écran>[/<id>]][?periode=<id>]`, route `tirelire`. Affichée selon `GET /me` de Tirelire (`permissions.access`, lu au démarrage
   par `app.loadTirelire` : `app.tirelireMe`, `app.tirelire`) ; `/me` en échec ou Tirelire absent : pas de section, rien d'autre ne change.
   `tirelireUrl` : `TIRELIRE_PUBLIC_URL` de l'image, `VITE_TIRELIRE_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
@@ -157,7 +157,8 @@ système de Chromium doivent être présentes).
     catégorie, segment hachuré « à confirmer », `role="img"` décrit en toutes lettres) avec au centre le total et l'écart avec la période
     précédente, tableau catégorie / montant / écart (hausse en rose, baisse en bleu). Toucher une ligne met son segment en avant et affiche
     son montant au centre, toucher l'anneau revient au total, « Voir les opérations » mène au détail. Carte « N € à confirmer · Classer »
-    vers les questions, revenus et épargne, lien vers le réglage des périodes. Sans relevé : écran de premier lancement.
+    vers les questions, revenus et épargne, lien vers le réglage des périodes. Sans relevé ni compte synchronisé (`GET /accounts`,
+    `synced_through`) : écran de premier lancement.
   - `#/tirelire/questions` : `TirelireQuestions` et `TirelireCarte` (`GET /questions`, rechargé à chaque ouverture), une carte par opération :
     progression, commerçant, date, montant, raison, deux choix (la suggestion du service puis la catégorie la plus dépensée de la période la
     plus récente, sinon un repli fixe), « Autre catégorie », case « Toujours me demander pour ce commerçant » (cochée pour un commerçant
@@ -170,7 +171,12 @@ système de Chromium doivent être présentes).
     période en cours plus claire ; toucher une barre affiche son montant et un lien vers cette période ; « ce qui a le plus bougé » compare
     la moitié récente des périodes complètes à la moitié ancienne (10 € par mois au moins).
   - `#/tirelire/abonnements` : `TirelireAbonnements` (`GET /subscriptions`), total mensuel et annuel, groupes « Chaque mois » et « Chaque année ».
-  - `#/tirelire/import` : `TirelireImport` et `TirelireFichier`, dépôt de PDF envoyés par lots (`envoi.ts` : 24 fichiers et 31 Mo au plus par
+  - `#/tirelire/import` : en tête, `TirelireBanque` (masquée si `GET /bank/links` répond `enabled: false` sans liaison) : banques reliées
+    (état, dernière synchronisation, fin de l'accès, comptes), « Synchroniser » (`POST /bank/links/{id}/sync`), « Reconnecter » pour un accès
+    expiré ou révoqué, « Délier » après confirmation, choix d'une banque avec recherche (`GET /bank/banks`) puis `POST /bank/links` : le lien
+    d'autorisation s'ouvre dans l'onglet sur le web, dans le navigateur du système dans les apps (`banque.ts`, `ouvrirLien`). La banque
+    renvoie sur `#/tirelire/import?banque=<issue>` : message, paramètre retiré de l'adresse, et pour `liee` attente de la première
+    synchronisation. Puis `TirelireImport` et `TirelireFichier`, dépôt de PDF envoyés par lots (`envoi.ts` : 24 fichiers et 31 Mo au plus par
     envoi, plus de 8 Mo refusé sur place), résultat par fichier (importé, déjà importé, refusé avec le détail du contrôle), relevés importés
     avec suppression. `#/tirelire/reglages` : `TirelireReglages` (`GET` et `PUT /settings` : calendaire, jour fixe de 1 à 28, jour de la paie).
   - `api.ts` : tous les appels et types de l'API, messages d'erreur. `calculs.ts` : calculs purs (écarts, arcs de l'anneau, périodes voisines,

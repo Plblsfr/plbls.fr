@@ -20,8 +20,8 @@
   const vue = $derived(vueDe(section, id))
   const cle = $derived(vue === 'categorie' ? cleDetail(id) : undefined)
   const periode = $derived(vue === 'categorie' ? periodeDe(requete) : section === 'mois' ? periodeValide(id) : undefined)
-  const pret = $derived(!!tirelire.releves?.length)
-  const vide = $derived(tirelire.releves?.length === 0)
+  const pret = $derived(tirelire.donnees)
+  const vide = $derived(tirelire.charge && !tirelire.donnees)
   const resume = $derived(tirelire.resume(periode))
   const detail = $derived(tirelire.detail && cle && tirelire.detail.category.key === cle && (!periode || tirelire.detail.period.id === periode || (tirelire.detail.period.start <= periode && periode <= tirelire.detail.period.end)) ? tirelire.detail : null)
   const part = $derived.by(() => {
@@ -79,21 +79,21 @@
 <div class="tir" data-vue={vue}>
   <div class="tir-defile">
     {#if vue === 'import'}
-      <TirelireImport {onmenu} />
+      <TirelireImport {onmenu} {requete} />
     {:else if vue === 'reglages'}
       <TirelireReglages reglage={tirelire.reglage} />
     {:else if !tirelire.releves && tirelire.erreur}
       <header class="tir-tete"><button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button><h1 class="tir-tete-texte">Tirelire</h1></header>
       {@render erreur('Tirelire ne répond pas', `${tirelire.erreur} Le reste de l’app fonctionne normalement.`, () => void tirelire.chargerReleves())}
-    {:else if !tirelire.releves}
+    {:else if !tirelire.charge}
       {@render attente('Chargement de Tirelire…')}
     {:else if vide}
       <header class="tir-tete"><button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button><h1 class="tir-tete-texte">Bienvenue</h1></header>
       <section class="tir-etat" aria-label="Premier lancement">
         <span class="tir-rond"><Icon name="tirelire" size={26} /></span>
-        <h2>Aucun relevé pour l’instant</h2>
-        <p class="tir-texte" style:max-width="340px">Importe un relevé de compte PDF : Tirelire range chaque dépense dans sa catégorie et te demande seulement quand elle hésite.</p>
-        <a class="tir-bouton tir-bouton--plein" href={hrefs.tirelire('import')}>Importer un relevé PDF</a>
+        <h2>Aucune opération pour l’instant</h2>
+        <p class="tir-texte" style:max-width="340px">Relie ta banque ou importe un relevé de compte PDF : Tirelire range chaque dépense dans sa catégorie et te demande seulement quand elle hésite.</p>
+        <a class="tir-bouton tir-bouton--plein" href={hrefs.tirelire('import')}>Relier ma banque ou importer un relevé</a>
       </section>
     {:else if vue === 'questions'}
       <TirelireQuestions periode={tirelire.derniere} frequentes={tirelire.frequentes} />

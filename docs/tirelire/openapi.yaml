@@ -3,8 +3,8 @@ info:
   title: Tirelire
   version: 0.1.0
   description: |
-    Suivi des comptes bancaires de plbls.fr : import des relevés de compte PDF du Crédit Mutuel de Bretagne, comptes, relevés,
-    opérations et catégories.
+    Suivi des comptes bancaires de plbls.fr : import des relevés de compte PDF du Crédit Mutuel de Bretagne, liaison d'un compte
+    bancaire par Enable Banking, comptes, relevés, opérations et catégories.
     Ce document suit le code : chaque route de `api/tirelire/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -33,7 +33,8 @@ components:
       description: |
         `{id, statement_id, account_id, date, value_date, purchase_date, counted_date, section, type, label, details, merchant,
         amount, direction, merchant_id, merchant_name, merchant_ambiguous, category, category_source}`.
-        `section` : titre de la section du relevé (`VIREMENTS RECUS`, `PAIEMENTS PAR CARTE`…) ; `type` : `carte`, `prelevement`,
+        `statement_id` : relevé de l'opération, `null` pour une opération synchronisée par la banque ;
+        `section` : titre de la section du relevé (`VIREMENTS RECUS`, `PAIEMENTS PAR CARTE`…), ou libellé du code d'opération de la banque ; `type` : `carte`, `prelevement`,
         `virement`, `virement_instantane`, `echeance_pret`, `cotisation` ou `autre` ; `label` : libellé brut ; `details` : lignes
         de détail ; `purchase_date` et `merchant` (commerçant et ville bruts) : paiements par carte seulement ; `counted_date` :
         date à laquelle l'opération compte, date d'achat d'un paiement par carte, sinon date d'opération ; `amount` : centimes,
@@ -86,9 +87,9 @@ paths:
   /accounts:
     get:
       summary: "Comptes de la personne (`tirelire:access`)"
-      description: "Un compte est créé à l'import de son premier relevé (identifié par son IBAN) et supprimé avec son dernier relevé."
+      description: "Un compte est identifié par son IBAN : créé à l'import de son premier relevé ou à la liaison de sa banque, supprimé avec son dernier relevé s'il n'est pas lié et n'a aucune opération synchronisée."
       responses:
-        "200": { description: "`{accounts: [{id, bank, iban, bic, number, reference, holder, savings, statements}]}` ; `bank` : `cmb` ; `savings` : compte d'épargne ; `statements` : nombre de relevés" }
+        "200": { description: "`{accounts: [{id, bank, iban, bic, number, reference, holder, savings, name, link_id, synced_from, synced_through, statements}]}` ; `bank` : `cmb` ou `enablebanking` (banque du premier relevé ou de la liaison) ; `savings` : compte d'épargne ; `name` : nom donné par la banque ; `link_id` : liaison bancaire ou `null` ; `synced_from`, `synced_through` : dates couvertes par la synchronisation (`null` sans synchronisation) ; `statements` : nombre de relevés" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -144,7 +145,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: integer } }
     delete:
       summary: "Supprimer un relevé et ses opérations (`tirelire:access`)"
-      description: "Le compte est supprimé avec son dernier relevé ; les commerçants et leur catégorie restent. Le même PDF peut ensuite être importé de nouveau."
+      description: "Le compte est supprimé avec son dernier relevé, sauf s'il est lié à une banque ou garde des opérations synchronisées ; les commerçants et leur catégorie restent. Le même PDF peut ensuite être importé de nouveau."
       responses:
         "204": { description: "supprimé" }
         "401": { $ref: "#/components/responses/401" }
@@ -312,7 +313,7 @@ paths:
       description: |
         `{periods: [period], known_through}`. `period` : `{id, start, end, label, current, complete}` ; `id` : date de début
         (`AAAA-MM-JJ`), à passer en `period` aux autres routes ; `end` : dernier jour inclus ; `label` : `mars 2025` pour un mois
-        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ;
+        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ou de la dernière synchronisation bancaire ;
         `complete` : pas en cours et entièrement couverte par les relevés, sans trou.
         Selon le réglage de la personne, de la période qui contient la première opération (ou le lendemain du début du premier relevé)
         à celle qui contient `known_through`. Liste vide et `known_through: null` sans relevé.
@@ -399,4 +400,96 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /privacy:
+    get:
+      summary: "Politique de confidentialité (page HTML publique)"
+      description: "Adresse donnée à Enable Banking ; contact `TIRELIRE_CONTACT`."
+      security: []
+      responses:
+        "200": { description: "page HTML" }
+  /terms:
+    get:
+      summary: "Conditions d'utilisation (page HTML publique)"
+      security: []
+      responses:
+        "200": { description: "page HTML" }
+  /bank/banks:
+    get:
+      summary: "Banques françaises joignables par Enable Banking, par nom (`tirelire:access`)"
+      description: "Liste d'Enable Banking (`GET /aspsps?country=FR&psu_type=personal&service=AIS`), gardée une heure en mémoire."
+      responses:
+        "200": { description: "`{banks: [{name, country, logo, bic, beta}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { description: "`bank_error` : Enable Banking n'a pas répondu correctement" }
+        "503": { description: "`bank_unavailable` : connexion bancaire non configurée ; `aegis_unavailable`" }
+  /bank/links:
+    get:
+      summary: "Liaisons bancaires de la personne et leurs comptes (`tirelire:access`)"
+      responses:
+        "200":
+          description: |
+            `{enabled, links: [link]}`. `enabled` : connexion bancaire configurée sur le serveur.
+            `link` : `{id, bank, country, valid_until, state, synced_at, error, created_at, accounts: [{id, iban, name, synced_from, synced_through, operations}]}` ;
+            `state` : `active`, `expiree` (fin de l'accès donné à la banque) ou `revoquee` ; `error` : code de la dernière synchronisation
+            en échec (`expired_session`, `rate_limited`…), `null` après une synchronisation réussie ; `operations` : opérations synchronisées du compte.
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Commencer la liaison d'une banque (`tirelire:access`)"
+      description: |
+        Corps `{bank, country?}` (`country` : `FR` par défaut), nom tel que rendu par `GET /bank/banks`. Crée un `state` aléatoire à
+        usage unique valable 30 minutes et demande à Enable Banking (`POST /auth`, lecture des soldes et des opérations, au plus
+        180 jours) le lien d'autorisation, à ouvrir dans le navigateur. La banque renvoie ensuite le navigateur vers `GET /bank/callback`.
+      responses:
+        "200": { description: "`{url}`" }
+        "400": { description: "`invalid` : corps illisible ; `unknown_bank` : banque absente de la liste d'Enable Banking" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { description: "`bank_error`" }
+        "503": { description: "`bank_unavailable` ; `aegis_unavailable`" }
+  /bank/callback:
+    get:
+      summary: "Retour du navigateur depuis la banque (public, authentifié par le `state`)"
+      description: |
+        Paramètres `code`, `state`, `error` d'Enable Banking. Le `state` est consommé : inconnu ou expiré, rien n'est fait. Si le
+        navigateur porte une session plbls.fr d'une autre personne que celle qui a commencé la liaison, la liaison est refusée.
+        Sinon le `code` est échangé contre une session (`POST /sessions`) ; ses comptes en euros identifiés par un IBAN sont liés
+        (un compte de même IBAN déjà importé par relevé est repris), puis une première synchronisation part en tâche de fond.
+        Répond toujours par une redirection vers `TIRELIRE_APP_URL` avec `banque=liee`, `annulee`, `expiree`, `refus`,
+        `sans_compte` ou `erreur`.
+      security: []
+      responses:
+        "303": { description: "redirection vers l'app" }
+        "503": { description: "`bank_unavailable`" }
+  /bank/links/{id}/sync:
+    post:
+      summary: "Synchroniser une liaison maintenant (`tirelire:access`)"
+      description: |
+        Lit les opérations comptabilisées de chaque compte de la liaison (`strategy=longest` la première fois, puis depuis 10 jours
+        avant la dernière synchronisation) et ajoute les nouvelles. Une synchronisation a aussi lieu toutes les 6 heures en tâche de fond.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: "`{link, added, questions}` : liaison à jour, opérations ajoutées, opérations à confirmer de la personne" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : liaison inconnue ou d'une autre personne" }
+        "409": { description: "`link_inactive` : accès expiré ou révoqué, la banque est à reconnecter" }
+        "429": { description: "`too_soon` : synchronisée il y a moins de 15 minutes ; `bank_rate_limited` : limite de la banque" }
+        "502": { description: "`bank_error`" }
+        "503": { description: "`bank_unavailable` ; `aegis_unavailable`" }
+  /bank/links/{id}:
+    delete:
+      summary: "Supprimer une liaison (`tirelire:access`)"
+      description: "Ferme la session chez Enable Banking (au mieux) et arrête la synchronisation ; les comptes et leurs opérations restent."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found`" }
         "503": { $ref: "#/components/responses/503" }

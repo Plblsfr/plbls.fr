@@ -283,6 +283,10 @@ pub struct Env {
 }
 
 pub async fn env() -> Option<Env> {
+    env_avec(|_| {}).await
+}
+
+pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     let (base, url) = postgres().await?;
     let pool = PgPoolOptions::new()
         .max_connections(5)
@@ -290,10 +294,19 @@ pub async fn env() -> Option<Env> {
         .await
         .unwrap();
     crate::MIGRATIONS.run(&pool).await.unwrap();
-    Some(monter(base, &url, pool).await)
+    Some(monter_avec(base, &url, pool, regler).await)
 }
 
 pub async fn monter(base: BasePostgres, url: &str, pool: sqlx::PgPool) -> Env {
+    monter_avec(base, url, pool, |_| {}).await
+}
+
+pub async fn monter_avec(
+    base: BasePostgres,
+    url: &str,
+    pool: sqlx::PgPool,
+    regler: impl FnOnce(&mut Config),
+) -> Env {
     let droits = droits_par_defaut();
     let gateway = faux_gateway().await;
     let aegis = faux_aegis(droits.clone()).await;
@@ -301,6 +314,7 @@ pub async fn monter(base: BasePostgres, url: &str, pool: sqlx::PgPool) -> Env {
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
+    regler(&mut cfg);
     let state = AppState::new(cfg, pool);
     Env {
         _base: base,

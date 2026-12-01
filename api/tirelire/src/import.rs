@@ -91,13 +91,14 @@ fn controle(r: &Releve) -> Value {
     })
 }
 
-async fn commercant(
+pub async fn commercant(
     c: &mut PgConnection,
     sub: &str,
-    op: &cmb::Operation,
+    genre: &str,
+    libelle: &str,
+    brut: Option<&str>,
 ) -> Result<Option<i64>, sqlx::Error> {
-    let Some(t) = normalisation::tiers(op.genre.cle(), &op.libelle, op.commercant.as_deref())
-    else {
+    let Some(t) = normalisation::tiers(genre, libelle, brut) else {
         return Ok(None);
     };
     sqlx::query_scalar(
@@ -125,7 +126,7 @@ async fn enregistrer(
     let compte: i64 = sqlx::query_scalar(
         "INSERT INTO comptes (sub, banque, iban, bic, numero, reference, titulaire)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (sub, banque, iban) DO UPDATE
+         ON CONFLICT (sub, iban) DO UPDATE
          SET bic = EXCLUDED.bic, numero = EXCLUDED.numero, reference = EXCLUDED.reference, titulaire = EXCLUDED.titulaire
          RETURNING id",
     )
@@ -164,8 +165,24 @@ async fn enregistrer(
         tx.rollback().await?;
         return Ok(None);
     };
+    sqlx::query(
+        "DELETE FROM operations WHERE compte_id = $1 AND reference IS NOT NULL
+         AND date_operation > $2 AND date_operation <= $3",
+    )
+    .bind(compte)
+    .bind(r.debut)
+    .bind(r.date_arrete)
+    .execute(&mut *tx)
+    .await?;
     for (rang, op) in r.operations.iter().enumerate() {
-        let commercant = commercant(&mut tx, sub, op).await?;
+        let commercant = commercant(
+            &mut tx,
+            sub,
+            op.genre.cle(),
+            &op.libelle,
+            op.commercant.as_deref(),
+        )
+        .await?;
         sqlx::query(
             "INSERT INTO operations (sub, compte_id, releve_id, rang, page, date_operation, date_valeur, date_achat,
                                      type, section, libelle, details, commercant_brut, montant, sens, commercant_id)
@@ -222,7 +239,7 @@ pub async fn traiter(pool: &PgPool, sub: &str, octets: Vec<u8>) -> Result<Value,
             );
             Ok(json!({ "status": "imported", "statement": releves::lire(pool, sub, id).await? }))
         }
-        None => match releves::par_identite(pool, sub, lu.banque, &lu.releve).await? {
+        None => match releves::par_identite(pool, sub, &lu.releve).await? {
             Some(id) => deja(pool, sub, id).await,
             None => Ok(refus("conflict", "relevé en cours d'import, à renvoyer")),
         },

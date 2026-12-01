@@ -48,15 +48,13 @@ pub async fn par_empreinte(
 pub async fn par_identite(
     pool: &PgPool,
     sub: &str,
-    banque: &str,
     r: &Releve,
 ) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT r.id FROM releves r JOIN comptes c ON c.id = r.compte_id
-         WHERE c.sub = $1 AND c.banque = $2 AND c.iban = $3 AND r.annee = $4 AND r.numero = $5 AND r.date_arrete = $6",
+         WHERE c.sub = $1 AND c.iban = $2 AND r.annee = $3 AND r.numero = $4 AND r.date_arrete = $5",
     )
     .bind(sub)
-    .bind(banque)
     .bind(&r.compte.iban)
     .bind(r.annee)
     .bind(r.numero)
@@ -80,6 +78,7 @@ pub async fn comptes(State(state): State<AppState>, p: Personne) -> Result<Respo
         "SELECT jsonb_build_object(
             'id', c.id, 'bank', c.banque, 'iban', c.iban, 'bic', c.bic, 'number', c.numero,
             'reference', c.reference, 'holder', c.titulaire, 'savings', c.epargne,
+            'name', c.nom, 'link_id', c.liaison_id, 'synced_from', c.synchro_debut, 'synced_through', c.synchro_fin,
             'statements', (SELECT count(*) FROM releves r WHERE r.compte_id = c.id))
          FROM comptes c WHERE c.sub = $1 ORDER BY c.id",
     )
@@ -110,7 +109,9 @@ pub async fn supprimer(
     };
     sqlx::query(
         "DELETE FROM comptes c WHERE c.id = $1 AND c.sub = $2
-         AND NOT EXISTS (SELECT 1 FROM releves r WHERE r.compte_id = c.id)",
+         AND NOT EXISTS (SELECT 1 FROM releves r WHERE r.compte_id = c.id)
+         AND NOT EXISTS (SELECT 1 FROM operations o WHERE o.compte_id = c.id)
+         AND c.liaison_id IS NULL",
     )
     .bind(compte)
     .bind(p.sub())

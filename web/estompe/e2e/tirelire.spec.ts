@@ -31,8 +31,8 @@ test('premier lancement : import avec les trois issues, puis les questions', asy
   await page.goto('/')
   await entree(page).click()
   await telephone(page)
-  await expect(page.getByRole('heading', { name: 'Aucun relevé pour l’instant' })).toBeVisible()
-  await page.getByRole('link', { name: 'Importer un relevé PDF' }).click()
+  await expect(page.getByRole('heading', { name: 'Aucune opération pour l’instant' })).toBeVisible()
+  await page.getByRole('link', { name: 'Relier ma banque ou importer un relevé' }).click()
   await expect(page).toHaveURL(/#\/tirelire\/import$/)
   await expect(page.getByText('Aucun relevé importé pour l’instant.')).toBeVisible()
 
@@ -242,7 +242,7 @@ test('captures des écrans, téléphone, clair et sombre', async ({ browser }) =
   for (const schema of ['light', 'dark'] as const) {
     const contexte = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: schema, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', baseURL: 'http://localhost:4179' })
     const page = await contexte.newPage()
-    await simulerTirelire(page, {}, serveurTirelire(true))
+    const srv = await simulerTirelire(page, {}, serveurTirelire(true))
     for (const [nom, chemin, attente] of ECRANS) {
       await page.goto(chemin)
       await pret(page, attente)
@@ -261,6 +261,16 @@ test('captures des écrans, téléphone, clair et sombre', async ({ browser }) =
     await page.getByLabel('Relevés PDF à importer').setInputFiles([pdf('releve-2026-11.pdf'), pdf('releve-2026-08-refus.pdf')])
     await expect(page.getByRole('heading', { name: '2 fichiers traités' })).toBeVisible()
     await page.screenshot({ path: `${dossier}/import-resultats-${schema === 'light' ? 'clair' : 'sombre'}.png`, fullPage: true })
+    srv.banque.liaisons = [{
+      id: 7, bank: 'Crédit Mutuel de Bretagne', country: 'FR', valid_until: '2027-05-30T00:00:00Z', state: 'active', synced_at: '2026-12-01T08:00:00Z', error: null, created_at: '2026-12-01T07:59:00Z',
+      accounts: [{ id: 1, iban: 'FR7612345678901234567890123', name: 'Compte courant', synced_from: '2025-01-01', synced_through: '2026-12-01', operations: 42 }],
+    }]
+    await page.reload()
+    await expect(page.getByRole('list', { name: 'Banques reliées' })).toBeVisible()
+    await page.getByRole('button', { name: 'Relier une autre banque' }).click()
+    await expect(page.getByRole('list', { name: 'Banques disponibles' })).toBeVisible()
+    await page.screenshot({ path: `${dossier}/import-banque-${schema === 'light' ? 'clair' : 'sombre'}.png` })
+    srv.banque.liaisons = []
     if (schema === 'light') {
       await page.setViewportSize({ width: 1280, height: 860 })
       await page.goto('/#/tirelire')
@@ -269,4 +279,52 @@ test('captures des écrans, téléphone, clair et sombre', async ({ browser }) =
     }
     await contexte.close()
   }
+})
+
+test('banque : liaison, retour de la banque, synchronisation et suppression', async ({ page }) => {
+  const srv = await simulerTirelire(page, {}, serveurTirelire(true))
+  await telephone(page)
+  await page.route('http://banque.test/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Banque</h1>' }))
+  await page.goto('/#/tirelire/import')
+  const banque = page.getByRole('region', { name: 'Banque' })
+  await expect(banque.getByText('Relie ta banque')).toBeVisible()
+  await banque.getByRole('button', { name: 'Relier ma banque' }).click()
+  await banque.getByLabel('Ta banque').fill('credit')
+  await expect(banque.getByRole('list', { name: 'Banques disponibles' }).getByRole('listitem')).toHaveCount(1)
+  await banque.getByRole('button', { name: 'Crédit Mutuel de Bretagne' }).click()
+  await expect(page).toHaveURL('http://banque.test/auth?banque=Cr%C3%A9dit%20Mutuel%20de%20Bretagne')
+  expect(srv.appels.find((a) => a.chemin === '/bank/links' && a.methode === 'POST')?.corps).toEqual({ bank: 'Crédit Mutuel de Bretagne' })
+
+  srv.banque.liaisons = [{
+    id: 7, bank: 'Crédit Mutuel de Bretagne', country: 'FR', valid_until: '2027-05-30T00:00:00Z', state: 'active', synced_at: '2026-12-01T08:00:00Z', error: null, created_at: '2026-12-01T07:59:00Z',
+    accounts: [{ id: 1, iban: 'FR7612345678901234567890123', name: 'Compte courant', synced_from: '2025-01-01', synced_through: '2026-12-01', operations: 42 }],
+  }]
+  srv.banque.ajout = 3
+  await page.goto('/#/tirelire/import?banque=liee')
+  await expect(banque.getByRole('status').first()).toContainText('Banque reliée')
+  await expect(page).toHaveURL(/#\/tirelire\/import$/)
+  const liees = banque.getByRole('list', { name: 'Banques reliées' })
+  await expect(liees).toContainText('Active')
+  await expect(liees).toContainText('FR76 •••• 0123 · 42 opérations')
+  await banque.getByRole('button', { name: 'Synchroniser' }).click()
+  await expect(banque.getByText('3 opérations ajoutées')).toBeVisible()
+  expect(srv.appels.some((a) => a.chemin === '/bank/links/7/sync' && a.methode === 'POST')).toBe(true)
+
+  srv.banque.liaisons[0].state = 'expiree'
+  await page.reload()
+  await expect(liees).toContainText('Accès expiré')
+  await expect(banque.getByRole('button', { name: 'Reconnecter' })).toBeVisible()
+  await banque.getByRole('button', { name: 'Délier Crédit Mutuel de Bretagne' }).click()
+  await page.getByRole('button', { name: 'Délier', exact: true }).click()
+  await expect(liees).toHaveCount(0)
+  expect(srv.banque.liaisons).toEqual([])
+})
+
+test('banque non configurée : pas de section', async ({ page }) => {
+  const srv = serveurTirelire()
+  srv.banque.enabled = false
+  await simulerTirelire(page, {}, srv)
+  await page.goto('/#/tirelire/import')
+  await expect(page.getByRole('group', { name: 'Dépôt de fichiers' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Banque' })).toHaveCount(0)
 })

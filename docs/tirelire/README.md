@@ -1,7 +1,7 @@
 # Tirelire
 
 Suivi des comptes bancaires de plbls.fr : savoir où part l'argent. Ce document décrit ce qui existe aujourd'hui : l'import des relevés
-de compte PDF du Crédit Mutuel de Bretagne (CMB), les comptes, les relevés et le détail d'une opération, la suppression d'un relevé,
+de compte PDF du Crédit Mutuel de Bretagne (CMB), la liaison d'un compte bancaire par Enable Banking et sa synchronisation, les comptes, les relevés et le détail d'une opération, la suppression d'un relevé,
 la liste fixe des catégories, les commerçants déduits des libellés, le classement automatique (corrections de la personne, type
 d'opération, code d'activité trouvé dans la base SIRENE), les questions et les corrections, le réglage de période, l'accueil, le détail
 d'une catégorie, l'évolution sur 12 périodes et les abonnements détectés.
@@ -23,9 +23,10 @@ Déclarée à aegis par manifeste (application `tirelire`, renvoyé toutes les 1
 
 | Permission | Ouvre |
 |---|---|
-| `tirelire:access` | importer ses relevés, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories, répondre aux questions et corriger une catégorie, marquer un commerçant ambigu, régler sa période, voir l'accueil, le détail d'une catégorie, l'évolution et les abonnements |
+| `tirelire:access` | importer ses relevés, relier sa banque et la synchroniser, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories, répondre aux questions et corriger une catégorie, marquer un commerçant ambigu, régler sa période, voir l'accueil, le détail d'une catégorie, l'évolution et les abonnements |
 
-Chaque route relève de cette permission ou d'une exception motivée (santé, `GET /me`) : la table des routes l'impose
+Chaque route relève de cette permission ou d'une exception motivée (santé, `GET /me`, pages `/privacy` et `/terms`, retour de la
+banque `GET /bank/callback`) : la table des routes l'impose
 (`api/tirelire/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission).
 aegis injoignable : 503 `aegis_unavailable` sur les routes soumises à la permission ; `GET /me` répond quand même, `access` faux.
 Sans `AEGIS_TOKEN_TIRELIRE`, tout est refusé.
@@ -33,7 +34,8 @@ Sans `AEGIS_TOKEN_TIRELIRE`, tout est refusé.
 Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer`, vérifié par `GET /auth/me` du gateway
 (cache de 30 s). Requête modifiante avec cookie : `Origin` dans `TIRELIRE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
 
-Les données sont cloisonnées par personne : chaque ligne des tables `personnes`, `comptes`, `releves`, `commercants` et `operations`
+Les données sont cloisonnées par personne : chaque ligne des tables `personnes`, `comptes`, `releves`, `commercants`, `operations`,
+`liaisons` et `autorisations`
 porte le `sub` de son propriétaire, et toute lecture ou modification filtre sur celui de la session ; la catégorie qu'une personne donne
 à un commerçant ne sert qu'à elle. Il n'y a ni route d'administration ni partage : un identifiant d'une autre personne répond 404 dans un
 chemin, 400 dans un corps. Seule la table `sirene_cache` est commune : elle ne contient que des résultats publics de la base SIRENE.
@@ -42,11 +44,14 @@ chemin, 400 dans un corps. Seule la table `sirene_cache` est commune : elle ne c
 
 - Le PDF n'est pas conservé : il est lu en mémoire, puis seuls restent en base son empreinte SHA-256, les métadonnées du relevé,
   ses opérations et le rapport de contrôle. La lecture du PDF est faite dans le processus, sans service tiers.
-- Seuls le nom et la commune d'un commerçant inconnu sortent du service, vers l'API publique de l'État (voir
-  [Ce que voit l'API de l'État](#ce-que-voit-lapi-de-létat)) ; jamais un montant, une date, un compte ni l'identité de la personne.
+- Des données d'opérations ne sortent du service que vers l'API publique de l'État : le nom et la commune d'un commerçant inconnu (voir
+  [Ce que voit l'API de l'État](#ce-que-voit-lapi-de-létat)), jamais un montant, une date, un compte ni l'identité de la personne.
+  Enable Banking, lui, transmet à Tirelire les opérations des comptes liés ; il ne reçoit de Tirelire ni opération, ni catégorie.
 - Les journaux ne contiennent ni libellé, ni commerçant, ni montant, ni IBAN, ni nom de fichier : un import y laisse le nombre d'opérations et de pages.
   Les lignes non reconnues d'un relevé refusé ne sont rendues qu'à la personne qui l'a envoyé, dans la réponse.
 - L'IBAN, le numéro de compte et le titulaire sont en base (ils distinguent les comptes) et rendus à leur seul propriétaire.
+- Une liaison bancaire ne donne qu'un accès en lecture (soldes et opérations) : voir [Ce que voit Enable Banking](#ce-que-voit-enable-banking).
+  Les identifiants bancaires ne passent jamais par Tirelire ; la clé privée de l'application ne quitte pas le serveur.
 
 ## Import
 
@@ -111,6 +116,89 @@ Un relevé accepté est enregistré en une transaction, verrouillée par personn
 de chaque commerçant qui en a une est appliquée à ses opérations (voir ci-dessous). Supprimer un relevé (`DELETE /statements/{id}`)
 supprime ses opérations, puis son compte s'il n'en a plus d'autre ; les commerçants et leur catégorie restent et serviront aux imports
 suivants.
+
+## Liaison bancaire (Enable Banking)
+
+Une personne peut relier son compte à Tirelire au lieu (ou en plus) d'importer ses relevés : Tirelire lit ses opérations par
+[Enable Banking](https://enablebanking.com/docs/api/reference/), prestataire agréé d'information sur les comptes (DSP2), en lecture seule.
+Le code est dans `enablebanking.rs` (client) et `banque.rs` (routes, conversion, synchronisation).
+
+### Application et authentification
+
+L'application est enregistrée dans le Control Panel d'Enable Banking (environnement Production), avec pour seule adresse de retour
+`https://tirelire-api.plbls.fr/bank/callback` et pour pages légales `https://tirelire-api.plbls.fr/privacy` et `/terms` (servies par
+`pages.rs`, contact `TIRELIRE_CONTACT`). Tant qu'aucun contrat n'est signé, elle est activée en mode restreint en y liant ses propres
+comptes : seuls ces comptes sont rendus par l'API, les autres sont retirés de la session (une liaison sans compte répond `sans_compte`).
+
+Chaque appel porte un JWT RS256 signé par la clé privée de l'application (`TIRELIRE_ENABLEBANKING_KEY`), en-tête `kid` égal à
+l'identifiant de l'application (`TIRELIRE_ENABLEBANKING_APP_ID`), `iss: enablebanking.com`, `aud: api.enablebanking.com`, valable une
+heure. Sans ces deux variables, ou avec une clé illisible (journalisé au démarrage), la liaison est désactivée : `GET /bank/links`
+répond `enabled: false`, les autres routes de la banque 503 `bank_unavailable`, le reste de Tirelire fonctionne.
+
+### Relier une banque
+
+1. `GET /bank/banks` : banques françaises proposées par Enable Banking pour les particuliers (gardées une heure en mémoire).
+2. `POST /bank/links {bank}` : Tirelire crée un `state` aléatoire (256 bits, table `autorisations`, à usage unique, 30 minutes) et
+   demande à Enable Banking le lien d'autorisation, pour la lecture des soldes et des opérations, aussi longtemps que la banque
+   l'accepte (`maximum_consent_validity`, 180 jours au plus). L'app ouvre ce lien : la personne s'authentifie chez sa banque.
+3. La banque renvoie le navigateur vers `GET /bank/callback?code&state`. Le `state` est consommé (inconnu ou expiré : `expiree`).
+   Si le navigateur porte une session plbls.fr d'une autre personne, la liaison est refusée (`refus`) : un lien d'autorisation envoyé
+   à quelqu'un d'autre ne relie pas ses comptes à la personne qui l'a créé. Sinon le `code` est échangé contre une session
+   (`POST /sessions`), enregistrée dans `liaisons`.
+4. Chaque compte de la session identifié par un IBAN et tenu en euros est lié ; un compte de même IBAN déjà importé par relevé est le
+   même compte (`comptes` est unique par personne et IBAN). Les liaisons précédentes restées sans compte (accès renouvelé) sont
+   supprimées et leur session fermée. Une première synchronisation part en tâche de fond, puis le navigateur revient sur
+   `TIRELIRE_APP_URL` avec `banque=liee` (ou `annulee`, `expiree`, `refus`, `sans_compte`, `erreur`).
+
+L'app web ouvre le lien dans l'onglet ; les apps Windows et Android l'ouvrent dans le navigateur du système, qui revient sur l'app web.
+
+### Synchronisation
+
+`banque::synchroniser` lit, pour chaque compte de la liaison, les opérations d'Enable Banking (`GET /accounts/{uid}/transactions`,
+pages suivies par `continuation_key`, 50 au plus) : la première fois avec `strategy=longest` (l'historique le plus long que donne la
+banque), ensuite depuis 10 jours avant la date de la dernière synchronisation, pour rattraper les opérations comptabilisées en retard.
+Elle tourne toutes les 6 heures en tâche de fond (vérifiée toutes les 10 minutes, sans en-têtes PSU : la plupart des banques
+acceptent 4 lectures par jour en l'absence de la personne) et à la demande (`POST /bank/links/{id}/sync`, pas plus d'une fois par
+quart d'heure). Elle prend le verrou de la personne, ajoute les nouvelles opérations puis reclasse (`classer_personne`) et réveille la
+recherche SIRENE, comme un import.
+
+Une transaction devient une opération ainsi (`banque::convertir`) :
+
+- seules les opérations comptabilisées (`status: BOOK`) en euros sont gardées : ni les opérations en attente, ni les autres devises ;
+- montant en centimes depuis la chaîne décimale (`"12.30"`), sens depuis `credit_debit_indicator` (`CRDT`, `DBIT`) ;
+- date d'opération : date de comptabilisation, sinon de valeur, sinon de transaction ; date de valeur, sinon date d'opération ;
+- libellé : première ligne de `remittance_information` (sinon le nom de la contrepartie, sinon le libellé du code d'opération) ;
+  les autres lignes et le nom de la contrepartie (créancier d'un débit, débiteur d'un crédit) sont les détails ; le libellé du code
+  d'opération de la banque (`bank_transaction_code.description`) tient lieu de section ;
+- type, date d'achat et commerçant brut : lus dans le libellé comme sur un relevé du CMB (`CARTE JJ/MM …`, `PRLV`, `VIR`…) ; une
+  opération sans type reconnu qui porte un code de catégorie de commerçant (`merchant_category_code`) est un paiement par carte,
+  commerçant pris dans la contrepartie, date d'achat dans `transaction_date` ;
+- identifiant (`operations.reference`, unique par compte) : `ref:<entry_reference>` quand la banque en donne un (stable d'une
+  session à l'autre), sinon `h:<empreinte>` du jour, du montant, du sens, du libellé et des détails, suivie de `#2`, `#3`… pour des
+  opérations identiques d'une même lecture. Relire une période n'ajoute donc rien.
+
+**Le relevé fait foi.** Une opération synchronisée n'est pas ajoutée si sa date tombe dans la période d'un relevé importé du compte
+(du lendemain de l'ancien solde à la date d'arrêté) ; avant le premier relevé, entre deux relevés et après le dernier, elle l'est : la
+banque comble l'historique que les PDF ne couvrent pas. Importer un relevé supprime les opérations synchronisées de sa période,
+remplacées par celles du relevé, contrôlées. Une correction manuelle faite sur une opération synchronisée remplacée est
+perdue ; celle d'un commerçant reste.
+
+Le compte garde la plage synchronisée (`synchro_debut`, veille de la plus ancienne opération lue, et `synchro_fin`, date de la
+dernière synchronisation) : la vue `couvertures` la réunit aux périodes des relevés pour le calcul des périodes complètes et de
+`known_through`.
+
+Session expirée, révoquée ou fermée côté Enable Banking : la liaison passe `expiree` ou `revoquee` avec le code d'erreur, la
+synchronisation s'arrête et l'app propose de reconnecter la banque (une nouvelle liaison reprend les mêmes comptes). Limite de la
+banque (429, `ASPSP_RATE_LIMIT_EXCEEDED`) ou panne : le code est gardé sur la liaison (`error`), la tâche de fond réessaie à sa
+prochaine passe. Supprimer une liaison (`DELETE /bank/links/{id}`) ferme la session chez Enable Banking et arrête la
+synchronisation ; les comptes et leurs opérations restent.
+
+### Ce que voit Enable Banking
+
+Enable Banking reçoit de Tirelire la banque choisie, le `state` aléatoire, l'adresse de retour et, à chaque synchronisation,
+l'identifiant de session et de compte qu'il a lui-même donnés : jamais l'identité plbls.fr de la personne (pas de `psu_id`), ni ses
+catégories ou corrections. Il voit, lui, les comptes et opérations que la banque lui transmet pendant la durée de l'accès.
+Les journaux de Tirelire n'en gardent que des nombres (comptes liés, opérations ajoutées) et des codes d'erreur.
 
 ## Catégories
 
@@ -272,7 +360,7 @@ débuts à moins de 15 jours d'écart (salaire du 31 janvier, puis du 2 mars, f�
 détecté l'emporte sur le jour repris. Sans aucun crédit classé `revenus`, le mode `paie` découpe comme le mode `calendaire`.
 
 Les périodes disponibles (`GET /periods`) vont de celle qui contient la première opération de la personne (ou le lendemain du début de
-son premier relevé) à celle qui contient `known_through`, la date d'arrêté de son dernier relevé, tous comptes confondus. Une période est
+son premier relevé) à celle qui contient `known_through`, la date d'arrêté de son dernier relevé ou de sa dernière synchronisation bancaire, tous comptes confondus. Une période est
 identifiée par sa date de début (`2025-03-01`) ; les routes qui prennent `period` acceptent aussi tout autre jour de la période, ce qui
 garde un lien valable après un changement de réglage. Elle est :
 
@@ -330,16 +418,19 @@ mensuel (montant, ou montant ÷ 12 arrondi pour un annuel) ; le total mensuel es
 ## Données
 
 Migrations `api/tirelire/migrations/` : `0001_tirelire.sql` à `0003_recurrents.sql` (schéma de la version précédente, déjà appliqué en
-production, à ne pas modifier) puis `0004_v2.sql`, qui supprime toutes ces tables et crée le schéma actuel :
+production, à ne pas modifier) puis `0004_v2.sql`, qui supprime toutes ces tables et crée le schéma actuel, complété par
+`0005_sirene_relance.sql` et `0006_banque.sql` (liaisons, comptes uniques par IBAN, opérations synchronisées, vue `couvertures`) :
 
 | Table | Contenu |
 |---|---|
 | `personnes` | une ligne par personne : réglage de période (`periode` : `calendaire` par défaut, `jour` ou `paie` ; `jour_debut` de 1 à 28, exigé pour `jour`) |
-| `comptes` | un compte par personne, banque (`cmb`) et IBAN : BIC, numéro de compte, référence courte, titulaire, compte d'épargne (`epargne`) |
+| `comptes` | un compte par personne et IBAN : banque du premier relevé ou de la liaison (`cmb`, `enablebanking`), BIC, numéro de compte, référence courte, titulaire, nom donné par la banque, compte d'épargne (`epargne`), liaison et identifiant Enable Banking du compte (`uid`), plage synchronisée (`synchro_debut`, `synchro_fin`) |
 | `releves` | numéro, année, période (`debut`, `date_arrete`), soldes, totaux, nombre de pages, empreinte SHA-256 du PDF, rapport de contrôle |
 | `commercants` | par personne et par clé normalisée (unique) : nom affiché, catégorie, marqué ambigu, catégorie suggérée, code NAF |
-| `operations` | rang dans le relevé, page, dates d'opération, de valeur et d'achat, date comptée (calculée), type, section, libellé brut, détails, commerçant brut, montant en centimes (positif) et sens, commerçant, catégorie et origine (`manuelle`, `commercant`, `type`, `sirene`) ; index des opérations à confirmer |
+| `operations` | relevé, rang et page (absents pour une opération synchronisée, qui a à la place son identifiant `reference`, unique par compte), dates d'opération, de valeur et d'achat, date comptée (calculée), type, section, libellé brut, détails, commerçant brut, montant en centimes (positif) et sens, commerçant, catégorie et origine (`manuelle`, `commercant`, `type`, `sirene`) ; index des opérations à confirmer |
 | `sirene_cache` | commune à toutes les personnes : requête normalisée, trouvé ou non, SIRET, nom, code NAF, commune, date de la recherche |
+| `liaisons` | une session Enable Banking par liaison : identifiant de session, banque et pays, fin de validité, état (`active`, `expiree`, `revoquee`), dernière synchronisation et dernier code d'erreur |
+| `autorisations` | liaisons commencées : `state` aléatoire, personne, banque, expiration (30 minutes) ; supprimée au retour de la banque |
 
 Une catégorie et son origine sont présentes ou absentes ensemble. Supprimer un relevé supprime ses opérations ; un compte disparaît avec
 son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON DELETE SET NULL`).
@@ -352,8 +443,16 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 | `TIRELIRE_ALLOWED_ORIGINS` | origines des fronts (CORS, CSRF) |
 | `TIRELIRE_SIRENE_URL` | recherche SIRENE (`https://recherche-entreprises.api.gouv.fr/search` si absente ; vide = désactivée) |
 | `AEGIS_TOKEN_TIRELIRE` | jeton de l'application `tirelire` chez aegis (secret) |
+| `TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY` | identifiant de l'application Enable Banking et sa clé privée RSA, en PEM (retours à la ligne écrits `\n`) ou en PEM encodé en base64 (secrets) ; sans les deux, pas de liaison bancaire |
+| `TIRELIRE_ENABLEBANKING_URL` | API d'Enable Banking (`https://api.enablebanking.com` si absente) |
+| `TIRELIRE_ENABLEBANKING_REDIRECT_URL` | adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking (`https://tirelire-api.plbls.fr/bank/callback` si absente) |
+| `TIRELIRE_APP_URL` | page de l'app où revient le navigateur après la banque (`https://estompe.plbls.fr/#/tirelire/import` si absente) |
+| `TIRELIRE_CONTACT` | adresse de contact des pages `/privacy` et `/terms` (vide : « l'administrateur de plbls.fr ») |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes, voir [`deploy/README.md`](../../deploy/README.md) |
 
 Mise en service : créer la base `tirelire` sur `postgres-main` et le secret `secret/tirelire` de Vault (`AEGIS_TOKEN_TIRELIRE`, lu aussi
 par aegis), ajouter [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example) à l'onglet Environment de la stack, donner au
 service `tirelire-api` son domaine (port 8080), puis accorder `tirelire:access` dans Administration › accès.
+Liaison bancaire : enregistrer l'application dans le Control Panel d'Enable Banking (Production, adresse de retour et pages ci-dessus),
+y lier ses propres comptes pour l'activer en mode restreint, puis mettre son identifiant et sa clé privée dans `secret/tirelire`
+(`TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY`) et redéployer.

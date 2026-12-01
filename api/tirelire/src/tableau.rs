@@ -87,7 +87,7 @@ impl Contexte {
 async fn contexte(pool: &PgPool, sub: &str) -> Result<Contexte, sqlx::Error> {
     let reglage = personnes::reglage(pool, sub).await?;
     let releves: Vec<(NaiveDate, NaiveDate)> =
-        sqlx::query_as("SELECT debut, date_arrete FROM releves WHERE sub = $1")
+        sqlx::query_as("SELECT debut, fin FROM couvertures WHERE sub = $1")
             .bind(sub)
             .fetch_all(pool)
             .await?;
@@ -343,7 +343,7 @@ pub async fn lister_abonnements(
 ) -> Result<Response, Response> {
     let pool = state.pool();
     let arrete: Option<NaiveDate> =
-        sqlx::query_scalar("SELECT max(date_arrete) FROM releves WHERE sub = $1")
+        sqlx::query_scalar("SELECT max(fin) FROM couvertures WHERE sub = $1")
             .bind(p.sub())
             .fetch_one(pool)
             .await
