@@ -47,6 +47,22 @@ impl Requete {
             None => self.nom.clone(),
         }
     }
+
+    pub fn textes(&self) -> Vec<String> {
+        let mut textes = vec![self.texte()];
+        let colle = self.nom.replace(' ', "");
+        if colle != self.nom {
+            textes.push(match &self.commune {
+                Some(c) => format!("{colle} {c}"),
+                None => colle,
+            });
+        }
+        if self.commune.is_some() {
+            textes.push(self.nom.clone());
+        }
+        textes.dedup();
+        textes
+    }
 }
 
 fn borne(mots: &[&str]) -> String {
@@ -163,10 +179,23 @@ fn etablissement(resultat: &Value, e: &Value) -> Option<Etablissement> {
     })
 }
 
+const SIEGE_DE_GROUPE: &str = "70.10Z";
+
+fn meilleur(res: &Value, etablissements: &[&&Value]) -> Option<Etablissement> {
+    let ouvert = |e: &&Value| texte_de(e, "etat_administratif").as_deref() != Some("F");
+    let lus: Vec<(bool, Etablissement)> = etablissements
+        .iter()
+        .filter_map(|e| etablissement(res, e).map(|x| (ouvert(e), x)))
+        .collect();
+    let rang = |(o, x): &(bool, Etablissement)| (x.naf == SIEGE_DE_GROUPE, !o);
+    lus.into_iter().min_by_key(rang).map(|(_, x)| x)
+}
+
 pub fn choisir(reponse: &Value, r: &Requete) -> Option<Etablissement> {
     let resultats = reponse.get("results").and_then(Value::as_array)?;
     let mots = significatifs(&r.nom);
-    let mut repli = None;
+    let nom_colle = normalisation::texte(&r.nom).replace(' ', "");
+    let mut repli: Option<Etablissement> = None;
     for res in resultats {
         let mut etablissements: Vec<&Value> = res
             .get("matching_etablissements")
@@ -177,33 +206,42 @@ pub fn choisir(reponse: &Value, r: &Requete) -> Option<Etablissement> {
             etablissements.push(siege);
         }
         let connus = noms(res, &etablissements);
-        let un = mots.iter().any(|m| normalisation::contient(&connus, m));
-        let tous = !mots.is_empty() && mots.iter().all(|m| normalisation::contient(&connus, m));
+        let connus_colles = connus.replace(' ', "");
+        let colle = nom_colle.chars().count() >= 5 && connus_colles.contains(&nom_colle);
+        let correspond = |m: &&str| {
+            normalisation::contient(&connus, m)
+                || (m.chars().count() >= 4 && connus_colles.contains(*m))
+        };
+        let un = colle || mots.iter().any(correspond);
+        let tous = colle || (!mots.is_empty() && mots.iter().all(correspond));
         if !un {
             continue;
         }
-        let ouvert = |e: &&&&Value| texte_de(e, "etat_administratif").as_deref() != Some("F");
-        match &r.commune {
+        let choisi = match &r.commune {
             Some(c) => {
                 let dans_la_commune: Vec<&&Value> = etablissements
                     .iter()
                     .filter(|e| texte_de(e, "libelle_commune").is_some_and(|l| meme_commune(&l, c)))
                     .collect();
-                let choisi = dans_la_commune
-                    .iter()
-                    .find(ouvert)
-                    .or(dans_la_commune.first());
-                if let Some(e) = choisi.and_then(|e| etablissement(res, e)) {
-                    return Some(e);
-                }
-                if tous && repli.is_none() {
-                    repli = res.get("siege").and_then(|s| etablissement(res, s));
-                }
+                meilleur(res, &dans_la_commune)
             }
-            None => {
-                if let Some(e) = res.get("siege").and_then(|s| etablissement(res, s)) {
-                    return Some(e);
-                }
+            None => meilleur(res, &etablissements.iter().collect::<Vec<_>>()),
+        };
+        if let Some(e) = choisi {
+            if e.naf != SIEGE_DE_GROUPE {
+                return Some(e);
+            }
+            if repli.is_none() {
+                repli = Some(e);
+            }
+            continue;
+        }
+        if tous && let Some(siege) = res.get("siege").and_then(|s| etablissement(res, s)) {
+            let mieux = repli
+                .as_ref()
+                .is_none_or(|x| x.naf == SIEGE_DE_GROUPE && siege.naf != SIEGE_DE_GROUPE);
+            if mieux {
+                repli = Some(siege);
             }
         }
     }
@@ -244,12 +282,12 @@ impl Sirene {
         *dernier = Some(Instant::now());
     }
 
-    pub async fn chercher(&self, r: &Requete) -> Result<Option<Etablissement>, Echec> {
+    async fn interroger(&self, texte: &str) -> Result<Option<Value>, Echec> {
         self.attendre().await;
         let reponse = self
             .http
             .get(&self.url)
-            .query(&[("q", r.texte().as_str()), ("page", "1"), ("per_page", "10")])
+            .query(&[("q", texte), ("page", "1"), ("per_page", "10")])
             .send()
             .await
             .map_err(|_| Echec::Indisponible)?;
@@ -259,8 +297,26 @@ impl Sirene {
             429 => return Err(Echec::Limite),
             _ => return Err(Echec::Indisponible),
         }
-        let corps: Value = reponse.json().await.map_err(|_| Echec::Indisponible)?;
-        Ok(choisir(&corps, r))
+        reponse
+            .json()
+            .await
+            .map(Some)
+            .map_err(|_| Echec::Indisponible)
+    }
+
+    pub async fn chercher(&self, r: &Requete) -> Result<Option<Etablissement>, Echec> {
+        let mut repli = None;
+        for texte in r.textes() {
+            let Some(corps) = self.interroger(&texte).await? else {
+                continue;
+            };
+            match choisir(&corps, r) {
+                Some(e) if e.naf != SIEGE_DE_GROUPE => return Ok(Some(e)),
+                Some(e) => repli = repli.or(Some(e)),
+                None => {}
+            }
+        }
+        Ok(repli)
     }
 }
 
