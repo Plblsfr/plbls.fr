@@ -121,6 +121,7 @@ async fn fausse_banque(releve: cmb::Releve) -> Banque {
                 let apres = arrete + Days::new(3);
                 json!({ "transactions": [
                     carte(avant, avant, "LIBRAIRIE AVANT", "8.00"),
+                    carte(debut - Days::new(30), debut - Days::new(30), "ANCIENNE EPICERIE", "5.50"),
                     carte(apres, apres - Days::new(1), "BOULANGERIE DUPAIN RENNES", "4.20"),
                     {
                         "transaction_amount": { "amount": "99.00", "currency": "EUR" },
@@ -350,13 +351,13 @@ async fn liaison_synchronisation_et_releve() {
     assert_eq!(lien["accounts"].as_array().unwrap().len(), 1);
     assert_eq!(lien["accounts"][0]["iban"], b.releve.compte.iban);
     assert_eq!(lien["accounts"][0]["name"], "Compte courant");
-    assert_eq!(lien["accounts"][0]["operations"], 3);
+    assert_eq!(lien["accounts"][0]["operations"], 4);
     let aujourd_hui = Utc::now().date_naive();
     assert_eq!(lien["accounts"][0]["synced_through"], jour(aujourd_hui));
     let id = lien["id"].as_i64().unwrap();
 
     let ops = synchronisees(&e, "sub-alice").await;
-    assert_eq!(ops.len(), 3, "{ops:?}");
+    assert_eq!(ops.len(), 4, "{ops:?}");
     assert!(ops.iter().any(|o| o.0.contains("LIBRAIRIE AVANT")));
     let salaire = ops.iter().find(|o| o.0 == "VIR SEPA SALAIRE").unwrap();
     assert_eq!(
@@ -409,8 +410,13 @@ async fn liaison_synchronisation_et_releve() {
     let ops = synchronisees(&e, "sub-alice").await;
     assert_eq!(
         ops.len(),
-        2,
+        3,
         "le relevé remplace l'opération synchronisée de sa période : {ops:?}"
+    );
+    assert!(!ops.iter().any(|o| o.0.contains("LIBRAIRIE AVANT")));
+    assert!(
+        ops.iter().any(|o| o.0.contains("ANCIENNE EPICERIE")),
+        "l'historique d'avant le relevé reste : {ops:?}"
     );
     let comptes: i64 = sqlx::query_scalar("SELECT count(*) FROM comptes WHERE sub = 'sub-alice'")
         .fetch_one(e.state.pool())
@@ -428,13 +434,18 @@ async fn liaison_synchronisation_et_releve() {
         .await;
     assert_eq!(r.statut, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(r.json()["error"], "too_soon");
+    sqlx::query("DELETE FROM operations WHERE libelle LIKE '%ANCIENNE EPICERIE%'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
     let bilan = banque::synchroniser(&e.state, id).await.unwrap();
     assert_eq!(
         bilan,
         banque::Bilan {
-            ajoutees: 0,
+            ajoutees: 1,
             comptes: 1
-        }
+        },
+        "relevé déjà importé : seule l'opération hors de sa période est ajoutée"
     );
     let seconde = b.requetes("GET", "/accounts/uid-1/transactions");
     let depuis = aujourd_hui - Days::new(banque::RECOUVREMENT);
@@ -443,7 +454,7 @@ async fn liaison_synchronisation_et_releve() {
         "{}",
         seconde[1].query
     );
-    assert_eq!(synchronisees(&e, "sub-alice").await.len(), 2);
+    assert_eq!(synchronisees(&e, "sub-alice").await.len(), 3);
 
     assert_eq!(
         e.get("bruno", "/bank/links").await.json()["links"],
@@ -486,7 +497,7 @@ async fn liaison_synchronisation_et_releve() {
         e.get("alice", "/bank/links").await.json()["links"],
         json!([])
     );
-    assert_eq!(synchronisees(&e, "sub-alice").await.len(), 2);
+    assert_eq!(synchronisees(&e, "sub-alice").await.len(), 3);
     let r = e
         .envoyer(
             "alice",

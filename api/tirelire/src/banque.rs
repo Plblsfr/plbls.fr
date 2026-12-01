@@ -222,6 +222,12 @@ pub fn convertir(t: &Transaction) -> Option<Ligne> {
     Some(ligne)
 }
 
+pub fn couverte_par_un_releve(releves: &[(NaiveDate, NaiveDate)], jour: NaiveDate) -> bool {
+    releves
+        .iter()
+        .any(|(debut, arrete)| *debut < jour && jour <= *arrete)
+}
+
 pub fn lignes(transactions: &[Transaction]) -> Vec<Ligne> {
     let mut vues: HashMap<String, usize> = HashMap::new();
     let mut sortie = Vec::new();
@@ -587,14 +593,14 @@ async fn inserer(
 ) -> Result<usize, sqlx::Error> {
     let mut tx = pool.begin().await?;
     personnes::verrouiller(&mut tx, sub).await?;
-    let arrete: Option<NaiveDate> =
-        sqlx::query_scalar("SELECT max(date_arrete) FROM releves WHERE compte_id = $1")
+    let releves: Vec<(NaiveDate, NaiveDate)> =
+        sqlx::query_as("SELECT debut, date_arrete FROM releves WHERE compte_id = $1")
             .bind(compte)
-            .fetch_one(&mut *tx)
+            .fetch_all(&mut *tx)
             .await?;
     let mut ajoutees = 0;
     for l in lignes {
-        if arrete.is_some_and(|a| l.date_operation <= a) {
+        if couverte_par_un_releve(&releves, l.date_operation) {
             continue;
         }
         let commercant = import::commercant(
@@ -955,6 +961,26 @@ mod tests {
         sans_date.booking_date = None;
         sans_date.value_date = None;
         assert!(convertir(&sans_date).is_none());
+    }
+
+    #[test]
+    fn seules_les_periodes_des_releves_sont_ecartees() {
+        let releves = [
+            (jour("2026-01-31"), jour("2026-02-28")),
+            (jour("2026-03-31"), jour("2026-04-30")),
+        ];
+        for (j, couverte) in [
+            ("2025-06-15", false),
+            ("2026-01-31", false),
+            ("2026-02-01", true),
+            ("2026-02-28", true),
+            ("2026-03-15", false),
+            ("2026-04-30", true),
+            ("2026-05-01", false),
+        ] {
+            assert_eq!(couverte_par_un_releve(&releves, jour(j)), couverte, "{j}");
+        }
+        assert!(!couverte_par_un_releve(&[], jour("2026-02-01")));
     }
 
     #[test]

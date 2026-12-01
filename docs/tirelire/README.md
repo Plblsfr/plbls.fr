@@ -177,9 +177,10 @@ Une transaction devient une opération ainsi (`banque::convertir`) :
   session à l'autre), sinon `h:<empreinte>` du jour, du montant, du sens, du libellé et des détails, suivie de `#2`, `#3`… pour des
   opérations identiques d'une même lecture. Relire une période n'ajoute donc rien.
 
-**Le relevé fait foi.** Une opération synchronisée n'est ajoutée que si sa date est postérieure à la date d'arrêté du dernier relevé
-importé du compte ; importer un relevé supprime les opérations synchronisées de sa période (du lendemain de l'ancien solde à la date
-d'arrêté), remplacées par celles du relevé, contrôlées. Une correction manuelle faite sur une opération synchronisée remplacée est
+**Le relevé fait foi.** Une opération synchronisée n'est pas ajoutée si sa date tombe dans la période d'un relevé importé du compte
+(du lendemain de l'ancien solde à la date d'arrêté) ; avant le premier relevé, entre deux relevés et après le dernier, elle l'est : la
+banque comble l'historique que les PDF ne couvrent pas. Importer un relevé supprime les opérations synchronisées de sa période,
+remplacées par celles du relevé, contrôlées. Une correction manuelle faite sur une opération synchronisée remplacée est
 perdue ; celle d'un commerçant reste.
 
 Le compte garde la plage synchronisée (`synchro_debut`, veille de la plus ancienne opération lue, et `synchro_fin`, date de la
@@ -359,7 +360,7 @@ débuts à moins de 15 jours d'écart (salaire du 31 janvier, puis du 2 mars, f�
 détecté l'emporte sur le jour repris. Sans aucun crédit classé `revenus`, le mode `paie` découpe comme le mode `calendaire`.
 
 Les périodes disponibles (`GET /periods`) vont de celle qui contient la première opération de la personne (ou le lendemain du début de
-son premier relevé) à celle qui contient `known_through`, la date d'arrêté de son dernier relevé, tous comptes confondus. Une période est
+son premier relevé) à celle qui contient `known_through`, la date d'arrêté de son dernier relevé ou de sa dernière synchronisation bancaire, tous comptes confondus. Une période est
 identifiée par sa date de début (`2025-03-01`) ; les routes qui prennent `period` acceptent aussi tout autre jour de la période, ce qui
 garde un lien valable après un changement de réglage. Elle est :
 

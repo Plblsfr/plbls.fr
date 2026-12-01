@@ -145,7 +145,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: integer } }
     delete:
       summary: "Supprimer un relevé et ses opérations (`tirelire:access`)"
-      description: "Le compte est supprimé avec son dernier relevé ; les commerçants et leur catégorie restent. Le même PDF peut ensuite être importé de nouveau."
+      description: "Le compte est supprimé avec son dernier relevé, sauf s'il est lié à une banque ou garde des opérations synchronisées ; les commerçants et leur catégorie restent. Le même PDF peut ensuite être importé de nouveau."
       responses:
         "204": { description: "supprimé" }
         "401": { $ref: "#/components/responses/401" }
@@ -313,7 +313,7 @@ paths:
       description: |
         `{periods: [period], known_through}`. `period` : `{id, start, end, label, current, complete}` ; `id` : date de début
         (`AAAA-MM-JJ`), à passer en `period` aux autres routes ; `end` : dernier jour inclus ; `label` : `mars 2025` pour un mois
-        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ;
+        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ou de la dernière synchronisation bancaire ;
         `complete` : pas en cours et entièrement couverte par les relevés, sans trou.
         Selon le réglage de la personne, de la période qui contient la première opération (ou le lendemain du début du premier relevé)
         à celle qui contient `known_through`. Liste vide et `known_through: null` sans relevé.
