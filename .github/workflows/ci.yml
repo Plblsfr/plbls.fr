@@ -42,7 +42,7 @@ jobs:
         run: |
           autres="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -vxF -f <(node scripts/estompe/bump-version.mjs --fichiers) || true)"
           [ -z "$autres" ] || { echo "::error::la PR de version ne doit modifier que .version et les manifestes des services, pas : $autres"; exit 1; }
-          node -e 'const v = JSON.parse(require("fs").readFileSync(".version", "utf8")); const k = Object.keys(v).filter((e) => e !== "natif").sort().join(); if (k !== "aegis,android,api,entracte,regie,sablier,security,sillon,tirelire,ui,web,windows" || !Object.values(v).every((x) => /^\d+\.\d+\.\d+$/.test(x))) { console.error(`::error::.version invalide : ${JSON.stringify(v)}`); process.exit(1) }'
+          node -e 'const v = JSON.parse(require("fs").readFileSync(".version", "utf8")); const k = Object.keys(v).filter((e) => e !== "natif").sort().join(); if (k !== "aegis,api,app,entracte,regie,sablier,security,sillon,tirelire,ui" || !Object.values(v).every((x) => /^\d+\.\d+\.\d+$/.test(x))) { console.error(`::error::.version invalide : ${JSON.stringify(v)}`); process.exit(1) }'
           node scripts/estompe/bump-version.mjs --manifestes
           git diff --exit-code || { echo "::error::les manifestes des services ne reprennent pas les versions de .version"; exit 1; }
 

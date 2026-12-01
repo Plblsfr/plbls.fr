@@ -1,6 +1,6 @@
 # Release et livraison
 
-- Branche de release : `release/api-vA.B.C-app-vX.Y.Z`, avec les versions `api` et applis (`web`/`windows`/`android`) attendues de `.version`.
+- Branche de release : `release/api-vA.B.C-app-vX.Y.Z`, avec les versions `api` et `app` attendues de `.version`.
   Le nom reste unique même avec plusieurs releases par jour ou une release qui ne livre qu'un élément.
 - `api/estompe/core/src/notes_version/changelog.json` (du plus récent au plus ancien : `version`, `date` `AAAA-MM-JJ`, `new[]`, `fixes[]`) : notes
   envoyées en message privé à chaque utilisateur par le compte « Estompe », une fois par version.
@@ -24,7 +24,7 @@ Un tag annoté, créé sur `main` après la fusion de la PR `release/…`, livre
 | Tag | Livre | Version lue dans `.version` |
 |---|---|---|
 | `estompe-api-vX.Y.Z` | image Docker de l'API (`ghcr.io/plblsfr/estompe`, `latest` + `X.Y.Z`) | `api` |
-| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/estompe-web`), installeur Windows, APK Android | `web`, `windows`, `android` |
+| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/estompe-web`), installeur Windows, APK Android | `app` |
 
 Livrer l'un, l'autre ou les deux = poser le ou les tags voulus (les deux sur le même commit pour tout livrer). Il n'y a plus de tag `v*`.
 Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.

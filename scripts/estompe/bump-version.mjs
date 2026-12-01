@@ -51,10 +51,10 @@ if (process.argv.includes('--fichiers')) {
 } else if (process.argv.includes('--notes')) {
   const i = process.argv.indexOf('--notes')
   const branche = process.argv[i + 1] ? lireJson(process.argv[i + 1]) : []
-  ecrireJson(NOTES, fusionnerNotes(lireJson(NOTES), branche, versions.web, new Date().toISOString().slice(0, 10)))
+  ecrireJson(NOTES, fusionnerNotes(lireJson(NOTES), branche, versions.app, new Date().toISOString().slice(0, 10)))
 } else if (process.argv.includes('--apply')) {
+  const v = versions.app
   for (const app of ['windows', 'android']) {
-    const v = versions[app]
     const path = `apps/estompe/${app}/src-tauri/tauri.conf.json`
     ecrireJson(path, { ...lireJson(path), version: v })
     for (const [file, re] of [['Cargo.toml', /^(version = )".*"/m], ['Cargo.lock', /(name = "estompe"\nversion = )".*"/]]) {
