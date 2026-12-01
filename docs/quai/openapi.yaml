@@ -1,0 +1,348 @@
+openapi: 3.1.0
+info:
+  title: Quai
+  version: 0.1.0
+  description: |
+    Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine.
+    Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
+
+    Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
+    vérifié par `GET /auth/me` du gateway. Droits : permissions aegis `quai:read`, `quai:operate` et `quai:admin`,
+    fermées par défaut et indépendantes (aucune n'entraîne l'autre).
+    Requêtes modifiantes avec cookie : `Origin` dans `QUAI_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Erreurs : `{"error": "<code>", "message": "…"}`. Toute requête modifiante, acceptée ou refusée après le contrôle des droits,
+    est inscrite au journal d'audit. Seuls les conteneurs et volumes étiquetés `fr.plbls.quai.*` sont modifiés.
+servers:
+  - url: http://127.0.0.1:7420
+    description: socket systemd de l'hôte (quai.socket)
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Secure-plbls_sid
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    name:
+      name: name
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$" }
+  responses:
+    "400":
+      description: "`invalid` : corps ou paramètre refusé (le message dit pourquoi) ; `docker_invalid` : demande refusée par Docker"
+    "401":
+      description: "`unauthorized` : connexion requise"
+    "403":
+      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
+    "404":
+      description: "`not_found` : service, conteneur ou volume inconnu"
+    "409":
+      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
+    "502":
+      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
+    "503":
+      description: "`aegis_unavailable` : service de droits injoignable"
+  schemas:
+    Definition:
+      type: object
+      additionalProperties: false
+      required: [image, tag]
+      properties:
+        name: { type: string, description: "à la création ; en modification, égal au nom de l'adresse s'il est donné" }
+        image: { type: string, description: "dépôt en minuscules, registre et port compris, sans tag" }
+        tag: { type: string }
+        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image" }
+        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes" }
+        volumes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, target]
+            properties:
+              source: { type: string, description: "nom de volume, ou chemin absolu de l'hôte (ni `/`, ni le socket Docker)" }
+              target: { type: string }
+              read_only: { type: boolean, default: false }
+        networks: { type: array, items: { type: string }, description: "le premier à la création, les autres rattachés ; alias = nom du service" }
+        ports:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [host, container]
+            properties:
+              host: { type: integer }
+              container: { type: integer }
+              protocol: { enum: [tcp, udp], default: tcp }
+              ip: { type: string, default: 127.0.0.1 }
+        healthcheck:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [test]
+          properties:
+            test: { type: array, items: { type: string }, description: "`[\"CMD\", …]` ou `[\"CMD-SHELL\", \"…\"]`" }
+            interval_s: { type: integer, default: 10 }
+            timeout_s: { type: integer, default: 5 }
+            retries: { type: integer, default: 3 }
+            start_period_s: { type: integer, default: 0 }
+        strategy: { enum: [bleu-vert, recreation], default: recreation }
+        restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
+        stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
+    Service:
+      description: |
+        `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop et restart), `created_at`, `updated_at`
+        et `containers` : `[{id, name, state, health, up_to_date}]` (conteneurs étiquetés `fr.plbls.quai.service=<name>` ;
+        `up_to_date` faux quand la définition a changé depuis leur création), `null` si Docker est injoignable.
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: "Santé du processus"
+      security: []
+      responses:
+        "200": { description: "`{status, version}`" }
+  /me:
+    get:
+      summary: "Identité et permissions (aucune permission exigée)"
+      description: "aegis injoignable : les trois droits sont faux."
+      responses:
+        "200": { description: "`{sub, name, email, permissions: {read, operate, admin}}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "502": { $ref: "#/components/responses/502" }
+  /services:
+    get:
+      summary: "Services déclarés (`quai:read`)"
+      responses:
+        "200": { description: "`{services: [Service], docker_available}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déclarer un service (`quai:admin`)"
+      description: "Rien n'est créé dans Docker : le premier démarrage tire l'image, crée réseaux, volumes et conteneur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Definition" }
+      responses:
+        "201": { description: "`Service`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`service_exists` : nom déjà pris" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Un service et ses conteneurs (`quai:read`)"
+      responses:
+        "200": { description: "`Service`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Remplacer la définition d'un service (`quai:admin`)"
+      description: "Les conteneurs existants ne changent pas : ils apparaissent `up_to_date: false` et en écart `outdated`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Definition" }
+      responses:
+        "200": { description: "`Service`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer un service et ses conteneurs arrêtés (`quai:admin`)"
+      description: "Les volumes sont gardés."
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`service_running` : un conteneur du service tourne ; `docker_conflict`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/start:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Démarrer un service (`quai:operate`)"
+      description: |
+        Sans conteneur : tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai), crée `quai-<name>` puis le démarre.
+        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`.
+      responses:
+        "200": { description: "`Service` plus `action: {created, started, prepared}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/stop:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Arrêter un service (`quai:operate`)"
+      description: "SIGTERM puis SIGKILL après `stop_timeout_s`. `desired_state` passe à `stopped`."
+      responses:
+        "200": { description: "`Service` plus `action: {stopped}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/restart:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Redémarrer un service (`quai:operate`)"
+      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start."
+      responses:
+        "200": { description: "`Service` plus `action: {restarted}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /containers:
+    get:
+      summary: "Tous les conteneurs de Docker (`quai:read`)"
+      responses:
+        "200": { description: "`{containers: [{id, name, image, state, status, health, created, labels, networks, mounts, ports, managed, service}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /containers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: "identifiant ou nom" }
+    get:
+      summary: "Détail d'un conteneur (`quai:read`)"
+      description: "Sans ses variables d'environnement."
+      responses:
+        "200": { description: "champs de `/containers` plus `command, started_at, finished_at, exit_code, restart_count, restart_policy`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /images:
+    get:
+      summary: "Images présentes (`quai:read`)"
+      responses:
+        "200": { description: "`{images: [{id, tags, size, created, containers}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes:
+    get:
+      summary: "Volumes (`quai:read`)"
+      responses:
+        "200": { description: "`{volumes: [{name, driver, mountpoint, labels, size, created, managed, mounted_by}]}` ; `size` en octets, `null` si Docker ne la donne pas" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un volume étiqueté Quai (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201": { description: "le volume" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`volume_exists`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Supprimer un volume étiqueté Quai et monté par aucun conteneur (`quai:admin`)"
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`not_managed` : volume sans étiquette Quai ; `docker_conflict` : monté (le message nomme le conteneur)" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /networks:
+    get:
+      summary: "Réseaux (`quai:read`)"
+      responses:
+        "200": { description: "`{networks: [{id, name, driver, internal, labels, managed, containers}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un réseau bridge étiqueté Quai (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, description: "ni host, ni none, ni bridge" }
+                internal: { type: boolean, default: false, description: "sans accès à l'extérieur" }
+      responses:
+        "201": { description: "le réseau" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`network_exists`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /reconciliation:
+    get:
+      summary: "Écarts entre la base et Docker, calculés à l'appel (`quai:read`)"
+      description: |
+        `kind` : `missing` (censé tourner, sans conteneur), `stopped` (censé tourner, arrêté), `unexpected_running` (censé être arrêté),
+        `outdated` (conteneur créé d'une autre définition), `unhealthy`, `duplicate` (plusieurs conteneurs du service tournent),
+        `orphan` (conteneur étiqueté Quai sans service). Les conteneurs non étiquetés sont seulement comptés. Rien n'est corrigé.
+      responses:
+        "200": { description: "`{checked_at, services, managed_containers, ignored_containers, drifts: [{kind, service, container, message}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /audit:
+    get:
+      summary: "Journal d'audit, du plus récent au plus ancien (`quai:read`)"
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
+        - { name: before, in: query, schema: { type: integer }, description: "`next` de la page précédente" }
+        - { name: target, in: query, schema: { type: string }, description: "`service:<nom>`, `volume:<nom>` ou `network:<nom>`" }
+      responses:
+        "200": { description: "`{entries: [{id, at, sub, name, action, target, details, result, message}], next}` ; `result` : `ok` ou `failed`, `message` : code et message de l'erreur" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }

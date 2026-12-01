@@ -1,0 +1,285 @@
+pub mod docker;
+pub mod memoire;
+
+use std::{collections::BTreeMap, future::Future, pin::Pin, time::Duration};
+
+use serde::{Deserialize, Serialize};
+
+pub const PREFIXE_LABEL: &str = "fr.plbls.quai.";
+pub const LABEL_SERVICE: &str = "fr.plbls.quai.service";
+pub const LABEL_EMPREINTE: &str = "fr.plbls.quai.empreinte";
+pub const LABEL_GERE: &str = "fr.plbls.quai.gere";
+
+pub type Labels = BTreeMap<String, String>;
+
+pub fn est_gere(labels: &Labels) -> bool {
+    labels.keys().any(|k| k.starts_with(PREFIXE_LABEL))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum Etat {
+    #[serde(rename = "created")]
+    Cree,
+    #[serde(rename = "running")]
+    EnCours,
+    #[serde(rename = "paused")]
+    EnPause,
+    #[serde(rename = "restarting")]
+    Redemarrage,
+    #[serde(rename = "exited")]
+    Arrete,
+    #[serde(rename = "removing")]
+    Suppression,
+    #[serde(rename = "dead")]
+    Mort,
+    #[serde(rename = "unknown")]
+    Inconnu,
+}
+
+impl Etat {
+    pub fn tourne(self) -> bool {
+        matches!(self, Etat::EnCours | Etat::Redemarrage)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum Sante {
+    #[serde(rename = "starting")]
+    Demarrage,
+    #[serde(rename = "healthy")]
+    Saine,
+    #[serde(rename = "unhealthy")]
+    Malsaine,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum TypeMontage {
+    #[serde(rename = "volume")]
+    Volume,
+    #[serde(rename = "bind")]
+    Hote,
+    #[serde(rename = "other")]
+    Autre,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Montage {
+    #[serde(rename = "type")]
+    pub genre: TypeMontage,
+    pub source: String,
+    #[serde(rename = "target")]
+    pub cible: String,
+    #[serde(rename = "read_only")]
+    pub lecture_seule: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PortPublie {
+    pub ip: String,
+    #[serde(rename = "host")]
+    pub hote: u16,
+    #[serde(rename = "container")]
+    pub conteneur: u16,
+    #[serde(rename = "protocol")]
+    pub protocole: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Conteneur {
+    pub id: String,
+    #[serde(rename = "name")]
+    pub nom: String,
+    pub image: String,
+    #[serde(rename = "state")]
+    pub etat: Etat,
+    #[serde(rename = "status")]
+    pub statut: String,
+    #[serde(rename = "health")]
+    pub sante: Option<Sante>,
+    #[serde(rename = "created")]
+    pub cree: i64,
+    pub labels: Labels,
+    #[serde(rename = "networks")]
+    pub reseaux: Vec<String>,
+    #[serde(rename = "mounts")]
+    pub montages: Vec<Montage>,
+    pub ports: Vec<PortPublie>,
+}
+
+impl Conteneur {
+    pub fn gere(&self) -> bool {
+        est_gere(&self.labels)
+    }
+
+    pub fn service(&self) -> Option<&str> {
+        self.labels.get(LABEL_SERVICE).map(String::as_str)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct DetailConteneur {
+    #[serde(flatten)]
+    pub conteneur: Conteneur,
+    #[serde(rename = "command")]
+    pub commande: Vec<String>,
+    #[serde(rename = "started_at")]
+    pub demarre_le: Option<String>,
+    #[serde(rename = "finished_at")]
+    pub arrete_le: Option<String>,
+    #[serde(rename = "exit_code")]
+    pub code_sortie: Option<i64>,
+    #[serde(rename = "restart_count")]
+    pub redemarrages: i64,
+    #[serde(rename = "restart_policy")]
+    pub politique_redemarrage: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Healthcheck {
+    pub test: Vec<String>,
+    pub intervalle: Duration,
+    pub delai: Duration,
+    pub essais: u32,
+    pub demarrage: Duration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Redemarrage {
+    #[serde(rename = "no")]
+    Jamais,
+    #[serde(rename = "always")]
+    Toujours,
+    #[serde(rename = "unless-stopped")]
+    SaufArret,
+    #[serde(rename = "on-failure")]
+    EnEchec,
+}
+
+impl Redemarrage {
+    pub fn docker(self) -> &'static str {
+        match self {
+            Redemarrage::Jamais => "no",
+            Redemarrage::Toujours => "always",
+            Redemarrage::SaufArret => "unless-stopped",
+            Redemarrage::EnEchec => "on-failure",
+        }
+    }
+
+    pub fn lire(v: &str) -> Option<Self> {
+        [
+            Redemarrage::Jamais,
+            Redemarrage::Toujours,
+            Redemarrage::SaufArret,
+            Redemarrage::EnEchec,
+        ]
+        .into_iter()
+        .find(|r| r.docker() == v)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SpecConteneur {
+    pub nom: String,
+    pub image: String,
+    pub commande: Option<Vec<String>>,
+    pub env: Vec<(String, String)>,
+    pub labels: Labels,
+    pub montages: Vec<Montage>,
+    pub reseaux: Vec<String>,
+    pub ports: Vec<PortPublie>,
+    pub healthcheck: Option<Healthcheck>,
+    pub redemarrage: Redemarrage,
+    pub delai_arret: Duration,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Image {
+    pub id: String,
+    pub tags: Vec<String>,
+    #[serde(rename = "size")]
+    pub taille: i64,
+    #[serde(rename = "created")]
+    pub cree: i64,
+    #[serde(rename = "containers")]
+    pub conteneurs: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Volume {
+    #[serde(rename = "name")]
+    pub nom: String,
+    #[serde(rename = "driver")]
+    pub pilote: String,
+    #[serde(rename = "mountpoint")]
+    pub point_montage: String,
+    pub labels: Labels,
+    #[serde(rename = "size")]
+    pub taille: Option<i64>,
+    #[serde(rename = "created")]
+    pub cree: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Reseau {
+    pub id: String,
+    #[serde(rename = "name")]
+    pub nom: String,
+    #[serde(rename = "driver")]
+    pub pilote: String,
+    #[serde(rename = "internal")]
+    pub interne: bool,
+    pub labels: Labels,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ErreurMoteur {
+    Introuvable(String),
+    Conflit(String),
+    Invalide(String),
+    Indisponible(String),
+}
+
+impl std::fmt::Display for ErreurMoteur {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ErreurMoteur::Introuvable(m) => write!(f, "introuvable : {m}"),
+            ErreurMoteur::Conflit(m) => write!(f, "conflit : {m}"),
+            ErreurMoteur::Invalide(m) => write!(f, "invalide : {m}"),
+            ErreurMoteur::Indisponible(m) => write!(f, "Docker indisponible : {m}"),
+        }
+    }
+}
+
+pub type Resultat<T> = Result<T, ErreurMoteur>;
+pub type Fut<'a, T> = Pin<Box<dyn Future<Output = Resultat<T>> + Send + 'a>>;
+
+pub trait Moteur: Send + Sync {
+    fn conteneurs(&self) -> Fut<'_, Vec<Conteneur>>;
+    fn inspecter<'a>(&'a self, id: &'a str) -> Fut<'a, DetailConteneur>;
+    fn creer<'a>(&'a self, spec: &'a SpecConteneur) -> Fut<'a, String>;
+    fn demarrer<'a>(&'a self, id: &'a str) -> Fut<'a, ()>;
+    fn arreter<'a>(&'a self, id: &'a str, delai: Duration) -> Fut<'a, ()>;
+    fn redemarrer<'a>(&'a self, id: &'a str, delai: Duration) -> Fut<'a, ()>;
+    fn supprimer<'a>(&'a self, id: &'a str, forcer: bool) -> Fut<'a, ()>;
+    fn tirer<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, ()>;
+    fn images(&self) -> Fut<'_, Vec<Image>>;
+    fn creer_volume<'a>(&'a self, nom: &'a str, labels: &'a Labels) -> Fut<'a, Volume>;
+    fn volumes(&self) -> Fut<'_, Vec<Volume>>;
+    fn supprimer_volume<'a>(&'a self, nom: &'a str) -> Fut<'a, ()>;
+    fn creer_reseau<'a>(
+        &'a self,
+        nom: &'a str,
+        interne: bool,
+        labels: &'a Labels,
+    ) -> Fut<'a, Reseau>;
+    fn reseaux(&self) -> Fut<'_, Vec<Reseau>>;
+    fn connecter<'a>(&'a self, reseau: &'a str, conteneur: &'a str) -> Fut<'a, ()>;
+}
+
+pub fn reference(image: &str, tag: &str) -> String {
+    format!("{image}:{tag}")
+}
+
+pub fn labels_quai() -> Labels {
+    Labels::from([(LABEL_GERE.to_string(), "true".to_string())])
+}

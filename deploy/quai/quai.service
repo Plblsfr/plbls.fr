@@ -1,0 +1,53 @@
+[Unit]
+Description=Quai, orchestrateur des conteneurs de plbls.fr
+Documentation=https://github.com/Plblsfr/plbls.fr/blob/main/docs/quai/README.md
+Requires=quai.socket
+Wants=network-online.target docker.service
+After=network-online.target docker.service quai.socket
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/quai
+Environment=PLBLS_ENV=/etc/quai/plbls.env
+EnvironmentFile=-/etc/quai/quai.env
+Restart=on-failure
+RestartSec=2s
+TimeoutStopSec=30s
+LimitNOFILE=65536
+
+User=quai
+Group=quai
+SupplementaryGroups=docker
+UMask=0077
+StateDirectory=quai
+StateDirectoryMode=0700
+ReadWritePaths=-/run/docker.sock
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

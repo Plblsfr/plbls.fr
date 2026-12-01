@@ -9,6 +9,7 @@ members = [
   "api/sablier",
   "api/regie",
   "api/tirelire",
+  "api/quai",
   "api/estompe/estompe-api",
   "api/estompe/core",
   "api/estompe/block",
@@ -27,6 +28,7 @@ anyhow = "1"
 aws-lc-rs = "1"
 axum = { version = "0.8", features = ["ws", "multipart"] }
 base64 = "0.23"
+bollard = { version = "0.20", default-features = false, features = ["pipe", "time"] }
 chrono = { version = "0.4", features = ["serde"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
