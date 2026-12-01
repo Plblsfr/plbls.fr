@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgConnection, PgPool};
 
 use crate::{
+    chiffrement::Coffre,
     classement,
     cmb::{self, Refus, Releve},
     etat::AppState,
@@ -116,6 +117,7 @@ pub async fn commercant(
 
 async fn enregistrer(
     pool: &PgPool,
+    coffre: &Coffre,
     sub: &str,
     empreinte: &str,
     lu: &Lu,
@@ -124,15 +126,16 @@ async fn enregistrer(
     let mut tx = pool.begin().await?;
     personnes::verrouiller(&mut tx, sub).await?;
     let compte: i64 = sqlx::query_scalar(
-        "INSERT INTO comptes (sub, banque, iban, bic, numero, reference, titulaire)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (sub, iban) DO UPDATE
+        "INSERT INTO comptes (sub, banque, iban_chiffre, iban_empreinte, bic, numero, reference, titulaire)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (sub, iban_empreinte) DO UPDATE
          SET bic = EXCLUDED.bic, numero = EXCLUDED.numero, reference = EXCLUDED.reference, titulaire = EXCLUDED.titulaire
          RETURNING id",
     )
     .bind(sub)
     .bind(lu.banque)
-    .bind(&r.compte.iban)
+    .bind(coffre.chiffrer(&r.compte.iban))
+    .bind(coffre.empreinte(&r.compte.iban))
     .bind(&r.compte.bic)
     .bind(&r.compte.numero)
     .bind(&r.compte.reference)
@@ -207,7 +210,7 @@ async fn enregistrer(
         .execute(&mut *tx)
         .await?;
     }
-    classement::classer_personne(&mut tx, sub).await?;
+    classement::classer_personne(&mut tx, coffre, sub).await?;
     tx.commit().await?;
     Ok(Some(releve))
 }
@@ -216,7 +219,12 @@ async fn deja(pool: &PgPool, sub: &str, id: i64) -> Result<Value, sqlx::Error> {
     Ok(json!({ "status": "already_imported", "statement": releves::lire(pool, sub, id).await? }))
 }
 
-pub async fn traiter(pool: &PgPool, sub: &str, octets: Vec<u8>) -> Result<Value, sqlx::Error> {
+pub async fn traiter(
+    pool: &PgPool,
+    coffre: &Coffre,
+    sub: &str,
+    octets: Vec<u8>,
+) -> Result<Value, sqlx::Error> {
     if octets.len() > FICHIER_MAX {
         return Ok(refus("too_large", "fichier trop volumineux"));
     }
@@ -230,7 +238,7 @@ pub async fn traiter(pool: &PgPool, sub: &str, octets: Vec<u8>) -> Result<Value,
         Ok(Err(refus)) => return Ok(refus),
         Err(_) => return Ok(refus_d_extraction(Erreur::Illisible)),
     };
-    match enregistrer(pool, sub, &empreinte, &lu).await? {
+    match enregistrer(pool, coffre, sub, &empreinte, &lu).await? {
         Some(id) => {
             tracing::info!(
                 "relevé importé : {} opérations, {} pages",
@@ -239,7 +247,7 @@ pub async fn traiter(pool: &PgPool, sub: &str, octets: Vec<u8>) -> Result<Value,
             );
             Ok(json!({ "status": "imported", "statement": releves::lire(pool, sub, id).await? }))
         }
-        None => match releves::par_identite(pool, sub, &lu.releve).await? {
+        None => match releves::par_identite(pool, coffre, sub, &lu.releve).await? {
             Some(id) => deja(pool, sub, id).await,
             None => Ok(refus("conflict", "relevé en cours d'import, à renvoyer")),
         },
@@ -289,7 +297,9 @@ pub async fn importer(
         }
         let nom = nom_de(&champ);
         let octets = champ.bytes().await.map_err(illisible)?.to_vec();
-        let mut resultat = traiter(state.pool(), p.sub(), octets).await.map_err(bd)?;
+        let mut resultat = traiter(state.pool(), state.coffre(), p.sub(), octets)
+            .await
+            .map_err(bd)?;
         resultat["file"] = Value::String(nom);
         resultats.push(resultat);
     }

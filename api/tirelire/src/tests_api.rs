@@ -554,7 +554,7 @@ async fn donnees_cloisonnees_par_personne() {
         .unwrap();
     let operation_bruno = id_par_libelle(&e, "sub-bruno", "PRLV SEPA TELECOM IMAGINAIRE SA").await;
     let mut tx = e.state.pool().begin().await.unwrap();
-    crate::classement::classer_personne(&mut tx, "sub-alice")
+    crate::classement::classer_personne(&mut tx, &crate::testutil::coffre(), "sub-alice")
         .await
         .unwrap();
     tx.commit().await.unwrap();

@@ -42,7 +42,9 @@ async fn classer(e: &Env, sub: &str, cles: &[(&str, &str)]) {
         assert_eq!(n, 1, "{cle}");
     }
     let mut tx = e.state.pool().begin().await.unwrap();
-    classement::classer_personne(&mut tx, sub).await.unwrap();
+    classement::classer_personne(&mut tx, &crate::testutil::coffre(), sub)
+        .await
+        .unwrap();
     tx.commit().await.unwrap();
 }
 
@@ -61,9 +63,11 @@ impl<'a> Donnees<'a> {
             .await
             .unwrap();
         let compte = sqlx::query_scalar(
-            "INSERT INTO comptes (sub, banque, iban) VALUES ($1, 'cmb', 'FR76000') RETURNING id",
+            "INSERT INTO comptes (sub, banque, iban_chiffre, iban_empreinte) VALUES ($1, 'cmb', $2, $3) RETURNING id",
         )
         .bind(sub)
+        .bind(crate::testutil::coffre().chiffrer("FR76000"))
+        .bind(crate::testutil::coffre().empreinte("FR76000"))
         .fetch_one(e.state.pool())
         .await
         .unwrap();

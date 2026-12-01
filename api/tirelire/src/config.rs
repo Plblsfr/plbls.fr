@@ -10,6 +10,7 @@ pub struct Config {
     pub sirene_url: Option<String>,
     pub banque: Option<ConfigBanque>,
     pub contact: Option<String>,
+    pub chiffrement: crate::chiffrement::Cle,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,8 @@ pub struct ConfigBanque {
     pub retour: String,
     pub app_url: String,
 }
+
+const CLE_DE_TEST: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 
 pub const RETOUR_PUBLIC: &str = "https://tirelire-api.plbls.fr/bank/callback";
 pub const APP_PUBLIQUE: &str = "https://estompe.plbls.fr/#/tirelire/import";
@@ -73,13 +76,20 @@ impl Config {
                     app_url: env("TIRELIRE_APP_URL").unwrap_or_else(|| APP_PUBLIQUE.into()),
                 }),
             contact: env("TIRELIRE_CONTACT"),
+            chiffrement: crate::chiffrement::Cle::depuis_base64(
+                &env("TIRELIRE_CHIFFREMENT_CLE")
+                    .ok_or_else(|| "TIRELIRE_CHIFFREMENT_CLE absente".to_string())?,
+            )?,
         })
     }
 
     pub fn pour_tests(database_url: &str) -> Self {
-        let mut c =
-            Self::from_env(|k| (k == "DATABASE_URL").then(|| "postgres://test".to_string()))
-                .expect("configuration de test");
+        let mut c = Self::from_env(|k| match k {
+            "DATABASE_URL" => Some("postgres://test".to_string()),
+            "TIRELIRE_CHIFFREMENT_CLE" => Some(CLE_DE_TEST.to_string()),
+            _ => None,
+        })
+        .expect("configuration de test");
         c.database_url = database_url.to_string();
         c.sirene_url = None;
         c
@@ -96,6 +106,7 @@ mod tests {
                 .iter()
                 .find(|(c, _)| *c == k)
                 .map(|(_, v)| v.to_string())
+                .or_else(|| (k == "TIRELIRE_CHIFFREMENT_CLE").then(|| CLE_DE_TEST.to_string()))
         })
     }
 

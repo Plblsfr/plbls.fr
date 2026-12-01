@@ -1,6 +1,6 @@
 use sqlx::PgConnection;
 
-use crate::{naf, normalisation, sirene};
+use crate::{chiffrement::Coffre, naf, normalisation, sirene};
 
 const PRET: [&str; 3] = ["ECH PRET", "ECHEANCE PRET", "REMBOURSEMENT PRET"];
 const IMPOTS: [&str; 9] = [
@@ -207,13 +207,21 @@ pub async fn appliquer_cache(c: &mut PgConnection, sub: &str) -> Result<u64, sql
     .map(|r| r.rows_affected())
 }
 
-pub async fn classer_personne(c: &mut PgConnection, sub: &str) -> Result<(), sqlx::Error> {
+pub async fn classer_personne(
+    c: &mut PgConnection,
+    coffre: &Coffre,
+    sub: &str,
+) -> Result<(), sqlx::Error> {
     appliquer_cache(c, sub).await?;
-    let comptes: Vec<(String, String)> =
-        sqlx::query_as("SELECT iban, numero FROM comptes WHERE sub = $1 AND epargne")
+    let chiffres: Vec<(Vec<u8>, String)> =
+        sqlx::query_as("SELECT iban_chiffre, numero FROM comptes WHERE sub = $1 AND epargne")
             .bind(sub)
             .fetch_all(&mut *c)
             .await?;
+    let comptes = chiffres
+        .into_iter()
+        .map(|(chiffre, numero)| Ok((coffre.ouvrir(&chiffre)?, numero)))
+        .collect::<Result<Vec<_>, sqlx::Error>>()?;
     let epargne = Epargne::new(&comptes);
     let lignes: Vec<Ligne> = sqlx::query_as(
         "SELECT o.id, o.type AS genre, o.section, o.libelle, o.details, o.sens, o.categorie, o.origine,

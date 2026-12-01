@@ -49,7 +49,7 @@ chemin, 400 dans un corps. Seule la table `sirene_cache` est commune : elle ne c
   Enable Banking, lui, transmet à Tirelire les opérations des comptes liés ; il ne reçoit de Tirelire ni opération, ni catégorie.
 - Les journaux ne contiennent ni libellé, ni commerçant, ni montant, ni IBAN, ni nom de fichier : un import y laisse le nombre d'opérations et de pages.
   Les lignes non reconnues d'un relevé refusé ne sont rendues qu'à la personne qui l'a envoyé, dans la réponse.
-- L'IBAN, le numéro de compte et le titulaire sont en base (ils distinguent les comptes) et rendus à leur seul propriétaire.
+- L'IBAN est chiffré au repos (AES-256-GCM, clé `TIRELIRE_CHIFFREMENT_CLE`) ; un compte reste identifié par une empreinte HMAC-SHA256 de son IBAN, qui sert à l'unicité et aux recherches. Le numéro de compte et le titulaire restent en clair. Ces données ne sont rendues qu'à leur seul propriétaire.
 - Une liaison bancaire ne donne qu'un accès en lecture (soldes et opérations) : voir [Ce que voit Enable Banking](#ce-que-voit-enable-banking).
   Les identifiants bancaires ne passent jamais par Tirelire ; la clé privée de l'application ne quitte pas le serveur.
 
@@ -419,12 +419,12 @@ mensuel (montant, ou montant ÷ 12 arrondi pour un annuel) ; le total mensuel es
 
 Migrations `api/tirelire/migrations/` : `0001_tirelire.sql` à `0003_recurrents.sql` (schéma de la version précédente, déjà appliqué en
 production, à ne pas modifier) puis `0004_v2.sql`, qui supprime toutes ces tables et crée le schéma actuel, complété par
-`0005_sirene_relance.sql` et `0006_banque.sql` (liaisons, comptes uniques par IBAN, opérations synchronisées, vue `couvertures`) :
+`0005_sirene_relance.sql`, `0006_banque.sql` (liaisons, opérations synchronisées, vue `couvertures`) et `0007_iban_chiffre.sql` (colonnes `iban_chiffre` et `iban_empreinte`) :
 
 | Table | Contenu |
 |---|---|
 | `personnes` | une ligne par personne : réglage de période (`periode` : `calendaire` par défaut, `jour` ou `paie` ; `jour_debut` de 1 à 28, exigé pour `jour`) |
-| `comptes` | un compte par personne et IBAN : banque du premier relevé ou de la liaison (`cmb`, `enablebanking`), BIC, numéro de compte, référence courte, titulaire, nom donné par la banque, compte d'épargne (`epargne`), liaison et identifiant Enable Banking du compte (`uid`), plage synchronisée (`synchro_debut`, `synchro_fin`) |
+| `comptes` | un compte par personne et empreinte d'IBAN (`iban_empreinte`), IBAN chiffré dans `iban_chiffre` (la colonne `iban` en clair est supprimée au démarrage, voir « Mise en service ») : banque du premier relevé ou de la liaison (`cmb`, `enablebanking`), BIC, numéro de compte, référence courte, titulaire, nom donné par la banque, compte d'épargne (`epargne`), liaison et identifiant Enable Banking du compte (`uid`), plage synchronisée (`synchro_debut`, `synchro_fin`) |
 | `releves` | numéro, année, période (`debut`, `date_arrete`), soldes, totaux, nombre de pages, empreinte SHA-256 du PDF, rapport de contrôle |
 | `commercants` | par personne et par clé normalisée (unique) : nom affiché, catégorie, marqué ambigu, catégorie suggérée, code NAF |
 | `operations` | relevé, rang et page (absents pour une opération synchronisée, qui a à la place son identifiant `reference`, unique par compte), dates d'opération, de valeur et d'achat, date comptée (calculée), type, section, libellé brut, détails, commerçant brut, montant en centimes (positif) et sens, commerçant, catégorie et origine (`manuelle`, `commercant`, `type`, `sirene`) ; index des opérations à confirmer |
@@ -443,6 +443,7 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 | `TIRELIRE_ALLOWED_ORIGINS` | origines des fronts (CORS, CSRF) |
 | `TIRELIRE_SIRENE_URL` | recherche SIRENE (`https://recherche-entreprises.api.gouv.fr/search` si absente ; vide = désactivée) |
 | `AEGIS_TOKEN_TIRELIRE` | jeton de l'application `tirelire` chez aegis (secret) |
+| `TIRELIRE_CHIFFREMENT_CLE` | clé de 32 octets en base64 qui chiffre les IBAN (secret, obligatoire) ; la perdre rend les IBAN illisibles |
 | `TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY` | identifiant de l'application Enable Banking et sa clé privée RSA, en PEM (retours à la ligne écrits `\n`) ou en PEM encodé en base64 (secrets) ; sans les deux, pas de liaison bancaire |
 | `TIRELIRE_ENABLEBANKING_URL` | API d'Enable Banking (`https://api.enablebanking.com` si absente) |
 | `TIRELIRE_ENABLEBANKING_REDIRECT_URL` | adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking (`https://tirelire-api.plbls.fr/bank/callback` si absente) |
@@ -453,6 +454,8 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 Mise en service : créer la base `tirelire` sur `postgres-main` et le secret `secret/tirelire` de Vault (`AEGIS_TOKEN_TIRELIRE`, lu aussi
 par aegis), ajouter [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example) à l'onglet Environment de la stack, donner au
 service `tirelire-api` son domaine (port 8080), puis accorder `tirelire:access` dans Administration › accès.
+Chiffrement de l'IBAN : générer la clé avec `openssl rand -base64 32`, la mettre dans `secret/tirelire` (`TIRELIRE_CHIFFREMENT_CLE`) avant le déploiement, et en garder une copie hors de Vault. Sans elle, le service refuse de démarrer. Au démarrage, `chiffrement::migrer` chiffre les IBAN déjà en base, puis supprime la colonne `iban` ; l'opération est idempotente.
+
 Liaison bancaire : enregistrer l'application dans le Control Panel d'Enable Banking (Production, adresse de retour et pages ci-dessus),
 y lier ses propres comptes pour l'activer en mode restreint, puis mettre son identifiant et sa clé privée dans `secret/tirelire`
 (`TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY`) et redéployer.

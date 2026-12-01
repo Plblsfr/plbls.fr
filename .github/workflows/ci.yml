@@ -490,6 +490,7 @@ jobs:
           timeout 60 sh -c 'until docker exec tirelire-pr-pg-${{ github.run_id }} pg_isready -U postgres -h 127.0.0.1; do sleep 1; done'
           docker run -d --name tirelire-pr-api-${{ github.run_id }} --network container:tirelire-pr-pg-${{ github.run_id }} --env-file deploy/tirelire/.env.example \
             -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
+            -e TIRELIRE_CHIFFREMENT_CLE="$(openssl rand -base64 32)" \
             tirelire:pr-${{ github.run_id }}
           timeout 60 sh -c 'until docker run --rm --network container:tirelire-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
             || { docker logs tirelire-pr-api-${{ github.run_id }}; exit 1; }

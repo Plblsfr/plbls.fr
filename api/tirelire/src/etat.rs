@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 use crate::{
     banque::{self, Banque},
+    chiffrement::Coffre,
     config::Config,
     droits::{Aegis, Droits, Injoignable},
     enablebanking::{self, EnableBanking},
@@ -16,6 +17,7 @@ pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
 pub struct Inner {
     cfg: Config,
     pool: PgPool,
+    coffre: Arc<Coffre>,
     identites: Resolveur,
     aegis: Option<Aegis>,
     sirene: Option<Arc<Sirene>>,
@@ -55,11 +57,13 @@ impl AppState {
                     None
                 }
             });
+        let coffre = Arc::new(Coffre::new(&cfg.chiffrement));
         Self(Arc::new(Inner {
             banque,
             identites: Resolveur::new(&cfg.gateway_url, http),
             cfg,
             pool,
+            coffre,
             aegis,
             sirene,
             reveil: Arc::default(),
@@ -72,6 +76,10 @@ impl AppState {
 
     pub fn pool(&self) -> &PgPool {
         &self.0.pool
+    }
+
+    pub fn coffre(&self) -> &Coffre {
+        &self.0.coffre
     }
 
     pub fn identites(&self) -> &Resolveur {
@@ -105,6 +113,7 @@ impl AppState {
         if let Some(s) = &self.0.sirene {
             tokio::spawn(sirene::tourner(
                 self.0.pool.clone(),
+                self.0.coffre.clone(),
                 s.clone(),
                 self.0.reveil.clone(),
             ));
