@@ -1,366 +1,269 @@
-use std::collections::HashMap;
+use sqlx::PgConnection;
 
-use sqlx::{PgConnection, PgPool};
+use crate::{naf, normalisation, sirene};
 
-use crate::{categories, normalisation};
+const PRET: [&str; 3] = ["ECH PRET", "ECHEANCE PRET", "REMBOURSEMENT PRET"];
+const IMPOTS: [&str; 9] = [
+    "DGFIP",
+    "IMPOT",
+    "IMPOTS",
+    "TRESOR PUBLIC",
+    "FINANCES PUBLIQUES",
+    "TAXE FONCIERE",
+    "TAXE HABITATION",
+    "TAXE D HABITATION",
+    "AMENDE",
+];
+const FRAIS: [&str; 7] = [
+    "COTISATION",
+    "FRAIS",
+    "COMMISSION",
+    "COMMISSIONS",
+    "AGIOS",
+    "INTERETS DEBITEURS",
+    "COM INTERVENTION",
+];
+const LIVRETS: [&str; 9] = [
+    "LIVRET", "LDD", "LDDS", "LEP", "PEL", "CEL", "EPARGNE", "LIV A", "LIVRET A",
+];
+const REVENUS: [&str; 14] = [
+    "SALAIRE",
+    "SALAIRES",
+    "PAIE",
+    "CAF",
+    "ALLOCATIONS FAMILIALES",
+    "POLE EMPLOI",
+    "FRANCE TRAVAIL",
+    "RETRAITE",
+    "PENSION",
+    "CARSAT",
+    "AGIRC",
+    "ARRCO",
+    "PRIME ACTIVITE",
+    "INDEMNITES JOURNALIERES",
+];
 
-pub const NORMALISATION: i32 = 1;
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Regle {
-    pub id: i64,
-    pub categorie: i64,
-    pub mots: Vec<String>,
-    pub genre: Option<String>,
-    pub section: Option<String>,
+pub struct Operation<'a> {
+    pub genre: &'a str,
+    pub section: &'a str,
+    pub libelle: &'a str,
+    pub details: &'a [String],
+    pub sens: &'a str,
 }
 
-impl Regle {
-    pub fn convient(&self, genre: &str, section: &str, libelle: &str) -> bool {
-        self.genre.as_deref().is_none_or(|g| g == genre)
-            && self.section.as_deref().is_none_or(|s| s == section)
-            && (self.mots.is_empty()
-                || self
-                    .mots
-                    .iter()
-                    .any(|m| normalisation::contient(libelle, m)))
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Commercant<'a> {
+    pub categorie: Option<&'a str>,
+    pub ambigu: bool,
+    pub naf: Option<&'a str>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Epargne {
+    pub reperes: Vec<String>,
+}
+
+impl Epargne {
+    pub fn new(comptes: &[(String, String)]) -> Self {
+        let reperes = comptes
+            .iter()
+            .flat_map(|(iban, numero)| [compact(iban), compact(numero)])
+            .filter(|r| r.len() >= 8)
+            .collect();
+        Self { reperes }
     }
+
+    fn vise(&self, texte_compact: &str) -> bool {
+        self.reperes.iter().any(|r| texte_compact.contains(r))
+    }
+}
+
+fn compact(texte: &str) -> String {
+    texte
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+fn un_de(texte: &str, mots: &[&str]) -> bool {
+    mots.iter().any(|m| normalisation::contient(texte, m))
+}
+
+pub fn regle_de_type(op: &Operation<'_>, epargne: &Epargne) -> Option<&'static str> {
+    let complet = std::iter::once(op.libelle)
+        .chain(op.details.iter().map(String::as_str))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let texte = normalisation::texte(&complet);
+    let libelle = normalisation::texte(op.libelle);
+    let virement = matches!(op.genre, "virement" | "virement_instantane");
+    if op.genre == "echeance_pret" || (op.genre != "carte" && un_de(&libelle, &PRET)) {
+        return Some("logement");
+    }
+    if virement && (un_de(&texte, &LIVRETS) || epargne.vise(&compact(&complet))) {
+        return Some("epargne");
+    }
+    if virement && op.sens == "credit" && un_de(&texte, &REVENUS) {
+        return Some("revenus");
+    }
+    if op.genre != "carte" && un_de(&texte, &IMPOTS) {
+        return Some("impots_banque");
+    }
+    let section_frais = normalisation::contient(&normalisation::texte(op.section), "FRAIS");
+    if op.genre == "cotisation"
+        || (!virement && op.genre != "carte" && (section_frais || un_de(&libelle, &FRAIS)))
+    {
+        return Some("impots_banque");
+    }
+    None
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Origine {
-    Commercant,
-    Regle(i64),
+pub enum Decision {
+    Garder,
+    Classer(Option<(&'static str, &'static str)>),
 }
 
-impl Origine {
-    pub fn cle(self) -> &'static str {
-        match self {
-            Origine::Commercant => "commercant",
-            Origine::Regle(_) => "regle",
-        }
-    }
-
-    pub fn regle(self) -> Option<i64> {
-        match self {
-            Origine::Commercant => None,
-            Origine::Regle(id) => Some(id),
-        }
-    }
+fn cle(c: &str) -> Option<&'static str> {
+    crate::categories::categorie(c).map(|c| c.cle)
 }
 
-pub fn choisir(
-    du_commercant: Option<i64>,
-    regles: &[Regle],
-    genre: &str,
-    section: &str,
-    libelle: &str,
-) -> Option<(i64, Origine)> {
-    if let Some(c) = du_commercant {
-        return Some((c, Origine::Commercant));
+pub fn decider(
+    op: &Operation<'_>,
+    commercant: Option<Commercant<'_>>,
+    epargne: &Epargne,
+) -> Decision {
+    let m = commercant.unwrap_or_default();
+    if m.ambigu {
+        return Decision::Garder;
     }
-    let section = normalisation::texte(section);
-    let libelle = normalisation::texte(libelle);
-    regles
-        .iter()
-        .find(|r| r.convient(genre, &section, &libelle))
-        .map(|r| (r.categorie, Origine::Regle(r.id)))
+    if let Some(c) = m.categorie.and_then(cle) {
+        return Decision::Classer(Some((c, "commercant")));
+    }
+    if let Some(c) = regle_de_type(op, epargne) {
+        return Decision::Classer(Some((c, "type")));
+    }
+    if let Some(c) = m.naf.and_then(naf::categorie) {
+        return Decision::Classer(Some((c, "sirene")));
+    }
+    Decision::Classer(None)
 }
 
-type LigneDeRegle = (i64, i64, Vec<String>, Option<String>, Option<String>);
+#[derive(sqlx::FromRow)]
+struct Ligne {
+    id: i64,
+    genre: String,
+    section: String,
+    libelle: String,
+    details: Vec<String>,
+    sens: String,
+    categorie: Option<String>,
+    origine: Option<String>,
+    commercant: bool,
+    m_categorie: Option<String>,
+    ambigu: bool,
+    naf: Option<String>,
+}
 
-pub async fn regles(c: &mut PgConnection, sub: &str) -> Result<Vec<Regle>, sqlx::Error> {
-    let lignes: Vec<LigneDeRegle> = sqlx::query_as(
-        "SELECT id, categorie_id, mots, type, section FROM regles WHERE sub = $1 ORDER BY rang, id",
+pub async fn appliquer_cache(c: &mut PgConnection, sub: &str) -> Result<u64, sqlx::Error> {
+    let candidats = sirene::candidats(&mut *c, Some(sub)).await?;
+    if candidats.is_empty() {
+        return Ok(0);
+    }
+    let requetes: Vec<String> = candidats.iter().map(|x| x.requete.cle()).collect();
+    let ids: Vec<i64> = candidats.iter().map(|x| x.id).collect();
+    let trouves: Vec<(String, String)> = sqlx::query_as(
+        "SELECT requete, naf FROM sirene_cache
+         WHERE requete = ANY($1) AND trouve AND naf IS NOT NULL",
     )
-    .bind(sub)
+    .bind(&requetes)
     .fetch_all(&mut *c)
     .await?;
-    Ok(lignes
-        .into_iter()
-        .map(|(id, categorie, mots, genre, section)| Regle {
-            id,
-            categorie,
-            mots,
-            genre,
-            section,
-        })
-        .collect())
+    let mut maj_ids = Vec::new();
+    let mut maj_naf = Vec::new();
+    let mut maj_suggestion: Vec<Option<&str>> = Vec::new();
+    for (id, requete) in ids.iter().zip(&requetes) {
+        if let Some((_, code)) = trouves.iter().find(|(r, _)| r == requete) {
+            maj_ids.push(*id);
+            maj_naf.push(code.clone());
+            maj_suggestion.push(naf::suggestion(code));
+        }
+    }
+    if maj_ids.is_empty() {
+        return Ok(0);
+    }
+    sqlx::query(
+        "UPDATE commercants m SET naf = u.naf, suggestion = u.suggestion
+         FROM unnest($2::bigint[], $3::text[], $4::text[]) AS u(id, naf, suggestion)
+         WHERE m.id = u.id AND m.sub = $1",
+    )
+    .bind(sub)
+    .bind(&maj_ids)
+    .bind(&maj_naf)
+    .bind(&maj_suggestion)
+    .execute(&mut *c)
+    .await
+    .map(|r| r.rows_affected())
 }
 
-async fn normaliser(c: &mut PgConnection, sub: &str) -> Result<(), sqlx::Error> {
-    let lignes: Vec<(i64, String, String, Option<String>)> =
-        sqlx::query_as("SELECT id, type, libelle, commercant_brut FROM operations WHERE sub = $1")
+pub async fn classer_personne(c: &mut PgConnection, sub: &str) -> Result<(), sqlx::Error> {
+    appliquer_cache(c, sub).await?;
+    let comptes: Vec<(String, String)> =
+        sqlx::query_as("SELECT iban, numero FROM comptes WHERE sub = $1 AND epargne")
             .bind(sub)
             .fetch_all(&mut *c)
             .await?;
-    let (ids, cles): (Vec<i64>, Vec<Option<String>>) = lignes
-        .iter()
-        .map(|(id, genre, libelle, brut)| {
-            (
-                *id,
-                normalisation::tiers(genre, libelle, brut.as_deref()).map(|t| t.cle),
-            )
-        })
-        .unzip();
-    sqlx::query(
-        "UPDATE operations o SET commercant_cle = u.cle
-         FROM UNNEST($1::bigint[], $2::text[]) AS u(id, cle)
-         WHERE o.id = u.id AND o.sub = $3 AND o.commercant_cle IS DISTINCT FROM u.cle",
-    )
-    .bind(&ids)
-    .bind(&cles)
-    .bind(sub)
-    .execute(&mut *c)
-    .await?;
-    Ok(())
-}
-
-async fn rattacher(c: &mut PgConnection, sub: &str) -> Result<(), sqlx::Error> {
-    let nouvelles: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT o.commercant_cle FROM operations o
-         WHERE o.sub = $1 AND o.commercant_cle IS NOT NULL
-           AND NOT EXISTS (SELECT 1 FROM variantes v WHERE v.sub = o.sub AND v.cle = o.commercant_cle)
-         ORDER BY 1",
-    )
-    .bind(sub)
-    .fetch_all(&mut *c)
-    .await?;
-    for cle in nouvelles {
-        sqlx::query(
-            "WITH nouveau AS (INSERT INTO commercants (sub, nom) VALUES ($1, $2) RETURNING id)
-             INSERT INTO variantes (sub, cle, commercant_id) SELECT $1, $3, id FROM nouveau",
-        )
-        .bind(sub)
-        .bind(normalisation::nom(&cle))
-        .bind(&cle)
-        .execute(&mut *c)
-        .await?;
-    }
-    sqlx::query(
-        "UPDATE operations o SET commercant_id = v.commercant_id FROM variantes v
-         WHERE o.sub = $1 AND v.sub = o.sub AND v.cle = o.commercant_cle
-           AND o.commercant_id IS DISTINCT FROM v.commercant_id",
-    )
-    .bind(sub)
-    .execute(&mut *c)
-    .await?;
-    sqlx::query(
-        "UPDATE operations SET commercant_id = NULL
-         WHERE sub = $1 AND commercant_cle IS NULL AND commercant_id IS NOT NULL",
-    )
-    .bind(sub)
-    .execute(&mut *c)
-    .await?;
-    Ok(())
-}
-
-type Ligne = (
-    i64,
-    String,
-    String,
-    String,
-    Option<i64>,
-    Option<i64>,
-    Option<String>,
-    Option<i64>,
-);
-
-pub async fn rejouer(c: &mut PgConnection, sub: &str) -> Result<i64, sqlx::Error> {
-    rattacher(&mut *c, sub).await?;
-    let regles = regles(&mut *c, sub).await?;
-    let des_commercants: HashMap<i64, i64> = sqlx::query_as::<_, (i64, i64)>(
-        "SELECT id, categorie_id FROM commercants WHERE sub = $1 AND categorie_id IS NOT NULL",
-    )
-    .bind(sub)
-    .fetch_all(&mut *c)
-    .await?
-    .into_iter()
-    .collect();
+    let epargne = Epargne::new(&comptes);
     let lignes: Vec<Ligne> = sqlx::query_as(
-        "SELECT id, type, section, libelle, commercant_id, categorie_id, origine, regle_id
-         FROM operations WHERE sub = $1 AND origine IS DISTINCT FROM 'operation'",
+        "SELECT o.id, o.type AS genre, o.section, o.libelle, o.details, o.sens, o.categorie, o.origine,
+                m.id IS NOT NULL AS commercant, m.categorie AS m_categorie,
+                COALESCE(m.ambigu, false) AS ambigu, m.naf
+         FROM operations o LEFT JOIN commercants m ON m.id = o.commercant_id AND m.sub = o.sub
+         WHERE o.sub = $1 AND o.origine IS DISTINCT FROM 'manuelle'",
     )
     .bind(sub)
     .fetch_all(&mut *c)
     .await?;
     let mut ids = Vec::new();
-    let mut categories: Vec<Option<i64>> = Vec::new();
-    let mut origines: Vec<Option<&'static str>> = Vec::new();
-    let mut de_regle: Vec<Option<i64>> = Vec::new();
-    for (id, genre, section, libelle, commercant, categorie, origine, regle) in &lignes {
-        let du_commercant = commercant.and_then(|m| des_commercants.get(&m).copied());
-        let choix = choisir(du_commercant, &regles, genre, section, libelle);
-        let voulu = (
-            choix.map(|(c, _)| c),
-            choix.map(|(_, o)| o.cle()),
-            choix.and_then(|(_, o)| o.regle()),
-        );
-        if voulu != (*categorie, origine.as_deref(), *regle) {
-            ids.push(*id);
-            categories.push(voulu.0);
-            origines.push(voulu.1);
-            de_regle.push(voulu.2);
+    let mut categories: Vec<Option<&str>> = Vec::new();
+    let mut origines: Vec<Option<&str>> = Vec::new();
+    for l in &lignes {
+        let op = Operation {
+            genre: &l.genre,
+            section: &l.section,
+            libelle: &l.libelle,
+            details: &l.details,
+            sens: &l.sens,
+        };
+        let commercant = l.commercant.then_some(Commercant {
+            categorie: l.m_categorie.as_deref(),
+            ambigu: l.ambigu,
+            naf: l.naf.as_deref(),
+        });
+        let Decision::Classer(nouveau) = decider(&op, commercant, &epargne) else {
+            continue;
+        };
+        let actuel = l.categorie.as_deref().zip(l.origine.as_deref());
+        if actuel != nouveau {
+            ids.push(l.id);
+            categories.push(nouveau.map(|n| n.0));
+            origines.push(nouveau.map(|n| n.1));
         }
     }
     if ids.is_empty() {
-        return Ok(0);
+        return Ok(());
     }
     sqlx::query(
-        "UPDATE operations o SET categorie_id = u.categorie, origine = u.origine, regle_id = u.regle
-         FROM UNNEST($1::bigint[], $2::bigint[], $3::text[], $4::bigint[]) AS u(id, categorie, origine, regle)
-         WHERE o.id = u.id AND o.sub = $5",
+        "UPDATE operations o SET categorie = u.categorie, origine = u.origine
+         FROM unnest($2::bigint[], $3::text[], $4::text[]) AS u(id, categorie, origine)
+         WHERE o.id = u.id AND o.sub = $1 AND o.origine IS DISTINCT FROM 'manuelle'",
     )
+    .bind(sub)
     .bind(&ids)
     .bind(&categories)
     .bind(&origines)
-    .bind(&de_regle)
-    .bind(sub)
     .execute(&mut *c)
     .await?;
-    Ok(i64::try_from(ids.len()).unwrap_or(i64::MAX))
-}
-
-pub async fn verrouiller(c: &mut PgConnection, sub: &str) -> Result<(), sqlx::Error> {
-    let nouvelle: Option<String> = sqlx::query_scalar(
-        "INSERT INTO personnes (sub) VALUES ($1) ON CONFLICT (sub) DO NOTHING RETURNING sub",
-    )
-    .bind(sub)
-    .fetch_optional(&mut *c)
-    .await?;
-    if nouvelle.is_some() {
-        categories::creer_defauts(&mut *c, sub).await?;
-    }
-    let version: i32 =
-        sqlx::query_scalar("SELECT normalisation FROM personnes WHERE sub = $1 FOR UPDATE")
-            .bind(sub)
-            .fetch_one(&mut *c)
-            .await?;
-    if version < NORMALISATION {
-        normaliser(&mut *c, sub).await?;
-        sqlx::query("UPDATE personnes SET normalisation = $2 WHERE sub = $1")
-            .bind(sub)
-            .bind(NORMALISATION)
-            .execute(&mut *c)
-            .await?;
-        rejouer(&mut *c, sub).await?;
-    }
     Ok(())
-}
-
-pub async fn pret(pool: &PgPool, sub: &str) -> Result<(), sqlx::Error> {
-    let version: Option<i32> =
-        sqlx::query_scalar("SELECT normalisation FROM personnes WHERE sub = $1")
-            .bind(sub)
-            .fetch_optional(pool)
-            .await?;
-    if version == Some(NORMALISATION) {
-        return Ok(());
-    }
-    let mut tx = pool.begin().await?;
-    verrouiller(&mut tx, sub).await?;
-    tx.commit().await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn regle(id: i64, categorie: i64, mots: &[&str]) -> Regle {
-        Regle {
-            id,
-            categorie,
-            mots: mots.iter().map(|m| (*m).to_string()).collect(),
-            genre: None,
-            section: None,
-        }
-    }
-
-    #[test]
-    fn premiere_regle_qui_convient_dans_l_ordre() {
-        let regles = [
-            regle(1, 10, &["BOULANGERIE", "FOURNIL"]),
-            regle(2, 20, &["PONT"]),
-            regle(3, 30, &["BOULANGERIE DU PONT"]),
-        ];
-        let choix = |libelle: &str| choisir(None, &regles, "carte", "PAIEMENTS PAR CARTE", libelle);
-        assert_eq!(
-            choix("CARTE 01/02 Boulangerie du Pont"),
-            Some((10, Origine::Regle(1)))
-        );
-        assert_eq!(
-            choix("CARTE 01/02 CAFE DU PONT"),
-            Some((20, Origine::Regle(2)))
-        );
-        assert_eq!(
-            choix("CARTE 01/02 LE FOURNIL"),
-            Some((10, Origine::Regle(1)))
-        );
-        assert_eq!(choix("CARTE 01/02 PONTON"), None);
-        let inverse = [regles[2].clone(), regles[0].clone()];
-        assert_eq!(
-            choisir(None, &inverse, "carte", "", "BOULANGERIE DU PONT"),
-            Some((30, Origine::Regle(3)))
-        );
-    }
-
-    #[test]
-    fn regle_du_commercant_avant_les_mots_cles() {
-        let regles = [regle(1, 10, &["BOULANGERIE"])];
-        assert_eq!(
-            choisir(Some(99), &regles, "carte", "", "BOULANGERIE DU PONT"),
-            Some((99, Origine::Commercant))
-        );
-    }
-
-    #[test]
-    fn conditions_de_type_et_de_section() {
-        let pret = Regle {
-            genre: Some("echeance_pret".into()),
-            ..regle(1, 10, &[])
-        };
-        let frais = Regle {
-            section: Some("SERVICES ET FRAIS BANCAIRES".into()),
-            ..regle(2, 20, &[])
-        };
-        let les_deux = Regle {
-            genre: Some("virement".into()),
-            ..regle(3, 30, &["LIVRET"])
-        };
-        let regles = [pret, frais, les_deux];
-        assert_eq!(
-            choisir(None, &regles, "echeance_pret", "AUTRES", "ECH PRET 123"),
-            Some((10, Origine::Regle(1)))
-        );
-        assert_eq!(
-            choisir(
-                None,
-                &regles,
-                "autre",
-                "Services et frais bancaires",
-                "FRAIS FICTIFS"
-            ),
-            Some((20, Origine::Regle(2)))
-        );
-        assert_eq!(
-            choisir(
-                None,
-                &regles,
-                "virement",
-                "VIREMENTS EMIS",
-                "VIR VERS LIVRET"
-            ),
-            Some((30, Origine::Regle(3)))
-        );
-        assert_eq!(
-            choisir(
-                None,
-                &regles,
-                "carte",
-                "PAIEMENTS PAR CARTE",
-                "CARTE LIVRET"
-            ),
-            None
-        );
-    }
 }
