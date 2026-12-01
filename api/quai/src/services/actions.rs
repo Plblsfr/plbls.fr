@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Service, labels_service, nom_conteneur};
+use super::{Ajouts, Service, labels_service, nom_conteneur};
 use crate::moteur::{Conteneur, Labels, Moteur, Resultat, labels_quai};
 
 pub async fn conteneurs_du_service(m: &dyn Moteur, nom: &str) -> Resultat<Vec<Conteneur>> {
@@ -43,16 +43,12 @@ pub async fn preparer(m: &dyn Moteur, s: &Service) -> Resultat<Vec<String>> {
     Ok(faits)
 }
 
-pub async fn demarrer(
-    m: &dyn Moteur,
-    s: &Service,
-    env_en_plus: &[(String, String)],
-) -> Resultat<Value> {
+pub async fn demarrer(m: &dyn Moteur, s: &Service, ajouts: &Ajouts) -> Resultat<Value> {
     let existants = conteneurs_du_service(m, &s.nom).await?;
     if existants.is_empty() {
         let faits = preparer(m, s).await?;
         let nom = nom_conteneur(&s.nom);
-        let id = m.creer(&s.spec(&nom, env_en_plus)).await?;
+        let id = m.creer(&s.spec(&nom, ajouts)).await?;
         m.demarrer(&id).await?;
         return Ok(json!({ "created": [nom], "started": [nom], "prepared": faits }));
     }
@@ -77,14 +73,10 @@ pub async fn arreter(m: &dyn Moteur, s: &Service) -> Resultat<Value> {
     Ok(json!({ "stopped": arretes }))
 }
 
-pub async fn redemarrer(
-    m: &dyn Moteur,
-    s: &Service,
-    env_en_plus: &[(String, String)],
-) -> Resultat<Value> {
+pub async fn redemarrer(m: &dyn Moteur, s: &Service, ajouts: &Ajouts) -> Resultat<Value> {
     let existants = conteneurs_du_service(m, &s.nom).await?;
     if existants.is_empty() {
-        return demarrer(m, s, env_en_plus).await;
+        return demarrer(m, s, ajouts).await;
     }
     let mut faits = vec![];
     for c in &existants {

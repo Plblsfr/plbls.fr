@@ -686,11 +686,15 @@ mod tests {
             cree_le: String::new(),
             modifie_le: String::new(),
         };
-        actions::demarrer(&m, &s, &[]).await.unwrap();
+        actions::demarrer(&m, &s, &Default::default())
+            .await
+            .unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::EnCours]);
         actions::arreter(&m, &s).await.unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::Arrete]);
-        actions::redemarrer(&m, &s, &[]).await.unwrap();
+        actions::redemarrer(&m, &s, &Default::default())
+            .await
+            .unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::EnCours]);
         let c = &actions::conteneurs_du_service(&m, &nom).await.unwrap()[0];
         let d = m.inspecter(&c.id).await.unwrap();

@@ -1,6 +1,7 @@
 #![allow(clippy::result_large_err)]
 
 pub mod base;
+pub mod coffre;
 pub mod config;
 pub mod droits;
 pub mod etat;

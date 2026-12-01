@@ -166,6 +166,7 @@ pub struct Env {
     pub droits: DroitsFaux,
     pub gateway: Faux,
     pub aegis: Faux,
+    pub secrets: tempfile::TempDir,
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
@@ -176,9 +177,12 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
     cfg.gateway_url = gateway.url.clone();
     cfg.aegis = Some((aegis.url.clone(), "jeton-aegis".into()));
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
+    let secrets = tempfile::tempdir().expect("dossier des secrets");
+    cfg.dossier_secrets = secrets.path().join("secrets");
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
-    let state = AppState::new(cfg, crate::base::memoire().await, moteur.clone());
+    let state = AppState::new(cfg, crate::base::memoire().await, moteur.clone())
+        .avec_coffre(crate::coffre::chiffrement::Coffre::pour_tests());
     Env {
         app: routes::routeur(state.clone()),
         state,
@@ -186,6 +190,7 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
         droits,
         gateway,
         aegis,
+        secrets,
     }
 }
 
@@ -253,5 +258,9 @@ impl Env {
 
     pub async fn post(&self, qui: &str, chemin: &str, corps: Value) -> Rep {
         self.appel(qui, "POST", chemin, Some(corps)).await
+    }
+
+    pub async fn delete(&self, qui: &str, chemin: &str) -> Rep {
+        self.appel(qui, "DELETE", chemin, None).await
     }
 }

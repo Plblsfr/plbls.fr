@@ -7,6 +7,7 @@ use std::{
 use sqlx::SqlitePool;
 
 use crate::{
+    coffre::chiffrement::Coffre,
     config::Config,
     droits::{Aegis, Droits, Injoignable},
     identite::{Identite, Resolveur},
@@ -24,6 +25,7 @@ pub struct Inner {
     moteur: Arc<dyn Moteur>,
     verrous: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     rapport: Mutex<Option<Rapport>>,
+    coffre: Option<Coffre>,
 }
 
 #[derive(Clone)]
@@ -48,7 +50,19 @@ impl AppState {
             moteur,
             verrous: Mutex::default(),
             rapport: Mutex::default(),
+            coffre: None,
         }))
+    }
+
+    pub fn avec_coffre(mut self, coffre: Coffre) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("coffre posé avant de partager l'état")
+            .coffre = Some(coffre);
+        self
+    }
+
+    pub fn coffre(&self) -> Option<&Coffre> {
+        self.0.coffre.as_ref()
     }
 
     pub fn config(&self) -> &Config {

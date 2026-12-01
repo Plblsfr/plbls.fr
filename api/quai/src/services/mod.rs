@@ -183,6 +183,7 @@ pub fn nom_valide(nom: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
         && !nom.starts_with('-')
         && !nom.ends_with('-')
+        && nom != crate::coffre::modele::COMMUN
 }
 
 fn chemin_absolu(c: &str) -> bool {
@@ -326,11 +327,34 @@ pub fn labels_service(nom: &str, d: &Definition) -> Labels {
     l
 }
 
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Ajouts {
+    pub env: Vec<(String, String)>,
+    pub montages: Vec<Montage>,
+}
+
+impl std::fmt::Debug for Ajouts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Ajouts")
+            .field("env", &self.env.iter().map(|(k, _)| k).collect::<Vec<_>>())
+            .field("montages", &self.montages)
+            .finish()
+    }
+}
+
+impl Drop for Ajouts {
+    fn drop(&mut self) {
+        for (_, v) in &mut self.env {
+            zeroize::Zeroize::zeroize(v);
+        }
+    }
+}
+
 impl Service {
-    pub fn spec(&self, nom_conteneur: &str, env_en_plus: &[(String, String)]) -> SpecConteneur {
+    pub fn spec(&self, nom_conteneur: &str, ajouts: &Ajouts) -> SpecConteneur {
         let d = &self.definition;
         let mut env: BTreeMap<String, String> = d.variables.clone();
-        env.extend(env_en_plus.iter().cloned());
+        env.extend(ajouts.env.iter().cloned());
         SpecConteneur {
             nom: nom_conteneur.into(),
             image: d.reference(),
@@ -350,6 +374,7 @@ impl Service {
                     cible: v.cible.clone(),
                     lecture_seule: v.lecture_seule,
                 })
+                .chain(ajouts.montages.iter().cloned())
                 .collect(),
             reseaux: d.reseaux.clone(),
             ports: d
@@ -455,7 +480,7 @@ mod tests {
     #[test]
     fn noms() {
         assert!(nom_valide("estompe-api"));
-        for faux in ["", "-a", "a-", "A", "a_b", &"a".repeat(49)] {
+        for faux in ["", "-a", "a-", "A", "a_b", "commun", &"a".repeat(49)] {
             assert!(!nom_valide(faux), "{faux}");
         }
     }
@@ -480,7 +505,28 @@ mod tests {
             cree_le: String::new(),
             modifie_le: String::new(),
         };
-        let spec = s.spec("quai-web", &[("SECRET".into(), "x".into())]);
+        let spec = s.spec(
+            "quai-web",
+            &Ajouts {
+                env: vec![("SECRET".into(), "x".into())],
+                montages: vec![Montage {
+                    genre: TypeMontage::Hote,
+                    source: "/run/quai/secrets/web/CLE".into(),
+                    cible: "/run/secrets/CLE".into(),
+                    lecture_seule: true,
+                }],
+            },
+        );
+        assert!(
+            !format!(
+                "{:?}",
+                Ajouts {
+                    env: vec![("SECRET".into(), "x".into())],
+                    montages: vec![]
+                }
+            )
+            .contains("\"x\"")
+        );
         assert_eq!(spec.image, "ghcr.io/plblsfr/web:1.2.0");
         assert_eq!(spec.labels[moteur::LABEL_SERVICE], "web");
         assert_eq!(spec.labels[moteur::LABEL_GERE], "true");
@@ -496,6 +542,7 @@ mod tests {
             ]
         );
         assert_eq!(spec.montages[0].genre, TypeMontage::Volume);
+        assert_eq!(spec.montages[1].cible, "/run/secrets/CLE");
         assert_eq!(spec.delai_arret, Duration::from_secs(10));
     }
 }

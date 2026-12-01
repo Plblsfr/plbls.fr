@@ -7,6 +7,7 @@ use axum::{
 };
 
 use crate::{
+    coffre,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -160,6 +161,66 @@ pub fn table() -> Vec<Entree> {
             "/audit",
             Garde::Droit(Droit::Lire),
             get(journal::lister),
+        ),
+        entree(
+            Method::GET,
+            "/vault",
+            Garde::Droit(Droit::Lire),
+            get(coffre::http::resume),
+        ),
+        entree(
+            Method::GET,
+            "/vault/scopes/{scope}",
+            Garde::Droit(Droit::Lire),
+            get(coffre::http::portee),
+        ),
+        entree(
+            Method::POST,
+            "/vault/scopes/{scope}/{key}/reveal",
+            Garde::Droit(Droit::Administrer),
+            post(coffre::http::reveler),
+        ),
+        entree(
+            Method::GET,
+            "/vault/search",
+            Garde::Droit(Droit::Lire),
+            get(coffre::http::rechercher),
+        ),
+        entree(
+            Method::GET,
+            "/vault/draft",
+            Garde::Droit(Droit::Administrer),
+            get(coffre::http::brouillon),
+        ),
+        entree(
+            Method::POST,
+            "/vault/draft",
+            Garde::Droit(Droit::Administrer),
+            post(coffre::http::ajouter),
+        ),
+        entree(
+            Method::DELETE,
+            "/vault/draft",
+            Garde::Droit(Droit::Administrer),
+            delete(coffre::http::abandonner),
+        ),
+        entree(
+            Method::POST,
+            "/vault/draft/apply",
+            Garde::Droit(Droit::Administrer),
+            post(coffre::http::appliquer),
+        ),
+        entree(
+            Method::POST,
+            "/vault/import/preview",
+            Garde::Droit(Droit::Administrer),
+            post(coffre::http::apercu),
+        ),
+        entree(
+            Method::POST,
+            "/vault/import",
+            Garde::Droit(Droit::Administrer),
+            post(coffre::http::importer),
         ),
     ]
 }

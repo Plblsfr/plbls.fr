@@ -4,6 +4,7 @@ info:
   version: 0.1.0
   description: |
     Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine.
+    Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -30,6 +31,16 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$" }
+    scope:
+      name: scope
+      in: path
+      required: true
+      schema: { type: string, description: "`commun` ou un nom de service" }
+    key:
+      name: key
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
   responses:
     "400":
       description: "`invalid` : corps ou paramètre refusé (le message dit pourquoi) ; `docker_invalid` : demande refusée par Docker"
@@ -38,13 +49,13 @@ components:
     "403":
       description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
     "404":
-      description: "`not_found` : service, conteneur ou volume inconnu"
+      description: "`not_found` : service, conteneur, volume, portée ou clé inconnu"
     "409":
       description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
     "502":
       description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
     "503":
-      description: "`aegis_unavailable` : service de droits injoignable"
+      description: "`aegis_unavailable` : service de droits injoignable ; `vault_unavailable` : coffre non chargé"
   schemas:
     Definition:
       type: object
@@ -91,6 +102,64 @@ components:
         strategy: { enum: [bleu-vert, recreation], default: recreation }
         restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
         stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
+    Operation:
+      description: |
+        Opération d'un brouillon du coffre. `scope` : `commun` ou un nom de service ; `key` : nom de variable (lettres, chiffres, `_`).
+        Une valeur n'est jamais rendue : le brouillon montre `has_value`.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key]
+          properties:
+            op: { const: set }
+            scope: { type: string }
+            key: { type: string }
+            value: { type: string, maxLength: 65536, description: "requise pour une nouvelle clé ; absente, la valeur existante est gardée (écrire n'exige pas de lire)" }
+            secret: { type: boolean, description: "nouvelle clé : faux par défaut" }
+            description: { type: string }
+            injection: { enum: [env, file], default: env, description: "`file` : fichier `/run/secrets/<key>` en lecture seule" }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key]
+          properties:
+            op: { enum: [delete, inherit, uninherit], description: "`inherit` et `uninherit` : un service hérite (ou non) de la clé commune `key`" }
+            scope: { type: string }
+            key: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key, new_key]
+          properties:
+            op: { const: rename }
+            scope: { type: string }
+            key: { type: string }
+            new_key: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key, secret]
+          properties:
+            op: { const: set_secret }
+            scope: { type: string }
+            key: { type: string }
+            secret: { type: boolean }
+    Draft:
+      description: |
+        `{operations: [Operation & {id, created_at, has_value}], changes, scopes: [{scope, changes: [{key, change, previous_key,
+        secret, was_secret, fields, value, previous_value}]}], services, errors: [{operation, message}]}`.
+        `change` : `added`, `modified`, `deleted`, `renamed`, `inherited`, `uninherited` ; `fields` : `value`, `secret`,
+        `description`, `injection` ; `value` et `previous_value` seulement pour une clé qui n'est secrète ni avant ni après.
+        `services` : services dont les variables injectées changeraient. `errors` : opérations devenues inapplicables (ignorées).
+    Paste:
+      type: object
+      additionalProperties: false
+      required: [scope, text]
+      properties:
+        scope: { type: string, description: "`commun` ou un service" }
+        text: { type: string, maxLength: 1048576, description: "texte `.env` : `CLE=valeur`, `export` admis, guillemets simples ou doubles (multilignes), commentaires et lignes vides ignorés" }
+        detect_secrets: { type: boolean, default: true, description: "clé en `_KEY`, `_SECRET`, `_TOKEN`, `_PASSWORD`, `_PASS` : nouvelle clé secrète" }
+        decisions:
+          type: object
+          additionalProperties: { enum: [skip, import, inherit] }
+          description: "par clé du collage ; par défaut `skip` pour une référence `${{…}}`, `inherit` pour un doublon d'une valeur commune"
     Service:
       description: |
         `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop et restart), `created_at`, `updated_at`
@@ -339,10 +408,146 @@ paths:
       parameters:
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
         - { name: before, in: query, schema: { type: integer }, description: "`next` de la page précédente" }
-        - { name: target, in: query, schema: { type: string }, description: "`service:<nom>`, `volume:<nom>` ou `network:<nom>`" }
+        - { name: target, in: query, schema: { type: string }, description: "`service:<nom>`, `volume:<nom>`, `network:<nom>`, `vault:draft`, `vault:<portée>` ou `vault:<portée>/<clé>`" }
       responses:
         "200": { description: "`{entries: [{id, at, sub, name, action, target, details, result, message}], next}` ; `result` : `ok` ou `failed`, `message` : code et message de l'erreur" }
         "400": { $ref: "#/components/responses/400" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault:
+    get:
+      summary: "Portées du coffre : `commun` puis chaque service (`quai:read`)"
+      description: "Aucune valeur. `draft_changes` et `draft` : brouillon de l'appelant, s'il a `quai:admin`."
+      responses:
+        "200": { description: "`{scopes: [{scope, kind, service_exists, variables, secrets, inherited, draft_changes}], draft: {changes, services} | null}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/scopes/{scope}:
+    parameters:
+      - $ref: "#/components/parameters/scope"
+    get:
+      summary: "Variables et secrets d'une portée (`quai:read`)"
+      description: "`value` est `null` pour un secret. `inherited` : clés communes héritées par le service."
+      responses:
+        "200": { description: "`{scope, kind, service_exists, variables, secrets, entries: [{key, value, secret, injection, description, created_at, updated_at, rotated_at, used_by}], inherited: [{key, from, available, overridden, secret, value, injection, description}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/scopes/{scope}/{key}/reveal:
+    parameters:
+      - $ref: "#/components/parameters/scope"
+      - $ref: "#/components/parameters/key"
+    post:
+      summary: "Lire une valeur, secrète comprise (`quai:admin`, confirmation, auditée)"
+      description: "Seule route qui rend une valeur secrète. Chaque lecture, acceptée ou refusée, est inscrite au journal (`vault.reveal`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [confirm], properties: { confirm: { const: true } } }
+      responses:
+        "200": { description: "`{scope, key, secret, value}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/search:
+    get:
+      summary: "Recherche dans les clés, les valeurs non secrètes et les noms de service (`quai:read`)"
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string }, description: "sans casse" }
+      responses:
+        "200": { description: "`{results: [{scope, kind, key, secret, value, matches, used_by}], services, truncated}` (200 résultats au plus)" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/draft:
+    get:
+      summary: "Brouillon de l'appelant et ses changements par portée (`quai:admin`)"
+      responses:
+        "200": { description: "`Draft`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Ajouter des opérations au brouillon (`quai:admin`)"
+      description: "Rien n'est appliqué. Les valeurs sont chiffrées dans le brouillon comme dans le coffre."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operations]
+              properties:
+                operations: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Operation" } }
+      responses:
+        "200": { description: "`Draft`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Abandonner le brouillon (`quai:admin`)"
+      responses:
+        "200": { description: "`{discarded}` : nombre d'opérations retirées" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/draft/apply:
+    post:
+      summary: "Appliquer le brouillon d'un bloc (`quai:admin`)"
+      description: |
+        Une transaction : tout ou rien. `redeploy: true` recrée ensuite chaque service concerné (arrêt, suppression, création
+        avec les nouvelles variables) ; un service voulu arrêté perd ses conteneurs arrêtés, recréés à son prochain démarrage.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { redeploy: { type: boolean, default: false } } }
+      responses:
+        "200": { description: "`{applied, scopes, services, redeploy: [{service, result, detail | error, message}] | null}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`draft_empty` ; `draft_conflict` : une opération n'est plus applicable (le message la nomme), rien n'est écrit" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/import/preview:
+    post:
+      summary: "Aperçu d'un collage `.env` (`quai:admin`)"
+      description: |
+        Comparé au coffre après le brouillon de l'appelant. `status` : `new`, `changed`, `same`, `to_decide` (`reason` : `reference`
+        pour `${{…}}`, `common_duplicate` pour une valeur identique à la clé commune). Une clé absente du collage n'est jamais supprimée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Paste" }
+      responses:
+        "200": { description: "`{scope, summary: {new, changed, same, to_decide}, entries: [{line, key, status, secret, secret_detected, value, previous_value, reason, reference, default_decision, inherited, overrides_common}], errors: [{line, message}], warnings, ignored_lines}` ; `value` absent pour un secret" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/import:
+    post:
+      summary: "Ajouter un collage `.env` au brouillon (`quai:admin`)"
+      description: "Mêmes règles que l'aperçu ; refusé si une ligne est illisible. Seules des opérations `set` et `inherit` sont ajoutées."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Paste" }
+      responses:
+        "200": { description: "`Draft` plus `added`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
         "503": { $ref: "#/components/responses/503" }

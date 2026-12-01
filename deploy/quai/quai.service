@@ -21,6 +21,10 @@ SupplementaryGroups=docker
 UMask=0077
 StateDirectory=quai
 StateDirectoryMode=0700
+RuntimeDirectory=quai
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+LoadCredential=master.key:/etc/quai/master.key
 ReadWritePaths=-/run/docker.sock
 
 NoNewPrivileges=yes

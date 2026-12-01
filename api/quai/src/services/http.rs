@@ -212,9 +212,18 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
         let s = depot::exiger(state.base(), &nom).await?;
         let m = state.moteur();
         let (resultat, voulu) = match a {
-            Action::Demarrer => (actions::demarrer(m, &s, &[]).await, EtatVoulu::Demarre),
+            Action::Demarrer => {
+                let ajouts = crate::coffre::injection::ajouts(&state, &s).await?;
+                (actions::demarrer(m, &s, &ajouts).await, EtatVoulu::Demarre)
+            }
             Action::Arreter => (actions::arreter(m, &s).await, EtatVoulu::Arrete),
-            Action::Redemarrer => (actions::redemarrer(m, &s, &[]).await, EtatVoulu::Demarre),
+            Action::Redemarrer => {
+                let ajouts = crate::coffre::injection::ajouts(&state, &s).await?;
+                (
+                    actions::redemarrer(m, &s, &ajouts).await,
+                    EtatVoulu::Demarre,
+                )
+            }
         };
         let detail = resultat?;
         depot::regler_etat_voulu(state.base(), &nom, voulu).await?;

@@ -28,10 +28,12 @@ anyhow = "1"
 aws-lc-rs = "1"
 axum = { version = "0.8", features = ["ws", "multipart"] }
 base64 = "0.23"
+chacha20poly1305 = "0.11"
 bollard = { version = "0.20", default-features = false, features = ["pipe", "time"] }
 chrono = { version = "0.4", features = ["serde"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+hkdf = "0.13"
 hmac = "0.13"
 html5gum = { version = "0.9", default-features = false }
 http-body-util = "0.1"
@@ -68,6 +70,7 @@ url = "2"
 utoipa = { version = "6", features = ["yaml", "uuid"] }
 utoipa-axum = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }
+zeroize = "1"
 commun = { path = "api/commun" }
 estompe-core = { path = "api/estompe/core" }
 estompe-block = { path = "api/estompe/block" }

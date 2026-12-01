@@ -11,6 +11,8 @@ pub struct Config {
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
     pub periode_reconciliation: Duration,
+    pub cle_maitresse: PathBuf,
+    pub dossier_secrets: PathBuf,
 }
 
 fn sans_slash(url: String) -> String {
@@ -37,6 +39,19 @@ impl Config {
                 format!("QUAI_RECONCILIATION_SECONDES invalide (5 au moins) : {v}")
             })?,
         };
+        let cle_maitresse = match env("CREDENTIALS_DIRECTORY") {
+            Some(d) => format!("{}/master.key", d.trim_end_matches('/')),
+            None => env("QUAI_MASTER_KEY_FILE").unwrap_or_else(|| "/etc/quai/master.key".into()),
+        };
+        let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
+        for (nom, v) in [
+            ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
+            ("QUAI_SECRETS_DIR", &dossier_secrets),
+        ] {
+            if !v.starts_with('/') {
+                return Err(format!("{nom} : chemin absolu attendu ({v})"));
+            }
+        }
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -56,6 +71,8 @@ impl Config {
                 .filter(|o| !o.is_empty())
                 .collect(),
             periode_reconciliation: Duration::from_secs(periode),
+            cle_maitresse: PathBuf::from(cle_maitresse),
+            dossier_secrets: PathBuf::from(dossier_secrets),
         })
     }
 }
@@ -82,6 +99,28 @@ mod tests {
         assert_eq!(c.gateway_url, "https://security.plbls.fr");
         assert!(c.aegis.is_none() && c.origines.is_empty());
         assert_eq!(c.periode_reconciliation, Duration::from_secs(60));
+        assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
+        assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
+    }
+
+    #[test]
+    fn cle_maitresse_du_credential_systemd_d_abord() {
+        let c = charge(&[
+            ("QUAI_MASTER_KEY_FILE", "/srv/cle"),
+            ("QUAI_SECRETS_DIR", "/tmp/s"),
+        ])
+        .unwrap();
+        assert_eq!(c.cle_maitresse, PathBuf::from("/srv/cle"));
+        assert_eq!(c.dossier_secrets, PathBuf::from("/tmp/s"));
+        let c = charge(&[
+            ("QUAI_MASTER_KEY_FILE", "/srv/cle"),
+            ("CREDENTIALS_DIRECTORY", "/run/credentials/quai.service/"),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.cle_maitresse,
+            PathBuf::from("/run/credentials/quai.service/master.key")
+        );
     }
 
     #[test]
@@ -131,6 +170,8 @@ mod tests {
             ("QUAI_DB", "relatif.db"),
             ("QUAI_RECONCILIATION_SECONDES", "1"),
             ("QUAI_RECONCILIATION_SECONDES", "x"),
+            ("QUAI_MASTER_KEY_FILE", "master.key"),
+            ("QUAI_SECRETS_DIR", "secrets"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

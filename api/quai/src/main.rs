@@ -17,8 +17,29 @@ fn quitter(e: impl std::fmt::Display) -> ! {
     std::process::exit(1);
 }
 
+fn commande(args: &[String]) -> Option<Result<String, String>> {
+    match args {
+        [c, g, chemin] if c == "cle" && g == "generer" => Some(
+            quai::coffre::cle::CleMaitresse::generer(std::path::Path::new(chemin))
+                .map(|()| format!("clé maîtresse écrite dans {chemin} (0400)")),
+        ),
+        [c, ..] if c == "cle" => Some(Err("usage : quai cle generer <chemin>".into())),
+        _ => None,
+    }
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(r) = commande(&args) {
+        match r {
+            Ok(m) => {
+                println!("{m}");
+                return Ok(());
+            }
+            Err(e) => quitter(e),
+        }
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
@@ -26,6 +47,10 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let env = commun::env::Env::charger();
     let cfg = quai::Config::from_env(|k| env.get(k)).unwrap_or_else(|e| quitter(e));
+    let cle =
+        quai::coffre::cle::CleMaitresse::charger(&cfg.cle_maitresse).unwrap_or_else(|e| quitter(e));
+    let coffre = quai::coffre::chiffrement::Coffre::new(&cle);
+    drop(cle);
     let base = quai::base::ouvrir(&cfg.base)
         .await
         .unwrap_or_else(|e| quitter(e));
@@ -49,7 +74,11 @@ async fn main() -> anyhow::Result<()> {
             l
         }
     };
-    let state = quai::AppState::new(cfg, base, Arc::new(moteur));
+    let state = quai::AppState::new(cfg, base, Arc::new(moteur)).avec_coffre(coffre);
+    match quai::coffre::injection::restaurer(&state).await {
+        Ok(n) => tracing::info!("coffre chargé, {n} fichiers de secrets en place"),
+        Err(e) => quitter(format!("coffre : {}", e.message)),
+    }
     quai::serve(listener, state, arret()).await?;
     Ok(())
 }

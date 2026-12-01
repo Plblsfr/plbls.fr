@@ -204,6 +204,7 @@ tirelire-dev-run:
 tirelire-image:
     docker build -f api/tirelire/Dockerfile -t tirelire:local .
 
-# Quai : backend sur 127.0.0.1:8097 (base /tmp/quai-dev.db), pilote le Docker local, demande le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
+# Quai : backend sur 127.0.0.1:8097 (base /tmp/quai-dev.db, clé maîtresse jetable /tmp/quai-dev.key), pilote le Docker local, demande le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
 quai-dev-run:
+    test -f /tmp/quai-dev.key || cargo run -p quai -- cle generer /tmp/quai-dev.key
     set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p quai

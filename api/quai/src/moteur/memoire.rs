@@ -17,6 +17,7 @@ struct Interne {
     volumes: BTreeMap<String, Volume>,
     reseaux: BTreeMap<String, Reseau>,
     operations: Vec<String>,
+    envs: BTreeMap<String, Vec<(String, String)>>,
     en_panne: bool,
 }
 
@@ -87,6 +88,10 @@ impl Memoire {
         if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
             d.conteneur.sante = sante;
         }
+    }
+
+    pub fn env_cree(&self, nom: &str) -> Option<Vec<(String, String)>> {
+        self.0.lock().unwrap().envs.get(nom).cloned()
     }
 
     pub fn conteneur(&self, nom: &str) -> Option<Conteneur> {
@@ -194,6 +199,7 @@ impl Moteur for Memoire {
                     politique_redemarrage: spec.redemarrage.docker().into(),
                 },
             );
+            g.envs.insert(spec.nom.clone(), spec.env.clone());
             g.operations.push(format!("creer {}", spec.nom));
             Ok(id)
         })
