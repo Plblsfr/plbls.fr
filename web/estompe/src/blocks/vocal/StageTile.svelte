@@ -99,8 +99,8 @@
       {#if tile.screen && !self}
         <button class="stop-watch" onclick={() => voice.watch(item.userId, false)} title="Arrêter de regarder"><Icon name="oeil" size={16} /> Arrêter de regarder</button>
       {/if}
-      <button onclick={onpin} aria-label={big ? 'Détacher' : 'Mettre en grand'} title={big ? 'Détacher' : 'Mettre en grand'}><Icon name={big ? 'reduire' : 'focus'} size={16} /></button>
-      <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran (double-clic)"><Icon name="agrandir" size={16} /></button>
+      <button onclick={onpin} aria-label={big ? 'Détacher' : 'Mettre en grand'} title={big ? 'Détacher : revenir à la grille' : 'Mettre en grand dans la scène'}><Icon name={big ? 'grid' : 'focus'} size={16} /></button>
+      <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran de l'écran (double-clic)"><Icon name="agrandir" size={16} /></button>
     {/if}
   </div>
   {#if vol && adjustable}

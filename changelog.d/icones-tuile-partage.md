@@ -1,0 +1,1 @@
+- [x] Boutons de tuile de partage d'écran distinguables. « Mettre en grand » reprenait la même icône que « Plein écran » : il a maintenant une icône de scène avec vignettes, « Détacher » celle de la grille, et les infobulles précisent l'effet. Non fait : le rendu en miroir infini quand on partage sa propre fenêtre. Non vérifié : rendu visuel.
