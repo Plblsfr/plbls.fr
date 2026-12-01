@@ -199,14 +199,21 @@ clé), en tâche de fond, hors de la transaction d'import :
 - **Nom et commune** (`sirene::requete`) : tirés de la clé du commerçant. Pour une carte, le dernier mot est la commune, avec les
   mots qui la précèdent quand ils en font partie (`LA ROCHE SUR YON`, `LE MANS`, `ST MALO` écrit `SAINT MALO`) ; `CEDEX`, `FRANCE`
   et les numéros de département sont retirés ; le reste est le nom (60 caractères au plus). Un prélèvement n'envoie que le nom.
+- **Trois essais au plus** (`Requete::textes`) : `NOM COMMUNE`, puis le nom sans espaces (`PAIN PANTE BREST` devient
+  `PAINPANTE BREST`, les libellés coupant souvent un nom d'un seul mot), puis le nom seul ; on s'arrête au premier établissement retenu.
 - **Choix de l'établissement** (`sirene::choisir`) : parmi les résultats dont le nom, le sigle, le nom commercial ou une enseigne
-  contient un mot significatif du nom cherché, le premier établissement situé dans la commune (ceux qui correspondent à la recherche,
-  puis le siège), ouvert de préférence ; à défaut, le siège d'un résultat qui contient tous les mots du nom ; sans commune, le siège.
+  contient un mot significatif du nom cherché, ou le nom cherché sans espaces (un mot de 4 lettres ou plus est aussi cherché dans les
+  noms collés : `PAIN` dans `PAINPANTE`), l'établissement situé dans la commune (ceux qui correspondent à la recherche, puis le siège),
+  ouvert de préférence ; à défaut, le siège d'un résultat qui contient tous les mots du nom ; sans commune, le meilleur établissement.
+  Un établissement au code 70.10Z (siège social d'un groupe, celui d'une enseigne nationale plutôt que du magasin) n'est gardé qu'en
+  dernier recours : on lui préfère tout autre établissement, d'un autre résultat ou d'un autre essai.
   Le code NAF est celui de l'établissement, sinon celui de l'entreprise. Réponse incomplète ou sans établissement retenu : non trouvé.
+  La migration `0005_sirene_relance.sql` vide du cache les « non trouvé » et les sièges 70.10Z de la première version, pour qu'ils
+  soient re-cherchés.
 - **Cache commun** (`sirene_cache`, clé `NOM|COMMUNE`) : un résultat trouvé est gardé ; « non trouvé » aussi, re-tenté après 30 jours.
   Il ne contient que des données publiques, sert à toutes les personnes et est appliqué dès l'import : un commerçant déjà trouvé pour
   quelqu'un est classé tout de suite. Une correction, elle, ne sert qu'à la personne qui l'a faite.
-- **Cadence et pannes** : 3 s au plus par requête, 5 requêtes par seconde au plus, 300 par passe. Une réponse 429 arrête la passe ;
+- **Cadence et pannes** : 3 s au plus par requête, 5 requêtes par seconde au plus, 300 commerçants par passe (3 requêtes chacun au plus). Une réponse 429 arrête la passe ;
   une panne, un délai dépassé ou une réponse illisible ne laisse rien en cache : le commerçant sera re-cherché à la passe suivante.
 - **Quand** : la tâche est réveillée à la fin de chaque import et tourne aussi toutes les 10 minutes. Le nombre de questions rendu par
   l'import compte donc les opérations des commerçants pas encore cherchés ; ils sont classés quelques secondes plus tard (environ

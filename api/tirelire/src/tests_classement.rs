@@ -562,6 +562,42 @@ async fn delai_depasse_et_cadence() {
 }
 
 #[test]
+fn nom_colle_et_siege_de_groupe() {
+    let colle = json!({"results": [{"nom_complet": "PAINPANTE",
+        "matching_etablissements": [etab("BREST", "10.71C")], "siege": etab("BREST", "10.71C")}]});
+    assert_eq!(
+        choisir(&colle, &req("PAIN PANTE", Some("BREST")))
+            .unwrap()
+            .naf,
+        "10.71C"
+    );
+    let groupe = json!({"results": [{"nom_complet": "BURGER FICTIF FRANCE",
+        "matching_etablissements": [etab("LANNION", "70.10Z"), etab("LANNION", "56.10C")],
+        "siege": etab("PARIS", "70.10Z")}]});
+    assert_eq!(
+        choisir(&groupe, &req("BURGER FICTIF", Some("LANNION")))
+            .unwrap()
+            .naf,
+        "56.10C"
+    );
+    let seul_siege = json!({"results": [
+        {"nom_complet": "BURGER FICTIF FRANCE", "siege": etab("PARIS", "70.10Z")},
+        {"nom_complet": "BURGER FICTIF LANNION", "matching_etablissements": [etab("LANNION", "56.10C")]}
+    ]});
+    assert_eq!(
+        choisir(&seul_siege, &req("BURGER FICTIF", Some("LANNION")))
+            .unwrap()
+            .naf,
+        "56.10C"
+    );
+    assert_eq!(
+        req("PAIN PANTE", Some("BREST")).textes(),
+        ["PAIN PANTE BREST", "PAINPANTE BREST", "PAIN PANTE"]
+    );
+    assert_eq!(req("TELECOM", None).textes(), ["TELECOM"]);
+}
+
+#[test]
 fn sirene_desactivee() {
     assert_eq!(Config::pour_tests("postgres://t").sirene_url, None);
 }
@@ -742,8 +778,12 @@ async fn sirene_classe_apres_l_import_cache_commun_corrections_cloisonnees() {
             "CINE ETOILE RENNES",
             "EPICERIE DU COIN LORIENT",
             "GARAGE DUPNEU VANNES",
+            "JEUX EN LIGNE FICTIFS",
             "JEUX EN LIGNE FICTIFS FICTIVILLE",
+            "JEUXENLIGNEFICTIFS FICTIVILLE",
+            "LIBRAIRIE DES PAGES",
             "LIBRAIRIE DES PAGES QUIMPER",
+            "LIBRAIRIEDESPAGES QUIMPER",
             "MUTUELLE DU PHARE",
             "REGIE DES EAUX FICTIVES",
             "TELECOM IMAGINAIRE",
@@ -810,7 +850,7 @@ async fn sirene_classe_apres_l_import_cache_commun_corrections_cloisonnees() {
     assert_eq!(r["questions"], 6);
     let bilan = sirene::resoudre(e.state.pool(), s).await.unwrap();
     assert_eq!((bilan.requetes, bilan.personnes), (0, 0));
-    assert_eq!(annuaire.appels(), 9);
+    assert_eq!(annuaire.appels(), 13);
     let boulangerie_b =
         id_par_libelle(&e, "sub-bruno", "CARTE 08/02 BOULANGERIE DUPAIN RENNES").await;
     assert_eq!(classee(&e, boulangerie_b).await, c("courses", "sirene"));
