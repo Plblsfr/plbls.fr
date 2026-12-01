@@ -10,7 +10,9 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use crate::{
-    categories, classement,
+    categories,
+    chiffrement::Coffre,
+    classement,
     droits::Droit,
     etat::AppState,
     garde::{Garde, Personne},
@@ -171,6 +173,7 @@ struct Correction {
 
 async fn appliquer(
     c: &mut PgConnection,
+    coffre: &Coffre,
     sub: &str,
     id: i64,
     cat: Option<&'static str>,
@@ -219,7 +222,9 @@ async fn appliquer(
             remettre(c, sub, id).await?;
         }
     }
-    classement::classer_personne(c, sub).await.map_err(bd)
+    classement::classer_personne(c, coffre, sub)
+        .await
+        .map_err(bd)
 }
 
 async fn remettre(c: &mut PgConnection, sub: &str, id: i64) -> Result<(), Response> {
@@ -243,7 +248,7 @@ async fn corriger_et_rendre(
 ) -> Result<Response, Response> {
     let mut tx = state.pool().begin().await.map_err(bd)?;
     personnes::verrouiller(&mut tx, sub).await.map_err(bd)?;
-    appliquer(&mut tx, sub, id, cat, portee).await?;
+    appliquer(&mut tx, state.coffre(), sub, id, cat, portee).await?;
     tx.commit().await.map_err(bd)?;
     let operation = releves::une(state.pool(), sub, id)
         .await
@@ -336,7 +341,7 @@ pub async fn commercant(
     if fait.rows_affected() == 0 {
         return Err(introuvable());
     }
-    classement::classer_personne(&mut tx, sub)
+    classement::classer_personne(&mut tx, state.coffre(), sub)
         .await
         .map_err(bd)?;
     tx.commit().await.map_err(bd)?;

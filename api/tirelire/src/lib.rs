@@ -2,6 +2,7 @@
 
 pub mod banque;
 pub mod categories;
+pub mod chiffrement;
 pub mod cmb;
 pub mod config;
 pub mod droits;

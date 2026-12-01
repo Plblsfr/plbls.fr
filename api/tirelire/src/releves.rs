@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
+    chiffrement::{self, Coffre},
     classement,
     cmb::Releve,
     etat::AppState,
@@ -47,15 +48,16 @@ pub async fn par_empreinte(
 
 pub async fn par_identite(
     pool: &PgPool,
+    coffre: &Coffre,
     sub: &str,
     r: &Releve,
 ) -> Result<Option<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT r.id FROM releves r JOIN comptes c ON c.id = r.compte_id
-         WHERE c.sub = $1 AND c.iban = $2 AND r.annee = $3 AND r.numero = $4 AND r.date_arrete = $5",
+         WHERE c.sub = $1 AND c.iban_empreinte = $2 AND r.annee = $3 AND r.numero = $4 AND r.date_arrete = $5",
     )
     .bind(sub)
-    .bind(&r.compte.iban)
+    .bind(coffre.empreinte(&r.compte.iban))
     .bind(r.annee)
     .bind(r.numero)
     .bind(r.date_arrete)
@@ -74,9 +76,9 @@ pub async fn lister(State(state): State<AppState>, p: Personne) -> Result<Respon
 }
 
 pub async fn comptes(State(state): State<AppState>, p: Personne) -> Result<Response, Response> {
-    let comptes: Vec<Value> = sqlx::query_scalar(
+    let mut comptes: Vec<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object(
-            'id', c.id, 'bank', c.banque, 'iban', c.iban, 'bic', c.bic, 'number', c.numero,
+            'id', c.id, 'bank', c.banque, 'chiffre', encode(c.iban_chiffre, 'base64'), 'bic', c.bic, 'number', c.numero,
             'reference', c.reference, 'holder', c.titulaire, 'savings', c.epargne,
             'name', c.nom, 'link_id', c.liaison_id, 'synced_from', c.synchro_debut, 'synced_through', c.synchro_fin,
             'statements', (SELECT count(*) FROM releves r WHERE r.compte_id = c.id))
@@ -86,6 +88,9 @@ pub async fn comptes(State(state): State<AppState>, p: Personne) -> Result<Respo
     .fetch_all(state.pool())
     .await
     .map_err(bd)?;
+    for c in comptes.iter_mut() {
+        chiffrement::ouvrir_json(state.coffre(), c).map_err(bd)?;
+    }
     Ok(ok(&json!({ "accounts": comptes })))
 }
 
@@ -118,7 +123,7 @@ pub async fn supprimer(
     .execute(&mut *tx)
     .await
     .map_err(bd)?;
-    classement::classer_personne(&mut tx, p.sub())
+    classement::classer_personne(&mut tx, state.coffre(), p.sub())
         .await
         .map_err(bd)?;
     tx.commit().await.map_err(bd)?;

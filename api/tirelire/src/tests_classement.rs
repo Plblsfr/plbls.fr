@@ -610,6 +610,9 @@ async fn env_sirene(url: &str) -> Option<Env> {
         .await
         .unwrap();
     crate::MIGRATIONS.run(&pool).await.unwrap();
+    crate::chiffrement::migrer(&pool, &crate::testutil::coffre())
+        .await
+        .unwrap();
     let droits = droits_par_defaut();
     let gateway = faux_gateway().await;
     let aegis = faux_aegis(droits.clone()).await;
@@ -664,7 +667,9 @@ const AUCUNE: (Option<String>, Option<String>) = (None, None);
 async fn classer(e: &Env, sub: &str) {
     let mut tx = e.state.pool().begin().await.unwrap();
     crate::personnes::verrouiller(&mut tx, sub).await.unwrap();
-    classement::classer_personne(&mut tx, sub).await.unwrap();
+    classement::classer_personne(&mut tx, &crate::testutil::coffre(), sub)
+        .await
+        .unwrap();
     tx.commit().await.unwrap();
 }
 
@@ -727,8 +732,10 @@ async fn regles_de_type_a_l_import_idempotentes_et_manuelle_jamais_ecrasee() {
     assert_eq!(instantane(&e, "sub-alice").await, avant);
 
     sqlx::query(
-        "INSERT INTO comptes (sub, banque, iban, numero, epargne) VALUES ('sub-alice', 'cmb', 'FR7612345678900199998888777', '99998888777', true)",
+        "INSERT INTO comptes (sub, banque, iban_chiffre, iban_empreinte, numero, epargne) VALUES ('sub-alice', 'cmb', $1, $2, '99998888777', true)",
     )
+    .bind(e.state.coffre().chiffrer("FR7612345678900199998888777"))
+    .bind(e.state.coffre().empreinte("FR7612345678900199998888777"))
     .execute(e.state.pool())
     .await
     .unwrap();
@@ -757,7 +764,9 @@ async fn sirene_classe_apres_l_import_cache_commun_corrections_cloisonnees() {
     assert_eq!(r["questions"], 12);
     assert_eq!(annuaire.appels(), 0);
     let s = e.state.sirene().unwrap();
-    let bilan = sirene::resoudre(e.state.pool(), s).await.unwrap();
+    let bilan = sirene::resoudre(e.state.pool(), e.state.coffre(), s)
+        .await
+        .unwrap();
     assert_eq!(
         bilan,
         sirene::Bilan {
@@ -848,7 +857,9 @@ async fn sirene_classe_apres_l_import_cache_commun_corrections_cloisonnees() {
         .await
         .json();
     assert_eq!(r["questions"], 6);
-    let bilan = sirene::resoudre(e.state.pool(), s).await.unwrap();
+    let bilan = sirene::resoudre(e.state.pool(), e.state.coffre(), s)
+        .await
+        .unwrap();
     assert_eq!((bilan.requetes, bilan.personnes), (0, 0));
     assert_eq!(annuaire.appels(), 13);
     let boulangerie_b =
@@ -883,14 +894,19 @@ async fn sirene_classe_apres_l_import_cache_commun_corrections_cloisonnees() {
         .execute(e.state.pool())
         .await
         .unwrap();
-    let bilan = sirene::resoudre(e.state.pool(), s).await.unwrap();
+    let bilan = sirene::resoudre(e.state.pool(), e.state.coffre(), s)
+        .await
+        .unwrap();
     assert_eq!((bilan.requetes, bilan.non_trouves), (2, 2));
     sqlx::query("UPDATE sirene_cache SET cherche_le = now() - interval '29 days' WHERE NOT trouve")
         .execute(e.state.pool())
         .await
         .unwrap();
     assert_eq!(
-        sirene::resoudre(e.state.pool(), s).await.unwrap().requetes,
+        sirene::resoudre(e.state.pool(), e.state.coffre(), s)
+            .await
+            .unwrap()
+            .requetes,
         0
     );
 }
@@ -905,13 +921,17 @@ async fn sirene_en_echec_ne_bloque_rien_et_sera_retentee() {
     assert_eq!(r.statut, StatusCode::OK);
     assert_eq!(r.json()["results"][0]["status"], "imported");
     let s = e.state.sirene().unwrap();
-    let bilan = sirene::resoudre(e.state.pool(), s).await.unwrap();
+    let bilan = sirene::resoudre(e.state.pool(), e.state.coffre(), s)
+        .await
+        .unwrap();
     assert!(bilan.limite);
     assert_eq!(bilan.requetes, 1);
     assert_eq!(limite.appels(), 1);
     let panne = faux(|_| (500, Vec::new())).await;
     let s = Sirene::new(&panne.url, Duration::from_secs(1), Duration::ZERO);
-    let bilan = sirene::resoudre(e.state.pool(), &s).await.unwrap();
+    let bilan = sirene::resoudre(e.state.pool(), e.state.coffre(), &s)
+        .await
+        .unwrap();
     assert_eq!((bilan.requetes, bilan.echecs, bilan.limite), (9, 9, false));
     let cache: i64 = sqlx::query_scalar("SELECT count(*) FROM sirene_cache")
         .fetch_one(e.state.pool())
@@ -922,7 +942,10 @@ async fn sirene_en_echec_ne_bloque_rien_et_sera_retentee() {
     let annuaire = faux_annuaire().await;
     let s = Sirene::new(&annuaire.url, Duration::from_secs(1), Duration::ZERO);
     assert_eq!(
-        sirene::resoudre(e.state.pool(), &s).await.unwrap().trouves,
+        sirene::resoudre(e.state.pool(), e.state.coffre(), &s)
+            .await
+            .unwrap()
+            .trouves,
         7
     );
     assert_eq!(questions(&e, "sub-alice").await, 6);

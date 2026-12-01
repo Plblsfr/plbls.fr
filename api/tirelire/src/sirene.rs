@@ -7,7 +7,7 @@ use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use tokio::sync::Mutex;
 
-use crate::{classement, naf, normalisation, personnes};
+use crate::{chiffrement::Coffre, classement, naf, normalisation, personnes};
 
 pub const URL_PUBLIQUE: &str = "https://recherche-entreprises.api.gouv.fr/search";
 pub const DELAI: Duration = Duration::from_secs(3);
@@ -384,7 +384,11 @@ async fn memoriser(
     Ok(())
 }
 
-pub async fn resoudre(pool: &PgPool, sirene: &Sirene) -> Result<Bilan, sqlx::Error> {
+pub async fn resoudre(
+    pool: &PgPool,
+    coffre: &Coffre,
+    sirene: &Sirene,
+) -> Result<Bilan, sqlx::Error> {
     let tous = {
         let mut c = pool.acquire().await?;
         candidats(&mut c, None).await?
@@ -442,7 +446,7 @@ pub async fn resoudre(pool: &PgPool, sirene: &Sirene) -> Result<Bilan, sqlx::Err
     for sub in &a_reclasser {
         let mut tx = pool.begin().await?;
         personnes::verrouiller(&mut tx, sub).await?;
-        classement::classer_personne(&mut tx, sub).await?;
+        classement::classer_personne(&mut tx, coffre, sub).await?;
         tx.commit().await?;
     }
     bilan.personnes = a_reclasser.len();
@@ -451,6 +455,7 @@ pub async fn resoudre(pool: &PgPool, sirene: &Sirene) -> Result<Bilan, sqlx::Err
 
 pub async fn tourner(
     pool: PgPool,
+    coffre: std::sync::Arc<Coffre>,
     sirene: std::sync::Arc<Sirene>,
     reveil: std::sync::Arc<tokio::sync::Notify>,
 ) {
@@ -459,7 +464,7 @@ pub async fn tourner(
             () = reveil.notified() => {},
             () = tokio::time::sleep(PERIODE) => {},
         }
-        match resoudre(&pool, &sirene).await {
+        match resoudre(&pool, &coffre, &sirene).await {
             Ok(b) if b.requetes > 0 || b.personnes > 0 => tracing::info!(
                 "SIRENE : {} requête(s), {} trouvé(s), {} non trouvé(s), {} échec(s){}, {} personne(s) reclassée(s)",
                 b.requetes,

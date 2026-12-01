@@ -37,6 +37,8 @@ async fn main() -> anyhow::Result<()> {
     let listener =
         tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))).await?;
     tracing::info!("tirelire sur :{port}");
-    tirelire::serve(listener, tirelire::AppState::new(cfg, pool), arret()).await?;
+    let etat = tirelire::AppState::new(cfg, pool);
+    tirelire::chiffrement::migrer(etat.pool(), etat.coffre()).await?;
+    tirelire::serve(listener, etat, arret()).await?;
     Ok(())
 }
