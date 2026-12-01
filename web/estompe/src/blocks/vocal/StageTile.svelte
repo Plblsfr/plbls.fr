@@ -72,7 +72,7 @@
   {:else if tile}
     <figure class="video-tile">
       <!-- svelte-ignore a11y_media_has_caption -->
-      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} onresize={measure} onloadedmetadata={measure}></video>
+      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={self && tile.screen} onresize={measure} onloadedmetadata={measure}></video>
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
@@ -81,6 +81,9 @@
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
+      {#if self && tile.screen}
+        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué pour éviter l'effet miroir</span></div>
+      {/if}
     </figure>
   {:else}
     <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>
@@ -147,6 +150,10 @@
   .ptile :global(.video-tile) { position: absolute; inset: 0; margin: 0; border-radius: 0; background: #0e0c0b; overflow: hidden; }
   .ptile :global(.video-tile video) { width: 100%; height: 100%; display: block; object-fit: cover; }
   .ptile :global(.video-tile video.mirror) { transform: scaleX(-1); }
+  .ptile :global(.video-tile video.masque) { visibility: hidden; }
+  .ptile-masque { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; color: #f1ece6; }
+  .ptile-masque strong { font-size: 15px; }
+  .ptile-masque span { font-size: 12px; opacity: 0.7; }
   .ptile.screen :global(.video-tile video), .ptile.big :global(.video-tile video) { object-fit: contain; }
   .ptile-avatar { display: grid; place-items: center; }
   .ptile-avatar :global(.av) { width: clamp(32px, 30cqmin, 128px); height: clamp(32px, 30cqmin, 128px); margin: 0; border-radius: 30%; font-size: clamp(12px, 11cqmin, 46px); }
