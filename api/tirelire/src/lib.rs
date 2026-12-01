@@ -1,49 +1,40 @@
 #![allow(clippy::result_large_err)]
 
-pub mod abonnements;
-pub mod bilan;
 pub mod categories;
-pub mod classement;
 pub mod cmb;
-pub mod commercants;
 pub mod config;
-pub mod decision;
 pub mod droits;
 pub mod etat;
-pub mod evolution;
-pub mod export;
 pub mod extraction;
 pub mod garde;
-pub mod habitudes;
 pub mod http;
 pub mod identite;
 pub mod import;
 pub mod interne;
 pub mod metriques;
-pub mod mois;
 pub mod mots;
 pub mod normalisation;
-pub mod recurrents;
-pub mod regles;
+pub mod personnes;
 pub mod releves;
 pub mod routes;
-pub mod selection;
-pub mod stats;
+
+pub mod classement;
+pub mod naf;
+pub mod questions;
+pub mod sirene;
+#[cfg(test)]
+mod tests_classement;
+
+pub mod tableau;
+
+pub mod abonnements;
+pub mod depenses;
+pub mod periodes;
+#[cfg(test)]
+mod tests_tableau;
 
 #[cfg(test)]
 mod tests_api;
-#[cfg(test)]
-mod tests_categories;
-#[cfg(test)]
-mod tests_decision;
-#[cfg(test)]
-mod tests_evolution;
-#[cfg(test)]
-mod tests_habitudes;
-#[cfg(test)]
-mod tests_recherche;
-#[cfg(test)]
-mod tests_stats;
 #[cfg(test)]
 mod testutil;
 

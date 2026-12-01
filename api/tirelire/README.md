@@ -8,30 +8,26 @@ routes dans [`openapi.yaml`](../../docs/tirelire/openapi.yaml).
 | `config.rs` | variables `TIRELIRE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example)) |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`), CORS et CSRF |
-| `etat.rs` | état partagé (configuration, base, aegis) et envoi périodique du manifeste |
+| `etat.rs` | état partagé (configuration, base, aegis, client SIRENE) et tâches de fond : envoi périodique du manifeste, recherche SIRENE (réveillée par `relancer_sirene`) |
 | `interne.rs` | santé, disponibilité, `GET /me` |
 | `http.rs` | réponses JSON et erreurs `{error, message}` |
 | `mots.rs` | mots positionnés d'une page (`Mot`, `Page`), regroupement en lignes, lecture du format texte des fixtures (`lire`) |
 | `extraction.rs` | PDF vers mots positionnés (`mots_du_pdf`) : lecture du PDF avec la crate `lopdf`, interprétation des opérateurs de texte du contenu de chaque page (matrices, police, taille, espacements), assemblage des glyphes en mots, texte vertical marqué, plafonds de pages, de glyphes et de contenu décompressé |
 | `metriques.rs` | caractères et largeurs des polices standard (Helvetica, Times, Courier) que les relevés n'embarquent pas : nom de glyphe, largeur par police (métriques AFM d'Adobe), table WinAnsi |
 | `cmb.rs` | parseur des relevés du Crédit Mutuel de Bretagne (`analyser`), sur les mots positionnés seulement : en-tête, sections, opérations et détails, soldes, totaux, contrôles |
-| `import.rs` | `POST /statements/import` : empreinte, lecture hors du fil asynchrone, enregistrement en une transaction, réponse par fichier |
-| `releves.rs` | `GET /accounts`, `GET /statements`, `DELETE /statements/{id}`, `GET /operations` (page et totaux de la sélection), `GET /operations/{id}`, `PUT /operations/{id}/category` |
-| `selection.rs` | filtres des opérations (`Filtre`, `Selection::lire`) : recherche sans casse ni accents, période (date d'opération ou d'achat), relevé, catégorie, commerçant, montant, sens, type ; condition SQL commune (`OU`, `lier!`) et résumé de la sélection (`resumer` : nombre, débits, crédits, première et dernière date) |
-| `export.rs` | `GET /operations/export.csv` : lecture et envoi en flux, cellules CSV (`cellule` : guillemets, protection contre les formules), montants et dates au format français, nom du fichier |
+| `import.rs` | `POST /statements/import` : empreinte, lecture hors du fil asynchrone, parseur de chaque banque (`BANQUES`), enregistrement en une transaction (personne, compte, relevé, opérations et leur commerçant), réponse par fichier et nombre d'opérations à confirmer |
+| `releves.rs` | `GET /accounts`, `GET /statements`, `DELETE /statements/{id}`, `GET /operations/{id}` ; forme JSON d'une opération (`OPERATION`, `OPERATIONS`) |
+| `personnes.rs` | ligne de la personne créée au besoin et verrouillée pour la transaction (`verrouiller`), réglage de période (`reglage`, `regler`) |
 | `normalisation.rs` | texte normalisé d'un libellé (`texte`, `contient` en mots entiers) et clé de commerçant ou de tiers d'une opération (`tiers`, `nom`) |
-| `classement.rs` | moteur de règles (`choisir`), rejeu idempotent sur toutes les opérations d'une personne (`rejouer`), premier accès et verrou par personne (`verrouiller`, `pret`), version de la normalisation |
-| `categories.rs` | catégories et règles par défaut (`CATEGORIES`, `REGLES`), `GET` et `POST /categories`, `PATCH /categories/{id}` |
-| `regles.rs` | `GET` et `POST /rules`, `PATCH` et `DELETE /rules/{id}`, `PUT /rules/order` |
-| `commercants.rs` | `GET /merchants`, `GET` et `PATCH /merchants/{id}`, catégorie, fusion et séparation, file `GET /unclassified` et son compteur |
-| `bilan.rs` | totaux d'une liste d'opérations par catégorie : remboursements déduits, épargne, revenus et transferts hors dépenses |
-| `stats.rs` | statistiques par période, sans accès à la base (`Calcul`) : périodes calendaires ou par relevé et leur couverture, rattachement des opérations, totaux, lignes par catégorie, écarts et moyennes, dépassements classés, cumul jour par jour, projection, détail d'une catégorie |
-| `evolution.rs` | suivi dans le temps, sans accès à la base : fenêtre (`Fenetre`), historique par catégorie et totaux (`historique`), tendance de Theil-Sen (`tendance`), solde jour par jour et trous entre relevés (`soldes`), comparaison d'une année sur l'autre (`annees`) |
-| `habitudes.rs` | habitudes sur une fenêtre, sans accès à la base (`habitudes`) : classement des commerçants, petits achats répétés et annualisation, répartition par jour de la semaine et par semaine du mois, opérations inhabituelles (`inhabituelles` : médiane et écart absolu médian) |
-| `recurrents.rs` | paiements récurrents, sans accès à la base : cadences et tolérances (`Cadence`), séries par commerçant (`detecter`), prochaine échéance, arrêt, alertes et totaux (`recurrents`) |
-| `decision.rs` | aide à la décision, sans accès à la base : base et formule du simulateur (`simuler`, `economie`, `effet`), résumé d'une période en éléments structurés (`resumer`), candidats et classement des leviers (`leviers`) |
-| `mois.rs` | `GET /stats/months`, `GET /stats/month`, `GET /stats/month/categories/{id}`, `GET /stats/history`, `GET /stats/balance`, `GET /stats/years`, `GET /stats/habits`, `GET /operations/{id}/unusual`, `GET /stats/summary`, `POST /stats/simulate` : lecture des opérations, des catégories et des relevés de la personne, puis `stats.rs`, `evolution.rs`, `habitudes.rs` et `decision.rs` |
-| `abonnements.rs` | `GET /stats/recurring`, `PATCH /stats/recurring/{id}` : état par personne (table `recurrents`), puis `recurrents.rs` |
+| `categories.rs` | liste fixe des catégories (`CATEGORIES` : clé, nom, genre, rang), validation d'une clé (`valide`, `est_depense`), `GET /categories` |
+| `classement.rs` | `classer_personne` : reclassement idempotent des opérations non manuelles d'une personne (commerçant ambigu, catégorie du commerçant, règles de type `regle_de_type`, code NAF) et cache SIRENE appliqué à ses commerçants (`appliquer_cache`) |
+| `naf.rs` | table code NAF → catégorie (`TABLE`, plus long préfixe), codes ambigus et leur suggestion (`AMBIGUS`) : `activite`, `categorie`, `suggestion` |
+| `sirene.rs` | client de l'API Recherche d'entreprises (`Sirene` : délai, cadence, 429), nom et commune d'un commerçant (`requete`), choix de l'établissement (`choisir`), commerçants à chercher (`candidats`), passe de recherche avec le cache commun (`resoudre`), tâche de fond (`tourner`) |
+| `questions.rs` | routes du classement (`routes_classement`, ajoutées à la table de `routes.rs` après celles du socle) : `GET /questions`, `POST /questions/{id}`, `PUT /operations/{id}/category`, `PATCH /merchants/{id}` ; nombre de questions d'une personne (`nombre`) |
+| `tableau.rs` | routes des statistiques (`routes_stats`, ajoutées à la table de `routes.rs` après celles du classement) : `GET` et `PUT /settings`, `GET /periods`, `GET /summary`, `GET /summary/categories/{key}`, `GET /history`, `GET /subscriptions` ; lecture des relevés, des opérations agrégées par jour, sens et catégorie, et des débits par commerçant, nombre de questions en attente (`questions::nombre`), puis `periodes.rs`, `depenses.rs` et `abonnements.rs` |
+| `periodes.rs` | périodes, sans accès à la base : réglage (`Reglage` : `calendaire`, `jour`, `paie`), jours de paie et découpage (`decouper`), couverture par les relevés et état (`etat` : en cours, complète), identifiant et libellé |
+| `depenses.rs` | grandeurs d'une période, sans accès à la base : bilan par catégorie, « à confirmer », revenus et épargne (`bilan`, `bilans`), répartition triée et parts en points de base au plus fort reste (`parts`), moyenne et écarts arrondis |
+| `abonnements.rs` | paiements récurrents, sans accès à la base (`detecter`) : regroupement par commerçant et montants proches, séries mensuelles ou annuelles, activité, montant habituel, prochaine échéance, équivalent mensuel |
 
 ## Développement
 
@@ -41,16 +37,7 @@ just tirelire-dev-run   # 127.0.0.1:8096, variables de deploy/dev.env
 ```
 
 Aucun PDF dans le dépôt : les fixtures de `tests/fixtures/*.mots` sont des mots positionnés aux données inventées (format décrit en
-tête de chaque fichier), et les tests d'API fabriquent leurs PDF à partir d'elles (`testutil::pdf`). `tests/fixtures/simulation.json` porte les
-cas de la formule du simulateur, calculés à la main : le test Rust et le test du front (`decision.test.ts`) lisent le même fichier.
+tête de chaque fichier), et les tests d'API fabriquent leurs PDF à partir d'elles (`testutil::pdf`).
 `TIRELIRE_RELEVES_REELS=<dossier hors du dépôt> cargo test -p tirelire releves_reels -- --nocapture` lit chaque PDF du dossier et échoue
-si un relevé est refusé ; `releves_reels_categorises` les importe dans une base jetable et compte ce que donnent la normalisation et les
-règles par défaut ; `releves_reels_statistiques` vérifie sur eux les invariants des statistiques dans les deux modes (somme des catégories et de
-« à classer » égale aux dépenses, reste à vivre, fin du cumul, nombre d'opérations, solde) ; `releves_reels_evolution` vérifie ceux de l'évolution
-(historique égal aux dépenses de chaque période pour chaque fenêtre, solde jour par jour égal au nouveau solde de chaque relevé, jours couverts et
-trous qui remplissent la fenêtre, cumul annuel égal à la somme des catégories) ; `releves_reels_habitudes` vérifie ceux des habitudes pour chaque
-mode et chaque fenêtre (dépenses variables égales à celles de `/stats/month`, sommes des jours et des semaines, jours couverts) et la cohérence
-des totaux des récurrents ; `releves_reels_decision` calcule le résumé et une simulation pour chaque période des deux modes (leviers classés,
-économies égales à la somme des lignes). Ils n'affichent que des nombres (opérations, pages,
-écarts, opérations classées et à classer, commerçants distincts, périodes, récurrents et alertes détectés), jamais un libellé ni un montant.
-Sans la variable, ces tests ne font rien.
+si un relevé est refusé ; il n'affiche que des nombres (opérations, pages), jamais un libellé ni un montant. Sans la variable, ce test ne
+fait rien.

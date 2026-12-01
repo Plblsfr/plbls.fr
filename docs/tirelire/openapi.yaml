@@ -3,8 +3,8 @@ info:
   title: Tirelire
   version: 0.1.0
   description: |
-    Suivi des comptes bancaires de plbls.fr : import des relevés de compte PDF du Crédit Mutuel de Bretagne, relevés et opérations,
-    catégories, règles de classement, commerçants et statistiques par période.
+    Suivi des comptes bancaires de plbls.fr : import des relevés de compte PDF du Crédit Mutuel de Bretagne, comptes, relevés,
+    opérations et catégories.
     Ce document suit le code : chaque route de `api/tirelire/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -12,15 +12,11 @@ info:
     Requêtes modifiantes avec cookie : `Origin` dans `TIRELIRE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 
-    Chaque personne ne lit et ne modifie que ses propres comptes, relevés, opérations, catégories, règles et commerçants : un
-    identifiant d'une autre personne répond 404 dans un chemin, 400 dans un corps. Les montants sont des entiers en centimes ; les
-    dates sont au format `AAAA-MM-JJ`.
+    Chaque personne ne lit et ne modifie que ses propres comptes, relevés, opérations et commerçants : un identifiant d'une autre
+    personne répond 404 dans un chemin, 400 dans un corps. Les montants sont des entiers en centimes ; les dates sont au format
+    `AAAA-MM-JJ`.
 
-    Classement : une opération prend, dans l'ordre, la catégorie choisie pour elle seule (`category_source: operation`), celle de
-    son commerçant (`commercant`), celle de la première règle qui lui convient (`regle`), sinon aucune (« à classer »). Tout
-    changement de règle, de commerçant ou de regroupement rejoue ce classement sur toutes les opérations de la personne, dans la
-    même transaction ; `reclassified` donne le nombre d'opérations dont le classement a changé. Les catégories et les règles par
-    défaut sont créées au premier accès de la personne.
+    Catégories : liste fixe (`GET /categories`), désignée par sa clé. Une opération sans catégorie est « à confirmer ».
 servers:
   - url: https://tirelire-api.plbls.fr
 components:
@@ -35,93 +31,22 @@ components:
   schemas:
     Operation:
       description: |
-        `{id, statement_id, account_id, date, value_date, purchase_date, section, type, label, details, merchant, amount, direction,
-        merchant_id, merchant_name, category_id, category_source, rule_id}`.
+        `{id, statement_id, account_id, date, value_date, purchase_date, counted_date, section, type, label, details, merchant,
+        amount, direction, merchant_id, merchant_name, merchant_ambiguous, category, category_source}`.
         `section` : titre de la section du relevé (`VIREMENTS RECUS`, `PAIEMENTS PAR CARTE`…) ; `type` : `carte`, `prelevement`,
         `virement`, `virement_instantane`, `echeance_pret`, `cotisation` ou `autre` ; `label` : libellé brut ; `details` : lignes
-        de détail ; `purchase_date` et `merchant` (commerçant et ville bruts) : paiements par carte seulement ; `amount` : centimes,
-        toujours positif ; `direction` : `debit` ou `credit` ; `merchant_id` et `merchant_name` : commerçant ou tiers déduit du
-        libellé (`null` si rien n'a pu en être déduit) ; `category_id` : `null` tant que l'opération est à classer ;
-        `category_source` : `operation`, `commercant`, `regle` ou `null` ; `rule_id` : règle appliquée quand la source est `regle`.
+        de détail ; `purchase_date` et `merchant` (commerçant et ville bruts) : paiements par carte seulement ; `counted_date` :
+        date à laquelle l'opération compte, date d'achat d'un paiement par carte, sinon date d'opération ; `amount` : centimes,
+        toujours positif ; `direction` : `debit` ou `credit` ; `merchant_id`, `merchant_name` et `merchant_ambiguous` : commerçant ou
+        tiers déduit du libellé (`null` si rien n'a pu en être déduit), et s'il est marqué ambigu ; `category` : clé de catégorie,
+        `null` tant que l'opération est à confirmer ; `category_source` : `manuelle`, `commercant`, `type`, `sirene` ou `null`.
       type: object
     Categorie:
       description: |
-        `{id, key, name, kind, monthly_cap, color, position, archived, operations, merchants, rules}`. `key` : clé d'une catégorie
-        par défaut (`logement`, `credit`, `assurances`, `telecom`, `energie`, `abonnements`, `frais`, `courses`, `restaurants`,
-        `transports`, `sante`, `loisirs`, `shopping`, `divers`, `epargne`, `revenus`, `transferts`), `null` pour une catégorie créée ;
-        `kind` : `fixe`, `variable` (dépenses), `epargne`, `revenu` ou `neutre` (transfert sans effet) ; `monthly_cap` : plafond mensuel
-        en centimes ou `null` ; `color` : rang de la teinte, stable ; `operations`, `merchants`, `rules` : nombres d'opérations classées,
-        de commerçants et de règles qui la désignent.
+        `{key, name, kind, position}`. `key` : `logement`, `courses`, `restaurants`, `transport`, `sante`, `abonnements`, `loisirs`,
+        `shopping`, `impots_banque`, `divers` (`kind: depense`), `revenus` (`kind: revenus`), `epargne` (`kind: epargne`) ;
+        `position` : rang d'affichage, 0 en premier.
       type: object
-    Regle:
-      description: |
-        `{id, key, keywords, type, section, category_id, position, operations}`. Une règle convient à une opération quand son type est
-        `type` (si donné), que le titre de sa section est `section` (si donné) et que son libellé contient l'un des `keywords` (s'il y en a),
-        en mots entiers, sans tenir compte de la casse, des accents ni de la ponctuation. `position` : rang, 0 en premier ; la première
-        règle qui convient l'emporte. `key` : clé d'une règle par défaut, sinon `null`. `operations` : opérations classées par cette règle.
-      type: object
-    Commercant:
-      description: |
-        `{id, name, category_id, operations, debits, credits, last_date, variants}`, et `variant_list: [{key, manual, operations}]` dans un
-        détail. `category_id` : catégorie de tout le commerçant, prioritaire sur les règles, ou `null` ; `variants` : nombre de libellés
-        normalisés regroupés ; `key` : libellé normalisé (majuscules, sans accent ni ponctuation, sans numéro de magasin ou de terminal,
-        sans forme juridique) ; `manual` : variante rattachée par une fusion ou une séparation.
-      type: object
-    Periode:
-      description: |
-        `{id, from, to, days, known_through, elapsed_days, complete, open, statement_ids}`. `id` : `AAAA-MM` en mode `calendar`, date
-        d'arrêté `AAAA-MM-JJ` en mode `statement`. `from`, `to` : premier et dernier jour du mois, ou date de l'ancien solde et date
-        d'arrêté du relevé ; `days` : nombre de jours de la période. `complete` : les relevés importés couvrent toute la période
-        (toujours vrai en mode `statement`). `open` : la période dépasse la date d'arrêté du dernier relevé importé ; `known_through`
-        est alors cette date et `elapsed_days` le nombre de jours connus, sinon la fin et la durée de la période.
-      type: object
-    Ecart:
-      description: |
-        `{amount, delta, delta_bp}` : montant de la référence en centimes, écart de la période par rapport à elle, et cet écart en
-        points de base de la référence (1 % = 100), `null` si la référence est nulle ou négative. Une moyenne ajoute `periods`,
-        le nombre de périodes complètes qui la composent.
-      type: object
-    Tendance:
-      description: |
-        `{direction, periods, average, delta, delta_bp, values}`. Calculée sur les 6 dernières périodes complètes (`values`, de la
-        plus ancienne à la plus récente ; `periods` : leur nombre). `delta` : variation en centimes entre la première et la dernière,
-        selon la pente de Theil-Sen (médiane des pentes de toutes les paires de périodes, insensible à un mois isolé) multipliée par
-        `periods − 1` ; `average` : moyenne de ces périodes ; `delta_bp` : `delta` en points de base de cette moyenne.
-        `direction` : `up` ou `down` si `delta` atteint 10 € et 10 % de la moyenne, `stable` sinon, `insufficient` sous 3 périodes
-        complètes (`average`, `delta` et `delta_bp` valent alors `null`).
-      type: object
-    LigneCategorie:
-      description: |
-        `{id, name, kind, color, archived, monthly_cap, amount, operations, share_bp, previous, avg3, avg12, cap_delta, cap_bp, trend}`.
-        `amount` : débits moins crédits de la catégorie sur la période (crédits moins débits pour `revenu` et `neutre`) ; `share_bp` :
-        part des dépenses en points de base (`null` hors dépenses) ; `previous` : Ecart avec la période précédente ; `avg3`, `avg12` :
-        Ecart avec la moyenne des 3 et des 12 dernières périodes complètes ; `cap_delta` : `amount` moins le plafond ; `cap_bp` :
-        `amount` en points de base du plafond ; `trend` : montants des 12 dernières périodes, celle-ci en dernier.
-      type: object
-  parameters:
-    mode:
-      name: mode
-      in: query
-      description: "`calendar` : mois calendaires ; `statement` : une période par relevé, de la date de l'ancien solde à la date d'arrêté"
-      schema: { type: string, enum: [calendar, statement], default: calendar }
-    window: { name: window, in: query, description: "Nombre de périodes affichées, les plus récentes : `6`, `12`, `24`, ou `all` pour toutes", schema: { type: string, enum: ["6", "12", "24", all], default: "12" } }
-    period: { name: period, in: query, description: "Identifiant de la période (`AAAA-MM` ou date d'arrêté `AAAA-MM-JJ`) ; absent : la plus récente", schema: { type: string } }
-    date: { name: date, in: query, description: "Date à laquelle `from` et `to` s'appliquent : `operation`, ou `purchase` (date d'achat d'un paiement par carte, sinon date d'opération), comme les statistiques en mode `calendar`", schema: { type: string, enum: [operation, purchase], default: operation } }
-    statement: { name: statement, in: query, description: "Identifiant d'un relevé", schema: { type: integer } }
-    from: { name: from, in: query, description: "Date d'opération minimale, incluse", schema: { type: string, format: date } }
-    to: { name: to, in: query, description: "Date d'opération maximale, incluse", schema: { type: string, format: date } }
-    category: { name: category, in: query, description: "Identifiant d'une catégorie", schema: { type: integer } }
-    merchant: { name: merchant, in: query, description: "Identifiant d'un commerçant", schema: { type: integer } }
-    unclassified: { name: unclassified, in: query, description: "`true` : seulement les opérations sans catégorie", schema: { type: boolean, default: false } }
-    q:
-      name: q
-      in: query
-      description: "Recherche dans le libellé, les détails, le commerçant lu sur le relevé et le nom du commerçant, sans tenir compte de la casse ni des accents ; chaque mot doit s'y trouver ; `%` et `_` sont cherchés tels quels"
-      schema: { type: string, maxLength: 100 }
-    min: { name: min, in: query, description: "Montant minimal en centimes, inclus (valeur absolue, débit ou crédit)", schema: { type: integer, minimum: 0 } }
-    max: { name: max, in: query, description: "Montant maximal en centimes, inclus ; au moins `min`", schema: { type: integer, minimum: 0 } }
-    direction: { name: direction, in: query, description: "Sens de l'opération", schema: { type: string, enum: [debit, credit] } }
-    type: { name: type, in: query, description: "Type d'opération", schema: { type: string, enum: [carte, prelevement, virement, virement_instantane, echeance_pret, cotisation, autre] } }
   responses:
     "400":
       description: "`invalid` : corps ou paramètre illisible (le message dit lequel)"
@@ -163,7 +88,7 @@ paths:
       summary: "Comptes de la personne (`tirelire:access`)"
       description: "Un compte est créé à l'import de son premier relevé (identifié par son IBAN) et supprimé avec son dernier relevé."
       responses:
-        "200": { description: "`{accounts: [{id, bank, iban, bic, number, reference, holder, statements}]}` ; `bank` : `cmb` ; `statements` : nombre de relevés" }
+        "200": { description: "`{accounts: [{id, bank, iban, bic, number, reference, holder, savings, statements}]}` ; `bank` : `cmb` ; `savings` : compte d'épargne ; `statements` : nombre de relevés" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -207,7 +132,7 @@ paths:
               properties:
                 file: { type: array, items: { type: string, format: binary } }
       responses:
-        "200": { description: "`{results: [{file, status, statement?, error?}]}`" }
+        "200": { description: "`{results: [{file, status, statement?, error?}], questions}` ; `questions` : nombre d'opérations de la personne encore à confirmer (sans catégorie), après l'envoi" }
         "400": { description: "`invalid` : corps illisible, aucun champ `file`, ou plus de 24 fichiers" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -219,74 +144,12 @@ paths:
       - { name: id, in: path, required: true, schema: { type: integer } }
     delete:
       summary: "Supprimer un relevé et ses opérations (`tirelire:access`)"
-      description: "Le compte est supprimé avec son dernier relevé. Le même PDF peut ensuite être importé de nouveau."
+      description: "Le compte est supprimé avec son dernier relevé ; les commerçants et leur catégorie restent. Le même PDF peut ensuite être importé de nouveau."
       responses:
         "204": { description: "supprimé" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { description: "`not_found` : relevé inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /operations:
-    get:
-      summary: "Opérations de la personne, de la plus récente à la plus ancienne (`tirelire:access`)"
-      description: |
-        Les filtres se combinent (ET). `total`, `total_debits` et `total_credits` portent sur toute la sélection, pas sur la page rendue.
-      parameters:
-        - { $ref: "#/components/parameters/statement" }
-        - { $ref: "#/components/parameters/from" }
-        - { $ref: "#/components/parameters/to" }
-        - { $ref: "#/components/parameters/category" }
-        - { $ref: "#/components/parameters/merchant" }
-        - { $ref: "#/components/parameters/unclassified" }
-        - { $ref: "#/components/parameters/q" }
-        - { $ref: "#/components/parameters/min" }
-        - { $ref: "#/components/parameters/max" }
-        - { $ref: "#/components/parameters/direction" }
-        - { $ref: "#/components/parameters/type" }
-        - { $ref: "#/components/parameters/date" }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
-        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
-      responses:
-        "200": { description: "`{operations: [Operation], total, total_debits, total_credits, limit, offset}` ; `total` : nombre d'opérations qui répondent aux filtres, `total_debits` et `total_credits` : leurs sommes en centimes" }
-        "400": { description: "`invalid` : filtre ou pagination illisible" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /operations/export.csv:
-    get:
-      summary: "Export CSV des opérations qui répondent aux filtres, sans pagination (`tirelire:access`)"
-      description: |
-        Mêmes filtres que `GET /operations`, toutes les lignes, de la plus récente à la plus ancienne, envoyées en flux.
-        CSV pour un tableur français : UTF-8 avec BOM, séparateur `;`, fins de ligne CRLF, dates `JJ/MM/AAAA`, montants à virgule
-        décimale sans séparateur de milliers. Colonnes : Date, Date de valeur, Date d'achat, Libellé, Détails (séparés par ` | `),
-        Commerçant, Catégorie, Nature, Type, Section, Débit (positif), Crédit (positif), Montant (signé, négatif pour un débit), Relevé.
-        Une cellule de texte qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour à la ligne est précédée d'une
-        apostrophe ; une cellule qui contient `;`, un guillemet ou un saut de ligne est entre guillemets, guillemets doublés.
-        Nom du fichier (`Content-Disposition`) : `tirelire-operations-<début>_<fin>.csv`, d'après `from` et `to`, sinon d'après
-        la première et la dernière date de la sélection.
-      parameters:
-        - { $ref: "#/components/parameters/statement" }
-        - { $ref: "#/components/parameters/from" }
-        - { $ref: "#/components/parameters/to" }
-        - { $ref: "#/components/parameters/category" }
-        - { $ref: "#/components/parameters/merchant" }
-        - { $ref: "#/components/parameters/unclassified" }
-        - { $ref: "#/components/parameters/q" }
-        - { $ref: "#/components/parameters/min" }
-        - { $ref: "#/components/parameters/max" }
-        - { $ref: "#/components/parameters/direction" }
-        - { $ref: "#/components/parameters/type" }
-        - { $ref: "#/components/parameters/date" }
-      responses:
-        "200":
-          description: "Fichier CSV, `Content-Disposition: attachment`"
-          content:
-            text/csv: { schema: { type: string } }
-        "400": { description: "`invalid` : filtre illisible" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /operations/{id}:
@@ -301,584 +164,239 @@ paths:
         "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
-  /operations/{id}/unusual:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    get:
-      summary: "Dit si une opération sort de l'habitude, et pourquoi (`tirelire:access`)"
-      description: |
-        Même calcul que `unusual` de `/stats/habits`, sur tout l'historique de la personne : la réponse ne dépend ni du mode ni
-        de la fenêtre.
-      responses:
-        "200":
-          description: |
-            `{unusual: Raison | null}`, avec Raison = `{basis, median, history, ratio_x10, excess, name}`. `basis` : `merchant`
-            (comparée aux autres débits du même commerçant) ou `category` (aux autres débits de la même catégorie) ; `median` :
-            montant habituel en centimes ; `history` : nombre de débits comparés ; `ratio_x10` : montant ÷ médiane en dixièmes
-            (`32` pour 3,2 fois), `null` si la médiane est nulle ; `excess` : montant moins médiane ; `name` : nom du commerçant
-            ou de la catégorie. `null` : l'opération n'est pas inhabituelle, ou n'est pas jugée (crédit, catégorie fixe, épargne,
-            revenu ou neutre, historique insuffisant).
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
   /operations/{id}/category:
     parameters:
       - { name: id, in: path, required: true, schema: { type: integer } }
     put:
-      summary: "Reclasser une opération, seule ou avec tout son commerçant (`tirelire:access`)"
+      summary: "Corriger la catégorie d'une opération (`tirelire:access`)"
       description: |
-        Corps `{category_id, scope}`. `scope: merchant` : la catégorie devient celle du commerçant de l'opération, appliquée à toutes
-        ses opérations, passées et à venir (`category_id: null` retire cette règle) ; refusé si l'opération n'a pas de commerçant.
-        `scope: operation` : exception pour cette seule opération, que les règles ne modifient plus ; `category_id: null` retire
-        l'exception et l'opération reprend le classement des règles.
-      responses:
-        "200": { description: "`{operation: Operation, reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /unclassified:
-    get:
-      summary: "File « à classer » : opérations sans catégorie, regroupées par commerçant (`tirelire:access`)"
-      responses:
-        "200":
-          description: |
-            `{operations, merchants, debits, credits, groups: [{merchant_id, merchant_name, operations, debits, credits, first_date,
-            last_date, sample: [Operation]}]}`. `operations` et `merchants` : nombres d'opérations et de groupes à classer ; un groupe
-            par commerçant, ou par opération quand elle n'a pas de commerçant (`merchant_id: null`) ; `sample` : ses trois opérations les
-            plus récentes ; 200 groupes au plus, les plus fournis d'abord.
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /unclassified/count:
-    get:
-      summary: "Compteur de la file « à classer » (`tirelire:access`)"
-      responses:
-        "200": { description: "`{operations, merchants, debits, credits}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /categories:
-    get:
-      summary: "Catégories de la personne, archivées en dernier (`tirelire:access`)"
-      responses:
-        "200": { description: "`{categories: [Categorie]}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-    post:
-      summary: "Créer une catégorie (`tirelire:access`)"
-      description: "Corps `{name, kind, monthly_cap?}` ; `name` : 1 à 40 caractères ; 100 catégories au plus."
-      responses:
-        "201": { description: "`{category: Categorie}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "409": { description: "`conflict` : une catégorie porte déjà ce nom" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /categories/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    patch:
-      summary: "Renommer une catégorie, changer sa nature ou son plafond, l'archiver (`tirelire:access`)"
-      description: |
-        Corps `{name?, kind?, monthly_cap?, archived?}` ; seuls les champs présents changent, `monthly_cap: null` retire le plafond.
-        Une catégorie archivée garde ses opérations et ses règles, mais ne peut plus être choisie.
-      responses:
-        "200": { description: "`{category: Categorie}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : catégorie inconnue ou d'une autre personne" }
-        "409": { description: "`conflict` : une catégorie porte déjà ce nom" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /rules:
-    get:
-      summary: "Règles de classement, dans l'ordre d'application (`tirelire:access`)"
-      responses:
-        "200": { description: "`{rules: [Regle]}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-    post:
-      summary: "Créer une règle, placée en tête, et rejouer le classement (`tirelire:access`)"
-      description: |
-        Corps `{keywords, category_id, type?, section?}` : au moins un mot-clé, un type ou une section ; 12 mots-clés de 2 à 60
-        caractères au plus, enregistrés normalisés ; 500 règles au plus.
-      responses:
-        "201": { description: "`{rule: Regle, reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /rules/order:
-    put:
-      summary: "Fixer l'ordre des règles et rejouer le classement (`tirelire:access`)"
-      description: "Corps `{ids}` : toutes les règles de la personne, une fois chacune, de la plus prioritaire à la moins prioritaire."
-      responses:
-        "200": { description: "`{rules: [Regle], reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /rules/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    patch:
-      summary: "Modifier une règle et rejouer le classement (`tirelire:access`)"
-      description: "Corps `{keywords?, category_id?, type?, section?}` ; `type: null` et `section: null` retirent la condition."
-      responses:
-        "200": { description: "`{rule: Regle, reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : règle inconnue ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-    delete:
-      summary: "Supprimer une règle et rejouer le classement (`tirelire:access`)"
-      responses:
-        "200": { description: "`{reclassified}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : règle inconnue ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /merchants:
-    get:
-      summary: "Commerçants et tiers de la personne, les plus fréquents d'abord (`tirelire:access`)"
-      description: "500 au plus. Un commerçant sans opération n'est rendu que s'il porte une catégorie ou regroupe plusieurs variantes."
-      parameters:
-        - { name: q, in: query, description: "Texte cherché dans le nom ou dans une variante", schema: { type: string } }
-      responses:
-        "200": { description: "`{merchants: [Commercant]}`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /merchants/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    get:
-      summary: "Un commerçant et ses variantes (`tirelire:access`)"
-      responses:
-        "200": { description: "`{merchant: Commercant}`, avec `variant_list`" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-    patch:
-      summary: "Renommer un commerçant (`tirelire:access`)"
-      description: "Corps `{name}` : 1 à 80 caractères."
-      responses:
-        "200": { description: "`{merchant: Commercant}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /merchants/{id}/category:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    put:
-      summary: "Classer tout un commerçant et rejouer le classement (`tirelire:access`)"
-      description: "Corps `{category_id}` ; `null` retire la catégorie du commerçant, ses opérations reprennent le classement des règles."
-      responses:
-        "200": { description: "`{merchant: Commercant, reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /merchants/{id}/merge:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    post:
-      summary: "Regrouper d'autres commerçants dans celui-ci (`tirelire:access`)"
-      description: |
-        Corps `{merchant_ids}` : 1 à 50 autres commerçants de la personne. Leurs variantes passent à ce commerçant, qui garde son nom
-        et sa catégorie (ou prend, s'il n'en a pas, celle du premier commerçant regroupé qui en a une) ; ils sont supprimés. Le
-        regroupement est mémorisé : les prochains imports rattachent ces libellés au même commerçant.
-      responses:
-        "200": { description: "`{merchant: Commercant, reclassified}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /merchants/{id}/split:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    post:
-      summary: "Séparer des variantes d'un commerçant (`tirelire:access`)"
-      description: |
-        Corps `{keys}` : variantes de ce commerçant, qui doit en garder au moins une. Chaque variante devient un commerçant à part,
-        nommé d'après elle, avec la même catégorie ; la séparation est mémorisée pour les prochains imports.
-      responses:
-        "200": { description: "`{merchant: Commercant, created: [Commercant]}`" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/months:
-    get:
-      summary: "Périodes disponibles et leurs totaux, de la plus ancienne à la plus récente (`tirelire:access`)"
-      description: |
-        Mode `calendar` : chaque mois couvert par un relevé ou qui porte une opération. Mode `statement` : une période par date
-        d'arrêté. Aucun relevé : liste vide.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-      responses:
-        "200": { description: "`{mode, periods: [Periode + {operations, expenses, income, savings, remaining}]}`, montants en centimes" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/month:
-    get:
-      summary: "Statistiques d'une période : totaux, catégories, dépassements, cumul et projection (`tirelire:access`)"
-      description: |
-        Rattachement : en mode `calendar`, une opération appartient au mois de sa date d'achat (paiement par carte), sinon de sa date
-        d'opération ; en mode `statement`, à la période du relevé qui la porte, au jour de cette même date ramené dans la période.
-
-        Dépenses : débits moins crédits des catégories `fixe` et `variable`, plus les débits à classer. Revenus : crédits moins débits
-        des catégories `revenu`, plus les crédits à classer. Épargne : versements moins retraits. Les catégories `neutre` ne
-        comptent nulle part. Reste à vivre : revenus − dépenses − épargne. Les rapports sont des entiers en points de base
-        (1 % = 100), arrondis au plus proche, `null` quand le dénominateur est nul ou négatif ; une moyenne est arrondie au centime.
-
-        `overruns` : catégories de dépense au-dessus de leur plafond (`reference: cap`, dès 1 € d'écart), sinon au-dessus de leur
-        moyenne des 3 dernières périodes complètes (`reference: average`, dès 10 € et 10 % d'écart, moyenne strictement positive).
-        `cumulative` : dépenses cumulées jour par jour ; `previous` et `average` (au plus 12 périodes complètes) sont ramenées à la
-        durée de la période, leur dernier jour portant leur total. `projection` : seulement pour une période `open` du mode
-        `calendar`, couverte depuis son premier jour et connue sur 5 jours au moins ; dépenses variables et à classer prolongées au
-        rythme des jours connus, chaque catégorie fixe portée à sa moyenne des 3 dernières périodes complètes si elle n'y est pas
-        encore. Sinon `projection` est `null` et `projection_reason` vaut `complete`, `partial` ou `too_early`.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/period" }
-      responses:
-        "200":
-          description: |
-            `{mode, period: Periode, previous_id, next_id, periods, operations,
-            expenses: {total, fixed, variable, unclassified, fixed_bp, variable_bp, unclassified_bp, previous, previous_to_date, avg3, avg12},
-            income: {total, classified, unclassified, unclassified_operations, previous}, savings: {total, rate_bp, previous},
-            remaining: {total, previous}, budget: {total, spent, bp, delta, uncapped} | null, categories: [LigneCategorie],
-            unclassified: {amount, operations, share_bp, previous},
-            overruns: [{category_id, reference, reference_amount, periods, excess, excess_bp, rank_amount, rank_percent}], overrun_total,
-            cumulative: {current: [centimes], previous: {id, values} | null, average: {periods, values} | null},
-            projection: {total, variable, fixed, fixed_pending, daily_variable, remaining_days, budget_delta} | null, projection_reason,
-            history: [{id, from, to, complete, expenses, income, savings, remaining, savings_rate_bp}]}`.
-            `previous`, `avg3`, `avg12` : Ecart ou `null` ; `previous_to_date` : Ecart avec la période précédente arrêtée au même
-            jour, pour une période `open` ; `budget` : somme des plafonds des catégories de dépense non archivées, `null` sans aucun
-            plafond, `uncapped` : dépenses hors catégories plafonnées ; `categories` : catégories de dépense, de la plus forte à la
-            plus faible ; `overruns` : du plus fort écart en centimes au plus faible, `rank_percent` donne le rang en pourcentage ;
-            `history` : 12 périodes au plus, celle-ci en dernier.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : période sans relevé" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/month/categories/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: integer } }
-    get:
-      summary: "Une catégorie sur une période : historique, commerçants et dernières opérations (`tirelire:access`)"
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/period" }
-      responses:
-        "200":
-          description: |
-            `{mode, period: Periode, previous_id, next_id, periods, category: LigneCategorie,
-            history: [{id, from, to, complete, amount}], over_cap,
-            merchants: [{merchant_id, name, amount, operations, average, previous}], merchants_total,
-            operations: [Operation], operations_total}`. `history` : 12 périodes au plus, celle-ci en dernier ; `over_cap` : nombre
-            de ces périodes au-dessus du plafond actuel ; `merchants` : 20 au plus, du plus fort montant au plus faible, `average`
-            le montant moyen par opération, `previous` l'Ecart avec la période précédente ; `operations` : les 5 plus récentes.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : période sans relevé, catégorie inconnue ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/history:
-    get:
-      summary: "Dépenses par catégorie, période par période, avec totaux, moyennes, plafonds et tendances (`tirelire:access`)"
-      description: |
-        Mêmes définitions que `/stats/month` : dépenses nettes des remboursements, date d'achat pour un paiement par carte, épargne
-        et catégories `neutre` exclues, « à classer » sur une ligne à part. La somme des catégories et de `unclassified` égale
-        `total` pour chaque période, et `total.amounts` égale `expenses.total` de `/stats/month`.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/window" }
-      responses:
-        "200":
-          description: |
-            `{mode, window, available, complete, periods: [{id, from, to, complete, open, expenses}], trend_period_ids,
-            categories: [{id, name, kind, color, archived, monthly_cap, amounts, total, average, over_cap, trend: Tendance}],
-            unclassified: {amounts, total, average},
-            total: {amounts, total, average, budget, over_budget, trend: Tendance},
-            chart: {category_ids, others, others_categories}}`. `periods` : les `window` dernières périodes, de la plus ancienne à
-            la plus récente (vide sans relevé) ; `available` : nombre de périodes en tout ; `complete` : nombre de périodes complètes
-            de la fenêtre. `amounts` : un montant par période, dans le même ordre. `average` : moyenne des périodes complètes de la
-            fenêtre, `null` s'il n'y en a aucune. `over_cap` : nombre de périodes de la fenêtre au-dessus du plafond actuel, `null`
-            sans plafond ; `budget` : somme des plafonds, `over_budget` : nombre de périodes dont les dépenses le dépassent.
-            `categories` : catégories de dépense qui ont un montant dans la fenêtre ou un plafond, du plus fort total au plus
-            faible. `trend_period_ids` : périodes sur lesquelles portent les tendances. `chart` : les 5 catégories au plus fort
-            total (`category_ids`), les `others_categories` autres regroupées dans `others`.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/balance:
-    get:
-      summary: "Solde de chaque compte jour par jour sur la fenêtre affichée (`tirelire:access`)"
-      description: |
-        Pour chaque relevé : l'ancien solde à sa date, puis chaque jour jusqu'à la date d'arrêté, le solde de la veille plus les
-        crédits moins les débits du jour (date d'opération ; une opération datée hors du relevé compte à son premier ou à son
-        dernier jour). Les jours qu'aucun relevé ne couvre ne sont pas interpolés : ils séparent deux `segments` et figurent dans
-        `gaps`. La fenêtre va du premier jour de la première période affichée au dernier jour connu de la dernière.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/window" }
-      responses:
-        "200":
-          description: |
-            `{mode, window, from, to, accounts: [{account_id, days, reconciled, segments: [{from, to, values}],
-            gaps: [{from, to, days}], first, last, min, max}]}`. `values` : un solde en centimes par jour de `from` à `to` ;
-            `first`, `last`, `min`, `max` : `{date, amount}` du premier et du dernier jour connus, du solde le plus bas et du plus
-            haut (le premier jour qui l'atteint), `null` si la fenêtre ne contient aucun jour couvert ; `days` : nombre de jours
-            couverts ; `reconciled` : pour chaque relevé du compte, le solde calculé à la date d'arrêté égale son nouveau solde.
-            Sans relevé : `from` et `to` valent `null`, `accounts` est vide.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/years:
-    get:
-      summary: "Dépenses d'une année sur l'autre : même mois et cumul depuis janvier, par total et par catégorie (`tirelire:access`)"
-      description: |
-        Une période appartient au mois de son premier jour (mode `calendar`) ou de sa date d'arrêté (mode `statement`). L'année
-        et le mois sont ceux de la période demandée ; les périodes postérieures ne comptent pas.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/period" }
-      responses:
-        "200":
-          description: |
-            `{mode, period, year, month, previous_year, has_previous, compared_months, partial,
-            months: [{month, current, current_complete, previous, previous_complete}],
-            total: Comparaison, categories: [{id, name, kind, color} + Comparaison], unclassified: Comparaison}`, avec
-            Comparaison = `{month, month_previous: Ecart | null, ytd, ytd_compared: {current, previous, delta, delta_bp} | null}`.
-            `month` : montant du mois ; `month_previous` : Ecart avec le même mois de l'année précédente, `null` s'il n'a aucune
-            période ; `ytd` : cumul de janvier à ce mois ; `ytd_compared` : cumuls des deux années sur les seuls mois présents dans
-            les deux (`compared_months`), `null` s'il n'y en a aucun ; `partial` : l'un de ces mois n'est pas complet.
-            `has_previous` : l'année précédente a au moins une période. `months` : les 12 mois, dépenses de chaque année, `null`
-            pour un mois sans période. `categories` : catégories de dépense, du plus fort cumul au plus faible.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : période sans relevé" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/habits:
-    get:
-      summary: "Habitudes sur une fenêtre : commerçants, petits achats répétés, jours et semaines, opérations inhabituelles (`tirelire:access`)"
-      description: |
-        Mêmes périodes et même rattachement que `/stats/month`. Tout porte sur les dépenses variables et « à classer » (les
-        catégories `fixe` relèvent de `/stats/recurring` ; épargne, revenus et neutre sont exclus), nettes des remboursements.
-        La fenêtre réunit les `window` dernières périodes ; `previous` est la fenêtre de même longueur qui la précède, `null` si
-        elle n'existe pas en entier ou avec `window=all`.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { name: window, in: query, description: "Nombre de périodes réunies, les plus récentes : `1`, `3`, `6`, `12`, ou `all`", schema: { type: string, enum: ["1", "3", "6", "12", all], default: "3" } }
-      responses:
-        "200":
-          description: |
-            `{mode, window, available, current: Plage | null, previous: Plage | null, known_through, covered_days,
-            operations_from, operations_to, variable,
-            merchants: [{merchant_id, name, category_id, amount, count, average, previous: Ecart | null, rank_amount, rank_count}],
-            merchants_total,
-            small: {threshold, min_repeats, count, amount, yearly, covered_days, min_days,
-            merchants: [{merchant_id, name, count, amount, yearly}], merchants_total},
-            weekdays: Repartition, weeks: Repartition,
-            unusual: {total, operations: [{id, date, amount, merchant_id, merchant_name, category_id, reason: Raison}]}}`, avec
-            Plage = `{from, to, periods}` et Repartition = `{amount, count, buckets: [{rank, from_day, to_day, amount, count, days,
-            per_day}]}`. `covered_days` : jours de la fenêtre couverts par un relevé ; `operations_from`, `operations_to` : bornes à
-            passer à `/operations` (avec `date=purchase` en mode `calendar`) pour lister les opérations de la fenêtre ; `variable` :
-            dépenses variables et à classer de la fenêtre. `merchants` : `amount` net des remboursements, `count` débits, `average`
-            panier moyen ; les 10 premiers par montant (`rank_amount`) et les 10 premiers par nombre (`rank_count`), triés par
-            montant. `small` : débits strictement sous `threshold` chez un commerçant qui en compte au moins `min_repeats` dans la
-            fenêtre ; `yearly` : montant × 365 ÷ `covered_days`, une estimation, `null` sous `min_days` jours couverts ; 5
-            commerçants au plus. `weekdays` : paiements par carte seulement, `rank` 1 (lundi) à 7 (dimanche) ; `weeks` : toutes les
-            dépenses variables, par jour du mois (`from_day` à `to_day` : 1–7, 8–14, 15–21, 22–28, 29–31) ; `days` : jours
-            couverts de la tranche, `per_day` : montant ÷ `days`, `null` sans jour couvert. `unusual` : 20 opérations au plus,
-            de la plus récente à la plus ancienne ; Raison est décrite à `/operations/{id}/unusual`. Sans relevé : `current` vaut
-            `null` et les listes sont vides.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/recurring:
-    get:
-      summary: "Abonnements et charges récurrentes détectés sur tout l'historique, avec leurs alertes (`tirelire:access`)"
-      description: |
-        Détection sur les débits de la personne, par commerçant : montants proches (5 %, 1 € au moins) et cadence régulière.
-        La date de référence est celle du dernier relevé importé (`as_of`), jamais la date du jour. Les catégories `epargne`,
-        `revenu` et `neutre` sont exclues. Les totaux ne comptent que les récurrents actifs et non écartés.
-      responses:
-        "200":
-          description: |
-            `{as_of, from, span_days, statements, detectable, items: [Recurrent], alerts_unseen,
-            total: Totaux, subscriptions: Totaux, charges: Totaux}`, avec Totaux = `{count, monthly, yearly}` et Recurrent =
-            `{id, merchant_id, name, category_id, group, cadence, amount, occurrences, since, last_date, last_operation_id,
-            next_date, missed, status, monthly, yearly, dismissed, alerts: [Alerte]}`. `cadence` : `weekly`, `monthly`,
-            `quarterly` ou `yearly` ; `group` : `charge` (catégorie `fixe` autre que la catégorie par défaut Abonnements : loyer,
-            crédit, assurance, énergie…) ou `subscription` ; `amount` : dernier montant ; `since` : première échéance connue ;
-            `next_date` : prochaine échéance estimée, `null` si arrêté ; `missed` : échéances attendues et couvertes par un
-            relevé, sans opération ; `status` : `active` ou `stopped` ; `yearly` : dernier montant × échéances par an, `monthly` :
-            `yearly` ÷ 12 ; `dismissed` : écarté par la personne. Alerte = `{kind, seen, date, operation_id, first_date,
-            old_amount, new_amount, delta, delta_bp, yearly_delta}`, `kind` : `new` (apparu depuis 120 jours au plus) ou
-            `amount_changed` (montant changé depuis 120 jours au plus). `alerts_unseen` : alertes non vues des récurrents actifs
-            et non écartés. `detectable` : cadences que la durée couverte (`span_days`, de `from` à `as_of`) permet de confirmer.
-            `items` : actifs du plus coûteux par an au moins coûteux, puis arrêtés, puis écartés. Sans relevé : `as_of` vaut
-            `null`, `items` est vide.
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/recurring/{id}:
-    parameters:
-      - { name: id, in: path, required: true, description: "Identifiant rendu par `/stats/recurring` (commerçant et cadence, par exemple `42-monthly`)", schema: { type: string } }
-    patch:
-      summary: "Écarter ou rétablir un récurrent, marquer ses alertes comme vues (`tirelire:access`)"
-      description: |
-        Corps `{dismissed}` ou `{seen: true}`, ou les deux. `dismissed: true` : ce n'est pas un abonnement, il sort des totaux et
-        des alertes ; `false` le rétablit. `seen: true` marque comme vues les alertes actuelles du récurrent : un changement de
-        montant ultérieur redevient une alerte. L'état est gardé par personne, commerçant et cadence (table `recurrents`).
-      responses:
-        "200": { description: "Même corps que `GET /stats/recurring`, recalculé" }
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : récurrent inconnu ou d'une autre personne" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/summary:
-    get:
-      summary: "Résumé d'une période en éléments structurés : hausses, baisses et leviers classés (`tirelire:access`)"
-      description: |
-        Mêmes périodes, même rattachement et mêmes définitions que `/stats/month`. Le service ne rédige rien et n'appelle
-        aucun service tiers : il rend des éléments chiffrés, calculés par des règles fixes, que l'app met en phrases.
-        Un écart de catégorie n'est cité que s'il atteint 10 € et 10 % de sa référence (une référence nulle ne demande que
-        les 10 €). `previous` compare à la période précédente si elle est complète, `usual` à la moyenne des 3 dernières
-        périodes complètes qui précèdent ; sur une période incomplète (`partial`), les baisses ne sont pas rendues.
-      parameters:
-        - { $ref: "#/components/parameters/mode" }
-        - { $ref: "#/components/parameters/period" }
-      responses:
-        "200":
-          description: |
-            `{mode, period: Periode, previous_id, next_id, history, partial, operations,
-            expenses: {total, previous: Ecart | null, usual: Moyenne | null, budget, budget_delta},
-            savings: {total, rate_bp, previous_rate_bp}, unclassified: {amount, operations, share_bp, distorting},
-            previous: Comparaison | null, previous_reason, usual: Comparaison | null, levers: [Levier], levers_total}`.
-            `history` : `first` (aucune période avant celle-ci), `insufficient` (ni période précédente complète ni moyenne) ou
-            `ok` ; `previous_reason` : `none` ou `incomplete` quand `previous` vaut `null` ; `distorting` : les débits à classer
-            atteignent 10 % des dépenses, le résumé est faussé. Comparaison = `{period_id, periods, up: [Variation], up_total,
-            down: [Variation], down_total}` (`period_id` pour la période précédente, `periods` pour la moyenne), 3 variations
-            au plus par sens, du plus grand écart au plus petit, puis par nom ; Variation = `{category_id, name, kind, color,
-            amount, reference_amount, delta, delta_bp}`. Levier = `{rank, kind, category_id, merchant_id, recurring_id, name,
-            amount, reference_amount, periods, count, monthly, yearly}`, `kind` : `over_cap` (revenir au plafond : `monthly` =
-            dépassement), `over_average` (catégorie variable sans plafond, revenir à sa moyenne), `subscription_changed`
-            (revenir à l'ancien montant : `yearly` = écart sur un an), `subscription_new` (coût annuel du nouvel abonnement),
-            `merchant_up` (commerçant en hausse d'au moins 20 € et 50 % sur la période précédente complète, revenir à ce
-            niveau ; écarté si sa catégorie est déjà un levier) ou `small_purchases` (la moitié du coût annualisé des petits
-            achats répétés des 3 dernières périodes ; `count` achats, `name` premier commerçant). Les leviers sont classés par
-            `yearly` décroissant, puis dans l'ordre des types ci-dessus, puis par nom ; `levers` rend les 3 premiers,
-            `levers_total` le nombre de candidats. Un levier d'abonnement n'est rendu que si le changement date de 120 jours
-            au plus à la fin de la période.
-        "400": { $ref: "#/components/responses/400" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : aucun relevé, ou période inconnue" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
-  /stats/simulate:
-    post:
-      summary: "Simuler une baisse de catégories et l'arrêt d'abonnements, sans rien enregistrer (`tirelire:access`)"
-      description: |
-        Corps `{mode?, period?, categories?: [{id, percent} | {id, target}], subscriptions?: [id]}`, tous facultatifs : un
-        corps `{}` rend la base seule. Rien n'est écrit. Base de chaque catégorie de dépense non archivée : moyenne de ses
-        montants sur les 3 dernières périodes complètes jusqu'à `period` comprise (la plus récente à défaut), arrondie au
-        centime, jamais négative ; sans période complète, la période elle-même (`basis.fragile`). `percent` : entier de 0 à
-        100 ; `target` : montant visé en centimes, de 0 à la base. Un abonnement arrêté (`id` d'un récurrent actif, non
-        écarté, du groupe `subscription`) économise son coût ; son coût mensuel est d'abord retiré de la base de sa catégorie :
-        économie = (base − abonnements arrêtés) × `percent` ÷ 100, arrondie au centime le plus proche, ou ce reste − `target`
-        s'il est positif.
+        Corps `{category, scope}`. `category` : clé de catégorie, ou `null` pour retirer la correction et revenir au classement
+        automatique (l'opération redevient à confirmer si rien ne s'applique) ; champ obligatoire. `scope` : `operation` (défaut) ou `merchant`.
+        - `operation` : l'opération seule, origine `manuelle` ; jamais modifiée ensuite par le classement automatique.
+          Avec `null`, l'opération est reclassée automatiquement.
+        - `merchant` : `category` devient la catégorie du commerçant de l'opération (et retire son marquage ambigu si elle n'est
+          pas `null`) ; l'opération et toutes les opérations du commerçant non corrigées à la main sont reclassées (origine `commercant`).
+          Avec `null`, la catégorie du commerçant est retirée et ses opérations reclassées.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              additionalProperties: false
+              required: [category]
               properties:
-                mode: { type: string, enum: [calendar, statement], default: calendar }
-                period: { type: string, description: "`AAAA-MM` en mode `calendar`, date d'arrêté `AAAA-MM-JJ` en mode `statement`" }
-                categories:
-                  type: array
-                  maxItems: 100
-                  items:
-                    type: object
-                    additionalProperties: false
-                    required: [id]
-                    properties:
-                      id: { type: integer }
-                      percent: { type: integer, minimum: 0, maximum: 100 }
-                      target: { type: integer, minimum: 0 }
-                subscriptions: { type: array, maxItems: 100, items: { type: string } }
+                category: { type: [string, "null"] }
+                scope: { type: string, enum: [operation, merchant] }
       responses:
-        "200":
-          description: |
-            `{mode, period, basis: {method, periods, period_ids, from, to, fragile},
-            reference: {expenses, income, savings, remaining, savings_rate_bp, budget},
-            categories: [{id, name, kind, color, monthly_cap, base, stopped, percent, target, saving, amount}],
-            subscriptions: [{id, name, category_id, cadence, amount, monthly, yearly, stopped}],
-            result: {monthly, yearly, categories, subscriptions, expenses, remaining, savings, savings_rate_bp, budget_delta}}`.
-            `basis.method` : `average` ou `current` ; `reference` : moyennes des mêmes périodes (`remaining` = revenus −
-            dépenses − épargne, `budget` = somme des plafonds). Par catégorie, de la base la plus forte à la plus faible :
-            `stopped` (abonnements arrêtés retirés), `saving` (économie par mois), `amount` (montant simulé, celui que l'app
-            propose comme plafond par `PATCH /categories/{id}`). `result.monthly` = économies des catégories + coût mensuel des
-            abonnements arrêtés ; `yearly` = 12 × économies des catégories + coût annuel exact des abonnements arrêtés ;
-            `expenses` = dépenses de référence − `monthly` ; `remaining` : reste à vivre si l'économie n'est pas épargnée ;
-            `savings` et `savings_rate_bp` : épargne et taux si elle l'est ; `budget_delta` : `expenses` − budget.
-        "400": { description: "`invalid` : corps illisible ou champ inconnu, `percent` hors de 0 à 100, `target` hors de 0 à la base, `percent` et `target` ensemble ou aucun des deux, catégorie citée deux fois, inconnue, archivée, d'une autre nature ou d'une autre personne, abonnement inconnu, arrêté, écarté ou cité deux fois" }
+        "200": { description: "`{operation: Operation, questions}` ; `questions` : nombre d'opérations encore à confirmer" }
+        "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
-        "404": { description: "`not_found` : aucun relevé, ou période inconnue" }
+        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /questions:
+    get:
+      summary: "Opérations à confirmer, groupées par commerçant (`tirelire:access`)"
+      description: |
+        `{questions: [{merchant_id, merchant_name, reason, suggestion, count, operations: [{id, date, amount, direction, type, label}]}], total}`.
+        Une opération sans commerçant forme son propre groupe (`merchant_id` et `merchant_name` `null`). Groupes du plus récent au
+        plus ancien, opérations de même ; `date` : date à laquelle l'opération compte ; `total` : nombre d'opérations à confirmer.
+        `reason` : `ambigu` (commerçant marqué ambigu par la personne : chaque nouvelle opération est une question),
+        `naf_ambigu` (activité SIRENE trouvée mais qui ne désigne pas une seule catégorie : station-service, tabac, hypermarché…),
+        `introuvable` (rien trouvé, ou pas encore cherché), `sans_commercant`. `suggestion` : catégorie proposée ou `null`
+        (`ambigu` : catégorie du commerçant ou celle que suggère son activité ; `naf_ambigu` : celle que suggère l'activité).
+      responses:
+        "200": { description: "`{questions, total}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /questions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer }, description: "identifiant de l'opération" }
+    post:
+      summary: "Répondre à une question (`tirelire:access`)"
+      description: |
+        Corps `{category, scope}` : comme `PUT /operations/{id}/category`, mais `category` est une clé de catégorie (pas `null`).
+        `scope: merchant` (« tout ce commerçant ») classe aussi les autres opérations du commerçant non corrigées à la main, et les suivantes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category]
+              properties:
+                category: { type: string }
+                scope: { type: string, enum: [operation, merchant] }
+      responses:
+        "200": { description: "`{operation: Operation, questions}`" }
+        "400": { description: "`invalid` : corps illisible, champ inconnu, catégorie absente ou inconnue, `scope` invalide, ou `merchant` pour une opération sans commerçant" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : opération inconnue ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /merchants/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    patch:
+      summary: "Marquer un commerçant ambigu, ou lui donner une catégorie (`tirelire:access`)"
+      description: |
+        Corps `{ambiguous?, category?}`, au moins un des deux. `ambiguous: true` : les opérations déjà classées du commerçant
+        gardent leur catégorie, chaque nouvelle opération est une question ; `false` : retire le marquage et reclasse ses opérations.
+        `category` : catégorie du commerçant (ou `null` pour la retirer), appliquée à ses opérations non corrigées à la main, sauf
+        s'il est marqué ambigu.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ambiguous: { type: boolean }
+                category: { type: [string, "null"] }
+      responses:
+        "200": { description: "`{merchant: {id, name, category, ambiguous, suggestion, naf, operations}, questions}` ; `naf` : code d'activité SIRENE (`null` si inconnu) ; `operations` : nombre d'opérations du commerçant" }
+        "400": { description: "`invalid` : corps illisible, vide, champ inconnu ou catégorie inconnue" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : commerçant inconnu ou d'une autre personne" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /categories:
+    get:
+      summary: "Catégories, liste fixe dans l'ordre d'affichage (`tirelire:access`)"
+      responses:
+        "200": { description: "`{categories: [Categorie]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /settings:
+    get:
+      summary: "Réglage de période de la personne (`tirelire:access`)"
+      responses:
+        "200": { description: "`{period, start_day}` ; `{period: calendaire, start_day: null}` tant que la personne n'a rien réglé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Changer le réglage de période (`tirelire:access`)"
+      description: |
+        Corps `{period, start_day}` : `calendaire` (du 1er au dernier jour du mois), `jour` (commence le `start_day` du mois, entier
+        de 1 à 28, exigé) ou `paie` (commence au jour du plus gros crédit classé `revenus` de chaque mois). `start_day` absent ou `null`
+        hors du mode `jour`. Les identifiants de période changent avec le réglage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [period]
+              properties:
+                period: { type: string, enum: [calendaire, jour, paie] }
+                start_day: { type: [integer, "null"], minimum: 1, maximum: 28 }
+      responses:
+        "200": { description: "`{period, start_day}` enregistré" }
+        "400": { description: "`invalid` : corps illisible, mode inconnu, `start_day` hors de 1 à 28, absent en mode `jour` ou donné dans un autre mode" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /periods:
+    get:
+      summary: "Périodes disponibles, de la plus récente à la plus ancienne (`tirelire:access`)"
+      description: |
+        `{periods: [period], known_through}`. `period` : `{id, start, end, label, current, complete}` ; `id` : date de début
+        (`AAAA-MM-JJ`), à passer en `period` aux autres routes ; `end` : dernier jour inclus ; `label` : `mars 2025` pour un mois
+        calendaire, sinon `7 février – 6 mars 2025` ; `current` : la période dépasse `known_through`, date d'arrêté du dernier relevé ;
+        `complete` : pas en cours et entièrement couverte par les relevés, sans trou.
+        Selon le réglage de la personne, de la période qui contient la première opération (ou le lendemain du début du premier relevé)
+        à celle qui contient `known_through`. Liste vide et `known_through: null` sans relevé.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /summary:
+    get:
+      summary: "Accueil : dépenses d'une période et leur répartition (`tirelire:access`)"
+      parameters:
+        - { name: period, in: query, required: false, schema: { type: string, format: date }, description: "une date de la période voulue (son `id` ou tout autre jour) ; par défaut la plus récente" }
+      description: |
+        `{period, known_through, questions, total, previous, average, categories: [ligne], to_confirm: ligne, income, savings}` ;
+        `period` : comme dans `GET /periods` ; `ligne` : `{key, name, amount, share_bp, operations}`, `share_bp` : part de `total` en
+        points de base (somme exacte de 10 000 sur `categories` et `to_confirm`, `null` si `total` n'est pas positif).
+        `total` : dépenses de la période, débits moins crédits des catégories de dépense plus débits sans catégorie ; il égale la somme
+        de `categories` et de `to_confirm`. `categories` : catégories de dépense ayant au moins une opération sur la période, par
+        montant décroissant (une catégorie dont les remboursements dépassent les débits a un montant négatif et vient en dernier).
+        `to_confirm` : débits sans catégorie (`key: a_confirmer`). `income` : crédits moins débits classés `revenus` ; `savings` :
+        débits moins crédits classés `epargne` ; ni l'un ni l'autre ne compte dans `total`. `questions` : opérations de la personne
+        sans catégorie, toutes périodes confondues.
+        `previous` : `{period, total, difference, change_bp}` pour la période qui précède, ou `null` ;
+        `average` : `{periods: [id], total, difference, change_bp}` sur les 3 dernières périodes complètes qui précèdent (moins s'il
+        n'y en a pas 3, `null` s'il n'y en a aucune), arrondie au centime ; `difference` : `total` moins celui de la référence ;
+        `change_bp` : écart rapporté à la référence en points de base (`null` si la référence n'est pas positive).
+        Sans relevé : `period: null`, montants à 0, `categories: []`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "400": { description: "`invalid` : `period` n'est pas une date `AAAA-MM-JJ`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : aucune période disponible ne contient cette date" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /summary/categories/{key}:
+    parameters:
+      - { name: key, in: path, required: true, schema: { type: string }, description: "clé de catégorie, ou `a_confirmer`" }
+      - { name: period, in: query, required: false, schema: { type: string, format: date }, description: "comme pour `GET /summary`" }
+    get:
+      summary: "Opérations d'une catégorie sur une période (`tirelire:access`)"
+      description: |
+        `{category, period, total, operations: [Operation]}`, opérations de la plus récente à la plus ancienne (date comptée).
+        `category` : `Categorie`, ou `{key: a_confirmer, name: "À confirmer", kind: null}` pour les débits sans catégorie (les crédits
+        sans catégorie ne comptent pas dans les dépenses et n'y figurent pas). `total` : débits moins crédits (crédits moins débits pour
+        `revenus`), égal au montant de la ligne de `GET /summary`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "400": { description: "`invalid` : `period` n'est pas une date `AAAA-MM-JJ`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : clé inconnue, aucune période disponible, ou aucune ne contient cette date" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /history:
+    get:
+      summary: "Évolution : dépenses des 12 dernières périodes (`tirelire:access`)"
+      description: |
+        `{periods: [{id, start, end, label, current, complete, total, categories: [{key, amount}], to_confirm, income, savings}],
+        known_through}`, de la plus ancienne à la plus récente. `categories` : les 10 catégories de dépense dans l'ordre d'affichage,
+        à 0 si besoin ; `total` égale la somme de `categories` et de `to_confirm`, comme dans `GET /summary`.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /subscriptions:
+    get:
+      summary: "Abonnements : paiements récurrents détectés et encore actifs (`tirelire:access`)"
+      description: |
+        `{subscriptions: [{merchant_id, name, category, category_name, cadence, amount, occurrences, first, last, next, monthly}],
+        monthly_total, known_through}`, par équivalent mensuel décroissant. Débits d'un même commerçant, hors `epargne`, sur les
+        800 jours qui précèdent `known_through`, de montants proches (écart d'au plus 2 € ou 10 % du plus grand) ; `cadence` :
+        `monthly` (au moins 3 occurrences espacées de 25 à 35 jours) ou `yearly` (au moins 2, espacées de 350 à 380 jours) ; encore
+        actif si la dernière occurrence date d'au plus 1,5 cadence (45 ou 547 jours) avant `known_through`. `category` : celle de la
+        dernière occurrence ; `amount` : médiane des 3 dernières occurrences (moyenne arrondie des deux s'il n'y en a que 2) ;
+        `next` : dernière occurrence plus un mois ou un an ; `monthly` : `amount`, ou `amount` ÷ 12 arrondi ; `monthly_total` : somme
+        des `monthly`. Rien n'est enregistré : la liste est recalculée à chaque appel.
+      responses:
+        "200": { description: "voir ci-dessus" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }

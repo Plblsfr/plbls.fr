@@ -4,16 +4,15 @@ use axum::{
     http::Method,
     middleware::{from_fn_with_state, map_response},
     response::Response,
-    routing::{MethodRouter, delete, get, patch, post, put},
+    routing::{MethodRouter, delete, get, post},
 };
 
 use crate::{
-    abonnements, categories, commercants,
+    categories,
     droits::Droit,
     etat::AppState,
-    export,
     garde::{self, Garde},
-    import, interne, mois, regles, releves,
+    import, interne, questions, releves, tableau,
 };
 
 pub struct Route {
@@ -40,7 +39,7 @@ pub fn entree(
     )
 }
 
-pub fn table() -> Vec<Entree> {
+pub fn socle() -> Vec<Entree> {
     vec![
         entree(
             Method::GET,
@@ -88,45 +87,9 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::GET,
-            "/operations",
-            Garde::Droit(Droit::Acces),
-            get(releves::operations),
-        ),
-        entree(
-            Method::GET,
-            "/operations/export.csv",
-            Garde::Droit(Droit::Acces),
-            get(export::exporter),
-        ),
-        entree(
-            Method::GET,
             "/operations/{id}",
             Garde::Droit(Droit::Acces),
             get(releves::operation),
-        ),
-        entree(
-            Method::GET,
-            "/operations/{id}/unusual",
-            Garde::Droit(Droit::Acces),
-            get(mois::inhabituelle),
-        ),
-        entree(
-            Method::PUT,
-            "/operations/{id}/category",
-            Garde::Droit(Droit::Acces),
-            put(releves::classer),
-        ),
-        entree(
-            Method::GET,
-            "/unclassified",
-            Garde::Droit(Droit::Acces),
-            get(commercants::a_classer),
-        ),
-        entree(
-            Method::GET,
-            "/unclassified/count",
-            Garde::Droit(Droit::Acces),
-            get(commercants::compter),
         ),
         entree(
             Method::GET,
@@ -134,151 +97,14 @@ pub fn table() -> Vec<Entree> {
             Garde::Droit(Droit::Acces),
             get(categories::lister),
         ),
-        entree(
-            Method::POST,
-            "/categories",
-            Garde::Droit(Droit::Acces),
-            post(categories::creer),
-        ),
-        entree(
-            Method::PATCH,
-            "/categories/{id}",
-            Garde::Droit(Droit::Acces),
-            patch(categories::modifier),
-        ),
-        entree(
-            Method::GET,
-            "/rules",
-            Garde::Droit(Droit::Acces),
-            get(regles::lister),
-        ),
-        entree(
-            Method::POST,
-            "/rules",
-            Garde::Droit(Droit::Acces),
-            post(regles::creer),
-        ),
-        entree(
-            Method::PUT,
-            "/rules/order",
-            Garde::Droit(Droit::Acces),
-            put(regles::ordonner),
-        ),
-        entree(
-            Method::PATCH,
-            "/rules/{id}",
-            Garde::Droit(Droit::Acces),
-            patch(regles::modifier),
-        ),
-        entree(
-            Method::DELETE,
-            "/rules/{id}",
-            Garde::Droit(Droit::Acces),
-            delete(regles::supprimer),
-        ),
-        entree(
-            Method::GET,
-            "/merchants",
-            Garde::Droit(Droit::Acces),
-            get(commercants::lister),
-        ),
-        entree(
-            Method::GET,
-            "/merchants/{id}",
-            Garde::Droit(Droit::Acces),
-            get(commercants::lire),
-        ),
-        entree(
-            Method::PATCH,
-            "/merchants/{id}",
-            Garde::Droit(Droit::Acces),
-            patch(commercants::renommer),
-        ),
-        entree(
-            Method::PUT,
-            "/merchants/{id}/category",
-            Garde::Droit(Droit::Acces),
-            put(commercants::classer),
-        ),
-        entree(
-            Method::POST,
-            "/merchants/{id}/merge",
-            Garde::Droit(Droit::Acces),
-            post(commercants::fusionner),
-        ),
-        entree(
-            Method::POST,
-            "/merchants/{id}/split",
-            Garde::Droit(Droit::Acces),
-            post(commercants::separer),
-        ),
-        entree(
-            Method::GET,
-            "/stats/months",
-            Garde::Droit(Droit::Acces),
-            get(mois::lister),
-        ),
-        entree(
-            Method::GET,
-            "/stats/month",
-            Garde::Droit(Droit::Acces),
-            get(mois::lire),
-        ),
-        entree(
-            Method::GET,
-            "/stats/month/categories/{id}",
-            Garde::Droit(Droit::Acces),
-            get(mois::categorie),
-        ),
-        entree(
-            Method::GET,
-            "/stats/history",
-            Garde::Droit(Droit::Acces),
-            get(mois::historique),
-        ),
-        entree(
-            Method::GET,
-            "/stats/balance",
-            Garde::Droit(Droit::Acces),
-            get(mois::soldes),
-        ),
-        entree(
-            Method::GET,
-            "/stats/years",
-            Garde::Droit(Droit::Acces),
-            get(mois::annees),
-        ),
-        entree(
-            Method::GET,
-            "/stats/habits",
-            Garde::Droit(Droit::Acces),
-            get(mois::habitudes),
-        ),
-        entree(
-            Method::GET,
-            "/stats/recurring",
-            Garde::Droit(Droit::Acces),
-            get(abonnements::lire),
-        ),
-        entree(
-            Method::PATCH,
-            "/stats/recurring/{id}",
-            Garde::Droit(Droit::Acces),
-            patch(abonnements::modifier),
-        ),
-        entree(
-            Method::GET,
-            "/stats/summary",
-            Garde::Droit(Droit::Acces),
-            get(mois::resume),
-        ),
-        entree(
-            Method::POST,
-            "/stats/simulate",
-            Garde::Droit(Droit::Acces),
-            post(mois::simuler),
-        ),
     ]
+}
+
+pub fn table() -> Vec<Entree> {
+    let mut t = socle();
+    t.extend(questions::routes_classement());
+    t.extend(tableau::routes_stats());
+    t
 }
 
 async fn securite(mut r: Response) -> Response {

@@ -13,13 +13,12 @@
   import { sablier } from '../sections/sablier/sablier.svelte'
   import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
   import { LIENS_REGIE } from '../sections/regie/regie'
-  import { tirelire } from '../sections/tirelire/tirelire.svelte'
-  import { estOutil, ONGLETS, ongletActif, vueDe } from '../sections/tirelire/onglets'
+  import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 
   let { onmenu }: { onmenu: () => void } = $props()
 
   type Lien = { href: string; label: string; actif: boolean; compte?: number; alerte?: boolean; nouveau?: string; outil?: boolean }
-  type Service = { titre: string; icon: IconName; liens: Lien[] }
+  type Service = { titre: string; icon: IconName; liens: Lien[]; large?: boolean }
 
   const route = $derived(router.current)
 
@@ -36,17 +35,8 @@
       return { titre: 'Stats', icon: 'sablier', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
     }
     if (r.name === 'tirelire') {
-      const vue = vueDe(r.section, r.id)
-      const actif = ongletActif(vue)
-      return {
-        titre: 'Tirelire', icon: 'tirelire',
-        liens: [
-          ...ONGLETS.map((o) => ({ href: hrefs.tirelire(o.id), label: o.label, actif: !estOutil(vue) && actif === o.id })),
-          { href: hrefs.tirelire('a-classer'), label: 'À classer', actif: vue === 'classer', compte: tirelire.aClasser, alerte: tirelire.aClasser > 0, outil: true },
-          { href: hrefs.tirelire('categories'), label: 'Catégories et règles', actif: vue === 'categories', outil: true },
-          { href: hrefs.tirelire('import'), label: 'Import', actif: vue === 'import', outil: true },
-        ],
-      }
+      const actif = ongletActif(vueDe(r.section, r.id))
+      return { titre: 'Tirelire', icon: 'tirelire', large: true, liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
     }
     if (r.name === 'regie') {
       return { titre: 'Régie', icon: 'curseurs', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
@@ -87,7 +77,7 @@
       {/if}
     </div>
     {#if service.liens.length > 1}
-      <nav class="svc-onglets" aria-label={service.titre}>
+      <nav class="svc-onglets" class:svc-onglets--large={service.large} aria-label={service.titre}>
         {#each service.liens as l (l.href)}
           <a class="svc-onglet" class:svc-outil={l.outil} href={l.href} aria-current={l.actif ? 'page' : undefined}>
             {l.label}
@@ -119,6 +109,7 @@
   .svc-outil:not(.svc-outil ~ .svc-outil) { margin-left: 8px; }
   .svc-outil:not(.svc-outil ~ .svc-outil)::before { content: ''; position: absolute; left: -17px; top: 14px; bottom: 14px; width: 1px; background: var(--trait-fort); }
   .svc-compte { font-family: var(--f-mono); font-size: 11.5px; font-weight: 500; color: var(--gris); }
+  @media (max-width: 720px) { .svc-onglets--large { display: none; } }
   @media (max-width: 900px) {
     .svc { padding-left: var(--espace-2); padding-right: var(--espace-3); }
     .svc-tete { gap: 6px; }
