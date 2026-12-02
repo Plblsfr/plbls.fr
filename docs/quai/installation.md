@@ -125,6 +125,17 @@ sudo systemctl enable --now quai.socket quai.service
 `/var/lib/quai` (0770, `StateDirectory`) et Quai la base `quai.db` (migrations appliquées). Quai refuse de démarrer sans clé maîtresse
 lisible de 32 octets, ou si la base ou le socket Docker sont inaccessibles : la raison est dans le journal.
 
+**Console locale**, tant qu'Estompe, le gateway et aegis ne tournent pas (VPS neuf) : créer un jeton, puis ouvrir la console
+par un tunnel SSH ([console locale](README.md#console-locale)). Elle sert à importer la stack, remplir le coffre et démarrer les
+services, y compris ceux dont Quai a besoin pour l'interface d'Estompe.
+
+```sh
+sudo quai console jeton /etc/quai/console.hash   # affiche le jeton qc_… une seule fois
+ssh -L 7420:127.0.0.1:7420 vps                   # depuis le poste, puis http://127.0.0.1:7420/console
+```
+
+Une fois Estompe en place, `sudo rm /etc/quai/console.hash` ferme la console ; la relancer plus tard en recréant un jeton.
+
 **9. Proxy**, seulement une fois Quai démarré (la base doit exister) et les ports 80 et 443 libérés : déclarer les routes, arrêter
 Traefik, puis `sudo systemctl enable --now quai-proxy.socket quai-proxy.service` ; ordre et retour arrière dans [migration](migration.md).
 Les unités tiennent 80 et 443 par la socket : le proxy n'a aucune capacité réseau.

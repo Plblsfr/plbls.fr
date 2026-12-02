@@ -1,5 +1,7 @@
+use std::net::SocketAddr;
+
 use axum::{
-    extract::{FromRequestParts, Request, State},
+    extract::{ConnectInfo, FromRequestParts, Request, State},
     http::{HeaderMap, HeaderValue, Method, StatusCode, header, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
@@ -87,8 +89,14 @@ pub async fn identifier(state: &AppState, entetes: &HeaderMap) -> Result<Identit
 pub async fn personne(
     state: &AppState,
     entetes: &HeaderMap,
+    pair: Option<SocketAddr>,
     strict: bool,
 ) -> Result<Personne, Response> {
+    if let Some(jeton) = crate::console::jeton_presente(entetes) {
+        let (identite, droits) =
+            crate::console::verifier(state.config().console.as_ref(), entetes, pair, jeton)?;
+        return Ok(Personne { identite, droits });
+    }
     let identite = identifier(state, entetes).await?;
     let droits = match state.droits_de(&identite).await {
         Ok(d) => d,
@@ -109,15 +117,19 @@ pub async fn garder(
     mut req: Request,
     next: Next,
 ) -> Response {
+    let pair = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0);
     match garde {
-        Garde::Droit(d) => match personne(&state, req.headers(), true).await {
+        Garde::Droit(d) => match personne(&state, req.headers(), pair, true).await {
             Ok(p) if p.droits.a(d) => {
                 req.extensions_mut().insert(p);
             }
             Ok(_) => return interdit(d),
             Err(r) => return r,
         },
-        Garde::Session(_) => match personne(&state, req.headers(), false).await {
+        Garde::Session(_) => match personne(&state, req.headers(), pair, false).await {
             Ok(p) => {
                 req.extensions_mut().insert(p);
             }

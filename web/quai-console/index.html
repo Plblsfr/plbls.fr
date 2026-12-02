@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Console Quai</title>
+<link rel="stylesheet" href="/console/app.css">
+<script type="module" src="/console/app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Console Quai</h1>
+  <span id="version"></span>
+  <button id="deconnexion" type="button" hidden>Oublier le jeton</button>
+</header>
+<section id="connexion">
+  <p>Console de secours, utilisable sans Estompe ni gateway. Ouvrir un tunnel SSH (<code>ssh -L 7420:127.0.0.1:7420 vps</code>),
+  puis coller le jeton affiché par <code>sudo quai console jeton /etc/quai/console.hash</code>.</p>
+  <form id="formulaire-jeton">
+    <input id="jeton" type="password" autocomplete="off" placeholder="qc_…" required>
+    <button type="submit">Se connecter</button>
+  </form>
+  <p id="erreur-connexion" class="erreur"></p>
+</section>
+<nav id="onglets" hidden></nav>
+<main id="contenu"></main>
+<div id="notification" role="status"></div>
+</body>
+</html>

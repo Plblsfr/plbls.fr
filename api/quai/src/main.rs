@@ -24,6 +24,16 @@ fn commande(args: &[String]) -> Option<Result<String, String>> {
                 .map(|()| format!("clé maîtresse écrite dans {chemin} (0400)")),
         ),
         [c, ..] if c == "cle" => Some(Err("usage : quai cle generer <chemin>".into())),
+        [c, j, chemin] if c == "console" && j == "jeton" => Some(
+            quai::console::generer(std::path::Path::new(chemin)).map(|jeton| {
+                format!(
+                    "jeton de la console locale (affiché une seule fois, l'ancien est révoqué) :\n{jeton}\nempreinte écrite dans {chemin}"
+                )
+            }),
+        ),
+        [c, ..] if c == "console" => Some(Err(
+            "usage : quai console jeton <chemin> (par défaut /etc/quai/console.hash)".into(),
+        )),
         _ => None,
     }
 }

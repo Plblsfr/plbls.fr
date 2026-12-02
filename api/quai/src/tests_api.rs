@@ -148,6 +148,122 @@ async fn moi_annonce_les_trois_permissions() {
     assert_eq!(e.get("panne", "/me").await.statut, StatusCode::BAD_GATEWAY);
 }
 
+async fn appel_console(
+    e: &Env,
+    jeton: &str,
+    methode: &str,
+    chemin: &str,
+    pair: Option<&str>,
+    relais: bool,
+    corps: Option<Value>,
+) -> (StatusCode, Value) {
+    use tower::ServiceExt;
+    let mut b = axum::http::Request::builder()
+        .method(methode)
+        .uri(chemin)
+        .header("authorization", format!("Bearer {jeton}"));
+    if relais {
+        b = b.header("x-forwarded-for", "203.0.113.5");
+    }
+    let corps = match corps {
+        Some(v) => {
+            b = b.header("content-type", "application/json");
+            axum::body::Body::from(v.to_string())
+        }
+        None => axum::body::Body::empty(),
+    };
+    let mut req = b.body(corps).unwrap();
+    if let Some(p) = pair {
+        req.extensions_mut()
+            .insert(axum::extract::ConnectInfo::<std::net::SocketAddr>(
+                p.parse().unwrap(),
+            ));
+    }
+    let r = e.app.clone().oneshot(req).await.unwrap();
+    let statut = r.status();
+    let octets = axum::body::to_bytes(r.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    (
+        statut,
+        serde_json::from_slice(&octets).unwrap_or(Value::Null),
+    )
+}
+
+#[tokio::test]
+async fn console_locale_par_jeton_en_acces_direct_seulement() {
+    let d = tempfile::tempdir().unwrap();
+    let fichier = d.path().join("console.hash");
+    let f = fichier.clone();
+    let e = env_avec(move |c| c.console = Some(f)).await;
+    let local = Some("127.0.0.1:41000");
+    let (statut, v) = appel_console(&e, "qc_absent", "GET", "/me", local, false, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
+    assert_eq!(v["error"], "console_disabled");
+    let jeton = crate::console::generer(&fichier).unwrap();
+    let (statut, v) = appel_console(&e, &jeton, "GET", "/me", local, false, None).await;
+    assert_eq!(statut, StatusCode::OK, "{v}");
+    assert_eq!(v["sub"], "console");
+    assert_eq!(
+        v["permissions"],
+        json!({"read": true, "operate": true, "admin": true})
+    );
+    let (statut, v) = appel_console(&e, &jeton, "GET", "/me", local, true, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
+    assert_eq!(v["error"], "console_local_only");
+    for pair in [None, Some("198.51.100.7:5000")] {
+        let (statut, _) = appel_console(&e, &jeton, "GET", "/services", pair, false, None).await;
+        assert_eq!(statut, StatusCode::UNAUTHORIZED, "{pair:?}");
+    }
+    let (statut, _) = appel_console(&e, "qc_faux", "GET", "/services", local, false, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
+    let (statut, v) = appel_console(
+        &e,
+        &jeton,
+        "POST",
+        "/services",
+        local,
+        false,
+        Some(definition()),
+    )
+    .await;
+    assert_eq!(statut, StatusCode::CREATED, "{v}");
+    assert!(e.gateway.requetes().is_empty());
+    let (_, v) = appel_console(&e, &jeton, "GET", "/audit", local, false, None).await;
+    let premiere = &v["entries"][0];
+    assert_eq!(premiere["sub"], "console");
+    assert_eq!(premiere["name"], "console locale");
+    std::fs::remove_file(&fichier).unwrap();
+    let (statut, _) = appel_console(&e, &jeton, "GET", "/services", local, false, None).await;
+    assert_eq!(statut, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn console_servie_sans_connexion_avec_une_csp_stricte() {
+    let e = env().await;
+    for (chemin, type_) in [
+        ("/console", "text/html"),
+        ("/console/app.js", "text/javascript"),
+        ("/console/app.css", "text/css"),
+    ] {
+        let r = appel_sur(&e.app, None, "GET", chemin, &[], None).await;
+        assert_eq!(r.statut, StatusCode::OK, "{chemin}");
+        let ct = r.entetes["content-type"].to_str().unwrap();
+        assert!(ct.starts_with(type_), "{chemin} : {ct}");
+        let csp = r.entetes["content-security-policy"].to_str().unwrap();
+        assert!(
+            csp.contains("script-src 'self'") && !csp.contains("unsafe"),
+            "{csp}"
+        );
+    }
+    assert!(
+        appel_sur(&e.app, None, "GET", "/console", &[], None)
+            .await
+            .texte()
+            .contains("/console/app.js")
+    );
+}
+
 #[tokio::test]
 async fn droits_injoignables_refuses_sur_une_route_protegee() {
     let e = env_avec(|c| c.aegis = Some(("http://127.0.0.1:1".into(), "j".into()))).await;
