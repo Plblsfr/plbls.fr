@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { lien, lireHash } from './route'
+import { LIENS_QUAI } from '@plbls/quai-ui'
+import { lien, lireHash, SECTIONS } from './route'
 
 describe('console : routeur par hash', () => {
   it('lit chaque section de Quai', () => {
@@ -14,7 +15,12 @@ describe('console : routeur par hash', () => {
     expect(lireHash('#/sondes/12')).toEqual({ section: 'sondes', id: '12' })
     expect(lireHash('#/alertes')).toEqual({ section: 'alertes' })
     expect(lireHash('#/journal')).toEqual({ section: 'journal' })
+    expect(lireHash('#/mise-a-jour')).toEqual({ section: 'mise-a-jour' })
     expect(lireHash('#/import')).toEqual({ section: 'import' })
+  })
+
+  it('connaît chaque entrée du menu', () => {
+    for (const l of LIENS_QUAI) if (l.id) expect(SECTIONS, l.id).toContain(l.id)
   })
 
   it('ramène à la vue d’ensemble ce qui n’est pas une section', () => {
