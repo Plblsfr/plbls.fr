@@ -61,7 +61,10 @@
         <p class="qa-sous">{resume.detail}</p>
       </div>
       <div class="qa-tete-actions">
-        {#if droits.administrer}<a class="plbls-button plbls-button--contour" href={hrefs.quai('import')}><Icon name="telecharge" size={16} /> Importer depuis Dokploy</a>{/if}
+        {#if droits.administrer}
+          <a class="plbls-button" href={hrefs.quai('service-nouveau')}><Icon name="plus" size={16} /> Nouveau service</a>
+          <a class="plbls-button plbls-button--contour" href={hrefs.quai('import')}><Icon name="telecharge" size={16} /> Importer depuis Dokploy</a>
+        {/if}
         <button class="plbls-button plbls-button--contour" disabled={loading} onclick={() => void load()}><Icon name="actualise" size={16} /> Actualiser</button>
       </div>
     </header>
@@ -115,7 +118,15 @@
         <label class="qa-filtre">Filtrer <input class="plbls-input" type="search" placeholder="nom, image, domaine" bind:value={requete} /></label>
       </div>
       {#if !liste.services.length}
-        <p class="v-note">Aucun service déclaré.</p>
+        <div class="qa-vide">
+          <p class="v-note">Aucun service déclaré.{droits.administrer ? ' Déclarez-en un, ou reprenez une stack Compose de Dokploy.' : ''}</p>
+          {#if droits.administrer}
+            <div class="qa-tete-actions">
+              <a class="plbls-button plbls-button--compact" href={hrefs.quai('service-nouveau')}><Icon name="plus" size={14} /> Nouveau service</a>
+              <a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.quai('import')}>Importer depuis Dokploy</a>
+            </div>
+          {/if}
+        </div>
       {:else}
         <div class="qa-table-cadre">
           <table class="qa-table">
@@ -157,6 +168,8 @@
   .qa-alerte--dgr { background: var(--danger-fond); color: var(--danger); }
   .qa-alerte--info { background: var(--info-fond); color: var(--info); }
   .qa-tete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .qa-vide { display: flex; flex-direction: column; gap: var(--espace-3); align-items: flex-start; padding: 22px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
+  .qa-vide p { margin: 0; }
   .qa-backups { display: flex; flex-wrap: wrap; gap: var(--espace-3); align-items: center; padding: 14px 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); color: var(--encre); font-size: 14px; text-decoration: none; }
   .qa-backups:hover .qa-backups-lien { text-decoration: underline; }
   .qa-backups:focus-visible { outline: none; box-shadow: var(--anneau); }

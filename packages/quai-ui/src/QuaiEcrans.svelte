@@ -1,6 +1,7 @@
 <script lang="ts">
   import QuaiVue from './QuaiVue.svelte'
   import QuaiService from './QuaiService.svelte'
+  import QuaiServiceFormulaire from './QuaiServiceFormulaire.svelte'
   import QuaiCoffre from './QuaiCoffre.svelte'
   import QuaiJournal from './QuaiJournal.svelte'
   import QuaiImport from './QuaiImport.svelte'
@@ -19,6 +20,10 @@
 
 {#if section === 'service' && id}
   {#key id}<QuaiService nom={id} {droits} />{/key}
+{:else if section === 'service-nouveau' && droits.administrer}
+  <QuaiServiceFormulaire {droits} />
+{:else if section === 'service-modifier' && id}
+  {#key id}{#if droits.administrer}<QuaiServiceFormulaire nom={id} {droits} />{:else}<QuaiService nom={id} {droits} />{/if}{/key}
 {:else if section === 'coffre'}
   <QuaiCoffre portee={id} {droits} />
 {:else if section === 'registre'}

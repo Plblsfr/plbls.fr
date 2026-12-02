@@ -14,7 +14,7 @@
   let menu = $state(false)
   const route = $derived(routeur.courante)
   const lienActif = $derived(LIENS_QUAI.find((l) => lienQuaiActif(l.id, route.section)))
-  const titre = $derived(route.section === 'service' && route.id ? route.id : (lienActif?.label ?? 'Quai'))
+  const titre = $derived(route.section === 'service' && route.id ? route.id : route.section === 'service-modifier' && route.id ? `Modifier ${route.id}` : route.section === 'service-nouveau' ? 'Nouveau service' : (lienActif?.label ?? 'Quai'))
   const jusqua = $derived(session.statut ? echeance(session.statut) : null)
 
   $effect(() => { document.title = session.etat === 'ouverte' ? `${titre} · Console Quai` : 'Console Quai' })
