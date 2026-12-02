@@ -49,6 +49,7 @@ include_dir = "0.7"
 instant-acme = { version = "0.8", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
 jsonschema = { version = "0.60", default-features = false }
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
+libc = "0.2"
 lopdf = { version = "0.47", default-features = false }
 percent-encoding = "2"
 quick-xml = "0.42"

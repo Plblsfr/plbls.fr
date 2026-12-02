@@ -8,6 +8,8 @@ info:
     Sauvegardes (`/backups`) : le secret S3 et la clé de backup ne sortent jamais, sauf la clé par `POST /backups/key/reveal`.
     DNS (`/dns`) : fournisseur Cloudflare, jeton API dans le coffre (secret commun `QUAI_CLOUDFLARE_API_TOKEN`), jamais rendu.
     Registre (`/registry`) : le jeton GitHub est chiffré par le coffre et n'est rendu par aucune route.
+    Surveillance (`/metrics/host`, `/services/{name}/metrics`, `/services/{name}/health`) : métriques de l'hôte et des conteneurs, santé des services ;
+    `GET /metrics` (Prometheus) est facultatif et protégé par un jeton dédié.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -403,6 +405,37 @@ components:
 security:
   - session: []
   - bearer: []
+    Series:
+      description: |
+        Séries agrégées : `{<série>: [{t, avg, max}]}`, `t` en secondes Unix (début du pas), `avg` moyenne des échantillons du pas,
+        `max` leur maximum. Hôte : `cpu_percent`, `load1`, `memory_used`, `swap_used` (octets), `net_rx`, `net_tx` (octets par seconde),
+        `disk_percent:<point de montage>`. Service (somme de ses conteneurs) : `cpu_percent` (100 = un cœur), `memory_used` (hors cache),
+        `net_rx`, `net_tx`, `block_read`, `block_write` (octets par seconde). Résolution selon `range` : `1h` et `6h` à la minute,
+        `24h` 5 min, `48h` 10 min (table minute, 48 h gardées), `7d` à l'heure, `30d` 3 h (table horaire, 30 jours gardés).
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: object
+          properties:
+            t: { type: integer }
+            avg: { type: number }
+            max: { type: number }
+    MonitoringEvent:
+      description: |
+        Évènement de surveillance. `kind` : `oom` (conteneur tué faute de mémoire), `restart` (relancé par Docker, `value` = redémarrages
+        depuis sa création), `threshold` (CPU, mémoire ou disque de l'hôte au-dessus de son seuil depuis 60 s), `recovered` (revenu sous le seuil).
+        `target` : `host` ou `service:<name>`. Gardés 30 jours.
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [oom, restart, threshold, recovered] }
+        target: { type: string }
+        container: { type: [string, "null"] }
+        metric: { type: [string, "null"], description: "`cpu`, `memory`, `disk:<point de montage>`" }
+        value: { type: [number, "null"] }
+        threshold: { type: [number, "null"] }
+        message: { type: string }
     BackupDestination:
       type: object
       description: "Jamais de secret : ni `secret_access_key`, ni la clé de backup."
@@ -648,6 +681,43 @@ paths:
         "404": { $ref: "#/components/responses/404" }
         "409": { description: "`registry_not_configured` : aucune connexion ; `not_registry_image` : image hors du registre connecté" }
         "422": { description: "`registry_refused` : jeton ou paquet refusé par GitHub" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/metrics:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Métriques d'un service (`quai:read`)"
+      description: |
+        `current` : dernier échantillon en mémoire (`null` avant le premier), somme des conteneurs du service qui tournent (étiquetés Quai,
+        et conteneur d'origine Compose tant qu'il tourne) : `{at, running, restart_count, cpu_percent, memory_used, memory_limit,
+        network: {rx_bytes, tx_bytes, rx_bytes_per_s, tx_bytes_per_s}, block_io: {read_bytes, write_bytes, read_bytes_per_s, write_bytes_per_s},
+        containers: [{id, name, origin, cpu_percent, memory_used, memory_limit, network, block_io}]}` (`origin` : `quai` ou `legacy`).
+        CPU et débits par différence avec l'échantillon précédent (`null` au premier).
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 6h, 24h, 48h, 7d, 30d], default: 1h } }
+      responses:
+        "200": { description: "`{service, range, step, current, series: Series}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/health:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Santé d'un service (`quai:read`)"
+      description: |
+        Lue à l'appel dans Docker (conteneurs du service, tous états, et conteneurs d'origine Compose) : `status` (`running`, `starting`,
+        `unhealthy` (healthcheck en échec), `restarting`, `stopped`, `missing`), `restart_count` (somme des `RestartCount`), `oom_killed`,
+        `last_exit_code`, `containers: [{id, name, origin, state, health, restart_count, oom_killed, exit_code, started_at, finished_at}]` ;
+        depuis la base : `last_oom_at`, `last_restart_at` et les 20 derniers `events` (détectés à l'échantillonnage).
+      responses:
+        "200": { description: "`{service, status, restart_count, oom_killed, last_exit_code, last_oom_at, last_restart_at, containers, events: [MonitoringEvent]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /services/{name}/start:
@@ -1210,6 +1280,42 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /metrics/host:
+    get:
+      summary: "Métriques de l'hôte (`quai:read`)"
+      description: |
+        Échantillonnées toutes les `QUAI_METRIQUES_SECONDES` (10 s). `current` (`null` avant le premier échantillon) : `{at, cpu_percent, cpus,
+        load: [1, 5, 15 min], memory: {total, used, percent}, swap: {total, used, percent}, disks: [{mount, total, used, available, percent}],
+        network: {rx_bytes, tx_bytes, rx_bytes_per_s, tx_bytes_per_s}}` (mémoire utilisée = totale moins disponible ; disques de
+        `QUAI_METRIQUES_DISQUES`, un par système de fichiers ; réseau hors `lo` et interfaces de Docker). `events` : 20 derniers
+        évènements de l'hôte ; `thresholds` : seuils en pour cent.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 6h, 24h, 48h, 7d, 30d], default: 1h } }
+      responses:
+        "200": { description: "`{range, step, current, series: Series, events: [MonitoringEvent], thresholds: {cpu_percent, memory_percent, disk_percent}}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /metrics:
+    get:
+      summary: "Exposition Prometheus (jeton dédié, pas de session)"
+      description: |
+        Désactivée par défaut : 404 tant que `QUAI_PROMETHEUS` n'est pas `true`. Exception motivée à la règle des permissions : un
+        collecteur n'a pas de session du gateway ; il présente `QUAI_PROMETHEUS_TOKEN` (32 caractères au moins) en `Authorization: Bearer`,
+        comparé à temps constant. Format texte 0.0.4, d'après le dernier échantillon (aucun appel à Docker) : `quai_host_*` (CPU, charge,
+        mémoire, swap, disques par `mount`, octets réseau en compteurs) et `quai_service_*` par `service` (`up`, `containers_running`,
+        `restart_count`, CPU, mémoire, limite, compteurs réseau et disque).
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: "texte Prometheus"
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema: { type: string }
+        "401": { description: "`unauthorized` : jeton absent ou faux (`WWW-Authenticate: Bearer`)" }
+        "404": { description: "`not_found` : exposition désactivée" }
   /audit:
     get:
       summary: "Journal d'audit, du plus récent au plus ancien (`quai:read`)"

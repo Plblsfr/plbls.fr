@@ -15,6 +15,7 @@ pub mod identite;
 pub mod import;
 pub mod interne;
 pub mod journal;
+pub mod metriques;
 pub mod moteur;
 pub mod proxy;
 pub mod reconciliation;

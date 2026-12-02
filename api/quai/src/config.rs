@@ -29,6 +29,10 @@ pub struct Config {
     pub cloudflare_api: String,
     pub trace_v4: String,
     pub trace_v6: String,
+    pub metriques_periode: Duration,
+    pub metriques_disques: Vec<String>,
+    pub prometheus: Option<String>,
+    pub seuils: crate::metriques::Seuils,
 }
 
 fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
@@ -41,6 +45,17 @@ fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
     match v.parse::<T>() {
         Ok(ip) if commun::http::est_publique(ip.into()) => Ok(Some(ip)),
         _ => Err(format!("{nom} : adresse IP publique attendue ({v})")),
+    }
+}
+
+fn pourcentage(v: Option<String>, nom: &str, defaut: f64) -> Result<f64, String> {
+    match v {
+        None => Ok(defaut),
+        Some(v) => v
+            .parse::<f64>()
+            .ok()
+            .filter(|n| *n > 0.0 && *n <= 100.0)
+            .ok_or_else(|| format!("{nom} invalide (pourcentage de 1 à 100) : {v}")),
     }
 }
 
@@ -117,6 +132,41 @@ impl Config {
                 "QUAI_GITHUB_API_URL : URL http(s) attendue ({github})"
             ));
         }
+        let metriques: u64 =
+            match env("QUAI_METRIQUES_SECONDES") {
+                None => 10,
+                Some(v) => v.parse().ok().filter(|n| *n >= 5).ok_or_else(|| {
+                    format!("QUAI_METRIQUES_SECONDES invalide (5 au moins) : {v}")
+                })?,
+            };
+        let disques: Vec<String> = env("QUAI_METRIQUES_DISQUES")
+            .unwrap_or_else(|| "/,/var/lib/docker,/var/lib/quai".into())
+            .split(',')
+            .map(|d| d.trim().to_string())
+            .filter(|d| !d.is_empty())
+            .collect();
+        if let Some(d) = disques.iter().find(|d| !d.starts_with('/')) {
+            return Err(format!(
+                "QUAI_METRIQUES_DISQUES : chemins absolus attendus ({d})"
+            ));
+        }
+        let prometheus = match env("QUAI_PROMETHEUS").as_deref() {
+            None | Some("false") => None,
+            Some("true") => match env("QUAI_PROMETHEUS_TOKEN") {
+                Some(j) if j.len() >= 32 => Some(j),
+                _ => {
+                    return Err(
+                        "QUAI_PROMETHEUS_TOKEN : jeton de 32 caractères au moins requis avec QUAI_PROMETHEUS=true".into(),
+                    );
+                }
+            },
+            Some(v) => return Err(format!("QUAI_PROMETHEUS invalide (true ou false) : {v}")),
+        };
+        let seuils = crate::metriques::Seuils {
+            cpu: pourcentage(env("QUAI_SEUIL_CPU"), "QUAI_SEUIL_CPU", 90.0)?,
+            memoire: pourcentage(env("QUAI_SEUIL_MEMOIRE"), "QUAI_SEUIL_MEMOIRE", 90.0)?,
+            disque: pourcentage(env("QUAI_SEUIL_DISQUE"), "QUAI_SEUIL_DISQUE", 90.0)?,
+        };
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -150,6 +200,10 @@ impl Config {
             cloudflare_api: crate::dns::cloudflare::API.into(),
             trace_v4: crate::dns::ip::TRACE_V4.into(),
             trace_v6: crate::dns::ip::TRACE_V6.into(),
+            metriques_periode: Duration::from_secs(metriques),
+            metriques_disques: disques,
+            prometheus,
+            seuils,
         })
     }
 }
@@ -193,6 +247,46 @@ mod tests {
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
         assert!(c.ipv4.is_none() && c.ipv6.is_none());
         assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
+        assert_eq!(c.metriques_periode, Duration::from_secs(10));
+        assert_eq!(
+            c.metriques_disques,
+            ["/", "/var/lib/docker", "/var/lib/quai"]
+        );
+        assert!(c.prometheus.is_none());
+        assert_eq!(
+            (c.seuils.cpu, c.seuils.memoire, c.seuils.disque),
+            (90.0, 90.0, 90.0)
+        );
+    }
+
+    #[test]
+    fn metriques_et_prometheus() {
+        let jeton = "j".repeat(32);
+        let c = charge(&[
+            ("QUAI_METRIQUES_SECONDES", "5"),
+            ("QUAI_METRIQUES_DISQUES", "/, /srv ,"),
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_PROMETHEUS_TOKEN", &jeton),
+            ("QUAI_SEUIL_CPU", "75.5"),
+        ])
+        .unwrap();
+        assert_eq!(c.metriques_periode, Duration::from_secs(5));
+        assert_eq!(c.metriques_disques, ["/", "/srv"]);
+        assert_eq!(c.prometheus.as_deref(), Some(jeton.as_str()));
+        assert_eq!(c.seuils.cpu, 75.5);
+        let c = charge(&[
+            ("QUAI_PROMETHEUS", "false"),
+            ("QUAI_PROMETHEUS_TOKEN", &jeton),
+        ])
+        .unwrap();
+        assert!(c.prometheus.is_none());
+        let e = charge(&[
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_PROMETHEUS_TOKEN", "court"),
+        ])
+        .unwrap_err();
+        assert!(e.contains("QUAI_PROMETHEUS_TOKEN"), "{e}");
+        assert!(!e.contains("court"), "{e}");
     }
 
     #[test]
@@ -304,6 +398,13 @@ mod tests {
             ("QUAI_PUBLIC_IPV4", "x"),
             ("QUAI_PUBLIC_IPV6", "51.15.20.30"),
             ("QUAI_PUBLIC_IPV6", "::1"),
+            ("QUAI_METRIQUES_SECONDES", "4"),
+            ("QUAI_METRIQUES_DISQUES", "/,var"),
+            ("QUAI_PROMETHEUS", "oui"),
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_SEUIL_CPU", "0"),
+            ("QUAI_SEUIL_MEMOIRE", "101"),
+            ("QUAI_SEUIL_DISQUE", "x"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

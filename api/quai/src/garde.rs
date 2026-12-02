@@ -17,13 +17,14 @@ pub enum Garde {
     Droit(Droit),
     Session(&'static str),
     Public(&'static str),
+    Jeton(&'static str),
 }
 
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
             Garde::Droit(_) => None,
-            Garde::Session(m) | Garde::Public(m) => Some(m),
+            Garde::Session(m) | Garde::Public(m) | Garde::Jeton(m) => Some(m),
         }
     }
 }
@@ -123,7 +124,7 @@ pub async fn garder(
             }
             Err(r) => return r,
         },
-        Garde::Public(_) => {}
+        Garde::Public(_) | Garde::Jeton(_) => {}
     }
     next.run(req).await
 }

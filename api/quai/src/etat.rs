@@ -38,6 +38,7 @@ pub struct Inner {
     sauvegardes: crate::sauvegarde::Sauvegardes,
     dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
     ip: Detection,
+    surveillance: crate::metriques::Surveillance,
 }
 
 #[derive(Clone)]
@@ -69,6 +70,7 @@ impl AppState {
             sauvegardes: Default::default(),
             dns: Mutex::default(),
             ip: Detection::default(),
+            surveillance: Default::default(),
         }))
     }
 
@@ -100,6 +102,17 @@ impl AppState {
             .sauvegardes
             .avec_alerteur(a);
         self
+    }
+
+    pub fn avec_lecteur_hote(mut self, l: Arc<dyn crate::metriques::hote::LecteurHote>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("lecteur de l'hôte posé avant de partager l'état")
+            .surveillance = crate::metriques::Surveillance::new(l);
+        self
+    }
+
+    pub fn surveillance(&self) -> &crate::metriques::Surveillance {
+        &self.0.surveillance
     }
 
     pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
@@ -195,6 +208,8 @@ impl AppState {
         });
         let etat = self.clone();
         tokio::spawn(async move { crate::sauvegarde::execution::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::metriques::planifier(&etat).await });
         if self.aegis().is_none() {
             tracing::warn!("AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées");
             return;

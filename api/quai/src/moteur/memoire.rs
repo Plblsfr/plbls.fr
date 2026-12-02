@@ -6,8 +6,8 @@ use std::{
 
 use super::{
     Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Identifiants, Image,
-    Labels, Moteur, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, TypeMontage,
-    Volume, reference,
+    Labels, Moteur, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, StatsConteneur,
+    TypeMontage, Volume, reference,
 };
 
 pub type Gestionnaire = Arc<dyn Fn(&SpecEphemere) -> Sortie + Send + Sync>;
@@ -25,6 +25,7 @@ struct Interne {
     journaux: BTreeMap<String, Vec<String>>,
     regles: BTreeMap<String, Regle>,
     en_panne: bool,
+    stats: BTreeMap<String, StatsConteneur>,
     ephemeres: Vec<SpecEphemere>,
     gestionnaire: Option<Gestionnaire>,
 }
@@ -127,6 +128,7 @@ impl Memoire {
                 arrete_le: None,
                 code_sortie: None,
                 redemarrages: 0,
+                oom: false,
                 politique_redemarrage: "no".into(),
                 adresses: BTreeMap::new(),
                 env: Environnement::default(),
@@ -173,6 +175,29 @@ impl Memoire {
         }
     }
 
+    pub fn regler_stats(&self, nom: &str, s: StatsConteneur) {
+        self.0.lock().unwrap().stats.insert(nom.into(), s);
+    }
+
+    pub fn simuler_redemarrage(&self, nom: &str) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.redemarrages += 1;
+            d.conteneur.etat = Etat::EnCours;
+            d.demarre_le = Some(chrono::Utc::now().to_rfc3339());
+        }
+    }
+
+    pub fn simuler_oom(&self, nom: &str, arrete_le: &str) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.oom = true;
+            d.conteneur.etat = Etat::Arrete;
+            d.code_sortie = Some(137);
+            d.arrete_le = Some(arrete_le.into());
+        }
+    }
+
     pub fn env_cree(&self, nom: &str) -> Option<Vec<(String, String)>> {
         self.spec_creee(nom).map(|s| s.env)
     }
@@ -213,6 +238,7 @@ fn changer_etat(m: &Memoire, op: &str, id: &str, etat: Etat) -> Resultat<()> {
     d.conteneur.etat = etat;
     d.conteneur.statut = format!("{etat:?}");
     if etat == Etat::EnCours {
+        d.oom = false;
         d.demarre_le = Some(chrono::Utc::now().to_rfc3339());
     } else {
         d.arrete_le = Some(chrono::Utc::now().to_rfc3339());
@@ -303,6 +329,7 @@ impl Moteur for Memoire {
                     arrete_le: None,
                     code_sortie: None,
                     redemarrages: 0,
+                    oom: false,
                     politique_redemarrage: spec.redemarrage.docker().into(),
                     adresses: spec
                         .reseaux
@@ -643,6 +670,14 @@ impl Moteur for Memoire {
             let nom = d.conteneur.nom.clone();
             g.operations.push(format!("reprendre {nom}"));
             Ok(())
+        })
+    }
+
+    fn stats<'a>(&'a self, id: &'a str) -> Fut<'a, StatsConteneur> {
+        Box::pin(async move {
+            let mut g = self.verrou()?;
+            let nom = trouver(&mut g, id)?.conteneur.nom.clone();
+            Ok(g.stats.get(&nom).copied().unwrap_or_default())
         })
     }
 }

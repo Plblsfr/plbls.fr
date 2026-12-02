@@ -11,7 +11,8 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, journal, proxy, reconciliation, registre, ressources, sauvegarde, services,
+    import, interne, journal, metriques, proxy, reconciliation, registre, ressources, sauvegarde,
+    services,
 };
 
 pub struct Route {
@@ -95,6 +96,18 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}/tags",
             Garde::Droit(Droit::Lire),
             get(registre::http::tags),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/metrics",
+            Garde::Droit(Droit::Lire),
+            get(metriques::http::service),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/health",
+            Garde::Droit(Droit::Lire),
+            get(metriques::sante::lire),
         ),
         entree(
             Method::POST,
@@ -329,6 +342,20 @@ pub fn table() -> Vec<Entree> {
             "/reconciliation",
             Garde::Droit(Droit::Lire),
             get(reconciliation::lire),
+        ),
+        entree(
+            Method::GET,
+            "/metrics/host",
+            Garde::Droit(Droit::Lire),
+            get(metriques::http::hote),
+        ),
+        entree(
+            Method::GET,
+            "/metrics",
+            Garde::Jeton(
+                "exposition Prometheus : QUAI_PROMETHEUS_TOKEN en Bearer, comparé à temps constant, pour un collecteur sans session ; 404 tant que QUAI_PROMETHEUS n'est pas true",
+            ),
+            get(metriques::prometheus::exposer),
         ),
         entree(
             Method::GET,

@@ -124,9 +124,18 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             Garde::Public(_) => {
                 assert_eq!(appel(None).await.statut, StatusCode::OK, "{m} {chemin}");
             }
+            Garde::Jeton(_) => {
+                for qui in [None, Some("admin")] {
+                    assert_eq!(
+                        appel(qui).await.statut,
+                        StatusCode::NOT_FOUND,
+                        "{m} {chemin} désactivé par défaut"
+                    );
+                }
+            }
         }
     }
-    assert_eq!(protegees, 77);
+    assert_eq!(protegees, 80);
 }
 
 #[tokio::test]

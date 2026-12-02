@@ -10,6 +10,12 @@ pub enum Genre {
     Verification,
     #[serde(rename = "backup_restore")]
     Restauration,
+    #[serde(rename = "oom")]
+    Oom,
+    #[serde(rename = "restart")]
+    Redemarrage,
+    #[serde(rename = "threshold")]
+    Seuil,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
