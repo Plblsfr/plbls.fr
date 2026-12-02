@@ -1,0 +1,262 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  aImporter, choixApercu, decisionParDefaut, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, lienQuaiActif, lignesDeLaPortee, lignesJournal,
+  nomPortee, operationRetrait, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, resumeBrouillon, resumeServeur, versionPrecedente,
+  type Apercu, type Brouillon, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
+} from './quai'
+import { SuiviDeploiement } from './quai.svelte'
+
+const service = (s: Partial<Service>): Service => ({ name: 'web', image: 'ghcr.io/plblsfr/web', tag: 'v1', strategy: 'bleu-vert', desired_state: 'running', containers: [{ id: 'a', name: 'quai-web', state: 'running', health: 'healthy', up_to_date: true }], ...s })
+const deploiement = (d: Partial<Deploiement>): Deploiement => ({ id: 1, service: 'web', image: 'ghcr.io/plblsfr/web', tag: 'v1', digest: 'sha256:abc', strategy: 'bleu-vert', author: { sub: 's', name: 'Paul' }, rollback_of: null, started_at: '2026-12-01T14:21:00Z', finished_at: null, result: 'running', message: null, switched: false, ...d })
+const ev = (seq: number, kind: Evenement['kind'], data: Record<string, unknown>): Evenement => ({ seq, at: '2026-12-01T14:21:04Z', kind, data })
+const portee = (p: Partial<Portee>): Portee => ({ scope: 'web', kind: 'service', service_exists: true, variables: 0, secrets: 0, entries: [], inherited: [], ...p })
+const ligne = (l: Partial<Ligne>): Ligne => ({ id: 'k:A', cle: 'A', valeur: '1', valeurConnue: true, secret: false, etat: '', herite: false, injection: 'env', ...l })
+const entree = (e: Partial<EntreeApercu>): EntreeApercu => ({ line: 1, key: 'A', status: 'new', secret: false, inherited: false, overrides_common: false, ...e })
+
+describe('quai : permissions d’affichage', () => {
+  it('n’affiche la section qu’avec quai:read, et chaque action selon sa permission', () => {
+    expect(permissionsQuai(null)).toEqual({ visible: false, piloter: false, administrer: false })
+    expect(permissionsQuai({ read: false, operate: true, admin: true })).toEqual({ visible: false, piloter: false, administrer: false })
+    expect(permissionsQuai({ read: true, operate: false, admin: false })).toEqual({ visible: true, piloter: false, administrer: false })
+    expect(permissionsQuai({ read: true, operate: true, admin: false })).toEqual({ visible: true, piloter: true, administrer: false })
+    expect(permissionsQuai({ read: true, operate: false, admin: true })).toEqual({ visible: true, piloter: false, administrer: true })
+  })
+
+  it('ne propose la révélation qu’à un administrateur, pour un secret appliqué et propre à la portée', () => {
+    expect(peutReveler(ligne({ secret: true }), true)).toBe(true)
+    expect(peutReveler(ligne({ secret: true }), false)).toBe(false)
+    expect(peutReveler(ligne({ secret: false }), true)).toBe(false)
+    expect(peutReveler(ligne({ secret: true, herite: true }), true)).toBe(false)
+    expect(peutReveler(ligne({ secret: true, etat: 'modifie' }), true)).toBe(false)
+  })
+
+  it('n’active le lien de la vue d’ensemble que sur elle et sur une fiche de service', () => {
+    expect(lienQuaiActif(undefined, undefined)).toBe(true)
+    expect(lienQuaiActif(undefined, 'service')).toBe(true)
+    expect(lienQuaiActif(undefined, 'coffre')).toBe(false)
+    expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
+  })
+})
+
+describe('quai : vue d’ensemble', () => {
+  it('résume l’état d’un service par son pire écart, puis ses conteneurs', () => {
+    expect(etatService(service({}), [])).toEqual({ label: 'En bonne santé', tone: 'ok' })
+    expect(etatService(service({ containers: null }), []).label).toBe('Inconnu')
+    expect(etatService(service({ desired_state: 'stopped', containers: [] }), [])).toEqual({ label: 'Arrêté', tone: '' })
+    expect(etatService(service({ containers: [{ id: 'a', name: 'x', state: 'running', health: 'starting', up_to_date: true }] }), []).tone).toBe('att')
+    const ecarts = [{ kind: 'outdated' as const, service: 'web', container: null, message: 'm' }, { kind: 'unhealthy' as const, service: 'web', container: null, message: 'n' }, { kind: 'missing' as const, service: 'autre', container: null, message: 'o' }]
+    expect(etatService(service({}), ecarts)).toEqual({ label: 'Santé en échec', tone: 'dgr' })
+  })
+
+  it('n’annonce « Tout tourne » que sans écart et avec tous les services sains', () => {
+    expect(resumeServeur({ services: [service({}), service({ name: 'redis' })], docker_available: true }, null)).toEqual({ titre: 'Tout tourne.', detail: '2 services sur 2 en bonne santé · aucun écart', tone: 'ok' })
+    const recon = { checked_at: '', services: 2, managed_containers: 2, ignored_containers: 0, drifts: [{ kind: 'stopped' as const, service: 'redis', container: null, message: 'arrêté' }] }
+    expect(resumeServeur({ services: [service({}), service({ name: 'redis' })], docker_available: true }, recon)).toEqual({ titre: '1 point à traiter.', detail: '1 service sur 2 en bonne santé · 1 écart en cours', tone: 'dgr' })
+    expect(resumeServeur({ services: [], docker_available: false }, null).titre).toBe('Docker injoignable.')
+  })
+
+  it('filtre par nom, image ou domaine', () => {
+    const domaines = domainesParService([{ id: 1, domain: 'estompe.plbls.fr', path_prefix: '', service: 'web', port: 8080, target: null }, { id: 2, domain: 'estompe.plbls.fr', path_prefix: '/api', service: 'api', port: 8080, target: null }])
+    expect(domaines.get('api')).toEqual(['estompe.plbls.fr/api'])
+    const liste = [service({}), service({ name: 'api', image: 'ghcr.io/plblsfr/estompe' }), service({ name: 'redis', image: 'redis' })]
+    expect(filtrerServices(liste, domaines, 'estompe').map((s) => s.name)).toEqual(['web', 'api'])
+    expect(filtrerServices(liste, domaines, 'REDIS').map((s) => s.name)).toEqual(['redis'])
+    expect(filtrerServices(liste, domaines, '  ')).toHaveLength(3)
+  })
+})
+
+describe('quai : déploiements', () => {
+  it('suit les étapes du bleu-vert d’après les évènements', () => {
+    const evs = [ev(1, 'step', { step: 'pull', status: 'started', message: 'img:v2' }), ev(2, 'step', { step: 'pull', status: 'done', message: 'digest sha256:1' }), ev(3, 'step', { step: 'create', status: 'done', message: 'quai-web-vert démarré' }), ev(4, 'step', { step: 'health', status: 'started', message: 'attente' }), ev(5, 'health', { attempt: 1, ok: true }), ev(6, 'health', { attempt: 2, ok: false })]
+    const e = etapes(deploiement({}), evs, 45)
+    expect(e.map((x) => [x.id, x.statut])).toEqual([['pull', 'fait'], ['create', 'fait'], ['health', 'cours'], ['switch', 'attente'], ['drain', 'attente'], ['stop_old', 'attente']])
+    expect(e[0].detail).toBe('digest sha256:1')
+    expect(e[2].detail).toBe('2 contrôles, 1 réussi')
+    expect(e[4].detail).toBe('Ancienne, 45 s max')
+  })
+
+  it('range la recréation dans son ordre et ajoute les étapes imprévues', () => {
+    const e = etapes(deploiement({ strategy: 'recreation' }), [ev(1, 'step', { step: 'restore', status: 'done', message: 'ancien redémarré' })])
+    expect(e.map((x) => x.id)).toEqual(['pull', 'stop_old', 'create', 'health', 'restore'])
+    expect(e[4]).toMatchObject({ nom: 'Restauration', statut: 'fait', n: 5 })
+  })
+
+  it('rédige le journal avec un ton par ligne', () => {
+    const l = lignesJournal([ev(1, 'step', { step: 'health', status: 'failed', message: 'délai dépassé' }), ev(2, 'health', { attempt: 3, ok: false, message: 'HTTP 503' }), ev(3, 'log', { line: 'nginx: ready' }), ev(4, 'result', { result: 'succeeded', message: null })])
+    expect(l.map((x) => [x.texte, x.tone])).toEqual([['Santé · délai dépassé', 'dgr'], ['santé (essai 3) · en échec · HTTP 503', 'att'], ['nginx: ready', ''], ['Réussi', 'ok']])
+  })
+
+  it('trouve la version précédente, celle en place, et ce qui peut être annulé ou repris', () => {
+    const h = [deploiement({ id: 4, tag: 'v4' }), deploiement({ id: 3, tag: 'v3', result: 'failed' }), deploiement({ id: 2, tag: 'v2', result: 'succeeded' }), deploiement({ id: 1, tag: 'v1', result: 'succeeded' })]
+    expect(versionPrecedente(h, h[0])).toBe('v2')
+    expect(versionPrecedente(h, h[3])).toBeNull()
+    expect(enPlace(h)).toBe(2)
+    expect(peutRevenir(h[3], 2)).toBe(true)
+    expect(peutRevenir(h[2], 2)).toBe(false)
+    expect(peutRevenir(h[1], 2)).toBe(false)
+    expect(peutAnnuler(h[0])).toBe(true)
+    expect(peutAnnuler(deploiement({ switched: true }))).toBe(false)
+  })
+
+  it('découpe un flux SSE, morceau par morceau', () => {
+    const a = decouperSse('id: 1\nevent: step\ndata: {"seq":1}\n\n: commentaire\n\nevent: lo')
+    expect(a.messages).toEqual([{ event: 'step', data: '{"seq":1}', id: '1' }])
+    expect(a.reste).toBe('event: lo')
+    const b = decouperSse(`${a.reste}g\r\ndata: a\r\ndata: b\r\n\r\n`)
+    expect(b.messages).toEqual([{ event: 'log', data: 'a\nb' }])
+    expect(b.reste).toBe('')
+  })
+
+  it('suit un déploiement en direct jusqu’à event: end, sans doublon', async () => {
+    const texte = ['id: 1\nevent: step\ndata: {"seq":1,"at":"2026-12-01T14:21:04Z","kind":"step","data":{"step":"pull","status":"started"}}\n\n', 'id: 1\nevent: step\ndata: {"seq":1,"at":"2026-12-01T14:21:04Z","kind":"step","data":{"step":"pull","status":"started"}}\n\nevent: e', `nd\ndata: {"deployment":${JSON.stringify(deploiement({ result: 'succeeded' }))}}\n\n`]
+    const encodeur = new TextEncoder()
+    let signal: AbortSignal | undefined
+    const suivi = new SuiviDeploiement(async (_s, _id, sig) => {
+      signal = sig
+      return new ReadableStream<Uint8Array>({ start(c) { for (const t of texte) c.enqueue(encodeur.encode(t)); c.close() } })
+    })
+    await suivi.suivre('web', 1)
+    expect(suivi.evenements.map((e) => e.seq)).toEqual([1])
+    expect(suivi.fin?.result).toBe('succeeded')
+    expect(suivi.coupe).toBe('')
+    expect(suivi.enCours).toBe(false)
+    expect(signal?.aborted).toBe(false)
+  })
+
+  it('signale un flux coupé avant la fin', async () => {
+    const suivi = new SuiviDeploiement(async () => new ReadableStream<Uint8Array>({ start(c) { c.close() } }))
+    await suivi.suivre('web', 1)
+    expect(suivi.fin).toBeNull()
+    expect(suivi.coupe).toMatch(/interrompu/)
+  })
+})
+
+describe('quai : brouillon du coffre', () => {
+  const p = portee({
+    entries: [
+      { key: 'RUST_LOG', value: 'info', secret: false, injection: 'env', description: '' },
+      { key: 'API_KEY', value: null, secret: true, injection: 'env', description: '' },
+      { key: 'VIEUX', value: 'x', secret: false, injection: 'env', description: '' },
+      { key: 'AVANT', value: 'y', secret: false, injection: 'env', description: '' },
+    ],
+    inherited: [{ key: 'REDIS_PASSWORD', from: 'commun', available: true, overridden: false, secret: true, value: null, injection: 'env', description: '' }, { key: 'RUST_LOG', from: 'commun', available: true, overridden: true, secret: false, value: 'warn', injection: 'env', description: '' }],
+  })
+
+  it('applique les changements du brouillon aux lignes de la portée', () => {
+    const l = lignesDeLaPortee(p, [
+      { key: 'RUST_LOG', change: 'modified', secret: false, fields: ['value'], value: 'debug', previous_value: 'info' },
+      { key: 'API_KEY', change: 'modified', secret: true, fields: ['value'] },
+      { key: 'VIEUX', change: 'deleted', secret: false },
+      { key: 'APRES', change: 'renamed', previous_key: 'AVANT', secret: false },
+      { key: 'NOUVEAU', change: 'added', secret: true },
+      { key: 'REDIS_PASSWORD', change: 'uninherited', secret: true },
+    ])
+    expect(l.map((x) => [x.cle, x.etat, x.valeur, x.valeurConnue, x.herite])).toEqual([
+      ['RUST_LOG', 'modifie', 'debug', true, false],
+      ['API_KEY', 'modifie', '', false, false],
+      ['VIEUX', 'supprime', 'x', true, false],
+      ['APRES', 'renomme', 'y', true, false],
+      ['NOUVEAU', 'nouveau', '', false, false],
+      ['REDIS_PASSWORD', 'supprime', '', false, true],
+    ])
+  })
+
+  it('traduit une ligne éditée en opérations, sans lire ni réécrire un secret inchangé', () => {
+    const base = lignesDeLaPortee(p, [])
+    const [rust, cle] = base
+    expect(operationsDeLigne('web', null, { cle: 'NOUVELLE', valeur: 'v', secret: false, valeurSaisie: true })).toEqual([{ op: 'set', scope: 'web', key: 'NOUVELLE', value: 'v', secret: false }])
+    expect(operationsDeLigne('web', null, { cle: '1MAUVAISE', valeur: 'v', secret: false, valeurSaisie: true })).toEqual([])
+    expect(operationsDeLigne('web', rust, { cle: 'RUST_LOG', valeur: 'info', secret: false, valeurSaisie: true })).toEqual([])
+    expect(operationsDeLigne('web', rust, { cle: 'LOG', valeur: 'debug', secret: true, valeurSaisie: true })).toEqual([
+      { op: 'rename', scope: 'web', key: 'RUST_LOG', new_key: 'LOG' },
+      { op: 'set', scope: 'web', key: 'LOG', value: 'debug' },
+      { op: 'set_secret', scope: 'web', key: 'LOG', secret: true },
+    ])
+    expect(operationsDeLigne('web', cle, { cle: 'API_KEY', valeur: '', secret: true, valeurSaisie: true })).toEqual([])
+    expect(operationsDeLigne('web', cle, { cle: 'API_KEY', valeur: 'neuf', secret: true, valeurSaisie: true })).toEqual([{ op: 'set', scope: 'web', key: 'API_KEY', value: 'neuf' }])
+    expect(operationsDeLigne('web', cle, { cle: 'API_KEY', valeur: '', secret: false, valeurSaisie: false })).toEqual([{ op: 'set_secret', scope: 'web', key: 'API_KEY', secret: false }])
+    expect(operationsDeLigne('web', base.at(-1)!, { cle: 'X', valeur: 'y', secret: false, valeurSaisie: true })).toEqual([])
+  })
+
+  it('retire une clé propre, cesse d’hériter d’une clé commune', () => {
+    const l = lignesDeLaPortee(p, [])
+    expect(operationRetrait('web', l[0])).toEqual({ op: 'delete', scope: 'web', key: 'RUST_LOG' })
+    expect(operationRetrait('web', l.at(-1)!)).toEqual({ op: 'uninherit', scope: 'web', key: 'REDIS_PASSWORD' })
+    expect(operationRetrait('web', { ...l[0], etat: 'supprime' })).toBeNull()
+  })
+
+  it('résume le brouillon et décrit chaque changement sans valeur secrète', () => {
+    const b: Brouillon = { operations: [], changes: 4, services: ['web'], errors: [], scopes: [{ scope: 'web', changes: [{ key: 'A', change: 'added', secret: false, value: '1' }, { key: 'B', change: 'modified', secret: true, fields: ['value'] }, { key: 'C', change: 'renamed', previous_key: 'D', secret: false }] }, { scope: 'commun', changes: [{ key: 'E', change: 'modified', secret: true, was_secret: false, fields: ['secret'] }] }] }
+    expect(resumeBrouillon(b)).toEqual({ texte: '4 changements dans 2 portées', portees: 'web (3), Communs (1)' })
+    expect(resumeBrouillon(null).texte).toBe('')
+    expect(b.scopes[0].changes.map(detailChangement)).toEqual(['1', 'valeur secrète', 'D → C'])
+    expect(detailChangement(b.scopes[1].changes[0])).toBe('devient secret')
+    expect(detailChangement({ key: 'R', change: 'modified', secret: false, fields: ['value'], value: 'b', previous_value: 'a' })).toBe('a → b')
+    expect(nomPortee('commun')).toBe('Communs')
+  })
+})
+
+describe('quai : aperçu d’un collage .env', () => {
+  it('décrit chaque statut comme la maquette', () => {
+    expect(detailApercu(entree({ status: 'changed', value: 'info,estompe=debug', previous_value: 'info' }))).toBe('info → info,estompe=debug')
+    expect(detailApercu(entree({ status: 'new', secret: true, secret_detected: '_KEY' }))).toBe('Secret détecté (_KEY)')
+    expect(detailApercu(entree({ status: 'new' }))).toBe('Variable')
+    expect(detailApercu(entree({ status: 'same', inherited: true }))).toBe('Déjà dans Communs, ignoré')
+    expect(detailApercu(entree({ status: 'to_decide', reason: 'reference' }))).toMatch(/^Référence Vault/)
+    expect(detailApercu(entree({ status: 'changed', secret: true }))).toBe('Valeur secrète remplacée')
+  })
+
+  it('propose les décisions selon le cas et compte ce qui sera ajouté au brouillon', () => {
+    const ref = entree({ key: 'LK', status: 'to_decide', reason: 'reference', default_decision: 'skip' })
+    const dup = entree({ key: 'DB', status: 'to_decide', reason: 'common_duplicate' })
+    expect(choixApercu(ref).map((c) => c.value)).toEqual(['skip', 'import'])
+    expect(choixApercu(dup).map((c) => c.value)).toEqual(['inherit', 'import', 'skip'])
+    expect(choixApercu(entree({}))).toEqual([])
+    expect(decisionParDefaut(dup)).toBe('inherit')
+    const a: Apercu = { scope: 'web', summary: { new: 1, changed: 1, same: 1, to_decide: 2 }, entries: [entree({ key: 'N' }), entree({ key: 'C', status: 'changed' }), entree({ key: 'S', status: 'same' }), ref, dup], errors: [], warnings: [], ignored_lines: 1 }
+    expect(aImporter(a, {})).toBe(3)
+    expect(aImporter(a, { LK: 'import', DB: 'skip' })).toBe(3)
+    expect(aImporter(a, { DB: 'skip' })).toBe(2)
+    expect(aImporter(null, {})).toBe(0)
+  })
+})
+
+describe('quai : client de l’API', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('appelle les routes de Quai avec le bon verbe et le bon corps', async () => {
+    const appels: [string, string, unknown][] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      appels.push([init.method ?? 'GET', url, init.body ? JSON.parse(String(init.body)) : undefined])
+      expect(init.credentials).toBe('include')
+      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+    await quaiApi.me()
+    await quaiApi.deployer('estompe web', 'v2')
+    await quaiApi.revenir('web', 7)
+    await quaiApi.annuler('web', 8)
+    await quaiApi.reveler('commun', 'API_KEY')
+    await quaiApi.ajouter([{ op: 'delete', scope: 'web', key: 'A' }])
+    await quaiApi.appliquer(true)
+    await quaiApi.apercu({ scope: 'web', text: 'A=1', detect_secrets: false })
+    await quaiApi.abandonner()
+    await quaiApi.journal(12, 'service:web')
+    expect(appels).toEqual([
+      ['GET', '/me', undefined],
+      ['POST', '/services/estompe%20web/deployments', { tag: 'v2' }],
+      ['POST', '/services/web/deployments/7/rollback', {}],
+      ['POST', '/services/web/deployments/8/cancel', {}],
+      ['POST', '/vault/scopes/commun/API_KEY/reveal', { confirm: true }],
+      ['POST', '/vault/draft', { operations: [{ op: 'delete', scope: 'web', key: 'A' }] }],
+      ['POST', '/vault/draft/apply', { redeploy: true }],
+      ['POST', '/vault/import/preview', { scope: 'web', text: 'A=1', detect_secrets: false }],
+      ['DELETE', '/vault/draft', undefined],
+      ['GET', '/audit?limit=50&before=12&target=service%3Aweb', undefined],
+    ])
+  })
+
+  it('remonte le code d’erreur de Quai', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'deployment_in_progress', message: 'un déploiement est en cours' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
+    await expect(quaiApi.deployer('web', 'v2')).rejects.toMatchObject({ status: 409, code: 'deployment_in_progress' })
+  })
+})

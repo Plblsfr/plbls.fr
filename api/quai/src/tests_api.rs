@@ -1,0 +1,628 @@
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::{
+    garde::Garde,
+    moteur::{Conteneur, Etat, LABEL_SERVICE, Labels, Montage, Sante, TypeMontage},
+    routes,
+    testutil::{Env, appel_sur, env, env_avec},
+};
+
+fn exemple(chemin: &str) -> String {
+    chemin
+        .split('/')
+        .map(|s| match s {
+            "{name}" => "web",
+            s if s.starts_with('{') => "1",
+            s => s,
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn definition() -> Value {
+    json!({
+        "name": "web",
+        "image": "ghcr.io/plblsfr/web",
+        "tag": "1.2.0",
+        "env": {"RUST_LOG": "info"},
+        "volumes": [{"source": "web-donnees", "target": "/data"}],
+        "networks": ["plbls"],
+        "ports": [{"host": 8080, "container": 80}],
+        "healthcheck": {"test": ["CMD", "true"]},
+        "stop_timeout_s": 20,
+    })
+}
+
+async fn avec_service(e: &Env) {
+    let r = e.post("admin", "/services", definition()).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+}
+
+fn externe(nom: &str, etat: Etat) -> Conteneur {
+    Conteneur {
+        id: format!("id-{nom}"),
+        nom: nom.into(),
+        image: "postgres:17".into(),
+        etat,
+        statut: String::new(),
+        sante: None,
+        cree: 0,
+        labels: Labels::from([(
+            "com.docker.compose.project".to_string(),
+            "plbls".to_string(),
+        )]),
+        reseaux: vec![],
+        montages: vec![Montage {
+            genre: TypeMontage::Volume,
+            source: "pg-donnees".into(),
+            cible: "/var/lib/postgresql".into(),
+            lecture_seule: false,
+        }],
+        ports: vec![],
+    }
+}
+
+fn actions(r: &Value) -> Vec<(String, String, String)> {
+    r["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .rev()
+        .map(|e| {
+            (
+                e["action"].as_str().unwrap().to_string(),
+                e["target"].as_str().unwrap().to_string(),
+                e["result"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+    let e = env().await;
+    let mut protegees = 0;
+    for (route, _) in routes::table() {
+        let chemin = exemple(route.chemin);
+        let m = route.methode.as_str();
+        let appel = |qui: Option<&'static str>| appel_sur(&e.app, qui, m, &chemin, &[], None);
+        match route.garde {
+            Garde::Droit(d) => {
+                protegees += 1;
+                for qui in [None, Some("invalide")] {
+                    assert_eq!(
+                        appel(qui).await.statut,
+                        StatusCode::UNAUTHORIZED,
+                        "{m} {chemin} pour {qui:?}"
+                    );
+                }
+                let sauf: &'static str = match d.cle() {
+                    "read" => "sauf-read",
+                    "operate" => "sauf-operate",
+                    _ => "sauf-admin",
+                };
+                for qui in ["personne", sauf] {
+                    let r = appel(Some(qui)).await;
+                    assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin} pour {qui}");
+                    assert!(r.texte().contains(&d.nom()), "{m} {chemin} : {}", r.texte());
+                }
+                let r = appel(Some("admin")).await;
+                assert_ne!(r.statut, StatusCode::UNAUTHORIZED, "{m} {chemin}");
+                assert_ne!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin}");
+            }
+            Garde::Session(_) => {
+                for qui in [None, Some("invalide")] {
+                    assert_eq!(
+                        appel(qui).await.statut,
+                        StatusCode::UNAUTHORIZED,
+                        "{m} {chemin} pour {qui:?}"
+                    );
+                }
+                assert_eq!(appel(Some("personne")).await.statut, StatusCode::OK);
+            }
+            Garde::Public(_) => {
+                assert_eq!(appel(None).await.statut, StatusCode::OK, "{m} {chemin}");
+            }
+        }
+    }
+    assert_eq!(protegees, 39);
+}
+
+#[tokio::test]
+async fn moi_annonce_les_trois_permissions() {
+    let e = env().await;
+    assert_eq!(
+        e.get("admin", "/me").await.json(),
+        json!({"sub": "sub-admin", "name": "admin", "email": "admin@x.fr",
+               "permissions": {"read": true, "operate": true, "admin": true}})
+    );
+    assert_eq!(
+        e.get("lecteur", "/me").await.json()["permissions"],
+        json!({"read": true, "operate": false, "admin": false})
+    );
+    assert_eq!(
+        e.get("personne", "/me").await.json()["permissions"],
+        json!({"read": false, "operate": false, "admin": false})
+    );
+    assert_eq!(e.get("panne", "/me").await.statut, StatusCode::BAD_GATEWAY);
+}
+
+#[tokio::test]
+async fn droits_injoignables_refuses_sur_une_route_protegee() {
+    let e = env_avec(|c| c.aegis = Some(("http://127.0.0.1:1".into(), "j".into()))).await;
+    let r = e.get("admin", "/services").await;
+    assert_eq!(r.statut, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        e.get("admin", "/me").await.json()["permissions"]["admin"],
+        false
+    );
+    let e = env_avec(|c| c.aegis = None).await;
+    assert_eq!(
+        e.get("admin", "/services").await.statut,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn origine_inconnue_refusee_avec_un_cookie() {
+    let e = env().await;
+    avec_service(&e).await;
+    let demarrer = |entetes: &'static [(&'static str, &'static str)]| {
+        appel_sur(&e.app, None, "POST", "/services/web/start", entetes, None)
+    };
+    let r = demarrer(&[
+        ("cookie", "__Secure-plbls_sid=admin"),
+        ("origin", "https://ailleurs.fr"),
+    ])
+    .await;
+    assert_eq!(r.statut, StatusCode::FORBIDDEN);
+    assert_eq!(r.json()["error"], "bad_origin");
+    assert!(e.moteur.operations().is_empty());
+    let r = demarrer(&[
+        ("cookie", "__Secure-plbls_sid=admin"),
+        ("origin", "https://estompe.plbls.fr"),
+    ])
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(
+        r.entetes.get("access-control-allow-origin").unwrap(),
+        "https://estompe.plbls.fr"
+    );
+}
+
+#[tokio::test]
+async fn service_declare_demarre_s_arrete_et_redemarre() {
+    let e = env().await;
+    avec_service(&e).await;
+    let r = e.get("lecteur", "/services/web").await;
+    assert_eq!(r.statut, StatusCode::OK);
+    let s = r.json();
+    assert_eq!(s["name"], "web");
+    assert_eq!(s["strategy"], "recreation");
+    assert_eq!(s["restart"], "unless-stopped");
+    assert_eq!(s["desired_state"], "stopped");
+    assert_eq!(s["containers"], json!([]));
+
+    let r = e.post("operateur", "/services/web/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.json()["desired_state"], "running");
+    assert_eq!(r.json()["action"]["created"], json!(["quai-web"]));
+    assert_eq!(r.json()["containers"][0]["state"], "running");
+    assert_eq!(r.json()["containers"][0]["up_to_date"], true);
+    assert_eq!(
+        e.moteur.operations(),
+        [
+            "tirer ghcr.io/plblsfr/web:1.2.0",
+            "creer_reseau plbls",
+            "creer_volume web-donnees",
+            "creer quai-web",
+            "demarrer quai-web",
+        ]
+    );
+    let c = e.moteur.conteneur("quai-web").unwrap();
+    assert_eq!(c.labels[LABEL_SERVICE], "web");
+    assert_eq!(c.reseaux, ["plbls"]);
+    assert_eq!(c.ports[0].ip, "127.0.0.1");
+    let r = e.get("lecteur", "/reconciliation").await;
+    assert_eq!(r.json()["drifts"], json!([]), "{}", r.texte());
+
+    let r = e.post("operateur", "/services/web/stop", json!({})).await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(r.json()["action"]["stopped"], json!(["quai-web"]));
+    assert_eq!(r.json()["desired_state"], "stopped");
+    assert_eq!(e.moteur.conteneur("quai-web").unwrap().etat, Etat::Arrete);
+    assert_eq!(
+        e.moteur.operations().last().unwrap(),
+        "arreter(20s) quai-web"
+    );
+    assert_eq!(
+        e.get("lecteur", "/reconciliation").await.json()["drifts"],
+        json!([])
+    );
+
+    let r = e.post("operateur", "/services/web/start", json!({})).await;
+    assert_eq!(r.json()["action"]["created"], json!([]));
+    assert_eq!(r.json()["action"]["started"], json!(["quai-web"]));
+    let r = e
+        .post("operateur", "/services/web/restart", json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(r.json()["action"]["restarted"], json!(["quai-web"]));
+    assert_eq!(
+        e.moteur.operations().last().unwrap(),
+        "redemarrer(20s) quai-web"
+    );
+    assert_eq!(
+        e.moteur
+            .operations()
+            .iter()
+            .filter(|o| o.starts_with("creer quai"))
+            .count(),
+        1
+    );
+
+    let mut d = definition();
+    d["tag"] = json!("1.3.0");
+    let r = e.appel("admin", "PUT", "/services/web", Some(d)).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.json()["containers"][0]["up_to_date"], false);
+    let ecarts = e.get("lecteur", "/reconciliation").await.json()["drifts"].clone();
+    assert_eq!(ecarts[0]["kind"], "outdated", "{ecarts}");
+
+    let r = e.appel("admin", "DELETE", "/services/web", None).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["error"], "service_running");
+    e.post("operateur", "/services/web/stop", json!({})).await;
+    let r = e.appel("admin", "DELETE", "/services/web", None).await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT, "{}", r.texte());
+    assert!(e.moteur.conteneur("quai-web").is_none());
+    assert_eq!(
+        e.get("lecteur", "/services/web").await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.post("operateur", "/services/web/start", json!({}))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let journal = e.get("lecteur", "/audit").await.json();
+    assert_eq!(
+        actions(&journal),
+        [
+            ("service.create", "service:web", "ok"),
+            ("service.start", "service:web", "ok"),
+            ("service.stop", "service:web", "ok"),
+            ("service.start", "service:web", "ok"),
+            ("service.restart", "service:web", "ok"),
+            ("service.update", "service:web", "ok"),
+            ("service.delete", "service:web", "failed"),
+            ("service.stop", "service:web", "ok"),
+            ("service.delete", "service:web", "ok"),
+            ("service.start", "service:web", "failed"),
+        ]
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+    );
+    let premiere = &journal["entries"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()
+        .clone();
+    assert_eq!(premiere["sub"], "sub-admin");
+    assert_eq!(premiere["name"], "admin");
+    assert_eq!(premiere["details"]["image"], "ghcr.io/plblsfr/web:1.2.0");
+    let modif = &journal["entries"][4];
+    assert_eq!(modif["action"], "service.update");
+    assert_eq!(
+        modif["details"]["previous_image"],
+        "ghcr.io/plblsfr/web:1.2.0"
+    );
+    assert_eq!(modif["details"]["fingerprint_changed"], true);
+}
+
+#[tokio::test]
+async fn definitions_refusees_et_journalisees() {
+    let e = env().await;
+    let mut d = definition();
+    d["privileged"] = json!(true);
+    let r = e.post("admin", "/services", d).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("privileged"), "{}", r.texte());
+    let mut d = definition();
+    d["volumes"] = json!([{"source": "/var/run/docker.sock", "target": "/s"}]);
+    assert_eq!(
+        e.post("admin", "/services", d).await.statut,
+        StatusCode::BAD_REQUEST
+    );
+    let mut d = definition();
+    d["name"] = json!("Web");
+    assert_eq!(
+        e.post("admin", "/services", d).await.statut,
+        StatusCode::BAD_REQUEST
+    );
+    avec_service(&e).await;
+    let r = e.post("admin", "/services", definition()).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["error"], "service_exists");
+    let mut d = definition();
+    d["name"] = json!("autre");
+    let r = e.appel("admin", "PUT", "/services/web", Some(d)).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let r = e
+        .appel("admin", "PUT", "/services/web", Some(json!({"image": "x"})))
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let journal = e.get("lecteur", "/audit").await.json();
+    assert_eq!(
+        actions(&journal),
+        [
+            ("service.create", "service:web", "failed"),
+            ("service.create", "service:web", "failed"),
+            ("service.create", "service:?", "failed"),
+            ("service.create", "service:web", "ok"),
+            ("service.create", "service:web", "failed"),
+            ("service.update", "service:web", "failed"),
+            ("service.update", "service:web", "failed"),
+        ]
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+    );
+    assert!(
+        journal["entries"][0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("invalid")
+    );
+}
+
+#[tokio::test]
+async fn seuls_les_conteneurs_quai_sont_touches() {
+    let e = env().await;
+    e.moteur
+        .ajouter_conteneur(externe("postgres", Etat::EnCours));
+    avec_service(&e).await;
+    e.post("operateur", "/services/web/start", json!({})).await;
+    e.post("operateur", "/services/web/restart", json!({}))
+        .await;
+    e.post("operateur", "/services/web/stop", json!({})).await;
+    assert!(
+        e.moteur
+            .operations()
+            .iter()
+            .all(|o| !o.contains("postgres")),
+        "{:?}",
+        e.moteur.operations()
+    );
+    assert_eq!(e.moteur.conteneur("postgres").unwrap().etat, Etat::EnCours);
+    let r = e.get("lecteur", "/reconciliation").await.json();
+    assert_eq!(r["ignored_containers"], 1);
+    assert_eq!(r["managed_containers"], 1);
+    assert_eq!(r["drifts"], json!([]));
+    let r = e.get("lecteur", "/containers").await.json();
+    let gere = |nom: &str| {
+        r["containers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == nom)
+            .unwrap()["managed"]
+            .clone()
+    };
+    assert_eq!(
+        (gere("postgres"), gere("quai-web")),
+        (json!(false), json!(true))
+    );
+
+    let e = env().await;
+    e.moteur
+        .ajouter_conteneur(externe("quai-web", Etat::Arrete));
+    avec_service(&e).await;
+    let r = e.post("operateur", "/services/web/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT, "{}", r.texte());
+    assert_eq!(r.json()["error"], "docker_conflict");
+    assert_eq!(e.moteur.conteneur("quai-web").unwrap().image, "postgres:17");
+}
+
+#[tokio::test]
+async fn ecarts_et_sante() {
+    let e = env().await;
+    avec_service(&e).await;
+    e.post("operateur", "/services/web/start", json!({})).await;
+    e.moteur.regler_sante("quai-web", Some(Sante::Malsaine));
+    let mut orphelin = externe("quai-ancien", Etat::Arrete);
+    orphelin.labels = Labels::from([(LABEL_SERVICE.to_string(), "ancien".to_string())]);
+    e.moteur.ajouter_conteneur(orphelin);
+    let r = e.get("lecteur", "/reconciliation").await.json();
+    let genres: Vec<&str> = r["drifts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(genres, ["orphan", "unhealthy"]);
+    assert!(e.state.dernier_rapport().is_some());
+    assert_eq!(
+        e.moteur.conteneur("quai-ancien").unwrap().etat,
+        Etat::Arrete
+    );
+}
+
+#[tokio::test]
+async fn volumes_et_reseaux() {
+    let e = env().await;
+    e.moteur
+        .ajouter_conteneur(externe("postgres", Etat::Arrete));
+    let r = e
+        .post("admin", "/volumes", json!({"name": "pg-donnees"}))
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(r.json()["labels"]["fr.plbls.quai.gere"], "true");
+    let r = e
+        .post("admin", "/volumes", json!({"name": "pg-donnees"}))
+        .await;
+    assert_eq!(r.json()["error"], "volume_exists");
+    assert_eq!(
+        e.post("admin", "/volumes", json!({"name": "../x"}))
+            .await
+            .statut,
+        StatusCode::BAD_REQUEST
+    );
+    let r = e.get("lecteur", "/volumes").await.json();
+    assert_eq!(r["volumes"][0]["mounted_by"], json!(["postgres"]));
+    assert_eq!(r["volumes"][0]["managed"], true);
+    let r = e
+        .appel("admin", "DELETE", "/volumes/pg-donnees", None)
+        .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert!(r.texte().contains("postgres"), "{}", r.texte());
+    e.post("admin", "/volumes", json!({"name": "libre"})).await;
+    let r = e.appel("admin", "DELETE", "/volumes/libre", None).await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(
+        e.appel("admin", "DELETE", "/volumes/libre", None)
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+
+    avec_service(&e).await;
+    e.post("operateur", "/services/web/start", json!({})).await;
+    let r = e.get("lecteur", "/volumes").await.json();
+    let web = r["volumes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["name"] == "web-donnees")
+        .unwrap()
+        .clone();
+    assert_eq!(web["labels"]["fr.plbls.quai.service"], "web");
+
+    let r = e
+        .post(
+            "admin",
+            "/networks",
+            json!({"name": "interne", "internal": true}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(r.json()["internal"], true);
+    let r = e
+        .post("admin", "/networks", json!({"name": "interne"}))
+        .await;
+    assert_eq!(r.json()["error"], "network_exists");
+    assert_eq!(
+        e.post("admin", "/networks", json!({"name": "host"}))
+            .await
+            .statut,
+        StatusCode::BAD_REQUEST
+    );
+    let r = e.get("lecteur", "/networks").await.json();
+    let plbls = r["networks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["name"] == "plbls")
+        .unwrap()
+        .clone();
+    assert_eq!(plbls["containers"], json!(["quai-web"]));
+    assert_eq!(
+        e.get("lecteur", "/images").await.json()["images"][0]["tags"][0],
+        "ghcr.io/plblsfr/web:1.2.0"
+    );
+    let id = e.moteur.conteneur("quai-web").unwrap().id;
+    let r = e.get("lecteur", &format!("/containers/{id}")).await.json();
+    assert_eq!(r["name"], "quai-web");
+    assert_eq!(r["service"], "web");
+    assert_eq!(r["restart_policy"], "unless-stopped");
+    assert!(r.get("env").is_none());
+    assert_eq!(
+        e.get("lecteur", "/containers/inconnu").await.statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let journal = e
+        .get("lecteur", "/audit?target=volume:pg-donnees")
+        .await
+        .json();
+    assert_eq!(
+        actions(&journal),
+        [
+            ("volume.create", "volume:pg-donnees", "ok"),
+            ("volume.create", "volume:pg-donnees", "failed"),
+            ("volume.delete", "volume:pg-donnees", "failed"),
+        ]
+        .map(|(a, b, c)| (a.to_string(), b.to_string(), c.to_string()))
+    );
+}
+
+#[tokio::test]
+async fn volume_externe_jamais_supprime() {
+    let e = env().await;
+    e.moteur.creer_volume_externe("donnees-dokploy");
+    let r = e
+        .appel("admin", "DELETE", "/volumes/donnees-dokploy", None)
+        .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["error"], "not_managed");
+}
+
+#[tokio::test]
+async fn docker_injoignable() {
+    let e = env().await;
+    avec_service(&e).await;
+    e.moteur.en_panne(true);
+    let r = e.get("lecteur", "/containers").await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert_eq!(r.json()["error"], "docker_unavailable");
+    let r = e.get("lecteur", "/services").await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(r.json()["docker_available"], false);
+    assert_eq!(r.json()["services"][0]["containers"], Value::Null);
+    let r = e.post("operateur", "/services/web/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    assert_eq!(
+        e.get("lecteur", "/services/web").await.json()["desired_state"],
+        "stopped"
+    );
+    assert_eq!(
+        e.get("lecteur", "/reconciliation").await.statut,
+        StatusCode::BAD_GATEWAY
+    );
+}
+
+#[tokio::test]
+async fn journal_pagine() {
+    let e = env().await;
+    for i in 0..5 {
+        e.post("admin", "/networks", json!({"name": format!("r{i}")}))
+            .await;
+    }
+    let r = e.get("lecteur", "/audit?limit=2").await.json();
+    assert_eq!(r["entries"].as_array().unwrap().len(), 2);
+    assert_eq!(r["entries"][0]["target"], "network:r4");
+    let suivant = r["next"].as_i64().unwrap();
+    let r = e
+        .get("lecteur", &format!("/audit?limit=10&before={suivant}"))
+        .await
+        .json();
+    assert_eq!(r["entries"].as_array().unwrap().len(), 3);
+    assert_eq!(r["entries"][0]["target"], "network:r2");
+    assert_eq!(r["next"], Value::Null);
+    assert_eq!(
+        e.get("lecteur", "/audit?limit=x").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[test]
+fn socket_systemd() {
+    use crate::ecoute_systemd;
+    let moi = std::process::id().to_string();
+    assert_eq!(ecoute_systemd(None, None), Ok(None));
+    assert_eq!(ecoute_systemd(Some(&moi), Some("1")), Ok(Some(3)));
+    assert_eq!(ecoute_systemd(None, Some("1")), Ok(Some(3)));
+    assert_eq!(ecoute_systemd(Some("1"), Some("1")), Ok(None));
+    assert!(ecoute_systemd(Some(&moi), Some("2")).is_err());
+}

@@ -1,0 +1,26 @@
+<script lang="ts">
+  import Icon from '../../components/Icon.svelte'
+  import QuaiVue from './QuaiVue.svelte'
+  import QuaiService from './QuaiService.svelte'
+  import QuaiCoffre from './QuaiCoffre.svelte'
+  import QuaiJournal from './QuaiJournal.svelte'
+  import { app } from '../../lib/store.svelte'
+  import { permissionsQuai } from './quai'
+
+  let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
+  const droits = $derived(permissionsQuai(app.quai))
+</script>
+
+<header class="main-head main-head--service">
+  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <h1>Quai</h1>
+</header>
+{#if section === 'service' && id}
+  {#key id}<QuaiService nom={id} {droits} />{/key}
+{:else if section === 'coffre'}
+  <QuaiCoffre portee={id} {droits} />
+{:else if section === 'journal'}
+  <QuaiJournal />
+{:else}
+  <QuaiVue {droits} />
+{/if}

@@ -10,6 +10,7 @@ interface RuntimeConfig {
   /** API de Régie (administration des médias) ; vide = pas de section Régie. */
   regieUrl?: string
   sablierUrl?: string
+  quaiUrl?: string
   tirelireUrl?: string
 }
 
@@ -23,6 +24,7 @@ export const config = {
   entracteUrl: strip(rc.entracteUrl || import.meta.env.VITE_ENTRACTE_URL || ''),
   sillonUrl: strip(rc.sillonUrl || import.meta.env.VITE_SILLON_URL || ''),
   regieUrl: strip(rc.regieUrl || import.meta.env.VITE_REGIE_URL || ''),
+  quaiUrl: strip(rc.quaiUrl || import.meta.env.VITE_QUAI_URL || ''),
   sablierUrl: strip(rc.sablierUrl || import.meta.env.VITE_SABLIER_URL || ''),
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
 }
