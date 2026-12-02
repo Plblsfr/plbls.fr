@@ -179,7 +179,8 @@ async fn demarrer(state: &AppState, nom: &str) -> Result<Option<Value>, Erreur> 
         return Ok(None);
     }
     let ajouts = crate::coffre::injection::ajouts(state, &s).await?;
-    let detail = actions::demarrer(m, &s, &ajouts)
+    let auth = crate::registre::identifiants_pour(state, &s.definition.image).await;
+    let detail = actions::demarrer(m, &s, &ajouts, auth.as_ref())
         .await
         .map_err(|e| echec(format!("dépendance {nom} non démarrée : {e}")))?;
     depot::regler_etat_voulu(state.base(), nom, EtatVoulu::Demarre).await?;

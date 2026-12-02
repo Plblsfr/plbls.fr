@@ -1,7 +1,7 @@
 use std::{
     collections::{BTreeMap, HashSet},
     io::Write,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+    os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 
@@ -34,6 +34,13 @@ fn creer_dossier(d: &Path) -> std::io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(d)
+}
+
+pub fn securiser_racine(racine: &Path) -> std::io::Result<()> {
+    if racine.is_dir() {
+        std::fs::set_permissions(racine, std::fs::Permissions::from_mode(0o700))?;
+    }
+    Ok(())
 }
 
 fn ecrire_fichier(dossier: &Path, cle: &str, contenu: &[u8]) -> std::io::Result<PathBuf> {
@@ -181,6 +188,8 @@ pub async fn masquer(state: &AppState, s: &Service, commande: &mut [String]) {
 pub async fn restaurer(state: &AppState) -> Result<usize, Erreur> {
     let coffre = state.coffre().ok_or_else(indisponible)?;
     let etat = depot::charger(state.base(), Some(coffre)).await?;
+    let racine = &state.config().dossier_secrets;
+    securiser_racine(racine).map_err(|e| echec_fichiers("*", e))?;
     let mut n = 0;
     for s in &etat.services {
         let a = preparer(&etat, &state.config().dossier_secrets, s)
@@ -249,5 +258,25 @@ mod tests {
         assert!(!chemin.exists());
         assert!(preparer(&e, d.path(), "api").unwrap().env.is_empty());
         assert!(!d.path().join("api").exists());
+    }
+
+    #[test]
+    fn racine_des_secrets_en_0700() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let racine = d.path().join("secrets");
+        securiser_racine(&racine).unwrap();
+        assert!(!racine.exists());
+        std::fs::create_dir(&racine).unwrap();
+        std::fs::set_permissions(&racine, std::fs::Permissions::from_mode(0o755)).unwrap();
+        securiser_racine(&racine).unwrap();
+        assert_eq!(std::fs::metadata(&racine).unwrap().mode() & 0o777, 0o700);
+        let mut e = Etat::default();
+        let mut fichier = entree_test("x", true);
+        fichier.injection = Injection::Fichier;
+        e.entrees.insert(("web".into(), "K".into()), fichier);
+        let autre = d.path().join("neuf");
+        preparer(&e, &autre, "web").unwrap();
+        assert_eq!(std::fs::metadata(&autre).unwrap().mode() & 0o777, 0o700);
     }
 }

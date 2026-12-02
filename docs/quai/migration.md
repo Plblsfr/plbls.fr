@@ -17,7 +17,7 @@ jusqu'à la bascule de 443, et corriger ce document à chaque écart.
 | onglet Environment, `.env` écrit par Dokploy, `env_file: .env` | coffre : portée `commun` et une portée par service, héritages ; un service ne reçoit que ses entrées et les clés communes héritées |
 | références `${{vault.plbls.…}}` résolues par Dokploy à chaque déploiement | valeurs importées une fois dans le coffre (depuis le `.env` résolu ou l'environnement des conteneurs) ; Quai ne lit pas Vault |
 | redéploiement Dokploy (tags `*_TAG`) | déploiement Quai d'un tag (bleu-vert ou recréation, historique, retour arrière) |
-| Traefik et les domaines de Dokploy (labels des conteneurs) | `quai-proxy` et ses routes, créées par l'import depuis les labels Traefik ; certificats ACME HTTP-01 |
+| Traefik et les domaines de Dokploy (labels des conteneurs) | `quai-proxy` et ses routes, créées par l'import depuis les labels Traefik ; certificats ACME HTTP-01, ou DNS-01 par Cloudflare ([DNS](README.md#dns)) |
 | volumes et réseaux de la stack | les mêmes, adoptés par Quai à l'import (jamais recréés, suppression refusée) |
 | Portainer | section Quai de l'app, API (`openapi.yaml`) |
 
@@ -25,9 +25,10 @@ Les valeurs non secrètes ne bougent pas : `plbls.env` est dans chaque image (`/
 
 ## Limites actuelles
 
-- **Images privées** : Quai tire sans identifiants de registre. La reprise ne tire pas une image déjà présente sur l'hôte (`image:tag`
-  de la définition) : les images que Dokploy a tirées suffisent tant que le tag importé est celui qui tourne (valeur des `*_TAG` du
-  `.env`, sinon `latest`). Un déploiement d'un autre tag tire, et échoue si l'image est privée : identifiants GHCR dans #494.
+- **Images privées** : la reprise ne tire pas une image déjà présente sur l'hôte (`image:tag` de la définition) : les images que Dokploy
+  a tirées suffisent tant que le tag importé est celui qui tourne (valeur des `*_TAG` du `.env`, sinon `latest`). Sinon, et pour tout
+  déploiement d'un autre tag, Quai tire avec le jeton du registre pour une image `ghcr.io/…` ([Registre](README.md#registre)) : connecter
+  le registre avant de reprendre un service dont l'image est privée et absente de l'hôte.
 - **Digest non repris** : `redis:8-alpine@sha256:…` devient `redis`, tag `8-alpine`. L'image tirée par digest n'a pas forcément ce tag
   sur l'hôte : la reprise tire alors le `8-alpine` du moment, qui peut être plus récent que le digest épinglé. Le vérifier
   (`docker image ls redis`) ou faire `docker pull redis:8-alpine` avant, en connaissance de cause.
@@ -168,7 +169,7 @@ Prérequis : chaque service routé tourne dans Quai, ceux de `plbls.fr-infra` co
 1. arrêter Traefik : `docker ps` pour son nom (`dokploy-traefik` sur une installation courante ; service Swarm selon la version :
    `docker service scale <service>=0`) ; `docker update --restart=no` sur un conteneur, pour qu'il ne revienne pas ;
 2. `sudo systemctl enable --now quai-proxy.socket quai-proxy.service` ;
-3. `journalctl -u quai-proxy -f` : routes chargées, puis un certificat par domaine (ACME HTTP-01 sur le port 80). Tant que le certificat
+3. `journalctl -u quai-proxy -f` : routes chargées, puis un certificat par domaine (ACME HTTP-01 sur le port 80, DNS-01 pour un domaine `proxied` chez Cloudflare). Tant que le certificat
    d'un domaine manque, HTTPS y échoue ; `security.plbls.fr` et `auth.plbls.fr` (Keycloak) compris, et avec eux toute authentification,
    celle de Quai comprise ;
 4. vérifier chaque domaine (`curl -sI https://<domaine>/`, connexion à Estompe), puis l'API de Quai par le tunnel (`GET /me`).

@@ -2,9 +2,10 @@
 
 Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docker Engine reste le moteur, piloté par son socket, et Quai
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
-réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`), le déploiement
-(bleu-vert ou recréation, historique, rollback), l'import d'une stack Compose de Dokploy avec l'adoption de ses volumes et réseaux
-et la reprise de ses conteneurs service par service, et la section Quai de l'app.
+réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`), le DNS chez
+Cloudflare, le déploiement (bleu-vert ou recréation, historique, rollback), le registre GHCR (connexion GitHub, tags, nettoyage des
+images), l'import d'une stack Compose de Dokploy avec l'adoption de ses volumes et réseaux et la reprise de ses conteneurs service par
+service, et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -24,9 +25,9 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 
 | Permission | Ouvre |
 |---|---|
-| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements (puis métriques et journaux) |
+| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, zones et plans DNS, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements, connexion au registre, images et tags GHCR (puis métriques et journaux) |
 | `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; reprendre un service à son conteneur d'origine et le lui rendre (takeover, handback) |
-| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) (puis sauvegardes, mise à jour de Quai) |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) ; connexion au registre, nettoyage des images (puis sauvegardes, mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -148,15 +149,20 @@ et la sauvegarde de `quai.db` et la clé ne sont jamais au même endroit ; proc�
 
 `quai-proxy` remplace Traefik : binaire frère de `quai` (même crate), avec sa propre unité et ses sockets 80 et 443, pour qu'un
 redémarrage ou une mise à jour de l'API ne coupe pas le trafic ; il lit les routes dans la base SQLite et Quai le pilote par une socket
-Unix locale. Il est bâti sur Pingora (Cloudflare, variante rustls, sans OpenSSL) : `quai-proxy` accepte lui-même les connexions (sockets systemd)
-et confie chaque flux au proxy HTTP de Pingora.
+Unix locale. Il est bâti sur hyper et rustls (sans OpenSSL) : `quai-proxy` accepte lui-même les connexions (sockets systemd), fait la poignée
+TLS (`tokio-rustls`), sert HTTP/1.1 et HTTP/2 côté client (`hyper-util`, selon l'ALPN) et relaie en HTTP/1.1 vers l'amont, avec un pool de
+connexions par délai de connexion. Les en-têtes de saut (`connection` et ceux qu'il nomme, `keep-alive`, `te`, `transfer-encoding`,
+`upgrade` hors websocket…) ne sont pas transmis ; les `cookie` multiples d'une requête HTTP/2 sont joints en un seul. Un websocket
+est relayé après le 101 de l'amont, par un tunnel qui se ferme dès qu'un des deux côtés ferme.
 
 **Routes.** Une route (table `routes`, `GET/POST /routes`, `GET/PUT/DELETE /routes/{id}`) relie un domaine et un préfixe de chemin
 facultatif (`/api` couvre `/api` et `/api/…`, pas `/apix` ; le plus long préfixe l'emporte, le chemin est transmis tel quel) à un
 service et un port interne, avec ses options : taille maximale du corps (10 Mio par défaut, 413 au-delà, annoncée ou reçue), délai
-de connexion (5 s) et de lecture (60 s, sans effet sur un websocket ouvert), websockets permis (oui). Plusieurs domaines par service ;
-un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas de joker : le DNS-01
-qu'il exige est hors périmètre (le trait `DefiDns` attend son implémentation Cloudflare).
+de connexion (5 s) et de lecture (60 s d'inactivité, dans chaque sens, sans effet sur un websocket ouvert), websockets permis (oui) ;
+502 si l'amont est injoignable, 504 s'il ne répond pas à temps. Plusieurs domaines par service ; un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas encore de route joker
+(le proxy sait obtenir un certificat joker en DNS-01, mais `domain` refuse `*.`). `POST /routes` et `PUT /routes/{id}` acceptent un
+champ `dns` (`{proxied, confirm}`, non stocké) qui pose aussi les enregistrements DNS du domaine (section DNS) ; la route est
+enregistrée quoi qu'il arrive au DNS. Chaque route rendue porte `dns` : `{managed, proxied}` si Quai gère le domaine, sinon `null`.
 
 **Cibles.** Les conteneurs sont joints depuis l'hôte par leur IP sur leur réseau Docker (inspect ; premier réseau de la définition),
 jamais par leur nom. La table `cibles` garde l'IP qui reçoit le trafic de chaque service. Quai la met à jour après un démarrage, un
@@ -179,26 +185,67 @@ Pour la brique de déploiement, dans l'API (`api/quai/src/proxy/cibles.rs`) :
   rend `Drainage { restantes, attendu_ms }` : `restantes > 0` veut dire que le délai a coupé court, le déploiement envoie alors SIGTERM.
   Refus `proxy_refused` si l'IP reçoit encore le trafic d'un service (basculer d'abord).
 
-Limite connue de Pingora 0.9.1 : quand l'amont répond 101 avant que le proxy ait transmis la fin (vide) de la requête d'upgrade, la fin
-est prise pour celle du tunnel et le websocket est coupé juste après l'upgrade ; rare, sous charge, le client se reconnecte.
-
 Dans le proxy, les mêmes opérations sont `Aiguilleur::basculer` et `Aiguilleur::drainer` ; l'API passe par le trait `Aiguillage`
 (`ClientProxy` en production). Socket de contrôle (`QUAI_PROXY_CONTROL_SOCKET`, 0660, groupe `quai`) : une commande JSON par ligne,
 `{"command":"reload"}`, `{"command":"drain","target":"<ip>","timeout_ms":…}`, `{"command":"status"}` (routes, cibles, connexions
 ouvertes par IP), réponse `{"ok": true, …}` ou `{"ok": false, "error": "…"}`. Le proxy relit aussi la base toutes les 5 s.
 
-**Certificats.** ACME HTTP-01 (`instant-acme`), annuaire `QUAI_ACME_DIRECTORY` (Let's Encrypt ; staging pour essayer, `off` en dev) :
-un certificat par domaine des routes, demandé dès qu'un domaine apparaît, renouvelé à 30 jours de l'expiration (vérification toutes les
+**Certificats.** ACME (`instant-acme`), annuaire `QUAI_ACME_DIRECTORY` (Let's Encrypt ; staging pour essayer, `off` en dev) :
+HTTP-01, ou DNS-01 pour un joker et pour un domaine dont Quai gère un enregistrement `proxied` (section DNS) ; un certificat par domaine des routes, demandé dès qu'un domaine apparaît, renouvelé à 30 jours de l'expiration (vérification toutes les
 6 h, une heure de pause après un échec). Certificats (chaîne et clé) et compte ACME sont chiffrés en base (tables `certificats`,
 `acme_comptes`) avec le chiffrement du coffre, sous une clé propre au proxy (`/etc/quai/proxy.key`) : le processus exposé à Internet
 ne détient pas la clé maîtresse et ne peut pas lire les secrets des services.
 
+## DNS
+
+Quai pose chez Cloudflare les enregistrements des domaines de ses routes (`api/quai/src/dns/`, trait `FournisseurDns`, implémentation
+`Cloudflare` par l'API v4).
+
+**Jeton.** Jeton API Cloudflare limité à `Zone.DNS:Edit` sur les zones utiles, rangé dans le coffre comme secret commun
+`QUAI_CLOUDFLARE_API_TOKEN` ([installation](installation.md#jeton-cloudflare)). Il est relu dans le coffre à chaque usage (une
+rotation prend effet tout de suite), jamais journalisé ni rendu ; une entrée non secrète est refusée (`dns_token_not_secret`), une
+entrée absente laisse le DNS non configuré (`dns_not_configured`). Les erreurs de Cloudflare sont rendues (502 `dns_provider_error`)
+sans le jeton.
+
+**IP du serveur.** `QUAI_PUBLIC_IPV4` et `QUAI_PUBLIC_IPV6` (adresses publiques, facultatives) ; si l'une est posée, seules celles-ci
+servent. Sinon Quai les détecte par `https://1.1.1.1/cdn-cgi/trace` et `https://[2606:4700:4700::1111]/cdn-cgi/trace` (ligne `ip=`),
+résultat gardé 10 minutes ; une famille absente n'est pas une erreur (pas d'AAAA). `GET /dns` rend l'IP et sa source (`config`,
+`detected`, `none`), les zones du compte et l'erreur éventuelle de Cloudflare.
+
+**Plan et confirmation.** La zone d'un domaine est celle du compte dont le nom est le plus long suffixe. `GET /dns/domains/{domain}`
+calcule sans rien toucher le plan : un A vers l'IPv4 et un AAAA vers l'IPv6 connues, mise à jour de l'enregistrement du même type
+s'il existe (contenu ou `proxied` différent ; les doublons du même type sont supprimés), création sinon, suppression d'un CNAME au même
+nom. `PUT /dns/domains/{domain}` (`{proxied, confirm}`) l'applique : s'il modifie ou supprime un enregistrement non créé par Quai, il
+refuse sans rien toucher (409 `dns_record_unmanaged`) tant que `confirm` n'est pas vrai ; un enregistrement modifié avec confirmation
+devient géré. Avertissements : `unmanaged`, `no_ip` (rien à poser), `no_ipv6`, `proxied_http01`. `DELETE /dns/domains/{domain}` ne
+supprime que les enregistrements gérés par Quai à ce nom. `GET /dns/zones/{zone}/records` liste une zone, avec pour chaque
+enregistrement s'il est géré (`kind` : `domain` ou `acme`) et les services dont une route a ce nom.
+
+**Table locale.** Un enregistrement est géré par Quai s'il figure dans `dns_enregistrements` (zone, identifiant Cloudflare, nom, type,
+genre `domaine` ou `acme`, `proxied`) : c'est la source de vérité, le commentaire `géré par Quai` posé chez Cloudflare n'est qu'une
+indication pour qui lit la zone. Les routes y lisent leur état DNS sans appeler Cloudflare.
+
+**proxied et choix du défi.** Un domaine `proxied` passe par le proxy de Cloudflare, qui termine TLS devant `quai-proxy` : le
+certificat est alors obtenu en DNS-01 (`certificate` du plan). Le proxy choisit DNS-01 pour un joker, ou quand le domaine a un
+enregistrement géré `proxied` dans la base partagée ; HTTP-01 sinon.
+
+**DNS-01 par une socket.** `quai-proxy`, exposé à Internet, ne détient ni le jeton ni la clé maîtresse : il demande à Quai de publier
+le TXT par la socket Unix `QUAI_DNS_SOCKET` (`/run/quai/dns.sock`, 0660, groupe `quai` ; `RuntimeDirectoryMode=0750` laisse le groupe
+traverser `/run/quai`, le dossier des secrets `/run/quai/secrets` reste en 0700, remis à ce mode au démarrage). Une commande JSON par
+ligne : `{"command":"publish","name":"_acme-challenge.<domaine>","value":"…"}` (valeur base64url de 43 caractères, nom couvert par une
+zone ; TXT de ttl 60, genre `acme`) et `{"command":"retire","name":"…"}` (supprime seulement les TXT `acme` gérés par Quai à ce nom),
+réponse `{"ok":true}` ou `{"ok":false,"error":"…"}`. Le proxy (`DefiDnsQuai`) attend 15 s de propagation après la publication.
+`QUAI_DNS_SOCKET=off` désactive la socket et DNS-01 (joker refusé, domaine `proxied` en HTTP-01).
+
 ## Déploiement
 
 Déclenchement manuel : `POST /services/{name}/deployments {"tag": "…"}` (`quai:operate`) déploie `image:tag` (image de la
-définition) en tâche de fond et répond 202 avec le déploiement. Quai tire l'image puis l'épingle par son digest (`sha256:…`, digest du
-registre, à défaut l'identifiant de l'image locale) : le conteneur est créé depuis `image@digest`, et un tag déplacé ensuite ne change
-pas la version en place. La définition (tag) et l'état voulu (`running`) ne sont écrits qu'après un déploiement réussi.
+définition) en tâche de fond et répond 202 avec le déploiement. Quai tire l'image (avec le jeton du registre pour une image `ghcr.io`,
+section Registre) puis l'épingle par son digest (`sha256:…`, digest du registre, à défaut l'identifiant de l'image locale) : le conteneur
+est créé depuis `image@digest`, et un tag déplacé ensuite ne change pas la version en place. Avec `"digest": "sha256:…"` (version choisie
+dans la liste des tags), Quai part directement de `image@digest`, comme un rollback, et le tag ne sert qu'à l'affichage et à la
+définition. La définition (tag) et l'état voulu (`running`) ne sont écrits qu'après un déploiement réussi, suivi du nettoyage des images
+du service (section Registre ; étape `prune` quand une image est retirée ou qu'un retrait échoue, sans changer le résultat).
 
 **bleu-vert** (HTTP sans état). Nouveau conteneur à côté de l'ancien, nom distinct `quai-<service>-<couleur>` (`vert`, puis `bleu`,
 en alternance), étiqueté comme les autres plus `fr.plbls.quai.couleur` et `fr.plbls.quai.deploiement=<id>`, avec les valeurs du coffre
@@ -233,6 +280,32 @@ En bleu-vert l'ancienne version tourne encore sur la base migrée jusqu'à la fi
 antérieure sans défaire la migration : une migration doit rester lisible et écrivable par la version N-1 (ajouter une colonne nullable ou
 avec défaut, une table ; supprimer ou renommer en deux déploiements). Une migration qui casse N-1 impose la stratégie `recreation`.
 
+## Registre
+
+Connexion de Quai au registre GitHub (`ghcr.io`) par un PAT classique de portée `read:packages` : `PUT /registry {"token", "organization"}`
+(`quai:admin` ; organisation `Plblsfr` par défaut, 1 à 39 caractères `[A-Za-z0-9-]`, champs inconnus refusés). Quai vérifie le jeton par
+l'API GitHub (`GET /user`, dont le `login` devient `username`, puis `GET /orgs/{org}/packages?package_type=container`) : refus de GitHub
+(401, 403, 404) → 422 `registry_refused` avec la raison, GitHub injoignable → 502 `github_unavailable`, coffre non chargé → 503
+`vault_unavailable`. Le jeton est chiffré par le coffre (table `registre`, une ligne, clé dérivée de la clé maîtresse sous le domaine
+`quai:registre:v1`, hôte en données associées) et n'est rendu par aucune route, ni écrit dans les logs ou le journal. `GET /registry` rend
+hôte, organisation, utilisateur, auteur et date du dernier enregistrement, dernier appel réussi à GitHub (`checked_at`) ; `DELETE /registry`
+retire la connexion. Requêtes GitHub vers `QUAI_GITHUB_API_URL` (`Authorization: Bearer`, `X-GitHub-Api-Version: 2022-11-28`, sans redirection).
+
+- **Images** : `GET /registry/images` liste les paquets conteneur de l'organisation (100 par page, 10 pages au plus), triés par nom, avec
+  l'image `ghcr.io/<organisation en minuscules>/<paquet>` et les services dont la définition l'utilise. Sans connexion : 409 `registry_not_configured`.
+- **Association** : `PUT /services/{name}/image {"image"}` (`quai:admin`) remplace la seule image de la définition ; comme une
+  modification, les conteneurs deviennent « pas à jour » jusqu'au prochain déploiement.
+- **Tags** : `GET /services/{name}/tags` rend les tags de l'image du service si elle est `ghcr.io/<organisation>/<paquet>` (sinon 409
+  `not_registry_image`) : une entrée par tag (date de création de la version, digest), de la plus récente à la plus ancienne, versions sans
+  tag ignorées, `deployed` pour le digest du dernier déploiement réussi. L'app déploie le tag choisi avec son digest.
+- **Tirage authentifié** : tout tirage d'une image `ghcr.io/…` (démarrage, recréation après le coffre, déploiement) passe le jeton à
+  Docker (`X-Registry-Auth`) ; les autres images sont tirées sans identifiants.
+- **Nettoyage** : `POST /images/prune {"keep", "dry_run"}` (`quai:admin` ; `keep` de 1 à 50, défaut `QUAI_IMAGES_GARDEES`) ne touche que
+  les images locales dont le dépôt est l'image d'un service. Gardées pour chaque service : les digests des `keep` derniers déploiements
+  réussis, l'image du tag de la définition, toute image utilisée par un conteneur (un refus de Docker la compte gardée). Les références
+  (`dépôt:tag`, `dépôt@sha256:…`) sont retirées sans forcer ; les services dont une opération est en cours sont laissés de côté.
+  `dry_run` rend la liste sans rien supprimer. Le même nettoyage tourne pour le seul service après chaque déploiement réussi.
+
 ## Reprise d'un service Compose
 
 Un service qui porte `origin: {project, service}` (posé par l'import) reconnaît son **conteneur d'origine** : un conteneur non géré dont
@@ -243,7 +316,7 @@ marque `legacy_of: <service>`, la réconciliation l'annonce (écart `legacy_runn
 - **Reprendre** : `POST /services/{name}/takeover` (`quai:operate`, journal `service.takeover`) exige un conteneur d'origine et aucun
   conteneur Quai en marche (409 `no_legacy_container`, `already_taken_over`). C'est un déploiement de type `takeover` (`kind`), avec le
   verrou, l'historique, les étapes, le SSE et l'annulation avant la bascule des déploiements, de l'image et du tag de la définition :
-  si `image:tag` est déjà sur l'hôte, pas de pull (image privée tirée à la main), sinon pull ; épinglage par digest. Le conteneur Quai a
+  si `image:tag` est déjà sur l'hôte, pas de pull, sinon pull (authentifié pour `ghcr.io`, voir [Registre](#registre)) ; épinglage par digest. Le conteneur Quai a
   les réseaux de la définition et les alias `<service>` et `origin.service` : pendant la cohabitation, l'alias désigne les deux.
   `bleu-vert` : Quai démarre, attend sa santé (healthcheck, sinon en marche), bascule la cible du proxy si le service est routé (étape
   `switch`), puis arrête le conteneur d'origine (SIGTERM, délai d'arrêt du service ; étape `stop_origin`) sans le supprimer.
@@ -366,9 +439,10 @@ Toute requête modifiante qui passe le contrôle des droits est inscrite dans la
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
 `service.recreate`, `service.takeover`, `service.handback`, `service.release_origin`, `volume.create`, `volume.delete`, `volume.adopt`,
 `volume.release`, `network.create`, `network.adopt`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
-`vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `deployment.create`, `deployment.rollback`,
-`deployment.cancel`, `import.compose`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
-`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `compose:<projet>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
+`vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `dns.upsert`, `dns.delete`, `deployment.create`,
+`deployment.rollback`, `deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`, `import.compose`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`, `registry:ghcr.io`, `images`, `compose:<projet>`), détails (clés et portées, actions DNS, jamais de
+valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
 ## Section de l'app
 
@@ -389,7 +463,7 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
 - **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
   santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
   (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
-  journal ; déployer un tag, historique où une reprise est libellée « Reprise », retour arrière), Configuration (définition, réseaux
+  journal ; déployer un tag choisi dans la liste du registre ou saisi, historique où une reprise est libellée « Reprise », retour arrière), Configuration (définition, réseaux
   adoptés marqués, conteneurs), Domaines, Volumes (volumes adoptés marqués), et un lien vers ses variables.
 - **Import depuis Dokploy** (`#/quai/import`, `quai:admin`) : compose (collé ou lu d'un fichier local), projet (`plbls` par défaut),
   préfixe, `.env` collé, lecture de l'environnement des conteneurs ; aperçu (services et écarts par champ avec leur décision, routes,
@@ -400,7 +474,17 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
   tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
+- **Registre** (`#/quai/registre`) : état de la connexion GitHub, jeton et organisation (admin), images GHCR et services associés,
+  association d'une image à un service, nettoyage des images (aperçu puis confirmation).
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
+- **DNS** (`#/quai/dns[/<zone>]`) : fournisseur, IP du VPS et sa source (configurée, détectée ou inconnue), erreur du fournisseur ; sans
+  `QUAI_CLOUDFLARE_API_TOKEN`, un lien vers les variables communes pour créer ce secret. Choix de la zone, tableau de ses enregistrements
+  (type, nom, contenu, proxied ou DNS seul, TTL, badge « Quai » pour ceux qu'il gère, services liés), filtre texte et « gérés par Quai seulement ».
+
+L'onglet Domaines de la fiche d'un service montre l'état DNS de chaque route (géré par Quai, proxied ou DNS seul, ou non géré). Avec
+`quai:admin` : ajouter un domaine (domaine, préfixe, port) avec création facultative de l'enregistrement DNS, après l'aperçu du plan et de
+ses avertissements ; créer, mettre à jour ou retirer l'enregistrement DNS d'une route ; supprimer une route. Remplacer un enregistrement
+non géré par Quai, retirer un enregistrement et supprimer une route demandent une confirmation.
 
 ## Exploitation
 
@@ -428,6 +512,10 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_PROXY_HTTP_ADDR`, `QUAI_PROXY_HTTPS_ADDR` | `0.0.0.0:80`, `0.0.0.0:443` | écoute du proxy sans socket systemd |
 | `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
 | `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
+| `QUAI_IMAGES_GARDEES` | `3` | images gardées par service au nettoyage (1 à 50) : digests des derniers déploiements réussis |
+| `QUAI_GITHUB_API_URL` | `https://api.github.com` | API GitHub (registre GHCR) |
+| `QUAI_DNS_SOCKET` | `/run/quai/dns.sock` | socket des défis DNS-01, ouverte par Quai, utilisée par `quai-proxy` (`off` : ni socket ni DNS-01) |
+| `QUAI_PUBLIC_IPV4`, `QUAI_PUBLIC_IPV6` | vides | IP publiques du serveur pour le DNS ; vides = détection par Cloudflare |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
 [installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
@@ -449,14 +537,16 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation), tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
-| `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images et digest épinglé, volumes, réseaux, journaux d'un conteneur) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests |
+| `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests |
 | `services/` | modèle et validation (`mod.rs`, empreinte, interpolation, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), ordre et attente des `depends_on` (`dependances.rs`), fichiers de configuration (`fichiers.rs`), conteneurs d'origine Compose, handback et release-origin (`origine.rs`), routes (`http.rs`) |
 | `reconciliation.rs` | comparaison base / Docker (`comparer`), tâche périodique, `GET /reconciliation` |
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `adoption.rs` | volumes et réseaux adoptés (table `ressources_adoptees`), adoption et libération |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
 | `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), masquage de la commande d'un conteneur inspecté (`masquage.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
-| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
+| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), relais HTTP et websockets (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME, `DefiDns` et choix du défi (`acme.rs`), client de la socket DNS-01 de Quai (`defi_dns.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
+| `dns/` | trait `FournisseurDns`, zone d'un domaine, jeton lu dans le coffre (`mod.rs`), client Cloudflare (`cloudflare.rs`), fournisseur en mémoire pour les tests (`memoire.rs`), table locale des enregistrements gérés (`depot.rs`), IP publique (`ip.rs`), plan et application (`service.rs`), socket DNS-01 (`defi.rs`), routes (`http.rs`) |
 | `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert, recréation et reprise d'un service Compose (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
+| `registre/` | connexion GHCR, image d'un paquet, identifiants de tirage (`mod.rs`), jeton chiffré en base (`depot.rs`), client de l'API GitHub (`github.rs`), plan de nettoyage (calcul pur) et exécution (`nettoyage.rs`), routes (`http.rs`) |
 | `import/` | import d'une stack Compose : lecture du YAML et conversion en définitions (`compose.rs`), interpolation de Compose (`interpolation.rs`), règles et labels Traefik (`traefik.rs`), catalogue embarqué et attribution des variables (`variables.rs`), aperçu et application (`http.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

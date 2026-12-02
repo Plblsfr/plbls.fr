@@ -54,7 +54,22 @@ export type GenreEcart = 'missing' | 'stopped' | 'unexpected_running' | 'outdate
 export interface Ecart { kind: GenreEcart; service: string | null; container: string | null; message: string }
 export interface Reconciliation { checked_at: string; services: number; managed_containers: number; ignored_containers: number; legacy_containers?: number; drifts: Ecart[] }
 
-export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number }
+export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number; dns?: { managed: boolean; proxied: boolean } | null }
+
+export interface ZoneDns { id: string; name: string }
+export type SourceIp = 'config' | 'detected' | 'none'
+export interface InfoDns { provider: string; configured: boolean; token_key: string; ip: { v4: string | null; v6: string | null; source: SourceIp }; zones: ZoneDns[]; error: string | null }
+export interface EnregistrementDns { id: string; type: string; name: string; content: string; proxied: boolean | null; ttl: number; comment: string | null; managed: boolean; kind: 'domain' | 'acme' | null; services: string[] }
+export interface EnregistrementsZone { zone: ZoneDns; records: EnregistrementDns[] }
+export type ActionDns = 'create' | 'update' | 'delete' | 'unchanged'
+export interface EtapePlanDns { action: ActionDns; type: 'A' | 'AAAA' | 'CNAME'; content: string; record_id: string | null; unmanaged: boolean }
+export interface AvertissementDns { code: 'proxied_http01' | 'no_ip' | 'no_ipv6' | 'unmanaged' | (string & {}); message: string }
+export interface PlanDns { domain: string; zone: ZoneDns | null; records: EnregistrementDns[]; managed: boolean; proxied: boolean | null; plan: EtapePlanDns[]; needs_confirm: boolean; warnings: AvertissementDns[]; certificate: 'http-01' | 'dns-01' }
+export interface ApplicationDns { domain: string; result: 'created' | 'updated' | 'unchanged'; records: EnregistrementDns[]; warnings: AvertissementDns[] }
+export interface ChoixDns { proxied: boolean; confirm: boolean }
+export interface ResultatDns { result: 'created' | 'updated' | 'unchanged' | 'needs_confirm' | 'not_configured' | 'error'; message: string | null; warnings: AvertissementDns[] }
+export interface DefinitionRoute { domain: string; path_prefix?: string; service: string; port: number; websockets?: boolean; dns?: ChoixDns }
+export type RouteCreee = Omit<Route, 'dns'> & { dns?: ResultatDns | Route['dns'] }
 
 export type Resultat = 'running' | 'succeeded' | 'failed' | 'cancelled'
 export interface Deploiement {
@@ -106,6 +121,12 @@ export type StatutApercu = 'new' | 'changed' | 'same' | 'to_decide'
 export interface EntreeApercu { line: number; key: string; status: StatutApercu; secret: boolean; secret_detected?: string; value?: string; previous_value?: string; reason?: 'reference' | 'common_duplicate'; reference?: string; default_decision?: Decision; inherited: boolean; overrides_common: boolean }
 export interface Apercu { scope: string; summary: Record<StatutApercu, number>; entries: EntreeApercu[]; errors: { line: number; message: string }[]; warnings: { line: number; message: string }[]; ignored_lines: number }
 export interface Collage { scope: string; text: string; detect_secrets: boolean; decisions?: Record<string, Decision> }
+
+export interface Registre { host: string; organization: string; username: string; updated_at: string; updated_by: string; checked_at: string }
+export interface ImageRegistre { name: string; image: string; updated_at: string; services: string[] }
+export interface TagImage { tag: string; digest: string; created_at: string; deployed: boolean }
+export interface TagsService { image: string; tags: TagImage[] }
+export interface Nettoyage { keep: number; dry_run: boolean; removed: { id: string; service: string; references: string[] }[]; kept: number; errors: { id: string; message: string }[] }
 
 export function permissionsQuai(d: QuaiDroits | null | undefined) {
   return {
@@ -235,7 +256,7 @@ function detailParDefaut(id: string, strategie: Strategie, drainage: number | un
     case 'pull': return 'Pull par digest'
     case 'create': return strategie === 'bleu-vert' ? (reprise ? 'À côté de Dokploy' : 'À côté de l’ancienne') : 'Nouveau conteneur'
     case 'health': return 'Contrôles de santé'
-    case 'switch': return 'Proxy Pingora'
+    case 'switch': return 'Bascule du proxy'
     case 'drain': return `Ancienne, ${drainage ?? 30} s max`
     case 'stop_old': return strategie === 'bleu-vert' ? 'Arrêt et suppression' : 'Arrêt propre'
     case 'stop_origin': return 'Arrêté, gardé'
@@ -444,6 +465,34 @@ export function aImporter(a: Apercu | null, decisions: Record<string, Decision>)
   return a.entries.filter((e) => e.status === 'new' || e.status === 'changed' || (e.status === 'to_decide' && (decisions[e.key] ?? decisionParDefaut(e)) !== 'skip')).length
 }
 
+export const ORGANISATION_DEFAUT = 'Plblsfr'
+export const ORGANISATION_VALIDE = /^[A-Za-z0-9-]{1,39}$/
+export const digestCourt = (d: string | null | undefined) => (d ?? '').replace(/^sha256:/, '').slice(0, 12)
+
+export function raisonRegistre(e: unknown, defaut: string): string {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : ''
+  switch (code) {
+    case 'registry_not_configured': return 'Aucun registre connecté'
+    case 'not_registry_image': return 'L’image n’est pas sur le registre connecté'
+    case 'github_unavailable': return 'GitHub est injoignable'
+    case 'registry_refused': return 'GitHub refuse le jeton du registre'
+    default: return defaut
+  }
+}
+
+export const raisonRepliTags = (e: unknown) => `${raisonRegistre(e, 'La liste des tags est indisponible')} : saisir le tag.`
+
+export function corpsConnexion(jeton: string, organisation: string): { token: string; organization?: string } {
+  const org = organisation.trim()
+  return org ? { token: jeton.trim(), organization: org } : { token: jeton.trim() }
+}
+
+export function corpsNettoyage(garder: number | null, essai: boolean): { keep?: number; dry_run: boolean } {
+  return garder === null ? { dry_run: essai } : { keep: garder, dry_run: essai }
+}
+
+export const servicesAssociables = (img: ImageRegistre, services: string[]) => services.filter((s) => !img.services.includes(s))
+
 const ACTIONS: Record<string, string> = {
   'service.create': 'Service déclaré', 'service.update': 'Service modifié', 'service.delete': 'Service supprimé', 'service.start': 'Démarrage', 'service.stop': 'Arrêt',
   'service.restart': 'Redémarrage', 'service.recreate': 'Recréation', 'volume.create': 'Volume créé', 'volume.delete': 'Volume supprimé', 'network.create': 'Réseau créé',
@@ -451,6 +500,7 @@ const ACTIONS: Record<string, string> = {
   'route.create': 'Route créée', 'route.update': 'Route modifiée', 'route.delete': 'Route supprimée', 'deployment.create': 'Déploiement', 'deployment.rollback': 'Retour arrière', 'deployment.cancel': 'Déploiement annulé',
   'service.takeover': 'Reprise', 'service.handback': 'Rendu à Dokploy', 'service.release_origin': 'Conteneur Dokploy supprimé', 'volume.adopt': 'Volume adopté', 'volume.release': 'Volume libéré',
   'network.adopt': 'Réseau adopté', 'import.compose': 'Import Compose',
+  'registry.update': 'Registre connecté', 'registry.delete': 'Registre déconnecté', 'service.image': 'Image changée', 'images.prune': 'Images nettoyées',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
 
@@ -654,9 +704,66 @@ export interface VolumeDocker { name: string; managed: boolean; adopted: { at: s
 export interface ReseauDocker { name: string; managed: boolean; adopted: VolumeDocker['adopted'] }
 export const adoptes = (liste: { name: string; adopted: VolumeDocker['adopted'] }[]) => new Set(liste.filter((x) => x.adopted && !x.adopted.released_at).map((x) => x.name))
 
+
+export const sourceIp = (s: SourceIp) => (s === 'config' ? 'configurée' : s === 'detected' ? 'détectée' : 'inconnue')
+export const ttlDns = (ttl: number) => (ttl === 1 ? 'Auto' : ttl % 3600 === 0 ? `${ttl / 3600} h` : ttl % 60 === 0 ? `${ttl / 60} min` : `${ttl} s`)
+export const modeDns = (proxied: boolean | null): { label: string; tone: Tone } => (proxied === null ? { label: '—', tone: '' } : proxied ? { label: 'Proxied', tone: 'info' } : { label: 'DNS seul', tone: '' })
+
+export function dnsRoute(r: Route): { label: string; tone: Tone } {
+  if (!r.dns?.managed) return { label: 'Non géré', tone: '' }
+  return { label: r.dns.proxied ? 'Quai · proxied' : 'Quai · DNS seul', tone: 'ok' }
+}
+
+export function filtrerEnregistrements(records: EnregistrementDns[], requete: string, geresSeulement: boolean): EnregistrementDns[] {
+  const mots = requete.toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
+  return records
+    .filter((r) => (!geresSeulement || r.managed) && mots.every((m) => [r.type, r.name, r.content, r.comment ?? '', ...r.services].join(' ').toLocaleLowerCase('fr').includes(m)))
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'fr') || a.type.localeCompare(b.type))
+}
+
+const ACTIONS_DNS: Record<ActionDns, { label: string; tone: Tone }> = {
+  create: { label: 'Créer', tone: 'ok' },
+  update: { label: 'Modifier', tone: 'info' },
+  delete: { label: 'Supprimer', tone: 'dgr' },
+  unchanged: { label: 'Inchangé', tone: '' },
+}
+export interface LignePlanDns { action: ActionDns; label: string; tone: Tone; type: string; contenu: string; ancien: string | null; nonGere: boolean }
+
+export function lignesPlan(p: PlanDns): LignePlanDns[] {
+  return p.plan.map((e) => {
+    const avant = e.record_id ? p.records.find((r) => r.id === e.record_id) : undefined
+    const info = ACTIONS_DNS[e.action] ?? { label: e.action, tone: '' as Tone }
+    const ancien = avant && e.action === 'update' ? `${avant.type === e.type ? '' : `${avant.type} `}${avant.content}${avant.proxied === null || avant.proxied === p.proxied ? '' : avant.proxied ? ' (proxied)' : ' (DNS seul)'}` : null
+    return { action: e.action, label: info.label, tone: info.tone, type: e.type, contenu: e.content, ancien, nonGere: e.unmanaged }
+  })
+}
+
+export function resumePlan(p: PlanDns): string {
+  if (!p.zone) return `Aucune zone Cloudflare ne contient ${p.domain}.`
+  const n = (a: ActionDns) => p.plan.filter((e) => e.action === a).length
+  const morceaux = [n('create') ? `${pluriel(n('create'), 'enregistrement')} à créer` : '', n('update') ? `${pluriel(n('update'), 'enregistrement')} à modifier` : '', n('delete') ? `${pluriel(n('delete'), 'enregistrement')} à supprimer` : ''].filter(Boolean)
+  return morceaux.length ? `${morceaux.join(', ')} dans ${p.zone.name}.` : `Déjà à jour dans ${p.zone.name}.`
+}
+
+export const remplacementsNonGeres = (p: PlanDns) => lignesPlan(p).filter((l) => l.nonGere && l.action !== 'unchanged').map((l) => `${l.type} ${l.ancien ?? '(existant)'} → ${l.action === 'delete' ? 'supprimé' : l.contenu}`)
+
+export function messageResultatDns(r: ResultatDns): { texte: string; tone: Tone } {
+  switch (r.result) {
+    case 'created': return { texte: 'Enregistrement DNS créé.', tone: 'ok' }
+    case 'updated': return { texte: 'Enregistrement DNS mis à jour.', tone: 'ok' }
+    case 'unchanged': return { texte: 'Enregistrement DNS déjà à jour.', tone: 'ok' }
+    case 'needs_confirm': return { texte: r.message || 'Un enregistrement existant n’est pas géré par Quai : confirmation demandée.', tone: 'att' }
+    case 'not_configured': return { texte: r.message || 'Fournisseur DNS non configuré : aucun enregistrement créé.', tone: 'att' }
+    default: return { texte: r.message || 'L’enregistrement DNS n’a pas pu être créé.', tone: 'dgr' }
+  }
+}
+
+export const resultatDnsDeRoute = (r: RouteCreee): ResultatDns | null => (r.dns && 'result' in r.dns ? r.dns : null)
+
 const enc = encodeURIComponent
 const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
 const post = <T>(p: string, b: unknown = {}) => requestAt<T>(QUAI_URL, 'POST', p, b)
+const put = <T>(p: string, b: unknown) => requestAt<T>(QUAI_URL, 'PUT', p, b)
 
 export const quaiApi = {
   me: () => get<QuaiMe>('/me'),
@@ -669,7 +776,9 @@ export const quaiApi = {
   reconciliation: () => get<Reconciliation>('/reconciliation'),
   routes: () => get<{ routes: Route[] }>('/routes'),
   deploiements: (nom: string, avant?: number) => get<PageDeploiements>(`/services/${enc(nom)}/deployments?limit=20${avant ? `&before=${avant}` : ''}`),
-  deployer: (nom: string, tag: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments`, { tag }),
+  deployer: (nom: string, tag: string, digest?: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments`, digest ? { tag, digest } : { tag }),
+  tags: (nom: string) => get<TagsService>(`/services/${enc(nom)}/tags`),
+  associerImage: (nom: string, image: string) => put<Service>(`/services/${enc(nom)}/image`, { image }),
   revenir: (nom: string, id: number) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments/${id}/rollback`),
   annuler: (nom: string, id: number) => post<{ deployment: Deploiement; cancelling: boolean }>(`/services/${enc(nom)}/deployments/${id}/cancel`),
   evenements: (nom: string, id: number, signal: AbortSignal) => fluxAt(QUAI_URL, `/services/${enc(nom)}/deployments/${id}/events`, signal),
@@ -691,11 +800,25 @@ export const quaiApi = {
   reseaux: () => get<{ networks: ReseauDocker[] }>('/networks'),
   apercuCompose: (d: DemandeImport) => post<ApercuImport>('/import/compose/preview', d),
   importerCompose: (d: DemandeImport) => post<ResultatImport>('/import/compose', d),
+  registre: () => get<{ registry: Registre | null }>('/registry'),
+  connecterRegistre: (jeton: string, organisation: string) => put<{ registry: Registre | null }>('/registry', corpsConnexion(jeton, organisation)),
+  deconnecterRegistre: () => requestAt<void>(QUAI_URL, 'DELETE', '/registry'),
+  imagesRegistre: () => get<{ images: ImageRegistre[] }>('/registry/images'),
+  nettoyer: (garder: number | null, essai: boolean) => post<Nettoyage>('/images/prune', corpsNettoyage(garder, essai)),
+  dns: () => get<InfoDns>('/dns'),
+  dnsEnregistrements: (zone: string) => get<EnregistrementsZone>(`/dns/zones/${enc(zone)}/records`),
+  dnsPlan: (domaine: string, proxied?: boolean) => get<PlanDns>(`/dns/domains/${enc(domaine)}${proxied === undefined ? '' : `?proxied=${proxied}`}`),
+  dnsAppliquer: (domaine: string, choix: ChoixDns) => requestAt<ApplicationDns>(QUAI_URL, 'PUT', `/dns/domains/${enc(domaine)}`, choix),
+  dnsRetirer: (domaine: string) => requestAt<void>(QUAI_URL, 'DELETE', `/dns/domains/${enc(domaine)}`),
+  creerRoute: (def: DefinitionRoute) => post<RouteCreee>('/routes', def),
+  supprimerRoute: (id: number) => requestAt<void>(QUAI_URL, 'DELETE', `/routes/${id}`),
 }
 
 export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName; admin?: boolean }[] = [
   { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
+  { id: 'registre', label: 'Registre', icon: 'telecharge' },
+  { id: 'dns', label: 'DNS', icon: 'globe' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
   { id: 'import', label: 'Import depuis Dokploy', icon: 'telecharge', admin: true },
 ]

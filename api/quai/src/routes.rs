@@ -7,11 +7,11 @@ use axum::{
 };
 
 use crate::{
-    adoption, coffre, deploiement,
+    adoption, coffre, deploiement, dns,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, journal, proxy, reconciliation, ressources, services,
+    import, interne, journal, proxy, reconciliation, registre, ressources, services,
 };
 
 pub struct Route {
@@ -83,6 +83,18 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}",
             Garde::Droit(Droit::Administrer),
             delete(services::http::supprimer),
+        ),
+        entree(
+            Method::PUT,
+            "/services/{name}/image",
+            Garde::Droit(Droit::Administrer),
+            put(services::http::changer_image),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/tags",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::tags),
         ),
         entree(
             Method::POST,
@@ -188,6 +200,36 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::GET,
+            "/dns",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::etat),
+        ),
+        entree(
+            Method::GET,
+            "/dns/zones/{zone}/records",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::zone),
+        ),
+        entree(
+            Method::GET,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::domaine),
+        ),
+        entree(
+            Method::PUT,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Administrer),
+            put(dns::http::appliquer),
+        ),
+        entree(
+            Method::DELETE,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Administrer),
+            delete(dns::http::retirer),
+        ),
+        entree(
+            Method::GET,
             "/containers",
             Garde::Droit(Droit::Lire),
             get(ressources::conteneurs),
@@ -203,6 +245,36 @@ pub fn table() -> Vec<Entree> {
             "/images",
             Garde::Droit(Droit::Lire),
             get(ressources::images),
+        ),
+        entree(
+            Method::POST,
+            "/images/prune",
+            Garde::Droit(Droit::Administrer),
+            post(registre::http::nettoyer),
+        ),
+        entree(
+            Method::GET,
+            "/registry",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::lire),
+        ),
+        entree(
+            Method::PUT,
+            "/registry",
+            Garde::Droit(Droit::Administrer),
+            put(registre::http::enregistrer),
+        ),
+        entree(
+            Method::DELETE,
+            "/registry",
+            Garde::Droit(Droit::Administrer),
+            delete(registre::http::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/registry/images",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::images),
         ),
         entree(
             Method::GET,

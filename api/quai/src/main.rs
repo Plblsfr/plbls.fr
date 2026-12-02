@@ -96,6 +96,16 @@ async fn main() -> anyhow::Result<()> {
         Ok(_) => {}
         Err(e) => tracing::warn!("relance des conteneurs arrêtés : {}", e.message),
     }
+    match state.config().socket_dns.clone() {
+        Some(chemin) => match quai::dns::defi::ecouter(&chemin, state.clone()) {
+            Ok(_) => tracing::info!("socket DNS-01 sur {}", chemin.display()),
+            Err(e) => tracing::warn!(
+                "socket DNS-01 {} : {e} (certificats en DNS-01 indisponibles)",
+                chemin.display()
+            ),
+        },
+        None => tracing::info!("socket DNS-01 désactivée (QUAI_DNS_SOCKET=off)"),
+    }
     quai::serve(listener, state, arret()).await?;
     Ok(())
 }

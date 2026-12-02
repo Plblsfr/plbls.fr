@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{Ajouts, Service, labels_service, nom_conteneur};
-use crate::moteur::{Conteneur, ErreurMoteur, Labels, Moteur, Resultat, labels_quai};
+use crate::moteur::{Conteneur, ErreurMoteur, Identifiants, Labels, Moteur, Resultat, labels_quai};
 
 pub async fn conteneurs_du_service(m: &dyn Moteur, nom: &str) -> Resultat<Vec<Conteneur>> {
     Ok(m.conteneurs()
@@ -11,7 +11,11 @@ pub async fn conteneurs_du_service(m: &dyn Moteur, nom: &str) -> Resultat<Vec<Co
         .collect())
 }
 
-pub async fn preparer(m: &dyn Moteur, s: &Service) -> Resultat<Vec<String>> {
+pub async fn preparer(
+    m: &dyn Moteur,
+    s: &Service,
+    auth: Option<&Identifiants>,
+) -> Resultat<Vec<String>> {
     let d = &s.definition;
     let mut faits = vec![];
     let reference = d.reference();
@@ -21,7 +25,7 @@ pub async fn preparer(m: &dyn Moteur, s: &Service) -> Resultat<Vec<String>> {
         .iter()
         .any(|i| i.tags.contains(&reference))
     {
-        m.tirer(&d.image, &d.tag).await?;
+        m.tirer(&d.image, &d.tag, auth).await?;
         faits.push(format!("image {reference} tirée"));
     }
     faits.extend(preparer_ressources(m, s).await?);
@@ -50,10 +54,15 @@ pub async fn preparer_ressources(m: &dyn Moteur, s: &Service) -> Resultat<Vec<St
     Ok(faits)
 }
 
-pub async fn demarrer(m: &dyn Moteur, s: &Service, ajouts: &Ajouts) -> Resultat<Value> {
+pub async fn demarrer(
+    m: &dyn Moteur,
+    s: &Service,
+    ajouts: &Ajouts,
+    auth: Option<&Identifiants>,
+) -> Resultat<Value> {
     let existants = conteneurs_du_service(m, &s.nom).await?;
     if existants.is_empty() {
-        let faits = preparer(m, s).await?;
+        let faits = preparer(m, s, auth).await?;
         let nom = nom_conteneur(&s.nom);
         let spec = s.spec(&nom, ajouts).map_err(ErreurMoteur::Invalide)?;
         let id = m.creer(&spec).await?;
@@ -81,10 +90,15 @@ pub async fn arreter(m: &dyn Moteur, s: &Service) -> Resultat<Value> {
     Ok(json!({ "stopped": arretes }))
 }
 
-pub async fn redemarrer(m: &dyn Moteur, s: &Service, ajouts: &Ajouts) -> Resultat<Value> {
+pub async fn redemarrer(
+    m: &dyn Moteur,
+    s: &Service,
+    ajouts: &Ajouts,
+    auth: Option<&Identifiants>,
+) -> Resultat<Value> {
     let existants = conteneurs_du_service(m, &s.nom).await?;
     if existants.is_empty() {
-        return demarrer(m, s, ajouts).await;
+        return demarrer(m, s, ajouts, auth).await;
     }
     let mut faits = vec![];
     for c in &existants {

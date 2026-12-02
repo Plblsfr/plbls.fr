@@ -44,7 +44,8 @@ impl Redeployeur for ParRecreation {
             let ajouts = injection::ajouts(state, &s).await?;
             let arretes = actions::arreter(m, &s).await?;
             let retires = actions::retirer_conteneurs(m, service).await?;
-            let demarres = actions::demarrer(m, &s, &ajouts).await?;
+            let auth = crate::registre::identifiants_pour(state, &s.definition.image).await;
+            let demarres = actions::demarrer(m, &s, &ajouts, auth.as_ref()).await?;
             crate::proxy::cibles::signaler(state, service).await;
             Ok(json!({
                 "mode": "recreated",

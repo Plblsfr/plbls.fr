@@ -5,6 +5,8 @@
   import QuaiCoffre from './QuaiCoffre.svelte'
   import QuaiJournal from './QuaiJournal.svelte'
   import QuaiImport from './QuaiImport.svelte'
+  import QuaiRegistre from './QuaiRegistre.svelte'
+  import QuaiDns from './QuaiDns.svelte'
   import { app } from '../../lib/store.svelte'
   import { permissionsQuai } from './quai'
 
@@ -20,6 +22,10 @@
   {#key id}<QuaiService nom={id} {droits} />{/key}
 {:else if section === 'coffre'}
   <QuaiCoffre portee={id} {droits} />
+{:else if section === 'registre'}
+  <QuaiRegistre {droits} />
+{:else if section === 'dns'}
+  <QuaiDns zone={id} />
 {:else if section === 'journal'}
   <QuaiJournal />
 {:else if section === 'import' && droits.administrer}

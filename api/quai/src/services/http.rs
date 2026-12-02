@@ -191,6 +191,52 @@ pub async fn modifier(
     )))
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NouvelleImage {
+    image: String,
+}
+
+pub async fn changer_image(
+    State(state): State<AppState>,
+    p: Personne,
+    Path(nom): Path<String>,
+    corps: Bytes,
+) -> Reponse {
+    let verrou = state.verrou(&nom);
+    let _garde = verrou.lock().await;
+    let r = async {
+        let n: NouvelleImage = lire_json(&corps)?;
+        let s = depot::exiger(state.base(), &nom).await?;
+        let mut d = s.definition.clone();
+        d.image = n.image;
+        d.valider().map_err(Erreur::invalide)?;
+        let apres = depot::remplacer(state.base(), &nom, &d).await?;
+        Ok::<_, Erreur>(apres)
+    }
+    .await;
+    let details = match &r {
+        Ok(apres) => json!({ "image": apres.definition.image }),
+        Err(_) => json!({}),
+    };
+    journal::noter(
+        state.base(),
+        &p,
+        "service.image",
+        &format!("service:{nom}"),
+        details,
+        &r,
+    )
+    .await;
+    let apres = r?;
+    let conteneurs = conteneurs_si_possible(&state).await;
+    Ok(ok(&avec_conteneurs(
+        &apres,
+        conteneurs.as_deref(),
+        &empreintes(&state).await,
+    )))
+}
+
 pub async fn supprimer(
     State(state): State<AppState>,
     p: Personne,
@@ -259,13 +305,18 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
         let (resultat, voulu) = match a {
             Action::Demarrer => {
                 let ajouts = crate::coffre::injection::ajouts(&state, &s).await?;
-                (actions::demarrer(m, &s, &ajouts).await, EtatVoulu::Demarre)
+                let auth = crate::registre::identifiants_pour(&state, &s.definition.image).await;
+                (
+                    actions::demarrer(m, &s, &ajouts, auth.as_ref()).await,
+                    EtatVoulu::Demarre,
+                )
             }
             Action::Arreter => (actions::arreter(m, &s).await, EtatVoulu::Arrete),
             Action::Redemarrer => {
                 let ajouts = crate::coffre::injection::ajouts(&state, &s).await?;
+                let auth = crate::registre::identifiants_pour(&state, &s.definition.image).await;
                 (
-                    actions::redemarrer(m, &s, &ajouts).await,
+                    actions::redemarrer(m, &s, &ajouts, auth.as_ref()).await,
                     EtatVoulu::Demarre,
                 )
             }
