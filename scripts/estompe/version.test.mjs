@@ -51,3 +51,9 @@ test('quai suit les règles de version des services : fix/ en patch, feat/ en mi
   assert.deepEqual(r, { api: '0.94.1', quai: '0.1.1' })
   assert.equal(nextVersions({}, 'Merge pull request #1 from Plblsfr/feat/quai', ['api/quai/src/main.rs']).quai, '0.1.0')
 })
+
+test('griffon est un service : api/griffon monte sa version, depuis 0.0.0 s il manque à .version', () => {
+  assert.deepEqual(concerned(['api/griffon/src/notes.rs']), ['griffon'])
+  assert.ok(concerned(['api/commun/src/lib.rs']).includes('griffon'))
+  assert.deepEqual(nextVersions({ app: '1.0.0' }, 'Merge pull request #2 from Plblsfr/feat/griffon', ['api/griffon/src/notes.rs']), { app: '1.0.0', griffon: '0.1.0' })
+})

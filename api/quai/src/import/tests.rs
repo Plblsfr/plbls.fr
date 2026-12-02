@@ -62,7 +62,7 @@ fn definition<'a>(i: &'a compose::Import, nom: &str) -> &'a Definition {
 fn compose_reel_importe_entierement() {
     let i = convertir(COMPOSE, &pool());
     assert_eq!(i.projet, "plbls");
-    assert_eq!(i.services.len(), 13);
+    assert_eq!(i.services.len(), 14);
     for s in &i.services {
         assert!(s.erreurs.is_empty(), "{} : {:?}", s.nom, s.erreurs);
         assert_eq!(s.nom, s.nom_compose);
@@ -170,7 +170,7 @@ fn compose_reel_importe_entierement() {
 
     let web = definition(&i, "estompe-web");
     assert_eq!(web.variables["API_URL"], "");
-    assert_eq!(web.variables.len(), 10);
+    assert_eq!(web.variables.len(), 11);
     assert_eq!(web.healthcheck.as_ref().unwrap().intervalle_s, 30);
     assert_eq!(web.reseaux, ["plbls_default"]);
 
@@ -244,7 +244,7 @@ fn compose_reel_importe_entierement() {
     assert_eq!(reseaux["redis"], ("plbls_redis", false, true));
     assert_eq!(reseaux["medias"], ("medias-stack", true, false));
     assert_eq!(reseaux["dokploy-network"], ("dokploy-network", true, false));
-    assert_eq!(i.volumes.len(), 6);
+    assert_eq!(i.volumes.len(), 7);
     assert!(
         i.volumes
             .iter()
@@ -667,7 +667,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     sans_secret("aperçu", &ap.texte());
     let r = ap.json();
     assert_eq!(r["project"], "plbls");
-    assert_eq!(r["summary"]["services"]["new"], 13);
+    assert_eq!(r["summary"]["services"]["new"], 14);
     assert!(r["env"]["errors"].as_array().unwrap().is_empty());
     for s in r["services"].as_array().unwrap() {
         assert!(s["errors"].as_array().unwrap().is_empty(), "{s}");
@@ -785,7 +785,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
         (v["status"].as_str(), v["reason"].as_str()),
         (Some("to_decide"), Some("unknown"))
     );
-    assert!(v["candidates"].as_array().unwrap().len() == 8);
+    assert!(v["candidates"].as_array().unwrap().len() == 9);
     assert_eq!(v["value"], "debug");
     let v = variable(&r, "DATABASE_PASSWORD");
     assert_eq!(v["differs"], true);
@@ -833,7 +833,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     assert_eq!(ap2.statut, StatusCode::OK, "{}", ap2.texte());
     sans_secret("application", &ap2.texte());
     let a = ap2.json();
-    assert_eq!(a["services"]["created"].as_array().unwrap().len(), 13);
+    assert_eq!(a["services"]["created"].as_array().unwrap().len(), 14);
     assert_eq!(a["routes"]["created"].as_array().unwrap().len(), 5);
     assert!(
         a["draft"]["errors"].as_array().unwrap().is_empty(),
@@ -898,7 +898,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
             .as_array()
             .unwrap()
             .len(),
-        13
+        14
     );
     let brut: Vec<(String,)> = sqlx::query_as("SELECT details FROM journal")
         .fetch_all(e.state.base())
@@ -914,7 +914,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     sans_secret("réimport", &re.texte());
     assert_eq!(
         r["summary"]["services"],
-        json!({"same": 13}),
+        json!({"same": 14}),
         "{}",
         r["services"]
     );
@@ -1015,6 +1015,7 @@ async fn decisions_et_refus() {
         "sillon-api",
         "sablier-api",
         "tirelire-api",
+        "griffon-api",
         "regie-api",
         "estompe-web",
         "livekit",

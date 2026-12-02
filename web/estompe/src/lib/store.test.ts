@@ -29,6 +29,12 @@ vi.mock('../sections/tirelire/api', async (orig) => ({
   tirelireOn: () => tirelireMock.on,
   tirelireApi: { me: vi.fn(async () => { if (!tirelireMock.me) throw new TypeError('Failed to fetch'); return tirelireMock.me }) },
 }))
+const griffonMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean } } }))
+vi.mock('../sections/griffon/api', async (orig) => ({
+  ...(await orig<typeof import('../sections/griffon/api')>()),
+  griffonOn: () => griffonMock.on,
+  griffonApi: { me: vi.fn(async () => { if (!griffonMock.me) throw new TypeError('Failed to fetch'); return griffonMock.me }) },
+}))
 vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { start() {} stop() {} }, wsUrl: () => '' }))
 
 import { AppStore } from './store.svelte'
@@ -233,6 +239,35 @@ describe('section Tirelire selon les permissions', () => {
     expect(s.phase).toBe('sections')
     expect(s.tirelire).toBe(true)
     expect(location.hash).toBe('#/tirelire/operations')
+  })
+})
+
+describe('section Griffon selon les permissions', () => {
+  const griffonMe = (access: boolean) => ({ sub: 'kc-me', name: 'moi', email: 'moi@x.fr', permissions: { access } })
+  const estompe = { activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: ['vocal'] }
+  const boot = async (me: ReturnType<typeof griffonMe> | null, on = true) => {
+    griffonMock.on = on
+    griffonMock.me = me
+    Object.assign(api, { me: vi.fn(async () => estompe) })
+    history.replaceState(null, '', '#/')
+    await s.boot().catch(() => {})
+  }
+  afterEach(() => { griffonMock.on = false; griffonMock.me = null })
+
+  it('avec griffon:access la section est annoncée ; arrêtée, absente ou sans droit, l’app démarre sans elle', async () => {
+    await boot(griffonMe(true))
+    expect(s.phase).toBe('ready')
+    expect(s.griffon).toBe(true)
+    expect(s.griffonMe?.sub).toBe('kc-me')
+    await boot(griffonMe(false))
+    expect(s.griffon).toBe(false)
+    await boot(null)
+    expect(s.phase).toBe('ready')
+    expect(s.griffon).toBe(false)
+    expect(s.griffonMe).toBeNull()
+    await boot(griffonMe(true), false)
+    expect(s.phase).toBe('ready')
+    expect(s.griffon).toBe(false)
   })
 })
 

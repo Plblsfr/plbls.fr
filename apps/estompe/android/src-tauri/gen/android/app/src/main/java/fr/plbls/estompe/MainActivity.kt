@@ -67,6 +67,7 @@ class EstompeNative(private val activity: MainActivity) {
   @Volatile private var progress = 0f
   @Volatile var openUrl = ""
   private val session by lazy { Session(activity) }
+  val dictee by lazy { Dictee(activity) }
   @JavascriptInterface fun fcmToken(): String = token
   @JavascriptInterface fun takeOpenUrl(): String = openUrl.also { openUrl = "" }
   @JavascriptInterface fun takeAuthUrl(): String = authUrl.also { authUrl = "" }
@@ -74,6 +75,9 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun cancelConv(conv: String) = dismissRead(activity, conv, null)
   @JavascriptInterface fun pipState(json: String) { val o = JSONObject(json); activity.runOnUiThread { activity.setPip(o.optBoolean("active"), o.optBoolean("square"), o.optBoolean("playing")) } }
   @JavascriptInterface fun installState(): String = install
+  @JavascriptInterface fun dicteeDisponible(langue: String): Boolean = dictee.disponible()
+  @JavascriptInterface fun dicteeDemarrer(langue: String): String = dictee.demarrer(langue)
+  @JavascriptInterface fun dicteeArreter() = dictee.arreter()
   @JavascriptInterface fun installProgress(): Float = progress
 
   fun sessionMessage(json: String): String {
@@ -259,6 +263,7 @@ class MainActivity : TauriActivity() {
 
   override fun onPause() {
     super.onPause()
+    native.dictee.couper()
     if (VoiceService.running || PlaybackService.running) keepWebViewAlive()
   }
 
@@ -294,6 +299,8 @@ class MainActivity : TauriActivity() {
       }
     }
   }
+
+  fun versPage(js: String) = runOnUiThread { webView?.evaluateJavascript(js, null) }
 
   private fun pip(evt: String) = webView?.evaluateJavascript("window.estompePip?.(${JSONObject.quote(evt)})", null)
 

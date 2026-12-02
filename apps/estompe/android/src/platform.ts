@@ -4,6 +4,7 @@ import { reseauDuNavigateur } from '../../../../web/estompe/src/lib/reseau'
 import { debugStore } from '../../crates/core/ts/tauri'
 import { auth } from './auth'
 import { nativeBridge, nativeSession } from './bridge'
+import { dicteeAndroid, type PontDictee } from './dictee'
 import { openFromNotification, setupLinks } from './links'
 import { notifications } from './notifications'
 import SettingsDrive from './SettingsDrive.svelte'
@@ -39,5 +40,6 @@ export const platform: Platform = {
   reportShortcut: false,
   micHelp: " Autorisez-le dans les réglages d'Android › Applications › Estompe › Autorisations.",
   label: () => 'app Android',
+  dictee: dicteeAndroid(() => { const b = nativeBridge(); return b?.dicteeDisponible ? (b as PontDictee) : undefined }),
   pttNote: "La touche ne fonctionne que lorsque l'onglet Estompe est actif et qu'aucun champ de saisie n'a le focus. Pour parler depuis un jeu ou une autre fenêtre, utilise l'application PC.",
 }

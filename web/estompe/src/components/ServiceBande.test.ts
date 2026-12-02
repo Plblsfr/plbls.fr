@@ -30,6 +30,12 @@ describe('ServiceBande', () => {
     expect(onglets(reglages, 'Tirelire').filter(([, , courant]) => courant === 'page')).toEqual([['Importer', '#/tirelire/import', 'page']])
   })
 
+  it('donne à Griffon ses trois liens et garde Notes actif sur une note', () => {
+    aller('#/griffon/note/abc')
+    const vue = render(ServiceBande, { onmenu: () => {} })
+    expect(onglets(vue, 'Griffon')).toEqual([['Notes', '#/griffon', 'page'], ['Partagées', '#/griffon/partages', null], ['Corbeille', '#/griffon/corbeille', null]])
+  })
+
   it('active la page Santé de Régie par défaut', () => {
     aller('#/regie')
     const vue = render(ServiceBande, { onmenu: () => {} })
