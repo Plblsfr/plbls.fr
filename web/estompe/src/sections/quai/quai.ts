@@ -1,0 +1,463 @@
+import type { IconName } from '../../components/Icon.svelte'
+import { fluxAt, requestAt } from '../../lib/api'
+import { config } from '../../lib/config'
+
+export const QUAI_URL = config.quaiUrl
+export const quaiOn = () => !!QUAI_URL
+
+export interface QuaiDroits { read: boolean; operate: boolean; admin: boolean }
+export interface QuaiMe { sub: string; name: string; email: string; permissions: QuaiDroits }
+
+export type Tone = 'ok' | 'att' | 'dgr' | 'info' | ''
+export type Strategie = 'bleu-vert' | 'recreation'
+
+export interface Conteneur { id: string; name: string; state: string; health: string | null; up_to_date: boolean }
+export interface Volume { source: string; target: string; read_only?: boolean }
+export interface Port { host: number; container: number; protocol?: string; ip?: string }
+export interface Healthcheck { test: string[]; interval_s?: number; timeout_s?: number; retries?: number; start_period_s?: number }
+export interface Service {
+  name: string
+  image: string
+  tag: string
+  command?: string[] | null
+  env?: Record<string, string>
+  volumes?: Volume[]
+  networks?: string[]
+  ports?: Port[]
+  healthcheck?: Healthcheck | null
+  strategy: Strategie
+  restart?: string
+  stop_timeout_s?: number
+  drain_timeout_s?: number
+  desired_state: 'running' | 'stopped'
+  created_at?: string
+  updated_at?: string
+  containers: Conteneur[] | null
+}
+export interface Services { services: Service[]; docker_available: boolean }
+
+export type GenreEcart = 'missing' | 'stopped' | 'unexpected_running' | 'outdated' | 'unhealthy' | 'duplicate' | 'orphan'
+export interface Ecart { kind: GenreEcart; service: string | null; container: string | null; message: string }
+export interface Reconciliation { checked_at: string; services: number; managed_containers: number; ignored_containers: number; drifts: Ecart[] }
+
+export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number }
+
+export type Resultat = 'running' | 'succeeded' | 'failed' | 'cancelled'
+export interface Deploiement {
+  id: number
+  service: string
+  image: string
+  tag: string
+  digest: string | null
+  strategy: Strategie
+  author: { sub: string; name: string }
+  rollback_of: number | null
+  started_at: string
+  finished_at: string | null
+  result: Resultat
+  message: string | null
+  switched: boolean
+}
+export type GenreEvenement = 'step' | 'health' | 'log' | 'result'
+export interface Evenement { seq: number; at: string; kind: GenreEvenement; data: Record<string, unknown> }
+export interface PageDeploiements { deployments: Deploiement[]; next: number | null }
+
+export interface EntreeJournal { id: number; at: string; sub: string; name: string; action: string; target: string; details: unknown; result: 'ok' | 'failed'; message: string | null }
+export interface Journal { entries: EntreeJournal[]; next: number | null }
+
+export const COMMUN = 'commun'
+export interface ResumePortee { scope: string; kind: 'common' | 'service'; service_exists: boolean; variables: number; secrets: number; inherited: number; draft_changes: number }
+export interface Coffre { scopes: ResumePortee[]; draft: { changes: number; services: string[] } | null }
+export interface EntreeCoffre { key: string; value: string | null; secret: boolean; injection: 'env' | 'file'; description: string; created_at?: string; updated_at?: string; rotated_at?: string | null; used_by?: string[] }
+export interface Heritee { key: string; from: string; available: boolean; overridden: boolean; secret: boolean; value: string | null; injection: 'env' | 'file' | null; description: string | null }
+export interface Portee { scope: string; kind: 'common' | 'service'; service_exists: boolean; variables: number; secrets: number; entries: EntreeCoffre[]; inherited: Heritee[] }
+export interface Revelation { scope: string; key: string; secret: boolean; value: string }
+export interface ResultatRecherche { scope: string; kind: string; key: string; secret: boolean; value: string | null; matches: string[]; used_by: string[] }
+export interface Recherche { results: ResultatRecherche[]; services: string[]; truncated: boolean }
+
+export type Operation =
+  | { op: 'set'; scope: string; key: string; value?: string; secret?: boolean; description?: string; injection?: 'env' | 'file' }
+  | { op: 'delete' | 'inherit' | 'uninherit'; scope: string; key: string }
+  | { op: 'rename'; scope: string; key: string; new_key: string }
+  | { op: 'set_secret'; scope: string; key: string; secret: boolean }
+export type GenreChangement = 'added' | 'modified' | 'deleted' | 'renamed' | 'inherited' | 'uninherited'
+export interface Changement { key: string; change: GenreChangement; previous_key?: string; secret: boolean; was_secret?: boolean; fields?: string[]; value?: string; previous_value?: string }
+export interface EcartPortee { scope: string; changes: Changement[] }
+export interface Brouillon { operations: (Operation & { id: number; created_at: string; has_value?: boolean })[]; changes: number; scopes: EcartPortee[]; services: string[]; errors: { operation: number; message: string }[] }
+export interface ResultatApplication { applied: number; scopes: EcartPortee[]; services: string[]; redeploy: { service: string; result: string; detail?: string; error?: string; message?: string }[] | null }
+
+export type Decision = 'skip' | 'import' | 'inherit'
+export type StatutApercu = 'new' | 'changed' | 'same' | 'to_decide'
+export interface EntreeApercu { line: number; key: string; status: StatutApercu; secret: boolean; secret_detected?: string; value?: string; previous_value?: string; reason?: 'reference' | 'common_duplicate'; reference?: string; default_decision?: Decision; inherited: boolean; overrides_common: boolean }
+export interface Apercu { scope: string; summary: Record<StatutApercu, number>; entries: EntreeApercu[]; errors: { line: number; message: string }[]; warnings: { line: number; message: string }[]; ignored_lines: number }
+export interface Collage { scope: string; text: string; detect_secrets: boolean; decisions?: Record<string, Decision> }
+
+export function permissionsQuai(d: QuaiDroits | null | undefined) {
+  return {
+    visible: !!d?.read,
+    piloter: !!d?.read && !!d.operate,
+    administrer: !!d?.read && !!d.admin,
+  }
+}
+
+export type DroitsQuai = ReturnType<typeof permissionsQuai>
+
+export const nomPortee = (scope: string) => (scope === COMMUN ? 'Communs' : scope)
+export const nomStrategie = (s: Strategie) => (s === 'bleu-vert' ? 'Bleu-vert' : 'Recréation')
+const pluriel = (n: number, un: string, plusieurs = `${un}s`) => `${n} ${n > 1 ? plusieurs : un}`
+
+const ECARTS: Record<GenreEcart, { label: string; tone: Tone; rang: number }> = {
+  unhealthy: { label: 'Santé en échec', tone: 'dgr', rang: 0 },
+  missing: { label: 'Sans conteneur', tone: 'dgr', rang: 1 },
+  stopped: { label: 'Arrêté', tone: 'dgr', rang: 2 },
+  unexpected_running: { label: 'Tourne, arrêt voulu', tone: 'att', rang: 3 },
+  duplicate: { label: 'Plusieurs conteneurs', tone: 'att', rang: 4 },
+  outdated: { label: 'Pas à jour', tone: 'att', rang: 5 },
+  orphan: { label: 'Orphelin', tone: 'att', rang: 6 },
+}
+export const ecartInfo = (e: Ecart) => ECARTS[e.kind] ?? { label: e.kind, tone: 'att' as Tone, rang: 9 }
+
+export function etatService(s: Service, ecarts: Ecart[]): { label: string; tone: Tone } {
+  if (s.containers === null) return { label: 'Inconnu', tone: '' }
+  const pire = ecarts.filter((e) => e.service === s.name).toSorted((a, b) => ecartInfo(a).rang - ecartInfo(b).rang)[0]
+  if (pire) return { label: ecartInfo(pire).label, tone: ecartInfo(pire).tone }
+  const actifs = s.containers.filter((c) => c.state === 'running')
+  if (s.desired_state === 'stopped' || !actifs.length) return { label: 'Arrêté', tone: '' }
+  if (actifs.some((c) => c.health === 'starting')) return { label: 'Démarrage', tone: 'att' }
+  if (actifs.some((c) => c.health === 'unhealthy')) return { label: 'Santé en échec', tone: 'dgr' }
+  return { label: actifs.some((c) => c.health === 'healthy') ? 'En bonne santé' : 'En marche', tone: 'ok' }
+}
+
+export function resumeServeur(liste: Services | null, recon: Reconciliation | null): { titre: string; detail: string; tone: Tone } {
+  if (!liste) return { titre: '', detail: '', tone: '' }
+  if (!liste.docker_available) return { titre: 'Docker injoignable.', detail: 'L’état des conteneurs n’a pas pu être lu.', tone: 'dgr' }
+  const ecarts = recon?.drifts ?? []
+  const total = liste.services.length
+  const sains = liste.services.filter((s) => etatService(s, ecarts).tone === 'ok').length
+  const detail = [`${sains} ${sains > 1 ? 'services' : 'service'} sur ${total} en bonne santé`, ecarts.length ? `${pluriel(ecarts.length, 'écart')} en cours` : 'aucun écart'].join(' · ')
+  if (!total) return { titre: 'Aucun service.', detail: 'Aucun service n’est encore déclaré dans Quai.', tone: '' }
+  if (!ecarts.length && sains === total) return { titre: 'Tout tourne.', detail, tone: 'ok' }
+  const dgr = ecarts.some((e) => ecartInfo(e).tone === 'dgr')
+  return { titre: ecarts.length ? `${pluriel(ecarts.length, 'point')} à traiter.` : 'Presque tout tourne.', detail, tone: dgr ? 'dgr' : 'att' }
+}
+
+export function domainesParService(routes: Route[]): Map<string, string[]> {
+  const m = new Map<string, string[]>()
+  for (const r of routes) m.set(r.service, [...(m.get(r.service) ?? []), r.domain + r.path_prefix])
+  return m
+}
+
+export function filtrerServices(services: Service[], domaines: Map<string, string[]>, requete: string): Service[] {
+  const mots = requete.toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
+  if (!mots.length) return services
+  return services.filter((s) => {
+    const texte = [s.name, s.image, s.tag, ...(domaines.get(s.name) ?? [])].join(' ').toLocaleLowerCase('fr')
+    return mots.every((m) => texte.includes(m))
+  })
+}
+
+export const heure = (iso: string, secondes = false) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', ...(secondes ? { second: '2-digit' } : {}) })
+export const dateHeure = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
+
+export function duree(debut: string, fin: string | null, maintenant: Date = new Date()): string {
+  const ms = (fin ? new Date(fin) : maintenant).getTime() - new Date(debut).getTime()
+  if (!Number.isFinite(ms) || ms < 0) return ''
+  const s = Math.round(ms / 1000)
+  if (s < 60) return `${s} s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m} min ${String(s % 60).padStart(2, '0')} s`
+  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
+}
+
+const RESULTATS: Record<Resultat, { label: string; tone: Tone }> = {
+  running: { label: 'En cours', tone: 'att' },
+  succeeded: { label: 'Réussi', tone: 'ok' },
+  failed: { label: 'En échec', tone: 'dgr' },
+  cancelled: { label: 'Annulé', tone: '' },
+}
+export const resultatInfo = (r: Resultat) => RESULTATS[r] ?? { label: r, tone: '' as Tone }
+
+export function versionPrecedente(historique: Deploiement[], d: Deploiement): string | null {
+  return historique.filter((h) => h.id < d.id && h.result === 'succeeded').toSorted((a, b) => b.id - a.id)[0]?.tag ?? null
+}
+
+export function detailHistorique(d: Deploiement): string {
+  const auteur = d.author.name || d.author.sub
+  if (d.result === 'failed') return [dateHeure(d.started_at), d.message || 'en échec', d.switched ? '' : 'ancienne version gardée'].filter(Boolean).join(' · ')
+  if (d.result === 'cancelled') return `${dateHeure(d.started_at)} · annulé par ${auteur}`
+  if (d.result === 'running') return `en cours · ${auteur}`
+  return [dateHeure(d.started_at), auteur, duree(d.started_at, d.finished_at), d.rollback_of ? 'retour arrière' : ''].filter(Boolean).join(' · ')
+}
+
+export const peutAnnuler = (d: Deploiement) => d.result === 'running' && !d.switched
+export const peutRevenir = (d: Deploiement, enPlace: number | null) => d.result === 'succeeded' && d.id !== enPlace
+export const enPlace = (historique: Deploiement[]) => historique.filter((d) => d.result === 'succeeded').toSorted((a, b) => b.id - a.id)[0]?.id ?? null
+
+export type StatutEtape = 'attente' | 'cours' | 'fait' | 'echec' | 'saute'
+export interface Etape { id: string; n: number; nom: string; detail: string; statut: StatutEtape }
+const ORDRE: Record<Strategie, string[]> = {
+  'bleu-vert': ['pull', 'create', 'health', 'switch', 'drain', 'stop_old'],
+  recreation: ['pull', 'stop_old', 'create', 'health'],
+}
+const NOMS_ETAPES: Record<string, string> = { pull: 'Image', create: 'Démarrage', health: 'Santé', switch: 'Bascule', drain: 'Drainage', stop_old: 'Ancienne version', cleanup: 'Nettoyage', restore: 'Restauration' }
+const STATUTS: Record<string, StatutEtape> = { started: 'cours', done: 'fait', failed: 'echec', skipped: 'saute' }
+
+function detailParDefaut(id: string, strategie: Strategie, drainage: number | undefined): string {
+  switch (id) {
+    case 'pull': return 'Pull par digest'
+    case 'create': return strategie === 'bleu-vert' ? 'À côté de l’ancienne' : 'Nouveau conteneur'
+    case 'health': return 'Contrôles de santé'
+    case 'switch': return 'Proxy Pingora'
+    case 'drain': return `Ancienne, ${drainage ?? 30} s max`
+    case 'stop_old': return strategie === 'bleu-vert' ? 'Arrêt et suppression' : 'Arrêt propre'
+    default: return ''
+  }
+}
+
+export function etapes(d: Deploiement, evenements: Evenement[], drainage?: number): Etape[] {
+  const ids = [...ORDRE[d.strategy] ?? ORDRE.recreation]
+  for (const e of evenements) {
+    const id = e.kind === 'step' ? String(e.data.step ?? '') : ''
+    if (id && !ids.includes(id)) ids.push(id)
+  }
+  const essais = evenements.filter((e) => e.kind === 'health')
+  const reussis = essais.filter((e) => e.data.ok === true).length
+  return ids.map((id, i) => {
+    const derniers = evenements.filter((e) => e.kind === 'step' && e.data.step === id)
+    const dernier = derniers.at(-1)
+    const statut = dernier ? (STATUTS[String(dernier.data.status)] ?? 'cours') : 'attente'
+    let detail = detailParDefaut(id, d.strategy, drainage)
+    if (id === 'health' && essais.length) detail = `${pluriel(essais.length, 'contrôle')}, ${reussis} ${reussis > 1 ? 'réussis' : 'réussi'}`
+    else if (dernier && statut !== 'cours' && typeof dernier.data.message === 'string' && dernier.data.message) detail = dernier.data.message
+    return { id, n: i + 1, nom: NOMS_ETAPES[id] ?? id, detail, statut }
+  })
+}
+
+export interface LigneJournal { seq: number; heure: string; texte: string; tone: Tone }
+export function lignesJournal(evenements: Evenement[]): LigneJournal[] {
+  return evenements.map((e) => {
+    const d = e.data
+    const texte = (() => {
+      switch (e.kind) {
+        case 'step': return `${NOMS_ETAPES[String(d.step)] ?? String(d.step)} · ${String(d.message ?? d.status ?? '')}`
+        case 'health': return `santé${typeof d.attempt === 'number' ? ` (essai ${d.attempt})` : ''} · ${d.ok ? 'OK' : 'en échec'}${d.message ? ` · ${String(d.message)}` : ''}`
+        case 'log': return String(d.line ?? '')
+        case 'result': return `${resultatInfo(String(d.result) as Resultat).label}${d.message ? ` · ${String(d.message)}` : ''}`
+        default: return JSON.stringify(d)
+      }
+    })()
+    const tone: Tone = (e.kind === 'step' && d.status === 'failed') || (e.kind === 'result' && d.result === 'failed') ? 'dgr' : e.kind === 'health' && !d.ok ? 'att' : e.kind === 'result' && d.result === 'succeeded' ? 'ok' : ''
+    return { seq: e.seq, heure: heure(e.at, true), texte, tone }
+  })
+}
+
+export interface MessageSse { event: string; data: string; id?: string }
+export function decouperSse(tampon: string): { messages: MessageSse[]; reste: string } {
+  const blocs = tampon.replace(/\r\n?/g, '\n').split('\n\n')
+  const reste = blocs.pop() ?? ''
+  const messages: MessageSse[] = []
+  for (const bloc of blocs) {
+    const m: MessageSse = { event: 'message', data: '' }
+    const donnees: string[] = []
+    for (const ligne of bloc.split('\n')) {
+      if (!ligne || ligne.startsWith(':')) continue
+      const i = ligne.indexOf(':')
+      const champ = i < 0 ? ligne : ligne.slice(0, i)
+      const valeur = i < 0 ? '' : ligne.slice(i + 1).replace(/^ /, '')
+      if (champ === 'event') m.event = valeur
+      else if (champ === 'data') donnees.push(valeur)
+      else if (champ === 'id') m.id = valeur
+    }
+    if (!donnees.length) continue
+    m.data = donnees.join('\n')
+    messages.push(m)
+  }
+  return { messages, reste }
+}
+
+export type EtatLigne = '' | 'nouveau' | 'modifie' | 'supprime' | 'renomme'
+export interface Ligne {
+  id: string
+  cle: string
+  valeur: string
+  valeurConnue: boolean
+  secret: boolean
+  etat: EtatLigne
+  herite: boolean
+  injection: 'env' | 'file'
+}
+
+export function lignesDeLaPortee(p: Portee, changements: Changement[]): Ligne[] {
+  const lignes: Ligne[] = p.entries.map((e) => ({ id: `k:${e.key}`, cle: e.key, valeur: e.value ?? '', valeurConnue: e.value !== null, secret: e.secret, etat: '', herite: false, injection: e.injection }))
+  const heritees: Ligne[] = p.inherited.filter((h) => !h.overridden).map((h) => ({ id: `h:${h.key}`, cle: h.key, valeur: h.value ?? '', valeurConnue: h.value !== null, secret: h.secret, etat: '', herite: true, injection: h.injection ?? 'env' }))
+  for (const c of changements) {
+    const propre = lignes.find((l) => l.cle === (c.change === 'renamed' ? c.previous_key : c.key))
+    switch (c.change) {
+      case 'added':
+        if (propre) Object.assign(propre, { secret: c.secret, etat: 'modifie' as EtatLigne, ...(c.value !== undefined ? { valeur: c.value, valeurConnue: true } : { valeur: '', valeurConnue: false }) })
+        else lignes.push({ id: `k:${c.key}`, cle: c.key, valeur: c.value ?? '', valeurConnue: c.value !== undefined, secret: c.secret, etat: 'nouveau', herite: false, injection: 'env' })
+        break
+      case 'modified':
+        if (!propre) break
+        propre.secret = c.secret
+        propre.etat = 'modifie'
+        if (c.value !== undefined) { propre.valeur = c.value; propre.valeurConnue = true } else if (c.fields?.includes('value') || c.secret) { propre.valeur = ''; propre.valeurConnue = false }
+        break
+      case 'deleted':
+        if (propre) propre.etat = 'supprime'
+        break
+      case 'renamed':
+        if (!propre) break
+        propre.cle = c.key
+        propre.id = `k:${c.key}`
+        propre.secret = c.secret
+        propre.etat = 'renomme'
+        if (c.value !== undefined) { propre.valeur = c.value; propre.valeurConnue = true } else if (c.secret) { propre.valeur = ''; propre.valeurConnue = false }
+        break
+      case 'inherited': {
+        const h = heritees.find((x) => x.cle === c.key)
+        if (h) h.etat = 'nouveau'
+        else heritees.push({ id: `h:${c.key}`, cle: c.key, valeur: c.value ?? '', valeurConnue: c.value !== undefined, secret: c.secret, etat: 'nouveau', herite: true, injection: 'env' })
+        break
+      }
+      case 'uninherited': {
+        const h = heritees.find((x) => x.cle === c.key)
+        if (h) h.etat = 'supprime'
+        break
+      }
+    }
+  }
+  return [...lignes, ...heritees]
+}
+
+export interface Saisie { cle: string; valeur: string; secret: boolean; valeurSaisie: boolean }
+export const CLE_VALIDE = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+export function operationsDeLigne(scope: string, avant: Ligne | null, apres: Saisie): Operation[] {
+  const cle = apres.cle.trim()
+  if (!cle || !CLE_VALIDE.test(cle)) return []
+  if (!avant) return [{ op: 'set', scope, key: cle, value: apres.valeur, secret: apres.secret }]
+  if (avant.herite || avant.etat === 'supprime') return []
+  const ops: Operation[] = []
+  if (cle !== avant.cle) ops.push({ op: 'rename', scope, key: avant.cle, new_key: cle })
+  const valeurChangee = apres.valeurSaisie && (apres.secret || avant.secret ? apres.valeur !== '' && (!avant.valeurConnue || apres.valeur !== avant.valeur) : apres.valeur !== avant.valeur)
+  if (valeurChangee) ops.push({ op: 'set', scope, key: cle, value: apres.valeur })
+  if (apres.secret !== avant.secret) ops.push({ op: 'set_secret', scope, key: cle, secret: apres.secret })
+  return ops
+}
+
+export function operationRetrait(scope: string, l: Ligne): Operation | null {
+  if (l.etat === 'supprime') return null
+  return l.herite ? { op: 'uninherit', scope, key: l.cle } : { op: 'delete', scope, key: l.cle }
+}
+
+export const peutReveler = (l: Ligne, administrer: boolean) => administrer && l.secret && !l.herite && l.etat === ''
+
+export function resumeBrouillon(b: Brouillon | null): { texte: string; portees: string } {
+  if (!b?.changes) return { texte: '', portees: '' }
+  const portees = b.scopes.filter((p) => p.changes.length)
+  return {
+    texte: `${pluriel(b.changes, 'changement')} dans ${pluriel(portees.length, 'portée')}`,
+    portees: portees.map((p) => `${nomPortee(p.scope)} (${p.changes.length})`).join(', '),
+  }
+}
+
+const CHANGEMENTS: Record<GenreChangement, { label: string; tone: Tone }> = {
+  added: { label: 'Nouveau', tone: 'ok' },
+  modified: { label: 'Modifié', tone: 'info' },
+  deleted: { label: 'Supprimé', tone: 'dgr' },
+  renamed: { label: 'Renommé', tone: 'info' },
+  inherited: { label: 'Hérité', tone: '' },
+  uninherited: { label: 'Plus hérité', tone: 'att' },
+}
+export const changementInfo = (c: Changement) => CHANGEMENTS[c.change] ?? { label: c.change, tone: '' as Tone }
+
+export function detailChangement(c: Changement): string {
+  if (c.change === 'renamed') return `${c.previous_key} → ${c.key}`
+  if (c.change === 'inherited' || c.change === 'uninherited') return 'clé commune'
+  if (c.change === 'deleted') return c.secret ? 'secret' : (c.previous_value ?? c.value ?? '')
+  const morceaux: string[] = []
+  if (c.value !== undefined) morceaux.push(c.previous_value !== undefined ? `${c.previous_value} → ${c.value}` : c.value)
+  else if (c.change === 'added' || c.fields?.includes('value')) morceaux.push(c.secret ? 'valeur secrète' : 'valeur')
+  if (c.fields?.includes('secret')) morceaux.push(c.secret ? 'devient secret' : 'n’est plus secret')
+  return morceaux.join(' · ')
+}
+
+const STATUTS_APERCU: Record<StatutApercu, { label: string; tone: Tone }> = {
+  new: { label: 'Nouveau', tone: 'ok' },
+  changed: { label: 'Modifié', tone: 'info' },
+  same: { label: 'Identique', tone: '' },
+  to_decide: { label: 'À trancher', tone: 'att' },
+}
+export const statutApercu = (e: EntreeApercu) => STATUTS_APERCU[e.status] ?? { label: e.status, tone: '' as Tone }
+
+export function detailApercu(e: EntreeApercu): string {
+  switch (e.status) {
+    case 'new': return e.secret ? (e.secret_detected ? `Secret détecté (${e.secret_detected})` : 'Secret') : 'Variable'
+    case 'changed': return e.secret ? 'Valeur secrète remplacée' : `${e.previous_value ?? ''} → ${e.value ?? ''}`
+    case 'same': return e.inherited ? 'Déjà dans Communs, ignoré' : 'Déjà identique, ignoré'
+    case 'to_decide': return e.reason === 'reference' ? 'Référence Vault : ignorée sauf choix contraire, saisir la valeur dans Lignes' : 'Même valeur que la clé commune : hériter plutôt que copier ?'
+    default: return ''
+  }
+}
+
+export function choixApercu(e: EntreeApercu): { value: Decision; label: string }[] {
+  if (e.status !== 'to_decide') return []
+  if (e.reason === 'reference') return [{ value: 'skip', label: 'Ignorer' }, { value: 'import', label: 'Copier le texte tel quel' }]
+  return [{ value: 'inherit', label: 'Hériter de Communs' }, { value: 'import', label: 'Copier la valeur' }, { value: 'skip', label: 'Ignorer' }]
+}
+
+export const decisionParDefaut = (e: EntreeApercu): Decision => e.default_decision ?? (e.reason === 'reference' ? 'skip' : e.reason === 'common_duplicate' ? 'inherit' : 'import')
+
+export function aImporter(a: Apercu | null, decisions: Record<string, Decision>): number {
+  if (!a) return 0
+  return a.entries.filter((e) => e.status === 'new' || e.status === 'changed' || (e.status === 'to_decide' && (decisions[e.key] ?? decisionParDefaut(e)) !== 'skip')).length
+}
+
+const ACTIONS: Record<string, string> = {
+  'service.create': 'Service déclaré', 'service.update': 'Service modifié', 'service.delete': 'Service supprimé', 'service.start': 'Démarrage', 'service.stop': 'Arrêt',
+  'service.restart': 'Redémarrage', 'service.recreate': 'Recréation', 'volume.create': 'Volume créé', 'volume.delete': 'Volume supprimé', 'network.create': 'Réseau créé',
+  'vault.draft.add': 'Brouillon complété', 'vault.draft.discard': 'Brouillon abandonné', 'vault.import': 'Import .env', 'vault.apply': 'Brouillon appliqué', 'vault.reveal': 'Secret lu',
+  'route.create': 'Route créée', 'route.update': 'Route modifiée', 'route.delete': 'Route supprimée', 'deployment.create': 'Déploiement', 'deployment.rollback': 'Retour arrière', 'deployment.cancel': 'Déploiement annulé',
+}
+export const nomAction = (a: string) => ACTIONS[a] ?? a
+
+const enc = encodeURIComponent
+const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
+const post = <T>(p: string, b: unknown = {}) => requestAt<T>(QUAI_URL, 'POST', p, b)
+
+export const quaiApi = {
+  me: () => get<QuaiMe>('/me'),
+  sante: () => get<{ status: string; version: string }>('/healthz'),
+  services: () => get<Services>('/services'),
+  service: (nom: string) => get<Service>(`/services/${enc(nom)}`),
+  demarrer: (nom: string) => post<Service>(`/services/${enc(nom)}/start`),
+  arreter: (nom: string) => post<Service>(`/services/${enc(nom)}/stop`),
+  redemarrer: (nom: string) => post<Service>(`/services/${enc(nom)}/restart`),
+  reconciliation: () => get<Reconciliation>('/reconciliation'),
+  routes: () => get<{ routes: Route[] }>('/routes'),
+  deploiements: (nom: string, avant?: number) => get<PageDeploiements>(`/services/${enc(nom)}/deployments?limit=20${avant ? `&before=${avant}` : ''}`),
+  deployer: (nom: string, tag: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments`, { tag }),
+  revenir: (nom: string, id: number) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments/${id}/rollback`),
+  annuler: (nom: string, id: number) => post<{ deployment: Deploiement; cancelling: boolean }>(`/services/${enc(nom)}/deployments/${id}/cancel`),
+  evenements: (nom: string, id: number, signal: AbortSignal) => fluxAt(QUAI_URL, `/services/${enc(nom)}/deployments/${id}/events`, signal),
+  journal: (avant?: number, cible?: string) => get<Journal>(`/audit?limit=50${avant ? `&before=${avant}` : ''}${cible ? `&target=${enc(cible)}` : ''}`),
+  coffre: () => get<Coffre>('/vault'),
+  portee: (scope: string) => get<Portee>(`/vault/scopes/${enc(scope)}`),
+  reveler: (scope: string, cle: string) => post<Revelation>(`/vault/scopes/${enc(scope)}/${enc(cle)}/reveal`, { confirm: true }),
+  rechercher: (q: string) => get<Recherche>(`/vault/search?q=${enc(q)}`),
+  brouillon: () => get<Brouillon>('/vault/draft'),
+  ajouter: (operations: Operation[]) => post<Brouillon>('/vault/draft', { operations }),
+  abandonner: () => requestAt<{ discarded: number }>(QUAI_URL, 'DELETE', '/vault/draft'),
+  appliquer: (redeploy: boolean) => post<ResultatApplication>('/vault/draft/apply', { redeploy }),
+  apercu: (c: Collage) => post<Apercu>('/vault/import/preview', c),
+  importer: (c: Collage) => post<Brouillon & { added: number }>('/vault/import', c),
+}
+
+export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName }[] = [
+  { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
+  { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
+  { id: 'journal', label: 'Journal', icon: 'histoire' },
+]
+
+export const lienQuaiActif = (id: string | undefined, section: string | undefined) => (id === undefined ? !section || section === 'service' : section === id)

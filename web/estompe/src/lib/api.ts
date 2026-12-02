@@ -51,13 +51,13 @@ const DELAI = 30_000
 const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
 
-export interface OptionsAppel { discret?: boolean; delai?: number }
+export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal }
 
 async function call(base: string, method: string, path: string, body?: unknown, options: OptionsAppel = {}): Promise<Response> {
   const brut = body instanceof Blob
   const attempt = async () => {
     const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, signal: AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)) }
+    const init: RequestInit = { method, credentials: 'include', headers: h, signal: options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)) }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)
@@ -99,6 +99,12 @@ export async function requestAt<T>(base: string, method: string, path: string, b
   if (res.status === 204) return undefined as T
   const ct = res.headers.get('Content-Type') ?? ''
   return (ct.includes('json') ? res.json() : undefined) as Promise<T>
+}
+
+export async function fluxAt(base: string, path: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
+  const res = await call(base, 'GET', path, undefined, { signal })
+  if (!res.body) throw new ApiError(0, 'stream', 'Flux indisponible.')
+  return res.body
 }
 
 export function nomDeFichier(disposition: string | null, defaut: string): string {

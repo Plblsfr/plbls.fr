@@ -3,7 +3,7 @@
 Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docker Engine reste le moteur, piloté par son socket, et Quai
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
 réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`) et le déploiement
-(bleu-vert ou recréation, historique, rollback). La section de l'app n'existe pas encore.
+(bleu-vert ou recréation, historique, rollback), et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -11,6 +11,7 @@ réconciliation, permissions, journal d'audit), le coffre des variables et secre
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`deploy/quai/quai.service`](../../deploy/quai/quai.service), [`quai.socket`](../../deploy/quai/quai.socket) | unités systemd de l'hôte |
 | [`deploy/quai/quai-proxy.service`](../../deploy/quai/quai-proxy.service), [`quai-proxy.socket`](../../deploy/quai/quai-proxy.socket) | unités du proxy public (80 et 443) |
+| `web/estompe/src/sections/quai/` | section Quai de l'app (web, PWA, Windows, Android) |
 | [`deploy/quai/.env.example`](../../deploy/quai/.env.example) | secrets ; valeurs non secrètes dans [`plbls.env`](../../plbls.env) (section Quai) |
 
 ## Permissions
@@ -224,6 +225,27 @@ et nom), action (`service.create`, `service.update`, `service.delete`, `service.
 `deployment.cancel`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
 `vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
+## Section de l'app
+
+Entrée « Quai » du rail de la messagerie, visible seulement avec `quai:read` (`GET /me` de Quai, `QUAI_PUBLIC_URL`) ; `#/quai` ramène à
+l'accueil sinon. Les actions sont masquées sans leur permission (l'API refuse de toute façon) : démarrer, arrêter, redémarrer, déployer,
+annuler et revenir en arrière avec `quai:operate` ; brouillon, collage `.env`, application et lecture d'un secret avec `quai:admin`.
+Arrêt, retour arrière, lecture d'un secret, abandon et application du brouillon demandent une confirmation.
+Le domaine de `QUAI_PUBLIC_URL` (`quai-api.plbls.fr`) doit mener à `127.0.0.1:7420` (`plbls.fr-infra`, pas encore fait) ; le
+front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis une origine de `QUAI_ALLOWED_ORIGINS`.
+
+- **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, écarts de la réconciliation), un bandeau par écart, tableau des services
+  (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine. Pas encore de
+  métriques ni de dernière sauvegarde : l'API ne les fournit pas.
+- **Fiche d'un service** (`#/quai/service/<nom>`) : onglets Déploiements (déploiement en cours ou choisi, suivi en direct par SSE : étapes,
+  trafic en bleu-vert, journal ; déployer un tag, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
+  et un lien vers ses variables.
+- **Variables et secrets** (`#/quai/coffre[/<portée>]`) : portées à gauche (point = changement en attente dans le brouillon), mode Lignes
+  (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
+  par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
+  tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
+- **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
+
 ## Exploitation
 
 Binaire sur l'hôte (`/usr/local/bin/quai`), unité `quai.service` sous l'utilisateur système `quai`, membre du groupe `docker` : l'accès
@@ -236,7 +258,8 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_ADDR` | `127.0.0.1:7420` | adresse d'écoute sans socket systemd |
 | `QUAI_DB` | `/var/lib/quai/quai.db` | base SQLite (WAL), migrations versionnées (`api/quai/migrations`) appliquées au démarrage |
 | `QUAI_DOCKER_SOCKET` | `/var/run/docker.sock` | socket de Docker Engine |
-| `QUAI_ALLOWED_ORIGINS` | vide | origines des fronts (CORS, CSRF) |
+| `QUAI_ALLOWED_ORIGINS` | vide | origines des fronts (CORS, CSRF) : celle d'Estompe et des apps Tauri |
+| `QUAI_PUBLIC_URL` | vide | URL publique de l'API, lue par `estompe-web` au démarrage et au build des apps ; vide = pas de section Quai |
 | `QUAI_GATEWAY_URL` | `GATEWAY_URL` | gateway vu de l'hôte |
 | `QUAI_AEGIS_URL` | `AEGIS_URL` | aegis vu de l'hôte : `http://aegis:8080` du réseau Docker n'y est pas résolu |
 | `QUAI_RECONCILIATION_SECONDES` | `60` | intervalle de la réconciliation (5 au moins) |
