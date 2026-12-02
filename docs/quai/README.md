@@ -187,7 +187,8 @@ qui les utilisent, clés héritées), `GET /vault/search?q=` (clés, valeurs non
 
 **Clé maîtresse.** 32 octets bruts, lue au démarrage dans `$CREDENTIALS_DIRECTORY/master.key` (credential systemd), sinon dans
 `QUAI_MASTER_KEY_FILE` ; Quai refuse de démarrer si le fichier manque, n'a pas 32 octets ou est accessible à d'autres que son
-propriétaire. L'unité la passe par `LoadCredential=master.key:/etc/quai/master.key` : le fichier reste à root (0400), systemd le
+propriétaire (0400 ; 0440 toléré pour un credential systemd, que systemd expose en lecture pour le groupe du service, jamais en
+écriture pour le groupe ni en lecture pour les autres). Même règle pour la clé du proxy. L'unité la passe par `LoadCredential=master.key:/etc/quai/master.key` : le fichier reste à root (0400), systemd le
 confie au service. Avec un TPM, `systemd-creds encrypt --name=master.key /etc/quai/master.key /etc/quai/master.key.cred` puis
 `LoadCredentialEncrypted=master.key:/etc/quai/master.key.cred` à la place (et le clair supprimé, après la copie de secours).
 

@@ -17,6 +17,7 @@ pub struct Config {
     pub estompe_public: Option<String>,
     pub periode_reconciliation: Duration,
     pub cle_maitresse: PathBuf,
+    pub cle_par_systemd: bool,
     pub dossier_secrets: PathBuf,
     pub dossier_fichiers: PathBuf,
     pub socket_proxy: PathBuf,
@@ -158,6 +159,7 @@ impl Config {
                 format!("QUAI_RECONCILIATION_SECONDES invalide (5 au moins) : {v}")
             })?,
         };
+        let cle_par_systemd = env("CREDENTIALS_DIRECTORY").is_some();
         let cle_maitresse = match env("CREDENTIALS_DIRECTORY") {
             Some(d) => format!("{}/master.key", d.trim_end_matches('/')),
             None => env("QUAI_MASTER_KEY_FILE").unwrap_or_else(|| "/etc/quai/master.key".into()),
@@ -345,6 +347,7 @@ impl Config {
             estompe_public,
             periode_reconciliation: Duration::from_secs(periode),
             cle_maitresse: PathBuf::from(cle_maitresse),
+            cle_par_systemd,
             dossier_secrets: PathBuf::from(dossier_secrets),
             dossier_fichiers: PathBuf::from(dossier_fichiers),
             socket_proxy: PathBuf::from(socket_proxy),
@@ -575,6 +578,7 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(c.cle_maitresse, PathBuf::from("/srv/cle"));
+        assert!(!c.cle_par_systemd);
         assert_eq!(c.dossier_secrets, PathBuf::from("/tmp/s"));
         let c = charge(&[
             ("QUAI_MASTER_KEY_FILE", "/srv/cle"),
@@ -585,6 +589,7 @@ mod tests {
             c.cle_maitresse,
             PathBuf::from("/run/credentials/quai.service/master.key")
         );
+        assert!(c.cle_par_systemd);
     }
 
     #[test]

@@ -107,8 +107,8 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let env = commun::env::Env::charger();
     let cfg = quai::Config::from_env(|k| env.get(k)).unwrap_or_else(|e| quitter(e));
-    let cle =
-        quai::coffre::cle::CleMaitresse::charger(&cfg.cle_maitresse).unwrap_or_else(|e| quitter(e));
+    let cle = quai::coffre::cle::CleMaitresse::charger(&cfg.cle_maitresse, cfg.cle_par_systemd)
+        .unwrap_or_else(|e| quitter(e));
     let coffre = quai::coffre::chiffrement::Coffre::new(&cle);
     drop(cle);
     let base = quai::base::ouvrir(&cfg.base)
