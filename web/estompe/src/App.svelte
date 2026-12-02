@@ -50,7 +50,6 @@
 {#if app.phase === 'loading'}
   <div class="acces">
     <div class="acces-attente">
-      <span class="acces-logo grand" aria-hidden="true">E</span>
       <Loader size="lg" text="Ouverture d'Estompe…" />
     </div>
   </div>
