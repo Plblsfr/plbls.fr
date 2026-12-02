@@ -84,7 +84,7 @@ jobs:
             .version CHANGELOG.md 'changelog.d/**' 'agents/**')
           c() { local nom="$1"; shift; scripts/ci-changements.sh --nom "$nom" "$@" "${ci[@]}"; }
 
-          c rust "${cargo[@]}" '**/Dockerfile' 'api/**' '!**/*.md'
+          c rust "${cargo[@]}" '**/Dockerfile' 'api/**' 'web/quai-console/**' '!**/*.md'
           c estompe "${estompe[@]}"
           c estompe_api 'api/estompe/**' '!**/*.md' deploy/estompe/.env.example docs/estompe/openapi.yaml \
             scripts/estompe/paquets-cargo.sh "${cargo[@]}" .dockerignore plbls.env
@@ -99,7 +99,7 @@ jobs:
           c sablier_server 'api/sablier/**' 'api/commun/**' '!**/*.md' docs/sablier/openapi.yaml "${cargo[@]}"
           c regie_server 'api/regie/**' 'api/commun/**' '!**/*.md' docs/regie/openapi.yaml "${cargo[@]}"
           c tirelire_server 'api/tirelire/**' 'api/commun/**' '!**/*.md' docs/tirelire/openapi.yaml "${cargo[@]}"
-          c quai_server 'api/quai/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml deploy/docker-compose.yml deploy/.env.example \
+          c quai_server 'api/quai/**' 'web/quai-console/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml deploy/docker-compose.yml deploy/.env.example \
             'deploy/*/.env.example' plbls.env "${cargo[@]}"
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
