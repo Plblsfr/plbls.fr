@@ -1,21 +1,26 @@
 use std::{
-    os::fd::{AsRawFd, FromRawFd, RawFd},
+    convert::Infallible,
+    net::SocketAddr,
+    os::fd::{FromRawFd, RawFd},
     sync::Arc,
     time::Duration,
 };
 
-use pingora::{
-    apps::ServerApp,
-    listeners::tls::Acceptor,
-    protocols::{GetSocketDigest, SocketDigest, Stream, l4::stream::Stream as L4Stream},
-    proxy::HttpProxy,
-    server::configuration::ServerConf,
+use hyper::service::service_fn;
+use hyper_util::{
+    rt::{TokioExecutor, TokioIo, TokioTimer},
+    server::conn::auto,
 };
-use tokio::{net::TcpListener, sync::watch};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    net::TcpListener,
+    sync::watch,
+};
+use tokio_rustls::TlsAcceptor;
 use tokio_util::task::TaskTracker;
 
 use super::{
-    passerelle::Passerelle,
+    passerelle::{Connexion, Passerelle},
     tls::{Certificats, config_serveur},
 };
 
@@ -67,37 +72,61 @@ pub fn depuis_fd(fd: RawFd) -> std::io::Result<TcpListener> {
 }
 
 pub struct Proxy {
-    app: Arc<HttpProxy<Passerelle>>,
-    tls: Arc<Acceptor>,
+    passerelle: Arc<Passerelle>,
+    tls: TlsAcceptor,
 }
 
 impl Proxy {
     pub fn new(passerelle: Passerelle, certificats: Arc<Certificats>) -> Self {
-        let conf = Arc::new(ServerConf::default());
         Self {
-            app: Arc::new(pingora::proxy::http_proxy(&conf, passerelle)),
-            tls: Arc::new(Acceptor::from_server_config(config_serveur(certificats))),
+            passerelle: Arc::new(passerelle),
+            tls: TlsAcceptor::from(config_serveur(certificats)),
         }
     }
 }
 
-fn flux(tcp: tokio::net::TcpStream) -> L4Stream {
-    let fd = tcp.as_raw_fd();
-    tcp.set_nodelay(true).ok();
-    let mut s = L4Stream::from(tcp);
-    s.set_socket_digest(SocketDigest::from_raw_fd(fd));
-    s
+async fn servir_connexion<I>(
+    io: I,
+    passerelle: Arc<Passerelle>,
+    connexion: Connexion,
+    mut arret: watch::Receiver<bool>,
+) where
+    I: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+{
+    let mut b = auto::Builder::new(TokioExecutor::new());
+    b.http1().timer(TokioTimer::new());
+    b.http2().timer(TokioTimer::new());
+    if !connexion.tls {
+        b = b.http1_only();
+    }
+    let service = service_fn(move |req| {
+        let passerelle = passerelle.clone();
+        let connexion = connexion.clone();
+        async move { Ok::<_, Infallible>(passerelle.traiter(req, &connexion).await) }
+    });
+    let conn = b.serve_connection_with_upgrades(TokioIo::new(io), service);
+    tokio::pin!(conn);
+    let fin = tokio::select! {
+        r = conn.as_mut() => r,
+        _ = arret.changed() => {
+            conn.as_mut().graceful_shutdown();
+            conn.await
+        }
+    };
+    if let Err(e) = fin {
+        tracing::debug!("connexion : {e}");
+    }
 }
 
 async fn accepter(
     ecouteur: TcpListener,
-    tls: Option<Arc<Acceptor>>,
-    app: Arc<HttpProxy<Passerelle>>,
+    tls: Option<TlsAcceptor>,
+    passerelle: Arc<Passerelle>,
     taches: TaskTracker,
     mut arret: watch::Receiver<bool>,
 ) {
     loop {
-        let (tcp, _) = tokio::select! {
+        let (tcp, client): (_, SocketAddr) = tokio::select! {
             r = ecouteur.accept() => match r {
                 Ok(c) => c,
                 Err(e) => {
@@ -108,24 +137,24 @@ async fn accepter(
             },
             _ = arret.changed() => return,
         };
-        let app = app.clone();
+        tcp.set_nodelay(true).ok();
+        let passerelle = passerelle.clone();
         let tls = tls.clone();
         let arret = arret.clone();
+        let connexion = Connexion {
+            client,
+            tls: tls.is_some(),
+            taches: taches.clone(),
+        };
         taches.spawn(async move {
-            let l4 = flux(tcp);
-            let s: Stream = match tls {
-                None => Box::new(l4),
-                Some(a) => match tokio::time::timeout(DELAI_POIGNEE_TLS, a.tls_handshake(l4)).await
-                {
-                    Ok(Ok(t)) => Box::new(t),
-                    Ok(Err(e)) => {
-                        tracing::debug!("poignée TLS refusée : {e}");
-                        return;
-                    }
-                    Err(_) => return,
+            match tls {
+                None => servir_connexion(tcp, passerelle, connexion, arret).await,
+                Some(a) => match tokio::time::timeout(DELAI_POIGNEE_TLS, a.accept(tcp)).await {
+                    Ok(Ok(t)) => servir_connexion(t, passerelle, connexion, arret).await,
+                    Ok(Err(e)) => tracing::debug!("poignée TLS refusée : {e}"),
+                    Err(_) => {}
                 },
-            };
-            app.process_new(s, &arret).await;
+            }
         });
     }
 }
@@ -136,14 +165,14 @@ pub async fn servir(proxy: Proxy, ecouteurs: Ecouteurs, arret: impl Future<Outpu
     let http = tokio::spawn(accepter(
         ecouteurs.http,
         None,
-        proxy.app.clone(),
+        proxy.passerelle.clone(),
         taches.clone(),
         ecoute.clone(),
     ));
     let https = tokio::spawn(accepter(
         ecouteurs.https,
         Some(proxy.tls.clone()),
-        proxy.app.clone(),
+        proxy.passerelle.clone(),
         taches.clone(),
         ecoute,
     ));

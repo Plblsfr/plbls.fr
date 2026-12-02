@@ -1,17 +1,15 @@
-use std::sync::{Arc, Mutex};
-
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::{
     moteur::{Etat, TypeMontage},
     routes,
-    testutil::{Env, Rep, appel_sur, env},
+    testutil::{Env, Rep, appel_sur, env, env_avec, faux_cloudflare, journaux},
 };
 
 const CLE_SAUVEGARDE: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
 
-const SECRETS: [&str; 7] = [
+const SECRETS: [&str; 8] = [
     "r3dis-S3CRET-commun",
     "g1phy-S3CRET-web",
     "t0ken-S3CRET-web",
@@ -19,6 +17,7 @@ const SECRETS: [&str; 7] = [
     "n0uveau-S3CRET-web",
     crate::sauvegarde::tests_api::SECRET_S3,
     CLE_SAUVEGARDE,
+    "cl0udflare-S3CRET-commun",
 ];
 
 fn service(nom: &str) -> Value {
@@ -422,6 +421,8 @@ fn chemin_reel(chemin: &str) -> String {
         .split('/')
         .map(|s| match s {
             "{name}" | "{scope}" => "web",
+            "{zone}" => "plbls.fr",
+            "{domain}" => "web.plbls.fr",
             "{key}" => "API_TOKEN",
             s if s.starts_with('{') => "1",
             s => s,
@@ -434,44 +435,6 @@ fn sans_secret(quoi: &str, texte: &str) {
     for s in SECRETS {
         assert!(!texte.contains(s), "{s} dans {quoi} : {texte}");
     }
-}
-
-#[derive(Clone, Default)]
-struct Tampon(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Tampon {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(b);
-        Ok(b.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Tampon {
-    type Writer = Tampon;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
-
-fn journaux() -> Tampon {
-    static GLOBAL: std::sync::OnceLock<Tampon> = std::sync::OnceLock::new();
-    GLOBAL
-        .get_or_init(|| {
-            let t = Tampon::default();
-            let abonne = tracing_subscriber::fmt()
-                .with_writer(t.clone())
-                .with_max_level(tracing::Level::TRACE)
-                .with_ansi(false)
-                .finish();
-            tracing::subscriber::set_global_default(abonne).expect("abonné global des tests");
-            t
-        })
-        .clone()
 }
 
 async fn sauvegardes(e: &Env, j: &mut Journal) {
@@ -526,9 +489,25 @@ async fn sauvegardes(e: &Env, j: &mut Journal) {
 #[tokio::test]
 async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base() {
     let logs = journaux();
-    let e = env().await;
+    let cf = faux_cloudflare(SECRETS[5], &[("zone1", "plbls.fr")]).await;
+    let url = cf.faux.url.clone();
+    let e = env_avec(move |c| {
+        c.cloudflare_api = url;
+        c.ipv4 = Some("51.15.20.30".parse().unwrap());
+    })
+    .await;
     let mut j = Journal(vec![]);
     peupler(&e, &mut j).await;
+    j.garder(
+        e.post(
+            "admin",
+            "/vault/draft",
+            json!({"operations": [
+                {"op": "set", "scope": "commun", "key": "QUAI_CLOUDFLARE_API_TOKEN", "value": SECRETS[5], "secret": true},
+            ]}),
+        )
+        .await,
+    );
     let texte_base = |lignes: Vec<(Option<String>, Option<Vec<u8>>)>| {
         lignes
             .into_iter()
@@ -552,6 +531,36 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
             .unwrap();
     assert!(lignes.iter().any(|(_, c)| c.is_some()));
     sans_secret("coffre", &texte_base(lignes));
+    let d = j.garder(e.get("lecteur", "/dns").await);
+    assert_eq!(d["configured"], true, "{d}");
+    assert_eq!(d["zones"][0]["name"], "plbls.fr");
+    let d = j.garder(
+        e.appel(
+            "admin",
+            "PUT",
+            "/dns/domains/web.plbls.fr",
+            Some(json!({"proxied": true})),
+        )
+        .await,
+    );
+    assert_eq!(d["result"], "created");
+    j.garder(e.get("lecteur", "/dns/zones/plbls.fr/records").await);
+    assert!(
+        cf.faux
+            .requetes()
+            .iter()
+            .all(|r| r.entete("authorization") == format!("Bearer {}", SECRETS[5]))
+    );
+    cf.etat.lock().unwrap().erreur = Some((
+        400,
+        json!({"success": false, "errors": [{"code": 6003, "message": format!("en-tête refusé : Bearer {}", SECRETS[5])}]}),
+    ));
+    let d = j.garder(e.get("lecteur", "/dns").await);
+    assert!(d["error"].as_str().unwrap().contains("6003"), "{d}");
+    let r = e.get("lecteur", "/dns/domains/web.plbls.fr").await;
+    assert_eq!(r.statut, StatusCode::BAD_GATEWAY);
+    sans_secret("erreur du fournisseur DNS", &r.texte());
+    cf.etat.lock().unwrap().erreur = None;
     let journal: Vec<(String, String)> =
         sqlx::query_as("SELECT details, coalesce(message, '') FROM journal")
             .fetch_all(e.state.base())
@@ -630,10 +639,12 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
             .await
             .unwrap();
     sans_secret("journal", &format!("{journal:?}"));
-    let logs = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let logs = logs.texte();
     assert!(logs.contains("vault.apply"), "logs non capturés");
     assert!(logs.contains("vault.reveal"));
     assert!(logs.contains("backup.key.reveal"));
     assert!(logs.contains("backup.run"));
+    assert!(logs.contains("dns.upsert"));
+    assert!(logs.contains("6003"));
     sans_secret("logs", &logs);
 }

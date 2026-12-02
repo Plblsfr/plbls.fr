@@ -54,6 +54,10 @@ impl DefisHttp {
     }
 }
 
+pub fn defi_dns(joker: bool, dns_configure: bool, proxied: bool) -> bool {
+    joker || (dns_configure && proxied)
+}
+
 pub fn a_renouveler(expire_le: DateTime<Utc>, maintenant: DateTime<Utc>) -> bool {
     expire_le - maintenant <= RENOUVELLEMENT
 }
@@ -286,10 +290,28 @@ impl Acme {
         Ok(compte)
     }
 
+    pub async fn par_dns(&self, domaine: &str) -> bool {
+        let joker = domaine.starts_with("*.");
+        let proxied = match (&self.dns, joker) {
+            (Some(_), false) => crate::dns::depot::proxied(&self.base, domaine)
+                .await
+                .unwrap_or_else(|e| {
+                    tracing::warn!("ACME : état DNS de {domaine} illisible ({})", e.message);
+                    false
+                }),
+            _ => false,
+        };
+        defi_dns(joker, self.dns.is_some(), proxied)
+    }
+
     async fn obtenir(&self, domaine: &str) -> Result<DateTime<Utc>, String> {
         let joker = domaine.starts_with("*.");
         if joker && self.dns.is_none() {
             return Err("un joker exige un défi DNS-01 (DefiDns), non configuré".into());
+        }
+        let par_dns = self.par_dns(domaine).await;
+        if par_dns {
+            tracing::info!("ACME : défi DNS-01 pour {domaine}");
         }
         let compte = self.compte().await?;
         let identifiants = [Identifier::Dns(domaine.to_string())];
@@ -307,7 +329,7 @@ impl Acme {
                     AuthorizationStatus::Valid => continue,
                     s => return Err(format!("autorisation {s:?}")),
                 }
-                let genre = if joker {
+                let genre = if par_dns {
                     ChallengeType::Dns01
                 } else {
                     ChallengeType::Http01
@@ -316,7 +338,7 @@ impl Acme {
                     .challenge(genre.clone())
                     .ok_or_else(|| format!("défi {genre:?} absent"))?;
                 let autorisation = defi.key_authorization();
-                match (&self.dns, joker) {
+                match (&self.dns, par_dns) {
                     (Some(dns), true) => {
                         let nom = format!("_acme-challenge.{}", domaine.trim_start_matches("*."));
                         dns.publier(&nom, &autorisation.dns_value()).await?;
@@ -445,6 +467,77 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    struct DnsFaux;
+
+    impl DefiDns for DnsFaux {
+        fn publier<'a>(&'a self, _: &'a str, _: &'a str) -> Fut<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn retirer<'a>(&'a self, _: &'a str) -> Fut<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[test]
+    fn choix_du_defi() {
+        assert!(defi_dns(true, true, false));
+        assert!(defi_dns(true, false, false));
+        assert!(defi_dns(false, true, true));
+        assert!(!defi_dns(false, false, true));
+        assert!(!defi_dns(false, true, false));
+    }
+
+    #[tokio::test]
+    async fn domaine_proxied_par_dns01() {
+        let base = crate::base::memoire().await;
+        let nouveau = |base: SqlitePool| {
+            Acme::new(
+                LETS_ENCRYPT_STAGING.into(),
+                None,
+                base,
+                Arc::new(Coffre::pour_tests()),
+                DefisHttp::default(),
+                Arc::new(Certificats::default()),
+            )
+        };
+        let e = |id: &str, nom: &str| crate::dns::Enregistrement {
+            id: id.into(),
+            genre: crate::dns::Genre::A,
+            nom: nom.into(),
+            contenu: "51.15.20.30".into(),
+            proxied: Some(true),
+            ttl: 1,
+            commentaire: None,
+        };
+        use crate::dns::depot::{GenreGere, marquer};
+        marquer(
+            &base,
+            "z",
+            &e("r1", "app.plbls.fr"),
+            GenreGere::Domaine,
+            true,
+        )
+        .await
+        .unwrap();
+        marquer(
+            &base,
+            "z",
+            &e("r2", "web.plbls.fr"),
+            GenreGere::Domaine,
+            false,
+        )
+        .await
+        .unwrap();
+        let avec = nouveau(base.clone()).avec_dns(Arc::new(DnsFaux));
+        assert!(avec.par_dns("app.plbls.fr").await);
+        assert!(!avec.par_dns("web.plbls.fr").await);
+        assert!(!avec.par_dns("autre.plbls.fr").await);
+        assert!(avec.par_dns("*.plbls.fr").await);
+        let sans = nouveau(base);
+        assert!(!sans.par_dns("app.plbls.fr").await);
     }
 
     #[tokio::test]

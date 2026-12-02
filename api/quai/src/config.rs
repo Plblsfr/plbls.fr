@@ -1,4 +1,8 @@
-use std::{net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    path::PathBuf,
+    time::Duration,
+};
 
 use commun::config::nettoie;
 
@@ -16,6 +20,27 @@ pub struct Config {
     pub socket_proxy: PathBuf,
     pub dossier_sauvegardes: PathBuf,
     pub verification_sauvegardes: String,
+    pub github_api_url: String,
+    pub images_gardees: usize,
+    pub socket_dns: Option<PathBuf>,
+    pub ipv4: Option<Ipv4Addr>,
+    pub ipv6: Option<Ipv6Addr>,
+    pub cloudflare_api: String,
+    pub trace_v4: String,
+    pub trace_v6: String,
+}
+
+fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
+    v: Option<String>,
+    nom: &str,
+) -> Result<Option<T>, String> {
+    let Some(v) = v else {
+        return Ok(None);
+    };
+    match v.parse::<T>() {
+        Ok(ip) if commun::http::est_publique(ip.into()) => Ok(Some(ip)),
+        _ => Err(format!("{nom} : adresse IP publique attendue ({v})")),
+    }
 }
 
 fn sans_slash(url: String) -> String {
@@ -56,15 +81,37 @@ impl Config {
             .map_err(|e| format!("QUAI_BACKUP_VERIFY_SCHEDULE : {e}"))?
             .texte()
             .to_string();
+        let socket_dns = match env("QUAI_DNS_SOCKET") {
+            None => Some(crate::proxy::config::SOCKET_DNS.to_string()),
+            Some(v) if v == "off" => None,
+            Some(v) => Some(v),
+        };
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
             ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
-        ] {
+        ]
+        .into_iter()
+        .chain(socket_dns.as_ref().map(|v| ("QUAI_DNS_SOCKET", v)))
+        {
             if !v.starts_with('/') {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
             }
+        }
+        let images_gardees: usize = match env("QUAI_IMAGES_GARDEES") {
+            None => 3,
+            Some(v) => v
+                .parse()
+                .ok()
+                .filter(|n| (1..=50).contains(n))
+                .ok_or_else(|| format!("QUAI_IMAGES_GARDEES invalide (1 à 50) : {v}"))?,
+        };
+        let github = env("QUAI_GITHUB_API_URL").unwrap_or_else(|| "https://api.github.com".into());
+        if !github.starts_with("https://") && !github.starts_with("http://") {
+            return Err(format!(
+                "QUAI_GITHUB_API_URL : URL http(s) attendue ({github})"
+            ));
         }
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
@@ -90,6 +137,14 @@ impl Config {
             socket_proxy: PathBuf::from(socket_proxy),
             dossier_sauvegardes: PathBuf::from(dossier_sauvegardes),
             verification_sauvegardes: verification,
+            github_api_url: sans_slash(github),
+            images_gardees,
+            socket_dns: socket_dns.map(PathBuf::from),
+            ipv4: ip_publique(env("QUAI_PUBLIC_IPV4"), "QUAI_PUBLIC_IPV4")?,
+            ipv6: ip_publique(env("QUAI_PUBLIC_IPV6"), "QUAI_PUBLIC_IPV6")?,
+            cloudflare_api: crate::dns::cloudflare::API.into(),
+            trace_v4: crate::dns::ip::TRACE_V4.into(),
+            trace_v6: crate::dns::ip::TRACE_V6.into(),
         })
     }
 }
@@ -127,6 +182,27 @@ mod tests {
             PathBuf::from("/var/lib/quai/sauvegardes")
         );
         assert_eq!(c.verification_sauvegardes, "0 5 * * 0");
+        assert_eq!(c.github_api_url, "https://api.github.com");
+        assert_eq!(c.images_gardees, 3);
+        assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
+        assert!(c.ipv4.is_none() && c.ipv6.is_none());
+        assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
+    }
+
+    #[test]
+    fn dns_et_ip_publique() {
+        let c = charge(&[
+            ("QUAI_DNS_SOCKET", "/run/q/dns.sock"),
+            ("QUAI_PUBLIC_IPV4", "51.15.20.30"),
+            ("QUAI_PUBLIC_IPV6", "2a01:4f8::1"),
+        ])
+        .unwrap();
+        assert_eq!(c.socket_dns, Some(PathBuf::from("/run/q/dns.sock")));
+        assert_eq!(c.ipv4, Some("51.15.20.30".parse().unwrap()));
+        assert_eq!(c.ipv6, Some("2a01:4f8::1".parse().unwrap()));
+        let c = charge(&[("QUAI_PUBLIC_IPV4", ""), ("QUAI_DNS_SOCKET", "off")]).unwrap();
+        assert!(c.ipv4.is_none());
+        assert_eq!(c.socket_dns, None);
     }
 
     #[test]
@@ -166,8 +242,12 @@ mod tests {
                 "https://estompe.plbls.fr/, https://tauri.localhost,",
             ),
             ("QUAI_RECONCILIATION_SECONDES", "30"),
+            ("QUAI_GITHUB_API_URL", "http://127.0.0.1:9000/"),
+            ("QUAI_IMAGES_GARDEES", "5"),
         ])
         .unwrap();
+        assert_eq!(c.github_api_url, "http://127.0.0.1:9000");
+        assert_eq!(c.images_gardees, 5);
         assert_eq!(c.adresse.to_string(), "0.0.0.0:9000");
         assert_eq!(c.base, PathBuf::from("/tmp/q.db"));
         assert_eq!(c.docker, "/run/docker.sock");
@@ -208,6 +288,15 @@ mod tests {
             ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
             ("QUAI_BACKUP_DIR", "sauvegardes"),
             ("QUAI_BACKUP_VERIFY_SCHEDULE", "chaque dimanche"),
+            ("QUAI_IMAGES_GARDEES", "0"),
+            ("QUAI_IMAGES_GARDEES", "51"),
+            ("QUAI_GITHUB_API_URL", "api.github.com"),
+            ("QUAI_DNS_SOCKET", "dns.sock"),
+            ("QUAI_PUBLIC_IPV4", "10.0.0.1"),
+            ("QUAI_PUBLIC_IPV4", "2a01:4f8::1"),
+            ("QUAI_PUBLIC_IPV4", "x"),
+            ("QUAI_PUBLIC_IPV6", "51.15.20.30"),
+            ("QUAI_PUBLIC_IPV6", "::1"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

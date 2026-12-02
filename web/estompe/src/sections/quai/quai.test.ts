@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  aImporter, choixApercu, decisionParDefaut, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, lienQuaiActif, lignesDeLaPortee, lignesJournal,
-  nomPortee, operationRetrait, cleBackupValide, contenuCible, corpsCible, corpsDestination, demandeRestauration, echecsExecution, enActivite, formCible, formDestination, integrite, ligneDestination,
-  modesRestauration, planificationLisible, resumeVueSauvegardes, retentionLisible, taille, validerCible, validerDestination, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, resumeBrouillon, resumeServeur, versionPrecedente,
+  aImporter, choixApercu, corpsConnexion, corpsNettoyage, decisionParDefaut, decouperSse, detailApercu, detailChangement, digestCourt, dnsRoute, domainesParService, enPlace, etapes, etatService,
+  filtrerEnregistrements, filtrerServices, lienQuaiActif, LIENS_QUAI, lignesDeLaPortee, lignesJournal, lignesPlan, messageResultatDns, modeDns, nomAction, nomPortee, operationRetrait,
+  operationsDeLigne, ORGANISATION_VALIDE, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, raisonRegistre, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resumeBrouillon,
+  resumePlan, resumeServeur, servicesAssociables, sourceIp, ttlDns, versionPrecedente, type Apercu, type Brouillon, type Deploiement, type EnregistrementDns, type EntreeApercu, type Evenement,
+  type Ligne, type PlanDns, type Portee, type Route, type Service,
+  cleBackupValide, contenuCible, corpsCible, corpsDestination, demandeRestauration, echecsExecution, enActivite, formCible, formDestination, integrite, ligneDestination,
+  modesRestauration, planificationLisible, resumeVueSauvegardes, retentionLisible, taille, validerCible, validerDestination,
   type CibleSauvegarde, type DestinationSauvegarde, type Execution, type Instantane, type ResumeSauvegardes,
-  type Apercu, type Brouillon, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
 } from './quai'
 import { SuiviDeploiement } from './quai.svelte'
 
@@ -14,6 +17,9 @@ const ev = (seq: number, kind: Evenement['kind'], data: Record<string, unknown>)
 const portee = (p: Partial<Portee>): Portee => ({ scope: 'web', kind: 'service', service_exists: true, variables: 0, secrets: 0, entries: [], inherited: [], ...p })
 const ligne = (l: Partial<Ligne>): Ligne => ({ id: 'k:A', cle: 'A', valeur: '1', valeurConnue: true, secret: false, etat: '', herite: false, injection: 'env', ...l })
 const entree = (e: Partial<EntreeApercu>): EntreeApercu => ({ line: 1, key: 'A', status: 'new', secret: false, inherited: false, overrides_common: false, ...e })
+const rec = (r: Partial<EnregistrementDns>): EnregistrementDns => ({ id: 'r1', type: 'A', name: 'app.plbls.fr', content: '203.0.113.7', proxied: false, ttl: 1, comment: null, managed: false, kind: null, services: [], ...r })
+const planDns = (p: Partial<PlanDns>): PlanDns => ({ domain: 'app.plbls.fr', zone: { id: 'z1', name: 'plbls.fr' }, records: [], managed: false, proxied: false, plan: [], needs_confirm: false, warnings: [], certificate: 'http-01', ...p })
+const route = (r: Partial<Route>): Route => ({ id: 1, domain: 'app.plbls.fr', path_prefix: '/', service: 'web', port: 8080, target: null, ...r })
 
 const destination = (d: Partial<DestinationSauvegarde> = {}): DestinationSauvegarde => ({ configured: true, endpoint: 'https://s3.gra.io.cloud.ovh.net', region: 'gra', bucket: 'plbls-backups', prefix: 'quai', access_key_id: 'AK', key_fingerprint: '0123456789abcdef', storage_size: 1, storage_measured_at: null, updated_at: null, ...d })
 const execution = (e: Partial<Execution> = {}): Execution => ({ id: 1, target_id: 1, target: 'pg', kind: 'postgres', trigger: 'scheduled', author: null, started_at: '2026-12-01T03:00:00Z', finished_at: '2026-12-01T03:02:00Z', result: 'succeeded', message: null, snapshot: 's1', total_size: 10, uploaded_size: 2, pruned_snapshots: 0, freed_size: 0, elements: [], ...e })
@@ -45,6 +51,45 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
     expect(lienQuaiActif('backups', 'backups')).toBe(true)
     expect(lienQuaiActif(undefined, 'backups')).toBe(false)
+    expect(lienQuaiActif('dns', 'dns')).toBe(true)
+    expect(lienQuaiActif(undefined, 'dns')).toBe(false)
+    expect(lienQuaiActif('registre', 'registre')).toBe(true)
+    expect(lienQuaiActif(undefined, 'registre')).toBe(false)
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal'])
+  })
+})
+
+describe('quai : registre', () => {
+  it('abrège un digest et nomme les actions du registre', () => {
+    expect(digestCourt('sha256:0123456789abcdef0123')).toBe('0123456789ab')
+    expect(digestCourt(null)).toBe('')
+    expect(nomAction('registry.update')).toBe('Registre connecté')
+    expect(nomAction('images.prune')).toBe('Images nettoyées')
+  })
+
+  it('explique le repli sur la saisie libre selon le code d’erreur', () => {
+    expect(raisonRepliTags({ status: 409, code: 'registry_not_configured' })).toBe('Aucun registre connecté : saisir le tag.')
+    expect(raisonRepliTags({ status: 409, code: 'not_registry_image' })).toBe('L’image n’est pas sur le registre connecté : saisir le tag.')
+    expect(raisonRepliTags({ status: 502, code: 'github_unavailable' })).toBe('GitHub est injoignable : saisir le tag.')
+    expect(raisonRepliTags({ status: 422, code: 'registry_refused' })).toBe('GitHub refuse le jeton du registre : saisir le tag.')
+    expect(raisonRepliTags(new Error('réseau'))).toBe('La liste des tags est indisponible : saisir le tag.')
+    expect(raisonRegistre(null, 'défaut')).toBe('défaut')
+  })
+
+  it('valide l’organisation et n’envoie que les champs remplis', () => {
+    expect(ORGANISATION_VALIDE.test('Plblsfr')).toBe(true)
+    expect(ORGANISATION_VALIDE.test('mon-org-2')).toBe(true)
+    expect(ORGANISATION_VALIDE.test('mon_org')).toBe(false)
+    expect(ORGANISATION_VALIDE.test('a'.repeat(40))).toBe(false)
+    expect(corpsConnexion(' ghp_x ', ' Plblsfr ')).toEqual({ token: 'ghp_x', organization: 'Plblsfr' })
+    expect(corpsConnexion('ghp_x', '  ')).toEqual({ token: 'ghp_x' })
+    expect(corpsNettoyage(null, true)).toEqual({ dry_run: true })
+    expect(corpsNettoyage(5, false)).toEqual({ keep: 5, dry_run: false })
+  })
+
+  it('ne propose d’associer une image qu’aux services qui ne l’ont pas déjà', () => {
+    const img = { name: 'web', image: 'ghcr.io/plblsfr/web', updated_at: '', services: ['web'] }
+    expect(servicesAssociables(img, ['web', 'api', 'redis'])).toEqual(['api', 'redis'])
   })
 })
 
@@ -348,6 +393,55 @@ describe('quai : backups', () => {
   })
 })
 
+describe('quai : DNS', () => {
+  it('décrit l’IP, le TTL, le mode et l’état DNS d’une route', () => {
+    expect([sourceIp('config'), sourceIp('detected'), sourceIp('none')]).toEqual(['configurée', 'détectée', 'inconnue'])
+    expect([ttlDns(1), ttlDns(300), ttlDns(3600), ttlDns(90)]).toEqual(['Auto', '5 min', '1 h', '90 s'])
+    expect([modeDns(true).label, modeDns(false).label, modeDns(null).label]).toEqual(['Proxied', 'DNS seul', '—'])
+    expect(dnsRoute(route({}))).toEqual({ label: 'Non géré', tone: '' })
+    expect(dnsRoute(route({ dns: null })).label).toBe('Non géré')
+    expect(dnsRoute(route({ dns: { managed: false, proxied: true } })).label).toBe('Non géré')
+    expect(dnsRoute(route({ dns: { managed: true, proxied: true } }))).toEqual({ label: 'Quai · proxied', tone: 'ok' })
+    expect(dnsRoute(route({ dns: { managed: true, proxied: false } })).label).toBe('Quai · DNS seul')
+  })
+
+  it('filtre les enregistrements par texte et par gestion, triés par nom puis type', () => {
+    const liste = [rec({ id: '1', name: 'b.plbls.fr', type: 'AAAA', content: '2001:db8::1' }), rec({ id: '2', name: 'b.plbls.fr', type: 'A', managed: true, services: ['estompe'] }), rec({ id: '3', name: 'a.plbls.fr', type: 'TXT', content: 'v=spf1', proxied: null })]
+    expect(filtrerEnregistrements(liste, '', false).map((r) => r.id)).toEqual(['3', '2', '1'])
+    expect(filtrerEnregistrements(liste, '', true).map((r) => r.id)).toEqual(['2'])
+    expect(filtrerEnregistrements(liste, 'TXT', false).map((r) => r.id)).toEqual(['3'])
+    expect(filtrerEnregistrements(liste, 'b.plbls estompe', false).map((r) => r.id)).toEqual(['2'])
+    expect(filtrerEnregistrements(liste, '2001:db8', true)).toEqual([])
+  })
+
+  it('résume un plan et montre l’ancien contenu des enregistrements remplacés', () => {
+    const p = planDns({
+      records: [rec({ id: 'x', content: '198.51.100.1', proxied: true })],
+      plan: [{ action: 'update', type: 'A', content: '203.0.113.7', record_id: 'x', unmanaged: true }, { action: 'create', type: 'AAAA', content: '2001:db8::7', record_id: null, unmanaged: false }],
+      needs_confirm: true,
+    })
+    expect(lignesPlan(p)).toEqual([
+      { action: 'update', label: 'Modifier', tone: 'info', type: 'A', contenu: '203.0.113.7', ancien: '198.51.100.1 (proxied)', nonGere: true },
+      { action: 'create', label: 'Créer', tone: 'ok', type: 'AAAA', contenu: '2001:db8::7', ancien: null, nonGere: false },
+    ])
+    expect(resumePlan(p)).toBe('1 enregistrement à créer, 1 enregistrement à modifier dans plbls.fr.')
+    expect(remplacementsNonGeres(p)).toEqual(['A 198.51.100.1 (proxied) → 203.0.113.7'])
+    expect(resumePlan(planDns({ plan: [{ action: 'unchanged', type: 'A', content: '203.0.113.7', record_id: 'x', unmanaged: false }] }))).toBe('Déjà à jour dans plbls.fr.')
+    expect(resumePlan(planDns({ zone: null }))).toBe('Aucune zone Cloudflare ne contient app.plbls.fr.')
+    expect(lignesPlan(planDns({ records: [rec({ id: 'c', type: 'CNAME', content: 'ailleurs.fr', proxied: null })], plan: [{ action: 'update', type: 'A', content: '203.0.113.7', record_id: 'c', unmanaged: true }] }))[0].ancien).toBe('CNAME ailleurs.fr')
+  })
+
+  it('traduit le résultat DNS d’une création de route', () => {
+    expect(messageResultatDns({ result: 'created', message: null, warnings: [] })).toEqual({ texte: 'Enregistrement DNS créé.', tone: 'ok' })
+    expect(messageResultatDns({ result: 'needs_confirm', message: null, warnings: [] }).tone).toBe('att')
+    expect(messageResultatDns({ result: 'not_configured', message: 'pas de jeton', warnings: [] })).toEqual({ texte: 'pas de jeton', tone: 'att' })
+    expect(messageResultatDns({ result: 'error', message: null, warnings: [] }).tone).toBe('dgr')
+    expect(resultatDnsDeRoute({ ...route({}), dns: { result: 'unchanged', message: null, warnings: [] } })?.result).toBe('unchanged')
+    expect(resultatDnsDeRoute({ ...route({}), dns: { managed: true, proxied: false } })).toBeNull()
+    expect(resultatDnsDeRoute(route({}))).toBeNull()
+  })
+})
+
 describe('quai : client de l’API', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -378,6 +472,22 @@ describe('quai : client de l’API', () => {
     await quaiApi.verifier('20261201T030000Z-abcd0123')
     await quaiApi.restaurer('s1', { element: 'estompe', mode: 'copy', confirm: true, confirm_name: 'estompe' })
     await quaiApi.relireInstantanes()
+    await quaiApi.deployer('web', 'v3', 'sha256:abc')
+    await quaiApi.tags('estompe web')
+    await quaiApi.associerImage('web', 'ghcr.io/plblsfr/web')
+    await quaiApi.registre()
+    await quaiApi.connecterRegistre('ghp_x', '')
+    await quaiApi.imagesRegistre()
+    await quaiApi.nettoyer(3, true)
+    await quaiApi.nettoyer(null, false)
+    await quaiApi.dns()
+    await quaiApi.dnsEnregistrements('plbls.fr')
+    await quaiApi.dnsPlan('app.plbls.fr', true)
+    await quaiApi.dnsPlan('app.plbls.fr')
+    await quaiApi.dnsAppliquer('app.plbls.fr', { proxied: false, confirm: true })
+    await quaiApi.dnsRetirer('app.plbls.fr')
+    await quaiApi.creerRoute({ domain: 'app.plbls.fr', service: 'web', port: 8080, dns: { proxied: true, confirm: false } })
+    await quaiApi.supprimerRoute(4)
     expect(appels).toEqual([
       ['GET', '/me', undefined],
       ['POST', '/services/estompe%20web/deployments', { tag: 'v2' }],
@@ -399,11 +509,34 @@ describe('quai : client de l’API', () => {
       ['POST', '/backups/snapshots/20261201T030000Z-abcd0123/verify', {}],
       ['POST', '/backups/snapshots/s1/restore', { element: 'estompe', mode: 'copy', confirm: true, confirm_name: 'estompe' }],
       ['POST', '/backups/snapshots/refresh', {}],
+      ['POST', '/services/web/deployments', { tag: 'v3', digest: 'sha256:abc' }],
+      ['GET', '/services/estompe%20web/tags', undefined],
+      ['PUT', '/services/web/image', { image: 'ghcr.io/plblsfr/web' }],
+      ['GET', '/registry', undefined],
+      ['PUT', '/registry', { token: 'ghp_x' }],
+      ['GET', '/registry/images', undefined],
+      ['POST', '/images/prune', { keep: 3, dry_run: true }],
+      ['POST', '/images/prune', { dry_run: false }],
+      ['GET', '/dns', undefined],
+      ['GET', '/dns/zones/plbls.fr/records', undefined],
+      ['GET', '/dns/domains/app.plbls.fr?proxied=true', undefined],
+      ['GET', '/dns/domains/app.plbls.fr', undefined],
+      ['PUT', '/dns/domains/app.plbls.fr', { proxied: false, confirm: true }],
+      ['DELETE', '/dns/domains/app.plbls.fr', undefined],
+      ['POST', '/routes', { domain: 'app.plbls.fr', service: 'web', port: 8080, dns: { proxied: true, confirm: false } }],
+      ['DELETE', '/routes/4', undefined],
     ])
   })
 
   it('remonte le code d’erreur de Quai', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'deployment_in_progress', message: 'un déploiement est en cours' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
     await expect(quaiApi.deployer('web', 'v2')).rejects.toMatchObject({ status: 409, code: 'deployment_in_progress' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'dns_record_unmanaged', message: 'enregistrement non géré' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
+    await expect(quaiApi.dnsAppliquer('app.plbls.fr', { proxied: false, confirm: false })).rejects.toMatchObject({ status: 409, code: 'dns_record_unmanaged' })
+  })
+
+  it('accepte la déconnexion du registre sans corps de réponse', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { expect(init.method).toBe('DELETE'); return new Response(null, { status: 204 }) }))
+    await expect(quaiApi.deconnecterRegistre()).resolves.toBeUndefined()
   })
 })

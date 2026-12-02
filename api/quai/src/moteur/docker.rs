@@ -2,6 +2,7 @@ use std::{collections::HashMap, time::Duration};
 
 use bollard::{
     API_DEFAULT_VERSION, Docker,
+    auth::DockerCredentials,
     errors::Error,
     models::{
         ContainerCreateBody, ContainerInspectResponse, ContainerStateStatusEnum, ContainerSummary,
@@ -13,15 +14,15 @@ use bollard::{
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, DataUsageOptionsBuilder,
         ListContainersOptionsBuilder, ListImagesOptionsBuilder, ListNetworksOptions,
-        LogsOptionsBuilder, RemoveContainerOptionsBuilder, RemoveVolumeOptionsBuilder,
-        RestartContainerOptionsBuilder, StopContainerOptionsBuilder,
+        LogsOptionsBuilder, RemoveContainerOptionsBuilder, RemoveImageOptionsBuilder,
+        RemoveVolumeOptionsBuilder, RestartContainerOptionsBuilder, StopContainerOptionsBuilder,
     },
 };
 use futures_util::StreamExt;
 
 use super::{
-    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Image, Labels, Montage, Moteur,
-    PortPublie, Redemarrage, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere,
+    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Identifiants, Image, Labels, Montage,
+    Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere,
     TypeMontage, Volume,
 };
 
@@ -405,6 +406,15 @@ fn point_terminaison(spec: &SpecConteneur) -> EndpointSettings {
     }
 }
 
+fn identifiants_docker(i: &Identifiants) -> DockerCredentials {
+    DockerCredentials {
+        username: Some(i.utilisateur.clone()),
+        password: Some(i.jeton.as_str().to_string()),
+        serveraddress: Some(i.serveur.clone()),
+        ..Default::default()
+    }
+}
+
 fn sans_reponse<T>(r: Result<T, Error>) -> Resultat<()> {
     r.map(|_| ()).map_err(erreur)
 }
@@ -499,13 +509,20 @@ impl Moteur for MoteurDocker {
         })
     }
 
-    fn tirer<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, ()> {
+    fn tirer<'a>(
+        &'a self,
+        image: &'a str,
+        tag: &'a str,
+        auth: Option<&'a Identifiants>,
+    ) -> Fut<'a, ()> {
         Box::pin(async move {
             let o = CreateImageOptionsBuilder::new()
                 .from_image(image)
                 .tag(tag)
                 .build();
-            let mut flux = self.0.create_image(Some(o), None, None);
+            let mut flux = self
+                .0
+                .create_image(Some(o), None, auth.map(identifiants_docker));
             while let Some(etape) = flux.next().await {
                 let etape = etape.map_err(erreur)?;
                 if let Some(e) = etape.error_detail.and_then(|d| d.message) {
@@ -531,6 +548,13 @@ impl Moteur for MoteurDocker {
                     digests: i.repo_digests,
                 })
                 .collect())
+        })
+    }
+
+    fn supprimer_image<'a>(&'a self, reference: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move {
+            let o = RemoveImageOptionsBuilder::new().force(false).build();
+            sans_reponse(self.0.remove_image(reference, Some(o), None).await)
         })
     }
 
@@ -704,7 +728,7 @@ impl Moteur for MoteurDocker {
         Box::pin(async move {
             if !self.image_presente(&spec.image).await? {
                 let (image, tag) = super::decouper_image(&spec.image);
-                self.tirer(image, tag).await?;
+                self.tirer(image, tag, None).await?;
             }
             let o = CreateContainerOptionsBuilder::new().name(&spec.nom).build();
             let id = self
@@ -837,6 +861,19 @@ mod tests {
     }
 
     #[test]
+    fn identifiants_passes_a_docker() {
+        let c = identifiants_docker(&Identifiants {
+            serveur: "ghcr.io".into(),
+            utilisateur: "octo".into(),
+            jeton: "ghp_x".to_string().into(),
+        });
+        assert_eq!(c.username.as_deref(), Some("octo"));
+        assert_eq!(c.password.as_deref(), Some("ghp_x"));
+        assert_eq!(c.serveraddress.as_deref(), Some("ghcr.io"));
+        assert!(c.auth.is_none() && c.identitytoken.is_none());
+    }
+
+    #[test]
     fn sante_lue_dans_le_statut() {
         assert_eq!(sante_statut("Up 2 minutes (healthy)"), Some(Sante::Saine));
         assert_eq!(
@@ -879,13 +916,13 @@ mod tests {
             cree_le: String::new(),
             modifie_le: String::new(),
         };
-        actions::demarrer(&m, &s, &Default::default())
+        actions::demarrer(&m, &s, &Default::default(), None)
             .await
             .unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::EnCours]);
         actions::arreter(&m, &s).await.unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::Arrete]);
-        actions::redemarrer(&m, &s, &Default::default())
+        actions::redemarrer(&m, &s, &Default::default(), None)
             .await
             .unwrap();
         assert_eq!(etats(&m, &nom).await, [Etat::EnCours]);

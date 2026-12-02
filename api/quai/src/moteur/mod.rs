@@ -4,6 +4,7 @@ pub mod memoire;
 use std::{collections::BTreeMap, future::Future, pin::Pin, time::Duration};
 
 use serde::{Deserialize, Serialize};
+use zeroize::Zeroizing;
 
 pub const PREFIXE_LABEL: &str = "fr.plbls.quai.";
 pub const LABEL_SERVICE: &str = "fr.plbls.quai.service";
@@ -272,6 +273,22 @@ pub struct Reseau {
     pub labels: Labels,
 }
 
+#[derive(Clone)]
+pub struct Identifiants {
+    pub serveur: String,
+    pub utilisateur: String,
+    pub jeton: Zeroizing<String>,
+}
+
+impl std::fmt::Debug for Identifiants {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Identifiants")
+            .field("serveur", &self.serveur)
+            .field("utilisateur", &self.utilisateur)
+            .finish_non_exhaustive()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ErreurMoteur {
     Introuvable(String),
@@ -302,8 +319,14 @@ pub trait Moteur: Send + Sync {
     fn arreter<'a>(&'a self, id: &'a str, delai: Duration) -> Fut<'a, ()>;
     fn redemarrer<'a>(&'a self, id: &'a str, delai: Duration) -> Fut<'a, ()>;
     fn supprimer<'a>(&'a self, id: &'a str, forcer: bool) -> Fut<'a, ()>;
-    fn tirer<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, ()>;
+    fn tirer<'a>(
+        &'a self,
+        image: &'a str,
+        tag: &'a str,
+        auth: Option<&'a Identifiants>,
+    ) -> Fut<'a, ()>;
     fn images(&self) -> Fut<'_, Vec<Image>>;
+    fn supprimer_image<'a>(&'a self, reference: &'a str) -> Fut<'a, ()>;
     fn creer_volume<'a>(&'a self, nom: &'a str, labels: &'a Labels) -> Fut<'a, Volume>;
     fn volumes(&self) -> Fut<'_, Vec<Volume>>;
     fn supprimer_volume<'a>(&'a self, nom: &'a str) -> Fut<'a, ()>;

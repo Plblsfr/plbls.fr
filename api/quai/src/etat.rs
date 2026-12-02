@@ -9,7 +9,12 @@ use sqlx::SqlitePool;
 use crate::{
     coffre::chiffrement::Coffre,
     config::Config,
+    dns::{
+        FournisseurDns,
+        ip::{Detection, IpPublique},
+    },
     droits::{Aegis, Droits, Injoignable},
+    http::Erreur,
     identite::{Identite, Resolveur},
     moteur::Moteur,
     proxy::controle::{Aiguillage, ClientProxy},
@@ -21,6 +26,7 @@ pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
 pub struct Inner {
     cfg: Config,
     identites: Resolveur,
+    http: reqwest::Client,
     aegis: Option<Aegis>,
     base: SqlitePool,
     moteur: Arc<dyn Moteur>,
@@ -30,6 +36,8 @@ pub struct Inner {
     aiguillage: Arc<dyn Aiguillage>,
     deploiements: crate::deploiement::Registre,
     sauvegardes: crate::sauvegarde::Sauvegardes,
+    dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
+    ip: Detection,
 }
 
 #[derive(Clone)]
@@ -47,7 +55,8 @@ impl AppState {
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http),
+            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            http,
             aiguillage: Arc::new(ClientProxy::new(cfg.socket_proxy.clone())),
             cfg,
             aegis,
@@ -58,6 +67,8 @@ impl AppState {
             coffre: None,
             deploiements: Default::default(),
             sauvegardes: Default::default(),
+            dns: Mutex::default(),
+            ip: Detection::default(),
         }))
     }
 
@@ -95,6 +106,22 @@ impl AppState {
         &self.0.sauvegardes
     }
 
+    pub fn avec_dns(&self, f: Arc<dyn FournisseurDns>) {
+        *self.0.dns.lock().unwrap() = Some(f);
+    }
+
+    pub async fn fournisseur_dns(&self) -> Result<Option<Arc<dyn FournisseurDns>>, Erreur> {
+        let pose = self.0.dns.lock().unwrap().clone();
+        match pose {
+            Some(f) => Ok(Some(f)),
+            None => crate::dns::fournisseur(self).await,
+        }
+    }
+
+    pub async fn ip_publique(&self) -> IpPublique {
+        self.0.ip.obtenir(&self.0.cfg).await
+    }
+
     pub fn aiguillage(&self) -> &dyn Aiguillage {
         self.0.aiguillage.as_ref()
     }
@@ -109,6 +136,10 @@ impl AppState {
 
     pub fn config(&self) -> &Config {
         &self.0.cfg
+    }
+
+    pub fn http(&self) -> &reqwest::Client {
+        &self.0.http
     }
 
     pub fn identites(&self) -> &Resolveur {

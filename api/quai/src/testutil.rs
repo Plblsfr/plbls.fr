@@ -21,6 +21,7 @@ use crate::{config::Config, etat::AppState, moteur::memoire::Memoire, routes};
 pub struct Requete {
     pub methode: String,
     pub chemin: String,
+    pub requete: String,
     pub entetes: HeaderMap,
     pub corps: Vec<u8>,
 }
@@ -69,6 +70,7 @@ pub async fn faux(reponse: impl Fn(&Requete) -> (u16, Value) + Send + Sync + 'st
             let requete = Requete {
                 methode: parts.method.to_string(),
                 chemin: parts.uri.path().to_string(),
+                requete: parts.uri.query().unwrap_or_default().to_string(),
                 entetes: parts.headers,
                 corps: to_bytes(body, usize::MAX)
                     .await
@@ -95,6 +97,137 @@ pub async fn faux(reponse: impl Fn(&Requete) -> (u16, Value) + Send + Sync + 'st
         requetes,
         tache,
     }
+}
+
+#[derive(Default)]
+pub struct EtatCloudflare {
+    pub zones: Vec<Value>,
+    pub enregistrements: Vec<(String, Value)>,
+    pub compteur: u64,
+    pub erreur: Option<(u16, Value)>,
+}
+
+pub struct FauxCloudflare {
+    pub faux: Faux,
+    pub etat: Arc<Mutex<EtatCloudflare>>,
+}
+
+fn echec(statut: u16, code: u32, message: &str) -> (u16, Value) {
+    (
+        statut,
+        json!({"success": false, "errors": [{"code": code, "message": message}], "result": null}),
+    )
+}
+
+fn page(r: &Requete, tout: Vec<Value>) -> (u16, Value) {
+    let lire = |k: &str, d: usize| {
+        r.requete
+            .split('&')
+            .find_map(|p| p.strip_prefix(&format!("{k}=")))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let par_page = lire("per_page", 20).max(1);
+    let n = lire("page", 1).max(1);
+    let total_pages = tout.len().div_ceil(par_page).max(1);
+    let lot: Vec<Value> = tout
+        .iter()
+        .skip((n - 1) * par_page)
+        .take(par_page)
+        .cloned()
+        .collect();
+    (
+        200,
+        json!({"success": true, "errors": [], "result": lot,
+               "result_info": {"page": n, "per_page": par_page, "count": lot.len(), "total_count": tout.len(), "total_pages": total_pages}}),
+    )
+}
+
+pub async fn faux_cloudflare(jeton: &'static str, zones: &[(&str, &str)]) -> FauxCloudflare {
+    let etat = Arc::new(Mutex::new(EtatCloudflare {
+        zones: zones
+            .iter()
+            .map(|(id, nom)| json!({"id": id, "name": nom, "status": "active"}))
+            .collect(),
+        ..Default::default()
+    }));
+    let e = etat.clone();
+    let faux = faux(move |r| {
+        if r.entete("authorization") != format!("Bearer {jeton}") {
+            return echec(403, 10000, "Authentication error");
+        }
+        let mut e = e.lock().unwrap();
+        if let Some(x) = e.erreur.clone() {
+            return x;
+        }
+        let segments: Vec<&str> = r.chemin.trim_start_matches('/').split('/').collect();
+        match (r.methode.as_str(), segments.as_slice()) {
+            ("GET", ["zones"]) => page(r, e.zones.clone()),
+            (m, ["zones", z, "dns_records", reste @ ..]) => {
+                if !e.zones.iter().any(|x| x["id"] == *z) {
+                    return echec(
+                        404,
+                        7003,
+                        "Could not route to /zones, perhaps your object identifier is invalid?",
+                    );
+                }
+                let z = z.to_string();
+                match (m, reste) {
+                    ("GET", []) => {
+                        let tout = e
+                            .enregistrements
+                            .iter()
+                            .filter(|(zz, _)| *zz == z)
+                            .map(|(_, v)| v.clone())
+                            .collect();
+                        page(r, tout)
+                    }
+                    ("POST", []) => {
+                        e.compteur += 1;
+                        let mut v = r.json();
+                        v["id"] = json!(format!("cf{:030}", e.compteur));
+                        v["proxiable"] = json!(true);
+                        if v.get("proxied").is_none() {
+                            v["proxied"] = json!(false);
+                        }
+                        e.enregistrements.push((z, v.clone()));
+                        (200, json!({"success": true, "errors": [], "result": v}))
+                    }
+                    ("PUT", [id]) => {
+                        let mut v = r.json();
+                        v["id"] = json!(id);
+                        match e
+                            .enregistrements
+                            .iter_mut()
+                            .find(|(zz, x)| *zz == z && x["id"] == *id)
+                        {
+                            Some((_, x)) => {
+                                *x = v.clone();
+                                (200, json!({"success": true, "errors": [], "result": v}))
+                            }
+                            None => echec(404, 81044, "Record does not exist."),
+                        }
+                    }
+                    ("DELETE", [id]) => {
+                        let avant = e.enregistrements.len();
+                        e.enregistrements
+                            .retain(|(zz, x)| !(*zz == z && x["id"] == *id));
+                        if e.enregistrements.len() == avant {
+                            return echec(404, 81044, "Record does not exist.");
+                        }
+                        (
+                            200,
+                            json!({"success": true, "errors": [], "result": {"id": id}}),
+                        )
+                    }
+                    _ => echec(405, 10405, "Method not allowed"),
+                }
+            }
+            _ => echec(404, 7000, "No route for that URI"),
+        }
+    })
+    .await;
+    FauxCloudflare { faux, etat }
 }
 
 pub type DroitsFaux = Arc<Mutex<HashMap<String, Vec<&'static str>>>>;
@@ -201,6 +334,9 @@ async fn construire(
     let secrets = tempfile::tempdir().expect("dossier des secrets");
     cfg.dossier_secrets = secrets.path().join("secrets");
     cfg.dossier_sauvegardes = secrets.path().join("sauvegardes");
+    cfg.trace_v4 = "http://127.0.0.1:9/cdn-cgi/trace".into();
+    cfg.trace_v6 = "http://127.0.0.1:9/cdn-cgi/trace".into();
+    cfg.cloudflare_api = "http://127.0.0.1:9/client/v4".into();
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
     let stockage = Arc::new(crate::sauvegarde::StockageMemoire::new());
@@ -302,7 +438,55 @@ impl Env {
         self.appel(qui, "POST", chemin, Some(corps)).await
     }
 
+    pub async fn put(&self, qui: &str, chemin: &str, corps: Value) -> Rep {
+        self.appel(qui, "PUT", chemin, Some(corps)).await
+    }
+
     pub async fn delete(&self, qui: &str, chemin: &str) -> Rep {
         self.appel(qui, "DELETE", chemin, None).await
     }
+}
+
+#[derive(Clone, Default)]
+pub struct Tampon(pub Arc<Mutex<Vec<u8>>>);
+
+impl Tampon {
+    pub fn texte(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+    }
+}
+
+impl std::io::Write for Tampon {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Tampon {
+    type Writer = Tampon;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+pub fn journaux() -> Tampon {
+    static GLOBAL: std::sync::OnceLock<Tampon> = std::sync::OnceLock::new();
+    GLOBAL
+        .get_or_init(|| {
+            let t = Tampon::default();
+            let abonne = tracing_subscriber::fmt()
+                .with_writer(t.clone())
+                .with_max_level(tracing::Level::TRACE)
+                .with_ansi(false)
+                .finish();
+            tracing::subscriber::set_global_default(abonne).expect("abonné global des tests");
+            t
+        })
+        .clone()
 }

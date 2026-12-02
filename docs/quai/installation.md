@@ -129,6 +129,8 @@ lisible de 32 octets, ou si la base ou le socket Docker sont inaccessibles : la 
 Traefik, puis `sudo systemctl enable --now quai-proxy.socket quai-proxy.service` ; ordre et retour arrière dans [migration](migration.md).
 Les unités tiennent 80 et 443 par la socket : le proxy n'a aucune capacité réseau.
 
+**10. DNS** (facultatif) : jeton Cloudflare dans le coffre, voir [Jeton Cloudflare](#jeton-cloudflare).
+
 ## Vérifier
 
 ```sh
@@ -142,6 +144,22 @@ Puis avec une session d'administration (cookie `__Secure-plbls_sid` d'Estompe, o
 `permissions: {read: true, operate: true, admin: true}` ; `false` partout ou 503 `aegis_unavailable` : aegis injoignable (`QUAI_AEGIS_URL`)
 ou `AEGIS_TOKEN_QUAI` absent ou faux. `GET /reconciliation` rend les conteneurs de l'hôte comptés (`ignored_containers`) sans écart.
 Proxy : `curl -sI http://<domaine d'une route>/` répond 308 vers HTTPS.
+
+## Jeton Cloudflare
+
+Pour que Quai pose les enregistrements DNS des routes ([DNS](README.md#dns)) :
+
+1. Dans Cloudflare, « My Profile », « API Tokens », « Create Token », modèle « Edit zone DNS » : permission `Zone` · `DNS` · `Edit`,
+   ressources limitées aux zones utiles (« Include » · « Specific zone » · `plbls.fr`, une ligne par zone), sans autre permission ;
+   restreindre aussi par adresse IP du VPS si possible.
+2. Dans l'app, section Quai, « Variables et secrets », portée `commun` : nouvelle entrée `QUAI_CLOUDFLARE_API_TOKEN`, **secrète** (une
+   entrée en clair est refusée), valeur = le jeton, puis appliquer le brouillon. Aucun service n'a à l'hériter : Quai la lit lui-même.
+3. `GET /dns` rend `configured: true` et les zones du compte ; `ip.source` dit d'où vient l'IP du serveur (`QUAI_PUBLIC_IPV4` et
+   `QUAI_PUBLIC_IPV6` de `plbls.env`, sinon détection).
+
+Rotation : remplacer la valeur dans le coffre, elle sert dès l'appel suivant ; révoquer l'ancien jeton chez Cloudflare. Le défi DNS-01
+du proxy passe par la socket `/run/quai/dns.sock` de Quai : `quai.service` doit être à jour (`RuntimeDirectoryMode=0750`, pour que le
+groupe `quai` traverse `/run/quai`).
 
 ## Copie de secours de la clé maîtresse
 
