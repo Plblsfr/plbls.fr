@@ -250,27 +250,221 @@ async fn console_locale_par_jeton_en_acces_direct_seulement() {
 #[tokio::test]
 async fn console_servie_sans_connexion_avec_une_csp_stricte() {
     let e = env().await;
-    for (chemin, type_) in [
-        ("/console", "text/html"),
-        ("/console/app.js", "text/javascript"),
-        ("/console/app.css", "text/css"),
+    let index = crate::console::fichiers::trouver("index.html").unwrap();
+    for chemin in [
+        "/console",
+        "/console/",
+        "/console/index.html",
+        "/console/services/web",
     ] {
         let r = appel_sur(&e.app, None, "GET", chemin, &[], None).await;
         assert_eq!(r.statut, StatusCode::OK, "{chemin}");
-        let ct = r.entetes["content-type"].to_str().unwrap();
-        assert!(ct.starts_with(type_), "{chemin} : {ct}");
+        assert!(
+            r.entetes["content-type"]
+                .to_str()
+                .unwrap()
+                .starts_with("text/html")
+        );
+        assert_eq!(r.corps, index, "{chemin}");
+        assert_eq!(r.entetes["cache-control"], "no-cache");
+        assert_eq!(r.entetes["x-frame-options"], "DENY");
         let csp = r.entetes["content-security-policy"].to_str().unwrap();
         assert!(
-            csp.contains("script-src 'self'") && !csp.contains("unsafe"),
+            csp.starts_with("default-src 'none'")
+                && csp.contains("script-src 'self'")
+                && csp.contains("style-src 'self'")
+                && !csp.contains("unsafe"),
             "{csp}"
         );
     }
-    assert!(
-        appel_sur(&e.app, None, "GET", "/console", &[], None)
+    for (nom, contenu) in crate::console::fichiers::FICHIERS {
+        let r = appel_sur(&e.app, None, "GET", &format!("/console/{nom}"), &[], None).await;
+        assert_eq!(r.statut, StatusCode::OK, "{nom}");
+        assert_eq!(&r.corps, contenu, "{nom}");
+        assert_eq!(
+            r.entetes["content-type"],
+            crate::console::fichiers::type_mime(nom),
+            "{nom}"
+        );
+        let immuable =
+            nom.starts_with("assets/") && crate::console::fichiers::ORIGINE == "construite";
+        assert_eq!(
+            r.entetes["cache-control"],
+            if immuable {
+                crate::console::fichiers::IMMUABLE
+            } else {
+                "no-cache"
+            },
+            "{nom}"
+        );
+    }
+    for chemin in [
+        "/console/assets/absent-1234.js",
+        "/console/absent.css",
+        "/console/../quai.db",
+    ] {
+        let r = appel_sur(&e.app, None, "GET", chemin, &[], None).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND, "{chemin}");
+    }
+}
+
+#[tokio::test]
+async fn console_fermee_quand_la_gateway_et_aegis_repondent() {
+    let d = tempfile::tempdir().unwrap();
+    let fichier = d.path().join("console.hash");
+    let f = fichier.clone();
+    let e = env_avec(move |c| {
+        c.console = Some(f);
+        c.estompe_public = Some("https://estompe.plbls.fr".into());
+    })
+    .await;
+    let local = Some("127.0.0.1:41000");
+    let statut = || async {
+        appel_sur(&e.app, None, "GET", "/console/status", &[], None)
             .await
-            .texte()
-            .contains("/console/app.js")
+            .json()
+    };
+    let v = statut().await;
+    assert_eq!(
+        (v["open"].as_bool(), v["reason"].as_str()),
+        (Some(true), Some("probing"))
     );
+    assert_eq!(v["token"], false);
+    assert_eq!(v["estompe"], "https://estompe.plbls.fr");
+    let jeton = crate::console::generer(&fichier).unwrap();
+    crate::console::ouverture::tour(&e.state).await;
+    let v = statut().await;
+    assert_eq!(v["open"], false, "{v}");
+    assert_eq!(v["reason"], "connected");
+    assert_eq!(
+        (
+            v["gateway"].as_bool(),
+            v["aegis"].as_bool(),
+            v["token"].as_bool()
+        ),
+        (Some(true), Some(true), Some(true))
+    );
+    assert!(v["checked_at"].is_string() && v["forced_until"].is_null());
+    let (code, v) = appel_console(&e, &jeton, "GET", "/services", local, false, None).await;
+    assert_eq!(code, StatusCode::FORBIDDEN);
+    assert_eq!(v["error"], "console_closed");
+    assert_eq!(v["reason"], "connected");
+    assert!(
+        v["message"]
+            .as_str()
+            .unwrap()
+            .contains("quai console ouvrir")
+    );
+    let (code, v) = appel_console(&e, "qc_faux", "GET", "/services", local, false, None).await;
+    assert_eq!(
+        (code, v["error"].as_str()),
+        (StatusCode::UNAUTHORIZED, Some("unauthorized"))
+    );
+    assert_eq!(e.get("admin", "/services").await.statut, StatusCode::OK);
+    let jusqu_a = crate::console::ouverture::ouvrir(
+        &fichier,
+        chrono::TimeDelta::hours(1),
+        chrono::Utc::now(),
+    )
+    .unwrap();
+    let v = statut().await;
+    assert_eq!(
+        (v["open"].as_bool(), v["reason"].as_str()),
+        (Some(true), Some("forced"))
+    );
+    assert_eq!(
+        chrono::DateTime::parse_from_rfc3339(v["forced_until"].as_str().unwrap()).unwrap(),
+        jusqu_a
+    );
+    let (code, _) = appel_console(&e, &jeton, "GET", "/services", local, false, None).await;
+    assert_eq!(code, StatusCode::OK);
+    crate::console::ouverture::tour(&e.state).await;
+    crate::console::ouverture::ouvrir(
+        &fichier,
+        chrono::TimeDelta::hours(1),
+        chrono::Utc::now() - chrono::TimeDelta::hours(2),
+    )
+    .unwrap();
+    assert_eq!(statut().await["reason"], "connected");
+    crate::console::ouverture::tour(&e.state).await;
+    crate::console::ouverture::tour(&e.state).await;
+    let (_, v) = appel_console(&e, &jeton, "GET", "/audit", local, false, None).await;
+    assert_eq!(v["error"], "console_closed");
+    let v = e.get("admin", "/audit?target=console").await.json();
+    let entrees: Vec<(&str, &str, &str)> = v["entries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| {
+            (
+                x["action"].as_str().unwrap(),
+                x["details"]["reason"].as_str().unwrap(),
+                x["sub"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        entrees,
+        [
+            ("console.close", "connected", "quai"),
+            ("console.open", "forced", "quai"),
+            ("console.close", "connected", "quai"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn console_rouverte_quand_la_gateway_ou_aegis_tombe() {
+    let d = tempfile::tempdir().unwrap();
+    let fichier = d.path().join("console.hash");
+    let jeton = crate::console::generer(&fichier).unwrap();
+    let local = Some("127.0.0.1:41000");
+    for (regler, raison) in [
+        (
+            Box::new(|c: &mut crate::Config| c.gateway_url = "http://127.0.0.1:9".into())
+                as Box<dyn FnOnce(&mut crate::Config)>,
+            "gateway_unreachable",
+        ),
+        (
+            Box::new(|c: &mut crate::Config| {
+                c.aegis = Some(("http://127.0.0.1:9".into(), "j".into()))
+            }),
+            "aegis_unreachable",
+        ),
+        (
+            Box::new(|c: &mut crate::Config| c.aegis = None),
+            "aegis_not_configured",
+        ),
+    ] {
+        let f = fichier.clone();
+        let e = env_avec(move |c| {
+            c.console = Some(f);
+            regler(c);
+        })
+        .await;
+        crate::console::ouverture::tour(&e.state).await;
+        let v = appel_sur(&e.app, None, "GET", "/console/status", &[], None)
+            .await
+            .json();
+        assert_eq!(
+            (v["open"].as_bool(), v["reason"].as_str()),
+            (Some(true), Some(raison)),
+            "{v}"
+        );
+        let (code, _) = appel_console(&e, &jeton, "GET", "/services", local, false, None).await;
+        assert_eq!(code, StatusCode::OK, "{raison}");
+    }
+    let e = env_avec(|c| c.console = None).await;
+    crate::console::ouverture::tour(&e.state).await;
+    let v = appel_sur(&e.app, None, "GET", "/console/status", &[], None)
+        .await
+        .json();
+    assert_eq!(
+        (v["open"].as_bool(), v["reason"].as_str()),
+        (Some(false), Some("disabled"))
+    );
+    assert!(v["estompe"].is_null(), "{v}");
+    assert!(e.gateway.requetes().is_empty());
 }
 
 #[tokio::test]

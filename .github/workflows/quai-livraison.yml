@@ -59,6 +59,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Console locale (web/quai-console/dist, embarquée par api/quai/build.rs)
+        run: |
+          npm ci
+          npm run build --workspace web/quai-console
       - name: Rust, zig et cargo-zigbuild
         run: |
           rustup toolchain install
@@ -68,9 +76,20 @@ jobs:
           "$RUNNER_TEMP/zig/bin/pip" install --quiet --require-hashes --only-binary :all: -r "$RUNNER_TEMP/zig.txt"
           echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
           cargo install --locked --version "$CARGO_ZIGBUILD_VERSION" cargo-zigbuild
-      - name: Binaires statiques
+      - name: Binaires statiques, console embarquée
+        env:
+          QUAI_CONSOLE_REQUISE: "1"
         run: |
           cargo zigbuild --release --locked -p quai --target "$TARGET"
+          binaire="target/$TARGET/release/quai"
+          script="$(sed -n 's#.*src="/console/\(assets/index-[^"]*\.js\)".*#\1#p' web/quai-console/dist/index.html)"
+          if [ -z "$script" ] || [ ! -s "web/quai-console/dist/$script" ]; then
+            echo "::error::script de la console introuvable dans web/quai-console/dist/index.html"; exit 1
+          fi
+          if grep -qaF 'Console Quai non construite' "$binaire" || ! grep -qaF "/console/$script" "$binaire"; then
+            echo "::error::quai n'embarque pas la console construite (page de remplacement ou $script absent)"; exit 1
+          fi
+          echo "console embarquée : $script"
           case "$TARGET" in x86_64-*) arch=x86-64;; aarch64-*) arch=aarch64;; esac
           for b in quai quai-proxy; do
             desc="$(file -b "target/$TARGET/release/$b")"

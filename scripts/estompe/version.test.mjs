@@ -39,6 +39,13 @@ test('une fusion qui touche api/quai ou api/commun monte la version de quai, pas
   assert.deepEqual(concerned(['api/quai/README.md']), [])
 })
 
+test('les écrans partagés de Quai montent la version des applis et de quai, qui les embarquent', () => {
+  assert.deepEqual(concerned(['packages/quai-ui/src/QuaiVue.svelte']), ['app', 'quai'])
+  assert.deepEqual(concerned(['web/quai-console/src/App.svelte']), ['quai'])
+  assert.deepEqual(concerned(['web/quai-console/README.md', 'packages/quai-ui/README.md']), ['app'])
+  assert.deepEqual(nextVersions({ app: '1.2.0', quai: '0.3.1' }, 'Merge pull request #1 from Plblsfr/fix/console', ['web/quai-console/src/main.ts']), { app: '1.2.0', quai: '0.3.2' })
+})
+
 test('quai suit les règles de version des services : fix/ en patch, feat/ en minor depuis 0.0.0 s il manque', () => {
   const r = nextVersions({ api: '0.94.1', quai: '0.1.0' }, 'Merge pull request #1 from Plblsfr/fix/quai', ['api/quai/src/main.rs'])
   assert.deepEqual(r, { api: '0.94.1', quai: '0.1.1' })
