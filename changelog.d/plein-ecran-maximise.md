@@ -1,1 +1,0 @@
-- [x] Plein écran Windows depuis une fenêtre maximisée. La fenêtre est dé-maximisée avant de passer en plein écran puis remaximisée à la sortie : maximisée, la fenêtre sans cadre gardait la hauteur de la zone de travail et laissait une bande à la place de la barre des tâches. Non vérifié : rendu sur Windows réel, build Tauri.
