@@ -1,0 +1,749 @@
+openapi: 3.1.0
+info:
+  title: Quai
+  version: 0.1.0
+  description: |
+    Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine, routes du proxy public (`quai-proxy`).
+    Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
+    Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
+
+    Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
+    vérifié par `GET /auth/me` du gateway. Droits : permissions aegis `quai:read`, `quai:operate` et `quai:admin`,
+    fermées par défaut et indépendantes (aucune n'entraîne l'autre).
+    Requêtes modifiantes avec cookie : `Origin` dans `QUAI_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Erreurs : `{"error": "<code>", "message": "…"}`. Toute requête modifiante, acceptée ou refusée après le contrôle des droits,
+    est inscrite au journal d'audit. Seuls les conteneurs et volumes étiquetés `fr.plbls.quai.*` sont modifiés.
+servers:
+  - url: http://127.0.0.1:7420
+    description: socket systemd de l'hôte (quai.socket)
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Secure-plbls_sid
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    name:
+      name: name
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$" }
+    scope:
+      name: scope
+      in: path
+      required: true
+      schema: { type: string, description: "`commun` ou un nom de service" }
+    key:
+      name: key
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    "400":
+      description: "`invalid` : corps ou paramètre refusé (le message dit pourquoi) ; `docker_invalid` : demande refusée par Docker"
+    "401":
+      description: "`unauthorized` : connexion requise"
+    "403":
+      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
+    "404":
+      description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
+    "409":
+      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
+    "502":
+      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
+    "503":
+      description: "`aegis_unavailable` : service de droits injoignable ; `vault_unavailable` : coffre non chargé"
+  schemas:
+    Definition:
+      type: object
+      additionalProperties: false
+      required: [image, tag]
+      properties:
+        name: { type: string, description: "à la création ; en modification, égal au nom de l'adresse s'il est donné" }
+        image: { type: string, description: "dépôt en minuscules, registre et port compris, sans tag" }
+        tag: { type: string }
+        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image" }
+        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes" }
+        volumes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, target]
+            properties:
+              source: { type: string, description: "nom de volume, ou chemin absolu de l'hôte (ni `/`, ni le socket Docker)" }
+              target: { type: string }
+              read_only: { type: boolean, default: false }
+        networks: { type: array, items: { type: string }, description: "le premier à la création, les autres rattachés ; alias = nom du service" }
+        ports:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [host, container]
+            properties:
+              host: { type: integer }
+              container: { type: integer }
+              protocol: { enum: [tcp, udp], default: tcp }
+              ip: { type: string, default: 127.0.0.1 }
+        healthcheck:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [test]
+          properties:
+            test: { type: array, items: { type: string }, description: "`[\"CMD\", …]` ou `[\"CMD-SHELL\", \"…\"]` (healthcheck Docker) ; `[\"HTTP\", \"<port>\", \"<chemin>\"]` ou `[\"TCP\", \"<port>\"]` (sondé par Quai depuis l'hôte, à l'IP du conteneur)" }
+            interval_s: { type: integer, default: 10 }
+            timeout_s: { type: integer, default: 5 }
+            retries: { type: integer, default: 3 }
+            start_period_s: { type: integer, default: 0 }
+        strategy: { enum: [bleu-vert, recreation], default: recreation, description: "`bleu-vert` interdit `ports` (deux conteneurs pendant la bascule)" }
+        restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
+        stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
+        drain_timeout_s: { type: integer, default: 30, maximum: 3600, description: "bleu-vert : attente des connexions vers l'ancienne cible après la bascule" }
+    Deployment:
+      type: object
+      properties:
+        id: { type: integer }
+        service: { type: string }
+        image: { type: string }
+        tag: { type: string }
+        digest: { type: [string, "null"], description: "épinglé au pull (`sha256:…`), repris tel quel par un rollback" }
+        strategy: { enum: [bleu-vert, recreation] }
+        author: { type: object, properties: { sub: { type: string }, name: { type: string } } }
+        rollback_of: { type: [integer, "null"] }
+        started_at: { type: string }
+        finished_at: { type: [string, "null"] }
+        result: { enum: [running, succeeded, failed, cancelled] }
+        message: { type: [string, "null"] }
+        switched: { type: boolean, description: "bascule faite (proxy, ou arrêt de l'ancienne en recréation) : plus d'annulation possible" }
+    DeploymentEvent:
+      type: object
+      properties:
+        seq: { type: integer }
+        at: { type: string }
+        kind: { enum: [step, health, log, result] }
+        data:
+          type: object
+          description: |
+            `step` : `{step, status, message}`, `step` parmi `pull`, `create`, `health`, `switch`, `drain`, `stop_old`, `cleanup`,
+            `restore`, `status` parmi `started`, `done`, `failed`, `skipped` ; `health` : `{attempt, ok, message}` ; `log` : `{line}`
+            (journal du nouveau conteneur, 1000 lignes au plus) ; `result` : `{result, message}`.
+    Operation:
+      description: |
+        Opération d'un brouillon du coffre. `scope` : `commun` ou un nom de service ; `key` : nom de variable (lettres, chiffres, `_`).
+        Une valeur n'est jamais rendue : le brouillon montre `has_value`.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key]
+          properties:
+            op: { const: set }
+            scope: { type: string }
+            key: { type: string }
+            value: { type: string, maxLength: 65536, description: "requise pour une nouvelle clé ; absente, la valeur existante est gardée (écrire n'exige pas de lire)" }
+            secret: { type: boolean, description: "nouvelle clé : faux par défaut" }
+            description: { type: string }
+            injection: { enum: [env, file], default: env, description: "`file` : fichier `/run/secrets/<key>` en lecture seule" }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key]
+          properties:
+            op: { enum: [delete, inherit, uninherit], description: "`inherit` et `uninherit` : un service hérite (ou non) de la clé commune `key`" }
+            scope: { type: string }
+            key: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key, new_key]
+          properties:
+            op: { const: rename }
+            scope: { type: string }
+            key: { type: string }
+            new_key: { type: string }
+        - type: object
+          additionalProperties: false
+          required: [op, scope, key, secret]
+          properties:
+            op: { const: set_secret }
+            scope: { type: string }
+            key: { type: string }
+            secret: { type: boolean }
+    Draft:
+      description: |
+        `{operations: [Operation & {id, created_at, has_value}], changes, scopes: [{scope, changes: [{key, change, previous_key,
+        secret, was_secret, fields, value, previous_value}]}], services, errors: [{operation, message}]}`.
+        `change` : `added`, `modified`, `deleted`, `renamed`, `inherited`, `uninherited` ; `fields` : `value`, `secret`,
+        `description`, `injection` ; `value` et `previous_value` seulement pour une clé qui n'est secrète ni avant ni après.
+        `services` : services dont les variables injectées changeraient. `errors` : opérations devenues inapplicables (ignorées).
+    Paste:
+      type: object
+      additionalProperties: false
+      required: [scope, text]
+      properties:
+        scope: { type: string, description: "`commun` ou un service" }
+        text: { type: string, maxLength: 1048576, description: "texte `.env` : `CLE=valeur`, `export` admis, guillemets simples ou doubles (multilignes), commentaires et lignes vides ignorés" }
+        detect_secrets: { type: boolean, default: true, description: "clé en `_KEY`, `_SECRET`, `_TOKEN`, `_PASSWORD`, `_PASS` : nouvelle clé secrète" }
+        decisions:
+          type: object
+          additionalProperties: { enum: [skip, import, inherit] }
+          description: "par clé du collage ; par défaut `skip` pour une référence `${{…}}`, `inherit` pour un doublon d'une valeur commune"
+    RouteDefinition:
+      type: object
+      additionalProperties: false
+      required: [domain, service, port]
+      properties:
+        domain: { type: string, description: "nom d'hôte complet, sans joker ni port ; mis en minuscules" }
+        path_prefix: { type: string, default: "", description: "vide, ou `/segment…` sans `/` final ; le plus long préfixe l'emporte, le chemin est transmis tel quel" }
+        service: { type: string, description: "service déclaré ; la route disparaît avec lui" }
+        port: { type: integer, minimum: 1, maximum: 65535, description: "port interne du conteneur, joint par son IP sur son réseau Docker" }
+        max_body_bytes: { type: integer, minimum: 1, maximum: 1073741824, default: 10485760 }
+        connect_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 5 }
+        read_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 60, description: "délai de lecture et d'écriture vers le conteneur ; sans effet sur un websocket ouvert" }
+        websockets: { type: boolean, default: true }
+    Route:
+      description: |
+        `RouteDefinition` plus `id`, `created_at`, `updated_at` et `target` : IP du conteneur qui reçoit le trafic du service (`null` tant
+        qu'aucune n'est connue). Les réponses d'écriture ajoutent `proxy_reloaded` : vrai si quai-proxy a rechargé sa table, sinon il la
+        relit dans les 5 s.
+    Service:
+      description: |
+        `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop, restart et un déploiement réussi), `created_at`, `updated_at`
+        et `containers` : `[{id, name, state, health, up_to_date}]` (conteneurs étiquetés `fr.plbls.quai.service=<name>` ;
+        `up_to_date` faux quand la définition ou les valeurs injectées par le coffre ont changé depuis leur création), `null` si Docker est injoignable.
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: "Santé du processus"
+      security: []
+      responses:
+        "200": { description: "`{status, version}`" }
+  /me:
+    get:
+      summary: "Identité et permissions (aucune permission exigée)"
+      description: "aegis injoignable : les trois droits sont faux."
+      responses:
+        "200": { description: "`{sub, name, email, permissions: {read, operate, admin}}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "502": { $ref: "#/components/responses/502" }
+  /services:
+    get:
+      summary: "Services déclarés (`quai:read`)"
+      responses:
+        "200": { description: "`{services: [Service], docker_available}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déclarer un service (`quai:admin`)"
+      description: "Rien n'est créé dans Docker : le premier démarrage tire l'image, crée réseaux, volumes et conteneur."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Definition" }
+      responses:
+        "201": { description: "`Service`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`service_exists` : nom déjà pris" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Un service et ses conteneurs (`quai:read`)"
+      responses:
+        "200": { description: "`Service`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Remplacer la définition d'un service (`quai:admin`)"
+      description: "Les conteneurs existants ne changent pas : ils apparaissent `up_to_date: false` et en écart `outdated`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Definition" }
+      responses:
+        "200": { description: "`Service`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer un service et ses conteneurs arrêtés (`quai:admin`)"
+      description: "Les volumes sont gardés."
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`service_running` : un conteneur du service tourne ; `docker_conflict`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/start:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Démarrer un service (`quai:operate`)"
+      description: |
+        Sans conteneur : tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai), crée `quai-<name>` puis le démarre.
+        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`.
+      responses:
+        "200": { description: "`Service` plus `action: {created, started, prepared}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/stop:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Arrêter un service (`quai:operate`)"
+      description: "SIGTERM puis SIGKILL après `stop_timeout_s`. `desired_state` passe à `stopped`."
+      responses:
+        "200": { description: "`Service` plus `action: {stopped}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/restart:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Redémarrer un service (`quai:operate`)"
+      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start."
+      responses:
+        "200": { description: "`Service` plus `action: {restarted}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Historique des déploiements (`quai:read`)"
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: before, in: query, schema: { type: integer }, description: "id : déploiements plus anciens" }
+      responses:
+        "200": { description: "`{deployments: [Deployment], next}`, du plus récent au plus ancien" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déployer une version (`quai:operate`)"
+      description: |
+        Tire `image:tag` (image de la définition), l'épingle par son digest puis la déploie selon la stratégie du service, en tâche de fond.
+        Un déploiement à la fois par service : 409 `deployment_in_progress` si une opération est en cours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [tag], properties: { tag: { type: string } } }
+      responses:
+        "202": { description: "`{deployment: Deployment}` (en cours)" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`deployment_in_progress`" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Un déploiement, ses étapes et ses logs (`quai:read`)"
+      responses:
+        "200": { description: "`Deployment` plus `events: [DeploymentEvent]`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Suivi en direct (SSE, `quai:read`)"
+      description: |
+        `text/event-stream` : les évènements déjà écrits puis ceux du déploiement en cours (`id:` = `seq`, `event:` = `kind`, `data:` =
+        `DeploymentEvent`), puis `event: end` avec `{deployment}` quand il se termine ; un déploiement terminé rend son historique puis `end`.
+      responses:
+        "200": { description: "flux SSE" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/rollback:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Revenir à la version d'un déploiement réussi (`quai:operate`)"
+      description: "Nouveau déploiement de son image, tag et digest (sans retirer le tag), `rollback_of` = `id`."
+      responses:
+        "202": { description: "`{deployment: Deployment}` (en cours)" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`not_rollbackable` (déploiement non réussi), `deployment_in_progress`" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Annuler un déploiement avant la bascule (`quai:operate`)"
+      description: "Le nouveau conteneur est supprimé, l'ancienne version n'est pas touchée."
+      responses:
+        "202": { description: "`{deployment, cancelling: true}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`cutover_done` (bascule faite : rollback), `deployment_finished`" }
+        "503": { $ref: "#/components/responses/503" }
+  /routes:
+    get:
+      summary: "Routes du proxy public (`quai:read`)"
+      responses:
+        "200": { description: "`{routes: [Route]}`, par domaine puis préfixe" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déclarer une route (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RouteDefinition" }
+      responses:
+        "201": { description: "`Route`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : service inconnu" }
+        "409": { description: "`route_conflict` : une route existe déjà pour ce domaine et ce préfixe" }
+        "503": { $ref: "#/components/responses/503" }
+  /routes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Une route (`quai:read`)"
+      responses:
+        "200": { description: "`Route`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Remplacer une route (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RouteDefinition" }
+      responses:
+        "200": { description: "`Route`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`route_conflict`" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une route (`quai:admin`)"
+      responses:
+        "204": { description: "supprimée ; quai-proxy ne la sert plus après rechargement" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /containers:
+    get:
+      summary: "Tous les conteneurs de Docker (`quai:read`)"
+      responses:
+        "200": { description: "`{containers: [{id, name, image, state, status, health, created, labels, networks, mounts, ports, managed, service}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /containers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: "identifiant ou nom" }
+    get:
+      summary: "Détail d'un conteneur (`quai:read`)"
+      description: "Sans ses variables d'environnement."
+      responses:
+        "200": { description: "champs de `/containers` plus `command, started_at, finished_at, exit_code, restart_count, restart_policy`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /images:
+    get:
+      summary: "Images présentes (`quai:read`)"
+      responses:
+        "200": { description: "`{images: [{id, tags, size, created, containers}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes:
+    get:
+      summary: "Volumes (`quai:read`)"
+      responses:
+        "200": { description: "`{volumes: [{name, driver, mountpoint, labels, size, created, managed, mounted_by}]}` ; `size` en octets, `null` si Docker ne la donne pas" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un volume étiqueté Quai (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201": { description: "le volume" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`volume_exists`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes/{name}:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: "Supprimer un volume étiqueté Quai et monté par aucun conteneur (`quai:admin`)"
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`not_managed` : volume sans étiquette Quai ; `docker_conflict` : monté (le message nomme le conteneur)" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /networks:
+    get:
+      summary: "Réseaux (`quai:read`)"
+      responses:
+        "200": { description: "`{networks: [{id, name, driver, internal, labels, managed, containers}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un réseau bridge étiqueté Quai (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, description: "ni host, ni none, ni bridge" }
+                internal: { type: boolean, default: false, description: "sans accès à l'extérieur" }
+      responses:
+        "201": { description: "le réseau" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`network_exists`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /reconciliation:
+    get:
+      summary: "Écarts entre la base et Docker, calculés à l'appel (`quai:read`)"
+      description: |
+        `kind` : `missing` (censé tourner, sans conteneur), `stopped` (censé tourner, arrêté), `unexpected_running` (censé être arrêté),
+        `outdated` (conteneur créé d'une autre définition), `unhealthy`, `duplicate` (plusieurs conteneurs du service tournent),
+        `orphan` (conteneur étiqueté Quai sans service). Les conteneurs non étiquetés sont seulement comptés. Rien n'est corrigé.
+      responses:
+        "200": { description: "`{checked_at, services, managed_containers, ignored_containers, drifts: [{kind, service, container, message}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /audit:
+    get:
+      summary: "Journal d'audit, du plus récent au plus ancien (`quai:read`)"
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
+        - { name: before, in: query, schema: { type: integer }, description: "`next` de la page précédente" }
+        - { name: target, in: query, schema: { type: string }, description: "`service:<nom>`, `volume:<nom>`, `network:<nom>`, `vault:draft`, `vault:<portée>` ou `vault:<portée>/<clé>`" }
+      responses:
+        "200": { description: "`{entries: [{id, at, sub, name, action, target, details, result, message}], next}` ; `result` : `ok` ou `failed`, `message` : code et message de l'erreur" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault:
+    get:
+      summary: "Portées du coffre : `commun` puis chaque service (`quai:read`)"
+      description: "Aucune valeur. `draft_changes` et `draft` : brouillon de l'appelant, s'il a `quai:admin`."
+      responses:
+        "200": { description: "`{scopes: [{scope, kind, service_exists, variables, secrets, inherited, draft_changes}], draft: {changes, services} | null}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/scopes/{scope}:
+    parameters:
+      - $ref: "#/components/parameters/scope"
+    get:
+      summary: "Variables et secrets d'une portée (`quai:read`)"
+      description: "`value` est `null` pour un secret. `inherited` : clés communes héritées par le service."
+      responses:
+        "200": { description: "`{scope, kind, service_exists, variables, secrets, entries: [{key, value, secret, injection, description, created_at, updated_at, rotated_at, used_by}], inherited: [{key, from, available, overridden, secret, value, injection, description}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/scopes/{scope}/{key}/reveal:
+    parameters:
+      - $ref: "#/components/parameters/scope"
+      - $ref: "#/components/parameters/key"
+    post:
+      summary: "Lire une valeur, secrète comprise (`quai:admin`, confirmation, auditée)"
+      description: "Seule route qui rend une valeur secrète. Chaque lecture, acceptée ou refusée, est inscrite au journal (`vault.reveal`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [confirm], properties: { confirm: { const: true } } }
+      responses:
+        "200": { description: "`{scope, key, secret, value}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/search:
+    get:
+      summary: "Recherche dans les clés, les valeurs non secrètes et les noms de service (`quai:read`)"
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string }, description: "sans casse" }
+      responses:
+        "200": { description: "`{results: [{scope, kind, key, secret, value, matches, used_by}], services, truncated}` (200 résultats au plus)" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/draft:
+    get:
+      summary: "Brouillon de l'appelant et ses changements par portée (`quai:admin`)"
+      responses:
+        "200": { description: "`Draft`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Ajouter des opérations au brouillon (`quai:admin`)"
+      description: "Rien n'est appliqué. Les valeurs sont chiffrées dans le brouillon comme dans le coffre."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [operations]
+              properties:
+                operations: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Operation" } }
+      responses:
+        "200": { description: "`Draft`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Abandonner le brouillon (`quai:admin`)"
+      responses:
+        "200": { description: "`{discarded}` : nombre d'opérations retirées" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/draft/apply:
+    post:
+      summary: "Appliquer le brouillon d'un bloc (`quai:admin`)"
+      description: |
+        Une transaction : tout ou rien. `redeploy: true` recrée ensuite chaque service concerné (arrêt, suppression, création
+        avec les nouvelles variables) ; un service voulu arrêté perd ses conteneurs arrêtés, recréés à son prochain démarrage.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { redeploy: { type: boolean, default: false } } }
+      responses:
+        "200": { description: "`{applied, scopes, services, redeploy: [{service, result, detail | error, message}] | null}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`draft_empty` ; `draft_conflict` : une opération n'est plus applicable (le message la nomme), rien n'est écrit" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/import/preview:
+    post:
+      summary: "Aperçu d'un collage `.env` (`quai:admin`)"
+      description: |
+        Comparé au coffre après le brouillon de l'appelant. `status` : `new`, `changed`, `same`, `to_decide` (`reason` : `reference`
+        pour `${{…}}`, `common_duplicate` pour une valeur identique à la clé commune). Une clé absente du collage n'est jamais supprimée.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Paste" }
+      responses:
+        "200": { description: "`{scope, summary: {new, changed, same, to_decide}, entries: [{line, key, status, secret, secret_detected, value, previous_value, reason, reference, default_decision, inherited, overrides_common}], errors: [{line, message}], warnings, ignored_lines}` ; `value` absent pour un secret" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /vault/import:
+    post:
+      summary: "Ajouter un collage `.env` au brouillon (`quai:admin`)"
+      description: "Mêmes règles que l'aperçu ; refusé si une ligne est illisible. Seules des opérations `set` et `inherit` sont ajoutées."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Paste" }
+      responses:
+        "200": { description: "`Draft` plus `added`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }

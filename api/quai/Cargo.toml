@@ -1,0 +1,45 @@
+[package]
+name = "quai"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+commun.workspace = true
+anyhow.workspace = true
+arc-swap.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+bollard.workspace = true
+chacha20poly1305 = { workspace = true, features = ["zeroize"] }
+chrono.workspace = true
+futures-util.workspace = true
+hkdf.workspace = true
+hmac.workspace = true
+instant-acme.workspace = true
+pingora.workspace = true
+reqwest = { workspace = true, features = ["json"] }
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx = { workspace = true, features = ["sqlite", "migrate", "macros"] }
+tokio.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+x509-parser.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+h2.workspace = true
+rcgen.workspace = true
+serde_norway.workspace = true
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
+tower.workspace = true

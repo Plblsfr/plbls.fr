@@ -18,6 +18,7 @@ on:
       sablier_server: { value: "${{ jobs.changements.outputs.sablier_server }}" }
       regie_server: { value: "${{ jobs.changements.outputs.regie_server }}" }
       tirelire_server: { value: "${{ jobs.changements.outputs.tirelire_server }}" }
+      quai_server: { value: "${{ jobs.changements.outputs.quai_server }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
       front: { value: "${{ jobs.changements.outputs.front }}" }
       espaces: { value: "${{ jobs.changements.outputs.espaces }}" }
@@ -51,6 +52,7 @@ jobs:
       sablier_server: ${{ steps.c.outputs.sablier_server }}
       regie_server: ${{ steps.c.outputs.regie_server }}
       tirelire_server: ${{ steps.c.outputs.tirelire_server }}
+      quai_server: ${{ steps.c.outputs.quai_server }}
       lint: ${{ steps.c.outputs.lint }}
       front: ${{ steps.e.outputs.front }}
       espaces: ${{ steps.e.outputs.espaces }}
@@ -97,6 +99,7 @@ jobs:
           c sablier_server 'api/sablier/**' 'api/commun/**' '!**/*.md' docs/sablier/openapi.yaml "${cargo[@]}"
           c regie_server 'api/regie/**' 'api/commun/**' '!**/*.md' docs/regie/openapi.yaml "${cargo[@]}"
           c tirelire_server 'api/tirelire/**' 'api/commun/**' '!**/*.md' docs/tirelire/openapi.yaml "${cargo[@]}"
+          c quai_server 'api/quai/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml "${cargo[@]}"
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
