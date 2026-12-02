@@ -1,6 +1,6 @@
 export interface RouteConsole { section?: string; id?: string }
 
-export const SECTIONS = ['service', 'coffre', 'registre', 'dns', 'backups', 'sondes', 'alertes', 'journal', 'import'] as const
+export const SECTIONS = ['service', 'coffre', 'registre', 'dns', 'backups', 'sondes', 'alertes', 'journal', 'mise-a-jour', 'import'] as const
 
 const AVEC_ID = new Set<string>(['service', 'coffre', 'dns', 'backups', 'sondes'])
 
