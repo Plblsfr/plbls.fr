@@ -448,14 +448,16 @@ backup reviennent à celles de l'instantané.
 
 Connexion de Quai au registre GitHub (`ghcr.io`) par un PAT classique de portée `read:packages` : `PUT /registry {"token", "organization"}`
 (`quai:admin` ; organisation `Plblsfr` par défaut, 1 à 39 caractères `[A-Za-z0-9-]`, champs inconnus refusés). Quai vérifie le jeton par
-l'API GitHub (`GET /user`, dont le `login` devient `username`, puis `GET /orgs/{org}/packages?package_type=container`) : refus de GitHub
+l'API GitHub (`GET /user`, dont le `login` devient `username`, puis les paquets conteneur du propriétaire) : `organization` peut être
+une organisation (`/orgs/{org}/packages`) ou un compte utilisateur, celui du jeton (`/user/packages`, paquets privés compris) ou un autre
+(`/users/{nom}/packages`), essayés dans cet ordre à chaque appel ; refus de GitHub
 (401, 403, 404) → 422 `registry_refused` avec la raison, GitHub injoignable → 502 `github_unavailable`, coffre non chargé → 503
 `vault_unavailable`. Le jeton est chiffré par le coffre (table `registre`, une ligne, clé dérivée de la clé maîtresse sous le domaine
 `quai:registre:v1`, hôte en données associées) et n'est rendu par aucune route, ni écrit dans les logs ou le journal. `GET /registry` rend
 hôte, organisation, utilisateur, auteur et date du dernier enregistrement, dernier appel réussi à GitHub (`checked_at`) ; `DELETE /registry`
 retire la connexion. Requêtes GitHub vers `QUAI_GITHUB_API_URL` (`Authorization: Bearer`, `X-GitHub-Api-Version: 2022-11-28`, sans redirection).
 
-- **Images** : `GET /registry/images` liste les paquets conteneur de l'organisation (100 par page, 10 pages au plus), triés par nom, avec
+- **Images** : `GET /registry/images` liste les paquets conteneur du propriétaire (100 par page, 10 pages au plus), triés par nom, avec
   l'image `ghcr.io/<organisation en minuscules>/<paquet>` et les services dont la définition l'utilise. Sans connexion : 409 `registry_not_configured`.
 - **Association** : `PUT /services/{name}/image {"image"}` (`quai:admin`) remplace la seule image de la définition ; comme une
   modification, les conteneurs deviennent « pas à jour » jusqu'au prochain déploiement.

@@ -66,6 +66,12 @@ async fn faux_github(digest: Arc<Mutex<String>>) -> Faux {
             ),
             "/orgs/Plblsfr/packages/container/outils%2Fcli/versions" => (200, json!([])),
             "/orgs/Panne/packages" => (500, json!({})),
+            "/users/Solo/packages" => (200, json!([{"name": "outil", "updated_at": null}])),
+            "/user/packages" => (200, json!([{"name": "perso", "updated_at": null}])),
+            "/user/packages/container/perso/versions" => (
+                200,
+                json!([{"id": 9, "name": "sha256:dddd", "created_at": "2026-12-02T10:00:00Z", "metadata": {"package_type": "container", "container": {"tags": ["2.0.0"]}}}]),
+            ),
             _ => (404, json!({"message": "Not Found"})),
         }
     })
@@ -353,6 +359,43 @@ async fn jeton_refuse_organisation_inconnue_et_github_injoignable() {
 }
 
 #[tokio::test]
+async fn compte_utilisateur_connecte_ou_autre_au_lieu_d_une_organisation() {
+    let b = banc().await;
+    let e = &b.e;
+    let essai = |corps: Value| appel(e, "admin", "PUT", "/registry", Some(corps));
+    let r = essai(json!({"token": JETON, "organization": "Solo"})).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let chemins: Vec<String> = b
+        .github
+        .requetes()
+        .iter()
+        .map(|q| q.chemin.clone())
+        .collect();
+    assert_eq!(
+        chemins,
+        ["/user", "/orgs/Solo/packages", "/users/Solo/packages"]
+    );
+    let r = e.get("lecteur", "/registry/images").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.json()["images"][0]["image"], "ghcr.io/solo/outil");
+    let r = essai(json!({"token": JETON, "organization": "octo"})).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(b.github.requetes().last().unwrap().chemin, "/user");
+    let r = e.get("lecteur", "/registry/images").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.json()["images"][0]["image"], "ghcr.io/octo/perso");
+    assert_eq!(b.github.requetes().last().unwrap().chemin, "/user/packages");
+    declarer(e, "perso", "ghcr.io/octo/perso", "1.0.0").await;
+    let r = e.get("lecteur", "/services/perso/tags").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert!(r.texte().contains("2.0.0"), "{}", r.texte());
+    assert_eq!(
+        b.github.requetes().last().unwrap().chemin,
+        "/user/packages/container/perso/versions"
+    );
+}
+
+#[tokio::test]
 async fn images_paginees_avec_services_associes() {
     let b = banc().await;
     let e = &b.e;
@@ -386,6 +429,7 @@ async fn images_paginees_avec_services_associes() {
     assert_eq!(
         pages,
         [
+            "package_type=container&per_page=1",
             "package_type=container&per_page=100&page=1",
             "package_type=container&per_page=100&page=2"
         ]

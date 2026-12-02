@@ -1443,7 +1443,7 @@ paths:
         "400": { $ref: "#/components/responses/400" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
-        "422": { description: "`registry_refused` : jeton refusé, portée manquante ou organisation introuvable" }
+        "422": { description: "`registry_refused` : jeton refusé, portée manquante ou propriétaire (organisation ou compte) introuvable" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
     delete:
@@ -1457,7 +1457,7 @@ paths:
   /registry/images:
     get:
       summary: "Images conteneur de l'organisation (`quai:read`)"
-      description: "Paquets conteneur GitHub de l'organisation (100 par page, 10 pages au plus), triés par nom, avec les services associés."
+      description: "Paquets conteneur GitHub du propriétaire, organisation ou compte utilisateur (100 par page, 10 pages au plus), triés par nom, avec les services associés."
       responses:
         "200": { description: "`{images: [RegistryImage]}`" }
         "401": { $ref: "#/components/responses/401" }

@@ -117,7 +117,7 @@
       {#if registre}
         <dl class="qa-def">
           <dt>Registre</dt><dd class="v-mono">{registre.host}</dd>
-          <dt>Organisation</dt><dd class="v-mono">{registre.organization}</dd>
+          <dt>Propriétaire</dt><dd class="v-mono">{registre.organization}</dd>
           <dt>Compte</dt><dd class="v-mono">{registre.username}</dd>
           <dt>Jeton</dt><dd>enregistré le {dateHeure(registre.updated_at)}{registre.updated_by ? ` par ${registre.updated_by}` : ''}</dd>
           <dt>Vérifié</dt><dd>{dateHeure(registre.checked_at)}</dd>
@@ -131,7 +131,7 @@
             <label class="plbls-field qa-champ"><span class="plbls-field__label">Jeton d’accès personnel (classique, droit read:packages)</span>
               <input class="plbls-input v-mono" type="password" bind:value={jeton} required autocomplete="new-password" spellcheck="false" />
             </label>
-            <label class="plbls-field qa-champ"><span class="plbls-field__label">Organisation</span>
+            <label class="plbls-field qa-champ"><span class="plbls-field__label">Organisation ou compte</span>
               <input class="plbls-input v-mono" bind:value={organisation} placeholder={ORGANISATION_DEFAUT} maxlength="39" autocomplete="off" spellcheck="false" aria-invalid={!organisationValide} />
             </label>
             {#if !organisationValide}<p class="v-note qa-rouge">Lettres, chiffres et tirets, 39 caractères au plus.</p>{/if}
