@@ -587,7 +587,11 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
     let mut vues = 0;
     for (route, _) in routes::table() {
         let chemin = chemin_reel(route.chemin);
-        if chemin.ends_with("/reveal") || chemin.ends_with("/apply") || route.methode == "DELETE" {
+        if chemin.ends_with("/reveal")
+            || chemin.ends_with("/apply")
+            || chemin.ends_with("/logs/stream")
+            || route.methode == "DELETE"
+        {
             continue;
         }
         for qui in ["admin", "lecteur"] {

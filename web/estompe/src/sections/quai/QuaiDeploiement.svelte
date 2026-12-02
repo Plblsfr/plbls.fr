@@ -127,10 +127,4 @@
   .qa-barre-active { flex: 1 1 200px; background: var(--encre); color: var(--papier); }
   .qa-barre-attente { flex: 0 1 220px; background: var(--rose-doux); color: var(--rose-texte); }
   :global(.qa-rouge) { color: var(--danger); }
-  .qa-console { max-height: 320px; overflow: auto; padding: 16px 18px; border-radius: var(--r); background: var(--dock-fond); color: var(--dock-texte); font-family: var(--f-mono); font-size: 12.5px; line-height: 1.7; }
-  .qa-console-ligne { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .qa-console-heure { opacity: 0.6; }
-  .qa-console-ligne--dgr { color: color-mix(in srgb, var(--danger) 55%, var(--dock-texte)); }
-  .qa-console-ligne--att { color: color-mix(in srgb, var(--attention) 50%, var(--dock-texte)); }
-  .qa-console-ligne--ok { color: color-mix(in srgb, var(--ok) 50%, var(--dock-texte)); }
 </style>

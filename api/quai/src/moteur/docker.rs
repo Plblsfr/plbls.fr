@@ -5,25 +5,27 @@ use bollard::{
     auth::DockerCredentials,
     errors::Error,
     models::{
-        ContainerCreateBody, ContainerInspectResponse, ContainerStateStatusEnum, ContainerSummary,
-        ContainerSummaryHealthStatusEnum, ContainerSummaryStateEnum, EndpointSettings,
-        HealthConfig, HealthStatusEnum, HostConfig, Mount, MountPoint, MountPointTypeEnum,
-        MountTypeEnum, NetworkConnectRequest, NetworkCreateRequest, NetworkingConfig, PortBinding,
-        RestartPolicy, RestartPolicyNameEnum, VolumeCreateRequest,
+        ContainerCreateBody, ContainerInspectResponse, ContainerStateStatusEnum,
+        ContainerStatsResponse, ContainerSummary, ContainerSummaryHealthStatusEnum,
+        ContainerSummaryStateEnum, EndpointSettings, HealthConfig, HealthStatusEnum, HostConfig,
+        Mount, MountPoint, MountPointTypeEnum, MountTypeEnum, NetworkConnectRequest,
+        NetworkCreateRequest, NetworkingConfig, PortBinding, RestartPolicy, RestartPolicyNameEnum,
+        VolumeCreateRequest,
     },
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, DataUsageOptionsBuilder,
         ListContainersOptionsBuilder, ListImagesOptionsBuilder, ListNetworksOptions,
         LogsOptionsBuilder, RemoveContainerOptionsBuilder, RemoveImageOptionsBuilder,
-        RemoveVolumeOptionsBuilder, RestartContainerOptionsBuilder, StopContainerOptionsBuilder,
+        RemoveVolumeOptionsBuilder, RestartContainerOptionsBuilder, StatsOptionsBuilder,
+        StopContainerOptionsBuilder,
     },
 };
 use futures_util::StreamExt;
 
 use super::{
-    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Identifiants, Image,
-    Labels, Montage, Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, Sortie,
-    SpecConteneur, SpecEphemere, TypeMontage, Volume,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Flux, FluxJournal, Fut,
+    Identifiants, Image, Labels, LigneJournal, Montage, Moteur, PortPublie, Redemarrage, Reseau,
+    Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, StatsConteneur, TypeMontage, Volume,
 };
 
 pub struct MoteurDocker(Docker);
@@ -232,6 +234,7 @@ fn detail(d: ContainerInspectResponse) -> DetailConteneur {
         arrete_le: horodatage(etat.finished_at),
         code_sortie: etat.exit_code,
         redemarrages: d.restart_count.unwrap_or_default(),
+        oom: etat.oom_killed.unwrap_or_default(),
         politique_redemarrage: hote
             .restart_policy
             .and_then(|r| r.name)
@@ -249,6 +252,49 @@ fn detail(d: ContainerInspectResponse) -> DetailConteneur {
                 })
                 .collect(),
         ),
+    }
+}
+
+fn stats_de(r: ContainerStatsResponse) -> StatsConteneur {
+    let cpu = r.cpu_stats.unwrap_or_default();
+    let memoire = r.memory_stats.unwrap_or_default();
+    let usage = memoire.usage.unwrap_or_default();
+    let detail = memoire.stats.unwrap_or_default();
+    let cache = ["total_inactive_file", "inactive_file"]
+        .iter()
+        .find_map(|k| detail.get(*k).copied())
+        .unwrap_or_default();
+    let reseaux = r.networks.unwrap_or_default();
+    let somme = |f: fn(&bollard::models::ContainerNetworkStats) -> Option<u64>| {
+        reseaux.values().filter_map(f).sum::<u64>()
+    };
+    let bloc = r
+        .blkio_stats
+        .and_then(|b| b.io_service_bytes_recursive)
+        .unwrap_or_default();
+    let octets = |op: &str| {
+        bloc.iter()
+            .filter(|e| e.op.as_deref().is_some_and(|o| o.eq_ignore_ascii_case(op)))
+            .filter_map(|e| e.value)
+            .sum::<u64>()
+    };
+    let usage_cpu = cpu.cpu_usage.unwrap_or_default();
+    StatsConteneur {
+        cpus: cpu.online_cpus.filter(|n| *n > 0).unwrap_or_else(|| {
+            usage_cpu
+                .percpu_usage
+                .as_ref()
+                .map_or(1, |v| u32::try_from(v.len()).unwrap_or(1).max(1))
+        }),
+        cpu_total: usage_cpu.total_usage.unwrap_or_default(),
+        cpu_systeme: cpu.system_cpu_usage.unwrap_or_default(),
+        memoire: usage,
+        memoire_cache: cache,
+        memoire_limite: memoire.limit.unwrap_or_default(),
+        reseau_rx: somme(|n| n.rx_bytes),
+        reseau_tx: somme(|n| n.tx_bytes),
+        bloc_lecture: octets("read"),
+        bloc_ecriture: octets("write"),
     }
 }
 
@@ -442,6 +488,21 @@ fn lignes(sortie: &[u8], dest: &mut Vec<String>) {
             dest.push(l.to_string());
         }
     }
+}
+
+fn lignes_suivies(o: bollard::container::LogOutput) -> Vec<Resultat<LigneJournal>> {
+    let (flux, octets) = match o {
+        bollard::container::LogOutput::StdErr { message } => (Flux::Erreur, message),
+        bollard::container::LogOutput::StdOut { message }
+        | bollard::container::LogOutput::Console { message } => (Flux::Sortie, message),
+        bollard::container::LogOutput::StdIn { .. } => return vec![],
+    };
+    let mut l = vec![];
+    lignes(&octets, &mut l);
+    l.iter()
+        .filter_map(|l| LigneJournal::horodatee(l, flux))
+        .map(Ok)
+        .collect()
 }
 
 impl Moteur for MoteurDocker {
@@ -740,6 +801,22 @@ impl Moteur for MoteurDocker {
         })
     }
 
+    fn suivre_journaux<'a>(&'a self, id: &'a str, depuis: i64) -> FluxJournal<'a> {
+        let o = LogsOptionsBuilder::new()
+            .follow(true)
+            .stdout(true)
+            .stderr(true)
+            .timestamps(true)
+            .since(i32::try_from(depuis.max(0)).unwrap_or(i32::MAX))
+            .build();
+        Box::pin(self.0.logs(id, Some(o)).flat_map(|r| {
+            futures_util::stream::iter(match r {
+                Ok(o) => lignes_suivies(o),
+                Err(e) => vec![Err(erreur(e))],
+            })
+        }))
+    }
+
     fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie> {
         Box::pin(async move {
             if !self.image_presente(&spec.image).await? {
@@ -768,6 +845,22 @@ impl Moteur for MoteurDocker {
 
     fn reprendre<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
         Box::pin(async move { sans_reponse(self.0.unpause_container(id).await) })
+    }
+
+    fn stats<'a>(&'a self, id: &'a str) -> Fut<'a, StatsConteneur> {
+        Box::pin(async move {
+            let o = StatsOptionsBuilder::new()
+                .stream(false)
+                .one_shot(true)
+                .build();
+            let mut flux = self.0.stats(id, Some(o));
+            match flux.next().await {
+                Some(r) => Ok(stats_de(r.map_err(erreur)?)),
+                None => Err(ErreurMoteur::Indisponible(format!(
+                    "statistiques de {id} vides"
+                ))),
+            }
+        })
     }
 }
 
@@ -955,6 +1048,43 @@ mod tests {
         assert_eq!(c.password.as_deref(), Some("ghp_x"));
         assert_eq!(c.serveraddress.as_deref(), Some("ghcr.io"));
         assert!(c.auth.is_none() && c.identitytoken.is_none());
+    }
+
+    #[test]
+    fn statistiques_d_un_conteneur() {
+        let r: ContainerStatsResponse = serde_json::from_value(serde_json::json!({
+            "cpu_stats": {"cpu_usage": {"total_usage": 5_000_000_000u64}, "system_cpu_usage": 90_000_000_000u64, "online_cpus": 4},
+            "memory_stats": {"usage": 300, "limit": 1000, "stats": {"inactive_file": 100, "anon": 150}},
+            "networks": {"eth0": {"rx_bytes": 10, "tx_bytes": 20}, "eth1": {"rx_bytes": 1, "tx_bytes": 2}},
+            "blkio_stats": {"io_service_bytes_recursive": [
+                {"major": 8, "minor": 0, "op": "read", "value": 4096},
+                {"major": 8, "minor": 0, "op": "write", "value": 512},
+                {"major": 8, "minor": 16, "op": "Read", "value": 4},
+            ]},
+        }))
+        .unwrap();
+        assert_eq!(
+            stats_de(r),
+            StatsConteneur {
+                cpu_total: 5_000_000_000,
+                cpu_systeme: 90_000_000_000,
+                cpus: 4,
+                memoire: 300,
+                memoire_cache: 100,
+                memoire_limite: 1000,
+                reseau_rx: 11,
+                reseau_tx: 22,
+                bloc_lecture: 4100,
+                bloc_ecriture: 512,
+            }
+        );
+        let v1: ContainerStatsResponse = serde_json::from_value(serde_json::json!({
+            "cpu_stats": {"cpu_usage": {"total_usage": 1, "percpu_usage": [1, 0]}, "system_cpu_usage": 2},
+            "memory_stats": {"usage": 300, "stats": {"inactive_file": 10, "total_inactive_file": 40}},
+        }))
+        .unwrap();
+        let s = stats_de(v1);
+        assert_eq!((s.cpus, s.memoire_cache), (2, 40));
     }
 
     #[test]

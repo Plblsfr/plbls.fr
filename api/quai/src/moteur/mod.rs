@@ -3,6 +3,7 @@ pub mod memoire;
 
 use std::{collections::BTreeMap, future::Future, pin::Pin, time::Duration};
 
+use futures_util::Stream;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
@@ -140,12 +141,28 @@ pub struct DetailConteneur {
     pub code_sortie: Option<i64>,
     #[serde(rename = "restart_count")]
     pub redemarrages: i64,
+    #[serde(rename = "oom_killed")]
+    pub oom: bool,
     #[serde(rename = "restart_policy")]
     pub politique_redemarrage: String,
     #[serde(rename = "addresses")]
     pub adresses: BTreeMap<String, String>,
     #[serde(skip)]
     pub env: Environnement,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StatsConteneur {
+    pub cpu_total: u64,
+    pub cpu_systeme: u64,
+    pub cpus: u32,
+    pub memoire: u64,
+    pub memoire_cache: u64,
+    pub memoire_limite: u64,
+    pub reseau_rx: u64,
+    pub reseau_tx: u64,
+    pub bloc_lecture: u64,
+    pub bloc_ecriture: u64,
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -256,6 +273,54 @@ impl std::fmt::Debug for SpecEphemere {
             .finish_non_exhaustive()
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum Flux {
+    #[serde(rename = "stdout")]
+    Sortie,
+    #[serde(rename = "stderr")]
+    Erreur,
+}
+
+impl Flux {
+    pub fn cle(self) -> &'static str {
+        match self {
+            Flux::Sortie => "stdout",
+            Flux::Erreur => "stderr",
+        }
+    }
+
+    pub fn lire(v: &str) -> Self {
+        if v == "stderr" {
+            Flux::Erreur
+        } else {
+            Flux::Sortie
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LigneJournal {
+    pub t: i64,
+    pub flux: Flux,
+    pub texte: String,
+}
+
+impl LigneJournal {
+    pub fn horodatee(ligne: &str, flux: Flux) -> Option<Self> {
+        let (t, texte) = ligne.split_once(' ').unwrap_or((ligne, ""));
+        let t = chrono::DateTime::parse_from_rfc3339(t)
+            .ok()?
+            .timestamp_nanos_opt()?;
+        Some(Self {
+            t,
+            flux,
+            texte: texte.trim_end_matches(['\r', '\n']).to_string(),
+        })
+    }
+}
+
+pub type FluxJournal<'a> = Pin<Box<dyn Stream<Item = Resultat<LigneJournal>> + Send + 'a>>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sortie {
@@ -370,9 +435,11 @@ pub trait Moteur: Send + Sync {
     fn connecter<'a>(&'a self, reseau: &'a str, conteneur: &'a str) -> Fut<'a, ()>;
     fn epingler<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, String>;
     fn journaux<'a>(&'a self, id: &'a str, depuis: i64) -> Fut<'a, Vec<String>>;
+    fn suivre_journaux<'a>(&'a self, id: &'a str, depuis: i64) -> FluxJournal<'a>;
     fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie>;
     fn mettre_en_pause<'a>(&'a self, id: &'a str) -> Fut<'a, ()>;
     fn reprendre<'a>(&'a self, id: &'a str) -> Fut<'a, ()>;
+    fn stats<'a>(&'a self, id: &'a str) -> Fut<'a, StatsConteneur>;
 }
 
 pub fn decouper_image(reference: &str) -> (&str, &str) {
