@@ -71,6 +71,32 @@ impl Resultat {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub enum Genre {
+    #[default]
+    #[serde(rename = "deployment")]
+    Deploiement,
+    #[serde(rename = "takeover")]
+    Reprise,
+}
+
+impl Genre {
+    pub fn texte(self) -> &'static str {
+        match self {
+            Genre::Deploiement => "deploiement",
+            Genre::Reprise => "reprise",
+        }
+    }
+
+    pub fn lire(v: &str) -> Self {
+        if v == "reprise" {
+            Genre::Reprise
+        } else {
+            Genre::Deploiement
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Auteur {
     pub sub: String,
@@ -90,6 +116,8 @@ impl From<&Personne> for Auteur {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Deploiement {
     pub id: i64,
+    #[serde(rename = "kind")]
+    pub genre: Genre,
     pub service: String,
     pub image: String,
     pub tag: String,
@@ -202,6 +230,7 @@ impl Registre {
 }
 
 pub struct Demande {
+    pub genre: Genre,
     pub service: String,
     pub version: Version,
     pub auteur: Auteur,

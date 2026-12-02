@@ -11,7 +11,10 @@ use serde_json::{Value, json};
 use super::{execution, sources::TRANSIT};
 use crate::{
     alertes::Genre as GenreAlerte,
-    moteur::{LABEL_EPHEMERE, Labels, Moteur, Sortie, SpecEphemere},
+    moteur::{
+        Conteneur, Etat, LABEL_EPHEMERE, LABEL_PROJET_COMPOSE, LABEL_SERVICE_COMPOSE, Labels,
+        Montage, Moteur, Sortie, SpecEphemere, TypeMontage,
+    },
     testutil::{Env, Rep, env_fichier as env},
 };
 
@@ -704,6 +707,82 @@ async fn restaurations_vers_l_origine_et_vers_une_copie() {
             .count(),
         6
     );
+}
+
+fn redis_dokploy(etat: Etat) -> Conteneur {
+    Conteneur {
+        id: "id-dokploy-redis".into(),
+        nom: "plbls-redis-1".into(),
+        image: "redis:7-alpine".into(),
+        etat,
+        statut: String::new(),
+        sante: None,
+        cree: 0,
+        labels: Labels::from([
+            (LABEL_PROJET_COMPOSE.to_string(), "plbls".to_string()),
+            (LABEL_SERVICE_COMPOSE.to_string(), "redis".to_string()),
+        ]),
+        reseaux: vec![],
+        montages: vec![Montage {
+            genre: TypeMontage::Volume,
+            source: "plbls_redis-data".into(),
+            cible: "/data".into(),
+            lecture_seule: false,
+        }],
+        ports: vec![],
+    }
+}
+
+#[tokio::test]
+async fn volume_adopte_depuis_dokploy_sauvegarde_et_restaure() {
+    let e = env().await;
+    simuler(&e);
+    configurer(&e).await;
+    e.moteur.creer_volume_externe("plbls_redis-data");
+    let r = e
+        .post("admin", "/volumes/plbls_redis-data/adopt", json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    e.moteur.ajouter_conteneur(redis_dokploy(Etat::EnCours));
+    let vol = creer_cible(
+        &e,
+        json!({"name": "redis", "kind": "volumes", "volumes": [{"name": "plbls_redis-data", "pause": true}]}),
+    )
+    .await;
+    let x = lancer(&e, vol).await;
+    assert_eq!(x["result"], "succeeded", "{x}");
+    assert_eq!(noms(&x["elements"]), ["plbls_redis-data"]);
+    assert!(
+        !e.moteur
+            .operations()
+            .iter()
+            .any(|o| o == "pause plbls-redis-1")
+    );
+    let id = x["snapshot"].as_str().unwrap().to_string();
+    let corps = json!({"element": "plbls_redis-data", "mode": "original", "confirm": true, "confirm_name": "plbls_redis-data"});
+
+    let r = restauree(&e, &id, corps.clone()).await;
+    assert_eq!(r["result"], "failed");
+    assert!(
+        r["message"]
+            .as_str()
+            .unwrap()
+            .contains("plbls-redis-1, hors des services Quai"),
+        "{r}"
+    );
+
+    e.moteur.ajouter_conteneur(redis_dokploy(Etat::Arrete));
+    let r = restauree(&e, &id, corps).await;
+    assert_eq!(r["result"], "succeeded", "{r}");
+    let v = reussi(&e.get("lecteur", "/volumes").await);
+    let redis = v["volumes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["name"] == "plbls_redis-data")
+        .unwrap();
+    assert_eq!(redis["managed"], true);
+    assert_eq!(redis["adopted"]["released_at"], Value::Null);
 }
 
 #[tokio::test]

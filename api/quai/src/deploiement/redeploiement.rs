@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{Auteur, Demande, Resultat, Version, lancer};
+use super::{Auteur, Demande, Genre, Resultat, Version, lancer};
 use crate::{
     coffre::redeploiement::{Fut, ParRecreation, Redeployeur},
     etat::AppState,
@@ -50,6 +50,7 @@ impl Redeployeur for ParStrategie {
                 state,
                 garde,
                 Demande {
+                    genre: Genre::Deploiement,
                     service: service.into(),
                     version,
                     auteur: Auteur::from(p),

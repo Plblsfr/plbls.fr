@@ -1,5 +1,6 @@
 #![allow(clippy::result_large_err)]
 
+pub mod adoption;
 pub mod alertes;
 pub mod base;
 pub mod coffre;
@@ -11,6 +12,7 @@ pub mod etat;
 pub mod garde;
 pub mod http;
 pub mod identite;
+pub mod import;
 pub mod interne;
 pub mod journal;
 pub mod moteur;

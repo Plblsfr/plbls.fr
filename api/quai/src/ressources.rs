@@ -6,11 +6,13 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
+    adoption::{self, Genre},
     etat::AppState,
     garde::Personne,
     http::{Erreur, Reponse, cree, lire_json, ok, sans_contenu},
     journal,
     moteur::{Conteneur, TypeMontage, est_gere, labels_quai},
+    services::{Service, depot, origine},
 };
 
 fn nom_ressource_valide(n: &str) -> bool {
@@ -20,25 +22,36 @@ fn nom_ressource_valide(n: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
 }
 
-fn resume(c: &Conteneur) -> Value {
+fn resume(c: &Conteneur, services: &[Service]) -> Value {
     let mut v = serde_json::to_value(c).unwrap_or_default();
     v["managed"] = json!(c.gere());
     v["service"] = json!(c.service());
+    v["legacy_of"] = json!(origine::service_de(services, c));
     v
 }
 
 pub async fn conteneurs(State(state): State<AppState>) -> Reponse {
     let liste = state.moteur().conteneurs().await?;
+    let services = depot::lister(state.base()).await?;
     Ok(ok(&json!({
-        "containers": liste.iter().map(resume).collect::<Vec<_>>(),
+        "containers": liste.iter().map(|c| resume(c, &services)).collect::<Vec<_>>(),
     })))
 }
 
 pub async fn conteneur(State(state): State<AppState>, Path(id): Path<String>) -> Reponse {
-    let d = state.moteur().inspecter(&id).await?;
+    let mut d = state.moteur().inspecter(&id).await?;
+    if d.conteneur.gere()
+        && let Some(nom) = d.conteneur.service()
+        && let Some(s) = depot::lire(state.base(), nom).await?
+    {
+        crate::coffre::injection::masquer(&state, &s, &mut d.commande).await;
+    }
+    crate::coffre::masquage::masquer_detail(&state, &mut d).await;
+    let services = depot::lister(state.base()).await?;
     let mut v = serde_json::to_value(&d).unwrap_or_default();
     v["managed"] = json!(d.conteneur.gere());
     v["service"] = json!(d.conteneur.service());
+    v["legacy_of"] = json!(origine::service_de(&services, &d.conteneur));
     Ok(ok(&v))
 }
 
@@ -50,11 +63,14 @@ pub async fn volumes(State(state): State<AppState>) -> Reponse {
     let m = state.moteur();
     let volumes = m.volumes().await?;
     let conteneurs = m.conteneurs().await?;
+    let adoptes = adoption::lister(state.base(), Genre::Volume).await?;
     let liste: Vec<Value> = volumes
         .iter()
         .map(|vol| {
             let mut v = serde_json::to_value(vol).unwrap_or_default();
-            v["managed"] = json!(est_gere(&vol.labels));
+            let adopte = adoptes.get(&vol.nom);
+            v["managed"] = json!(est_gere(&vol.labels) || adopte.is_some());
+            v["adopted"] = json!(adopte);
             v["mounted_by"] = json!(
                 conteneurs
                     .iter()
@@ -117,13 +133,28 @@ pub async fn supprimer_volume(
             .into_iter()
             .find(|v| v.nom == nom)
             .ok_or_else(|| Erreur::introuvable(format!("volume {nom} inconnu")))?;
-        if !est_gere(&v.labels) {
-            return Err(Erreur::conflit(
-                "not_managed",
-                format!("le volume {nom} n'est pas géré par Quai"),
-            ));
+        let adopte = adoption::lire(state.base(), Genre::Volume, &nom).await?;
+        match &adopte {
+            Some(a) if a.protege() => {
+                return Err(Erreur::conflit(
+                    "adopted",
+                    format!(
+                        "le volume {nom} est adopté (données reprises de Compose) : le libérer d'abord (POST /volumes/{nom}/release)"
+                    ),
+                ));
+            }
+            None if !est_gere(&v.labels) => {
+                return Err(Erreur::conflit(
+                    "not_managed",
+                    format!("le volume {nom} n'est pas géré par Quai"),
+                ));
+            }
+            _ => {}
         }
         m.supprimer_volume(&nom).await?;
+        if adopte.is_some() {
+            adoption::oublier(state.base(), Genre::Volume, &nom).await?;
+        }
         Ok(())
     }
     .await;
@@ -143,11 +174,14 @@ pub async fn reseaux(State(state): State<AppState>) -> Reponse {
     let m = state.moteur();
     let reseaux = m.reseaux().await?;
     let conteneurs = m.conteneurs().await?;
+    let adoptes = adoption::lister(state.base(), Genre::Reseau).await?;
     let liste: Vec<Value> = reseaux
         .iter()
         .map(|r| {
             let mut v = serde_json::to_value(r).unwrap_or_default();
-            v["managed"] = json!(est_gere(&r.labels));
+            let adopte = adoptes.get(&r.nom);
+            v["managed"] = json!(est_gere(&r.labels) || adopte.is_some());
+            v["adopted"] = json!(adopte);
             v["containers"] = json!(
                 conteneurs
                     .iter()

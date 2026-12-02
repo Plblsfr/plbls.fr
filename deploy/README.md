@@ -43,6 +43,12 @@ démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission
 `SILLON_MEDIAS` (musique) en lecture seule et garde ses fichiers transcodés dans le volume `sillon-cache`. `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
 Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 
+**Migration vers Quai** ([procédure](../docs/quai/migration.md)) : Quai (binaire de l'hôte, [installation](../docs/quai/installation.md))
+reprend la stack service par service. Pendant la cohabitation, Dokploy et Traefik restent en place et tiennent 443 ; un service repris
+tourne dans un conteneur `quai-<service>` (mêmes réseaux, volumes et alias), avec ses variables dans le coffre de Quai, et le conteneur
+Dokploy reste arrêté pour un éventuel retour. La stack ne doit alors plus être redéployée dans Dokploy, qui recréerait ses conteneurs.
+Ce document décrit Dokploy tant que la bascule de 443 n'est pas faite.
+
 ### Variables
 
 Trois sources, de la moins prioritaire à la plus prioritaire :

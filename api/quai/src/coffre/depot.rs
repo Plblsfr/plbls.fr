@@ -201,13 +201,12 @@ pub async fn brouillon(
         .collect()
 }
 
-pub async fn ajouter(
-    base: &SqlitePool,
+pub async fn ajouter_sur(
+    c: &mut SqliteConnection,
     coffre: &Coffre,
     sub: &str,
     ops: &[Operation],
 ) -> Result<(), Erreur> {
-    let mut tx = base.begin().await?;
     let maintenant = chrono::Utc::now().to_rfc3339();
     for op in ops {
         let texte = serde_json::to_string(op).map_err(|_| Erreur::interne())?;
@@ -223,9 +222,20 @@ pub async fn ajouter(
             .bind(&texte)
             .bind(valeur)
             .bind(&maintenant)
-            .execute(&mut *tx)
+            .execute(&mut *c)
             .await?;
     }
+    Ok(())
+}
+
+pub async fn ajouter(
+    base: &SqlitePool,
+    coffre: &Coffre,
+    sub: &str,
+    ops: &[Operation],
+) -> Result<(), Erreur> {
+    let mut tx = base.begin().await?;
+    ajouter_sur(&mut tx, coffre, sub, ops).await?;
     tx.commit().await?;
     Ok(())
 }

@@ -30,7 +30,7 @@ const RESULTATS_MAX: usize = 200;
 const TEXTE_MAX: usize = 1024 * 1024;
 pub const VERROU: &str = "@coffre";
 
-fn coffre(state: &AppState) -> Result<&Coffre, Erreur> {
+pub(crate) fn coffre(state: &AppState) -> Result<&Coffre, Erreur> {
     state.coffre().ok_or_else(indisponible)
 }
 
@@ -59,14 +59,18 @@ fn utilisateurs(etat: &Etat, portee: &str, cle: &str) -> Vec<String> {
     }
 }
 
-struct Brouillon {
-    avant: Etat,
+pub(crate) struct Brouillon {
+    pub(crate) avant: Etat,
     lignes: Vec<depot::Ligne>,
     simulation: Simulation,
 }
 
 impl Brouillon {
-    async fn charger(c: &mut SqliteConnection, coffre: &Coffre, sub: &str) -> Result<Self, Erreur> {
+    pub(crate) async fn charger(
+        c: &mut SqliteConnection,
+        coffre: &Coffre,
+        sub: &str,
+    ) -> Result<Self, Erreur> {
         let avant = depot::charger_sur(c, Some(coffre)).await?;
         let lignes = depot::brouillon(c, coffre, sub).await?;
         let ops: Vec<(i64, Operation)> =
@@ -79,7 +83,7 @@ impl Brouillon {
         })
     }
 
-    fn apres(&self) -> &Etat {
+    pub(crate) fn apres(&self) -> &Etat {
         &self.simulation.application.etat
     }
 
@@ -87,7 +91,7 @@ impl Brouillon {
         ecarts(&self.avant, &self.simulation.application)
     }
 
-    fn vue(&self) -> Value {
+    pub(crate) fn vue(&self) -> Value {
         let e = self.ecarts();
         json!({
             "operations": self.lignes.iter().map(|l| {

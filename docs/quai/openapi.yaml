@@ -15,7 +15,8 @@ info:
     fermées par défaut et indépendantes (aucune n'entraîne l'autre).
     Requêtes modifiantes avec cookie : `Origin` dans `QUAI_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Toute requête modifiante, acceptée ou refusée après le contrôle des droits,
-    est inscrite au journal d'audit. Seuls les conteneurs et volumes étiquetés `fr.plbls.quai.*` sont modifiés.
+    est inscrite au journal d'audit. Seuls les conteneurs et volumes étiquetés `fr.plbls.quai.*` sont modifiés, plus les conteneurs
+    d'origine d'un service par takeover, handback et release-origin, et un volume adopté puis libéré.
 servers:
   - url: http://127.0.0.1:7420
     description: socket systemd de l'hôte (quai.socket)
@@ -74,7 +75,7 @@ components:
     "404":
       description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
-      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
+      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…) ; `dependency_failed` (start, restart) : cycle, dépendance inconnue ou condition non atteinte ; `service_exists`, `route_conflict` : service ou route déjà déclaré ; `deployment_in_progress` : une opération est en cours sur le service"
     "502":
       description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable ; `dns_provider_error` : erreur de Cloudflare (message sans le jeton) ; `github_unavailable` : API GitHub injoignable"
     "503":
@@ -88,8 +89,8 @@ components:
         name: { type: string, description: "à la création ; en modification, égal au nom de l'adresse s'il est donné" }
         image: { type: string, description: "dépôt en minuscules, registre et port compris, sans tag" }
         tag: { type: string }
-        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image" }
-        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes" }
+        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image ; `${VAR}` remplacé à la création du conteneur par la valeur du coffre du service (`$$` pour un `$`)" }
+        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes ; `${VAR}` interpolé comme dans `command`" }
         volumes:
           type: array
           items:
@@ -112,6 +113,8 @@ components:
               container: { type: integer }
               protocol: { enum: [tcp, udp], default: tcp }
               ip: { type: string, default: 127.0.0.1 }
+              host_end: { type: integer, description: "plage : dernier port de l'hôte, avec `container_end`, même longueur, 1000 ports au plus" }
+              container_end: { type: integer, description: "plage : dernier port du conteneur" }
         healthcheck:
           type: [object, "null"]
           additionalProperties: false
@@ -126,10 +129,47 @@ components:
         restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
         stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
         drain_timeout_s: { type: integer, default: 30, maximum: 3600, description: "bleu-vert : attente des connexions vers l'ancienne cible après la bascule" }
+        cap_drop: { type: array, items: { type: string }, description: "capacités retirées (`ALL` admis), majuscules, `CAP_` facultatif" }
+        cap_add: { type: array, items: { type: string }, description: "capacités ajoutées" }
+        no_new_privileges: { type: boolean, default: false, description: "`no-new-privileges:true`" }
+        read_only: { type: boolean, default: false, description: "système de fichiers racine en lecture seule" }
+        tmpfs: { type: array, items: { type: string }, description: "chemins absolus, options facultatives : `/tmp:size=64m,mode=1777`" }
+        user: { type: string, description: "`uid`, `uid:gid` ou nom (root admis)" }
+        files:
+          type: array
+          maxItems: 32
+          description: "fichiers de configuration non secrets, écrits par Quai sous `QUAI_FICHIERS_DIR/<service>/` et montés en lecture seule ; le contenu entre dans l'empreinte"
+          items:
+            type: object
+            additionalProperties: false
+            required: [target, content]
+            properties:
+              target: { type: string, description: "chemin absolu, distinct des volumes et tmpfs" }
+              content: { type: string, maxLength: 1048576 }
+              mode: { type: integer, default: 292, maximum: 511, description: "décimal : 292 = 0o444" }
+        depends_on:
+          type: array
+          description: "démarrées (et attendues) avant le service par start et restart, et à la relance au démarrage de Quai ; hors empreinte"
+          items:
+            type: object
+            additionalProperties: false
+            required: [service]
+            properties:
+              service: { type: string }
+              condition: { enum: [started, healthy], default: started }
+        origin:
+          type: object
+          additionalProperties: false
+          required: [project, service]
+          description: "service Compose d'origine (labels `com.docker.compose.project` et `com.docker.compose.service`), informatif, hors empreinte"
+          properties:
+            project: { type: string }
+            service: { type: string }
     Deployment:
       type: object
       properties:
         id: { type: integer }
+        kind: { enum: [deployment, takeover], description: "`takeover` : reprise d'un service Compose (`POST /services/{name}/takeover`)" }
         service: { type: string }
         image: { type: string }
         tag: { type: string }
@@ -152,7 +192,7 @@ components:
           type: object
           description: |
             `step` : `{step, status, message}`, `step` parmi `pull`, `create`, `health`, `switch`, `drain`, `stop_old`, `cleanup`,
-            `restore`, `status` parmi `started`, `done`, `failed`, `skipped` ; `health` : `{attempt, ok, message}` ; `log` : `{line}`
+            `restore`, `stop_origin` (reprise : arrêt du conteneur d'origine, gardé), `status` parmi `started`, `done`, `failed`, `skipped` ; `health` : `{attempt, ok, message}` ; `log` : `{line}`
             (journal du nouveau conteneur, 1000 lignes au plus) ; `result` : `{result, message}`.
     Operation:
       description: |
@@ -212,6 +252,29 @@ components:
           type: object
           additionalProperties: { enum: [skip, import, inherit] }
           description: "par clé du collage ; par défaut `skip` pour une référence `${{…}}`, `inherit` pour un doublon d'une valeur commune"
+    ComposeImport:
+      type: object
+      additionalProperties: false
+      required: [compose]
+      properties:
+        compose: { type: string, maxLength: 1048576, description: "texte du compose (YAML) : ancres et clés de fusion `<<`, interpolation `${VAR}`, `${VAR:-défaut}`, `${VAR:?message}`, `${VAR:+texte}`, `$$`" }
+        project: { type: string, description: "projet Compose (`com.docker.compose.project` des conteneurs, préfixe des réseaux et volumes internes) ; par défaut `name:` du compose" }
+        env: { type: string, maxLength: 1048576, description: "`.env` de la stack (celui que Dokploy écrit, références Vault résolues), même format que `Paste.text`" }
+        from_containers: { type: boolean, default: true, description: "lire l'environnement des conteneurs en cours du projet (valeurs absentes du `.env`)" }
+        prefix: { type: string, default: "", description: "préfixe des noms de service Quai (a-z, 0-9, `-`), pour l'infra" }
+        decisions:
+          type: object
+          additionalProperties: false
+          description: "application seulement ; ignoré par l'aperçu"
+          properties:
+            services:
+              type: object
+              additionalProperties: { enum: [create, update, skip] }
+              description: "par service Quai ; par défaut `create` pour un nouveau, `skip` sinon"
+            variables:
+              type: object
+              additionalProperties: { type: string }
+              description: "par clé : `commun`, un service (existant ou créé par l'import) ou `skip` ; par défaut la portée proposée pour `new` et `changed`, `skip` sinon"
     RouteDefinition:
       type: object
       additionalProperties: false
@@ -333,7 +396,10 @@ components:
       description: |
         `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop, restart et un déploiement réussi), `created_at`, `updated_at`
         et `containers` : `[{id, name, state, health, up_to_date}]` (conteneurs étiquetés `fr.plbls.quai.service=<name>` ;
-        `up_to_date` faux quand la définition ou les valeurs injectées par le coffre ont changé depuis leur création), `null` si Docker est injoignable.
+        `up_to_date` faux quand la définition ou les valeurs injectées par le coffre ont changé depuis leur création), `null` si Docker est injoignable ;
+        `legacy_containers` : `[{id, name, image, state, status, health, created}]`, conteneurs non gérés dont les labels
+        `com.docker.compose.project` et `com.docker.compose.service` correspondent à `origin` (conteneurs d'origine, servis par Compose
+        ou Dokploy ; jamais touchés hors takeover, handback et release-origin), `null` si Docker est injoignable.
 security:
   - session: []
   - bearer: []
@@ -591,9 +657,12 @@ paths:
       summary: "Démarrer un service (`quai:operate`)"
       description: |
         Sans conteneur : tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai), crée `quai-<name>` puis le démarre.
-        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`.
+        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`. Avant, les services de `depends_on` (et les leurs) qui
+        ne tournent pas sont démarrés dans l'ordre (leur `desired_state` passe à `running`), et chaque condition est attendue (`healthy` :
+        healthcheck, au plus 300 s). `${VAR}` de `command` et `env` est remplacé par la valeur du coffre du service ; variable absente : 400.
       responses:
-        "200": { description: "`Service` plus `action: {created, started, prepared}`" }
+        "200": { description: "`Service` plus `action: {created, started, prepared}` et, avec `depends_on`, `action.dependencies_started`" }
+        "400": { description: "`docker_invalid` : variable interpolée absente du coffre du service (nommée, jamais sa valeur)" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
@@ -618,13 +687,65 @@ paths:
       - $ref: "#/components/parameters/name"
     post:
       summary: "Redémarrer un service (`quai:operate`)"
-      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start."
+      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start. Dépendances comme start."
       responses:
-        "200": { description: "`Service` plus `action: {restarted}`" }
+        "200": { description: "`Service` plus `action: {restarted}` (et `dependencies_started` avec `depends_on`)" }
+        "400": { description: "`docker_invalid` : variable interpolée absente du coffre du service" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
         "409": { $ref: "#/components/responses/409" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/takeover:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Reprendre un service servi par son conteneur d'origine (`quai:operate`)"
+      description: |
+        Déploiement de type `takeover`, en tâche de fond (historique, étapes et SSE des déploiements) : image et tag de la définition
+        (pas de pull si l'image est sur l'hôte), conteneur Quai sur les mêmes réseaux, alias `<name>` et `origin.service`. `bleu-vert` :
+        Quai démarre, attend sa santé (healthcheck, sinon en marche), bascule la cible du proxy si le service est routé, puis arrête le
+        conteneur d'origine (SIGTERM, `stop_timeout_s`) sans le supprimer. `recreation` : arrêt de l'origine d'abord (volume de données
+        jamais écrit par deux conteneurs), puis création et santé. Échec : le conteneur Quai est arrêté et supprimé, l'origine n'a pas été
+        touchée (bleu-vert) ou est redémarrée (recreation). Succès : `desired_state` passe à `running`. Journal : `service.takeover`.
+      responses:
+        "202": { description: "`{deployment: Deployment}` (`kind: takeover`, en cours)" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`no_legacy_container` (pas d'`origin` ou aucun conteneur d'origine), `already_taken_over` (un conteneur Quai tourne), `deployment_in_progress`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/handback:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Rendre le service à son conteneur d'origine (`quai:operate`)"
+      description: |
+        Retour arrière d'une reprise, synchrone : arrête et supprime les conteneurs Quai du service, redémarre le conteneur d'origine
+        (`bleu-vert` : l'origine d'abord, puis la cible du proxy, puis Quai ; `recreation` : Quai d'abord), remet la cible du proxy sur
+        l'IP de l'origine si le service est routé, `desired_state` passe à `stopped`. Journal : `service.handback`.
+      responses:
+        "200": { description: "`Service` plus `action: {stopped, removed, legacy_started, proxy_target}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`no_legacy_container`, `deployment_in_progress`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/release-origin:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    post:
+      summary: "Supprimer le conteneur d'origine arrêté, fin de migration du service (`quai:admin`)"
+      description: "Ses volumes sont gardés. Journal : `service.release_origin`."
+      responses:
+        "200": { description: "`Service` plus `action: {legacy_removed}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`no_legacy_container`, `legacy_running` (le conteneur d'origine tourne : takeover d'abord), `deployment_in_progress`, `docker_conflict`" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /services/{name}/deployments:
@@ -850,7 +971,7 @@ paths:
     get:
       summary: "Tous les conteneurs de Docker (`quai:read`)"
       responses:
-        "200": { description: "`{containers: [{id, name, image, state, status, health, created, labels, networks, mounts, ports, managed, service}]}`" }
+        "200": { description: "`{containers: [{id, name, image, state, status, health, created, labels, networks, mounts, ports, managed, service, legacy_of}]}` ; `legacy_of` : service Quai dont le conteneur est le conteneur d'origine (Compose), sinon `null`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -860,9 +981,13 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string }, description: "identifiant ou nom" }
     get:
       summary: "Détail d'un conteneur (`quai:read`)"
-      description: "Sans ses variables d'environnement."
+      description: |
+        Sans ses variables d'environnement. Dans `command`, toute valeur secrète du coffre est remplacée par `${CLE}` (celles interpolées
+        pour un conteneur Quai aussi) ; pour un conteneur non géré, l'argument qui suit `--requirepass`, `--masterauth`, `--password` ou
+        `--pass`, un mot de passe d'ACL redis (`>…`, `<…`) et la valeur de `NOM=valeur` quand `NOM` finit par `_KEY`, `_SECRET`, `_TOKEN`,
+        `_PASSWORD` ou `_PASS` deviennent `***`.
       responses:
-        "200": { description: "champs de `/containers` plus `command, started_at, finished_at, exit_code, restart_count, restart_policy`" }
+        "200": { description: "champs de `/containers` plus `command, started_at, finished_at, exit_code, restart_count, restart_policy, addresses`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
@@ -957,7 +1082,7 @@ paths:
     get:
       summary: "Volumes (`quai:read`)"
       responses:
-        "200": { description: "`{volumes: [{name, driver, mountpoint, labels, size, created, managed, mounted_by}]}` ; `size` en octets, `null` si Docker ne la donne pas" }
+        "200": { description: "`{volumes: [{name, driver, mountpoint, labels, size, created, managed, adopted, mounted_by}]}` ; `size` en octets, `null` si Docker ne la donne pas ; `adopted` : `{at, by: {sub, name}, released_at}` ou `null` ; `managed` : étiqueté Quai ou adopté" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -986,20 +1111,51 @@ paths:
     parameters:
       - { name: name, in: path, required: true, schema: { type: string } }
     delete:
-      summary: "Supprimer un volume étiqueté Quai et monté par aucun conteneur (`quai:admin`)"
+      summary: "Supprimer un volume étiqueté Quai, ou adopté puis libéré, monté par aucun conteneur (`quai:admin`)"
       responses:
         "204": { description: "supprimé" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
-        "409": { description: "`not_managed` : volume sans étiquette Quai ; `docker_conflict` : monté (le message nomme le conteneur)" }
+        "409": { description: "`not_managed` : volume sans étiquette Quai ni adoption ; `adopted` : adopté et pas libéré ; `docker_conflict` : monté (le message nomme le conteneur)" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes/{name}/adopt:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Adopter un volume existant non étiqueté (`quai:admin`)"
+      description: |
+        Docker ne réétiquette pas un volume : Quai note l'adoption en base (qui, quand). Un volume adopté est affiché comme géré et monté
+        tel quel ; sa suppression reste refusée jusqu'à `POST /volumes/{name}/release`. Adopter à nouveau un volume libéré le protège à
+        nouveau. Journal : `volume.adopt`.
+      responses:
+        "200": { description: "`{name, adopted: {at, by, released_at}}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`already_managed` : volume étiqueté Quai" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /volumes/{name}/release:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Libérer un volume adopté : sa suppression par Quai devient possible (`quai:admin`)"
+      description: "Journal : `volume.release`."
+      responses:
+        "200": { description: "`{name, adopted: {at, by, released_at}}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`not_adopted`" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /networks:
     get:
       summary: "Réseaux (`quai:read`)"
       responses:
-        "200": { description: "`{networks: [{id, name, driver, internal, labels, managed, containers}]}`" }
+        "200": { description: "`{networks: [{id, name, driver, internal, labels, managed, adopted, containers}]}` ; `adopted` comme pour les volumes" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -1025,15 +1181,31 @@ paths:
         "409": { description: "`network_exists`" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /networks/{name}/adopt:
+    parameters:
+      - { name: name, in: path, required: true, schema: { type: string } }
+    post:
+      summary: "Adopter un réseau existant non étiqueté (`quai:admin`)"
+      description: "Noté en base comme pour un volume ; le réseau est rejoint tel quel (jamais recréé ni supprimé). Journal : `network.adopt`."
+      responses:
+        "200": { description: "`{name, adopted: {at, by, released_at}}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`already_managed` : réseau étiqueté Quai" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
   /reconciliation:
     get:
       summary: "Écarts entre la base et Docker, calculés à l'appel (`quai:read`)"
       description: |
         `kind` : `missing` (censé tourner, sans conteneur), `stopped` (censé tourner, arrêté), `unexpected_running` (censé être arrêté),
         `outdated` (conteneur créé d'une autre définition), `unhealthy`, `duplicate` (plusieurs conteneurs du service tournent),
-        `orphan` (conteneur étiqueté Quai sans service). Les conteneurs non étiquetés sont seulement comptés. Rien n'est corrigé.
+        `orphan` (conteneur étiqueté Quai sans service), `legacy_running` (le conteneur d'origine Compose du service tourne ; remplace
+        `missing` quand aucun conteneur Quai n'existe). Les conteneurs non étiquetés sont seulement comptés (`legacy_containers` : ceux
+        reconnus comme conteneurs d'origine). Rien n'est corrigé.
       responses:
-        "200": { description: "`{checked_at, services, managed_containers, ignored_containers, drifts: [{kind, service, container, message}]}`" }
+        "200": { description: "`{checked_at, services, managed_containers, ignored_containers, legacy_containers, drifts: [{kind, service, container, message}]}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -1186,6 +1358,50 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /import/compose/preview:
+    post:
+      summary: "Aperçu de l'import d'une stack Compose (`quai:admin`)"
+      description: |
+        Lit le compose, le `.env` collé et, sauf `from_containers: false`, l'environnement et les labels des conteneurs du projet
+        (`com.docker.compose.project`, non gérés par Quai). Rien n'est écrit. Services : `new`, `same`, `different` (`differences` :
+        `[{field, current, proposed}]` ; stratégie et délai de drainage du service existant gardés), `error` (`errors`). Routes tirées des
+        labels Traefik du compose et des conteneurs (`Host`, `||`, `PathPrefix`, `&&`) : `new`, `same`, `conflict` (`existing`). Réseaux et
+        volumes : nom Docker et `exists` (`null` sans Docker). Variables : `status` `new`, `changed`, `same` (comparées au coffre après le
+        brouillon de l'appelant), `to_decide` (`reason` : `reference`, `missing_value`, `unknown` avec `candidates`), `ignored` (`compose_only`,
+        `in_image`) ; `scope` proposée : le seul service lecteur, ou `commun` avec `inherit` pour les lecteurs. Jamais de valeur secrète.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ComposeImport" }
+      responses:
+        "200": { description: "`{project, prefix, docker_available, summary: {services, routes, variables}, services: [{name, compose_service, status, errors, default_decision, differences, definition, env_file, container, variables: {own, inherited, receives}, desired_state}], routes: [{domain, path_prefix, service, port, source, router, status, existing}], networks: [{name, docker_name, external, internal, exists, services}], volumes, variables: [{key, scope, readers, secret, secret_detected, source, status, reason, notes, value, differs, candidates, inherit, default_decision}], warnings: [{service, field, message}], notes, env: {errors, warnings, ignored_lines}}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /import/compose:
+    post:
+      summary: "Importer une stack Compose (`quai:admin`)"
+      description: |
+        Même analyse que l'aperçu, puis `decisions`. Dans une transaction, tout ou rien : services créés (état voulu `stopped`, rien n'est
+        créé dans Docker) ou remplacés, routes `new` des services présents après l'import (les `conflict` restent telles quelles), et
+        opérations `set` et `inherit` ajoutées au brouillon du coffre de l'appelant (rien n'est écrit dans le coffre avant
+        `POST /vault/draft/apply`) ; réseaux et volumes du compose qui existent sans étiquette Quai adoptés (`adopted`). Refusé si le `.env` a une ligne illisible ou si un service en erreur n'est pas `skip`. Journal :
+        `import.compose`, cible `compose:<projet>`, noms des services, routes et clés.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ComposeImport" }
+      responses:
+        "200": { description: "`{project, services: {created, updated, skipped}, routes: {created: [{id, domain, path_prefix, service, port}], conflicts}, variables: {operations, keys: [{key, scope}], skipped: [{key, reason}]}, adopted: {networks, volumes}, draft: Draft, proxy_reloaded}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
         "503": { $ref: "#/components/responses/503" }
   /backups:
     get:

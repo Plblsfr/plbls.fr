@@ -7,7 +7,7 @@ use crate::{
     etat::AppState,
     http::{Reponse, ok},
     moteur::{Conteneur, Sante},
-    services::{EtatVoulu, Service, actions::a_jour, depot},
+    services::{EtatVoulu, Service, actions::a_jour, depot, origine},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -26,6 +26,8 @@ pub enum Genre {
     Plusieurs,
     #[serde(rename = "orphan")]
     Orphelin,
+    #[serde(rename = "legacy_running")]
+    Origine,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -47,6 +49,8 @@ pub struct Rapport {
     pub geres: usize,
     #[serde(rename = "ignored_containers")]
     pub ignores: usize,
+    #[serde(rename = "legacy_containers")]
+    pub origine: usize,
     #[serde(rename = "drifts")]
     pub ecarts: Vec<Ecart>,
 }
@@ -71,6 +75,10 @@ pub fn comparer(
         .collect();
     let mut par_service: BTreeMap<&str, Vec<&Conteneur>> = BTreeMap::new();
     let mut ecarts = vec![];
+    let d_origine = conteneurs
+        .iter()
+        .filter(|c| origine::service_de(services, c).is_some())
+        .count();
     for c in &geres {
         match c.service() {
             Some(s) if services.iter().any(|x| x.nom == s) => {
@@ -88,7 +96,27 @@ pub fn comparer(
         let nom = s.nom.as_str();
         let cs = par_service.get(nom).cloned().unwrap_or_default();
         let en_cours: Vec<&&Conteneur> = cs.iter().filter(|c| c.etat.tourne()).collect();
+        let anciens = origine::d_origine(s, conteneurs);
+        for c in anciens.iter().filter(|c| c.etat.tourne()) {
+            let message = match (s.etat_voulu, en_cours.is_empty()) {
+                (EtatVoulu::Arrete, true) => format!(
+                    "{nom} est encore servi par son conteneur d'origine {} (Compose), Quai à l'arrêt",
+                    c.nom
+                ),
+                (EtatVoulu::Demarre, true) => format!(
+                    "{nom} est servi par son conteneur d'origine {} (Compose), aucun conteneur Quai ne tourne",
+                    c.nom
+                ),
+                (_, false) => format!(
+                    "le conteneur d'origine {} (Compose) tourne à côté de celui de Quai pour {nom}",
+                    c.nom
+                ),
+            };
+            ecarts.push(ecart(Genre::Origine, Some(nom), Some(&c.nom), message));
+        }
+        let servi_ailleurs = anciens.iter().any(|c| c.etat.tourne());
         match s.etat_voulu {
+            EtatVoulu::Demarre if cs.is_empty() && servi_ailleurs => {}
             EtatVoulu::Demarre if cs.is_empty() => ecarts.push(ecart(
                 Genre::Absent,
                 Some(nom),
@@ -144,7 +172,8 @@ pub fn comparer(
         le: chrono::Utc::now().to_rfc3339(),
         services: services.len(),
         geres: geres.len(),
-        ignores: conteneurs.len() - geres.len(),
+        ignores: conteneurs.len() - geres.len() - d_origine,
+        origine: d_origine,
         ecarts,
     }
 }
@@ -181,7 +210,10 @@ pub async fn relancer_apres_demarrage(
     let m = state.moteur();
     let conteneurs = m.conteneurs().await?;
     let mut relances = vec![];
-    for s in depot::lister(state.base()).await? {
+    let mut services = depot::lister(state.base()).await?;
+    let ordre = crate::services::dependances::ordre_global(&services);
+    services.sort_by_key(|s| ordre.iter().position(|n| n == &s.nom));
+    for s in services {
         if s.etat_voulu != EtatVoulu::Demarre {
             continue;
         }
@@ -195,6 +227,10 @@ pub async fn relancer_apres_demarrage(
         let Some(c) = cs.iter().max_by_key(|c| c.cree) else {
             continue;
         };
+        if let Err(e) = crate::services::dependances::assurer(state, &s).await {
+            tracing::warn!("{} non relancé : {}", c.nom, e.message);
+            continue;
+        }
         match m.demarrer(&c.id).await {
             Ok(()) => {
                 tracing::info!("{} relancé : {} était arrêté, censé tourner", c.nom, s.nom);

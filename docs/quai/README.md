@@ -4,7 +4,8 @@ Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docke
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
 réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`), le DNS chez
 Cloudflare, le déploiement (bleu-vert ou recréation, historique, rollback), le registre GHCR (connexion GitHub, tags, nettoyage des
-images), les sauvegardes chiffrées vers un stockage S3 et la section Quai de l'app.
+images), l'import d'une stack Compose de Dokploy avec l'adoption de ses volumes et réseaux et la reprise de ses conteneurs service par
+service, les sauvegardes chiffrées vers un stockage S3 et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -25,8 +26,8 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 | Permission | Ouvre |
 |---|---|
 | `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, zones et plans DNS, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements, connexion au registre, images et tags GHCR, destination (sans secret), cibles, exécutions, instantanés et restaurations des sauvegardes (puis métriques et journaux) |
-| `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; lancer une sauvegarde, vérifier un instantané, resynchroniser l'index des instantanés |
-| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; connexion au registre, nettoyage des images ; destination et cibles des sauvegardes, lecture de la clé de backup, restauration (puis mise à jour de Quai) |
+| `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; reprendre un service à son conteneur d'origine et le lui rendre (takeover, handback) ; lancer une sauvegarde, vérifier un instantané, resynchroniser l'index des instantanés |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) ; connexion au registre, nettoyage des images ; destination et cibles des sauvegardes, lecture de la clé de backup, restauration (puis mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -46,22 +47,53 @@ politique de redémarrage de Docker (`unless-stopped` par défaut), délai d'arr
 drainage (`drain_timeout_s`, 30 s par défaut, 1 h au plus) et état voulu (`running` ou `stopped`, posé par les actions et par un
 déploiement réussi). Un champ inconnu est refusé.
 
+Champs facultatifs repris de Compose (absents, le comportement et l'empreinte sont ceux d'avant) :
+
+- durcissement : `cap_drop` (`ALL` admis), `cap_add`, `no_new_privileges`, `read_only` (racine en lecture seule), `tmpfs`
+  (`"/tmp"` ou `"/tmp:size=64m,mode=1777"`) ; `user` (`uid`, `uid:gid` ou nom ; root est admis, à éviter) ;
+- `files` : fichiers de configuration non secrets (les `configs:` de Compose) `{target, content, mode}` (1 Mio et 32 fichiers au plus,
+  `mode` décimal, 292 = 0o444 par défaut). Quai les écrit avant de créer le conteneur dans `QUAI_FICHIERS_DIR/<service>/` (nom tiré du
+  hash de la cible, du mode et du contenu : une nouvelle version n'écrase pas le fichier monté par l'ancien conteneur) et les monte en
+  lecture seule à `target`, distinct des volumes et tmpfs ; les fichiers qu'aucun conteneur du service ne monte plus sont retirés, le dossier
+  avec le service. Un secret va dans le coffre, injecté en `file` ;
+- `depends_on` : `[{service, condition}]`, `started` (défaut) ou `healthy`. Les services n'ont pas à exister à l'enregistrement (l'import
+  les crée dans n'importe quel ordre) ; au démarrage (start, restart, relance au démarrage de Quai), les dépendances qui ne tournent pas
+  sont démarrées d'abord, dans l'ordre (leur état voulu passe à `running`), et chaque condition est attendue : `healthy` lit le
+  healthcheck (Docker, ou sonde HTTP/TCP de Quai), au plus 300 s ; sans healthcheck, `healthy` échoue. Cycle, dépendance inconnue ou
+  condition non atteinte : `409 dependency_failed`, le service n'est pas démarré ;
+- ports : `host_end` et `container_end` publient une plage (`"50000-50100:50000-50100/udp"`), même longueur, 1000 ports au plus ;
+- `origin` : `{project, service}` du service Compose d'origine (labels `com.docker.compose.*`) : reconnaît son conteneur d'origine
+  (section Reprise) et ajoute l'alias réseau `origin.service` quand il diffère du nom du service ; hors empreinte.
+
+Interpolation : dans `command` et les valeurs de `env`, `${VAR}` est remplacé à la création du conteneur par la valeur que le coffre
+injecte au service (`env` ou `file`, propre ou héritée), `$$` donne un `$` ; un `$` seul reste tel quel, `${VAR:-défaut}` est refusé. Une
+variable absente fait échouer la création (`400`, la variable est nommée, jamais sa valeur). La définition garde le texte `${VAR}` ; le
+détail d'un conteneur (`GET /containers/{id}`) remet `${VAR}` à la place des valeurs dans sa commande. Pour tout conteneur, géré ou non,
+une valeur secrète du coffre (4 caractères au moins) y devient `${CLE}` ; pour un conteneur non géré (le redis de Dokploy, dont la
+commande porte les mots de passe interpolés par Compose), l'argument qui suit `--requirepass`, `--masterauth`, `--password` ou `--pass`,
+un mot de passe d'ACL redis (`>…`, `<…`) et la valeur de `NOM=valeur` quand `NOM` finit par un suffixe secret (`_KEY`, `_SECRET`,
+`_TOKEN`, `_PASSWORD`, `_PASS`) deviennent `***`, y compris dans un argument `sh -c`. L'environnement d'un conteneur n'est jamais rendu.
+
 Healthcheck : `["CMD", …]` ou `["CMD-SHELL", "…"]` est le healthcheck de Docker (Quai lit l'état de santé du conteneur) ;
 `["HTTP", "<port>", "<chemin>"]` (2xx ou 3xx attendu) et `["TCP", "<port>"]` sont sondés par Quai depuis l'hôte, à l'IP du conteneur,
 sans outil dans l'image. Réglages communs : `interval_s` (10), `timeout_s` (5), `retries` (3 échecs de suite), `start_period_s` (0 ;
 les échecs n'y comptent pas).
 
-- **Démarrer** : sans conteneur, Quai tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai), crée
-  `quai-<service>` (alias `<service>` sur chaque réseau) puis le démarre ; sinon il démarre les conteneurs arrêtés du service.
+- **Démarrer** : sans conteneur, Quai tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai ; un réseau créé
+  ainsi n'est pas `internal`), crée `quai-<service>` (alias `<service>` sur chaque réseau) puis le démarre ; sinon il démarre les
+  conteneurs arrêtés du service. Un réseau ou un volume qui existe, étiqueté ou non, `internal` compris, est rejoint ou monté par son
+  nom, jamais recréé.
 - **Arrêter** : arrêt propre de chaque conteneur du service, avec son délai. **Redémarrer** : redémarrage, ou démarrage si rien ne tourne.
 - **Modifier** remplace la définition sans toucher aux conteneurs : ils deviennent « pas à jour » (écart `outdated`) jusqu'au prochain déploiement.
 - **Supprimer** est refusé tant qu'un conteneur du service tourne ; les conteneurs arrêtés sont retirés, les volumes gardés.
 
 Une action à la fois par service (verrou par nom). Chaque conteneur créé porte `fr.plbls.quai.gere=true`, `fr.plbls.quai.service=<nom>` et
-`fr.plbls.quai.empreinte=<empreinte>`, qui détecte un conteneur créé d'une autre version de la définition (la stratégie et le délai de
-drainage n'y entrent pas) ou avec d'autres valeurs du coffre : l'empreinte inclut un HMAC-SHA256 des variables et secrets injectés (clé,
+`fr.plbls.quai.empreinte=<empreinte>`, qui détecte un conteneur créé d'une autre version de la définition (la stratégie, le délai de
+drainage, `depends_on` et `origin` n'y entrent pas ; le contenu des `files` y entre) ou avec d'autres valeurs du coffre : l'empreinte inclut un HMAC-SHA256 des variables et secrets injectés (clé,
 mode d'injection, valeur), sous une clé dérivée de la clé maîtresse (HKDF) ; elle ne révèle rien des valeurs. Changer une valeur du coffre
-rend donc les conteneurs des services concernés « pas à jour ». Seuls ces conteneurs, et les volumes étiquetés Quai, sont modifiés ; les autres sont listés et comptés, jamais touchés.
+rend donc les conteneurs des services concernés « pas à jour », y compris pour une valeur interpolée. Seuls ces conteneurs, et les volumes
+étiquetés Quai, sont modifiés ; les autres sont listés et comptés, jamais touchés, sauf le conteneur d'origine d'un service par les
+actions explicites de reprise (section Reprise) et un volume adopté puis libéré (section Import).
 
 ## Coffre
 
@@ -233,9 +265,9 @@ coupure est assumée. Échec : le nouveau est supprimé et l'ancien redémarré 
 avant `basculer` ; recréation : avant l'arrêt de l'ancien) : le nouveau conteneur est supprimé, le déploiement finit `cancelled` ; après,
 409 `cutover_done` (revenir en arrière par un rollback).
 
-**Historique** (tables `deploiements` et `deploiement_evenements`). Chaque déploiement garde service, image, tag, digest, stratégie,
-auteur, début et fin, résultat (`running`, `succeeded`, `failed`, `cancelled`), message, bascule faite ou non, et ses évènements : étapes
-(`pull`, `create`, `health`, `switch`, `drain`, `stop_old`, `cleanup`, `restore`), essais de santé, logs du nouveau conteneur (1000 lignes
+**Historique** (tables `deploiements` et `deploiement_evenements`). Chaque déploiement garde son genre (`kind` : `deployment`, ou
+`takeover` pour une reprise, section Reprise), service, image, tag, digest, stratégie, auteur, début et fin, résultat (`running`, `succeeded`, `failed`, `cancelled`), message, bascule faite ou non, et ses évènements : étapes
+(`pull`, `create`, `health`, `switch`, `drain`, `stop_old`, `cleanup`, `restore`, `stop_origin`), essais de santé, logs du nouveau conteneur (1000 lignes
 au plus), résultat. `GET /services/{name}/deployments` (par pages), `GET …/deployments/{id}` (avec les évènements), et
 `GET …/deployments/{id}/events` en SSE (`quai:read`) : l'historique puis le direct, terminé par `event: end`. Un déploiement en cours
 quand Quai s'arrête est marqué en échec au redémarrage.
@@ -292,7 +324,10 @@ historique.
   vers une entrée du coffre (`password`), lue côté serveur au lancement, passée en `PGPASSWORD`, jamais rendue ni journalisée.
 - `volumes` : une archive tar par volume Docker (conteneur éphémère `alpine:3.21`, volume monté en lecture seule). `pause: true` met en
   pause (`docker pause`) les conteneurs gérés par Quai qui montent le volume pendant l'archive ; ils sont repris ensuite, même en cas
-  d'échec (une reprise impossible fait échouer l'élément et s'écrit en erreur dans les logs).
+  d'échec (une reprise impossible fait échouer l'élément et s'écrit en erreur dans les logs). Le volume est choisi par son nom, sans
+  condition d'étiquette : un volume adopté depuis Dokploy (`plbls_redis-data`, `plbls_estompe-data`) se sauvegarde comme un volume de
+  Quai, avant comme après la reprise de ses services. Tant que le conteneur d'origine Compose le monte, il n'est pas mis en pause (seuls
+  les conteneurs gérés par Quai le sont) : l'archive est prise à chaud ; après la reprise, `pause` s'applique au conteneur de Quai.
 - `etat` : base SQLite de Quai, copiée par `VACUUM INTO` (cohérente sans arrêt). Elle contient le coffre et le secret S3, chiffrés sous
   la clé maîtresse : la restaurer sans la clé maîtresse ne sert à rien.
 
@@ -341,7 +376,8 @@ sinon 400 `confirmation_required`. L'élément est d'abord reconstitué dans `QU
   postgres du même nom (supprimée : restauration impossible).
 - `volume` : vers l'origine (refusé si un conteneur hors des services Quai le monte et tourne ; les services Quai qui le montent sont
   arrêtés sous leur verrou, le volume est vidé puis l'archive extraite, et ils sont redémarrés même en cas d'échec ; volume absent :
-  créé) ou vers un volume neuf `<volume>-restaure-<AAAAMMJJHHMM>` (ou `copy_name` ; refusé s'il existe).
+  créé) ou vers un volume neuf `<volume>-restaure-<AAAAMMJJHHMM>` (ou `copy_name` ; refusé s'il existe). Un volume adopté se restaure
+  de même : refusé tant que le conteneur d'origine Compose qui le monte tourne ; il reste adopté après la restauration.
 - `etat` : vers une copie seulement, fichier `QUAI_BACKUP_DIR/restaurations/<id>/quai.db` (gardé) ; la bascule se fait à la main.
 
 **Bascule vers un état restauré.** Quai lit sa base au démarrage seulement : le remplacer pendant qu'il tourne corromprait la base.
@@ -384,27 +420,144 @@ retire la connexion. Requêtes GitHub vers `QUAI_GITHUB_API_URL` (`Authorization
   (`dépôt:tag`, `dépôt@sha256:…`) sont retirées sans forcer ; les services dont une opération est en cours sont laissés de côté.
   `dry_run` rend la liste sans rien supprimer. Le même nettoyage tourne pour le seul service après chaque déploiement réussi.
 
+## Reprise d'un service Compose
+
+Un service qui porte `origin: {project, service}` (posé par l'import) reconnaît son **conteneur d'origine** : un conteneur non géré dont
+les labels `com.docker.compose.project` et `com.docker.compose.service` valent `project` et `service` (celui que Dokploy fait tourner).
+`GET /services[/{name}]` le rend dans `legacy_containers` (`[{id, name, image, state, status, health, created}]`), `GET /containers` le
+marque `legacy_of: <service>`, la réconciliation l'annonce (écart `legacy_running`). Il n'est touché que par les trois actions ci-dessous.
+
+- **Reprendre** : `POST /services/{name}/takeover` (`quai:operate`, journal `service.takeover`) exige un conteneur d'origine et aucun
+  conteneur Quai en marche (409 `no_legacy_container`, `already_taken_over`). C'est un déploiement de type `takeover` (`kind`), avec le
+  verrou, l'historique, les étapes, le SSE et l'annulation avant la bascule des déploiements, de l'image et du tag de la définition :
+  si `image:tag` est déjà sur l'hôte, pas de pull, sinon pull (authentifié pour `ghcr.io`, voir [Registre](#registre)) ; épinglage par digest. Le conteneur Quai a
+  les réseaux de la définition et les alias `<service>` et `origin.service` : pendant la cohabitation, l'alias désigne les deux.
+  `bleu-vert` : Quai démarre, attend sa santé (healthcheck, sinon en marche), bascule la cible du proxy si le service est routé (étape
+  `switch`), puis arrête le conteneur d'origine (SIGTERM, délai d'arrêt du service ; étape `stop_origin`) sans le supprimer.
+  `recreation` (service avec état : un volume de données, comme `redis-data` ou `estompe-data`, n'est jamais écrit par deux conteneurs
+  à la fois ; ou port publié, tenu par l'origine) : l'origine est arrêtée d'abord, puis Quai crée, démarre et attend sa santé, coupure
+  assumée. Santé en échec : le conteneur Quai est arrêté et supprimé ; en bleu-vert l'origine n'a jamais été touchée, en recréation elle
+  est redémarrée (étape `restore`). Succès : état voulu `running`, les conteneurs Quai arrêtés d'avant sont supprimés. Tant que Traefik
+  tient 443, la cible du proxy n'a d'effet qu'à la bascule finale.
+- **Rendre** : `POST /services/{name}/handback` (`quai:operate`, `service.handback`), synchrone : arrête et supprime les conteneurs Quai,
+  redémarre le conteneur d'origine, remet la cible du proxy sur son IP (premier réseau de la définition) si le service est routé, état
+  voulu `stopped`. Même ordre que la reprise : `bleu-vert` redémarre l'origine avant d'arrêter Quai (sans drainage), `recreation`
+  arrête Quai d'abord. Refusé sans conteneur d'origine (409 `no_legacy_container`) ou pendant une opération (409 `deployment_in_progress`).
+- **Libérer** : `POST /services/{name}/release-origin` (`quai:admin`, `service.release_origin`), fin de migration du service : supprime
+  le conteneur d'origine arrêté (409 `legacy_running` s'il tourne), ses volumes restent.
+
+Joindre le conteneur : Quai le joint depuis l'hôte par l'IP de son premier réseau (sondes HTTP et TCP, proxy). Un réseau `internal`
+(le `redis` du compose) n'est pas joignable de l'hôte : l'import met `default` en tête et les réseaux internes en dernier ; un service
+dont tous les réseaux sont internes (redis) ne peut avoir ni route ni sonde HTTP ou TCP, seulement un healthcheck `CMD` ou `CMD-SHELL`.
+
+## Import depuis Dokploy
+
+`POST /import/compose/preview` puis `POST /import/compose` (`quai:admin`, l'aperçu compris : il lit des valeurs) reprennent une stack
+Compose : celle de Dokploy ([`deploy/docker-compose.yml`](../../deploy/docker-compose.yml)) ou un compose de `plbls.fr-infra` (avec
+`prefix`). Corps : `{compose, project, env, from_containers, prefix}` ; `project` est le projet Compose des conteneurs
+(`com.docker.compose.project`, celui que Dokploy passe à `docker compose -p`), `name:` du compose par défaut ; `env` est le `.env` que
+Dokploy écrit (références Vault résolues). Sauf `from_containers: false`, Quai lit aussi l'environnement et les labels des conteneurs du
+projet qu'il ne gère pas (`inspecter` du moteur). L'aperçu n'écrit rien ; un test importe le compose du dépôt de bout en bout.
+
+**Lecture du compose.** YAML, ancres et clés de fusion `<<` appliquées (`x-durci`, `x-lecture-seule`). Interpolation de Compose
+(`${VAR}`, `$VAR`, `${VAR:-défaut}`, `${VAR-défaut}`, `${VAR:?message}`, `${VAR:+texte}`, `$$`) avec les valeurs du `.env` collé, puis
+celles des conteneurs. Dans `command` et `environment`, une variable qui a une valeur reste `${VAR}` dans la définition (sa valeur va au
+coffre, Quai l'interpole à la création) ; sans valeur, un défaut `:-` est écrit tel quel, une variable `:?` reste `${VAR}` et doit être
+saisie dans le coffre. Partout ailleurs (image et tag, volumes, ports, `user`, noms de réseaux, healthcheck, `configs`, labels), la
+variable est résolue à l'import (`${GATEWAY_TAG:-latest}`, `${ENTRACTE_MEDIAS:-/srv/medias}`, `MEDIAS_NETWORK`) ; une `:?` sans valeur
+y met le service en erreur, une variable secrète aussi (Quai ne l'interpole pas là, sa valeur entrerait dans la définition).
+
+| Compose | Définition Quai |
+|---|---|
+| `image: nom:tag@sha256:…` | `image` et `tag` (`latest` sans tag) ; le digest n'est pas repris (note) : la définition porte un tag, chaque déploiement épingle le digest qu'il tire |
+| `command` (liste, ou texte découpé comme par un shell), `environment` (objet ou liste ; `CLE` seule : `${CLE}` si elle a une valeur) | `command`, `env` |
+| `restart` (absent : `no`, comme Compose ; `on-failure:N` sans le nombre), `stop_grace_period` | `restart`, `stop_timeout_s` |
+| `cap_drop`, `cap_add`, `security_opt: [no-new-privileges:true]`, `read_only`, `tmpfs`, `user` | mêmes champs |
+| `healthcheck` (`test` texte : `CMD-SHELL` ; durées `10s`, `1m30s`, `500ms` arrondies à la seconde ; défauts de Compose 30 s, 30 s, 3) | `healthcheck` |
+| `depends_on` (liste, ou `condition` : `service_healthy` → `healthy`, sinon `started`) | `depends_on` |
+| `configs` dont la déclaration a un `content` (interpolé) | `files` (`mode` octal) |
+| `ports` courts (`127.0.0.1:7421:8080`, `7881:7881`, `50000-50100:50000-50100/udp`) ou longs ; IP `0.0.0.0` par défaut, comme Compose | `ports`, plages en `host_end`/`container_end` |
+| `volumes` : nommé (`<projet>_<volume>`, ou `name:` ; externe : son nom), chemin absolu de l'hôte, `type: tmpfs` | `volumes` (`read_only` pour `:ro`), `tmpfs` |
+| `networks` (absent : `default`) : interne au projet `<projet>_<réseau>` (ou `name:`), `external` : `name:` résolu ou la clé | `networks`, `default` en tête, les réseaux `internal` en dernier (le premier sert à joindre le conteneur depuis l'hôte) |
+| service et projet | `origin: {project, service}` |
+
+`expose` est ignoré (note : sur un réseau Docker, tous les ports d'un conteneur sont joignables). Tout autre champ non pris en charge
+(`container_name`, `entrypoint`, `secrets`, labels autres que Traefik, options d'un réseau de service, `build` sans image…) produit un
+avertissement nominatif `{service, field, message}` ; rien n'est ignoré en silence. Nom : le service `auth-gateway` donne le service Quai
+`<prefix>auth-gateway` (minuscules, `_` et `.` changés en `-`) ; un nom invalide ou `commun` met le service en erreur (choisir un `prefix`).
+
+**Services.** Chaque service est `new`, `same`, `different` (`differences : [{field, current, proposed}]` ; la stratégie et le délai de
+drainage du service existant sont gardés, sauf la stratégie si le compose publie des ports) ou `error` (`errors`). Décision par défaut :
+`create` pour un nouveau, `skip` sinon (`update` remplace la définition).
+
+**Routes.** Labels Traefik du compose et des conteneurs du projet (Dokploy pose ceux de ses domaines sur les conteneurs, pas dans le
+compose) : règle de `traefik.http.routers.<r>.rule` (`Host`, plusieurs hôtes ou `||`, au plus un `PathPrefix`, `&&`, parenthèses) et port
+de `traefik.http.services.<s>.loadbalancer.server.port` (le service du routeur, ou le seul déclaré). Une route Quai par (domaine,
+préfixe) ; les routeurs `web` et `websecure` de Dokploy n'en font qu'une. Autre critère, négation, middleware (sauf `redirect-to-https`),
+routeur TCP ou UDP : avertissement. Route existante identique : `same` ; vers un autre service ou port : `conflict`, jamais modifiée.
+
+**Réseaux et volumes.** Nom Docker réel et `exists` (lu par le moteur, `null` sans Docker) : un réseau ou un volume qui existe est
+rejoint ou monté par son nom, pas recréé. **Adoption** : Docker ne réétiquette pas un volume ni un réseau, Quai tient la table
+`ressources_adoptees` (genre, nom, date, auteur, date de libération). `POST /import/compose` adopte, dans sa transaction, chaque réseau et
+volume du compose qui existe sans étiquette Quai (`adopted: {networks, volumes}` dans la réponse) ; `POST /volumes/{name}/adopt` et
+`POST /networks/{name}/adopt` (`quai:admin`, `volume.adopt`, `network.adopt`) le font à la main (404 inconnu, 409 `already_managed` si
+étiqueté Quai), pour un réseau externe (`postgres-net`, `dokploy-network`, réseau média) comme pour un autre. Un adopté est rendu
+`managed: true` avec `adopted: {at, by: {sub, name}, released_at}` par `GET /volumes` et `GET /networks`, et utilisé tel quel. Sa
+suppression reste refusée (409 `adopted`, la donnée vient de Dokploy) jusqu'à `POST /volumes/{name}/release` (`volume.release`, 409
+`not_adopted`) ; adopter à nouveau le protège à nouveau. Quai ne supprime jamais de réseau.
+
+**Variables.** Sources : le `.env` collé (même parseur que l'import du coffre), puis l'environnement des conteneurs du projet (sauf les clés
+de leur propre `environment:`, et celles qui ne figurent ni dans le compose, ni dans un catalogue, ni dans le collage : listées en note,
+par exemple `PATH` de l'image). Valeur : celle du `.env`, sinon celle du conteneur (`differs` quand les deux diffèrent, sans montrer les
+valeurs) ; une référence `${{vault.…}}` non résolue prend la valeur du conteneur, sinon reste à trancher. Catalogue embarqué au build :
+[`deploy/.env.example`](../../deploy/.env.example) (variables communes) et chaque `deploy/<projet>/.env.example`, avec la table projet →
+service (`security` → `auth-gateway`, `aegis`, `entracte` → `entracte-api`, `sillon` → `sillon-api`, `sablier` → `sablier-api`,
+`tirelire` → `tirelire-api`, `regie` → `regie-api`, `estompe` → `estompe-api`), les lecteurs en plus que ces fichiers décrivent
+(`AEGIS_TOKEN_*` par aegis ; `ENTRACTE_SERVICE_TOKEN`, `SILLON_SERVICE_TOKEN`, `SABLIER_ESTOMPE_TOKEN` par `estompe-api`) et
+[`plbls.env`](../../plbls.env). Lecteurs d'une variable : les services qui la citent dans `command` ou `environment`, le service de son
+projet, les lecteurs en plus, et pour une variable commune tous les services en `env_file: .env`. Un seul lecteur : portée de ce service ;
+plusieurs (`REDIS_PASSWORD` : `redis` et les backends ; `LIVEKIT_API_SECRET` : `livekit` et `estompe-api`) : portée `commun` et un
+héritage par lecteur (`inherit`). `status` : `new`, `changed`, `same` (comparés au coffre après le brouillon de l'appelant), `to_decide`
+(`reason` : `reference`, `missing_value`, `unknown` avec les services en `env_file` pour `candidates`), `ignored` (`compose_only` : ne
+sert qu'au compose, comme les `*_TAG` ; `in_image` : même valeur que `plbls.env`). Secret : suffixes de l'import du coffre, ou référence
+Vault dans un `.env.example`. Une valeur secrète n'est jamais rendue ; les autres le sont, comme à l'import du coffre.
+`env_file: .env` donnait tout le `.env` à chaque backend ; avec Quai, un service ne reçoit que ses entrées et les clés communes qu'il
+hérite : `services[].variables` (`own`, `inherited`, `receives`) le dit pour chacun.
+
+**Application.** `POST /import/compose` reprend l'analyse avec `decisions` : `services` (`create`, `update`, `skip`) et `variables`
+(`commun`, un service existant ou créé, ou `skip` ; par défaut la portée proposée pour `new` et `changed`). Dans une transaction, tout ou
+rien : services créés à l'état voulu `stopped` (rien n'est créé ni démarré dans Docker, Dokploy tourne encore) ou remplacés, routes
+`new` des services présents après l'import (proxy rechargé), opérations `set` et `inherit` ajoutées au brouillon du coffre de l'appelant :
+rien n'est écrit dans le coffre avant `POST /vault/draft/apply`. Refus : `.env` illisible, service en erreur non `skip`, `create` d'un
+service existant (409), `update` d'un service absent (404), portée choisie pour une variable sans valeur. Journal : `import.compose`,
+cible `compose:<projet>`, services, routes et clés, jamais de valeur. Réimporter la même stack donne tout `same`.
+
 ## Réconciliation
 
 Au démarrage puis toutes les `QUAI_RECONCILIATION_SECONDES` (60 s), et à chaque `GET /reconciliation`, Quai compare la base à Docker. Écarts :
 `missing` (censé tourner, sans conteneur), `stopped` (censé tourner, arrêté), `unexpected_running` (censé être arrêté), `outdated`,
 `unhealthy` (healthcheck en échec), `duplicate` (plusieurs conteneurs du service tournent), `orphan` (conteneur étiqueté Quai sans
-service en base ; les conteneurs éphémères des sauvegardes, `fr.plbls.quai.ephemere`, ne comptent pas). Les écarts sont rendus par la route et écrits dans les logs quand ils changent ; rien n'est corrigé automatiquement,
+service en base ; les conteneurs éphémères des sauvegardes, `fr.plbls.quai.ephemere`, ne comptent pas), `legacy_running` (le conteneur d'origine Compose du service tourne : service encore servi par Dokploy, voulu arrêté
+ou sans conteneur Quai, à la place de `missing` ; ou à côté du conteneur Quai). Le rapport compte `legacy_containers` (conteneurs
+d'origine reconnus) à part des `ignored_containers` (les autres non étiquetés). Un conteneur d'origine n'est jamais touché par la
+réconciliation, ni par la relance au démarrage. Les écarts sont rendus par la route et écrits dans les logs quand ils changent ; rien n'est corrigé automatiquement,
 sauf au démarrage de Quai : après un redémarrage de l'hôte, `/run` est vidé et les fichiers de secrets montés ont disparu, si bien que
-Docker ne peut pas relancer les conteneurs qui les montent. Quai réécrit alors les fichiers de secrets, puis démarre, pour chaque service
-voulu démarré dont aucun conteneur ne tourne, son conteneur le plus récent. Seul ce cas est corrigé (un conteneur arrêté pendant que Quai
+Docker ne peut pas relancer les conteneurs qui les montent. Quai réécrit alors les fichiers de secrets et de configuration, puis démarre,
+pour chaque service voulu démarré dont aucun conteneur ne tourne, dans l'ordre des `depends_on` et après leurs conditions, son conteneur
+le plus récent. Seul ce cas est corrigé (un conteneur arrêté pendant que Quai
 tourne reste un écart `stopped`).
 
 ## Journal d'audit
 
 Toute requête modifiante qui passe le contrôle des droits est inscrite dans la table `journal`, acceptée ou refusée : quand, qui (`sub`
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
-`service.recreate`, `volume.create`, `volume.delete`, `network.create`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
+`service.recreate`, `service.takeover`, `service.handback`, `service.release_origin`, `volume.create`, `volume.delete`, `volume.adopt`,
+`volume.release`, `network.create`, `network.adopt`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
 `vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `dns.upsert`, `dns.delete`, `deployment.create`,
-`deployment.rollback`, `deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`,
+`deployment.rollback`, `deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`, `import.compose`,
 `backup.destination.update`, `backup.key.reveal`, `backup.target.create`, `backup.target.update`, `backup.target.delete`, `backup.run`,
 `backup.refresh`, `backup.verify`, `backup.restore`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
-`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`, `registry:ghcr.io`, `images`, `backup:destination`,
+`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`, `registry:ghcr.io`, `images`, `compose:<projet>`, `backup:destination`,
 `backup:key`, `backup:target/<id>`, `backup:snapshot/<id>`), détails (clés et portées, actions DNS, jamais de
 valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
@@ -412,20 +565,31 @@ valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus
 
 Entrée « Quai » du rail de la messagerie, visible seulement avec `quai:read` (`GET /me` de Quai, `QUAI_PUBLIC_URL`) ; `#/quai` ramène à
 l'accueil sinon. Les actions sont masquées sans leur permission (l'API refuse de toute façon) : démarrer, arrêter, redémarrer, déployer,
-annuler et revenir en arrière, lancer un backup, vérifier un instantané et relire le dépôt avec `quai:operate` ; brouillon, collage `.env`,
-application et lecture d'un secret, réglages des backups (destination, clé, cibles) et restauration avec `quai:admin`.
-Arrêt, retour arrière, lecture d'un secret ou de la clé de backup, abandon et application du brouillon, relecture du dépôt, suppression
-d'une cible et import d'une clé de backup demandent une confirmation ; une restauration, deux (choix, puis nom de l'élément retapé).
+annuler, revenir en arrière, reprendre un service et le rendre à Dokploy, lancer un backup, vérifier un instantané et relire le dépôt
+avec `quai:operate` ; brouillon, collage `.env`, application et lecture d'un secret, import Compose et suppression du conteneur Dokploy,
+réglages des backups (destination, clé, cibles) et restauration avec `quai:admin`. Arrêt, retour arrière, lecture d'un secret ou de la
+clé de backup, abandon et application du brouillon, application de l'import, reprise, retour à Dokploy, suppression du conteneur Dokploy,
+relecture du dépôt, suppression d'une cible et import d'une clé de backup demandent une confirmation ; une restauration, deux (choix,
+puis nom de l'élément retapé).
 Le domaine de `QUAI_PUBLIC_URL` (`quai-api.plbls.fr`) doit mener à `127.0.0.1:7420` (`plbls.fr-infra`, pas encore fait) ; le
 front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis une origine de `QUAI_ALLOWED_ORIGINS`.
 
-- **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, écarts de la réconciliation), un bandeau par écart, tableau des services
-  (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine, et une ligne
-  des backups (`GET /backups` : dernier instantané, nombre et taille, ou dernière exécution en échec, ou destination à configurer ;
-  absente si la route n'est pas lisible) qui mène à l'écran Backups. Pas encore de métriques : l'API ne les fournit pas.
-- **Fiche d'un service** (`#/quai/service/<nom>`) : onglets Déploiements (déploiement en cours ou choisi, suivi en direct par SSE : étapes,
-  trafic en bleu-vert, journal ; déployer un tag choisi dans la liste du registre ou saisi, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
-  et un lien vers ses variables.
+- **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, servis par Dokploy, écarts de la réconciliation), un bandeau par écart
+  (un seul pour les services encore servis par Dokploy, écart `legacy_running`, qui n'est pas un point à traiter), une ligne des backups
+  (`GET /backups` : dernier instantané, nombre et taille, ou dernière exécution en échec, ou destination à configurer ; absente si la
+  route n'est pas lisible) qui mène à l'écran Backups, tableau des services (domaines des routes, badge « Dokploy » quand le conteneur
+  d'origine tourne, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine, lien vers l'import
+  (`quai:admin`). Pas encore de métriques : l'API ne les fournit pas.
+- **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
+  santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
+  (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
+  journal ; déployer un tag choisi dans la liste du registre ou saisi, historique où une reprise est libellée « Reprise », retour arrière), Configuration (définition, réseaux
+  adoptés marqués, conteneurs), Domaines, Volumes (volumes adoptés marqués), et un lien vers ses variables.
+- **Import depuis Dokploy** (`#/quai/import`, `quai:admin`) : compose (collé ou lu d'un fichier local), projet (`plbls` par défaut),
+  préfixe, `.env` collé, lecture de l'environnement des conteneurs ; aperçu (services et écarts par champ avec leur décision, routes,
+  réseaux et volumes, variables groupées par portée proposée avec leur décision, avertissements par service), application après
+  confirmation, puis résumé et lien vers le brouillon du coffre, où rien n'est écrit avant son application. Une saisie modifiée après
+  l'aperçu doit être revue avant d'appliquer.
 - **Variables et secrets** (`#/quai/coffre[/<portée>]`) : portées à gauche (point = changement en attente dans le brouillon), mode Lignes
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
@@ -472,6 +636,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_RECONCILIATION_SECONDES` | `60` | intervalle de la réconciliation (5 au moins) |
 | `QUAI_MASTER_KEY_FILE` | `/etc/quai/master.key` | clé maîtresse du coffre quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential systemd, prioritaire) |
 | `QUAI_SECRETS_DIR` | `/run/quai/secrets` | fichiers des secrets injectés en fichier (tmpfs, `RuntimeDirectory=quai` gardé entre deux redémarrages de Quai) |
+| `QUAI_FICHIERS_DIR` | `/var/lib/quai/fichiers` | fichiers de configuration des services (`files`), sous `StateDirectory=quai` ; ailleurs, l'ajouter à `ReadWritePaths` |
 | `AEGIS_TOKEN_QUAI` | vide | jeton de l'application `quai` chez aegis (secret) |
 | `QUAI_PROXY_CONTROL_SOCKET` | `/run/quai-proxy/controle.sock` | socket de contrôle de `quai-proxy` (lue par les deux binaires) |
 | `QUAI_PROXY_KEY_FILE` | `/etc/quai/proxy.key` | clé du proxy quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential `proxy.key`, prioritaire) |
@@ -505,16 +670,18 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation, sauvegardes), tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
-| `moteur/` | trait `Moteur` (conteneurs, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur, conteneur éphémère exécuté jusqu'à sa fin, pause et reprise) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests (gestionnaire des conteneurs éphémères injectable) |
-| `services/` | modèle et validation (`mod.rs`, empreinte, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), routes (`http.rs`) |
+| `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur, conteneur éphémère exécuté jusqu'à sa fin, pause et reprise) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests (gestionnaire des conteneurs éphémères injectable) |
+| `services/` | modèle et validation (`mod.rs`, empreinte, interpolation, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), ordre et attente des `depends_on` (`dependances.rs`), fichiers de configuration (`fichiers.rs`), conteneurs d'origine Compose, handback et release-origin (`origine.rs`), routes (`http.rs`) |
 | `reconciliation.rs` | comparaison base / Docker (`comparer`), tâche périodique, `GET /reconciliation` |
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
+| `adoption.rs` | volumes et réseaux adoptés (table `ressources_adoptees`), adoption et libération |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
-| `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
+| `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), masquage de la commande d'un conteneur inspecté (`masquage.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
 | `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), relais HTTP et websockets (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME, `DefiDns` et choix du défi (`acme.rs`), client de la socket DNS-01 de Quai (`defi_dns.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
 | `dns/` | trait `FournisseurDns`, zone d'un domaine, jeton lu dans le coffre (`mod.rs`), client Cloudflare (`cloudflare.rs`), fournisseur en mémoire pour les tests (`memoire.rs`), table locale des enregistrements gérés (`depot.rs`), IP publique (`ip.rs`), plan et application (`service.rs`), socket DNS-01 (`defi.rs`), routes (`http.rs`) |
-| `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert et recréation (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
+| `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert, recréation et reprise d'un service Compose (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
 | `registre/` | connexion GHCR, image d'un paquet, identifiants de tirage (`mod.rs`), jeton chiffré en base (`depot.rs`), client de l'API GitHub (`github.rs`), plan de nettoyage (calcul pur) et exécution (`nettoyage.rs`), routes (`http.rs`) |
+| `import/` | import d'une stack Compose : lecture du YAML et conversion en définitions (`compose.rs`), interpolation de Compose (`interpolation.rs`), règles et labels Traefik (`traefik.rs`), catalogue embarqué et attribution des variables (`variables.rs`), aperçu et application (`http.rs`) |
 | `sauvegarde/` | client S3 SigV4 et stockage en mémoire (`stockage.rs`), dépôt chiffré : blocs, manifestes, vérification, ramasse-miettes (`depot.rs`), rétention (`retention.rs`), cron (`planification.rs`), destination scellée et ouverture du dépôt (`destination.rs`), cibles (`cibles.rs`), copies par conteneurs éphémères et `VACUUM INTO` (`sources.rs`), exécutions, vérification et tâche planifiée (`execution.rs`), index local (`index.rs`), restauration (`restauration.rs`), verrou global et activité (`mod.rs`), routes (`http.rs`) |
 | `alertes.rs` | trait `Alerteur` (échecs de sauvegarde, de vérification, de restauration) ; implémentation par les logs |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

@@ -12,8 +12,12 @@ export type Tone = 'ok' | 'att' | 'dgr' | 'info' | ''
 export type Strategie = 'bleu-vert' | 'recreation'
 
 export interface Conteneur { id: string; name: string; state: string; health: string | null; up_to_date: boolean }
+export interface ConteneurOrigine { id: string; name: string; image: string; state: string; status?: string; health: string | null; created?: number | string }
 export interface Volume { source: string; target: string; read_only?: boolean }
-export interface Port { host: number; container: number; protocol?: string; ip?: string }
+export interface Port { host: number; container: number; protocol?: string; ip?: string; host_end?: number; container_end?: number }
+export interface FichierConfig { target: string; content: string; mode?: number }
+export interface Dependance { service: string; condition?: 'started' | 'healthy' }
+export interface Origine { project: string; service: string }
 export interface Healthcheck { test: string[]; interval_s?: number; timeout_s?: number; retries?: number; start_period_s?: number }
 export interface Service {
   name: string
@@ -29,16 +33,26 @@ export interface Service {
   restart?: string
   stop_timeout_s?: number
   drain_timeout_s?: number
+  cap_drop?: string[]
+  cap_add?: string[]
+  no_new_privileges?: boolean
+  read_only?: boolean
+  tmpfs?: string[]
+  user?: string
+  files?: FichierConfig[]
+  depends_on?: Dependance[]
+  origin?: Origine
   desired_state: 'running' | 'stopped'
   created_at?: string
   updated_at?: string
   containers: Conteneur[] | null
+  legacy_containers?: ConteneurOrigine[] | null
 }
 export interface Services { services: Service[]; docker_available: boolean }
 
-export type GenreEcart = 'missing' | 'stopped' | 'unexpected_running' | 'outdated' | 'unhealthy' | 'duplicate' | 'orphan'
+export type GenreEcart = 'missing' | 'stopped' | 'unexpected_running' | 'outdated' | 'unhealthy' | 'duplicate' | 'orphan' | 'legacy_running'
 export interface Ecart { kind: GenreEcart; service: string | null; container: string | null; message: string }
-export interface Reconciliation { checked_at: string; services: number; managed_containers: number; ignored_containers: number; drifts: Ecart[] }
+export interface Reconciliation { checked_at: string; services: number; managed_containers: number; ignored_containers: number; legacy_containers?: number; drifts: Ecart[] }
 
 export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number; dns?: { managed: boolean; proxied: boolean } | null }
 
@@ -60,6 +74,7 @@ export type RouteCreee = Omit<Route, 'dns'> & { dns?: ResultatDns | Route['dns']
 export type Resultat = 'running' | 'succeeded' | 'failed' | 'cancelled'
 export interface Deploiement {
   id: number
+  kind?: 'deployment' | 'takeover'
   service: string
   image: string
   tag: string
@@ -157,14 +172,16 @@ const ECARTS: Record<GenreEcart, { label: string; tone: Tone; rang: number }> = 
   duplicate: { label: 'Plusieurs conteneurs', tone: 'att', rang: 4 },
   outdated: { label: 'Pas à jour', tone: 'att', rang: 5 },
   orphan: { label: 'Orphelin', tone: 'att', rang: 6 },
+  legacy_running: { label: 'Servi par Dokploy', tone: 'info', rang: 7 },
 }
 export const ecartInfo = (e: Ecart) => ECARTS[e.kind] ?? { label: e.kind, tone: 'att' as Tone, rang: 9 }
 
 export function etatService(s: Service, ecarts: Ecart[]): { label: string; tone: Tone } {
   if (s.containers === null) return { label: 'Inconnu', tone: '' }
   const pire = ecarts.filter((e) => e.service === s.name).toSorted((a, b) => ecartInfo(a).rang - ecartInfo(b).rang)[0]
-  if (pire) return { label: ecartInfo(pire).label, tone: ecartInfo(pire).tone }
   const actifs = s.containers.filter((c) => c.state === 'running')
+  if (pire?.kind === 'legacy_running' && actifs.length) return { label: 'Dokploy tourne aussi', tone: 'att' }
+  if (pire) return { label: ecartInfo(pire).label, tone: ecartInfo(pire).tone }
   if (s.desired_state === 'stopped' || !actifs.length) return { label: 'Arrêté', tone: '' }
   if (actifs.some((c) => c.health === 'starting')) return { label: 'Démarrage', tone: 'att' }
   if (actifs.some((c) => c.health === 'unhealthy')) return { label: 'Santé en échec', tone: 'dgr' }
@@ -174,12 +191,15 @@ export function etatService(s: Service, ecarts: Ecart[]): { label: string; tone:
 export function resumeServeur(liste: Services | null, recon: Reconciliation | null): { titre: string; detail: string; tone: Tone } {
   if (!liste) return { titre: '', detail: '', tone: '' }
   if (!liste.docker_available) return { titre: 'Docker injoignable.', detail: 'L’état des conteneurs n’a pas pu être lu.', tone: 'dgr' }
-  const ecarts = recon?.drifts ?? []
+  const tous = recon?.drifts ?? []
+  const ecarts = tous.filter((e) => ecartInfo(e).tone !== 'info')
   const total = liste.services.length
-  const sains = liste.services.filter((s) => etatService(s, ecarts).tone === 'ok').length
-  const detail = [`${sains} ${sains > 1 ? 'services' : 'service'} sur ${total} en bonne santé`, ecarts.length ? `${pluriel(ecarts.length, 'écart')} en cours` : 'aucun écart'].join(' · ')
+  const etats = liste.services.map((s) => etatService(s, tous))
+  const sains = etats.filter((e) => e.tone === 'ok').length
+  const dokploy = etats.filter((e) => e.tone === 'info').length
+  const detail = [`${sains} ${sains > 1 ? 'services' : 'service'} sur ${total} en bonne santé`, dokploy ? `${dokploy} ${dokploy > 1 ? 'servis' : 'servi'} par Dokploy` : '', ecarts.length ? `${pluriel(ecarts.length, 'écart')} en cours` : 'aucun écart'].filter(Boolean).join(' · ')
   if (!total) return { titre: 'Aucun service.', detail: 'Aucun service n’est encore déclaré dans Quai.', tone: '' }
-  if (!ecarts.length && sains === total) return { titre: 'Tout tourne.', detail, tone: 'ok' }
+  if (!ecarts.length && sains + dokploy === total) return { titre: 'Tout tourne.', detail, tone: 'ok' }
   const dgr = ecarts.some((e) => ecartInfo(e).tone === 'dgr')
   return { titre: ecarts.length ? `${pluriel(ecarts.length, 'point')} à traiter.` : 'Presque tout tourne.', detail, tone: dgr ? 'dgr' : 'att' }
 }
@@ -232,6 +252,10 @@ export function detailHistorique(d: Deploiement): string {
   return [dateHeure(d.started_at), auteur, duree(d.started_at, d.finished_at), d.rollback_of ? 'retour arrière' : ''].filter(Boolean).join(' · ')
 }
 
+export const nomDeploiement = (d: Deploiement) => (d.kind === 'takeover' ? 'Reprise' : d.rollback_of ? 'Retour arrière' : 'Déploiement')
+export const origineEnMarche = (s: Service) => !!s.legacy_containers?.some((c) => c.state === 'running')
+export const servieParDokploy = (s: Service) => origineEnMarche(s) && !s.containers?.some((c) => c.state === 'running')
+
 export const peutAnnuler = (d: Deploiement) => d.result === 'running' && !d.switched
 export const peutRevenir = (d: Deploiement, enPlace: number | null) => d.result === 'succeeded' && d.id !== enPlace
 export const enPlace = (historique: Deploiement[]) => historique.filter((d) => d.result === 'succeeded').toSorted((a, b) => b.id - a.id)[0]?.id ?? null
@@ -242,23 +266,29 @@ const ORDRE: Record<Strategie, string[]> = {
   'bleu-vert': ['pull', 'create', 'health', 'switch', 'drain', 'stop_old'],
   recreation: ['pull', 'stop_old', 'create', 'health'],
 }
-const NOMS_ETAPES: Record<string, string> = { pull: 'Image', create: 'Démarrage', health: 'Santé', switch: 'Bascule', drain: 'Drainage', stop_old: 'Ancienne version', cleanup: 'Nettoyage', restore: 'Restauration' }
+const ORDRE_REPRISE: Record<Strategie, string[]> = {
+  'bleu-vert': ['pull', 'create', 'health', 'switch', 'stop_origin'],
+  recreation: ['pull', 'stop_origin', 'create', 'health', 'switch'],
+}
+const NOMS_ETAPES: Record<string, string> = { pull: 'Image', create: 'Démarrage', health: 'Santé', switch: 'Bascule', drain: 'Drainage', stop_old: 'Ancienne version', stop_origin: 'Conteneur Dokploy', cleanup: 'Nettoyage', restore: 'Restauration' }
 const STATUTS: Record<string, StatutEtape> = { started: 'cours', done: 'fait', failed: 'echec', skipped: 'saute' }
 
-function detailParDefaut(id: string, strategie: Strategie, drainage: number | undefined): string {
+function detailParDefaut(id: string, strategie: Strategie, drainage: number | undefined, reprise: boolean): string {
   switch (id) {
     case 'pull': return 'Pull par digest'
-    case 'create': return strategie === 'bleu-vert' ? 'À côté de l’ancienne' : 'Nouveau conteneur'
+    case 'create': return strategie === 'bleu-vert' ? (reprise ? 'À côté de Dokploy' : 'À côté de l’ancienne') : 'Nouveau conteneur'
     case 'health': return 'Contrôles de santé'
-    case 'switch': return 'Proxy Pingora'
+    case 'switch': return 'Bascule du proxy'
     case 'drain': return `Ancienne, ${drainage ?? 30} s max`
     case 'stop_old': return strategie === 'bleu-vert' ? 'Arrêt et suppression' : 'Arrêt propre'
+    case 'stop_origin': return 'Arrêté, gardé'
     default: return ''
   }
 }
 
 export function etapes(d: Deploiement, evenements: Evenement[], drainage?: number): Etape[] {
-  const ids = [...ORDRE[d.strategy] ?? ORDRE.recreation]
+  const ordre = d.kind === 'takeover' ? ORDRE_REPRISE : ORDRE
+  const ids = [...ordre[d.strategy] ?? ordre.recreation]
   for (const e of evenements) {
     const id = e.kind === 'step' ? String(e.data.step ?? '') : ''
     if (id && !ids.includes(id)) ids.push(id)
@@ -269,7 +299,7 @@ export function etapes(d: Deploiement, evenements: Evenement[], drainage?: numbe
     const derniers = evenements.filter((e) => e.kind === 'step' && e.data.step === id)
     const dernier = derniers.at(-1)
     const statut = dernier ? (STATUTS[String(dernier.data.status)] ?? 'cours') : 'attente'
-    let detail = detailParDefaut(id, d.strategy, drainage)
+    let detail = detailParDefaut(id, d.strategy, drainage, d.kind === 'takeover')
     if (id === 'health' && essais.length) detail = `${pluriel(essais.length, 'contrôle')}, ${reussis} ${reussis > 1 ? 'réussis' : 'réussi'}`
     else if (dernier && statut !== 'cours' && typeof dernier.data.message === 'string' && dernier.data.message) detail = dernier.data.message
     return { id, n: i + 1, nom: NOMS_ETAPES[id] ?? id, detail, statut }
@@ -490,11 +520,214 @@ const ACTIONS: Record<string, string> = {
   'service.restart': 'Redémarrage', 'service.recreate': 'Recréation', 'volume.create': 'Volume créé', 'volume.delete': 'Volume supprimé', 'network.create': 'Réseau créé',
   'vault.draft.add': 'Brouillon complété', 'vault.draft.discard': 'Brouillon abandonné', 'vault.import': 'Import .env', 'vault.apply': 'Brouillon appliqué', 'vault.reveal': 'Secret lu',
   'route.create': 'Route créée', 'route.update': 'Route modifiée', 'route.delete': 'Route supprimée', 'deployment.create': 'Déploiement', 'deployment.rollback': 'Retour arrière', 'deployment.cancel': 'Déploiement annulé',
+  'service.takeover': 'Reprise', 'service.handback': 'Rendu à Dokploy', 'service.release_origin': 'Conteneur Dokploy supprimé', 'volume.adopt': 'Volume adopté', 'volume.release': 'Volume libéré',
+  'network.adopt': 'Réseau adopté', 'import.compose': 'Import Compose',
   'backup.destination.update': 'Destination des backups', 'backup.key.reveal': 'Clé de backup lue', 'backup.target.create': 'Cible de backup créée', 'backup.target.update': 'Cible de backup modifiée',
   'backup.target.delete': 'Cible de backup supprimée', 'backup.run': 'Backup lancé', 'backup.refresh': 'Index des instantanés relu', 'backup.verify': 'Vérification d’un instantané', 'backup.restore': 'Restauration',
   'registry.update': 'Registre connecté', 'registry.delete': 'Registre déconnecté', 'service.image': 'Image changée', 'images.prune': 'Images nettoyées',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
+
+export type StatutServiceImport = 'new' | 'same' | 'different' | 'error'
+export type ChoixService = 'create' | 'update' | 'skip'
+export interface EcartChamp { field: string; current: unknown; proposed: unknown }
+export interface ServiceImport {
+  name: string
+  compose_service: string
+  status: StatutServiceImport
+  errors: string[]
+  default_decision: ChoixService
+  differences: EcartChamp[]
+  definition: Partial<Service> | null
+  env_file: boolean
+  container: { id: string; name: string; state: string; image: string } | null
+  variables: { own: string[]; inherited: string[]; receives: string[] }
+  desired_state: 'running' | 'stopped'
+}
+export type StatutRouteImport = 'new' | 'same' | 'conflict'
+export interface RouteImport { domain: string; path_prefix: string; service: string; port: number; source: string; router: string; status: StatutRouteImport; existing?: { id: number; service: string; port: number } }
+export interface RessourceImport { name: string; docker_name: string; external: boolean; internal?: boolean; services: string[]; exists: boolean | null }
+export type StatutVariableImport = 'new' | 'changed' | 'same' | 'to_decide' | 'ignored'
+export type RaisonVariableImport = 'reference' | 'missing_value' | 'unknown' | 'compose_only' | 'in_image' | 'inherit'
+export interface VariableImport {
+  key: string
+  scope?: string
+  readers: string[]
+  secret: boolean
+  secret_detected?: string
+  source: 'env' | 'containers' | 'none'
+  status: StatutVariableImport
+  reason?: RaisonVariableImport
+  notes?: string[]
+  value?: string
+  differs?: boolean
+  candidates?: string[]
+  inherit?: string[]
+  default_decision: string
+}
+export interface RemarqueImport { service?: string; field?: string; message: string }
+export interface ApercuImport {
+  project: string
+  prefix: string
+  docker_available: boolean
+  summary: { services: Record<string, number>; routes: Record<string, number>; variables: Record<string, number> }
+  services: ServiceImport[]
+  routes: RouteImport[]
+  networks: RessourceImport[]
+  volumes: RessourceImport[]
+  variables: VariableImport[]
+  warnings: RemarqueImport[]
+  notes: RemarqueImport[]
+  env: { errors: { line: number; message: string }[]; warnings: { line: number; message: string }[]; ignored_lines: number }
+}
+export interface DecisionsImport { services: Record<string, ChoixService>; variables: Record<string, string> }
+export interface DemandeImport { compose: string; project?: string; env?: string; from_containers: boolean; prefix: string; decisions?: DecisionsImport }
+export interface ResultatImport {
+  project: string
+  services: { created: string[]; updated: string[]; skipped: string[] }
+  routes: { created: { id: number; domain: string; path_prefix: string; service: string; port: number }[]; conflicts: { domain: string; path_prefix: string; service: string }[] }
+  variables: { operations: number; keys: { key: string; scope: string }[]; skipped: { key: string; reason: string }[] }
+  adopted: { networks: string[]; volumes: string[] }
+  draft: Brouillon
+  proxy_reloaded: boolean | null
+}
+
+export interface SaisieImport { compose: string; projet: string; prefixe: string; env: string; conteneurs: boolean }
+export function demandeImport(f: SaisieImport): DemandeImport {
+  const env = f.env.trim() ? f.env : undefined
+  return { compose: f.compose, project: f.projet.trim() || undefined, ...(env !== undefined ? { env } : {}), from_containers: f.conteneurs, prefix: f.prefixe.trim() }
+}
+
+const STATUTS_SERVICE_IMPORT: Record<StatutServiceImport, { label: string; tone: Tone }> = {
+  new: { label: 'Nouveau', tone: 'ok' },
+  same: { label: 'Identique', tone: '' },
+  different: { label: 'Différent', tone: 'info' },
+  error: { label: 'En erreur', tone: 'dgr' },
+}
+export const statutServiceImport = (s: ServiceImport) => STATUTS_SERVICE_IMPORT[s.status] ?? { label: s.status, tone: '' as Tone }
+
+export function choixServiceImport(s: ServiceImport): { value: ChoixService; label: string }[] {
+  switch (s.status) {
+    case 'new': return [{ value: 'create', label: 'Créer' }, { value: 'skip', label: 'Ignorer' }]
+    case 'different': return [{ value: 'skip', label: 'Garder l’existant' }, { value: 'update', label: 'Remplacer la définition' }]
+    case 'same': return [{ value: 'skip', label: 'Rien à faire' }]
+    default: return [{ value: 'skip', label: 'Ignorer' }]
+  }
+}
+
+const STATUTS_ROUTE_IMPORT: Record<StatutRouteImport, { label: string; tone: Tone }> = {
+  new: { label: 'Nouvelle', tone: 'ok' },
+  same: { label: 'Identique', tone: '' },
+  conflict: { label: 'Conflit', tone: 'att' },
+}
+export const statutRouteImport = (r: RouteImport) => STATUTS_ROUTE_IMPORT[r.status] ?? { label: r.status, tone: '' as Tone }
+
+export function etatRessourceImport(r: RessourceImport): { label: string; tone: Tone } {
+  if (r.exists === null) return { label: 'Docker injoignable', tone: '' }
+  if (r.exists) return { label: 'Existant, adopté', tone: 'info' }
+  return { label: r.external ? 'Externe absent' : 'À créer au démarrage', tone: r.external ? 'att' : '' }
+}
+
+const STATUTS_VARIABLE_IMPORT: Record<StatutVariableImport, { label: string; tone: Tone }> = {
+  new: { label: 'Nouvelle', tone: 'ok' },
+  changed: { label: 'Modifiée', tone: 'info' },
+  same: { label: 'Identique', tone: '' },
+  to_decide: { label: 'À trancher', tone: 'att' },
+  ignored: { label: 'Ignorée', tone: '' },
+}
+export const statutVariableImport = (v: VariableImport) => STATUTS_VARIABLE_IMPORT[v.status] ?? { label: v.status, tone: '' as Tone }
+
+export function raisonVariableImport(v: VariableImport): string {
+  switch (v.reason) {
+    case 'reference': return 'Référence Vault non résolue : valeur à saisir dans le coffre'
+    case 'missing_value': return 'Aucune valeur, ni dans le .env ni dans les conteneurs : à saisir dans le coffre'
+    case 'unknown': return v.candidates?.length ? `Aucun service connu ne la lit ; candidats : ${v.candidates.join(', ')}` : 'Aucun service connu ne la lit'
+    case 'compose_only': return 'Ne sert qu’au compose (tag, chemin…)'
+    case 'in_image': return 'Même valeur que plbls.env, déjà dans les images'
+    case 'inherit': return `Valeur commune déjà là, héritage à ajouter pour ${(v.inherit ?? []).join(', ')}`
+    default: return ''
+  }
+}
+
+export function valeurVariableImport(v: VariableImport): string {
+  const source = v.source === 'env' ? 'du .env' : v.source === 'containers' ? 'des conteneurs' : ''
+  const valeur = v.secret ? 'valeur secrète' : v.value !== undefined ? v.value : ''
+  return [valeur, valeur && source ? source : '', v.differs ? 'diffère du conteneur' : ''].filter(Boolean).join(' · ')
+}
+
+export const aUneValeur = (v: VariableImport) => v.reason !== 'missing_value' && v.reason !== 'reference'
+
+export function porteesImport(a: ApercuImport, existants: string[], services: Record<string, ChoixService>): string[] {
+  const crees = a.services.filter((s) => (services[s.name] ?? s.default_decision) !== 'skip').map((s) => s.name)
+  return [COMMUN, ...new Set([...existants, ...crees].toSorted((x, y) => x.localeCompare(y, 'fr')))]
+}
+
+export function decisionVariable(v: VariableImport, choix: Record<string, string>, portees: string[]): string {
+  const c = choix[v.key]
+  if (c !== undefined) return c
+  return v.default_decision === 'skip' || portees.includes(v.default_decision) ? v.default_decision : 'skip'
+}
+
+export function choixVariableImport(v: VariableImport, portees: string[]): { value: string; label: string }[] {
+  const ignorer = { value: 'skip', label: 'Ignorer' }
+  if (!aUneValeur(v)) return [ignorer]
+  const proposees = v.scope && portees.includes(v.scope) ? [v.scope, ...portees.filter((p) => p !== v.scope)] : portees
+  return [...proposees.map((p) => ({ value: p, label: `${nomPortee(p)}${p === v.scope ? ' (proposée)' : ''}` })), ignorer]
+}
+
+export interface GroupeVariables { id: string; titre: string; variables: VariableImport[] }
+export function groupesVariables(variables: VariableImport[]): GroupeVariables[] {
+  const m = new Map<string, VariableImport[]>()
+  for (const v of variables) {
+    const id = v.status === 'ignored' ? '~ignorees' : (v.scope ?? '~sans')
+    m.set(id, [...(m.get(id) ?? []), v])
+  }
+  const rang = (id: string) => (id === COMMUN ? 0 : id === '~sans' ? 2 : id === '~ignorees' ? 3 : 1)
+  const titre = (id: string) => (id === '~sans' ? 'Sans portée proposée' : id === '~ignorees' ? 'Ignorées' : nomPortee(id))
+  return [...m.entries()].toSorted(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, 'fr')).map(([id, vs]) => ({ id, titre: titre(id), variables: vs.toSorted((a, b) => a.key.localeCompare(b.key)) }))
+}
+
+export function decisionsImport(a: ApercuImport, services: Record<string, ChoixService>, variables: Record<string, string>): DecisionsImport {
+  const s = Object.fromEntries(a.services.map((x) => [x.name, services[x.name] ?? x.default_decision]))
+  const v: Record<string, string> = {}
+  for (const x of a.variables) {
+    const c = variables[x.key]
+    if (c !== undefined && c !== x.default_decision) v[x.key] = c
+  }
+  return { services: s, variables: v }
+}
+
+export function bilanImport(a: ApercuImport | null, services: Record<string, ChoixService>, variables: Record<string, string>, existants: string[] = []): { creer: number; remplacer: number; routes: number; variables: number; bloque: string } {
+  if (!a) return { creer: 0, remplacer: 0, routes: 0, variables: 0, bloque: '' }
+  const choix = (s: ServiceImport) => services[s.name] ?? s.default_decision
+  const portees = porteesImport(a, existants, services)
+  const presents = new Set(portees)
+  const bloque = a.env.errors.length ? `.env : ligne ${a.env.errors[0].line}, ${a.env.errors[0].message}` : ''
+  return {
+    creer: a.services.filter((s) => choix(s) === 'create').length,
+    remplacer: a.services.filter((s) => choix(s) === 'update').length,
+    routes: a.routes.filter((r) => r.status === 'new' && presents.has(r.service)).length,
+    variables: a.variables.filter((v) => decisionVariable(v, variables, portees) !== 'skip').length,
+    bloque,
+  }
+}
+
+export function texteChamp(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  const t = typeof v === 'string' ? v : JSON.stringify(v)
+  return t.length > 160 ? `${t.slice(0, 159)}…` : t
+}
+
+export function remarquesParService(r: RemarqueImport[]): [string, RemarqueImport[]][] {
+  const m = new Map<string, RemarqueImport[]>()
+  for (const x of r) m.set(x.service ?? '', [...(m.get(x.service ?? '') ?? []), x])
+  return [...m.entries()].toSorted(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b, 'fr')))
+}
+
+export interface VolumeDocker { name: string; managed: boolean; adopted: { at: string; by: { sub: string; name: string }; released_at: string | null } | null }
+export interface ReseauDocker { name: string; managed: boolean; adopted: VolumeDocker['adopted'] }
+export const adoptes = (liste: { name: string; adopted: VolumeDocker['adopted'] }[]) => new Set(liste.filter((x) => x.adopted && !x.adopted.released_at).map((x) => x.name))
+
 
 export const sourceIp = (s: SourceIp) => (s === 'config' ? 'configurée' : s === 'detected' ? 'détectée' : 'inconnue')
 export const ttlDns = (ttl: number) => (ttl === 1 ? 'Auto' : ttl % 3600 === 0 ? `${ttl / 3600} h` : ttl % 60 === 0 ? `${ttl / 60} min` : `${ttl} s`)
@@ -817,6 +1050,13 @@ export const quaiApi = {
   appliquer: (redeploy: boolean) => post<ResultatApplication>('/vault/draft/apply', { redeploy }),
   apercu: (c: Collage) => post<Apercu>('/vault/import/preview', c),
   importer: (c: Collage) => post<Brouillon & { added: number }>('/vault/import', c),
+  reprendre: (nom: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/takeover`),
+  rendre: (nom: string) => post<Service>(`/services/${enc(nom)}/handback`),
+  liberer: (nom: string) => post<Service>(`/services/${enc(nom)}/release-origin`),
+  volumes: () => get<{ volumes: VolumeDocker[] }>('/volumes'),
+  reseaux: () => get<{ networks: ReseauDocker[] }>('/networks'),
+  apercuCompose: (d: DemandeImport) => post<ApercuImport>('/import/compose/preview', d),
+  importerCompose: (d: DemandeImport) => post<ResultatImport>('/import/compose', d),
   sauvegardes: () => get<ResumeSauvegardes>('/backups'),
   destination: () => get<DestinationSauvegarde>('/backups/destination'),
   configurerDestination: (d: SaisieDestination) => requestAt<ResultatDestination>(QUAI_URL, 'PUT', '/backups/destination', d),
@@ -849,13 +1089,15 @@ export const quaiApi = {
   supprimerRoute: (id: number) => requestAt<void>(QUAI_URL, 'DELETE', `/routes/${id}`),
 }
 
-export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName }[] = [
+export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName; admin?: boolean }[] = [
   { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
   { id: 'registre', label: 'Registre', icon: 'telecharge' },
   { id: 'dns', label: 'DNS', icon: 'globe' },
   { id: 'backups', label: 'Backups', icon: 'cadenas' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
+  { id: 'import', label: 'Import depuis Dokploy', icon: 'telecharge', admin: true },
 ]
+export const liensQuai = (d: QuaiDroits | null | undefined) => LIENS_QUAI.filter((l) => !l.admin || permissionsQuai(d).administrer)
 
 export const lienQuaiActif = (id: string | undefined, section: string | undefined) => (id === undefined ? !section || section === 'service' : section === id)

@@ -11,7 +11,10 @@ use crate::{
     config::Config,
     deploiement::{Resultat, depot},
     etat::AppState,
-    moteur::{Conteneur, Etat, Identifiants, Labels},
+    moteur::{
+        Conteneur, Etat, Identifiants, LABEL_PROJET_COMPOSE, LABEL_SERVICE_COMPOSE, Labels, Sante,
+        memoire::Regle,
+    },
     routes,
     testutil::{Env, Faux, Rep, appel_sur, env_avec, faux, journaux},
 };
@@ -679,5 +682,60 @@ async fn nettoyage_apres_deploiement_et_a_la_demande() {
     assert_eq!(
         entrees[5]["details"],
         json!({"keep": 1, "dry_run": false, "removed": 2})
+    );
+}
+
+#[tokio::test]
+async fn reprise_tire_avec_le_jeton_du_registre() {
+    let b = banc().await;
+    let e = &b.e;
+    connecter(e).await;
+    let mut def = service("web", IMAGE, "1.2.0");
+    def["origin"] = json!({"project": "plbls", "service": "web"});
+    let r = e.post("admin", "/services", def).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    e.moteur.ajouter_conteneur(Conteneur {
+        id: "id-dokploy-web".into(),
+        nom: "plbls-web-1".into(),
+        image: format!("{IMAGE}:1.2.0"),
+        etat: Etat::EnCours,
+        statut: "Up 3 days".into(),
+        sante: Some(Sante::Saine),
+        cree: 0,
+        labels: Labels::from([
+            (LABEL_PROJET_COMPOSE.to_string(), "plbls".to_string()),
+            (LABEL_SERVICE_COMPOSE.to_string(), "web".to_string()),
+        ]),
+        reseaux: vec!["plbls".into()],
+        montages: vec![],
+        ports: vec![],
+    });
+    e.moteur.regler_image(
+        &format!("{IMAGE}:1.2.0"),
+        Regle {
+            sante: Some(Sante::Saine),
+            ..Default::default()
+        },
+    );
+    let r = e
+        .post("operateur", "/services/web/takeover", json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::ACCEPTED, "{}", r.texte());
+    let id = r.json()["deployment"]["id"].as_i64().unwrap();
+    let d = tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let d = depot::lire(e.state.base(), id).await.unwrap().unwrap();
+            if d.resultat != Resultat::EnCours && e.state.deploiements().get(id).is_none() {
+                return d;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("reprise terminée");
+    assert_eq!(d.resultat, Resultat::Reussi, "{:?}", d.message);
+    assert_eq!(
+        e.moteur.tirages(),
+        [(format!("{IMAGE}:1.2.0"), Some("octo@ghcr.io".to_string()))]
     );
 }

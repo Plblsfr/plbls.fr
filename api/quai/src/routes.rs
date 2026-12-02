@@ -7,11 +7,11 @@ use axum::{
 };
 
 use crate::{
-    coffre, deploiement, dns,
+    adoption, coffre, deploiement, dns,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, journal, proxy, reconciliation, registre, ressources, sauvegarde, services,
+    import, interne, journal, proxy, reconciliation, registre, ressources, sauvegarde, services,
 };
 
 pub struct Route {
@@ -113,6 +113,24 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}/restart",
             Garde::Droit(Droit::Operer),
             post(services::http::redemarrer),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/takeover",
+            Garde::Droit(Droit::Operer),
+            post(deploiement::http::reprendre),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/handback",
+            Garde::Droit(Droit::Operer),
+            post(services::origine::rendre),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/release-origin",
+            Garde::Droit(Droit::Administrer),
+            post(services::origine::liberer_origine),
         ),
         entree(
             Method::GET,
@@ -277,6 +295,18 @@ pub fn table() -> Vec<Entree> {
             delete(ressources::supprimer_volume),
         ),
         entree(
+            Method::POST,
+            "/volumes/{name}/adopt",
+            Garde::Droit(Droit::Administrer),
+            post(adoption::adopter_volume),
+        ),
+        entree(
+            Method::POST,
+            "/volumes/{name}/release",
+            Garde::Droit(Droit::Administrer),
+            post(adoption::liberer_volume),
+        ),
+        entree(
             Method::GET,
             "/networks",
             Garde::Droit(Droit::Lire),
@@ -287,6 +317,12 @@ pub fn table() -> Vec<Entree> {
             "/networks",
             Garde::Droit(Droit::Administrer),
             post(ressources::creer_reseau),
+        ),
+        entree(
+            Method::POST,
+            "/networks/{name}/adopt",
+            Garde::Droit(Droit::Administrer),
+            post(adoption::adopter_reseau),
         ),
         entree(
             Method::GET,
@@ -359,6 +395,18 @@ pub fn table() -> Vec<Entree> {
             "/vault/import",
             Garde::Droit(Droit::Administrer),
             post(coffre::http::importer),
+        ),
+        entree(
+            Method::POST,
+            "/import/compose/preview",
+            Garde::Droit(Droit::Administrer),
+            post(import::http::apercu),
+        ),
+        entree(
+            Method::POST,
+            "/import/compose",
+            Garde::Droit(Droit::Administrer),
+            post(import::http::importer),
         ),
         entree(
             Method::GET,
