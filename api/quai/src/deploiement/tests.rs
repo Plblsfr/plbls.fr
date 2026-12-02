@@ -200,6 +200,7 @@ async fn bleu_vert_sain_bascule_puis_arrete_l_ancienne() {
             "drain:done",
             "stop_old:started",
             "stop_old:done",
+            "prune:done",
         ]
     );
     let evenements = d["events"].as_array().unwrap();
@@ -217,7 +218,7 @@ async fn bleu_vert_sain_bascule_puis_arrete_l_ancienne() {
     assert_eq!(en_cours(&e), ["quai-web-vert"]);
     let ops = depuis(&e.moteur.operations(), avant);
     assert_eq!(
-        ops,
+        ops[..5],
         [
             "tirer ghcr.io/plblsfr/web:1.3.0",
             "creer quai-web-vert",
@@ -226,6 +227,9 @@ async fn bleu_vert_sain_bascule_puis_arrete_l_ancienne() {
             "supprimer quai-web",
         ]
     );
+    assert_eq!(ops[5], format!("supprimer_image {IMAGE}:1.2.0"));
+    assert!(ops[6].starts_with(&format!("supprimer_image {IMAGE}@sha256:")));
+    assert_eq!(ops.len(), 7);
     let nouvelle = route::cible(e.state.base(), "web").await.unwrap().unwrap();
     assert_ne!(nouvelle, ancienne);
     assert!(proxy.ops().contains(&format!("drain {ancienne} 45s")));
@@ -439,8 +443,9 @@ async fn recreation_arrete_puis_demarre() {
     let id = deployer(&e, "1.3.0").await;
     let d = fin(&e, id).await;
     assert_eq!(d["result"], "succeeded", "{d}");
+    let ops = depuis(&e.moteur.operations(), avant);
     assert_eq!(
-        depuis(&e.moteur.operations(), avant),
+        ops[..5],
         [
             "tirer ghcr.io/plblsfr/web:1.3.0",
             "arreter(20s) quai-web",
@@ -448,6 +453,11 @@ async fn recreation_arrete_puis_demarre() {
             "demarrer quai-web-vert",
             "supprimer quai-web",
         ]
+    );
+    assert!(
+        ops[5..]
+            .iter()
+            .all(|o| o.starts_with(&format!("supprimer_image {IMAGE}")))
     );
     assert_eq!(en_cours(&e), ["quai-web-vert"]);
     let r = e

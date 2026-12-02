@@ -5,8 +5,8 @@ use std::{
 };
 
 use super::{
-    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Image, Labels, Moteur, Reseau, Resultat,
-    Sante, SpecConteneur, TypeMontage, Volume, reference,
+    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Identifiants, Image, Labels, Moteur,
+    Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume, reference,
 };
 
 #[derive(Default)]
@@ -17,6 +17,7 @@ struct Interne {
     volumes: BTreeMap<String, Volume>,
     reseaux: BTreeMap<String, Reseau>,
     operations: Vec<String>,
+    tirages: Vec<(String, Option<String>)>,
     envs: BTreeMap<String, Vec<(String, String)>>,
     journaux: BTreeMap<String, Vec<String>>,
     regles: BTreeMap<String, Regle>,
@@ -48,6 +49,20 @@ impl Memoire {
 
     pub fn operations(&self) -> Vec<String> {
         self.0.lock().unwrap().operations.clone()
+    }
+
+    pub fn tirages(&self) -> Vec<(String, Option<String>)> {
+        self.0.lock().unwrap().tirages.clone()
+    }
+
+    pub fn references(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap()
+            .images
+            .iter()
+            .flat_map(|i| i.tags.iter().chain(i.digests.iter()).cloned())
+            .collect()
     }
 
     pub fn ajouter_image(&self, image: &str, tag: &str) {
@@ -337,7 +352,12 @@ impl Moteur for Memoire {
         })
     }
 
-    fn tirer<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, ()> {
+    fn tirer<'a>(
+        &'a self,
+        image: &'a str,
+        tag: &'a str,
+        auth: Option<&'a Identifiants>,
+    ) -> Fut<'a, ()> {
         Box::pin(async move {
             if image.contains("introuvable") || tag.contains("introuvable") {
                 return Err(ErreurMoteur::Introuvable(format!("image {image}:{tag}")));
@@ -345,6 +365,10 @@ impl Moteur for Memoire {
             let mut g = self.verrou()?;
             g.operations
                 .push(format!("tirer {}", reference(image, tag)));
+            g.tirages.push((
+                reference(image, tag),
+                auth.map(|a| format!("{}@{}", a.utilisateur, a.serveur)),
+            ));
             if tag.starts_with("sha256:") {
                 let r = format!("{image}@{tag}");
                 return if g.images.iter().any(|i| i.digests.contains(&r)) {
@@ -365,6 +389,41 @@ impl Moteur for Memoire {
 
     fn images(&self) -> Fut<'_, Vec<Image>> {
         Box::pin(async move { Ok(self.verrou()?.images.clone()) })
+    }
+
+    fn supprimer_image<'a>(&'a self, r: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move {
+            let mut g = self.verrou()?;
+            let Some(i) = g
+                .images
+                .iter()
+                .position(|i| i.id == r || i.tags.iter().chain(&i.digests).any(|t| t == r))
+            else {
+                return Err(ErreurMoteur::Introuvable(format!("image {r}")));
+            };
+            let image = &g.images[i];
+            let dernier = image.id == r || image.tags.len() + image.digests.len() == 1;
+            if dernier
+                && let Some(d) = g.conteneurs.values().find(|d| {
+                    let c = &d.conteneur.image;
+                    *c == image.id || image.tags.contains(c) || image.digests.contains(c)
+                })
+            {
+                return Err(ErreurMoteur::Conflit(format!(
+                    "image {r} utilisée par {}",
+                    d.conteneur.nom
+                )));
+            }
+            if dernier {
+                g.images.remove(i);
+            } else {
+                let image = &mut g.images[i];
+                image.tags.retain(|t| t != r);
+                image.digests.retain(|t| t != r);
+            }
+            g.operations.push(format!("supprimer_image {r}"));
+            Ok(())
+        })
     }
 
     fn creer_volume<'a>(&'a self, nom: &'a str, labels: &'a Labels) -> Fut<'a, Volume> {

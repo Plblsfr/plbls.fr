@@ -6,9 +6,7 @@ use std::{
     },
 };
 
-use async_trait::async_trait;
-
-use super::{Enregistrement, ErreurDns, FournisseurDns, Nouveau, ResultatDns, Zone};
+use super::{Enregistrement, ErreurDns, FournisseurDns, FutDns, Nouveau, ResultatDns, Zone};
 
 #[derive(Default)]
 struct Interne {
@@ -94,56 +92,70 @@ impl MemoireDns {
     }
 }
 
-#[async_trait]
 impl FournisseurDns for MemoireDns {
-    async fn zones(&self) -> ResultatDns<Vec<Zone>> {
-        let i = self.interne.lock().unwrap();
-        self.verifier(&i, None)?;
-        Ok(i.zones.clone())
+    fn zones<'a>(&'a self) -> FutDns<'a, Vec<Zone>> {
+        Box::pin(async move {
+            let i = self.interne.lock().unwrap();
+            self.verifier(&i, None)?;
+            Ok(i.zones.clone())
+        })
     }
 
-    async fn enregistrements(&self, zone: &str) -> ResultatDns<Vec<Enregistrement>> {
-        let i = self.interne.lock().unwrap();
-        self.verifier(&i, Some(zone))?;
-        Ok(i.enregistrements[zone].clone())
+    fn enregistrements<'a>(&'a self, zone: &'a str) -> FutDns<'a, Vec<Enregistrement>> {
+        Box::pin(async move {
+            let i = self.interne.lock().unwrap();
+            self.verifier(&i, Some(zone))?;
+            Ok(i.enregistrements[zone].clone())
+        })
     }
 
-    async fn creer(&self, zone: &str, n: &Nouveau) -> ResultatDns<Enregistrement> {
-        let mut i = self.interne.lock().unwrap();
-        self.verifier(&i, Some(zone))?;
-        self.ecritures.fetch_add(1, Ordering::SeqCst);
-        i.compteur += 1;
-        let e = construire(format!("rec{}", i.compteur), n);
-        i.enregistrements
-            .get_mut(zone)
-            .expect("zone vérifiée")
-            .push(e.clone());
-        Ok(e)
+    fn creer<'a>(&'a self, zone: &'a str, n: &'a Nouveau) -> FutDns<'a, Enregistrement> {
+        Box::pin(async move {
+            let mut i = self.interne.lock().unwrap();
+            self.verifier(&i, Some(zone))?;
+            self.ecritures.fetch_add(1, Ordering::SeqCst);
+            i.compteur += 1;
+            let e = construire(format!("rec{}", i.compteur), n);
+            i.enregistrements
+                .get_mut(zone)
+                .expect("zone vérifiée")
+                .push(e.clone());
+            Ok(e)
+        })
     }
 
-    async fn modifier(&self, zone: &str, id: &str, n: &Nouveau) -> ResultatDns<Enregistrement> {
-        let mut i = self.interne.lock().unwrap();
-        self.verifier(&i, Some(zone))?;
-        self.ecritures.fetch_add(1, Ordering::SeqCst);
-        let liste = i.enregistrements.get_mut(zone).expect("zone vérifiée");
-        let e = liste
-            .iter_mut()
-            .find(|e| e.id == id)
-            .ok_or_else(|| ErreurDns(format!("enregistrement {id} inconnu")))?;
-        *e = construire(id.to_string(), n);
-        Ok(e.clone())
+    fn modifier<'a>(
+        &'a self,
+        zone: &'a str,
+        id: &'a str,
+        n: &'a Nouveau,
+    ) -> FutDns<'a, Enregistrement> {
+        Box::pin(async move {
+            let mut i = self.interne.lock().unwrap();
+            self.verifier(&i, Some(zone))?;
+            self.ecritures.fetch_add(1, Ordering::SeqCst);
+            let liste = i.enregistrements.get_mut(zone).expect("zone vérifiée");
+            let e = liste
+                .iter_mut()
+                .find(|e| e.id == id)
+                .ok_or_else(|| ErreurDns(format!("enregistrement {id} inconnu")))?;
+            *e = construire(id.to_string(), n);
+            Ok(e.clone())
+        })
     }
 
-    async fn supprimer(&self, zone: &str, id: &str) -> ResultatDns<()> {
-        let mut i = self.interne.lock().unwrap();
-        self.verifier(&i, Some(zone))?;
-        self.ecritures.fetch_add(1, Ordering::SeqCst);
-        let liste = i.enregistrements.get_mut(zone).expect("zone vérifiée");
-        let avant = liste.len();
-        liste.retain(|e| e.id != id);
-        if liste.len() == avant {
-            return Err(ErreurDns(format!("enregistrement {id} inconnu")));
-        }
-        Ok(())
+    fn supprimer<'a>(&'a self, zone: &'a str, id: &'a str) -> FutDns<'a, ()> {
+        Box::pin(async move {
+            let mut i = self.interne.lock().unwrap();
+            self.verifier(&i, Some(zone))?;
+            self.ecritures.fetch_add(1, Ordering::SeqCst);
+            let liste = i.enregistrements.get_mut(zone).expect("zone vérifiée");
+            let avant = liste.len();
+            liste.retain(|e| e.id != id);
+            if liste.len() == avant {
+                return Err(ErreurDns(format!("enregistrement {id} inconnu")));
+            }
+            Ok(())
+        })
     }
 }

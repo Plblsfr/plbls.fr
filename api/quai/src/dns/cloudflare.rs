@@ -1,12 +1,11 @@
 use std::time::Duration;
 
-use async_trait::async_trait;
 use reqwest::Method;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
 
-use super::{Enregistrement, ErreurDns, FournisseurDns, Nouveau, ResultatDns, Zone};
+use super::{Enregistrement, ErreurDns, FournisseurDns, FutDns, Nouveau, ResultatDns, Zone};
 
 pub const API: &str = "https://api.cloudflare.com/client/v4";
 pub const PAR_PAGE_ZONES: u32 = 50;
@@ -114,46 +113,58 @@ fn segment(s: &str) -> ResultatDns<&str> {
     }
 }
 
-#[async_trait]
 impl FournisseurDns for Cloudflare {
-    async fn zones(&self) -> ResultatDns<Vec<Zone>> {
-        self.pages("/zones", PAR_PAGE_ZONES).await
+    fn zones<'a>(&'a self) -> FutDns<'a, Vec<Zone>> {
+        Box::pin(async move { self.pages("/zones", PAR_PAGE_ZONES).await })
     }
 
-    async fn enregistrements(&self, zone: &str) -> ResultatDns<Vec<Enregistrement>> {
-        self.pages(&format!("/zones/{}/dns_records", segment(zone)?), PAR_PAGE)
-            .await
+    fn enregistrements<'a>(&'a self, zone: &'a str) -> FutDns<'a, Vec<Enregistrement>> {
+        Box::pin(async move {
+            self.pages(&format!("/zones/{}/dns_records", segment(zone)?), PAR_PAGE)
+                .await
+        })
     }
 
-    async fn creer(&self, zone: &str, n: &Nouveau) -> ResultatDns<Enregistrement> {
-        let v = self
-            .appel(
-                Method::POST,
-                &format!("/zones/{}/dns_records", segment(zone)?),
-                Some(n),
-            )
-            .await?;
-        self.lire(v["result"].clone())
+    fn creer<'a>(&'a self, zone: &'a str, n: &'a Nouveau) -> FutDns<'a, Enregistrement> {
+        Box::pin(async move {
+            let v = self
+                .appel(
+                    Method::POST,
+                    &format!("/zones/{}/dns_records", segment(zone)?),
+                    Some(n),
+                )
+                .await?;
+            self.lire(v["result"].clone())
+        })
     }
 
-    async fn modifier(&self, zone: &str, id: &str, n: &Nouveau) -> ResultatDns<Enregistrement> {
-        let v = self
-            .appel(
-                Method::PUT,
+    fn modifier<'a>(
+        &'a self,
+        zone: &'a str,
+        id: &'a str,
+        n: &'a Nouveau,
+    ) -> FutDns<'a, Enregistrement> {
+        Box::pin(async move {
+            let v = self
+                .appel(
+                    Method::PUT,
+                    &format!("/zones/{}/dns_records/{}", segment(zone)?, segment(id)?),
+                    Some(n),
+                )
+                .await?;
+            self.lire(v["result"].clone())
+        })
+    }
+
+    fn supprimer<'a>(&'a self, zone: &'a str, id: &'a str) -> FutDns<'a, ()> {
+        Box::pin(async move {
+            self.appel(
+                Method::DELETE,
                 &format!("/zones/{}/dns_records/{}", segment(zone)?, segment(id)?),
-                Some(n),
+                None,
             )
             .await?;
-        self.lire(v["result"].clone())
-    }
-
-    async fn supprimer(&self, zone: &str, id: &str) -> ResultatDns<()> {
-        self.appel(
-            Method::DELETE,
-            &format!("/zones/{}/dns_records/{}", segment(zone)?, segment(id)?),
-            None,
-        )
-        .await?;
-        Ok(())
+            Ok(())
+        })
     }
 }

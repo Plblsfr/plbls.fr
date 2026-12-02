@@ -414,3 +414,47 @@ impl Env {
         self.appel(qui, "DELETE", chemin, None).await
     }
 }
+
+#[derive(Clone, Default)]
+pub struct Tampon(pub Arc<Mutex<Vec<u8>>>);
+
+impl Tampon {
+    pub fn texte(&self) -> String {
+        String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
+    }
+}
+
+impl std::io::Write for Tampon {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(b);
+        Ok(b.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Tampon {
+    type Writer = Tampon;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.clone()
+    }
+}
+
+pub fn journaux() -> Tampon {
+    static GLOBAL: std::sync::OnceLock<Tampon> = std::sync::OnceLock::new();
+    GLOBAL
+        .get_or_init(|| {
+            let t = Tampon::default();
+            let abonne = tracing_subscriber::fmt()
+                .with_writer(t.clone())
+                .with_max_level(tracing::Level::TRACE)
+                .with_ansi(false)
+                .finish();
+            tracing::subscriber::set_global_default(abonne).expect("abonné global des tests");
+            t
+        })
+        .clone()
+}

@@ -11,7 +11,6 @@ mod tests;
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 
@@ -119,13 +118,20 @@ impl From<ErreurDns> for Erreur {
 
 pub type ResultatDns<T> = Result<T, ErreurDns>;
 
-#[async_trait]
+pub type FutDns<'a, T> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = ResultatDns<T>> + Send + 'a>>;
+
 pub trait FournisseurDns: Send + Sync {
-    async fn zones(&self) -> ResultatDns<Vec<Zone>>;
-    async fn enregistrements(&self, zone: &str) -> ResultatDns<Vec<Enregistrement>>;
-    async fn creer(&self, zone: &str, n: &Nouveau) -> ResultatDns<Enregistrement>;
-    async fn modifier(&self, zone: &str, id: &str, n: &Nouveau) -> ResultatDns<Enregistrement>;
-    async fn supprimer(&self, zone: &str, id: &str) -> ResultatDns<()>;
+    fn zones<'a>(&'a self) -> FutDns<'a, Vec<Zone>>;
+    fn enregistrements<'a>(&'a self, zone: &'a str) -> FutDns<'a, Vec<Enregistrement>>;
+    fn creer<'a>(&'a self, zone: &'a str, n: &'a Nouveau) -> FutDns<'a, Enregistrement>;
+    fn modifier<'a>(
+        &'a self,
+        zone: &'a str,
+        id: &'a str,
+        n: &'a Nouveau,
+    ) -> FutDns<'a, Enregistrement>;
+    fn supprimer<'a>(&'a self, zone: &'a str, id: &'a str) -> FutDns<'a, ()>;
 }
 
 pub fn couvre(zone: &str, nom: &str) -> bool {

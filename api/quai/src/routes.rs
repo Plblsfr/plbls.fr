@@ -11,7 +11,7 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, journal, proxy, reconciliation, ressources, services,
+    interne, journal, proxy, reconciliation, registre, ressources, services,
 };
 
 pub struct Route {
@@ -83,6 +83,18 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}",
             Garde::Droit(Droit::Administrer),
             delete(services::http::supprimer),
+        ),
+        entree(
+            Method::PUT,
+            "/services/{name}/image",
+            Garde::Droit(Droit::Administrer),
+            put(services::http::changer_image),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/tags",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::tags),
         ),
         entree(
             Method::POST,
@@ -215,6 +227,36 @@ pub fn table() -> Vec<Entree> {
             "/images",
             Garde::Droit(Droit::Lire),
             get(ressources::images),
+        ),
+        entree(
+            Method::POST,
+            "/images/prune",
+            Garde::Droit(Droit::Administrer),
+            post(registre::http::nettoyer),
+        ),
+        entree(
+            Method::GET,
+            "/registry",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::lire),
+        ),
+        entree(
+            Method::PUT,
+            "/registry",
+            Garde::Droit(Droit::Administrer),
+            put(registre::http::enregistrer),
+        ),
+        entree(
+            Method::DELETE,
+            "/registry",
+            Garde::Droit(Droit::Administrer),
+            delete(registre::http::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/registry/images",
+            Garde::Droit(Droit::Lire),
+            get(registre::http::images),
         ),
         entree(
             Method::GET,

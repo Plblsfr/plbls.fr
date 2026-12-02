@@ -6,7 +6,7 @@
   import { ApiError } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import QuaiDeploiement from './QuaiDeploiement.svelte'
-  import { detailHistorique, dnsRoute, enPlace, lignesPlan, messageResultatDns, nomStrategie, peutRevenir, quaiApi, remplacementsNonGeres, resultatDnsDeRoute, resultatInfo, resumePlan, type Deploiement, type DroitsQuai, type InfoDns, type PlanDns, type Reconciliation, type ResultatDns, type ResumePortee, type Route, type Service } from './quai'
+  import { dateHeure, detailHistorique, digestCourt, dnsRoute, enPlace, lignesPlan, messageResultatDns, nomStrategie, peutRevenir, quaiApi, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resultatInfo, resumePlan, type Deploiement, type DroitsQuai, type InfoDns, type PlanDns, type Reconciliation, type ResultatDns, type ResumePortee, type Route, type Service, type TagImage } from './quai'
 
   let { nom, droits }: { nom: string; droits: DroitsQuai } = $props()
 
@@ -24,6 +24,10 @@
   let onglet = $state<Onglet>('deploiements')
   let tag = $state('')
   let busy = $state('')
+  let tags = $state.raw<TagImage[] | null>(null)
+  let repli = $state('')
+  let saisieLibre = $state(false)
+  let tagListe = $state('')
   let dns = $state.raw<InfoDns | null>(null)
   let ajout = $state({ domaine: '', prefixe: '', port: null as number | null, avecDns: false, proxied: false })
   let plan = $state.raw<PlanDns | null>(null)
@@ -34,7 +38,9 @@
   const enCours = $derived(historique.find((d) => d.result === 'running'))
   const affiche = $derived(historique.find((d) => d.id === choisi) ?? enCours ?? historique[0])
   const place = $derived(enPlace(historique))
-  const tagsConnus = $derived([...new Set([service?.tag, ...historique.map((d) => d.tag)].filter((t): t is string => !!t))])
+  const tagsConnus = $derived([...new Set([service?.tag, ...(tags ?? []).map((t) => t.tag), ...historique.map((d) => d.tag)].filter((t): t is string => !!t))])
+  const modeListe = $derived(!saisieLibre && !repli && !!tags?.length)
+  const tagChoisi = $derived(modeListe ? tags?.find((t) => t.tag === tagListe) : undefined)
   const ecarts = $derived((recon?.drifts ?? []).filter((e) => e.service === nom))
   const actifs = $derived(service?.containers?.filter((c) => c.state === 'running').length ?? 0)
   const domaineSaisi = $derived(ajout.domaine.trim().toLowerCase())
@@ -71,7 +77,17 @@
     if (!ajout.port) ajout.port = routes[0]?.port ?? service?.ports?.[0]?.container ?? null
   }
 
+  async function chargerTags() {
+    try {
+      const r = await quaiApi.tags(nom)
+      tags = r.tags
+      repli = r.tags.length ? '' : 'Aucun tag publié pour cette image : saisir le tag.'
+      if (tagListe && !r.tags.some((t) => t.tag === tagListe)) tagListe = ''
+    } catch (e) { tags = []; repli = raisonRepliTags(e) }
+  }
+
   $effect(() => { void load(); void chargerHistorique() })
+  $effect(() => { if (droits.piloter) void chargerTags() })
 
   function annoncer(r: ResultatDns) {
     const m = messageResultatDns(r)
@@ -205,11 +221,12 @@
   }
 
   async function deployer() {
-    const t = tag.trim()
+    const choix = tagChoisi
+    const t = modeListe ? (choix?.tag ?? '') : tag.trim()
     if (!t) return
     busy = 'deployer'
     try {
-      const { deployment } = await quaiApi.deployer(nom, t)
+      const { deployment } = await quaiApi.deployer(nom, t, choix?.digest)
       historique = [deployment, ...historique]
       choisi = deployment.id
       onglet = 'deploiements'
@@ -230,6 +247,7 @@
   function fini(d: Deploiement) {
     historique = historique.map((h) => (h.id === d.id ? d : h))
     void load()
+    if (droits.piloter) void chargerTags()
   }
 </script>
 
@@ -303,11 +321,33 @@
           {#if droits.piloter}
             <form class="qa-carte qa-pile" onsubmit={(e) => { e.preventDefault(); void deployer() }}>
               <h2 class="v-titre qa-petit-titre">Déployer une version</h2>
-              <label class="plbls-field qa-champ"><span class="plbls-field__label">Tag de {service.image}</span>
-                <input class="plbls-input v-mono" list="qa-tags" bind:value={tag} required autocomplete="off" />
-              </label>
-              <datalist id="qa-tags">{#each tagsConnus as t (t)}<option value={t}></option>{/each}</datalist>
-              <button type="submit" class="plbls-button" disabled={!!busy || !!enCours || !tag.trim()}>Déployer</button>
+              {#if tags === null}
+                <p class="v-note">Lecture des tags…</p>
+              {:else if modeListe}
+                <fieldset class="qa-tags">
+                  <legend class="plbls-field__label">Tags de {service.image}</legend>
+                  <div class="qa-tags-liste">
+                    {#each tags as t (t.tag)}
+                      <label class="qa-tag" class:qa-tag--choisi={tagListe === t.tag}>
+                        <input type="radio" name="qa-tag" value={t.tag} bind:group={tagListe} />
+                        <span class="qa-tag-corps">
+                          <span class="qa-tag-nom"><span class="v-mono">{t.tag}</span>{#if t.deployed}<span class="v-tag ok">en place</span>{/if}</span>
+                          <span class="qa-petit">{dateHeure(t.created_at)} · <span class="v-mono" title={t.digest}>{digestCourt(t.digest)}</span></span>
+                        </span>
+                      </label>
+                    {/each}
+                  </div>
+                </fieldset>
+                <button type="button" class="plbls-button plbls-button--lien qa-bascule" onclick={() => (saisieLibre = true)}>Saisir un tag</button>
+              {:else}
+                {#if repli}<p class="v-note">{repli}</p>{/if}
+                <label class="plbls-field qa-champ"><span class="plbls-field__label">Tag de {service.image}</span>
+                  <input class="plbls-input v-mono" list="qa-tags" bind:value={tag} required autocomplete="off" />
+                </label>
+                <datalist id="qa-tags">{#each tagsConnus as t (t)}<option value={t}></option>{/each}</datalist>
+                {#if saisieLibre}<button type="button" class="plbls-button plbls-button--lien qa-bascule" onclick={() => (saisieLibre = false)}>Choisir dans la liste</button>{/if}
+              {/if}
+              <button type="submit" class="plbls-button" disabled={!!busy || !!enCours || tags === null || (modeListe ? !tagChoisi : !tag.trim())}>Déployer{tagChoisi ? ` ${tagChoisi.tag}` : ''}</button>
               {#if enCours}<p class="v-note">Un déploiement est en cours.</p>{/if}
             </form>
           {/if}
@@ -492,6 +532,15 @@
   :global(.qa-petit-titre) { font-size: 18px; }
   .qa-champ { max-width: none; }
   .qa-champ input { width: 100%; box-sizing: border-box; }
+  .qa-tags { display: flex; flex-direction: column; gap: var(--espace-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+  .qa-tags-liste { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }
+  .qa-tag { display: flex; gap: var(--espace-2); align-items: flex-start; padding: 8px 10px; border-radius: var(--r-xs); cursor: pointer; }
+  .qa-tag:hover { background: var(--papier-2); }
+  .qa-tag--choisi { background: var(--rose-doux); }
+  .qa-tag input { margin-top: 3px; }
+  .qa-tag-corps { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .qa-tag-nom { display: flex; flex-wrap: wrap; gap: var(--espace-2); align-items: center; overflow-wrap: anywhere; }
+  .qa-bascule { align-self: flex-start; }
   .qa-histo { display: flex; gap: var(--espace-3); align-items: center; padding-top: 10px; border-top: 1px solid var(--trait); }
   .qa-histo-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px; border: 0; border-radius: var(--r-xs); background: none; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .qa-histo-corps:hover { background: var(--papier-2); }

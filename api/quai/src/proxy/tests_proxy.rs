@@ -14,10 +14,10 @@ use axum::{
     routing::get,
 };
 use futures_util::{SinkExt, StreamExt};
-use pingora::tls::TlsConnector;
 use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle};
+use tokio_rustls::TlsConnector;
 
 use super::{
     acme::DefisHttp,
@@ -80,6 +80,17 @@ async fn amont_sur(ecouteur: TcpListener, nom: &'static str) -> Amont {
                         }
                     }
                 })
+            }),
+        )
+        .route(
+            "/corps",
+            axum::routing::post(|corps: axum::body::Bytes| async move { corps.len().to_string() }),
+        )
+        .route(
+            "/lent",
+            get(|| async {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                "lent"
             }),
         )
         .fallback(move |h: HeaderMap, uri: Uri| async move {
@@ -146,10 +157,7 @@ async fn banc_avec(aiguilleur: Arc<Aiguilleur>) -> Banc {
     }
     let defis = DefisHttp::default();
     let proxy = Proxy::new(
-        Passerelle {
-            aiguilleur: aiguilleur.clone(),
-            defis: defis.clone(),
-        },
+        Passerelle::new(aiguilleur.clone(), defis.clone()),
         certificats,
     );
     let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -525,29 +533,17 @@ async fn drainage_suit_les_websockets_jusqu_au_delai() {
             None => Err("fermé".into()),
         }
     };
-    let mut ouvert = None;
-    for _ in 0..10 {
-        let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
-        let t = b
-            .tls(&[b"http/1.1"])
-            .connect(ServerName::try_from(APP).unwrap(), tcp)
-            .await
-            .unwrap();
-        let (mut ws, r) = tokio_tungstenite::client_async(format!("wss://{APP}/ws"), t)
-            .await
-            .unwrap();
-        assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS);
-        match echo(&mut ws, "un").await {
-            Ok(r) => {
-                assert_eq!(r, "bleu:un");
-                ouvert = Some(ws);
-                break;
-            }
-            Err(e) if e.contains("closing handshake") => continue,
-            Err(e) => panic!("{e}"),
-        }
-    }
-    let mut ws = ouvert.expect("websocket établi");
+    let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
+    let t = b
+        .tls(&[b"http/1.1"])
+        .connect(ServerName::try_from(APP).unwrap(), tcp)
+        .await
+        .unwrap();
+    let (mut ws, r) = tokio_tungstenite::client_async(format!("wss://{APP}/ws"), t)
+        .await
+        .unwrap();
+    assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS);
+    assert_eq!(echo(&mut ws, "un").await.unwrap(), "bleu:un");
     tokio::time::timeout(Duration::from_secs(10), async {
         while b.aiguilleur.toutes_ouvertes().values().sum::<usize>() != 1 {
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -583,6 +579,206 @@ async fn drainage_suit_les_websockets_jusqu_au_delai() {
     assert_eq!(d.restantes, 0);
     assert!(d.attendu_ms < 10_000);
     drop((bleu, vert));
+}
+
+async fn amont_101_immediat() -> Amont {
+    let ecouteur = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let adresse = ecouteur.local_addr().unwrap();
+    let tache = tokio::spawn(async move {
+        while let Ok((mut tcp, _)) = ecouteur.accept().await {
+            tokio::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                let mut lu = vec![];
+                let mut tampon = [0u8; 4096];
+                while !lu.windows(4).any(|f| f == b"\r\n\r\n") {
+                    let n = tcp.read(&mut tampon).await.unwrap_or(0);
+                    if n == 0 {
+                        return;
+                    }
+                    lu.extend_from_slice(&tampon[..n]);
+                }
+                let cle = String::from_utf8_lossy(&lu)
+                    .lines()
+                    .find_map(|l| {
+                        let (nom, valeur) = l.split_once(':')?;
+                        nom.eq_ignore_ascii_case("sec-websocket-key")
+                            .then(|| valeur.trim().to_string())
+                    })
+                    .unwrap();
+                let accepte =
+                    tokio_tungstenite::tungstenite::handshake::derive_accept_key(cle.as_bytes());
+                let reponse = format!(
+                    "HTTP/1.1 101 Switching Protocols\r\nconnection: upgrade\r\nupgrade: websocket\r\nsec-websocket-accept: {accepte}\r\n\r\n"
+                );
+                if tcp.write_all(reponse.as_bytes()).await.is_err() {
+                    return;
+                }
+                let mut ws = tokio_tungstenite::WebSocketStream::from_raw_socket(
+                    tcp,
+                    tokio_tungstenite::tungstenite::protocol::Role::Server,
+                    None,
+                )
+                .await;
+                while let Some(Ok(m)) = ws.next().await {
+                    if m.is_text() && ws.send(m).await.is_err() {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    Amont { adresse, tache }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn websocket_garde_ouvert_quand_l_amont_repond_101_tout_de_suite() {
+    let amont = amont_101_immediat().await;
+    let b = Arc::new(
+        banc(
+            &[route(
+                1,
+                APP,
+                "",
+                "ws",
+                amont.adresse.port(),
+                Options::default(),
+            )],
+            &[("ws", "127.0.0.1")],
+        )
+        .await,
+    );
+    let mut taches = vec![];
+    for i in 0..64 {
+        let b = b.clone();
+        taches.push(tokio::spawn(async move {
+            let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
+            let t = b
+                .tls(&[b"http/1.1"])
+                .connect(ServerName::try_from(APP).unwrap(), tcp)
+                .await
+                .unwrap();
+            let (mut ws, r) = tokio_tungstenite::client_async(format!("wss://{APP}/ws"), t)
+                .await
+                .map_err(|e| e.to_string())?;
+            assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS);
+            for n in 0..3 {
+                let m = format!("{i}-{n}");
+                ws.send(tokio_tungstenite::tungstenite::Message::text(m.clone()))
+                    .await
+                    .map_err(|e| e.to_string())?;
+                match ws.next().await {
+                    Some(Ok(r)) if r.to_text().ok() == Some(m.as_str()) => {}
+                    autre => return Err(format!("{m} : {autre:?}")),
+                }
+            }
+            Ok::<_, String>(())
+        }));
+    }
+    let mut erreurs = vec![];
+    for t in taches {
+        if let Err(e) = t.await.unwrap() {
+            erreurs.push(e);
+        }
+    }
+    assert!(
+        erreurs.is_empty(),
+        "{} échecs : {:?}",
+        erreurs.len(),
+        &erreurs[..erreurs.len().min(3)]
+    );
+    drop(amont);
+}
+
+#[tokio::test]
+async fn corps_en_flux_limite_et_amont_en_echec() {
+    let web = amont("web").await;
+    let petit = Options {
+        corps_max: 1000,
+        ..Options::default()
+    };
+    let presse = Options {
+        delai_connexion_s: 1,
+        delai_lecture_s: 1,
+        ..Options::default()
+    };
+    let ferme = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port_ferme = ferme.local_addr().unwrap().port();
+    drop(ferme);
+    let b = banc(
+        &[
+            route(1, APP, "", "web", web.adresse.port(), petit),
+            route(2, AUTRE, "", "web", web.adresse.port(), presse),
+            route(3, AUTRE, "/ferme", "web", port_ferme, Options::default()),
+        ],
+        &[("web", "127.0.0.1")],
+    )
+    .await;
+    let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
+    let t = b
+        .tls(&[b"h2"])
+        .connect(ServerName::try_from(APP).unwrap(), tcp)
+        .await
+        .unwrap();
+    let (mut client, connexion) = h2::client::handshake(t).await.unwrap();
+    tokio::spawn(connexion);
+    let envoyer = async |client: &mut h2::client::SendRequest<axum::body::Bytes>, taille: usize| {
+        let req = axum::http::Request::post(format!("https://{APP}/corps"))
+            .body(())
+            .unwrap();
+        let (reponse, mut flux) = client
+            .clone()
+            .ready()
+            .await
+            .unwrap()
+            .send_request(req, false)
+            .unwrap();
+        for _ in 0..taille / 250 {
+            flux.reserve_capacity(250);
+            flux.send_data(axum::body::Bytes::from(vec![b'x'; 250]), false)
+                .ok();
+        }
+        flux.send_data(axum::body::Bytes::new(), true).ok();
+        reponse.await.unwrap().status()
+    };
+    assert_eq!(envoyer(&mut client, 750).await, StatusCode::OK);
+    assert_eq!(
+        envoyer(&mut client, 2000).await,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
+    let t = b
+        .tls(&[b"h2"])
+        .connect(ServerName::try_from(AUTRE).unwrap(), tcp)
+        .await
+        .unwrap();
+    let (lent, connexion) = h2::client::handshake(t).await.unwrap();
+    tokio::spawn(connexion);
+    let req = axum::http::Request::post(format!("https://{AUTRE}/corps"))
+        .body(())
+        .unwrap();
+    let (reponse, mut flux) = lent
+        .ready()
+        .await
+        .unwrap()
+        .send_request(req, false)
+        .unwrap();
+    for _ in 0..6 {
+        flux.reserve_capacity(100);
+        flux.send_data(axum::body::Bytes::from(vec![b'x'; 100]), false)
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    flux.send_data(axum::body::Bytes::new(), true).unwrap();
+    let reponse = reponse.await.unwrap();
+    assert_eq!(reponse.status(), StatusCode::OK, "envoi lent mais actif");
+    let c = b.client();
+    let debut = std::time::Instant::now();
+    let r = c.get(b.url(AUTRE, "/lent")).send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::GATEWAY_TIMEOUT);
+    assert!(debut.elapsed() < Duration::from_secs(4));
+    let r = c.get(b.url(AUTRE, "/ferme")).send().await.unwrap();
+    assert_eq!(r.status(), StatusCode::BAD_GATEWAY);
+    assert!(b.aiguilleur.toutes_ouvertes().is_empty());
 }
 
 fn service(nom: &str) -> Value {

@@ -172,3 +172,20 @@ pub async fn clore_interrompus(base: &SqlitePool) -> Result<u64, Erreur> {
     .await?
     .rows_affected())
 }
+
+pub async fn digests_reussis(base: &SqlitePool) -> Result<Vec<(String, String)>, Erreur> {
+    Ok(sqlx::query_as(
+        "SELECT service, digest FROM deploiements WHERE resultat = 'reussi' AND digest IS NOT NULL ORDER BY id DESC",
+    )
+    .fetch_all(base)
+    .await?)
+}
+
+pub async fn dernier_digest(base: &SqlitePool, service: &str) -> Result<Option<String>, Erreur> {
+    Ok(sqlx::query_scalar(
+        "SELECT digest FROM deploiements WHERE service = ? AND resultat = 'reussi' AND digest IS NOT NULL ORDER BY id DESC LIMIT 1",
+    )
+    .bind(service)
+    .fetch_optional(base)
+    .await?)
+}

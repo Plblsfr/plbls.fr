@@ -6,6 +6,7 @@ info:
     Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine, routes du proxy public (`quai-proxy`).
     Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
     DNS (`/dns`) : fournisseur Cloudflare, jeton API dans le coffre (secret commun `QUAI_CLOUDFLARE_API_TOKEN`), jamais rendu.
+    Registre (`/registry`) : le jeton GitHub est chiffré par le coffre et n'est rendu par aucune route.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -69,7 +70,7 @@ components:
     "409":
       description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
     "502":
-      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable ; `dns_provider_error` : erreur de Cloudflare (message sans le jeton)"
+      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable ; `dns_provider_error` : erreur de Cloudflare (message sans le jeton) ; `github_unavailable` : API GitHub injoignable"
     "503":
       description: "`aegis_unavailable` : service de droits injoignable ; `vault_unavailable` : coffre non chargé"
   schemas:
@@ -275,6 +276,53 @@ components:
         needs_confirm: { type: boolean, description: "une mise à jour ou suppression toucherait un enregistrement non géré par Quai" }
         warnings: { type: array, items: { $ref: "#/components/schemas/DnsWarning" } }
         certificate: { enum: [http-01, dns-01] }
+    Registry:
+      type: object
+      required: [host, organization, username, updated_at, updated_by, checked_at]
+      description: "Connexion au registre ; jamais le jeton."
+      properties:
+        host: { const: ghcr.io }
+        organization: { type: string }
+        username: { type: string, description: "`login` GitHub du jeton" }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, description: "nom de l'auteur du dernier enregistrement" }
+        checked_at: { type: string, format: date-time, description: "dernier appel réussi à GitHub avec ce jeton" }
+    RegistryImage:
+      type: object
+      required: [name, image, updated_at, services]
+      properties:
+        name: { type: string, description: "nom du paquet conteneur GitHub" }
+        image: { type: string, description: "`ghcr.io/<organisation en minuscules>/<name>`" }
+        updated_at: { type: [string, "null"], format: date-time }
+        services: { type: array, items: { type: string }, description: "services dont la définition a cette image" }
+    RegistryTag:
+      type: object
+      required: [tag, digest, created_at, deployed]
+      properties:
+        tag: { type: string }
+        digest: { type: string, description: "`sha256:…` de la version" }
+        created_at: { type: [string, "null"], format: date-time }
+        deployed: { type: boolean, description: "digest du dernier déploiement réussi du service" }
+    PruneResult:
+      type: object
+      required: [keep, dry_run, removed, kept, errors]
+      properties:
+        keep: { type: integer }
+        dry_run: { type: boolean }
+        removed:
+          type: array
+          description: "images supprimées (à supprimer avec `dry_run`)"
+          items:
+            type: object
+            required: [id, service, references]
+            properties:
+              id: { type: string }
+              service: { type: string }
+              references: { type: array, items: { type: string }, description: "`dépôt:tag` et `dépôt@sha256:…` retirés" }
+        kept: { type: integer, description: "images des services gardées" }
+        errors:
+          type: array
+          items: { type: object, required: [id, message], properties: { id: { type: string }, message: { type: string } } }
     Service:
       description: |
         `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop, restart et un déploiement réussi), `created_at`, `updated_at`
@@ -358,6 +406,41 @@ paths:
         "409": { description: "`service_running` : un conteneur du service tourne ; `docker_conflict`" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /services/{name}/image:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    put:
+      summary: "Changer l'image d'un service (`quai:admin`)"
+      description: "Remplace seulement `image` dans la définition (même validation) ; les conteneurs deviennent `up_to_date: false` jusqu'au prochain déploiement."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [image], properties: { image: { type: string } } }
+      responses:
+        "200": { description: "`Service`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/tags:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Tags de l'image du service dans le registre (`quai:read`)"
+      description: |
+        Pour une image `ghcr.io/<organisation connectée>/<paquet>` : versions du paquet (première page de 100), une entrée par tag,
+        de la plus récente à la plus ancienne ; versions sans tag ignorées.
+      responses:
+        "200": { description: "`{image, tags: [RegistryTag]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`registry_not_configured` : aucune connexion ; `not_registry_image` : image hors du registre connecté" }
+        "422": { description: "`registry_refused` : jeton ou paquet refusé par GitHub" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
   /services/{name}/start:
     parameters:
       - $ref: "#/components/parameters/name"
@@ -419,12 +502,20 @@ paths:
       summary: "Déployer une version (`quai:operate`)"
       description: |
         Tire `image:tag` (image de la définition), l'épingle par son digest puis la déploie selon la stratégie du service, en tâche de fond.
+        Avec `digest`, déploie directement `image@digest` (le tag sert à l'affichage et devient celui de la définition).
         Un déploiement à la fois par service : 409 `deployment_in_progress` si une opération est en cours.
+        Après un succès, les images du service sont nettoyées (`POST /images/prune` pour ce seul service, étape `prune` si une image est retirée).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false, required: [tag], properties: { tag: { type: string } } }
+            schema:
+              type: object
+              additionalProperties: false
+              required: [tag]
+              properties:
+                tag: { type: string }
+                digest: { type: string, pattern: "^sha256:[0-9a-f]{64}$" }
       responses:
         "202": { description: "`{deployment: Deployment}` (en cours)" }
         "400": { $ref: "#/components/responses/400" }
@@ -641,6 +732,82 @@ paths:
         "200": { description: "`{images: [{id, tags, size, created, containers}]}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /images/prune:
+    post:
+      summary: "Nettoyer les images des services (`quai:admin`)"
+      description: |
+        Ne touche que les images locales dont le dépôt est l'image d'un service. Gardées pour chaque service : digests des `keep` derniers
+        déploiements réussis, image du tag de la définition, image utilisée par un conteneur (un refus de Docker la compte gardée).
+        Les services dont une opération est en cours sont laissés de côté.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                keep: { type: integer, minimum: 1, maximum: 50, description: "défaut `QUAI_IMAGES_GARDEES` (3)" }
+                dry_run: { type: boolean, default: false, description: "aperçu sans rien supprimer" }
+      responses:
+        "200": { description: "`PruneResult`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /registry:
+    get:
+      summary: "Connexion au registre GHCR (`quai:read`)"
+      responses:
+        "200": { description: "`{registry: Registry}`, `registry: null` sans connexion" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Enregistrer le jeton GitHub (`quai:admin`)"
+      description: |
+        PAT classique avec `read:packages`, vérifié par `GET /user` puis `GET /orgs/{organization}/packages` de l'API GitHub, puis chiffré
+        par le coffre. Remplace la connexion existante.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, writeOnly: true }
+                organization: { type: string, pattern: "^[A-Za-z0-9-]{1,39}$", default: Plblsfr }
+      responses:
+        "200": { description: "`{registry: Registry}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "422": { description: "`registry_refused` : jeton refusé, portée manquante ou organisation introuvable" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer la connexion (`quai:admin`)"
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /registry/images:
+    get:
+      summary: "Images conteneur de l'organisation (`quai:read`)"
+      description: "Paquets conteneur GitHub de l'organisation (100 par page, 10 pages au plus), triés par nom, avec les services associés."
+      responses:
+        "200": { description: "`{images: [RegistryImage]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`registry_not_configured` : aucune connexion" }
+        "422": { description: "`registry_refused` : jeton refusé par GitHub" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /volumes:
