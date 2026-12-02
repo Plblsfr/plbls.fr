@@ -74,7 +74,8 @@ système de Chromium doivent être présentes).
   selon `GET /me` de Quai (`quai:read`) ; `quaiUrl` : `QUAI_PUBLIC_URL` de l'image, `VITE_QUAI_URL` au build des apps ; sans elle, pas de section.
   `quai.ts` : client de l'API, permissions d'affichage (`permissionsQuai` : actions de `quai:operate` et `quai:admin` masquées sans elles),
   état d'un service, étapes et journal d'un déploiement, découpage SSE, lignes d'une portée du coffre après le brouillon (`lignesDeLaPortee`)
-  et opérations d'une ligne éditée (`operationsDeLigne`), descriptions de l'aperçu d'un collage `.env` ; `quai.svelte.ts` : `SuiviDeploiement`,
+  et opérations d'une ligne éditée (`operationsDeLigne`), descriptions de l'aperçu d'un collage `.env` ; `surveillance.ts` : métriques, logs et sondes ;
+  `alertes.ts` : client des routes `/alerts`, règles, canaux (secrets envoyés seulement s'ils sont saisis), silences, mise à jour de Quai ; `quai.svelte.ts` : `SuiviDeploiement`,
   qui lit `GET …/deployments/{id}/events` par `fluxAt` (`lib/api.ts`, `fetch` en flux : cookie ou Bearer) jusqu'à `event: end`.
 - `src/sections/sillon` : section Sillon (musique, API à part, [`docs/sillon`](../../docs/sillon/README.md)), affichée selon `GET /me` de
   Sillon (`sillon:access`) comme Entracte ; `sillonUrl` : `SILLON_PUBLIC_URL` de l'image, `VITE_SILLON_URL` au build des apps ; sans elle,

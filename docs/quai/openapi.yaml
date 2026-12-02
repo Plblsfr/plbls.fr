@@ -11,6 +11,8 @@ info:
     Surveillance (`/metrics/host`, `/services/{name}/metrics`, `/services/{name}/health`) : métriques de l'hôte et des conteneurs, santé des services ;
     `GET /metrics` (Prometheus) est facultatif et protégé par un jeton dédié. Logs des conteneurs (`/services/{name}/logs`), masqués par les
     valeurs secrètes du coffre avant stockage et avant rendu ; sondes de disponibilité des domaines publics (`/probes`).
+    Alertes (`/alerts`) : règles, canaux (webhook, Discord, ntfy, e-mail, push Estompe), silences, historique ; les secrets des canaux
+    sont chiffrés par le coffre et ne sont rendus par aucune route.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -490,6 +492,125 @@ security:
             last_duration_ms: { type: [integer, "null"], description: "durée du dernier contrôle gardé (48 h)" }
             created_at: { type: string }
             updated_at: { type: string }
+    AlertRuleDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, description: "1 à 100 caractères" }
+        kind:
+          type: string
+          enum: [service_down, healthcheck_failed, disk, memory, certificate, backup_failed, probe_down, deploy_failed, quai_update, container_restart]
+          description: |
+            Conditions durables, évaluées à chaque tour du moteur : `service_down` (service voulu démarré, arrêté, sans conteneur ou en boucle de
+            redémarrage), `healthcheck_failed` (healthcheck Docker `unhealthy`), `disk` (un point de montage de `QUAI_METRIQUES_DISQUES` à
+            `threshold` % ou plus), `memory` (mémoire de l'hôte à `threshold` % ou plus), `certificate` (certificat d'une sonde à moins de
+            `threshold` jours), `probe_down` (sonde `down`), `quai_update` (release `quai-vX.Y.Z` plus récente que la version installée).
+            Évènements ponctuels : `backup_failed` (sauvegarde, vérification ou restauration en échec), `deploy_failed`, `container_restart`
+            (conteneur relancé par Docker ou tué faute de mémoire).
+        enabled: { type: boolean, default: true }
+        severity: { type: string, enum: [info, warning, critical], default: warning }
+        threshold: { type: [number, "null"], description: "requis pour `disk` et `memory` (1 à 100 %) et `certificate` (1 à 90 jours) ; interdit sinon" }
+        for_s: { type: integer, minimum: 0, maximum: 86400, default: 0, description: "durée pendant laquelle la condition doit tenir avant de déclencher ; 0 pour un évènement ponctuel" }
+        service: { type: [string, "null"], description: "limite la règle à un service (genres liés à un service : `service_down`, `healthcheck_failed`, `certificate` et `probe_down` par la sonde rattachée, `deploy_failed`, `container_restart`)" }
+        notify_resolved: { type: boolean, default: true, description: "notifier le retour à la normale ; toujours `false` pour un évènement ponctuel" }
+        channels: { type: array, items: { type: integer }, maxItems: 20, description: "canaux notifiés ; vide : alertes gardées sans notification" }
+    AlertRule:
+      allOf:
+        - $ref: "#/components/schemas/AlertRuleDefinition"
+        - type: object
+          properties:
+            id: { type: integer }
+            created_at: { type: string }
+            updated_at: { type: string }
+    AlertChannelInput:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, description: "unique, 1 à 100 caractères" }
+        kind: { type: string, enum: [webhook, discord, ntfy, email, estompe_push] }
+        enabled: { type: boolean, default: true }
+        config:
+          type: object
+          description: |
+            `webhook`, `discord` : `{}`. `ntfy` : `{server (défaut https://ntfy.sh), topic}`. `email` : `{to: [adresse]}` (1 à 10, envoyé par le SMTP de
+            la plateforme, `QUAI_SMTP_*`). `estompe_push` : `{permission}` (`quai:read` par défaut, `quai:operate` ou `quai:admin`).
+        secrets:
+          type: object
+          additionalProperties: { type: [string, "null"] }
+          description: |
+            Chiffrés par le coffre de Quai, jamais rendus. `webhook` : `url` (requis), `secret` (facultatif, 16 caractères au moins : signature
+            HMAC-SHA256 du corps dans `X-Quai-Signature: sha256=<hex>`). `discord` : `url` (requis, `https://discord.com/api/webhooks/…`).
+            `ntfy` : `token` (facultatif, `Authorization: Bearer`). En modification, une clé absente garde sa valeur, `null` ou `""` l'efface.
+            URL : https vers une adresse publique, sauf `QUAI_ALERTES_ADRESSES_PRIVEES=true`.
+    AlertChannel:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        kind: { type: string }
+        enabled: { type: boolean }
+        config: { type: object }
+        secrets: { type: array, items: { type: string }, description: "noms des secrets posés, sans valeur" }
+        target: { type: string, description: "repère sans secret : hôte de l'URL, `hôte/topic`, destinataires ou permission" }
+        last_sent_at: { type: [string, "null"], format: date-time }
+        last_error: { type: [string, "null"], description: "date et cause du dernier échec, sans l'URL" }
+        created_at: { type: string }
+        updated_at: { type: string }
+    Alert:
+      type: object
+      properties:
+        id: { type: integer }
+        rule_id: { type: [integer, "null"], description: "`null` si la règle a été supprimée" }
+        rule_name: { type: string }
+        kind: { type: string }
+        severity: { type: string, enum: [info, warning, critical] }
+        subject: { type: string, description: "`service:<nom>`, `host:memory`, `host:disk:<point>`, `probe:<id>`, `backup:target/<id>`, `backup:snapshot/<id>`, `quai`" }
+        service: { type: [string, "null"] }
+        message: { type: string }
+        value: { type: [number, "null"] }
+        threshold: { type: [number, "null"] }
+        status: { type: string, enum: [firing, resolved] }
+        started_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        last_seen_at: { type: string, format: date-time }
+        occurrences: { type: integer, description: "évènements ponctuels regroupés dans cette alerte" }
+        silenced: { type: boolean, description: "déclenchée pendant un silence : ni notifiée, ni son retour à la normale" }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: [string, "null"] }
+    AlertSilenceInput:
+      type: object
+      additionalProperties: false
+      required: [duration_s]
+      properties:
+        rule_id: { type: [integer, "null"] }
+        service: { type: [string, "null"] }
+        duration_s: { type: integer, minimum: 60, maximum: 2592000 }
+        reason: { type: [string, "null"], description: "200 caractères au plus" }
+    AlertSilence:
+      type: object
+      properties:
+        id: { type: integer }
+        scope: { type: string, enum: [global, rule, service, rule_service] }
+        rule_id: { type: [integer, "null"] }
+        service: { type: [string, "null"] }
+        until: { type: string, format: date-time }
+        reason: { type: [string, "null"] }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        active: { type: boolean }
+    QuaiUpdate:
+      type: object
+      properties:
+        enabled: { type: boolean, description: "`QUAI_MISE_A_JOUR`" }
+        repository: { type: [string, "null"] }
+        current: { type: string, description: "version compilée" }
+        latest: { type: [string, "null"], description: "dernière release `quai-vX.Y.Z` publiée (ni brouillon, ni préversion)" }
+        release_url: { type: [string, "null"] }
+        checked_at: { type: [string, "null"], format: date-time }
+        error: { type: [string, "null"] }
+        available: { type: boolean }
     BackupDestination:
       type: object
       description: "Jamais de secret : ni `secret_access_key`, ni la clé de backup."
@@ -1538,6 +1659,206 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts:
+    get:
+      summary: "Alertes en cours et historique, de la plus récente (`quai:read`)"
+      description: |
+        Historique borné : 2000 alertes résolues et 90 jours au plus. `pending` : conditions vraies qui attendent leur délai (`for_s`), en
+        mémoire seulement. `silenced` : au moins un silence actif.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [firing, resolved, all], default: all } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 500 } }
+      responses:
+        "200": { description: "`{alerts: [Alert], firing, pending: [{rule_id, subject, since}], silenced}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/{id}/ack:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Accuser réception d'une alerte (`quai:operate`)"
+      description: "Un évènement ponctuel accusé est résolu (sans notification) ; une condition durable le reste jusqu'à son retour à la normale. Journalisé (`alert.ack`)."
+      responses:
+        "200": { description: "`Alert`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`alert_resolved` : alerte déjà résolue" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/rules:
+    get:
+      summary: "Règles d'alerte (`quai:read`)"
+      description: "Une règle par genre est créée à la première migration, sans canal."
+      responses:
+        "200": { description: "`{rules: [AlertRule]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer une règle (`quai:admin`)"
+      description: "Journalisé (`alert.rule.create`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleDefinition" }
+      responses:
+        "201": { description: "`AlertRule`" }
+        "400": { description: "`invalid` : définition refusée, service ou canal inconnu" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/rules/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    put:
+      summary: "Modifier une règle (`quai:admin`)"
+      description: "Remplace la définition et ses canaux. Journalisé (`alert.rule.update`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleDefinition" }
+      responses:
+        "200": { description: "`AlertRule`" }
+        "400": { description: "`invalid`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une règle (`quai:admin`)"
+      description: "Ses alertes en cours sont résolues sans notification au tour suivant ; l'historique garde son nom. Journalisé (`alert.rule.delete`)."
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels:
+    get:
+      summary: "Canaux de notification (`quai:admin`)"
+      description: "Sans valeur secrète. `available_kinds` : genres qu'un envoi sait servir (`estompe_push` seulement avec `QUAI_ESTOMPE_TOKEN` et `QUAI_ESTOMPE_SERVICE` ou `QUAI_ESTOMPE_URL`) ; `smtp_configured` : `QUAI_SMTP_HOST` posé."
+      responses:
+        "200": { description: "`{channels: [AlertChannel], available_kinds: [string], smtp_configured}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un canal (`quai:admin`)"
+      description: "Journalisé (`alert.channel.create`, noms des secrets saisis, sans valeur)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "201": { description: "`AlertChannel`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`channel_exists` : nom déjà pris" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    put:
+      summary: "Modifier un canal (`quai:admin`)"
+      description: "Remplace nom, genre, état et réglages ; les secrets absents du corps sont gardés. Journalisé (`alert.channel.update`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "200": { description: "`AlertChannel`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`channel_exists`" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer un canal (`quai:admin`)"
+      description: "Le retire des règles. Journalisé (`alert.channel.delete`)."
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Envoyer une notification de test (`quai:admin`)"
+      description: "Envoyée même si le canal est désactivé ; `last_sent_at` ou `last_error` du canal mis à jour. Journalisé (`alert.channel.test`)."
+      responses:
+        "200": { description: "`{sent: true}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { description: "`channel_failed` : envoi refusé ou impossible (cause sans secret ni URL)" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/silences:
+    get:
+      summary: "Silences, actifs et terminés depuis moins de 7 jours (`quai:read`)"
+      responses:
+        "200": { description: "`{silences: [AlertSilence]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Mettre en silence (`quai:operate`)"
+      description: |
+        Global sans `rule_id` ni `service`, sinon limité à une règle, à un service, ou aux deux. Une alerte qui se déclenche pendant un silence est
+        enregistrée sans notification ; une alerte en cours dont le retour à la normale tombe pendant un silence n'est pas notifiée non plus.
+        Journalisé (`alert.silence.create`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertSilenceInput" }
+      responses:
+        "201": { description: "`AlertSilence`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : règle inconnue" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/silences/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    delete:
+      summary: "Lever un silence (`quai:operate`)"
+      description: "Journalisé (`alert.silence.delete`)."
+      responses:
+        "204": { description: "levé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/update:
+    get:
+      summary: "Dernière vérification de mise à jour de Quai (`quai:read`)"
+      description: "Vérifiée au démarrage puis toutes les 6 h tant que `QUAI_MISE_A_JOUR` vaut `true` ; résultat en mémoire."
+      responses:
+        "200": { description: "`QuaiUpdate`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/update/check:
+    post:
+      summary: "Vérifier maintenant la dernière release de Quai (`quai:operate`)"
+      description: "Interroge l'API GitHub (`QUAI_GITHUB_API_URL`, sans jeton) ; une erreur est rendue dans `error`. Journalisé (`alert.update.check`)."
+      responses:
+        "200": { description: "`QuaiUpdate`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`update_check_disabled` : `QUAI_MISE_A_JOUR=false`" }
         "503": { $ref: "#/components/responses/503" }
   /audit:
     get:

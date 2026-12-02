@@ -41,6 +41,7 @@ pub struct Inner {
     surveillance: crate::metriques::Surveillance,
     journaux: crate::journaux::Journaux,
     sondes: crate::sondes::Sondes,
+    alertes: crate::alertes::Alertes,
 }
 
 #[derive(Clone)]
@@ -75,6 +76,7 @@ impl AppState {
             surveillance: Default::default(),
             journaux: Default::default(),
             sondes: Default::default(),
+            alertes: Default::default(),
         }))
     }
 
@@ -125,6 +127,16 @@ impl AppState {
 
     pub fn sondes(&self) -> &crate::sondes::Sondes {
         &self.0.sondes
+    }
+
+    pub fn alertes(&self) -> &crate::alertes::Alertes {
+        &self.0.alertes
+    }
+
+    pub fn alerter(&self, a: crate::alertes::Alerte) {
+        use crate::alertes::Alerteur;
+        self.0.sauvegardes.alerter(a.clone());
+        self.0.alertes.signaler(a);
     }
 
     pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
@@ -226,6 +238,10 @@ impl AppState {
         tokio::spawn(async move { crate::journaux::planifier(&etat).await });
         let etat = self.clone();
         tokio::spawn(async move { crate::sondes::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::alertes::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::alertes::mise_a_jour::planifier(&etat).await });
         if self.aegis().is_none() {
             tracing::warn!(
                 "AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées, sauf à la console locale"

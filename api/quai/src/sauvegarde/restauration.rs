@@ -475,7 +475,7 @@ pub async fn lancer(
             tracing::error!("restauration {id} non close : {}", e.message);
         }
         if let Err(m) = &fini {
-            etat.sauvegardes().alerter(Alerte {
+            etat.alerter(Alerte {
                 genre: alertes::Genre::Restauration,
                 sujet: format!("backup:snapshot/{}", i.id),
                 message: format!(

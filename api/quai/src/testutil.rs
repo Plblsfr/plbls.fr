@@ -339,6 +339,7 @@ async fn construire(
     cfg.trace_v4 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.trace_v6 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.cloudflare_api = "http://127.0.0.1:9/client/v4".into();
+    cfg.github_api_url = "http://127.0.0.1:9".into();
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
     let stockage = Arc::new(crate::sauvegarde::StockageMemoire::new());

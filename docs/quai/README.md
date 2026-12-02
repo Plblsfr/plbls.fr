@@ -6,7 +6,8 @@ réconciliation, permissions, journal d'audit), le coffre des variables et secre
 Cloudflare, le déploiement (bleu-vert ou recréation, historique, rollback), le registre GHCR (connexion GitHub, tags, nettoyage des
 images), l'import d'une stack Compose de Dokploy avec l'adoption de ses volumes et réseaux et la reprise de ses conteneurs service par
 service, les sauvegardes chiffrées vers un stockage S3, la surveillance (métriques de l'hôte et des conteneurs, santé des services,
-exposition Prometheus facultative) et la section Quai de l'app.
+exposition Prometheus facultative), les alertes (règles, anti-bruit, silences, canaux webhook, Discord, ntfy, e-mail et push
+Estompe, vérification de mise à jour de Quai) et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -26,9 +27,9 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 
 | Permission | Ouvre |
 |---|---|
-| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, zones et plans DNS, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements, connexion au registre, images et tags GHCR, destination (sans secret), cibles, exécutions, instantanés et restaurations des sauvegardes, métriques de l'hôte et des services, santé des services (puis journaux) |
-| `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; reprendre un service à son conteneur d'origine et le lui rendre (takeover, handback) ; lancer une sauvegarde, vérifier un instantané, resynchroniser l'index des instantanés |
-| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) ; connexion au registre, nettoyage des images ; destination et cibles des sauvegardes, lecture de la clé de backup, restauration (puis mise à jour de Quai) |
+| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, zones et plans DNS, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements, connexion au registre, images et tags GHCR, destination (sans secret), cibles, exécutions, instantanés et restaurations des sauvegardes, métriques de l'hôte et des services, santé des services, alertes en cours et historique, règles d'alerte, silences, dernière version de Quai publiée (puis journaux) |
+| `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; reprendre un service à son conteneur d'origine et le lui rendre (takeover, handback) ; lancer une sauvegarde, vérifier un instantané, resynchroniser l'index des instantanés ; accuser réception d'une alerte, mettre en silence et lever un silence, vérifier la dernière version de Quai |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) ; connexion au registre, nettoyage des images ; destination et cibles des sauvegardes, lecture de la clé de backup, restauration ; règles et canaux d'alerte (lecture des canaux comprise), test d'envoi d'un canal (puis mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`, les fichiers statiques de la console, `GET /metrics` : jeton Prometheus dédié, voir [Surveillance](#surveillance)) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -386,8 +387,8 @@ altérés).
 vérification). La vérité est le dépôt : `POST /backups/snapshots/refresh` (`quai:operate`) le relit, en gardant l'état de vérification
 des instantanés connus ; la configuration de la destination fait de même. `GET /backups/snapshots` (`target`), `GET /backups/snapshots/{id}`.
 
-**Alertes.** Chaque échec d'exécution, de vérification ou de restauration passe par le trait `Alerteur` (`src/alertes.rs`) ;
-l'implémentation actuelle l'écrit en erreur dans les logs (`alerte : …`). Ni e-mail ni notification pour l'instant.
+**Alertes.** Chaque échec d'exécution, de vérification ou de restauration est signalé au [moteur d'alertes](#alertes) (règle
+`backup_failed`) et écrit en erreur dans les logs (`alerte : …`).
 
 **Restauration** (`POST /backups/snapshots/{id}/restore`, `quai:admin`, 202, table `sauvegarde_restaurations`, `GET /backups/restores`).
 Double confirmation : `{"element": "<nom>", "mode": "original" | "copy", "copy_name"?, "confirm": true, "confirm_name": "<nom>"}`,
@@ -577,8 +578,9 @@ tour avec les évènements de plus de 30 jours.
   forcément un OOM.
 - **Évènements** (table `surveillance_evenements`) : `oom`, `restart`, `threshold` (CPU, mémoire ou disque de l'hôte au-dessus de
   `QUAI_SEUIL_CPU`, `QUAI_SEUIL_MEMOIRE`, `QUAI_SEUIL_DISQUE` pendant 60 s), `recovered` (revenu dessous). Chacun est diffusé sur le canal
-  `Surveillance::abonner()` (`tokio::sync::broadcast`), point d'entrée des alertes, et passé à l'`Alerteur` (genres `oom`, `restart`,
-  `threshold` ; un retour sous le seuil n'est pas une alerte).
+  `Surveillance::abonner()` (`tokio::sync::broadcast`) et passé à l'`Alerteur` (genres `oom`, `restart`, `threshold` ; un retour sous
+  le seuil n'est pas une alerte) ; le [moteur d'alertes](#alertes) ne retient que `oom` et `restart` (règle `container_restart`) et relève
+  lui-même mémoire et disques, avec ses propres seuils.
 - **API** (`quai:read`) : `GET /metrics/host` et `GET /services/{name}/metrics` rendent le dernier échantillon (`current`) et les séries
   agrégées de `range` (`1h`, `6h` : à la minute ; `24h` : 5 min ; `48h` : 10 min ; `7d` : à l'heure ; `30d` : 3 h), `GET /metrics/host`
   aussi les seuils, les derniers évènements de l'hôte (`events`) et ceux de toutes les cibles (`recent_events` : hôte, services, sondes).
@@ -631,7 +633,85 @@ tour avec les évènements de plus de 30 jours.
   `x509-parser`), exposée en jours restants.
 - **Évènements** : `probe_down` après `failures_before_down` échecs de suite, `probe_up` au premier succès suivant, `certificate_expiring`
   sous `QUAI_CERT_ALERTE_JOURS` jours (14), une fois par certificat (réarmé quand le certificat renouvelé repasse au-dessus) ; inscrits dans
-  `surveillance_evenements` (cible `probe:<id>`), diffusés sur `Surveillance::abonner()` et passés à l'`Alerteur` (genres de même nom).
+  `surveillance_evenements` (cible `probe:<id>`), diffusés sur `Surveillance::abonner()` et passés à l'`Alerteur` (genres de même nom) ;
+  le [moteur d'alertes](#alertes) lit l'état et l'échéance des sondes en base (règles `probe_down` et `certificate`).
+
+## Alertes
+
+Moteur d'alertes (`src/alertes/`) : des règles en base produisent des alertes (en cours, puis résolues), notifiées par des canaux.
+
+- **Entrées.** Les évènements ponctuels passent par `AppState::alerter` : l'`Alerteur` de journalisation (`alerte : …` dans les logs,
+  `Memoire` dans les tests) et la file du moteur (`Alertes`, qui implémente aussi `Alerteur`). Les conditions durables sont relevées à chaque
+  tour (`constats.rs`) : dernier échantillon de l'hôte (mémoire, disques de `QUAI_METRIQUES_DISQUES`), statut de chaque service voulu démarré
+  (d'après le dernier tour de la surveillance), sondes (état `down`, jours restants du certificat), dernière vérification de mise à jour.
+- **Tour** (toutes les `QUAI_ALERTES_SECONDES`, 15 s, et peu après chaque évènement ponctuel) : règles, alertes en cours et silences lus en
+  base, puis évaluation pure (`evaluation.rs`, sans horloge : l'instant est un paramètre, ce qui rend l'anti-bruit testable), actions
+  appliquées (`depot.rs`), notifications mises en attente, envoi du groupe dont la fenêtre est écoulée.
+- **Règles** (table `alertes_regles`, canaux par `alertes_regles_canaux`) : `{name, kind, enabled, severity (info, warning, critical),
+  threshold, for_s, service, notify_resolved, channels}`. Une par genre est créée par la migration, sans canal (alertes gardées, rien
+  n'est envoyé tant qu'aucun canal n'est branché) :
+
+| Genre | Nature | Condition | Défaut |
+|---|---|---|---|
+| `service_down` | durable | service voulu démarré, arrêté, sans conteneur ou en boucle de redémarrage (`restarting`) | 120 s, critique |
+| `healthcheck_failed` | durable | healthcheck Docker `unhealthy` | 300 s |
+| `disk` | durable | un disque suivi à `threshold` % ou plus | 90 %, 300 s, critique |
+| `memory` | durable | mémoire de l'hôte à `threshold` % ou plus | 90 %, 300 s |
+| `certificate` | durable | certificat d'une sonde à moins de `threshold` jours | 14 jours |
+| `probe_down` | durable | sonde `down` (après ses `failures_before_down` échecs) | critique |
+| `quai_update` | durable | release `quai-vX.Y.Z` plus récente que la version compilée | info |
+| `backup_failed` | ponctuelle | exécution, vérification ou restauration de sauvegarde en échec | critique |
+| `deploy_failed` | ponctuelle | déploiement en échec | |
+| `container_restart` | ponctuelle | conteneur relancé par Docker ou tué faute de mémoire (OOM) | |
+
+- **Anti-bruit.** *Délai* : une condition durable doit tenir `for_s` secondes de suite (attente en mémoire, rendue par `GET /alerts` dans
+  `pending`, perdue au redémarrage de Quai). *Une alerte par règle et par sujet* (`service:<nom>`, `host:memory`, `host:disk:<point>`,
+  `probe:<id>`, `backup:target/<id>`, `quai`…) : une nouvelle occurrence d'un évènement ponctuel incrémente `occurrences` de l'alerte en
+  cours sans nouvelle notification ; l'alerte ponctuelle est close sans notification après une heure sans nouvelle occurrence, ou à
+  l'accusé de réception. *Regroupement* : les notifications d'un tour attendent `QUAI_ALERTES_REGROUPEMENT_SECONDES` (60 s, 0 : aussitôt)
+  à compter de la première, puis partent en un envoi par canal. *Retour à la normale* : notifié si `notify_resolved` (conditions durables).
+  *Silences* (`alertes_silences`, par règle, par service, les deux, ou global ; 60 s à 30 jours) : une alerte déclenchée pendant un silence
+  est enregistrée (`silenced`) sans notification, ni à son retour à la normale ; un retour à la normale pendant un silence n'est pas
+  notifié. Une règle désactivée ou supprimée clôt ses alertes sans notification.
+- **Historique** (table `alertes`) : 2000 alertes résolues et 90 jours au plus, silences terminés gardés 7 jours, purgés à chaque tour.
+- **Canaux** (table `alertes_canaux`), plusieurs par règle. Les secrets (URL de webhook, URL Discord, jeton ntfy) sont scellés par le coffre
+  (clé dérivée de la clé maîtresse, domaine `quai:alertes:canal`) ; aucune réponse ni entrée du journal ne les contient : les routes rendent
+  leurs noms (`secrets`) et un repère (`target` : hôte de l'URL, `hôte/topic`, destinataires). Les URL doivent viser une adresse publique
+  en https (résolution DNS filtrée par `commun::http::client_public`), sauf `QUAI_ALERTES_ADRESSES_PRIVEES=true`. Délai de 10 s par envoi,
+  sans nouvel essai ; dernier succès et dernière erreur gardés sur le canal (cause sans URL).
+  - `webhook` : `POST` JSON sur `secrets.url`, en-têtes `X-Quai-Event: alerts | test` et, avec `secrets.secret`,
+    `X-Quai-Signature: sha256=<HMAC-SHA256 du corps, en hexadécimal>`. Corps (format version 1) :
+    `{"source": "quai", "version": 1, "test": false, "sent_at": "<RFC 3339>", "title": "…", "text": "<une ligne par alerte>", "alerts":
+    [Alert]}`, où `Alert` est la forme de `GET /alerts` : `{id, rule_id, rule_name, kind, severity, subject, service, message, value,
+    threshold, status (firing ou resolved), started_at, resolved_at, last_seen_at, occurrences, silenced, acknowledged_at, acknowledged_by}`.
+  - `discord` : webhook Discord (`https://discord.com/api/webhooks/…`), un embed par alerte (10 au plus, couleur selon la gravité, vert
+    au retour à la normale), aucune mention.
+  - `ntfy` : publication JSON sur `config.server` (`https://ntfy.sh` par défaut), `config.topic`, priorité 5 (critique), 4
+    (avertissement) ou 3, `secrets.token` facultatif en `Authorization: Bearer`.
+  - `email` : `config.to` (1 à 10 adresses) par le SMTP de la plateforme (`QUAI_SMTP_*`, client SMTP intégré : STARTTLS, TLS direct, ou
+    sans chiffrement pour Mailpit en dev ; authentification PLAIN refusée sans TLS), texte brut en UTF-8.
+  - `estompe_push` : notification push d'Estompe (Web Push et FCM, ses abonnements existants) aux comptes qui ont `config.permission`
+    (`quai:read` par défaut, `quai:operate` ou `quai:admin`). Quai appelle `POST http://<IP>:<QUAI_ESTOMPE_PORT>/internal/quai/notify`
+    avec `Authorization: Bearer <QUAI_ESTOMPE_TOKEN>` et `{"permission", "title" (200 caractères au plus), "body" (le texte, 3000 au
+    plus), "tag" ("test", "alerte-<id>" ou "alertes-<min>-<max>" : une notification de même étiquette remplace la précédente)}`.
+    L'IP est résolue à chaque envoi pour le service `QUAI_ESTOMPE_SERVICE` (`estompe-api`), comme le proxy joint ses amonts : cible
+    du service (table `cibles`), sinon IP du seul conteneur en cours du service géré par Quai, sinon de son conteneur d'origine Compose ;
+    pour un service que Quai ne connaît pas encore (cohabitation avec Dokploy), conteneur Compose en cours dont le service
+    (`com.docker.compose.service`) porte ce nom ; sinon échec « Estompe injoignable ». `QUAI_ESTOMPE_URL`, s'il est posé, force
+    l'adresse (dev : `http://127.0.0.1:8080`). La route n'est joignable que par le réseau interne : comme tout `/internal/*`, elle doit
+    rester bloquée par le reverse proxy public ([docs/security](../security/security.md)), et Quai ne l'appelle jamais par l'adresse
+    publique d'Estompe. Estompe demande à aegis lesquels de ses comptes abonnés ont la permission (`POST /v1/check/batch`), n'accepte
+    qu'une permission de l'application `quai` et répond `{"accounts", "devices"}` ([docs/estompe/quai.md](../estompe/quai.md)). Aucun
+    appareil atteint, ou une erreur d'Estompe (`HTTP 503 (aegis_unavailable)`…), est un échec du canal. Le genre n'est proposé
+    (`available_kinds`) qu'avec `QUAI_ESTOMPE_TOKEN` et `QUAI_ESTOMPE_SERVICE` (ou `QUAI_ESTOMPE_URL`) : `alertes::estompe::brancher`
+    enregistre alors son `Expediteur` (`Alertes::enregistrer`) au démarrage ; sinon un canal existant de ce genre échoue (« non
+    disponible »). Tout canal implémente le trait `envoi::Expediteur` (`envoyer(state, canal ouvert, envoi)`).
+- **Mise à jour de Quai** (`mise_a_jour.rs`) : au démarrage puis toutes les 6 h, `GET {QUAI_GITHUB_API_URL}/repos/{QUAI_MISE_A_JOUR_DEPOT}/releases`
+  sans jeton ; la plus haute version `quai-vX.Y.Z` (ni brouillon, ni préversion) est comparée à la version compilée. Résultat en mémoire
+  (`GET /alerts/update`, `POST /alerts/update/check`). `QUAI_MISE_A_JOUR=false` coupe la vérification.
+- **API** : lecture `quai:read` (`GET /alerts`, `/alerts/rules`, `/alerts/silences`, `/alerts/update`) ; accusé de réception, silences
+  et vérification de mise à jour `quai:operate` ; règles et canaux (dont leur lecture, qui donne les destinataires, et le test d'envoi)
+  `quai:admin`. Détail dans [`openapi.yaml`](openapi.yaml).
 
 ## Réconciliation
 
@@ -657,9 +737,12 @@ et nom), action (`service.create`, `service.update`, `service.delete`, `service.
 `vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `dns.upsert`, `dns.delete`, `deployment.create`,
 `deployment.rollback`, `deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`, `import.compose`,
 `backup.destination.update`, `backup.key.reveal`, `backup.target.create`, `backup.target.update`, `backup.target.delete`, `backup.run`,
-`backup.refresh`, `backup.verify`, `backup.restore`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`backup.refresh`, `backup.verify`, `backup.restore`, `alert.ack`, `alert.rule.create`, `alert.rule.update`, `alert.rule.delete`,
+`alert.channel.create`, `alert.channel.update`, `alert.channel.delete`, `alert.channel.test`, `alert.silence.create`,
+`alert.silence.delete`, `alert.update.check`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
 `vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`, `registry:ghcr.io`, `images`, `compose:<projet>`, `backup:destination`,
-`backup:key`, `backup:target/<id>`, `backup:snapshot/<id>`), détails (clés et portées, actions DNS, jamais de
+`backup:key`, `backup:target/<id>`, `backup:snapshot/<id>`, `alert:<id>`, `alert-rule:<id>`, `alert-channel:<id>`, `alert-silence:<id>`,
+`quai`), détails (clés et portées, actions DNS, jamais de
 valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
 ## Section de l'app
@@ -684,7 +767,8 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   visible) : cartes CPU, mémoire (et swap), disque (jauge avec le seuil), charge et réseau, chacune avec sa valeur, une courbe de la
   dernière heure (survol ou flèches pour lire un point) et un liseré quand un seuil est dépassé ; évènements récents de toutes les cibles
   (OOM, redémarrage, seuil, sonde en panne, certificat), menant au service ou à la sonde ; encart Disponibilité (sondes en panne,
-  disponibilité 24 h, certificats bientôt expirés) qui mène à l'écran Disponibilité.
+  disponibilité 24 h, certificats bientôt expirés) qui mène à l'écran Disponibilité. En tête, un bandeau quand des alertes sont en cours
+  (nombre, critiques, lien vers l'écran Alertes) et un autre quand une mise à jour de Quai est disponible (lien vers la release).
 - **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
   santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
   (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
@@ -725,6 +809,19 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   jours avant l'expiration du certificat) ; le détail d'une sonde montre ses disponibilités, son dernier contrôle, son certificat, une
   barre par heure sur 7 jours, la durée des contrôles sur 48 h et les derniers contrôles. Avec `quai:admin` : créer (`#/quai/sondes/nouvelle`),
   modifier, supprimer (confirmation) une sonde, et « Créer depuis les routes » (une sonde par domaine qui n'en a pas).
+- **Alertes** (`#/quai/alertes`, [Alertes](#alertes)) : résumé (alertes en cours, critiques, conditions en attente du délai, silences
+  actifs), bandeau « mise à jour de Quai disponible » (lien vers la release) ; alertes en cours triées par gravité (règle, sujet menant au
+  service, à la sonde ou aux backups, message, valeur et seuil, occurrences, accusé), conditions vraies qui attendent leur délai, silences en
+  cours (portée, fin, auteur, raison), règles (condition en clair : seuil, délai, service ; gravité, canaux, retour à la normale), ligne de
+  la dernière vérification de mise à jour, historique des alertes résolues (« Voir plus » jusqu'à 500). Relu toutes les 30 s tant que
+  l'onglet est visible. Avec `quai:operate` : accuser une alerte, la mettre en silence d'un choix de durée (1 h à 7 jours, pour sa règle et
+  son service), « Mettre en silence » (global, une règle, un service ou les deux, durée, raison), lever un silence (confirmation),
+  « Vérifier maintenant ». Avec `quai:admin` : créer, modifier, activer ou désactiver, supprimer (confirmation) une règle (condition, gravité,
+  seuil et délai selon le genre, service pour les genres liés à un service, canaux cochés, retour à la normale) ; canaux (genres de
+  `available_kinds` seulement, repère, secrets posés par leur nom, dernier envoi ou dernière erreur) : créer, modifier (secret laissé vide =
+  gardé, case pour retirer le secret de signature d'un webhook ou le jeton ntfy ; jamais réaffichés), « Tester » (cause de l'échec
+  affichée), supprimer (confirmation, nombre de règles concernées) ; avertissement pour un canal e-mail sans `QUAI_SMTP_HOST`. Logique
+  (libellés, conditions en clair, formulaires, validation, corps des requêtes, silences, mise à jour) dans `alertes.ts`.
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
 - **DNS** (`#/quai/dns[/<zone>]`) : fournisseur, IP du VPS et sa source (configurée, détectée ou inconnue), erreur du fournisseur ; sans
   `QUAI_CLOUDFLARE_API_TOKEN`, un lien vers les variables communes pour créer ce secret. Choix de la zone, tableau de ses enregistrements
@@ -763,7 +860,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
 | `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
 | `QUAI_IMAGES_GARDEES` | `3` | images gardées par service au nettoyage (1 à 50) : digests des derniers déploiements réussis |
-| `QUAI_GITHUB_API_URL` | `https://api.github.com` | API GitHub (registre GHCR) |
+| `QUAI_GITHUB_API_URL` | `https://api.github.com` | API GitHub (registre GHCR, mise à jour de Quai) |
 | `QUAI_DNS_SOCKET` | `/run/quai/dns.sock` | socket des défis DNS-01, ouverte par Quai, utilisée par `quai-proxy` (`off` : ni socket ni DNS-01) |
 | `QUAI_PUBLIC_IPV4`, `QUAI_PUBLIC_IPV6` | vides | IP publiques du serveur pour le DNS ; vides = détection par Cloudflare |
 | `QUAI_BACKUP_DIR` | `/var/lib/quai/sauvegardes` | dossier de transit des sauvegardes et des restaurations (dumps, archives, copie de l'état), monté dans les conteneurs éphémères |
@@ -776,6 +873,19 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_LOGS_LIGNES_MAX` | `50000` | lignes de logs gardées par service (1000 à 1 000 000), réglable par service |
 | `QUAI_LOGS_JOURS` | `7` | durée de garde des logs en jours (1 à 90), réglable par service |
 | `QUAI_CERT_ALERTE_JOURS` | `14` | seuil de l'évènement `certificate_expiring` des sondes, en jours (1 à 90) |
+| `QUAI_ALERTES_SECONDES` | `15` | intervalle du tour du moteur d'alertes (5 à 3600) |
+| `QUAI_ALERTES_REGROUPEMENT_SECONDES` | `60` | fenêtre de regroupement des notifications (0 à 3600, 0 : envoi aussitôt) |
+| `QUAI_ALERTES_ADRESSES_PRIVEES` | `false` | `true` accepte des URL de webhook et de ntfy vers des adresses privées, en http |
+| `QUAI_MISE_A_JOUR` | `true` | vérification périodique de la dernière release de Quai (`false` : coupée) |
+| `QUAI_MISE_A_JOUR_DEPOT` | `Plblsfr/plbls.fr` | dépôt GitHub des releases `quai-vX.Y.Z` |
+| `QUAI_SMTP_HOST` | vide | serveur SMTP de la plateforme pour les canaux `email` ; vide = pas d'e-mail |
+| `QUAI_SMTP_PORT` | selon `QUAI_SMTP_TLS` | 587 (`starttls`), 465 (`tls`), 25 (`none`) |
+| `QUAI_SMTP_TLS` | `starttls` | `starttls`, `tls` (TLS dès la connexion) ou `none` (dev, sans authentification) |
+| `QUAI_SMTP_FROM` | vide | adresse d'expéditeur, requise avec `QUAI_SMTP_HOST` |
+| `QUAI_SMTP_USER`, `QUAI_SMTP_PASSWORD` | vides | authentification SMTP, ensemble (mot de passe : secret) |
+| `QUAI_ESTOMPE_SERVICE`, `QUAI_ESTOMPE_PORT` | vide, `8080` | service de l'API d'Estompe et son port, joint par l'IP Docker de sa cible ou de son conteneur : canal `estompe_push` |
+| `QUAI_ESTOMPE_URL` | vide | adresse forcée de l'API d'Estompe, prioritaire (dev : `http://127.0.0.1:8080`) ; jamais l'adresse publique, où `/internal/*` est bloqué |
+| `QUAI_ESTOMPE_TOKEN` | vide | jeton de service attendu par `POST /internal/quai/notify` d'Estompe (secret, lu aussi par `estompe-api`) ; requis avec les deux précédentes |
 | `QUAI_CONSOLE_TOKEN_FILE` | `/etc/quai/console.hash` | empreinte du jeton de la [console locale](#console-locale) (`off` : console fermée) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
@@ -796,7 +906,7 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `config.rs` | variables `QUAI_*` et communes |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI |
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
-| `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation, sauvegardes, surveillance), tâches périodiques |
+| `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation, sauvegardes, surveillance, alertes), `alerter`, tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
 | `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur et leur suivi en direct (stdout et stderr distingués, horodatages Docker), conteneur éphémère exécuté jusqu'à sa fin, pause et reprise, statistiques d'un conteneur sans flux) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests (gestionnaire des conteneurs éphémères injectable) |
 | `services/` | modèle et validation (`mod.rs`, empreinte, interpolation, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), ordre et attente des `depends_on` (`dependances.rs`), fichiers de configuration (`fichiers.rs`), conteneurs d'origine Compose, handback et release-origin (`origine.rs`), routes (`http.rs`) |
@@ -814,5 +924,5 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `metriques/` | lecture de l'hôte, trait `LecteurHote`, `/proc` et `statvfs`, lecteur simulé (`hote.rs`), calculs purs : CPU, débits, mémoire hors cache (`calcul.rs`), séries minute et heure, plages, évènements, purge (`depot.rs`), seuils et évènements de surveillance (`evenements.rs`), santé d'un service et détection des redémarrages et OOM (`sante.rs`), échantillonnage, dernier échantillon, canal des évènements et tâche, publication des évènements (`mod.rs`), routes (`http.rs`), exposition Prometheus (`prometheus.rs`) |
 | `journaux/` | logs des conteneurs : niveau, JSON tracing, codes ANSI (`analyse.rs`), lignes, curseurs, recherche FTS5, rétention et purge (`depot.rs`), collecte par conteneur, canal du direct, masque du coffre, rendu (`mod.rs`), routes et SSE (`http.rs`) |
 | `sondes/` | sondes de disponibilité : définition et validation, contrôle HTTP, échéance du certificat, transitions et évènements, tâche (`mod.rs`), stockage, agrégats et disponibilité (`depot.rs`), routes (`http.rs`) |
-| `alertes.rs` | trait `Alerteur` (échecs de sauvegarde, de vérification, de restauration ; OOM, redémarrages et seuils de la surveillance ; sondes en échec, rétablies, certificats proches de l'échéance) ; implémentation par les logs |
+| `alertes/` | trait `Alerteur` et ses implémentations (logs, mémoire, moteur), file des évènements, attentes, regroupement, registre des `Expediteur`, tour et tâche (`mod.rs`), modèle et validation des règles, canaux et silences (`modele.rs`), conditions relevées et traduction des évènements (`constats.rs`), évaluation pure (`evaluation.rs`), stockage, secrets scellés, application des actions, purge (`depot.rs`), trait `Expediteur`, webhook, Discord, ntfy, e-mail (`envoi.rs`), push Estompe et sa configuration (`estompe.rs`), client SMTP (`smtp.rs`), mise à jour de Quai (`mise_a_jour.rs`), routes (`http.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

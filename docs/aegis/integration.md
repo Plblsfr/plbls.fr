@@ -31,7 +31,9 @@ Authorization: Bearer <jeton>
    l'une des deux, une autre application répond 403. L'e-mail et le nom de l'annuaire viennent de la synchronisation Keycloak.
 
    Contrôle ponctuel : `POST /v1/check {"sub", "permission", "resource"?}` → `{"allowed": bool}`. Pour l'utilisateur connecté
-   via la passerelle : `GET /v1/me/effective?app=estompe`. Erreur réseau : **refuser**.
+   via la passerelle : `GET /v1/me/effective?app=estompe`. Erreur réseau : **refuser**. Pour plusieurs comptes :
+   `POST /v1/check/batch {"subs": [...], "permission", "resource"?}` (1 à 500 `sub`) → `{"allowed": [...]}`, ceux qui ont la
+   permission, triés et sans doublon ; aucun compte inscrit.
 
    Annuaire : `POST /v1/accounts/lookup {"subs": [...]}` (1 à 500 `sub`) → `{"accounts": [{"sub", "display_name", "in_keycloak"}]}`,
    comptes connus seulement, sans e-mail. Lecture seule : un `sub` inconnu n'est pas inscrit.
@@ -73,7 +75,9 @@ Passerelle : route `/api/aegis` vers `http://aegis:8080` (`api/security/config/r
 
 Estompe envoie son manifeste (permissions des blocs actifs), applique la garde du catalogue sur ses routes, plafonne les rôles
 de serveur, renvoie `capabilities` dans `GET /me` (confort d'affichage) et relaie `/admin/acces/*` vers `/v1/admin/*` d'aegis
-avec le justificatif de l'appelant : aegis reste seul juge. Détail : [fonctionnalites.md](fonctionnalites.md).
+avec le justificatif de l'appelant : aegis reste seul juge. Pour les alertes de Quai poussées sur les appareils, il demande par
+`POST /v1/check/batch` lesquels de ses comptes abonnés aux notifications ont la permission `quai:*` choisie
+([docs/estompe/quai.md](../estompe/quai.md)). Détail : [fonctionnalites.md](fonctionnalites.md).
 
 ## Entracte
 

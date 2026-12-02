@@ -167,6 +167,8 @@ struct Interne {
     seuils: HashMap<String, EtatSeuil>,
     dernier_hote: Option<InstantHote>,
     services: BTreeMap<String, InstantService>,
+    statuts: BTreeMap<String, sante::Statut>,
+    statuts_lus: bool,
 }
 
 pub struct Surveillance {
@@ -411,6 +413,14 @@ impl Surveillance {
         self.interne.lock().unwrap().services.clone()
     }
 
+    pub fn statuts_lus(&self) -> bool {
+        self.interne.lock().unwrap().statuts_lus
+    }
+
+    pub fn statut(&self, nom: &str) -> Option<sante::Statut> {
+        self.interne.lock().unwrap().statuts.get(nom).copied()
+    }
+
     pub fn lire_hote(&self, disques: &[String]) -> Option<CompteursHote> {
         self.lecteur
             .lire(disques)
@@ -458,6 +468,18 @@ impl Surveillance {
         }
         g.suivi.retain(|id, _| vus.contains(id));
         g.stats.retain(|id, _| vus.contains(id));
+        g.statuts = services
+            .iter()
+            .map(|s| {
+                let details: Vec<&DetailConteneur> = releves
+                    .iter()
+                    .filter(|r| r.service == s.nom)
+                    .map(|r| &r.detail)
+                    .collect();
+                (s.nom.clone(), sante::statut(&details))
+            })
+            .collect();
+        g.statuts_lus = true;
         g.services = par_service
             .into_iter()
             .map(|(nom, (redemarrages, cs))| {
@@ -548,7 +570,7 @@ fn diffuser(state: &AppState, evenements: &[Evenement]) {
         );
         state.surveillance().diffuser(e);
         if let Some(a) = e.alerte() {
-            state.sauvegardes().alerter(a);
+            state.alerter(a);
         }
     }
 }
