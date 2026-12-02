@@ -5,6 +5,7 @@ info:
   description: |
     Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine, routes du proxy public (`quai-proxy`).
     Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
+    DNS (`/dns`) : fournisseur Cloudflare, jeton API dans le coffre (secret commun `QUAI_CLOUDFLARE_API_TOKEN`), jamais rendu.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -46,6 +47,16 @@ components:
       in: path
       required: true
       schema: { type: integer }
+    zone:
+      name: zone
+      in: path
+      required: true
+      schema: { type: string, description: "nom de la zone Cloudflare (`plbls.fr`)" }
+    domain:
+      name: domain
+      in: path
+      required: true
+      schema: { type: string, description: "nom d'hôte complet, sans joker ni port ; mis en minuscules" }
   responses:
     "400":
       description: "`invalid` : corps ou paramètre refusé (le message dit pourquoi) ; `docker_invalid` : demande refusée par Docker"
@@ -58,7 +69,7 @@ components:
     "409":
       description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
     "502":
-      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
+      description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable ; `dns_provider_error` : erreur de Cloudflare (message sans le jeton)"
     "503":
       description: "`aegis_unavailable` : service de droits injoignable ; `vault_unavailable` : coffre non chargé"
   schemas:
@@ -207,11 +218,63 @@ components:
         connect_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 5 }
         read_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 60, description: "délai de lecture et d'écriture vers le conteneur ; sans effet sur un websocket ouvert" }
         websockets: { type: boolean, default: true }
+        dns:
+          $ref: "#/components/schemas/DnsBody"
+          description: "non stocké : après l'enregistrement de la route (créée quoi qu'il arrive), pose les enregistrements DNS de `domain` comme `PUT /dns/domains/{domain}`"
     Route:
       description: |
-        `RouteDefinition` plus `id`, `created_at`, `updated_at` et `target` : IP du conteneur qui reçoit le trafic du service (`null` tant
-        qu'aucune n'est connue). Les réponses d'écriture ajoutent `proxy_reloaded` : vrai si quai-proxy a rechargé sa table, sinon il la
-        relit dans les 5 s.
+        `RouteDefinition` (sans `dns`) plus `id`, `created_at`, `updated_at`, `target` : IP du conteneur qui reçoit le trafic du service (`null` tant
+        qu'aucune n'est connue), et `dns` : `{managed, proxied}` si Quai gère des enregistrements de `domain` (table locale, sans appel à
+        Cloudflare), sinon `null`. Les réponses d'écriture ajoutent `proxy_reloaded` : vrai si quai-proxy a rechargé sa table, sinon il la
+        relit dans les 5 s ; avec `dns` dans le corps, `dns` devient `{managed, proxied, result, message, warnings}`, `result` parmi
+        `created`, `updated`, `unchanged`, `needs_confirm` (rien n'est touché : reproposer par `PUT /dns/domains/{domain}` avec `confirm`),
+        `not_configured`, `error` (`message` dit pourquoi).
+    DnsBody:
+      type: object
+      additionalProperties: false
+      required: [proxied]
+      properties:
+        proxied: { type: boolean, description: "trafic par le proxy de Cloudflare (le certificat est alors obtenu en DNS-01)" }
+        confirm: { type: boolean, default: false, description: "accepte de modifier ou supprimer des enregistrements non créés par Quai" }
+    DnsRecord:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, description: "`A`, `AAAA`, `CNAME`, `TXT`…" }
+        name: { type: string }
+        content: { type: string }
+        proxied: { type: [boolean, "null"] }
+        ttl: { type: integer, description: "1 = automatique" }
+        comment: { type: [string, "null"] }
+        managed: { type: boolean, description: "créé ou repris par Quai (table locale `dns_enregistrements`)" }
+        kind: { enum: [domain, acme, null], description: "`domain` : enregistrement d'un domaine ; `acme` : TXT d'un défi DNS-01" }
+        services: { type: array, items: { type: string }, description: "services dont une route a ce domaine" }
+    DnsWarning:
+      type: object
+      properties:
+        code: { enum: [proxied_http01, no_ip, no_ipv6, unmanaged] }
+        message: { type: string }
+    DnsPlan:
+      type: object
+      properties:
+        domain: { type: string }
+        zone: { type: [object, "null"], properties: { id: { type: string }, name: { type: string } } }
+        records: { type: array, items: { $ref: "#/components/schemas/DnsRecord" }, description: "enregistrements A, AAAA et CNAME à ce nom" }
+        managed: { type: boolean }
+        proxied: { type: [boolean, "null"], description: "état géré actuel, `null` si Quai ne gère pas ce domaine" }
+        plan:
+          type: array
+          items:
+            type: object
+            properties:
+              action: { enum: [create, update, delete, unchanged] }
+              type: { enum: [A, AAAA, CNAME] }
+              content: { type: string }
+              record_id: { type: [string, "null"] }
+              unmanaged: { type: boolean }
+        needs_confirm: { type: boolean, description: "une mise à jour ou suppression toucherait un enregistrement non géré par Quai" }
+        warnings: { type: array, items: { $ref: "#/components/schemas/DnsWarning" } }
+        certificate: { enum: [http-01, dns-01] }
     Service:
       description: |
         `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop, restart et un déploiement réussi), `created_at`, `updated_at`
@@ -481,6 +544,73 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /dns:
+    get:
+      summary: "Fournisseur DNS, IP publique du serveur et zones (`quai:read`)"
+      description: "Erreur de Cloudflare ou jeton refusé : 200 avec `error` et `zones: []`."
+      responses:
+        "200": { description: "`{provider: \"cloudflare\", configured, token_key: \"commun/QUAI_CLOUDFLARE_API_TOKEN\", ip: {v4, v6, source: config|detected|none}, zones: [{id, name}], error}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /dns/zones/{zone}/records:
+    parameters:
+      - $ref: "#/components/parameters/zone"
+    get:
+      summary: "Enregistrements d'une zone (`quai:read`)"
+      responses:
+        "200": { description: "`{zone: {id, name}, records: [DnsRecord]}`, par nom puis type" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : zone inconnue du compte Cloudflare" }
+        "409": { description: "`dns_not_configured` : jeton absent du coffre ; `dns_token_not_secret` : l'entrée du jeton n'est pas un secret" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /dns/domains/{domain}:
+    parameters:
+      - $ref: "#/components/parameters/domain"
+    get:
+      summary: "Plan DNS d'un domaine, sans rien modifier (`quai:read`)"
+      parameters:
+        - { name: proxied, in: query, required: false, schema: { type: boolean }, description: "par défaut l'état géré actuel, sinon faux" }
+      responses:
+        "200": { description: "`DnsPlan`", content: { application/json: { schema: { $ref: "#/components/schemas/DnsPlan" } } } }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`zone_not_found` : aucune zone du compte ne couvre le domaine" }
+        "409": { description: "`dns_not_configured`, `dns_token_not_secret`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Poser les enregistrements A et AAAA d'un domaine vers le serveur (`quai:admin`)"
+      description: "Applique le plan de `GET` ; un enregistrement non géré modifié avec `confirm` devient géré. Audit `dns.upsert`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DnsBody" }
+      responses:
+        "200": { description: "`{domain, result: created|updated|unchanged, records: [DnsRecord], warnings: [DnsWarning]}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`zone_not_found`" }
+        "409": { description: "`dns_record_unmanaged` : confirmation requise, rien n'est touché ; `dns_not_configured`, `dns_token_not_secret`" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer les enregistrements du domaine gérés par Quai (`quai:admin`)"
+      description: "Seuls les enregistrements créés ou repris par Quai pour ce domaine (genre `domain`) ; les autres restent. Audit `dns.delete`."
+      responses:
+        "204": { description: "supprimés" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : aucun enregistrement géré par Quai pour ce domaine" }
+        "409": { description: "`dns_not_configured`, `dns_token_not_secret`" }
+        "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
   /containers:
     get:

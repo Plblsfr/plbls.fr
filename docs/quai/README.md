@@ -2,8 +2,8 @@
 
 Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docker Engine reste le moteur, piloté par son socket, et Quai
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
-réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`) et le déploiement
-(bleu-vert ou recréation, historique, rollback), et la section Quai de l'app.
+réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`), le DNS chez
+Cloudflare, le déploiement (bleu-vert ou recréation, historique, rollback), et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -23,9 +23,9 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 
 | Permission | Ouvre |
 |---|---|
-| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements (puis métriques et journaux) |
+| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, zones et plans DNS, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements (puis métriques et journaux) |
 | `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente |
-| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète (puis sauvegardes, mise à jour de Quai) |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète (puis sauvegardes, mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -123,8 +123,10 @@ et confie chaque flux au proxy HTTP de Pingora.
 facultatif (`/api` couvre `/api` et `/api/…`, pas `/apix` ; le plus long préfixe l'emporte, le chemin est transmis tel quel) à un
 service et un port interne, avec ses options : taille maximale du corps (10 Mio par défaut, 413 au-delà, annoncée ou reçue), délai
 de connexion (5 s) et de lecture (60 s, sans effet sur un websocket ouvert), websockets permis (oui). Plusieurs domaines par service ;
-un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas de joker : le DNS-01
-qu'il exige est hors périmètre (le trait `DefiDns` attend son implémentation Cloudflare).
+un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas encore de route joker
+(le proxy sait obtenir un certificat joker en DNS-01, mais `domain` refuse `*.`). `POST /routes` et `PUT /routes/{id}` acceptent un
+champ `dns` (`{proxied, confirm}`, non stocké) qui pose aussi les enregistrements DNS du domaine (section DNS) ; la route est
+enregistrée quoi qu'il arrive au DNS. Chaque route rendue porte `dns` : `{managed, proxied}` si Quai gère le domaine, sinon `null`.
 
 **Cibles.** Les conteneurs sont joints depuis l'hôte par leur IP sur leur réseau Docker (inspect ; premier réseau de la définition),
 jamais par leur nom. La table `cibles` garde l'IP qui reçoit le trafic de chaque service. Quai la met à jour après un démarrage, un
@@ -155,11 +157,52 @@ Dans le proxy, les mêmes opérations sont `Aiguilleur::basculer` et `Aiguilleur
 `{"command":"reload"}`, `{"command":"drain","target":"<ip>","timeout_ms":…}`, `{"command":"status"}` (routes, cibles, connexions
 ouvertes par IP), réponse `{"ok": true, …}` ou `{"ok": false, "error": "…"}`. Le proxy relit aussi la base toutes les 5 s.
 
-**Certificats.** ACME HTTP-01 (`instant-acme`), annuaire `QUAI_ACME_DIRECTORY` (Let's Encrypt ; staging pour essayer, `off` en dev) :
-un certificat par domaine des routes, demandé dès qu'un domaine apparaît, renouvelé à 30 jours de l'expiration (vérification toutes les
+**Certificats.** ACME (`instant-acme`), annuaire `QUAI_ACME_DIRECTORY` (Let's Encrypt ; staging pour essayer, `off` en dev) :
+HTTP-01, ou DNS-01 pour un joker et pour un domaine dont Quai gère un enregistrement `proxied` (section DNS) ; un certificat par domaine des routes, demandé dès qu'un domaine apparaît, renouvelé à 30 jours de l'expiration (vérification toutes les
 6 h, une heure de pause après un échec). Certificats (chaîne et clé) et compte ACME sont chiffrés en base (tables `certificats`,
 `acme_comptes`) avec le chiffrement du coffre, sous une clé propre au proxy (`/etc/quai/proxy.key`) : le processus exposé à Internet
 ne détient pas la clé maîtresse et ne peut pas lire les secrets des services.
+
+## DNS
+
+Quai pose chez Cloudflare les enregistrements des domaines de ses routes (`api/quai/src/dns/`, trait `FournisseurDns`, implémentation
+`Cloudflare` par l'API v4).
+
+**Jeton.** Jeton API Cloudflare limité à `Zone.DNS:Edit` sur les zones utiles, rangé dans le coffre comme secret commun
+`QUAI_CLOUDFLARE_API_TOKEN` ([installation](installation.md#jeton-cloudflare)). Il est relu dans le coffre à chaque usage (une
+rotation prend effet tout de suite), jamais journalisé ni rendu ; une entrée non secrète est refusée (`dns_token_not_secret`), une
+entrée absente laisse le DNS non configuré (`dns_not_configured`). Les erreurs de Cloudflare sont rendues (502 `dns_provider_error`)
+sans le jeton.
+
+**IP du serveur.** `QUAI_PUBLIC_IPV4` et `QUAI_PUBLIC_IPV6` (adresses publiques, facultatives) ; si l'une est posée, seules celles-ci
+servent. Sinon Quai les détecte par `https://1.1.1.1/cdn-cgi/trace` et `https://[2606:4700:4700::1111]/cdn-cgi/trace` (ligne `ip=`),
+résultat gardé 10 minutes ; une famille absente n'est pas une erreur (pas d'AAAA). `GET /dns` rend l'IP et sa source (`config`,
+`detected`, `none`), les zones du compte et l'erreur éventuelle de Cloudflare.
+
+**Plan et confirmation.** La zone d'un domaine est celle du compte dont le nom est le plus long suffixe. `GET /dns/domains/{domain}`
+calcule sans rien toucher le plan : un A vers l'IPv4 et un AAAA vers l'IPv6 connues, mise à jour de l'enregistrement du même type
+s'il existe (contenu ou `proxied` différent ; les doublons du même type sont supprimés), création sinon, suppression d'un CNAME au même
+nom. `PUT /dns/domains/{domain}` (`{proxied, confirm}`) l'applique : s'il modifie ou supprime un enregistrement non créé par Quai, il
+refuse sans rien toucher (409 `dns_record_unmanaged`) tant que `confirm` n'est pas vrai ; un enregistrement modifié avec confirmation
+devient géré. Avertissements : `unmanaged`, `no_ip` (rien à poser), `no_ipv6`, `proxied_http01`. `DELETE /dns/domains/{domain}` ne
+supprime que les enregistrements gérés par Quai à ce nom. `GET /dns/zones/{zone}/records` liste une zone, avec pour chaque
+enregistrement s'il est géré (`kind` : `domain` ou `acme`) et les services dont une route a ce nom.
+
+**Table locale.** Un enregistrement est géré par Quai s'il figure dans `dns_enregistrements` (zone, identifiant Cloudflare, nom, type,
+genre `domaine` ou `acme`, `proxied`) : c'est la source de vérité, le commentaire `géré par Quai` posé chez Cloudflare n'est qu'une
+indication pour qui lit la zone. Les routes y lisent leur état DNS sans appeler Cloudflare.
+
+**proxied et choix du défi.** Un domaine `proxied` passe par le proxy de Cloudflare, qui termine TLS devant `quai-proxy` : le
+certificat est alors obtenu en DNS-01 (`certificate` du plan). Le proxy choisit DNS-01 pour un joker, ou quand le domaine a un
+enregistrement géré `proxied` dans la base partagée ; HTTP-01 sinon.
+
+**DNS-01 par une socket.** `quai-proxy`, exposé à Internet, ne détient ni le jeton ni la clé maîtresse : il demande à Quai de publier
+le TXT par la socket Unix `QUAI_DNS_SOCKET` (`/run/quai/dns.sock`, 0660, groupe `quai` ; `RuntimeDirectoryMode=0750` laisse le groupe
+traverser `/run/quai`, le dossier des secrets `/run/quai/secrets` reste en 0700, remis à ce mode au démarrage). Une commande JSON par
+ligne : `{"command":"publish","name":"_acme-challenge.<domaine>","value":"…"}` (valeur base64url de 43 caractères, nom couvert par une
+zone ; TXT de ttl 60, genre `acme`) et `{"command":"retire","name":"…"}` (supprime seulement les TXT `acme` gérés par Quai à ce nom),
+réponse `{"ok":true}` ou `{"ok":false,"error":"…"}`. Le proxy (`DefiDnsQuai`) attend 15 s de propagation après la publication.
+`QUAI_DNS_SOCKET=off` désactive la socket et DNS-01 (joker refusé, domaine `proxied` en HTTP-01).
 
 ## Déploiement
 
@@ -217,9 +260,9 @@ tourne reste un écart `stopped`).
 Toute requête modifiante qui passe le contrôle des droits est inscrite dans la table `journal`, acceptée ou refusée : quand, qui (`sub`
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
 `service.recreate`, `volume.create`, `volume.delete`, `network.create`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
-`vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `deployment.create`, `deployment.rollback`,
-`deployment.cancel`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
-`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
+`vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `dns.upsert`, `dns.delete`, `deployment.create`,
+`deployment.rollback`, `deployment.cancel`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`), détails (clés et portées, actions DNS, jamais de valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
 ## Section de l'app
 
@@ -241,6 +284,14 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
   tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
+- **DNS** (`#/quai/dns[/<zone>]`) : fournisseur, IP du VPS et sa source (configurée, détectée ou inconnue), erreur du fournisseur ; sans
+  `QUAI_CLOUDFLARE_API_TOKEN`, un lien vers les variables communes pour créer ce secret. Choix de la zone, tableau de ses enregistrements
+  (type, nom, contenu, proxied ou DNS seul, TTL, badge « Quai » pour ceux qu'il gère, services liés), filtre texte et « gérés par Quai seulement ».
+
+L'onglet Domaines de la fiche d'un service montre l'état DNS de chaque route (géré par Quai, proxied ou DNS seul, ou non géré). Avec
+`quai:admin` : ajouter un domaine (domaine, préfixe, port) avec création facultative de l'enregistrement DNS, après l'aperçu du plan et de
+ses avertissements ; créer, mettre à jour ou retirer l'enregistrement DNS d'une route ; supprimer une route. Remplacer un enregistrement
+non géré par Quai, retirer un enregistrement et supprimer une route demandent une confirmation.
 
 ## Exploitation
 
@@ -267,6 +318,8 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_PROXY_HTTP_ADDR`, `QUAI_PROXY_HTTPS_ADDR` | `0.0.0.0:80`, `0.0.0.0:443` | écoute du proxy sans socket systemd |
 | `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
 | `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
+| `QUAI_DNS_SOCKET` | `/run/quai/dns.sock` | socket des défis DNS-01, ouverte par Quai, utilisée par `quai-proxy` (`off` : ni socket ni DNS-01) |
+| `QUAI_PUBLIC_IPV4`, `QUAI_PUBLIC_IPV6` | vides | IP publiques du serveur pour le DNS ; vides = détection par Cloudflare |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
 [installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
@@ -294,6 +347,7 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
 | `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
-| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
+| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME, `DefiDns` et choix du défi (`acme.rs`), client de la socket DNS-01 de Quai (`defi_dns.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
+| `dns/` | trait `FournisseurDns`, zone d'un domaine, jeton lu dans le coffre (`mod.rs`), client Cloudflare (`cloudflare.rs`), fournisseur en mémoire pour les tests (`memoire.rs`), table locale des enregistrements gérés (`depot.rs`), IP publique (`ip.rs`), plan et application (`service.rs`), socket DNS-01 (`defi.rs`), routes (`http.rs`) |
 | `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert et recréation (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

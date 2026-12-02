@@ -7,7 +7,7 @@ use axum::{
 };
 
 use crate::{
-    coffre, deploiement,
+    coffre, deploiement, dns,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -167,6 +167,36 @@ pub fn table() -> Vec<Entree> {
             "/routes/{id}",
             Garde::Droit(Droit::Administrer),
             delete(proxy::http::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/dns",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::etat),
+        ),
+        entree(
+            Method::GET,
+            "/dns/zones/{zone}/records",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::zone),
+        ),
+        entree(
+            Method::GET,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Lire),
+            get(dns::http::domaine),
+        ),
+        entree(
+            Method::PUT,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Administrer),
+            put(dns::http::appliquer),
+        ),
+        entree(
+            Method::DELETE,
+            "/dns/domains/{domain}",
+            Garde::Droit(Droit::Administrer),
+            delete(dns::http::retirer),
         ),
         entree(
             Method::GET,

@@ -9,7 +9,12 @@ use sqlx::SqlitePool;
 use crate::{
     coffre::chiffrement::Coffre,
     config::Config,
+    dns::{
+        FournisseurDns,
+        ip::{Detection, IpPublique},
+    },
     droits::{Aegis, Droits, Injoignable},
+    http::Erreur,
     identite::{Identite, Resolveur},
     moteur::Moteur,
     proxy::controle::{Aiguillage, ClientProxy},
@@ -29,6 +34,8 @@ pub struct Inner {
     coffre: Option<Coffre>,
     aiguillage: Arc<dyn Aiguillage>,
     deploiements: crate::deploiement::Registre,
+    dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
+    ip: Detection,
 }
 
 #[derive(Clone)]
@@ -56,6 +63,8 @@ impl AppState {
             rapport: Mutex::default(),
             coffre: None,
             deploiements: Default::default(),
+            dns: Mutex::default(),
+            ip: Detection::default(),
         }))
     }
 
@@ -71,6 +80,22 @@ impl AppState {
             .expect("aiguillage posé avant de partager l'état")
             .aiguillage = a;
         self
+    }
+
+    pub fn avec_dns(&self, f: Arc<dyn FournisseurDns>) {
+        *self.0.dns.lock().unwrap() = Some(f);
+    }
+
+    pub async fn fournisseur_dns(&self) -> Result<Option<Arc<dyn FournisseurDns>>, Erreur> {
+        let pose = self.0.dns.lock().unwrap().clone();
+        match pose {
+            Some(f) => Ok(Some(f)),
+            None => crate::dns::fournisseur(self).await,
+        }
+    }
+
+    pub async fn ip_publique(&self) -> IpPublique {
+        self.0.ip.obtenir(&self.0.cfg).await
     }
 
     pub fn aiguillage(&self) -> &dyn Aiguillage {

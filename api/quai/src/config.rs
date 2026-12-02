@@ -1,4 +1,8 @@
-use std::{net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    path::PathBuf,
+    time::Duration,
+};
 
 use commun::config::nettoie;
 
@@ -14,6 +18,25 @@ pub struct Config {
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
     pub socket_proxy: PathBuf,
+    pub socket_dns: Option<PathBuf>,
+    pub ipv4: Option<Ipv4Addr>,
+    pub ipv6: Option<Ipv6Addr>,
+    pub cloudflare_api: String,
+    pub trace_v4: String,
+    pub trace_v6: String,
+}
+
+fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
+    v: Option<String>,
+    nom: &str,
+) -> Result<Option<T>, String> {
+    let Some(v) = v else {
+        return Ok(None);
+    };
+    match v.parse::<T>() {
+        Ok(ip) if commun::http::est_publique(ip.into()) => Ok(Some(ip)),
+        _ => Err(format!("{nom} : adresse IP publique attendue ({v})")),
+    }
 }
 
 fn sans_slash(url: String) -> String {
@@ -47,11 +70,19 @@ impl Config {
         let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
         let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
             .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
+        let socket_dns = match env("QUAI_DNS_SOCKET") {
+            None => Some(crate::proxy::config::SOCKET_DNS.to_string()),
+            Some(v) if v == "off" => None,
+            Some(v) => Some(v),
+        };
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
-        ] {
+        ]
+        .into_iter()
+        .chain(socket_dns.as_ref().map(|v| ("QUAI_DNS_SOCKET", v)))
+        {
             if !v.starts_with('/') {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
             }
@@ -78,6 +109,12 @@ impl Config {
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
             socket_proxy: PathBuf::from(socket_proxy),
+            socket_dns: socket_dns.map(PathBuf::from),
+            ipv4: ip_publique(env("QUAI_PUBLIC_IPV4"), "QUAI_PUBLIC_IPV4")?,
+            ipv6: ip_publique(env("QUAI_PUBLIC_IPV6"), "QUAI_PUBLIC_IPV6")?,
+            cloudflare_api: crate::dns::cloudflare::API.into(),
+            trace_v4: crate::dns::ip::TRACE_V4.into(),
+            trace_v6: crate::dns::ip::TRACE_V6.into(),
         })
     }
 }
@@ -110,6 +147,25 @@ mod tests {
             c.socket_proxy,
             PathBuf::from("/run/quai-proxy/controle.sock")
         );
+        assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
+        assert!(c.ipv4.is_none() && c.ipv6.is_none());
+        assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
+    }
+
+    #[test]
+    fn dns_et_ip_publique() {
+        let c = charge(&[
+            ("QUAI_DNS_SOCKET", "/run/q/dns.sock"),
+            ("QUAI_PUBLIC_IPV4", "51.15.20.30"),
+            ("QUAI_PUBLIC_IPV6", "2a01:4f8::1"),
+        ])
+        .unwrap();
+        assert_eq!(c.socket_dns, Some(PathBuf::from("/run/q/dns.sock")));
+        assert_eq!(c.ipv4, Some("51.15.20.30".parse().unwrap()));
+        assert_eq!(c.ipv6, Some("2a01:4f8::1".parse().unwrap()));
+        let c = charge(&[("QUAI_PUBLIC_IPV4", ""), ("QUAI_DNS_SOCKET", "off")]).unwrap();
+        assert!(c.ipv4.is_none());
+        assert_eq!(c.socket_dns, None);
     }
 
     #[test]
@@ -182,6 +238,12 @@ mod tests {
             ("QUAI_MASTER_KEY_FILE", "master.key"),
             ("QUAI_SECRETS_DIR", "secrets"),
             ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
+            ("QUAI_DNS_SOCKET", "dns.sock"),
+            ("QUAI_PUBLIC_IPV4", "10.0.0.1"),
+            ("QUAI_PUBLIC_IPV4", "2a01:4f8::1"),
+            ("QUAI_PUBLIC_IPV4", "x"),
+            ("QUAI_PUBLIC_IPV6", "51.15.20.30"),
+            ("QUAI_PUBLIC_IPV6", "::1"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

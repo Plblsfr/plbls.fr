@@ -4,6 +4,7 @@ pub mod base;
 pub mod coffre;
 pub mod config;
 pub mod deploiement;
+pub mod dns;
 pub mod droits;
 pub mod etat;
 pub mod garde;
