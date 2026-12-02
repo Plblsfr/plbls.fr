@@ -634,6 +634,22 @@ paths:
       security: []
       responses:
         "200": { description: "`{status, version}`" }
+  /console:
+    get:
+      summary: "Page de la console locale (publique, sans donnée)"
+      description: "Interface de secours servie par Quai, utilisable sans Estompe ni gateway : elle appelle cette API avec le jeton de console (`Authorization: Bearer qc_…`), accepté seulement en accès direct (pair en boucle locale, sans en-tête de relais)."
+      responses:
+        "200": { description: "HTML" }
+  /console/app.js:
+    get:
+      summary: "Script de la console locale (public)"
+      responses:
+        "200": { description: "JavaScript" }
+  /console/app.css:
+    get:
+      summary: "Feuille de style de la console locale (publique)"
+      responses:
+        "200": { description: "CSS" }
   /me:
     get:
       summary: "Identité et permissions (aucune permission exigée)"

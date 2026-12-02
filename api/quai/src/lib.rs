@@ -5,6 +5,7 @@ pub mod alertes;
 pub mod base;
 pub mod coffre;
 pub mod config;
+pub mod console;
 pub mod deploiement;
 pub mod dns;
 pub mod droits;

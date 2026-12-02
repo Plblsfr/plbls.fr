@@ -7,7 +7,7 @@ use axum::{
 };
 
 use crate::{
-    adoption, coffre, deploiement, dns,
+    adoption, coffre, console, deploiement, dns,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -46,6 +46,24 @@ pub fn table() -> Vec<Entree> {
             "/healthz",
             Garde::Public("santé du processus, sans donnée"),
             get(interne::sante),
+        ),
+        entree(
+            Method::GET,
+            "/console",
+            Garde::Public("page statique de la console locale, sans donnée"),
+            get(console::page),
+        ),
+        entree(
+            Method::GET,
+            "/console/app.js",
+            Garde::Public("script statique de la console locale, sans donnée"),
+            get(console::script),
+        ),
+        entree(
+            Method::GET,
+            "/console/app.css",
+            Garde::Public("feuille de style statique de la console locale"),
+            get(console::style),
         ),
         entree(
             Method::GET,

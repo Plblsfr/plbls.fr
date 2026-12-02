@@ -227,7 +227,9 @@ impl AppState {
         let etat = self.clone();
         tokio::spawn(async move { crate::sondes::planifier(&etat).await });
         if self.aegis().is_none() {
-            tracing::warn!("AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées");
+            tracing::warn!(
+                "AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées, sauf à la console locale"
+            );
             return;
         }
         let etat = self.clone();

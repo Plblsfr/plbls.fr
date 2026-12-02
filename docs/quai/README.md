@@ -30,7 +30,7 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 | `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente ; reprendre un service à son conteneur d'origine et le lui rendre (takeover, handback) ; lancer une sauvegarde, vérifier un instantané, resynchroniser l'index des instantanés |
 | `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; poser ou supprimer les enregistrements DNS d'un domaine ; créer un volume ou un réseau, supprimer un volume ; adopter un volume ou un réseau, libérer un volume ; supprimer le conteneur d'origine d'un service (release-origin) ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; import d'une stack Compose, aperçu compris (il lit des valeurs) ; connexion au registre, nettoyage des images ; destination et cibles des sauvegardes, lecture de la clé de backup, restauration (puis mise à jour de Quai) |
 
-Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`, `GET /metrics` : jeton Prometheus dédié, voir [Surveillance](#surveillance)) : la table des routes l'impose
+Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`, les fichiers statiques de la console, `GET /metrics` : jeton Prometheus dédié, voir [Surveillance](#surveillance)) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
 y compris pour un compte qui a les deux autres). `GET /me` rend `permissions: {read, operate, admin}`. aegis injoignable : 503
 `aegis_unavailable` sur les routes soumises à une permission ; `GET /me` répond quand même, droits faux. Sans `AEGIS_TOKEN_QUAI`, tout est refusé.
@@ -38,6 +38,27 @@ y compris pour un compte qui a les deux autres). `GET /me` rend `permissions: {r
 Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer`, vérifié par `GET /auth/me` du gateway
 (cache de 30 s, droits aussi gardés 30 s au plus). Requête modifiante avec cookie : `Origin` dans `QUAI_ALLOWED_ORIGINS`, sinon 403
 `bad_origin` ; CORS avec identifiants pour ces seules origines.
+
+## Console locale
+
+Interface de secours servie par Quai lui-même (`GET /console`, avec `/console/app.js` et `/console/app.css`), pour configurer le serveur
+sans Estompe, gateway, Keycloak ni aegis : premier démarrage sur un VPS neuf, ou panne de ces services. Elle appelle l'API ci-dessous
+avec un jeton de console et a les trois permissions. Onglets : services (démarrer, arrêter, redémarrer, déployer un tag, reprendre un
+conteneur Dokploy, définition en JSON, création, suppression), import d'une stack Compose (aperçu puis import), coffre (portées,
+ajout et suppression au brouillon, collage d'un `.env`, révélation d'un secret, application avec ou sans redéploiement, abandon),
+routes du proxy, écarts et journal d'audit, et une requête libre sur toute route de `openapi.yaml` (sauvegardes, registre, DNS…).
+Les actions destructrices demandent un second clic.
+
+- **Jeton** : `sudo quai console jeton /etc/quai/console.hash` affiche une fois un jeton `qc_…` (256 bits) et n'écrit que son
+  empreinte SHA-256 (0644, sans valeur secrète). Le relancer change le jeton et révoque l'ancien ; supprimer le fichier ferme la console.
+  Le fichier est relu à chaque requête : aucun redémarrage. `QUAI_CONSOLE_TOKEN_FILE=off` désactive la console.
+- **Accès direct seulement** : le jeton n'est accepté que d'un pair en boucle locale et sans en-tête de relais (`X-Forwarded-For`,
+  `X-Real-IP`, `Forwarded`, `Via`). `quai-proxy` et Traefik en posent toujours : à travers `quai-api.plbls.fr`, 401 `console_local_only`.
+  On y accède par un tunnel SSH : `ssh -L 7420:127.0.0.1:7420 <vps>` puis `http://127.0.0.1:7420/console`.
+- **Traçabilité** : les actions sont au journal d'audit sous `sub` `console`, nom « console locale ». Le jeton reste dans le
+  `sessionStorage` de l'onglet (oublié à sa fermeture ou par « Oublier le jeton »).
+- Page sans dépendance ni build (HTML, JS et CSS de `web/quai-console/`, embarqués dans le binaire), CSP `default-src 'none'`,
+  `script-src 'self'`, aucun `innerHTML`.
 
 ## Services
 
@@ -755,6 +776,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_LOGS_LIGNES_MAX` | `50000` | lignes de logs gardées par service (1000 à 1 000 000), réglable par service |
 | `QUAI_LOGS_JOURS` | `7` | durée de garde des logs en jours (1 à 90), réglable par service |
 | `QUAI_CERT_ALERTE_JOURS` | `14` | seuil de l'évènement `certificate_expiring` des sondes, en jours (1 à 90) |
+| `QUAI_CONSOLE_TOKEN_FILE` | `/etc/quai/console.hash` | empreinte du jeton de la [console locale](#console-locale) (`off` : console fermée) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
 [installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
