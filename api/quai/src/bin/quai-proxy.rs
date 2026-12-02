@@ -45,7 +45,7 @@ async fn main() {
         .ok();
     let env = commun::env::Env::charger();
     let cfg = ConfigProxy::from_env(|k| env.get(k)).unwrap_or_else(|e| quitter(e));
-    let cle = CleMaitresse::charger(&cfg.cle).unwrap_or_else(|e| quitter(e));
+    let cle = CleMaitresse::charger(&cfg.cle, cfg.cle_par_systemd).unwrap_or_else(|e| quitter(e));
     let coffre = Arc::new(Coffre::new(&cle));
     drop(cle);
     let base = quai::base::ouvrir(&cfg.base)

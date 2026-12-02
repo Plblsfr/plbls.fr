@@ -11,6 +11,7 @@ pub const SOCKET_DNS: &str = "/run/quai/dns.sock";
 pub struct ConfigProxy {
     pub base: PathBuf,
     pub cle: PathBuf,
+    pub cle_par_systemd: bool,
     pub http: SocketAddr,
     pub https: SocketAddr,
     pub controle: PathBuf,
@@ -32,6 +33,7 @@ impl ConfigProxy {
     pub fn from_env(brut: impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let base = env("QUAI_DB").unwrap_or_else(|| "/var/lib/quai/quai.db".into());
+        let cle_par_systemd = env("CREDENTIALS_DIRECTORY").is_some();
         let cle = match env("CREDENTIALS_DIRECTORY") {
             Some(d) => format!("{}/proxy.key", d.trim_end_matches('/')),
             None => env("QUAI_PROXY_KEY_FILE").unwrap_or_else(|| "/etc/quai/proxy.key".into()),
@@ -69,6 +71,7 @@ impl ConfigProxy {
         Ok(Self {
             base: PathBuf::from(base),
             cle: PathBuf::from(cle),
+            cle_par_systemd,
             http: adresse(env("QUAI_PROXY_HTTP_ADDR"), "QUAI_PROXY_HTTP_ADDR", 80)?,
             https: adresse(env("QUAI_PROXY_HTTPS_ADDR"), "QUAI_PROXY_HTTPS_ADDR", 443)?,
             controle: PathBuf::from(controle),
@@ -97,6 +100,7 @@ mod tests {
         let c = charge(&[]).unwrap();
         assert_eq!(c.base, PathBuf::from("/var/lib/quai/quai.db"));
         assert_eq!(c.cle, PathBuf::from("/etc/quai/proxy.key"));
+        assert!(!c.cle_par_systemd);
         assert_eq!(c.http.to_string(), "0.0.0.0:80");
         assert_eq!(c.https.to_string(), "0.0.0.0:443");
         assert_eq!(c.controle, PathBuf::from(SOCKET_CONTROLE));
@@ -122,6 +126,7 @@ mod tests {
             c.cle,
             PathBuf::from("/run/credentials/quai-proxy.service/proxy.key")
         );
+        assert!(c.cle_par_systemd);
         assert_eq!(c.http.to_string(), "127.0.0.1:8080");
         assert_eq!(c.acme, None);
         assert_eq!(c.contact.as_deref(), Some("ops@plbls.fr"));

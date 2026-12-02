@@ -29,16 +29,21 @@ impl CleMaitresse {
         &self.0
     }
 
-    pub fn charger(chemin: &Path) -> Result<Self, String> {
+    pub fn charger(chemin: &Path, par_systemd: bool) -> Result<Self, String> {
         let affiche = chemin.display();
         let meta = std::fs::metadata(chemin)
             .map_err(|e| format!("clé maîtresse {affiche} illisible : {e}"))?;
         if !meta.is_file() {
             return Err(format!("clé maîtresse {affiche} : fichier attendu"));
         }
-        if meta.mode() & 0o077 != 0 {
+        let (interdits, attendu) = if par_systemd {
+            (0o037, "0400 ou 0440")
+        } else {
+            (0o077, "0400")
+        };
+        if meta.mode() & interdits != 0 {
             return Err(format!(
-                "clé maîtresse {affiche} : accessible à d'autres que son propriétaire (mode {:o}, 0400 attendu)",
+                "clé maîtresse {affiche} : accessible à d'autres que son propriétaire (mode {:o}, {attendu} attendu)",
                 meta.mode() & 0o777
             ));
         }
@@ -92,11 +97,11 @@ mod tests {
         let meta = std::fs::metadata(&chemin).unwrap();
         assert_eq!(meta.mode() & 0o777, 0o400);
         assert_eq!(meta.len(), 32);
-        let a = CleMaitresse::charger(&chemin).unwrap();
+        let a = CleMaitresse::charger(&chemin, false).unwrap();
         assert_ne!(a.octets(), &[0; 32]);
         assert!(CleMaitresse::generer(&chemin).is_err());
         assert_eq!(
-            *CleMaitresse::charger(&chemin).unwrap().octets(),
+            *CleMaitresse::charger(&chemin, false).unwrap().octets(),
             *a.octets()
         );
         assert_eq!(format!("{a:?}"), "CleMaitresse(…)");
@@ -107,18 +112,33 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let chemin = d.path().join("master.key");
         ecrire(&chemin, &[1; 32], 0o600);
-        assert!(CleMaitresse::charger(&chemin).is_ok());
+        assert!(CleMaitresse::charger(&chemin, false).is_ok());
         for mode in [0o640, 0o604, 0o644, 0o440] {
             ecrire(&chemin, &[1; 32], mode);
-            let e = CleMaitresse::charger(&chemin).unwrap_err();
+            let e = CleMaitresse::charger(&chemin, false).unwrap_err();
             assert!(e.contains("propriétaire"), "{mode:o} : {e}");
         }
         for taille in [0, 31, 33, 44] {
             ecrire(&chemin, &vec![1; taille], 0o400);
-            let e = CleMaitresse::charger(&chemin).unwrap_err();
+            let e = CleMaitresse::charger(&chemin, false).unwrap_err();
             assert!(e.contains("32 octets"), "{taille} : {e}");
         }
-        assert!(CleMaitresse::charger(&d.path().join("absente")).is_err());
-        assert!(CleMaitresse::charger(d.path()).is_err());
+        assert!(CleMaitresse::charger(&d.path().join("absente"), false).is_err());
+        assert!(CleMaitresse::charger(d.path(), false).is_err());
+    }
+
+    #[test]
+    fn credential_systemd_lisible_par_le_groupe_seulement() {
+        let d = tempfile::tempdir().unwrap();
+        let chemin = d.path().join("master.key");
+        for mode in [0o400, 0o440, 0o600, 0o640] {
+            ecrire(&chemin, &[1; 32], mode);
+            assert!(CleMaitresse::charger(&chemin, true).is_ok(), "{mode:o}");
+        }
+        for mode in [0o460, 0o404, 0o444, 0o450, 0o470] {
+            ecrire(&chemin, &[1; 32], mode);
+            let e = CleMaitresse::charger(&chemin, true).unwrap_err();
+            assert!(e.contains("0400 ou 0440"), "{mode:o} : {e}");
+        }
     }
 }
