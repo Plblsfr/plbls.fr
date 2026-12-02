@@ -218,6 +218,10 @@ impl Registre {
         self.0.lock().unwrap().get(&id).cloned()
     }
 
+    pub fn actifs(&self) -> usize {
+        self.0.lock().unwrap().len()
+    }
+
     fn inscrire(&self, id: i64) -> Arc<EnCours> {
         let e = EnCours::new();
         self.0.lock().unwrap().insert(id, e.clone());

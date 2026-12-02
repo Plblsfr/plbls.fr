@@ -312,17 +312,26 @@ pub async fn env_sur(
     regler: impl FnOnce(&mut Config),
     aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
 ) -> Env {
-    construire(regler, aiguillage, false).await
+    construire(regler, aiguillage, false, |s| s).await
 }
 
 pub async fn env_fichier() -> Env {
-    construire(|_| {}, None, true).await
+    construire(|_| {}, None, true, |s| s).await
+}
+
+pub async fn env_etat(
+    regler: impl FnOnce(&mut Config),
+    aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
+    etat: impl FnOnce(AppState) -> AppState,
+) -> Env {
+    construire(regler, aiguillage, true, etat).await
 }
 
 async fn construire(
     regler: impl FnOnce(&mut Config),
     aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
     fichier: bool,
+    regler_etat: impl FnOnce(AppState) -> AppState,
 ) -> Env {
     let droits = droits_par_defaut();
     let gateway = faux_gateway().await;
@@ -360,6 +369,7 @@ async fn construire(
     if let Some(a) = aiguillage {
         state = state.avec_aiguillage(a);
     }
+    let state = regler_etat(state);
     Env {
         app: routes::routeur(state.clone()),
         state,

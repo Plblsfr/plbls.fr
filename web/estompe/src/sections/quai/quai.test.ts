@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adoptes, aImporter, aUneValeur, bilanImport, choixApercu, choixServiceImport, choixVariableImport, cleBackupValide, contenuCible, corpsCible, corpsConnexion, corpsDestination, corpsNettoyage,
   decisionParDefaut, decisionsImport, decisionVariable, decouperSse, demandeImport, demandeRestauration, detailApercu, detailChangement, detailHistorique, digestCourt, dnsRoute, domainesParService,
-  echecsExecution, enActivite, enPlace, etapes, etatRessourceImport, etatService, filtrerEnregistrements, filtrerServices, formCible, formDestination, groupesVariables, integrite, lienQuaiActif,
+  echecsExecution, enActivite, etapeMaj, etatMaj, majEnCours, proxyMaj, type MiseAJour, enPlace, etapes, etatRessourceImport, etatService, filtrerEnregistrements, filtrerServices, formCible, formDestination, groupesVariables, integrite, lienQuaiActif,
   LIENS_QUAI, liensQuai, ligneDestination, lignesDeLaPortee, lignesJournal, lignesPlan, messageResultatDns, modeDns, modesRestauration, nomAction, nomDeploiement, nomPortee, operationRetrait,
   operationsDeLigne, ORGANISATION_VALIDE, origineEnMarche, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, planificationLisible, porteesImport, quaiApi, raisonRegistre, raisonRepliTags,
   raisonVariableImport, remarquesParService, remplacementsNonGeres, resultatDnsDeRoute, resumeBrouillon, resumePlan, resumeServeur, resumeVueSauvegardes, retentionLisible, servicesAssociables,
@@ -50,8 +50,8 @@ describe('quai : permissions d’affichage', () => {
   })
 
   it('ne montre l’import depuis Dokploy qu’avec quai:admin', () => {
-    expect(liensQuai({ read: true, operate: true, admin: false }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal'])
-    expect(liensQuai({ read: true, operate: false, admin: true }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal', 'import'])
+    expect(liensQuai({ read: true, operate: true, admin: false }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal', 'mise-a-jour'])
+    expect(liensQuai({ read: true, operate: false, admin: true }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal', 'mise-a-jour', 'import'])
     expect(liensQuai(null).map((l) => l.id)).not.toContain('import')
   })
 
@@ -66,7 +66,7 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif(undefined, 'dns')).toBe(false)
     expect(lienQuaiActif('registre', 'registre')).toBe(true)
     expect(lienQuaiActif(undefined, 'registre')).toBe(false)
-    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal', 'import'])
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal', 'mise-a-jour', 'import'])
   })
 })
 
@@ -668,5 +668,38 @@ describe('quai : client de l’API', () => {
   it('accepte la déconnexion du registre sans corps de réponse', async () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { expect(init.method).toBe('DELETE'); return new Response(null, { status: 204 }) }))
     await expect(quaiApi.deconnecterRegistre()).resolves.toBeUndefined()
+  })
+})
+
+describe('quai : mise à jour', () => {
+  const vue = (m: Partial<MiseAJour> = {}): MiseAJour => ({
+    current: '0.1.0', target: 'x86_64-unknown-linux-musl', enabled: true, disabled_reason: null, latest: null, releases: [], checked_at: null, check_error: null, in_progress: null, history: [], ...m,
+  })
+  const ligne = (state: string) => ({ id: 1, from: '0.1.0', to: '0.2.0', sub: 's', name: 'n', started_at: '2026-12-01T10:00:00Z', finished_at: null, state, step: null, proxy: null, message: null, state_copy: null })
+
+  it('nomme les étapes, les états et le sort du proxy', () => {
+    expect(etapeMaj('copie_etat')).toBe('Copie de l’état')
+    expect(etapeMaj('inconnue')).toBe('inconnue')
+    expect(etapeMaj(null)).toBe('')
+    expect(etatMaj('annulee')).toBe('Annulée, version précédente rétablie')
+    expect(proxyMaj('non_demarre')).toBe('non démarré')
+    expect(proxyMaj(null)).toBe('')
+  })
+
+  it('considère la mise à jour en cours tant que Quai n’a pas confirmé la nouvelle version', () => {
+    expect(majEnCours(null)).toBe(false)
+    expect(majEnCours(vue())).toBe(false)
+    expect(majEnCours(vue({ in_progress: { id: 1, to: '0.2.0', step: 'extraction', started_at: '' } }))).toBe(true)
+    expect(majEnCours(vue({ history: [ligne('redemarrage')] }))).toBe(true)
+    expect(majEnCours(vue({ history: [ligne('reussie'), ligne('echec')] }))).toBe(false)
+  })
+
+  it('envoie la version demandée avec la confirmation', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(String(init.body))).toEqual({ version: '0.2.0', confirm: true })
+      return new Response(JSON.stringify({ in_progress: { id: 3, to: '0.2.0', step: 'telechargement', started_at: '' } }), { status: 202, headers: { 'content-type': 'application/json' } })
+    }))
+    await expect(quaiApi.mettreAJour('0.2.0')).resolves.toMatchObject({ in_progress: { id: 3 } })
   })
 })

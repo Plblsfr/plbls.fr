@@ -1017,6 +1017,28 @@ export function corpsDestination(f: FormDestination): SaisieDestination {
   }
 }
 
+export type PublicationQuai = { version: string; tag: string; published_at: string | null; notes: string; url: string }
+export type ProgressionMaj = { id: number; to: string; step: string; started_at: string }
+export type LigneMaj = {
+  id: number; from: string; to: string; sub: string; name: string; started_at: string; finished_at: string | null
+  state: string; step: string | null; proxy: string | null; message: string | null; state_copy: string | null
+}
+export type MiseAJour = {
+  current: string; target: string; enabled: boolean; disabled_reason: string | null; latest: PublicationQuai | null; releases: PublicationQuai[]
+  checked_at: string | null; check_error: string | null; in_progress: ProgressionMaj | null; history: LigneMaj[]
+}
+
+const ETAPES_MAJ: Record<string, string> = {
+  telechargement: 'Téléchargement', verification: 'Vérification de la signature', extraction: 'Extraction', controle: 'Contrôle des binaires',
+  copie_etat: 'Copie de l’état', remplacement: 'Remplacement des binaires', redemarrage: 'Redémarrage',
+}
+const ETATS_MAJ: Record<string, string> = { en_cours: 'En cours', redemarrage: 'Redémarrage', reussie: 'Réussie', echec: 'Échec', annulee: 'Annulée, version précédente rétablie' }
+const PROXY_MAJ: Record<string, string> = { inchange: 'inchangé', reussi: 'mis à jour', echec: 'échec', non_demarre: 'non démarré', annule: 'version précédente rétablie' }
+export const etapeMaj = (e: string | null | undefined) => (e ? (ETAPES_MAJ[e] ?? e) : '')
+export const etatMaj = (e: string) => ETATS_MAJ[e] ?? e
+export const proxyMaj = (e: string | null) => (e ? (PROXY_MAJ[e] ?? e) : '')
+export const majEnCours = (m: MiseAJour | null) => !!m && (!!m.in_progress || m.history.some((l) => l.state === 'en_cours' || l.state === 'redemarrage'))
+
 const enc = encodeURIComponent
 const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
 const post = <T>(p: string, b: unknown = {}) => requestAt<T>(QUAI_URL, 'POST', p, b)
@@ -1087,6 +1109,9 @@ export const quaiApi = {
   dnsRetirer: (domaine: string) => requestAt<void>(QUAI_URL, 'DELETE', `/dns/domains/${enc(domaine)}`),
   creerRoute: (def: DefinitionRoute) => post<RouteCreee>('/routes', def),
   supprimerRoute: (id: number) => requestAt<void>(QUAI_URL, 'DELETE', `/routes/${id}`),
+  miseAJour: () => get<MiseAJour>('/update'),
+  verifierMiseAJour: () => post<MiseAJour>('/update/check'),
+  mettreAJour: (version: string) => post<{ in_progress: ProgressionMaj }>('/update', { version, confirm: true }),
 }
 
 export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName; admin?: boolean }[] = [
@@ -1096,6 +1121,7 @@ export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName
   { id: 'dns', label: 'DNS', icon: 'globe' },
   { id: 'backups', label: 'Backups', icon: 'cadenas' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
+  { id: 'mise-a-jour', label: 'Mise à jour', icon: 'actualise' },
   { id: 'import', label: 'Import depuis Dokploy', icon: 'telecharge', admin: true },
 ]
 export const liensQuai = (d: QuaiDroits | null | undefined) => LIENS_QUAI.filter((l) => !l.admin || permissionsQuai(d).administrer)

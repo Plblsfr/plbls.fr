@@ -38,6 +38,7 @@ pub struct Inner {
     sauvegardes: crate::sauvegarde::Sauvegardes,
     dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
     ip: Detection,
+    maj: crate::maj::Etat,
 }
 
 #[derive(Clone)]
@@ -69,6 +70,7 @@ impl AppState {
             sauvegardes: Default::default(),
             dns: Mutex::default(),
             ip: Detection::default(),
+            maj: Default::default(),
         }))
     }
 
@@ -100,6 +102,19 @@ impl AppState {
             .sauvegardes
             .avec_alerteur(a);
         self
+    }
+
+    pub fn avec_maj(mut self, regler: impl FnOnce(&mut crate::maj::Etat)) -> Self {
+        regler(
+            &mut Arc::get_mut(&mut self.0)
+                .expect("mise à jour réglée avant de partager l'état")
+                .maj,
+        );
+        self
+    }
+
+    pub fn maj(&self) -> &crate::maj::Etat {
+        &self.0.maj
     }
 
     pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
@@ -195,6 +210,7 @@ impl AppState {
         });
         let etat = self.clone();
         tokio::spawn(async move { crate::sauvegarde::execution::planifier(&etat).await });
+        crate::maj::planifier(self);
         if self.aegis().is_none() {
             tracing::warn!(
                 "AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées, sauf à la console locale"

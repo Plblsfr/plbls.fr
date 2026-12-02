@@ -4,10 +4,11 @@ Documentation=https://github.com/Plblsfr/plbls.fr/blob/main/docs/quai/README.md
 Requires=quai-proxy.socket
 Wants=network-online.target
 After=network-online.target quai-proxy.socket
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec
-ExecStart=/usr/local/bin/quai-proxy
+ExecStart=/opt/quai/bin/quai-proxy
 Environment=PLBLS_ENV=/etc/quai/plbls.env
 Restart=always
 RestartSec=1s

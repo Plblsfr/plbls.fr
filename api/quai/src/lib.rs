@@ -16,6 +16,7 @@ pub mod identite;
 pub mod import;
 pub mod interne;
 pub mod journal;
+pub mod maj;
 pub mod moteur;
 pub mod proxy;
 pub mod reconciliation;
@@ -24,6 +25,7 @@ pub mod ressources;
 pub mod routes;
 pub mod sauvegarde;
 pub mod services;
+pub mod systemd;
 
 #[cfg(test)]
 mod tests_api;

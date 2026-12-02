@@ -34,6 +34,7 @@ fn commande(args: &[String]) -> Option<Result<String, String>> {
         [c, ..] if c == "console" => Some(Err(
             "usage : quai console jeton <chemin> (par défaut /etc/quai/console.hash)".into(),
         )),
+        [c] if c == "version" => Some(Ok(format!("quai {}", env!("CARGO_PKG_VERSION")))),
         _ => None,
     }
 }
@@ -85,6 +86,16 @@ async fn main() -> anyhow::Result<()> {
         }
     };
     let state = quai::AppState::new(cfg, base, Arc::new(moteur)).avec_coffre(coffre);
+    let essai = quai::maj::au_demarrage(&state).await;
+    if let Some(e) = &essai {
+        tracing::info!("mise à jour {} → {} : contrôle de santé", e.de, e.vers);
+        if let Err(m) = quai::maj::sante(&state).await {
+            quitter(format!(
+                "mise à jour vers {} : {m} ; systemd relance l'ancienne version",
+                e.vers
+            ));
+        }
+    }
     match quai::coffre::injection::restaurer(&state).await {
         Ok(n) => tracing::info!("coffre chargé, {n} fichiers de secrets en place"),
         Err(e) => quitter(format!("coffre : {}", e.message)),
@@ -122,6 +133,11 @@ async fn main() -> anyhow::Result<()> {
             ),
         },
         None => tracing::info!("socket DNS-01 désactivée (QUAI_DNS_SOCKET=off)"),
+    }
+    quai::systemd::notifier("READY=1");
+    if let Some(e) = essai {
+        let etat = state.clone();
+        tokio::spawn(async move { quai::maj::confirmer(&etat, &e).await });
     }
     quai::serve(listener, state, arret()).await?;
     Ok(())

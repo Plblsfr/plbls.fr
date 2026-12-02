@@ -1,7 +1,7 @@
 # Installation de Quai
 
 Installation sur le VPS à partir d'une release signée, copies de secours des clés, reprise sur un nouveau VPS depuis les sauvegardes,
-mise à jour, retour à la version précédente, désinstallation, et publication d'une version côté mainteneur. Fonctionnement de Quai : [README](README.md) ; passage depuis Dokploy, Portainer et Traefik : [migration](migration.md).
+mise à jour (depuis l'interface, ou à la main), retour à la version précédente, désinstallation, et publication d'une version côté mainteneur. Fonctionnement de Quai : [README](README.md) ; passage depuis Dokploy, Portainer et Traefik : [migration](migration.md).
 
 **Jamais vérifié en vrai.** L'environnement de dev cloud n'a ni Docker ni systemd : les unités (activation par socket, `LoadCredential`,
 durcissement), les commandes de ce document et la chaîne de livraison (binaires musl, signature) n'ont pas encore tourné sur un VPS.
@@ -60,25 +60,28 @@ tar -xzf "quai-$V-$T.tar.gz"
 `minisign -Vm "quai-$V-$T.tar.gz" -p /etc/quai/minisign.pub` vérifie aussi l'archive par sa propre signature. Une vérification qui
 échoue : ne rien installer.
 
-**3. Binaires**, un dossier par version, et un lien `courant` (changer de version = changer le lien, l'ancienne reste sur le disque) :
-
-```sh
-sudo install -d -m 0755 "/opt/quai/$V"
-sudo install -m 0755 "quai-$V-$T/quai" "quai-$V-$T/quai-proxy" "/opt/quai/$V/"
-sudo ln -sfn "/opt/quai/$V" /opt/quai/courant
-sudo ln -sfn /opt/quai/courant/quai /usr/local/bin/quai
-sudo ln -sfn /opt/quai/courant/quai-proxy /usr/local/bin/quai-proxy
-```
-
-Les unités lancent `/usr/local/bin/quai` et `/usr/local/bin/quai-proxy`.
-
-**4. Utilisateurs système.** `quai` dans le groupe `docker` (l'accès au socket Docker vaut celui de root, d'où le durcissement de
+**3. Utilisateurs système.** `quai` dans le groupe `docker` (l'accès au socket Docker vaut celui de root, d'où le durcissement de
 l'unité) ; `quai-proxy` dans le groupe `quai` (base partagée, socket de contrôle), jamais dans `docker` :
 
 ```sh
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin --groups docker quai
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin --gid quai quai-proxy
 ```
+
+**4. Binaires** dans `/opt/quai/bin`, dossier de l'utilisateur `quai` : c'est là que Quai installe lui-même ses
+[mises à jour](#mettre-à-jour) (l'unité ne lui ouvre en écriture que `/opt/quai`, `ProtectSystem=strict`). Un lien dans `/usr/local/bin`
+pour les commandes d'administration (`quai cle generer`, `quai console jeton`, `quai version`) :
+
+```sh
+sudo install -d -o quai -g quai -m 0755 /opt/quai /opt/quai/bin
+sudo install -o quai -g quai -m 0755 "quai-$V-$T/quai" "quai-$V-$T/quai-proxy" /opt/quai/bin/
+sudo ln -sfn /opt/quai/bin/quai /usr/local/bin/quai
+/opt/quai/bin/quai version                 # quai X.Y.Z
+```
+
+Les unités lancent `/opt/quai/bin/quai` et `/opt/quai/bin/quai-proxy`. Pour les mises à jour depuis l'interface, la clé publique de
+l'étape 1 doit rester en `/etc/quai/minisign.pub` (`QUAI_MINISIGN_PUBKEY_FILE`) ; un binaire publié par `quai-livraison.yml` contient
+aussi la clé, compilée.
 
 **5. Clés.** Clé maîtresse du coffre et clé du proxy, 32 octets aléatoires, écrites en 0400 par `quai cle generer` (refuse d'écraser un
 fichier existant). Les deux restent à root : systemd les confie aux services (`LoadCredential`).
@@ -230,18 +233,54 @@ Le VPS est perdu ; restent le bucket, la copie de la clé de backup, celle de la
 
 ## Mettre à jour
 
+### Depuis l'interface
+
+Page **Quai → Mise à jour** d'Estompe (ou `GET /update`, `POST /update/check`, `POST /update` avec `{"version": "X.Y.Z", "confirm": true}`,
+permission `quai:admin` pour lancer). Quai relit la liste des releases `quai-v*` de GitHub (`QUAI_RELEASES_REPO`) toutes les 6 heures,
+et sur demande. La mise à jour est refusée pendant un déploiement, une sauvegarde ou une restauration.
+
+1. **Téléchargement et vérification** : `SHA256SUMS` et sa signature minisign, vérifiée avec la clé publique (compilée dans le binaire,
+   sinon `/etc/quai/minisign.pub`) et son commentaire de confiance `quai-vX.Y.Z SHA256SUMS` (une signature d'une autre version est
+   refusée) ; puis l'archive de la plateforme, comparée à son empreinte. Rien n'est remplacé si une vérification échoue.
+2. **Extraction et contrôle** : `quai.new` et `quai-proxy.new` dans `/opt/quai/bin`, puis `quai.new version` doit afficher la version attendue.
+3. **Copie de l'état** : `VACUUM INTO` de la base dans `/var/lib/quai/maj/` (dossier de `QUAI_DB`, les trois dernières copies gardées).
+4. **Remplacement et redémarrage** : l'ancien binaire est gardé en `quai.prev`, le nouveau prend sa place, un marqueur `/opt/quai/essai`
+   est posé et Quai quitte (code 75) ; systemd le relance (`Restart=on-failure`). Les conteneurs ne sont pas touchés.
+5. **Essai** : la nouvelle version applique ses migrations, vérifie Docker, puis prévient systemd (`READY=1`, unité `Type=notify`). Si elle
+   échoue ou n'est pas prête en 60 s (`TimeoutStartSec`), le `ExecStartPre` de `quai.service` remet `quai.prev` au démarrage suivant, et
+   l'ancienne version note la mise à jour **annulée**. Le retour ne dépend pas du nouveau binaire : c'est un script shell de l'unité.
+6. **Proxy** : une fois la nouvelle version confirmée, `quai-proxy` est remplacé à son tour et redémarré par sa socket de contrôle
+   (80 et 443 restent tenus par systemd) ; s'il ne répond pas avec la nouvelle version en 60 s, l'ancien binaire est remis.
+
+L'historique (versions, auteur, étape, sort du proxy, copie de l'état) est sur la même page.
+
+**Prérequis** : installation dans `/opt/quai/bin` appartenant à `quai` ([étape 4](#installer)) et les unités de cette version ou d'une
+plus récente (`Type=notify`, `ExecStartPre`, `ReadWritePaths=-/opt/quai`). Une installation antérieure (binaires dans
+`/usr/local/bin` ou `/opt/quai/<version>`) passe une fois par la mise à jour à la main ci-dessous, avec la nouvelle disposition.
+Les unités ne sont jamais mises à jour par l'interface : en comparer le contenu après chaque release (point 4 ci-dessous).
+
+**Migrations** : une version précédente démarre sur une base migrée par une plus récente (migrations inconnues ignorées), ce qui rend
+le retour automatique possible. Les migrations de `api/quai/migrations` doivent donc rester additives (tables et colonnes nouvelles,
+avec valeur par défaut) ; une migration qui supprime ou renomme casserait le retour arrière.
+
+### À la main
+
 1. Attendre la fin des déploiements et des sauvegardes en cours (`activity` de `GET /backups`) : un déploiement, une exécution ou une
    restauration en cours quand Quai s'arrête est marqué en échec au redémarrage.
-2. Télécharger et vérifier la nouvelle version (étape 2), l'installer dans `/opt/quai/<nouvelle>` (étape 3, sans toucher au lien `courant`).
+2. Télécharger et vérifier la nouvelle version ([étape 2](#installer)).
 3. Copier la base : `sudo install -d -m 0700 /var/backups/quai && sudo sqlite3 /var/lib/quai/quai.db ".backup '/var/backups/quai/quai-<ancienne>.db'"`
-   (copie cohérente, Quai et le proxy en marche). Elle est nécessaire pour revenir en arrière si la nouvelle version ajoute une migration.
+   (copie cohérente, Quai et le proxy en marche).
 4. Comparer les unités (`diff -u /etc/systemd/system/quai.service "quai-$V-$T/quai.service"`, et les trois autres) ; si elles changent,
    les copier puis `sudo systemctl daemon-reload`. Une unité `.socket` modifiée ne prend effet qu'au redémarrage de la socket, qui ferme
    le port un instant (`systemctl restart quai.socket`, ou `quai-proxy.socket` : coupure du trafic public).
-5. Basculer les deux binaires ensemble, puis redémarrer :
+5. Remplacer les deux binaires en gardant les anciens, puis redémarrer :
 
 ```sh
-sudo ln -sfn "/opt/quai/$V" /opt/quai/courant
+for b in quai quai-proxy; do
+  sudo -u quai cp -f "/opt/quai/bin/$b" "/opt/quai/bin/$b.prev"
+  sudo install -o quai -g quai -m 0755 "quai-$V-$T/$b" "/opt/quai/bin/$b.new"
+  sudo -u quai mv -f "/opt/quai/bin/$b.new" "/opt/quai/bin/$b"
+done
 sudo systemctl restart quai
 sudo systemctl restart quai-proxy
 curl -fsS http://127.0.0.1:7420/healthz          # nouvelle version
@@ -252,23 +291,21 @@ curl -fsS http://127.0.0.1:7420/healthz          # nouvelle version
 - `quai-proxy` : 80 et 443 restent tenus par systemd, les nouvelles connexions attendent le nouveau processus. À l'arrêt, l'ancien
   n'accepte plus rien et laisse 25 s aux connexions ouvertes, puis les coupe (websockets compris : les clients se reconnectent) ; pendant
   cette attente, les nouvelles connexions patientent. Redémarrer le proxy hors des heures chargées.
-- Les deux binaires appliquent les migrations à l'ouverture de la base : ils doivent rester à la même version (une version antérieure
-  refuse une base migrée par une plus récente).
 
 ## Revenir à la version précédente
 
-L'ancienne version est toujours dans `/opt/quai/<ancienne>` :
+Les binaires précédents sont en `/opt/quai/bin/quai.prev` et `quai-proxy.prev` (après une mise à jour par l'interface ou à la main) :
 
 ```sh
-sudo ln -sfn /opt/quai/<ancienne> /opt/quai/courant
+for b in quai quai-proxy; do sudo -u quai mv -f "/opt/quai/bin/$b.prev" "/opt/quai/bin/$b"; done
 sudo systemctl restart quai quai-proxy
 ```
 
-Si la version abandonnée a ajouté une migration (`api/quai/migrations`), l'ancienne refuse de démarrer (`migrations : …` dans le
-journal) : arrêter les deux services, remettre la copie de l'étape 3 (`sudo install -o quai -g quai -m 0660 /var/backups/quai/quai-<ancienne>.db /var/lib/quai/quai.db`,
-après avoir supprimé `quai.db-wal` et `quai.db-shm`), puis les redémarrer. Ce qui a été écrit depuis la copie (services, coffre,
-routes, historique) est perdu. Unités modifiées : remettre aussi celles de l'ancienne archive. Garder au moins la version précédente
-sur le disque ; supprimer les plus anciennes (`sudo rm -r /opt/quai/<version>`).
+Plus ancien : réinstaller la version voulue depuis sa release (étapes 2 et 5 de la mise à jour à la main). La base reste ouvrable par
+une version antérieure tant que les migrations sont additives ; sinon, arrêter les deux services, remettre une copie de l'état
+(`/var/lib/quai/maj/` ou `/var/backups/quai/`) avec `sudo install -o quai -g quai -m 0660 <copie> /var/lib/quai/quai.db`, après avoir
+supprimé `quai.db-wal` et `quai.db-shm`, puis les redémarrer. Ce qui a été écrit depuis la copie (services, coffre, routes, historique)
+est perdu. Unités modifiées : remettre aussi celles de l'ancienne archive.
 
 ## Désinstaller
 
@@ -277,7 +314,7 @@ sudo systemctl disable --now quai-proxy.service quai-proxy.socket quai.service q
 sudo rm /etc/systemd/system/quai.service /etc/systemd/system/quai.socket \
   /etc/systemd/system/quai-proxy.service /etc/systemd/system/quai-proxy.socket
 sudo systemctl daemon-reload
-sudo rm /usr/local/bin/quai /usr/local/bin/quai-proxy && sudo rm -r /opt/quai
+sudo rm /usr/local/bin/quai && sudo rm -r /opt/quai
 ```
 
 Les conteneurs, volumes et réseaux créés par Quai restent dans Docker (étiquette `fr.plbls.quai.gere=true` : `docker ps -a --filter label=fr.plbls.quai.gere=true`) ;
@@ -295,8 +332,10 @@ Côté mainteneur ; le workflow est [`quai-livraison.yml`](../../.github/workflo
 3. **Workflow.** Le tag lance `quai-livraison.yml` : il refuse un tag hors de `main` ou différent de la version de `Cargo.toml`, construit
    `quai` et `quai-proxy` en statique pour `x86_64-unknown-linux-musl` et `aarch64-unknown-linux-musl`, fait les archives et
    `SHA256SUMS`, signe chaque fichier avec minisign (secrets `QUAI_MINISIGN_KEY` et `QUAI_MINISIGN_PASSWORD` de l'environnement GitHub
-   `livraison`) et publie la release `quai-vX.Y.Z`.
-4. **Installer** sur le VPS : [Mettre à jour](#mettre-à-jour).
+   `livraison`) et publie la release `quai-vX.Y.Z`. La clé publique (ligne 2 de `deploy/quai/minisign.pub`) est compilée dans `quai`
+   (`QUAI_MINISIGN_PUB`) : chaque version vérifie la suivante avec elle.
+4. **Installer** sur le VPS : [Mettre à jour](#mettre-à-jour), depuis l'interface (la nouvelle version y apparaît dans les 6 heures,
+   ou tout de suite avec « Vérifier maintenant »).
 
 **Paire minisign**, une seule fois (elle n'existe pas encore). Sur un poste de mainteneur, avec `minisign` et `gh` :
 

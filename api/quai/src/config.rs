@@ -25,6 +25,9 @@ pub struct Config {
     pub images_gardees: usize,
     pub socket_dns: Option<PathBuf>,
     pub console: Option<PathBuf>,
+    pub installation: PathBuf,
+    pub depot_versions: String,
+    pub cle_publique: PathBuf,
     pub ipv4: Option<Ipv4Addr>,
     pub ipv6: Option<Ipv6Addr>,
     pub cloudflare_api: String,
@@ -95,12 +98,23 @@ impl Config {
             Some(v) if v == "off" => None,
             Some(v) => Some(v),
         };
+        let installation = env("QUAI_INSTALL_DIR").unwrap_or_else(|| "/opt/quai".into());
+        let cle_publique =
+            env("QUAI_MINISIGN_PUBKEY_FILE").unwrap_or_else(|| "/etc/quai/minisign.pub".into());
+        let depot_versions = env("QUAI_RELEASES_REPO").unwrap_or_else(|| "Plblsfr/plbls.fr".into());
+        if !crate::maj::depot_valide(&depot_versions) {
+            return Err(format!(
+                "QUAI_RELEASES_REPO : dépôt GitHub propriétaire/nom attendu ({depot_versions})"
+            ));
+        }
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_FICHIERS_DIR", &dossier_fichiers),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
             ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
+            ("QUAI_INSTALL_DIR", &installation),
+            ("QUAI_MINISIGN_PUBKEY_FILE", &cle_publique),
         ]
         .into_iter()
         .chain(socket_dns.as_ref().map(|v| ("QUAI_DNS_SOCKET", v)))
@@ -153,6 +167,9 @@ impl Config {
             images_gardees,
             socket_dns: socket_dns.map(PathBuf::from),
             console: console.map(PathBuf::from),
+            installation: PathBuf::from(installation),
+            depot_versions,
+            cle_publique: PathBuf::from(cle_publique),
             ipv4: ip_publique(env("QUAI_PUBLIC_IPV4"), "QUAI_PUBLIC_IPV4")?,
             ipv6: ip_publique(env("QUAI_PUBLIC_IPV6"), "QUAI_PUBLIC_IPV6")?,
             cloudflare_api: crate::dns::cloudflare::API.into(),
@@ -200,6 +217,9 @@ mod tests {
         assert_eq!(c.images_gardees, 3);
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
         assert_eq!(c.console, Some(PathBuf::from("/etc/quai/console.hash")));
+        assert_eq!(c.installation, PathBuf::from("/opt/quai"));
+        assert_eq!(c.depot_versions, "Plblsfr/plbls.fr");
+        assert_eq!(c.cle_publique, PathBuf::from("/etc/quai/minisign.pub"));
         assert!(c.ipv4.is_none() && c.ipv6.is_none());
         assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
     }
@@ -317,6 +337,11 @@ mod tests {
             ("QUAI_GITHUB_API_URL", "api.github.com"),
             ("QUAI_DNS_SOCKET", "dns.sock"),
             ("QUAI_CONSOLE_TOKEN_FILE", "console.hash"),
+            ("QUAI_INSTALL_DIR", "opt/quai"),
+            ("QUAI_MINISIGN_PUBKEY_FILE", "minisign.pub"),
+            ("QUAI_RELEASES_REPO", "plbls.fr"),
+            ("QUAI_RELEASES_REPO", "a/b/c"),
+            ("QUAI_RELEASES_REPO", "a/b?x=1"),
             ("QUAI_PUBLIC_IPV4", "10.0.0.1"),
             ("QUAI_PUBLIC_IPV4", "2a01:4f8::1"),
             ("QUAI_PUBLIC_IPV4", "x"),

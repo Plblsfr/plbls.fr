@@ -31,6 +31,10 @@ async fn arret() {
 
 #[tokio::main]
 async fn main() {
+    if std::env::args().nth(1).as_deref() == Some("version") {
+        println!("quai-proxy {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
@@ -121,6 +125,7 @@ async fn main() {
         Ok(n) => tracing::info!("{n} routes chargées"),
         Err(e) => quitter(format!("table de routage : {e}")),
     }
+    let redemarrage = rechargeur.redemarrage();
     controle::ecouter(&cfg.controle, rechargeur.clone())
         .unwrap_or_else(|e| quitter(format!("{} : {e}", cfg.controle.display())));
     tokio::spawn(rechargeur.boucle());
@@ -131,5 +136,11 @@ async fn main() {
         None => tracing::warn!("ACME désactivé (QUAI_ACME_DIRECTORY=off)"),
     }
     let proxy = Proxy::new(Passerelle::new(aiguilleur, defis), certificats);
-    serveur::servir(proxy, ecouteurs, arret()).await;
+    serveur::servir(proxy, ecouteurs, async move {
+        tokio::select! {
+            () = arret() => {},
+            () = redemarrage.notified() => tracing::info!("arrêt pour redémarrage, systemd relance le proxy"),
+        }
+    })
+    .await;
 }
