@@ -33,6 +33,9 @@ pub struct Config {
     pub metriques_disques: Vec<String>,
     pub prometheus: Option<String>,
     pub seuils: crate::metriques::Seuils,
+    pub logs_lignes_max: i64,
+    pub logs_jours: i64,
+    pub cert_alerte_jours: i64,
 }
 
 fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
@@ -56,6 +59,17 @@ fn pourcentage(v: Option<String>, nom: &str, defaut: f64) -> Result<f64, String>
             .ok()
             .filter(|n| *n > 0.0 && *n <= 100.0)
             .ok_or_else(|| format!("{nom} invalide (pourcentage de 1 à 100) : {v}")),
+    }
+}
+
+fn entier(v: Option<String>, nom: &str, defaut: i64, plage: (i64, i64)) -> Result<i64, String> {
+    match v {
+        None => Ok(defaut),
+        Some(v) => v
+            .parse::<i64>()
+            .ok()
+            .filter(|n| (plage.0..=plage.1).contains(n))
+            .ok_or_else(|| format!("{nom} invalide ({} à {}) : {v}", plage.0, plage.1)),
     }
 }
 
@@ -167,6 +181,24 @@ impl Config {
             memoire: pourcentage(env("QUAI_SEUIL_MEMOIRE"), "QUAI_SEUIL_MEMOIRE", 90.0)?,
             disque: pourcentage(env("QUAI_SEUIL_DISQUE"), "QUAI_SEUIL_DISQUE", 90.0)?,
         };
+        let logs_lignes_max = entier(
+            env("QUAI_LOGS_LIGNES_MAX"),
+            "QUAI_LOGS_LIGNES_MAX",
+            50_000,
+            crate::journaux::PLAGE_LIGNES,
+        )?;
+        let logs_jours = entier(
+            env("QUAI_LOGS_JOURS"),
+            "QUAI_LOGS_JOURS",
+            7,
+            crate::journaux::PLAGE_JOURS,
+        )?;
+        let cert_alerte_jours = entier(
+            env("QUAI_CERT_ALERTE_JOURS"),
+            "QUAI_CERT_ALERTE_JOURS",
+            14,
+            (1, 90),
+        )?;
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -204,6 +236,9 @@ impl Config {
             metriques_disques: disques,
             prometheus,
             seuils,
+            logs_lignes_max,
+            logs_jours,
+            cert_alerte_jours,
         })
     }
 }
@@ -257,6 +292,31 @@ mod tests {
             (c.seuils.cpu, c.seuils.memoire, c.seuils.disque),
             (90.0, 90.0, 90.0)
         );
+        assert_eq!(
+            (c.logs_lignes_max, c.logs_jours, c.cert_alerte_jours),
+            (50_000, 7, 14)
+        );
+    }
+
+    #[test]
+    fn journaux_et_certificats() {
+        let c = charge(&[
+            ("QUAI_LOGS_LIGNES_MAX", "2000"),
+            ("QUAI_LOGS_JOURS", "30"),
+            ("QUAI_CERT_ALERTE_JOURS", "21"),
+        ])
+        .unwrap();
+        assert_eq!(
+            (c.logs_lignes_max, c.logs_jours, c.cert_alerte_jours),
+            (2000, 30, 21)
+        );
+        for (k, v) in [
+            ("QUAI_LOGS_LIGNES_MAX", "10"),
+            ("QUAI_LOGS_JOURS", "0"),
+            ("QUAI_CERT_ALERTE_JOURS", "x"),
+        ] {
+            assert!(charge(&[(k, v)]).unwrap_err().contains(k));
+        }
     }
 
     #[test]

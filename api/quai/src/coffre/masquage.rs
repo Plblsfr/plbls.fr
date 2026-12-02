@@ -73,6 +73,52 @@ pub fn masquer_valeurs(commande: &mut [String], valeurs: &[(&str, &str)]) {
     }
 }
 
+#[derive(Default)]
+pub struct Masque(Vec<(String, zeroize::Zeroizing<String>)>);
+
+impl Masque {
+    pub fn new<'a>(valeurs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        let mut v: Vec<(String, zeroize::Zeroizing<String>)> = vec![];
+        for (k, valeur) in valeurs.into_iter().filter(|(_, v)| v.len() >= LONGUEUR_MIN) {
+            let json = zeroize::Zeroizing::new(serde_json::to_string(valeur).unwrap_or_default());
+            v.push((k.to_string(), zeroize::Zeroizing::new(valeur.to_string())));
+            if let Some(e) = json
+                .strip_prefix('"')
+                .and_then(|j| j.strip_suffix('"'))
+                .filter(|e| *e != valeur)
+            {
+                v.push((k.to_string(), zeroize::Zeroizing::new(e.to_string())));
+            }
+        }
+        v.sort_by_key(|(_, v)| std::cmp::Reverse(v.len()));
+        Self(v)
+    }
+
+    pub async fn du_coffre(state: &AppState) -> Option<Self> {
+        let c = state.coffre()?;
+        let etat = depot::charger(state.base(), Some(c))
+            .await
+            .inspect_err(|e| tracing::warn!("masquage : coffre illisible ({})", e.message))
+            .ok()?;
+        Some(Self::new(
+            etat.entrees
+                .iter()
+                .filter(|(_, e)| e.secret)
+                .map(|((_, k), e)| (k.as_str(), e.valeur.texte())),
+        ))
+    }
+
+    pub fn appliquer(&self, texte: &str) -> String {
+        let mut t = texte.to_string();
+        for (k, v) in &self.0 {
+            if t.contains(v.as_str()) {
+                t = t.replace(v.as_str(), &format!("${{{k}}}"));
+            }
+        }
+        t
+    }
+}
+
 pub async fn masquer_detail(state: &AppState, d: &mut DetailConteneur) {
     let etat = match state.coffre() {
         Some(c) => depot::charger(state.base(), Some(c)).await.ok(),
@@ -186,5 +232,22 @@ mod tests {
             &[("REDIS_PASSWORD", "s3cr3t-redis"), ("COURT", "abc")],
         );
         assert_eq!(c, ["--requirepass", "${REDIS_PASSWORD}", "x=abc"]);
+    }
+
+    #[test]
+    fn masque_de_texte_y_compris_echappe_en_json() {
+        let m = Masque::new([
+            ("MDP", "a\"b-secret"),
+            ("COURT", "abc"),
+            ("JETON", "s3cr3t"),
+        ]);
+        assert_eq!(
+            m.appliquer("x a\"b-secret s3cr3t abc"),
+            "x ${MDP} ${JETON} abc"
+        );
+        assert_eq!(
+            m.appliquer(r#"{"message":"a\"b-secret"}"#),
+            r#"{"message":"${MDP}"}"#
+        );
     }
 }

@@ -16,6 +16,12 @@ pub enum Genre {
     Redemarrage,
     #[serde(rename = "threshold")]
     Seuil,
+    #[serde(rename = "probe_down")]
+    SondeEnEchec,
+    #[serde(rename = "probe_up")]
+    SondeRetablie,
+    #[serde(rename = "certificate_expiring")]
+    Certificat,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

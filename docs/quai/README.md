@@ -566,6 +566,51 @@ tour avec les évènements de plus de 30 jours.
   constant : exception à la règle des permissions, motivée par l'absence de session du gateway chez un collecteur, déclarée dans la table
   des routes (`Garde::Jeton`).
 
+### Logs des conteneurs
+
+- **Collecte** (tâche toutes les 5 s) : chaque conteneur qui tourne d'un service (étiqueté Quai, ou conteneur d'origine Compose/Dokploy)
+  est suivi par un flux Docker `logs` (`follow`, `timestamps`, stdout et stderr distingués ; trait `Moteur::suivre_journaux`, moteur en
+  mémoire pour les tests) ; un flux s'arrête avec son conteneur, la tâche suivante le relance s'il repart. Lignes écrites par lots (une
+  transaction par lot, 500 lignes au plus) dans `journaux_lignes` (service, conteneur, horodatage Docker à la nanoseconde, flux, niveau,
+  texte), avec un curseur par conteneur (`journaux_curseurs` : dernier horodatage et nombre de lignes à cet instant). Au redémarrage de
+  Quai, la lecture reprend à la seconde du curseur et saute les lignes déjà gardées : ni trou ni doublon. Un premier suivi remonte au plus
+  à la durée de rétention. Codes ANSI retirés, ligne tronquée à 16 Kio.
+- **Masquage** : avant stockage et à nouveau au rendu (lignes gardées avant la création d'un secret), chaque valeur secrète du coffre
+  (4 caractères au moins, aussi sous sa forme échappée en JSON) devient `${CLÉ}` (`coffre::masquage::Masque`) ; valeurs relues au plus
+  toutes les 30 s par la collecte et le direct, aussitôt après l'application d'un brouillon, à chaque appel de `GET /services/{name}/logs`.
+  Une recherche d'une valeur secrète ne trouve donc rien.
+- **Niveau** : ligne JSON (format `json` de `tracing_subscriber` : `level`, `fields.message`, autres champs ; ou `level`/`severity` et
+  `message`/`msg`) ; sinon premier mot après au plus deux horodatages (`INFO`, `[WARN]`, `ERROR:`… : format texte par défaut de
+  `tracing_subscriber`, celui des services Rust du dépôt), ou `level=…`. Rangs `trace` < `debug` < `info` < `warn` < `error` ; le filtre
+  `level` est un minimum.
+- **Recherche** : FTS5 (SQLite embarqué par sqlx, tokeniseur `trigram`, insensible à la casse) dès 3 caractères, sinon `LIKE` échappé ;
+  index `(service, t)` pour les filtres et la pagination (`t` décroissant, curseur `t:id`).
+- **Rétention** : par service, `QUAI_LOGS_LIGNES_MAX` lignes (50 000) et `QUAI_LOGS_JOURS` jours (7), réglables par service
+  (`PUT /services/{name}/logs/retention`, `quai:admin`, journalisé `logs.retention`, purge aussitôt). Purge toutes les 5 min : lignes
+  trop vieilles, au-delà du plafond (les plus anciennes d'abord), d'un service supprimé ; curseurs plus vieux que la plus longue rétention.
+- **API** (`quai:read`) : `GET /services/{name}/logs` (filtres `since`, `until`, `q`, `level`, `container`, `limit`, `before`) rend
+  `{service, lines: [{id, t, container, stream, level?, message, fields?, raw}], next, retention}` ; `GET /services/{name}/logs/stream`
+  (SSE, modèle du suivi des déploiements) : historique (`tail`, ou après `Last-Event-ID`), puis évènements `line` en direct, depuis un canal
+  `broadcast` alimenté par la collecte (un seul flux Docker par conteneur quel que soit le nombre de clients) ; 200 lignes par seconde au
+  plus par client, le surplus compté dans un évènement `dropped` ; fermé avec la connexion du client.
+
+### Sondes de disponibilité
+
+- **Sondes** (table `sondes`) : URL https d'un nom de domaine public (ni IP, ni port autre que 443, ni identifiants), `GET` ou `HEAD`,
+  codes attendus (`2xx,3xx` par défaut, ou `200`, `301`…), délai (10 s), intervalle (60 s, 30 au moins), mot-clé facultatif dans le corps
+  (GET, 1 Mio lu au plus), échecs avant `down` (3). Gestion `quai:admin` (`POST /probes`, `PUT` et `DELETE /probes/{id}`, journalisés
+  `probe.*`), lecture `quai:read`. Pas de création automatique à la création d'une route : `POST /probes/from-routes` crée une sonde
+  `https://<domaine>/` pour chaque domaine du proxy qui n'en a pas (choix explicite, une route interne ou une API sans page d'accueil
+  n'ayant pas forcément de sens à sonder).
+- **Exécution** (tâche toutes les 5 s, 16 sondes en parallèle au plus) : client reqwest sans redirection suivie ni proxy, résolution DNS
+  limitée aux adresses publiques (`commun::http::resolveur_public`) ; résultat (ok, code, durée, erreur) dans `sondes_resultats` (brut,
+  48 h) et `sondes_heures` (agrégat horaire, 30 jours), purgés à chaque tour. Disponibilité sur 24 h, 7 j et 30 j d'après les agrégats.
+- **Certificat** : échéance lue sur le certificat présenté à la poignée de main de chaque contrôle https (`TlsInfo` de reqwest, lue par
+  `x509-parser`), exposée en jours restants.
+- **Évènements** : `probe_down` après `failures_before_down` échecs de suite, `probe_up` au premier succès suivant, `certificate_expiring`
+  sous `QUAI_CERT_ALERTE_JOURS` jours (14), une fois par certificat (réarmé quand le certificat renouvelé repasse au-dessus) ; inscrits dans
+  `surveillance_evenements` (cible `probe:<id>`), diffusés sur `Surveillance::abonner()` et passés à l'`Alerteur` (genres de même nom).
+
 ## Réconciliation
 
 Au démarrage puis toutes les `QUAI_RECONCILIATION_SECONDES` (60 s), et à chaque `GET /reconciliation`, Quai compare la base à Docker. Écarts :
@@ -688,6 +733,9 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_SEUIL_CPU`, `QUAI_SEUIL_MEMOIRE`, `QUAI_SEUIL_DISQUE` | `90` | seuils de l'hôte en pour cent (évènements `threshold` et `recovered`) |
 | `QUAI_PROMETHEUS` | `false` | `true` ouvre `GET /metrics` (format Prometheus) |
 | `QUAI_PROMETHEUS_TOKEN` | vide | jeton du collecteur Prometheus, 32 caractères au moins, exigé avec `QUAI_PROMETHEUS=true` (secret) |
+| `QUAI_LOGS_LIGNES_MAX` | `50000` | lignes de logs gardées par service (1000 à 1 000 000), réglable par service |
+| `QUAI_LOGS_JOURS` | `7` | durée de garde des logs en jours (1 à 90), réglable par service |
+| `QUAI_CERT_ALERTE_JOURS` | `14` | seuil de l'évènement `certificate_expiring` des sondes, en jours (1 à 90) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
 [installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
@@ -709,19 +757,21 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation, sauvegardes, surveillance), tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
-| `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur, conteneur éphémère exécuté jusqu'à sa fin, pause et reprise, statistiques d'un conteneur sans flux) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests (gestionnaire des conteneurs éphémères injectable) |
+| `moteur/` | trait `Moteur` (conteneurs, environnement d'un conteneur inspecté, jamais rendu en JSON, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur et leur suivi en direct (stdout et stderr distingués, horodatages Docker), conteneur éphémère exécuté jusqu'à sa fin, pause et reprise, statistiques d'un conteneur sans flux) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests (gestionnaire des conteneurs éphémères injectable) |
 | `services/` | modèle et validation (`mod.rs`, empreinte, interpolation, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), ordre et attente des `depends_on` (`dependances.rs`), fichiers de configuration (`fichiers.rs`), conteneurs d'origine Compose, handback et release-origin (`origine.rs`), routes (`http.rs`) |
 | `reconciliation.rs` | comparaison base / Docker (`comparer`), tâche périodique, `GET /reconciliation` |
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `adoption.rs` | volumes et réseaux adoptés (table `ressources_adoptees`), adoption et libération |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
-| `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), masquage de la commande d'un conteneur inspecté (`masquage.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
+| `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), masquage de la commande d'un conteneur inspecté et des logs (`masquage.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
 | `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), relais HTTP et websockets (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME, `DefiDns` et choix du défi (`acme.rs`), client de la socket DNS-01 de Quai (`defi_dns.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
 | `dns/` | trait `FournisseurDns`, zone d'un domaine, jeton lu dans le coffre (`mod.rs`), client Cloudflare (`cloudflare.rs`), fournisseur en mémoire pour les tests (`memoire.rs`), table locale des enregistrements gérés (`depot.rs`), IP publique (`ip.rs`), plan et application (`service.rs`), socket DNS-01 (`defi.rs`), routes (`http.rs`) |
 | `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert, recréation et reprise d'un service Compose (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
 | `registre/` | connexion GHCR, image d'un paquet, identifiants de tirage (`mod.rs`), jeton chiffré en base (`depot.rs`), client de l'API GitHub (`github.rs`), plan de nettoyage (calcul pur) et exécution (`nettoyage.rs`), routes (`http.rs`) |
 | `import/` | import d'une stack Compose : lecture du YAML et conversion en définitions (`compose.rs`), interpolation de Compose (`interpolation.rs`), règles et labels Traefik (`traefik.rs`), catalogue embarqué et attribution des variables (`variables.rs`), aperçu et application (`http.rs`) |
 | `sauvegarde/` | client S3 SigV4 et stockage en mémoire (`stockage.rs`), dépôt chiffré : blocs, manifestes, vérification, ramasse-miettes (`depot.rs`), rétention (`retention.rs`), cron (`planification.rs`), destination scellée et ouverture du dépôt (`destination.rs`), cibles (`cibles.rs`), copies par conteneurs éphémères et `VACUUM INTO` (`sources.rs`), exécutions, vérification et tâche planifiée (`execution.rs`), index local (`index.rs`), restauration (`restauration.rs`), verrou global et activité (`mod.rs`), routes (`http.rs`) |
-| `metriques/` | lecture de l'hôte, trait `LecteurHote`, `/proc` et `statvfs`, lecteur simulé (`hote.rs`), calculs purs : CPU, débits, mémoire hors cache (`calcul.rs`), séries minute et heure, plages, évènements, purge (`depot.rs`), seuils et évènements de surveillance (`evenements.rs`), santé d'un service et détection des redémarrages et OOM (`sante.rs`), échantillonnage, dernier échantillon, canal des évènements et tâche (`mod.rs`), routes (`http.rs`), exposition Prometheus (`prometheus.rs`) |
-| `alertes.rs` | trait `Alerteur` (échecs de sauvegarde, de vérification, de restauration ; OOM, redémarrages et seuils de la surveillance) ; implémentation par les logs |
+| `metriques/` | lecture de l'hôte, trait `LecteurHote`, `/proc` et `statvfs`, lecteur simulé (`hote.rs`), calculs purs : CPU, débits, mémoire hors cache (`calcul.rs`), séries minute et heure, plages, évènements, purge (`depot.rs`), seuils et évènements de surveillance (`evenements.rs`), santé d'un service et détection des redémarrages et OOM (`sante.rs`), échantillonnage, dernier échantillon, canal des évènements et tâche, publication des évènements (`mod.rs`), routes (`http.rs`), exposition Prometheus (`prometheus.rs`) |
+| `journaux/` | logs des conteneurs : niveau, JSON tracing, codes ANSI (`analyse.rs`), lignes, curseurs, recherche FTS5, rétention et purge (`depot.rs`), collecte par conteneur, canal du direct, masque du coffre, rendu (`mod.rs`), routes et SSE (`http.rs`) |
+| `sondes/` | sondes de disponibilité : définition et validation, contrôle HTTP, échéance du certificat, transitions et évènements, tâche (`mod.rs`), stockage, agrégats et disponibilité (`depot.rs`), routes (`http.rs`) |
+| `alertes.rs` | trait `Alerteur` (échecs de sauvegarde, de vérification, de restauration ; OOM, redémarrages et seuils de la surveillance ; sondes en échec, rétablies, certificats proches de l'échéance) ; implémentation par les logs |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

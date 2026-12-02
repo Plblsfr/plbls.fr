@@ -22,6 +22,12 @@ pub enum GenreEvenement {
     Seuil,
     #[serde(rename = "recovered")]
     Retabli,
+    #[serde(rename = "probe_down")]
+    SondeEnEchec,
+    #[serde(rename = "probe_up")]
+    SondeRetablie,
+    #[serde(rename = "certificate_expiring")]
+    Certificat,
 }
 
 impl GenreEvenement {
@@ -31,6 +37,9 @@ impl GenreEvenement {
             GenreEvenement::Redemarrage => "restart",
             GenreEvenement::Seuil => "threshold",
             GenreEvenement::Retabli => "recovered",
+            GenreEvenement::SondeEnEchec => "probe_down",
+            GenreEvenement::SondeRetablie => "probe_up",
+            GenreEvenement::Certificat => "certificate_expiring",
         }
     }
 
@@ -40,6 +49,9 @@ impl GenreEvenement {
             GenreEvenement::Redemarrage,
             GenreEvenement::Seuil,
             GenreEvenement::Retabli,
+            GenreEvenement::SondeEnEchec,
+            GenreEvenement::SondeRetablie,
+            GenreEvenement::Certificat,
         ]
         .into_iter()
         .find(|g| g.cle() == v)
@@ -71,6 +83,9 @@ impl Evenement {
             GenreEvenement::Oom => Genre::Oom,
             GenreEvenement::Redemarrage => Genre::Redemarrage,
             GenreEvenement::Seuil => Genre::Seuil,
+            GenreEvenement::SondeEnEchec => Genre::SondeEnEchec,
+            GenreEvenement::SondeRetablie => Genre::SondeRetablie,
+            GenreEvenement::Certificat => Genre::Certificat,
             GenreEvenement::Retabli => return None,
         };
         Some(Alerte {
@@ -131,7 +146,15 @@ mod tests {
 
     #[test]
     fn genres_lus_et_alertes() {
-        for g in ["oom", "restart", "threshold", "recovered"] {
+        for g in [
+            "oom",
+            "restart",
+            "threshold",
+            "recovered",
+            "probe_down",
+            "probe_up",
+            "certificate_expiring",
+        ] {
             assert_eq!(GenreEvenement::lire(g).unwrap().cle(), g);
         }
         let mut e = Evenement {

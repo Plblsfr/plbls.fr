@@ -11,8 +11,8 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, journal, metriques, proxy, reconciliation, registre, ressources, sauvegarde,
-    services,
+    import, interne, journal, journaux, metriques, proxy, reconciliation, registre, ressources,
+    sauvegarde, services, sondes,
 };
 
 pub struct Route {
@@ -108,6 +108,24 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}/health",
             Garde::Droit(Droit::Lire),
             get(metriques::sante::lire),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/logs",
+            Garde::Droit(Droit::Lire),
+            get(journaux::http::lister),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/logs/stream",
+            Garde::Droit(Droit::Lire),
+            get(journaux::http::suivre),
+        ),
+        entree(
+            Method::PUT,
+            "/services/{name}/logs/retention",
+            Garde::Droit(Droit::Administrer),
+            put(journaux::http::regler_retention),
         ),
         entree(
             Method::POST,
@@ -356,6 +374,42 @@ pub fn table() -> Vec<Entree> {
                 "exposition Prometheus : QUAI_PROMETHEUS_TOKEN en Bearer, comparé à temps constant, pour un collecteur sans session ; 404 tant que QUAI_PROMETHEUS n'est pas true",
             ),
             get(metriques::prometheus::exposer),
+        ),
+        entree(
+            Method::GET,
+            "/probes",
+            Garde::Droit(Droit::Lire),
+            get(sondes::http::lister),
+        ),
+        entree(
+            Method::POST,
+            "/probes",
+            Garde::Droit(Droit::Administrer),
+            post(sondes::http::creer),
+        ),
+        entree(
+            Method::POST,
+            "/probes/from-routes",
+            Garde::Droit(Droit::Administrer),
+            post(sondes::http::depuis_routes),
+        ),
+        entree(
+            Method::GET,
+            "/probes/{id}",
+            Garde::Droit(Droit::Lire),
+            get(sondes::http::lire),
+        ),
+        entree(
+            Method::PUT,
+            "/probes/{id}",
+            Garde::Droit(Droit::Administrer),
+            put(sondes::http::modifier),
+        ),
+        entree(
+            Method::DELETE,
+            "/probes/{id}",
+            Garde::Droit(Droit::Administrer),
+            delete(sondes::http::supprimer),
         ),
         entree(
             Method::GET,

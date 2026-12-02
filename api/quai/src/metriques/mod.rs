@@ -534,19 +534,38 @@ pub async fn tour(state: &AppState, le: DateTime<Utc>) -> Vec<Evenement> {
     if let Err(e) = depot::enregistrer(state.base(), le.timestamp(), &mesures, &evenements).await {
         tracing::warn!("métriques non enregistrées : {e}");
     }
-    for e in &evenements {
+    diffuser(state, &evenements);
+    evenements
+}
+
+fn diffuser(state: &AppState, evenements: &[Evenement]) {
+    for e in evenements {
         tracing::info!(
             genre = e.genre.cle(),
             cible = e.cible,
             "surveillance : {}",
             e.message
         );
-        s.diffuser(e);
+        state.surveillance().diffuser(e);
         if let Some(a) = e.alerte() {
             state.sauvegardes().alerter(a);
         }
     }
-    evenements
+}
+
+pub async fn publier(state: &AppState, evenements: &[Evenement]) {
+    if evenements.is_empty() {
+        return;
+    }
+    let le = evenements
+        .iter()
+        .map(|e| e.le.timestamp())
+        .max()
+        .unwrap_or_default();
+    if let Err(e) = depot::enregistrer(state.base(), le, &[], evenements).await {
+        tracing::warn!("évènements non enregistrés : {e}");
+    }
+    diffuser(state, evenements);
 }
 
 pub async fn planifier(state: &AppState) {

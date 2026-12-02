@@ -5,9 +5,9 @@ use std::{
 };
 
 use super::{
-    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Identifiants, Image,
-    Labels, Moteur, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, StatsConteneur,
-    TypeMontage, Volume, reference,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Flux, FluxJournal, Fut,
+    Identifiants, Image, Labels, LigneJournal, Moteur, Reseau, Resultat, Sante, Sortie,
+    SpecConteneur, SpecEphemere, StatsConteneur, TypeMontage, Volume, reference,
 };
 
 pub type Gestionnaire = Arc<dyn Fn(&SpecEphemere) -> Sortie + Send + Sync>;
@@ -22,7 +22,7 @@ struct Interne {
     operations: Vec<String>,
     specs: BTreeMap<String, SpecConteneur>,
     tirages: Vec<(String, Option<String>)>,
-    journaux: BTreeMap<String, Vec<String>>,
+    journaux: BTreeMap<String, Vec<LigneJournal>>,
     regles: BTreeMap<String, Regle>,
     en_panne: bool,
     stats: BTreeMap<String, StatsConteneur>,
@@ -98,14 +98,34 @@ impl Memoire {
     }
 
     pub fn ecrire_journal(&self, nom: &str, ligne: &str) {
-        let horodatage = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+        self.ecrire_journal_le(nom, chrono::Utc::now(), Flux::Sortie, ligne);
+    }
+
+    pub fn ecrire_journal_le(
+        &self,
+        nom: &str,
+        le: chrono::DateTime<chrono::Utc>,
+        flux: Flux,
+        ligne: &str,
+    ) {
         self.0
             .lock()
             .unwrap()
             .journaux
             .entry(nom.into())
             .or_default()
-            .push(format!("{horodatage} {ligne}"));
+            .push(LigneJournal {
+                t: le.timestamp_nanos_opt().unwrap_or_default(),
+                flux,
+                texte: ligne.into(),
+            });
+    }
+
+    pub fn regler_etat(&self, nom: &str, etat: Etat) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.conteneur.etat = etat;
+        }
     }
 
     pub fn noms(&self) -> Vec<String> {
@@ -600,14 +620,48 @@ impl Moteur for Memoire {
                 .get(&nom)
                 .into_iter()
                 .flatten()
-                .filter(|l| {
-                    l.split_once(' ')
-                        .and_then(|(t, _)| chrono::DateTime::parse_from_rfc3339(t).ok())
-                        .is_some_and(|t| t.timestamp() >= depuis)
+                .filter(|l| l.t.div_euclid(1_000_000_000) >= depuis)
+                .map(|l| {
+                    let t = chrono::DateTime::from_timestamp_nanos(l.t)
+                        .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+                    format!("{t} {}", l.texte)
                 })
-                .cloned()
                 .collect())
         })
+    }
+
+    fn suivre_journaux<'a>(&'a self, id: &'a str, depuis: i64) -> FluxJournal<'a> {
+        Box::pin(futures_util::stream::unfold(
+            0usize,
+            move |mut i| async move {
+                if i == usize::MAX {
+                    return None;
+                }
+                loop {
+                    {
+                        let mut g = match self.verrou() {
+                            Ok(g) => g,
+                            Err(e) => return Some((Err(e), usize::MAX)),
+                        };
+                        let (nom, tourne) = match trouver(&mut g, id) {
+                            Ok(d) => (d.conteneur.nom.clone(), d.conteneur.etat.tourne()),
+                            Err(_) => return None,
+                        };
+                        let lignes = g.journaux.get(&nom).map(Vec::as_slice).unwrap_or_default();
+                        while let Some(l) = lignes.get(i) {
+                            i += 1;
+                            if l.t.div_euclid(1_000_000_000) >= depuis {
+                                return Some((Ok(l.clone()), i));
+                            }
+                        }
+                        if !tourne {
+                            return None;
+                        }
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            },
+        ))
     }
 
     fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie> {

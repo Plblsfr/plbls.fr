@@ -23,9 +23,9 @@ use bollard::{
 use futures_util::StreamExt;
 
 use super::{
-    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Identifiants, Image,
-    Labels, Montage, Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, Sortie,
-    SpecConteneur, SpecEphemere, StatsConteneur, TypeMontage, Volume,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Flux, FluxJournal, Fut,
+    Identifiants, Image, Labels, LigneJournal, Montage, Moteur, PortPublie, Redemarrage, Reseau,
+    Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, StatsConteneur, TypeMontage, Volume,
 };
 
 pub struct MoteurDocker(Docker);
@@ -490,6 +490,21 @@ fn lignes(sortie: &[u8], dest: &mut Vec<String>) {
     }
 }
 
+fn lignes_suivies(o: bollard::container::LogOutput) -> Vec<Resultat<LigneJournal>> {
+    let (flux, octets) = match o {
+        bollard::container::LogOutput::StdErr { message } => (Flux::Erreur, message),
+        bollard::container::LogOutput::StdOut { message }
+        | bollard::container::LogOutput::Console { message } => (Flux::Sortie, message),
+        bollard::container::LogOutput::StdIn { .. } => return vec![],
+    };
+    let mut l = vec![];
+    lignes(&octets, &mut l);
+    l.iter()
+        .filter_map(|l| LigneJournal::horodatee(l, flux))
+        .map(Ok)
+        .collect()
+}
+
 impl Moteur for MoteurDocker {
     fn conteneurs(&self) -> Fut<'_, Vec<Conteneur>> {
         Box::pin(async move {
@@ -784,6 +799,22 @@ impl Moteur for MoteurDocker {
             }
             Ok(sortie)
         })
+    }
+
+    fn suivre_journaux<'a>(&'a self, id: &'a str, depuis: i64) -> FluxJournal<'a> {
+        let o = LogsOptionsBuilder::new()
+            .follow(true)
+            .stdout(true)
+            .stderr(true)
+            .timestamps(true)
+            .since(i32::try_from(depuis.max(0)).unwrap_or(i32::MAX))
+            .build();
+        Box::pin(self.0.logs(id, Some(o)).flat_map(|r| {
+            futures_util::stream::iter(match r {
+                Ok(o) => lignes_suivies(o),
+                Err(e) => vec![Err(erreur(e))],
+            })
+        }))
     }
 
     fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie> {

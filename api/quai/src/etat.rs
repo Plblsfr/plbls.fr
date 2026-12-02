@@ -39,6 +39,8 @@ pub struct Inner {
     dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
     ip: Detection,
     surveillance: crate::metriques::Surveillance,
+    journaux: crate::journaux::Journaux,
+    sondes: crate::sondes::Sondes,
 }
 
 #[derive(Clone)]
@@ -71,6 +73,8 @@ impl AppState {
             dns: Mutex::default(),
             ip: Detection::default(),
             surveillance: Default::default(),
+            journaux: Default::default(),
+            sondes: Default::default(),
         }))
     }
 
@@ -113,6 +117,14 @@ impl AppState {
 
     pub fn surveillance(&self) -> &crate::metriques::Surveillance {
         &self.0.surveillance
+    }
+
+    pub fn journaux(&self) -> &crate::journaux::Journaux {
+        &self.0.journaux
+    }
+
+    pub fn sondes(&self) -> &crate::sondes::Sondes {
+        &self.0.sondes
     }
 
     pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
@@ -210,6 +222,10 @@ impl AppState {
         tokio::spawn(async move { crate::sauvegarde::execution::planifier(&etat).await });
         let etat = self.clone();
         tokio::spawn(async move { crate::metriques::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::journaux::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::sondes::planifier(&etat).await });
         if self.aegis().is_none() {
             tracing::warn!("AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées");
             return;
