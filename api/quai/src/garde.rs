@@ -19,13 +19,14 @@ pub enum Garde {
     Droit(Droit),
     Session(&'static str),
     Public(&'static str),
+    Jeton(&'static str),
 }
 
 impl Garde {
     pub fn motif(self) -> Option<&'static str> {
         match self {
             Garde::Droit(_) => None,
-            Garde::Session(m) | Garde::Public(m) => Some(m),
+            Garde::Session(m) | Garde::Public(m) | Garde::Jeton(m) => Some(m),
         }
     }
 }
@@ -93,8 +94,13 @@ pub async fn personne(
     strict: bool,
 ) -> Result<Personne, Response> {
     if let Some(jeton) = crate::console::jeton_presente(entetes) {
-        let (identite, droits) =
-            crate::console::verifier(state.config().console.as_ref(), entetes, pair, jeton)?;
+        let (identite, droits) = crate::console::verifier(
+            state.config().console.as_ref(),
+            entetes,
+            pair,
+            jeton,
+            || state.console().statut(),
+        )?;
         return Ok(Personne { identite, droits });
     }
     let identite = identifier(state, entetes).await?;
@@ -135,7 +141,7 @@ pub async fn garder(
             }
             Err(r) => return r,
         },
-        Garde::Public(_) => {}
+        Garde::Public(_) | Garde::Jeton(_) => {}
     }
     next.run(req).await
 }

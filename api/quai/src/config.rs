@@ -14,6 +14,7 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
+    pub estompe_public: Option<String>,
     pub periode_reconciliation: Duration,
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
@@ -26,13 +27,25 @@ pub struct Config {
     pub socket_dns: Option<PathBuf>,
     pub console: Option<PathBuf>,
     pub installation: PathBuf,
-    pub depot_versions: String,
     pub cle_publique: PathBuf,
     pub ipv4: Option<Ipv4Addr>,
     pub ipv6: Option<Ipv6Addr>,
     pub cloudflare_api: String,
     pub trace_v4: String,
     pub trace_v6: String,
+    pub metriques_periode: Duration,
+    pub metriques_disques: Vec<String>,
+    pub prometheus: Option<String>,
+    pub seuils: crate::metriques::Seuils,
+    pub logs_lignes_max: i64,
+    pub logs_jours: i64,
+    pub cert_alerte_jours: i64,
+    pub alertes_periode: Duration,
+    pub alertes_regroupement: i64,
+    pub alertes_prives: bool,
+    pub mise_a_jour: Option<String>,
+    pub smtp: Option<crate::alertes::smtp::Smtp>,
+    pub estompe: Option<crate::alertes::estompe::Estompe>,
 }
 
 fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
@@ -46,6 +59,79 @@ fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
         Ok(ip) if commun::http::est_publique(ip.into()) => Ok(Some(ip)),
         _ => Err(format!("{nom} : adresse IP publique attendue ({v})")),
     }
+}
+
+fn pourcentage(v: Option<String>, nom: &str, defaut: f64) -> Result<f64, String> {
+    match v {
+        None => Ok(defaut),
+        Some(v) => v
+            .parse::<f64>()
+            .ok()
+            .filter(|n| *n > 0.0 && *n <= 100.0)
+            .ok_or_else(|| format!("{nom} invalide (pourcentage de 1 à 100) : {v}")),
+    }
+}
+
+fn entier(v: Option<String>, nom: &str, defaut: i64, plage: (i64, i64)) -> Result<i64, String> {
+    match v {
+        None => Ok(defaut),
+        Some(v) => v
+            .parse::<i64>()
+            .ok()
+            .filter(|n| (plage.0..=plage.1).contains(n))
+            .ok_or_else(|| format!("{nom} invalide ({} à {}) : {v}", plage.0, plage.1)),
+    }
+}
+
+fn booleen(v: Option<String>, nom: &str, defaut: bool) -> Result<bool, String> {
+    match v.as_deref() {
+        None => Ok(defaut),
+        Some("true") => Ok(true),
+        Some("false") => Ok(false),
+        Some(v) => Err(format!("{nom} invalide (true ou false) : {v}")),
+    }
+}
+
+fn smtp(
+    env: impl Fn(&str) -> Option<String>,
+) -> Result<Option<crate::alertes::smtp::Smtp>, String> {
+    use crate::alertes::smtp::{Securite, Smtp};
+    let Some(hote) = env("QUAI_SMTP_HOST") else {
+        return Ok(None);
+    };
+    let securite = match env("QUAI_SMTP_TLS") {
+        None => Securite::StartTls,
+        Some(v) => Securite::lire(&v)
+            .ok_or_else(|| format!("QUAI_SMTP_TLS invalide (starttls, tls ou none) : {v}"))?,
+    };
+    let port = entier(
+        env("QUAI_SMTP_PORT"),
+        "QUAI_SMTP_PORT",
+        securite.port().into(),
+        (1, 65_535),
+    )? as u16;
+    let expediteur = env("QUAI_SMTP_FROM").unwrap_or_default();
+    if !crate::alertes::modele::courriel_valide(&expediteur) {
+        return Err(format!(
+            "QUAI_SMTP_FROM : adresse d'expéditeur requise avec QUAI_SMTP_HOST ({expediteur})"
+        ));
+    }
+    let utilisateur = env("QUAI_SMTP_USER");
+    let mot_de_passe = env("QUAI_SMTP_PASSWORD").map(zeroize::Zeroizing::new);
+    if utilisateur.is_some() != mot_de_passe.is_some() {
+        return Err("QUAI_SMTP_USER et QUAI_SMTP_PASSWORD vont ensemble".into());
+    }
+    if utilisateur.is_some() && securite == Securite::Aucune {
+        return Err("QUAI_SMTP_USER : authentification refusée avec QUAI_SMTP_TLS=none".into());
+    }
+    Ok(Some(Smtp {
+        hote,
+        port,
+        securite,
+        utilisateur,
+        mot_de_passe,
+        expediteur,
+    }))
 }
 
 fn sans_slash(url: String) -> String {
@@ -101,12 +187,6 @@ impl Config {
         let installation = env("QUAI_INSTALL_DIR").unwrap_or_else(|| "/opt/quai".into());
         let cle_publique =
             env("QUAI_MINISIGN_PUBKEY_FILE").unwrap_or_else(|| "/etc/quai/minisign.pub".into());
-        let depot_versions = env("QUAI_RELEASES_REPO").unwrap_or_else(|| "Plblsfr/plbls.fr".into());
-        if !crate::maj::depot_valide(&depot_versions) {
-            return Err(format!(
-                "QUAI_RELEASES_REPO : dépôt GitHub propriétaire/nom attendu ({depot_versions})"
-            ));
-        }
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
@@ -138,6 +218,117 @@ impl Config {
                 "QUAI_GITHUB_API_URL : URL http(s) attendue ({github})"
             ));
         }
+        let metriques: u64 =
+            match env("QUAI_METRIQUES_SECONDES") {
+                None => 10,
+                Some(v) => v.parse().ok().filter(|n| *n >= 5).ok_or_else(|| {
+                    format!("QUAI_METRIQUES_SECONDES invalide (5 au moins) : {v}")
+                })?,
+            };
+        let disques: Vec<String> = env("QUAI_METRIQUES_DISQUES")
+            .unwrap_or_else(|| "/,/var/lib/docker,/var/lib/quai".into())
+            .split(',')
+            .map(|d| d.trim().to_string())
+            .filter(|d| !d.is_empty())
+            .collect();
+        if let Some(d) = disques.iter().find(|d| !d.starts_with('/')) {
+            return Err(format!(
+                "QUAI_METRIQUES_DISQUES : chemins absolus attendus ({d})"
+            ));
+        }
+        let prometheus = match env("QUAI_PROMETHEUS").as_deref() {
+            None | Some("false") => None,
+            Some("true") => match env("QUAI_PROMETHEUS_TOKEN") {
+                Some(j) if j.len() >= 32 => Some(j),
+                _ => {
+                    return Err(
+                        "QUAI_PROMETHEUS_TOKEN : jeton de 32 caractères au moins requis avec QUAI_PROMETHEUS=true".into(),
+                    );
+                }
+            },
+            Some(v) => return Err(format!("QUAI_PROMETHEUS invalide (true ou false) : {v}")),
+        };
+        let seuils = crate::metriques::Seuils {
+            cpu: pourcentage(env("QUAI_SEUIL_CPU"), "QUAI_SEUIL_CPU", 90.0)?,
+            memoire: pourcentage(env("QUAI_SEUIL_MEMOIRE"), "QUAI_SEUIL_MEMOIRE", 90.0)?,
+            disque: pourcentage(env("QUAI_SEUIL_DISQUE"), "QUAI_SEUIL_DISQUE", 90.0)?,
+        };
+        let logs_lignes_max = entier(
+            env("QUAI_LOGS_LIGNES_MAX"),
+            "QUAI_LOGS_LIGNES_MAX",
+            50_000,
+            crate::journaux::PLAGE_LIGNES,
+        )?;
+        let logs_jours = entier(
+            env("QUAI_LOGS_JOURS"),
+            "QUAI_LOGS_JOURS",
+            7,
+            crate::journaux::PLAGE_JOURS,
+        )?;
+        let cert_alerte_jours = entier(
+            env("QUAI_CERT_ALERTE_JOURS"),
+            "QUAI_CERT_ALERTE_JOURS",
+            14,
+            (1, 90),
+        )?;
+        let alertes_secondes = entier(
+            env("QUAI_ALERTES_SECONDES"),
+            "QUAI_ALERTES_SECONDES",
+            15,
+            (5, 3600),
+        )?;
+        let alertes_regroupement = entier(
+            env("QUAI_ALERTES_REGROUPEMENT_SECONDES"),
+            "QUAI_ALERTES_REGROUPEMENT_SECONDES",
+            60,
+            (0, 3600),
+        )?;
+        let alertes_prives = booleen(
+            env("QUAI_ALERTES_ADRESSES_PRIVEES"),
+            "QUAI_ALERTES_ADRESSES_PRIVEES",
+            false,
+        )?;
+        let depot = env("QUAI_MISE_A_JOUR_DEPOT").unwrap_or_else(|| "Plblsfr/plbls.fr".into());
+        let partie = |p: &str| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        };
+        if !depot
+            .split_once('/')
+            .is_some_and(|(a, b)| partie(a) && partie(b))
+        {
+            return Err(format!(
+                "QUAI_MISE_A_JOUR_DEPOT : propriétaire/dépôt attendu ({depot})"
+            ));
+        }
+        let mise_a_jour =
+            booleen(env("QUAI_MISE_A_JOUR"), "QUAI_MISE_A_JOUR", true)?.then_some(depot);
+        let smtp = smtp(env)?;
+        let estompe = crate::alertes::estompe::Estompe::depuis_env(env)?;
+        let origines: Vec<String> = env("QUAI_ALLOWED_ORIGINS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|o| o.trim().trim_end_matches('/').to_string())
+            .filter(|o| !o.is_empty())
+            .collect();
+        let estompe_public = env("QUAI_ESTOMPE_PUBLIC_URL").map(sans_slash);
+        if let Some(u) = &estompe_public {
+            let origine = u
+                .strip_prefix("https://")
+                .or_else(|| u.strip_prefix("http://"))
+                .is_some_and(|h| !h.is_empty() && !h.contains(['/', '?', '#', ' ']));
+            if !origine {
+                return Err(format!(
+                    "QUAI_ESTOMPE_PUBLIC_URL : origine http(s) du front d'Estompe attendue, sans chemin ({u})"
+                ));
+            }
+            if !origines.contains(u) {
+                return Err(format!(
+                    "QUAI_ESTOMPE_PUBLIC_URL : {u} absente de QUAI_ALLOWED_ORIGINS, Estompe ne pourrait pas appeler Quai"
+                ));
+            }
+        }
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -150,12 +341,8 @@ impl Config {
                 .or_else(|| env("AEGIS_URL"))
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_QUAI")),
-            origines: env("QUAI_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines,
+            estompe_public,
             periode_reconciliation: Duration::from_secs(periode),
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
@@ -168,13 +355,25 @@ impl Config {
             socket_dns: socket_dns.map(PathBuf::from),
             console: console.map(PathBuf::from),
             installation: PathBuf::from(installation),
-            depot_versions,
             cle_publique: PathBuf::from(cle_publique),
             ipv4: ip_publique(env("QUAI_PUBLIC_IPV4"), "QUAI_PUBLIC_IPV4")?,
             ipv6: ip_publique(env("QUAI_PUBLIC_IPV6"), "QUAI_PUBLIC_IPV6")?,
             cloudflare_api: crate::dns::cloudflare::API.into(),
             trace_v4: crate::dns::ip::TRACE_V4.into(),
             trace_v6: crate::dns::ip::TRACE_V6.into(),
+            metriques_periode: Duration::from_secs(metriques),
+            metriques_disques: disques,
+            prometheus,
+            seuils,
+            logs_lignes_max,
+            logs_jours,
+            cert_alerte_jours,
+            alertes_periode: Duration::from_secs(alertes_secondes as u64),
+            alertes_regroupement,
+            alertes_prives,
+            mise_a_jour,
+            smtp,
+            estompe,
         })
     }
 }
@@ -199,7 +398,7 @@ mod tests {
         assert_eq!(c.base, PathBuf::from("/var/lib/quai/quai.db"));
         assert_eq!(c.docker, "/var/run/docker.sock");
         assert_eq!(c.gateway_url, "https://security.plbls.fr");
-        assert!(c.aegis.is_none() && c.origines.is_empty());
+        assert!(c.aegis.is_none() && c.origines.is_empty() && c.estompe_public.is_none());
         assert_eq!(c.periode_reconciliation, Duration::from_secs(60));
         assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
         assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
@@ -218,10 +417,130 @@ mod tests {
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
         assert_eq!(c.console, Some(PathBuf::from("/etc/quai/console.hash")));
         assert_eq!(c.installation, PathBuf::from("/opt/quai"));
-        assert_eq!(c.depot_versions, "Plblsfr/plbls.fr");
         assert_eq!(c.cle_publique, PathBuf::from("/etc/quai/minisign.pub"));
         assert!(c.ipv4.is_none() && c.ipv6.is_none());
         assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
+        assert_eq!(c.metriques_periode, Duration::from_secs(10));
+        assert_eq!(
+            c.metriques_disques,
+            ["/", "/var/lib/docker", "/var/lib/quai"]
+        );
+        assert!(c.prometheus.is_none());
+        assert_eq!(
+            (c.seuils.cpu, c.seuils.memoire, c.seuils.disque),
+            (90.0, 90.0, 90.0)
+        );
+        assert_eq!(
+            (c.logs_lignes_max, c.logs_jours, c.cert_alerte_jours),
+            (50_000, 7, 14)
+        );
+    }
+
+    #[test]
+    fn alertes_et_smtp() {
+        let c = charge(&[]).unwrap();
+        assert_eq!(c.alertes_periode, Duration::from_secs(15));
+        assert_eq!((c.alertes_regroupement, c.alertes_prives), (60, false));
+        assert_eq!(c.mise_a_jour.as_deref(), Some("Plblsfr/plbls.fr"));
+        assert!(c.smtp.is_none());
+        let c = charge(&[
+            ("QUAI_ALERTES_SECONDES", "30"),
+            ("QUAI_ALERTES_REGROUPEMENT_SECONDES", "0"),
+            ("QUAI_ALERTES_ADRESSES_PRIVEES", "true"),
+            ("QUAI_MISE_A_JOUR", "false"),
+            ("QUAI_SMTP_HOST", "smtp.exemple.fr"),
+            ("QUAI_SMTP_FROM", "quai@plbls.fr"),
+            ("QUAI_SMTP_USER", "quai"),
+            ("QUAI_SMTP_PASSWORD", "mot-de-passe"),
+        ])
+        .unwrap();
+        assert_eq!(c.alertes_periode, Duration::from_secs(30));
+        assert_eq!((c.alertes_regroupement, c.alertes_prives), (0, true));
+        assert!(c.mise_a_jour.is_none());
+        let s = c.smtp.unwrap();
+        assert_eq!((s.hote.as_str(), s.port), ("smtp.exemple.fr", 587));
+        assert!(!format!("{s:?}").contains("mot-de-passe"));
+        let c = charge(&[
+            ("QUAI_SMTP_HOST", "mailpit"),
+            ("QUAI_SMTP_FROM", "quai@plbls.fr"),
+            ("QUAI_SMTP_TLS", "none"),
+            ("QUAI_SMTP_PORT", "1025"),
+        ])
+        .unwrap();
+        assert_eq!(c.smtp.unwrap().port, 1025);
+        for faux in [
+            vec![("QUAI_ALERTES_SECONDES", "1")],
+            vec![("QUAI_ALERTES_REGROUPEMENT_SECONDES", "-1")],
+            vec![("QUAI_ALERTES_ADRESSES_PRIVEES", "oui")],
+            vec![("QUAI_MISE_A_JOUR", "1")],
+            vec![("QUAI_MISE_A_JOUR_DEPOT", "plbls")],
+            vec![("QUAI_SMTP_HOST", "h")],
+            vec![
+                ("QUAI_SMTP_HOST", "h"),
+                ("QUAI_SMTP_FROM", "q@p.fr"),
+                ("QUAI_SMTP_TLS", "ssl"),
+            ],
+            vec![
+                ("QUAI_SMTP_HOST", "h"),
+                ("QUAI_SMTP_FROM", "q@p.fr"),
+                ("QUAI_SMTP_USER", "u"),
+            ],
+        ] {
+            let e = charge(&faux).unwrap_err();
+            assert!(e.contains("QUAI_"), "{faux:?} : {e}");
+            assert!(!e.contains("mot-de-passe"));
+        }
+    }
+
+    #[test]
+    fn journaux_et_certificats() {
+        let c = charge(&[
+            ("QUAI_LOGS_LIGNES_MAX", "2000"),
+            ("QUAI_LOGS_JOURS", "30"),
+            ("QUAI_CERT_ALERTE_JOURS", "21"),
+        ])
+        .unwrap();
+        assert_eq!(
+            (c.logs_lignes_max, c.logs_jours, c.cert_alerte_jours),
+            (2000, 30, 21)
+        );
+        for (k, v) in [
+            ("QUAI_LOGS_LIGNES_MAX", "10"),
+            ("QUAI_LOGS_JOURS", "0"),
+            ("QUAI_CERT_ALERTE_JOURS", "x"),
+        ] {
+            assert!(charge(&[(k, v)]).unwrap_err().contains(k));
+        }
+    }
+
+    #[test]
+    fn metriques_et_prometheus() {
+        let jeton = "j".repeat(32);
+        let c = charge(&[
+            ("QUAI_METRIQUES_SECONDES", "5"),
+            ("QUAI_METRIQUES_DISQUES", "/, /srv ,"),
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_PROMETHEUS_TOKEN", &jeton),
+            ("QUAI_SEUIL_CPU", "75.5"),
+        ])
+        .unwrap();
+        assert_eq!(c.metriques_periode, Duration::from_secs(5));
+        assert_eq!(c.metriques_disques, ["/", "/srv"]);
+        assert_eq!(c.prometheus.as_deref(), Some(jeton.as_str()));
+        assert_eq!(c.seuils.cpu, 75.5);
+        let c = charge(&[
+            ("QUAI_PROMETHEUS", "false"),
+            ("QUAI_PROMETHEUS_TOKEN", &jeton),
+        ])
+        .unwrap();
+        assert!(c.prometheus.is_none());
+        let e = charge(&[
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_PROMETHEUS_TOKEN", "court"),
+        ])
+        .unwrap_err();
+        assert!(e.contains("QUAI_PROMETHEUS_TOKEN"), "{e}");
+        assert!(!e.contains("court"), "{e}");
     }
 
     #[test]
@@ -269,6 +588,37 @@ mod tests {
     }
 
     #[test]
+    fn url_publique_d_estompe() {
+        let origines = (
+            "QUAI_ALLOWED_ORIGINS",
+            "https://estompe.plbls.fr,https://tauri.localhost",
+        );
+        let c = charge(&[
+            origines,
+            ("QUAI_ESTOMPE_PUBLIC_URL", "https://estompe.plbls.fr/"),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.estompe_public.as_deref(),
+            Some("https://estompe.plbls.fr")
+        );
+        for faux in [
+            "https://autre.plbls.fr",
+            "estompe.plbls.fr",
+            "https://estompe.plbls.fr/#/quai",
+            "javascript:alert(1)",
+        ] {
+            let e = charge(&[origines, ("QUAI_ESTOMPE_PUBLIC_URL", faux)]).unwrap_err();
+            assert!(e.contains("QUAI_ESTOMPE_PUBLIC_URL"), "{faux} : {e}");
+        }
+        assert!(
+            charge(&[("QUAI_ESTOMPE_PUBLIC_URL", "https://estompe.plbls.fr")])
+                .unwrap_err()
+                .contains("QUAI_ALLOWED_ORIGINS")
+        );
+    }
+
+    #[test]
     fn valeurs_lues() {
         let c = charge(&[
             ("QUAI_ADDR", "0.0.0.0:9000"),
@@ -303,6 +653,7 @@ mod tests {
             c.origines,
             vec!["https://estompe.plbls.fr", "https://tauri.localhost"]
         );
+        assert!(c.estompe_public.is_none());
         assert_eq!(c.periode_reconciliation, Duration::from_secs(30));
         let c = charge(&[
             ("QUAI_BACKUP_DIR", "/srv/transit"),
@@ -339,14 +690,18 @@ mod tests {
             ("QUAI_CONSOLE_TOKEN_FILE", "console.hash"),
             ("QUAI_INSTALL_DIR", "opt/quai"),
             ("QUAI_MINISIGN_PUBKEY_FILE", "minisign.pub"),
-            ("QUAI_RELEASES_REPO", "plbls.fr"),
-            ("QUAI_RELEASES_REPO", "a/b/c"),
-            ("QUAI_RELEASES_REPO", "a/b?x=1"),
             ("QUAI_PUBLIC_IPV4", "10.0.0.1"),
             ("QUAI_PUBLIC_IPV4", "2a01:4f8::1"),
             ("QUAI_PUBLIC_IPV4", "x"),
             ("QUAI_PUBLIC_IPV6", "51.15.20.30"),
             ("QUAI_PUBLIC_IPV6", "::1"),
+            ("QUAI_METRIQUES_SECONDES", "4"),
+            ("QUAI_METRIQUES_DISQUES", "/,var"),
+            ("QUAI_PROMETHEUS", "oui"),
+            ("QUAI_PROMETHEUS", "true"),
+            ("QUAI_SEUIL_CPU", "0"),
+            ("QUAI_SEUIL_MEMOIRE", "101"),
+            ("QUAI_SEUIL_DISQUE", "x"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

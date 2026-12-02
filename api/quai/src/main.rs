@@ -17,6 +17,55 @@ fn quitter(e: impl std::fmt::Display) -> ! {
     std::process::exit(1);
 }
 
+const USAGE_CONSOLE: &str = "usage :\n  quai console jeton <chemin>\n  quai console ouvrir [--duree 1h] [<chemin>]\n  quai console fermer [<chemin>]\n<chemin> : fichier du jeton (QUAI_CONSOLE_TOKEN_FILE, par défaut /etc/quai/console.hash)";
+
+fn chemin_jeton(arg: Option<&String>) -> Result<std::path::PathBuf, String> {
+    let chemin = match arg {
+        Some(a) => a.clone(),
+        None => std::env::var("QUAI_CONSOLE_TOKEN_FILE")
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .unwrap_or_else(|| "/etc/quai/console.hash".into()),
+    };
+    if chemin == "off" {
+        return Err(
+            "console désactivée (QUAI_CONSOLE_TOKEN_FILE=off) : rien à ouvrir ni à fermer".into(),
+        );
+    }
+    Ok(chemin.into())
+}
+
+fn ouvrir_console(args: &[String]) -> Result<String, String> {
+    let (duree, reste) = match args {
+        [d, v, reste @ ..] if d == "--duree" => (quai::console::ouverture::lire_duree(v)?, reste),
+        _ => (quai::console::ouverture::DUREE_DEFAUT, args),
+    };
+    let chemin = match reste {
+        [] => chemin_jeton(None)?,
+        [c] if !c.starts_with('-') => chemin_jeton(Some(c))?,
+        _ => return Err(USAGE_CONSOLE.into()),
+    };
+    let jusqu_a = quai::console::ouverture::ouvrir(&chemin, duree, chrono::Utc::now())?;
+    Ok(format!(
+        "console ouverte jusqu'au {} UTC, même si la gateway et aegis répondent (quai console fermer pour revenir avant au mode automatique)\n{}",
+        jusqu_a.format("%Y-%m-%d %H:%M:%S"),
+        quai::console::ouverture::fichier_force(&chemin).display()
+    ))
+}
+
+fn fermer_console(args: &[String]) -> Result<String, String> {
+    let chemin = match args {
+        [] => chemin_jeton(None)?,
+        [c] if !c.starts_with('-') => chemin_jeton(Some(c))?,
+        _ => return Err(USAGE_CONSOLE.into()),
+    };
+    Ok(if quai::console::ouverture::fermer(&chemin)? {
+        "ouverture forcée levée : la console est fermée tant que la gateway et aegis répondent, et se rouvre dès que l'un d'eux est injoignable".into()
+    } else {
+        "aucune ouverture forcée : la console suit déjà la gateway et aegis".into()
+    })
+}
+
 fn commande(args: &[String]) -> Option<Result<String, String>> {
     match args {
         [c, g, chemin] if c == "cle" && g == "generer" => Some(
@@ -31,9 +80,9 @@ fn commande(args: &[String]) -> Option<Result<String, String>> {
                 )
             }),
         ),
-        [c, ..] if c == "console" => Some(Err(
-            "usage : quai console jeton <chemin> (par défaut /etc/quai/console.hash)".into(),
-        )),
+        [c, o, reste @ ..] if c == "console" && o == "ouvrir" => Some(ouvrir_console(reste)),
+        [c, f, reste @ ..] if c == "console" && f == "fermer" => Some(fermer_console(reste)),
+        [c, ..] if c == "console" => Some(Err(USAGE_CONSOLE.into())),
         [c] if c == "version" => Some(Ok(format!("quai {}", env!("CARGO_PKG_VERSION")))),
         _ => None,
     }

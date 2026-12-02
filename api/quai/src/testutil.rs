@@ -302,6 +302,7 @@ pub struct Env {
     pub secrets: tempfile::TempDir,
     pub stockage: Arc<crate::sauvegarde::StockageMemoire>,
     pub alertes: Arc<crate::alertes::Memoire>,
+    pub hote: Arc<crate::metriques::hote::Simule>,
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
@@ -347,10 +348,12 @@ async fn construire(
     cfg.trace_v4 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.trace_v6 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.cloudflare_api = "http://127.0.0.1:9/client/v4".into();
+    cfg.github_api_url = "http://127.0.0.1:9".into();
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
     let stockage = Arc::new(crate::sauvegarde::StockageMemoire::new());
     let alertes = Arc::new(crate::alertes::Memoire::default());
+    let hote = Arc::new(crate::metriques::hote::Simule::default());
     let partage = stockage.clone();
     let base = if fichier {
         crate::base::ouvrir(&secrets.path().join("quai.db"))
@@ -365,7 +368,8 @@ async fn construire(
             crate::sauvegarde::StockageS3::new(c)?;
             Ok(partage.clone() as Arc<dyn crate::sauvegarde::Stockage>)
         }))
-        .avec_alerteur(alertes.clone());
+        .avec_alerteur(alertes.clone())
+        .avec_lecteur_hote(hote.clone());
     if let Some(a) = aiguillage {
         state = state.avec_aiguillage(a);
     }
@@ -380,6 +384,7 @@ async fn construire(
         secrets,
         stockage,
         alertes,
+        hote,
     }
 }
 

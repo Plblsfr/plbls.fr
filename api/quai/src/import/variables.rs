@@ -58,10 +58,11 @@ pub const PROJETS: [(&str, &str, &str); 8] = [
 const COMMUNES: &str = include_str!("../../../../deploy/.env.example");
 const IMAGE: &str = include_str!("../../../../plbls.env");
 
-pub const LECTEURS_EN_PLUS: [(&str, &str); 3] = [
+pub const LECTEURS_EN_PLUS: [(&str, &str); 4] = [
     ("ENTRACTE_SERVICE_TOKEN", "estompe-api"),
     ("SILLON_SERVICE_TOKEN", "estompe-api"),
     ("SABLIER_ESTOMPE_TOKEN", "estompe-api"),
+    ("QUAI_ESTOMPE_TOKEN", "estompe-api"),
 ];
 
 pub const PREFIXE_AEGIS: &str = "AEGIS_TOKEN_";

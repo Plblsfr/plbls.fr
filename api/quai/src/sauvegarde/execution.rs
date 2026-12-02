@@ -503,7 +503,7 @@ pub async fn executer(state: &AppState, id: i64, c: &Cible) -> Execution {
     if b.erreurs.is_empty() {
         tracing::info!(cible = c.nom, id, "sauvegarde réussie");
     } else {
-        state.sauvegardes().alerter(Alerte {
+        state.alerter(Alerte {
             genre: alertes::Genre::Sauvegarde,
             sujet: format!("backup:target/{}", c.id),
             message: format!(
@@ -586,7 +586,7 @@ pub async fn verifier(state: &AppState, cible: &str, id: &str) -> Result<EtatVer
     };
     index::marquer(state.base(), cible, id, etat, Some(&message)).await?;
     if etat == EtatVerification::Echec {
-        state.sauvegardes().alerter(Alerte {
+        state.alerter(Alerte {
             genre: alertes::Genre::Verification,
             sujet: format!("backup:snapshot/{id}"),
             message: format!("vérification de l'instantané {cible}/{id} en échec : {message}"),

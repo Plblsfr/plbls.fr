@@ -135,7 +135,7 @@ async fn readyz(State(state): State<AppState>) -> Response {
     }
 }
 
-pub(crate) fn jetons_egaux(a: &str, b: &str) -> bool {
+pub fn jetons_egaux(a: &str, b: &str) -> bool {
     let (a, b) = (Sha256::digest(a), Sha256::digest(b));
     a.iter().zip(b.iter()).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
 }

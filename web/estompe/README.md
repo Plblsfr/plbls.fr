@@ -72,10 +72,14 @@ système de Chromium doivent être présentes).
   `matchFiles` (`regie.ts`) associe les fichiers choisis sur l'appareil à ceux du torrent, `sheetText` rédige la fiche technique à copier.
 - `src/sections/quai` : section Quai (serveur, API à part, [`docs/quai`](../../docs/quai/README.md)), affichée dans la messagerie seulement,
   selon `GET /me` de Quai (`quai:read`) ; `quaiUrl` : `QUAI_PUBLIC_URL` de l'image, `VITE_QUAI_URL` au build des apps ; sans elle, pas de section.
+  Les écrans et leur logique sont dans [`@plbls/quai-ui`](../../packages/quai-ui/README.md), partagés avec la console locale de Quai
+  (`web/quai-console`) : `adaptateur.ts` installe l'hôte d'Estompe (`requestAt` et `fluxAt` de `lib/api.ts` : cookie ou Bearer, `notify`,
+  `confirmer`, routes `#/quai/…`, `Icon`, `Loader`, `Modal`), `QuaiSpace.svelte` porte le cadre de la section. Dans le paquet,
   `quai.ts` : client de l'API, permissions d'affichage (`permissionsQuai` : actions de `quai:operate` et `quai:admin` masquées sans elles),
   état d'un service, étapes et journal d'un déploiement, découpage SSE, lignes d'une portée du coffre après le brouillon (`lignesDeLaPortee`)
-  et opérations d'une ligne éditée (`operationsDeLigne`), descriptions de l'aperçu d'un collage `.env` ; `quai.svelte.ts` : `SuiviDeploiement`,
-  qui lit `GET …/deployments/{id}/events` par `fluxAt` (`lib/api.ts`, `fetch` en flux : cookie ou Bearer) jusqu'à `event: end`.
+  et opérations d'une ligne éditée (`operationsDeLigne`), descriptions de l'aperçu d'un collage `.env` ; `surveillance.ts` : métriques, logs et sondes ;
+  `alertes.ts` : client des routes `/alerts`, règles, canaux (secrets envoyés seulement s'ils sont saisis), silences, mise à jour de Quai ; `quai.svelte.ts` : `SuiviDeploiement`,
+  qui lit `GET …/deployments/{id}/events` par le `flux` de l'hôte (ici `fluxAt`, `fetch` en flux : cookie ou Bearer) jusqu'à `event: end`.
 - `src/sections/sillon` : section Sillon (musique, API à part, [`docs/sillon`](../../docs/sillon/README.md)), affichée selon `GET /me` de
   Sillon (`sillon:access`) comme Entracte ; `sillonUrl` : `SILLON_PUBLIC_URL` de l'image, `VITE_SILLON_URL` au build des apps ; sans elle,
   pas de section. `sillon.ts` : client de l'API et calculs purs (formats annoncés d'après `canPlayType`, gain, délai de l'encodeur) ;

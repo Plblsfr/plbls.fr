@@ -28,6 +28,7 @@ http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "server", "http1", "http2"] }
 hyper-util = { workspace = true, features = ["client-legacy", "server-auto", "http1", "http2", "tokio"] }
 instant-acme.workspace = true
+libc.workspace = true
 minisign-verify.workspace = true
 quick-xml = { workspace = true, features = ["serialize"] }
 reqwest = { workspace = true, features = ["json"] }
@@ -36,6 +37,7 @@ serde.workspace = true
 serde_json.workspace = true
 serde_norway.workspace = true
 sha2.workspace = true
+subtle.workspace = true
 sqlx = { workspace = true, features = ["sqlite", "migrate", "macros"] }
 tar.workspace = true
 tokio = { workspace = true, features = ["process"] }
@@ -43,6 +45,7 @@ tokio-rustls.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
+webpki-roots.workspace = true
 x509-parser.workspace = true
 zeroize.workspace = true
 zstd.workspace = true

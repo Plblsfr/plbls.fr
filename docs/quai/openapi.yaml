@@ -8,6 +8,11 @@ info:
     Sauvegardes (`/backups`) : le secret S3 et la clé de backup ne sortent jamais, sauf la clé par `POST /backups/key/reveal`.
     DNS (`/dns`) : fournisseur Cloudflare, jeton API dans le coffre (secret commun `QUAI_CLOUDFLARE_API_TOKEN`), jamais rendu.
     Registre (`/registry`) : le jeton GitHub est chiffré par le coffre et n'est rendu par aucune route.
+    Surveillance (`/metrics/host`, `/services/{name}/metrics`, `/services/{name}/health`) : métriques de l'hôte et des conteneurs, santé des services ;
+    `GET /metrics` (Prometheus) est facultatif et protégé par un jeton dédié. Logs des conteneurs (`/services/{name}/logs`), masqués par les
+    valeurs secrètes du coffre avant stockage et avant rendu ; sondes de disponibilité des domaines publics (`/probes`).
+    Alertes (`/alerts`) : règles, canaux (webhook, Discord, ntfy, e-mail, push Estompe), silences, historique ; les secrets des canaux
+    sont chiffrés par le coffre et ne sont rendus par aucune route.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
@@ -71,7 +76,7 @@ components:
     "401":
       description: "`unauthorized` : connexion requise"
     "403":
-      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
+      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée ; `console_closed` : jeton de console valide mais console fermée (`reason` et `message` disent pourquoi, voir `GET /console/status`)"
     "404":
       description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
@@ -403,6 +408,209 @@ components:
 security:
   - session: []
   - bearer: []
+    Series:
+      description: |
+        Séries agrégées : `{<série>: [{t, avg, max}]}`, `t` en secondes Unix (début du pas), `avg` moyenne des échantillons du pas,
+        `max` leur maximum. Hôte : `cpu_percent`, `load1`, `memory_used`, `swap_used` (octets), `net_rx`, `net_tx` (octets par seconde),
+        `disk_percent:<point de montage>`. Service (somme de ses conteneurs) : `cpu_percent` (100 = un cœur), `memory_used` (hors cache),
+        `net_rx`, `net_tx`, `block_read`, `block_write` (octets par seconde). Résolution selon `range` : `1h` et `6h` à la minute,
+        `24h` 5 min, `48h` 10 min (table minute, 48 h gardées), `7d` à l'heure, `30d` 3 h (table horaire, 30 jours gardés).
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: object
+          properties:
+            t: { type: integer }
+            avg: { type: number }
+            max: { type: number }
+    MonitoringEvent:
+      description: |
+        Évènement de surveillance. `kind` : `oom` (conteneur tué faute de mémoire), `restart` (relancé par Docker, `value` = redémarrages
+        depuis sa création), `threshold` (CPU, mémoire ou disque de l'hôte au-dessus de son seuil depuis 60 s), `recovered` (revenu sous le seuil).
+        `probe_down` (sonde en échec `failures_before_down` fois de suite), `probe_up` (sonde de nouveau disponible), `certificate_expiring`
+        (certificat TLS du domaine sondé à moins de `QUAI_CERT_ALERTE_JOURS` jours de son échéance, `value` = jours restants, une fois par certificat).
+        `target` : `host`, `service:<name>` ou `probe:<id>`. Gardés 30 jours.
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string, enum: [oom, restart, threshold, recovered, probe_down, probe_up, certificate_expiring] }
+        target: { type: string }
+        container: { type: [string, "null"] }
+        metric: { type: [string, "null"], description: "`cpu`, `memory`, `disk:<point de montage>`, `probe`, `certificate_days_left`" }
+        value: { type: [number, "null"] }
+        threshold: { type: [number, "null"] }
+        message: { type: string }
+    LogLine:
+      description: |
+        Ligne de log d'un conteneur, sans codes ANSI, valeurs secrètes du coffre remplacées par `${CLÉ}`. `message`, `level` et `fields`
+        viennent d'une ligne JSON (format `json` de `tracing_subscriber` : `fields.message`, `level`, autres champs et `target` dans `fields` ;
+        ou `message`/`msg` et `level`/`severity`) ; sinon `message` = `raw` et `level` lu en tête de ligne (`INFO`, `[WARN]`, après un horodatage)
+        ou dans `level=…`.
+      type: object
+      properties:
+        id: { type: integer, description: "identifiant en base, croissant ; `id` de l'évènement SSE" }
+        t: { type: string, format: date-time, description: "horodatage Docker à la nanoseconde" }
+        container: { type: string, description: "nom du conteneur" }
+        stream: { type: string, enum: [stdout, stderr] }
+        level: { type: string, enum: [trace, debug, info, warn, error] }
+        message: { type: string }
+        fields: { type: object }
+        raw: { type: string }
+    LogRetention:
+      type: object
+      properties:
+        max_lines: { type: integer }
+        days: { type: integer }
+        custom: { type: boolean, description: "réglage propre au service (sinon `QUAI_LOGS_LIGNES_MAX` et `QUAI_LOGS_JOURS`)" }
+    ProbeDefinition:
+      type: object
+      additionalProperties: false
+      required: [url]
+      properties:
+        url: { type: string, description: "https, nom de domaine public (ni IP, ni port autre que 443, ni identifiants)" }
+        method: { type: string, enum: [GET, HEAD], default: GET }
+        expected_status: { type: string, default: "2xx,3xx", description: "codes (`200`) ou plages (`2xx`) séparés par des virgules ; les redirections ne sont jamais suivies" }
+        timeout_ms: { type: integer, minimum: 1000, maximum: 30000, default: 10000, description: "sous `interval_s`" }
+        interval_s: { type: integer, minimum: 30, maximum: 86400, default: 60 }
+        keyword: { type: [string, "null"], description: "texte attendu dans le corps (1 Mio lu au plus, sensible à la casse) ; GET seulement" }
+        failures_before_down: { type: integer, minimum: 1, maximum: 20, default: 3 }
+        enabled: { type: boolean, default: true }
+        service: { type: [string, "null"], description: "service rattaché (facultatif)" }
+    Probe:
+      allOf:
+        - $ref: "#/components/schemas/ProbeDefinition"
+        - type: object
+          properties:
+            id: { type: integer }
+            status: { type: string, enum: [unknown, up, down] }
+            consecutive_failures: { type: integer }
+            last_check_at: { type: [string, "null"], format: date-time }
+            certificate_expires_at: { type: [string, "null"], format: date-time, description: "lue sur le certificat présenté à la dernière poignée de main TLS réussie" }
+            certificate_days_left: { type: [integer, "null"] }
+            uptime: { type: object, description: "`{24h, 7d, 30d}` : pourcentage de contrôles réussis (`null` sans contrôle)" }
+            last_duration_ms: { type: [integer, "null"], description: "durée du dernier contrôle gardé (48 h)" }
+            created_at: { type: string }
+            updated_at: { type: string }
+    AlertRuleDefinition:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, description: "1 à 100 caractères" }
+        kind:
+          type: string
+          enum: [service_down, healthcheck_failed, disk, memory, certificate, backup_failed, probe_down, deploy_failed, quai_update, container_restart]
+          description: |
+            Conditions durables, évaluées à chaque tour du moteur : `service_down` (service voulu démarré, arrêté, sans conteneur ou en boucle de
+            redémarrage), `healthcheck_failed` (healthcheck Docker `unhealthy`), `disk` (un point de montage de `QUAI_METRIQUES_DISQUES` à
+            `threshold` % ou plus), `memory` (mémoire de l'hôte à `threshold` % ou plus), `certificate` (certificat d'une sonde à moins de
+            `threshold` jours), `probe_down` (sonde `down`), `quai_update` (release `quai-vX.Y.Z` plus récente que la version installée).
+            Évènements ponctuels : `backup_failed` (sauvegarde, vérification ou restauration en échec), `deploy_failed`, `container_restart`
+            (conteneur relancé par Docker ou tué faute de mémoire).
+        enabled: { type: boolean, default: true }
+        severity: { type: string, enum: [info, warning, critical], default: warning }
+        threshold: { type: [number, "null"], description: "requis pour `disk` et `memory` (1 à 100 %) et `certificate` (1 à 90 jours) ; interdit sinon" }
+        for_s: { type: integer, minimum: 0, maximum: 86400, default: 0, description: "durée pendant laquelle la condition doit tenir avant de déclencher ; 0 pour un évènement ponctuel" }
+        service: { type: [string, "null"], description: "limite la règle à un service (genres liés à un service : `service_down`, `healthcheck_failed`, `certificate` et `probe_down` par la sonde rattachée, `deploy_failed`, `container_restart`)" }
+        notify_resolved: { type: boolean, default: true, description: "notifier le retour à la normale ; toujours `false` pour un évènement ponctuel" }
+        channels: { type: array, items: { type: integer }, maxItems: 20, description: "canaux notifiés ; vide : alertes gardées sans notification" }
+    AlertRule:
+      allOf:
+        - $ref: "#/components/schemas/AlertRuleDefinition"
+        - type: object
+          properties:
+            id: { type: integer }
+            created_at: { type: string }
+            updated_at: { type: string }
+    AlertChannelInput:
+      type: object
+      additionalProperties: false
+      required: [name, kind]
+      properties:
+        name: { type: string, description: "unique, 1 à 100 caractères" }
+        kind: { type: string, enum: [webhook, discord, ntfy, email, estompe_push] }
+        enabled: { type: boolean, default: true }
+        config:
+          type: object
+          description: |
+            `webhook`, `discord` : `{}`. `ntfy` : `{server (défaut https://ntfy.sh), topic}`. `email` : `{to: [adresse]}` (1 à 10, envoyé par le SMTP de
+            la plateforme, `QUAI_SMTP_*`). `estompe_push` : `{permission}` (`quai:read` par défaut, `quai:operate` ou `quai:admin`).
+        secrets:
+          type: object
+          additionalProperties: { type: [string, "null"] }
+          description: |
+            Chiffrés par le coffre de Quai, jamais rendus. `webhook` : `url` (requis), `secret` (facultatif, 16 caractères au moins : signature
+            HMAC-SHA256 du corps dans `X-Quai-Signature: sha256=<hex>`). `discord` : `url` (requis, `https://discord.com/api/webhooks/…`).
+            `ntfy` : `token` (facultatif, `Authorization: Bearer`). En modification, une clé absente garde sa valeur, `null` ou `""` l'efface.
+            URL : https vers une adresse publique, sauf `QUAI_ALERTES_ADRESSES_PRIVEES=true`.
+    AlertChannel:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        kind: { type: string }
+        enabled: { type: boolean }
+        config: { type: object }
+        secrets: { type: array, items: { type: string }, description: "noms des secrets posés, sans valeur" }
+        target: { type: string, description: "repère sans secret : hôte de l'URL, `hôte/topic`, destinataires ou permission" }
+        last_sent_at: { type: [string, "null"], format: date-time }
+        last_error: { type: [string, "null"], description: "date et cause du dernier échec, sans l'URL" }
+        created_at: { type: string }
+        updated_at: { type: string }
+    Alert:
+      type: object
+      properties:
+        id: { type: integer }
+        rule_id: { type: [integer, "null"], description: "`null` si la règle a été supprimée" }
+        rule_name: { type: string }
+        kind: { type: string }
+        severity: { type: string, enum: [info, warning, critical] }
+        subject: { type: string, description: "`service:<nom>`, `host:memory`, `host:disk:<point>`, `probe:<id>`, `backup:target/<id>`, `backup:snapshot/<id>`, `quai`" }
+        service: { type: [string, "null"] }
+        message: { type: string }
+        value: { type: [number, "null"] }
+        threshold: { type: [number, "null"] }
+        status: { type: string, enum: [firing, resolved] }
+        started_at: { type: string, format: date-time }
+        resolved_at: { type: [string, "null"], format: date-time }
+        last_seen_at: { type: string, format: date-time }
+        occurrences: { type: integer, description: "évènements ponctuels regroupés dans cette alerte" }
+        silenced: { type: boolean, description: "déclenchée pendant un silence : ni notifiée, ni son retour à la normale" }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: [string, "null"] }
+    AlertSilenceInput:
+      type: object
+      additionalProperties: false
+      required: [duration_s]
+      properties:
+        rule_id: { type: [integer, "null"] }
+        service: { type: [string, "null"] }
+        duration_s: { type: integer, minimum: 60, maximum: 2592000 }
+        reason: { type: [string, "null"], description: "200 caractères au plus" }
+    AlertSilence:
+      type: object
+      properties:
+        id: { type: integer }
+        scope: { type: string, enum: [global, rule, service, rule_service] }
+        rule_id: { type: [integer, "null"] }
+        service: { type: [string, "null"] }
+        until: { type: string, format: date-time }
+        reason: { type: [string, "null"] }
+        created_by: { type: string }
+        created_at: { type: string, format: date-time }
+        active: { type: boolean }
+    QuaiUpdate:
+      type: object
+      properties:
+        enabled: { type: boolean, description: "`QUAI_MISE_A_JOUR`" }
+        repository: { type: [string, "null"] }
+        current: { type: string, description: "version compilée" }
+        latest: { type: [string, "null"], description: "dernière release `quai-vX.Y.Z` publiée (ni brouillon, ni préversion)" }
+        release_url: { type: [string, "null"] }
+        checked_at: { type: [string, "null"], format: date-time }
+        error: { type: [string, "null"] }
+        available: { type: boolean }
     BackupDestination:
       type: object
       description: "Jamais de secret : ni `secret_access_key`, ni la clé de backup."
@@ -550,19 +758,34 @@ paths:
   /console:
     get:
       summary: "Page de la console locale (publique, sans donnée)"
-      description: "Interface de secours servie par Quai, utilisable sans Estompe ni gateway : elle appelle cette API avec le jeton de console (`Authorization: Bearer qc_…`), accepté seulement en accès direct (pair en boucle locale, sans en-tête de relais)."
+      description: "Interface de secours servie par Quai, utilisable sans Estompe ni gateway : elle appelle cette API avec le jeton de console (`Authorization: Bearer qc_…`), accepté seulement en accès direct (pair en boucle locale, sans en-tête de relais) et quand la console est ouverte (`GET /console/status`). Build de `web/quai-console` embarqué à la compilation, ou page « console non construite » s'il manquait. CSP `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'` ; `Cache-Control: no-cache`."
+      security: []
       responses:
         "200": { description: "HTML" }
-  /console/app.js:
+  /console/:
     get:
-      summary: "Script de la console locale (public)"
+      summary: "Page de la console locale, comme `GET /console`"
+      security: []
       responses:
-        "200": { description: "JavaScript" }
-  /console/app.css:
+        "200": { description: "HTML" }
+  /console/status:
     get:
-      summary: "Feuille de style de la console locale (publique)"
+      summary: "État d'ouverture de la console locale (public, sans secret)"
+      description: "La console est fermée tant que la gateway (`GET /auth/me` : 200, 401 ou 403) et aegis (`GET /health`) répondent, sondés toutes les 15 s ; ouverte dès que l'un d'eux est injoignable, sans aegis configuré, ou forcée sur l'hôte (`quai console ouvrir`, durée bornée). Fermée : le jeton de console reçoit 403 `console_closed`."
+      security: []
       responses:
-        "200": { description: "CSS" }
+        "200":
+          description: "`{open, reason, message, forced_until, checked_at, gateway, aegis, token, estompe}` ; `reason` : `connected` (fermée), `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing` (avant la première sonde), `forced` (ouverte jusqu'à `forced_until`), `disabled` (`QUAI_CONSOLE_TOKEN_FILE=off`, fermée) ; `gateway`, `aegis` : dernière sonde (`null` avant la première, ou sans aegis) ; `token` : un jeton a été créé ; `estompe` : URL publique du front d'Estompe (`QUAI_ESTOMPE_PUBLIC_URL`), `null` si non réglée"
+  /console/{path}:
+    get:
+      summary: "Fichier statique embarqué de la console locale (public)"
+      description: "Tout fichier du build (`assets/…` aux noms hachés : `Cache-Control: public, max-age=31536000, immutable` ; autres : `no-cache`), type MIME selon l'extension. Chemin inconnu sans extension hors `assets/` : la page de la console (navigation de l'app)."
+      security: []
+      parameters:
+        - { name: path, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "fichier" }
+        "404": { $ref: "#/components/responses/404" }
   /me:
     get:
       summary: "Identité et permissions (aucune permission exigée)"
@@ -574,7 +797,7 @@ paths:
   /update:
     get:
       summary: "Version de Quai et mises à jour (`quai:read`)"
-      description: "Versions publiées plus récentes (releases `quai-vX.Y.Z` du dépôt `QUAI_RELEASES_REPO`, relues toutes les 6 h ou par `POST /update/check`), mise à jour en cours et historique."
+      description: "Versions publiées plus récentes (releases `quai-vX.Y.Z` du dépôt `QUAI_MISE_A_JOUR_DEPOT`, relues toutes les 6 h ou par `POST /update/check`), mise à jour en cours et historique."
       responses:
         "200": { description: "`{current, target, enabled, disabled_reason, latest, releases: [{version, tag, published_at, notes, url}], checked_at, check_error, in_progress: {id, to, step, started_at} | null, history: [{id, from, to, sub, name, started_at, finished_at, state, step, proxy, message, state_copy}]}`" }
         "401": { $ref: "#/components/responses/401" }
@@ -702,6 +925,118 @@ paths:
         "409": { description: "`registry_not_configured` : aucune connexion ; `not_registry_image` : image hors du registre connecté" }
         "422": { description: "`registry_refused` : jeton ou paquet refusé par GitHub" }
         "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/metrics:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Métriques d'un service (`quai:read`)"
+      description: |
+        `current` : dernier échantillon en mémoire (`null` avant le premier), somme des conteneurs du service qui tournent (étiquetés Quai,
+        et conteneur d'origine Compose tant qu'il tourne) : `{at, running, restart_count, cpu_percent, memory_used, memory_limit,
+        network: {rx_bytes, tx_bytes, rx_bytes_per_s, tx_bytes_per_s}, block_io: {read_bytes, write_bytes, read_bytes_per_s, write_bytes_per_s},
+        containers: [{id, name, origin, cpu_percent, memory_used, memory_limit, network, block_io}]}` (`origin` : `quai` ou `legacy`).
+        CPU et débits par différence avec l'échantillon précédent (`null` au premier).
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 6h, 24h, 48h, 7d, 30d], default: 1h } }
+      responses:
+        "200": { description: "`{service, range, step, current, series: Series}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/health:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Santé d'un service (`quai:read`)"
+      description: |
+        Lue à l'appel dans Docker (conteneurs du service, tous états, et conteneurs d'origine Compose) : `status` (`running`, `starting`,
+        `unhealthy` (healthcheck en échec), `restarting`, `stopped`, `missing`), `restart_count` (somme des `RestartCount`), `oom_killed`,
+        `last_exit_code`, `containers: [{id, name, origin, state, health, restart_count, oom_killed, exit_code, started_at, finished_at}]` ;
+        depuis la base : `last_oom_at`, `last_restart_at` et les 20 derniers `events` (détectés à l'échantillonnage).
+      responses:
+        "200": { description: "`{service, status, restart_count, oom_killed, last_exit_code, last_oom_at, last_restart_at, containers, events: [MonitoringEvent]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/logs:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Logs d'un service (`quai:read`)"
+      description: |
+        Lignes gardées en base des conteneurs du service (étiquetés Quai, et conteneurs d'origine Compose/Dokploy), collectées en continu
+        pendant qu'ils tournent, de la plus récente à la plus ancienne. `since` et `until` : date RFC 3339, secondes Unix ou durée relative
+        (`30s`, `15m`, `2h`, `7d`) ; `q` : texte cherché sans tenir compte de la casse (FTS5 trigramme dès 3 caractères, sinon `LIKE`) ;
+        `level` : niveau minimal (`warn` rend `warn` et `error` ; les lignes sans niveau sont écartées) ; `container` : nom, identifiant ou
+        préfixe d'identifiant (12 caractères au moins) ; `before` : curseur `next` de la page précédente.
+      parameters:
+        - { name: since, in: query, schema: { type: string } }
+        - { name: until, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: level, in: query, schema: { type: string, enum: [trace, debug, info, warn, error] } }
+        - { name: container, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 200, maximum: 1000 } }
+        - { name: before, in: query, schema: { type: string } }
+      responses:
+        "200": { description: "`{service, lines: [LogLine], next: string|null, retention: LogRetention}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/logs/stream:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Logs d'un service en direct, SSE (`quai:read`)"
+      description: |
+        `text/event-stream`. D'abord les `tail` dernières lignes (100 par défaut, 1000 au plus) qui passent les filtres, de la plus ancienne
+        à la plus récente, ou avec `Last-Event-ID` les lignes suivantes (reprise d'`EventSource`), puis les nouvelles lignes dès leur collecte.
+        Évènements `line` (`id` = `LogLine.id`, données `LogLine`) et `dropped` (`{count}`) : lignes non envoyées au-delà de 200 par seconde
+        ou perdues par un client trop lent. Mêmes filtres que `GET /services/{name}/logs` (`since` et `until` ne bornent que l'historique).
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: level, in: query, schema: { type: string, enum: [trace, debug, info, warn, error] } }
+        - { name: container, in: query, schema: { type: string } }
+        - { name: since, in: query, schema: { type: string } }
+        - { name: until, in: query, schema: { type: string } }
+        - { name: tail, in: query, schema: { type: integer, default: 100, maximum: 1000 } }
+      responses:
+        "200": { description: "flux SSE" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/logs/retention:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    put:
+      summary: "Rétention des logs d'un service (`quai:admin`)"
+      description: |
+        `{max_lines, days}` (1000 à 1 000 000 lignes, 1 à 90 jours) ; `null` ou absent : valeur globale (`QUAI_LOGS_LIGNES_MAX`,
+        `QUAI_LOGS_JOURS`). Les deux à `null` retirent le réglage propre. Purge appliquée aussitôt. Journalisé (`logs.retention`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                max_lines: { type: [integer, "null"] }
+                days: { type: [integer, "null"] }
+      responses:
+        "200": { description: "`{service, retention: LogRetention}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
         "503": { $ref: "#/components/responses/503" }
   /services/{name}/start:
     parameters:
@@ -1262,6 +1597,320 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /metrics/host:
+    get:
+      summary: "Métriques de l'hôte (`quai:read`)"
+      description: |
+        Échantillonnées toutes les `QUAI_METRIQUES_SECONDES` (10 s). `current` (`null` avant le premier échantillon) : `{at, cpu_percent, cpus,
+        load: [1, 5, 15 min], memory: {total, used, percent}, swap: {total, used, percent}, disks: [{mount, total, used, available, percent}],
+        network: {rx_bytes, tx_bytes, rx_bytes_per_s, tx_bytes_per_s}}` (mémoire utilisée = totale moins disponible ; disques de
+        `QUAI_METRIQUES_DISQUES`, un par système de fichiers ; réseau hors `lo` et interfaces de Docker). `events` : 20 derniers
+        évènements de l'hôte ; `recent_events` : 20 derniers évènements de toutes les cibles (hôte, services, sondes) ; `thresholds` : seuils en pour cent.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 6h, 24h, 48h, 7d, 30d], default: 1h } }
+      responses:
+        "200": { description: "`{range, step, current, series: Series, events: [MonitoringEvent], recent_events: [MonitoringEvent], thresholds: {cpu_percent, memory_percent, disk_percent}}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /metrics:
+    get:
+      summary: "Exposition Prometheus (jeton dédié, pas de session)"
+      description: |
+        Désactivée par défaut : 404 tant que `QUAI_PROMETHEUS` n'est pas `true`. Exception motivée à la règle des permissions : un
+        collecteur n'a pas de session du gateway ; il présente `QUAI_PROMETHEUS_TOKEN` (32 caractères au moins) en `Authorization: Bearer`,
+        comparé à temps constant. Format texte 0.0.4, d'après le dernier échantillon (aucun appel à Docker) : `quai_host_*` (CPU, charge,
+        mémoire, swap, disques par `mount`, octets réseau en compteurs) et `quai_service_*` par `service` (`up`, `containers_running`,
+        `restart_count`, CPU, mémoire, limite, compteurs réseau et disque).
+      security:
+        - bearer: []
+      responses:
+        "200":
+          description: "texte Prometheus"
+          content:
+            text/plain; version=0.0.4; charset=utf-8:
+              schema: { type: string }
+        "401": { description: "`unauthorized` : jeton absent ou faux (`WWW-Authenticate: Bearer`)" }
+        "404": { description: "`not_found` : exposition désactivée" }
+  /probes:
+    get:
+      summary: "Sondes de disponibilité (`quai:read`)"
+      description: "Chaque sonde avec son état, sa dernière vérification et sa durée, l'échéance du certificat et sa disponibilité sur 24 h, 7 j et 30 j."
+      responses:
+        "200": { description: "`{probes: [Probe]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer une sonde (`quai:admin`)"
+      description: "Journalisé (`probe.create`). Contrôlée par la tâche de fond dans les 5 s, puis toutes les `interval_s`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProbeDefinition" }
+      responses:
+        "201": { description: "`Probe`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`probe_exists` : une sonde surveille déjà cette URL" }
+        "503": { $ref: "#/components/responses/503" }
+  /probes/from-routes:
+    post:
+      summary: "Créer les sondes des domaines du proxy (`quai:admin`)"
+      description: |
+        Une sonde par domaine des routes du proxy qui n'en a pas encore (`https://<domaine>/`, réglages par défaut, rattachée au service de la
+        route) ; rien n'est créé automatiquement à la création d'une route. Journalisé (`probe.from_routes`).
+      responses:
+        "200": { description: "`{created: [Probe]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /probes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Une sonde et son historique (`quai:read`)"
+      description: |
+        `Probe` plus `history` (contrôles bruts des 48 dernières heures, du plus récent, `limit` au plus : `{at, ok, status_code, duration_ms,
+        error}`), `hourly` (agrégats horaires sur 30 jours : `{start, checks, ok, avg_duration_ms}`) et `certificate_alert_days`.
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 200, maximum: 3000 } }
+      responses:
+        "200": { description: "`Probe` avec `history`, `hourly`, `certificate_alert_days`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Modifier une sonde (`quai:admin`)"
+      description: "Remplace la définition ; changer l'URL ou la méthode remet l'état à `unknown`. Journalisé (`probe.update`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProbeDefinition" }
+      responses:
+        "200": { description: "`Probe`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`probe_exists`" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une sonde et son historique (`quai:admin`)"
+      description: "Journalisé (`probe.delete`)."
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts:
+    get:
+      summary: "Alertes en cours et historique, de la plus récente (`quai:read`)"
+      description: |
+        Historique borné : 2000 alertes résolues et 90 jours au plus. `pending` : conditions vraies qui attendent leur délai (`for_s`), en
+        mémoire seulement. `silenced` : au moins un silence actif.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [firing, resolved, all], default: all } }
+        - { name: limit, in: query, schema: { type: integer, default: 100, maximum: 500 } }
+      responses:
+        "200": { description: "`{alerts: [Alert], firing, pending: [{rule_id, subject, since}], silenced}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/{id}/ack:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Accuser réception d'une alerte (`quai:operate`)"
+      description: "Un évènement ponctuel accusé est résolu (sans notification) ; une condition durable le reste jusqu'à son retour à la normale. Journalisé (`alert.ack`)."
+      responses:
+        "200": { description: "`Alert`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`alert_resolved` : alerte déjà résolue" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/rules:
+    get:
+      summary: "Règles d'alerte (`quai:read`)"
+      description: "Une règle par genre est créée à la première migration, sans canal."
+      responses:
+        "200": { description: "`{rules: [AlertRule]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer une règle (`quai:admin`)"
+      description: "Journalisé (`alert.rule.create`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleDefinition" }
+      responses:
+        "201": { description: "`AlertRule`" }
+        "400": { description: "`invalid` : définition refusée, service ou canal inconnu" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/rules/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    put:
+      summary: "Modifier une règle (`quai:admin`)"
+      description: "Remplace la définition et ses canaux. Journalisé (`alert.rule.update`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertRuleDefinition" }
+      responses:
+        "200": { description: "`AlertRule`" }
+        "400": { description: "`invalid`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une règle (`quai:admin`)"
+      description: "Ses alertes en cours sont résolues sans notification au tour suivant ; l'historique garde son nom. Journalisé (`alert.rule.delete`)."
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels:
+    get:
+      summary: "Canaux de notification (`quai:admin`)"
+      description: "Sans valeur secrète. `available_kinds` : genres qu'un envoi sait servir (`estompe_push` seulement avec `QUAI_ESTOMPE_TOKEN` et `QUAI_ESTOMPE_SERVICE` ou `QUAI_ESTOMPE_URL`) ; `smtp_configured` : `QUAI_SMTP_HOST` posé."
+      responses:
+        "200": { description: "`{channels: [AlertChannel], available_kinds: [string], smtp_configured}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer un canal (`quai:admin`)"
+      description: "Journalisé (`alert.channel.create`, noms des secrets saisis, sans valeur)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "201": { description: "`AlertChannel`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`channel_exists` : nom déjà pris" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    put:
+      summary: "Modifier un canal (`quai:admin`)"
+      description: "Remplace nom, genre, état et réglages ; les secrets absents du corps sont gardés. Journalisé (`alert.channel.update`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "200": { description: "`AlertChannel`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`channel_exists`" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer un canal (`quai:admin`)"
+      description: "Le retire des règles. Journalisé (`alert.channel.delete`)."
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/channels/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Envoyer une notification de test (`quai:admin`)"
+      description: "Envoyée même si le canal est désactivé ; `last_sent_at` ou `last_error` du canal mis à jour. Journalisé (`alert.channel.test`)."
+      responses:
+        "200": { description: "`{sent: true}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "502": { description: "`channel_failed` : envoi refusé ou impossible (cause sans secret ni URL)" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/silences:
+    get:
+      summary: "Silences, actifs et terminés depuis moins de 7 jours (`quai:read`)"
+      responses:
+        "200": { description: "`{silences: [AlertSilence]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Mettre en silence (`quai:operate`)"
+      description: |
+        Global sans `rule_id` ni `service`, sinon limité à une règle, à un service, ou aux deux. Une alerte qui se déclenche pendant un silence est
+        enregistrée sans notification ; une alerte en cours dont le retour à la normale tombe pendant un silence n'est pas notifiée non plus.
+        Journalisé (`alert.silence.create`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertSilenceInput" }
+      responses:
+        "201": { description: "`AlertSilence`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : règle inconnue" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/silences/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    delete:
+      summary: "Lever un silence (`quai:operate`)"
+      description: "Journalisé (`alert.silence.delete`)."
+      responses:
+        "204": { description: "levé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/update:
+    get:
+      summary: "Dernière vérification de mise à jour de Quai (`quai:read`)"
+      description: "Vérifiée au démarrage puis toutes les 6 h tant que `QUAI_MISE_A_JOUR` vaut `true` ; résultat en mémoire."
+      responses:
+        "200": { description: "`QuaiUpdate`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /alerts/update/check:
+    post:
+      summary: "Vérifier maintenant la dernière release de Quai (`quai:operate`)"
+      description: "Interroge l'API GitHub (`QUAI_GITHUB_API_URL`, sans jeton) ; une erreur est rendue dans `error`. Journalisé (`alert.update.check`)."
+      responses:
+        "200": { description: "`QuaiUpdate`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`update_check_disabled` : `QUAI_MISE_A_JOUR=false`" }
         "503": { $ref: "#/components/responses/503" }
   /audit:
     get:

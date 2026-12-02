@@ -468,13 +468,3 @@ async fn proxy_arrete_garde_le_nouveau_binaire_pour_son_prochain_demarrage() {
     assert_eq!(b.historique().await["proxy"], "non_demarre");
     assert_eq!(b.lire("quai-proxy"), "nouveau proxy");
 }
-
-#[test]
-fn depot_github() {
-    for bon in ["Plblsfr/plbls.fr", "a-b/c_d.e"] {
-        assert!(super::depot_valide(bon), "{bon}");
-    }
-    for faux in ["", "a", "a/", "/b", "a/b/c", "a/b?x", "a b/c", "a/b#c"] {
-        assert!(!super::depot_valide(faux), "{faux}");
-    }
-}

@@ -30,16 +30,6 @@ const DELAI_CONTROLE: Duration = Duration::from_secs(15);
 const TAILLE_ARCHIVE_MAX: u64 = 256 * 1024 * 1024;
 const COPIES_GARDEES: usize = 3;
 
-pub fn depot_valide(d: &str) -> bool {
-    let ok = |p: &str| {
-        !p.is_empty()
-            && p.len() <= 100
-            && p.bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
-    };
-    d.split_once('/').is_some_and(|(a, b)| ok(a) && ok(b))
-}
-
 pub fn cible() -> Option<&'static str> {
     if cfg!(target_arch = "x86_64") {
         Some("x86_64-unknown-linux-musl")
@@ -136,6 +126,9 @@ fn bin(state: &AppState) -> PathBuf {
 }
 
 pub fn indisponible(state: &AppState) -> Option<String> {
+    if state.config().mise_a_jour.is_none() {
+        return Some("vérification des versions désactivée (QUAI_MISE_A_JOUR=false)".into());
+    }
     if state.maj().cible.is_none() {
         return Some("architecture sans binaire publié (x86_64 ou aarch64 seulement)".into());
     }
@@ -152,13 +145,18 @@ pub fn indisponible(state: &AppState) -> Option<String> {
 
 pub async fn rafraichir(state: &AppState) -> Disponibles {
     let cfg = state.config();
-    let r = publications::lister(
-        state.http(),
-        &cfg.github_api_url,
-        &cfg.depot_versions,
-        Version::courante(),
-    )
-    .await;
+    let r = match &cfg.mise_a_jour {
+        Some(depot) => {
+            publications::lister(
+                state.http(),
+                &cfg.github_api_url,
+                depot,
+                Version::courante(),
+            )
+            .await
+        }
+        None => Err("vérification des versions désactivée (QUAI_MISE_A_JOUR=false)".into()),
+    };
     let d = Disponibles {
         checked_at: chrono::Utc::now().to_rfc3339(),
         error: r.as_ref().err().cloned(),

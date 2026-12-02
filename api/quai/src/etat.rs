@@ -38,6 +38,11 @@ pub struct Inner {
     sauvegardes: crate::sauvegarde::Sauvegardes,
     dns: Mutex<Option<Arc<dyn FournisseurDns>>>,
     ip: Detection,
+    surveillance: crate::metriques::Surveillance,
+    journaux: crate::journaux::Journaux,
+    sondes: crate::sondes::Sondes,
+    alertes: crate::alertes::Alertes,
+    console: crate::console::Ouverture,
     maj: crate::maj::Etat,
 }
 
@@ -55,7 +60,9 @@ impl AppState {
             .aegis
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
+        let console = crate::console::Ouverture::new(&cfg, http.clone());
         Self(Arc::new(Inner {
+            console,
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             http,
             aiguillage: Arc::new(ClientProxy::new(cfg.socket_proxy.clone())),
@@ -70,6 +77,10 @@ impl AppState {
             sauvegardes: Default::default(),
             dns: Mutex::default(),
             ip: Detection::default(),
+            surveillance: Default::default(),
+            journaux: Default::default(),
+            sondes: Default::default(),
+            alertes: Default::default(),
             maj: Default::default(),
         }))
     }
@@ -102,6 +113,39 @@ impl AppState {
             .sauvegardes
             .avec_alerteur(a);
         self
+    }
+
+    pub fn avec_lecteur_hote(mut self, l: Arc<dyn crate::metriques::hote::LecteurHote>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("lecteur de l'hôte posé avant de partager l'état")
+            .surveillance = crate::metriques::Surveillance::new(l);
+        self
+    }
+
+    pub fn console(&self) -> &crate::console::Ouverture {
+        &self.0.console
+    }
+
+    pub fn surveillance(&self) -> &crate::metriques::Surveillance {
+        &self.0.surveillance
+    }
+
+    pub fn journaux(&self) -> &crate::journaux::Journaux {
+        &self.0.journaux
+    }
+
+    pub fn sondes(&self) -> &crate::sondes::Sondes {
+        &self.0.sondes
+    }
+
+    pub fn alertes(&self) -> &crate::alertes::Alertes {
+        &self.0.alertes
+    }
+
+    pub fn alerter(&self, a: crate::alertes::Alerte) {
+        use crate::alertes::Alerteur;
+        self.0.sauvegardes.alerter(a.clone());
+        self.0.alertes.signaler(a);
     }
 
     pub fn avec_maj(mut self, regler: impl FnOnce(&mut crate::maj::Etat)) -> Self {
@@ -210,6 +254,18 @@ impl AppState {
         });
         let etat = self.clone();
         tokio::spawn(async move { crate::sauvegarde::execution::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::metriques::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::journaux::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::sondes::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::alertes::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::alertes::mise_a_jour::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::console::ouverture::planifier(&etat).await });
         crate::maj::planifier(self);
         if self.aegis().is_none() {
             tracing::warn!(

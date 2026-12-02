@@ -13,7 +13,7 @@
   import { sablier } from '../sections/sablier/sablier.svelte'
   import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
   import { LIENS_REGIE } from '../sections/regie/regie'
-  import { liensQuai, lienQuaiActif } from '../sections/quai/quai'
+  import { liensQuai, lienQuaiActif } from '@plbls/quai-ui'
   import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 
   let { onmenu }: { onmenu: () => void } = $props()

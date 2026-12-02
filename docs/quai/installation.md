@@ -137,7 +137,10 @@ sudo quai console jeton /etc/quai/console.hash   # affiche le jeton qc_… une s
 ssh -L 7420:127.0.0.1:7420 vps                   # depuis le poste, puis http://127.0.0.1:7420/console
 ```
 
-Une fois Estompe en place, `sudo rm /etc/quai/console.hash` ferme la console ; la relancer plus tard en recréant un jeton.
+Une fois Estompe, le gateway et aegis en place, la console se ferme d'elle-même (et se rouvre s'ils tombent) ; `sudo quai console ouvrir`
+l'ouvre quand même pour une heure, `sudo rm /etc/quai/console.hash` la ferme jusqu'au prochain jeton. Fermée, elle renvoie vers la
+section Quai d'Estompe (`QUAI_ESTOMPE_PUBLIC_URL` de `plbls.env`, une des origines de `QUAI_ALLOWED_ORIGINS`). L'interface est embarquée
+dans le binaire des releases : rien à installer à côté.
 
 **9. Proxy**, seulement une fois Quai démarré (la base doit exister) et les ports 80 et 443 libérés : déclarer les routes, arrêter
 Traefik, puis `sudo systemctl enable --now quai-proxy.socket quai-proxy.service` ; ordre et retour arrière dans [migration](migration.md).
@@ -235,8 +238,8 @@ Le VPS est perdu ; restent le bucket, la copie de la clé de backup, celle de la
 
 ### Depuis l'interface
 
-Page **Quai → Mise à jour** d'Estompe (ou `GET /update`, `POST /update/check`, `POST /update` avec `{"version": "X.Y.Z", "confirm": true}`,
-permission `quai:admin` pour lancer). Quai relit la liste des releases `quai-v*` de GitHub (`QUAI_RELEASES_REPO`) toutes les 6 heures,
+Page **Quai → Mise à jour** d'Estompe ou de la console locale (ou `GET /update`, `POST /update/check`, `POST /update` avec `{"version": "X.Y.Z", "confirm": true}`,
+permission `quai:admin` pour lancer). Quai relit la liste des releases `quai-v*` de GitHub (`QUAI_MISE_A_JOUR_DEPOT`, désactivée par `QUAI_MISE_A_JOUR=false`) toutes les 6 heures,
 et sur demande. La mise à jour est refusée pendant un déploiement, une sauvegarde ou une restauration.
 
 1. **Téléchargement et vérification** : `SHA256SUMS` et sa signature minisign, vérifiée avec la clé publique (compilée dans le binaire,
@@ -330,7 +333,8 @@ Côté mainteneur ; le workflow est [`quai-livraison.yml`](../../.github/workflo
    `version` dans `api/quai/Cargo.toml` d'après les fusions de branches `feat/` et `fix/` qui touchent Quai. La fusionner.
 2. **Tag**, sur le commit de `main` qui porte cette version : `git tag quai-vX.Y.Z <commit> && git push origin quai-vX.Y.Z`.
 3. **Workflow.** Le tag lance `quai-livraison.yml` : il refuse un tag hors de `main` ou différent de la version de `Cargo.toml`, construit
-   `quai` et `quai-proxy` en statique pour `x86_64-unknown-linux-musl` et `aarch64-unknown-linux-musl`, fait les archives et
+   la console locale (`web/quai-console`), puis `quai` et `quai-proxy` en statique pour `x86_64-unknown-linux-musl` et
+   `aarch64-unknown-linux-musl` en y embarquant la console (échec si le binaire ne la contient pas), fait les archives et
    `SHA256SUMS`, signe chaque fichier avec minisign (secrets `QUAI_MINISIGN_KEY` et `QUAI_MINISIGN_PASSWORD` de l'environnement GitHub
    `livraison`) et publie la release `quai-vX.Y.Z`. La clé publique (ligne 2 de `deploy/quai/minisign.pub`) est compilée dans `quai`
    (`QUAI_MINISIGN_PUB`) : chaque version vérifie la suivante avec elle.
