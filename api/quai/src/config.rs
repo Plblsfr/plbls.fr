@@ -37,6 +37,12 @@ pub struct Config {
     pub logs_lignes_max: i64,
     pub logs_jours: i64,
     pub cert_alerte_jours: i64,
+    pub alertes_periode: Duration,
+    pub alertes_regroupement: i64,
+    pub alertes_prives: bool,
+    pub mise_a_jour: Option<String>,
+    pub smtp: Option<crate::alertes::smtp::Smtp>,
+    pub estompe: Option<crate::alertes::estompe::Estompe>,
 }
 
 fn ip_publique<T: std::str::FromStr + Into<IpAddr> + Copy>(
@@ -72,6 +78,57 @@ fn entier(v: Option<String>, nom: &str, defaut: i64, plage: (i64, i64)) -> Resul
             .filter(|n| (plage.0..=plage.1).contains(n))
             .ok_or_else(|| format!("{nom} invalide ({} à {}) : {v}", plage.0, plage.1)),
     }
+}
+
+fn booleen(v: Option<String>, nom: &str, defaut: bool) -> Result<bool, String> {
+    match v.as_deref() {
+        None => Ok(defaut),
+        Some("true") => Ok(true),
+        Some("false") => Ok(false),
+        Some(v) => Err(format!("{nom} invalide (true ou false) : {v}")),
+    }
+}
+
+fn smtp(
+    env: impl Fn(&str) -> Option<String>,
+) -> Result<Option<crate::alertes::smtp::Smtp>, String> {
+    use crate::alertes::smtp::{Securite, Smtp};
+    let Some(hote) = env("QUAI_SMTP_HOST") else {
+        return Ok(None);
+    };
+    let securite = match env("QUAI_SMTP_TLS") {
+        None => Securite::StartTls,
+        Some(v) => Securite::lire(&v)
+            .ok_or_else(|| format!("QUAI_SMTP_TLS invalide (starttls, tls ou none) : {v}"))?,
+    };
+    let port = entier(
+        env("QUAI_SMTP_PORT"),
+        "QUAI_SMTP_PORT",
+        securite.port().into(),
+        (1, 65_535),
+    )? as u16;
+    let expediteur = env("QUAI_SMTP_FROM").unwrap_or_default();
+    if !crate::alertes::modele::courriel_valide(&expediteur) {
+        return Err(format!(
+            "QUAI_SMTP_FROM : adresse d'expéditeur requise avec QUAI_SMTP_HOST ({expediteur})"
+        ));
+    }
+    let utilisateur = env("QUAI_SMTP_USER");
+    let mot_de_passe = env("QUAI_SMTP_PASSWORD").map(zeroize::Zeroizing::new);
+    if utilisateur.is_some() != mot_de_passe.is_some() {
+        return Err("QUAI_SMTP_USER et QUAI_SMTP_PASSWORD vont ensemble".into());
+    }
+    if utilisateur.is_some() && securite == Securite::Aucune {
+        return Err("QUAI_SMTP_USER : authentification refusée avec QUAI_SMTP_TLS=none".into());
+    }
+    Ok(Some(Smtp {
+        hote,
+        port,
+        securite,
+        utilisateur,
+        mot_de_passe,
+        expediteur,
+    }))
 }
 
 fn sans_slash(url: String) -> String {
@@ -206,6 +263,41 @@ impl Config {
             14,
             (1, 90),
         )?;
+        let alertes_secondes = entier(
+            env("QUAI_ALERTES_SECONDES"),
+            "QUAI_ALERTES_SECONDES",
+            15,
+            (5, 3600),
+        )?;
+        let alertes_regroupement = entier(
+            env("QUAI_ALERTES_REGROUPEMENT_SECONDES"),
+            "QUAI_ALERTES_REGROUPEMENT_SECONDES",
+            60,
+            (0, 3600),
+        )?;
+        let alertes_prives = booleen(
+            env("QUAI_ALERTES_ADRESSES_PRIVEES"),
+            "QUAI_ALERTES_ADRESSES_PRIVEES",
+            false,
+        )?;
+        let depot = env("QUAI_MISE_A_JOUR_DEPOT").unwrap_or_else(|| "Plblsfr/plbls.fr".into());
+        let partie = |p: &str| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        };
+        if !depot
+            .split_once('/')
+            .is_some_and(|(a, b)| partie(a) && partie(b))
+        {
+            return Err(format!(
+                "QUAI_MISE_A_JOUR_DEPOT : propriétaire/dépôt attendu ({depot})"
+            ));
+        }
+        let mise_a_jour =
+            booleen(env("QUAI_MISE_A_JOUR"), "QUAI_MISE_A_JOUR", true)?.then_some(depot);
+        let smtp = smtp(env)?;
+        let estompe = crate::alertes::estompe::Estompe::depuis_env(env)?;
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -247,6 +339,12 @@ impl Config {
             logs_lignes_max,
             logs_jours,
             cert_alerte_jours,
+            alertes_periode: Duration::from_secs(alertes_secondes as u64),
+            alertes_regroupement,
+            alertes_prives,
+            mise_a_jour,
+            smtp,
+            estompe,
         })
     }
 }
@@ -305,6 +403,62 @@ mod tests {
             (c.logs_lignes_max, c.logs_jours, c.cert_alerte_jours),
             (50_000, 7, 14)
         );
+    }
+
+    #[test]
+    fn alertes_et_smtp() {
+        let c = charge(&[]).unwrap();
+        assert_eq!(c.alertes_periode, Duration::from_secs(15));
+        assert_eq!((c.alertes_regroupement, c.alertes_prives), (60, false));
+        assert_eq!(c.mise_a_jour.as_deref(), Some("Plblsfr/plbls.fr"));
+        assert!(c.smtp.is_none());
+        let c = charge(&[
+            ("QUAI_ALERTES_SECONDES", "30"),
+            ("QUAI_ALERTES_REGROUPEMENT_SECONDES", "0"),
+            ("QUAI_ALERTES_ADRESSES_PRIVEES", "true"),
+            ("QUAI_MISE_A_JOUR", "false"),
+            ("QUAI_SMTP_HOST", "smtp.exemple.fr"),
+            ("QUAI_SMTP_FROM", "quai@plbls.fr"),
+            ("QUAI_SMTP_USER", "quai"),
+            ("QUAI_SMTP_PASSWORD", "mot-de-passe"),
+        ])
+        .unwrap();
+        assert_eq!(c.alertes_periode, Duration::from_secs(30));
+        assert_eq!((c.alertes_regroupement, c.alertes_prives), (0, true));
+        assert!(c.mise_a_jour.is_none());
+        let s = c.smtp.unwrap();
+        assert_eq!((s.hote.as_str(), s.port), ("smtp.exemple.fr", 587));
+        assert!(!format!("{s:?}").contains("mot-de-passe"));
+        let c = charge(&[
+            ("QUAI_SMTP_HOST", "mailpit"),
+            ("QUAI_SMTP_FROM", "quai@plbls.fr"),
+            ("QUAI_SMTP_TLS", "none"),
+            ("QUAI_SMTP_PORT", "1025"),
+        ])
+        .unwrap();
+        assert_eq!(c.smtp.unwrap().port, 1025);
+        for faux in [
+            vec![("QUAI_ALERTES_SECONDES", "1")],
+            vec![("QUAI_ALERTES_REGROUPEMENT_SECONDES", "-1")],
+            vec![("QUAI_ALERTES_ADRESSES_PRIVEES", "oui")],
+            vec![("QUAI_MISE_A_JOUR", "1")],
+            vec![("QUAI_MISE_A_JOUR_DEPOT", "plbls")],
+            vec![("QUAI_SMTP_HOST", "h")],
+            vec![
+                ("QUAI_SMTP_HOST", "h"),
+                ("QUAI_SMTP_FROM", "q@p.fr"),
+                ("QUAI_SMTP_TLS", "ssl"),
+            ],
+            vec![
+                ("QUAI_SMTP_HOST", "h"),
+                ("QUAI_SMTP_FROM", "q@p.fr"),
+                ("QUAI_SMTP_USER", "u"),
+            ],
+        ] {
+            let e = charge(&faux).unwrap_err();
+            assert!(e.contains("QUAI_"), "{faux:?} : {e}");
+            assert!(!e.contains("mot-de-passe"));
+        }
     }
 
     #[test]

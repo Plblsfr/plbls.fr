@@ -7,7 +7,7 @@ use axum::{
 };
 
 use crate::{
-    adoption, coffre, console, deploiement, dns,
+    adoption, alertes, coffre, console, deploiement, dns,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -428,6 +428,102 @@ pub fn table() -> Vec<Entree> {
             "/probes/{id}",
             Garde::Droit(Droit::Administrer),
             delete(sondes::http::supprimer),
+        ),
+        entree(
+            Method::GET,
+            "/alerts",
+            Garde::Droit(Droit::Lire),
+            get(alertes::http::lister),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/{id}/ack",
+            Garde::Droit(Droit::Operer),
+            post(alertes::http::accuser),
+        ),
+        entree(
+            Method::GET,
+            "/alerts/rules",
+            Garde::Droit(Droit::Lire),
+            get(alertes::http::lister_regles),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/rules",
+            Garde::Droit(Droit::Administrer),
+            post(alertes::http::creer_regle),
+        ),
+        entree(
+            Method::PUT,
+            "/alerts/rules/{id}",
+            Garde::Droit(Droit::Administrer),
+            put(alertes::http::modifier_regle),
+        ),
+        entree(
+            Method::DELETE,
+            "/alerts/rules/{id}",
+            Garde::Droit(Droit::Administrer),
+            delete(alertes::http::supprimer_regle),
+        ),
+        entree(
+            Method::GET,
+            "/alerts/channels",
+            Garde::Droit(Droit::Administrer),
+            get(alertes::http::lister_canaux),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/channels",
+            Garde::Droit(Droit::Administrer),
+            post(alertes::http::creer_canal),
+        ),
+        entree(
+            Method::PUT,
+            "/alerts/channels/{id}",
+            Garde::Droit(Droit::Administrer),
+            put(alertes::http::modifier_canal),
+        ),
+        entree(
+            Method::DELETE,
+            "/alerts/channels/{id}",
+            Garde::Droit(Droit::Administrer),
+            delete(alertes::http::supprimer_canal),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/channels/{id}/test",
+            Garde::Droit(Droit::Administrer),
+            post(alertes::http::tester_canal),
+        ),
+        entree(
+            Method::GET,
+            "/alerts/silences",
+            Garde::Droit(Droit::Lire),
+            get(alertes::http::lister_silences),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/silences",
+            Garde::Droit(Droit::Operer),
+            post(alertes::http::creer_silence),
+        ),
+        entree(
+            Method::DELETE,
+            "/alerts/silences/{id}",
+            Garde::Droit(Droit::Operer),
+            delete(alertes::http::supprimer_silence),
+        ),
+        entree(
+            Method::GET,
+            "/alerts/update",
+            Garde::Droit(Droit::Lire),
+            get(alertes::http::mise_a_jour),
+        ),
+        entree(
+            Method::POST,
+            "/alerts/update/check",
+            Garde::Droit(Droit::Operer),
+            post(alertes::http::verifier_mise_a_jour),
         ),
         entree(
             Method::GET,

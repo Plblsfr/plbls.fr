@@ -405,6 +405,92 @@ async fn recherche_de_comptes_par_un_service_en_lecture_seule() {
 }
 
 #[tokio::test]
+async fn verification_de_plusieurs_comptes() {
+    let Some(b) = banc().await else { return };
+    let (s, v) = b
+        .appel(
+            Qui::Service("jeton-entracte"),
+            "PUT",
+            "/v1/manifest",
+            Some(json!({"app": "entracte", "name": "entracte", "permissions": [{"key": "request", "label": "Demander"}]})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let groupe = b
+        .admin(
+            "POST",
+            "/v1/admin/groups",
+            Some(json!({"name": "Demandeurs"})),
+        )
+        .await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (genre, sujet, effet) in [
+        ("account", "alice", "allow"),
+        ("group", groupe.as_str(), "allow"),
+        ("account", "carol", "deny"),
+    ] {
+        b.admin(
+            "POST",
+            "/v1/admin/rules",
+            Some(json!({"subject_kind": genre, "subject_id": sujet, "permission": "entracte:request", "effect": effet})),
+        )
+        .await;
+    }
+    for sub in ["bob", "carol"] {
+        b.admin(
+            "PUT",
+            &format!("/v1/admin/groups/{groupe}/members/{sub}"),
+            Some(json!({})),
+        )
+        .await;
+    }
+    let verifier = |jeton: &'static str, subs: Value| {
+        b.appel(
+            Qui::Service(jeton),
+            "POST",
+            "/v1/check/batch",
+            Some(json!({"subs": subs, "permission": "entracte:request"})),
+        )
+    };
+    let (s, v) = verifier(
+        "jeton-estompe",
+        json!(["dave", "carol", "bob", "alice", "alice", " "]),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v, json!({"allowed": ["alice", "bob"]}));
+    let inscrits: i64 = sqlx::query_scalar("SELECT count(*) FROM accounts WHERE sub = 'dave'")
+        .fetch_one(&b.state.db)
+        .await
+        .unwrap();
+    assert_eq!(inscrits, 0, "aucun compte inscrit");
+    assert_eq!(
+        verifier("jeton-estompe", json!([])).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let trop: Vec<String> = (0..501).map(|i| format!("s{i}")).collect();
+    assert_eq!(
+        verifier("jeton-estompe", json!(trop)).await.0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        verifier("faux", json!(["alice"])).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (s, _) = b
+        .appel(
+            Qui::User("alice", "user", ""),
+            "POST",
+            "/v1/check/batch",
+            Some(json!({"subs": ["alice"], "permission": "entracte:request"})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
 async fn administration_reservee() {
     let Some(b) = banc().await else { return };
     let (s, _) = b
