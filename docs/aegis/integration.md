@@ -2,7 +2,7 @@
 
 ## Brancher une application
 
-1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SILLON`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`),
+1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SILLON`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_QUAI`),
    déclarée dans le `.env.example` de l'application et lue aussi par aegis, qui en tire le nom de l'application (suffixe en minuscules,
    `_` devenant `-`) ; un jeton par application, comparé en temps constant, révocable séparément. Le jeton ne lit que les droits de son application (plus `aegis:admin`) et ne déclare que son application.
 2. **Manifeste** au démarrage puis toutes les 10 minutes :
@@ -104,6 +104,12 @@ personnes et celles qui n'ont plus de compte. Sans aegis, toutes ses permissions
 
 `AEGIS_URL` et `AEGIS_TOKEN_TIRELIRE` (application `tirelire` chez aegis) : Tirelire envoie son manifeste (`tirelire:access`, fermée par défaut)
 et lit les droits comme Entracte. Sans aegis, sa permission est refusée. Voir [docs/tirelire](../tirelire/README.md).
+
+## Quai
+
+`QUAI_AEGIS_URL` (aegis vu de l'hôte, où tourne Quai ; `AEGIS_URL` sinon) et `AEGIS_TOKEN_QUAI` (application `quai` chez aegis) : Quai
+envoie son manifeste (`quai:read`, `quai:operate`, `quai:admin`, fermées par défaut et indépendantes) et lit les droits comme Entracte.
+Sans aegis, ses permissions sont refusées. Voir [docs/quai](../quai/README.md).
 
 ## Mise en service
 

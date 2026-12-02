@@ -9,7 +9,7 @@ Deux compose pour tout le monorepo, une configuration non secrète commune et un
 | [`docker-compose.yml`](docker-compose.yml) | production de tous les services |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
 | [`.env.example`](.env.example) | début de l'onglet Environment de Dokploy : tags d'images, réseau de la stack média, secrets communs |
-| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`sillon`](sillon/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example) |
+| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`sillon`](sillon/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`quai`](quai/.env.example) (hors compose : binaire sur l'hôte, secrets dans `/etc/quai/quai.env`) |
 
 Keycloak, le PostgreSQL partagé, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
 
@@ -51,7 +51,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `estompe-web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
-   `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL` et `TIRELIRE_PUBLIC_URL` au démarrage.
+   `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `QUAI_PUBLIC_URL`, `SABLIER_PUBLIC_URL` et `TIRELIRE_PUBLIC_URL` au démarrage.
 3. **Environnement du conteneur** : l'onglet Environment de la stack, qui contient [`.env.example`](.env.example) puis le `.env.example`
    de chaque projet, mis bout à bout. Dokploy l'écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
@@ -85,6 +85,8 @@ Variables communes, de même nom et de même sens partout :
 
 Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
 `estompe-api` 8080, `livekit` 7880, `cdn` 8080. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+`aegis` est aussi publié sur `127.0.0.1:7421` (boucle locale seulement, jamais sur l'interface publique) : Quai, binaire de l'hôte hors du
+réseau Docker, le joint par `QUAI_AEGIS_URL=http://127.0.0.1:7421` (`plbls.env`).
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `estompe-web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur

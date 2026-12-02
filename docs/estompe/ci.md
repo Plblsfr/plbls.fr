@@ -38,6 +38,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `sablier_server` | `api/sablier/**`, `api/commun/**`, `docs/sablier/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Sablier, avec PostgreSQL et Redis ; commun) |
 | `regie_server` | `api/regie/**`, `api/commun/**`, `docs/regie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Régie, services simulés ; commun) |
 | `tirelire_server` | `api/tirelire/**`, `api/commun/**`, `docs/tirelire/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Tirelire, avec PostgreSQL ; commun) |
+| `quai_server` | `api/quai/**`, `api/commun/**`, `docs/quai/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Quai, Docker simulé puis Docker du runner ; commun) |
 | `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`), sans l'app native (`natif`, `crates/{client,plateforme}`), qui n'est plus construite ni testée par la CI ([natif.md](natif.md)) | `estompe-tauri` |
 | `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
 | `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**` | `front` (`just lint`, dont les liens Markdown internes) |
