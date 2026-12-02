@@ -374,17 +374,28 @@ et nom), action (`service.create`, `service.update`, `service.delete`, `service.
 
 Entrée « Quai » du rail de la messagerie, visible seulement avec `quai:read` (`GET /me` de Quai, `QUAI_PUBLIC_URL`) ; `#/quai` ramène à
 l'accueil sinon. Les actions sont masquées sans leur permission (l'API refuse de toute façon) : démarrer, arrêter, redémarrer, déployer,
-annuler et revenir en arrière avec `quai:operate` ; brouillon, collage `.env`, application et lecture d'un secret avec `quai:admin`.
-Arrêt, retour arrière, lecture d'un secret, abandon et application du brouillon demandent une confirmation.
+annuler, revenir en arrière, reprendre un service et le rendre à Dokploy avec `quai:operate` ; brouillon, collage `.env`, application et
+lecture d'un secret, import Compose et suppression du conteneur Dokploy avec `quai:admin`. Arrêt, retour arrière, lecture d'un secret,
+abandon et application du brouillon, application de l'import, reprise, retour à Dokploy et suppression du conteneur Dokploy demandent une
+confirmation.
 Le domaine de `QUAI_PUBLIC_URL` (`quai-api.plbls.fr`) doit mener à `127.0.0.1:7420` (`plbls.fr-infra`, pas encore fait) ; le
 front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis une origine de `QUAI_ALLOWED_ORIGINS`.
 
-- **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, écarts de la réconciliation), un bandeau par écart, tableau des services
-  (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine. Pas encore de
-  métriques ni de dernière sauvegarde : l'API ne les fournit pas.
-- **Fiche d'un service** (`#/quai/service/<nom>`) : onglets Déploiements (déploiement en cours ou choisi, suivi en direct par SSE : étapes,
-  trafic en bleu-vert, journal ; déployer un tag, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
-  et un lien vers ses variables.
+- **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, servis par Dokploy, écarts de la réconciliation), un bandeau par écart
+  (un seul pour les services encore servis par Dokploy, écart `legacy_running`, qui n'est pas un point à traiter), tableau des services
+  (domaines des routes, badge « Dokploy » quand le conteneur d'origine tourne, état d'après les conteneurs et les écarts, tag, stratégie),
+  filtre par nom, image ou domaine, lien vers l'import (`quai:admin`). Pas encore de métriques ni de dernière sauvegarde : l'API ne les
+  fournit pas.
+- **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
+  santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
+  (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
+  journal ; déployer un tag, historique où une reprise est libellée « Reprise », retour arrière), Configuration (définition, réseaux
+  adoptés marqués, conteneurs), Domaines, Volumes (volumes adoptés marqués), et un lien vers ses variables.
+- **Import depuis Dokploy** (`#/quai/import`, `quai:admin`) : compose (collé ou lu d'un fichier local), projet (`plbls` par défaut),
+  préfixe, `.env` collé, lecture de l'environnement des conteneurs ; aperçu (services et écarts par champ avec leur décision, routes,
+  réseaux et volumes, variables groupées par portée proposée avec leur décision, avertissements par service), application après
+  confirmation, puis résumé et lien vers le brouillon du coffre, où rien n'est écrit avant son application. Une saisie modifiée après
+  l'aperçu doit être revue avant d'appliquer.
 - **Variables et secrets** (`#/quai/coffre[/<portée>]`) : portées à gauche (point = changement en attente dans le brouillon), mode Lignes
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans

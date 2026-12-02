@@ -13,7 +13,7 @@
   import { sablier } from '../sections/sablier/sablier.svelte'
   import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
   import { LIENS_REGIE } from '../sections/regie/regie'
-  import { LIENS_QUAI, lienQuaiActif } from '../sections/quai/quai'
+  import { liensQuai, lienQuaiActif } from '../sections/quai/quai'
   import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
 
   let { onmenu }: { onmenu: () => void } = $props()
@@ -43,7 +43,7 @@
       return { titre: 'Régie', icon: 'curseurs', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
     }
     if (r.name === 'quai') {
-      return { titre: 'Quai', icon: 'boite', liens: LIENS_QUAI.map((l) => ({ href: hrefs.quai(l.id), label: l.label, actif: lienQuaiActif(l.id, r.section) })) }
+      return { titre: 'Quai', icon: 'boite', liens: liensQuai(app.quai).map((l) => ({ href: hrefs.quai(l.id), label: l.label, actif: lienQuaiActif(l.id, r.section) })) }
     }
     if (r.name === 'admin') {
       const ici = adminSection(r.section, app.adminSections)

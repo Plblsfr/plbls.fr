@@ -2,7 +2,7 @@
   import { untrack } from 'svelte'
   import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
-  import { duree, etapes, heure, lignesJournal, peutAnnuler, quaiApi, resultatInfo, versionPrecedente, type Deploiement, type DroitsQuai } from './quai'
+  import { duree, etapes, heure, lignesJournal, nomDeploiement, peutAnnuler, quaiApi, resultatInfo, versionPrecedente, type Deploiement, type DroitsQuai } from './quai'
   import { SuiviDeploiement } from './quai.svelte'
 
   let { deploiement, historique, drainage, droits, onfin }: { deploiement: Deploiement; historique: Deploiement[]; drainage?: number; droits: DroitsQuai; onfin: (d: Deploiement) => void } = $props()
@@ -34,6 +34,8 @@
   const lignes = $derived(lignesJournal(suivi.evenements))
   const resultat = $derived(resultatInfo(d.result))
   const bleuVert = $derived(d.strategy === 'bleu-vert')
+  const reprise = $derived(d.kind === 'takeover')
+  const ancienne = $derived(reprise ? 'Dokploy' : 'Ancienne')
 
   let journal = $state<HTMLElement>()
   $effect(() => {
@@ -42,7 +44,7 @@
   })
 
   async function annuler() {
-    const ok = await confirmer({ titre: `Annuler le déploiement de ${d.tag} ?`, message: 'Le nouveau conteneur est supprimé ; la version en place n’est pas touchée.', action: 'Annuler le déploiement', destructif: true })
+    const ok = await confirmer({ titre: `Annuler ${reprise ? 'la reprise' : 'le déploiement'} de ${d.tag} ?`, message: reprise ? 'Le conteneur de Quai est supprimé ; le conteneur Dokploy n’est pas touché, ou il est redémarré.' : 'Le nouveau conteneur est supprimé ; la version en place n’est pas touchée.', action: reprise ? 'Annuler la reprise' : 'Annuler le déploiement', destructif: true })
     if (!ok) return
     annulation = true
     try { await quaiApi.annuler(d.service, d.id); notify.ok('Annulation demandée.') } catch (e) { notify.error(e, 'Le déploiement n’a pas pu être annulé') } finally { annulation = false }
@@ -52,12 +54,12 @@
 <section aria-labelledby="qa-titre-direct" class="qa-carte qa-direct">
   <div class="qa-direct-tete">
     <div>
-      <h2 id="qa-titre-direct" class="v-titre qa-moyen">{precedente && precedente !== d.tag ? `${precedente} → ${d.tag}` : d.tag}</h2>
-      <p class="v-note">Lancé par {d.author.name || d.author.sub} à {heure(d.started_at)} · {duree(d.started_at, d.finished_at, maintenant)}{d.rollback_of ? ' · retour arrière' : ''}</p>
+      <h2 id="qa-titre-direct" class="v-titre qa-moyen">{reprise ? `Dokploy → ${d.tag}` : precedente && precedente !== d.tag ? `${precedente} → ${d.tag}` : d.tag}</h2>
+      <p class="v-note">{nomDeploiement(d)} lancé par {d.author.name || d.author.sub} à {heure(d.started_at)} · {duree(d.started_at, d.finished_at, maintenant)}</p>
     </div>
     <span class="v-tag {resultat.tone}">{resultat.label}</span>
     {#if droits.piloter && peutAnnuler(d)}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={annulation} onclick={() => void annuler()}>Annuler le déploiement</button>
+      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={annulation} onclick={() => void annuler()}>{reprise ? 'Annuler la reprise' : 'Annuler le déploiement'}</button>
     {/if}
   </div>
 
@@ -77,14 +79,16 @@
       <div class="qa-barre">
         {#if d.switched}
           <div class="qa-barre-active">Nouvelle · {d.tag} · tout le trafic</div>
-          {#if precedente && d.result === 'running'}<div class="qa-barre-attente">Ancienne · {precedente} · drainage</div>{/if}
+          {#if precedente && d.result === 'running' && !reprise}<div class="qa-barre-attente">Ancienne · {precedente} · drainage</div>{/if}
         {:else}
-          <div class="qa-barre-active">Ancienne{precedente ? ` · ${precedente}` : ''} · tout le trafic</div>
+          <div class="qa-barre-active">{ancienne}{precedente && !reprise ? ` · ${precedente}` : ''} · tout le trafic</div>
           <div class="qa-barre-attente">Nouvelle · {d.tag} · {d.result === 'running' ? 'en contrôle' : resultat.label.toLocaleLowerCase('fr')}</div>
         {/if}
       </div>
-      <p class="v-note">Si la nouvelle version échoue, elle est supprimée : l’ancienne n’a jamais été touchée.</p>
+      <p class="v-note">{reprise ? 'Le conteneur Dokploy est arrêté (pas supprimé) après la bascule. Si le conteneur de Quai échoue, il est supprimé : celui de Dokploy n’a jamais été touché.' : 'Si la nouvelle version échoue, elle est supprimée : l’ancienne n’a jamais été touchée.'}</p>
     </div>
+  {:else if reprise}
+    <p class="v-note">Reprise en recréation : le conteneur Dokploy est arrêté (pas supprimé) avant le démarrage de celui de Quai, la coupure est assumée. En cas d’échec, il est redémarré.</p>
   {:else}
     <p class="v-note">Recréation : l’ancien conteneur est arrêté avant le démarrage du nouveau, la coupure est assumée. En cas d’échec, l’ancien est redémarré.</p>
   {/if}

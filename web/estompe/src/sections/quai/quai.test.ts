@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  aImporter, choixApercu, decisionParDefaut, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, lienQuaiActif, lignesDeLaPortee, lignesJournal,
+  aImporter, adoptes, aUneValeur, bilanImport, choixServiceImport, choixVariableImport, decisionVariable, decisionsImport, demandeImport, detailHistorique, etatRessourceImport, groupesVariables, liensQuai, nomAction, nomDeploiement,
+  origineEnMarche, porteesImport, raisonVariableImport, remarquesParService, servieParDokploy, statutServiceImport, texteChamp, valeurVariableImport,
+  choixApercu, decisionParDefaut, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, lienQuaiActif, lignesDeLaPortee, lignesJournal,
   nomPortee, operationRetrait, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, resumeBrouillon, resumeServeur, versionPrecedente,
-  type Apercu, type Brouillon, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
+  type Apercu, type ApercuImport, type Brouillon, type ServiceImport, type VariableImport, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
 } from './quai'
 import { SuiviDeploiement } from './quai.svelte'
 
@@ -12,6 +14,10 @@ const ev = (seq: number, kind: Evenement['kind'], data: Record<string, unknown>)
 const portee = (p: Partial<Portee>): Portee => ({ scope: 'web', kind: 'service', service_exists: true, variables: 0, secrets: 0, entries: [], inherited: [], ...p })
 const ligne = (l: Partial<Ligne>): Ligne => ({ id: 'k:A', cle: 'A', valeur: '1', valeurConnue: true, secret: false, etat: '', herite: false, injection: 'env', ...l })
 const entree = (e: Partial<EntreeApercu>): EntreeApercu => ({ line: 1, key: 'A', status: 'new', secret: false, inherited: false, overrides_common: false, ...e })
+const svcImport = (s: Partial<ServiceImport>): ServiceImport => ({ name: 'redis', compose_service: 'redis', status: 'new', errors: [], default_decision: 'create', differences: [], definition: null, env_file: false, container: null, variables: { own: [], inherited: [], receives: [] }, desired_state: 'stopped', ...s })
+const variable = (v: Partial<VariableImport>): VariableImport => ({ key: 'A', readers: [], secret: false, source: 'env', status: 'new', default_decision: 'skip', ...v })
+const apercuImport = (a: Partial<ApercuImport>): ApercuImport => ({ project: 'plbls', prefix: '', docker_available: true, summary: { services: {}, routes: {}, variables: {} }, services: [], routes: [], networks: [], volumes: [], variables: [], warnings: [], notes: [], env: { errors: [], warnings: [], ignored_lines: 0 }, ...a })
+const origine = { id: 'o', name: 'plbls-web-1', image: 'ghcr.io/plblsfr/web:v1', state: 'running', health: 'healthy' }
 
 describe('quai : permissions d’affichage', () => {
   it('n’affiche la section qu’avec quai:read, et chaque action selon sa permission', () => {
@@ -28,6 +34,12 @@ describe('quai : permissions d’affichage', () => {
     expect(peutReveler(ligne({ secret: false }), true)).toBe(false)
     expect(peutReveler(ligne({ secret: true, herite: true }), true)).toBe(false)
     expect(peutReveler(ligne({ secret: true, etat: 'modifie' }), true)).toBe(false)
+  })
+
+  it('ne montre l’import depuis Dokploy qu’avec quai:admin', () => {
+    expect(liensQuai({ read: true, operate: true, admin: false }).map((l) => l.id)).toEqual([undefined, 'coffre', 'journal'])
+    expect(liensQuai({ read: true, operate: false, admin: true }).map((l) => l.id)).toEqual([undefined, 'coffre', 'journal', 'import'])
+    expect(liensQuai(null).map((l) => l.id)).not.toContain('import')
   })
 
   it('n’active le lien de la vue d’ensemble que sur elle et sur une fiche de service', () => {
@@ -55,6 +67,24 @@ describe('quai : vue d’ensemble', () => {
     expect(resumeServeur({ services: [], docker_available: false }, null).titre).toBe('Docker injoignable.')
   })
 
+  it('distingue un service encore servi par Dokploy, sans le compter comme un point à traiter', () => {
+    const dokploy = service({ name: 'redis', desired_state: 'stopped', containers: [], legacy_containers: [origine] })
+    const legacy = [{ kind: 'legacy_running' as const, service: 'redis', container: 'plbls-redis-1', message: 'servi par Dokploy' }]
+    expect(origineEnMarche(dokploy)).toBe(true)
+    expect(servieParDokploy(dokploy)).toBe(true)
+    expect(etatService(dokploy, legacy)).toEqual({ label: 'Servi par Dokploy', tone: 'info' })
+    expect(servieParDokploy(service({ legacy_containers: [origine] }))).toBe(false)
+    expect(etatService(service({ name: 'redis', legacy_containers: [origine] }), legacy)).toEqual({ label: 'Dokploy tourne aussi', tone: 'att' })
+    expect(origineEnMarche(service({ legacy_containers: [{ ...origine, state: 'exited' }] }))).toBe(false)
+    const recon = { checked_at: '', services: 2, managed_containers: 1, ignored_containers: 0, legacy_containers: 1, drifts: legacy }
+    expect(resumeServeur({ services: [service({}), dokploy], docker_available: true }, recon)).toEqual({ titre: 'Tout tourne.', detail: '1 service sur 2 en bonne santé · 1 servi par Dokploy · aucun écart', tone: 'ok' })
+  })
+
+  it('libelle les volumes et réseaux adoptés tant qu’ils ne sont pas libérés', () => {
+    const par = { sub: 's', name: 'Paul' }
+    expect([...adoptes([{ name: 'plbls_redis-data', adopted: { at: 'x', by: par, released_at: null } }, { name: 'libre', adopted: { at: 'x', by: par, released_at: 'y' } }, { name: 'quai', adopted: null }])]).toEqual(['plbls_redis-data'])
+  })
+
   it('filtre par nom, image ou domaine', () => {
     const domaines = domainesParService([{ id: 1, domain: 'estompe.plbls.fr', path_prefix: '', service: 'web', port: 8080, target: null }, { id: 2, domain: 'estompe.plbls.fr', path_prefix: '/api', service: 'api', port: 8080, target: null }])
     expect(domaines.get('api')).toEqual(['estompe.plbls.fr/api'])
@@ -73,6 +103,19 @@ describe('quai : déploiements', () => {
     expect(e[0].detail).toBe('digest sha256:1')
     expect(e[2].detail).toBe('2 contrôles, 1 réussi')
     expect(e[4].detail).toBe('Ancienne, 45 s max')
+  })
+
+  it('range les étapes d’une reprise et libelle le conteneur Dokploy', () => {
+    const bv = etapes(deploiement({ kind: 'takeover' }), [ev(1, 'step', { step: 'stop_origin', status: 'done', message: 'conteneur d’origine arrêté' })])
+    expect(bv.map((x) => x.id)).toEqual(['pull', 'create', 'health', 'switch', 'stop_origin'])
+    expect(bv[4]).toMatchObject({ nom: 'Conteneur Dokploy', statut: 'fait', detail: 'conteneur d’origine arrêté' })
+    expect(etapes(deploiement({ kind: 'takeover', strategy: 'recreation' }), []).map((x) => [x.id, x.detail])).toEqual([['pull', 'Pull par digest'], ['stop_origin', 'Arrêté, gardé'], ['create', 'Nouveau conteneur'], ['health', 'Contrôles de santé'], ['switch', 'Proxy Pingora']])
+    expect(nomDeploiement(deploiement({ kind: 'takeover' }))).toBe('Reprise')
+    expect(nomDeploiement(deploiement({ rollback_of: 3 }))).toBe('Retour arrière')
+    expect(nomDeploiement(deploiement({ kind: 'deployment' }))).toBe('Déploiement')
+    expect(detailHistorique(deploiement({ result: 'running' }))).toBe('en cours · Paul')
+    expect(nomAction('service.takeover')).toBe('Reprise')
+    expect(nomAction('import.compose')).toBe('Import Compose')
   })
 
   it('range la recréation dans son ordre et ajoute les étapes imprévues', () => {
@@ -221,6 +264,84 @@ describe('quai : aperçu d’un collage .env', () => {
   })
 })
 
+describe('quai : import depuis Dokploy', () => {
+  const a = apercuImport({
+    services: [svcImport({}), svcImport({ name: 'web', compose_service: 'web', status: 'different', default_decision: 'skip' }), svcImport({ name: 'aegis', status: 'same', default_decision: 'skip' }), svcImport({ name: 'bad_name', status: 'error', default_decision: 'skip', errors: ['nom invalide'] })],
+    routes: [{ domain: 'estompe.plbls.fr', path_prefix: '', service: 'web', port: 8080, source: 'container', router: 'web-websecure', status: 'new' }, { domain: 'cache.plbls.fr', path_prefix: '', service: 'redis', port: 6379, source: 'compose', router: 'r', status: 'new' }, { domain: 'x.plbls.fr', path_prefix: '', service: 'web', port: 80, source: 'compose', router: 'x', status: 'conflict', existing: { id: 1, service: 'autre', port: 80 } }],
+    variables: [
+      variable({ key: 'REDIS_PASSWORD', scope: 'commun', readers: ['redis', 'web'], secret: true, status: 'new', default_decision: 'commun', inherit: ['redis', 'web'] }),
+      variable({ key: 'REDIS_MAXMEMORY', scope: 'redis', readers: ['redis'], status: 'new', value: '256mb', default_decision: 'redis' }),
+      variable({ key: 'RUST_LOG', scope: 'web', readers: ['web'], status: 'same', value: 'info', default_decision: 'skip' }),
+      variable({ key: 'LIVEKIT_KEY', status: 'to_decide', reason: 'reference', source: 'env', secret: true, default_decision: 'skip' }),
+      variable({ key: 'MYSTERE', status: 'to_decide', reason: 'unknown', candidates: ['web', 'aegis'], value: 'x', default_decision: 'skip' }),
+      variable({ key: 'GATEWAY_TAG', status: 'ignored', reason: 'compose_only', value: 'latest', default_decision: 'skip' }),
+    ],
+  })
+
+  it('construit la demande depuis la saisie, sans .env vide', () => {
+    expect(demandeImport({ compose: 'services: {}', projet: ' plbls ', prefixe: '', env: '  ', conteneurs: true })).toEqual({ compose: 'services: {}', project: 'plbls', from_containers: true, prefix: '' })
+    expect(demandeImport({ compose: 'c', projet: '', prefixe: 'infra-', env: 'A=1', conteneurs: false })).toEqual({ compose: 'c', project: undefined, env: 'A=1', from_containers: false, prefix: 'infra-' })
+  })
+
+  it('propose les décisions de service selon le statut', () => {
+    expect(a.services.map((s) => choixServiceImport(s).map((c) => c.value))).toEqual([['create', 'skip'], ['skip', 'update'], ['skip'], ['skip']])
+    expect(a.services.map((s) => statutServiceImport(s).label)).toEqual(['Nouveau', 'Différent', 'Identique', 'En erreur'])
+  })
+
+  it('regroupe les variables par portée proposée : Communs, services, sans portée, ignorées', () => {
+    expect(groupesVariables(a.variables).map((g) => [g.titre, g.variables.map((v) => v.key)])).toEqual([
+      ['Communs', ['REDIS_PASSWORD']], ['redis', ['REDIS_MAXMEMORY']], ['web', ['RUST_LOG']], ['Sans portée proposée', ['LIVEKIT_KEY', 'MYSTERE']], ['Ignorées', ['GATEWAY_TAG']],
+    ])
+  })
+
+  it('n’offre une portée qu’à une variable qui a une valeur, et ne montre jamais de valeur secrète', () => {
+    const portees = porteesImport(a, ['aegis', 'web'], {})
+    expect(portees).toEqual(['commun', 'aegis', 'redis', 'web'])
+    expect(porteesImport(a, ['aegis', 'web'], { redis: 'skip' })).toEqual(['commun', 'aegis', 'web'])
+    const [secret, , , reference, inconnue] = a.variables
+    expect(choixVariableImport(reference, portees)).toEqual([{ value: 'skip', label: 'Ignorer' }])
+    expect(aUneValeur(reference)).toBe(false)
+    expect(choixVariableImport(secret, portees)[0]).toEqual({ value: 'commun', label: 'Communs (proposée)' })
+    expect(choixVariableImport(inconnue, portees).map((c) => c.value)).toEqual(['commun', 'aegis', 'redis', 'web', 'skip'])
+    expect(valeurVariableImport(secret)).toBe('valeur secrète · du .env')
+    expect(valeurVariableImport({ ...secret, value: 'fuite' })).not.toContain('fuite')
+    expect(valeurVariableImport(variable({ value: 'a', source: 'containers', differs: true }))).toBe('a · des conteneurs · diffère du conteneur')
+    expect(raisonVariableImport(inconnue)).toBe('Aucun service connu ne la lit ; candidats : web, aegis')
+    expect(raisonVariableImport(reference)).toMatch(/^Référence Vault/)
+  })
+
+  it('retombe sur Ignorer quand le service proposé n’est plus importé', () => {
+    const maxmemory = a.variables[1]
+    expect(decisionVariable(maxmemory, {}, porteesImport(a, [], {}))).toBe('redis')
+    expect(decisionVariable(maxmemory, {}, porteesImport(a, [], { redis: 'skip' }))).toBe('skip')
+    expect(decisionVariable(maxmemory, { REDIS_MAXMEMORY: 'commun' }, [])).toBe('commun')
+  })
+
+  it('n’envoie que les décisions de variable qui changent le défaut, et toutes celles des services', () => {
+    expect(decisionsImport(a, { web: 'update' }, { REDIS_PASSWORD: 'commun', MYSTERE: 'web', RUST_LOG: 'skip' })).toEqual({
+      services: { redis: 'create', web: 'update', aegis: 'skip', bad_name: 'skip' },
+      variables: { MYSTERE: 'web' },
+    })
+  })
+
+  it('fait le bilan de l’application et bloque sur un .env illisible', () => {
+    expect(bilanImport(a, {}, {}, ['aegis', 'web'])).toEqual({ creer: 1, remplacer: 0, routes: 2, variables: 2, bloque: '' })
+    expect(bilanImport(a, { redis: 'skip', web: 'update' }, { MYSTERE: 'aegis' }, ['aegis', 'web'])).toEqual({ creer: 0, remplacer: 1, routes: 1, variables: 2, bloque: '' })
+    expect(bilanImport({ ...a, env: { errors: [{ line: 3, message: 'guillemet non fermé' }], warnings: [], ignored_lines: 0 } }, {}, {}).bloque).toBe('.env : ligne 3, guillemet non fermé')
+    expect(bilanImport(null, {}, {}).creer).toBe(0)
+  })
+
+  it('décrit les réseaux et volumes, les écarts et les avertissements', () => {
+    expect(etatRessourceImport({ name: 'redis', docker_name: 'plbls_redis', external: false, internal: true, services: ['redis'], exists: true })).toEqual({ label: 'Existant, adopté', tone: 'info' })
+    expect(etatRessourceImport({ name: 'm', docker_name: 'medias', external: true, services: [], exists: false }).tone).toBe('att')
+    expect(etatRessourceImport({ name: 'd', docker_name: 'plbls_d', external: false, services: [], exists: null }).label).toBe('Docker injoignable')
+    expect(texteChamp({ a: 1 })).toBe('{"a":1}')
+    expect(texteChamp(null)).toBe('—')
+    expect(texteChamp('x'.repeat(200))).toHaveLength(160)
+    expect(remarquesParService([{ service: 'web', field: 'expose', message: 'ignoré' }, { message: 'note' }, { service: 'aegis', message: 'm' }]).map(([s, l]) => [s, l.length])).toEqual([['', 1], ['aegis', 1], ['web', 1]])
+  })
+})
+
 describe('quai : client de l’API', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -241,6 +362,11 @@ describe('quai : client de l’API', () => {
     await quaiApi.apercu({ scope: 'web', text: 'A=1', detect_secrets: false })
     await quaiApi.abandonner()
     await quaiApi.journal(12, 'service:web')
+    await quaiApi.reprendre('web')
+    await quaiApi.rendre('web')
+    await quaiApi.liberer('web')
+    await quaiApi.apercuCompose({ compose: 'c', project: 'plbls', from_containers: true, prefix: '' })
+    await quaiApi.importerCompose({ compose: 'c', from_containers: false, prefix: '', decisions: { services: { redis: 'create' }, variables: {} } })
     expect(appels).toEqual([
       ['GET', '/me', undefined],
       ['POST', '/services/estompe%20web/deployments', { tag: 'v2' }],
@@ -252,6 +378,11 @@ describe('quai : client de l’API', () => {
       ['POST', '/vault/import/preview', { scope: 'web', text: 'A=1', detect_secrets: false }],
       ['DELETE', '/vault/draft', undefined],
       ['GET', '/audit?limit=50&before=12&target=service%3Aweb', undefined],
+      ['POST', '/services/web/takeover', {}],
+      ['POST', '/services/web/handback', {}],
+      ['POST', '/services/web/release-origin', {}],
+      ['POST', '/import/compose/preview', { compose: 'c', project: 'plbls', from_containers: true, prefix: '' }],
+      ['POST', '/import/compose', { compose: 'c', from_containers: false, prefix: '', decisions: { services: { redis: 'create' }, variables: {} } }],
     ])
   })
 
