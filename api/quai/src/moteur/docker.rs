@@ -283,6 +283,7 @@ fn corps(spec: &SpecConteneur) -> ContainerCreateBody {
     ContainerCreateBody {
         image: Some(spec.image.clone()),
         cmd: spec.commande.clone(),
+        user: spec.utilisateur.clone(),
         env: Some(spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
         labels: Some(spec.labels.clone().into_iter().collect()),
         exposed_ports: Some(liaisons.keys().cloned().collect()),
@@ -303,6 +304,13 @@ fn corps(spec: &SpecConteneur) -> ContainerCreateBody {
                 maximum_retry_count: None,
             }),
             network_mode: spec.reseaux.first().cloned(),
+            cap_add: (!spec.cap_add.is_empty()).then(|| spec.cap_add.clone()),
+            cap_drop: (!spec.cap_drop.is_empty()).then(|| spec.cap_drop.clone()),
+            readonly_rootfs: spec.racine_lecture_seule.then_some(true),
+            security_opt: spec
+                .sans_nouveaux_privileges
+                .then(|| vec!["no-new-privileges:true".to_string()]),
+            tmpfs: (!spec.tmpfs.is_empty()).then(|| spec.tmpfs.clone().into_iter().collect()),
             ..Default::default()
         }),
         networking_config: reseaux,
@@ -662,6 +670,12 @@ mod tests {
             }),
             redemarrage: Redemarrage::SaufArret,
             delai_arret: Duration::from_secs(20),
+            utilisateur: None,
+            cap_add: vec![],
+            cap_drop: vec![],
+            sans_nouveaux_privileges: false,
+            racine_lecture_seule: false,
+            tmpfs: Default::default(),
         }
     }
 
@@ -689,6 +703,56 @@ mod tests {
         let r = c.networking_config.unwrap().endpoints_config.unwrap();
         assert_eq!(r.keys().collect::<Vec<_>>(), ["front"]);
         assert_eq!(r["front"].aliases, Some(vec!["web".to_string()]));
+        assert_eq!(c.user, None);
+        assert_eq!(
+            (h.cap_add, h.cap_drop, h.readonly_rootfs),
+            (None, None, None)
+        );
+        assert_eq!((h.security_opt, h.tmpfs), (None, None));
+    }
+
+    #[test]
+    fn corps_durci() {
+        let mut s = spec();
+        s.utilisateur = Some("1000:1000".into());
+        s.cap_drop = vec!["ALL".into()];
+        s.cap_add = vec!["NET_BIND_SERVICE".into()];
+        s.sans_nouveaux_privileges = true;
+        s.racine_lecture_seule = true;
+        s.tmpfs = [
+            ("/tmp".to_string(), "size=64m".to_string()),
+            ("/run".to_string(), String::new()),
+        ]
+        .into();
+        for p in [8081, 8082] {
+            s.ports.push(PortPublie {
+                ip: "0.0.0.0".into(),
+                hote: p,
+                conteneur: p,
+                protocole: "udp".into(),
+            });
+        }
+        let c = corps(&s);
+        assert_eq!(c.user.as_deref(), Some("1000:1000"));
+        let ports = c.exposed_ports.unwrap();
+        assert!(ports.contains(&"8081/udp".to_string()) && ports.contains(&"8082/udp".to_string()));
+        let h = c.host_config.unwrap();
+        assert_eq!(h.cap_drop, Some(vec!["ALL".to_string()]));
+        assert_eq!(h.cap_add, Some(vec!["NET_BIND_SERVICE".to_string()]));
+        assert_eq!(h.readonly_rootfs, Some(true));
+        assert_eq!(
+            h.security_opt,
+            Some(vec!["no-new-privileges:true".to_string()])
+        );
+        let t = h.tmpfs.unwrap();
+        assert_eq!(t["/tmp"], "size=64m");
+        assert_eq!(t["/run"], "");
+        assert_eq!(
+            h.port_bindings.unwrap()["8082/udp"].as_ref().unwrap()[0]
+                .host_port
+                .as_deref(),
+            Some("8082")
+        );
     }
 
     #[test]

@@ -35,7 +35,13 @@ pub async fn conteneurs(State(state): State<AppState>) -> Reponse {
 }
 
 pub async fn conteneur(State(state): State<AppState>, Path(id): Path<String>) -> Reponse {
-    let d = state.moteur().inspecter(&id).await?;
+    let mut d = state.moteur().inspecter(&id).await?;
+    if d.conteneur.gere()
+        && let Some(nom) = d.conteneur.service()
+        && let Some(s) = crate::services::depot::lire(state.base(), nom).await?
+    {
+        crate::coffre::injection::masquer(&state, &s, &mut d.commande).await;
+    }
     let mut v = serde_json::to_value(&d).unwrap_or_default();
     v["managed"] = json!(d.conteneur.gere());
     v["service"] = json!(d.conteneur.service());

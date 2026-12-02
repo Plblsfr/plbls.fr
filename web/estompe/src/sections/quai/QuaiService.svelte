@@ -198,7 +198,16 @@
           {#if service.command?.length}<dt>Commande</dt><dd class="v-mono">{service.command.join(' ')}</dd>{/if}
           <dt>Healthcheck</dt><dd class="v-mono">{service.healthcheck ? `${service.healthcheck.test.join(' ')} · toutes les ${service.healthcheck.interval_s ?? 10} s` : 'aucun'}</dd>
           <dt>Réseaux</dt><dd class="v-mono">{service.networks?.join(', ') || 'aucun'}</dd>
-          <dt>Ports</dt><dd class="v-mono">{service.ports?.map((p) => `${p.ip ?? '127.0.0.1'}:${p.host} → ${p.container}/${p.protocol ?? 'tcp'}`).join(', ') || 'aucun'}</dd>
+          <dt>Ports</dt><dd class="v-mono">{service.ports?.map((p) => `${p.ip ?? '127.0.0.1'}:${p.host}${p.host_end ? `-${p.host_end}` : ''} → ${p.container}${p.container_end ? `-${p.container_end}` : ''}/${p.protocol ?? 'tcp'}`).join(', ') || 'aucun'}</dd>
+          {#if service.depends_on?.length}<dt>Dépendances</dt><dd class="v-mono">{service.depends_on.map((d) => `${d.service} (${d.condition ?? 'started'})`).join(', ')}</dd>{/if}
+          {#if service.user}<dt>Utilisateur</dt><dd class="v-mono">{service.user}</dd>{/if}
+          {#if service.cap_drop?.length}<dt>Capacités retirées</dt><dd class="v-mono">{service.cap_drop.join(', ')}</dd>{/if}
+          {#if service.cap_add?.length}<dt>Capacités ajoutées</dt><dd class="v-mono">{service.cap_add.join(', ')}</dd>{/if}
+          {#if service.no_new_privileges}<dt>no-new-privileges</dt><dd>oui</dd>{/if}
+          {#if service.read_only}<dt>Racine</dt><dd>lecture seule</dd>{/if}
+          {#if service.tmpfs?.length}<dt>tmpfs</dt><dd class="v-mono">{service.tmpfs.join(', ')}</dd>{/if}
+          {#each service.files ?? [] as f (f.target)}<dt>Fichier</dt><dd class="v-mono">{f.target} · {f.content.length} o · {(f.mode ?? 0o444).toString(8)}</dd>{/each}
+          {#if service.origin}<dt>Origine Compose</dt><dd class="v-mono">{service.origin.project}/{service.origin.service}</dd>{/if}
           {#each Object.entries(service.env ?? {}) as [k, v] (k)}<dt class="v-mono">{k}</dt><dd class="v-mono">{v}</dd>{/each}
         </dl>
       </div>

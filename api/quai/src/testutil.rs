@@ -186,6 +186,7 @@ pub async fn env_sur(
     cfg.origines = vec!["https://estompe.plbls.fr".into()];
     let secrets = tempfile::tempdir().expect("dossier des secrets");
     cfg.dossier_secrets = secrets.path().join("secrets");
+    cfg.dossier_fichiers = secrets.path().join("fichiers");
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
     let mut state = AppState::new(cfg, crate::base::memoire().await, moteur.clone())

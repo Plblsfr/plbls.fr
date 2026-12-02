@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{Ajouts, Service, labels_service, nom_conteneur};
-use crate::moteur::{Conteneur, Labels, Moteur, Resultat, labels_quai};
+use crate::moteur::{Conteneur, ErreurMoteur, Labels, Moteur, Resultat, labels_quai};
 
 pub async fn conteneurs_du_service(m: &dyn Moteur, nom: &str) -> Resultat<Vec<Conteneur>> {
     Ok(m.conteneurs()
@@ -55,7 +55,8 @@ pub async fn demarrer(m: &dyn Moteur, s: &Service, ajouts: &Ajouts) -> Resultat<
     if existants.is_empty() {
         let faits = preparer(m, s).await?;
         let nom = nom_conteneur(&s.nom);
-        let id = m.creer(&s.spec(&nom, ajouts)).await?;
+        let spec = s.spec(&nom, ajouts).map_err(ErreurMoteur::Invalide)?;
+        let id = m.creer(&spec).await?;
         m.demarrer(&id).await?;
         return Ok(json!({ "created": [nom], "started": [nom], "prepared": faits }));
     }

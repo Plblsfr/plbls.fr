@@ -45,6 +45,28 @@ politique de redémarrage de Docker (`unless-stopped` par défaut), délai d'arr
 drainage (`drain_timeout_s`, 30 s par défaut, 1 h au plus) et état voulu (`running` ou `stopped`, posé par les actions et par un
 déploiement réussi). Un champ inconnu est refusé.
 
+Champs facultatifs repris de Compose (absents, le comportement et l'empreinte sont ceux d'avant) :
+
+- durcissement : `cap_drop` (`ALL` admis), `cap_add`, `no_new_privileges`, `read_only` (racine en lecture seule), `tmpfs`
+  (`"/tmp"` ou `"/tmp:size=64m,mode=1777"`) ; `user` (`uid`, `uid:gid` ou nom ; root est admis, à éviter) ;
+- `files` : fichiers de configuration non secrets (les `configs:` de Compose) `{target, content, mode}` (1 Mio et 32 fichiers au plus,
+  `mode` décimal, 292 = 0o444 par défaut). Quai les écrit avant de créer le conteneur dans `QUAI_FICHIERS_DIR/<service>/` (nom tiré du
+  hash de la cible, du mode et du contenu : une nouvelle version n'écrase pas le fichier monté par l'ancien conteneur) et les monte en
+  lecture seule à `target`, distinct des volumes et tmpfs ; les fichiers qu'aucun conteneur du service ne monte plus sont retirés, le dossier
+  avec le service. Un secret va dans le coffre, injecté en `file` ;
+- `depends_on` : `[{service, condition}]`, `started` (défaut) ou `healthy`. Les services n'ont pas à exister à l'enregistrement (l'import
+  les crée dans n'importe quel ordre) ; au démarrage (start, restart, relance au démarrage de Quai), les dépendances qui ne tournent pas
+  sont démarrées d'abord, dans l'ordre (leur état voulu passe à `running`), et chaque condition est attendue : `healthy` lit le
+  healthcheck (Docker, ou sonde HTTP/TCP de Quai), au plus 300 s ; sans healthcheck, `healthy` échoue. Cycle, dépendance inconnue ou
+  condition non atteinte : `409 dependency_failed`, le service n'est pas démarré ;
+- ports : `host_end` et `container_end` publient une plage (`"50000-50100:50000-50100/udp"`), même longueur, 1000 ports au plus ;
+- `origin` : `{project, service}` du service Compose d'origine (labels `com.docker.compose.*`), informatif.
+
+Interpolation : dans `command` et les valeurs de `env`, `${VAR}` est remplacé à la création du conteneur par la valeur que le coffre
+injecte au service (`env` ou `file`, propre ou héritée), `$$` donne un `$` ; un `$` seul reste tel quel, `${VAR:-défaut}` est refusé. Une
+variable absente fait échouer la création (`400`, la variable est nommée, jamais sa valeur). La définition garde le texte `${VAR}` ; le
+détail d'un conteneur (`GET /containers/{id}`) remet `${VAR}` à la place des valeurs dans sa commande.
+
 Healthcheck : `["CMD", …]` ou `["CMD-SHELL", "…"]` est le healthcheck de Docker (Quai lit l'état de santé du conteneur) ;
 `["HTTP", "<port>", "<chemin>"]` (2xx ou 3xx attendu) et `["TCP", "<port>"]` sont sondés par Quai depuis l'hôte, à l'IP du conteneur,
 sans outil dans l'image. Réglages communs : `interval_s` (10), `timeout_s` (5), `retries` (3 échecs de suite), `start_period_s` (0 ;
@@ -57,10 +79,10 @@ les échecs n'y comptent pas).
 - **Supprimer** est refusé tant qu'un conteneur du service tourne ; les conteneurs arrêtés sont retirés, les volumes gardés.
 
 Une action à la fois par service (verrou par nom). Chaque conteneur créé porte `fr.plbls.quai.gere=true`, `fr.plbls.quai.service=<nom>` et
-`fr.plbls.quai.empreinte=<empreinte>`, qui détecte un conteneur créé d'une autre version de la définition (la stratégie et le délai de
-drainage n'y entrent pas) ou avec d'autres valeurs du coffre : l'empreinte inclut un HMAC-SHA256 des variables et secrets injectés (clé,
+`fr.plbls.quai.empreinte=<empreinte>`, qui détecte un conteneur créé d'une autre version de la définition (la stratégie, le délai de
+drainage, `depends_on` et `origin` n'y entrent pas ; le contenu des `files` y entre) ou avec d'autres valeurs du coffre : l'empreinte inclut un HMAC-SHA256 des variables et secrets injectés (clé,
 mode d'injection, valeur), sous une clé dérivée de la clé maîtresse (HKDF) ; elle ne révèle rien des valeurs. Changer une valeur du coffre
-rend donc les conteneurs des services concernés « pas à jour ». Seuls ces conteneurs, et les volumes étiquetés Quai, sont modifiés ; les autres sont listés et comptés, jamais touchés.
+rend donc les conteneurs des services concernés « pas à jour », y compris pour une valeur interpolée. Seuls ces conteneurs, et les volumes étiquetés Quai, sont modifiés ; les autres sont listés et comptés, jamais touchés.
 
 ## Coffre
 
@@ -208,8 +230,9 @@ Au démarrage puis toutes les `QUAI_RECONCILIATION_SECONDES` (60 s), et à chaqu
 `unhealthy` (healthcheck en échec), `duplicate` (plusieurs conteneurs du service tournent), `orphan` (conteneur étiqueté Quai sans
 service en base). Les écarts sont rendus par la route et écrits dans les logs quand ils changent ; rien n'est corrigé automatiquement,
 sauf au démarrage de Quai : après un redémarrage de l'hôte, `/run` est vidé et les fichiers de secrets montés ont disparu, si bien que
-Docker ne peut pas relancer les conteneurs qui les montent. Quai réécrit alors les fichiers de secrets, puis démarre, pour chaque service
-voulu démarré dont aucun conteneur ne tourne, son conteneur le plus récent. Seul ce cas est corrigé (un conteneur arrêté pendant que Quai
+Docker ne peut pas relancer les conteneurs qui les montent. Quai réécrit alors les fichiers de secrets et de configuration, puis démarre,
+pour chaque service voulu démarré dont aucun conteneur ne tourne, dans l'ordre des `depends_on` et après leurs conditions, son conteneur
+le plus récent. Seul ce cas est corrigé (un conteneur arrêté pendant que Quai
 tourne reste un écart `stopped`).
 
 ## Journal d'audit
@@ -261,6 +284,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_RECONCILIATION_SECONDES` | `60` | intervalle de la réconciliation (5 au moins) |
 | `QUAI_MASTER_KEY_FILE` | `/etc/quai/master.key` | clé maîtresse du coffre quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential systemd, prioritaire) |
 | `QUAI_SECRETS_DIR` | `/run/quai/secrets` | fichiers des secrets injectés en fichier (tmpfs, `RuntimeDirectory=quai` gardé entre deux redémarrages de Quai) |
+| `QUAI_FICHIERS_DIR` | `/var/lib/quai/fichiers` | fichiers de configuration des services (`files`), sous `StateDirectory=quai` ; ailleurs, l'ajouter à `ReadWritePaths` |
 | `AEGIS_TOKEN_QUAI` | vide | jeton de l'application `quai` chez aegis (secret) |
 | `QUAI_PROXY_CONTROL_SOCKET` | `/run/quai-proxy/controle.sock` | socket de contrôle de `quai-proxy` (lue par les deux binaires) |
 | `QUAI_PROXY_KEY_FILE` | `/etc/quai/proxy.key` | clé du proxy quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential `proxy.key`, prioritaire) |
@@ -289,7 +313,7 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation), tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
 | `moteur/` | trait `Moteur` (conteneurs, images et digest épinglé, volumes, réseaux, journaux d'un conteneur) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests |
-| `services/` | modèle et validation (`mod.rs`, empreinte, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), routes (`http.rs`) |
+| `services/` | modèle et validation (`mod.rs`, empreinte, interpolation, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), ordre et attente des `depends_on` (`dependances.rs`), fichiers de configuration (`fichiers.rs`), routes (`http.rs`) |
 | `reconciliation.rs` | comparaison base / Docker (`comparer`), tâche périodique, `GET /reconciliation` |
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |

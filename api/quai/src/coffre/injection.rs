@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     io::Write,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
@@ -16,7 +16,7 @@ use crate::{
     etat::AppState,
     http::Erreur,
     moteur::{Montage, TypeMontage},
-    services::{Ajouts, Service},
+    services::{Ajouts, Service, actions, fichiers},
 };
 
 pub const CIBLE: &str = "/run/secrets";
@@ -74,6 +74,9 @@ pub fn preparer(etat: &Etat, racine: &Path, service: &str) -> std::io::Result<Aj
     let dossier = racine.join(service);
     let mut fichiers = vec![];
     for (cle, (e, _)) in etat.effectif(service) {
+        ajouts
+            .valeurs
+            .push((cle.to_string(), e.valeur.texte().to_string()));
         match e.injection {
             Injection::Env => ajouts
                 .env
@@ -115,7 +118,64 @@ pub async fn ajouts(state: &AppState, s: &Service) -> Result<Ajouts, Erreur> {
     let mut a = preparer(&etat, &state.config().dossier_secrets, &s.nom)
         .map_err(|e| echec_fichiers(&s.nom, e))?;
     a.empreinte = empreinte(coffre, &etat, &s.nom);
+    let gardes = actions::conteneurs_du_service(state.moteur(), &s.nom)
+        .await
+        .ok()
+        .map(|cs| {
+            cs.into_iter()
+                .flat_map(|c| c.montages.into_iter().map(|m| m.source))
+                .collect::<HashSet<_>>()
+        });
+    let montages = fichiers::preparer(
+        &state.config().dossier_fichiers,
+        &s.nom,
+        &s.definition,
+        gardes.as_ref(),
+    )
+    .map_err(|e| {
+        tracing::error!("fichiers de configuration de {} non écrits : {e}", s.nom);
+        Erreur::interne()
+    })?;
+    a.montages.extend(montages);
     Ok(a)
+}
+
+pub async fn masquer(state: &AppState, s: &Service, commande: &mut [String]) {
+    let Some(brute) = &s.definition.commande else {
+        return;
+    };
+    let noms: HashSet<&str> = brute
+        .iter()
+        .filter_map(|a| crate::services::variables_interpolees(a).ok())
+        .flatten()
+        .collect();
+    if noms.is_empty() {
+        return;
+    }
+    let etat = match state.coffre() {
+        Some(c) => depot::charger(state.base(), Some(c)).await.ok(),
+        None => None,
+    };
+    let Some(etat) = etat else {
+        for a in commande.iter_mut() {
+            *a = "***".into();
+        }
+        return;
+    };
+    let mut valeurs: Vec<(&str, &str)> = etat
+        .effectif(&s.nom)
+        .into_iter()
+        .filter(|(k, (e, _))| noms.contains(k) && !e.valeur.texte().is_empty())
+        .map(|(k, (e, _))| (k, e.valeur.texte()))
+        .collect();
+    valeurs.sort_by_key(|(_, v)| std::cmp::Reverse(v.len()));
+    for a in commande.iter_mut() {
+        for (k, v) in &valeurs {
+            if a.contains(v) {
+                *a = a.replace(v, &format!("${{{k}}}"));
+            }
+        }
+    }
 }
 
 pub async fn restaurer(state: &AppState) -> Result<usize, Erreur> {
@@ -166,6 +226,14 @@ mod tests {
                 ("RUST_LOG".to_string(), "info".to_string())
             ]
         );
+        assert_eq!(
+            a.valeurs
+                .iter()
+                .map(|(k, _)| k.as_str())
+                .collect::<Vec<_>>(),
+            ["REDIS_PASSWORD", "RUST_LOG", "TLS_KEY"]
+        );
+        assert_eq!(a.valeurs[2].1, "-----BEGIN-----");
         assert_eq!(a.montages.len(), 1);
         assert_eq!(a.montages[0].cible, "/run/secrets/TLS_KEY");
         assert!(a.montages[0].lecture_seule);

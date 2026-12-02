@@ -79,6 +79,11 @@ async fn main() -> anyhow::Result<()> {
         Ok(n) => tracing::info!("coffre chargé, {n} fichiers de secrets en place"),
         Err(e) => quitter(format!("coffre : {}", e.message)),
     }
+    match quai::services::fichiers::restaurer(&state).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!("{n} fichiers de configuration en place"),
+        Err(e) => tracing::warn!("fichiers de configuration : {}", e.message),
+    }
     match quai::deploiement::depot::clore_interrompus(state.base()).await {
         Ok(0) => {}
         Ok(n) => {

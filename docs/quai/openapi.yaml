@@ -56,7 +56,7 @@ components:
     "404":
       description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
-      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
+      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…) ; `dependency_failed` (start, restart) : cycle, dépendance inconnue ou condition non atteinte"
     "502":
       description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
     "503":
@@ -70,8 +70,8 @@ components:
         name: { type: string, description: "à la création ; en modification, égal au nom de l'adresse s'il est donné" }
         image: { type: string, description: "dépôt en minuscules, registre et port compris, sans tag" }
         tag: { type: string }
-        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image" }
-        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes" }
+        command: { type: [array, "null"], items: { type: string }, description: "remplace le CMD de l'image ; `${VAR}` remplacé à la création du conteneur par la valeur du coffre du service (`$$` pour un `$`)" }
+        env: { type: object, additionalProperties: { type: string }, description: "variables non secrètes ; `${VAR}` interpolé comme dans `command`" }
         volumes:
           type: array
           items:
@@ -94,6 +94,8 @@ components:
               container: { type: integer }
               protocol: { enum: [tcp, udp], default: tcp }
               ip: { type: string, default: 127.0.0.1 }
+              host_end: { type: integer, description: "plage : dernier port de l'hôte, avec `container_end`, même longueur, 1000 ports au plus" }
+              container_end: { type: integer, description: "plage : dernier port du conteneur" }
         healthcheck:
           type: [object, "null"]
           additionalProperties: false
@@ -108,6 +110,42 @@ components:
         restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
         stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
         drain_timeout_s: { type: integer, default: 30, maximum: 3600, description: "bleu-vert : attente des connexions vers l'ancienne cible après la bascule" }
+        cap_drop: { type: array, items: { type: string }, description: "capacités retirées (`ALL` admis), majuscules, `CAP_` facultatif" }
+        cap_add: { type: array, items: { type: string }, description: "capacités ajoutées" }
+        no_new_privileges: { type: boolean, default: false, description: "`no-new-privileges:true`" }
+        read_only: { type: boolean, default: false, description: "système de fichiers racine en lecture seule" }
+        tmpfs: { type: array, items: { type: string }, description: "chemins absolus, options facultatives : `/tmp:size=64m,mode=1777`" }
+        user: { type: string, description: "`uid`, `uid:gid` ou nom (root admis)" }
+        files:
+          type: array
+          maxItems: 32
+          description: "fichiers de configuration non secrets, écrits par Quai sous `QUAI_FICHIERS_DIR/<service>/` et montés en lecture seule ; le contenu entre dans l'empreinte"
+          items:
+            type: object
+            additionalProperties: false
+            required: [target, content]
+            properties:
+              target: { type: string, description: "chemin absolu, distinct des volumes et tmpfs" }
+              content: { type: string, maxLength: 1048576 }
+              mode: { type: integer, default: 292, maximum: 511, description: "décimal : 292 = 0o444" }
+        depends_on:
+          type: array
+          description: "démarrées (et attendues) avant le service par start et restart, et à la relance au démarrage de Quai ; hors empreinte"
+          items:
+            type: object
+            additionalProperties: false
+            required: [service]
+            properties:
+              service: { type: string }
+              condition: { enum: [started, healthy], default: started }
+        origin:
+          type: object
+          additionalProperties: false
+          required: [project, service]
+          description: "service Compose d'origine (labels `com.docker.compose.project` et `com.docker.compose.service`), informatif, hors empreinte"
+          properties:
+            project: { type: string }
+            service: { type: string }
     Deployment:
       type: object
       properties:
@@ -302,9 +340,12 @@ paths:
       summary: "Démarrer un service (`quai:operate`)"
       description: |
         Sans conteneur : tire l'image absente, crée les réseaux et volumes nommés absents (étiquetés Quai), crée `quai-<name>` puis le démarre.
-        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`.
+        Sinon démarre ses conteneurs arrêtés. `desired_state` passe à `running`. Avant, les services de `depends_on` (et les leurs) qui
+        ne tournent pas sont démarrés dans l'ordre (leur `desired_state` passe à `running`), et chaque condition est attendue (`healthy` :
+        healthcheck, au plus 300 s). `${VAR}` de `command` et `env` est remplacé par la valeur du coffre du service ; variable absente : 400.
       responses:
-        "200": { description: "`Service` plus `action: {created, started, prepared}`" }
+        "200": { description: "`Service` plus `action: {created, started, prepared}` et, avec `depends_on`, `action.dependencies_started`" }
+        "400": { description: "`docker_invalid` : variable interpolée absente du coffre du service (nommée, jamais sa valeur)" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
@@ -329,9 +370,10 @@ paths:
       - $ref: "#/components/parameters/name"
     post:
       summary: "Redémarrer un service (`quai:operate`)"
-      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start."
+      description: "Redémarre ses conteneurs (démarre ceux qui sont arrêtés) ; sans conteneur, comme start. Dépendances comme start."
       responses:
-        "200": { description: "`Service` plus `action: {restarted}`" }
+        "200": { description: "`Service` plus `action: {restarted}` (et `dependencies_started` avec `depends_on`)" }
+        "400": { description: "`docker_invalid` : variable interpolée absente du coffre du service" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
@@ -496,7 +538,7 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string }, description: "identifiant ou nom" }
     get:
       summary: "Détail d'un conteneur (`quai:read`)"
-      description: "Sans ses variables d'environnement."
+      description: "Sans ses variables d'environnement ; dans `command` d'un conteneur Quai, les valeurs interpolées depuis le coffre sont remplacées par `${VAR}`."
       responses:
         "200": { description: "champs de `/containers` plus `command, started_at, finished_at, exit_code, restart_count, restart_policy`" }
         "401": { $ref: "#/components/responses/401" }

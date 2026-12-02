@@ -178,7 +178,10 @@ pub async fn relancer_apres_demarrage(
     let m = state.moteur();
     let conteneurs = m.conteneurs().await?;
     let mut relances = vec![];
-    for s in depot::lister(state.base()).await? {
+    let mut services = depot::lister(state.base()).await?;
+    let ordre = crate::services::dependances::ordre_global(&services);
+    services.sort_by_key(|s| ordre.iter().position(|n| n == &s.nom));
+    for s in services {
         if s.etat_voulu != EtatVoulu::Demarre {
             continue;
         }
@@ -192,6 +195,10 @@ pub async fn relancer_apres_demarrage(
         let Some(c) = cs.iter().max_by_key(|c| c.cree) else {
             continue;
         };
+        if let Err(e) = crate::services::dependances::assurer(state, &s).await {
+            tracing::warn!("{} non relancé : {}", c.nom, e.message);
+            continue;
+        }
         match m.demarrer(&c.id).await {
             Ok(()) => {
                 tracing::info!("{} relancé : {} était arrêté, censé tourner", c.nom, s.nom);

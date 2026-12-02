@@ -194,6 +194,12 @@ pub struct SpecConteneur {
     pub healthcheck: Option<Healthcheck>,
     pub redemarrage: Redemarrage,
     pub delai_arret: Duration,
+    pub utilisateur: Option<String>,
+    pub cap_add: Vec<String>,
+    pub cap_drop: Vec<String>,
+    pub sans_nouveaux_privileges: bool,
+    pub racine_lecture_seule: bool,
+    pub tmpfs: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

@@ -17,7 +17,7 @@ struct Interne {
     volumes: BTreeMap<String, Volume>,
     reseaux: BTreeMap<String, Reseau>,
     operations: Vec<String>,
-    envs: BTreeMap<String, Vec<(String, String)>>,
+    specs: BTreeMap<String, SpecConteneur>,
     journaux: BTreeMap<String, Vec<String>>,
     regles: BTreeMap<String, Regle>,
     en_panne: bool,
@@ -135,7 +135,11 @@ impl Memoire {
     }
 
     pub fn env_cree(&self, nom: &str) -> Option<Vec<(String, String)>> {
-        self.0.lock().unwrap().envs.get(nom).cloned()
+        self.spec_creee(nom).map(|s| s.env)
+    }
+
+    pub fn spec_creee(&self, nom: &str) -> Option<SpecConteneur> {
+        self.0.lock().unwrap().specs.get(nom).cloned()
     }
 
     pub fn conteneur(&self, nom: &str) -> Option<Conteneur> {
@@ -261,7 +265,7 @@ impl Moteur for Memoire {
                         .collect(),
                 },
             );
-            g.envs.insert(spec.nom.clone(), spec.env.clone());
+            g.specs.insert(spec.nom.clone(), spec.clone());
             g.journaux.insert(spec.nom.clone(), vec![]);
             g.operations.push(format!("creer {}", spec.nom));
             Ok(id)

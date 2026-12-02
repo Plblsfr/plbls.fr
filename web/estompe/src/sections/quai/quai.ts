@@ -13,7 +13,10 @@ export type Strategie = 'bleu-vert' | 'recreation'
 
 export interface Conteneur { id: string; name: string; state: string; health: string | null; up_to_date: boolean }
 export interface Volume { source: string; target: string; read_only?: boolean }
-export interface Port { host: number; container: number; protocol?: string; ip?: string }
+export interface Port { host: number; container: number; protocol?: string; ip?: string; host_end?: number; container_end?: number }
+export interface FichierConfig { target: string; content: string; mode?: number }
+export interface Dependance { service: string; condition?: 'started' | 'healthy' }
+export interface Origine { project: string; service: string }
 export interface Healthcheck { test: string[]; interval_s?: number; timeout_s?: number; retries?: number; start_period_s?: number }
 export interface Service {
   name: string
@@ -29,6 +32,15 @@ export interface Service {
   restart?: string
   stop_timeout_s?: number
   drain_timeout_s?: number
+  cap_drop?: string[]
+  cap_add?: string[]
+  no_new_privileges?: boolean
+  read_only?: boolean
+  tmpfs?: string[]
+  user?: string
+  files?: FichierConfig[]
+  depends_on?: Dependance[]
+  origin?: Origine
   desired_state: 'running' | 'stopped'
   created_at?: string
   updated_at?: string

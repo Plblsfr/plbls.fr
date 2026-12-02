@@ -250,7 +250,7 @@ impl Execution<'_> {
         let ajouts = injection::ajouts(&self.suivi.state, cible)
             .await
             .map_err(erreur)?;
-        let mut spec = cible.spec(&nom, &ajouts);
+        let mut spec = cible.spec(&nom, &ajouts).map_err(Arret::Echec)?;
         spec.image = reference.into();
         spec.labels.insert(LABEL_COULEUR.into(), couleur.into());
         spec.labels
