@@ -3,9 +3,10 @@
   import Loader from '../../components/Loader.svelte'
   import { confirmer } from '../../lib/confirm.svelte'
   import { hrefs } from '../../lib/route.svelte'
-  import { notify } from '../../lib/ui'
+  import { ApiError } from '../../lib/api'
+  import { messageOf, notify } from '../../lib/ui'
   import QuaiDeploiement from './QuaiDeploiement.svelte'
-  import { dateHeure, detailHistorique, digestCourt, enPlace, nomStrategie, peutRevenir, quaiApi, raisonRepliTags, resultatInfo, type Deploiement, type DroitsQuai, type Reconciliation, type ResumePortee, type Route, type Service, type TagImage } from './quai'
+  import { dateHeure, detailHistorique, digestCourt, dnsRoute, enPlace, lignesPlan, messageResultatDns, nomStrategie, peutRevenir, quaiApi, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resultatInfo, resumePlan, type Deploiement, type DroitsQuai, type InfoDns, type PlanDns, type Reconciliation, type ResultatDns, type ResumePortee, type Route, type Service, type TagImage } from './quai'
 
   let { nom, droits }: { nom: string; droits: DroitsQuai } = $props()
 
@@ -27,6 +28,12 @@
   let repli = $state('')
   let saisieLibre = $state(false)
   let tagListe = $state('')
+  let dns = $state.raw<InfoDns | null>(null)
+  let ajout = $state({ domaine: '', prefixe: '', port: null as number | null, avecDns: false, proxied: false })
+  let plan = $state.raw<PlanDns | null>(null)
+  let planCle = $state('')
+  let planErreur = $state('')
+  let edition = $state<{ route: Route; proxied: boolean; plan: PlanDns | null; erreur: string } | null>(null)
 
   const enCours = $derived(historique.find((d) => d.result === 'running'))
   const affiche = $derived(historique.find((d) => d.id === choisi) ?? enCours ?? historique[0])
@@ -36,6 +43,12 @@
   const tagChoisi = $derived(modeListe ? tags?.find((t) => t.tag === tagListe) : undefined)
   const ecarts = $derived((recon?.drifts ?? []).filter((e) => e.service === nom))
   const actifs = $derived(service?.containers?.filter((c) => c.state === 'running').length ?? 0)
+  const domaineSaisi = $derived(ajout.domaine.trim().toLowerCase())
+  const avecDns = $derived(ajout.avecDns && !!dns?.configured)
+  const cleAjout = $derived(`${domaineSaisi}|${ajout.proxied}`)
+  const planAJour = $derived(!!domaineSaisi && planCle === cleAjout)
+  const portSaisi = $derived(ajout.port ?? 0)
+  const ajoutValide = $derived(!!domaineSaisi && Number.isInteger(portSaisi) && portSaisi > 0 && portSaisi < 65536)
 
   async function chargerHistorique() {
     try {
@@ -51,9 +64,17 @@
       failed = false
       if (!tag) tag = service.tag
     } catch (e) { failed = true; notify.error(e, 'Le service n’a pas pu être lu') }
-    quaiApi.routes().then((r) => (routes = r.routes.filter((x) => x.service === nom)), () => {})
+    void chargerRoutes()
+    if (droits.administrer) quaiApi.dns().then((d) => { if (!dns) ajout.avecDns = d.configured; dns = d }, () => {})
     quaiApi.coffre().then((c) => (portee = c.scopes.find((s) => s.scope === nom) ?? null), () => {})
     quaiApi.reconciliation().then((r) => (recon = r), () => {})
+  }
+
+  async function chargerRoutes() {
+    const r = await quaiApi.routes().catch(() => null)
+    if (!r) return
+    routes = r.routes.filter((x) => x.service === nom)
+    if (!ajout.port) ajout.port = routes[0]?.port ?? service?.ports?.[0]?.container ?? null
   }
 
   async function chargerTags() {
@@ -67,6 +88,118 @@
 
   $effect(() => { void load(); void chargerHistorique() })
   $effect(() => { if (droits.piloter) void chargerTags() })
+
+  function annoncer(r: ResultatDns) {
+    const m = messageResultatDns(r)
+    if (m.tone === 'ok') notify.ok(m.texte)
+    else if (m.tone === 'dgr') notify.fail(m.texte)
+    else notify.info(m.texte)
+    for (const w of r.warnings) notify.info(w.message)
+  }
+
+  async function confirmerRemplacement(p: PlanDns | null, domaine: string) {
+    const lignes = p ? remplacementsNonGeres(p) : []
+    return confirmer({ titre: `Remplacer le DNS de ${domaine} ?`, message: `Des enregistrements existants ne sont pas gérés par Quai. Ils seront remplacés et Quai les gérera ensuite. ${lignes.length ? `Avant → après : ${lignes.join(' ; ')}.` : 'Le détail est dans la vue DNS.'}`, action: 'Remplacer', destructif: true })
+  }
+
+  async function appliquerDns(domaine: string, proxied: boolean, confirm: boolean): Promise<boolean> {
+    try {
+      const a = await quaiApi.dnsAppliquer(domaine, { proxied, confirm })
+      annoncer({ result: a.result, message: null, warnings: a.warnings })
+      return true
+    } catch (e) {
+      if (!confirm && e instanceof ApiError && e.code === 'dns_record_unmanaged') {
+        const p = await quaiApi.dnsPlan(domaine, proxied).catch(() => null)
+        return (await confirmerRemplacement(p, domaine)) && appliquerDns(domaine, proxied, true)
+      }
+      notify.error(e, 'L’enregistrement DNS n’a pas pu être appliqué')
+      return false
+    }
+  }
+
+  async function apercevoir() {
+    const cle = cleAjout
+    planErreur = ''
+    busy = 'plan'
+    try {
+      const p = await quaiApi.dnsPlan(domaineSaisi, ajout.proxied)
+      if (cle === cleAjout) plan = p
+    } catch (e) { plan = null; planErreur = messageOf(e, 'L’aperçu DNS est indisponible.') } finally { busy = '' }
+    if (cle === cleAjout) planCle = cle
+  }
+
+  async function ajouterRoute() {
+    if (!ajoutValide) return
+    if (avecDns && !planAJour) return void apercevoir()
+    const domaine = domaineSaisi
+    const { proxied } = ajout
+    const prefixe = ajout.prefixe.trim()
+    busy = 'route'
+    try {
+      const r = await quaiApi.creerRoute({ domain: domaine, ...(prefixe ? { path_prefix: prefixe } : {}), service: nom, port: portSaisi, ...(avecDns ? { dns: { proxied, confirm: false } } : {}) })
+      notify.ok(`Route ${domaine}${r.path_prefix ?? ''} ajoutée.`)
+      const res = resultatDnsDeRoute(r)
+      const p = plan
+      ajout = { ...ajout, domaine: '', prefixe: '' }
+      plan = null
+      planCle = ''
+      if (res?.result === 'needs_confirm') {
+        if (await confirmerRemplacement(p ?? (await quaiApi.dnsPlan(domaine, proxied).catch(() => null)), domaine)) await appliquerDns(domaine, proxied, true)
+      } else if (res) annoncer(res)
+      await chargerRoutes()
+    } catch (e) { notify.error(e, 'La route n’a pas pu être ajoutée') } finally { busy = '' }
+  }
+
+  async function planEdition() {
+    const e = edition
+    if (!e) return
+    e.plan = null
+    e.erreur = ''
+    const proxied = e.proxied
+    try {
+      const p = await quaiApi.dnsPlan(e.route.domain, proxied)
+      if (edition === e && e.proxied === proxied) e.plan = p
+    } catch (err) { if (edition === e) e.erreur = messageOf(err, 'L’aperçu DNS est indisponible.') }
+  }
+
+  function ouvrirDns(r: Route) {
+    edition = edition?.route.id === r.id ? null : { route: r, proxied: r.dns?.proxied ?? false, plan: null, erreur: '' }
+    void planEdition()
+  }
+
+  async function validerEdition() {
+    const e = edition
+    if (!e?.plan) return
+    busy = 'dns'
+    const domaine = e.route.domain
+    const ok = e.plan.needs_confirm ? (await confirmerRemplacement(e.plan, domaine)) && (await appliquerDns(domaine, e.proxied, true)) : await appliquerDns(domaine, e.proxied, false)
+    busy = ''
+    if (!ok) return
+    if (edition === e) edition = null
+    await chargerRoutes()
+  }
+
+  async function retirerDns(r: Route) {
+    if (!(await confirmer({ titre: `Retirer le DNS de ${r.domain} ?`, message: 'Les enregistrements créés par Quai pour ce domaine sont supprimés chez Cloudflare ; les autres ne sont pas touchés. Le domaine ne mènera plus au VPS.', action: 'Retirer', destructif: true }))) return
+    busy = `dns${r.id}`
+    try {
+      await quaiApi.dnsRetirer(r.domain)
+      notify.ok('Enregistrement DNS retiré.')
+      if (edition?.route.domain === r.domain) edition = null
+      await chargerRoutes()
+    } catch (e) { notify.error(e, 'L’enregistrement DNS n’a pas pu être retiré') } finally { busy = '' }
+  }
+
+  async function supprimerRoute(r: Route) {
+    if (!(await confirmer({ titre: `Supprimer la route ${r.domain}${r.path_prefix} ?`, message: `Le proxy public cesse d’envoyer ce domaine vers ${nom}.`, action: 'Supprimer', destructif: true }))) return
+    busy = `route${r.id}`
+    try {
+      await quaiApi.supprimerRoute(r.id)
+      notify.ok('Route supprimée.')
+      if (edition?.route.id === r.id) edition = null
+      await chargerRoutes()
+    } catch (e) { notify.error(e, 'La route n’a pas pu être supprimée') } finally { busy = '' }
+  }
 
   async function plus() {
     if (!suite) return
@@ -117,6 +250,19 @@
     if (droits.piloter) void chargerTags()
   }
 </script>
+
+{#snippet apercu(p: PlanDns)}
+  <div class="qa-plan">
+    <p class="qa-petit">{resumePlan(p)}{p.zone ? ` Certificat par défi ${p.certificate === 'dns-01' ? 'DNS-01' : 'HTTP-01'}.` : ''}</p>
+    {#each lignesPlan(p) as l, i (i)}
+      <div class="qa-plan-ligne"><span class="v-tag {l.tone}">{l.label}</span><span class="v-mono">{l.type}</span><span class="v-mono qa-casse">{#if l.ancien}<s>{l.ancien}</s> → {/if}{l.contenu}</span>{#if l.nonGere}<span class="v-tag att">non géré par Quai</span>{/if}</div>
+    {/each}
+    {#each p.warnings as w, i (i)}
+      <div class="qa-avert" class:qa-avert--fort={w.code === 'proxied_http01'} role="status"><Icon name="alerte" size={16} /><span>{w.message}</span></div>
+    {/each}
+    {#if p.needs_confirm}<p class="v-note">Un enregistrement existant n’est pas géré par Quai : une confirmation sera demandée avant de le remplacer.</p>{/if}
+  </div>
+{/snippet}
 
 <div class="film-page qa-page">
   <a class="qa-retour" href={hrefs.quai()}>← Services</a>
@@ -265,14 +411,85 @@
       {:else}
         <div class="qa-table-cadre">
           <table class="qa-table">
-            <thead><tr><th scope="col">Domaine</th><th scope="col">Port</th><th scope="col">Cible</th><th scope="col">Websockets</th></tr></thead>
+            <thead><tr><th scope="col">Domaine</th><th scope="col">Port</th><th scope="col">Cible</th><th scope="col">Websockets</th><th scope="col">DNS</th>{#if droits.administrer}<th scope="col"><span class="plbls-sr-only">Actions</span></th>{/if}</tr></thead>
             <tbody>
               {#each routes as r (r.id)}
-                <tr><td class="v-mono">{r.domain}{r.path_prefix}</td><td class="v-mono">{r.port}</td><td class="v-mono">{r.target ?? 'aucune'}</td><td>{r.websockets === false ? 'non' : 'oui'}</td></tr>
+                {@const d = dnsRoute(r)}
+                <tr>
+                  <td class="v-mono">{r.domain}{r.path_prefix}</td><td class="v-mono">{r.port}</td><td class="v-mono">{r.target ?? 'aucune'}</td><td>{r.websockets === false ? 'non' : 'oui'}</td>
+                  <td><span class="v-tag {d.tone}">{d.label}</span></td>
+                  {#if droits.administrer}
+                    <td class="qa-droite">
+                      <div class="qa-actions-ligne">
+                        {#if dns?.configured}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={edition?.route.id === r.id} disabled={!!busy} onclick={() => ouvrirDns(r)}>{r.dns?.managed ? 'Mettre à jour le DNS' : 'Créer l’enregistrement DNS'}</button>{/if}
+                        {#if r.dns?.managed}<button class="plbls-button plbls-button--compact plbls-button--discret" disabled={!!busy} onclick={() => void retirerDns(r)}>Retirer le DNS</button>{/if}
+                        <button class="plbls-button plbls-button--compact plbls-button--discret plbls-button--danger" disabled={!!busy} onclick={() => void supprimerRoute(r)}>Supprimer</button>
+                      </div>
+                    </td>
+                  {/if}
+                </tr>
+                {#if edition?.route.id === r.id}
+                  <tr>
+                    <td colspan="6">
+                      <div class="qa-pile">
+                        <label class="plbls-field qa-champ"><span class="plbls-field__label">Enregistrement de {r.domain}</span>
+                          <select class="plbls-select" bind:value={edition.proxied} onchange={() => void planEdition()}>
+                            <option value={false}>DNS seul (le trafic va directement au VPS)</option>
+                            <option value={true}>Proxied par Cloudflare</option>
+                          </select>
+                        </label>
+                        {#if edition.erreur}<p class="v-note qa-erreur">{edition.erreur}</p>{:else if edition.plan}{@render apercu(edition.plan)}{:else}<Loader />{/if}
+                        <div class="qa-actions">
+                          <button class="plbls-button plbls-button--compact" disabled={!!busy || !edition.plan?.zone} onclick={() => void validerEdition()}>{edition.plan?.needs_confirm ? 'Remplacer et appliquer' : 'Appliquer'}</button>
+                          <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => (edition = null)}>Annuler</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                {/if}
               {/each}
             </tbody>
           </table>
         </div>
+      {/if}
+      {#if droits.administrer}
+        <form class="qa-carte qa-pile qa-ajout-route" onsubmit={(e) => { e.preventDefault(); void ajouterRoute() }}>
+          <h3 class="v-titre qa-petit-titre">Ajouter un domaine</h3>
+          <div class="qa-champs">
+            <label class="plbls-field qa-champ qa-champ--large"><span class="plbls-field__label">Domaine</span>
+              <input class="plbls-input v-mono" bind:value={ajout.domaine} required autocomplete="off" spellcheck="false" placeholder="app.plbls.fr" />
+            </label>
+            <label class="plbls-field qa-champ"><span class="plbls-field__label">Préfixe de chemin (facultatif)</span>
+              <input class="plbls-input v-mono" bind:value={ajout.prefixe} autocomplete="off" spellcheck="false" placeholder="/" />
+            </label>
+            <label class="plbls-field qa-champ qa-champ--port"><span class="plbls-field__label">Port du conteneur</span>
+              <input class="plbls-input v-mono" type="number" min="1" max="65535" bind:value={ajout.port} required />
+            </label>
+          </div>
+          {#if dns?.configured}
+            <label class="plbls-checkbox">
+              <input class="plbls-checkbox__input" type="checkbox" bind:checked={ajout.avecDns} />
+              <span class="plbls-checkbox__case"></span>
+              <span class="plbls-checkbox__texte">Créer l’enregistrement DNS</span>
+            </label>
+            {#if ajout.avecDns}
+              <label class="plbls-field qa-champ"><span class="plbls-field__label">Mode</span>
+                <select class="plbls-select" bind:value={ajout.proxied}>
+                  <option value={false}>DNS seul (le trafic va directement au VPS)</option>
+                  <option value={true}>Proxied par Cloudflare</option>
+                </select>
+              </label>
+              {#if planAJour}
+                {#if planErreur}<p class="v-note qa-erreur">{planErreur}</p>{:else if plan}{@render apercu(plan)}{/if}
+              {/if}
+            {/if}
+          {:else if dns}
+            <p class="v-note">Fournisseur DNS non configuré : la route sera ajoutée sans enregistrement DNS (<a href={hrefs.quai('dns')}>voir DNS</a>).</p>
+          {/if}
+          <div class="qa-actions">
+            <button type="submit" class="plbls-button" disabled={!!busy || !ajoutValide}>{avecDns && !planAJour ? 'Voir l’aperçu DNS' : 'Ajouter le domaine'}</button>
+          </div>
+        </form>
       {/if}
     {:else if onglet === 'volumes'}
       {#if !service.volumes?.length}
@@ -332,4 +549,18 @@
   .qa-def { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 8px 20px; margin: 0; font-size: 14px; }
   .qa-def dt { color: var(--gris); }
   .qa-def dd { margin: 0; overflow-wrap: anywhere; }
+  .qa-droite { text-align: right; }
+  .qa-actions-ligne { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .qa-ajout-route { margin-top: var(--espace-4); }
+  .qa-champs { display: flex; flex-wrap: wrap; gap: var(--espace-3); }
+  .qa-champs .qa-champ { flex: 1 1 180px; }
+  .qa-champs .qa-champ--large { flex: 2 1 260px; }
+  .qa-champs .qa-champ--port { flex: 0 1 140px; }
+  .qa-plan { display: flex; flex-direction: column; gap: 6px; }
+  .qa-plan p { margin: 0; }
+  .qa-plan-ligne { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--trait); font-size: 13px; }
+  .qa-casse { overflow-wrap: anywhere; min-width: 0; }
+  .qa-avert { display: flex; gap: var(--espace-2); align-items: flex-start; padding: 10px 14px; border-radius: var(--r); background: var(--papier-2); color: var(--encre-2); font-size: 13px; }
+  .qa-avert--fort { background: var(--attention-fond); color: var(--attention); }
+  .qa-erreur { color: var(--danger); }
 </style>

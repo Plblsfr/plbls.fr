@@ -7,6 +7,7 @@ use quai::{
         aiguilleur::Aiguilleur,
         config::ConfigProxy,
         controle::{self, Rechargeur},
+        defi_dns::{self, DefiDnsQuai},
         passerelle::Passerelle,
         serveur::{self, Ecouteurs, Proxy},
         table::TableRoutage,
@@ -81,14 +82,24 @@ async fn main() {
     let certificats = Arc::new(Certificats::default());
     let defis = DefisHttp::default();
     let acme = cfg.acme.clone().map(|annuaire| {
-        Arc::new(Acme::new(
+        let a = Acme::new(
             annuaire,
             cfg.contact.clone(),
             base.clone(),
             coffre.clone(),
             defis.clone(),
             certificats.clone(),
-        ))
+        );
+        Arc::new(match &cfg.dns {
+            Some(s) => {
+                tracing::info!("ACME : défi DNS-01 par Quai ({})", s.display());
+                a.avec_dns(Arc::new(DefiDnsQuai::new(s, defi_dns::PROPAGATION)))
+            }
+            None => {
+                tracing::info!("ACME : DNS-01 désactivé (QUAI_DNS_SOCKET=off)");
+                a
+            }
+        })
     });
     let charges = match &acme {
         Some(a) => a.charger().await,

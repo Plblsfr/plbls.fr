@@ -5,6 +5,7 @@ use commun::config::nettoie;
 use super::acme::LETS_ENCRYPT;
 
 pub const SOCKET_CONTROLE: &str = "/run/quai-proxy/controle.sock";
+pub const SOCKET_DNS: &str = "/run/quai/dns.sock";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigProxy {
@@ -13,6 +14,7 @@ pub struct ConfigProxy {
     pub http: SocketAddr,
     pub https: SocketAddr,
     pub controle: PathBuf,
+    pub dns: Option<PathBuf>,
     pub acme: Option<String>,
     pub contact: Option<String>,
 }
@@ -44,6 +46,16 @@ impl ConfigProxy {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
             }
         }
+        let dns = match env("QUAI_DNS_SOCKET").as_deref() {
+            None => Some(PathBuf::from(SOCKET_DNS)),
+            Some("off") => None,
+            Some(v) if v.starts_with('/') => Some(PathBuf::from(v)),
+            Some(v) => {
+                return Err(format!(
+                    "QUAI_DNS_SOCKET : chemin absolu ou « off » attendu ({v})"
+                ));
+            }
+        };
         let acme = match env("QUAI_ACME_DIRECTORY").as_deref() {
             None => Some(LETS_ENCRYPT.to_string()),
             Some("off") => None,
@@ -60,6 +72,7 @@ impl ConfigProxy {
             http: adresse(env("QUAI_PROXY_HTTP_ADDR"), "QUAI_PROXY_HTTP_ADDR", 80)?,
             https: adresse(env("QUAI_PROXY_HTTPS_ADDR"), "QUAI_PROXY_HTTPS_ADDR", 443)?,
             controle: PathBuf::from(controle),
+            dns,
             acme,
             contact: env("QUAI_ACME_EMAIL"),
         })
@@ -89,6 +102,12 @@ mod tests {
         assert_eq!(c.controle, PathBuf::from(SOCKET_CONTROLE));
         assert_eq!(c.acme.as_deref(), Some(LETS_ENCRYPT));
         assert_eq!(c.contact, None);
+        assert_eq!(c.dns, Some(PathBuf::from(SOCKET_DNS)));
+        assert_eq!(charge(&[("QUAI_DNS_SOCKET", "off")]).unwrap().dns, None);
+        assert_eq!(
+            charge(&[("QUAI_DNS_SOCKET", "/tmp/dns.sock")]).unwrap().dns,
+            Some(PathBuf::from("/tmp/dns.sock"))
+        );
         let c = charge(&[
             (
                 "CREDENTIALS_DIRECTORY",
@@ -110,6 +129,7 @@ mod tests {
             ("QUAI_PROXY_HTTPS_ADDR", "443"),
             ("QUAI_ACME_DIRECTORY", "http://x"),
             ("QUAI_PROXY_CONTROL_SOCKET", "relatif.sock"),
+            ("QUAI_DNS_SOCKET", "dns.sock"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }
