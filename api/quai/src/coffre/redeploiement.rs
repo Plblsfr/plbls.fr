@@ -14,13 +14,18 @@ use crate::{
 pub type Fut<'a> = Pin<Box<dyn Future<Output = Result<Value, Erreur>> + Send + 'a>>;
 
 pub trait Redeployeur: Send + Sync {
-    fn redeployer<'a>(&'a self, state: &'a AppState, service: &'a str) -> Fut<'a>;
+    fn redeployer<'a>(&'a self, state: &'a AppState, p: &'a Personne, service: &'a str) -> Fut<'a>;
 }
 
 pub struct ParRecreation;
 
 impl Redeployeur for ParRecreation {
-    fn redeployer<'a>(&'a self, state: &'a AppState, service: &'a str) -> Fut<'a> {
+    fn redeployer<'a>(
+        &'a self,
+        state: &'a AppState,
+        _p: &'a Personne,
+        service: &'a str,
+    ) -> Fut<'a> {
         Box::pin(async move {
             let verrou = state.verrou(service);
             let _garde = verrou.lock().await;
@@ -59,7 +64,7 @@ pub async fn redeployer_tous(
 ) -> Vec<Value> {
     let mut sortie = vec![];
     for s in services {
-        let issue = r.redeployer(state, s).await;
+        let issue = r.redeployer(state, p, s).await;
         journal::noter(
             state.base(),
             p,

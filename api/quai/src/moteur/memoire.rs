@@ -18,7 +18,16 @@ struct Interne {
     reseaux: BTreeMap<String, Reseau>,
     operations: Vec<String>,
     envs: BTreeMap<String, Vec<(String, String)>>,
+    journaux: BTreeMap<String, Vec<String>>,
+    regles: BTreeMap<String, Regle>,
     en_panne: bool,
+}
+
+#[derive(Clone, Default)]
+pub struct Regle {
+    pub sante: Option<Sante>,
+    pub lignes: Vec<String>,
+    pub sort: Option<Etat>,
 }
 
 #[derive(Default)]
@@ -43,15 +52,49 @@ impl Memoire {
 
     pub fn ajouter_image(&self, image: &str, tag: &str) {
         let mut g = self.0.lock().unwrap();
+        let r = reference(image, tag);
+        for i in &mut g.images {
+            i.tags.retain(|t| t != &r);
+        }
         g.compteur += 1;
-        let id = format!("sha256:{:064x}", g.compteur);
+        let n = g.compteur;
         g.images.push(Image {
-            id,
-            tags: vec![reference(image, tag)],
+            id: format!("sha256:{n:064x}"),
+            tags: vec![r],
             taille: 1 << 20,
             cree: 0,
             conteneurs: 0,
+            digests: vec![format!("{image}@sha256:{:064x}", n + (1 << 32))],
         });
+    }
+
+    pub fn regler_image(&self, reference: &str, regle: Regle) {
+        self.0
+            .lock()
+            .unwrap()
+            .regles
+            .insert(reference.into(), regle);
+    }
+
+    pub fn ecrire_journal(&self, nom: &str, ligne: &str) {
+        let horodatage = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+        self.0
+            .lock()
+            .unwrap()
+            .journaux
+            .entry(nom.into())
+            .or_default()
+            .push(format!("{horodatage} {ligne}"));
+    }
+
+    pub fn noms(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap()
+            .conteneurs
+            .values()
+            .map(|d| d.conteneur.nom.clone())
+            .collect()
     }
 
     pub fn ajouter_conteneur(&self, c: Conteneur) {
@@ -151,9 +194,20 @@ impl Moteur for Memoire {
             if g.conteneurs.values().any(|d| d.conteneur.nom == spec.nom) {
                 return Err(ErreurMoteur::Conflit(format!("nom {} déjà pris", spec.nom)));
             }
-            if !g.images.iter().any(|i| i.tags.contains(&spec.image)) {
+            let Some(image) = g
+                .images
+                .iter()
+                .find(|i| i.tags.contains(&spec.image) || i.digests.contains(&spec.image))
+            else {
                 return Err(ErreurMoteur::Introuvable(format!("image {}", spec.image)));
-            }
+            };
+            let regle = image
+                .tags
+                .iter()
+                .chain(image.digests.iter())
+                .find_map(|t| g.regles.get(t))
+                .cloned()
+                .unwrap_or_default();
             for r in &spec.reseaux {
                 if !g.reseaux.contains_key(r) {
                     return Err(ErreurMoteur::Introuvable(format!("réseau {r}")));
@@ -186,8 +240,8 @@ impl Moteur for Memoire {
                         image: spec.image.clone(),
                         etat: Etat::Cree,
                         statut: "Created".into(),
-                        sante: None,
-                        cree: chrono::Utc::now().timestamp(),
+                        sante: regle.sante,
+                        cree: i64::try_from(n).unwrap_or_default(),
                         labels: spec.labels.clone(),
                         reseaux: spec.reseaux.clone(),
                         montages: spec.montages.clone(),
@@ -208,13 +262,41 @@ impl Moteur for Memoire {
                 },
             );
             g.envs.insert(spec.nom.clone(), spec.env.clone());
+            g.journaux.insert(spec.nom.clone(), vec![]);
             g.operations.push(format!("creer {}", spec.nom));
             Ok(id)
         })
     }
 
     fn demarrer<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
-        Box::pin(async move { changer_etat(self, "demarrer", id, Etat::EnCours) })
+        Box::pin(async move {
+            changer_etat(self, "demarrer", id, Etat::EnCours)?;
+            let mut g = self.verrou()?;
+            let d = trouver(&mut g, id)?;
+            let (nom, image) = (d.conteneur.nom.clone(), d.conteneur.image.clone());
+            let regle = g
+                .images
+                .iter()
+                .find(|i| i.tags.contains(&image) || i.digests.contains(&image))
+                .and_then(|i| {
+                    i.tags
+                        .iter()
+                        .chain(i.digests.iter())
+                        .find_map(|t| g.regles.get(t))
+                })
+                .cloned()
+                .unwrap_or_default();
+            if let Some(etat) = regle.sort {
+                let d = trouver(&mut g, id)?;
+                d.conteneur.etat = etat;
+                d.code_sortie = Some(1);
+            }
+            drop(g);
+            for l in &regle.lignes {
+                self.ecrire_journal(&nom, l);
+            }
+            Ok(())
+        })
     }
 
     fn arreter<'a>(&'a self, id: &'a str, delai: Duration) -> Fut<'a, ()> {
@@ -257,12 +339,25 @@ impl Moteur for Memoire {
 
     fn tirer<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, ()> {
         Box::pin(async move {
-            if image.contains("introuvable") {
+            if image.contains("introuvable") || tag.contains("introuvable") {
                 return Err(ErreurMoteur::Introuvable(format!("image {image}:{tag}")));
             }
-            self.verrou()?
-                .operations
+            let mut g = self.verrou()?;
+            g.operations
                 .push(format!("tirer {}", reference(image, tag)));
+            if tag.starts_with("sha256:") {
+                let r = format!("{image}@{tag}");
+                return if g.images.iter().any(|i| i.digests.contains(&r)) {
+                    Ok(())
+                } else {
+                    Err(ErreurMoteur::Introuvable(format!("image {r}")))
+                };
+            }
+            let r = reference(image, tag);
+            if g.images.iter().any(|i| i.tags.contains(&r)) {
+                return Ok(());
+            }
+            drop(g);
             self.ajouter_image(image, tag);
             Ok(())
         })
@@ -358,6 +453,37 @@ impl Moteur for Memoire {
             let nom = d.conteneur.nom.clone();
             g.operations.push(format!("connecter {reseau} {nom}"));
             Ok(())
+        })
+    }
+
+    fn epingler<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, String> {
+        Box::pin(async move {
+            let r = reference(image, tag);
+            let g = self.verrou()?;
+            let i = g
+                .images
+                .iter()
+                .find(|i| i.tags.contains(&r))
+                .ok_or_else(|| ErreurMoteur::Introuvable(format!("image {r}")))?;
+            Ok(i.digests.first().cloned().unwrap_or_else(|| i.id.clone()))
+        })
+    }
+
+    fn journaux<'a>(&'a self, id: &'a str, depuis: i64) -> Fut<'a, Vec<String>> {
+        Box::pin(async move {
+            let mut g = self.verrou()?;
+            let nom = trouver(&mut g, id)?.conteneur.nom.clone();
+            Ok(g.journaux
+                .get(&nom)
+                .into_iter()
+                .flatten()
+                .filter(|l| {
+                    l.split_once(' ')
+                        .and_then(|(t, _)| chrono::DateTime::parse_from_rfc3339(t).ok())
+                        .is_some_and(|t| t.timestamp() >= depuis)
+                })
+                .cloned()
+                .collect())
         })
     }
 }

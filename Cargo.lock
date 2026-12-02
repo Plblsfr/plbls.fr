@@ -3822,6 +3822,7 @@ dependencies = [
  "futures-util",
  "h2",
  "hkdf",
+ "hmac",
  "instant-acme",
  "pingora",
  "rcgen",

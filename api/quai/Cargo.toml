@@ -20,6 +20,7 @@ chacha20poly1305 = { workspace = true, features = ["zeroize"] }
 chrono.workspace = true
 futures-util.workspace = true
 hkdf.workspace = true
+hmac.workspace = true
 instant-acme.workspace = true
 pingora.workspace = true
 reqwest = { workspace = true, features = ["json"] }

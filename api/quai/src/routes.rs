@@ -7,7 +7,7 @@ use axum::{
 };
 
 use crate::{
-    coffre,
+    coffre, deploiement,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -101,6 +101,42 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}/restart",
             Garde::Droit(Droit::Operer),
             post(services::http::redemarrer),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/deployments",
+            Garde::Droit(Droit::Lire),
+            get(deploiement::http::lister),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/deployments",
+            Garde::Droit(Droit::Operer),
+            post(deploiement::http::creer),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/deployments/{id}",
+            Garde::Droit(Droit::Lire),
+            get(deploiement::http::lire),
+        ),
+        entree(
+            Method::GET,
+            "/services/{name}/deployments/{id}/events",
+            Garde::Droit(Droit::Lire),
+            get(deploiement::http::suivre),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/deployments/{id}/rollback",
+            Garde::Droit(Droit::Operer),
+            post(deploiement::http::retour),
+        ),
+        entree(
+            Method::POST,
+            "/services/{name}/deployments/{id}/cancel",
+            Garde::Droit(Droit::Operer),
+            post(deploiement::http::annuler),
         ),
         entree(
             Method::GET,

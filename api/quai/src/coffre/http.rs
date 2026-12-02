@@ -15,7 +15,7 @@ use super::{
     injection::indisponible,
     modele::{COMMUN, Etat, cle_valide, portee_valide},
     operations::{EcartPortee, Operation, Simulation, ecarts, simuler},
-    redeploiement::{ParRecreation, redeployer_tous},
+    redeploiement::redeployer_tous,
 };
 use crate::{
     droits::Droit,
@@ -435,7 +435,15 @@ pub async fn appliquer(State(state): State<AppState>, p: Personne, corps: Bytes)
     let (e, services, redeployer) = r?;
     drop(garde);
     let redeploiement = if redeployer {
-        Some(redeployer_tous(&ParRecreation, &state, &p, &services).await)
+        Some(
+            redeployer_tous(
+                &crate::deploiement::redeploiement::ParStrategie,
+                &state,
+                &p,
+                &services,
+            )
+            .await,
+        )
     } else {
         None
     };

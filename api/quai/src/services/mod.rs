@@ -109,6 +109,10 @@ fn trois() -> u32 {
     3
 }
 
+fn trente() -> u32 {
+    30
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HealthcheckService {
@@ -150,6 +154,8 @@ pub struct Definition {
     pub redemarrage: Redemarrage,
     #[serde(rename = "stop_timeout_s", default = "dix")]
     pub delai_arret_s: u32,
+    #[serde(rename = "drain_timeout_s", default = "trente")]
+    pub delai_drainage_s: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -167,6 +173,7 @@ pub struct Service {
 }
 
 pub const DELAI_ARRET_MAX: u32 = 600;
+pub const DELAI_DRAINAGE_MAX: u32 = 3600;
 
 fn nom_simple(v: &str, max: usize) -> bool {
     let mut c = v.chars();
@@ -203,7 +210,7 @@ fn image_valide(image: &str) -> bool {
         })
 }
 
-fn tag_valide(tag: &str) -> bool {
+pub fn tag_valide(tag: &str) -> bool {
     let mut c = tag.chars();
     c.next()
         .is_some_and(|p| p.is_ascii_alphanumeric() || p == '_')
@@ -285,16 +292,22 @@ impl Definition {
             }
         }
         if let Some(h) = &self.healthcheck {
-            let premier = h.test.first().map(String::as_str);
-            if !matches!(premier, Some("CMD" | "CMD-SHELL")) || h.test.len() < 2 {
-                return Err("healthcheck : test [\"CMD\", …] ou [\"CMD-SHELL\", …]".into());
-            }
+            h.sonde()?;
             if h.intervalle_s == 0 || h.delai_s == 0 || !(1..=100).contains(&h.essais) {
                 return Err("healthcheck : intervalle, délai et essais positifs".into());
             }
         }
         if self.delai_arret_s > DELAI_ARRET_MAX {
             return Err(format!("stop_timeout_s : {DELAI_ARRET_MAX} au plus"));
+        }
+        if self.delai_drainage_s > DELAI_DRAINAGE_MAX {
+            return Err(format!("drain_timeout_s : {DELAI_DRAINAGE_MAX} au plus"));
+        }
+        if self.strategie == Strategie::BleuVert && !self.ports.is_empty() {
+            return Err(
+                "strategy bleu-vert : pas de port publié sur l'hôte (deux conteneurs tournent pendant la bascule), passer par le proxy"
+                    .into(),
+            );
         }
         Ok(())
     }
@@ -304,11 +317,24 @@ impl Definition {
     }
 
     pub fn empreinte(&self) -> String {
+        self.empreinte_avec(None)
+    }
+
+    pub fn empreinte_avec(&self, coffre: Option<&str>) -> String {
         let mut d = self.clone();
         d.strategie = Strategie::Recreation;
-        let texte = serde_json::to_string(&d).unwrap_or_default();
+        d.delai_drainage_s = trente();
+        let mut texte = serde_json::to_string(&d).unwrap_or_default();
+        if let Some(c) = coffre {
+            texte.push('\n');
+            texte.push_str(c);
+        }
         let h = Sha256::digest(texte.as_bytes());
         h.iter().take(8).map(|o| format!("{o:02x}")).collect()
+    }
+
+    pub fn delai_drainage(&self) -> Duration {
+        Duration::from_secs(self.delai_drainage_s.into())
     }
 
     pub fn delai_arret(&self) -> Duration {
@@ -320,17 +346,56 @@ pub fn nom_conteneur(service: &str) -> String {
     format!("quai-{service}")
 }
 
-pub fn labels_service(nom: &str, d: &Definition) -> Labels {
+pub fn labels_service(nom: &str, d: &Definition, coffre: Option<&str>) -> Labels {
     let mut l = moteur::labels_quai();
     l.insert(moteur::LABEL_SERVICE.into(), nom.into());
-    l.insert(moteur::LABEL_EMPREINTE.into(), d.empreinte());
+    l.insert(moteur::LABEL_EMPREINTE.into(), d.empreinte_avec(coffre));
     l
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sonde {
+    Commande,
+    Http { port: u16, chemin: String },
+    Tcp { port: u16 },
+}
+
+impl HealthcheckService {
+    pub fn sonde(&self) -> Result<Sonde, String> {
+        let port = |p: Option<&String>| {
+            p.and_then(|p| p.parse::<u16>().ok())
+                .filter(|p| *p > 0)
+                .ok_or_else(|| "healthcheck : port de 1 à 65535 attendu".to_string())
+        };
+        let t: Vec<&String> = self.test.iter().collect();
+        match t.as_slice() {
+            [c, _, ..] if matches!(c.as_str(), "CMD" | "CMD-SHELL") => Ok(Sonde::Commande),
+            [h, p, rest @ ..] if h.as_str() == "HTTP" && rest.len() <= 1 => {
+                let chemin = rest.first().map_or("/", |c| c.as_str());
+                if !chemin.starts_with('/') || chemin.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                    return Err("healthcheck : chemin HTTP absolu attendu".into());
+                }
+                Ok(Sonde::Http {
+                    port: port(Some(p))?,
+                    chemin: chemin.into(),
+                })
+            }
+            [h, p] if h.as_str() == "TCP" => Ok(Sonde::Tcp {
+                port: port(Some(p))?,
+            }),
+            _ => Err(
+                "healthcheck : test [\"CMD\", …], [\"CMD-SHELL\", …], [\"HTTP\", port, chemin] ou [\"TCP\", port]"
+                    .into(),
+            ),
+        }
+    }
 }
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct Ajouts {
     pub env: Vec<(String, String)>,
     pub montages: Vec<Montage>,
+    pub empreinte: Option<String>,
 }
 
 impl std::fmt::Debug for Ajouts {
@@ -360,7 +425,7 @@ impl Service {
             image: d.reference(),
             commande: d.commande.clone(),
             env: env.into_iter().collect(),
-            labels: labels_service(&self.nom, d),
+            labels: labels_service(&self.nom, d, ajouts.empreinte.as_deref()),
             montages: d
                 .volumes
                 .iter()
@@ -387,13 +452,17 @@ impl Service {
                     protocole: p.protocole.clone(),
                 })
                 .collect(),
-            healthcheck: d.healthcheck.as_ref().map(|h| Healthcheck {
-                test: h.test.clone(),
-                intervalle: Duration::from_secs(h.intervalle_s.into()),
-                delai: Duration::from_secs(h.delai_s.into()),
-                essais: h.essais,
-                demarrage: Duration::from_secs(h.demarrage_s.into()),
-            }),
+            healthcheck: d
+                .healthcheck
+                .as_ref()
+                .filter(|h| h.sonde() == Ok(Sonde::Commande))
+                .map(|h| Healthcheck {
+                    test: h.test.clone(),
+                    intervalle: Duration::from_secs(h.intervalle_s.into()),
+                    delai: Duration::from_secs(h.delai_s.into()),
+                    essais: h.essais,
+                    demarrage: Duration::from_secs(h.demarrage_s.into()),
+                }),
             redemarrage: d.redemarrage,
             delai_arret: d.delai_arret(),
         }
@@ -471,7 +540,38 @@ mod tests {
                 .contains("healthcheck")
         );
         assert!(refuse(&|d| d.delai_arret_s = 601).contains("stop_timeout_s"));
+        assert!(refuse(&|d| d.delai_drainage_s = 3601).contains("drain_timeout_s"));
+        assert!(refuse(&|d| d.strategie = Strategie::BleuVert).contains("bleu-vert"));
+        assert!(
+            refuse(&|d| d.healthcheck.as_mut().unwrap().test = vec!["HTTP".into(), "0".into()])
+                .contains("port")
+        );
+        assert!(
+            refuse(&|d| d.healthcheck.as_mut().unwrap().test =
+                vec!["HTTP".into(), "80".into(), "sante".into()])
+            .contains("chemin")
+        );
         let mut d = exemple();
+        let h = d.healthcheck.as_mut().unwrap();
+        h.test = vec!["HTTP".into(), "8080".into(), "/sante".into()];
+        assert_eq!(
+            h.sonde(),
+            Ok(Sonde::Http {
+                port: 8080,
+                chemin: "/sante".into()
+            })
+        );
+        h.test = vec!["TCP".into(), "5432".into()];
+        assert_eq!(h.sonde(), Ok(Sonde::Tcp { port: 5432 }));
+        assert!(d.valider().is_ok());
+        let s = Service {
+            nom: "web".into(),
+            definition: d.clone(),
+            etat_voulu: EtatVoulu::Arrete,
+            cree_le: String::new(),
+            modifie_le: String::new(),
+        };
+        assert!(s.spec("quai-web", &Ajouts::default()).healthcheck.is_none());
         d.image = "registre.plbls.fr:5000/equipe/web".into();
         d.volumes[0].source = "/srv/medias".into();
         assert!(d.valider().is_ok());
@@ -491,6 +591,10 @@ mod tests {
         let mut b = a.clone();
         b.strategie = Strategie::BleuVert;
         assert_eq!(a.empreinte(), b.empreinte());
+        b.delai_drainage_s = 120;
+        assert_eq!(a.empreinte(), b.empreinte());
+        assert_ne!(a.empreinte(), a.empreinte_avec(Some("abc")));
+        assert_ne!(a.empreinte_avec(Some("abc")), a.empreinte_avec(Some("abd")));
         b.tag = "1.3.0".into();
         assert_ne!(a.empreinte(), b.empreinte());
         assert_eq!(a.empreinte().len(), 16);
@@ -515,6 +619,7 @@ mod tests {
                     cible: "/run/secrets/CLE".into(),
                     lecture_seule: true,
                 }],
+                empreinte: None,
             },
         );
         assert!(
@@ -522,7 +627,8 @@ mod tests {
                 "{:?}",
                 Ajouts {
                     env: vec![("SECRET".into(), "x".into())],
-                    montages: vec![]
+                    montages: vec![],
+                    empreinte: None,
                 }
             )
             .contains("\"x\"")

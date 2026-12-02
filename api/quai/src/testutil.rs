@@ -170,6 +170,13 @@ pub struct Env {
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
+    env_sur(regler, None).await
+}
+
+pub async fn env_sur(
+    regler: impl FnOnce(&mut Config),
+    aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
+) -> Env {
     let droits = droits_par_defaut();
     let gateway = faux_gateway().await;
     let aegis = faux_aegis(droits.clone()).await;
@@ -181,8 +188,11 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
     cfg.dossier_secrets = secrets.path().join("secrets");
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
-    let state = AppState::new(cfg, crate::base::memoire().await, moteur.clone())
+    let mut state = AppState::new(cfg, crate::base::memoire().await, moteur.clone())
         .avec_coffre(crate::coffre::chiffrement::Coffre::pour_tests());
+    if let Some(a) = aiguillage {
+        state = state.avec_aiguillage(a);
+    }
     Env {
         app: routes::routeur(state.clone()),
         state,

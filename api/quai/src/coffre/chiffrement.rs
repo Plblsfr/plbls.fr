@@ -3,10 +3,14 @@ use chacha20poly1305::{
     aead::{Aead, Generate, Payload},
 };
 use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
-use super::{cle::CleMaitresse, modele::Valeur};
+use super::{
+    cle::CleMaitresse,
+    modele::{Injection, Valeur},
+};
 
 const VERSION: u8 = 1;
 const SEL: &[u8] = b"quai:coffre:v1";
@@ -53,6 +57,27 @@ impl Coffre {
             .expand_multi_info(domaine, cle.as_mut_slice())
             .expect("32 octets dérivables par HKDF-SHA256");
         XChaCha20Poly1305::new_from_slice(cle.as_slice()).expect("clé de 32 octets")
+    }
+
+    pub fn empreinte(&self, service: &str, valeurs: &[(String, Valeur, Injection)]) -> String {
+        let mut cle = Zeroizing::new([0u8; 32]);
+        self.racine
+            .expand_multi_info(&[b"quai:empreinte:v1"], cle.as_mut_slice())
+            .expect("32 octets dérivables par HKDF-SHA256");
+        let mut m = Hmac::<Sha256>::new_from_slice(cle.as_slice()).expect("clé HMAC");
+        m.update(service.as_bytes());
+        for (k, v, i) in valeurs {
+            for morceau in [k.as_bytes(), i.texte().as_bytes(), v.texte().as_bytes()] {
+                m.update(&(morceau.len() as u64).to_be_bytes());
+                m.update(morceau);
+            }
+        }
+        m.finalize()
+            .into_bytes()
+            .iter()
+            .take(16)
+            .map(|o| format!("{o:02x}"))
+            .collect()
     }
 
     pub fn sceller(&self, domaine: &[&[u8]], associees: &[u8], clair: &[u8]) -> Vec<u8> {
@@ -116,6 +141,20 @@ impl Coffre {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empreinte_des_valeurs_sans_fuite() {
+        let c = Coffre::pour_tests();
+        let v = |x: &str| vec![("CLE".to_string(), Valeur::from(x), Injection::Env)];
+        let e = c.empreinte("web", &v("s3cr3t"));
+        assert_eq!(e.len(), 32);
+        assert!(!e.contains("s3cr3t"));
+        assert_eq!(e, c.empreinte("web", &v("s3cr3t")));
+        assert_ne!(e, c.empreinte("web", &v("autre")));
+        assert_ne!(e, c.empreinte("api", &v("s3cr3t")));
+        let autre = Coffre::new(&CleMaitresse::depuis_octets([8; 32]));
+        assert_ne!(e, autre.empreinte("web", &v("s3cr3t")));
+    }
 
     #[test]
     fn aller_retour() {

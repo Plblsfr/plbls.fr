@@ -28,6 +28,7 @@ pub struct Inner {
     rapport: Mutex<Option<Rapport>>,
     coffre: Option<Coffre>,
     aiguillage: Arc<dyn Aiguillage>,
+    deploiements: crate::deploiement::Registre,
 }
 
 #[derive(Clone)]
@@ -54,6 +55,7 @@ impl AppState {
             verrous: Mutex::default(),
             rapport: Mutex::default(),
             coffre: None,
+            deploiements: Default::default(),
         }))
     }
 
@@ -73,6 +75,10 @@ impl AppState {
 
     pub fn aiguillage(&self) -> &dyn Aiguillage {
         self.0.aiguillage.as_ref()
+    }
+
+    pub fn deploiements(&self) -> &crate::deploiement::Registre {
+        &self.0.deploiements
     }
 
     pub fn coffre(&self) -> Option<&Coffre> {

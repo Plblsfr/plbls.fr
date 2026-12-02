@@ -2,7 +2,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -417,37 +417,67 @@ async fn bascule_atomique_sous_charge_sans_erreur() {
     let c = b.client();
     let url = b.url(APP, "/charge");
     let fini = Arc::new(AtomicBool::new(false));
+    let bascule = Arc::new(AtomicBool::new(false));
+    let bleus = Arc::new(AtomicUsize::new(0));
+    let verts = Arc::new(AtomicUsize::new(0));
     let mut taches = vec![];
     for _ in 0..8 {
         let (c, url, fini) = (c.clone(), url.clone(), fini.clone());
+        let (bascule, bleus, verts) = (bascule.clone(), bleus.clone(), verts.clone());
         taches.push(tokio::spawn(async move {
             let mut vus = vec![];
-            while !fini.load(Ordering::Relaxed) {
+            let (mut bleu_vu, mut vert_vu) = (false, false);
+            while !fini.load(Ordering::SeqCst) {
+                let apres_bascule = bascule.load(Ordering::SeqCst);
                 match c.get(&url).send().await {
                     Ok(r) => {
                         let s = r.status().as_u16();
                         let v: Value = r.json().await.unwrap_or(Value::Null);
-                        vus.push((s, v["name"].as_str().unwrap_or("?").to_string()));
+                        let nom = v["name"].as_str().unwrap_or("?").to_string();
+                        if nom == "bleu" && !bleu_vu {
+                            bleu_vu = true;
+                            bleus.fetch_add(1, Ordering::SeqCst);
+                        }
+                        if nom == "vert" && apres_bascule && !vert_vu {
+                            vert_vu = true;
+                            verts.fetch_add(1, Ordering::SeqCst);
+                        }
+                        vus.push((s, nom, apres_bascule));
                     }
-                    Err(e) => vus.push((0, e.to_string())),
+                    Err(e) => vus.push((0, e.to_string(), apres_bascule)),
                 }
             }
             vus
         }));
     }
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    let attendre = async |n: &AtomicUsize| {
+        tokio::time::timeout(Duration::from_secs(30), async {
+            while n.load(Ordering::SeqCst) < 8 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("chaque client a reçu une réponse");
+    };
+    attendre(&bleus).await;
     let vert_ip: IpAddr = "127.0.0.2".parse().unwrap();
     assert_eq!(
         b.aiguilleur.basculer("web", vert_ip),
         Some("127.0.0.1".parse().unwrap())
     );
-    tokio::time::sleep(Duration::from_millis(400)).await;
-    fini.store(true, Ordering::Relaxed);
+    bascule.store(true, Ordering::SeqCst);
+    attendre(&verts).await;
+    fini.store(true, Ordering::SeqCst);
     let mut tous = vec![];
     for t in taches {
         let vus = t.await.unwrap();
-        assert_eq!(vus.last().unwrap().1, "vert");
-        tous.extend(vus);
+        assert!(
+            vus.iter()
+                .filter(|(_, _, apres)| *apres)
+                .all(|(_, n, _)| n == "vert"),
+            "une requête partie après la bascule a atteint l'ancienne cible"
+        );
+        tous.extend(vus.into_iter().map(|(s, n, _)| (s, n)));
     }
     let erreurs: Vec<_> = tous.iter().filter(|(s, _)| *s != 200).collect();
     assert!(
@@ -482,29 +512,49 @@ async fn drainage_suit_les_websockets_jusqu_au_delai() {
         &[("web", "127.0.0.1")],
     )
     .await;
-    let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
-    let t = b
-        .tls(&[b"http/1.1"])
-        .connect(ServerName::try_from(APP).unwrap(), tcp)
-        .await
-        .unwrap();
-    let (mut ws, r) = tokio_tungstenite::client_async(format!("wss://{APP}/ws"), t)
-        .await
-        .unwrap();
-    assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS);
     let echo = async |ws: &mut tokio_tungstenite::WebSocketStream<_>, m: &str| {
         ws.send(tokio_tungstenite::tungstenite::Message::text(m))
             .await
-            .unwrap();
-        ws.next()
-            .await
-            .unwrap()
-            .unwrap()
-            .into_text()
-            .unwrap()
-            .to_string()
+            .map_err(|e| e.to_string())?;
+        match ws.next().await {
+            Some(Ok(r)) => r
+                .into_text()
+                .map(|t| t.to_string())
+                .map_err(|e| e.to_string()),
+            Some(Err(e)) => Err(e.to_string()),
+            None => Err("fermé".into()),
+        }
     };
-    assert_eq!(echo(&mut ws, "un").await, "bleu:un");
+    let mut ouvert = None;
+    for _ in 0..10 {
+        let tcp = tokio::net::TcpStream::connect(b.https).await.unwrap();
+        let t = b
+            .tls(&[b"http/1.1"])
+            .connect(ServerName::try_from(APP).unwrap(), tcp)
+            .await
+            .unwrap();
+        let (mut ws, r) = tokio_tungstenite::client_async(format!("wss://{APP}/ws"), t)
+            .await
+            .unwrap();
+        assert_eq!(r.status(), StatusCode::SWITCHING_PROTOCOLS);
+        match echo(&mut ws, "un").await {
+            Ok(r) => {
+                assert_eq!(r, "bleu:un");
+                ouvert = Some(ws);
+                break;
+            }
+            Err(e) if e.contains("closing handshake") => continue,
+            Err(e) => panic!("{e}"),
+        }
+    }
+    let mut ws = ouvert.expect("websocket établi");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while b.aiguilleur.toutes_ouvertes().values().sum::<usize>() != 1 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("un seul jeton ouvert vers l'amont");
     let bleu_ip: IpAddr = "127.0.0.1".parse().unwrap();
     let vert_ip: IpAddr = "127.0.0.2".parse().unwrap();
     assert_eq!(b.aiguilleur.ouvertes(bleu_ip), 1);
@@ -518,7 +568,7 @@ async fn drainage_suit_les_websockets_jusqu_au_delai() {
         .unwrap();
     assert_eq!(d.restantes, 1);
     assert!(d.attendu_ms >= 600, "{d:?}");
-    assert_eq!(echo(&mut ws, "deux").await, "bleu:deux");
+    assert_eq!(echo(&mut ws, "deux").await.unwrap(), "bleu:deux");
     let a = b.aiguilleur.clone();
     let attente = tokio::spawn(async move { a.drainer(bleu_ip, Duration::from_secs(20)).await });
     tokio::time::sleep(Duration::from_millis(200)).await;

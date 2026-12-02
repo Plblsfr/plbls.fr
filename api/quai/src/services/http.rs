@@ -37,7 +37,18 @@ fn definition(corps: &[u8], nom_attendu: Option<&str>) -> Result<(String, Defini
     Ok((nom, d))
 }
 
-fn avec_conteneurs(s: &Service, conteneurs: Option<&[Conteneur]>) -> Value {
+pub type Empreintes = std::collections::BTreeMap<String, String>;
+
+pub async fn empreintes(state: &AppState) -> Empreintes {
+    crate::coffre::injection::empreintes(state)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("empreintes du coffre : {}", e.message);
+            Empreintes::new()
+        })
+}
+
+fn avec_conteneurs(s: &Service, conteneurs: Option<&[Conteneur]>, e: &Empreintes) -> Value {
     let mut v = serde_json::to_value(s).unwrap_or_default();
     v["containers"] = match conteneurs {
         Some(cs) => json!(
@@ -48,7 +59,7 @@ fn avec_conteneurs(s: &Service, conteneurs: Option<&[Conteneur]>) -> Value {
                     "name": c.nom,
                     "state": c.etat,
                     "health": c.sante,
-                    "up_to_date": actions::a_jour(s, c),
+                    "up_to_date": actions::a_jour(s, c, e.get(&s.nom).map(String::as_str)),
                 }))
                 .collect::<Vec<_>>()
         ),
@@ -70,10 +81,11 @@ async fn conteneurs_si_possible(state: &AppState) -> Option<Vec<Conteneur>> {
 pub async fn lister(State(state): State<AppState>) -> Reponse {
     let services = depot::lister(state.base()).await?;
     let conteneurs = conteneurs_si_possible(&state).await;
+    let e = empreintes(&state).await;
     Ok(ok(&json!({
         "services": services
             .iter()
-            .map(|s| avec_conteneurs(s, conteneurs.as_deref()))
+            .map(|s| avec_conteneurs(s, conteneurs.as_deref(), &e))
             .collect::<Vec<_>>(),
         "docker_available": conteneurs.is_some(),
     })))
@@ -82,7 +94,11 @@ pub async fn lister(State(state): State<AppState>) -> Reponse {
 pub async fn lire(State(state): State<AppState>, Path(nom): Path<String>) -> Reponse {
     let s = depot::exiger(state.base(), &nom).await?;
     let conteneurs = conteneurs_si_possible(&state).await;
-    Ok(ok(&avec_conteneurs(&s, conteneurs.as_deref())))
+    Ok(ok(&avec_conteneurs(
+        &s,
+        conteneurs.as_deref(),
+        &empreintes(&state).await,
+    )))
 }
 
 pub async fn creer(State(state): State<AppState>, p: Personne, corps: Bytes) -> Reponse {
@@ -112,7 +128,7 @@ pub async fn creer(State(state): State<AppState>, p: Personne, corps: Bytes) -> 
         &r,
     )
     .await;
-    Ok(cree(&avec_conteneurs(&r?, Some(&[]))))
+    Ok(cree(&avec_conteneurs(&r?, Some(&[]), &Empreintes::new())))
 }
 
 fn lire_nom(corps: &[u8]) -> String {
@@ -150,7 +166,11 @@ pub async fn modifier(
     journal::noter(state.base(), &p, "service.update", &cible, details, &r).await;
     let (_, apres) = r?;
     let conteneurs = conteneurs_si_possible(&state).await;
-    Ok(ok(&avec_conteneurs(&apres, conteneurs.as_deref())))
+    Ok(ok(&avec_conteneurs(
+        &apres,
+        conteneurs.as_deref(),
+        &empreintes(&state).await,
+    )))
 }
 
 pub async fn supprimer(
@@ -246,7 +266,7 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
     let detail = r?;
     let s = depot::exiger(state.base(), &nom).await?;
     let conteneurs = conteneurs_si_possible(&state).await;
-    let mut v = avec_conteneurs(&s, conteneurs.as_deref());
+    let mut v = avec_conteneurs(&s, conteneurs.as_deref(), &empreintes(&state).await);
     v["action"] = detail;
     Ok(ok(&v))
 }

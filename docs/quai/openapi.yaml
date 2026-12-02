@@ -99,14 +99,43 @@ components:
           additionalProperties: false
           required: [test]
           properties:
-            test: { type: array, items: { type: string }, description: "`[\"CMD\", …]` ou `[\"CMD-SHELL\", \"…\"]`" }
+            test: { type: array, items: { type: string }, description: "`[\"CMD\", …]` ou `[\"CMD-SHELL\", \"…\"]` (healthcheck Docker) ; `[\"HTTP\", \"<port>\", \"<chemin>\"]` ou `[\"TCP\", \"<port>\"]` (sondé par Quai depuis l'hôte, à l'IP du conteneur)" }
             interval_s: { type: integer, default: 10 }
             timeout_s: { type: integer, default: 5 }
             retries: { type: integer, default: 3 }
             start_period_s: { type: integer, default: 0 }
-        strategy: { enum: [bleu-vert, recreation], default: recreation }
+        strategy: { enum: [bleu-vert, recreation], default: recreation, description: "`bleu-vert` interdit `ports` (deux conteneurs pendant la bascule)" }
         restart: { enum: ["no", always, unless-stopped, on-failure], default: unless-stopped }
         stop_timeout_s: { type: integer, default: 10, maximum: 600, description: "délai entre SIGTERM et SIGKILL" }
+        drain_timeout_s: { type: integer, default: 30, maximum: 3600, description: "bleu-vert : attente des connexions vers l'ancienne cible après la bascule" }
+    Deployment:
+      type: object
+      properties:
+        id: { type: integer }
+        service: { type: string }
+        image: { type: string }
+        tag: { type: string }
+        digest: { type: [string, "null"], description: "épinglé au pull (`sha256:…`), repris tel quel par un rollback" }
+        strategy: { enum: [bleu-vert, recreation] }
+        author: { type: object, properties: { sub: { type: string }, name: { type: string } } }
+        rollback_of: { type: [integer, "null"] }
+        started_at: { type: string }
+        finished_at: { type: [string, "null"] }
+        result: { enum: [running, succeeded, failed, cancelled] }
+        message: { type: [string, "null"] }
+        switched: { type: boolean, description: "bascule faite (proxy, ou arrêt de l'ancienne en recréation) : plus d'annulation possible" }
+    DeploymentEvent:
+      type: object
+      properties:
+        seq: { type: integer }
+        at: { type: string }
+        kind: { enum: [step, health, log, result] }
+        data:
+          type: object
+          description: |
+            `step` : `{step, status, message}`, `step` parmi `pull`, `create`, `health`, `switch`, `drain`, `stop_old`, `cleanup`,
+            `restore`, `status` parmi `started`, `done`, `failed`, `skipped` ; `health` : `{attempt, ok, message}` ; `log` : `{line}`
+            (journal du nouveau conteneur, 1000 lignes au plus) ; `result` : `{result, message}`.
     Operation:
       description: |
         Opération d'un brouillon du coffre. `scope` : `commun` ou un nom de service ; `key` : nom de variable (lettres, chiffres, `_`).
@@ -185,9 +214,9 @@ components:
         relit dans les 5 s.
     Service:
       description: |
-        `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop et restart), `created_at`, `updated_at`
+        `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop, restart et un déploiement réussi), `created_at`, `updated_at`
         et `containers` : `[{id, name, state, health, up_to_date}]` (conteneurs étiquetés `fr.plbls.quai.service=<name>` ;
-        `up_to_date` faux quand la définition a changé depuis leur création), `null` si Docker est injoignable.
+        `up_to_date` faux quand la définition ou les valeurs injectées par le coffre ont changé depuis leur création), `null` si Docker est injoignable.
 security:
   - session: []
   - bearer: []
@@ -308,6 +337,93 @@ paths:
         "404": { $ref: "#/components/responses/404" }
         "409": { $ref: "#/components/responses/409" }
         "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Historique des déploiements (`quai:read`)"
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: before, in: query, schema: { type: integer }, description: "id : déploiements plus anciens" }
+      responses:
+        "200": { description: "`{deployments: [Deployment], next}`, du plus récent au plus ancien" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déployer une version (`quai:operate`)"
+      description: |
+        Tire `image:tag` (image de la définition), l'épingle par son digest puis la déploie selon la stratégie du service, en tâche de fond.
+        Un déploiement à la fois par service : 409 `deployment_in_progress` si une opération est en cours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [tag], properties: { tag: { type: string } } }
+      responses:
+        "202": { description: "`{deployment: Deployment}` (en cours)" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`deployment_in_progress`" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Un déploiement, ses étapes et ses logs (`quai:read`)"
+      responses:
+        "200": { description: "`Deployment` plus `events: [DeploymentEvent]`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Suivi en direct (SSE, `quai:read`)"
+      description: |
+        `text/event-stream` : les évènements déjà écrits puis ceux du déploiement en cours (`id:` = `seq`, `event:` = `kind`, `data:` =
+        `DeploymentEvent`), puis `event: end` avec `{deployment}` quand il se termine ; un déploiement terminé rend son historique puis `end`.
+      responses:
+        "200": { description: "flux SSE" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/rollback:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Revenir à la version d'un déploiement réussi (`quai:operate`)"
+      description: "Nouveau déploiement de son image, tag et digest (sans retirer le tag), `rollback_of` = `id`."
+      responses:
+        "202": { description: "`{deployment: Deployment}` (en cours)" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`not_rollbackable` (déploiement non réussi), `deployment_in_progress`" }
+        "503": { $ref: "#/components/responses/503" }
+  /services/{name}/deployments/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/name"
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Annuler un déploiement avant la bascule (`quai:operate`)"
+      description: "Le nouveau conteneur est supprimé, l'ancienne version n'est pas touchée."
+      responses:
+        "202": { description: "`{deployment, cancelling: true}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`cutover_done` (bascule faite : rollback), `deployment_finished`" }
         "503": { $ref: "#/components/responses/503" }
   /routes:
     get:

@@ -85,6 +85,8 @@ Variables communes, de même nom et de même sens partout :
 
 Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
 `estompe-api` 8080, `livekit` 7880, `cdn` 8080. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+`aegis` est aussi publié sur `127.0.0.1:7421` (boucle locale seulement, jamais sur l'interface publique) : Quai, binaire de l'hôte hors du
+réseau Docker, le joint par `QUAI_AEGIS_URL=http://127.0.0.1:7421` (`plbls.env`).
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `estompe-web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur

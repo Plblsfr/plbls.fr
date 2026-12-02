@@ -60,7 +60,11 @@ fn ecart(genre: Genre, service: Option<&str>, conteneur: Option<&str>, message: 
     }
 }
 
-pub fn comparer(services: &[Service], conteneurs: &[Conteneur]) -> Rapport {
+pub fn comparer(
+    services: &[Service],
+    conteneurs: &[Conteneur],
+    empreintes: &BTreeMap<String, String>,
+) -> Rapport {
     let geres: Vec<&Conteneur> = conteneurs.iter().filter(|c| c.gere()).collect();
     let mut par_service: BTreeMap<&str, Vec<&Conteneur>> = BTreeMap::new();
     let mut ecarts = vec![];
@@ -115,7 +119,7 @@ pub fn comparer(services: &[Service], conteneurs: &[Conteneur]) -> Rapport {
             ));
         }
         for c in &cs {
-            if !a_jour(s, c) {
+            if !a_jour(s, c, empreintes.get(nom).map(String::as_str)) {
                 ecarts.push(ecart(
                     Genre::Divergent,
                     Some(nom),
@@ -145,7 +149,8 @@ pub fn comparer(services: &[Service], conteneurs: &[Conteneur]) -> Rapport {
 pub async fn calculer(state: &AppState) -> Result<Rapport, crate::http::Erreur> {
     let services = depot::lister(state.base()).await?;
     let conteneurs = state.moteur().conteneurs().await?;
-    let r = comparer(&services, &conteneurs);
+    let empreintes = crate::services::http::empreintes(state).await;
+    let r = comparer(&services, &conteneurs, &empreintes);
     state.garder_rapport(r.clone());
     Ok(r)
 }
@@ -165,6 +170,38 @@ pub async fn tour(state: &AppState) {
         Err(e) => tracing::warn!("réconciliation impossible : {}", e.message),
     }
     crate::proxy::cibles::rafraichir_tout(state).await;
+}
+
+pub async fn relancer_apres_demarrage(
+    state: &AppState,
+) -> Result<Vec<String>, crate::http::Erreur> {
+    let m = state.moteur();
+    let conteneurs = m.conteneurs().await?;
+    let mut relances = vec![];
+    for s in depot::lister(state.base()).await? {
+        if s.etat_voulu != EtatVoulu::Demarre {
+            continue;
+        }
+        let cs: Vec<&Conteneur> = conteneurs
+            .iter()
+            .filter(|c| c.gere() && c.service() == Some(s.nom.as_str()))
+            .collect();
+        if cs.iter().any(|c| c.etat.tourne()) {
+            continue;
+        }
+        let Some(c) = cs.iter().max_by_key(|c| c.cree) else {
+            continue;
+        };
+        match m.demarrer(&c.id).await {
+            Ok(()) => {
+                tracing::info!("{} relancé : {} était arrêté, censé tourner", c.nom, s.nom);
+                crate::proxy::cibles::signaler(state, &s.nom).await;
+                relances.push(c.nom.clone());
+            }
+            Err(e) => tracing::warn!("{} non relancé : {e}", c.nom),
+        }
+    }
+    Ok(relances)
 }
 
 pub async fn lire(State(state): State<AppState>) -> Reponse {
@@ -217,11 +254,15 @@ mod tests {
         let s = service("web", EtatVoulu::Demarre);
         let c = conteneur(
             "quai-web",
-            labels_service("web", &s.definition),
+            labels_service("web", &s.definition, None),
             Etat::EnCours,
         );
         let externe = conteneur("traefik", Labels::new(), Etat::EnCours);
-        let r = comparer(&[s, service("cron", EtatVoulu::Arrete)], &[c, externe]);
+        let r = comparer(
+            &[s, service("cron", EtatVoulu::Arrete)],
+            &[c, externe],
+            &BTreeMap::new(),
+        );
         assert!(r.ecarts.is_empty(), "{:?}", r.ecarts);
         assert_eq!((r.services, r.geres, r.ignores), (2, 1, 1));
     }
@@ -234,23 +275,27 @@ mod tests {
         let base = service("base", EtatVoulu::Demarre);
         let mut ancien = base.definition.clone();
         ancien.tag = "0.9".into();
-        let mut malade = conteneur("quai-base", labels_service("base", &ancien), Etat::EnCours);
+        let mut malade = conteneur(
+            "quai-base",
+            labels_service("base", &ancien, None),
+            Etat::EnCours,
+        );
         malade.sante = Some(Sante::Malsaine);
         let mut double = conteneur(
             "quai-base-vert",
-            labels_service("base", &base.definition),
+            labels_service("base", &base.definition, None),
             Etat::EnCours,
         );
         double.sante = Some(Sante::Saine);
         let conteneurs = [
             conteneur(
                 "quai-api",
-                labels_service("api", &api.definition),
+                labels_service("api", &api.definition, None),
                 Etat::Arrete,
             ),
             conteneur(
                 "quai-cron",
-                labels_service("cron", &cron.definition),
+                labels_service("cron", &cron.definition, None),
                 Etat::EnCours,
             ),
             malade,
@@ -262,7 +307,7 @@ mod tests {
             ),
             conteneur("postgres", Labels::new(), Etat::Arrete),
         ];
-        let r = comparer(&[web, api, cron, base], &conteneurs);
+        let r = comparer(&[web, api, cron, base], &conteneurs, &BTreeMap::new());
         assert_eq!(
             genres(&r),
             [

@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     io::Write,
     os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
@@ -7,6 +8,7 @@ use std::{
 use axum::http::StatusCode;
 
 use super::{
+    chiffrement::Coffre,
     depot,
     modele::{Etat, Injection},
 };
@@ -47,6 +49,24 @@ fn ecrire_fichier(dossier: &Path, cle: &str, contenu: &[u8]) -> std::io::Result<
     f.sync_all()?;
     std::fs::rename(&temp, &final_)?;
     Ok(final_)
+}
+
+pub fn empreinte(coffre: &Coffre, etat: &Etat, service: &str) -> Option<String> {
+    let valeurs = etat.empreinte_service(service);
+    (!valeurs.is_empty()).then(|| coffre.empreinte(service, &valeurs))
+}
+
+pub async fn empreintes(state: &AppState) -> Result<BTreeMap<String, String>, Erreur> {
+    let Some(coffre) = state.coffre() else {
+        return Ok(BTreeMap::new());
+    };
+    let etat = depot::charger(state.base(), Some(coffre)).await?;
+    Ok(etat
+        .services
+        .iter()
+        .chain(etat.entrees.keys().map(|(p, _)| p))
+        .filter_map(|s| empreinte(coffre, &etat, s).map(|e| (s.clone(), e)))
+        .collect())
 }
 
 pub fn preparer(etat: &Etat, racine: &Path, service: &str) -> std::io::Result<Ajouts> {
@@ -92,7 +112,10 @@ fn echec_fichiers(service: &str, e: std::io::Error) -> Erreur {
 pub async fn ajouts(state: &AppState, s: &Service) -> Result<Ajouts, Erreur> {
     let coffre = state.coffre().ok_or_else(indisponible)?;
     let etat = depot::charger(state.base(), Some(coffre)).await?;
-    preparer(&etat, &state.config().dossier_secrets, &s.nom).map_err(|e| echec_fichiers(&s.nom, e))
+    let mut a = preparer(&etat, &state.config().dossier_secrets, &s.nom)
+        .map_err(|e| echec_fichiers(&s.nom, e))?;
+    a.empreinte = empreinte(coffre, &etat, &s.nom);
+    Ok(a)
 }
 
 pub async fn restaurer(state: &AppState) -> Result<usize, Erreur> {

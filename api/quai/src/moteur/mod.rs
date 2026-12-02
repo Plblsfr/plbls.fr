@@ -9,6 +9,8 @@ pub const PREFIXE_LABEL: &str = "fr.plbls.quai.";
 pub const LABEL_SERVICE: &str = "fr.plbls.quai.service";
 pub const LABEL_EMPREINTE: &str = "fr.plbls.quai.empreinte";
 pub const LABEL_GERE: &str = "fr.plbls.quai.gere";
+pub const LABEL_COULEUR: &str = "fr.plbls.quai.couleur";
+pub const LABEL_DEPLOIEMENT: &str = "fr.plbls.quai.deploiement";
 
 pub type Labels = BTreeMap<String, String>;
 
@@ -204,6 +206,7 @@ pub struct Image {
     pub cree: i64,
     #[serde(rename = "containers")]
     pub conteneurs: i64,
+    pub digests: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -276,6 +279,12 @@ pub trait Moteur: Send + Sync {
     ) -> Fut<'a, Reseau>;
     fn reseaux(&self) -> Fut<'_, Vec<Reseau>>;
     fn connecter<'a>(&'a self, reseau: &'a str, conteneur: &'a str) -> Fut<'a, ()>;
+    fn epingler<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, String>;
+    fn journaux<'a>(&'a self, id: &'a str, depuis: i64) -> Fut<'a, Vec<String>>;
+}
+
+pub fn digest_de(reference: &str) -> &str {
+    reference.rsplit_once('@').map_or(reference, |(_, d)| d)
 }
 
 pub fn reference(image: &str, tag: &str) -> String {

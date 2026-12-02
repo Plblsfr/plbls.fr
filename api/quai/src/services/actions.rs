@@ -24,6 +24,13 @@ pub async fn preparer(m: &dyn Moteur, s: &Service) -> Resultat<Vec<String>> {
         m.tirer(&d.image, &d.tag).await?;
         faits.push(format!("image {reference} tirée"));
     }
+    faits.extend(preparer_ressources(m, s).await?);
+    Ok(faits)
+}
+
+pub async fn preparer_ressources(m: &dyn Moteur, s: &Service) -> Resultat<Vec<String>> {
+    let d = &s.definition;
+    let mut faits = vec![];
     let reseaux = m.reseaux().await?;
     for r in &d.reseaux {
         if !reseaux.iter().any(|x| &x.nom == r) {
@@ -99,7 +106,7 @@ pub async fn retirer_conteneurs(m: &dyn Moteur, nom: &str) -> Resultat<Vec<Strin
     Ok(retires)
 }
 
-pub fn a_jour(s: &Service, c: &Conteneur) -> bool {
-    labels_service(&s.nom, &s.definition).get(crate::moteur::LABEL_EMPREINTE)
+pub fn a_jour(s: &Service, c: &Conteneur, coffre: Option<&str>) -> bool {
+    labels_service(&s.nom, &s.definition, coffre).get(crate::moteur::LABEL_EMPREINTE)
         == c.labels.get(crate::moteur::LABEL_EMPREINTE)
 }

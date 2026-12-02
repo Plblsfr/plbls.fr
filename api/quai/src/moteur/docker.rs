@@ -13,8 +13,8 @@ use bollard::{
     query_parameters::{
         CreateContainerOptionsBuilder, CreateImageOptionsBuilder, DataUsageOptionsBuilder,
         ListContainersOptionsBuilder, ListImagesOptionsBuilder, ListNetworksOptions,
-        RemoveContainerOptionsBuilder, RemoveVolumeOptionsBuilder, RestartContainerOptionsBuilder,
-        StopContainerOptionsBuilder,
+        LogsOptionsBuilder, RemoveContainerOptionsBuilder, RemoveVolumeOptionsBuilder,
+        RestartContainerOptionsBuilder, StopContainerOptionsBuilder,
     },
 };
 use futures_util::StreamExt;
@@ -324,6 +324,15 @@ fn sans_reponse<T>(r: Result<T, Error>) -> Resultat<()> {
     r.map(|_| ()).map_err(erreur)
 }
 
+fn lignes(sortie: &[u8], dest: &mut Vec<String>) {
+    for l in String::from_utf8_lossy(sortie).split('\n') {
+        let l = l.trim_end_matches('\r');
+        if !l.is_empty() {
+            dest.push(l.to_string());
+        }
+    }
+}
+
 impl Moteur for MoteurDocker {
     fn conteneurs(&self) -> Fut<'_, Vec<Conteneur>> {
         Box::pin(async move {
@@ -434,6 +443,7 @@ impl Moteur for MoteurDocker {
                     taille: i.size,
                     cree: i.created,
                     conteneurs: i.containers,
+                    digests: i.repo_digests,
                 })
                 .collect())
         })
@@ -568,6 +578,40 @@ impl Moteur for MoteurDocker {
                 endpoint_config: None,
             };
             sans_reponse(self.0.connect_network(reseau, connexion).await)
+        })
+    }
+
+    fn epingler<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, String> {
+        Box::pin(async move {
+            let i = self
+                .0
+                .inspect_image(&super::reference(image, tag))
+                .await
+                .map_err(erreur)?;
+            let prefixe = format!("{image}@");
+            i.repo_digests
+                .unwrap_or_default()
+                .into_iter()
+                .find(|d| d.starts_with(&prefixe))
+                .or(i.id)
+                .ok_or_else(|| ErreurMoteur::Invalide(format!("image {image}:{tag} sans digest")))
+        })
+    }
+
+    fn journaux<'a>(&'a self, id: &'a str, depuis: i64) -> Fut<'a, Vec<String>> {
+        Box::pin(async move {
+            let o = LogsOptionsBuilder::new()
+                .stdout(true)
+                .stderr(true)
+                .timestamps(true)
+                .since(i32::try_from(depuis).unwrap_or(i32::MAX))
+                .build();
+            let mut flux = self.0.logs(id, Some(o));
+            let mut sortie = vec![];
+            while let Some(m) = flux.next().await {
+                lignes(&m.map_err(erreur)?.into_bytes(), &mut sortie);
+            }
+            Ok(sortie)
         })
     }
 }

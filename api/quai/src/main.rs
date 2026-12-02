@@ -79,6 +79,18 @@ async fn main() -> anyhow::Result<()> {
         Ok(n) => tracing::info!("coffre chargé, {n} fichiers de secrets en place"),
         Err(e) => quitter(format!("coffre : {}", e.message)),
     }
+    match quai::deploiement::depot::clore_interrompus(state.base()).await {
+        Ok(0) => {}
+        Ok(n) => {
+            tracing::warn!("{n} déploiement(s) interrompu(s) par l'arrêt de Quai, marqués en échec")
+        }
+        Err(e) => tracing::warn!("déploiements interrompus : {}", e.message),
+    }
+    match quai::reconciliation::relancer_apres_demarrage(&state).await {
+        Ok(r) if !r.is_empty() => tracing::info!("conteneurs relancés : {}", r.join(", ")),
+        Ok(_) => {}
+        Err(e) => tracing::warn!("relance des conteneurs arrêtés : {}", e.message),
+    }
     quai::serve(listener, state, arret()).await?;
     Ok(())
 }

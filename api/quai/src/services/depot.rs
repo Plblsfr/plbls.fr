@@ -5,7 +5,7 @@ use crate::{http::Erreur, moteur::Redemarrage};
 
 macro_rules! choisir {
     ($fin:literal) => {
-        concat!("SELECT nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck, strategie, redemarrage, delai_arret_s, etat_voulu, cree_le, modifie_le FROM services ", $fin)
+        concat!("SELECT nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck, strategie, redemarrage, delai_arret_s, delai_drainage_s, etat_voulu, cree_le, modifie_le FROM services ", $fin)
     };
 }
 
@@ -23,6 +23,7 @@ fn ligne(l: &SqliteRow) -> Result<Service, Erreur> {
         Erreur::interne()
     };
     let delai: i64 = l.get("delai_arret_s");
+    let drainage: i64 = l.get("delai_drainage_s");
     Ok(Service {
         nom: l.get("nom"),
         definition: Definition {
@@ -38,6 +39,7 @@ fn ligne(l: &SqliteRow) -> Result<Service, Erreur> {
             redemarrage: Redemarrage::lire(l.get("redemarrage"))
                 .ok_or_else(|| illisible("redemarrage"))?,
             delai_arret_s: u32::try_from(delai).map_err(|_| illisible("delai_arret_s"))?,
+            delai_drainage_s: u32::try_from(drainage).map_err(|_| illisible("delai_drainage_s"))?,
         },
         etat_voulu: EtatVoulu::lire(l.get("etat_voulu")),
         cree_le: l.get("cree_le"),
@@ -78,8 +80,8 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
     let maintenant = chrono::Utc::now().to_rfc3339();
     let r = sqlx::query(
         "INSERT INTO services (nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck,
-         strategie, redemarrage, delai_arret_s, cree_le, modifie_le)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (nom) DO NOTHING",
+         strategie, redemarrage, delai_arret_s, delai_drainage_s, cree_le, modifie_le)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (nom) DO NOTHING",
     )
     .bind(nom)
     .bind(&d.image)
@@ -93,6 +95,7 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
     .bind(d.strategie.texte())
     .bind(d.redemarrage.docker())
     .bind(i64::from(d.delai_arret_s))
+    .bind(i64::from(d.delai_drainage_s))
     .bind(&maintenant)
     .bind(&maintenant)
     .execute(base)
@@ -109,7 +112,8 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
 pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
     let r = sqlx::query(
         "UPDATE services SET image = ?, tag = ?, commande = ?, variables = ?, volumes = ?, reseaux = ?,
-         ports = ?, healthcheck = ?, strategie = ?, redemarrage = ?, delai_arret_s = ?, modifie_le = ?
+         ports = ?, healthcheck = ?, strategie = ?, redemarrage = ?, delai_arret_s = ?,
+         delai_drainage_s = ?, modifie_le = ?
          WHERE nom = ?",
     )
     .bind(&d.image)
@@ -123,6 +127,7 @@ pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<S
     .bind(d.strategie.texte())
     .bind(d.redemarrage.docker())
     .bind(i64::from(d.delai_arret_s))
+    .bind(i64::from(d.delai_drainage_s))
     .bind(chrono::Utc::now().to_rfc3339())
     .bind(nom)
     .execute(base)
@@ -177,6 +182,7 @@ mod tests {
         d2.commande = Some(vec!["serve".into()]);
         d2.healthcheck = None;
         d2.strategie = Strategie::BleuVert;
+        d2.delai_drainage_s = 90;
         assert_eq!(remplacer(&b, "web", &d2).await.unwrap().definition, d2);
         regler_etat_voulu(&b, "web", EtatVoulu::Demarre)
             .await
