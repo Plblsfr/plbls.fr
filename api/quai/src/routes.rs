@@ -11,8 +11,8 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, journal, journaux, metriques, proxy, reconciliation, registre, ressources,
-    sauvegarde, services, sondes,
+    import, interne, journal, journaux, maj, metriques, proxy, reconciliation, registre,
+    ressources, sauvegarde, services, sondes,
 };
 
 pub struct Route {
@@ -78,6 +78,24 @@ pub fn table() -> Vec<Entree> {
                 "annonce à l'app l'identité et les trois permissions, y compris sans aucune",
             ),
             get(interne::moi),
+        ),
+        entree(
+            Method::GET,
+            "/update",
+            Garde::Droit(Droit::Lire),
+            get(maj::http::lire),
+        ),
+        entree(
+            Method::POST,
+            "/update/check",
+            Garde::Droit(Droit::Administrer),
+            post(maj::http::verifier),
+        ),
+        entree(
+            Method::POST,
+            "/update",
+            Garde::Droit(Droit::Administrer),
+            post(maj::http::lancer),
         ),
         entree(
             Method::GET,

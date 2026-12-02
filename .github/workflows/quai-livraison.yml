@@ -1,5 +1,6 @@
 # Livraison de Quai (binaires de l'hôte, unités systemd de deploy/quai) : sur un tag quai-vX.Y.Z, binaires musl statiques
-# x86_64 et aarch64, une archive par cible, SHA256SUMS et signatures minisign (clé publique deploy/quai/minisign.pub), puis release GitHub.
+# x86_64 et aarch64, une archive par cible, SHA256SUMS et signatures minisign (clé publique deploy/quai/minisign.pub, compilée dans quai
+# pour vérifier ses propres mises à jour), puis release GitHub.
 # Lancement manuel : build et signature à blanc avec une clé jetable, sans release (les archives restent en artefacts du run).
 name: quai-livraison
 on:
@@ -80,6 +81,11 @@ jobs:
         env:
           QUAI_CONSOLE_REQUISE: "1"
         run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            QUAI_MINISIGN_PUB="$(sed -n 2p deploy/quai/minisign.pub)"
+            [ -n "$QUAI_MINISIGN_PUB" ] || { echo "::error::clé publique absente de la ligne 2 de deploy/quai/minisign.pub"; exit 1; }
+            export QUAI_MINISIGN_PUB
+          fi
           cargo zigbuild --release --locked -p quai --target "$TARGET"
           binaire="target/$TARGET/release/quai"
           script="$(sed -n 's#.*src="/console/\(assets/index-[^"]*\.js\)".*#\1#p' web/quai-console/dist/index.html)"

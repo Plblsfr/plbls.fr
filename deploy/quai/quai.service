@@ -6,12 +6,15 @@ Wants=network-online.target docker.service
 After=network-online.target docker.service quai.socket
 
 [Service]
-Type=exec
-ExecStart=/usr/local/bin/quai
+Type=notify
+NotifyAccess=main
+ExecStartPre=/bin/sh -c 'cd /opt/quai || exit 0; if [ -e essai.en-cours ]; then if [ -e bin/quai.prev ]; then mv -f bin/quai bin/quai.echec; mv -f bin/quai.prev bin/quai; fi; mv -f essai.en-cours retour; elif [ -e essai ]; then mv -f essai essai.en-cours; fi'
+ExecStart=/opt/quai/bin/quai
 Environment=PLBLS_ENV=/etc/quai/plbls.env
 EnvironmentFile=-/etc/quai/quai.env
 Restart=on-failure
 RestartSec=2s
+TimeoutStartSec=60s
 TimeoutStopSec=30s
 LimitNOFILE=65536
 
@@ -26,6 +29,7 @@ RuntimeDirectoryMode=0750
 RuntimeDirectoryPreserve=yes
 LoadCredential=master.key:/etc/quai/master.key
 ReadWritePaths=-/run/docker.sock
+ReadWritePaths=-/opt/quai
 
 NoNewPrivileges=yes
 CapabilityBoundingSet=
