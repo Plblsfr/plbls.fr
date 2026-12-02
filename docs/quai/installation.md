@@ -1,7 +1,7 @@
 # Installation de Quai
 
-Installation sur le VPS à partir d'une release signée, mise à jour, retour à la version précédente, désinstallation, et publication d'une
-version côté mainteneur. Fonctionnement de Quai : [README](README.md) ; passage depuis Dokploy, Portainer et Traefik : [migration](migration.md).
+Installation sur le VPS à partir d'une release signée, copies de secours des clés, reprise sur un nouveau VPS depuis les sauvegardes,
+mise à jour, retour à la version précédente, désinstallation, et publication d'une version côté mainteneur. Fonctionnement de Quai : [README](README.md) ; passage depuis Dokploy, Portainer et Traefik : [migration](migration.md).
 
 **Jamais vérifié en vrai.** L'environnement de dev cloud n'a ni Docker ni systemd : les unités (activation par socket, `LoadCredential`,
 durcissement), les commandes de ce document et la chaîne de livraison (binaires musl, signature) n'ont pas encore tourné sur un VPS.
@@ -172,9 +172,55 @@ groupe `quai` traverse `/run/quai`).
    `sudo chmod 0400 /etc/quai/master.key`, comparer `sha256sum` à l'empreinte notée, puis restaurer `quai.db`.
 3. La sauvegarde de `quai.db` et la clé ne sont jamais stockées au même endroit.
 
+## Configurer les sauvegardes
+
+Une fois Quai démarré, avec `quai:admin` : créer le bucket chez l'hébergeur (OVH Object Storage, un utilisateur S3 dédié limité à ce
+bucket), puis `PUT /backups/destination` :
+
+```json
+{"endpoint": "https://s3.gra.io.cloud.ovh.net", "region": "gra", "bucket": "plbls-sauvegardes", "prefix": "quai",
+ "access_key_id": "…", "secret_access_key": "…"}
+```
+
+Quai teste l'accès, crée le dépôt et une clé de backup (32 octets aléatoires). Puis la copie de secours de la clé de backup (ci-dessous),
+tout de suite, et les cibles (`POST /backups/targets`) : une cible `etat`, une cible `postgres` (mot de passe : entrée du coffre, par
+exemple `{"scope": "commun", "key": "POSTGRES_PASSWORD"}`) et une cible `volumes`, chacune avec sa planification et sa rétention
+(détail dans le [README](README.md#sauvegardes)). Lancer une première exécution de chaque (`POST /backups/targets/{id}/run`) et vérifier
+son résultat (`GET /backups/runs/{id}`). Le dossier de transit (`QUAI_BACKUP_DIR`, `/var/lib/quai/sauvegardes`) reçoit les copies avant
+envoi : prévoir sur le disque la place de la plus grosse base ou du plus gros volume.
+
+## Copie de secours de la clé de backup
+
+À faire dès la première configuration de la destination, hors du VPS : sans elle, les sauvegardes sont illisibles, et une reprise après
+la perte du VPS est impossible (la clé est dans `quai.db`, scellée sous la clé maîtresse, donc perdue avec le serveur).
+
+1. `POST /backups/key/reveal {"confirm": true}` (`quai:admin`, inscrit au journal `backup.key.reveal`) rend `backup_key` (base64) et
+   `key_fingerprint`. Copier les deux dans le gestionnaire de mots de passe de l'équipe, dans une entrée à part (« Quai, clé de
+   backup »), jamais dans un dépôt, un ticket ou une messagerie.
+2. Elle est distincte de la clé maîtresse et se garde séparément : l'une sans l'autre ne suffit pas à tout reprendre (la clé de backup
+   ouvre les sauvegardes, la clé maîtresse les secrets contenus dans l'état sauvegardé). Les identifiants S3 se gardent aussi à part
+   (ils sont dans `quai.db`).
+3. `key_fingerprint` de `GET /backups/destination` permet de vérifier plus tard que la copie correspond à la clé en place.
+
+## Reprise sur un nouveau VPS
+
+Le VPS est perdu ; restent le bucket, la copie de la clé de backup, celle de la clé maîtresse et les identifiants S3.
+
+1. Installer Quai (étapes 1 à 8 ci-dessus), en restaurant la clé maîtresse depuis sa copie
+   ([copie de secours](#copie-de-secours-de-la-clé-maîtresse), étape 2) au lieu d'en générer une.
+2. `PUT /backups/destination` avec la même destination et `"backup_key": "<copie base64>"` : `repository: existing`, et l'index des
+   instantanés est relu depuis le dépôt (`snapshots`). Une autre clé est refusée (409 `backup_key_mismatch`) sans rien enregistrer.
+3. État de Quai (services, coffre, routes) : restaurer l'élément `quai.db` du dernier instantané de la cible `etat` en copie, puis la
+   [bascule](README.md#sauvegardes) à la main, Quai arrêté. La base restaurée contient la destination et la clé de backup : rien à
+   reconfigurer ensuite.
+4. Démarrer les services (Docker recrée les volumes nommés vides), puis restaurer chaque volume (`mode: original`) et chaque base
+   PostgreSQL (`mode: original`, une fois `postgres-main` démarré) depuis leurs derniers instantanés.
+
+
 ## Mettre à jour
 
-1. Attendre la fin des déploiements en cours : un déploiement en cours quand Quai s'arrête est marqué en échec au redémarrage.
+1. Attendre la fin des déploiements et des sauvegardes en cours (`activity` de `GET /backups`) : un déploiement, une exécution ou une
+   restauration en cours quand Quai s'arrête est marqué en échec au redémarrage.
 2. Télécharger et vérifier la nouvelle version (étape 2), l'installer dans `/opt/quai/<nouvelle>` (étape 3, sans toucher au lien `courant`).
 3. Copier la base : `sudo install -d -m 0700 /var/backups/quai && sudo sqlite3 /var/lib/quai/quai.db ".backup '/var/backups/quai/quai-<ancienne>.db'"`
    (copie cohérente, Quai et le proxy en marche). Elle est nécessaire pour revenir en arrière si la nouvelle version ajoute une migration.

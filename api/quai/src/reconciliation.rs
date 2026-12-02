@@ -65,7 +65,10 @@ pub fn comparer(
     conteneurs: &[Conteneur],
     empreintes: &BTreeMap<String, String>,
 ) -> Rapport {
-    let geres: Vec<&Conteneur> = conteneurs.iter().filter(|c| c.gere()).collect();
+    let geres: Vec<&Conteneur> = conteneurs
+        .iter()
+        .filter(|c| c.gere() && !c.ephemere())
+        .collect();
     let mut par_service: BTreeMap<&str, Vec<&Conteneur>> = BTreeMap::new();
     let mut ecarts = vec![];
     for c in &geres {
@@ -184,7 +187,7 @@ pub async fn relancer_apres_demarrage(
         }
         let cs: Vec<&Conteneur> = conteneurs
             .iter()
-            .filter(|c| c.gere() && c.service() == Some(s.nom.as_str()))
+            .filter(|c| c.gere() && !c.ephemere() && c.service() == Some(s.nom.as_str()))
             .collect();
         if cs.iter().any(|c| c.etat.tourne()) {
             continue;
@@ -212,7 +215,7 @@ pub async fn lire(State(state): State<AppState>) -> Reponse {
 mod tests {
     use super::*;
     use crate::{
-        moteur::{Etat, LABEL_SERVICE, Labels},
+        moteur::{Etat, LABEL_EPHEMERE, LABEL_SERVICE, Labels},
         services::{exemple, labels_service},
     };
 
@@ -326,5 +329,17 @@ mod tests {
                 .iter()
                 .any(|e| e.conteneur.as_deref() == Some("postgres"))
         );
+    }
+
+    #[test]
+    fn conteneur_ephemere_de_sauvegarde_ignore() {
+        let ephemere = conteneur(
+            "quai-sauvegarde-1a2b",
+            Labels::from([(LABEL_EPHEMERE.to_string(), "sauvegarde".to_string())]),
+            Etat::EnCours,
+        );
+        let r = comparer(&[], &[ephemere], &BTreeMap::new());
+        assert!(r.ecarts.is_empty(), "{:?}", r.ecarts);
+        assert_eq!((r.geres, r.ignores), (0, 1));
     }
 }

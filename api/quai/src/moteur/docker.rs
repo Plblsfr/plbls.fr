@@ -22,12 +22,15 @@ use futures_util::StreamExt;
 
 use super::{
     Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Identifiants, Image, Labels, Montage,
-    Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume,
+    Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere,
+    TypeMontage, Volume,
 };
 
 pub struct MoteurDocker(Docker);
 
 const DELAI_REQUETE: u64 = 120;
+const SONDAGE_EPHEMERE: Duration = Duration::from_secs(2);
+const LIGNES_EPHEMERE: &str = "50";
 
 impl MoteurDocker {
     pub fn connecter(socket: &str) -> Result<Self, String> {
@@ -258,20 +261,7 @@ fn corps(spec: &SpecConteneur) -> ContainerCreateBody {
                 host_port: Some(p.hote.to_string()),
             });
     }
-    let montages = spec
-        .montages
-        .iter()
-        .map(|m| Mount {
-            target: Some(m.cible.clone()),
-            source: Some(m.source.clone()),
-            typ: Some(match m.genre {
-                TypeMontage::Hote => MountTypeEnum::BIND,
-                _ => MountTypeEnum::VOLUME,
-            }),
-            read_only: Some(m.lecture_seule),
-            ..Default::default()
-        })
-        .collect();
+    let montages = montages(&spec.montages);
     let politique = match spec.redemarrage {
         Redemarrage::Jamais => RestartPolicyNameEnum::NO,
         Redemarrage::Toujours => RestartPolicyNameEnum::ALWAYS,
@@ -308,6 +298,101 @@ fn corps(spec: &SpecConteneur) -> ContainerCreateBody {
         }),
         networking_config: reseaux,
         ..Default::default()
+    }
+}
+
+fn montages(liste: &[Montage]) -> Vec<Mount> {
+    liste
+        .iter()
+        .map(|m| Mount {
+            target: Some(m.cible.clone()),
+            source: Some(m.source.clone()),
+            typ: Some(match m.genre {
+                TypeMontage::Hote => MountTypeEnum::BIND,
+                _ => MountTypeEnum::VOLUME,
+            }),
+            read_only: Some(m.lecture_seule),
+            ..Default::default()
+        })
+        .collect()
+}
+
+fn corps_ephemere(spec: &SpecEphemere) -> ContainerCreateBody {
+    let mut labels = spec.labels.clone();
+    labels
+        .entry(super::LABEL_EPHEMERE.into())
+        .or_insert_with(|| "sauvegarde".into());
+    ContainerCreateBody {
+        image: Some(spec.image.clone()),
+        cmd: Some(spec.commande.clone()),
+        env: Some(spec.env.iter().map(|(k, v)| format!("{k}={v}")).collect()),
+        labels: Some(labels.into_iter().collect()),
+        host_config: Some(HostConfig {
+            mounts: Some(montages(&spec.montages)),
+            network_mode: Some(spec.reseau.clone().unwrap_or_else(|| "none".into())),
+            restart_policy: Some(RestartPolicy {
+                name: Some(RestartPolicyNameEnum::NO),
+                maximum_retry_count: None,
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+impl MoteurDocker {
+    async fn image_presente(&self, reference: &str) -> Resultat<bool> {
+        match self.0.inspect_image(reference).await {
+            Ok(_) => Ok(true),
+            Err(Error::DockerResponseServerError {
+                status_code: 404, ..
+            }) => Ok(false),
+            Err(e) => Err(erreur(e)),
+        }
+    }
+
+    async fn attendre_fin(&self, id: &str, delai: Duration) -> Resultat<i64> {
+        let fin = tokio::time::Instant::now() + delai;
+        loop {
+            let d = self.0.inspect_container(id, None).await.map_err(erreur)?;
+            let etat = d.state.unwrap_or_default();
+            if matches!(
+                etat.status,
+                Some(ContainerStateStatusEnum::EXITED | ContainerStateStatusEnum::DEAD)
+            ) {
+                return Ok(etat.exit_code.unwrap_or(-1));
+            }
+            if tokio::time::Instant::now() >= fin {
+                return Err(ErreurMoteur::Indisponible(format!(
+                    "délai de {} s dépassé",
+                    delai.as_secs()
+                )));
+            }
+            tokio::time::sleep(SONDAGE_EPHEMERE).await;
+        }
+    }
+
+    async fn fin_du_journal(&self, id: &str) -> Vec<String> {
+        let o = LogsOptionsBuilder::new()
+            .stdout(true)
+            .stderr(true)
+            .tail(LIGNES_EPHEMERE)
+            .build();
+        let mut flux = self.0.logs(id, Some(o));
+        let mut sortie = vec![];
+        while let Some(Ok(m)) = flux.next().await {
+            lignes(&m.into_bytes(), &mut sortie);
+        }
+        sortie
+    }
+
+    async fn derouler(&self, id: &str, spec: &SpecEphemere) -> Resultat<Sortie> {
+        sans_reponse(self.0.start_container(id, None).await)?;
+        let code = self.attendre_fin(id, spec.delai).await?;
+        Ok(Sortie {
+            code,
+            journal: self.fin_du_journal(id).await,
+        })
     }
 }
 
@@ -638,6 +723,36 @@ impl Moteur for MoteurDocker {
             Ok(sortie)
         })
     }
+
+    fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie> {
+        Box::pin(async move {
+            if !self.image_presente(&spec.image).await? {
+                let (image, tag) = super::decouper_image(&spec.image);
+                self.tirer(image, tag, None).await?;
+            }
+            let o = CreateContainerOptionsBuilder::new().name(&spec.nom).build();
+            let id = self
+                .0
+                .create_container(Some(o), corps_ephemere(spec))
+                .await
+                .map_err(erreur)?
+                .id;
+            let r = self.derouler(&id, spec).await;
+            let o = RemoveContainerOptionsBuilder::new().force(true).build();
+            if let Err(e) = self.0.remove_container(&id, Some(o)).await {
+                tracing::warn!("conteneur éphémère {} non supprimé : {e}", spec.nom);
+            }
+            r
+        })
+    }
+
+    fn mettre_en_pause<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move { sans_reponse(self.0.pause_container(id).await) })
+    }
+
+    fn reprendre<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move { sans_reponse(self.0.unpause_container(id).await) })
+    }
 }
 
 fn volume(v: bollard::models::Volume, taille: Option<i64>) -> Volume {
@@ -713,6 +828,36 @@ mod tests {
         let r = c.networking_config.unwrap().endpoints_config.unwrap();
         assert_eq!(r.keys().collect::<Vec<_>>(), ["front"]);
         assert_eq!(r["front"].aliases, Some(vec!["web".to_string()]));
+    }
+
+    #[test]
+    fn corps_d_un_conteneur_ephemere() {
+        let c = corps_ephemere(&SpecEphemere {
+            nom: "quai-sauvegarde-x".into(),
+            image: "alpine:3.21".into(),
+            commande: vec!["tar".into(), "-cf".into(), "/transit/v.tar".into()],
+            env: vec![("PGPASSWORD".into(), "s".into())],
+            labels: Labels::new(),
+            montages: vec![Montage {
+                genre: TypeMontage::Hote,
+                source: "/var/lib/quai/sauvegardes/executions/1".into(),
+                cible: "/transit".into(),
+                lecture_seule: false,
+            }],
+            reseau: None,
+            delai: Duration::from_secs(60),
+        });
+        assert_eq!(
+            c.labels
+                .unwrap()
+                .get(super::super::LABEL_EPHEMERE)
+                .map(String::as_str),
+            Some("sauvegarde")
+        );
+        assert_eq!(c.env, Some(vec!["PGPASSWORD=s".to_string()]));
+        let h = c.host_config.unwrap();
+        assert_eq!(h.network_mode.as_deref(), Some("none"));
+        assert_eq!(h.mounts.unwrap()[0].typ, Some(MountTypeEnum::BIND));
     }
 
     #[test]
