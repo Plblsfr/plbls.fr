@@ -6,7 +6,6 @@
 .acces-carte .plbls-alert { margin: 0; }
 .acces-texte { color: var(--encre-2); line-height: 1.5; }
 .acces-logo { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-size: 24px; font-weight: 800; line-height: 1; }
-.acces-logo.grand { width: 64px; height: 64px; border-radius: 18px; font-size: 34px; }
 .acces-pastille { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--papier-2); color: var(--gris); }
 .acces-pastille.att { background: var(--attention-fond); color: var(--attention); }
 .acces-pastille.dgr { background: var(--danger-fond); color: var(--danger); }
