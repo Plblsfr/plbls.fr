@@ -19,6 +19,7 @@ on:
       regie_server: { value: "${{ jobs.changements.outputs.regie_server }}" }
       tirelire_server: { value: "${{ jobs.changements.outputs.tirelire_server }}" }
       quai_server: { value: "${{ jobs.changements.outputs.quai_server }}" }
+      quai_console: { value: "${{ jobs.changements.outputs.quai_console }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
       front: { value: "${{ jobs.changements.outputs.front }}" }
       espaces: { value: "${{ jobs.changements.outputs.espaces }}" }
@@ -53,6 +54,7 @@ jobs:
       regie_server: ${{ steps.c.outputs.regie_server }}
       tirelire_server: ${{ steps.c.outputs.tirelire_server }}
       quai_server: ${{ steps.c.outputs.quai_server }}
+      quai_console: ${{ steps.c.outputs.quai_console }}
       lint: ${{ steps.c.outputs.lint }}
       front: ${{ steps.e.outputs.front }}
       espaces: ${{ steps.e.outputs.espaces }}
@@ -80,7 +82,7 @@ jobs:
           fi
           cargo=(Cargo.toml Cargo.lock rust-toolchain.toml deny.toml)
           npm=(package.json package-lock.json .nvmrc 'packages/deepmerge/**')
-          estompe=('api/estompe/**' 'web/estompe/**' 'apps/estompe/**' 'docs/estompe/**' 'deploy/estompe/**' 'scripts/estompe/**' \
+          estompe=('api/estompe/**' 'web/estompe/**' 'packages/quai-ui/**' 'apps/estompe/**' 'docs/estompe/**' 'deploy/estompe/**' 'scripts/estompe/**' \
             .version CHANGELOG.md 'changelog.d/**' 'agents/**')
           c() { local nom="$1"; shift; scripts/ci-changements.sh --nom "$nom" "$@" "${ci[@]}"; }
 
@@ -99,14 +101,17 @@ jobs:
           c sablier_server 'api/sablier/**' 'api/commun/**' '!**/*.md' docs/sablier/openapi.yaml "${cargo[@]}"
           c regie_server 'api/regie/**' 'api/commun/**' '!**/*.md' docs/regie/openapi.yaml "${cargo[@]}"
           c tirelire_server 'api/tirelire/**' 'api/commun/**' '!**/*.md' docs/tirelire/openapi.yaml "${cargo[@]}"
-          c quai_server 'api/quai/**' 'web/quai-console/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml deploy/docker-compose.yml deploy/.env.example \
+          c quai_server 'api/quai/**' 'web/quai-console/**' 'packages/quai-ui/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml deploy/docker-compose.yml deploy/.env.example \
             'deploy/*/.env.example' plbls.env "${cargo[@]}"
+          c quai_console 'web/quai-console/**' 'packages/quai-ui/**' api/quai/build.rs 'api/quai/src/console/**' '!**/*.md' "${npm[@]}" "${cargo[@]}"
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'
-          c front_estompe 'web/estompe/**' 'apps/estompe/*/src/**' 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
+          c front_quai_ui 'packages/quai-ui/**' '!**/*.md'
+          c front_quai_console 'web/quai-console/**' 'packages/quai-ui/**' '!**/*.md'
+          c front_estompe 'web/estompe/**' 'packages/quai-ui/**' 'apps/estompe/*/src/**' 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
           c image_security "${cargo[@]}" .dockerignore 'api/security/**' 'api/commun/**' '!**/*.md' "${image[@]}" plbls.env
           c image_aegis "${cargo[@]}" 'api/aegis/**' 'api/commun/**' "${image[@]}" plbls.env
           c image_entracte "${cargo[@]}" .dockerignore 'api/entracte/**' 'api/commun/**' '!**/*.md' deploy/entracte/.env.example plbls.env
@@ -122,12 +127,16 @@ jobs:
           LINT: ${{ steps.c.outputs.lint }}
           UI: ${{ steps.c.outputs.front_ui }}
           ESTOMPE: ${{ steps.c.outputs.front_estompe }}
+          QUAI_UI: ${{ steps.c.outputs.front_quai_ui }}
+          QUAI_CONSOLE: ${{ steps.c.outputs.front_quai_console }}
         run: |
           espaces=()
           e() { if [ "$NPM" = true ] || [ "$1" = true ]; then espaces+=("$2"); fi; }
           e "$UI" packages/ui
           e false packages/deepmerge
+          e "$QUAI_UI" packages/quai-ui
           e "$ESTOMPE" web/estompe
+          e "$QUAI_CONSOLE" web/quai-console
           front=false
           if [ "${#espaces[@]}" -gt 0 ] || [ "$LINT" = true ]; then front=true; fi
           echo "front=$front espaces=${espaces[*]}"

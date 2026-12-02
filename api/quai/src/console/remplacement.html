@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Console Quai non construite</title>
+</head>
+<body>
+<h1>Console Quai non construite</h1>
+<p>Ce binaire a été compilé sans l'interface de la console locale : <code>web/quai-console/dist</code> n'existait pas à la compilation.</p>
+<p>Console non construite : <code>just quai-console-build</code> puis recompiler Quai. Les binaires des releases <code>quai-vX.Y.Z</code> l'embarquent toujours.</p>
+<p>L'API reste utilisable avec le jeton de console (<code>Authorization: Bearer qc_…</code>) ; son état est rendu par <a href="/console/status">/console/status</a>.</p>
+</body>
+</html>

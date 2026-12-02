@@ -23,7 +23,7 @@ lint-python:
 lint-links:
     node scripts/check-links.mjs
 
-# Types et cohérence : svelte-check (estompe), tsc (packages/ui), version de Node, copies de @plbls/ui
+# Types et cohérence : svelte-check (estompe, quai-console, packages/quai-ui), tsc (packages/ui), version de Node, copies de @plbls/ui
 check:
     npm run check
 
@@ -208,6 +208,19 @@ tirelire-image:
 quai-dev-run:
     test -f /tmp/quai-dev.key || cargo run -p quai --bin quai -- cle generer /tmp/quai-dev.key
     set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p quai --bin quai
+
+# Console de Quai (web/quai-console) : Vite sur http://localhost:5173/console/, API relayée vers QUAI_URL (défaut : Quai de quai-dev-run ;
+# http://127.0.0.1:7420 pour un tunnel SSH vers un VPS), sans en-tête de relais : le jeton de console y est accepté
+quai-console-dev:
+    npm run dev --workspace web/quai-console
+
+# Build de la console (web/quai-console/dist), embarqué par la compilation suivante de Quai (sans lui : page « console non construite »)
+quai-console-build:
+    npm run build --workspace web/quai-console
+
+# Binaires quai et quai-proxy en release, console construite et embarquée (QUAI_CONSOLE_REQUISE=1 : échec si elle manque)
+quai-build: quai-console-build
+    QUAI_CONSOLE_REQUISE=1 cargo build --release --locked -p quai
 
 # Quai : proxy public sur 127.0.0.1:8098 (HTTP) et 8099 (HTTPS), même base que quai-dev-run, sans ACME (certificats absents : HTTPS refusé)
 quai-proxy-dev-run:

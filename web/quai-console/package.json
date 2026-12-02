@@ -1,0 +1,34 @@
+{
+  "name": "quai-console",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Console locale de Quai : les écrans de @plbls/quai-ui servis par Quai lui-même sous /console/, avec un jeton de console.",
+  "type": "module",
+  "engines": {
+    "node": "^26"
+  },
+  "scripts": {
+    "lint": "biome ci .",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@plbls/quai-ui": "0.1.0",
+    "svelte": "^5.57.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tsconfig/svelte": "^5.0.8",
+    "jsdom": "^30.1.3",
+    "svelte-check": "^4.7.8",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
+  }
+}

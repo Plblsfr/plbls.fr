@@ -49,7 +49,7 @@ point d'entrée de l'outillage (pas de Makefile par projet) : une commande de de
   qui contredisent le style du dépôt (`!`, `any`, `!important`…). `npm run lint` à la racine vérifie tout le dépôt. Exclus : copies de
   `@plbls/ui` (`vendor/plbls-ui`), fichiers générés ou tiers (`src-tauri/gen`, mediapipe).
 - **Svelte** : `svelte-check` (`npm run check` du projet). **Types** : chaque frontal étend `tsconfig.base.json` (strict, ES2022).
-- **Tests unitaires** : vitest dans chaque frontal et dans `packages/ui` (`src/**/*.test.ts` ou à côté du fichier testé) ;
+- **Tests unitaires** : vitest dans chaque frontal et dans `packages/ui` et `packages/quai-ui` (`src/**/*.test.ts` ou à côté du fichier testé) ;
   **e2e** : Playwright dans le projet testé (`<frontal>/e2e/*.spec.ts`, `playwright.config.ts`, `npm run e2e`).
 - **Scripts shell** : `#!/usr/bin/env bash` puis `set -euo pipefail` ; `#!/bin/sh` puis `set -eu` seulement pour ce qui tourne dans
   une image Alpine ou nginx. `shellcheck` doit passer (`scripts/lint-shell.sh` vérifie aussi le shebang et la ligne `set`).

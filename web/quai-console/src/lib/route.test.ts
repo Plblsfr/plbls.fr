@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest'
+import { lien, lireHash } from './route'
+
+describe('console : routeur par hash', () => {
+  it('lit chaque section de Quai', () => {
+    expect(lireHash('')).toEqual({})
+    expect(lireHash('#/')).toEqual({})
+    expect(lireHash('#/service/estompe%20web')).toEqual({ section: 'service', id: 'estompe web' })
+    expect(lireHash('#/coffre')).toEqual({ section: 'coffre' })
+    expect(lireHash('#/coffre/_commun')).toEqual({ section: 'coffre', id: '_commun' })
+    expect(lireHash('#/registre')).toEqual({ section: 'registre' })
+    expect(lireHash('#/dns/plbls.fr')).toEqual({ section: 'dns', id: 'plbls.fr' })
+    expect(lireHash('#/backups/reglages')).toEqual({ section: 'backups', id: 'reglages' })
+    expect(lireHash('#/sondes/12')).toEqual({ section: 'sondes', id: '12' })
+    expect(lireHash('#/alertes')).toEqual({ section: 'alertes' })
+    expect(lireHash('#/journal')).toEqual({ section: 'journal' })
+    expect(lireHash('#/import')).toEqual({ section: 'import' })
+  })
+
+  it('ramène à la vue d’ensemble ce qui n’est pas une section', () => {
+    expect(lireHash('#/service')).toEqual({})
+    expect(lireHash('#/inconnue/x')).toEqual({})
+    expect(lireHash('#/journal/7')).toEqual({ section: 'journal' })
+    expect(lireHash('#/service/%E0%A4%A')).toEqual({ section: 'service', id: '%E0%A4%A' })
+    expect(lireHash('#/alertes?x=1')).toEqual({ section: 'alertes' })
+  })
+
+  it('écrit des liens que le routeur relit', () => {
+    expect(lien()).toBe('#/')
+    expect(lien('coffre')).toBe('#/coffre')
+    expect(lien('service', 'estompe web')).toBe('#/service/estompe%20web')
+    expect(lien(undefined, 'x')).toBe('#/')
+    for (const [s, id] of [['service', 'a/b'], ['dns', 'plbls.fr'], ['backups', 'reglages'], ['sondes', '3']] as const) expect(lireHash(lien(s, id))).toEqual({ section: s, id })
+  })
+})

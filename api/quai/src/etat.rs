@@ -42,6 +42,7 @@ pub struct Inner {
     journaux: crate::journaux::Journaux,
     sondes: crate::sondes::Sondes,
     alertes: crate::alertes::Alertes,
+    console: crate::console::Ouverture,
 }
 
 #[derive(Clone)]
@@ -58,7 +59,9 @@ impl AppState {
             .aegis
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
+        let console = crate::console::Ouverture::new(&cfg, http.clone());
         Self(Arc::new(Inner {
+            console,
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             http,
             aiguillage: Arc::new(ClientProxy::new(cfg.socket_proxy.clone())),
@@ -115,6 +118,10 @@ impl AppState {
             .expect("lecteur de l'hôte posé avant de partager l'état")
             .surveillance = crate::metriques::Surveillance::new(l);
         self
+    }
+
+    pub fn console(&self) -> &crate::console::Ouverture {
+        &self.0.console
     }
 
     pub fn surveillance(&self) -> &crate::metriques::Surveillance {
@@ -242,6 +249,8 @@ impl AppState {
         tokio::spawn(async move { crate::alertes::planifier(&etat).await });
         let etat = self.clone();
         tokio::spawn(async move { crate::alertes::mise_a_jour::planifier(&etat).await });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::console::ouverture::planifier(&etat).await });
         if self.aegis().is_none() {
             tracing::warn!(
                 "AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées, sauf à la console locale"

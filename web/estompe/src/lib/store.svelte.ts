@@ -8,7 +8,7 @@ import { tirelireApi, tirelireOn, type TirelireMe } from '../sections/tirelire/a
 import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { aimes, lecteur } from '../sections/sillon/sillon.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
-import { quaiApi, quaiOn, type QuaiDroits } from '../sections/quai/quai'
+import { quaiApi, quaiOn, type QuaiDroits } from '../sections/quai/adaptateur'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
 import { prefs } from './prefs.svelte'

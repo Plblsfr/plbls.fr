@@ -8,7 +8,9 @@
   "workspaces": [
     "packages/ui",
     "packages/deepmerge",
-    "web/estompe"
+    "packages/quai-ui",
+    "web/estompe",
+    "web/quai-console"
   ],
   "scripts": {
     "lint": "biome ci .",

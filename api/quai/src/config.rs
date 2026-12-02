@@ -14,6 +14,7 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
+    pub estompe_public: Option<String>,
     pub periode_reconciliation: Duration,
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
@@ -298,6 +299,29 @@ impl Config {
             booleen(env("QUAI_MISE_A_JOUR"), "QUAI_MISE_A_JOUR", true)?.then_some(depot);
         let smtp = smtp(env)?;
         let estompe = crate::alertes::estompe::Estompe::depuis_env(env)?;
+        let origines: Vec<String> = env("QUAI_ALLOWED_ORIGINS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|o| o.trim().trim_end_matches('/').to_string())
+            .filter(|o| !o.is_empty())
+            .collect();
+        let estompe_public = env("QUAI_ESTOMPE_PUBLIC_URL").map(sans_slash);
+        if let Some(u) = &estompe_public {
+            let origine = u
+                .strip_prefix("https://")
+                .or_else(|| u.strip_prefix("http://"))
+                .is_some_and(|h| !h.is_empty() && !h.contains(['/', '?', '#', ' ']));
+            if !origine {
+                return Err(format!(
+                    "QUAI_ESTOMPE_PUBLIC_URL : origine http(s) du front d'Estompe attendue, sans chemin ({u})"
+                ));
+            }
+            if !origines.contains(u) {
+                return Err(format!(
+                    "QUAI_ESTOMPE_PUBLIC_URL : {u} absente de QUAI_ALLOWED_ORIGINS, Estompe ne pourrait pas appeler Quai"
+                ));
+            }
+        }
         let gateway = env("QUAI_GATEWAY_URL")
             .or_else(|| env("GATEWAY_URL"))
             .unwrap_or_else(|| "https://security.plbls.fr".into());
@@ -310,12 +334,8 @@ impl Config {
                 .or_else(|| env("AEGIS_URL"))
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_QUAI")),
-            origines: env("QUAI_ALLOWED_ORIGINS")
-                .unwrap_or_default()
-                .split(',')
-                .map(|o| o.trim().trim_end_matches('/').to_string())
-                .filter(|o| !o.is_empty())
-                .collect(),
+            origines,
+            estompe_public,
             periode_reconciliation: Duration::from_secs(periode),
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
@@ -369,7 +389,7 @@ mod tests {
         assert_eq!(c.base, PathBuf::from("/var/lib/quai/quai.db"));
         assert_eq!(c.docker, "/var/run/docker.sock");
         assert_eq!(c.gateway_url, "https://security.plbls.fr");
-        assert!(c.aegis.is_none() && c.origines.is_empty());
+        assert!(c.aegis.is_none() && c.origines.is_empty() && c.estompe_public.is_none());
         assert_eq!(c.periode_reconciliation, Duration::from_secs(60));
         assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
         assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
@@ -557,6 +577,37 @@ mod tests {
     }
 
     #[test]
+    fn url_publique_d_estompe() {
+        let origines = (
+            "QUAI_ALLOWED_ORIGINS",
+            "https://estompe.plbls.fr,https://tauri.localhost",
+        );
+        let c = charge(&[
+            origines,
+            ("QUAI_ESTOMPE_PUBLIC_URL", "https://estompe.plbls.fr/"),
+        ])
+        .unwrap();
+        assert_eq!(
+            c.estompe_public.as_deref(),
+            Some("https://estompe.plbls.fr")
+        );
+        for faux in [
+            "https://autre.plbls.fr",
+            "estompe.plbls.fr",
+            "https://estompe.plbls.fr/#/quai",
+            "javascript:alert(1)",
+        ] {
+            let e = charge(&[origines, ("QUAI_ESTOMPE_PUBLIC_URL", faux)]).unwrap_err();
+            assert!(e.contains("QUAI_ESTOMPE_PUBLIC_URL"), "{faux} : {e}");
+        }
+        assert!(
+            charge(&[("QUAI_ESTOMPE_PUBLIC_URL", "https://estompe.plbls.fr")])
+                .unwrap_err()
+                .contains("QUAI_ALLOWED_ORIGINS")
+        );
+    }
+
+    #[test]
     fn valeurs_lues() {
         let c = charge(&[
             ("QUAI_ADDR", "0.0.0.0:9000"),
@@ -591,6 +642,7 @@ mod tests {
             c.origines,
             vec!["https://estompe.plbls.fr", "https://tauri.localhost"]
         );
+        assert!(c.estompe_public.is_none());
         assert_eq!(c.periode_reconciliation, Duration::from_secs(30));
         let c = charge(&[
             ("QUAI_BACKUP_DIR", "/srv/transit"),
