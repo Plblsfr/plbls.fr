@@ -2,7 +2,7 @@
 // recopie la version des services dans leurs manifestes (--manifestes) et affiche .version.
 // Fusions pas encore comptées : celles qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version (fusion de la PR de version ou modification à la main).
 // Un service absent de .version part de la version de son manifeste.
-// Avec --manifestes : écrit la version de chaque service de .version dans api/<service>/Cargo.toml, Cargo.lock, packages/ui/package.json et package-lock.json.
+// Avec --manifestes : écrit la version de chaque service de .version (un service Rust absent de .version garde son manifeste) dans api/<service>/Cargo.toml, Cargo.lock, packages/ui/package.json et package-lock.json.
 // Avec --notes [fichier] : met à jour changelog.json pour la version applis de .version (entrée sans texte si elle manque, texte gardé depuis le fichier de la PR de version).
 // Avec --fichiers : liste les fichiers que la PR de version peut modifier.
 // Avec --apply (build des apps) : écrit les versions de .version dans les tauri.conf.json, Cargo.toml et Cargo.lock de apps/estompe/{windows,android}.
@@ -32,7 +32,7 @@ function versionManifeste(service) {
 }
 
 function ecrireManifestes(versions) {
-  for (const s of SERVICES_RUST) {
+  for (const s of SERVICES_RUST.filter((s) => versions[s])) {
     remplacer(cargo(s), /^(version = )".*"/m, versions[s])
     remplacer('Cargo.lock', new RegExp(`(\\nname = "${echapper(paquet(s))}"\\nversion = )".*"`), versions[s])
   }

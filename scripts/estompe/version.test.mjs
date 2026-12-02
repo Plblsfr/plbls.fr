@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fusionnerNotes } from './version.mjs'
+import { concerned, fusionnerNotes, nextVersions } from './version.mjs'
 
 const vide = (version) => ({ version, date: '2026-11-01', new: [], fixes: [] })
 const texte = (version) => ({ version, date: '2026-11-02', new: ['Nouveauté'], fixes: [] })
@@ -31,4 +31,16 @@ test('les entrées vides d anciennes versions sont retirées, les versions trié
 test('une fusion sans nouveau texte ne change rien à une entrée déjà existante', () => {
   const base = [texte('0.126.1'), texte('0.126.0')]
   assert.deepEqual(fusionnerNotes(base, [], '0.126.1', '2026-11-29'), base)
+})
+
+test('une fusion qui touche api/quai ou api/commun monte la version de quai, pas un fichier .md', () => {
+  assert.deepEqual(concerned(['api/quai/src/main.rs']), ['quai'])
+  assert.ok(concerned(['api/commun/src/lib.rs']).includes('quai'))
+  assert.deepEqual(concerned(['api/quai/README.md']), [])
+})
+
+test('quai suit les règles de version des services : fix/ en patch, feat/ en minor depuis 0.0.0 s il manque', () => {
+  const r = nextVersions({ api: '0.94.1', quai: '0.1.0' }, 'Merge pull request #1 from Plblsfr/fix/quai', ['api/quai/src/main.rs'])
+  assert.deepEqual(r, { api: '0.94.1', quai: '0.1.1' })
+  assert.equal(nextVersions({}, 'Merge pull request #1 from Plblsfr/feat/quai', ['api/quai/src/main.rs']).quai, '0.1.0')
 })

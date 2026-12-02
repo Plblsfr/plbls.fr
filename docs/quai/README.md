@@ -13,6 +13,8 @@ réconciliation, permissions, journal d'audit), le coffre des variables et secre
 | [`deploy/quai/quai-proxy.service`](../../deploy/quai/quai-proxy.service), [`quai-proxy.socket`](../../deploy/quai/quai-proxy.socket) | unités du proxy public (80 et 443) |
 | `web/estompe/src/sections/quai/` | section Quai de l'app (web, PWA, Windows, Android) |
 | [`deploy/quai/.env.example`](../../deploy/quai/.env.example) | secrets ; valeurs non secrètes dans [`plbls.env`](../../plbls.env) (section Quai) |
+| [`installation.md`](installation.md) | installation sur le VPS depuis une release signée, mise à jour, retour arrière, publication d'une version |
+| [`migration.md`](migration.md) | passage de Dokploy, Portainer et Traefik à Quai |
 
 ## Permissions
 
@@ -107,14 +109,8 @@ propriétaire. L'unité la passe par `LoadCredential=master.key:/etc/quai/master
 confie au service. Avec un TPM, `systemd-creds encrypt --name=master.key /etc/quai/master.key /etc/quai/master.key.cred` puis
 `LoadCredentialEncrypted=master.key:/etc/quai/master.key.cred` à la place (et le clair supprimé, après la copie de secours).
 
-Copie de secours, hors du VPS, à faire à l'installation : sans la clé, les secrets du coffre sont perdus (la base seule ne suffit pas).
-
-1. Sur le VPS : `sudo base64 -w0 /etc/quai/master.key` ; copier la ligne dans le gestionnaire de mots de passe de l'équipe (entrée
-   « Quai, clé maîtresse »), jamais dans un dépôt, un ticket ou une messagerie. Vérifier : `sudo sha256sum /etc/quai/master.key`, et noter
-   l'empreinte à côté.
-2. Restauration (nouveau VPS, ou après perte) : `echo '<ligne>' | base64 -d | sudo tee /etc/quai/master.key >/dev/null`,
-   `sudo chmod 0400 /etc/quai/master.key`, comparer `sha256sum` à l'empreinte notée, puis restaurer `quai.db`.
-3. La sauvegarde de `quai.db` et la clé ne sont jamais stockées au même endroit.
+Copie de secours hors du VPS, à faire à l'installation : sans la clé, les secrets du coffre sont perdus (la base seule ne suffit pas),
+et la sauvegarde de `quai.db` et la clé ne sont jamais au même endroit ; procédure dans [installation](installation.md#copie-de-secours-de-la-clé-maîtresse).
 
 ## Proxy
 
@@ -272,17 +268,12 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
 | `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
 
-Installation : `cargo build --release -p quai`, binaire copié en `/usr/local/bin/quai` ; `useradd --system --no-create-home --groups docker quai` ;
-`sudo mkdir -p /etc/quai && sudo quai cle generer /etc/quai/master.key` (refuse d'écraser une clé existante), puis sa copie de secours (section Coffre) ;
-`plbls.env` copié en `/etc/quai/plbls.env` (lu par `PLBLS_ENV`), secrets de `secret/quai` (Vault) dans `/etc/quai/quai.env` (root, 0600,
-lu par systemd) ; unités copiées dans `/etc/systemd/system`, puis `systemctl enable --now quai.socket quai.service`.
-Proxy : binaire `quai-proxy` copié en `/usr/local/bin` ; `useradd --system --no-create-home --gid quai quai-proxy` (groupe `quai`,
-jamais `docker`) ; `sudo quai cle generer /etc/quai/proxy.key && sudo chown quai-proxy /etc/quai/proxy.key` (perdue, elle coûte
-seulement de nouveaux certificats) ; base partagée par le groupe (`quai.service` : `UMask=0007`, `StateDirectoryMode=0770` ; sur une
-installation existante, `chmod 0770 /var/lib/quai && chmod 0660 /var/lib/quai/quai.db*`) ; arrêter Traefik, puis
-`systemctl enable --now quai-proxy.socket quai-proxy.service`. Les unités tiennent 80 et 443 par la socket : aucune capacité réseau.
-aegis : rien à déclarer (il lit `AEGIS_TOKEN_QUAI` comme application `quai`), puis les trois permissions aux comptes d'administration.
-aegis doit être joignable de l'hôte (`QUAI_AEGIS_URL`) : tant qu'il ne l'est pas, toutes les permissions sont refusées.
+Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
+[installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
+à root ; `plbls.env` en `/etc/quai/plbls.env` (lu par `PLBLS_ENV`), secrets de `secret/quai` dans `/etc/quai/quai.env` (root, 0600, lu par
+systemd). `quai-proxy` tourne sous `quai-proxy`, groupe `quai` (base partagée : `UMask=0007`, `StateDirectoryMode=0770`), jamais `docker` ;
+ses unités tiennent 80 et 443 par la socket, sans capacité réseau. aegis doit être joignable de l'hôte (`QUAI_AEGIS_URL`) : tant qu'il ne
+l'est pas, toutes les permissions sont refusées. Passage depuis Dokploy, Portainer et Traefik : [migration](migration.md).
 
 Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable `/tmp/quai-dev.key` créée au besoin, Docker local) ;
 `just quai-proxy-dev-run` (proxy sur 127.0.0.1:8098 et 8099, même base, sans ACME). Tests : `just test-quai` (Docker simulé) ;

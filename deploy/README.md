@@ -9,7 +9,7 @@ Deux compose pour tout le monorepo, une configuration non secrète commune et un
 | [`docker-compose.yml`](docker-compose.yml) | production de tous les services |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
 | [`.env.example`](.env.example) | début de l'onglet Environment de Dokploy : tags d'images, réseau de la stack média, secrets communs |
-| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`sillon`](sillon/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`quai`](quai/.env.example) (hors compose : binaire sur l'hôte, secrets dans `/etc/quai/quai.env`) |
+| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`sillon`](sillon/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`quai`](quai/.env.example) (hors compose : binaire sur l'hôte, secrets dans `/etc/quai/quai.env`, voir [installation](../docs/quai/installation.md)) |
 
 Keycloak, le PostgreSQL partagé, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
 
