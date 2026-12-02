@@ -11,7 +11,7 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    import, interne, journal, proxy, reconciliation, registre, ressources, services,
+    import, interne, journal, proxy, reconciliation, registre, ressources, sauvegarde, services,
 };
 
 pub struct Route {
@@ -407,6 +407,114 @@ pub fn table() -> Vec<Entree> {
             "/import/compose",
             Garde::Droit(Droit::Administrer),
             post(import::http::importer),
+        ),
+        entree(
+            Method::GET,
+            "/backups",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::resume),
+        ),
+        entree(
+            Method::GET,
+            "/backups/destination",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lire_destination),
+        ),
+        entree(
+            Method::PUT,
+            "/backups/destination",
+            Garde::Droit(Droit::Administrer),
+            put(sauvegarde::http::configurer),
+        ),
+        entree(
+            Method::POST,
+            "/backups/key/reveal",
+            Garde::Droit(Droit::Administrer),
+            post(sauvegarde::http::reveler_cle),
+        ),
+        entree(
+            Method::GET,
+            "/backups/targets",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lister_cibles),
+        ),
+        entree(
+            Method::POST,
+            "/backups/targets",
+            Garde::Droit(Droit::Administrer),
+            post(sauvegarde::http::creer_cible),
+        ),
+        entree(
+            Method::PUT,
+            "/backups/targets/{id}",
+            Garde::Droit(Droit::Administrer),
+            put(sauvegarde::http::modifier_cible),
+        ),
+        entree(
+            Method::DELETE,
+            "/backups/targets/{id}",
+            Garde::Droit(Droit::Administrer),
+            delete(sauvegarde::http::supprimer_cible),
+        ),
+        entree(
+            Method::POST,
+            "/backups/targets/{id}/run",
+            Garde::Droit(Droit::Operer),
+            post(sauvegarde::http::lancer),
+        ),
+        entree(
+            Method::GET,
+            "/backups/runs",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lister_executions),
+        ),
+        entree(
+            Method::GET,
+            "/backups/runs/{id}",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lire_execution),
+        ),
+        entree(
+            Method::GET,
+            "/backups/snapshots",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lister_instantanes),
+        ),
+        entree(
+            Method::POST,
+            "/backups/snapshots/refresh",
+            Garde::Droit(Droit::Operer),
+            post(sauvegarde::http::resynchroniser),
+        ),
+        entree(
+            Method::GET,
+            "/backups/snapshots/{id}",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lire_instantane),
+        ),
+        entree(
+            Method::POST,
+            "/backups/snapshots/{id}/verify",
+            Garde::Droit(Droit::Operer),
+            post(sauvegarde::http::verifier),
+        ),
+        entree(
+            Method::POST,
+            "/backups/snapshots/{id}/restore",
+            Garde::Droit(Droit::Administrer),
+            post(sauvegarde::http::restaurer),
+        ),
+        entree(
+            Method::GET,
+            "/backups/restores",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lister_restaurations),
+        ),
+        entree(
+            Method::GET,
+            "/backups/restores/{id}",
+            Garde::Droit(Droit::Lire),
+            get(sauvegarde::http::lire_restauration),
         ),
     ]
 }

@@ -3,7 +3,7 @@
   import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, origineEnMarche, quaiApi, resumeServeur, type Reconciliation, type Route, type Services, type DroitsQuai } from './quai'
+  import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, origineEnMarche, quaiApi, resumeServeur, resumeVueSauvegardes, type Reconciliation, type ResumeSauvegardes, type Route, type Services, type DroitsQuai } from './quai'
 
   let { droits }: { droits: DroitsQuai } = $props()
 
@@ -11,6 +11,7 @@
   let recon = $state.raw<Reconciliation | null>(null)
   let routes = $state.raw<Route[]>([])
   let version = $state('')
+  let sauvegardes = $state.raw<ResumeSauvegardes | null>(null)
   let failed = $state(false)
   let loading = $state(false)
   let requete = $state('')
@@ -21,6 +22,7 @@
   const domaines = $derived(domainesParService(routes))
   const resume = $derived(resumeServeur(liste, recon))
   const visibles = $derived(liste ? filtrerServices(liste.services, domaines, requete) : [])
+  const backups = $derived(resumeVueSauvegardes(sauvegardes))
 
   async function load() {
     loading = true
@@ -32,6 +34,7 @@
       failed = false
     } catch (e) { failed = true; notify.error(e, 'L’état du serveur est indisponible') } finally { loading = false }
     quaiApi.sante().then((h) => (version = h.version), () => {})
+    quaiApi.sauvegardes().then((r) => (sauvegardes = r), () => (sauvegardes = null))
   }
   $effect(() => { void load() })
 </script>
@@ -73,6 +76,14 @@
           </div>
         {/each}
       </section>
+    {/if}
+
+    {#if backups}
+      <a class="qa-backups" href={hrefs.quai('backups')}>
+        <span class="qa-pastille qa-pastille--{backups.tone}" aria-hidden="true"></span>
+        <span class="grow"><strong>{backups.titre}</strong> · {backups.detail}</span>
+        <span class="qa-backups-lien">Backups →</span>
+      </a>
     {/if}
 
     <section aria-labelledby="qa-titre-services" class="qa-bloc">
@@ -123,6 +134,10 @@
   .qa-alerte--dgr { background: var(--danger-fond); color: var(--danger); }
   .qa-alerte--info { background: var(--info-fond); color: var(--info); }
   .qa-tete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .qa-backups { display: flex; flex-wrap: wrap; gap: var(--espace-3); align-items: center; padding: 14px 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); color: var(--encre); font-size: 14px; text-decoration: none; }
+  .qa-backups:hover .qa-backups-lien { text-decoration: underline; }
+  .qa-backups:focus-visible { outline: none; box-shadow: var(--anneau); }
+  .qa-backups-lien { color: var(--rose-texte); font-weight: 600; }
   .qa-bloc { display: flex; flex-direction: column; gap: 14px; }
   .qa-bloc-tete { display: flex; flex-wrap: wrap; gap: var(--espace-3); align-items: center; justify-content: space-between; }
   .qa-filtre { display: flex; gap: var(--espace-2); align-items: center; font-size: 14px; color: var(--encre-2); }

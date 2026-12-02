@@ -1,6 +1,7 @@
 #![allow(clippy::result_large_err)]
 
 pub mod adoption;
+pub mod alertes;
 pub mod base;
 pub mod coffre;
 pub mod config;
@@ -20,6 +21,7 @@ pub mod reconciliation;
 pub mod registre;
 pub mod ressources;
 pub mod routes;
+pub mod sauvegarde;
 pub mod services;
 
 #[cfg(test)]

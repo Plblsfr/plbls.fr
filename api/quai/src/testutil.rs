@@ -300,6 +300,8 @@ pub struct Env {
     pub gateway: Faux,
     pub aegis: Faux,
     pub secrets: tempfile::TempDir,
+    pub stockage: Arc<crate::sauvegarde::StockageMemoire>,
+    pub alertes: Arc<crate::alertes::Memoire>,
 }
 
 pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
@@ -309,6 +311,18 @@ pub async fn env_avec(regler: impl FnOnce(&mut Config)) -> Env {
 pub async fn env_sur(
     regler: impl FnOnce(&mut Config),
     aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
+) -> Env {
+    construire(regler, aiguillage, false).await
+}
+
+pub async fn env_fichier() -> Env {
+    construire(|_| {}, None, true).await
+}
+
+async fn construire(
+    regler: impl FnOnce(&mut Config),
+    aiguillage: Option<Arc<dyn crate::proxy::controle::Aiguillage>>,
+    fichier: bool,
 ) -> Env {
     let droits = droits_par_defaut();
     let gateway = faux_gateway().await;
@@ -320,13 +334,29 @@ pub async fn env_sur(
     let secrets = tempfile::tempdir().expect("dossier des secrets");
     cfg.dossier_secrets = secrets.path().join("secrets");
     cfg.dossier_fichiers = secrets.path().join("fichiers");
+    cfg.dossier_sauvegardes = secrets.path().join("sauvegardes");
     cfg.trace_v4 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.trace_v6 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.cloudflare_api = "http://127.0.0.1:9/client/v4".into();
     regler(&mut cfg);
     let moteur = Arc::new(Memoire::default());
-    let mut state = AppState::new(cfg, crate::base::memoire().await, moteur.clone())
-        .avec_coffre(crate::coffre::chiffrement::Coffre::pour_tests());
+    let stockage = Arc::new(crate::sauvegarde::StockageMemoire::new());
+    let alertes = Arc::new(crate::alertes::Memoire::default());
+    let partage = stockage.clone();
+    let base = if fichier {
+        crate::base::ouvrir(&secrets.path().join("quai.db"))
+            .await
+            .expect("base sur fichier")
+    } else {
+        crate::base::memoire().await
+    };
+    let mut state = AppState::new(cfg, base, moteur.clone())
+        .avec_coffre(crate::coffre::chiffrement::Coffre::pour_tests())
+        .avec_stockage(Arc::new(move |c| {
+            crate::sauvegarde::StockageS3::new(c)?;
+            Ok(partage.clone() as Arc<dyn crate::sauvegarde::Stockage>)
+        }))
+        .avec_alerteur(alertes.clone());
     if let Some(a) = aiguillage {
         state = state.avec_aiguillage(a);
     }
@@ -338,6 +368,8 @@ pub async fn env_sur(
         gateway,
         aegis,
         secrets,
+        stockage,
+        alertes,
     }
 }
 

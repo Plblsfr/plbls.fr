@@ -7,6 +7,8 @@
   import QuaiImport from './QuaiImport.svelte'
   import QuaiRegistre from './QuaiRegistre.svelte'
   import QuaiDns from './QuaiDns.svelte'
+  import QuaiSauvegardes from './QuaiSauvegardes.svelte'
+  import QuaiSauvegardesReglages from './QuaiSauvegardesReglages.svelte'
   import { app } from '../../lib/store.svelte'
   import { permissionsQuai } from './quai'
 
@@ -26,6 +28,10 @@
   <QuaiRegistre {droits} />
 {:else if section === 'dns'}
   <QuaiDns zone={id} />
+{:else if section === 'backups' && id === 'reglages'}
+  <QuaiSauvegardesReglages {droits} />
+{:else if section === 'backups'}
+  <QuaiSauvegardes {droits} />
 {:else if section === 'journal'}
   <QuaiJournal />
 {:else if section === 'import' && droits.administrer}

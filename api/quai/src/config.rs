@@ -19,6 +19,8 @@ pub struct Config {
     pub dossier_secrets: PathBuf,
     pub dossier_fichiers: PathBuf,
     pub socket_proxy: PathBuf,
+    pub dossier_sauvegardes: PathBuf,
+    pub verification_sauvegardes: String,
     pub github_api_url: String,
     pub images_gardees: usize,
     pub socket_dns: Option<PathBuf>,
@@ -75,6 +77,13 @@ impl Config {
             env("QUAI_FICHIERS_DIR").unwrap_or_else(|| "/var/lib/quai/fichiers".into());
         let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
             .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
+        let dossier_sauvegardes =
+            env("QUAI_BACKUP_DIR").unwrap_or_else(|| "/var/lib/quai/sauvegardes".into());
+        let verification = env("QUAI_BACKUP_VERIFY_SCHEDULE").unwrap_or_else(|| "0 5 * * 0".into());
+        let verification = crate::sauvegarde::planification::Planification::lire(&verification)
+            .map_err(|e| format!("QUAI_BACKUP_VERIFY_SCHEDULE : {e}"))?
+            .texte()
+            .to_string();
         let socket_dns = match env("QUAI_DNS_SOCKET") {
             None => Some(crate::proxy::config::SOCKET_DNS.to_string()),
             Some(v) if v == "off" => None,
@@ -85,6 +94,7 @@ impl Config {
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_FICHIERS_DIR", &dossier_fichiers),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
+            ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
         ]
         .into_iter()
         .chain(socket_dns.as_ref().map(|v| ("QUAI_DNS_SOCKET", v)))
@@ -130,6 +140,8 @@ impl Config {
             dossier_secrets: PathBuf::from(dossier_secrets),
             dossier_fichiers: PathBuf::from(dossier_fichiers),
             socket_proxy: PathBuf::from(socket_proxy),
+            dossier_sauvegardes: PathBuf::from(dossier_sauvegardes),
+            verification_sauvegardes: verification,
             github_api_url: sans_slash(github),
             images_gardees,
             socket_dns: socket_dns.map(PathBuf::from),
@@ -171,6 +183,11 @@ mod tests {
             c.socket_proxy,
             PathBuf::from("/run/quai-proxy/controle.sock")
         );
+        assert_eq!(
+            c.dossier_sauvegardes,
+            PathBuf::from("/var/lib/quai/sauvegardes")
+        );
+        assert_eq!(c.verification_sauvegardes, "0 5 * * 0");
         assert_eq!(c.github_api_url, "https://api.github.com");
         assert_eq!(c.images_gardees, 3);
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
@@ -251,6 +268,13 @@ mod tests {
         );
         assert_eq!(c.periode_reconciliation, Duration::from_secs(30));
         let c = charge(&[
+            ("QUAI_BACKUP_DIR", "/srv/transit"),
+            ("QUAI_BACKUP_VERIFY_SCHEDULE", "30  4 * * 6"),
+        ])
+        .unwrap();
+        assert_eq!(c.dossier_sauvegardes, PathBuf::from("/srv/transit"));
+        assert_eq!(c.verification_sauvegardes, "30 4 * * 6");
+        let c = charge(&[
             ("AEGIS_URL", "http://aegis:8080/"),
             ("AEGIS_TOKEN_QUAI", "t"),
         ])
@@ -269,6 +293,8 @@ mod tests {
             ("QUAI_SECRETS_DIR", "secrets"),
             ("QUAI_FICHIERS_DIR", "fichiers"),
             ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
+            ("QUAI_BACKUP_DIR", "sauvegardes"),
+            ("QUAI_BACKUP_VERIFY_SCHEDULE", "chaque dimanche"),
             ("QUAI_IMAGES_GARDEES", "0"),
             ("QUAI_IMAGES_GARDEES", "51"),
             ("QUAI_GITHUB_API_URL", "api.github.com"),

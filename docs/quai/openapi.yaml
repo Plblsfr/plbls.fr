@@ -5,6 +5,7 @@ info:
   description: |
     Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine, routes du proxy public (`quai-proxy`).
     Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
+    Sauvegardes (`/backups`) : le secret S3 et la clé de backup ne sortent jamais, sauf la clé par `POST /backups/key/reveal`.
     DNS (`/dns`) : fournisseur Cloudflare, jeton API dans le coffre (secret commun `QUAI_CLOUDFLARE_API_TOKEN`), jamais rendu.
     Registre (`/registry`) : le jeton GitHub est chiffré par le coffre et n'est rendu par aucune route.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
@@ -49,6 +50,11 @@ components:
       in: path
       required: true
       schema: { type: integer }
+    snapshot:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, description: "identifiant d'instantané (`20261202T030000Z-1a2b3c4d`)" }
     zone:
       name: zone
       in: path
@@ -397,6 +403,143 @@ components:
 security:
   - session: []
   - bearer: []
+    BackupDestination:
+      type: object
+      description: "Jamais de secret : ni `secret_access_key`, ni la clé de backup."
+      properties:
+        configured: { type: boolean }
+        endpoint: { type: [string, "null"] }
+        region: { type: [string, "null"] }
+        bucket: { type: [string, "null"] }
+        prefix: { type: [string, "null"] }
+        access_key_id: { type: [string, "null"] }
+        key_fingerprint: { type: [string, "null"], description: "empreinte de la clé de backup (16 hex), pour reconnaître la copie de secours" }
+        storage_size: { type: [integer, "null"], description: "octets occupés sous le préfixe, mesurés après chaque sauvegarde réussie" }
+        storage_measured_at: { type: [string, "null"] }
+        updated_at: { type: [string, "null"] }
+    BackupTargetInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, pattern: "^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$", description: "à la création ; ne change pas ensuite (nom des instantanés dans le dépôt)" }
+        kind: { enum: [postgres, volumes, etat], description: "à la création ; ne change pas ensuite" }
+        enabled: { type: boolean, default: true, description: "faux : plus de lancement planifié (le lancement manuel reste possible)" }
+        schedule: { type: [string, "null"], description: "cron à 5 champs (minute heure jour mois jour-de-semaine, 0 ou 7 = dimanche), heure locale de l'hôte ; absent : lancement manuel seulement" }
+        retention:
+          type: object
+          additionalProperties: false
+          description: "le plus récent de chaque heure, jour, semaine ISO, mois, dans la limite de chaque nombre (0 = aucun) ; le dernier instantané est toujours gardé"
+          properties:
+            hourly: { type: integer, default: 0, maximum: 1000 }
+            daily: { type: integer, default: 0, maximum: 1000 }
+            weekly: { type: integer, default: 0, maximum: 1000 }
+            monthly: { type: integer, default: 0, maximum: 1000 }
+        postgres:
+          type: object
+          additionalProperties: false
+          required: [password]
+          description: "genre `postgres` seulement"
+          properties:
+            host: { type: string, default: postgres-main }
+            port: { type: integer, default: 5432 }
+            network: { type: string, default: postgres-net, description: "réseau Docker du conteneur éphémère" }
+            image: { type: string, default: "postgres:17-alpine" }
+            user: { type: string, default: postgres }
+            password:
+              type: object
+              additionalProperties: false
+              required: [scope, key]
+              description: "entrée du coffre (lue côté serveur, passée en `PGPASSWORD`, jamais rendue)"
+              properties:
+                scope: { type: string }
+                key: { type: string }
+            databases: { type: array, items: { type: string }, description: "vide : toutes les bases hors modèles" }
+        volumes:
+          type: array
+          minItems: 1
+          description: "genre `volumes` seulement : une archive tar par volume"
+          items:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties:
+              name: { type: string }
+              pause: { type: boolean, default: false, description: "met en pause les conteneurs gérés qui le montent pendant l'archive" }
+    BackupTarget:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        kind: { enum: [postgres, volumes, etat] }
+        enabled: { type: boolean }
+        schedule: { type: [string, "null"] }
+        retention: { type: object, properties: { hourly: { type: integer }, daily: { type: integer }, weekly: { type: integer }, monthly: { type: integer } } }
+        postgres: { type: [object, "null"], description: "comme à la saisie, `password` étant la référence `{scope, key}`" }
+        volumes: { type: array, items: { type: object, properties: { name: { type: string }, pause: { type: boolean } } } }
+        created_at: { type: string }
+        updated_at: { type: string }
+        next_run_at: { type: [string, "null"], description: "prochaine échéance planifiée (cible active avec `schedule`)" }
+        last_run: { oneOf: [{ $ref: "#/components/schemas/BackupRun" }, { type: "null" }] }
+        last_snapshot: { oneOf: [{ $ref: "#/components/schemas/BackupSnapshot" }, { type: "null" }] }
+    BackupRun:
+      type: object
+      properties:
+        id: { type: integer }
+        target_id: { type: [integer, "null"], description: "`null` si la cible a été supprimée" }
+        target: { type: string }
+        kind: { enum: [postgres, volumes, etat] }
+        trigger: { enum: [manual, scheduled] }
+        author: { type: [object, "null"], properties: { sub: { type: string }, name: { type: string } } }
+        started_at: { type: string }
+        finished_at: { type: [string, "null"] }
+        result: { enum: [running, succeeded, failed] }
+        message: { type: [string, "null"] }
+        snapshot: { type: [string, "null"], description: "instantané écrit (au moins un élément réussi), même si l'exécution a échoué" }
+        total_size: { type: [integer, "null"] }
+        uploaded_size: { type: [integer, "null"], description: "octets nouvellement envoyés (après déduplication, compression et chiffrement)" }
+        pruned_snapshots: { type: [integer, "null"], description: "instantanés supprimés par la rétention" }
+        freed_size: { type: [integer, "null"], description: "octets libérés par le ramasse-miettes" }
+        elements:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              kind: { enum: [postgres, volume, etat] }
+              result: { enum: [succeeded, failed] }
+              size: { type: [integer, "null"] }
+              uploaded_size: { type: [integer, "null"] }
+              new_chunks: { type: [integer, "null"] }
+              reused_chunks: { type: [integer, "null"] }
+              duration_ms: { type: integer }
+              message: { type: [string, "null"] }
+    BackupSnapshot:
+      type: object
+      properties:
+        id: { type: string }
+        target: { type: string }
+        date: { type: string }
+        total_size: { type: integer }
+        uploaded_size: { type: integer }
+        elements: { type: array, items: { type: object, properties: { name: { type: string }, kind: { enum: [postgres, volume, etat] }, size: { type: integer } } } }
+        verification: { enum: [unverified, verified, failed] }
+        verified_at: { type: [string, "null"] }
+        verification_message: { type: [string, "null"] }
+    BackupRestore:
+      type: object
+      properties:
+        id: { type: integer }
+        target: { type: string }
+        snapshot: { type: string }
+        element: { type: string }
+        kind: { enum: [postgres, volume, etat] }
+        mode: { enum: [original, copy] }
+        destination: { type: string, description: "base, volume, ou fichier `QUAI_BACKUP_DIR/restaurations/<id>/quai.db` pour l'état" }
+        author: { type: object, properties: { sub: { type: string }, name: { type: string } } }
+        started_at: { type: string }
+        finished_at: { type: [string, "null"] }
+        result: { enum: [running, succeeded, failed] }
+        message: { type: [string, "null"] }
 paths:
   /healthz:
     get:
@@ -1259,4 +1402,254 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
         "409": { $ref: "#/components/responses/409" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups:
+    get:
+      summary: "Résumé des sauvegardes (`quai:read`)"
+      responses:
+        "200": { description: "`{destination: BackupDestination, total_size, snapshots, targets: [BackupTarget], activity: {kind, id, target, snapshot, started_at} | null, verify_schedule, next_verify_at}` ; `activity.kind` : `run`, `verify`, `restore`, `refresh`, `configure`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/destination:
+    get:
+      summary: "Destination S3 des sauvegardes, sans secret (`quai:read`)"
+      responses:
+        "200": { description: "`BackupDestination`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Configurer la destination et tester l'accès (`quai:admin`)"
+      description: |
+        Initialise le dépôt sous le préfixe s'il est vide, sinon vérifie que la clé de backup lui correspond, puis resynchronise
+        l'index local des instantanés. Première configuration : `secret_access_key` requis, clé de backup créée (32 octets
+        aléatoires) sauf si `backup_key` est donnée (reprise sur un nouveau VPS). Ensuite : `secret_access_key` absent garde l'ancien,
+        `backup_key` absente garde la clé en place. Rien n'est enregistré si le test échoue.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [endpoint, region, bucket, access_key_id]
+              properties:
+                endpoint: { type: string, description: "`https://hôte[:port]`, style de chemin (`https://s3.gra.io.cloud.ovh.net`)" }
+                region: { type: string }
+                bucket: { type: string }
+                prefix: { type: string, default: "" }
+                access_key_id: { type: string }
+                secret_access_key: { type: string, description: "scellé en base sous la clé maîtresse, jamais rendu" }
+                backup_key: { type: string, description: "clé de backup à importer, 32 octets en base64" }
+      responses:
+        "200": { description: "`{destination: BackupDestination, repository: created | existing, imported_key, snapshots}`" }
+        "400": { description: "`invalid` (champ refusé, bucket introuvable…) ; `storage_denied` : identifiants refusés par le stockage" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`backup_key_mismatch` : la clé de backup ne correspond pas au dépôt existant ; `backup_in_progress`" }
+        "502": { description: "`storage_unavailable` : stockage injoignable" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/key/reveal:
+    post:
+      summary: "Lire la clé de backup pour la copie de secours (`quai:admin`, confirmation, auditée)"
+      description: "Seule route qui rend la clé de backup ; chaque lecture, acceptée ou refusée, est inscrite au journal (`backup.key.reveal`)."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [confirm], properties: { confirm: { const: true } } }
+      responses:
+        "200": { description: "`{backup_key, key_fingerprint}` : clé en base64" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`backup_not_configured`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/targets:
+    get:
+      summary: "Cibles de sauvegarde (`quai:read`)"
+      responses:
+        "200": { description: "`{targets: [BackupTarget]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Créer une cible (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupTargetInput" }
+      responses:
+        "201": { description: "`BackupTarget`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`backup_target_exists`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/targets/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    put:
+      summary: "Modifier une cible (`quai:admin`)"
+      description: "Remplace la cible ; `name` et `kind`, s'ils sont donnés, doivent être inchangés."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BackupTargetInput" }
+      responses:
+        "200": { description: "`BackupTarget`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une cible (`quai:admin`)"
+      description: "Les instantanés restent dans le dépôt et l'index, l'historique des exécutions aussi."
+      responses:
+        "204": { description: "supprimée" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/targets/{id}/run:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    post:
+      summary: "Lancer une sauvegarde de la cible (`quai:operate`)"
+      description: "En tâche de fond : une seule opération de sauvegarde (exécution, vérification, restauration) à la fois pour tout Quai."
+      responses:
+        "202": { description: "`{run: BackupRun}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`backup_in_progress` ; `backup_not_configured`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/runs:
+    get:
+      summary: "Historique des exécutions, de la plus récente à la plus ancienne (`quai:read`)"
+      parameters:
+        - { name: target, in: query, schema: { type: string }, description: "nom de cible" }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: before, in: query, schema: { type: integer }, description: "`next` de la page précédente" }
+      responses:
+        "200": { description: "`{runs: [BackupRun], next}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/runs/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Une exécution et le détail par élément (`quai:read`)"
+      responses:
+        "200": { description: "`BackupRun`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/snapshots:
+    get:
+      summary: "Instantanés de l'index local, du plus récent au plus ancien (`quai:read`)"
+      parameters:
+        - { name: target, in: query, schema: { type: string }, description: "nom de cible" }
+      responses:
+        "200": { description: "`{snapshots: [BackupSnapshot]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/snapshots/refresh:
+    post:
+      summary: "Resynchroniser l'index local depuis le dépôt (`quai:operate`)"
+      description: "La vérité est le dépôt S3 ; l'état de vérification des instantanés déjà connus est gardé."
+      responses:
+        "200": { description: "`{snapshots}` : nombre d'instantanés" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`backup_in_progress` ; `backup_not_configured` ; `backup_key_mismatch`" }
+        "502": { description: "`storage_unavailable`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/snapshots/{id}:
+    parameters:
+      - $ref: "#/components/parameters/snapshot"
+    get:
+      summary: "Un instantané (`quai:read`)"
+      responses:
+        "200": { description: "`BackupSnapshot`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/snapshots/{id}/verify:
+    parameters:
+      - $ref: "#/components/parameters/snapshot"
+    post:
+      summary: "Vérification complète d'un instantané (`quai:operate`)"
+      description: "En tâche de fond : chaque bloc est téléchargé, déchiffré et son identifiant recalculé ; `verification` passe à `verified` ou `failed` (alerte)."
+      responses:
+        "202": { description: "`{snapshot, target, verifying: true}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`backup_in_progress` ; `backup_not_configured`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/snapshots/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/snapshot"
+    post:
+      summary: "Restaurer un élément d'un instantané (`quai:admin`, double confirmation)"
+      description: |
+        `postgres` : vers la base d'origine (`pg_restore --clean --if-exists`) ou vers une copie (base neuve
+        `<base>_restauree_<AAAAMMJJHHMM>` ou `copy_name`). `volume` : vers l'origine (services Quai qui le montent arrêtés, volume vidé,
+        archive extraite, services redémarrés même en cas d'échec ; refusé si un conteneur hors Quai le monte) ou vers un volume neuf
+        `<volume>-restaure-<AAAAMMJJHHMM>` (ou `copy_name`). `etat` : copie seulement, fichier `QUAI_BACKUP_DIR/restaurations/<id>/quai.db`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [element, mode, confirm, confirm_name]
+              properties:
+                element: { type: string }
+                mode: { enum: [original, copy] }
+                copy_name: { type: string }
+                confirm: { const: true }
+                confirm_name: { type: string, description: "égal à `element`" }
+      responses:
+        "202": { description: "`{restore: BackupRestore}`" }
+        "400": { description: "`confirmation_required` : `confirm` ou `confirm_name` manquant ou différent ; `invalid`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`backup_in_progress` ; `backup_not_configured`" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/restores:
+    get:
+      summary: "Restaurations, de la plus récente à la plus ancienne (`quai:read`)"
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: before, in: query, schema: { type: integer } }
+      responses:
+        "200": { description: "`{restores: [BackupRestore], next}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /backups/restores/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Une restauration (`quai:read`)"
+      responses:
+        "200": { description: "`BackupRestore`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
         "503": { $ref: "#/components/responses/503" }
