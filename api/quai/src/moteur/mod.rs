@@ -12,6 +12,8 @@ pub const LABEL_EMPREINTE: &str = "fr.plbls.quai.empreinte";
 pub const LABEL_GERE: &str = "fr.plbls.quai.gere";
 pub const LABEL_COULEUR: &str = "fr.plbls.quai.couleur";
 pub const LABEL_DEPLOIEMENT: &str = "fr.plbls.quai.deploiement";
+pub const LABEL_PROJET_COMPOSE: &str = "com.docker.compose.project";
+pub const LABEL_SERVICE_COMPOSE: &str = "com.docker.compose.service";
 pub const LABEL_EPHEMERE: &str = "fr.plbls.quai.ephemere";
 
 pub type Labels = BTreeMap<String, String>;
@@ -142,6 +144,27 @@ pub struct DetailConteneur {
     pub politique_redemarrage: String,
     #[serde(rename = "addresses")]
     pub adresses: BTreeMap<String, String>,
+    #[serde(skip)]
+    pub env: Environnement,
+}
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Environnement(pub Vec<(String, String)>);
+
+impl std::fmt::Debug for Environnement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(k, _)| k))
+            .finish()
+    }
+}
+
+impl Drop for Environnement {
+    fn drop(&mut self) {
+        for (_, v) in &mut self.0 {
+            zeroize::Zeroize::zeroize(v);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -196,10 +219,17 @@ pub struct SpecConteneur {
     pub labels: Labels,
     pub montages: Vec<Montage>,
     pub reseaux: Vec<String>,
+    pub alias: Vec<String>,
     pub ports: Vec<PortPublie>,
     pub healthcheck: Option<Healthcheck>,
     pub redemarrage: Redemarrage,
     pub delai_arret: Duration,
+    pub utilisateur: Option<String>,
+    pub cap_add: Vec<String>,
+    pub cap_drop: Vec<String>,
+    pub sans_nouveaux_privileges: bool,
+    pub racine_lecture_seule: bool,
+    pub tmpfs: BTreeMap<String, String>,
 }
 
 #[derive(Clone, PartialEq, Eq)]

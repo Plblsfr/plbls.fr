@@ -17,6 +17,7 @@ pub struct Config {
     pub periode_reconciliation: Duration,
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
+    pub dossier_fichiers: PathBuf,
     pub socket_proxy: PathBuf,
     pub dossier_sauvegardes: PathBuf,
     pub verification_sauvegardes: String,
@@ -72,6 +73,8 @@ impl Config {
             None => env("QUAI_MASTER_KEY_FILE").unwrap_or_else(|| "/etc/quai/master.key".into()),
         };
         let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
+        let dossier_fichiers =
+            env("QUAI_FICHIERS_DIR").unwrap_or_else(|| "/var/lib/quai/fichiers".into());
         let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
             .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
         let dossier_sauvegardes =
@@ -89,6 +92,7 @@ impl Config {
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
+            ("QUAI_FICHIERS_DIR", &dossier_fichiers),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
             ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
         ]
@@ -134,6 +138,7 @@ impl Config {
             periode_reconciliation: Duration::from_secs(periode),
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
+            dossier_fichiers: PathBuf::from(dossier_fichiers),
             socket_proxy: PathBuf::from(socket_proxy),
             dossier_sauvegardes: PathBuf::from(dossier_sauvegardes),
             verification_sauvegardes: verification,
@@ -173,6 +178,7 @@ mod tests {
         assert_eq!(c.periode_reconciliation, Duration::from_secs(60));
         assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
         assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
+        assert_eq!(c.dossier_fichiers, PathBuf::from("/var/lib/quai/fichiers"));
         assert_eq!(
             c.socket_proxy,
             PathBuf::from("/run/quai-proxy/controle.sock")
@@ -285,6 +291,7 @@ mod tests {
             ("QUAI_RECONCILIATION_SECONDES", "x"),
             ("QUAI_MASTER_KEY_FILE", "master.key"),
             ("QUAI_SECRETS_DIR", "secrets"),
+            ("QUAI_FICHIERS_DIR", "fichiers"),
             ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
             ("QUAI_BACKUP_DIR", "sauvegardes"),
             ("QUAI_BACKUP_VERIFY_SCHEDULE", "chaque dimanche"),

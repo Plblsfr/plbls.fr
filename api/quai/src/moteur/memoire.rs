@@ -5,8 +5,9 @@ use std::{
 };
 
 use super::{
-    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Identifiants, Image, Labels, Moteur,
-    Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, TypeMontage, Volume, reference,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Identifiants, Image,
+    Labels, Moteur, Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, TypeMontage,
+    Volume, reference,
 };
 
 pub type Gestionnaire = Arc<dyn Fn(&SpecEphemere) -> Sortie + Send + Sync>;
@@ -19,8 +20,8 @@ struct Interne {
     volumes: BTreeMap<String, Volume>,
     reseaux: BTreeMap<String, Reseau>,
     operations: Vec<String>,
+    specs: BTreeMap<String, SpecConteneur>,
     tirages: Vec<(String, Option<String>)>,
-    envs: BTreeMap<String, Vec<(String, String)>>,
     journaux: BTreeMap<String, Vec<String>>,
     regles: BTreeMap<String, Regle>,
     en_panne: bool,
@@ -128,8 +129,27 @@ impl Memoire {
                 redemarrages: 0,
                 politique_redemarrage: "no".into(),
                 adresses: BTreeMap::new(),
+                env: Environnement::default(),
             },
         );
+    }
+
+    pub fn regler_detail(&self, nom: &str, commande: Vec<String>, env: Vec<(String, String)>) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.commande = commande;
+            d.env = Environnement(env);
+        }
+    }
+
+    pub fn regler_adresses(&self, nom: &str, adresses: &[(&str, &str)]) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.adresses = adresses
+                .iter()
+                .map(|(r, a)| (r.to_string(), a.to_string()))
+                .collect();
+        }
     }
 
     pub fn creer_volume_externe(&self, nom: &str) {
@@ -154,7 +174,11 @@ impl Memoire {
     }
 
     pub fn env_cree(&self, nom: &str) -> Option<Vec<(String, String)>> {
-        self.0.lock().unwrap().envs.get(nom).cloned()
+        self.spec_creee(nom).map(|s| s.env)
+    }
+
+    pub fn spec_creee(&self, nom: &str) -> Option<SpecConteneur> {
+        self.0.lock().unwrap().specs.get(nom).cloned()
     }
 
     pub fn regler_ephemere(&self, g: impl Fn(&SpecEphemere) -> Sortie + Send + Sync + 'static) {
@@ -286,9 +310,10 @@ impl Moteur for Memoire {
                         .enumerate()
                         .map(|(i, r)| (r.clone(), format!("172.{}.0.{}", 18 + i, 1 + n % 250)))
                         .collect(),
+                    env: Environnement(spec.env.clone()),
                 },
             );
-            g.envs.insert(spec.nom.clone(), spec.env.clone());
+            g.specs.insert(spec.nom.clone(), spec.clone());
             g.journaux.insert(spec.nom.clone(), vec![]);
             g.operations.push(format!("creer {}", spec.nom));
             Ok(id)

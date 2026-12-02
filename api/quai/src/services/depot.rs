@@ -1,11 +1,11 @@
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
+use sqlx::{Row, SqliteConnection, SqlitePool, sqlite::SqliteRow};
 
 use super::{Definition, EtatVoulu, Service, Strategie};
 use crate::{http::Erreur, moteur::Redemarrage};
 
 macro_rules! choisir {
     ($fin:literal) => {
-        concat!("SELECT nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck, strategie, redemarrage, delai_arret_s, delai_drainage_s, etat_voulu, cree_le, modifie_le FROM services ", $fin)
+        concat!("SELECT nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck, strategie, redemarrage, delai_arret_s, delai_drainage_s, complements, etat_voulu, cree_le, modifie_le FROM services ", $fin)
     };
 }
 
@@ -24,23 +24,34 @@ fn ligne(l: &SqliteRow) -> Result<Service, Erreur> {
     };
     let delai: i64 = l.get("delai_arret_s");
     let drainage: i64 = l.get("delai_drainage_s");
+    let mut definition = Definition {
+        image: l.get("image"),
+        tag: l.get("tag"),
+        commande: json(l, "commande")?,
+        variables: json(l, "variables")?,
+        volumes: json(l, "volumes")?,
+        reseaux: json(l, "reseaux")?,
+        ports: json(l, "ports")?,
+        healthcheck: json(l, "healthcheck")?,
+        strategie: Strategie::lire(l.get("strategie")).ok_or_else(|| illisible("strategie"))?,
+        redemarrage: Redemarrage::lire(l.get("redemarrage"))
+            .ok_or_else(|| illisible("redemarrage"))?,
+        delai_arret_s: u32::try_from(delai).map_err(|_| illisible("delai_arret_s"))?,
+        delai_drainage_s: u32::try_from(drainage).map_err(|_| illisible("delai_drainage_s"))?,
+        cap_drop: vec![],
+        cap_add: vec![],
+        sans_nouveaux_privileges: false,
+        racine_lecture_seule: false,
+        tmpfs: vec![],
+        utilisateur: None,
+        fichiers: vec![],
+        dependances: vec![],
+        origine: None,
+    };
+    definition.regler_complements(json(l, "complements")?);
     Ok(Service {
         nom: l.get("nom"),
-        definition: Definition {
-            image: l.get("image"),
-            tag: l.get("tag"),
-            commande: json(l, "commande")?,
-            variables: json(l, "variables")?,
-            volumes: json(l, "volumes")?,
-            reseaux: json(l, "reseaux")?,
-            ports: json(l, "ports")?,
-            healthcheck: json(l, "healthcheck")?,
-            strategie: Strategie::lire(l.get("strategie")).ok_or_else(|| illisible("strategie"))?,
-            redemarrage: Redemarrage::lire(l.get("redemarrage"))
-                .ok_or_else(|| illisible("redemarrage"))?,
-            delai_arret_s: u32::try_from(delai).map_err(|_| illisible("delai_arret_s"))?,
-            delai_drainage_s: u32::try_from(drainage).map_err(|_| illisible("delai_drainage_s"))?,
-        },
+        definition,
         etat_voulu: EtatVoulu::lire(l.get("etat_voulu")),
         cree_le: l.get("cree_le"),
         modifie_le: l.get("modifie_le"),
@@ -76,12 +87,12 @@ pub async fn exiger(base: &SqlitePool, nom: &str) -> Result<Service, Erreur> {
         .ok_or_else(|| Erreur::introuvable(format!("service {nom} inconnu")))
 }
 
-pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+pub async fn creer_sur(c: &mut SqliteConnection, nom: &str, d: &Definition) -> Result<(), Erreur> {
     let maintenant = chrono::Utc::now().to_rfc3339();
     let r = sqlx::query(
         "INSERT INTO services (nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck,
-         strategie, redemarrage, delai_arret_s, delai_drainage_s, cree_le, modifie_le)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (nom) DO NOTHING",
+         strategie, redemarrage, delai_arret_s, delai_drainage_s, complements, cree_le, modifie_le)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (nom) DO NOTHING",
     )
     .bind(nom)
     .bind(&d.image)
@@ -96,9 +107,10 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
     .bind(d.redemarrage.docker())
     .bind(i64::from(d.delai_arret_s))
     .bind(i64::from(d.delai_drainage_s))
+    .bind(texte(&d.complements()))
     .bind(&maintenant)
     .bind(&maintenant)
-    .execute(base)
+    .execute(&mut *c)
     .await?;
     if r.rows_affected() == 0 {
         return Err(Erreur::conflit(
@@ -106,14 +118,23 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
             format!("le service {nom} existe déjà"),
         ));
     }
+    Ok(())
+}
+
+pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+    creer_sur(&mut *base.acquire().await?, nom, d).await?;
     exiger(base, nom).await
 }
 
-pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+pub async fn remplacer_sur(
+    c: &mut SqliteConnection,
+    nom: &str,
+    d: &Definition,
+) -> Result<(), Erreur> {
     let r = sqlx::query(
         "UPDATE services SET image = ?, tag = ?, commande = ?, variables = ?, volumes = ?, reseaux = ?,
          ports = ?, healthcheck = ?, strategie = ?, redemarrage = ?, delai_arret_s = ?,
-         delai_drainage_s = ?, modifie_le = ?
+         delai_drainage_s = ?, complements = ?, modifie_le = ?
          WHERE nom = ?",
     )
     .bind(&d.image)
@@ -128,13 +149,19 @@ pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<S
     .bind(d.redemarrage.docker())
     .bind(i64::from(d.delai_arret_s))
     .bind(i64::from(d.delai_drainage_s))
+    .bind(texte(&d.complements()))
     .bind(chrono::Utc::now().to_rfc3339())
     .bind(nom)
-    .execute(base)
+    .execute(&mut *c)
     .await?;
     if r.rows_affected() == 0 {
         return Err(Erreur::introuvable(format!("service {nom} inconnu")));
     }
+    Ok(())
+}
+
+pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+    remplacer_sur(&mut *base.acquire().await?, nom, d).await?;
     exiger(base, nom).await
 }
 
@@ -184,11 +211,30 @@ mod tests {
         d2.strategie = Strategie::BleuVert;
         d2.delai_drainage_s = 90;
         assert_eq!(remplacer(&b, "web", &d2).await.unwrap().definition, d2);
+        let complet = super::super::exemple_complet();
+        assert_eq!(
+            remplacer(&b, "web", &complet).await.unwrap().definition,
+            complet
+        );
+        assert_eq!(
+            creer(&b, "livekit", &complet).await.unwrap().definition,
+            complet
+        );
+        assert_eq!(remplacer(&b, "web", &d2).await.unwrap().definition, d2);
+        let brut: String = sqlx::query_scalar("SELECT complements FROM services WHERE nom = 'web'")
+            .fetch_one(&b)
+            .await
+            .unwrap();
+        assert_eq!(brut, "{}");
         regler_etat_voulu(&b, "web", EtatVoulu::Demarre)
             .await
             .unwrap();
-        assert_eq!(lister(&b).await.unwrap()[0].etat_voulu, EtatVoulu::Demarre);
+        assert_eq!(
+            lire(&b, "web").await.unwrap().unwrap().etat_voulu,
+            EtatVoulu::Demarre
+        );
         supprimer(&b, "web").await.unwrap();
+        supprimer(&b, "livekit").await.unwrap();
         assert_eq!(supprimer(&b, "web").await.unwrap_err().code, "not_found");
         assert!(lire(&b, "web").await.unwrap().is_none());
         assert_eq!(

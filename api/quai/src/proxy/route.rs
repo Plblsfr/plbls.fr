@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, net::IpAddr};
 
 use serde::{Deserialize, Serialize};
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
+use sqlx::{Row, SqliteConnection, SqlitePool, sqlite::SqliteRow};
 
 use crate::http::Erreur;
 
@@ -234,10 +234,9 @@ async fn exiger_service(base: &SqlitePool, service: &str) -> Result<(), Erreur> 
     Ok(())
 }
 
-pub async fn creer(base: &SqlitePool, d: &Definition) -> Result<Route, Erreur> {
-    exiger_service(base, &d.service).await?;
+pub async fn creer_sur(c: &mut SqliteConnection, d: &Definition) -> Result<i64, Erreur> {
     let maintenant = chrono::Utc::now().to_rfc3339();
-    let id: i64 = sqlx::query_scalar(
+    sqlx::query_scalar(
         "INSERT INTO routes (domaine, prefixe, service, port, corps_max, delai_connexion_s, delai_lecture_s, websockets, cree_le, modifie_le)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -251,9 +250,14 @@ pub async fn creer(base: &SqlitePool, d: &Definition) -> Result<Route, Erreur> {
     .bind(i64::from(d.options.websockets))
     .bind(&maintenant)
     .bind(&maintenant)
-    .fetch_one(base)
+    .fetch_one(&mut *c)
     .await
-    .map_err(|e| conflit(e, d))?;
+    .map_err(|e| conflit(e, d))
+}
+
+pub async fn creer(base: &SqlitePool, d: &Definition) -> Result<Route, Erreur> {
+    exiger_service(base, &d.service).await?;
+    let id = creer_sur(&mut *base.acquire().await?, d).await?;
     exiger(base, id).await
 }
 

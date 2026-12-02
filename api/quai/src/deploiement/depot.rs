@@ -6,13 +6,14 @@ use crate::{http::Erreur, services::Strategie};
 
 macro_rules! choisir {
     ($fin:literal) => {
-        concat!("SELECT id, service, image, tag, digest, strategie, sub, nom, retour_de, debut, fin, resultat, message, bascule FROM deploiements ", $fin)
+        concat!("SELECT id, genre, service, image, tag, digest, strategie, sub, nom, retour_de, debut, fin, resultat, message, bascule FROM deploiements ", $fin)
     };
 }
 
 fn ligne(l: &SqliteRow) -> Result<Deploiement, Erreur> {
     Ok(Deploiement {
         id: l.get("id"),
+        genre: super::Genre::lire(l.get("genre")),
         service: l.get("service"),
         image: l.get("image"),
         tag: l.get("tag"),
@@ -40,9 +41,10 @@ pub async fn creer(
     strategie: Strategie,
 ) -> Result<Deploiement, Erreur> {
     let id: i64 = sqlx::query_scalar(
-        "INSERT INTO deploiements (service, image, tag, digest, strategie, sub, nom, retour_de, debut, resultat)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'en_cours') RETURNING id",
+        "INSERT INTO deploiements (genre, service, image, tag, digest, strategie, sub, nom, retour_de, debut, resultat)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'en_cours') RETURNING id",
     )
+    .bind(d.genre.texte())
     .bind(&d.service)
     .bind(&d.version.image)
     .bind(&d.version.tag)

@@ -3,7 +3,7 @@ use std::{net::IpAddr, sync::Arc, time::Duration};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use super::{Deploiement, EnCours, Evenement, LIGNES_MAX, Resultat, depot, sante};
+use super::{Deploiement, EnCours, Evenement, Genre, LIGNES_MAX, Resultat, depot, sante};
 use crate::{
     coffre::injection,
     etat::AppState,
@@ -14,7 +14,7 @@ use crate::{
         route,
     },
     registre::nettoyage,
-    services::{self, EtatVoulu, Service, Strategie, actions},
+    services::{self, EtatVoulu, Service, Strategie, actions, origine},
 };
 
 #[derive(Clone)]
@@ -231,10 +231,23 @@ impl Execution<'_> {
                 }
             }
             None => {
+                let r = crate::moteur::reference(&d.image, &d.tag);
+                let locale = d.genre == Genre::Reprise
+                    && m.images().await?.iter().any(|i| i.tags.contains(&r));
                 self.suivi
-                    .etape("pull", "started", format!("{}:{}", d.image, d.tag))
+                    .etape(
+                        "pull",
+                        "started",
+                        if locale {
+                            format!("{r} (image présente sur l'hôte, pas de pull)")
+                        } else {
+                            r.clone()
+                        },
+                    )
                     .await;
-                m.tirer(&d.image, &d.tag, auth.as_ref()).await?;
+                if !locale {
+                    m.tirer(&d.image, &d.tag, auth.as_ref()).await?;
+                }
                 m.epingler(&d.image, &d.tag).await?
             }
         };
@@ -271,7 +284,7 @@ impl Execution<'_> {
         let ajouts = injection::ajouts(&self.suivi.state, cible)
             .await
             .map_err(erreur)?;
-        let mut spec = cible.spec(&nom, &ajouts);
+        let mut spec = cible.spec(&nom, &ajouts).map_err(Arret::Echec)?;
         spec.image = reference.into();
         spec.labels.insert(LABEL_COULEUR.into(), couleur.into());
         spec.labels
@@ -380,9 +393,10 @@ impl Execution<'_> {
         cible.definition.tag = self.dep.tag.clone();
         let reference = self.annulable(self.tirer()).await?;
         let mut anciens = actions::conteneurs_du_service(self.m(), &s.nom).await?;
-        let issue = match cible.definition.strategie {
-            Strategie::BleuVert => self.bleu_vert(&cible, &reference, &mut anciens).await?,
-            Strategie::Recreation => self.recreation(&cible, &reference, &mut anciens).await?,
+        let issue = match (self.dep.genre, cible.definition.strategie) {
+            (Genre::Reprise, _) => self.reprise(&cible, &reference, &mut anciens).await?,
+            (_, Strategie::BleuVert) => self.bleu_vert(&cible, &reference, &mut anciens).await?,
+            (_, Strategie::Recreation) => self.recreation(&cible, &reference, &mut anciens).await?,
         };
         services::depot::remplacer(state.base(), &s.nom, &cible.definition)
             .await
@@ -613,6 +627,197 @@ impl Execution<'_> {
                 cible.definition.tag,
                 ennuis.join(" ; ")
             )
+        })
+    }
+
+    async fn cible_reprise(&self, id: &str, cible: &Service) {
+        let state = &self.suivi.state;
+        let routee = match route::services_routes(state.base()).await {
+            Ok(r) => r.contains(&cible.nom),
+            Err(e) => {
+                self.suivi.etape("switch", "failed", e.message).await;
+                return;
+            }
+        };
+        if !routee {
+            self.suivi
+                .etape(
+                    "switch",
+                    "skipped",
+                    "service sans route : pas de bascule du proxy",
+                )
+                .await;
+            return;
+        }
+        let nouvelle = match self.m().inspecter(id).await {
+            Ok(d) => adresse(&d, &cible.definition.reseaux),
+            Err(_) => None,
+        };
+        let Some(nouvelle) = nouvelle else {
+            self.suivi
+                .etape(
+                    "switch",
+                    "failed",
+                    "le conteneur de Quai n'a pas d'adresse IP",
+                )
+                .await;
+            return;
+        };
+        self.suivi
+            .etape("switch", "started", format!("cible du proxy → {nouvelle}"))
+            .await;
+        match cibles::basculer(state, &cible.nom, nouvelle).await {
+            Ok(()) => self.suivi.etape("switch", "done", "proxy basculé").await,
+            Err(e) if e.code == "proxy_unavailable" => {
+                self.suivi
+                    .etape(
+                        "switch",
+                        "done",
+                        "quai-proxy injoignable : la base est à jour, il la relira",
+                    )
+                    .await
+            }
+            Err(e) => self.suivi.etape("switch", "failed", e.message).await,
+        }
+    }
+
+    async fn arreter_origine(&self, origine: &[Conteneur], delai: Duration) -> Vec<String> {
+        let m = self.m();
+        self.suivi
+            .etape(
+                "stop_origin",
+                "started",
+                format!(
+                    "{} (gardé, pas supprimé)",
+                    origine
+                        .iter()
+                        .map(|c| c.nom.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )
+            .await;
+        let mut ennuis = vec![];
+        for c in origine {
+            if let Err(e) = m.arreter(&c.id, delai).await {
+                ennuis.push(format!("{} : {e}", c.nom));
+            }
+        }
+        if ennuis.is_empty() {
+            self.suivi
+                .etape("stop_origin", "done", "conteneur d'origine arrêté")
+                .await;
+        } else {
+            self.suivi
+                .etape("stop_origin", "failed", ennuis.join(" ; "))
+                .await;
+        }
+        ennuis
+    }
+
+    async fn relancer_origine(&self, origine: &[Conteneur]) {
+        let m = self.m();
+        let mut relances = vec![];
+        for c in origine {
+            if m.demarrer(&c.id).await.is_ok() {
+                relances.push(c.nom.clone());
+            }
+        }
+        self.suivi
+            .etape(
+                "restore",
+                "done",
+                format!("conteneur d'origine redémarré : {}", relances.join(", ")),
+            )
+            .await;
+    }
+
+    async fn reprise(
+        &self,
+        cible: &Service,
+        reference: &str,
+        anciens: &mut Vec<Conteneur>,
+    ) -> Result<String, Arret> {
+        let delai = cible.definition.delai_arret();
+        if let Some(c) = anciens.iter().find(|c| c.etat.tourne()) {
+            return Err(Arret::Echec(format!(
+                "{} tourne déjà : rien à reprendre",
+                c.nom
+            )));
+        }
+        let origine: Vec<Conteneur> = origine::conteneurs(self.m(), cible)
+            .await?
+            .into_iter()
+            .filter(|c| c.etat.tourne())
+            .collect();
+        let ennuis = match cible.definition.strategie {
+            Strategie::BleuVert => {
+                let id = self
+                    .annulable(self.creer(cible, reference, anciens))
+                    .await?;
+                if let Err(a) = self.sante(&id, cible).await {
+                    self.retirer(&id, delai).await;
+                    return Err(a);
+                }
+                if let Err(a) = self.basculer().await {
+                    self.retirer(&id, delai).await;
+                    return Err(a);
+                }
+                self.cible_reprise(&id, cible).await;
+                self.arreter_origine(&origine, delai).await
+            }
+            Strategie::Recreation => {
+                self.basculer().await?;
+                let ennuis = self.arreter_origine(&origine, delai).await;
+                if !ennuis.is_empty() {
+                    self.relancer_origine(&origine).await;
+                    return Err(Arret::Echec(format!(
+                        "conteneur d'origine non arrêté : {}",
+                        ennuis.join(" ; ")
+                    )));
+                }
+                let id = match self.creer(cible, reference, anciens).await {
+                    Ok(id) => id,
+                    Err(a) => {
+                        let e = match a {
+                            Arret::Echec(e) => e,
+                            Arret::Annule => "annulé".into(),
+                        };
+                        self.suivi.etape("create", "failed", e.clone()).await;
+                        self.relancer_origine(&origine).await;
+                        return Err(Arret::Echec(format!("{e} ; conteneur d'origine redémarré")));
+                    }
+                };
+                if let Err(a) = self.sante(&id, cible).await {
+                    self.retirer(&id, delai).await;
+                    self.relancer_origine(&origine).await;
+                    let e = match a {
+                        Arret::Echec(e) => e,
+                        Arret::Annule => "annulé".into(),
+                    };
+                    return Err(Arret::Echec(format!("{e} ; conteneur d'origine redémarré")));
+                }
+                self.cible_reprise(&id, cible).await;
+                vec![]
+            }
+        };
+        let restes: Vec<Conteneur> = anciens
+            .iter()
+            .filter(|c| !c.etat.tourne())
+            .cloned()
+            .collect();
+        let mut ennuis = ennuis;
+        if !restes.is_empty() {
+            ennuis.extend(self.retirer_anciens(&restes, delai).await);
+        }
+        let quoi = format!(
+            "{}:{} repris par Quai, conteneur d'origine arrêté et gardé",
+            cible.definition.image, cible.definition.tag
+        );
+        Ok(if ennuis.is_empty() {
+            quoi
+        } else {
+            format!("{quoi} ; à vérifier : {}", ennuis.join(" ; "))
         })
     }
 }

@@ -51,7 +51,7 @@ fn commun_erreur(e: &reqwest::Error) -> String {
     }
 }
 
-fn plafond(h: &HealthcheckService) -> Duration {
+pub fn plafond(h: &HealthcheckService) -> Duration {
     let s = |n: u32| Duration::from_secs(n.into());
     s(h.demarrage_s) + (s(h.intervalle_s) + s(h.delai_s)) * (h.essais + 1) + MARGE
 }

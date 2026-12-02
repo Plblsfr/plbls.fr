@@ -4,6 +4,7 @@
   import QuaiService from './QuaiService.svelte'
   import QuaiCoffre from './QuaiCoffre.svelte'
   import QuaiJournal from './QuaiJournal.svelte'
+  import QuaiImport from './QuaiImport.svelte'
   import QuaiRegistre from './QuaiRegistre.svelte'
   import QuaiDns from './QuaiDns.svelte'
   import QuaiSauvegardes from './QuaiSauvegardes.svelte'
@@ -33,6 +34,8 @@
   <QuaiSauvegardes {droits} />
 {:else if section === 'journal'}
   <QuaiJournal />
+{:else if section === 'import' && droits.administrer}
+  <QuaiImport />
 {:else}
   <QuaiVue {droits} />
 {/if}

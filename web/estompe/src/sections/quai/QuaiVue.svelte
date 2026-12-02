@@ -3,7 +3,7 @@
   import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, quaiApi, resumeServeur, resumeVueSauvegardes, type Reconciliation, type ResumeSauvegardes, type Route, type Services, type DroitsQuai } from './quai'
+  import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, origineEnMarche, quaiApi, resumeServeur, resumeVueSauvegardes, type Reconciliation, type ResumeSauvegardes, type Route, type Services, type DroitsQuai } from './quai'
 
   let { droits }: { droits: DroitsQuai } = $props()
 
@@ -17,6 +17,8 @@
   let requete = $state('')
 
   const ecarts = $derived(recon?.drifts ?? [])
+  const alertes = $derived(ecarts.filter((e) => ecartInfo(e).tone !== 'info'))
+  const dokploy = $derived([...new Set(ecarts.filter((e) => e.kind === 'legacy_running' && e.service).map((e) => e.service as string))])
   const domaines = $derived(domainesParService(routes))
   const resume = $derived(resumeServeur(liste, recon))
   const visibles = $derived(liste ? filtrerServices(liste.services, domaines, requete) : [])
@@ -51,12 +53,21 @@
         <h2 class="v-titre qa-grand">{resume.titre}</h2>
         <p class="qa-sous">{resume.detail}</p>
       </div>
-      <button class="plbls-button plbls-button--contour" disabled={loading} onclick={() => void load()}><Icon name="actualise" size={16} /> Actualiser</button>
+      <div class="qa-tete-actions">
+        {#if droits.administrer}<a class="plbls-button plbls-button--contour" href={hrefs.quai('import')}><Icon name="telecharge" size={16} /> Importer depuis Dokploy</a>{/if}
+        <button class="plbls-button plbls-button--contour" disabled={loading} onclick={() => void load()}><Icon name="actualise" size={16} /> Actualiser</button>
+      </div>
     </header>
 
-    {#if ecarts.length}
+    {#if alertes.length || dokploy.length}
       <section aria-label="Écarts en cours" class="qa-alertes">
-        {#each ecarts as e, i (i)}
+        {#if dokploy.length}
+          <div class="qa-alerte qa-alerte--info">
+            <Icon name="boite" size={20} />
+            <div class="grow"><strong>Dokploy</strong> · {dokploy.length > 1 ? `${dokploy.length} services sont encore servis` : '1 service est encore servi'} par un conteneur de la stack Dokploy : {dokploy.join(', ')}. Chaque fiche permet de le reprendre.</div>
+          </div>
+        {/if}
+        {#each alertes as e, i (i)}
           {@const info = ecartInfo(e)}
           <div class="qa-alerte qa-alerte--{info.tone}">
             <Icon name="alerte" size={20} />
@@ -92,7 +103,7 @@
               {#each visibles as s (s.name)}
                 {@const etat = etatService(s, ecarts)}
                 <tr>
-                  <td><a class="qa-nom" href={hrefs.quai('service', s.name)}>{s.name}</a><div class="v-mono qa-petit">{(domaines.get(s.name) ?? []).join(', ') || 'interne'}</div></td>
+                  <td><a class="qa-nom" href={hrefs.quai('service', s.name)}>{s.name}</a>{#if origineEnMarche(s)} <span class="v-tag info" title="Un conteneur de la stack Dokploy sert encore ce service">Dokploy</span>{/if}<div class="v-mono qa-petit">{(domaines.get(s.name) ?? []).join(', ') || 'interne'}</div></td>
                   <td><span class="qa-etat"><span class="qa-pastille qa-pastille--{etat.tone}" aria-hidden="true"></span>{etat.label}</span></td>
                   <td class="v-mono">{s.tag}</td>
                   <td class="v-mute">{nomStrategie(s.strategy)}</td>
@@ -121,6 +132,8 @@
   .qa-alerte strong { color: inherit; }
   .qa-alerte a { color: inherit; font-weight: 600; }
   .qa-alerte--dgr { background: var(--danger-fond); color: var(--danger); }
+  .qa-alerte--info { background: var(--info-fond); color: var(--info); }
+  .qa-tete-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .qa-backups { display: flex; flex-wrap: wrap; gap: var(--espace-3); align-items: center; padding: 14px 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); color: var(--encre); font-size: 14px; text-decoration: none; }
   .qa-backups:hover .qa-backups-lien { text-decoration: underline; }
   .qa-backups:focus-visible { outline: none; box-shadow: var(--anneau); }
@@ -144,5 +157,6 @@
   :global(.qa-pastille--ok) { background: var(--ok); }
   :global(.qa-pastille--att) { background: var(--attention); }
   :global(.qa-pastille--dgr) { background: var(--danger); }
+  :global(.qa-pastille--info) { background: var(--info); }
   .qa-droite { text-align: right; }
 </style>

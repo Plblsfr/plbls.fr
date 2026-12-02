@@ -126,7 +126,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             }
         }
     }
-    assert_eq!(protegees, 69);
+    assert_eq!(protegees, 77);
 }
 
 #[tokio::test]
@@ -625,4 +625,223 @@ fn socket_systemd() {
     assert_eq!(ecoute_systemd(None, Some("1")), Ok(Some(3)));
     assert_eq!(ecoute_systemd(Some("1"), Some("1")), Ok(None));
     assert!(ecoute_systemd(Some(&moi), Some("2")).is_err());
+}
+
+#[tokio::test]
+async fn dependances_interpolation_et_fichiers_de_configuration() {
+    let e = env().await;
+    const MDP: &str = "r3dis-MDP-secret";
+    const CLE: &str = "l1vekit-CLE-secrete";
+    e.moteur.ajouter_image("redis", "7");
+    e.moteur.ajouter_image("livekit/livekit-server", "v1.8");
+    e.moteur.regler_image(
+        "redis:7",
+        crate::moteur::memoire::Regle {
+            sante: Some(Sante::Saine),
+            ..Default::default()
+        },
+    );
+    let redis = json!({
+        "name": "redis",
+        "image": "redis",
+        "tag": "7",
+        "command": ["redis-server", "--requirepass", "${REDIS_PASSWORD}"],
+        "healthcheck": {"test": ["CMD", "redis-cli", "ping"]},
+        "cap_drop": ["ALL"],
+        "no_new_privileges": true,
+        "read_only": true,
+        "tmpfs": ["/tmp:size=64m"],
+        "user": "999:999",
+        "origin": {"project": "plbls", "service": "redis"},
+    });
+    let livekit = json!({
+        "name": "livekit",
+        "image": "livekit/livekit-server",
+        "tag": "v1.8",
+        "command": ["--config", "/etc/livekit.yaml"],
+        "env": {"LIVEKIT_KEYS": "estompe: ${LIVEKIT_API_SECRET}"},
+        "ports": [{"host": 50000, "host_end": 50009, "container": 50000, "container_end": 50009, "protocol": "udp", "ip": "0.0.0.0"}],
+        "files": [{"target": "/etc/livekit.yaml", "content": "port: 7880\n"}],
+        "depends_on": [{"service": "redis", "condition": "healthy"}],
+    });
+    for d in [&redis, &livekit] {
+        let r = e.post("admin", "/services", d.clone()).await;
+        assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    }
+    let r = e.get("lecteur", "/services/redis").await.json();
+    assert_eq!(r["cap_drop"], json!(["ALL"]));
+    assert_eq!(r["origin"]["project"], "plbls");
+    assert_eq!(r["command"][2], "${REDIS_PASSWORD}");
+    let r = e
+        .post(
+            "admin",
+            "/vault/draft",
+            json!({"operations": [
+                {"op": "set", "scope": "redis", "key": "REDIS_PASSWORD", "value": MDP, "secret": true},
+                {"op": "set", "scope": "livekit", "key": "LIVEKIT_API_SECRET", "value": CLE, "secret": true, "injection": "file"},
+            ]}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let r = e.post("admin", "/vault/draft/apply", json!({})).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+
+    let r = e
+        .post("operateur", "/services/livekit/start", json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.json()["action"]["dependencies_started"], json!(["redis"]));
+    let creations: Vec<String> = e
+        .moteur
+        .operations()
+        .into_iter()
+        .filter(|o| o.starts_with("creer quai") || o.starts_with("demarrer"))
+        .collect();
+    assert_eq!(
+        creations,
+        [
+            "creer quai-redis",
+            "demarrer quai-redis",
+            "creer quai-livekit",
+            "demarrer quai-livekit"
+        ]
+    );
+    let sr = e.moteur.spec_creee("quai-redis").unwrap();
+    assert_eq!(
+        sr.commande.as_deref().unwrap(),
+        ["redis-server", "--requirepass", MDP]
+    );
+    assert_eq!(sr.cap_drop, ["ALL"]);
+    assert!(sr.sans_nouveaux_privileges && sr.racine_lecture_seule);
+    assert_eq!(sr.tmpfs["/tmp"], "size=64m");
+    assert_eq!(sr.utilisateur.as_deref(), Some("999:999"));
+    let sl = e.moteur.spec_creee("quai-livekit").unwrap();
+    assert!(
+        sl.env
+            .contains(&("LIVEKIT_KEYS".to_string(), format!("estompe: {CLE}")))
+    );
+    assert!(!sl.env.iter().any(|(k, _)| k == "LIVEKIT_API_SECRET"));
+    assert_eq!(sl.ports.len(), 10);
+    let conf = sl
+        .montages
+        .iter()
+        .find(|m| m.cible == "/etc/livekit.yaml")
+        .unwrap();
+    assert!(conf.lecture_seule);
+    assert!(
+        conf.source.starts_with(
+            &*e.state
+                .config()
+                .dossier_fichiers
+                .join("livekit")
+                .to_string_lossy()
+        )
+    );
+    assert_eq!(
+        std::fs::read_to_string(&conf.source).unwrap(),
+        "port: 7880\n"
+    );
+    assert_eq!(
+        e.get("lecteur", "/services/redis").await.json()["desired_state"],
+        "running"
+    );
+
+    let id = e.moteur.conteneur("quai-redis").unwrap().id;
+    let mut textes = vec![
+        e.get("lecteur", "/services").await.texte(),
+        e.get("lecteur", &format!("/containers/{id}")).await.texte(),
+        e.get("lecteur", "/audit").await.texte(),
+        r.texte(),
+    ];
+    assert!(textes[1].contains("${REDIS_PASSWORD}"), "{}", textes[1]);
+    let r = e
+        .post(
+            "admin",
+            "/vault/draft",
+            json!({"operations": [{"op": "set", "scope": "redis", "key": "REDIS_PASSWORD", "value": "autre-mdp"}]}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    textes.push(
+        e.post("admin", "/vault/draft/apply", json!({}))
+            .await
+            .texte(),
+    );
+    let r = e.get("lecteur", "/services/redis").await;
+    assert_eq!(r.json()["containers"][0]["up_to_date"], false);
+    assert_eq!(
+        e.get("lecteur", "/services/livekit").await.json()["containers"][0]["up_to_date"],
+        true
+    );
+    textes.push(r.texte());
+    for t in &textes {
+        assert!(!t.contains(MDP) && !t.contains(CLE), "{t}");
+    }
+
+    let r = e
+        .post(
+            "admin",
+            "/services",
+            json!({"name": "seul", "image": "redis", "tag": "7", "command": ["x", "${ABSENTE}"]}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let r = e.post("operateur", "/services/seul/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{}", r.texte());
+    assert!(r.texte().contains("ABSENTE"), "{}", r.texte());
+    assert!(e.moteur.conteneur("quai-seul").is_none());
+}
+
+#[tokio::test]
+async fn dependances_refusees() {
+    let e = env().await;
+    e.moteur.ajouter_image("redis", "7");
+    let service = |nom: &str, deps: Value| json!({"name": nom, "image": "redis", "tag": "7", "depends_on": deps});
+    let r = e
+        .post(
+            "admin",
+            "/services",
+            service("a", json!([{"service": "a"}])),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("lui-même"));
+    for (nom, dep) in [("a", "b"), ("b", "c"), ("c", "a"), ("d", "inconnu")] {
+        let r = e
+            .post(
+                "admin",
+                "/services",
+                service(nom, json!([{"service": dep}])),
+            )
+            .await;
+        assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    }
+    let r = e.post("operateur", "/services/a/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["error"], "dependency_failed");
+    assert!(r.texte().contains("a → b → c → a"), "{}", r.texte());
+    let r = e.post("operateur", "/services/d/start", json!({})).await;
+    assert!(
+        r.texte().contains("dépendance inconnue : inconnu"),
+        "{}",
+        r.texte()
+    );
+    let r = e
+        .post(
+            "admin",
+            "/services",
+            service("e", json!([{"service": "f", "condition": "healthy"}])),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    e.post("admin", "/services", service("f", json!([]))).await;
+    let r = e.post("operateur", "/services/e/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert!(
+        r.texte().contains("f n'a pas de healthcheck"),
+        "{}",
+        r.texte()
+    );
+    assert!(e.moteur.conteneur("quai-e").is_none());
+    assert!(e.moteur.conteneur("quai-f").is_some());
 }

@@ -34,6 +34,11 @@ fn definition(corps: &[u8], nom_attendu: Option<&str>) -> Result<(String, Defini
     let d: Definition =
         serde_json::from_value(v).map_err(|e| Erreur::invalide(format!("définition : {e}")))?;
     d.valider().map_err(Erreur::invalide)?;
+    if d.dependances.iter().any(|x| x.service == nom) {
+        return Err(Erreur::invalide(
+            "depends_on : un service ne dépend pas de lui-même",
+        ));
+    }
     Ok((nom, d))
 }
 
@@ -65,7 +70,26 @@ fn avec_conteneurs(s: &Service, conteneurs: Option<&[Conteneur]>, e: &Empreintes
         ),
         None => Value::Null,
     };
+    v["legacy_containers"] = match conteneurs {
+        Some(cs) => json!(
+            super::origine::d_origine(s, cs)
+                .into_iter()
+                .map(super::origine::resume)
+                .collect::<Vec<_>>()
+        ),
+        None => Value::Null,
+    };
     v
+}
+
+pub async fn vue(state: &AppState, nom: &str) -> Result<Value, Erreur> {
+    let s = depot::exiger(state.base(), nom).await?;
+    let conteneurs = conteneurs_si_possible(state).await;
+    Ok(avec_conteneurs(
+        &s,
+        conteneurs.as_deref(),
+        &empreintes(state).await,
+    ))
 }
 
 async fn conteneurs_si_possible(state: &AppState) -> Option<Vec<Conteneur>> {
@@ -92,13 +116,7 @@ pub async fn lister(State(state): State<AppState>) -> Reponse {
 }
 
 pub async fn lire(State(state): State<AppState>, Path(nom): Path<String>) -> Reponse {
-    let s = depot::exiger(state.base(), &nom).await?;
-    let conteneurs = conteneurs_si_possible(&state).await;
-    Ok(ok(&avec_conteneurs(
-        &s,
-        conteneurs.as_deref(),
-        &empreintes(&state).await,
-    )))
+    Ok(ok(&vue(&state, &nom).await?))
 }
 
 pub async fn creer(State(state): State<AppState>, p: Personne, corps: Bytes) -> Reponse {
@@ -238,6 +256,9 @@ pub async fn supprimer(
         }
         let retires = actions::retirer_conteneurs(m, &nom).await?;
         depot::supprimer(state.base(), &nom).await?;
+        if let Err(e) = super::fichiers::retirer(&state.config().dossier_fichiers, &nom) {
+            tracing::warn!("fichiers de configuration de {nom} non retirés : {e}");
+        }
         Ok(json!({ "removed_containers": retires }))
     }
     .await;
@@ -254,7 +275,7 @@ pub async fn supprimer(
     r.map(|_| sans_contenu())
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Action {
     Demarrer,
     Arreter,
@@ -277,6 +298,10 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
     let r = async {
         let s = depot::exiger(state.base(), &nom).await?;
         let m = state.moteur();
+        let dependances = match a {
+            Action::Arreter => vec![],
+            _ => super::dependances::assurer(&state, &s).await?,
+        };
         let (resultat, voulu) = match a {
             Action::Demarrer => {
                 let ajouts = crate::coffre::injection::ajouts(&state, &s).await?;
@@ -296,7 +321,10 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
                 )
             }
         };
-        let detail = resultat?;
+        let mut detail = resultat?;
+        if !s.definition.dependances.is_empty() && a != Action::Arreter {
+            detail["dependencies_started"] = json!(dependances);
+        }
         depot::regler_etat_voulu(state.base(), &nom, voulu).await?;
         if voulu == EtatVoulu::Demarre {
             crate::proxy::cibles::signaler(&state, &nom).await;
