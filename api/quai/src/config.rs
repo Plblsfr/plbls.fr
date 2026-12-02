@@ -14,6 +14,8 @@ pub struct Config {
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
     pub socket_proxy: PathBuf,
+    pub dossier_sauvegardes: PathBuf,
+    pub verification_sauvegardes: String,
 }
 
 fn sans_slash(url: String) -> String {
@@ -47,10 +49,18 @@ impl Config {
         let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
         let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
             .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
+        let dossier_sauvegardes =
+            env("QUAI_BACKUP_DIR").unwrap_or_else(|| "/var/lib/quai/sauvegardes".into());
+        let verification = env("QUAI_BACKUP_VERIFY_SCHEDULE").unwrap_or_else(|| "0 5 * * 0".into());
+        let verification = crate::sauvegarde::planification::Planification::lire(&verification)
+            .map_err(|e| format!("QUAI_BACKUP_VERIFY_SCHEDULE : {e}"))?
+            .texte()
+            .to_string();
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
+            ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
         ] {
             if !v.starts_with('/') {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
@@ -78,6 +88,8 @@ impl Config {
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
             socket_proxy: PathBuf::from(socket_proxy),
+            dossier_sauvegardes: PathBuf::from(dossier_sauvegardes),
+            verification_sauvegardes: verification,
         })
     }
 }
@@ -110,6 +122,11 @@ mod tests {
             c.socket_proxy,
             PathBuf::from("/run/quai-proxy/controle.sock")
         );
+        assert_eq!(
+            c.dossier_sauvegardes,
+            PathBuf::from("/var/lib/quai/sauvegardes")
+        );
+        assert_eq!(c.verification_sauvegardes, "0 5 * * 0");
     }
 
     #[test]
@@ -165,6 +182,13 @@ mod tests {
         );
         assert_eq!(c.periode_reconciliation, Duration::from_secs(30));
         let c = charge(&[
+            ("QUAI_BACKUP_DIR", "/srv/transit"),
+            ("QUAI_BACKUP_VERIFY_SCHEDULE", "30  4 * * 6"),
+        ])
+        .unwrap();
+        assert_eq!(c.dossier_sauvegardes, PathBuf::from("/srv/transit"));
+        assert_eq!(c.verification_sauvegardes, "30 4 * * 6");
+        let c = charge(&[
             ("AEGIS_URL", "http://aegis:8080/"),
             ("AEGIS_TOKEN_QUAI", "t"),
         ])
@@ -182,6 +206,8 @@ mod tests {
             ("QUAI_MASTER_KEY_FILE", "master.key"),
             ("QUAI_SECRETS_DIR", "secrets"),
             ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
+            ("QUAI_BACKUP_DIR", "sauvegardes"),
+            ("QUAI_BACKUP_VERIFY_SCHEDULE", "chaque dimanche"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

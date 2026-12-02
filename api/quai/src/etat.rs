@@ -29,6 +29,7 @@ pub struct Inner {
     coffre: Option<Coffre>,
     aiguillage: Arc<dyn Aiguillage>,
     deploiements: crate::deploiement::Registre,
+    sauvegardes: crate::sauvegarde::Sauvegardes,
 }
 
 #[derive(Clone)]
@@ -56,6 +57,7 @@ impl AppState {
             rapport: Mutex::default(),
             coffre: None,
             deploiements: Default::default(),
+            sauvegardes: Default::default(),
         }))
     }
 
@@ -71,6 +73,26 @@ impl AppState {
             .expect("aiguillage posé avant de partager l'état")
             .aiguillage = a;
         self
+    }
+
+    pub fn avec_stockage(mut self, f: crate::sauvegarde::Fabrique) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("stockage posé avant de partager l'état")
+            .sauvegardes
+            .avec_fabrique(f);
+        self
+    }
+
+    pub fn avec_alerteur(mut self, a: Arc<dyn crate::alertes::Alerteur>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("alerteur posé avant de partager l'état")
+            .sauvegardes
+            .avec_alerteur(a);
+        self
+    }
+
+    pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
+        &self.0.sauvegardes
     }
 
     pub fn aiguillage(&self) -> &dyn Aiguillage {
@@ -140,6 +162,8 @@ impl AppState {
                 crate::reconciliation::tour(&etat).await;
             }
         });
+        let etat = self.clone();
+        tokio::spawn(async move { crate::sauvegarde::execution::planifier(&etat).await });
         if self.aegis().is_none() {
             tracing::warn!("AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées");
             return;

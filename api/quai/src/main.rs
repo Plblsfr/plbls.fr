@@ -86,6 +86,13 @@ async fn main() -> anyhow::Result<()> {
         }
         Err(e) => tracing::warn!("déploiements interrompus : {}", e.message),
     }
+    match quai::sauvegarde::clore_interrompus(&state).await {
+        Ok(0) => {}
+        Ok(n) => tracing::warn!(
+            "{n} sauvegarde(s) ou restauration(s) interrompue(s) par l'arrêt de Quai, marquées en échec"
+        ),
+        Err(e) => tracing::warn!("sauvegardes interrompues : {}", e.message),
+    }
     match quai::reconciliation::relancer_apres_demarrage(&state).await {
         Ok(r) if !r.is_empty() => tracing::info!("conteneurs relancés : {}", r.join(", ")),
         Ok(_) => {}

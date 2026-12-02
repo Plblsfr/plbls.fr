@@ -9,12 +9,16 @@ use crate::{
     testutil::{Env, Rep, appel_sur, env},
 };
 
-const SECRETS: [&str; 5] = [
+const CLE_SAUVEGARDE: &str = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=";
+
+const SECRETS: [&str; 7] = [
     "r3dis-S3CRET-commun",
     "g1phy-S3CRET-web",
     "t0ken-S3CRET-web",
     "f1chier-S3CRET-web",
     "n0uveau-S3CRET-web",
+    crate::sauvegarde::tests_api::SECRET_S3,
+    CLE_SAUVEGARDE,
 ];
 
 fn service(nom: &str) -> Value {
@@ -470,6 +474,55 @@ fn journaux() -> Tampon {
         .clone()
 }
 
+async fn sauvegardes(e: &Env, j: &mut Journal) {
+    use crate::{
+        moteur::Moteur,
+        sauvegarde::tests_api::{destination, lancer, simuler},
+    };
+    let mots = simuler(e);
+    e.moteur
+        .creer_reseau("postgres-net", false, &Default::default())
+        .await
+        .unwrap();
+    let mut d = destination();
+    d["backup_key"] = json!(CLE_SAUVEGARDE);
+    let r = j.garder(
+        e.appel("admin", "PUT", "/backups/destination", Some(d))
+            .await,
+    );
+    assert_eq!(r["repository"], "created");
+    let r = e
+        .post(
+            "admin",
+            "/backups/targets",
+            json!({"name": "pg", "kind": "postgres", "postgres": {"password": {"scope": "commun", "key": "REDIS_PASSWORD"}, "databases": ["plbls"]}}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let pg = r.json()["id"].as_i64().unwrap();
+    j.0.push(r);
+    let x = lancer(e, pg).await;
+    assert_eq!(x["result"], "succeeded", "{x}");
+    assert_eq!(*mots.lock().unwrap(), [SECRETS[0]]);
+    let id = x["snapshot"].as_str().unwrap();
+    j.garder(e.get("lecteur", &format!("/backups/snapshots/{id}")).await);
+    j.garder(
+        e.get("lecteur", &format!("/backups/runs/{}", x["id"]))
+            .await,
+    );
+    let r = e
+        .post(
+            "admin",
+            &format!("/backups/snapshots/{id}/restore"),
+            json!({"element": "plbls", "mode": "copy", "confirm": true, "confirm_name": "plbls"}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::ACCEPTED, "{}", r.texte());
+    j.0.push(r);
+    crate::sauvegarde::tests_api::libre(e).await;
+    assert_eq!(*mots.lock().unwrap(), [SECRETS[0]; 3]);
+}
+
 #[tokio::test]
 async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base() {
     let logs = journaux();
@@ -505,6 +558,7 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
             .await
             .unwrap();
     sans_secret("journal", &format!("{journal:?}"));
+    sauvegardes(&e, &mut j).await;
     j.garder(
         e.post(
             "admin",
@@ -542,6 +596,7 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
         }
     }
     assert!(vues >= 20);
+    crate::sauvegarde::tests_api::libre(&e).await;
     for r in &j.0 {
         sans_secret("réponse", &r.texte());
     }
@@ -554,6 +609,21 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
         .await,
     );
     assert_eq!(r["value"], SECRETS[2]);
+    let r = reussi(
+        &e.post("admin", "/backups/key/reveal", json!({"confirm": true}))
+            .await,
+    );
+    assert_eq!(r["backup_key"], CLE_SAUVEGARDE);
+    let scelles: Vec<(Vec<u8>, Vec<u8>)> =
+        sqlx::query_as("SELECT secret_chiffre, cle_chiffree FROM sauvegarde_destination")
+            .fetch_all(e.state.base())
+            .await
+            .unwrap();
+    let cle: Vec<u8> = (0u8..32).collect();
+    for (secret, chiffree) in &scelles {
+        sans_secret("destination", &String::from_utf8_lossy(secret));
+        assert!(!chiffree.windows(32).any(|w| w == cle.as_slice()));
+    }
     let journal: Vec<(String, String)> =
         sqlx::query_as("SELECT details, coalesce(message, '') FROM journal")
             .fetch_all(e.state.base())
@@ -563,5 +633,7 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
     let logs = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
     assert!(logs.contains("vault.apply"), "logs non capturés");
     assert!(logs.contains("vault.reveal"));
+    assert!(logs.contains("backup.key.reveal"));
+    assert!(logs.contains("backup.run"));
     sans_secret("logs", &logs);
 }
