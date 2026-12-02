@@ -2,8 +2,8 @@
 
 Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docker Engine reste le moteur, piloté par son socket, et Quai
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
-réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`) et le déploiement
-(bleu-vert ou recréation, historique, rollback), et la section Quai de l'app.
+réconciliation, permissions, journal d'audit), le coffre des variables et secrets, le proxy public (`quai-proxy`), le déploiement
+(bleu-vert ou recréation, historique, rollback), le registre GHCR (connexion GitHub, tags, nettoyage des images) et la section Quai de l'app.
 
 | Où | Quoi |
 |---|---|
@@ -23,9 +23,9 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 
 | Permission | Ouvre |
 |---|---|
-| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements (puis métriques et journaux) |
+| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes, historique et suivi en direct des déploiements, connexion au registre, images et tags GHCR (puis métriques et journaux) |
 | `quai:operate` | démarrer, arrêter, redémarrer un service ; déployer une version, l'annuler avant la bascule, revenir à une version précédente |
-| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète (puis sauvegardes, mise à jour de Quai) |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy, changer l'image d'un service ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète ; connexion au registre, nettoyage des images (puis sauvegardes, mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -164,9 +164,12 @@ ne détient pas la clé maîtresse et ne peut pas lire les secrets des services.
 ## Déploiement
 
 Déclenchement manuel : `POST /services/{name}/deployments {"tag": "…"}` (`quai:operate`) déploie `image:tag` (image de la
-définition) en tâche de fond et répond 202 avec le déploiement. Quai tire l'image puis l'épingle par son digest (`sha256:…`, digest du
-registre, à défaut l'identifiant de l'image locale) : le conteneur est créé depuis `image@digest`, et un tag déplacé ensuite ne change
-pas la version en place. La définition (tag) et l'état voulu (`running`) ne sont écrits qu'après un déploiement réussi.
+définition) en tâche de fond et répond 202 avec le déploiement. Quai tire l'image (avec le jeton du registre pour une image `ghcr.io`,
+section Registre) puis l'épingle par son digest (`sha256:…`, digest du registre, à défaut l'identifiant de l'image locale) : le conteneur
+est créé depuis `image@digest`, et un tag déplacé ensuite ne change pas la version en place. Avec `"digest": "sha256:…"` (version choisie
+dans la liste des tags), Quai part directement de `image@digest`, comme un rollback, et le tag ne sert qu'à l'affichage et à la
+définition. La définition (tag) et l'état voulu (`running`) ne sont écrits qu'après un déploiement réussi, suivi du nettoyage des images
+du service (section Registre ; étape `prune` quand une image est retirée ou qu'un retrait échoue, sans changer le résultat).
 
 **bleu-vert** (HTTP sans état). Nouveau conteneur à côté de l'ancien, nom distinct `quai-<service>-<couleur>` (`vert`, puis `bleu`,
 en alternance), étiqueté comme les autres plus `fr.plbls.quai.couleur` et `fr.plbls.quai.deploiement=<id>`, avec les valeurs du coffre
@@ -201,6 +204,32 @@ En bleu-vert l'ancienne version tourne encore sur la base migrée jusqu'à la fi
 antérieure sans défaire la migration : une migration doit rester lisible et écrivable par la version N-1 (ajouter une colonne nullable ou
 avec défaut, une table ; supprimer ou renommer en deux déploiements). Une migration qui casse N-1 impose la stratégie `recreation`.
 
+## Registre
+
+Connexion de Quai au registre GitHub (`ghcr.io`) par un PAT classique de portée `read:packages` : `PUT /registry {"token", "organization"}`
+(`quai:admin` ; organisation `Plblsfr` par défaut, 1 à 39 caractères `[A-Za-z0-9-]`, champs inconnus refusés). Quai vérifie le jeton par
+l'API GitHub (`GET /user`, dont le `login` devient `username`, puis `GET /orgs/{org}/packages?package_type=container`) : refus de GitHub
+(401, 403, 404) → 422 `registry_refused` avec la raison, GitHub injoignable → 502 `github_unavailable`, coffre non chargé → 503
+`vault_unavailable`. Le jeton est chiffré par le coffre (table `registre`, une ligne, clé dérivée de la clé maîtresse sous le domaine
+`quai:registre:v1`, hôte en données associées) et n'est rendu par aucune route, ni écrit dans les logs ou le journal. `GET /registry` rend
+hôte, organisation, utilisateur, auteur et date du dernier enregistrement, dernier appel réussi à GitHub (`checked_at`) ; `DELETE /registry`
+retire la connexion. Requêtes GitHub vers `QUAI_GITHUB_API_URL` (`Authorization: Bearer`, `X-GitHub-Api-Version: 2022-11-28`, sans redirection).
+
+- **Images** : `GET /registry/images` liste les paquets conteneur de l'organisation (100 par page, 10 pages au plus), triés par nom, avec
+  l'image `ghcr.io/<organisation en minuscules>/<paquet>` et les services dont la définition l'utilise. Sans connexion : 409 `registry_not_configured`.
+- **Association** : `PUT /services/{name}/image {"image"}` (`quai:admin`) remplace la seule image de la définition ; comme une
+  modification, les conteneurs deviennent « pas à jour » jusqu'au prochain déploiement.
+- **Tags** : `GET /services/{name}/tags` rend les tags de l'image du service si elle est `ghcr.io/<organisation>/<paquet>` (sinon 409
+  `not_registry_image`) : une entrée par tag (date de création de la version, digest), de la plus récente à la plus ancienne, versions sans
+  tag ignorées, `deployed` pour le digest du dernier déploiement réussi. L'app déploie le tag choisi avec son digest.
+- **Tirage authentifié** : tout tirage d'une image `ghcr.io/…` (démarrage, recréation après le coffre, déploiement) passe le jeton à
+  Docker (`X-Registry-Auth`) ; les autres images sont tirées sans identifiants.
+- **Nettoyage** : `POST /images/prune {"keep", "dry_run"}` (`quai:admin` ; `keep` de 1 à 50, défaut `QUAI_IMAGES_GARDEES`) ne touche que
+  les images locales dont le dépôt est l'image d'un service. Gardées pour chaque service : les digests des `keep` derniers déploiements
+  réussis, l'image du tag de la définition, toute image utilisée par un conteneur (un refus de Docker la compte gardée). Les références
+  (`dépôt:tag`, `dépôt@sha256:…`) sont retirées sans forcer ; les services dont une opération est en cours sont laissés de côté.
+  `dry_run` rend la liste sans rien supprimer. Le même nettoyage tourne pour le seul service après chaque déploiement réussi.
+
 ## Réconciliation
 
 Au démarrage puis toutes les `QUAI_RECONCILIATION_SECONDES` (60 s), et à chaque `GET /reconciliation`, Quai compare la base à Docker. Écarts :
@@ -218,8 +247,9 @@ Toute requête modifiante qui passe le contrôle des droits est inscrite dans la
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
 `service.recreate`, `volume.create`, `volume.delete`, `network.create`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
 `vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `deployment.create`, `deployment.rollback`,
-`deployment.cancel`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
-`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
+`deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `registry:ghcr.io`, `images`), détails (clés et portées, jamais de
+valeur ni de jeton), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
 ## Section de l'app
 
@@ -234,12 +264,14 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine. Pas encore de
   métriques ni de dernière sauvegarde : l'API ne les fournit pas.
 - **Fiche d'un service** (`#/quai/service/<nom>`) : onglets Déploiements (déploiement en cours ou choisi, suivi en direct par SSE : étapes,
-  trafic en bleu-vert, journal ; déployer un tag, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
+  trafic en bleu-vert, journal ; déployer un tag choisi dans la liste du registre ou saisi, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
   et un lien vers ses variables.
 - **Variables et secrets** (`#/quai/coffre[/<portée>]`) : portées à gauche (point = changement en attente dans le brouillon), mode Lignes
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
   tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
+- **Registre** (`#/quai/registre`) : état de la connexion GitHub, jeton et organisation (admin), images GHCR et services associés,
+  association d'une image à un service, nettoyage des images (aperçu puis confirmation).
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
 
 ## Exploitation
@@ -267,6 +299,8 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_PROXY_HTTP_ADDR`, `QUAI_PROXY_HTTPS_ADDR` | `0.0.0.0:80`, `0.0.0.0:443` | écoute du proxy sans socket systemd |
 | `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
 | `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
+| `QUAI_IMAGES_GARDEES` | `3` | images gardées par service au nettoyage (1 à 50) : digests des derniers déploiements réussis |
+| `QUAI_GITHUB_API_URL` | `https://api.github.com` | API GitHub (registre GHCR) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
 [installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
@@ -288,7 +322,7 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, moteur, verrous par service, dernier rapport de réconciliation), tâches périodiques |
 | `base.rs` | ouverture de la base SQLite et migrations |
-| `moteur/` | trait `Moteur` (conteneurs, images et digest épinglé, volumes, réseaux, journaux d'un conteneur) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests |
+| `moteur/` | trait `Moteur` (conteneurs, images, tirage authentifié et digest épinglé, suppression d'une image, volumes, réseaux, journaux d'un conteneur) ; `docker.rs` par `bollard`, `memoire.rs` pour les tests |
 | `services/` | modèle et validation (`mod.rs`, empreinte, `SpecConteneur` d'un service), stockage (`depot.rs`), actions (`actions.rs`), routes (`http.rs`) |
 | `reconciliation.rs` | comparaison base / Docker (`comparer`), tâche périodique, `GET /reconciliation` |
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
@@ -296,4 +330,5 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
 | `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
 | `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert et recréation (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
+| `registre/` | connexion GHCR, image d'un paquet, identifiants de tirage (`mod.rs`), jeton chiffré en base (`depot.rs`), client de l'API GitHub (`github.rs`), plan de nettoyage (calcul pur) et exécution (`nettoyage.rs`), routes (`http.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

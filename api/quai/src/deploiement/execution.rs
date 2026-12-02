@@ -13,6 +13,7 @@ use crate::{
         controle::PERIODE_RECHARGEMENT,
         route,
     },
+    registre::nettoyage,
     services::{self, EtatVoulu, Service, Strategie, actions},
 };
 
@@ -101,6 +102,9 @@ pub async fn executer(state: &AppState, dep: &Deploiement, encours: &Arc<EnCours
     if let Err(e) = depot::terminer(state.base(), dep.id, resultat, &message).await {
         tracing::error!("déploiement {} : fin non écrite ({})", dep.id, e.message);
     }
+    if resultat == Resultat::Reussi {
+        nettoyer(&suivi, &dep.service).await;
+    }
     suivi
         .noter(
             "result",
@@ -118,6 +122,22 @@ pub async fn executer(state: &AppState, dep: &Deploiement, encours: &Arc<EnCours
         .ok()
         .flatten()
         .unwrap_or_else(|| dep.clone())
+}
+
+async fn nettoyer(suivi: &Suivi, service: &str) {
+    let garder = suivi.state.config().images_gardees;
+    match nettoyage::nettoyer(&suivi.state, garder, false, Some(service)).await {
+        Ok(b) if b.removed.is_empty() && b.errors.is_empty() => {}
+        Ok(b) => {
+            let statut = if b.errors.is_empty() {
+                "done"
+            } else {
+                "failed"
+            };
+            suivi.etape("prune", statut, b.resume()).await;
+        }
+        Err(e) => suivi.etape("prune", "failed", e.message).await,
+    }
 }
 
 fn couleur(anciens: &[Conteneur]) -> &'static str {
@@ -193,6 +213,7 @@ impl Execution<'_> {
     async fn tirer_epingler(&self) -> Result<String, Arret> {
         let d = self.dep;
         let m = self.m();
+        let auth = crate::registre::identifiants_pour(&self.suivi.state, &d.image).await;
         let reference = match &d.digest {
             Some(digest) => {
                 let r = format!("{}@{digest}", d.image);
@@ -204,7 +225,7 @@ impl Execution<'_> {
                     digest.clone()
                 } else {
                     if !images.iter().any(|i| i.digests.contains(&r)) {
-                        m.tirer(&d.image, digest).await?;
+                        m.tirer(&d.image, digest, auth.as_ref()).await?;
                     }
                     r
                 }
@@ -213,7 +234,7 @@ impl Execution<'_> {
                 self.suivi
                     .etape("pull", "started", format!("{}:{}", d.image, d.tag))
                     .await;
-                m.tirer(&d.image, &d.tag).await?;
+                m.tirer(&d.image, &d.tag, auth.as_ref()).await?;
                 m.epingler(&d.image, &d.tag).await?
             }
         };
