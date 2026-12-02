@@ -34,6 +34,7 @@ chacha20poly1305 = "0.11"
 bollard = { version = "0.20", default-features = false, features = ["pipe", "time"] }
 chrono = { version = "0.4", features = ["serde"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
+fastcdc = "5"
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
 hkdf = "0.13"
 h2 = "0.4"
@@ -79,6 +80,7 @@ utoipa-axum = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }
 x509-parser = "0.16"
 zeroize = "1"
+zstd = { version = "0.14", default-features = false }
 commun = { path = "api/commun" }
 estompe-core = { path = "api/estompe/core" }
 estompe-block = { path = "api/estompe/block" }

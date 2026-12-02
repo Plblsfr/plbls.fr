@@ -18,11 +18,13 @@ axum.workspace = true
 bollard.workspace = true
 chacha20poly1305 = { workspace = true, features = ["zeroize"] }
 chrono.workspace = true
+fastcdc.workspace = true
 futures-util.workspace = true
 hkdf.workspace = true
 hmac.workspace = true
 instant-acme.workspace = true
 pingora.workspace = true
+quick-xml = { workspace = true, features = ["serialize"] }
 reqwest = { workspace = true, features = ["json"] }
 rustls.workspace = true
 serde.workspace = true
@@ -35,6 +37,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 x509-parser.workspace = true
 zeroize.workspace = true
+zstd.workspace = true
 
 [dev-dependencies]
 h2.workspace = true

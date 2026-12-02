@@ -16,6 +16,7 @@ pub mod proxy;
 pub mod reconciliation;
 pub mod ressources;
 pub mod routes;
+pub mod sauvegarde;
 pub mod services;
 
 #[cfg(test)]

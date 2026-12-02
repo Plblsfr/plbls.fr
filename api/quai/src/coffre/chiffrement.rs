@@ -59,11 +59,16 @@ impl Coffre {
         XChaCha20Poly1305::new_from_slice(cle.as_slice()).expect("clé de 32 octets")
     }
 
-    pub fn empreinte(&self, service: &str, valeurs: &[(String, Valeur, Injection)]) -> String {
+    pub fn cle_derivee(&self, domaine: &[u8]) -> Zeroizing<[u8; 32]> {
         let mut cle = Zeroizing::new([0u8; 32]);
         self.racine
-            .expand_multi_info(&[b"quai:empreinte:v1"], cle.as_mut_slice())
+            .expand_multi_info(&[domaine], cle.as_mut_slice())
             .expect("32 octets dérivables par HKDF-SHA256");
+        cle
+    }
+
+    pub fn empreinte(&self, service: &str, valeurs: &[(String, Valeur, Injection)]) -> String {
+        let cle = self.cle_derivee(b"quai:empreinte:v1");
         let mut m = Hmac::<Sha256>::new_from_slice(cle.as_slice()).expect("clé HMAC");
         m.update(service.as_bytes());
         for (k, v, i) in valeurs {
