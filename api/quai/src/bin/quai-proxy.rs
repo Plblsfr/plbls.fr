@@ -119,6 +119,6 @@ async fn main() {
         }
         None => tracing::warn!("ACME désactivé (QUAI_ACME_DIRECTORY=off)"),
     }
-    let proxy = Proxy::new(Passerelle { aiguilleur, defis }, certificats);
+    let proxy = Proxy::new(Passerelle::new(aiguilleur, defis), certificats);
     serveur::servir(proxy, ecouteurs, arret()).await;
 }
