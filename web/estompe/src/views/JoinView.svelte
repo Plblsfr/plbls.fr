@@ -49,8 +49,7 @@
     </div>
   {:else}
     <div class="acces-attente">
-      <span class="acces-logo grand" aria-hidden="true">E</span>
-      <Loader text="Tu rejoins le serveur…" />
+      <Loader size="lg" text="Tu rejoins le serveur…" />
     </div>
   {/if}
 </div>
