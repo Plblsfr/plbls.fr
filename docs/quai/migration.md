@@ -1,8 +1,9 @@
 # Migration vers Quai
 
 Passage de la production de Dokploy (stack Compose, onglet Environment, secrets résolus depuis Vault), Portainer et Traefik à Quai et
-`quai-proxy`, avec ce que Quai fait aujourd'hui. L'import automatique d'une stack Dokploy (issue #500) n'existe pas : la démarche est
-manuelle, par l'API (`openapi.yaml`) ou la section Quai de l'app. Installation de Quai : [installation](installation.md) ;
+`quai-proxy`, avec ce que Quai fait aujourd'hui. L'import d'une stack Compose par l'API (services, routes, variables au brouillon du
+coffre) est décrit dans le [README](README.md#import-depuis-dokploy) ; la procédure ci-dessous est la démarche manuelle, par l'API
+(`openapi.yaml`) ou la section Quai de l'app. Installation de Quai : [installation](installation.md) ;
 fonctionnement : [README](README.md).
 
 **Jamais répété.** Aucune étape n'a encore tourné sur le VPS : faire d'abord un inventaire complet, garder Dokploy et Traefik en place
@@ -23,23 +24,10 @@ Les valeurs non secrètes ne bougent pas : `plbls.env` est dans chaque image (`/
 
 ## Écarts entre le compose et une définition Quai
 
-Une définition (`Definition` de `openapi.yaml`) n'a que : image, tag, commande, `env`, volumes, réseaux, ports, healthcheck, stratégie,
-politique de redémarrage, délais. Ce qui n'y entre pas :
+Durcissement, `user`, interpolation dans `command` et `environment`, `configs`, plages de ports et `depends_on` ont leur champ dans
+une définition ; la correspondance champ par champ, et ce que l'import signale comme non repris, sont dans le
+[README](README.md#import-depuis-dokploy). Restent hors de Quai :
 
-- **Durcissement** : pas de `cap_drop`, `no-new-privileges`, `read_only` ni `tmpfs` ; les conteneurs de Quai tournent avec les réglages
-  par défaut de Docker et l'utilisateur de l'image.
-- **`user:`** : absent. `regie-api` (`65532:${REGIE_GID}`, écriture dans `REGIE_DEPOTS` par le groupe) tourne sous l'utilisateur de
-  l'image ; vérifier les droits sur `REGIE_DEPOTS` avant de le basculer.
-- **Interpolation dans `command`** : la commande est une liste littérale, stockée en clair dans la définition. Pour `redis`
-  (`--requirepass` et le mot de passe de l'utilisateur `sablier`) : `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD` en secrets de la portée
-  `redis`, et une commande qui passe par le shell de l'image, par exemple
-  `["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$REDIS_PASSWORD\" --user sablier on \">$SABLIER_REDIS_PASSWORD\" '~sablier:*' resetchannels -@all +@connection +xadd +xreadgroup +xack '+xgroup|create'"]`.
-  Pour `livekit`, `LIVEKIT_KEYS` (`estompe: <secret>`) est un secret de sa portée.
-- **`configs:`** (fichier `livekit.yaml`) : une entrée non secrète injectée en fichier (`/run/secrets/<CLE>`, commande
-  `["--config", "/run/secrets/<CLE>"]`), ou un fichier de l'hôte monté en lecture seule (volume à chemin absolu).
-- **Plages de ports** : un port par entrée (`livekit` : 7881/tcp et 101 entrées UDP de 50000 à 50100) ; un service à port publié est en
-  `recreation` (le bleu-vert interdit `ports`).
-- **`depends_on`** : absent ; l'ordre de démarrage est celui des actions (redis, puis aegis, puis le reste).
 - **Images privées** : Quai tire les images sans identifiants de registre. Si les images `ghcr.io/plblsfr/*` sont privées, le
   démarrage marche avec une image déjà présente sur l'hôte (tirée par `docker pull` après `docker login`), pas un déploiement (qui tire
   toujours).

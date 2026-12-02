@@ -11,7 +11,7 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, journal, proxy, reconciliation, ressources, services,
+    import, interne, journal, proxy, reconciliation, ressources, services,
 };
 
 pub struct Route {
@@ -287,6 +287,18 @@ pub fn table() -> Vec<Entree> {
             "/vault/import",
             Garde::Droit(Droit::Administrer),
             post(coffre::http::importer),
+        ),
+        entree(
+            Method::POST,
+            "/import/compose/preview",
+            Garde::Droit(Droit::Administrer),
+            post(import::http::apercu),
+        ),
+        entree(
+            Method::POST,
+            "/import/compose",
+            Garde::Droit(Droit::Administrer),
+            post(import::http::importer),
         ),
     ]
 }

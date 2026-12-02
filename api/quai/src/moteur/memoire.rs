@@ -5,8 +5,8 @@ use std::{
 };
 
 use super::{
-    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Image, Labels, Moteur, Reseau, Resultat,
-    Sante, SpecConteneur, TypeMontage, Volume, reference,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Image, Labels, Moteur,
+    Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume, reference,
 };
 
 #[derive(Default)]
@@ -109,8 +109,17 @@ impl Memoire {
                 redemarrages: 0,
                 politique_redemarrage: "no".into(),
                 adresses: BTreeMap::new(),
+                env: Environnement::default(),
             },
         );
+    }
+
+    pub fn regler_detail(&self, nom: &str, commande: Vec<String>, env: Vec<(String, String)>) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.commande = commande;
+            d.env = Environnement(env);
+        }
     }
 
     pub fn creer_volume_externe(&self, nom: &str) {
@@ -263,6 +272,7 @@ impl Moteur for Memoire {
                         .enumerate()
                         .map(|(i, r)| (r.clone(), format!("172.{}.0.{}", 18 + i, 1 + n % 250)))
                         .collect(),
+                    env: Environnement(spec.env.clone()),
                 },
             );
             g.specs.insert(spec.nom.clone(), spec.clone());

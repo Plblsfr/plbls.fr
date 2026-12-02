@@ -9,6 +9,7 @@ pub mod etat;
 pub mod garde;
 pub mod http;
 pub mod identite;
+pub mod import;
 pub mod interne;
 pub mod journal;
 pub mod moteur;

@@ -1,4 +1,4 @@
-use sqlx::{Row, SqlitePool, sqlite::SqliteRow};
+use sqlx::{Row, SqliteConnection, SqlitePool, sqlite::SqliteRow};
 
 use super::{Definition, EtatVoulu, Service, Strategie};
 use crate::{http::Erreur, moteur::Redemarrage};
@@ -87,7 +87,7 @@ pub async fn exiger(base: &SqlitePool, nom: &str) -> Result<Service, Erreur> {
         .ok_or_else(|| Erreur::introuvable(format!("service {nom} inconnu")))
 }
 
-pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+pub async fn creer_sur(c: &mut SqliteConnection, nom: &str, d: &Definition) -> Result<(), Erreur> {
     let maintenant = chrono::Utc::now().to_rfc3339();
     let r = sqlx::query(
         "INSERT INTO services (nom, image, tag, commande, variables, volumes, reseaux, ports, healthcheck,
@@ -110,7 +110,7 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
     .bind(texte(&d.complements()))
     .bind(&maintenant)
     .bind(&maintenant)
-    .execute(base)
+    .execute(&mut *c)
     .await?;
     if r.rows_affected() == 0 {
         return Err(Erreur::conflit(
@@ -118,10 +118,19 @@ pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Servi
             format!("le service {nom} existe déjà"),
         ));
     }
+    Ok(())
+}
+
+pub async fn creer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+    creer_sur(&mut *base.acquire().await?, nom, d).await?;
     exiger(base, nom).await
 }
 
-pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+pub async fn remplacer_sur(
+    c: &mut SqliteConnection,
+    nom: &str,
+    d: &Definition,
+) -> Result<(), Erreur> {
     let r = sqlx::query(
         "UPDATE services SET image = ?, tag = ?, commande = ?, variables = ?, volumes = ?, reseaux = ?,
          ports = ?, healthcheck = ?, strategie = ?, redemarrage = ?, delai_arret_s = ?,
@@ -143,11 +152,16 @@ pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<S
     .bind(texte(&d.complements()))
     .bind(chrono::Utc::now().to_rfc3339())
     .bind(nom)
-    .execute(base)
+    .execute(&mut *c)
     .await?;
     if r.rows_affected() == 0 {
         return Err(Erreur::introuvable(format!("service {nom} inconnu")));
     }
+    Ok(())
+}
+
+pub async fn remplacer(base: &SqlitePool, nom: &str, d: &Definition) -> Result<Service, Erreur> {
+    remplacer_sur(&mut *base.acquire().await?, nom, d).await?;
     exiger(base, nom).await
 }
 

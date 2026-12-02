@@ -56,7 +56,7 @@ components:
     "404":
       description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
-      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…) ; `dependency_failed` (start, restart) : cycle, dépendance inconnue ou condition non atteinte"
+      description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…) ; `dependency_failed` (start, restart) : cycle, dépendance inconnue ou condition non atteinte ; `service_exists`, `route_conflict` : service ou route déjà déclaré"
     "502":
       description: "`gateway_unavailable` : service de connexion injoignable ; `docker_unavailable` : Docker injoignable"
     "503":
@@ -232,6 +232,29 @@ components:
           type: object
           additionalProperties: { enum: [skip, import, inherit] }
           description: "par clé du collage ; par défaut `skip` pour une référence `${{…}}`, `inherit` pour un doublon d'une valeur commune"
+    ComposeImport:
+      type: object
+      additionalProperties: false
+      required: [compose]
+      properties:
+        compose: { type: string, maxLength: 1048576, description: "texte du compose (YAML) : ancres et clés de fusion `<<`, interpolation `${VAR}`, `${VAR:-défaut}`, `${VAR:?message}`, `${VAR:+texte}`, `$$`" }
+        project: { type: string, description: "projet Compose (`com.docker.compose.project` des conteneurs, préfixe des réseaux et volumes internes) ; par défaut `name:` du compose" }
+        env: { type: string, maxLength: 1048576, description: "`.env` de la stack (celui que Dokploy écrit, références Vault résolues), même format que `Paste.text`" }
+        from_containers: { type: boolean, default: true, description: "lire l'environnement des conteneurs en cours du projet (valeurs absentes du `.env`)" }
+        prefix: { type: string, default: "", description: "préfixe des noms de service Quai (a-z, 0-9, `-`), pour l'infra" }
+        decisions:
+          type: object
+          additionalProperties: false
+          description: "application seulement ; ignoré par l'aperçu"
+          properties:
+            services:
+              type: object
+              additionalProperties: { enum: [create, update, skip] }
+              description: "par service Quai ; par défaut `create` pour un nouveau, `skip` sinon"
+            variables:
+              type: object
+              additionalProperties: { type: string }
+              description: "par clé : `commun`, un service (existant ou créé par l'import) ou `skip` ; par défaut la portée proposée pour `new` et `changed`, `skip` sinon"
     RouteDefinition:
       type: object
       additionalProperties: false
@@ -788,4 +811,48 @@ paths:
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+  /import/compose/preview:
+    post:
+      summary: "Aperçu de l'import d'une stack Compose (`quai:admin`)"
+      description: |
+        Lit le compose, le `.env` collé et, sauf `from_containers: false`, l'environnement et les labels des conteneurs du projet
+        (`com.docker.compose.project`, non gérés par Quai). Rien n'est écrit. Services : `new`, `same`, `different` (`differences` :
+        `[{field, current, proposed}]` ; stratégie et délai de drainage du service existant gardés), `error` (`errors`). Routes tirées des
+        labels Traefik du compose et des conteneurs (`Host`, `||`, `PathPrefix`, `&&`) : `new`, `same`, `conflict` (`existing`). Réseaux et
+        volumes : nom Docker et `exists` (`null` sans Docker). Variables : `status` `new`, `changed`, `same` (comparées au coffre après le
+        brouillon de l'appelant), `to_decide` (`reason` : `reference`, `missing_value`, `unknown` avec `candidates`), `ignored` (`compose_only`,
+        `in_image`) ; `scope` proposée : le seul service lecteur, ou `commun` avec `inherit` pour les lecteurs. Jamais de valeur secrète.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ComposeImport" }
+      responses:
+        "200": { description: "`{project, prefix, docker_available, summary: {services, routes, variables}, services: [{name, compose_service, status, errors, default_decision, differences, definition, env_file, container, variables: {own, inherited, receives}, desired_state}], routes: [{domain, path_prefix, service, port, source, router, status, existing}], networks: [{name, docker_name, external, internal, exists, services}], volumes, variables: [{key, scope, readers, secret, secret_detected, source, status, reason, notes, value, differs, candidates, inherit, default_decision}], warnings: [{service, field, message}], notes, env: {errors, warnings, ignored_lines}}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+  /import/compose:
+    post:
+      summary: "Importer une stack Compose (`quai:admin`)"
+      description: |
+        Même analyse que l'aperçu, puis `decisions`. Dans une transaction, tout ou rien : services créés (état voulu `stopped`, rien n'est
+        créé dans Docker) ou remplacés, routes `new` des services présents après l'import (les `conflict` restent telles quelles), et
+        opérations `set` et `inherit` ajoutées au brouillon du coffre de l'appelant (rien n'est écrit dans le coffre avant
+        `POST /vault/draft/apply`). Refusé si le `.env` a une ligne illisible ou si un service en erreur n'est pas `skip`. Journal :
+        `import.compose`, cible `compose:<projet>`, noms des services, routes et clés.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ComposeImport" }
+      responses:
+        "200": { description: "`{project, services: {created, updated, skipped}, routes: {created: [{id, domain, path_prefix, service, port}], conflicts}, variables: {operations, keys: [{key, scope}], skipped: [{key, reason}]}, draft: Draft, proxy_reloaded}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { $ref: "#/components/responses/409" }
         "503": { $ref: "#/components/responses/503" }

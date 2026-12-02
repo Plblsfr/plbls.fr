@@ -20,8 +20,8 @@ use bollard::{
 use futures_util::StreamExt;
 
 use super::{
-    Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Image, Labels, Montage, Moteur,
-    PortPublie, Redemarrage, Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume,
+    Conteneur, DetailConteneur, Environnement, ErreurMoteur, Etat, Fut, Image, Labels, Montage,
+    Moteur, PortPublie, Redemarrage, Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume,
 };
 
 pub struct MoteurDocker(Docker);
@@ -234,6 +234,17 @@ fn detail(d: ContainerInspectResponse) -> DetailConteneur {
             .map(|n| n.to_string())
             .unwrap_or_default(),
         adresses,
+        env: Environnement(
+            config
+                .env
+                .unwrap_or_default()
+                .into_iter()
+                .map(|l| match l.split_once('=') {
+                    Some((k, v)) => (k.to_string(), v.to_string()),
+                    None => (l, String::new()),
+                })
+                .collect(),
+        ),
     }
 }
 

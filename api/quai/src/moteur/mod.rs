@@ -136,6 +136,27 @@ pub struct DetailConteneur {
     pub politique_redemarrage: String,
     #[serde(rename = "addresses")]
     pub adresses: BTreeMap<String, String>,
+    #[serde(skip)]
+    pub env: Environnement,
+}
+
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Environnement(pub Vec<(String, String)>);
+
+impl std::fmt::Debug for Environnement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list()
+            .entries(self.0.iter().map(|(k, _)| k))
+            .finish()
+    }
+}
+
+impl Drop for Environnement {
+    fn drop(&mut self) {
+        for (_, v) in &mut self.0 {
+            zeroize::Zeroize::zeroize(v);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
