@@ -33,14 +33,24 @@ fn main() {
     let remplacement = manifeste.join("src/console/remplacement.html");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed={}", remplacement.display());
-    let (origine, fichiers) = if dist.join("index.html").is_file() {
+    println!("cargo:rerun-if-env-changed=QUAI_CONSOLE_REQUISE");
+    if console.is_dir() && !dist.exists() && fs::create_dir(&dist).is_ok() {
+        let _ =
+            fs::File::open(&dist).and_then(|d| d.set_modified(std::time::SystemTime::UNIX_EPOCH));
+    }
+    if dist.is_dir() {
         println!("cargo:rerun-if-changed={}", dist.display());
+    }
+    let (origine, fichiers) = if dist.join("index.html").is_file() {
         let mut f = Vec::new();
         lister(&dist, &dist, &mut f);
         ("construite", f)
     } else {
-        if console.is_dir() {
-            println!("cargo:rerun-if-changed={}", console.display());
+        if std::env::var_os("QUAI_CONSOLE_REQUISE").is_some_and(|v| v == "1") {
+            panic!(
+                "QUAI_CONSOLE_REQUISE=1 : console non construite ({} absent), lancer d'abord npm run build -w web/quai-console",
+                dist.join("index.html").display()
+            );
         }
         ("absente", vec![("index.html".to_string(), remplacement)])
     };

@@ -62,7 +62,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           case "$HEAD_REF" in ci/*|docs/*|release/*) echo "Branche $HEAD_REF : entrée non exigée"; exit 0;; esac
-          git diff --quiet "origin/$BASE_REF...HEAD" -- api/estompe web/estompe apps/estompe docs/estompe deploy/estompe scripts/estompe .version agents \
+          git diff --quiet "origin/$BASE_REF...HEAD" -- api/estompe web/estompe packages/quai-ui apps/estompe docs/estompe deploy/estompe scripts/estompe .version agents \
             && { echo "Aucun changement dans Estompe : entrée non exigée"; exit 0; }
           git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- 'changelog.d/*.md' | grep -v '^changelog.d/README.md$' | grep . \
             || { echo "::error::la PR doit ajouter un fichier changelog.d/<sujet>.md (voir changelog.d/README.md)"; exit 1; }
@@ -267,6 +267,36 @@ jobs:
             ~/.cargo/git
             target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
+
+  # Console de Quai construite puis embarquée dans le binaire (build.rs) : rust-test, lui, compile Quai sans elle (page de remplacement)
+  quai-console:
+    needs: changements
+    if: needs.changements.outputs.quai_console == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build de la console (web/quai-console/dist)
+        run: npm run build --workspace web/quai-console
+      - run: rustup toolchain install
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-test-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: rust-test-v1-
+      - name: Tests de la console de Quai avec le build embarqué (QUAI_CONSOLE_REQUISE=1, échec si la page de remplacement est embarquée)
+        env:
+          QUAI_CONSOLE_REQUISE: "1"
+        run: cargo test --locked -p quai console
 
   estompe-tauri:
     needs: changements
@@ -546,7 +576,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-tauri, estompe-api-image, entracte-image, sillon-image, sablier-image, regie-image, tirelire-image, image-aegis, image-security, image-ui]
+    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, quai-console, estompe-tauri, estompe-api-image, entracte-image, sillon-image, sablier-image, regie-image, tirelire-image, image-aegis, image-security, image-ui]
     runs-on: ubuntu-latest
     steps:
       - name: Aucun job en échec ni annulé

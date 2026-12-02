@@ -10,14 +10,15 @@
 export const SERVICES_RUST = ['security', 'aegis', 'entracte', 'sillon', 'sablier', 'regie', 'tirelire', 'quai']
 export const SERVICES = [...SERVICES_RUST, 'ui']
 
-/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust ; l'app native (abandonnée) ne monte aucune version. */
+/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust, la console de Quai (web/quai-console et les écrans de packages/quai-ui) est embarquée dans le binaire quai ; l'app native (abandonnée) ne monte aucune version. */
 const ELEMENTS = [
   ['api/commun/', SERVICES_RUST],
   ...SERVICES_RUST.map((s) => [`api/${s}/`, [s]]),
   ['packages/ui/', ['ui']],
   ['api/estompe/', ['api']],
   ['web/estompe/', ['app']],
-  ['packages/quai-ui/', ['app']],
+  ['packages/quai-ui/', ['app', 'quai']],
+  ['web/quai-console/', ['quai']],
   ['apps/estompe/natif/', []],
   ['apps/estompe/crates/client/', []],
   ['apps/estompe/crates/plateforme/', []],

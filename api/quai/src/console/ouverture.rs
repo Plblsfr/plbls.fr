@@ -92,6 +92,7 @@ pub struct Statut {
     pub gateway: Option<bool>,
     pub aegis: Option<bool>,
     pub token: bool,
+    pub estompe: Option<String>,
 }
 
 fn code<S: serde::Serializer>(r: &Raison, s: S) -> Result<S::Ok, S::Error> {
@@ -279,6 +280,7 @@ pub fn fermer(jeton: &Path) -> Result<bool, String> {
 pub struct Ouverture {
     jeton: Option<PathBuf>,
     aegis: bool,
+    estompe: Option<String>,
     sondeur: Arc<dyn Sondeur>,
     horloge: Arc<dyn Horloge>,
     releve: Mutex<Option<Releve>>,
@@ -298,6 +300,7 @@ impl Ouverture {
         Self {
             jeton: cfg.console.clone(),
             aegis: cfg.aegis.is_some(),
+            estompe: cfg.estompe_public.clone(),
             sondeur,
             horloge,
             releve: Mutex::default(),
@@ -325,6 +328,7 @@ impl Ouverture {
             gateway: releve.map(|r| r.gateway),
             aegis: releve.and_then(|r| r.aegis),
             token: self.jeton.as_deref().is_some_and(Path::exists),
+            estompe: self.estompe.clone(),
         }
     }
 

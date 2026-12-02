@@ -9,6 +9,7 @@ export interface StatutConsole {
   gateway: boolean | null
   aegis: boolean | null
   token: boolean
+  estompe: string | null
 }
 
 const RAISONS: Record<RaisonConsole, string> = {
@@ -34,6 +35,16 @@ export function echeance(s: Pick<StatutConsole, 'forced_until'>, maintenant = Da
   return `jusqu’au ${heure(s.forced_until)} (encore ${reste})`
 }
 
+export function urlEstompe(v: unknown): string | null {
+  if (typeof v !== 'string') return null
+  try {
+    const u = new URL(v)
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.origin === v.replace(/\/$/, '') ? u.origin : null
+  } catch {
+    return null
+  }
+}
+
 export const etatSonde = (v: boolean | null) => (v === null ? 'non sondé' : v ? 'répond' : 'injoignable')
 
 export function lireStatut(v: unknown): StatutConsole {
@@ -49,6 +60,7 @@ export function lireStatut(v: unknown): StatutConsole {
     gateway: bool(o.gateway),
     aegis: bool(o.aegis),
     token: o.token !== false,
+    estompe: urlEstompe(o.estompe),
   }
 }
 

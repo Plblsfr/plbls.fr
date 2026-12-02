@@ -28,7 +28,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 
 | Groupe | Chemins | Jobs |
 |---|---|---|
-| `rust` | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, tout `Dockerfile`, `api/**` (membres du workspace) | `rust-lint` |
+| `rust` | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, tout `Dockerfile`, `api/**` (membres du workspace), `web/quai-console/**` (embarqué par `api/quai/build.rs`) | `rust-lint` |
 | `estompe_api` | `api/estompe/**`, `deploy/estompe/.env.example`, `docs/estompe/openapi.yaml`, `scripts/estompe/paquets-cargo.sh`, fichiers Cargo racine, `.dockerignore` | `rust-test` (Estompe), `estompe-api-image` ; sur `main` : image `:edge` de l'API |
 | `catalogue_permissions` | `api/estompe/core/src/catalogue.rs`, `docs/aegis/fonctionnalites.md` (générée, vérifiée par un test) | `rust-test` (Estompe) |
 | `aegis_server` | `api/aegis/**`, `api/commun/**`, fichiers Cargo racine | `rust-test` (aegis, avec PostgreSQL et Redis ; commun) |
@@ -38,11 +38,12 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `sablier_server` | `api/sablier/**`, `api/commun/**`, `docs/sablier/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Sablier, avec PostgreSQL et Redis ; commun) |
 | `regie_server` | `api/regie/**`, `api/commun/**`, `docs/regie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Régie, services simulés ; commun) |
 | `tirelire_server` | `api/tirelire/**`, `api/commun/**`, `docs/tirelire/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Tirelire, avec PostgreSQL ; commun) |
-| `quai_server` | `api/quai/**`, `api/commun/**`, `docs/quai/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Quai, Docker simulé puis Docker du runner ; commun) |
+| `quai_server` | `api/quai/**`, `web/quai-console/**`, `packages/quai-ui/**`, `api/commun/**`, `docs/quai/openapi.yaml` (vérifié par un test), `plbls.env`, fichiers Cargo racine | `rust-test` (Quai sans la console construite, Docker simulé puis Docker du runner ; commun) |
+| `quai_console` | `web/quai-console/**`, `packages/quai-ui/**`, `api/quai/build.rs`, `api/quai/src/console/**`, fichiers npm et Cargo racine | `quai-console` |
 | `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`), sans l'app native (`natif`, `crates/{client,plateforme}`), qui n'est plus construite ni testée par la CI ([natif.md](natif.md)) | `estompe-tauri` |
-| `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
+| `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `packages/quai-ui/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
 | `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**` | `front` (`just lint`, dont les liens Markdown internes) |
-| `npm`, `front_*` | fichiers npm racine, `scripts/*` ; chaque projet npm (`web/estompe` compte aussi le TS des apps natives et `scripts/estompe/*.mjs`) | `front` : check, test, build des projets touchés (tous si les fichiers npm racine changent) |
+| `npm`, `front_*` | fichiers npm racine, `scripts/*` ; chaque projet npm (`web/estompe` compte aussi le TS des apps natives et `scripts/estompe/*.mjs` ; `packages/quai-ui` déclenche aussi `web/estompe` et `web/quai-console`, qui l'importent) | `front` : check, test, build des projets touchés (tous si les fichiers npm racine changent) |
 | `image_*` | dossier du projet (et `api/commun/**` pour les images Rust qui en dépendent), fichiers npm et Cargo racine selon l'image | `image-<projet>` (PR : étape de test du Dockerfile et build à blanc ; `main` : `:edge`) |
 | `estompe_ci_image` | `deploy/estompe/ci/**` | `livraison.yml` : `estompe-ci-image` |
 
@@ -64,6 +65,8 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   (PostgreSQL 17, ffmpeg installé par apt) de Sillon (PostgreSQL 17), de Sablier (PostgreSQL 17 et Redis : consommation de la file d'évènements)
   de Tirelire (PostgreSQL 17) et de Régie (sans base), chacun selon son groupe ; ceux de `commun` publient dans le même Redis (émission des évènements).
   Les services tournent à côté du runner : joignables par `localhost` et leur port publié. Une base par test sur un seul serveur.
+- `quai-console` : `npm ci`, build de `web/quai-console` puis `cargo test -p quai console` avec `QUAI_CONSOLE_REQUISE=1` : le build est embarqué
+  (`api/quai/build.rs`), sinon la compilation échoue ; le test d'embarquement vérifie que chaque fichier cité par `index.html` est servi, sans script ni style en ligne.
 - `estompe-tauri` : tests des apps Tauri (GTK/WebKit), dont ceux des features `overlay-natif` et `instant-replay` (logique sans GPU ; l'éditeur de clips y exporte un clip de synthèse avec le ffmpeg installé par apt), `cargo check` de l'app Android,
   ffmpeg épinglé, puis `cargo check` de l'app Windows pour la cible `x86_64-pc-windows-gnu` avec `instant-replay` (seul contrôle du code Windows du moteur : il n'est jamais exécuté en CI).
 - `estompe-api-image` : construit l'image de l'API sans la publier (cache `:buildcache` du registre en lecture), la démarre à côté d'un

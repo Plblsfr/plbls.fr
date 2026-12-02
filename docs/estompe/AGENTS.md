@@ -73,7 +73,8 @@ Détails :
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces ;
   `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
   part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` une ancienne clé `natif`, que `version-seule` accepte encore.
-- Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui. Les fichiers `.md` de ces dossiers ne comptent pas.
+- Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui ; `web/quai-console/` et `packages/quai-ui/` (aussi app,
+  ci-dessus) → quai, qui embarque la console. Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.

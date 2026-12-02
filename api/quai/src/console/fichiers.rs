@@ -96,6 +96,45 @@ mod tests {
     }
 
     #[test]
+    fn build_embarque_complet_sans_code_en_ligne() {
+        if std::env::var_os("QUAI_CONSOLE_REQUISE").is_some_and(|v| v == "1") {
+            assert_eq!(ORIGINE, "construite");
+        }
+        if ORIGINE != "construite" {
+            return;
+        }
+        let index = std::str::from_utf8(trouver("index.html").unwrap()).unwrap();
+        let liens: Vec<&str> = index
+            .split("/console/")
+            .skip(1)
+            .filter_map(|r| r.split('"').next())
+            .collect();
+        assert!(liens.iter().any(|l| l.ends_with(".js")), "{index}");
+        assert!(liens.iter().any(|l| l.ends_with(".css")), "{index}");
+        for l in &liens {
+            assert!(
+                trouver(l).is_some(),
+                "{l} référencé par index.html mais non embarqué"
+            );
+        }
+        assert_eq!(
+            index.matches("<script").count(),
+            index
+                .matches("<script type=\"module\" crossorigin src=")
+                .count(),
+            "{index}"
+        );
+        assert!(
+            !index.contains("<style") && !index.contains(" style="),
+            "{index}"
+        );
+        assert!(
+            !index.contains("http://") && !index.contains("https://"),
+            "{index}"
+        );
+    }
+
+    #[test]
     fn index_toujours_embarque() {
         assert!(trouver("index.html").is_some());
         assert!(matches!(ORIGINE, "construite" | "absente"));

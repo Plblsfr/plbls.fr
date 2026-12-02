@@ -88,7 +88,7 @@ export class SessionConsole {
 
   private fermer(e: ErreurApiQuai) {
     const s = this.statut
-    this.statut = { open: false, reason: typeof e.data?.reason === 'string' ? e.data.reason : (s?.reason ?? 'connected'), message: e.message || (s?.message ?? ''), forced_until: null, checked_at: s?.checked_at ?? null, gateway: s?.gateway ?? null, aegis: s?.aegis ?? null, token: true }
+    this.statut = { open: false, reason: typeof e.data?.reason === 'string' ? e.data.reason : (s?.reason ?? 'connected'), message: e.message || (s?.message ?? ''), forced_until: null, checked_at: s?.checked_at ?? null, gateway: s?.gateway ?? null, aegis: s?.aegis ?? null, token: true, estompe: s?.estompe ?? null }
     this.etat = 'fermee'
     clearTimeout(this.minuteur)
     this.minuteur = setTimeout(() => void this.relire(), RAFRAICHIR_FERMEE)

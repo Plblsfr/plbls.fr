@@ -5,7 +5,7 @@
 
   let { session }: { session: SessionConsole } = $props()
   const statut = $derived(session.statut)
-  const estompe = __ESTOMPE_URL__
+  const estompe = $derived(statut?.estompe ?? null)
 </script>
 
 <main class="qc-ecran">

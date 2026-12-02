@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { echeance, libelleRaison, lireStatut } from './statut'
+import { echeance, libelleRaison, lireStatut, urlEstompe } from './statut'
 
 describe('console : état d’ouverture', () => {
   it('lit la réponse de GET /console/status', () => {
-    const s = lireStatut({ open: false, reason: 'connected', message: 'console fermée', forced_until: null, checked_at: '2026-12-02T10:00:00Z', gateway: true, aegis: true, token: true })
-    expect(s).toEqual({ open: false, reason: 'connected', message: 'console fermée', forced_until: null, checked_at: '2026-12-02T10:00:00Z', gateway: true, aegis: true, token: true })
-    expect(lireStatut(null)).toMatchObject({ open: false, reason: 'disabled', gateway: null, aegis: null })
+    const s = lireStatut({ open: false, reason: 'connected', message: 'console fermée', forced_until: null, checked_at: '2026-12-02T10:00:00Z', gateway: true, aegis: true, token: true, estompe: 'https://estompe.plbls.fr' })
+    expect(s).toEqual({ open: false, reason: 'connected', message: 'console fermée', forced_until: null, checked_at: '2026-12-02T10:00:00Z', gateway: true, aegis: true, token: true, estompe: 'https://estompe.plbls.fr' })
+    expect(lireStatut(null)).toMatchObject({ open: false, reason: 'disabled', gateway: null, aegis: null, estompe: null })
+  })
+
+  it('ne garde que l’origine http(s) d’Estompe', () => {
+    expect(urlEstompe('https://estompe.plbls.fr/')).toBe('https://estompe.plbls.fr')
+    expect(urlEstompe('http://localhost:5173')).toBe('http://localhost:5173')
+    for (const faux of [null, 42, '', 'javascript:alert(1)', 'https://estompe.plbls.fr/#/quai', 'estompe.plbls.fr']) expect(urlEstompe(faux)).toBeNull()
   })
 
   it('explique chaque raison, et garde le message de Quai pour une raison inconnue', () => {

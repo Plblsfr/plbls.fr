@@ -313,7 +313,11 @@ async fn console_fermee_quand_la_gateway_et_aegis_repondent() {
     let d = tempfile::tempdir().unwrap();
     let fichier = d.path().join("console.hash");
     let f = fichier.clone();
-    let e = env_avec(move |c| c.console = Some(f)).await;
+    let e = env_avec(move |c| {
+        c.console = Some(f);
+        c.estompe_public = Some("https://estompe.plbls.fr".into());
+    })
+    .await;
     let local = Some("127.0.0.1:41000");
     let statut = || async {
         appel_sur(&e.app, None, "GET", "/console/status", &[], None)
@@ -326,6 +330,7 @@ async fn console_fermee_quand_la_gateway_et_aegis_repondent() {
         (Some(true), Some("probing"))
     );
     assert_eq!(v["token"], false);
+    assert_eq!(v["estompe"], "https://estompe.plbls.fr");
     let jeton = crate::console::generer(&fichier).unwrap();
     crate::console::ouverture::tour(&e.state).await;
     let v = statut().await;
@@ -458,6 +463,7 @@ async fn console_rouverte_quand_la_gateway_ou_aegis_tombe() {
         (v["open"].as_bool(), v["reason"].as_str()),
         (Some(false), Some("disabled"))
     );
+    assert!(v["estompe"].is_null(), "{v}");
     assert!(e.gateway.requetes().is_empty());
 }
 

@@ -15,7 +15,9 @@ Estompe, vérification de mise à jour de Quai) et la section Quai de l'app.
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`deploy/quai/quai.service`](../../deploy/quai/quai.service), [`quai.socket`](../../deploy/quai/quai.socket) | unités systemd de l'hôte |
 | [`deploy/quai/quai-proxy.service`](../../deploy/quai/quai-proxy.service), [`quai-proxy.socket`](../../deploy/quai/quai-proxy.socket) | unités du proxy public (80 et 443) |
-| `web/estompe/src/sections/quai/` | section Quai de l'app (web, PWA, Windows, Android) |
+| [`packages/quai-ui`](../../packages/quai-ui/README.md) | écrans Svelte de Quai, partagés par la section d'Estompe et la console locale (interface d'injection de l'hôte) |
+| `web/estompe/src/sections/quai/` | section Quai de l'app (web, PWA, Windows, Android) : adaptateur d'Estompe (`adaptateur.ts`) et cadre de la section |
+| `web/quai-console` | [console locale](#console-locale) : app Vite + Svelte autour des mêmes écrans, construite puis embarquée dans le binaire `quai` |
 | [`deploy/quai/.env.example`](../../deploy/quai/.env.example) | secrets ; valeurs non secrètes dans [`plbls.env`](../../plbls.env) (section Quai) |
 | [`installation.md`](installation.md) | installation sur le VPS depuis une release signée, mise à jour, retour arrière, publication d'une version |
 | [`migration.md`](migration.md) | passage de Dokploy, Portainer et Traefik à Quai |
@@ -54,9 +56,10 @@ premier démarrage sur un VPS neuf, ou panne de ces services. Elle appelle l'API
   pour une durée de 1 min à 24 h (`30m`, `1h`, `2h30m` ; 1 h par défaut). `sudo quai console fermer` lève l'ouverture forcée : retour au
   mode automatique. L'échéance est écrite à côté du jeton (`/etc/quai/console.ouverture`, `{"until": …}`, 0644, sans secret), relue
   à chaque requête : aucun redémarrage. Chemin du jeton par défaut : `QUAI_CONSOLE_TOKEN_FILE`, sinon `/etc/quai/console.hash`.
-- **État** : `GET /console/status`, public et sans secret, rend `{open, reason, message, forced_until, checked_at, gateway, aegis, token}`
-  (`reason` : `connected`, `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing`, `forced`, `disabled`) ;
-  la console l'affiche avant la connexion pour dire pourquoi elle est ouverte ou fermée.
+- **État** : `GET /console/status`, public et sans secret, rend `{open, reason, message, forced_until, checked_at, gateway, aegis, token, estompe}`
+  (`reason` : `connected`, `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing`, `forced`, `disabled` ;
+  `estompe` : `QUAI_ESTOMPE_PUBLIC_URL`, une des origines de `QUAI_ALLOWED_ORIGINS`, ou `null`) ; la console l'affiche avant la connexion
+  pour dire pourquoi elle est ouverte ou fermée, et, fermée, renvoie vers la section Quai d'Estompe (`<estompe>/#/quai`).
 - **Jeton** : `sudo quai console jeton /etc/quai/console.hash` affiche une fois un jeton `qc_…` (256 bits) et n'écrit que son
   empreinte SHA-256 (0644, sans valeur secrète). Le relancer change le jeton et révoque l'ancien ; supprimer le fichier ferme la console.
   Le fichier est relu à chaque requête : aucun redémarrage.
@@ -66,11 +69,22 @@ premier démarrage sur un VPS neuf, ou panne de ces services. Elle appelle l'API
 - **Traçabilité** : les actions sont au journal d'audit sous `sub` `console`, nom « console locale ». Chaque ouverture ou fermeture
   y est notée par Quai (`sub` `quai`, actions `console.open` et `console.close`, cible `console`, raison et sondes en détails), au plus
   15 s après le changement. Le jeton reste dans le `sessionStorage` de l'onglet.
+- **Interface** : `web/quai-console`, app Vite + Svelte (même version de Svelte qu'Estompe), espace npm du dépôt. Elle monte les écrans
+  de [`@plbls/quai-ui`](../../packages/quai-ui/README.md) (vue d'ensemble, services, déploiements, logs, métriques, coffre, registre, DNS,
+  sauvegardes, sondes, alertes, journal, import) avec son hôte (`src/lib/hote.ts`) : client `fetch` en Bearer `qc_…` (jeton gardé en
+  `sessionStorage`), les trois permissions, navigation par `#/<section>/<id>`, notifications, confirmations et composants à elle ; une
+  réponse 403 `console_closed` ramène à l'écran « console fermée », relu toutes les 15 s. `@plbls/ui` en copie (`src/vendor/plbls-ui`,
+  `scripts/sync-ui.mjs`), polices `@fontsource` emballées par Vite : aucune ressource externe.
+  Dev : `just quai-console-dev` (Vite sur `http://localhost:5173/console/`, API relayée sans en-tête de relais vers `QUAI_URL`, par défaut
+  le Quai de `just quai-dev-run`, ou `http://127.0.0.1:7420` par un tunnel SSH). Build : `just quai-console-build` (`npm run build` de
+  l'espace) ; `just quai-build` construit la console puis Quai en release, et échoue si elle manque (`QUAI_CONSOLE_REQUISE=1`).
 - **Fichiers** : le build de `web/quai-console` (`web/quai-console/dist/`, `just quai-console-build`) est embarqué dans le binaire à la
   compilation (`api/quai/build.rs`) et servi sous `/console/…` : type MIME selon l'extension, `assets/` (noms hachés)
   en `Cache-Control: public, max-age=31536000, immutable`, le reste en `no-cache` ; un chemin inconnu sans extension hors `assets/` rend la
   page (navigation de l'app). Sans build à la compilation (`cargo test`, dev), une page « console non construite » le remplace ; les
-  releases l'embarquent toujours. CSP `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'`, `img-src 'self' data:`,
+  releases l'embarquent toujours (`quai-livraison.yml` construit la console avant `cargo zigbuild`, compile avec `QUAI_CONSOLE_REQUISE=1`
+  et vérifie que le binaire contient son script, pas la page de remplacement). `build.rs` ne surveille que `web/quai-console/dist` (créé vide
+  s'il manque, pour qu'un build ultérieur relance la compilation sans recompiler Quai à chaque fois) : ni les sources ni `node_modules`. CSP `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'`, `img-src 'self' data:`,
   `connect-src 'self'`, `frame-ancestors 'none'` : ni script ni style en ligne, aucune ressource externe.
 
 ## Services
@@ -898,6 +912,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_ESTOMPE_SERVICE`, `QUAI_ESTOMPE_PORT` | vide, `8080` | service de l'API d'Estompe et son port, joint par l'IP Docker de sa cible ou de son conteneur : canal `estompe_push` |
 | `QUAI_ESTOMPE_URL` | vide | adresse forcée de l'API d'Estompe, prioritaire (dev : `http://127.0.0.1:8080`) ; jamais l'adresse publique, où `/internal/*` est bloqué |
 | `QUAI_ESTOMPE_TOKEN` | vide | jeton de service attendu par `POST /internal/quai/notify` d'Estompe (secret, lu aussi par `estompe-api`) ; requis avec les deux précédentes |
+| `QUAI_ESTOMPE_PUBLIC_URL` | vide | front d'Estompe, lien de la [console locale](#console-locale) fermée (`GET /console/status`) ; doit figurer dans `QUAI_ALLOWED_ORIGINS` |
 | `QUAI_CONSOLE_TOKEN_FILE` | `/etc/quai/console.hash` | empreinte du jeton de la [console locale](#console-locale) (`off` : console toujours fermée) ; l'ouverture forcée est écrite à côté (`.ouverture`) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
@@ -937,5 +952,5 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `journaux/` | logs des conteneurs : niveau, JSON tracing, codes ANSI (`analyse.rs`), lignes, curseurs, recherche FTS5, rétention et purge (`depot.rs`), collecte par conteneur, canal du direct, masque du coffre, rendu (`mod.rs`), routes et SSE (`http.rs`) |
 | `sondes/` | sondes de disponibilité : définition et validation, contrôle HTTP, échéance du certificat, transitions et évènements, tâche (`mod.rs`), stockage, agrégats et disponibilité (`depot.rs`), routes (`http.rs`) |
 | `alertes/` | trait `Alerteur` et ses implémentations (logs, mémoire, moteur), file des évènements, attentes, regroupement, registre des `Expediteur`, tour et tâche (`mod.rs`), modèle et validation des règles, canaux et silences (`modele.rs`), conditions relevées et traduction des évènements (`constats.rs`), évaluation pure (`evaluation.rs`), stockage, secrets scellés, application des actions, purge (`depot.rs`), trait `Expediteur`, webhook, Discord, ntfy, e-mail (`envoi.rs`), push Estompe et sa configuration (`estompe.rs`), client SMTP (`smtp.rs`), mise à jour de Quai (`mise_a_jour.rs`), routes (`http.rs`) |
-| `console/` | jeton et vérification (`mod.rs`), fichiers embarqués par `build.rs` et page de remplacement (`fichiers.rs`), ouverture automatique, sondes et horloge injectables, ouverture forcée, `GET /console/status` et tâche (`ouverture.rs`) |
+| `console/` | jeton et vérification (`mod.rs`), fichiers embarqués par `build.rs` (build de `web/quai-console`) et page de remplacement (`fichiers.rs`, `remplacement.html`), ouverture automatique, sondes et horloge injectables, ouverture forcée, `GET /console/status` et tâche (`ouverture.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

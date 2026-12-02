@@ -775,7 +775,7 @@ paths:
       security: []
       responses:
         "200":
-          description: "`{open, reason, message, forced_until, checked_at, gateway, aegis, token}` ; `reason` : `connected` (fermée), `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing` (avant la première sonde), `forced` (ouverte jusqu'à `forced_until`), `disabled` (`QUAI_CONSOLE_TOKEN_FILE=off`, fermée) ; `gateway`, `aegis` : dernière sonde (`null` avant la première, ou sans aegis) ; `token` : un jeton a été créé"
+          description: "`{open, reason, message, forced_until, checked_at, gateway, aegis, token, estompe}` ; `reason` : `connected` (fermée), `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing` (avant la première sonde), `forced` (ouverte jusqu'à `forced_until`), `disabled` (`QUAI_CONSOLE_TOKEN_FILE=off`, fermée) ; `gateway`, `aegis` : dernière sonde (`null` avant la première, ou sans aegis) ; `token` : un jeton a été créé ; `estompe` : URL publique du front d'Estompe (`QUAI_ESTOMPE_PUBLIC_URL`), `null` si non réglée"
   /console/{path}:
     get:
       summary: "Fichier statique embarqué de la console locale (public)"
