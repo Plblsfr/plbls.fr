@@ -21,6 +21,7 @@ pub const PERIODE_MANIFESTE: Duration = Duration::from_secs(600);
 pub struct Inner {
     cfg: Config,
     identites: Resolveur,
+    http: reqwest::Client,
     aegis: Option<Aegis>,
     base: SqlitePool,
     moteur: Arc<dyn Moteur>,
@@ -46,7 +47,8 @@ impl AppState {
             .as_ref()
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
-            identites: Resolveur::new(&cfg.gateway_url, http),
+            identites: Resolveur::new(&cfg.gateway_url, http.clone()),
+            http,
             aiguillage: Arc::new(ClientProxy::new(cfg.socket_proxy.clone())),
             cfg,
             aegis,
@@ -87,6 +89,10 @@ impl AppState {
 
     pub fn config(&self) -> &Config {
         &self.0.cfg
+    }
+
+    pub fn http(&self) -> &reqwest::Client {
+        &self.0.http
     }
 
     pub fn identites(&self) -> &Resolveur {

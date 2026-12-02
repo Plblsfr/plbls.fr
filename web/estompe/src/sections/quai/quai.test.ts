@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  aImporter, choixApercu, decisionParDefaut, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, lienQuaiActif, lignesDeLaPortee, lignesJournal,
-  nomPortee, operationRetrait, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, resumeBrouillon, resumeServeur, versionPrecedente,
+  aImporter, choixApercu, corpsConnexion, corpsNettoyage, decisionParDefaut, digestCourt, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, LIENS_QUAI, lienQuaiActif, lignesDeLaPortee, lignesJournal,
+  nomAction, nomPortee, ORGANISATION_VALIDE, operationRetrait, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, raisonRegistre, raisonRepliTags, resumeBrouillon, resumeServeur, servicesAssociables, versionPrecedente,
   type Apercu, type Brouillon, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
 } from './quai'
 import { SuiviDeploiement } from './quai.svelte'
@@ -35,6 +35,43 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif(undefined, 'service')).toBe(true)
     expect(lienQuaiActif(undefined, 'coffre')).toBe(false)
     expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
+    expect(lienQuaiActif('registre', 'registre')).toBe(true)
+    expect(lienQuaiActif(undefined, 'registre')).toBe(false)
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'journal'])
+  })
+})
+
+describe('quai : registre', () => {
+  it('abrège un digest et nomme les actions du registre', () => {
+    expect(digestCourt('sha256:0123456789abcdef0123')).toBe('0123456789ab')
+    expect(digestCourt(null)).toBe('')
+    expect(nomAction('registry.update')).toBe('Registre connecté')
+    expect(nomAction('images.prune')).toBe('Images nettoyées')
+  })
+
+  it('explique le repli sur la saisie libre selon le code d’erreur', () => {
+    expect(raisonRepliTags({ status: 409, code: 'registry_not_configured' })).toBe('Aucun registre connecté : saisir le tag.')
+    expect(raisonRepliTags({ status: 409, code: 'not_registry_image' })).toBe('L’image n’est pas sur le registre connecté : saisir le tag.')
+    expect(raisonRepliTags({ status: 502, code: 'github_unavailable' })).toBe('GitHub est injoignable : saisir le tag.')
+    expect(raisonRepliTags({ status: 422, code: 'registry_refused' })).toBe('GitHub refuse le jeton du registre : saisir le tag.')
+    expect(raisonRepliTags(new Error('réseau'))).toBe('La liste des tags est indisponible : saisir le tag.')
+    expect(raisonRegistre(null, 'défaut')).toBe('défaut')
+  })
+
+  it('valide l’organisation et n’envoie que les champs remplis', () => {
+    expect(ORGANISATION_VALIDE.test('Plblsfr')).toBe(true)
+    expect(ORGANISATION_VALIDE.test('mon-org-2')).toBe(true)
+    expect(ORGANISATION_VALIDE.test('mon_org')).toBe(false)
+    expect(ORGANISATION_VALIDE.test('a'.repeat(40))).toBe(false)
+    expect(corpsConnexion(' ghp_x ', ' Plblsfr ')).toEqual({ token: 'ghp_x', organization: 'Plblsfr' })
+    expect(corpsConnexion('ghp_x', '  ')).toEqual({ token: 'ghp_x' })
+    expect(corpsNettoyage(null, true)).toEqual({ dry_run: true })
+    expect(corpsNettoyage(5, false)).toEqual({ keep: 5, dry_run: false })
+  })
+
+  it('ne propose d’associer une image qu’aux services qui ne l’ont pas déjà', () => {
+    const img = { name: 'web', image: 'ghcr.io/plblsfr/web', updated_at: '', services: ['web'] }
+    expect(servicesAssociables(img, ['web', 'api', 'redis'])).toEqual(['api', 'redis'])
   })
 })
 
@@ -241,6 +278,14 @@ describe('quai : client de l’API', () => {
     await quaiApi.apercu({ scope: 'web', text: 'A=1', detect_secrets: false })
     await quaiApi.abandonner()
     await quaiApi.journal(12, 'service:web')
+    await quaiApi.deployer('web', 'v3', 'sha256:abc')
+    await quaiApi.tags('estompe web')
+    await quaiApi.associerImage('web', 'ghcr.io/plblsfr/web')
+    await quaiApi.registre()
+    await quaiApi.connecterRegistre('ghp_x', '')
+    await quaiApi.imagesRegistre()
+    await quaiApi.nettoyer(3, true)
+    await quaiApi.nettoyer(null, false)
     expect(appels).toEqual([
       ['GET', '/me', undefined],
       ['POST', '/services/estompe%20web/deployments', { tag: 'v2' }],
@@ -252,11 +297,24 @@ describe('quai : client de l’API', () => {
       ['POST', '/vault/import/preview', { scope: 'web', text: 'A=1', detect_secrets: false }],
       ['DELETE', '/vault/draft', undefined],
       ['GET', '/audit?limit=50&before=12&target=service%3Aweb', undefined],
+      ['POST', '/services/web/deployments', { tag: 'v3', digest: 'sha256:abc' }],
+      ['GET', '/services/estompe%20web/tags', undefined],
+      ['PUT', '/services/web/image', { image: 'ghcr.io/plblsfr/web' }],
+      ['GET', '/registry', undefined],
+      ['PUT', '/registry', { token: 'ghp_x' }],
+      ['GET', '/registry/images', undefined],
+      ['POST', '/images/prune', { keep: 3, dry_run: true }],
+      ['POST', '/images/prune', { dry_run: false }],
     ])
   })
 
   it('remonte le code d’erreur de Quai', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'deployment_in_progress', message: 'un déploiement est en cours' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
     await expect(quaiApi.deployer('web', 'v2')).rejects.toMatchObject({ status: 409, code: 'deployment_in_progress' })
+  })
+
+  it('accepte la déconnexion du registre sans corps de réponse', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => { expect(init.method).toBe('DELETE'); return new Response(null, { status: 204 }) }))
+    await expect(quaiApi.deconnecterRegistre()).resolves.toBeUndefined()
   })
 })
