@@ -12,6 +12,7 @@ pub const LABEL_EMPREINTE: &str = "fr.plbls.quai.empreinte";
 pub const LABEL_GERE: &str = "fr.plbls.quai.gere";
 pub const LABEL_COULEUR: &str = "fr.plbls.quai.couleur";
 pub const LABEL_DEPLOIEMENT: &str = "fr.plbls.quai.deploiement";
+pub const LABEL_EPHEMERE: &str = "fr.plbls.quai.ephemere";
 
 pub type Labels = BTreeMap<String, String>;
 
@@ -117,6 +118,10 @@ impl Conteneur {
     pub fn service(&self) -> Option<&str> {
         self.labels.get(LABEL_SERVICE).map(String::as_str)
     }
+
+    pub fn ephemere(&self) -> bool {
+        self.labels.contains_key(LABEL_EPHEMERE)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -195,6 +200,37 @@ pub struct SpecConteneur {
     pub healthcheck: Option<Healthcheck>,
     pub redemarrage: Redemarrage,
     pub delai_arret: Duration,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct SpecEphemere {
+    pub nom: String,
+    pub image: String,
+    pub commande: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub labels: Labels,
+    pub montages: Vec<Montage>,
+    pub reseau: Option<String>,
+    pub delai: Duration,
+}
+
+impl std::fmt::Debug for SpecEphemere {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SpecEphemere")
+            .field("nom", &self.nom)
+            .field("image", &self.image)
+            .field("commande", &self.commande)
+            .field("env", &self.env.iter().map(|(k, _)| k).collect::<Vec<_>>())
+            .field("montages", &self.montages)
+            .field("reseau", &self.reseau)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Sortie {
+    pub code: i64,
+    pub journal: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -304,6 +340,16 @@ pub trait Moteur: Send + Sync {
     fn connecter<'a>(&'a self, reseau: &'a str, conteneur: &'a str) -> Fut<'a, ()>;
     fn epingler<'a>(&'a self, image: &'a str, tag: &'a str) -> Fut<'a, String>;
     fn journaux<'a>(&'a self, id: &'a str, depuis: i64) -> Fut<'a, Vec<String>>;
+    fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie>;
+    fn mettre_en_pause<'a>(&'a self, id: &'a str) -> Fut<'a, ()>;
+    fn reprendre<'a>(&'a self, id: &'a str) -> Fut<'a, ()>;
+}
+
+pub fn decouper_image(reference: &str) -> (&str, &str) {
+    match reference.rsplit_once(':') {
+        Some((image, tag)) if !tag.contains('/') => (image, tag),
+        _ => (reference, "latest"),
+    }
 }
 
 pub fn digest_de(reference: &str) -> &str {

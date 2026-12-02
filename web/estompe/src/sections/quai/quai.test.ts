@@ -5,6 +5,9 @@ import {
   operationsDeLigne, ORGANISATION_VALIDE, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, raisonRegistre, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resumeBrouillon,
   resumePlan, resumeServeur, servicesAssociables, sourceIp, ttlDns, versionPrecedente, type Apercu, type Brouillon, type Deploiement, type EnregistrementDns, type EntreeApercu, type Evenement,
   type Ligne, type PlanDns, type Portee, type Route, type Service,
+  cleBackupValide, contenuCible, corpsCible, corpsDestination, demandeRestauration, echecsExecution, enActivite, formCible, formDestination, integrite, ligneDestination,
+  modesRestauration, planificationLisible, resumeVueSauvegardes, retentionLisible, taille, validerCible, validerDestination,
+  type CibleSauvegarde, type DestinationSauvegarde, type Execution, type Instantane, type ResumeSauvegardes,
 } from './quai'
 import { SuiviDeploiement } from './quai.svelte'
 
@@ -17,6 +20,12 @@ const entree = (e: Partial<EntreeApercu>): EntreeApercu => ({ line: 1, key: 'A',
 const rec = (r: Partial<EnregistrementDns>): EnregistrementDns => ({ id: 'r1', type: 'A', name: 'app.plbls.fr', content: '203.0.113.7', proxied: false, ttl: 1, comment: null, managed: false, kind: null, services: [], ...r })
 const planDns = (p: Partial<PlanDns>): PlanDns => ({ domain: 'app.plbls.fr', zone: { id: 'z1', name: 'plbls.fr' }, records: [], managed: false, proxied: false, plan: [], needs_confirm: false, warnings: [], certificate: 'http-01', ...p })
 const route = (r: Partial<Route>): Route => ({ id: 1, domain: 'app.plbls.fr', path_prefix: '/', service: 'web', port: 8080, target: null, ...r })
+
+const destination = (d: Partial<DestinationSauvegarde> = {}): DestinationSauvegarde => ({ configured: true, endpoint: 'https://s3.gra.io.cloud.ovh.net', region: 'gra', bucket: 'plbls-backups', prefix: 'quai', access_key_id: 'AK', key_fingerprint: '0123456789abcdef', storage_size: 1, storage_measured_at: null, updated_at: null, ...d })
+const execution = (e: Partial<Execution> = {}): Execution => ({ id: 1, target_id: 1, target: 'pg', kind: 'postgres', trigger: 'scheduled', author: null, started_at: '2026-12-01T03:00:00Z', finished_at: '2026-12-01T03:02:00Z', result: 'succeeded', message: null, snapshot: 's1', total_size: 10, uploaded_size: 2, pruned_snapshots: 0, freed_size: 0, elements: [], ...e })
+const instantane = (s: Partial<Instantane> = {}): Instantane => ({ id: 's1', target: 'pg', date: '2026-12-01T03:00:00Z', total_size: 1900000000, uploaded_size: 1000, elements: [{ name: 'estompe', kind: 'postgres', size: 10 }], verification: 'unverified', verified_at: null, verification_message: null, ...s })
+const cible = (c: Partial<CibleSauvegarde> = {}): CibleSauvegarde => ({ id: 1, name: 'pg', kind: 'postgres', enabled: true, schedule: '0 3 * * *', retention: { hourly: 0, daily: 7, weekly: 4, monthly: 6 }, postgres: { host: 'postgres-main', port: 5432, network: 'postgres-net', image: 'postgres:17-alpine', user: 'postgres', password: { scope: 'commun', key: 'PGPASS' }, databases: [] }, volumes: [], created_at: '', updated_at: '', next_run_at: null, last_run: null, last_snapshot: null, ...c })
+const resumeB = (r: Partial<ResumeSauvegardes> = {}): ResumeSauvegardes => ({ destination: destination(), total_size: 184000000000, snapshots: 12, targets: [], activity: null, verify_schedule: '0 5 * * 0', next_verify_at: null, ...r })
 
 describe('quai : permissions d’affichage', () => {
   it('n’affiche la section qu’avec quai:read, et chaque action selon sa permission', () => {
@@ -40,11 +49,13 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif(undefined, 'service')).toBe(true)
     expect(lienQuaiActif(undefined, 'coffre')).toBe(false)
     expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
+    expect(lienQuaiActif('backups', 'backups')).toBe(true)
+    expect(lienQuaiActif(undefined, 'backups')).toBe(false)
     expect(lienQuaiActif('dns', 'dns')).toBe(true)
     expect(lienQuaiActif(undefined, 'dns')).toBe(false)
     expect(lienQuaiActif('registre', 'registre')).toBe(true)
     expect(lienQuaiActif(undefined, 'registre')).toBe(false)
-    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'journal'])
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'backups', 'journal'])
   })
 })
 
@@ -265,6 +276,123 @@ describe('quai : aperçu d’un collage .env', () => {
   })
 })
 
+describe('quai : backups', () => {
+  it('rend la planification lisible en français, sinon le cron brut', () => {
+    expect(planificationLisible('0 3 * * *')).toBe('Tous les jours à 03:00')
+    expect(planificationLisible(' 30  3 * * * ')).toBe('Tous les jours à 03:30')
+    expect(planificationLisible('0 * * * *')).toBe('Toutes les heures')
+    expect(planificationLisible('15 * * * *')).toBe('Toutes les heures, à la minute 15')
+    expect(planificationLisible('*/15 * * * *')).toBe('Toutes les 15 minutes')
+    expect(planificationLisible('0 */6 * * *')).toBe('Toutes les 6 heures')
+    expect(planificationLisible('0 5 * * 0')).toBe('Tous les dimanches à 05:00')
+    expect(planificationLisible('0 5 * * 7')).toBe('Tous les dimanches à 05:00')
+    expect(planificationLisible('0 5 * * mon')).toBe('Tous les lundis à 05:00')
+    expect(planificationLisible('0 22 * * 1-5')).toBe('Du lundi au vendredi à 22:00')
+    expect(planificationLisible('0 4 1 * *')).toBe('Le 1er de chaque mois à 04:00')
+    expect(planificationLisible('0 4 15 * *')).toBe('Le 15 de chaque mois à 04:00')
+    expect(planificationLisible('0 4 1 1 *')).toBe('0 4 1 1 *')
+    expect(planificationLisible('0 3,15 * * *')).toBe('0 3,15 * * *')
+    expect(planificationLisible('0 3 * *')).toBe('0 3 * *')
+    expect(planificationLisible(null)).toBe('Lancement manuel seulement')
+    expect(planificationLisible('  ')).toBe('Lancement manuel seulement')
+  })
+
+  it('rend la rétention lisible, avec le singulier', () => {
+    expect(retentionLisible({ hourly: 0, daily: 7, weekly: 4, monthly: 6 })).toBe('7 quotidiens · 4 hebdomadaires · 6 mensuels')
+    expect(retentionLisible({ hourly: 48, daily: 30, weekly: 0, monthly: 0 })).toBe('48 horaires · 30 quotidiens')
+    expect(retentionLisible({ hourly: 1, daily: 1, weekly: 1, monthly: 1 })).toBe('1 horaire · 1 quotidien · 1 hebdomadaire · 1 mensuel')
+    expect(retentionLisible({ hourly: 0, daily: 0, weekly: 0, monthly: 0 })).toBe('Dernier instantané seulement')
+  })
+
+  it('écrit les tailles en unités décimales, à la française', () => {
+    expect(taille(0)).toBe('0 o')
+    expect(taille(999)).toBe('999 o')
+    expect(taille(4200000)).toBe('4,2 Mo')
+    expect(taille(1900000000)).toBe('1,9 Go')
+    expect(taille(184000000000)).toBe('184 Go')
+    expect(taille(999960)).toBe('1 Mo')
+    expect(taille(null)).toBe('—')
+    expect(taille(-1)).toBe('—')
+  })
+
+  it('décrit la destination, les cibles et les échecs par élément', () => {
+    expect(ligneDestination(destination(), 184000000000)).toBe('Chiffrés avant l’envoi · s3.gra.io.cloud.ovh.net, bucket plbls-backups (gra) · 184 Go au total')
+    expect(ligneDestination(destination(), null)).toBe('Chiffrés avant l’envoi · s3.gra.io.cloud.ovh.net, bucket plbls-backups (gra)')
+    expect(ligneDestination(destination({ configured: false }), null)).toContain('Aucune destination')
+    expect(contenuCible(cible())).toBe('pg_dump de toutes les bases de postgres-main')
+    expect(contenuCible(cible({ kind: 'volumes', postgres: null, volumes: [{ name: 'cdn-data', pause: true }, { name: 'media', pause: false }] }))).toBe('2 volumes : cdn-data (pause), media')
+    const echec = execution({ result: 'failed', message: '1 élément en échec', elements: [
+      { name: 'cdn-data', kind: 'volume', result: 'failed', size: null, uploaded_size: null, new_chunks: null, reused_chunks: null, duration_ms: 10, message: 'délai dépassé' },
+      { name: 'media', kind: 'volume', result: 'succeeded', size: 1, uploaded_size: 1, new_chunks: 1, reused_chunks: 0, duration_ms: 10, message: null },
+    ] })
+    expect(echecsExecution(echec)).toEqual(['cdn-data : délai dépassé'])
+    expect(echecsExecution(execution({ result: 'failed', message: 'stockage injoignable' }))).toEqual(['stockage injoignable'])
+    expect(echecsExecution(execution())).toEqual([])
+    expect(integrite(instantane({ verification: 'failed', verification_message: '2 blocs manquants' }))).toEqual({ label: 'Échec : 2 blocs manquants', tone: 'dgr' })
+    expect(integrite(instantane()).tone).toBe('')
+  })
+
+  it('résume les backups pour la vue d’ensemble, sans casser sans destination', () => {
+    expect(resumeVueSauvegardes(null)).toBeNull()
+    expect(resumeVueSauvegardes(resumeB({ destination: destination({ configured: false }) }))?.tone).toBe('att')
+    const ok = resumeVueSauvegardes(resumeB({ targets: [cible({ last_run: execution(), last_snapshot: instantane() }), cible({ id: 2, name: 'etat', last_snapshot: instantane({ date: '2026-12-01T04:00:00Z' }) })] }))
+    expect(ok?.tone).toBe('ok')
+    expect(ok?.detail).toBe('12 instantanés · 184 Go')
+    expect(ok?.titre).toContain('Dernier backup')
+    const ko = resumeVueSauvegardes(resumeB({ targets: [cible({ name: 'volumes', last_run: execution({ result: 'failed' }), last_snapshot: instantane() })] }))
+    expect(ko).toMatchObject({ tone: 'dgr', detail: 'Dernière exécution en échec : volumes' })
+    expect(resumeVueSauvegardes(resumeB())?.titre).toBe('Aucun instantané')
+    expect(enActivite(resumeB())).toBe(false)
+    expect(enActivite(resumeB({ activity: { kind: 'verify', id: null, target: 'pg', snapshot: 's1', started_at: '2026-12-01T03:00:00Z' } }))).toBe(true)
+  })
+
+  it('n’offre que la copie pour l’état et n’envoie la restauration qu’avec le nom retapé', () => {
+    expect(modesRestauration('etat')).toEqual(['copy'])
+    expect(modesRestauration('volume')).toEqual(['original', 'copy'])
+    expect(demandeRestauration('estompe', 'original', 'x', 'estomp')).toBeNull()
+    expect(demandeRestauration('estompe', 'original', 'x', 'estompe')).toEqual({ element: 'estompe', mode: 'original', confirm: true, confirm_name: 'estompe' })
+    expect(demandeRestauration('estompe', 'copy', ' estompe_test ', 'estompe')).toEqual({ element: 'estompe', mode: 'copy', copy_name: 'estompe_test', confirm: true, confirm_name: 'estompe' })
+    expect(demandeRestauration('estompe', 'copy', '  ', 'estompe')).toEqual({ element: 'estompe', mode: 'copy', confirm: true, confirm_name: 'estompe' })
+  })
+
+  it('valide le formulaire d’une cible et construit son corps', () => {
+    const f = { ...formCible(), name: 'pg', key: 'PGPASS', databases: 'estompe, aegis' }
+    expect(validerCible(f)).toEqual([])
+    expect(corpsCible(f)).toEqual({ name: 'pg', kind: 'postgres', enabled: true, schedule: '0 3 * * *', retention: { hourly: 0, daily: 7, weekly: 4, monthly: 6 }, postgres: { host: 'postgres-main', port: 5432, network: 'postgres-net', image: 'postgres:17-alpine', user: 'postgres', password: { scope: 'commun', key: 'PGPASS' }, databases: ['estompe', 'aegis'] } })
+    expect(validerCible({ ...f, name: 'a b' })).toHaveLength(1)
+    expect(validerCible({ ...f, key: '' })).toHaveLength(1)
+    expect(validerCible({ ...f, schedule: '0 3 * *' })).toHaveLength(1)
+    expect(corpsCible({ ...f, schedule: '  ' }).schedule).toBeNull()
+    expect(validerCible({ ...f, retention: { hourly: 1001, daily: 0, weekly: 0, monthly: 0 } })).toHaveLength(1)
+    expect(validerCible({ ...f, port: 0, databases: '1abc' })).toHaveLength(2)
+    const v = { ...formCible(), name: 'vols', kind: 'volumes' as const, volumes: [{ name: 'media', pause: true }, { name: '', pause: false }] }
+    expect(validerCible(v)).toEqual([])
+    expect(corpsCible(v)).toMatchObject({ kind: 'volumes', volumes: [{ name: 'media', pause: true }] })
+    expect(corpsCible(v)).not.toHaveProperty('postgres')
+    expect(validerCible({ ...v, volumes: [{ name: '', pause: false }] })).toEqual(['Au moins un volume.'])
+    expect(validerCible({ ...v, volumes: [{ name: 'a', pause: false }, { name: 'a', pause: true }] })).toEqual(['Volumes en double : a.'])
+    const e = { ...formCible(), name: 'etat', kind: 'etat' as const }
+    expect(corpsCible(e)).toEqual({ name: 'etat', kind: 'etat', enabled: true, schedule: '0 3 * * *', retention: { hourly: 0, daily: 7, weekly: 4, monthly: 6 } })
+    expect(formCible(cible({ postgres: { ...cible().postgres!, databases: ['a', 'b'] } })).databases).toBe('a, b')
+  })
+
+  it('valide la destination : secret requis la première fois seulement, jamais renvoyé vide', () => {
+    const f = { ...formDestination(destination()), secret_access_key: '' }
+    expect(validerDestination(f, true)).toEqual([])
+    expect(validerDestination(f, false)).toEqual(['Secret d’accès requis à la première configuration.'])
+    expect(corpsDestination(f)).toEqual({ endpoint: 'https://s3.gra.io.cloud.ovh.net', region: 'gra', bucket: 'plbls-backups', prefix: 'quai', access_key_id: 'AK' })
+    expect(validerDestination({ ...f, endpoint: 'http://s3.example' }, true)).toHaveLength(1)
+    expect(validerDestination({ ...f, endpoint: 'https://s3.example/chemin' }, true)).toHaveLength(1)
+    expect(validerDestination({ ...f, bucket: 'Majuscules' }, true)).toHaveLength(1)
+    const cle = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i)))
+    expect(cleBackupValide(cle)).toBe(true)
+    expect(cleBackupValide(btoa('trop court'))).toBe(false)
+    expect(validerDestination({ ...f, backup_key: 'pas une clé' }, true)).toEqual(['Clé de backup : 32 octets en base64.'])
+    expect(corpsDestination({ ...f, secret_access_key: 's3cret', backup_key: ` ${cle} ` })).toMatchObject({ secret_access_key: 's3cret', backup_key: cle })
+    expect(formDestination(destination()).secret_access_key).toBe('')
+  })
+})
+
 describe('quai : DNS', () => {
   it('décrit l’IP, le TTL, le mode et l’état DNS d’une route', () => {
     expect([sourceIp('config'), sourceIp('detected'), sourceIp('none')]).toEqual(['configurée', 'détectée', 'inconnue'])
@@ -334,6 +462,16 @@ describe('quai : client de l’API', () => {
     await quaiApi.apercu({ scope: 'web', text: 'A=1', detect_secrets: false })
     await quaiApi.abandonner()
     await quaiApi.journal(12, 'service:web')
+    await quaiApi.configurerDestination({ endpoint: 'https://s3.example', region: 'gra', bucket: 'b', prefix: '', access_key_id: 'AK' })
+    await quaiApi.revelerCleBackup()
+    await quaiApi.modifierCible(3, { enabled: false, schedule: null, retention: { hourly: 0, daily: 1, weekly: 0, monthly: 0 } })
+    await quaiApi.supprimerCible(3)
+    await quaiApi.lancerCible(3)
+    await quaiApi.executions('pg', 9)
+    await quaiApi.instantanes('pg')
+    await quaiApi.verifier('20261201T030000Z-abcd0123')
+    await quaiApi.restaurer('s1', { element: 'estompe', mode: 'copy', confirm: true, confirm_name: 'estompe' })
+    await quaiApi.relireInstantanes()
     await quaiApi.deployer('web', 'v3', 'sha256:abc')
     await quaiApi.tags('estompe web')
     await quaiApi.associerImage('web', 'ghcr.io/plblsfr/web')
@@ -361,6 +499,16 @@ describe('quai : client de l’API', () => {
       ['POST', '/vault/import/preview', { scope: 'web', text: 'A=1', detect_secrets: false }],
       ['DELETE', '/vault/draft', undefined],
       ['GET', '/audit?limit=50&before=12&target=service%3Aweb', undefined],
+      ['PUT', '/backups/destination', { endpoint: 'https://s3.example', region: 'gra', bucket: 'b', prefix: '', access_key_id: 'AK' }],
+      ['POST', '/backups/key/reveal', { confirm: true }],
+      ['PUT', '/backups/targets/3', { enabled: false, schedule: null, retention: { hourly: 0, daily: 1, weekly: 0, monthly: 0 } }],
+      ['DELETE', '/backups/targets/3', undefined],
+      ['POST', '/backups/targets/3/run', {}],
+      ['GET', '/backups/runs?limit=20&target=pg&before=9', undefined],
+      ['GET', '/backups/snapshots?target=pg', undefined],
+      ['POST', '/backups/snapshots/20261201T030000Z-abcd0123/verify', {}],
+      ['POST', '/backups/snapshots/s1/restore', { element: 'estompe', mode: 'copy', confirm: true, confirm_name: 'estompe' }],
+      ['POST', '/backups/snapshots/refresh', {}],
       ['POST', '/services/web/deployments', { tag: 'v3', digest: 'sha256:abc' }],
       ['GET', '/services/estompe%20web/tags', undefined],
       ['PUT', '/services/web/image', { image: 'ghcr.io/plblsfr/web' }],

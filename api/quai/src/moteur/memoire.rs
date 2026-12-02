@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
-    sync::{Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
 
 use super::{
     Conteneur, DetailConteneur, ErreurMoteur, Etat, Fut, Identifiants, Image, Labels, Moteur,
-    Reseau, Resultat, Sante, SpecConteneur, TypeMontage, Volume, reference,
+    Reseau, Resultat, Sante, Sortie, SpecConteneur, SpecEphemere, TypeMontage, Volume, reference,
 };
+
+pub type Gestionnaire = Arc<dyn Fn(&SpecEphemere) -> Sortie + Send + Sync>;
 
 #[derive(Default)]
 struct Interne {
@@ -22,6 +24,8 @@ struct Interne {
     journaux: BTreeMap<String, Vec<String>>,
     regles: BTreeMap<String, Regle>,
     en_panne: bool,
+    ephemeres: Vec<SpecEphemere>,
+    gestionnaire: Option<Gestionnaire>,
 }
 
 #[derive(Clone, Default)]
@@ -151,6 +155,14 @@ impl Memoire {
 
     pub fn env_cree(&self, nom: &str) -> Option<Vec<(String, String)>> {
         self.0.lock().unwrap().envs.get(nom).cloned()
+    }
+
+    pub fn regler_ephemere(&self, g: impl Fn(&SpecEphemere) -> Sortie + Send + Sync + 'static) {
+        self.0.lock().unwrap().gestionnaire = Some(Arc::new(g));
+    }
+
+    pub fn ephemeres(&self) -> Vec<SpecEphemere> {
+        self.0.lock().unwrap().ephemeres.clone()
     }
 
     pub fn conteneur(&self, nom: &str) -> Option<Conteneur> {
@@ -543,6 +555,69 @@ impl Moteur for Memoire {
                 })
                 .cloned()
                 .collect())
+        })
+    }
+
+    fn executer<'a>(&'a self, spec: &'a SpecEphemere) -> Fut<'a, Sortie> {
+        Box::pin(async move {
+            let gestionnaire = {
+                let mut g = self.verrou()?;
+                for m in &spec.montages {
+                    if m.genre == TypeMontage::Volume && !g.volumes.contains_key(&m.source) {
+                        return Err(ErreurMoteur::Introuvable(format!("volume {}", m.source)));
+                    }
+                }
+                if let Some(r) = &spec.reseau
+                    && !g.reseaux.contains_key(r)
+                {
+                    return Err(ErreurMoteur::Introuvable(format!("réseau {r}")));
+                }
+                g.ephemeres.push(spec.clone());
+                g.operations.push(format!(
+                    "executer {} {}",
+                    spec.image,
+                    spec.commande
+                        .first()
+                        .map(String::as_str)
+                        .unwrap_or_default()
+                ));
+                g.gestionnaire.clone()
+            };
+            Ok(gestionnaire.map(|f| f(spec)).unwrap_or_default())
+        })
+    }
+
+    fn mettre_en_pause<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move {
+            let mut g = self.verrou()?;
+            let d = trouver(&mut g, id)?;
+            if d.conteneur.etat != Etat::EnCours {
+                return Err(ErreurMoteur::Conflit(format!(
+                    "{} ne tourne pas",
+                    d.conteneur.nom
+                )));
+            }
+            d.conteneur.etat = Etat::EnPause;
+            let nom = d.conteneur.nom.clone();
+            g.operations.push(format!("pause {nom}"));
+            Ok(())
+        })
+    }
+
+    fn reprendre<'a>(&'a self, id: &'a str) -> Fut<'a, ()> {
+        Box::pin(async move {
+            let mut g = self.verrou()?;
+            let d = trouver(&mut g, id)?;
+            if d.conteneur.etat != Etat::EnPause {
+                return Err(ErreurMoteur::Conflit(format!(
+                    "{} n'est pas en pause",
+                    d.conteneur.nom
+                )));
+            }
+            d.conteneur.etat = Etat::EnCours;
+            let nom = d.conteneur.nom.clone();
+            g.operations.push(format!("reprendre {nom}"));
+            Ok(())
         })
     }
 }

@@ -39,11 +39,11 @@ impl Droit {
         match self {
             Droit::Lire => (
                 "Voir l'état du serveur",
-                "Voir les services, conteneurs, images, volumes, réseaux, écarts de réconciliation, métriques, journaux et le journal d'audit",
+                "Voir les services, conteneurs, images, volumes, réseaux, écarts de réconciliation, métriques, journaux, sauvegardes et le journal d'audit",
             ),
             Droit::Operer => (
                 "Piloter les services",
-                "Démarrer, arrêter et redémarrer les services, les déployer et revenir à une version précédente",
+                "Démarrer, arrêter et redémarrer les services, les déployer et revenir à une version précédente, lancer et vérifier les sauvegardes",
             ),
             Droit::Administrer => (
                 "Administrer le serveur",
