@@ -82,6 +82,9 @@ valables 30 s. Une opération lancée (reprise en cours) continue sans eux.
    démarre les conteneurs d'origine, à côté de ceux que Quai a repris (deux redis sur le même volume, port 7421 disputé).
 5. **Inventaire des stacks de `plbls.fr-infra`** qui ont un domaine (Keycloak, stack média, Vault) : elles bloquent la bascule de 443
    tant qu'elles ne sont pas reprises (#502).
+6. **Configurer les sauvegardes** ([Sauvegardes](README.md#sauvegardes), écran Backups) : destination S3, copie de la clé de backup
+   gardée à part, une cible `etat` et une cible `volumes` avec les volumes de la stack (`<projet>_redis-data`, `<projet>_estompe-data`,
+   `<projet>_cdn-data`…) ; un volume se désigne par son nom, adopté ou non. Lancer chaque cible une fois et vérifier l'instantané.
 
 ## 2. Importer
 
@@ -132,6 +135,11 @@ Fiche de chaque service : encart « Conteneur Dokploy » (nom, état, santé, im
   deux pendant la cohabitation.
 - `recreation` : le conteneur Dokploy est arrêté d'abord, puis celui de Quai est créé et démarré ; coupure assumée le temps du
   démarrage. Santé en échec : le conteneur de Quai est supprimé, celui de Dokploy redémarré.
+
+**Sauvegarder avant de reprendre un service avec état** (un volume écrit : `redis`, `estompe-api`, `cdn`, `entracte-api`, `sillon-api`,
+`regie-api`, `transcribe`) : lancer sa cible de volumes juste avant la reprise. Le conteneur Dokploy n'est pas mis en pause pendant
+l'archive (seuls ceux de Quai le sont) ; pour une copie à froid, l'arrêter le temps de la sauvegarde. Une restauration vers l'origine
+est refusée tant qu'il tourne.
 
 Après chaque reprise : santé du service (fiche, `GET /reconciliation` sans écart pour lui), journaux de ses clients.
 

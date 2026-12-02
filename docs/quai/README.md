@@ -324,7 +324,10 @@ historique.
   vers une entrée du coffre (`password`), lue côté serveur au lancement, passée en `PGPASSWORD`, jamais rendue ni journalisée.
 - `volumes` : une archive tar par volume Docker (conteneur éphémère `alpine:3.21`, volume monté en lecture seule). `pause: true` met en
   pause (`docker pause`) les conteneurs gérés par Quai qui montent le volume pendant l'archive ; ils sont repris ensuite, même en cas
-  d'échec (une reprise impossible fait échouer l'élément et s'écrit en erreur dans les logs).
+  d'échec (une reprise impossible fait échouer l'élément et s'écrit en erreur dans les logs). Le volume est choisi par son nom, sans
+  condition d'étiquette : un volume adopté depuis Dokploy (`plbls_redis-data`, `plbls_estompe-data`) se sauvegarde comme un volume de
+  Quai, avant comme après la reprise de ses services. Tant que le conteneur d'origine Compose le monte, il n'est pas mis en pause (seuls
+  les conteneurs gérés par Quai le sont) : l'archive est prise à chaud ; après la reprise, `pause` s'applique au conteneur de Quai.
 - `etat` : base SQLite de Quai, copiée par `VACUUM INTO` (cohérente sans arrêt). Elle contient le coffre et le secret S3, chiffrés sous
   la clé maîtresse : la restaurer sans la clé maîtresse ne sert à rien.
 
@@ -373,7 +376,8 @@ sinon 400 `confirmation_required`. L'élément est d'abord reconstitué dans `QU
   postgres du même nom (supprimée : restauration impossible).
 - `volume` : vers l'origine (refusé si un conteneur hors des services Quai le monte et tourne ; les services Quai qui le montent sont
   arrêtés sous leur verrou, le volume est vidé puis l'archive extraite, et ils sont redémarrés même en cas d'échec ; volume absent :
-  créé) ou vers un volume neuf `<volume>-restaure-<AAAAMMJJHHMM>` (ou `copy_name` ; refusé s'il existe).
+  créé) ou vers un volume neuf `<volume>-restaure-<AAAAMMJJHHMM>` (ou `copy_name` ; refusé s'il existe). Un volume adopté se restaure
+  de même : refusé tant que le conteneur d'origine Compose qui le monte tourne ; il reste adopté après la restauration.
 - `etat` : vers une copie seulement, fichier `QUAI_BACKUP_DIR/restaurations/<id>/quai.db` (gardé) ; la bascule se fait à la main.
 
 **Bascule vers un état restauré.** Quai lit sa base au démarrage seulement : le remplacer pendant qu'il tourne corromprait la base.
