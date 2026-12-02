@@ -417,6 +417,7 @@ pub async fn appliquer(State(state): State<AppState>, p: Personne, corps: Bytes)
         depot::ecrire(&mut tx, k, &b.avant, b.apres()).await?;
         depot::abandonner(&mut tx, p.sub()).await?;
         tx.commit().await?;
+        state.journaux().invalider_masque();
         Ok((
             b.ecarts(),
             b.avant.services_concernes(b.apres()),

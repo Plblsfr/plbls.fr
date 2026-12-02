@@ -93,6 +93,10 @@ impl Resolve for ResolveurPublic {
     }
 }
 
+pub fn resolveur_public() -> Arc<impl Resolve + 'static> {
+    Arc::new(ResolveurPublic)
+}
+
 pub fn url_publique(u: &Url, prives: bool) -> bool {
     if !matches!(u.scheme(), "http" | "https")
         || u.host_str().is_none_or(str::is_empty)

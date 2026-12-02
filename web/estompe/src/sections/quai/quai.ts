@@ -524,6 +524,7 @@ const ACTIONS: Record<string, string> = {
   'network.adopt': 'Réseau adopté', 'import.compose': 'Import Compose',
   'backup.destination.update': 'Destination des backups', 'backup.key.reveal': 'Clé de backup lue', 'backup.target.create': 'Cible de backup créée', 'backup.target.update': 'Cible de backup modifiée',
   'backup.target.delete': 'Cible de backup supprimée', 'backup.run': 'Backup lancé', 'backup.refresh': 'Index des instantanés relu', 'backup.verify': 'Vérification d’un instantané', 'backup.restore': 'Restauration',
+  'logs.retention': 'Rétention des logs', 'probe.create': 'Sonde créée', 'probe.update': 'Sonde modifiée', 'probe.delete': 'Sonde supprimée', 'probe.from_routes': 'Sondes créées depuis les routes',
   'registry.update': 'Registre connecté', 'registry.delete': 'Registre déconnecté', 'service.image': 'Image changée', 'images.prune': 'Images nettoyées',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
@@ -1094,6 +1095,7 @@ export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
   { id: 'registre', label: 'Registre', icon: 'telecharge' },
   { id: 'dns', label: 'DNS', icon: 'globe' },
+  { id: 'sondes', label: 'Disponibilité', icon: 'onde' },
   { id: 'backups', label: 'Backups', icon: 'cadenas' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
   { id: 'import', label: 'Import depuis Dokploy', icon: 'telecharge', admin: true },

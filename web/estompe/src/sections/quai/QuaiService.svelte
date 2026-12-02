@@ -6,12 +6,15 @@
   import { ApiError } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import QuaiDeploiement from './QuaiDeploiement.svelte'
+  import QuaiLogs from './QuaiLogs.svelte'
+  import QuaiMetriques from './QuaiMetriques.svelte'
+  import { disponibilite, sondeDuDomaine, surveillanceApi, type Sonde } from './surveillance'
   import { adoptes, dateHeure, detailHistorique, digestCourt, dnsRoute, enPlace, lignesPlan, messageResultatDns, nomStrategie, origineEnMarche, peutRevenir, quaiApi, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resultatInfo, resumePlan, type Deploiement, type DroitsQuai, type InfoDns, type PlanDns, type Reconciliation, type ResultatDns, type ResumePortee, type Route, type Service, type TagImage } from './quai'
 
   let { nom, droits }: { nom: string; droits: DroitsQuai } = $props()
 
-  type Onglet = 'deploiements' | 'configuration' | 'domaines' | 'volumes'
-  const ONGLETS: { id: Onglet; label: string }[] = [{ id: 'deploiements', label: 'Déploiements' }, { id: 'configuration', label: 'Configuration' }, { id: 'domaines', label: 'Domaines' }, { id: 'volumes', label: 'Volumes' }]
+  type Onglet = 'deploiements' | 'logs' | 'metriques' | 'configuration' | 'domaines' | 'volumes'
+  const ONGLETS: { id: Onglet; label: string }[] = [{ id: 'deploiements', label: 'Déploiements' }, { id: 'logs', label: 'Logs' }, { id: 'metriques', label: 'Métriques' }, { id: 'configuration', label: 'Configuration' }, { id: 'domaines', label: 'Domaines' }, { id: 'volumes', label: 'Volumes' }]
 
   let service = $state.raw<Service | null>(null)
   let failed = $state(false)
@@ -31,6 +34,7 @@
   let saisieLibre = $state(false)
   let tagListe = $state('')
   let dns = $state.raw<InfoDns | null>(null)
+  let sondes = $state.raw<Sonde[] | null>(null)
   let ajout = $state({ domaine: '', prefixe: '', port: null as number | null, avecDns: false, proxied: false })
   let plan = $state.raw<PlanDns | null>(null)
   let planCle = $state('')
@@ -52,10 +56,12 @@
   const cleAjout = $derived(`${domaineSaisi}|${ajout.proxied}`)
   const planAJour = $derived(!!domaineSaisi && planCle === cleAjout)
   const portSaisi = $derived(ajout.port ?? 0)
+  const nomsConteneurs = $derived([...new Set([...(service?.containers ?? []), ...origines].map((c) => c.name))])
   const ajoutValide = $derived(!!domaineSaisi && Number.isInteger(portSaisi) && portSaisi > 0 && portSaisi < 65536)
 
   $effect(() => {
     if (onglet === 'volumes' && !volumesAdoptes) quaiApi.volumes().then((r) => (volumesAdoptes = adoptes(r.volumes)), () => (volumesAdoptes = new Set()))
+    if (onglet === 'domaines' && !sondes) surveillanceApi.sondes().then((r) => (sondes = r.probes), () => (sondes = []))
     if (onglet === 'configuration' && !reseauxAdoptes) quaiApi.reseaux().then((r) => (reseauxAdoptes = adoptes(r.networks)), () => (reseauxAdoptes = new Set()))
   })
 
@@ -450,6 +456,10 @@
           </div>
         </aside>
       </div>
+    {:else if onglet === 'logs'}
+      <QuaiLogs {nom} conteneurs={nomsConteneurs} administrer={droits.administrer} />
+    {:else if onglet === 'metriques'}
+      <QuaiMetriques {nom} />
     {:else if onglet === 'configuration'}
       <div class="qa-carte">
         <dl class="qa-def">
@@ -498,13 +508,14 @@
       {:else}
         <div class="qa-table-cadre">
           <table class="qa-table">
-            <thead><tr><th scope="col">Domaine</th><th scope="col">Port</th><th scope="col">Cible</th><th scope="col">Websockets</th><th scope="col">DNS</th>{#if droits.administrer}<th scope="col"><span class="plbls-sr-only">Actions</span></th>{/if}</tr></thead>
+            <thead><tr><th scope="col">Domaine</th><th scope="col">Port</th><th scope="col">Cible</th><th scope="col">Websockets</th><th scope="col">DNS</th><th scope="col">Disponibilité</th>{#if droits.administrer}<th scope="col"><span class="plbls-sr-only">Actions</span></th>{/if}</tr></thead>
             <tbody>
               {#each routes as r (r.id)}
                 {@const d = dnsRoute(r)}
                 <tr>
                   <td class="v-mono">{r.domain}{r.path_prefix}</td><td class="v-mono">{r.port}</td><td class="v-mono">{r.target ?? 'aucune'}</td><td>{r.websockets === false ? 'non' : 'oui'}</td>
                   <td><span class="v-tag {d.tone}">{d.label}</span></td>
+                  <td>{#if sondes}{@const sd = sondeDuDomaine(sondes, r.domain)}{#if sd}<a href={hrefs.quai('sondes', String(sd.id))}>{disponibilite(sd.uptime['24h'])} sur 24 h</a>{:else}{#if droits.administrer}<a class="qa-petit" href={hrefs.quai('sondes', `nouvelle:${r.domain}`)}>Créer une sonde</a>{:else}<span class="qa-petit">aucune sonde</span>{/if}{/if}{/if}</td>
                   {#if droits.administrer}
                     <td class="qa-droite">
                       <div class="qa-actions-ligne">
@@ -517,7 +528,7 @@
                 </tr>
                 {#if edition?.route.id === r.id}
                   <tr>
-                    <td colspan="6">
+                    <td colspan="7">
                       <div class="qa-pile">
                         <label class="plbls-field qa-champ"><span class="plbls-field__label">Enregistrement de {r.domain}</span>
                           <select class="plbls-select" bind:value={edition.proxied} onchange={() => void planEdition()}>
@@ -655,4 +666,14 @@
   .qa-avert { display: flex; gap: var(--espace-2); align-items: flex-start; padding: 10px 14px; border-radius: var(--r); background: var(--papier-2); color: var(--encre-2); font-size: 13px; }
   .qa-avert--fort { background: var(--attention-fond); color: var(--attention); }
   .qa-erreur { color: var(--danger); }
+  :global(.qa-console) { max-height: 320px; overflow: auto; padding: 16px 18px; border-radius: var(--r); background: var(--dock-fond); color: var(--dock-texte); font-family: var(--f-mono); font-size: 12.5px; line-height: 1.7; }
+  :global(.qa-console-ligne) { white-space: pre-wrap; overflow-wrap: anywhere; }
+  :global(.qa-console-heure) { opacity: 0.6; }
+  :global(.qa-console-ligne--dgr) { color: color-mix(in srgb, var(--danger) 55%, var(--dock-texte)); }
+  :global(.qa-console-ligne--att) { color: color-mix(in srgb, var(--attention) 50%, var(--dock-texte)); }
+  :global(.qa-console-ligne--ok) { color: color-mix(in srgb, var(--ok) 50%, var(--dock-texte)); }
+  :global(.qa-segments) { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-p); background: var(--papier-2); }
+  :global(.qa-segment) { min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-p); background: none; color: var(--encre-2); font: inherit; font-size: 14px; cursor: pointer; }
+  :global(.qa-segment[aria-pressed='true']) { background: var(--surface); color: var(--encre); font-weight: 600; box-shadow: var(--o1); }
+  :global(.qa-segment:focus-visible) { outline: none; box-shadow: var(--anneau); }
 </style>

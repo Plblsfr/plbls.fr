@@ -27,6 +27,7 @@ http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "server", "http1", "http2"] }
 hyper-util = { workspace = true, features = ["client-legacy", "server-auto", "http1", "http2", "tokio"] }
 instant-acme.workspace = true
+libc.workspace = true
 quick-xml = { workspace = true, features = ["serialize"] }
 reqwest = { workspace = true, features = ["json"] }
 rustls.workspace = true
@@ -34,6 +35,7 @@ serde.workspace = true
 serde_json.workspace = true
 serde_norway.workspace = true
 sha2.workspace = true
+subtle.workspace = true
 sqlx = { workspace = true, features = ["sqlite", "migrate", "macros"] }
 tokio.workspace = true
 tokio-rustls.workspace = true

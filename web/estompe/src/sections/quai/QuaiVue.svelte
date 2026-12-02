@@ -2,6 +2,7 @@
   import Icon from '../../components/Icon.svelte'
   import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
+  import QuaiSurveillanceVue from './QuaiSurveillanceVue.svelte'
   import { notify } from '../../lib/ui'
   import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, origineEnMarche, quaiApi, resumeServeur, resumeVueSauvegardes, type Reconciliation, type ResumeSauvegardes, type Route, type Services, type DroitsQuai } from './quai'
 
@@ -77,6 +78,8 @@
         {/each}
       </section>
     {/if}
+
+    <QuaiSurveillanceVue />
 
     {#if backups}
       <a class="qa-backups" href={hrefs.quai('backups')}>
