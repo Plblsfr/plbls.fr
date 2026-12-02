@@ -1,1 +1,0 @@
-- [x] Page « Mise à jour » de la console locale de Quai. L'entrée du menu menait à la vue d'ensemble : le routeur de la console ne connaissait pas la section `mise-a-jour`. Elle s'ouvre maintenant, et un test vérifie que chaque entrée du menu est une section connue du routeur. Non vérifié : rendu de la page dans la console sur le VPS.
