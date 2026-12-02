@@ -3,7 +3,9 @@
     "version": "0.144.1",
     "date": "2026-12-02",
     "new": [],
-    "fixes": []
+    "fixes": [
+      "Sous Windows, le plein écran (partage d'écran, film, Regarder ensemble) couvre bien tout l'écran depuis une fenêtre agrandie, et la fenêtre reste agrandie à la sortie."
+    ]
   },
   {
     "version": "0.143.0",
