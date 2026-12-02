@@ -70,7 +70,7 @@ premier démarrage sur un VPS neuf, ou panne de ces services. Elle appelle l'API
   y est notée par Quai (`sub` `quai`, actions `console.open` et `console.close`, cible `console`, raison et sondes en détails), au plus
   15 s après le changement. Le jeton reste dans le `sessionStorage` de l'onglet.
 - **Interface** : `web/quai-console`, app Vite + Svelte (même version de Svelte qu'Estompe), espace npm du dépôt. Elle monte les écrans
-  de [`@plbls/quai-ui`](../../packages/quai-ui/README.md) (vue d'ensemble, services, déploiements, logs, métriques, coffre, registre, DNS,
+  de [`@plbls/quai-ui`](../../packages/quai-ui/README.md) (vue d'ensemble, services avec leur création et leur modification, déploiements, logs, métriques, coffre, registre, DNS,
   sauvegardes, sondes, alertes, journal, import) avec son hôte (`src/lib/hote.ts`) : client `fetch` en Bearer `qc_…` (jeton gardé en
   `sessionStorage`), les trois permissions, navigation par `#/<section>/<id>`, notifications, confirmations et composants à elle ; une
   réponse 403 `console_closed` ramène à l'écran « console fermée », relu toutes les 15 s. `@plbls/ui` en copie (`src/vendor/plbls-ui`,
@@ -134,6 +134,10 @@ les échecs n'y comptent pas).
   nom, jamais recréé.
 - **Arrêter** : arrêt propre de chaque conteneur du service, avec son délai. **Redémarrer** : redémarrage, ou démarrage si rien ne tourne.
 - **Modifier** remplace la définition sans toucher aux conteneurs : ils deviennent « pas à jour » (écart `outdated`) jusqu'au prochain déploiement.
+- **Écrans** (section d'Estompe et console) : « Nouveau service » (vue d'ensemble, `quai:admin`) envoie `POST /services` puis ouvre la fiche, et
+  démarre le service si on l'a demandé (`quai:operate`) ; « Modifier » (fiche, `quai:admin`) pré-remplit le même formulaire par `GET` et envoie
+  `PUT /services/{name}` (définition complète, nom fixe ; l'état voulu n'en fait pas partie, il suit Démarrer et Arrêter). Les champs absents de la
+  définition lue ne sont pas renvoyés ; `origin` est gardée. Les secrets restent dans le coffre, jamais dans `env`.
 - **Supprimer** est refusé tant qu'un conteneur du service tourne ; les conteneurs arrêtés sont retirés, les volumes gardés.
 
 Une action à la fois par service (verrou par nom). Chaque conteneur créé porte `fr.plbls.quai.gere=true`, `fr.plbls.quai.service=<nom>` et

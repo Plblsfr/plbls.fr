@@ -1,3 +1,4 @@
+import type { DefinitionService } from './definition'
 import { flux, requete, type NomIconeQuai } from './hote'
 
 export interface QuaiDroits { read: boolean; operate: boolean; admin: boolean }
@@ -1048,6 +1049,8 @@ export const quaiApi = {
   sante: () => get<{ status: string; version: string }>('/healthz'),
   services: () => get<Services>('/services'),
   service: (nom: string) => get<Service>(`/services/${enc(nom)}`),
+  creerService: (d: DefinitionService) => post<Service>('/services', d),
+  modifierService: (nom: string, d: DefinitionService) => put<Service>(`/services/${enc(nom)}`, d),
   demarrer: (nom: string) => post<Service>(`/services/${enc(nom)}/start`),
   arreter: (nom: string) => post<Service>(`/services/${enc(nom)}/stop`),
   redemarrer: (nom: string) => post<Service>(`/services/${enc(nom)}/restart`),
@@ -1127,4 +1130,5 @@ export const LIENS_QUAI: { id: string | undefined; label: string; icon: NomIcone
 ]
 export const liensQuai = (d: QuaiDroits | null | undefined) => LIENS_QUAI.filter((l) => !l.admin || permissionsQuai(d).administrer)
 
-export const lienQuaiActif = (id: string | undefined, section: string | undefined) => (id === undefined ? !section || section === 'service' : section === id)
+export const SECTIONS_SERVICE = ['service', 'service-nouveau', 'service-modifier']
+export const lienQuaiActif = (id: string | undefined, section: string | undefined) => (id === undefined ? !section || SECTIONS_SERVICE.includes(section) : section === id)

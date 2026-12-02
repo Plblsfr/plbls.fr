@@ -4,5 +4,6 @@ export { clientFetch, ErreurQuai, messageErreur, type OptionsClientFetch } from 
 export * from './quai'
 export * from './surveillance'
 export * from './alertes'
+export * from './definition'
 export { SuiviDeploiement, SuiviLogs } from './quai.svelte'
 export { default as QuaiEcrans } from './QuaiEcrans.svelte'

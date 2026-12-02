@@ -332,13 +332,14 @@
           <span class="qa-puce">{service.desired_state === 'running' ? `${actifs} ${actifs > 1 ? 'conteneurs actifs' : 'conteneur actif'}` : 'arrêt voulu'}</span>
         </div>
       </div>
-      {#if droits.piloter}
+      {#if droits.piloter || droits.administrer}
         <div class="qa-actions">
-          {#if origineActive && !actifs}
+          {#if droits.administrer}<a class="plbls-button plbls-button--contour" href={hrefs.quai('service-modifier', nom)}><Icon name="reglages" size={16} /> Modifier</a>{/if}
+          {#if droits.piloter && origineActive && !actifs}
             <span class="v-tag info">Servi par Dokploy</span>
-          {:else if service.desired_state === 'stopped' || !actifs}
+          {:else if droits.piloter && (service.desired_state === 'stopped' || !actifs)}
             <button class="plbls-button plbls-button--contour" disabled={!!busy} onclick={() => void action('demarrer')}>Démarrer</button>
-          {:else}
+          {:else if droits.piloter}
             <button class="plbls-button plbls-button--contour" disabled={!!busy} onclick={() => void action('redemarrer')}>Redémarrer</button>
             <button class="plbls-button plbls-button--contour plbls-button--danger" disabled={!!busy} onclick={() => void action('arreter')}>Arrêter</button>
           {/if}

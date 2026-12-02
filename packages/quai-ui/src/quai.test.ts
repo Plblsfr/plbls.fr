@@ -58,6 +58,9 @@ describe('quai : permissions d’affichage', () => {
   it('n’active le lien de la vue d’ensemble que sur elle et sur une fiche de service', () => {
     expect(lienQuaiActif(undefined, undefined)).toBe(true)
     expect(lienQuaiActif(undefined, 'service')).toBe(true)
+    expect(lienQuaiActif(undefined, 'service-nouveau')).toBe(true)
+    expect(lienQuaiActif(undefined, 'service-modifier')).toBe(true)
+    expect(lienQuaiActif('import', 'service-nouveau')).toBe(false)
     expect(lienQuaiActif(undefined, 'coffre')).toBe(false)
     expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
     expect(lienQuaiActif('backups', 'backups')).toBe(true)
