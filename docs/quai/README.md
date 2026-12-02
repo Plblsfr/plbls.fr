@@ -767,7 +767,8 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   visible) : cartes CPU, mémoire (et swap), disque (jauge avec le seuil), charge et réseau, chacune avec sa valeur, une courbe de la
   dernière heure (survol ou flèches pour lire un point) et un liseré quand un seuil est dépassé ; évènements récents de toutes les cibles
   (OOM, redémarrage, seuil, sonde en panne, certificat), menant au service ou à la sonde ; encart Disponibilité (sondes en panne,
-  disponibilité 24 h, certificats bientôt expirés) qui mène à l'écran Disponibilité.
+  disponibilité 24 h, certificats bientôt expirés) qui mène à l'écran Disponibilité. En tête, un bandeau quand des alertes sont en cours
+  (nombre, critiques, lien vers l'écran Alertes) et un autre quand une mise à jour de Quai est disponible (lien vers la release).
 - **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
   santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
   (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
@@ -808,6 +809,19 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   jours avant l'expiration du certificat) ; le détail d'une sonde montre ses disponibilités, son dernier contrôle, son certificat, une
   barre par heure sur 7 jours, la durée des contrôles sur 48 h et les derniers contrôles. Avec `quai:admin` : créer (`#/quai/sondes/nouvelle`),
   modifier, supprimer (confirmation) une sonde, et « Créer depuis les routes » (une sonde par domaine qui n'en a pas).
+- **Alertes** (`#/quai/alertes`, [Alertes](#alertes)) : résumé (alertes en cours, critiques, conditions en attente du délai, silences
+  actifs), bandeau « mise à jour de Quai disponible » (lien vers la release) ; alertes en cours triées par gravité (règle, sujet menant au
+  service, à la sonde ou aux backups, message, valeur et seuil, occurrences, accusé), conditions vraies qui attendent leur délai, silences en
+  cours (portée, fin, auteur, raison), règles (condition en clair : seuil, délai, service ; gravité, canaux, retour à la normale), ligne de
+  la dernière vérification de mise à jour, historique des alertes résolues (« Voir plus » jusqu'à 500). Relu toutes les 30 s tant que
+  l'onglet est visible. Avec `quai:operate` : accuser une alerte, la mettre en silence d'un choix de durée (1 h à 7 jours, pour sa règle et
+  son service), « Mettre en silence » (global, une règle, un service ou les deux, durée, raison), lever un silence (confirmation),
+  « Vérifier maintenant ». Avec `quai:admin` : créer, modifier, activer ou désactiver, supprimer (confirmation) une règle (condition, gravité,
+  seuil et délai selon le genre, service pour les genres liés à un service, canaux cochés, retour à la normale) ; canaux (genres de
+  `available_kinds` seulement, repère, secrets posés par leur nom, dernier envoi ou dernière erreur) : créer, modifier (secret laissé vide =
+  gardé, case pour retirer le secret de signature d'un webhook ou le jeton ntfy ; jamais réaffichés), « Tester » (cause de l'échec
+  affichée), supprimer (confirmation, nombre de règles concernées) ; avertissement pour un canal e-mail sans `QUAI_SMTP_HOST`. Logique
+  (libellés, conditions en clair, formulaires, validation, corps des requêtes, silences, mise à jour) dans `alertes.ts`.
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
 - **DNS** (`#/quai/dns[/<zone>]`) : fournisseur, IP du VPS et sa source (configurée, détectée ou inconnue), erreur du fournisseur ; sans
   `QUAI_CLOUDFLARE_API_TOKEN`, un lien vers les variables communes pour créer ce secret. Choix de la zone, tableau de ses enregistrements

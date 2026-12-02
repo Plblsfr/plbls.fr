@@ -50,8 +50,8 @@ describe('quai : permissions d’affichage', () => {
   })
 
   it('ne montre l’import depuis Dokploy qu’avec quai:admin', () => {
-    expect(liensQuai({ read: true, operate: true, admin: false }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'backups', 'journal'])
-    expect(liensQuai({ read: true, operate: false, admin: true }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'backups', 'journal', 'import'])
+    expect(liensQuai({ read: true, operate: true, admin: false }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'alertes', 'backups', 'journal'])
+    expect(liensQuai({ read: true, operate: false, admin: true }).map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'alertes', 'backups', 'journal', 'import'])
     expect(liensQuai(null).map((l) => l.id)).not.toContain('import')
   })
 
@@ -66,7 +66,7 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif(undefined, 'dns')).toBe(false)
     expect(lienQuaiActif('registre', 'registre')).toBe(true)
     expect(lienQuaiActif(undefined, 'registre')).toBe(false)
-    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'backups', 'journal', 'import'])
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'sondes', 'alertes', 'backups', 'journal', 'import'])
   })
 })
 
@@ -76,6 +76,7 @@ describe('quai : registre', () => {
     expect(digestCourt(null)).toBe('')
     expect(nomAction('registry.update')).toBe('Registre connecté')
     expect(nomAction('images.prune')).toBe('Images nettoyées')
+    expect(nomAction('alert.silence.create')).toBe('Mise en silence')
   })
 
   it('explique le repli sur la saisie libre selon le code d’erreur', () => {
