@@ -23,6 +23,7 @@ pub async fn hote(State(state): State<AppState>, Query(q): Parametres) -> Repons
         "current": state.surveillance().hote(),
         "series": depot::series(base, CIBLE_HOTE, p, Utc::now().timestamp()).await?,
         "events": depot::evenements(base, CIBLE_HOTE, 20).await?,
+        "recent_events": depot::recents(base, 20).await?,
         "thresholds": {"cpu_percent": s.cpu, "memory_percent": s.memoire, "disk_percent": s.disque},
     })))
 }

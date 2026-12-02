@@ -246,6 +246,15 @@ pub async fn disponibilite(
     })
 }
 
+pub async fn derniere_duree(base: &SqlitePool, id: i64) -> Result<Option<i64>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT duree_ms FROM sondes_resultats WHERE sonde = ? ORDER BY le DESC LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(base)
+    .await
+}
+
 type Controle = (i64, i64, Option<i64>, i64, Option<String>);
 
 pub async fn historique(

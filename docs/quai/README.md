@@ -560,7 +560,7 @@ tour avec les évènements de plus de 30 jours.
   `threshold` ; un retour sous le seuil n'est pas une alerte).
 - **API** (`quai:read`) : `GET /metrics/host` et `GET /services/{name}/metrics` rendent le dernier échantillon (`current`) et les séries
   agrégées de `range` (`1h`, `6h` : à la minute ; `24h` : 5 min ; `48h` : 10 min ; `7d` : à l'heure ; `30d` : 3 h), `GET /metrics/host`
-  aussi les derniers évènements et les seuils.
+  aussi les seuils, les derniers évènements de l'hôte (`events`) et ceux de toutes les cibles (`recent_events` : hôte, services, sondes).
 - **Prometheus** : `GET /metrics` (format texte 0.0.4, d'après le dernier échantillon), désactivé par défaut (404). Avec
   `QUAI_PROMETHEUS=true`, il exige le secret `QUAI_PROMETHEUS_TOKEN` (32 caractères au moins) en `Authorization: Bearer`, comparé à temps
   constant : exception à la règle des permissions, motivée par l'absence de session du gateway chez un collecteur, déclarée dans la table
@@ -604,7 +604,8 @@ tour avec les évènements de plus de 30 jours.
   n'ayant pas forcément de sens à sonder).
 - **Exécution** (tâche toutes les 5 s, 16 sondes en parallèle au plus) : client reqwest sans redirection suivie ni proxy, résolution DNS
   limitée aux adresses publiques (`commun::http::resolveur_public`) ; résultat (ok, code, durée, erreur) dans `sondes_resultats` (brut,
-  48 h) et `sondes_heures` (agrégat horaire, 30 jours), purgés à chaque tour. Disponibilité sur 24 h, 7 j et 30 j d'après les agrégats.
+  48 h) et `sondes_heures` (agrégat horaire, 30 jours), purgés à chaque tour. Disponibilité sur 24 h, 7 j et 30 j d'après les agrégats ;
+  `GET /probes` et `GET /probes/{id}` donnent aussi la durée du dernier contrôle (`last_duration_ms`).
 - **Certificat** : échéance lue sur le certificat présenté à la poignée de main de chaque contrôle https (`TlsInfo` de reqwest, lue par
   `x509-parser`), exposée en jours restants.
 - **Évènements** : `probe_down` après `failures_before_down` échecs de suite, `probe_up` au premier succès suivant, `certificate_expiring`
@@ -658,12 +659,25 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   (`GET /backups` : dernier instantané, nombre et taille, ou dernière exécution en échec, ou destination à configurer ; absente si la
   route n'est pas lisible) qui mène à l'écran Backups, tableau des services (domaines des routes, badge « Dokploy » quand le conteneur
   d'origine tourne, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine, lien vers l'import
-  (`quai:admin`). Pas encore de métriques dans l'app (l'API les fournit : [Surveillance](#surveillance)).
+  (`quai:admin`). Au-dessus, la surveillance de l'hôte ([Surveillance](#surveillance), relue toutes les 15 s tant que l'onglet est
+  visible) : cartes CPU, mémoire (et swap), disque (jauge avec le seuil), charge et réseau, chacune avec sa valeur, une courbe de la
+  dernière heure (survol ou flèches pour lire un point) et un liseré quand un seuil est dépassé ; évènements récents de toutes les cibles
+  (OOM, redémarrage, seuil, sonde en panne, certificat), menant au service ou à la sonde ; encart Disponibilité (sondes en panne,
+  disponibilité 24 h, certificats bientôt expirés) qui mène à l'écran Disponibilité.
 - **Fiche d'un service** (`#/quai/service/<nom>`) : encart « Conteneur Dokploy » quand le service a un conteneur d'origine (nom, état,
   santé, image ; Reprendre, Rendre à Dokploy, Supprimer le conteneur Dokploy, désactivé tant qu'il tourne), onglets Déploiements
   (déploiement en cours ou choisi, suivi en direct par SSE : étapes, dont « Conteneur Dokploy » pour une reprise, trafic en bleu-vert,
-  journal ; déployer un tag choisi dans la liste du registre ou saisi, historique où une reprise est libellée « Reprise », retour arrière), Configuration (définition, réseaux
-  adoptés marqués, conteneurs), Domaines, Volumes (volumes adoptés marqués), et un lien vers ses variables.
+  journal ; déployer un tag choisi dans la liste du registre ou saisi, historique où une reprise est libellée « Reprise », retour arrière),
+  Logs, Métriques, Configuration (définition, réseaux adoptés marqués, conteneurs), Domaines, Volumes (volumes adoptés marqués), et un
+  lien vers ses variables.
+  - Logs : suivi en direct (`GET /services/{name}/logs/stream`, fermé en quittant l'onglet ou la fiche) avec pause (les lignes reçues
+    attendent, comptées) et reprise, défilement collé en bas tant qu'on ne remonte pas, ou plage passée (15 min à 7 jours) avec « Plus
+    anciens » par pages de 200 ; recherche texte, niveau minimal, conteneur (ceux de Quai et le conteneur Dokploy) ; niveau en couleur,
+    champs JSON dépliables, perte de lignes signalée (`dropped`), reprise proposée si le flux est coupé. Ligne de rétention en dessous,
+    réglable par service avec `quai:admin` (lignes, jours, ou retour au réglage global).
+  - Métriques : santé (état, redémarrages, dernier OOM, dernier code de sortie, conteneurs Quai et Dokploy avec leur origine), plage
+    1 h, 6 h, 24 h, 48 h, 7 j ou 30 j, courbes CPU, mémoire (limite en repère), réseau (reçu, envoyé) et E/S disque (lu, écrit), et la
+    dernière mesure par conteneur quand il y en a plusieurs ; relue toutes les 15 s (1 h, 6 h) ou 60 s.
 - **Import depuis Dokploy** (`#/quai/import`, `quai:admin`) : compose (collé ou lu d'un fichier local), projet (`plbls` par défaut),
   préfixe, `.env` collé, lecture de l'environnement des conteneurs ; aperçu (services et écarts par champ avec leur décision, routes,
   réseaux et volumes, variables groupées par portée proposée avec leur décision, avertissements par service), application après
@@ -686,12 +700,17 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   import facultatif d'une clé de backup), empreinte de la clé et lecture de la clé pour la copie de secours (confirmation, affichée une
   fois, bouton copier), cibles (création, modification, suppression ; PostgreSQL : hôte, port, réseau, image, utilisateur, mot de passe
   par référence portée/clé du coffre, bases ; volumes : nom et pause ; planification, rétention, active).
+- **Disponibilité** (`#/quai/sondes[/<id>]`) : sondes HTTP (URL, service, état, disponibilité 24 h, 7 j et 30 j, dernière latence,
+  jours avant l'expiration du certificat) ; le détail d'une sonde montre ses disponibilités, son dernier contrôle, son certificat, une
+  barre par heure sur 7 jours, la durée des contrôles sur 48 h et les derniers contrôles. Avec `quai:admin` : créer (`#/quai/sondes/nouvelle`),
+  modifier, supprimer (confirmation) une sonde, et « Créer depuis les routes » (une sonde par domaine qui n'en a pas).
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
 - **DNS** (`#/quai/dns[/<zone>]`) : fournisseur, IP du VPS et sa source (configurée, détectée ou inconnue), erreur du fournisseur ; sans
   `QUAI_CLOUDFLARE_API_TOKEN`, un lien vers les variables communes pour créer ce secret. Choix de la zone, tableau de ses enregistrements
   (type, nom, contenu, proxied ou DNS seul, TTL, badge « Quai » pour ceux qu'il gère, services liés), filtre texte et « gérés par Quai seulement ».
 
-L'onglet Domaines de la fiche d'un service montre l'état DNS de chaque route (géré par Quai, proxied ou DNS seul, ou non géré). Avec
+L'onglet Domaines de la fiche d'un service montre l'état DNS de chaque route (géré par Quai, proxied ou DNS seul, ou non géré) et sa
+disponibilité sur 24 h, qui mène à la sonde du domaine (ou, avec `quai:admin`, à la création d'une sonde préremplie). Avec
 `quai:admin` : ajouter un domaine (domaine, préfixe, port) avec création facultative de l'enregistrement DNS, après l'aperçu du plan et de
 ses avertissements ; créer, mettre à jour ou retirer l'enregistrement DNS d'une route ; supprimer une route. Remplacer un enregistrement
 non géré par Quai, retirer un enregistrement et supprimer une route demandent une confirmation.

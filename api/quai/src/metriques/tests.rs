@@ -274,6 +274,10 @@ async fn redemarrage_et_oom_signales() {
     );
     let m = e.get("lecteur", "/services/web/metrics").await.json();
     assert_eq!(m["current"]["running"], 0);
+    let h = e.get("lecteur", "/metrics/host").await.json();
+    assert!(h["events"].as_array().unwrap().is_empty());
+    assert_eq!(h["recent_events"][0]["kind"], "oom");
+    assert_eq!(h["recent_events"][0]["target"], "service:web");
 }
 
 #[tokio::test]

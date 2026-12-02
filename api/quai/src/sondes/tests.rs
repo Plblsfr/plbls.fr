@@ -199,6 +199,7 @@ async fn en_echec_apres_n_controles_puis_retablie() {
     let historique = v["history"].as_array().unwrap();
     assert_eq!(historique.len(), 6);
     assert_eq!(historique[0]["status_code"], 204);
+    assert_eq!(v["last_duration_ms"], historique[0]["duration_ms"]);
     assert_eq!(historique[1]["ok"], false);
     let total: i64 = v["hourly"]
         .as_array()
@@ -426,6 +427,7 @@ async fn api_des_sondes() {
         liste[0]["uptime"],
         json!({"24h": null, "7d": null, "30d": null})
     );
+    assert!(liste[0]["last_duration_ms"].is_null());
 
     let r = e
         .put("admin", &format!("/probes/{id}"), json!({"url": "https://web.plbls.fr/sante", "method": "HEAD", "interval_s": 300, "enabled": false}))

@@ -487,6 +487,7 @@ security:
             certificate_expires_at: { type: [string, "null"], format: date-time, description: "lue sur le certificat présenté à la dernière poignée de main TLS réussie" }
             certificate_days_left: { type: [integer, "null"] }
             uptime: { type: object, description: "`{24h, 7d, 30d}` : pourcentage de contrôles réussis (`null` sans contrôle)" }
+            last_duration_ms: { type: [integer, "null"], description: "durée du dernier contrôle gardé (48 h)" }
             created_at: { type: string }
             updated_at: { type: string }
     BackupDestination:
@@ -1416,11 +1417,11 @@ paths:
         load: [1, 5, 15 min], memory: {total, used, percent}, swap: {total, used, percent}, disks: [{mount, total, used, available, percent}],
         network: {rx_bytes, tx_bytes, rx_bytes_per_s, tx_bytes_per_s}}` (mémoire utilisée = totale moins disponible ; disques de
         `QUAI_METRIQUES_DISQUES`, un par système de fichiers ; réseau hors `lo` et interfaces de Docker). `events` : 20 derniers
-        évènements de l'hôte ; `thresholds` : seuils en pour cent.
+        évènements de l'hôte ; `recent_events` : 20 derniers évènements de toutes les cibles (hôte, services, sondes) ; `thresholds` : seuils en pour cent.
       parameters:
         - { name: range, in: query, schema: { type: string, enum: [1h, 6h, 24h, 48h, 7d, 30d], default: 1h } }
       responses:
-        "200": { description: "`{range, step, current, series: Series, events: [MonitoringEvent], thresholds: {cpu_percent, memory_percent, disk_percent}}`" }
+        "200": { description: "`{range, step, current, series: Series, events: [MonitoringEvent], recent_events: [MonitoringEvent], thresholds: {cpu_percent, memory_percent, disk_percent}}`" }
         "400": { $ref: "#/components/responses/400" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -1447,7 +1448,7 @@ paths:
   /probes:
     get:
       summary: "Sondes de disponibilité (`quai:read`)"
-      description: "Chaque sonde avec son état, sa dernière vérification, l'échéance du certificat et sa disponibilité sur 24 h, 7 j et 30 j."
+      description: "Chaque sonde avec son état, sa dernière vérification et sa durée, l'échéance du certificat et sa disponibilité sur 24 h, 7 j et 30 j."
       responses:
         "200": { description: "`{probes: [Probe]}`" }
         "401": { $ref: "#/components/responses/401" }

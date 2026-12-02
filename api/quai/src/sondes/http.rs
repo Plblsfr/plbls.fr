@@ -45,6 +45,7 @@ pub async fn lister(State(state): State<AppState>) -> Reponse {
     for s in depot::lister(state.base()).await? {
         let mut v = json!(s);
         v["uptime"] = json!(depot::disponibilite(state.base(), s.id, maintenant).await?);
+        v["last_duration_ms"] = json!(depot::derniere_duree(state.base(), s.id).await?);
         sortie.push(v);
     }
     Ok(ok(&json!({ "probes": sortie })))
@@ -68,6 +69,7 @@ pub async fn lire(
     let base = state.base();
     let mut v = json!(s);
     v["uptime"] = json!(depot::disponibilite(base, id, Utc::now().timestamp()).await?);
+    v["last_duration_ms"] = json!(depot::derniere_duree(base, id).await?);
     v["history"] = json!(depot::historique(base, id, limite).await?);
     v["hourly"] = json!(depot::heures(base, id).await?);
     v["certificate_alert_days"] = json!(state.config().cert_alerte_jours);

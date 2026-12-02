@@ -218,6 +218,19 @@ pub async fn evenements(
     Ok(r)
 }
 
+pub async fn recents(base: &SqlitePool, limite: i64) -> Result<Vec<Evenement>, sqlx::Error> {
+    let lignes =
+        sqlx::query("SELECT * FROM surveillance_evenements ORDER BY le DESC, id DESC LIMIT ?")
+            .bind(limite)
+            .fetch_all(base)
+            .await?;
+    let mut r = vec![];
+    for l in &lignes {
+        r.extend(evenement(l)?);
+    }
+    Ok(r)
+}
+
 pub async fn dernier(
     base: &SqlitePool,
     cible: &str,
@@ -365,6 +378,8 @@ mod tests {
             evenements(&base, "service:web", 10).await.unwrap(),
             std::slice::from_ref(&e)
         );
+        assert_eq!(recents(&base, 10).await.unwrap(), std::slice::from_ref(&e));
+        assert!(evenements(&base, "host", 10).await.unwrap().is_empty());
         assert_eq!(
             dernier(&base, "service:web", GenreEvenement::Oom)
                 .await
