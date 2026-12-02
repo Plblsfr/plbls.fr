@@ -1,9 +1,14 @@
 [
   {
-    "version": "0.132.2",
-    "date": "2026-12-01",
-    "new": [],
-    "fixes": []
+    "version": "0.143.0",
+    "date": "2026-12-02",
+    "new": [
+      "Nouveau logo d'Estompe : un disque rose remplace les trois vagues, sur le site et dans les apps Windows et Android."
+    ],
+    "fixes": [
+      "Sous Windows, le plein écran d'un partage d'écran couvre tout l'écran, même depuis une fenêtre agrandie.",
+      "L'animation de chargement s'affiche sans fond noir, aux couleurs du thème."
+    ]
   },
   {
     "version": "0.128.2",
