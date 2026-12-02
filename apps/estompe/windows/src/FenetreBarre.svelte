@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { pleinEcranFenetre } from './plein-ecran'
+  import { type FenetrePleinEcran, pleinEcranFenetre } from './plein-ecran'
 
   let maximisee = $state(false)
 
@@ -13,8 +13,29 @@
     maximisee = await (await fenetre()).isMaximized().catch(() => maximisee)
   }
 
+  async function fenetrePleinEcran(): Promise<FenetrePleinEcran> {
+    const f = await fenetre()
+    return {
+      isMaximized: () => f.isMaximized(),
+      isFullscreen: () => f.isFullscreen(),
+      maximize: () => f.maximize(),
+      unmaximize: () => f.unmaximize(),
+      setShadow: (actif) => f.setShadow(actif),
+      setFullscreen: (actif) => f.setFullscreen(actif),
+      cadre: async () => {
+        const [position, taille] = await Promise.all([f.outerPosition(), f.outerSize()])
+        return { x: position.x, y: position.y, largeur: taille.width, hauteur: taille.height }
+      },
+      ecran: async () => {
+        const m = await (await import('@tauri-apps/api/window')).currentMonitor()
+        return m && { x: m.position.x, y: m.position.y, largeur: m.size.width, hauteur: m.size.height }
+      },
+    }
+  }
+
   function saisir(e: MouseEvent) {
     if (e.button !== 0 || !(e.target instanceof Element)) return
+    if (document.fullscreenElement || transition || basculer.actif()) return
     const entete = e.target.closest(ENTETES)
     if (!entete) return
     const interactif = e.target.closest(INTERACTIFS)
@@ -33,13 +54,13 @@
     const element = document.fullscreenElement
     transition = true
     try {
-      await basculer(await fenetre(), !!element)
+      await basculer(await fenetrePleinEcran(), !!element)
       if (element && element.isConnected && !document.fullscreenElement) await element.requestFullscreen().catch(() => {})
     } finally {
       transition = false
     }
     if (!document.fullscreenElement && !element) return
-    if (!document.fullscreenElement) await basculer(await fenetre(), false)
+    if (!document.fullscreenElement) await basculer(await fenetrePleinEcran(), false)
   }
 
   onMount(() => {
@@ -62,7 +83,7 @@
   <button type="button" class="barre-fenetre-bouton" aria-label="Réduire" title="Réduire" onclick={async () => (await fenetre()).minimize()}>
     <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8" /></svg>
   </button>
-  <button type="button" class="barre-fenetre-bouton" aria-label={maximisee ? 'Restaurer' : 'Agrandir'} title={maximisee ? 'Restaurer' : 'Agrandir'} onclick={async () => (await fenetre()).toggleMaximize()}>
+  <button type="button" class="barre-fenetre-bouton" aria-label={maximisee ? 'Restaurer' : 'Agrandir'} title={maximisee ? 'Restaurer' : 'Agrandir'} onclick={async () => { if (!basculer.actif()) await (await fenetre()).toggleMaximize() }}>
     {#if maximisee}
       <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 1.5h6v6h-6z M1.5 3.5v5h5" /></svg>
     {:else}
