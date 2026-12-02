@@ -35,6 +35,7 @@ pub enum Commande {
     Reload,
     Drain { target: IpAddr, timeout_ms: u64 },
     Status,
+    Restart,
 }
 
 pub async fn charger_table(base: &SqlitePool) -> Result<TableRoutage, String> {
@@ -48,6 +49,7 @@ pub struct Rechargeur {
     aiguilleur: Arc<Aiguilleur>,
     acme: Option<Arc<Acme>>,
     verrou: tokio::sync::Mutex<()>,
+    redemarrage: Arc<tokio::sync::Notify>,
 }
 
 impl Rechargeur {
@@ -57,7 +59,12 @@ impl Rechargeur {
             aiguilleur,
             acme,
             verrou: tokio::sync::Mutex::new(()),
+            redemarrage: Arc::default(),
         }
+    }
+
+    pub fn redemarrage(&self) -> Arc<tokio::sync::Notify> {
+        self.redemarrage.clone()
     }
 
     pub async fn recharger(&self) -> Result<usize, String> {
@@ -106,6 +113,7 @@ impl Rechargeur {
                 let t = self.aiguilleur.table();
                 json!({
                     "ok": true,
+                    "version": env!("CARGO_PKG_VERSION"),
                     "routes": t.routes(),
                     "targets": t.cibles(),
                     "open": self.aiguilleur.toutes_ouvertes()
@@ -113,6 +121,10 @@ impl Rechargeur {
                         .map(|(ip, n)| (ip.to_string(), n))
                         .collect::<std::collections::BTreeMap<_, _>>(),
                 })
+            }
+            Commande::Restart => {
+                tracing::info!("redémarrage demandé par Quai");
+                json!({"ok": true, "version": env!("CARGO_PKG_VERSION")})
             }
         }
     }
@@ -122,13 +134,21 @@ async fn session(flux: UnixStream, r: Arc<Rechargeur>) {
     let (lecture, mut ecriture) = flux.into_split();
     let mut lignes = BufReader::new(lecture).lines();
     while let Ok(Some(l)) = lignes.next_line().await {
-        let reponse = match serde_json::from_str::<Commande>(&l) {
+        let commande = serde_json::from_str::<Commande>(&l);
+        let redemarrer = matches!(commande, Ok(Commande::Restart));
+        let reponse = match commande {
             Ok(c) => r.traiter(c).await,
             Err(e) => json!({"ok": false, "error": format!("commande illisible : {e}")}),
         };
         let mut texte = reponse.to_string();
         texte.push('\n');
-        if ecriture.write_all(texte.as_bytes()).await.is_err() {
+        let ecrit = ecriture.write_all(texte.as_bytes()).await;
+        if redemarrer {
+            ecriture.flush().await.ok();
+            r.redemarrage.notify_one();
+            return;
+        }
+        if ecrit.is_err() {
             return;
         }
     }
@@ -175,6 +195,12 @@ pub type FutProxy<'a, T> = Pin<Box<dyn Future<Output = Result<T, ErreurProxy>> +
 pub trait Aiguillage: Send + Sync {
     fn recharger(&self) -> FutProxy<'_, usize>;
     fn drainer(&self, cible: IpAddr, delai: Duration) -> FutProxy<'_, Drainage>;
+    fn version(&self) -> FutProxy<'_, String> {
+        Box::pin(async { Err(ErreurProxy::Injoignable("non pris en charge".into())) })
+    }
+    fn redemarrer(&self) -> FutProxy<'_, ()> {
+        Box::pin(async { Err(ErreurProxy::Injoignable("non pris en charge".into())) })
+    }
 }
 
 pub struct ClientProxy {
@@ -216,6 +242,20 @@ impl ClientProxy {
 }
 
 impl Aiguillage for ClientProxy {
+    fn version(&self) -> FutProxy<'_, String> {
+        Box::pin(async move {
+            let v = self.envoyer(&Commande::Status, DELAI_REPONSE).await?;
+            Ok(v["version"].as_str().unwrap_or_default().to_string())
+        })
+    }
+
+    fn redemarrer(&self) -> FutProxy<'_, ()> {
+        Box::pin(async move {
+            self.envoyer(&Commande::Restart, DELAI_REPONSE).await?;
+            Ok(())
+        })
+    }
+
     fn recharger(&self) -> FutProxy<'_, usize> {
         Box::pin(async move {
             let v = self.envoyer(&Commande::Reload, DELAI_REPONSE).await?;

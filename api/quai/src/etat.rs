@@ -43,6 +43,7 @@ pub struct Inner {
     sondes: crate::sondes::Sondes,
     alertes: crate::alertes::Alertes,
     console: crate::console::Ouverture,
+    maj: crate::maj::Etat,
 }
 
 #[derive(Clone)]
@@ -80,6 +81,7 @@ impl AppState {
             journaux: Default::default(),
             sondes: Default::default(),
             alertes: Default::default(),
+            maj: Default::default(),
         }))
     }
 
@@ -144,6 +146,19 @@ impl AppState {
         use crate::alertes::Alerteur;
         self.0.sauvegardes.alerter(a.clone());
         self.0.alertes.signaler(a);
+    }
+
+    pub fn avec_maj(mut self, regler: impl FnOnce(&mut crate::maj::Etat)) -> Self {
+        regler(
+            &mut Arc::get_mut(&mut self.0)
+                .expect("mise à jour réglée avant de partager l'état")
+                .maj,
+        );
+        self
+    }
+
+    pub fn maj(&self) -> &crate::maj::Etat {
+        &self.0.maj
     }
 
     pub fn sauvegardes(&self) -> &crate::sauvegarde::Sauvegardes {
@@ -251,6 +266,7 @@ impl AppState {
         tokio::spawn(async move { crate::alertes::mise_a_jour::planifier(&etat).await });
         let etat = self.clone();
         tokio::spawn(async move { crate::console::ouverture::planifier(&etat).await });
+        crate::maj::planifier(self);
         if self.aegis().is_none() {
             tracing::warn!(
                 "AEGIS_TOKEN_QUAI absent : toutes les permissions sont refusées, sauf à la console locale"

@@ -765,7 +765,7 @@ et nom), action (`service.create`, `service.update`, `service.delete`, `service.
 `backup.destination.update`, `backup.key.reveal`, `backup.target.create`, `backup.target.update`, `backup.target.delete`, `backup.run`,
 `backup.refresh`, `backup.verify`, `backup.restore`, `alert.ack`, `alert.rule.create`, `alert.rule.update`, `alert.rule.delete`,
 `alert.channel.create`, `alert.channel.update`, `alert.channel.delete`, `alert.channel.test`, `alert.silence.create`,
-`alert.silence.delete`, `alert.update.check`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`alert.silence.delete`, `alert.update.check`, `update.start`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
 `vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`, `dns:<domaine>`, `registry:ghcr.io`, `images`, `compose:<projet>`, `backup:destination`,
 `backup:key`, `backup:target/<id>`, `backup:snapshot/<id>`, `alert:<id>`, `alert-rule:<id>`, `alert-channel:<id>`, `alert-silence:<id>`,
 `quai`), détails (clés et portées, actions DNS, jamais de
@@ -777,9 +777,10 @@ Entrée « Quai » du rail de la messagerie, visible seulement avec `quai:read` 
 l'accueil sinon. Les actions sont masquées sans leur permission (l'API refuse de toute façon) : démarrer, arrêter, redémarrer, déployer,
 annuler, revenir en arrière, reprendre un service et le rendre à Dokploy, lancer un backup, vérifier un instantané et relire le dépôt
 avec `quai:operate` ; brouillon, collage `.env`, application et lecture d'un secret, import Compose et suppression du conteneur Dokploy,
-réglages des backups (destination, clé, cibles) et restauration avec `quai:admin`. Arrêt, retour arrière, lecture d'un secret ou de la
+réglages des backups (destination, clé, cibles), restauration et mise à jour de Quai (page Mise à jour : versions disponibles,
+notes, progression, historique) avec `quai:admin`. Arrêt, retour arrière, lecture d'un secret ou de la
 clé de backup, abandon et application du brouillon, application de l'import, reprise, retour à Dokploy, suppression du conteneur Dokploy,
-relecture du dépôt, suppression d'une cible et import d'une clé de backup demandent une confirmation ; une restauration, deux (choix,
+relecture du dépôt, suppression d'une cible, import d'une clé de backup et mise à jour de Quai demandent une confirmation ; une restauration, deux (choix,
 puis nom de l'élément retapé).
 Le domaine de `QUAI_PUBLIC_URL` (`quai-api.plbls.fr`) doit mener à `127.0.0.1:7420` (`plbls.fr-infra`, pas encore fait) ; le
 front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis une origine de `QUAI_ALLOWED_ORIGINS`.
@@ -861,8 +862,8 @@ non géré par Quai, retirer un enregistrement et supprimer une route demandent 
 
 ## Exploitation
 
-Binaire sur l'hôte (`/usr/local/bin/quai`), unité `quai.service` sous l'utilisateur système `quai`, membre du groupe `docker` : l'accès
-au socket Docker vaut celui de root, d'où le durcissement de l'unité (système en lecture seule sauf `/var/lib/quai`, aucune capacité,
+Binaires sur l'hôte (`/opt/quai/bin/quai` et `quai-proxy`, dossier de l'utilisateur `quai`), unité `quai.service` sous l'utilisateur système `quai`, membre du groupe `docker` : l'accès
+au socket Docker vaut celui de root, d'où le durcissement de l'unité (système en lecture seule sauf `/var/lib/quai` et `/opt/quai`, aucune capacité,
 filtre d'appels système). `quai.socket` tient le port `127.0.0.1:7420` pendant un redémarrage : Quai reprend la socket que systemd lui
 passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 
@@ -890,6 +891,8 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_DNS_SOCKET` | `/run/quai/dns.sock` | socket des défis DNS-01, ouverte par Quai, utilisée par `quai-proxy` (`off` : ni socket ni DNS-01) |
 | `QUAI_PUBLIC_IPV4`, `QUAI_PUBLIC_IPV6` | vides | IP publiques du serveur pour le DNS ; vides = détection par Cloudflare |
 | `QUAI_BACKUP_DIR` | `/var/lib/quai/sauvegardes` | dossier de transit des sauvegardes et des restaurations (dumps, archives, copie de l'état), monté dans les conteneurs éphémères |
+| `QUAI_INSTALL_DIR` | `/opt/quai` | installation : binaires dans `bin/`, marqueurs de la mise à jour en essai ; mise à jour depuis l'interface désactivée si `bin/quai` manque |
+| `QUAI_MINISIGN_PUBKEY_FILE` | `/etc/quai/minisign.pub` | clé publique minisign des releases, quand elle n'est pas compilée dans le binaire (`QUAI_MINISIGN_PUB` au build) |
 | `QUAI_BACKUP_VERIFY_SCHEDULE` | `0 5 * * 0` | vérification complète planifiée du dernier instantané de chaque cible (cron à 5 champs, heure locale) |
 | `QUAI_METRIQUES_SECONDES` | `10` | intervalle d'échantillonnage de l'hôte et des conteneurs (5 au moins) |
 | `QUAI_METRIQUES_DISQUES` | `/,/var/lib/docker,/var/lib/quai` | points de montage suivis, chemins absolus séparés par des virgules |
@@ -902,7 +905,7 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_ALERTES_SECONDES` | `15` | intervalle du tour du moteur d'alertes (5 à 3600) |
 | `QUAI_ALERTES_REGROUPEMENT_SECONDES` | `60` | fenêtre de regroupement des notifications (0 à 3600, 0 : envoi aussitôt) |
 | `QUAI_ALERTES_ADRESSES_PRIVEES` | `false` | `true` accepte des URL de webhook et de ntfy vers des adresses privées, en http |
-| `QUAI_MISE_A_JOUR` | `true` | vérification périodique de la dernière release de Quai (`false` : coupée) |
+| `QUAI_MISE_A_JOUR` | `true` | vérification périodique de la dernière release de Quai et mise à jour depuis l'interface (`false` : coupées) |
 | `QUAI_MISE_A_JOUR_DEPOT` | `Plblsfr/plbls.fr` | dépôt GitHub des releases `quai-vX.Y.Z` |
 | `QUAI_SMTP_HOST` | vide | serveur SMTP de la plateforme pour les canaux `email` ; vide = pas d'e-mail |
 | `QUAI_SMTP_PORT` | selon `QUAI_SMTP_TLS` | 587 (`starttls`), 465 (`tls`), 25 (`none`) |
@@ -916,7 +919,9 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_CONSOLE_TOKEN_FILE` | `/etc/quai/console.hash` | empreinte du jeton de la [console locale](#console-locale) (`off` : console toujours fermée) ; l'ouverture forcée est écrite à côté (`.ouverture`) |
 
 Installation, mise à jour et retour arrière depuis une release signée (`quai-vX.Y.Z`, binaires musl et unités, minisign) :
-[installation](installation.md). Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
+[installation](installation.md). Mise à jour depuis l'interface (page Mise à jour d'Estompe, `quai:admin`) : Quai vérifie la signature,
+copie son état, se remplace et redémarre ; si la nouvelle version ne démarre pas, l'unité remet l'ancienne
+([détail](installation.md#depuis-linterface)). Les migrations restent additives pour que ce retour reste possible. Clé maîtresse et clé du proxy (`quai cle generer`, refuse d'écraser une clé existante) dans `/etc/quai`,
 à root ; `plbls.env` en `/etc/quai/plbls.env` (lu par `PLBLS_ENV`), secrets de `secret/quai` dans `/etc/quai/quai.env` (root, 0600, lu par
 systemd). `quai-proxy` tourne sous `quai-proxy`, groupe `quai` (base partagée : `UMask=0007`, `StateDirectoryMode=0770`), jamais `docker` ;
 ses unités tiennent 80 et 443 par la socket, sans capacité réseau. aegis doit être joignable de l'hôte (`QUAI_AEGIS_URL`) : tant qu'il ne

@@ -10,6 +10,7 @@
   import QuaiSauvegardesReglages from './QuaiSauvegardesReglages.svelte'
   import QuaiSondes from './QuaiSondes.svelte'
   import QuaiAlertes from './QuaiAlertes.svelte'
+  import QuaiMiseAJour from './QuaiMiseAJour.svelte'
   import { permissionsQuai, type QuaiDroits } from './quai'
 
   let { section, id, permissions }: { section?: string; id?: string; permissions: QuaiDroits | null | undefined } = $props()
@@ -34,6 +35,8 @@
   <QuaiAlertes {droits} />
 {:else if section === 'journal'}
   <QuaiJournal />
+{:else if section === 'mise-a-jour'}
+  <QuaiMiseAJour {droits} />
 {:else if section === 'import' && droits.administrer}
   <QuaiImport />
 {:else}

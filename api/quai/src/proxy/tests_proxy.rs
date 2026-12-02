@@ -948,3 +948,26 @@ async fn basculer_et_drainer_par_la_socket_de_controle() {
     let r = e.get("lecteur", "/routes").await.json();
     assert_eq!(r["routes"][0]["target"], "172.18.0.11");
 }
+
+#[tokio::test]
+async fn version_et_redemarrage_par_la_socket_de_controle() {
+    use super::controle::Aiguillage;
+    let d = tempfile::tempdir().unwrap();
+    let socket = d.path().join("controle.sock");
+    let e = env_avec(|_| {}).await;
+    let rechargeur = Arc::new(Rechargeur::new(
+        e.state.base().clone(),
+        Aiguilleur::new(TableRoutage::default()),
+        None,
+    ));
+    let redemarrage = rechargeur.redemarrage();
+    let _ecoute = controle::ecouter(&socket, rechargeur).unwrap();
+    let client = controle::ClientProxy::new(&socket);
+    assert_eq!(client.version().await.unwrap(), env!("CARGO_PKG_VERSION"));
+    let attente = tokio::spawn(async move { redemarrage.notified().await });
+    client.redemarrer().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), attente)
+        .await
+        .expect("redémarrage signalé")
+        .unwrap();
+}

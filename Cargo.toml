@@ -36,6 +36,7 @@ chrono = { version = "0.4", features = ["serde"] }
 cron = "0.15"
 config = { version = "0.15", default-features = false, features = ["toml"] }
 fastcdc = "5"
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
 hkdf = "0.13"
 h2 = "0.4"
@@ -51,6 +52,7 @@ jsonschema = { version = "0.60", default-features = false }
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 libc = "0.2"
 lopdf = { version = "0.47", default-features = false }
+minisign-verify = "0.3"
 percent-encoding = "2"
 quick-xml = "0.42"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
@@ -66,6 +68,7 @@ serde_norway = "0.9"
 sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "json", "tls-rustls-ring-webpki"] }
 subtle = "2"
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15", features = ["postgres"] }

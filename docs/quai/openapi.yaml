@@ -794,6 +794,43 @@ paths:
         "200": { description: "`{sub, name, email, permissions: {read, operate, admin}}`" }
         "401": { $ref: "#/components/responses/401" }
         "502": { $ref: "#/components/responses/502" }
+  /update:
+    get:
+      summary: "Version de Quai et mises à jour (`quai:read`)"
+      description: "Versions publiées plus récentes (releases `quai-vX.Y.Z` du dépôt `QUAI_MISE_A_JOUR_DEPOT`, relues toutes les 6 h ou par `POST /update/check`), mise à jour en cours et historique."
+      responses:
+        "200": { description: "`{current, target, enabled, disabled_reason, latest, releases: [{version, tag, published_at, notes, url}], checked_at, check_error, in_progress: {id, to, step, started_at} | null, history: [{id, from, to, sub, name, started_at, finished_at, state, step, proxy, message, state_copy}]}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+    post:
+      summary: "Mettre Quai à jour (`quai:admin`)"
+      description: "Télécharge la release, vérifie la signature minisign de `SHA256SUMS` (commentaire de confiance `quai-vX.Y.Z SHA256SUMS`) puis l'empreinte de l'archive, extrait `quai` et `quai-proxy`, contrôle qu'ils s'exécutent, copie l'état, remplace `quai` en gardant l'ancien et redémarre par systemd. Retour automatique à l'ancien binaire si la nouvelle version ne se déclare pas saine dans les 60 s. `quai-proxy` est remplacé ensuite, une fois la nouvelle version confirmée. Refusée pendant un déploiement ou une sauvegarde."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, confirm]
+              additionalProperties: false
+              properties:
+                version: { type: string, example: "0.3.0" }
+                confirm: { type: boolean, enum: [true] }
+      responses:
+        "202": { description: "`{in_progress: {id, to, step, started_at}}`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "409": { description: "`update_in_progress`, `update_not_newer`, `update_unknown` (vérifier d'abord), `deployment_in_progress`, `backup_in_progress`" }
+        "422": { description: "`update_unavailable` : architecture, binaire hors de `QUAI_INSTALL_DIR` ou clé publique absente" }
+  /update/check:
+    post:
+      summary: "Relire les versions publiées sur GitHub (`quai:admin`)"
+      responses:
+        "200": { description: "Même corps que `GET /update`, `check_error` posé si GitHub est injoignable" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "422": { description: "`update_unavailable`" }
   /services:
     get:
       summary: "Services déclarés (`quai:read`)"
