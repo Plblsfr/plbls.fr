@@ -92,6 +92,12 @@ export interface EntreeApercu { line: number; key: string; status: StatutApercu;
 export interface Apercu { scope: string; summary: Record<StatutApercu, number>; entries: EntreeApercu[]; errors: { line: number; message: string }[]; warnings: { line: number; message: string }[]; ignored_lines: number }
 export interface Collage { scope: string; text: string; detect_secrets: boolean; decisions?: Record<string, Decision> }
 
+export interface Registre { host: string; organization: string; username: string; updated_at: string; updated_by: string; checked_at: string }
+export interface ImageRegistre { name: string; image: string; updated_at: string; services: string[] }
+export interface TagImage { tag: string; digest: string; created_at: string; deployed: boolean }
+export interface TagsService { image: string; tags: TagImage[] }
+export interface Nettoyage { keep: number; dry_run: boolean; removed: { id: string; service: string; references: string[] }[]; kept: number; errors: { id: string; message: string }[] }
+
 export function permissionsQuai(d: QuaiDroits | null | undefined) {
   return {
     visible: !!d?.read,
@@ -414,17 +420,47 @@ export function aImporter(a: Apercu | null, decisions: Record<string, Decision>)
   return a.entries.filter((e) => e.status === 'new' || e.status === 'changed' || (e.status === 'to_decide' && (decisions[e.key] ?? decisionParDefaut(e)) !== 'skip')).length
 }
 
+export const ORGANISATION_DEFAUT = 'Plblsfr'
+export const ORGANISATION_VALIDE = /^[A-Za-z0-9-]{1,39}$/
+export const digestCourt = (d: string | null | undefined) => (d ?? '').replace(/^sha256:/, '').slice(0, 12)
+
+export function raisonRegistre(e: unknown, defaut: string): string {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : ''
+  switch (code) {
+    case 'registry_not_configured': return 'Aucun registre connecté'
+    case 'not_registry_image': return 'L’image n’est pas sur le registre connecté'
+    case 'github_unavailable': return 'GitHub est injoignable'
+    case 'registry_refused': return 'GitHub refuse le jeton du registre'
+    default: return defaut
+  }
+}
+
+export const raisonRepliTags = (e: unknown) => `${raisonRegistre(e, 'La liste des tags est indisponible')} : saisir le tag.`
+
+export function corpsConnexion(jeton: string, organisation: string): { token: string; organization?: string } {
+  const org = organisation.trim()
+  return org ? { token: jeton.trim(), organization: org } : { token: jeton.trim() }
+}
+
+export function corpsNettoyage(garder: number | null, essai: boolean): { keep?: number; dry_run: boolean } {
+  return garder === null ? { dry_run: essai } : { keep: garder, dry_run: essai }
+}
+
+export const servicesAssociables = (img: ImageRegistre, services: string[]) => services.filter((s) => !img.services.includes(s))
+
 const ACTIONS: Record<string, string> = {
   'service.create': 'Service déclaré', 'service.update': 'Service modifié', 'service.delete': 'Service supprimé', 'service.start': 'Démarrage', 'service.stop': 'Arrêt',
   'service.restart': 'Redémarrage', 'service.recreate': 'Recréation', 'volume.create': 'Volume créé', 'volume.delete': 'Volume supprimé', 'network.create': 'Réseau créé',
   'vault.draft.add': 'Brouillon complété', 'vault.draft.discard': 'Brouillon abandonné', 'vault.import': 'Import .env', 'vault.apply': 'Brouillon appliqué', 'vault.reveal': 'Secret lu',
   'route.create': 'Route créée', 'route.update': 'Route modifiée', 'route.delete': 'Route supprimée', 'deployment.create': 'Déploiement', 'deployment.rollback': 'Retour arrière', 'deployment.cancel': 'Déploiement annulé',
+  'registry.update': 'Registre connecté', 'registry.delete': 'Registre déconnecté', 'service.image': 'Image changée', 'images.prune': 'Images nettoyées',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
 
 const enc = encodeURIComponent
 const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
 const post = <T>(p: string, b: unknown = {}) => requestAt<T>(QUAI_URL, 'POST', p, b)
+const put = <T>(p: string, b: unknown) => requestAt<T>(QUAI_URL, 'PUT', p, b)
 
 export const quaiApi = {
   me: () => get<QuaiMe>('/me'),
@@ -437,7 +473,9 @@ export const quaiApi = {
   reconciliation: () => get<Reconciliation>('/reconciliation'),
   routes: () => get<{ routes: Route[] }>('/routes'),
   deploiements: (nom: string, avant?: number) => get<PageDeploiements>(`/services/${enc(nom)}/deployments?limit=20${avant ? `&before=${avant}` : ''}`),
-  deployer: (nom: string, tag: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments`, { tag }),
+  deployer: (nom: string, tag: string, digest?: string) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments`, digest ? { tag, digest } : { tag }),
+  tags: (nom: string) => get<TagsService>(`/services/${enc(nom)}/tags`),
+  associerImage: (nom: string, image: string) => put<Service>(`/services/${enc(nom)}/image`, { image }),
   revenir: (nom: string, id: number) => post<{ deployment: Deploiement }>(`/services/${enc(nom)}/deployments/${id}/rollback`),
   annuler: (nom: string, id: number) => post<{ deployment: Deploiement; cancelling: boolean }>(`/services/${enc(nom)}/deployments/${id}/cancel`),
   evenements: (nom: string, id: number, signal: AbortSignal) => fluxAt(QUAI_URL, `/services/${enc(nom)}/deployments/${id}/events`, signal),
@@ -452,11 +490,17 @@ export const quaiApi = {
   appliquer: (redeploy: boolean) => post<ResultatApplication>('/vault/draft/apply', { redeploy }),
   apercu: (c: Collage) => post<Apercu>('/vault/import/preview', c),
   importer: (c: Collage) => post<Brouillon & { added: number }>('/vault/import', c),
+  registre: () => get<{ registry: Registre | null }>('/registry'),
+  connecterRegistre: (jeton: string, organisation: string) => put<{ registry: Registre | null }>('/registry', corpsConnexion(jeton, organisation)),
+  deconnecterRegistre: () => requestAt<void>(QUAI_URL, 'DELETE', '/registry'),
+  imagesRegistre: () => get<{ images: ImageRegistre[] }>('/registry/images'),
+  nettoyer: (garder: number | null, essai: boolean) => post<Nettoyage>('/images/prune', corpsNettoyage(garder, essai)),
 }
 
 export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName }[] = [
   { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
+  { id: 'registre', label: 'Registre', icon: 'telecharge' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
 ]
 

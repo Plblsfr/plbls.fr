@@ -1,12 +1,10 @@
-use std::sync::{Arc, Mutex};
-
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::{
     moteur::{Etat, TypeMontage},
     routes,
-    testutil::{Env, Rep, appel_sur, env},
+    testutil::{Env, Rep, appel_sur, env, journaux},
 };
 
 const SECRETS: [&str; 5] = [
@@ -432,44 +430,6 @@ fn sans_secret(quoi: &str, texte: &str) {
     }
 }
 
-#[derive(Clone, Default)]
-struct Tampon(Arc<Mutex<Vec<u8>>>);
-
-impl std::io::Write for Tampon {
-    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(b);
-        Ok(b.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Tampon {
-    type Writer = Tampon;
-
-    fn make_writer(&'a self) -> Self::Writer {
-        self.clone()
-    }
-}
-
-fn journaux() -> Tampon {
-    static GLOBAL: std::sync::OnceLock<Tampon> = std::sync::OnceLock::new();
-    GLOBAL
-        .get_or_init(|| {
-            let t = Tampon::default();
-            let abonne = tracing_subscriber::fmt()
-                .with_writer(t.clone())
-                .with_max_level(tracing::Level::TRACE)
-                .with_ansi(false)
-                .finish();
-            tracing::subscriber::set_global_default(abonne).expect("abonné global des tests");
-            t
-        })
-        .clone()
-}
-
 #[tokio::test]
 async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base() {
     let logs = journaux();
@@ -560,7 +520,7 @@ async fn aucune_valeur_secrete_dans_les_reponses_ni_les_logs_ni_en_clair_en_base
             .await
             .unwrap();
     sans_secret("journal", &format!("{journal:?}"));
-    let logs = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let logs = logs.texte();
     assert!(logs.contains("vault.apply"), "logs non capturés");
     assert!(logs.contains("vault.reveal"));
     sans_secret("logs", &logs);

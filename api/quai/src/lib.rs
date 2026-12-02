@@ -14,6 +14,7 @@ pub mod journal;
 pub mod moteur;
 pub mod proxy;
 pub mod reconciliation;
+pub mod registre;
 pub mod ressources;
 pub mod routes;
 pub mod services;

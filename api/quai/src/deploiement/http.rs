@@ -30,6 +30,13 @@ const LIMITE_MAX: i64 = 100;
 #[serde(deny_unknown_fields)]
 struct Nouveau {
     tag: String,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+pub fn digest_valide(d: &str) -> bool {
+    d.strip_prefix("sha256:")
+        .is_some_and(|h| h.len() == 64 && h.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')))
 }
 
 fn accepte(d: &Deploiement) -> Response {
@@ -70,6 +77,11 @@ pub async fn creer(
         if !tag_valide(&n.tag) {
             return Err(Erreur::invalide(format!("tag invalide : {}", n.tag)));
         }
+        if let Some(d) = n.digest.as_deref().filter(|d| !digest_valide(d)) {
+            return Err(Erreur::invalide(format!(
+                "digest invalide (sha256:<64 hexadécimaux> attendu) : {d}"
+            )));
+        }
         let s = services::depot::exiger(state.base(), &nom).await?;
         demarrer(
             &state,
@@ -79,7 +91,7 @@ pub async fn creer(
                 version: Version {
                     image: s.definition.image,
                     tag: n.tag,
-                    digest: None,
+                    digest: n.digest,
                 },
                 auteur: Auteur::from(&p),
                 retour_de: None,
@@ -88,15 +100,18 @@ pub async fn creer(
         .await
     }
     .await;
-    let tag = serde_json::from_slice::<Value>(&corps)
-        .ok()
-        .and_then(|v| v["tag"].as_str().map(str::to_string));
+    let lu = serde_json::from_slice::<Value>(&corps).unwrap_or_default();
+    let tag = lu["tag"].as_str().filter(|t| tag_valide(t));
+    let mut base = json!({ "tag": tag });
+    if let Some(d) = lu["digest"].as_str().filter(|d| digest_valide(d)) {
+        base["digest"] = json!(d);
+    }
     journal::noter(
         state.base(),
         &p,
         "deployment.create",
         &format!("service:{nom}"),
-        details(&r, json!({ "tag": tag.filter(|t| tag_valide(t)) })),
+        details(&r, base),
         &r,
     )
     .await;
