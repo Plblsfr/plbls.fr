@@ -24,6 +24,7 @@ pub struct Config {
     pub github_api_url: String,
     pub images_gardees: usize,
     pub socket_dns: Option<PathBuf>,
+    pub console: Option<PathBuf>,
     pub ipv4: Option<Ipv4Addr>,
     pub ipv6: Option<Ipv6Addr>,
     pub cloudflare_api: String,
@@ -89,6 +90,11 @@ impl Config {
             Some(v) if v == "off" => None,
             Some(v) => Some(v),
         };
+        let console = match env("QUAI_CONSOLE_TOKEN_FILE") {
+            None => Some("/etc/quai/console.hash".to_string()),
+            Some(v) if v == "off" => None,
+            Some(v) => Some(v),
+        };
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
@@ -98,6 +104,7 @@ impl Config {
         ]
         .into_iter()
         .chain(socket_dns.as_ref().map(|v| ("QUAI_DNS_SOCKET", v)))
+        .chain(console.as_ref().map(|v| ("QUAI_CONSOLE_TOKEN_FILE", v)))
         {
             if !v.starts_with('/') {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
@@ -145,6 +152,7 @@ impl Config {
             github_api_url: sans_slash(github),
             images_gardees,
             socket_dns: socket_dns.map(PathBuf::from),
+            console: console.map(PathBuf::from),
             ipv4: ip_publique(env("QUAI_PUBLIC_IPV4"), "QUAI_PUBLIC_IPV4")?,
             ipv6: ip_publique(env("QUAI_PUBLIC_IPV6"), "QUAI_PUBLIC_IPV6")?,
             cloudflare_api: crate::dns::cloudflare::API.into(),
@@ -191,6 +199,7 @@ mod tests {
         assert_eq!(c.github_api_url, "https://api.github.com");
         assert_eq!(c.images_gardees, 3);
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/quai/dns.sock")));
+        assert_eq!(c.console, Some(PathBuf::from("/etc/quai/console.hash")));
         assert!(c.ipv4.is_none() && c.ipv6.is_none());
         assert_eq!(c.cloudflare_api, "https://api.cloudflare.com/client/v4");
     }
@@ -206,9 +215,17 @@ mod tests {
         assert_eq!(c.socket_dns, Some(PathBuf::from("/run/q/dns.sock")));
         assert_eq!(c.ipv4, Some("51.15.20.30".parse().unwrap()));
         assert_eq!(c.ipv6, Some("2a01:4f8::1".parse().unwrap()));
-        let c = charge(&[("QUAI_PUBLIC_IPV4", ""), ("QUAI_DNS_SOCKET", "off")]).unwrap();
+        let c = charge(&[
+            ("QUAI_PUBLIC_IPV4", ""),
+            ("QUAI_DNS_SOCKET", "off"),
+            ("QUAI_CONSOLE_TOKEN_FILE", "off"),
+        ])
+        .unwrap();
         assert!(c.ipv4.is_none());
         assert_eq!(c.socket_dns, None);
+        assert_eq!(c.console, None);
+        let c = charge(&[("QUAI_CONSOLE_TOKEN_FILE", "/srv/console.hash")]).unwrap();
+        assert_eq!(c.console, Some(PathBuf::from("/srv/console.hash")));
     }
 
     #[test]
@@ -299,6 +316,7 @@ mod tests {
             ("QUAI_IMAGES_GARDEES", "51"),
             ("QUAI_GITHUB_API_URL", "api.github.com"),
             ("QUAI_DNS_SOCKET", "dns.sock"),
+            ("QUAI_CONSOLE_TOKEN_FILE", "console.hash"),
             ("QUAI_PUBLIC_IPV4", "10.0.0.1"),
             ("QUAI_PUBLIC_IPV4", "2a01:4f8::1"),
             ("QUAI_PUBLIC_IPV4", "x"),
