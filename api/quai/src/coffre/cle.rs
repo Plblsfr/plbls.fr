@@ -79,6 +79,7 @@ mod tests {
     use super::*;
 
     fn ecrire(chemin: &Path, octets: &[u8], mode: u32) {
+        let _ = std::fs::remove_file(chemin);
         std::fs::write(chemin, octets).unwrap();
         std::fs::set_permissions(chemin, std::fs::Permissions::from_mode(mode)).unwrap();
     }
