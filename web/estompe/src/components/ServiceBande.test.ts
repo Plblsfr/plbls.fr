@@ -38,7 +38,7 @@ describe('ServiceBande', () => {
   it('donne à Quai ses onglets et garde la vue d’ensemble active sur une fiche de service', () => {
     aller('#/quai/service/estompe-web')
     const vue = render(ServiceBande, { onmenu: () => {} })
-    expect(onglets(vue, 'Quai')).toEqual([['Vue d’ensemble', '#/quai', 'page'], ['Variables et secrets', '#/quai/coffre', null], ['Journal', '#/quai/journal', null]])
+    expect(onglets(vue, 'Quai')).toEqual([['Vue d’ensemble', '#/quai', 'page'], ['Variables et secrets', '#/quai/coffre', null], ['Backups', '#/quai/backups', null], ['Journal', '#/quai/journal', null]])
   })
 
   it('n’affiche rien hors d’un service', () => {

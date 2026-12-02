@@ -92,6 +92,29 @@ export interface EntreeApercu { line: number; key: string; status: StatutApercu;
 export interface Apercu { scope: string; summary: Record<StatutApercu, number>; entries: EntreeApercu[]; errors: { line: number; message: string }[]; warnings: { line: number; message: string }[]; ignored_lines: number }
 export interface Collage { scope: string; text: string; detect_secrets: boolean; decisions?: Record<string, Decision> }
 
+export type GenreCible = 'postgres' | 'volumes' | 'etat'
+export type GenreElement = 'postgres' | 'volume' | 'etat'
+export type ResultatSauvegarde = 'running' | 'succeeded' | 'failed'
+export type EtatVerification = 'unverified' | 'verified' | 'failed'
+export interface Auteur { sub: string; name: string }
+export interface DestinationSauvegarde { configured: boolean; endpoint: string | null; region: string | null; bucket: string | null; prefix: string | null; access_key_id: string | null; key_fingerprint: string | null; storage_size: number | null; storage_measured_at: string | null; updated_at: string | null }
+export interface Retention { hourly: number; daily: number; weekly: number; monthly: number }
+export interface ReferenceCoffre { scope: string; key: string }
+export interface ParametresPostgres { host: string; port: number; network: string; image: string; user: string; password: ReferenceCoffre; databases: string[] }
+export interface VolumeCible { name: string; pause: boolean }
+export interface ElementExecution { name: string; kind: GenreElement; result: 'succeeded' | 'failed'; size: number | null; uploaded_size: number | null; new_chunks: number | null; reused_chunks: number | null; duration_ms: number; message: string | null }
+export interface Execution { id: number; target_id: number | null; target: string; kind: GenreCible; trigger: 'manual' | 'scheduled'; author: Auteur | null; started_at: string; finished_at: string | null; result: ResultatSauvegarde; message: string | null; snapshot: string | null; total_size: number | null; uploaded_size: number | null; pruned_snapshots: number | null; freed_size: number | null; elements: ElementExecution[] }
+export interface Instantane { id: string; target: string; date: string; total_size: number; uploaded_size: number; elements: { name: string; kind: GenreElement; size: number }[]; verification: EtatVerification; verified_at: string | null; verification_message: string | null }
+export interface CibleSauvegarde { id: number; name: string; kind: GenreCible; enabled: boolean; schedule: string | null; retention: Retention; postgres: ParametresPostgres | null; volumes: VolumeCible[]; created_at: string; updated_at: string; next_run_at: string | null; last_run: Execution | null; last_snapshot: Instantane | null }
+export interface SaisieCible { name?: string; kind?: GenreCible; enabled: boolean; schedule: string | null; retention: Retention; postgres?: ParametresPostgres; volumes?: VolumeCible[] }
+export interface Restauration { id: number; target: string; snapshot: string; element: string; kind: GenreElement; mode: 'original' | 'copy'; destination: string; author: Auteur; started_at: string; finished_at: string | null; result: ResultatSauvegarde; message: string | null }
+export type GenreActivite = 'run' | 'verify' | 'restore' | 'refresh' | 'configure'
+export interface Activite { kind: GenreActivite; id: number | null; target: string | null; snapshot: string | null; started_at: string }
+export interface ResumeSauvegardes { destination: DestinationSauvegarde; total_size: number | null; snapshots: number; targets: CibleSauvegarde[]; activity: Activite | null; verify_schedule: string; next_verify_at: string | null }
+export interface SaisieDestination { endpoint: string; region: string; bucket: string; prefix: string; access_key_id: string; secret_access_key?: string; backup_key?: string }
+export interface ResultatDestination { destination: DestinationSauvegarde; repository: 'created' | 'existing'; imported_key: boolean; snapshots: number }
+export interface DemandeRestauration { element: string; mode: 'original' | 'copy'; copy_name?: string; confirm: true; confirm_name: string }
+
 export function permissionsQuai(d: QuaiDroits | null | undefined) {
   return {
     visible: !!d?.read,
@@ -419,8 +442,243 @@ const ACTIONS: Record<string, string> = {
   'service.restart': 'Redémarrage', 'service.recreate': 'Recréation', 'volume.create': 'Volume créé', 'volume.delete': 'Volume supprimé', 'network.create': 'Réseau créé',
   'vault.draft.add': 'Brouillon complété', 'vault.draft.discard': 'Brouillon abandonné', 'vault.import': 'Import .env', 'vault.apply': 'Brouillon appliqué', 'vault.reveal': 'Secret lu',
   'route.create': 'Route créée', 'route.update': 'Route modifiée', 'route.delete': 'Route supprimée', 'deployment.create': 'Déploiement', 'deployment.rollback': 'Retour arrière', 'deployment.cancel': 'Déploiement annulé',
+  'backup.destination.update': 'Destination des backups', 'backup.key.reveal': 'Clé de backup lue', 'backup.target.create': 'Cible de backup créée', 'backup.target.update': 'Cible de backup modifiée',
+  'backup.target.delete': 'Cible de backup supprimée', 'backup.run': 'Backup lancé', 'backup.refresh': 'Index des instantanés relu', 'backup.verify': 'Vérification d’un instantané', 'backup.restore': 'Restauration',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
+
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const NOMS_JOURS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+const deux = (n: number) => String(n).padStart(2, '0')
+const entier = (v: string, min: number, max: number) => (/^\d{1,2}$/.test(v) && Number(v) >= min && Number(v) <= max ? Number(v) : null)
+const jourSemaine = (v: string) => (/^[0-7]$/.test(v) ? Number(v) % 7 : NOMS_JOURS.indexOf(v.toUpperCase()) >= 0 ? NOMS_JOURS.indexOf(v.toUpperCase()) : null)
+const pas = (v: string) => { const m = /^\*\/(\d{1,2})$/.exec(v); return m && Number(m[1]) > 0 ? Number(m[1]) : null }
+
+export function planificationLisible(cron: string | null | undefined): string {
+  const texte = cron?.trim().replace(/\s+/g, ' ') ?? ''
+  if (!texte) return 'Lancement manuel seulement'
+  const champs = texte.split(' ')
+  if (champs.length !== 5) return texte
+  const [mi, h, jm, mo, js] = champs
+  if (mo !== '*') return texte
+  const minute = entier(mi, 0, 59)
+  if (h === '*' && jm === '*' && js === '*') {
+    if (minute === 0) return 'Toutes les heures'
+    if (minute !== null) return `Toutes les heures, à la minute ${minute}`
+    const p = pas(mi)
+    return p === 1 ? 'Toutes les minutes' : p ? `Toutes les ${p} minutes` : texte
+  }
+  if (minute === null) return texte
+  const heureFixe = entier(h, 0, 23)
+  if (heureFixe === null) {
+    const p = pas(h)
+    if (!p || jm !== '*' || js !== '*') return texte
+    return `${p === 1 ? 'Toutes les heures' : `Toutes les ${p} heures`}${minute ? `, à la minute ${minute}` : ''}`
+  }
+  const a = `à ${deux(heureFixe)}:${deux(minute)}`
+  if (jm === '*' && js === '*') return `Tous les jours ${a}`
+  if (jm === '*') {
+    const j = jourSemaine(js)
+    if (j !== null) return `Tous les ${JOURS[j]}s ${a}`
+    return /^(1-5|MON-FRI)$/i.test(js) ? `Du lundi au vendredi ${a}` : texte
+  }
+  const jour = js === '*' ? entier(jm, 1, 31) : null
+  return jour ? `Le ${jour === 1 ? '1er' : jour} de chaque mois ${a}` : texte
+}
+
+const PERIODES: [keyof Retention, string, string][] = [['hourly', 'horaire', 'horaires'], ['daily', 'quotidien', 'quotidiens'], ['weekly', 'hebdomadaire', 'hebdomadaires'], ['monthly', 'mensuel', 'mensuels']]
+export function retentionLisible(r: Retention | null | undefined): string {
+  const morceaux = PERIODES.filter(([k]) => (r?.[k] ?? 0) > 0).map(([k, un, plusieurs]) => pluriel(r?.[k] ?? 0, un, plusieurs))
+  return morceaux.length ? morceaux.join(' · ') : 'Dernier instantané seulement'
+}
+
+const UNITES = ['o', 'ko', 'Mo', 'Go', 'To', 'Po']
+export function taille(octets: number | null | undefined): string {
+  if (octets === null || octets === undefined || !Number.isFinite(octets) || octets < 0) return '—'
+  let v = octets
+  let i = 0
+  while (v >= 1000 && i < UNITES.length - 1) { v /= 1000; i++ }
+  if (i > 0 && Number(v.toFixed(1)) >= 1000 && i < UNITES.length - 1) { v /= 1000; i++ }
+  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: i === 0 || v >= 100 ? 0 : 1 })} ${UNITES[i]}`
+}
+
+const GENRES_CIBLE: Record<GenreCible, string> = { postgres: 'PostgreSQL', volumes: 'Volumes Docker', etat: 'État de Quai' }
+export const nomGenreCible = (g: GenreCible) => GENRES_CIBLE[g] ?? g
+const GENRES_ELEMENT: Record<GenreElement, string> = { postgres: 'base', volume: 'volume', etat: 'état' }
+export const nomGenreElement = (g: GenreElement) => GENRES_ELEMENT[g] ?? g
+
+const RESULTATS_SAUVEGARDE: Record<ResultatSauvegarde, { label: string; tone: Tone }> = { running: { label: 'En cours', tone: 'att' }, succeeded: { label: 'Réussi', tone: 'ok' }, failed: { label: 'Échec', tone: 'dgr' } }
+export const resultatSauvegarde = (r: ResultatSauvegarde) => RESULTATS_SAUVEGARDE[r] ?? { label: r, tone: '' as Tone }
+export const etatCible = (c: CibleSauvegarde): { label: string; tone: Tone } => (c.last_run ? resultatSauvegarde(c.last_run.result) : { label: 'Jamais lancée', tone: '' })
+
+export function integrite(s: Instantane): { label: string; tone: Tone } {
+  if (s.verification === 'verified') return { label: s.verified_at ? `Vérifié le ${dateHeure(s.verified_at)}` : 'Vérifié', tone: 'ok' }
+  if (s.verification === 'failed') return { label: `Échec${s.verification_message ? ` : ${s.verification_message}` : ''}`, tone: 'dgr' }
+  return { label: 'Blocs présents, non vérifié', tone: '' }
+}
+
+export function contenuCible(c: Pick<CibleSauvegarde, 'kind' | 'postgres' | 'volumes'>): string {
+  if (c.kind === 'postgres') {
+    const p = c.postgres
+    const hote = p?.host ?? 'postgres-main'
+    return p?.databases.length ? `pg_dump de ${pluriel(p.databases.length, 'base')} de ${hote} : ${p.databases.join(', ')}` : `pg_dump de toutes les bases de ${hote}`
+  }
+  if (c.kind === 'volumes') return c.volumes.length ? `${pluriel(c.volumes.length, 'volume')} : ${c.volumes.map((v) => (v.pause ? `${v.name} (pause)` : v.name)).join(', ')}` : 'Aucun volume'
+  return 'Base SQLite de Quai, coffre chiffré compris'
+}
+
+export function echecsExecution(e: Execution | null | undefined): string[] {
+  if (e?.result !== 'failed') return []
+  const elements = e.elements.filter((x) => x.result === 'failed').map((x) => `${x.name} : ${x.message || 'échec'}`)
+  return elements.length ? elements : [e.message || 'échec']
+}
+
+export function detailExecution(e: Execution): string {
+  const qui = e.trigger === 'scheduled' ? 'planifié' : (e.author?.name || e.author?.sub || 'manuel')
+  return [dateHeure(e.started_at), qui, e.result === 'running' ? 'en cours' : duree(e.started_at, e.finished_at), e.total_size !== null ? taille(e.total_size) : '', e.uploaded_size !== null ? `${taille(e.uploaded_size)} envoyés` : ''].filter(Boolean).join(' · ')
+}
+
+export const hoteEndpoint = (endpoint: string | null) => (endpoint ?? '').replace(/^https?:\/\//, '').replace(/\/+$/, '')
+
+export function ligneDestination(d: DestinationSauvegarde, total: number | null): string {
+  if (!d.configured) return 'Aucune destination configurée : rien n’est encore envoyé.'
+  return ['Chiffrés avant l’envoi', `${hoteEndpoint(d.endpoint)}, bucket ${d.bucket ?? ''}${d.region ? ` (${d.region})` : ''}`, total !== null ? `${taille(total)} au total` : ''].filter(Boolean).join(' · ')
+}
+
+export function texteActivite(a: Activite): string {
+  const depuis = ` depuis ${heure(a.started_at)}`
+  switch (a.kind) {
+    case 'run': return `Backup de ${a.target ?? 'une cible'} en cours${depuis}`
+    case 'verify': return `Vérification de ${a.snapshot ?? 'un instantané'}${a.target ? ` (${a.target})` : ''} en cours${depuis}`
+    case 'restore': return `Restauration depuis ${a.snapshot ?? 'un instantané'} en cours${depuis}`
+    case 'refresh': return `Relecture de l’index des instantanés${depuis}`
+    case 'configure': return `Configuration de la destination${depuis}`
+    default: return `Opération en cours${depuis}`
+  }
+}
+
+export const enActivite = (r: ResumeSauvegardes | null) => !!r?.activity || !!r?.targets.some((c) => c.last_run?.result === 'running')
+
+export function resumeVueSauvegardes(r: ResumeSauvegardes | null): { titre: string; detail: string; tone: Tone } | null {
+  if (!r) return null
+  if (!r.destination.configured) return { titre: 'Backups non configurés', detail: 'Aucune destination S3 : rien n’est sauvegardé.', tone: 'att' }
+  const dernier = r.targets.map((c) => c.last_snapshot).filter((s): s is Instantane => !!s).toSorted((a, b) => b.date.localeCompare(a.date))[0]
+  const echecs = r.targets.filter((c) => c.last_run?.result === 'failed').map((c) => c.name)
+  const alteres = r.targets.filter((c) => c.last_snapshot?.verification === 'failed').map((c) => c.name)
+  const titre = dernier ? `Dernier backup ${dateHeure(dernier.date)}` : 'Aucun instantané'
+  if (echecs.length) return { titre, detail: `Dernière exécution en échec : ${echecs.join(', ')}`, tone: 'dgr' }
+  if (alteres.length) return { titre, detail: `Vérification en échec : ${alteres.join(', ')}`, tone: 'dgr' }
+  if (!r.targets.length) return { titre, detail: 'Aucune cible de backup.', tone: 'att' }
+  return { titre, detail: `${pluriel(r.snapshots, 'instantané')} · ${taille(r.total_size)}`, tone: dernier ? 'ok' : 'att' }
+}
+
+export const modesRestauration = (g: GenreElement): ('original' | 'copy')[] => (g === 'etat' ? ['copy'] : ['original', 'copy'])
+export const copieParDefaut = (element: string, g: GenreElement) => (g === 'postgres' ? `${element}_restauree_AAAAMMJJHHMM` : g === 'volume' ? `${element}-restaure-AAAAMMJJHHMM` : 'restaurations/<id>/quai.db')
+
+export function demandeRestauration(element: string, mode: 'original' | 'copy', copie: string, saisie: string): DemandeRestauration | null {
+  if (!element || saisie !== element) return null
+  const nom = copie.trim()
+  return { element, mode, ...(mode === 'copy' && nom ? { copy_name: nom } : {}), confirm: true, confirm_name: saisie }
+}
+
+export const NOM_CIBLE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}$/
+const NOM_BASE = /^[A-Za-z_][A-Za-z0-9_-]{0,62}$/
+const NOM_VOLUME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
+const HOTE = /^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,252}$/
+
+export interface FormCible {
+  id: number | null
+  name: string
+  kind: GenreCible
+  enabled: boolean
+  schedule: string
+  retention: Retention
+  host: string
+  port: number
+  network: string
+  image: string
+  user: string
+  scope: string
+  key: string
+  databases: string
+  volumes: VolumeCible[]
+}
+
+export function formCible(c?: CibleSauvegarde | null): FormCible {
+  const p = c?.postgres
+  return {
+    id: c?.id ?? null, name: c?.name ?? '', kind: c?.kind ?? 'postgres', enabled: c?.enabled ?? true, schedule: c ? (c.schedule ?? '') : '0 3 * * *',
+    retention: { ...(c?.retention ?? { hourly: 0, daily: 7, weekly: 4, monthly: 6 }) },
+    host: p?.host ?? 'postgres-main', port: p?.port ?? 5432, network: p?.network ?? 'postgres-net', image: p?.image ?? 'postgres:17-alpine', user: p?.user ?? 'postgres',
+    scope: p?.password.scope ?? COMMUN, key: p?.password.key ?? '', databases: p?.databases.join(', ') ?? '',
+    volumes: c?.volumes.length ? c.volumes.map((v) => ({ ...v })) : [{ name: '', pause: false }],
+  }
+}
+
+export const listeBases = (texte: string) => texte.split(/[\s,]+/).filter(Boolean)
+
+export function validerCible(f: FormCible): string[] {
+  const erreurs: string[] = []
+  if (!NOM_CIBLE.test(f.name.trim())) erreurs.push('Nom : lettres, chiffres, - _ ., 64 caractères au plus.')
+  if (f.schedule.trim() && f.schedule.trim().split(/\s+/).length !== 5) erreurs.push('Planification : cron à 5 champs (minute heure jour mois jour-de-semaine), ou vide pour un lancement manuel.')
+  if (PERIODES.some(([k]) => !Number.isInteger(f.retention[k]) || f.retention[k] < 0 || f.retention[k] > 1000)) erreurs.push('Rétention : nombres entiers de 0 à 1000.')
+  if (f.kind === 'postgres') {
+    if (!HOTE.test(f.host.trim())) erreurs.push('Hôte PostgreSQL invalide.')
+    if (!Number.isInteger(f.port) || f.port < 1 || f.port > 65535) erreurs.push('Port : de 1 à 65535.')
+    if (!NOM_VOLUME.test(f.network.trim())) erreurs.push('Réseau Docker invalide.')
+    if (!f.image.trim() || /\s/.test(f.image.trim())) erreurs.push('Image invalide.')
+    if (!NOM_BASE.test(f.user.trim())) erreurs.push('Utilisateur PostgreSQL invalide.')
+    if (!f.scope.trim() || !CLE_VALIDE.test(f.key.trim())) erreurs.push('Mot de passe : portée et clé d’une entrée du coffre.')
+    const fautives = listeBases(f.databases).filter((b) => !NOM_BASE.test(b))
+    if (fautives.length) erreurs.push(`Bases invalides : ${fautives.join(', ')}.`)
+  }
+  if (f.kind === 'volumes') {
+    const noms = f.volumes.map((v) => v.name.trim()).filter(Boolean)
+    if (!noms.length) erreurs.push('Au moins un volume.')
+    const fautifs = noms.filter((n) => !NOM_VOLUME.test(n))
+    if (fautifs.length) erreurs.push(`Volumes invalides : ${fautifs.join(', ')}.`)
+    const doubles = noms.filter((n, i) => noms.indexOf(n) !== i)
+    if (doubles.length) erreurs.push(`Volumes en double : ${[...new Set(doubles)].join(', ')}.`)
+  }
+  return erreurs
+}
+
+export function corpsCible(f: FormCible): SaisieCible {
+  const base: SaisieCible = { name: f.name.trim(), kind: f.kind, enabled: f.enabled, schedule: f.schedule.trim().replace(/\s+/g, ' ') || null, retention: { ...f.retention } }
+  if (f.kind === 'postgres') return { ...base, postgres: { host: f.host.trim(), port: f.port, network: f.network.trim(), image: f.image.trim(), user: f.user.trim(), password: { scope: f.scope.trim(), key: f.key.trim() }, databases: listeBases(f.databases) } }
+  if (f.kind === 'volumes') return { ...base, volumes: f.volumes.filter((v) => v.name.trim()).map((v) => ({ name: v.name.trim(), pause: v.pause })) }
+  return base
+}
+
+export interface FormDestination { endpoint: string; region: string; bucket: string; prefix: string; access_key_id: string; secret_access_key: string; backup_key: string }
+
+export const formDestination = (d?: DestinationSauvegarde | null): FormDestination => ({
+  endpoint: d?.endpoint ?? '', region: d?.region ?? '', bucket: d?.bucket ?? '', prefix: d?.prefix ?? '', access_key_id: d?.access_key_id ?? '', secret_access_key: '', backup_key: '',
+})
+
+export function cleBackupValide(texte: string): boolean {
+  const t = texte.trim()
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(t) || t.length % 4) return false
+  try { return atob(t).length === 32 } catch { return false }
+}
+
+export function validerDestination(f: FormDestination, configuree: boolean): string[] {
+  const erreurs: string[] = []
+  if (!/^https:\/\/[^\s/?#@]+\/?$/.test(f.endpoint.trim())) erreurs.push('Endpoint : https://hôte[:port], sans chemin.')
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(f.region.trim())) erreurs.push('Région requise (lettres, chiffres, - et _).')
+  if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(f.bucket.trim())) erreurs.push('Bucket : 3 à 63 caractères, minuscules, chiffres, . et -.')
+  if (!f.access_key_id.trim()) erreurs.push('Identifiant d’accès requis.')
+  if (!configuree && !f.secret_access_key) erreurs.push('Secret d’accès requis à la première configuration.')
+  if (f.backup_key.trim() && !cleBackupValide(f.backup_key)) erreurs.push('Clé de backup : 32 octets en base64.')
+  return erreurs
+}
+
+export function corpsDestination(f: FormDestination): SaisieDestination {
+  return {
+    endpoint: f.endpoint.trim(), region: f.region.trim(), bucket: f.bucket.trim(), prefix: f.prefix.trim(), access_key_id: f.access_key_id.trim(),
+    ...(f.secret_access_key ? { secret_access_key: f.secret_access_key } : {}), ...(f.backup_key.trim() ? { backup_key: f.backup_key.trim() } : {}),
+  }
+}
 
 const enc = encodeURIComponent
 const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
@@ -452,11 +710,30 @@ export const quaiApi = {
   appliquer: (redeploy: boolean) => post<ResultatApplication>('/vault/draft/apply', { redeploy }),
   apercu: (c: Collage) => post<Apercu>('/vault/import/preview', c),
   importer: (c: Collage) => post<Brouillon & { added: number }>('/vault/import', c),
+  sauvegardes: () => get<ResumeSauvegardes>('/backups'),
+  destination: () => get<DestinationSauvegarde>('/backups/destination'),
+  configurerDestination: (d: SaisieDestination) => requestAt<ResultatDestination>(QUAI_URL, 'PUT', '/backups/destination', d),
+  revelerCleBackup: () => post<{ backup_key: string; key_fingerprint: string }>('/backups/key/reveal', { confirm: true }),
+  cibles: () => get<{ targets: CibleSauvegarde[] }>('/backups/targets'),
+  creerCible: (c: SaisieCible) => post<CibleSauvegarde>('/backups/targets', c),
+  modifierCible: (id: number, c: SaisieCible) => requestAt<CibleSauvegarde>(QUAI_URL, 'PUT', `/backups/targets/${id}`, c),
+  supprimerCible: (id: number) => requestAt<void>(QUAI_URL, 'DELETE', `/backups/targets/${id}`),
+  lancerCible: (id: number) => post<{ run: Execution }>(`/backups/targets/${id}/run`),
+  executions: (cible?: string, avant?: number) => get<{ runs: Execution[]; next: number | null }>(`/backups/runs?limit=20${cible ? `&target=${enc(cible)}` : ''}${avant ? `&before=${avant}` : ''}`),
+  execution: (id: number) => get<Execution>(`/backups/runs/${id}`),
+  instantanes: (cible?: string) => get<{ snapshots: Instantane[] }>(`/backups/snapshots${cible ? `?target=${enc(cible)}` : ''}`),
+  instantane: (id: string) => get<Instantane>(`/backups/snapshots/${enc(id)}`),
+  relireInstantanes: () => post<{ snapshots: number }>('/backups/snapshots/refresh'),
+  verifier: (id: string) => post<{ snapshot: string; target: string; verifying: true }>(`/backups/snapshots/${enc(id)}/verify`),
+  restaurer: (id: string, d: DemandeRestauration) => post<{ restore: Restauration }>(`/backups/snapshots/${enc(id)}/restore`, d),
+  restaurations: (avant?: number) => get<{ restores: Restauration[]; next: number | null }>(`/backups/restores?limit=20${avant ? `&before=${avant}` : ''}`),
+  restauration: (id: number) => get<Restauration>(`/backups/restores/${id}`),
 }
 
 export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName }[] = [
   { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
+  { id: 'backups', label: 'Backups', icon: 'cadenas' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
 ]
 

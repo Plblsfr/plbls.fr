@@ -4,6 +4,8 @@
   import QuaiService from './QuaiService.svelte'
   import QuaiCoffre from './QuaiCoffre.svelte'
   import QuaiJournal from './QuaiJournal.svelte'
+  import QuaiSauvegardes from './QuaiSauvegardes.svelte'
+  import QuaiSauvegardesReglages from './QuaiSauvegardesReglages.svelte'
   import { app } from '../../lib/store.svelte'
   import { permissionsQuai } from './quai'
 
@@ -19,6 +21,10 @@
   {#key id}<QuaiService nom={id} {droits} />{/key}
 {:else if section === 'coffre'}
   <QuaiCoffre portee={id} {droits} />
+{:else if section === 'backups' && id === 'reglages'}
+  <QuaiSauvegardesReglages {droits} />
+{:else if section === 'backups'}
+  <QuaiSauvegardes {droits} />
 {:else if section === 'journal'}
   <QuaiJournal />
 {:else}

@@ -337,14 +337,17 @@ et nom), action (`service.create`, `service.update`, `service.delete`, `service.
 
 Entrée « Quai » du rail de la messagerie, visible seulement avec `quai:read` (`GET /me` de Quai, `QUAI_PUBLIC_URL`) ; `#/quai` ramène à
 l'accueil sinon. Les actions sont masquées sans leur permission (l'API refuse de toute façon) : démarrer, arrêter, redémarrer, déployer,
-annuler et revenir en arrière avec `quai:operate` ; brouillon, collage `.env`, application et lecture d'un secret avec `quai:admin`.
-Arrêt, retour arrière, lecture d'un secret, abandon et application du brouillon demandent une confirmation.
+annuler et revenir en arrière, lancer un backup, vérifier un instantané et relire le dépôt avec `quai:operate` ; brouillon, collage `.env`,
+application et lecture d'un secret, réglages des backups (destination, clé, cibles) et restauration avec `quai:admin`.
+Arrêt, retour arrière, lecture d'un secret ou de la clé de backup, abandon et application du brouillon, relecture du dépôt, suppression
+d'une cible et import d'une clé de backup demandent une confirmation ; une restauration, deux (choix, puis nom de l'élément retapé).
 Le domaine de `QUAI_PUBLIC_URL` (`quai-api.plbls.fr`) doit mener à `127.0.0.1:7420` (`plbls.fr-infra`, pas encore fait) ; le
 front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis une origine de `QUAI_ALLOWED_ORIGINS`.
 
 - **Vue d'ensemble** (`#/quai`) : résumé (services en bonne santé, écarts de la réconciliation), un bandeau par écart, tableau des services
-  (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine. Pas encore de
-  métriques : l'API ne les fournit pas.
+  (domaines des routes, état d'après les conteneurs et les écarts, tag, stratégie), filtre par nom, image ou domaine, et une ligne
+  des backups (`GET /backups` : dernier instantané, nombre et taille, ou dernière exécution en échec, ou destination à configurer ;
+  absente si la route n'est pas lisible) qui mène à l'écran Backups. Pas encore de métriques : l'API ne les fournit pas.
 - **Fiche d'un service** (`#/quai/service/<nom>`) : onglets Déploiements (déploiement en cours ou choisi, suivi en direct par SSE : étapes,
   trafic en bleu-vert, journal ; déployer un tag, historique, retour arrière), Configuration (définition et conteneurs), Domaines, Volumes,
   et un lien vers ses variables.
@@ -352,6 +355,17 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
   par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
   tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
+- **Backups** (`#/quai/backups`) : ligne de la destination (« Chiffrés avant l'envoi », endpoint, bucket, région, taille du dépôt),
+  une carte par cible (état de la dernière exécution, contenu, échecs par élément, planification en clair (« Tous les jours à 03:00 »,
+  sinon le cron), rétention, dernier instantané, prochaine échéance, lancer), activité en cours (l'écran se relit toutes les 4 s tant
+  qu'une opération tourne), instantanés (intégrité, éléments, vérifier, restaurer), exécutions avec leur détail par élément (tailles,
+  blocs nouveaux et réutilisés, durée, erreur), restaurations (destination ; pour l'état, le fichier rendu et la bascule à la main).
+  Restauration en deux étapes : élément, puis original ou copie (nom facultatif ; l'état ne propose que la copie), puis le nom de
+  l'élément retapé avant le bouton final.
+- **Réglages des backups** (`#/quai/backups/reglages`, `quai:admin`) : destination (secret S3 jamais réaffiché, champ vide = inchangé ;
+  import facultatif d'une clé de backup), empreinte de la clé et lecture de la clé pour la copie de secours (confirmation, affichée une
+  fois, bouton copier), cibles (création, modification, suppression ; PostgreSQL : hôte, port, réseau, image, utilisateur, mot de passe
+  par référence portée/clé du coffre, bases ; volumes : nom et pause ; planification, rétention, active).
 - **Journal** (`#/quai/journal`) : journal d'audit, filtrable par cible.
 
 ## Exploitation
