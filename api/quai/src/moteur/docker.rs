@@ -331,10 +331,7 @@ fn corps(spec: &SpecConteneur) -> ContainerCreateBody {
 
 fn point_terminaison(spec: &SpecConteneur) -> EndpointSettings {
     EndpointSettings {
-        aliases: spec
-            .labels
-            .get(super::LABEL_SERVICE)
-            .map(|s| vec![s.clone()]),
+        aliases: (!spec.alias.is_empty()).then(|| spec.alias.clone()),
         ..Default::default()
     }
 }
@@ -666,6 +663,7 @@ mod tests {
                 lecture_seule: true,
             }],
             reseaux: vec!["front".into(), "back".into()],
+            alias: vec!["web".into()],
             ports: vec![PortPublie {
                 ip: "127.0.0.1".into(),
                 hote: 8080,
@@ -714,6 +712,17 @@ mod tests {
         let r = c.networking_config.unwrap().endpoints_config.unwrap();
         assert_eq!(r.keys().collect::<Vec<_>>(), ["front"]);
         assert_eq!(r["front"].aliases, Some(vec!["web".to_string()]));
+        let mut s = spec();
+        s.alias = vec!["web".into(), "redis".into()];
+        let r = corps(&s)
+            .networking_config
+            .unwrap()
+            .endpoints_config
+            .unwrap();
+        assert_eq!(
+            r["front"].aliases,
+            Some(vec!["web".to_string(), "redis".to_string()])
+        );
         assert_eq!(c.user, None);
         assert_eq!(
             (h.cap_add, h.cap_drop, h.readonly_rootfs),

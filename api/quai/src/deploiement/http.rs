@@ -14,7 +14,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{Auteur, Demande, Deploiement, Evenement, Resultat, Version, depot, lancer, occupe};
+use super::{
+    Auteur, Demande, Deploiement, Evenement, Genre, Resultat, Version, depot, lancer, occupe,
+};
 use crate::{
     etat::AppState,
     garde::Personne,
@@ -75,6 +77,7 @@ pub async fn creer(
             &state,
             &p,
             Demande {
+                genre: Genre::Deploiement,
                 service: nom.clone(),
                 version: Version {
                     image: s.definition.image,
@@ -124,6 +127,7 @@ pub async fn retour(
             &state,
             &p,
             Demande {
+                genre: Genre::Deploiement,
                 service: nom.clone(),
                 version: Version {
                     image: ancien.image,
@@ -143,6 +147,64 @@ pub async fn retour(
         "deployment.rollback",
         &format!("service:{nom}"),
         details(&r, json!({ "rollback_of": id })),
+        &r,
+    )
+    .await;
+    Ok(accepte(&r?))
+}
+
+pub async fn reprendre(
+    State(state): State<AppState>,
+    p: Personne,
+    Path(nom): Path<String>,
+) -> Reponse {
+    let r = async {
+        let s = services::depot::exiger(state.base(), &nom).await?;
+        let garde = state
+            .verrou(&nom)
+            .try_lock_owned()
+            .map_err(|_| occupe(&nom))?;
+        let m = state.moteur();
+        services::origine::exiger(m, &s).await?;
+        if let Some(c) = services::actions::conteneurs_du_service(m, &nom)
+            .await?
+            .into_iter()
+            .find(|c| c.etat.tourne())
+        {
+            return Err(Erreur::conflit(
+                "already_taken_over",
+                format!(
+                    "{} tourne déjà : Quai sert {nom} (handback pour revenir au conteneur d'origine)",
+                    c.nom
+                ),
+            ));
+        }
+        let (d, _tache) = lancer(
+            &state,
+            garde,
+            Demande {
+                genre: Genre::Reprise,
+                service: nom.clone(),
+                version: Version {
+                    image: s.definition.image,
+                    tag: s.definition.tag,
+                    digest: None,
+                },
+                auteur: Auteur::from(&p),
+                retour_de: None,
+            },
+        )
+        .await?;
+        tracing::info!(sub = p.sub(), id = d.id, service = d.service, "reprise lancée");
+        Ok(d)
+    }
+    .await;
+    journal::noter(
+        state.base(),
+        &p,
+        "service.takeover",
+        &format!("service:{nom}"),
+        details(&r, json!({})),
         &r,
     )
     .await;

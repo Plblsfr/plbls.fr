@@ -62,7 +62,7 @@ l'application sur le VPS ; il contient les secrets en clair : le copier en 0600,
 `plbls.fr-infra` qui ont un domaine. Couper le déploiement automatique de la stack dans Dokploy, qui recréerait ses conteneurs.
 
 **2. Installer Quai sans proxy** : [installation](installation.md), étapes 1 à 8. Quai tourne à côté de Dokploy : il compte les
-conteneurs non étiquetés sans jamais les toucher.
+conteneurs non étiquetés sans les toucher, hors reprise explicite d'un service (takeover, handback, release-origin).
 
 **3. Coffre.** Ne pas coller l'onglet Environment tel quel : ses références `${{vault.…}}` sont `to_decide` et ignorées par défaut,
 aucune valeur ne serait importée. Coller le `.env` résolu (`POST /vault/import/preview` puis `POST /vault/import`, ou « Coller un .env »
@@ -94,7 +94,8 @@ Exemple (`aegis.json`) :
 **5. Routes.** `POST /routes` pour chaque domaine relevé (domaine, préfixe de chemin, service, port interne ; délais et taille de corps
 si Traefik en avait d'autres). Le proxy n'étant pas démarré, la réponse dit `proxy_reloaded: false` : il lira les routes au démarrage.
 
-**6. Services de Quai, à côté du compose.** Un service sans port de l'hôte et sans volume écrit peut tourner en double un moment : même
+**6. Services de Quai, à côté du compose.** `POST /services/{name}/takeover` fait cette reprise service par service, dans l'ordre
+qu'impose la stratégie, et `POST /services/{name}/handback` la défait ([README](README.md#reprise-dun-service-compose)) ; à la main : un service sans port de l'hôte et sans volume écrit peut tourner en double un moment : même
 image, même configuration, l'alias `<service>` désigne les deux conteneurs. Le démarrer (`POST /services/{name}/start`), vérifier sa
 santé (`GET /services/{name}`, `GET /reconciliation`) ; Traefik continue d'envoyer le trafic public au conteneur du compose, celui de
 Quai n'en reçoit qu'à la bascule du proxy. Les autres (`redis`, `livekit`, et ceux qui écrivent dans un volume) se basculent pendant la
@@ -123,7 +124,7 @@ Quai, ceux de `plbls.fr-infra` compris. Puis, d'un trait :
 publient un port (`POST /services/{name}/stop`, ou `docker stop quai-<service>` si l'API ne répond plus : Quai n'y verra qu'un écart
 `stopped`) ; `docker start` des conteneurs du compose arrêtés (redis et aegis d'abord) ; `sudo systemctl disable --now quai-proxy.service quai-proxy.socket` ;
 relancer Traefik (`docker start`, ou `scale` à 1, et remettre sa politique de redémarrage) ; arrêter enfin les autres services de Quai.
-Quai peut rester installé sans proxy : il ne touche pas aux conteneurs non étiquetés (`QUAI_AEGIS_URL` à revoir si aegis repasse au compose).
+Quai peut rester installé sans proxy : il ne touche pas aux conteneurs non étiquetés, hors takeover, handback et release-origin (`QUAI_AEGIS_URL` à revoir si aegis repasse au compose).
 
 **8. Après la bascule.** Portainer : une interface, rien à reprendre ; arrêter et supprimer son conteneur (garder son volume le temps
 voulu). Dokploy : à retirer seulement une fois plus rien ne dépend de lui ni de son réseau `dokploy-network` (le gateway y joint

@@ -10,6 +10,7 @@ use super::{
     variables::{self, Attribution, Entrees},
 };
 use crate::{
+    adoption::Genre,
     coffre::{
         self,
         http::{Brouillon, coffre},
@@ -20,7 +21,7 @@ use crate::{
     garde::Personne,
     http::{Erreur, Reponse, lire_json, ok},
     journal,
-    moteur::{Conteneur, Labels},
+    moteur::{Conteneur, Labels, est_gere},
     proxy::route,
     services::{Definition, EtatVoulu, Service},
 };
@@ -615,6 +616,33 @@ fn resume_ops(ops: &[Operation]) -> Vec<Value> {
         .collect()
 }
 
+async fn adoptables(state: &AppState, a: &Analyse) -> Result<Vec<(Genre, String)>, Erreur> {
+    if !a.docker {
+        return Ok(vec![]);
+    }
+    let m = state.moteur();
+    let reseaux = m.reseaux().await?;
+    let volumes = m.volumes().await?;
+    let mut sortie = vec![];
+    for r in &a.import.reseaux {
+        if reseaux
+            .iter()
+            .any(|x| x.nom == r.docker_name && !est_gere(&x.labels))
+        {
+            sortie.push((Genre::Reseau, r.docker_name.clone()));
+        }
+    }
+    for v in &a.import.volumes {
+        if volumes
+            .iter()
+            .any(|x| x.nom == v.docker_name && !est_gere(&x.labels))
+        {
+            sortie.push((Genre::Volume, v.docker_name.clone()));
+        }
+    }
+    Ok(sortie)
+}
+
 pub async fn importer(State(state): State<AppState>, p: Personne, corps: Bytes) -> Reponse {
     let mut cible = "compose:?".to_string();
     let r = async {
@@ -635,7 +663,11 @@ pub async fn importer(State(state): State<AppState>, p: Personne, corps: Bytes) 
         for v in &verrous {
             gardes.push(v.lock().await);
         }
+        let adoptes = adoptables(&state, &a).await?;
         let mut tx = state.base().begin_with("BEGIN IMMEDIATE").await?;
+        for (genre, nom) in &adoptes {
+            crate::adoption::adopter_sur(&mut tx, *genre, nom, &p).await?;
+        }
         for (n, def) in &plan.creer {
             crate::services::depot::creer_sur(&mut tx, n, def).await?;
         }
@@ -652,12 +684,17 @@ pub async fn importer(State(state): State<AppState>, p: Personne, corps: Bytes) 
         }
         tx.commit().await?;
         drop(gardes);
-        Ok((a.projet.clone(), plan, routes))
+        let adoptes = json!({
+            "networks": adoptes.iter().filter(|(g, _)| *g == Genre::Reseau).map(|(_, n)| n).collect::<Vec<_>>(),
+            "volumes": adoptes.iter().filter(|(g, _)| *g == Genre::Volume).map(|(_, n)| n).collect::<Vec<_>>(),
+        });
+        Ok((a.projet.clone(), plan, routes, adoptes))
     }
     .await;
     let details = match &r {
-        Ok((projet, plan, routes)) => json!({
+        Ok((projet, plan, routes, adoptes)) => json!({
             "project": projet,
+            "adopted": adoptes,
             "services_created": plan.creer.iter().map(|(n, _)| n).collect::<Vec<_>>(),
             "services_updated": plan.modifier.iter().map(|(n, _)| n).collect::<Vec<_>>(),
             "routes": routes,
@@ -667,7 +704,7 @@ pub async fn importer(State(state): State<AppState>, p: Personne, corps: Bytes) 
         Err(_) => json!({}),
     };
     journal::noter(state.base(), &p, "import.compose", &cible, details, &r).await;
-    let (projet, plan, routes) = r?;
+    let (projet, plan, routes, adoptes) = r?;
     let proxy_recharge = if routes.is_empty() {
         None
     } else {
@@ -695,6 +732,7 @@ pub async fn importer(State(state): State<AppState>, p: Personne, corps: Bytes) 
             "keys": plan.cles,
             "skipped": plan.variables_ignorees,
         },
+        "adopted": adoptes,
         "draft": brouillon,
         "proxy_reloaded": proxy_recharge,
     })))

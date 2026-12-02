@@ -70,7 +70,26 @@ fn avec_conteneurs(s: &Service, conteneurs: Option<&[Conteneur]>, e: &Empreintes
         ),
         None => Value::Null,
     };
+    v["legacy_containers"] = match conteneurs {
+        Some(cs) => json!(
+            super::origine::d_origine(s, cs)
+                .into_iter()
+                .map(super::origine::resume)
+                .collect::<Vec<_>>()
+        ),
+        None => Value::Null,
+    };
     v
+}
+
+pub async fn vue(state: &AppState, nom: &str) -> Result<Value, Erreur> {
+    let s = depot::exiger(state.base(), nom).await?;
+    let conteneurs = conteneurs_si_possible(state).await;
+    Ok(avec_conteneurs(
+        &s,
+        conteneurs.as_deref(),
+        &empreintes(state).await,
+    ))
 }
 
 async fn conteneurs_si_possible(state: &AppState) -> Option<Vec<Conteneur>> {
@@ -97,13 +116,7 @@ pub async fn lister(State(state): State<AppState>) -> Reponse {
 }
 
 pub async fn lire(State(state): State<AppState>, Path(nom): Path<String>) -> Reponse {
-    let s = depot::exiger(state.base(), &nom).await?;
-    let conteneurs = conteneurs_si_possible(&state).await;
-    Ok(ok(&avec_conteneurs(
-        &s,
-        conteneurs.as_deref(),
-        &empreintes(&state).await,
-    )))
+    Ok(ok(&vue(&state, &nom).await?))
 }
 
 pub async fn creer(State(state): State<AppState>, p: Personne, corps: Bytes) -> Reponse {

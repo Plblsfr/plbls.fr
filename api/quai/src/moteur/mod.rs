@@ -11,6 +11,8 @@ pub const LABEL_EMPREINTE: &str = "fr.plbls.quai.empreinte";
 pub const LABEL_GERE: &str = "fr.plbls.quai.gere";
 pub const LABEL_COULEUR: &str = "fr.plbls.quai.couleur";
 pub const LABEL_DEPLOIEMENT: &str = "fr.plbls.quai.deploiement";
+pub const LABEL_PROJET_COMPOSE: &str = "com.docker.compose.project";
+pub const LABEL_SERVICE_COMPOSE: &str = "com.docker.compose.service";
 
 pub type Labels = BTreeMap<String, String>;
 
@@ -211,6 +213,7 @@ pub struct SpecConteneur {
     pub labels: Labels,
     pub montages: Vec<Montage>,
     pub reseaux: Vec<String>,
+    pub alias: Vec<String>,
     pub ports: Vec<PortPublie>,
     pub healthcheck: Option<Healthcheck>,
     pub redemarrage: Redemarrage,

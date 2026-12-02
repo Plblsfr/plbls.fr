@@ -1,5 +1,6 @@
 #![allow(clippy::result_large_err)]
 
+pub mod adoption;
 pub mod base;
 pub mod coffre;
 pub mod config;

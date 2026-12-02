@@ -122,6 +122,16 @@ impl Memoire {
         }
     }
 
+    pub fn regler_adresses(&self, nom: &str, adresses: &[(&str, &str)]) {
+        let mut g = self.0.lock().unwrap();
+        if let Some(d) = g.conteneurs.values_mut().find(|d| d.conteneur.nom == nom) {
+            d.adresses = adresses
+                .iter()
+                .map(|(r, a)| (r.to_string(), a.to_string()))
+                .collect();
+        }
+    }
+
     pub fn creer_volume_externe(&self, nom: &str) {
         self.0.lock().unwrap().volumes.insert(
             nom.into(),

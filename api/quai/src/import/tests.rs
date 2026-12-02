@@ -1059,7 +1059,13 @@ async fn decisions_et_refus() {
     let mut modif = e.get("lecteur", "/services/estompe-api").await.json();
     modif["tag"] = json!("9.9.9");
     modif["strategy"] = json!("bleu-vert");
-    for k in ["created_at", "updated_at", "desired_state", "containers"] {
+    for k in [
+        "created_at",
+        "updated_at",
+        "desired_state",
+        "containers",
+        "legacy_containers",
+    ] {
         modif.as_object_mut().unwrap().remove(k);
     }
     let r = e

@@ -4,6 +4,7 @@ pub mod depot;
 pub mod http;
 pub mod import;
 pub mod injection;
+pub mod masquage;
 pub mod modele;
 pub mod operations;
 pub mod redeploiement;

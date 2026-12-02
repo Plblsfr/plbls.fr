@@ -3,6 +3,10 @@ pub mod dependances;
 pub mod depot;
 pub mod fichiers;
 pub mod http;
+pub mod origine;
+
+#[cfg(test)]
+mod tests_reprise;
 
 use std::{
     collections::{BTreeMap, HashSet},
@@ -816,6 +820,14 @@ impl Service {
                 .chain(ajouts.montages.iter().cloned())
                 .collect(),
             reseaux: d.reseaux.clone(),
+            alias: std::iter::once(self.nom.clone())
+                .chain(
+                    d.origine
+                        .as_ref()
+                        .map(|o| o.service.clone())
+                        .filter(|o| o != &self.nom),
+                )
+                .collect(),
             ports: d
                 .ports
                 .iter()
