@@ -132,6 +132,8 @@ pub struct DetailConteneur {
     pub redemarrages: i64,
     #[serde(rename = "restart_policy")]
     pub politique_redemarrage: String,
+    #[serde(rename = "addresses")]
+    pub adresses: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

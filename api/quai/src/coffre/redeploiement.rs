@@ -40,6 +40,7 @@ impl Redeployeur for ParRecreation {
             let arretes = actions::arreter(m, &s).await?;
             let retires = actions::retirer_conteneurs(m, service).await?;
             let demarres = actions::demarrer(m, &s, &ajouts).await?;
+            crate::proxy::cibles::signaler(state, service).await;
             Ok(json!({
                 "mode": "recreated",
                 "stopped": arretes["stopped"],

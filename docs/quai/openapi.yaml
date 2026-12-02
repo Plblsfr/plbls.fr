@@ -3,7 +3,7 @@ info:
   title: Quai
   version: 0.1.0
   description: |
-    Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine.
+    Orchestrateur du serveur plbls.fr : services déclarés en base, conteneurs, images, volumes et réseaux de Docker Engine, routes du proxy public (`quai-proxy`).
     Coffre (`/vault`) : aucune réponse ne contient de valeur secrète, sauf `POST /vault/scopes/{scope}/{key}/reveal`.
     Ce document suit le code : chaque route de `api/quai/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
@@ -41,6 +41,11 @@ components:
       in: path
       required: true
       schema: { type: string, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
   responses:
     "400":
       description: "`invalid` : corps ou paramètre refusé (le message dit pourquoi) ; `docker_invalid` : demande refusée par Docker"
@@ -49,7 +54,7 @@ components:
     "403":
       description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
     "404":
-      description: "`not_found` : service, conteneur, volume, portée ou clé inconnu"
+      description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
       description: "`docker_conflict` : refusé par Docker (nom déjà pris, volume monté…)"
     "502":
@@ -160,6 +165,24 @@ components:
           type: object
           additionalProperties: { enum: [skip, import, inherit] }
           description: "par clé du collage ; par défaut `skip` pour une référence `${{…}}`, `inherit` pour un doublon d'une valeur commune"
+    RouteDefinition:
+      type: object
+      additionalProperties: false
+      required: [domain, service, port]
+      properties:
+        domain: { type: string, description: "nom d'hôte complet, sans joker ni port ; mis en minuscules" }
+        path_prefix: { type: string, default: "", description: "vide, ou `/segment…` sans `/` final ; le plus long préfixe l'emporte, le chemin est transmis tel quel" }
+        service: { type: string, description: "service déclaré ; la route disparaît avec lui" }
+        port: { type: integer, minimum: 1, maximum: 65535, description: "port interne du conteneur, joint par son IP sur son réseau Docker" }
+        max_body_bytes: { type: integer, minimum: 1, maximum: 1073741824, default: 10485760 }
+        connect_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 5 }
+        read_timeout_s: { type: integer, minimum: 1, maximum: 3600, default: 60, description: "délai de lecture et d'écriture vers le conteneur ; sans effet sur un websocket ouvert" }
+        websockets: { type: boolean, default: true }
+    Route:
+      description: |
+        `RouteDefinition` plus `id`, `created_at`, `updated_at` et `target` : IP du conteneur qui reçoit le trafic du service (`null` tant
+        qu'aucune n'est connue). Les réponses d'écriture ajoutent `proxy_reloaded` : vrai si quai-proxy a rechargé sa table, sinon il la
+        relit dans les 5 s.
     Service:
       description: |
         `Definition` plus `desired_state` (`running` ou `stopped`, posé par start, stop et restart), `created_at`, `updated_at`
@@ -285,6 +308,63 @@ paths:
         "404": { $ref: "#/components/responses/404" }
         "409": { $ref: "#/components/responses/409" }
         "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /routes:
+    get:
+      summary: "Routes du proxy public (`quai:read`)"
+      responses:
+        "200": { description: "`{routes: [Route]}`, par domaine puis préfixe" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "503": { $ref: "#/components/responses/503" }
+    post:
+      summary: "Déclarer une route (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RouteDefinition" }
+      responses:
+        "201": { description: "`Route`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { description: "`not_found` : service inconnu" }
+        "409": { description: "`route_conflict` : une route existe déjà pour ce domaine et ce préfixe" }
+        "503": { $ref: "#/components/responses/503" }
+  /routes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: "Une route (`quai:read`)"
+      responses:
+        "200": { description: "`Route`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "503": { $ref: "#/components/responses/503" }
+    put:
+      summary: "Remplacer une route (`quai:admin`)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RouteDefinition" }
+      responses:
+        "200": { description: "`Route`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "409": { description: "`route_conflict`" }
+        "503": { $ref: "#/components/responses/503" }
+    delete:
+      summary: "Supprimer une route (`quai:admin`)"
+      responses:
+        "204": { description: "supprimée ; quai-proxy ne la sert plus après rechargement" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
         "503": { $ref: "#/components/responses/503" }
   /containers:
     get:

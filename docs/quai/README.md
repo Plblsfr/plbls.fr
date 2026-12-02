@@ -2,14 +2,15 @@
 
 Orchestrateur du VPS plbls.fr, appelé à remplacer Dokploy et Portainer : Docker Engine reste le moteur, piloté par son socket, et Quai
 garde en base la définition de chaque service. Ce document décrit ce qui existe aujourd'hui : le socle (services en base, API Docker,
-réconciliation, permissions, journal d'audit) et le coffre des variables et secrets. Proxy public, déploiement bleu-vert et section de
-l'app n'existent pas encore.
+réconciliation, permissions, journal d'audit), le coffre des variables et secrets et le proxy public (`quai-proxy`). Déploiement
+bleu-vert et section de l'app n'existent pas encore.
 
 | Où | Quoi |
 |---|---|
-| `api/quai` | API Rust (axum), binaire `quai`, membre du workspace Cargo ; base SQLite locale |
+| `api/quai` | API Rust (axum), binaires `quai` et `quai-proxy`, membre du workspace Cargo ; base SQLite locale |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`deploy/quai/quai.service`](../../deploy/quai/quai.service), [`quai.socket`](../../deploy/quai/quai.socket) | unités systemd de l'hôte |
+| [`deploy/quai/quai-proxy.service`](../../deploy/quai/quai-proxy.service), [`quai-proxy.socket`](../../deploy/quai/quai-proxy.socket) | unités du proxy public (80 et 443) |
 | [`deploy/quai/.env.example`](../../deploy/quai/.env.example) | secrets ; valeurs non secrètes dans [`plbls.env`](../../plbls.env) (section Quai) |
 
 ## Permissions
@@ -19,9 +20,9 @@ indépendantes : aucune n'entraîne l'autre, un compte d'administration reçoit 
 
 | Permission | Ouvre |
 |---|---|
-| `quai:read` | services, conteneurs, images, volumes, réseaux, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes (puis métriques et journaux) |
+| `quai:read` | services, conteneurs, images, volumes, réseaux, routes du proxy, écarts de réconciliation, journal d'audit, métadonnées du coffre et valeurs non secrètes (puis métriques et journaux) |
 | `quai:operate` | démarrer, arrêter, redémarrer un service (puis déploiement et retour arrière) |
-| `quai:admin` | déclarer, modifier, supprimer un service ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète (puis sauvegardes, mise à jour de Quai) |
+| `quai:admin` | déclarer, modifier, supprimer un service ou une route du proxy ; créer un volume ou un réseau, supprimer un volume ; brouillon, import et écriture du coffre, lecture d'une valeur secrète (puis sauvegardes, mise à jour de Quai) |
 
 Chaque route relève d'une permission ou d'une exception motivée (`GET /healthz`, `GET /me`) : la table des routes l'impose
 (`api/quai/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission,
@@ -103,6 +104,52 @@ Copie de secours, hors du VPS, à faire à l'installation : sans la clé, les se
    `sudo chmod 0400 /etc/quai/master.key`, comparer `sha256sum` à l'empreinte notée, puis restaurer `quai.db`.
 3. La sauvegarde de `quai.db` et la clé ne sont jamais stockées au même endroit.
 
+## Proxy
+
+`quai-proxy` remplace Traefik : binaire frère de `quai` (même crate), avec sa propre unité et ses sockets 80 et 443, pour qu'un
+redémarrage ou une mise à jour de l'API ne coupe pas le trafic ; il lit les routes dans la base SQLite et Quai le pilote par une socket
+Unix locale. Il est bâti sur Pingora (Cloudflare, variante rustls, sans OpenSSL) : `quai-proxy` accepte lui-même les connexions (sockets systemd)
+et confie chaque flux au proxy HTTP de Pingora.
+
+**Routes.** Une route (table `routes`, `GET/POST /routes`, `GET/PUT/DELETE /routes/{id}`) relie un domaine et un préfixe de chemin
+facultatif (`/api` couvre `/api` et `/api/…`, pas `/apix` ; le plus long préfixe l'emporte, le chemin est transmis tel quel) à un
+service et un port interne, avec ses options : taille maximale du corps (10 Mio par défaut, 413 au-delà, annoncée ou reçue), délai
+de connexion (5 s) et de lecture (60 s, sans effet sur un websocket ouvert), websockets permis (oui). Plusieurs domaines par service ;
+un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas de joker : le DNS-01
+qu'il exige est hors périmètre (le trait `DefiDns` attend son implémentation Cloudflare).
+
+**Cibles.** Les conteneurs sont joints depuis l'hôte par leur IP sur leur réseau Docker (inspect ; premier réseau de la définition),
+jamais par leur nom. La table `cibles` garde l'IP qui reçoit le trafic de chaque service. Quai la met à jour après un démarrage, un
+redémarrage, une recréation et à chaque réconciliation, quand un seul conteneur du service tourne et que son IP a changé (pendant un
+bleu-vert, deux tournent : la cible ne bouge que par `basculer`). Route sans cible : 503 ; domaine ou chemin inconnu : 404.
+
+**Requêtes.** HTTP (80) redirige en 308 vers HTTPS, sauf `/.well-known/acme-challenge/` (réponses aux défis ACME). HTTPS (443) :
+TLS 1.2 et 1.3 par rustls, certificat choisi par SNI (nom exact, puis joker `*.parent`), HTTP/2 et HTTP/1.1 (ALPN), websockets.
+`X-Forwarded-For` (IP du client), `X-Forwarded-Proto` (`https`) et `X-Forwarded-Host` sont réécrits ; ceux du client, avec
+`X-Forwarded-Port`, `X-Real-IP` et `Forwarded`, sont retirés. Le `Host` d'origine est transmis.
+
+**Bascule et drainage.** La table de routage est un `ArcSwap` : une bascule la remplace d'un coup, aucune requête ne voit d'état
+intermédiaire. Chaque requête transmise (websocket compris, pour toute sa durée) tient un jeton sur l'IP de sa cible, compté par cible.
+Pour la brique de déploiement, dans l'API (`api/quai/src/proxy/cibles.rs`) :
+
+- `basculer(&state, service, nouvelle_ip)` écrit la cible en base puis demande à `quai-proxy` de recharger sa table ; au retour, plus
+  aucune nouvelle requête ne part vers l'ancienne IP. Erreurs : `not_found` (service inconnu), `proxy_unavailable` (proxy injoignable :
+  la base est à jour, il la relira dans les 5 s).
+- `drainer(&state, ancienne_ip, délai)` attend que les connexions ouvertes vers l'ancienne IP se ferment, ou le délai (1 h au plus), et
+  rend `Drainage { restantes, attendu_ms }` : `restantes > 0` veut dire que le délai a coupé court, le déploiement envoie alors SIGTERM.
+  Refus `proxy_refused` si l'IP reçoit encore le trafic d'un service (basculer d'abord).
+
+Dans le proxy, les mêmes opérations sont `Aiguilleur::basculer` et `Aiguilleur::drainer` ; l'API passe par le trait `Aiguillage`
+(`ClientProxy` en production). Socket de contrôle (`QUAI_PROXY_CONTROL_SOCKET`, 0660, groupe `quai`) : une commande JSON par ligne,
+`{"command":"reload"}`, `{"command":"drain","target":"<ip>","timeout_ms":…}`, `{"command":"status"}` (routes, cibles, connexions
+ouvertes par IP), réponse `{"ok": true, …}` ou `{"ok": false, "error": "…"}`. Le proxy relit aussi la base toutes les 5 s.
+
+**Certificats.** ACME HTTP-01 (`instant-acme`), annuaire `QUAI_ACME_DIRECTORY` (Let's Encrypt ; staging pour essayer, `off` en dev) :
+un certificat par domaine des routes, demandé dès qu'un domaine apparaît, renouvelé à 30 jours de l'expiration (vérification toutes les
+6 h, une heure de pause après un échec). Certificats (chaîne et clé) et compte ACME sont chiffrés en base (tables `certificats`,
+`acme_comptes`) avec le chiffrement du coffre, sous une clé propre au proxy (`/etc/quai/proxy.key`) : le processus exposé à Internet
+ne détient pas la clé maîtresse et ne peut pas lire les secrets des services.
+
 ## Réconciliation
 
 Au démarrage puis toutes les `QUAI_RECONCILIATION_SECONDES` (60 s), et à chaque `GET /reconciliation`, Quai compare la base à Docker. Écarts :
@@ -115,8 +162,8 @@ service en base). Les écarts sont rendus par la route et écrits dans les logs 
 Toute requête modifiante qui passe le contrôle des droits est inscrite dans la table `journal`, acceptée ou refusée : quand, qui (`sub`
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
 `service.recreate`, `volume.create`, `volume.delete`, `network.create`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
-`vault.apply`, `vault.reveal`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`, `vault:draft`, `vault:<portée>`,
-`vault:<portée>/<clé>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
+`vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`), cible (`service:<nom>`, `volume:<nom>`, `network:<nom>`,
+`vault:draft`, `vault:<portée>`, `vault:<portée>/<clé>`, `route:<id>`), détails (clés et portées, jamais de valeur), résultat et message d'erreur. `GET /audit` le rend du plus récent au plus ancien, par pages (`limit`, `before`), filtrable par cible.
 
 ## Exploitation
 
@@ -137,15 +184,26 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_MASTER_KEY_FILE` | `/etc/quai/master.key` | clé maîtresse du coffre quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential systemd, prioritaire) |
 | `QUAI_SECRETS_DIR` | `/run/quai/secrets` | fichiers des secrets injectés en fichier (tmpfs, `RuntimeDirectory=quai` gardé entre deux redémarrages de Quai) |
 | `AEGIS_TOKEN_QUAI` | vide | jeton de l'application `quai` chez aegis (secret) |
+| `QUAI_PROXY_CONTROL_SOCKET` | `/run/quai-proxy/controle.sock` | socket de contrôle de `quai-proxy` (lue par les deux binaires) |
+| `QUAI_PROXY_KEY_FILE` | `/etc/quai/proxy.key` | clé du proxy quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential `proxy.key`, prioritaire) |
+| `QUAI_PROXY_HTTP_ADDR`, `QUAI_PROXY_HTTPS_ADDR` | `0.0.0.0:80`, `0.0.0.0:443` | écoute du proxy sans socket systemd |
+| `QUAI_ACME_DIRECTORY` | Let's Encrypt | annuaire ACME, `off` pour n'en demander aucun |
+| `QUAI_ACME_EMAIL` | vide | contact du compte ACME |
 
 Installation : `cargo build --release -p quai`, binaire copié en `/usr/local/bin/quai` ; `useradd --system --no-create-home --groups docker quai` ;
 `sudo mkdir -p /etc/quai && sudo quai cle generer /etc/quai/master.key` (refuse d'écraser une clé existante), puis sa copie de secours (section Coffre) ;
 `plbls.env` copié en `/etc/quai/plbls.env` (lu par `PLBLS_ENV`), secrets de `secret/quai` (Vault) dans `/etc/quai/quai.env` (root, 0600,
 lu par systemd) ; unités copiées dans `/etc/systemd/system`, puis `systemctl enable --now quai.socket quai.service`.
+Proxy : binaire `quai-proxy` copié en `/usr/local/bin` ; `useradd --system --no-create-home --gid quai quai-proxy` (groupe `quai`,
+jamais `docker`) ; `sudo quai cle generer /etc/quai/proxy.key && sudo chown quai-proxy /etc/quai/proxy.key` (perdue, elle coûte
+seulement de nouveaux certificats) ; base partagée par le groupe (`quai.service` : `UMask=0007`, `StateDirectoryMode=0770` ; sur une
+installation existante, `chmod 0770 /var/lib/quai && chmod 0660 /var/lib/quai/quai.db*`) ; arrêter Traefik, puis
+`systemctl enable --now quai-proxy.socket quai-proxy.service`. Les unités tiennent 80 et 443 par la socket : aucune capacité réseau.
 aegis : rien à déclarer (il lit `AEGIS_TOKEN_QUAI` comme application `quai`), puis les trois permissions aux comptes d'administration.
 aegis doit être joignable de l'hôte (`QUAI_AEGIS_URL`) : tant qu'il ne l'est pas, toutes les permissions sont refusées.
 
-Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable `/tmp/quai-dev.key` créée au besoin, Docker local). Tests : `just test-quai` (Docker simulé) ;
+Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable `/tmp/quai-dev.key` créée au besoin, Docker local) ;
+`just quai-proxy-dev-run` (proxy sur 127.0.0.1:8098 et 8099, même base, sans ACME). Tests : `just test-quai` (Docker simulé) ;
 `cargo test -p quai -- --include-ignored` ajoute un cycle démarrer, arrêter, redémarrer sur un vrai Docker (`QUAI_TEST_DOCKER`), lancé par la CI.
 
 ## Code
@@ -163,4 +221,5 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
 | `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
+| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |

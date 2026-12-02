@@ -164,6 +164,7 @@ pub async fn tour(state: &AppState) {
         Ok(_) => {}
         Err(e) => tracing::warn!("réconciliation impossible : {}", e.message),
     }
+    crate::proxy::cibles::rafraichir_tout(state).await;
 }
 
 pub async fn lire(State(state): State<AppState>) -> Reponse {

@@ -126,7 +126,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             }
         }
     }
-    assert_eq!(protegees, 28);
+    assert_eq!(protegees, 33);
 }
 
 #[tokio::test]

@@ -172,13 +172,16 @@ fn detail(d: ContainerInspectResponse) -> DetailConteneur {
         Some(HealthStatusEnum::STARTING) => Some(Sante::Demarrage),
         _ => None,
     };
-    let mut reseaux: Vec<String> = d
+    let points = d
         .network_settings
         .and_then(|n| n.networks)
-        .unwrap_or_default()
-        .into_keys()
-        .collect();
+        .unwrap_or_default();
+    let mut reseaux: Vec<String> = points.keys().cloned().collect();
     reseaux.sort();
+    let adresses = points
+        .into_iter()
+        .filter_map(|(r, p)| Some((r, p.ip_address.filter(|a| !a.is_empty())?)))
+        .collect();
     let ports = hote
         .port_bindings
         .unwrap_or_default()
@@ -230,6 +233,7 @@ fn detail(d: ContainerInspectResponse) -> DetailConteneur {
             .and_then(|r| r.name)
             .map(|n| n.to_string())
             .unwrap_or_default(),
+        adresses,
     }
 }
 

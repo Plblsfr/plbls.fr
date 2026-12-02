@@ -11,7 +11,7 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, journal, reconciliation, ressources, services,
+    interne, journal, proxy, reconciliation, ressources, services,
 };
 
 pub struct Route {
@@ -101,6 +101,36 @@ pub fn table() -> Vec<Entree> {
             "/services/{name}/restart",
             Garde::Droit(Droit::Operer),
             post(services::http::redemarrer),
+        ),
+        entree(
+            Method::GET,
+            "/routes",
+            Garde::Droit(Droit::Lire),
+            get(proxy::http::lister),
+        ),
+        entree(
+            Method::POST,
+            "/routes",
+            Garde::Droit(Droit::Administrer),
+            post(proxy::http::creer),
+        ),
+        entree(
+            Method::GET,
+            "/routes/{id}",
+            Garde::Droit(Droit::Lire),
+            get(proxy::http::lire),
+        ),
+        entree(
+            Method::PUT,
+            "/routes/{id}",
+            Garde::Droit(Droit::Administrer),
+            put(proxy::http::modifier),
+        ),
+        entree(
+            Method::DELETE,
+            "/routes/{id}",
+            Garde::Droit(Droit::Administrer),
+            delete(proxy::http::supprimer),
         ),
         entree(
             Method::GET,

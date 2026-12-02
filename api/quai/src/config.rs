@@ -13,6 +13,7 @@ pub struct Config {
     pub periode_reconciliation: Duration,
     pub cle_maitresse: PathBuf,
     pub dossier_secrets: PathBuf,
+    pub socket_proxy: PathBuf,
 }
 
 fn sans_slash(url: String) -> String {
@@ -44,9 +45,12 @@ impl Config {
             None => env("QUAI_MASTER_KEY_FILE").unwrap_or_else(|| "/etc/quai/master.key".into()),
         };
         let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
+        let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
+            .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
         for (nom, v) in [
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
+            ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
         ] {
             if !v.starts_with('/') {
                 return Err(format!("{nom} : chemin absolu attendu ({v})"));
@@ -73,6 +77,7 @@ impl Config {
             periode_reconciliation: Duration::from_secs(periode),
             cle_maitresse: PathBuf::from(cle_maitresse),
             dossier_secrets: PathBuf::from(dossier_secrets),
+            socket_proxy: PathBuf::from(socket_proxy),
         })
     }
 }
@@ -101,6 +106,10 @@ mod tests {
         assert_eq!(c.periode_reconciliation, Duration::from_secs(60));
         assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
         assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
+        assert_eq!(
+            c.socket_proxy,
+            PathBuf::from("/run/quai-proxy/controle.sock")
+        );
     }
 
     #[test]
@@ -172,6 +181,7 @@ mod tests {
             ("QUAI_RECONCILIATION_SECONDES", "x"),
             ("QUAI_MASTER_KEY_FILE", "master.key"),
             ("QUAI_SECRETS_DIR", "secrets"),
+            ("QUAI_PROXY_CONTROL_SOCKET", "controle.sock"),
         ] {
             assert!(charge(&[faux]).unwrap_err().contains(faux.0), "{faux:?}");
         }

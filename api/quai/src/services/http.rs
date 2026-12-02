@@ -227,6 +227,9 @@ async fn agir(state: AppState, p: Personne, nom: String, a: Action) -> Reponse {
         };
         let detail = resultat?;
         depot::regler_etat_voulu(state.base(), &nom, voulu).await?;
+        if voulu == EtatVoulu::Demarre {
+            crate::proxy::cibles::signaler(&state, &nom).await;
+        }
         Ok::<_, Erreur>(detail)
     }
     .await;

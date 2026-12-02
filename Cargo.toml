@@ -25,6 +25,8 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1"
+arc-swap = "1"
+async-trait = "0.1"
 aws-lc-rs = "1"
 axum = { version = "0.8", features = ["ws", "multipart"] }
 base64 = "0.23"
@@ -34,21 +36,26 @@ chrono = { version = "0.4", features = ["serde"] }
 config = { version = "0.15", default-features = false, features = ["toml"] }
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
 hkdf = "0.13"
+h2 = "0.4"
 hmac = "0.13"
 html5gum = { version = "0.9", default-features = false }
 http-body-util = "0.1"
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 include_dir = "0.7"
+instant-acme = { version = "0.8", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
 jsonschema = { version = "0.60", default-features = false }
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 lopdf = { version = "0.47", default-features = false }
 percent-encoding = "2"
+pingora = { version = "0.9", default-features = false, features = ["proxy", "rustls"] }
 quick-xml = "0.42"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rand = "0.10"
 redis = { version = "1.8", features = ["tokio-comp", "connection-manager"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl", "unicode-case", "unicode-gencat", "perf"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-webpki-roots"] }
 ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_norway = "0.9"
@@ -70,6 +77,7 @@ url = "2"
 utoipa = { version = "6", features = ["yaml", "uuid"] }
 utoipa-axum = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }
+x509-parser = "0.16"
 zeroize = "1"
 commun = { path = "api/commun" }
 estompe-core = { path = "api/estompe/core" }

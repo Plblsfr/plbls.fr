@@ -65,6 +65,7 @@ impl Memoire {
                 code_sortie: None,
                 redemarrages: 0,
                 politique_redemarrage: "no".into(),
+                adresses: BTreeMap::new(),
             },
         );
     }
@@ -174,7 +175,8 @@ impl Moteur for Memoire {
                 }
             }
             g.compteur += 1;
-            let id = format!("{:064x}", g.compteur);
+            let n = g.compteur;
+            let id = format!("{:064x}", n);
             g.conteneurs.insert(
                 id.clone(),
                 DetailConteneur {
@@ -197,6 +199,12 @@ impl Moteur for Memoire {
                     code_sortie: None,
                     redemarrages: 0,
                     politique_redemarrage: spec.redemarrage.docker().into(),
+                    adresses: spec
+                        .reseaux
+                        .iter()
+                        .enumerate()
+                        .map(|(i, r)| (r.clone(), format!("172.{}.0.{}", 18 + i, 1 + n % 250)))
+                        .collect(),
                 },
             );
             g.envs.insert(spec.nom.clone(), spec.env.clone());

@@ -12,6 +12,7 @@ use crate::{
     droits::{Aegis, Droits, Injoignable},
     identite::{Identite, Resolveur},
     moteur::Moteur,
+    proxy::controle::{Aiguillage, ClientProxy},
     reconciliation::Rapport,
 };
 
@@ -26,6 +27,7 @@ pub struct Inner {
     verrous: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     rapport: Mutex<Option<Rapport>>,
     coffre: Option<Coffre>,
+    aiguillage: Arc<dyn Aiguillage>,
 }
 
 #[derive(Clone)]
@@ -44,6 +46,7 @@ impl AppState {
             .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
         Self(Arc::new(Inner {
             identites: Resolveur::new(&cfg.gateway_url, http),
+            aiguillage: Arc::new(ClientProxy::new(cfg.socket_proxy.clone())),
             cfg,
             aegis,
             base,
@@ -59,6 +62,17 @@ impl AppState {
             .expect("coffre posé avant de partager l'état")
             .coffre = Some(coffre);
         self
+    }
+
+    pub fn avec_aiguillage(mut self, a: Arc<dyn Aiguillage>) -> Self {
+        Arc::get_mut(&mut self.0)
+            .expect("aiguillage posé avant de partager l'état")
+            .aiguillage = a;
+        self
+    }
+
+    pub fn aiguillage(&self) -> &dyn Aiguillage {
+        self.0.aiguillage.as_ref()
     }
 
     pub fn coffre(&self) -> Option<&Coffre> {
