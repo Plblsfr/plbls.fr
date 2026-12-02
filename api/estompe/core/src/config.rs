@@ -48,6 +48,7 @@ pub struct Config {
     pub sillon_url: String,
     pub sillon_token: String,
     pub sablier_token: String,
+    pub quai_token: String,
     pub livekit: Livekit,
 }
 
@@ -149,6 +150,7 @@ impl Config {
             sillon_url: get("SILLON_INTERNE_URL").trim_end_matches('/').to_string(),
             sillon_token: get("SILLON_SERVICE_TOKEN"),
             sablier_token: get("SABLIER_ESTOMPE_TOKEN"),
+            quai_token: get("QUAI_ESTOMPE_TOKEN"),
             livekit: Livekit {
                 url: get("LIVEKIT_URL"),
                 api_url: env("LIVEKIT_API_URL", "http://livekit:7880"),

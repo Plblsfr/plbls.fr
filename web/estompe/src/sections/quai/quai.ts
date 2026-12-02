@@ -526,6 +526,9 @@ const ACTIONS: Record<string, string> = {
   'backup.target.delete': 'Cible de backup supprimée', 'backup.run': 'Backup lancé', 'backup.refresh': 'Index des instantanés relu', 'backup.verify': 'Vérification d’un instantané', 'backup.restore': 'Restauration',
   'logs.retention': 'Rétention des logs', 'probe.create': 'Sonde créée', 'probe.update': 'Sonde modifiée', 'probe.delete': 'Sonde supprimée', 'probe.from_routes': 'Sondes créées depuis les routes',
   'registry.update': 'Registre connecté', 'registry.delete': 'Registre déconnecté', 'service.image': 'Image changée', 'images.prune': 'Images nettoyées',
+  'alert.ack': 'Alerte accusée', 'alert.rule.create': 'Règle d’alerte créée', 'alert.rule.update': 'Règle d’alerte modifiée', 'alert.rule.delete': 'Règle d’alerte supprimée',
+  'alert.channel.create': 'Canal d’alerte créé', 'alert.channel.update': 'Canal d’alerte modifié', 'alert.channel.delete': 'Canal d’alerte supprimé', 'alert.channel.test': 'Canal d’alerte testé',
+  'alert.silence.create': 'Mise en silence', 'alert.silence.delete': 'Silence levé', 'alert.update.check': 'Mise à jour de Quai vérifiée',
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
 
@@ -1096,6 +1099,7 @@ export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName
   { id: 'registre', label: 'Registre', icon: 'telecharge' },
   { id: 'dns', label: 'DNS', icon: 'globe' },
   { id: 'sondes', label: 'Disponibilité', icon: 'onde' },
+  { id: 'alertes', label: 'Alertes', icon: 'cloche' },
   { id: 'backups', label: 'Backups', icon: 'cadenas' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
   { id: 'import', label: 'Import depuis Dokploy', icon: 'telecharge', admin: true },

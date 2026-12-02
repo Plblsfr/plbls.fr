@@ -4,6 +4,7 @@
   import { hrefs } from '../../lib/route.svelte'
   import QuaiSurveillanceVue from './QuaiSurveillanceVue.svelte'
   import { notify } from '../../lib/ui'
+  import { alertesApi, bandeauMiseAJour, resumeAlertes, type ListeAlertes, type MiseAJour } from './alertes'
   import { domainesParService, ecartInfo, etatService, filtrerServices, nomStrategie, origineEnMarche, quaiApi, resumeServeur, resumeVueSauvegardes, type Reconciliation, type ResumeSauvegardes, type Route, type Services, type DroitsQuai } from './quai'
 
   let { droits }: { droits: DroitsQuai } = $props()
@@ -16,6 +17,8 @@
   let failed = $state(false)
   let loading = $state(false)
   let requete = $state('')
+  let enAlerte = $state.raw<ListeAlertes | null>(null)
+  let maj = $state.raw<MiseAJour | null>(null)
 
   const ecarts = $derived(recon?.drifts ?? [])
   const alertes = $derived(ecarts.filter((e) => ecartInfo(e).tone !== 'info'))
@@ -24,6 +27,8 @@
   const resume = $derived(resumeServeur(liste, recon))
   const visibles = $derived(liste ? filtrerServices(liste.services, domaines, requete) : [])
   const backups = $derived(resumeVueSauvegardes(sauvegardes))
+  const bilanAlertes = $derived(enAlerte?.firing ? resumeAlertes(enAlerte) : null)
+  const bandeau = $derived(bandeauMiseAJour(maj))
 
   async function load() {
     loading = true
@@ -36,6 +41,8 @@
     } catch (e) { failed = true; notify.error(e, 'L’état du serveur est indisponible') } finally { loading = false }
     quaiApi.sante().then((h) => (version = h.version), () => {})
     quaiApi.sauvegardes().then((r) => (sauvegardes = r), () => (sauvegardes = null))
+    alertesApi.alertes('firing', 50).then((r) => (enAlerte = r), () => (enAlerte = null))
+    alertesApi.miseAJour().then((r) => (maj = r), () => (maj = null))
   }
   $effect(() => { void load() })
 </script>
@@ -60,8 +67,22 @@
       </div>
     </header>
 
-    {#if alertes.length || dokploy.length}
+    {#if alertes.length || dokploy.length || bilanAlertes || bandeau}
       <section aria-label="Écarts en cours" class="qa-alertes">
+        {#if bilanAlertes}
+          <div class="qa-alerte qa-alerte--{bilanAlertes.tone}">
+            <Icon name="cloche" size={20} />
+            <div class="grow"><strong>{bilanAlertes.titre}</strong>{bilanAlertes.detail ? ` · ${bilanAlertes.detail}` : ''}</div>
+            <a href={hrefs.quai('alertes')}>Voir les alertes</a>
+          </div>
+        {/if}
+        {#if bandeau}
+          <div class="qa-alerte qa-alerte--info">
+            <Icon name="telecharge" size={20} />
+            <div class="grow"><strong>{bandeau.titre}</strong> · {bandeau.detail}</div>
+            {#if bandeau.url}<a href={bandeau.url} target="_blank" rel="noopener noreferrer">Voir la release</a>{/if}
+          </div>
+        {/if}
         {#if dokploy.length}
           <div class="qa-alerte qa-alerte--info">
             <Icon name="boite" size={20} />

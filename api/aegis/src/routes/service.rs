@@ -27,6 +27,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(manifeste))
         .routes(routes!(effectifs))
         .routes(routes!(verifier))
+        .routes(routes!(verifier_comptes))
         .routes(routes!(comptes))
         .routes(routes!(mes_droits))
 }
@@ -344,6 +345,50 @@ async fn verifier(
     Ok(Json(Verdict {
         allowed: e.autorise(&d.permission, d.resource.as_deref()),
     }))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct DemandeVerificationComptes {
+    pub subs: Vec<String>,
+    pub permission: String,
+    pub resource: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ComptesAutorises {
+    pub allowed: Vec<String>,
+}
+
+#[utoipa::path(post, path = "/v1/check/batch", tag = "service", request_body = DemandeVerificationComptes,
+    summary = "Lesquels de ces comptes ont cette permission (sur cette ressource) ?",
+    description = "Même calcul que `POST /v1/check`, pour 1 à 500 `sub` par appel : rend, triés et sans doublon, ceux qui ont la \
+permission. N'inscrit aucun compte et ne note pas leur activité.",
+    security(("serviceToken" = [])),
+    responses((status = 200, body = ComptesAutorises), (status = 400, body = ErrorBody), (status = 401, body = ErrorBody), (status = 403, body = ErrorBody)))]
+async fn verifier_comptes(
+    State(state): State<AppState>,
+    caller: Caller,
+    Json(d): Json<DemandeVerificationComptes>,
+) -> ApiResult<Json<ComptesAutorises>> {
+    caller.service()?;
+    if d.subs.is_empty() || d.subs.len() > COMPTES_MAX {
+        return Err(ApiError::BadRequest(format!(
+            "de 1 à {COMPTES_MAX} comptes par appel"
+        )));
+    }
+    let mut allowed = Vec::new();
+    for sub in d.subs.into_iter().collect::<BTreeSet<_>>() {
+        if sub.trim().is_empty() {
+            continue;
+        }
+        if stockage::effectifs(&state, &sub)
+            .await?
+            .autorise(&d.permission, d.resource.as_deref())
+        {
+            allowed.push(sub);
+        }
+    }
+    Ok(Json(ComptesAutorises { allowed }))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]

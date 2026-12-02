@@ -105,6 +105,16 @@ pub async fn executer(state: &AppState, dep: &Deploiement, encours: &Arc<EnCours
     if resultat == Resultat::Reussi {
         nettoyer(&suivi, &dep.service).await;
     }
+    if resultat == Resultat::Echec {
+        state.alerter(crate::alertes::Alerte {
+            genre: crate::alertes::Genre::Deploiement,
+            sujet: crate::metriques::cible_service(&dep.service),
+            message: format!(
+                "déploiement {} de {} ({}:{}) en échec : {message}",
+                dep.id, dep.service, dep.image, dep.tag
+            ),
+        });
+    }
     suivi
         .noter(
             "result",

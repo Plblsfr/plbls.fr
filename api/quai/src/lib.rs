@@ -45,6 +45,7 @@ pub async fn serve(
     state: AppState,
     arret: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
+    alertes::estompe::brancher(&state);
     state.demarrer_taches();
     axum::serve(
         listener,
