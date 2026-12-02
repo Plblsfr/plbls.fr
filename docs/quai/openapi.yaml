@@ -76,7 +76,7 @@ components:
     "401":
       description: "`unauthorized` : connexion requise"
     "403":
-      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée"
+      description: "`forbidden` : permission manquante (le message la nomme) ; `bad_origin` : origine non autorisée ; `console_closed` : jeton de console valide mais console fermée (`reason` et `message` disent pourquoi, voir `GET /console/status`)"
     "404":
       description: "`not_found` : service, conteneur, volume, portée, clé ou route inconnu"
     "409":
@@ -758,19 +758,34 @@ paths:
   /console:
     get:
       summary: "Page de la console locale (publique, sans donnée)"
-      description: "Interface de secours servie par Quai, utilisable sans Estompe ni gateway : elle appelle cette API avec le jeton de console (`Authorization: Bearer qc_…`), accepté seulement en accès direct (pair en boucle locale, sans en-tête de relais)."
+      description: "Interface de secours servie par Quai, utilisable sans Estompe ni gateway : elle appelle cette API avec le jeton de console (`Authorization: Bearer qc_…`), accepté seulement en accès direct (pair en boucle locale, sans en-tête de relais) et quand la console est ouverte (`GET /console/status`). Build de `web/quai-console` embarqué à la compilation, ou page « console non construite » s'il manquait. CSP `default-src 'none'`, `script-src 'self'`, `style-src 'self'`, `font-src 'self'` ; `Cache-Control: no-cache`."
+      security: []
       responses:
         "200": { description: "HTML" }
-  /console/app.js:
+  /console/:
     get:
-      summary: "Script de la console locale (public)"
+      summary: "Page de la console locale, comme `GET /console`"
+      security: []
       responses:
-        "200": { description: "JavaScript" }
-  /console/app.css:
+        "200": { description: "HTML" }
+  /console/status:
     get:
-      summary: "Feuille de style de la console locale (publique)"
+      summary: "État d'ouverture de la console locale (public, sans secret)"
+      description: "La console est fermée tant que la gateway (`GET /auth/me` : 200, 401 ou 403) et aegis (`GET /health`) répondent, sondés toutes les 15 s ; ouverte dès que l'un d'eux est injoignable, sans aegis configuré, ou forcée sur l'hôte (`quai console ouvrir`, durée bornée). Fermée : le jeton de console reçoit 403 `console_closed`."
+      security: []
       responses:
-        "200": { description: "CSS" }
+        "200":
+          description: "`{open, reason, message, forced_until, checked_at, gateway, aegis, token}` ; `reason` : `connected` (fermée), `gateway_unreachable`, `aegis_unreachable`, `aegis_not_configured`, `probing` (avant la première sonde), `forced` (ouverte jusqu'à `forced_until`), `disabled` (`QUAI_CONSOLE_TOKEN_FILE=off`, fermée) ; `gateway`, `aegis` : dernière sonde (`null` avant la première, ou sans aegis) ; `token` : un jeton a été créé"
+  /console/{path}:
+    get:
+      summary: "Fichier statique embarqué de la console locale (public)"
+      description: "Tout fichier du build (`assets/…` aux noms hachés : `Cache-Control: public, max-age=31536000, immutable` ; autres : `no-cache`), type MIME selon l'extension. Chemin inconnu sans extension hors `assets/` : la page de la console (navigation de l'app)."
+      security: []
+      parameters:
+        - { name: path, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: "fichier" }
+        "404": { $ref: "#/components/responses/404" }
   /me:
     get:
       summary: "Identité et permissions (aucune permission exigée)"

@@ -134,7 +134,8 @@ sudo quai console jeton /etc/quai/console.hash   # affiche le jeton qc_… une s
 ssh -L 7420:127.0.0.1:7420 vps                   # depuis le poste, puis http://127.0.0.1:7420/console
 ```
 
-Une fois Estompe en place, `sudo rm /etc/quai/console.hash` ferme la console ; la relancer plus tard en recréant un jeton.
+Une fois Estompe, le gateway et aegis en place, la console se ferme d'elle-même (et se rouvre s'ils tombent) ; `sudo quai console ouvrir`
+l'ouvre quand même pour une heure, `sudo rm /etc/quai/console.hash` la ferme jusqu'au prochain jeton.
 
 **9. Proxy**, seulement une fois Quai démarré (la base doit exister) et les ports 80 et 443 libérés : déclarer les routes, arrêter
 Traefik, puis `sudo systemctl enable --now quai-proxy.socket quai-proxy.service` ; ordre et retour arrière dans [migration](migration.md).

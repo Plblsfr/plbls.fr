@@ -69,7 +69,7 @@ par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version
 | majeure | **à la main** : modifier la valeur dans `.version` |
 
 Détails :
-- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`), `packages/quai-ui/` (écrans de Quai),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces ;
   `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
   part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` une ancienne clé `natif`, que `version-seule` accepte encore.

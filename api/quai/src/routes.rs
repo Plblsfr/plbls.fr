@@ -55,15 +55,21 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::GET,
-            "/console/app.js",
-            Garde::Public("script statique de la console locale, sans donnée"),
-            get(console::script),
+            "/console/",
+            Garde::Public("page statique de la console locale, sans donnée"),
+            get(console::page),
         ),
         entree(
             Method::GET,
-            "/console/app.css",
-            Garde::Public("feuille de style statique de la console locale"),
-            get(console::style),
+            "/console/status",
+            Garde::Public("état d'ouverture de la console, lu avant toute connexion, sans secret"),
+            get(console::statut),
+        ),
+        entree(
+            Method::GET,
+            "/console/{*path}",
+            Garde::Public("fichiers statiques embarqués de la console locale, sans donnée"),
+            get(console::fichier),
         ),
         entree(
             Method::GET,
@@ -756,7 +762,7 @@ mod tests {
             .map(|(r, _)| {
                 (
                     r.methode.as_str().to_ascii_lowercase(),
-                    r.chemin.to_string(),
+                    r.chemin.replace("{*", "{"),
                 )
             })
             .collect()

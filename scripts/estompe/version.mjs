@@ -17,6 +17,7 @@ const ELEMENTS = [
   ['packages/ui/', ['ui']],
   ['api/estompe/', ['api']],
   ['web/estompe/', ['app']],
+  ['packages/quai-ui/', ['app']],
   ['apps/estompe/natif/', []],
   ['apps/estompe/crates/client/', []],
   ['apps/estompe/crates/plateforme/', []],

@@ -94,8 +94,13 @@ pub async fn personne(
     strict: bool,
 ) -> Result<Personne, Response> {
     if let Some(jeton) = crate::console::jeton_presente(entetes) {
-        let (identite, droits) =
-            crate::console::verifier(state.config().console.as_ref(), entetes, pair, jeton)?;
+        let (identite, droits) = crate::console::verifier(
+            state.config().console.as_ref(),
+            entetes,
+            pair,
+            jeton,
+            || state.console().statut(),
+        )?;
         return Ok(Personne { identite, droits });
     }
     let identite = identifier(state, entetes).await?;
