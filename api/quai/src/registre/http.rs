@@ -82,7 +82,7 @@ pub async fn enregistrer(State(state): State<AppState>, p: Personne, corps: Byte
         }
         let g = github(&state, &jeton);
         let utilisateur = g.utilisateur().await?;
-        g.verifier_organisation(&org).await?;
+        g.espace(&org, &utilisateur).await?;
         depot::enregistrer(state.base(), coffre, &p, &org, &utilisateur, &jeton).await
     }
     .await;
@@ -109,7 +109,9 @@ pub async fn supprimer(State(state): State<AppState>, p: Personne) -> Reponse {
 
 pub async fn images(State(state): State<AppState>) -> Reponse {
     let (c, jeton) = connexion(&state).await?;
-    let mut paquets = github(&state, &jeton).paquets(&c.organisation).await?;
+    let g = github(&state, &jeton);
+    let espace = g.espace(&c.organisation, &c.utilisateur).await?;
+    let mut paquets = g.paquets(&espace).await?;
     depot::verifie(state.base()).await?;
     paquets.sort_by(|a, b| a.name.cmp(&b.name));
     let services = services::depot::lister(state.base()).await?;
@@ -146,9 +148,9 @@ pub async fn tags(State(state): State<AppState>, Path(nom): Path<String>) -> Rep
             ),
         ));
     };
-    let mut versions = github(&state, &jeton)
-        .versions(&c.organisation, paquet)
-        .await?;
+    let g = github(&state, &jeton);
+    let espace = g.espace(&c.organisation, &c.utilisateur).await?;
+    let mut versions = g.versions(&espace, paquet).await?;
     depot::verifie(state.base()).await?;
     versions.sort_by(|a, b| b.created_at.cmp(&a.created_at));
     let deploye = deploiement::depot::dernier_digest(state.base(), &nom).await?;

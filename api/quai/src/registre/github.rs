@@ -28,7 +28,7 @@ impl From<ErreurGithub> for Erreur {
             ErreurGithub::Refus(_) => Erreur::new(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "registry_refused",
-                "introuvable sur GitHub : organisation ou image inexistante, ou invisible avec ce jeton",
+                "introuvable sur GitHub : compte ou image inexistant, ou invisible avec ce jeton",
             ),
             ErreurGithub::Injoignable(m) => {
                 tracing::warn!("GitHub : {m}");
@@ -125,20 +125,34 @@ impl Github<'_> {
         Ok(self.obtenir::<Utilisateur>("/user").await?.login)
     }
 
-    pub async fn verifier_organisation(&self, organisation: &str) -> Result<(), ErreurGithub> {
-        self.obtenir::<Vec<Paquet>>(&format!(
-            "/orgs/{organisation}/packages?package_type=container&per_page=1"
-        ))
-        .await
-        .map(|_| ())
+    pub async fn espace(&self, proprietaire: &str, connecte: &str) -> Result<String, ErreurGithub> {
+        if proprietaire.eq_ignore_ascii_case(connecte) {
+            return Ok("/user".into());
+        }
+        for espace in [
+            format!("/orgs/{proprietaire}"),
+            format!("/users/{proprietaire}"),
+        ] {
+            match self
+                .obtenir::<Vec<Paquet>>(&format!(
+                    "{espace}/packages?package_type=container&per_page=1"
+                ))
+                .await
+            {
+                Ok(_) => return Ok(espace),
+                Err(ErreurGithub::Refus(404)) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Err(ErreurGithub::Refus(404))
     }
 
-    pub async fn paquets(&self, organisation: &str) -> Result<Vec<Paquet>, ErreurGithub> {
+    pub async fn paquets(&self, espace: &str) -> Result<Vec<Paquet>, ErreurGithub> {
         let mut tous = vec![];
         for page in 1..=PAGES_MAX {
             let lot: Vec<Paquet> = self
                 .obtenir(&format!(
-                    "/orgs/{organisation}/packages?package_type=container&per_page={PAGE}&page={page}"
+                    "{espace}/packages?package_type=container&per_page={PAGE}&page={page}"
                 ))
                 .await?;
             let plein = lot.len() >= PAGE;
@@ -152,11 +166,11 @@ impl Github<'_> {
 
     pub async fn versions(
         &self,
-        organisation: &str,
+        espace: &str,
         paquet: &str,
     ) -> Result<Vec<VersionPaquet>, ErreurGithub> {
         self.obtenir(&format!(
-            "/orgs/{organisation}/packages/container/{}/versions?per_page={PAGE}",
+            "{espace}/packages/container/{}/versions?per_page={PAGE}",
             encoder_paquet(paquet)
         ))
         .await
