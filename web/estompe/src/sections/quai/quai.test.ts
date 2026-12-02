@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  aImporter, choixApercu, corpsConnexion, corpsNettoyage, decisionParDefaut, digestCourt, decouperSse, detailApercu, detailChangement, domainesParService, enPlace, etapes, etatService, filtrerServices, LIENS_QUAI, lienQuaiActif, lignesDeLaPortee, lignesJournal,
-  nomAction, nomPortee, ORGANISATION_VALIDE, operationRetrait, operationsDeLigne, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, raisonRegistre, raisonRepliTags, resumeBrouillon, resumeServeur, servicesAssociables, versionPrecedente,
-  type Apercu, type Brouillon, type Deploiement, type EntreeApercu, type Evenement, type Ligne, type Portee, type Service,
+  aImporter, choixApercu, corpsConnexion, corpsNettoyage, decisionParDefaut, decouperSse, detailApercu, detailChangement, digestCourt, dnsRoute, domainesParService, enPlace, etapes, etatService,
+  filtrerEnregistrements, filtrerServices, lienQuaiActif, LIENS_QUAI, lignesDeLaPortee, lignesJournal, lignesPlan, messageResultatDns, modeDns, nomAction, nomPortee, operationRetrait,
+  operationsDeLigne, ORGANISATION_VALIDE, permissionsQuai, peutAnnuler, peutReveler, peutRevenir, quaiApi, raisonRegistre, raisonRepliTags, remplacementsNonGeres, resultatDnsDeRoute, resumeBrouillon,
+  resumePlan, resumeServeur, servicesAssociables, sourceIp, ttlDns, versionPrecedente, type Apercu, type Brouillon, type Deploiement, type EnregistrementDns, type EntreeApercu, type Evenement,
+  type Ligne, type PlanDns, type Portee, type Route, type Service,
 } from './quai'
 import { SuiviDeploiement } from './quai.svelte'
 
@@ -12,6 +14,9 @@ const ev = (seq: number, kind: Evenement['kind'], data: Record<string, unknown>)
 const portee = (p: Partial<Portee>): Portee => ({ scope: 'web', kind: 'service', service_exists: true, variables: 0, secrets: 0, entries: [], inherited: [], ...p })
 const ligne = (l: Partial<Ligne>): Ligne => ({ id: 'k:A', cle: 'A', valeur: '1', valeurConnue: true, secret: false, etat: '', herite: false, injection: 'env', ...l })
 const entree = (e: Partial<EntreeApercu>): EntreeApercu => ({ line: 1, key: 'A', status: 'new', secret: false, inherited: false, overrides_common: false, ...e })
+const rec = (r: Partial<EnregistrementDns>): EnregistrementDns => ({ id: 'r1', type: 'A', name: 'app.plbls.fr', content: '203.0.113.7', proxied: false, ttl: 1, comment: null, managed: false, kind: null, services: [], ...r })
+const planDns = (p: Partial<PlanDns>): PlanDns => ({ domain: 'app.plbls.fr', zone: { id: 'z1', name: 'plbls.fr' }, records: [], managed: false, proxied: false, plan: [], needs_confirm: false, warnings: [], certificate: 'http-01', ...p })
+const route = (r: Partial<Route>): Route => ({ id: 1, domain: 'app.plbls.fr', path_prefix: '/', service: 'web', port: 8080, target: null, ...r })
 
 describe('quai : permissions d’affichage', () => {
   it('n’affiche la section qu’avec quai:read, et chaque action selon sa permission', () => {
@@ -35,9 +40,11 @@ describe('quai : permissions d’affichage', () => {
     expect(lienQuaiActif(undefined, 'service')).toBe(true)
     expect(lienQuaiActif(undefined, 'coffre')).toBe(false)
     expect(lienQuaiActif('coffre', 'coffre')).toBe(true)
+    expect(lienQuaiActif('dns', 'dns')).toBe(true)
+    expect(lienQuaiActif(undefined, 'dns')).toBe(false)
     expect(lienQuaiActif('registre', 'registre')).toBe(true)
     expect(lienQuaiActif(undefined, 'registre')).toBe(false)
-    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'journal'])
+    expect(LIENS_QUAI.map((l) => l.id)).toEqual([undefined, 'coffre', 'registre', 'dns', 'journal'])
   })
 })
 
@@ -258,6 +265,55 @@ describe('quai : aperçu d’un collage .env', () => {
   })
 })
 
+describe('quai : DNS', () => {
+  it('décrit l’IP, le TTL, le mode et l’état DNS d’une route', () => {
+    expect([sourceIp('config'), sourceIp('detected'), sourceIp('none')]).toEqual(['configurée', 'détectée', 'inconnue'])
+    expect([ttlDns(1), ttlDns(300), ttlDns(3600), ttlDns(90)]).toEqual(['Auto', '5 min', '1 h', '90 s'])
+    expect([modeDns(true).label, modeDns(false).label, modeDns(null).label]).toEqual(['Proxied', 'DNS seul', '—'])
+    expect(dnsRoute(route({}))).toEqual({ label: 'Non géré', tone: '' })
+    expect(dnsRoute(route({ dns: null })).label).toBe('Non géré')
+    expect(dnsRoute(route({ dns: { managed: false, proxied: true } })).label).toBe('Non géré')
+    expect(dnsRoute(route({ dns: { managed: true, proxied: true } }))).toEqual({ label: 'Quai · proxied', tone: 'ok' })
+    expect(dnsRoute(route({ dns: { managed: true, proxied: false } })).label).toBe('Quai · DNS seul')
+  })
+
+  it('filtre les enregistrements par texte et par gestion, triés par nom puis type', () => {
+    const liste = [rec({ id: '1', name: 'b.plbls.fr', type: 'AAAA', content: '2001:db8::1' }), rec({ id: '2', name: 'b.plbls.fr', type: 'A', managed: true, services: ['estompe'] }), rec({ id: '3', name: 'a.plbls.fr', type: 'TXT', content: 'v=spf1', proxied: null })]
+    expect(filtrerEnregistrements(liste, '', false).map((r) => r.id)).toEqual(['3', '2', '1'])
+    expect(filtrerEnregistrements(liste, '', true).map((r) => r.id)).toEqual(['2'])
+    expect(filtrerEnregistrements(liste, 'TXT', false).map((r) => r.id)).toEqual(['3'])
+    expect(filtrerEnregistrements(liste, 'b.plbls estompe', false).map((r) => r.id)).toEqual(['2'])
+    expect(filtrerEnregistrements(liste, '2001:db8', true)).toEqual([])
+  })
+
+  it('résume un plan et montre l’ancien contenu des enregistrements remplacés', () => {
+    const p = planDns({
+      records: [rec({ id: 'x', content: '198.51.100.1', proxied: true })],
+      plan: [{ action: 'update', type: 'A', content: '203.0.113.7', record_id: 'x', unmanaged: true }, { action: 'create', type: 'AAAA', content: '2001:db8::7', record_id: null, unmanaged: false }],
+      needs_confirm: true,
+    })
+    expect(lignesPlan(p)).toEqual([
+      { action: 'update', label: 'Modifier', tone: 'info', type: 'A', contenu: '203.0.113.7', ancien: '198.51.100.1 (proxied)', nonGere: true },
+      { action: 'create', label: 'Créer', tone: 'ok', type: 'AAAA', contenu: '2001:db8::7', ancien: null, nonGere: false },
+    ])
+    expect(resumePlan(p)).toBe('1 enregistrement à créer, 1 enregistrement à modifier dans plbls.fr.')
+    expect(remplacementsNonGeres(p)).toEqual(['A 198.51.100.1 (proxied) → 203.0.113.7'])
+    expect(resumePlan(planDns({ plan: [{ action: 'unchanged', type: 'A', content: '203.0.113.7', record_id: 'x', unmanaged: false }] }))).toBe('Déjà à jour dans plbls.fr.')
+    expect(resumePlan(planDns({ zone: null }))).toBe('Aucune zone Cloudflare ne contient app.plbls.fr.')
+    expect(lignesPlan(planDns({ records: [rec({ id: 'c', type: 'CNAME', content: 'ailleurs.fr', proxied: null })], plan: [{ action: 'update', type: 'A', content: '203.0.113.7', record_id: 'c', unmanaged: true }] }))[0].ancien).toBe('CNAME ailleurs.fr')
+  })
+
+  it('traduit le résultat DNS d’une création de route', () => {
+    expect(messageResultatDns({ result: 'created', message: null, warnings: [] })).toEqual({ texte: 'Enregistrement DNS créé.', tone: 'ok' })
+    expect(messageResultatDns({ result: 'needs_confirm', message: null, warnings: [] }).tone).toBe('att')
+    expect(messageResultatDns({ result: 'not_configured', message: 'pas de jeton', warnings: [] })).toEqual({ texte: 'pas de jeton', tone: 'att' })
+    expect(messageResultatDns({ result: 'error', message: null, warnings: [] }).tone).toBe('dgr')
+    expect(resultatDnsDeRoute({ ...route({}), dns: { result: 'unchanged', message: null, warnings: [] } })?.result).toBe('unchanged')
+    expect(resultatDnsDeRoute({ ...route({}), dns: { managed: true, proxied: false } })).toBeNull()
+    expect(resultatDnsDeRoute(route({}))).toBeNull()
+  })
+})
+
 describe('quai : client de l’API', () => {
   afterEach(() => vi.unstubAllGlobals())
 
@@ -286,6 +342,14 @@ describe('quai : client de l’API', () => {
     await quaiApi.imagesRegistre()
     await quaiApi.nettoyer(3, true)
     await quaiApi.nettoyer(null, false)
+    await quaiApi.dns()
+    await quaiApi.dnsEnregistrements('plbls.fr')
+    await quaiApi.dnsPlan('app.plbls.fr', true)
+    await quaiApi.dnsPlan('app.plbls.fr')
+    await quaiApi.dnsAppliquer('app.plbls.fr', { proxied: false, confirm: true })
+    await quaiApi.dnsRetirer('app.plbls.fr')
+    await quaiApi.creerRoute({ domain: 'app.plbls.fr', service: 'web', port: 8080, dns: { proxied: true, confirm: false } })
+    await quaiApi.supprimerRoute(4)
     expect(appels).toEqual([
       ['GET', '/me', undefined],
       ['POST', '/services/estompe%20web/deployments', { tag: 'v2' }],
@@ -305,12 +369,22 @@ describe('quai : client de l’API', () => {
       ['GET', '/registry/images', undefined],
       ['POST', '/images/prune', { keep: 3, dry_run: true }],
       ['POST', '/images/prune', { dry_run: false }],
+      ['GET', '/dns', undefined],
+      ['GET', '/dns/zones/plbls.fr/records', undefined],
+      ['GET', '/dns/domains/app.plbls.fr?proxied=true', undefined],
+      ['GET', '/dns/domains/app.plbls.fr', undefined],
+      ['PUT', '/dns/domains/app.plbls.fr', { proxied: false, confirm: true }],
+      ['DELETE', '/dns/domains/app.plbls.fr', undefined],
+      ['POST', '/routes', { domain: 'app.plbls.fr', service: 'web', port: 8080, dns: { proxied: true, confirm: false } }],
+      ['DELETE', '/routes/4', undefined],
     ])
   })
 
   it('remonte le code d’erreur de Quai', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'deployment_in_progress', message: 'un déploiement est en cours' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
     await expect(quaiApi.deployer('web', 'v2')).rejects.toMatchObject({ status: 409, code: 'deployment_in_progress' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'dns_record_unmanaged', message: 'enregistrement non géré' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
+    await expect(quaiApi.dnsAppliquer('app.plbls.fr', { proxied: false, confirm: false })).rejects.toMatchObject({ status: 409, code: 'dns_record_unmanaged' })
   })
 
   it('accepte la déconnexion du registre sans corps de réponse', async () => {

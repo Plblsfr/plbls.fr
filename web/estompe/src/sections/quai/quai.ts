@@ -40,7 +40,22 @@ export type GenreEcart = 'missing' | 'stopped' | 'unexpected_running' | 'outdate
 export interface Ecart { kind: GenreEcart; service: string | null; container: string | null; message: string }
 export interface Reconciliation { checked_at: string; services: number; managed_containers: number; ignored_containers: number; drifts: Ecart[] }
 
-export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number }
+export interface Route { id: number; domain: string; path_prefix: string; service: string; port: number; target: string | null; websockets?: boolean; max_body_bytes?: number; connect_timeout_s?: number; read_timeout_s?: number; dns?: { managed: boolean; proxied: boolean } | null }
+
+export interface ZoneDns { id: string; name: string }
+export type SourceIp = 'config' | 'detected' | 'none'
+export interface InfoDns { provider: string; configured: boolean; token_key: string; ip: { v4: string | null; v6: string | null; source: SourceIp }; zones: ZoneDns[]; error: string | null }
+export interface EnregistrementDns { id: string; type: string; name: string; content: string; proxied: boolean | null; ttl: number; comment: string | null; managed: boolean; kind: 'domain' | 'acme' | null; services: string[] }
+export interface EnregistrementsZone { zone: ZoneDns; records: EnregistrementDns[] }
+export type ActionDns = 'create' | 'update' | 'delete' | 'unchanged'
+export interface EtapePlanDns { action: ActionDns; type: 'A' | 'AAAA' | 'CNAME'; content: string; record_id: string | null; unmanaged: boolean }
+export interface AvertissementDns { code: 'proxied_http01' | 'no_ip' | 'no_ipv6' | 'unmanaged' | (string & {}); message: string }
+export interface PlanDns { domain: string; zone: ZoneDns | null; records: EnregistrementDns[]; managed: boolean; proxied: boolean | null; plan: EtapePlanDns[]; needs_confirm: boolean; warnings: AvertissementDns[]; certificate: 'http-01' | 'dns-01' }
+export interface ApplicationDns { domain: string; result: 'created' | 'updated' | 'unchanged'; records: EnregistrementDns[]; warnings: AvertissementDns[] }
+export interface ChoixDns { proxied: boolean; confirm: boolean }
+export interface ResultatDns { result: 'created' | 'updated' | 'unchanged' | 'needs_confirm' | 'not_configured' | 'error'; message: string | null; warnings: AvertissementDns[] }
+export interface DefinitionRoute { domain: string; path_prefix?: string; service: string; port: number; websockets?: boolean; dns?: ChoixDns }
+export type RouteCreee = Omit<Route, 'dns'> & { dns?: ResultatDns | Route['dns'] }
 
 export type Resultat = 'running' | 'succeeded' | 'failed' | 'cancelled'
 export interface Deploiement {
@@ -457,6 +472,61 @@ const ACTIONS: Record<string, string> = {
 }
 export const nomAction = (a: string) => ACTIONS[a] ?? a
 
+export const sourceIp = (s: SourceIp) => (s === 'config' ? 'configurée' : s === 'detected' ? 'détectée' : 'inconnue')
+export const ttlDns = (ttl: number) => (ttl === 1 ? 'Auto' : ttl % 3600 === 0 ? `${ttl / 3600} h` : ttl % 60 === 0 ? `${ttl / 60} min` : `${ttl} s`)
+export const modeDns = (proxied: boolean | null): { label: string; tone: Tone } => (proxied === null ? { label: '—', tone: '' } : proxied ? { label: 'Proxied', tone: 'info' } : { label: 'DNS seul', tone: '' })
+
+export function dnsRoute(r: Route): { label: string; tone: Tone } {
+  if (!r.dns?.managed) return { label: 'Non géré', tone: '' }
+  return { label: r.dns.proxied ? 'Quai · proxied' : 'Quai · DNS seul', tone: 'ok' }
+}
+
+export function filtrerEnregistrements(records: EnregistrementDns[], requete: string, geresSeulement: boolean): EnregistrementDns[] {
+  const mots = requete.toLocaleLowerCase('fr').split(/\s+/).filter(Boolean)
+  return records
+    .filter((r) => (!geresSeulement || r.managed) && mots.every((m) => [r.type, r.name, r.content, r.comment ?? '', ...r.services].join(' ').toLocaleLowerCase('fr').includes(m)))
+    .toSorted((a, b) => a.name.localeCompare(b.name, 'fr') || a.type.localeCompare(b.type))
+}
+
+const ACTIONS_DNS: Record<ActionDns, { label: string; tone: Tone }> = {
+  create: { label: 'Créer', tone: 'ok' },
+  update: { label: 'Modifier', tone: 'info' },
+  delete: { label: 'Supprimer', tone: 'dgr' },
+  unchanged: { label: 'Inchangé', tone: '' },
+}
+export interface LignePlanDns { action: ActionDns; label: string; tone: Tone; type: string; contenu: string; ancien: string | null; nonGere: boolean }
+
+export function lignesPlan(p: PlanDns): LignePlanDns[] {
+  return p.plan.map((e) => {
+    const avant = e.record_id ? p.records.find((r) => r.id === e.record_id) : undefined
+    const info = ACTIONS_DNS[e.action] ?? { label: e.action, tone: '' as Tone }
+    const ancien = avant && e.action === 'update' ? `${avant.type === e.type ? '' : `${avant.type} `}${avant.content}${avant.proxied === null || avant.proxied === p.proxied ? '' : avant.proxied ? ' (proxied)' : ' (DNS seul)'}` : null
+    return { action: e.action, label: info.label, tone: info.tone, type: e.type, contenu: e.content, ancien, nonGere: e.unmanaged }
+  })
+}
+
+export function resumePlan(p: PlanDns): string {
+  if (!p.zone) return `Aucune zone Cloudflare ne contient ${p.domain}.`
+  const n = (a: ActionDns) => p.plan.filter((e) => e.action === a).length
+  const morceaux = [n('create') ? `${pluriel(n('create'), 'enregistrement')} à créer` : '', n('update') ? `${pluriel(n('update'), 'enregistrement')} à modifier` : '', n('delete') ? `${pluriel(n('delete'), 'enregistrement')} à supprimer` : ''].filter(Boolean)
+  return morceaux.length ? `${morceaux.join(', ')} dans ${p.zone.name}.` : `Déjà à jour dans ${p.zone.name}.`
+}
+
+export const remplacementsNonGeres = (p: PlanDns) => lignesPlan(p).filter((l) => l.nonGere && l.action !== 'unchanged').map((l) => `${l.type} ${l.ancien ?? '(existant)'} → ${l.action === 'delete' ? 'supprimé' : l.contenu}`)
+
+export function messageResultatDns(r: ResultatDns): { texte: string; tone: Tone } {
+  switch (r.result) {
+    case 'created': return { texte: 'Enregistrement DNS créé.', tone: 'ok' }
+    case 'updated': return { texte: 'Enregistrement DNS mis à jour.', tone: 'ok' }
+    case 'unchanged': return { texte: 'Enregistrement DNS déjà à jour.', tone: 'ok' }
+    case 'needs_confirm': return { texte: r.message || 'Un enregistrement existant n’est pas géré par Quai : confirmation demandée.', tone: 'att' }
+    case 'not_configured': return { texte: r.message || 'Fournisseur DNS non configuré : aucun enregistrement créé.', tone: 'att' }
+    default: return { texte: r.message || 'L’enregistrement DNS n’a pas pu être créé.', tone: 'dgr' }
+  }
+}
+
+export const resultatDnsDeRoute = (r: RouteCreee): ResultatDns | null => (r.dns && 'result' in r.dns ? r.dns : null)
+
 const enc = encodeURIComponent
 const get = <T>(p: string) => requestAt<T>(QUAI_URL, 'GET', p)
 const post = <T>(p: string, b: unknown = {}) => requestAt<T>(QUAI_URL, 'POST', p, b)
@@ -495,12 +565,20 @@ export const quaiApi = {
   deconnecterRegistre: () => requestAt<void>(QUAI_URL, 'DELETE', '/registry'),
   imagesRegistre: () => get<{ images: ImageRegistre[] }>('/registry/images'),
   nettoyer: (garder: number | null, essai: boolean) => post<Nettoyage>('/images/prune', corpsNettoyage(garder, essai)),
+  dns: () => get<InfoDns>('/dns'),
+  dnsEnregistrements: (zone: string) => get<EnregistrementsZone>(`/dns/zones/${enc(zone)}/records`),
+  dnsPlan: (domaine: string, proxied?: boolean) => get<PlanDns>(`/dns/domains/${enc(domaine)}${proxied === undefined ? '' : `?proxied=${proxied}`}`),
+  dnsAppliquer: (domaine: string, choix: ChoixDns) => requestAt<ApplicationDns>(QUAI_URL, 'PUT', `/dns/domains/${enc(domaine)}`, choix),
+  dnsRetirer: (domaine: string) => requestAt<void>(QUAI_URL, 'DELETE', `/dns/domains/${enc(domaine)}`),
+  creerRoute: (def: DefinitionRoute) => post<RouteCreee>('/routes', def),
+  supprimerRoute: (id: number) => requestAt<void>(QUAI_URL, 'DELETE', `/routes/${id}`),
 }
 
 export const LIENS_QUAI: { id: string | undefined; label: string; icon: IconName }[] = [
   { id: undefined, label: 'Vue d’ensemble', icon: 'chart' },
   { id: 'coffre', label: 'Variables et secrets', icon: 'cle' },
   { id: 'registre', label: 'Registre', icon: 'telecharge' },
+  { id: 'dns', label: 'DNS', icon: 'globe' },
   { id: 'journal', label: 'Journal', icon: 'histoire' },
 ]
 
