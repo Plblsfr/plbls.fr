@@ -40,6 +40,8 @@ h2 = "0.4"
 hmac = "0.13"
 html5gum = { version = "0.9", default-features = false }
 http-body-util = "0.1"
+hyper = { version = "1", default-features = false }
+hyper-util = { version = "0.1", default-features = false }
 image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
 include_dir = "0.7"
 instant-acme = { version = "0.8", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
@@ -47,7 +49,6 @@ jsonschema = { version = "0.60", default-features = false }
 jsonwebtoken = { version = "11", features = ["aws_lc_rs"] }
 lopdf = { version = "0.47", default-features = false }
 percent-encoding = "2"
-pingora = { version = "0.9", default-features = false, features = ["proxy", "rustls"] }
 quick-xml = "0.42"
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
 rand = "0.10"
@@ -66,6 +67,7 @@ tempfile = "3"
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15", features = ["postgres"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "net", "time", "sync", "fs", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 tokio-tungstenite = "0.30"
 tokio-util = { version = "0.7", features = ["io"] }
 tower = { version = "0.5", features = ["util"] }

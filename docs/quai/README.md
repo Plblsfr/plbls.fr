@@ -120,14 +120,17 @@ Copie de secours, hors du VPS, à faire à l'installation : sans la clé, les se
 
 `quai-proxy` remplace Traefik : binaire frère de `quai` (même crate), avec sa propre unité et ses sockets 80 et 443, pour qu'un
 redémarrage ou une mise à jour de l'API ne coupe pas le trafic ; il lit les routes dans la base SQLite et Quai le pilote par une socket
-Unix locale. Il est bâti sur Pingora (Cloudflare, variante rustls, sans OpenSSL) : `quai-proxy` accepte lui-même les connexions (sockets systemd)
-et confie chaque flux au proxy HTTP de Pingora.
+Unix locale. Il est bâti sur hyper et rustls (sans OpenSSL) : `quai-proxy` accepte lui-même les connexions (sockets systemd), fait la poignée
+TLS (`tokio-rustls`), sert HTTP/1.1 et HTTP/2 côté client (`hyper-util`, selon l'ALPN) et relaie en HTTP/1.1 vers l'amont, avec un pool de
+connexions par délai de connexion. Les en-têtes de saut (`connection` et ceux qu'il nomme, `keep-alive`, `te`, `transfer-encoding`,
+`upgrade` hors websocket…) ne sont pas transmis ; les `cookie` multiples d'une requête HTTP/2 sont joints en un seul. Un websocket
+est relayé après le 101 de l'amont, par un tunnel qui se ferme dès qu'un des deux côtés ferme.
 
 **Routes.** Une route (table `routes`, `GET/POST /routes`, `GET/PUT/DELETE /routes/{id}`) relie un domaine et un préfixe de chemin
 facultatif (`/api` couvre `/api` et `/api/…`, pas `/apix` ; le plus long préfixe l'emporte, le chemin est transmis tel quel) à un
 service et un port interne, avec ses options : taille maximale du corps (10 Mio par défaut, 413 au-delà, annoncée ou reçue), délai
-de connexion (5 s) et de lecture (60 s, sans effet sur un websocket ouvert), websockets permis (oui). Plusieurs domaines par service ;
-un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas de joker : le DNS-01
+de connexion (5 s) et de lecture (60 s d'inactivité, dans chaque sens, sans effet sur un websocket ouvert), websockets permis (oui) ;
+502 si l'amont est injoignable, 504 s'il ne répond pas à temps. Plusieurs domaines par service ; un couple domaine et préfixe n'a qu'une route (409 `route_conflict`) ; la route disparaît avec son service. Pas de joker : le DNS-01
 qu'il exige est hors périmètre (le trait `DefiDns` attend son implémentation Cloudflare).
 
 **Cibles.** Les conteneurs sont joints depuis l'hôte par leur IP sur leur réseau Docker (inspect ; premier réseau de la définition),
@@ -150,9 +153,6 @@ Pour la brique de déploiement, dans l'API (`api/quai/src/proxy/cibles.rs`) :
 - `drainer(&state, ancienne_ip, délai)` attend que les connexions ouvertes vers l'ancienne IP se ferment, ou le délai (1 h au plus), et
   rend `Drainage { restantes, attendu_ms }` : `restantes > 0` veut dire que le délai a coupé court, le déploiement envoie alors SIGTERM.
   Refus `proxy_refused` si l'IP reçoit encore le trafic d'un service (basculer d'abord).
-
-Limite connue de Pingora 0.9.1 : quand l'amont répond 101 avant que le proxy ait transmis la fin (vide) de la requête d'upgrade, la fin
-est prise pour celle du tunnel et le websocket est coupé juste après l'upgrade ; rare, sous charge, le client se reconnecte.
 
 Dans le proxy, les mêmes opérations sont `Aiguilleur::basculer` et `Aiguilleur::drainer` ; l'API passe par le trait `Aiguillage`
 (`ClientProxy` en production). Socket de contrôle (`QUAI_PROXY_CONTROL_SOCKET`, 0660, groupe `quai`) : une commande JSON par ligne,
@@ -303,6 +303,6 @@ Dev : `just quai-dev-run` (127.0.0.1:8097, base `/tmp/quai-dev.db`, clé jetable
 | `ressources.rs` | conteneurs, images, volumes, réseaux |
 | `journal.rs` | journal d'audit (`noter`, `GET /audit`) |
 | `coffre/` | clé maîtresse et `quai cle generer` (`cle.rs`), chiffrement (`chiffrement.rs`), modèle et injection effective (`modele.rs`), opérations du brouillon et écarts (`operations.rs`), stockage (`depot.rs`), parseur `.env` et aperçu (`import.rs`), variables et fichiers d'un conteneur (`injection.rs`), redéploiement après application (`redeploiement.rs`), routes (`http.rs`) |
-| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), proxy Pingora (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
+| `proxy/` | routes et cibles en base (`route.rs`), table de routage (`table.rs`), bascule atomique et drainage (`aiguilleur.rs`), relais HTTP et websockets (`passerelle.rs`), écoute et TLS (`serveur.rs`, `tls.rs`), ACME et `DefiDns` (`acme.rs`), socket de contrôle, rechargement et client `Aiguillage` (`controle.rs`), `basculer` et `drainer` côté API (`cibles.rs`), routes HTTP (`http.rs`), configuration du binaire (`config.rs`) ; binaire `src/bin/quai-proxy.rs` |
 | `deploiement/` | modèle, registre des déploiements en cours (annulation, diffusion) et lancement (`mod.rs`), stockage (`depot.rs`), bleu-vert et recréation (`execution.rs`), healthchecks et sondes HTTP/TCP (`sante.rs`), `Redeployeur` du coffre selon la stratégie (`redeploiement.rs`), routes et SSE (`http.rs`) |
 | `interne.rs`, `http.rs` | santé, `GET /me` ; réponses JSON et erreurs `{error, message}` |
