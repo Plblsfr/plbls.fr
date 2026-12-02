@@ -38,7 +38,7 @@ relue, jamais téléchargée à côté de la release qu'elle doit vérifier.
 Toutes les commandes sur le VPS. Version et cible :
 
 ```sh
-V=0.1.0                                 # version à installer
+V=0.2.0                                 # version à installer
 T="$(uname -m)-unknown-linux-musl"      # x86_64 ou aarch64
 R="https://github.com/Plblsfr/plbls.fr/releases/download/quai-v$V"
 ```
@@ -212,7 +212,7 @@ secrets du coffre) : `/var/lib/quai`, `/etc/quai`, `/var/backups/quai`, puis `su
 
 ## Publier une version
 
-Côté mainteneur ; le workflow est `.github/workflows/quai-livraison.yml`.
+Côté mainteneur ; le workflow est [`quai-livraison.yml`](../../.github/workflows/quai-livraison.yml).
 
 1. **Version.** La PR de version automatique (`chore(version)`, ouverte par `livraison.yml` après les fusions dans `main`) monte
    `version` dans `api/quai/Cargo.toml` d'après les fusions de branches `feat/` et `fix/` qui touchent Quai. La fusionner.
