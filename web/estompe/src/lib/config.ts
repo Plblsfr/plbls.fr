@@ -12,6 +12,7 @@ interface RuntimeConfig {
   sablierUrl?: string
   quaiUrl?: string
   tirelireUrl?: string
+  griffonUrl?: string
 }
 
 const rc: RuntimeConfig = (typeof window !== 'undefined' && (window as unknown as { __ESTOMPE__?: RuntimeConfig }).__ESTOMPE__) || {}
@@ -27,4 +28,5 @@ export const config = {
   quaiUrl: strip(rc.quaiUrl || import.meta.env.VITE_QUAI_URL || ''),
   sablierUrl: strip(rc.sablierUrl || import.meta.env.VITE_SABLIER_URL || ''),
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
+  griffonUrl: strip(rc.griffonUrl || import.meta.env.VITE_GRIFFON_URL || ''),
 }

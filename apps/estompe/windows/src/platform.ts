@@ -3,6 +3,7 @@ import type { Platform } from '../../../../web/estompe/src/lib/platform'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { auth } from './auth'
+import { dicteeWindows } from './dictee'
 import { capture, captureSelf } from './capture'
 import { startMsgOverlay } from './msg-overlay.svelte'
 import MsgOverlay from './MsgOverlay.svelte'
@@ -57,6 +58,7 @@ export const platform: Platform = {
   async foregroundApp() { return (await invoke<{ name: string | null }>('foreground_info')).name },
   micHelp: ' Autorisez-le dans Paramètres Windows › Confidentialité et sécurité › Microphone (applications de bureau).',
   label: () => 'app Windows',
+  dictee: dicteeWindows((cmd, args) => invoke(cmd, args), async (nom, rappel) => (await import('@tauri-apps/api/event')).listen(nom, (e) => rappel(e.payload as Parameters<typeof rappel>[0]))),
   pttNote: 'La touche fonctionne dans tout Windows, même quand une autre fenêtre a le focus (tant que tu es dans un salon vocal).',
   voiceOverlay: { available: () => prefs.overlayWhen !== 'never', hidden: () => overlayUi.hidden, toggle: toggleOverlay },
 }

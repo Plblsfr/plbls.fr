@@ -104,6 +104,16 @@ services:
     expose: ["8080"]
     networks: [default, postgres-net]
 
+  griffon-api:
+    image: ghcr.io/plblsfr/griffon:${GRIFFON_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    env_file: .env
+    volumes:
+      - griffon-fichiers:/data/fichiers
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
   regie-api:
     image: ghcr.io/plblsfr/regie:${REGIE_TAG:-latest}
     restart: unless-stopped
@@ -130,6 +140,7 @@ services:
       QUAI_PUBLIC_URL: ${QUAI_PUBLIC_URL:-}
       SABLIER_PUBLIC_URL: ${SABLIER_PUBLIC_URL:-}
       TIRELIRE_PUBLIC_URL: ${TIRELIRE_PUBLIC_URL:-}
+      GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
@@ -215,6 +226,7 @@ networks:
 
 volumes:
   redis-data:
+  griffon-fichiers:
   estompe-data:
   transcribe-models:
   cdn-data:

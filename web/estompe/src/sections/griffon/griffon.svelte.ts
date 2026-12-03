@@ -1,0 +1,539 @@
+import { platform } from '../../lib/platform'
+import { conflit, griffonApi, horsLigne, message, type ClientGriffon, type Dossier, type Genre, type Note, type Partages, type Resultat, type Role, type Synchro } from './api'
+import { depotPour, type Depot } from './depot'
+import { ajouter, apresEcriture, creationEnAttente, enAttente, reorienter, type Operation } from './file'
+import { FICHIER, LOCAL, liens, nouvelId, tags } from './format'
+
+export const DELAI_ECRITURE = 800
+export const PERIODE_SYNCHRO = 60_000
+
+export type EtatReseau = 'inconnu' | 'en-ligne' | 'hors-ligne'
+
+export interface Options {
+  depot?: (sub: string) => Depot
+  appareil?: () => string
+  minuteur?: (f: () => void, ms: number) => unknown
+  annuler?: (t: unknown) => void
+}
+
+export const sansAccents = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export function chercherLocalement(notes: Note[], q: string, tag?: string): Resultat[] {
+  const mots = sansAccents(q).split(/\s+/).filter(Boolean)
+  return notes
+    .filter((n) => !n.deleted_at && (!tag || n.tags.includes(tag)))
+    .filter((n) => {
+      const t = sansAccents(`${n.title}\n${n.content}`)
+      return mots.every((m) => t.includes(m))
+    })
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    .slice(0, 50)
+    .map((n) => {
+      const texte = n.content.replace(/\s+/g, ' ')
+      const normal = sansAccents(texte)
+      const i = mots.length ? normal.indexOf(mots[0]) : -1
+      const debut = Math.max(0, i - 60)
+      const snippet = i < 0
+        ? texte.slice(0, 160)
+        : `${debut ? '… ' : ''}${texte.slice(debut, i)}\u{e000}${texte.slice(i, i + mots[0].length)}\u{e001}${texte.slice(i + mots[0].length, i + 120)}`
+      return { id: n.id, folder_id: n.folder_id, title: n.title, snippet, tags: n.tags, updated_at: n.updated_at }
+    })
+}
+
+const maintenant = () => new Date().toISOString()
+const parNom = (a: Dossier, b: Dossier) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })
+const parDate = (a: Note, b: Note) => b.updated_at.localeCompare(a.updated_at)
+
+export class EtatGriffon {
+  notes = $state.raw<Record<string, Note>>({})
+  dossiers = $state.raw<Record<string, Dossier>>({})
+  file = $state.raw<Operation[]>([])
+  curseur = $state(0)
+  charge = $state(false)
+  reseau = $state<EtatReseau>('inconnu')
+  synchronisation = $state(false)
+  erreur = $state('')
+  partages = $state.raw<Partages | null>(null)
+  erreurPartages = $state('')
+  conflits = $state.raw<{ de: string; vers: string; titre: string }[]>([])
+  sub = $state('')
+  private depot: Depot | null = null
+  private envoi: Promise<void> | null = null
+  private enCours = false
+  private minuteurEcriture: unknown = null
+  private minuteurSauvegarde: unknown = null
+  private boucle: unknown = null
+  private tour = 0
+  private images = new Map<string, Promise<string | null>>()
+
+  constructor(private api: ClientGriffon = griffonApi, private options: Options = {}) {}
+
+  private planifier(f: () => void, ms: number) { return (this.options.minuteur ?? setTimeout)(f, ms) }
+  private arreter(t: unknown) { if (t !== null) (this.options.annuler ?? ((x: unknown) => clearTimeout(x as number)))(t) }
+  private appareil() { try { return this.options.appareil?.() ?? '' } catch { return '' } }
+
+  liste = $derived(Object.values(this.notes))
+  enAttente = $derived(this.file.length)
+
+  async ouvrir(sub: string) {
+    if (this.sub === sub && this.charge) { void this.synchroniser(); return }
+    this.reinitialiser()
+    const tour = this.tour
+    this.sub = sub
+    this.depot = (this.options.depot ?? depotPour)(sub)
+    const e = await this.depot.charger()
+    if (tour !== this.tour) return
+    if (e) {
+      this.notes = Object.fromEntries(e.notes.map((n) => [n.id, n]))
+      this.dossiers = Object.fromEntries(e.dossiers.map((d) => [d.id, d]))
+      this.file = e.file
+      this.curseur = e.curseur
+      this.charge = true
+    }
+    await this.synchroniser()
+    this.charge = true
+  }
+
+  demarrerBoucle() {
+    if (this.boucle !== null) return
+    const tourner = () => {
+      this.boucle = this.planifier(() => { void this.synchroniser().finally(tourner) }, PERIODE_SYNCHRO)
+    }
+    tourner()
+  }
+
+  arreterBoucle() { this.arreter(this.boucle); this.boucle = null }
+
+  reinitialiser() {
+    this.tour++
+    this.arreterBoucle()
+    this.arreter(this.minuteurEcriture)
+    this.minuteurEcriture = null
+    this.notes = {}
+    this.dossiers = {}
+    this.file = []
+    this.curseur = 0
+    this.charge = false
+    this.reseau = 'inconnu'
+    this.erreur = ''
+    this.partages = null
+    this.conflits = []
+    this.sub = ''
+    this.depot = null
+    this.images.clear()
+  }
+
+  async oublierAppareil() {
+    await this.depot?.effacer()
+    this.reinitialiser()
+  }
+
+  private sauvegarder() {
+    this.arreter(this.minuteurSauvegarde)
+    this.minuteurSauvegarde = this.planifier(() => { void this.sauvegarderMaintenant() }, 300)
+  }
+
+  async sauvegarderMaintenant() {
+    this.arreter(this.minuteurSauvegarde)
+    this.minuteurSauvegarde = null
+    await this.depot?.enregistrer({ curseur: this.curseur, notes: Object.values(this.notes), dossiers: Object.values(this.dossiers), file: this.file })
+  }
+
+  private mettreNote(n: Note) { this.notes = { ...this.notes, [n.id]: n } }
+  private mettreDossier(d: Dossier) { this.dossiers = { ...this.dossiers, [d.id]: d } }
+
+  private enfiler(op: Operation, attendre = 0) {
+    this.file = ajouter(this.file, op, this.enCours)
+    this.sauvegarder()
+    this.arreter(this.minuteurEcriture)
+    this.minuteurEcriture = this.planifier(() => { this.minuteurEcriture = null; void this.envoyer() }, attendre)
+  }
+
+  async synchroniser(): Promise<void> {
+    if (!this.sub) return
+    const tour = this.tour
+    this.synchronisation = true
+    try {
+      await this.envoyer()
+      if (tour !== this.tour || this.reseau === 'hors-ligne') return
+      await this.recevoir(this.curseur, tour)
+    } finally {
+      if (tour === this.tour) this.synchronisation = false
+    }
+  }
+
+  private async recevoir(depuis: number, tour: number) {
+    let s: Synchro
+    try { s = await this.api.synchroniser(depuis) } catch (e) {
+      if (tour !== this.tour) return
+      if (horsLigne(e)) this.reseau = 'hors-ligne'
+      else this.erreur = message(e)
+      return
+    }
+    if (tour !== this.tour) return
+    this.reseau = 'en-ligne'
+    this.erreur = ''
+    const notes = { ...this.notes }
+    const dossiers = { ...this.dossiers }
+    for (const d of s.folders) dossiers[d.id] = enAttente(this.file, d.id) && dossiers[d.id] ? { ...d, name: dossiers[d.id].name, parent_id: dossiers[d.id].parent_id } : d
+    for (const n of s.notes) {
+      const l = notes[n.id]
+      notes[n.id] = enAttente(this.file, n.id) && l ? { ...n, title: l.title, content: l.content, folder_id: l.folder_id, tags: l.tags, links: l.links, version: l.version } : n
+    }
+    const vNotes = new Set(s.visible.notes)
+    const vDossiers = new Set(s.visible.folders)
+    for (const id of Object.keys(notes)) if (!vNotes.has(id) && !creationEnAttente(this.file, id)) delete notes[id]
+    for (const id of Object.keys(dossiers)) if (!vDossiers.has(id) && !creationEnAttente(this.file, id)) delete dossiers[id]
+    this.notes = notes
+    this.dossiers = dossiers
+    this.curseur = s.cursor
+    this.sauvegarder()
+    const inconnu = s.visible.notes.some((id) => !notes[id]) || s.visible.folders.some((id) => !dossiers[id])
+    if (inconnu && depuis > 0) await this.recevoir(0, tour)
+  }
+
+  envoyer(): Promise<void> {
+    if (this.envoi) return this.envoi
+    this.envoi = this.viderFile().finally(() => { this.envoi = null })
+    return this.envoi
+  }
+
+  private async viderFile() {
+    const tour = this.tour
+    while (this.file.length && tour === this.tour) {
+      const op = this.file[0]
+      this.enCours = true
+      let fini = true
+      try {
+        await this.executer(op)
+        if (tour !== this.tour) return
+        this.reseau = 'en-ligne'
+      } catch (e) {
+        if (tour !== this.tour) return
+        if (horsLigne(e)) { this.reseau = 'hors-ligne'; fini = false }
+        else if (!this.resoudre(op, e)) this.erreur = message(e, 'Une modification a été refusée par Griffon.')
+      } finally {
+        this.enCours = false
+      }
+      if (!fini) break
+      this.file = this.file[0] === op ? this.file.slice(1) : this.file.filter((o) => o !== op)
+      this.sauvegarder()
+    }
+  }
+
+  private resoudre(op: Operation, e: unknown): boolean {
+    const c = conflit(e)
+    if (!c || op.op !== 'ecrire-note') return false
+    const suite = this.file.filter((o) => o !== op)
+    const dernier = this.notes[op.id]
+    const encore = suite.some((o) => o.op === 'ecrire-note' && o.id === op.id)
+    this.file = [op, ...reorienter(suite, op.id, c.copy.id, c.copy.version)]
+    this.mettreNote(c.note)
+    this.mettreNote(encore && dernier ? { ...c.copy, content: dernier.content, tags: dernier.tags, links: dernier.links } : c.copy)
+    this.conflits = [...this.conflits, { de: op.id, vers: c.copy.id, titre: c.copy.title }]
+    return true
+  }
+
+  private async executer(op: Operation) {
+    switch (op.op) {
+      case 'creer-note': {
+        const n = await this.api.creerNote({ id: op.id, folder_id: op.folder_id, title: op.title, content: op.content })
+        this.apresNote(n)
+        return
+      }
+      case 'ecrire-note': {
+        const n = await this.api.ecrireNote(op.id, { title: op.title, content: op.content, folder_id: op.folder_id, version: op.version, device: this.appareil() || undefined })
+        this.apresNote(n)
+        return
+      }
+      case 'supprimer-note': await this.api.supprimerNote(op.id); return
+      case 'restaurer-note': this.apresNote(await this.api.restaurerNote(op.id)); return
+      case 'creer-dossier': this.apresDossier(await this.api.creerDossier({ id: op.id, parent_id: op.parent_id, name: op.name })); return
+      case 'modifier-dossier': {
+        const m: { name?: string; parent_id?: string | null } = {}
+        if (op.name !== undefined) m.name = op.name
+        if (op.parent_id !== undefined) m.parent_id = op.parent_id
+        this.apresDossier(await this.api.modifierDossier(op.id, m))
+        return
+      }
+      case 'supprimer-dossier': await this.api.supprimerDossier(op.id); return
+      case 'restaurer-dossier': this.apresDossier(await this.api.restaurerDossier(op.id)); return
+      case 'joindre': {
+        const blob = await this.depot?.image(op.local)
+        if (!blob) return
+        const f = await this.api.joindre(op.id, blob, op.nom)
+        await this.depot?.garderImage(f.id, blob)
+        await this.depot?.oublierImage(op.local)
+        this.remplacerReference(`${LOCAL}${op.local}`, `${FICHIER}${f.id}`)
+        return
+      }
+    }
+  }
+
+  private apresNote(n: Note) {
+    const reste = this.file.slice(1)
+    if (enAttente(reste, n.id) && this.notes[n.id]) {
+      const l = this.notes[n.id]
+      this.mettreNote({ ...n, title: l.title, content: l.content, folder_id: l.folder_id, tags: l.tags, links: l.links })
+      this.file = [this.file[0], ...apresEcriture(reste, n.id, n.version)]
+    } else this.mettreNote(n)
+  }
+
+  private apresDossier(d: Dossier) {
+    if (enAttente(this.file.slice(1), d.id) && this.dossiers[d.id]) this.mettreDossier({ ...d, name: this.dossiers[d.id].name, parent_id: this.dossiers[d.id].parent_id })
+    else this.mettreDossier(d)
+  }
+
+  private remplacerReference(de: string, vers: string) {
+    for (const n of Object.values(this.notes)) {
+      if (n.content.includes(de)) this.modifierNote(n.id, { content: n.content.split(de).join(vers) })
+    }
+  }
+
+  proprietaireDe(dossier: string | null): Role {
+    return dossier ? (this.dossiers[dossier]?.role ?? 'owner') : 'owner'
+  }
+
+  creerNote(dossier: string | null, titre = '', contenu = ''): string {
+    const id = nouvelId()
+    const t = maintenant()
+    const role = this.proprietaireDe(dossier) === 'read' ? 'owner' : this.proprietaireDe(dossier)
+    const place = this.proprietaireDe(dossier) === 'read' ? null : dossier
+    this.mettreNote({ id, folder_id: place, title: titre, content: contenu, tags: tags(contenu), links: liens(contenu), version: 0, revision: 0, updated_by: this.sub, created_at: t, updated_at: t, deleted_at: null, role })
+    this.enfiler({ op: 'creer-note', id, folder_id: place, title: titre, content: contenu })
+    return id
+  }
+
+  modifierNote(id: string, m: { title?: string; content?: string; folder_id?: string | null }) {
+    const n = this.notes[id]
+    if (!n || n.role === 'read') return
+    const suivant: Note = {
+      ...n,
+      ...(m.title !== undefined ? { title: m.title } : {}),
+      ...(m.folder_id !== undefined ? { folder_id: m.folder_id } : {}),
+      ...(m.content !== undefined ? { content: m.content, tags: tags(m.content), links: liens(m.content) } : {}),
+      updated_at: maintenant(),
+    }
+    if (suivant.title === n.title && suivant.content === n.content && suivant.folder_id === n.folder_id) return
+    this.mettreNote(suivant)
+    this.enfiler({ op: 'ecrire-note', id, folder_id: suivant.folder_id, title: suivant.title, content: suivant.content, version: n.version }, DELAI_ECRITURE)
+  }
+
+  supprimerNote(id: string) {
+    const n = this.notes[id]
+    if (!n || n.role === 'read') return
+    const local = creationEnAttente(this.file, id)
+    if (local) {
+      const reste = { ...this.notes }
+      delete reste[id]
+      this.notes = reste
+    } else this.mettreNote({ ...n, deleted_at: maintenant() })
+    this.enfiler({ op: 'supprimer-note', id })
+  }
+
+  restaurerNote(id: string) {
+    const n = this.notes[id]
+    if (n?.role !== 'owner') return
+    const dossierSupprime = n.folder_id && this.dossiers[n.folder_id]?.deleted_at
+    this.mettreNote({ ...n, deleted_at: null, folder_id: dossierSupprime ? null : n.folder_id })
+    this.enfiler({ op: 'restaurer-note', id })
+  }
+
+  creerDossier(parent: string | null, nom: string): string {
+    const id = nouvelId()
+    const t = maintenant()
+    const role = parent ? (this.dossiers[parent]?.role ?? 'owner') : 'owner'
+    this.mettreDossier({ id, parent_id: parent, name: nom, revision: 0, created_at: t, updated_at: t, deleted_at: null, role })
+    this.enfiler({ op: 'creer-dossier', id, parent_id: parent, name: nom })
+    return id
+  }
+
+  renommerDossier(id: string, nom: string) {
+    const d = this.dossiers[id]
+    if (!d || d.role === 'read' || !nom.trim() || nom === d.name) return
+    this.mettreDossier({ ...d, name: nom.trim() })
+    this.enfiler({ op: 'modifier-dossier', id, name: nom.trim() })
+  }
+
+  descendants(id: string): Set<string> {
+    const vus = new Set<string>([id])
+    let ajoute = true
+    while (ajoute) {
+      ajoute = false
+      for (const d of Object.values(this.dossiers)) if (d.parent_id && vus.has(d.parent_id) && !vus.has(d.id)) { vus.add(d.id); ajoute = true }
+    }
+    return vus
+  }
+
+  deplacerDossier(id: string, parent: string | null): boolean {
+    const d = this.dossiers[id]
+    if (!d || d.role === 'read' || d.parent_id === parent) return false
+    if (parent && this.descendants(id).has(parent)) return false
+    this.mettreDossier({ ...d, parent_id: parent })
+    this.enfiler({ op: 'modifier-dossier', id, parent_id: parent })
+    return true
+  }
+
+  supprimerDossier(id: string) {
+    const d = this.dossiers[id]
+    if (!d || d.role === 'read') return
+    const quand = maintenant()
+    const arbre = this.descendants(id)
+    const dossiers = { ...this.dossiers }
+    for (const x of arbre) if (dossiers[x] && !dossiers[x].deleted_at) dossiers[x] = { ...dossiers[x], deleted_at: quand }
+    const notes = { ...this.notes }
+    for (const n of Object.values(notes)) if (n.folder_id && arbre.has(n.folder_id) && !n.deleted_at) notes[n.id] = { ...n, deleted_at: quand }
+    this.dossiers = dossiers
+    this.notes = notes
+    this.enfiler({ op: 'supprimer-dossier', id })
+  }
+
+  restaurerDossier(id: string) {
+    const d = this.dossiers[id]
+    if (!d?.deleted_at || d.role !== 'owner') return
+    const quand = d.deleted_at
+    const arbre = this.descendants(id)
+    const dossiers = { ...this.dossiers }
+    for (const x of arbre) if (dossiers[x]?.deleted_at === quand) dossiers[x] = { ...dossiers[x], deleted_at: null }
+    if (d.parent_id && dossiers[d.parent_id]?.deleted_at) dossiers[id] = { ...dossiers[id], parent_id: null }
+    const notes = { ...this.notes }
+    for (const n of Object.values(notes)) if (n.folder_id && arbre.has(n.folder_id) && n.deleted_at === quand) notes[n.id] = { ...n, deleted_at: null }
+    this.dossiers = dossiers
+    this.notes = notes
+    this.enfiler({ op: 'restaurer-dossier', id })
+  }
+
+  async viderCorbeille(): Promise<boolean> {
+    try {
+      await this.envoyer()
+      await this.api.viderCorbeille()
+    } catch (e) {
+      this.erreur = horsLigne(e) ? 'Vider la corbeille demande une connexion.' : message(e)
+      return false
+    }
+    const notes = { ...this.notes }
+    for (const n of Object.values(notes)) if (n.deleted_at && n.role === 'owner') delete notes[n.id]
+    const dossiers = { ...this.dossiers }
+    for (const d of Object.values(dossiers)) if (d.deleted_at && d.role === 'owner') delete dossiers[d.id]
+    this.notes = notes
+    this.dossiers = dossiers
+    this.sauvegarder()
+    return true
+  }
+
+  async joindre(note: string, fichier: Blob, nom: string): Promise<string> {
+    const local = nouvelId()
+    await this.depot?.garderImage(local, fichier)
+    this.enfiler({ op: 'joindre', id: note, local, nom, type: fichier.type })
+    return `${LOCAL}${local}`
+  }
+
+  image(src: string): Promise<string | null> {
+    const deja = this.images.get(src)
+    if (deja) return deja
+    const p = (async () => {
+      const local = src.startsWith(LOCAL) ? src.slice(LOCAL.length) : null
+      const id = src.startsWith(FICHIER) ? src.slice(FICHIER.length) : null
+      if (!local && !id) return null
+      const cache = await this.depot?.image((local ?? id)!)
+      if (cache) return URL.createObjectURL(cache)
+      if (!id) return null
+      try {
+        const b = await this.api.fichier(id)
+        await this.depot?.garderImage(id, b)
+        return URL.createObjectURL(b)
+      } catch { return null }
+    })()
+    this.images.set(src, p)
+    void p.then((u) => { if (!u) this.images.delete(src) })
+    return p
+  }
+
+  async chercher(q: string, tag?: string): Promise<{ resultats: Resultat[]; local: boolean }> {
+    if (!q.trim() && !tag) return { resultats: [], local: false }
+    if (this.reseau !== 'hors-ligne') {
+      try {
+        const r = await this.api.chercher(q, tag)
+        return { resultats: r.results.filter((x) => this.notes[x.id] ?? true), local: false }
+      } catch (e) { if (!horsLigne(e)) throw e }
+    }
+    return { resultats: chercherLocalement(this.liste, q, tag), local: true }
+  }
+
+  async chargerPartages() {
+    try {
+      this.partages = await this.api.partages()
+      this.erreurPartages = ''
+    } catch (e) { this.erreurPartages = horsLigne(e) ? 'Les partages demandent une connexion.' : message(e) }
+  }
+
+  async partager(kind: Genre, cible: string, email: string, role: 'read' | 'write'): Promise<string | null> {
+    try {
+      await this.envoyer()
+      await this.api.partager({ kind, target_id: cible, email, role })
+      await this.chargerPartages()
+      return null
+    } catch (e) { return horsLigne(e) ? 'Partager demande une connexion.' : message(e) }
+  }
+
+  async retirerPartage(id: string): Promise<string | null> {
+    try {
+      await this.api.retirerPartage(id)
+      await this.chargerPartages()
+      await this.synchroniser()
+      return null
+    } catch (e) { return horsLigne(e) ? 'Retirer un partage demande une connexion.' : message(e) }
+  }
+
+  oublierConflit(de: string) { this.conflits = this.conflits.filter((c) => c.de !== de) }
+
+  sousDossiers(parent: string | null): Dossier[] {
+    return Object.values(this.dossiers).filter((d) => !d.deleted_at && d.parent_id === parent && (parent !== null || d.role === 'owner')).sort(parNom)
+  }
+
+  notesDe(dossier: string | null): Note[] {
+    return this.liste.filter((n) => !n.deleted_at && n.folder_id === dossier && (dossier !== null || n.role === 'owner')).sort(parDate)
+  }
+
+  partagesRecus = $derived.by(() => ({
+    dossiers: Object.values(this.dossiers).filter((d) => !d.deleted_at && d.role !== 'owner' && (!d.parent_id || !this.dossiers[d.parent_id])).sort(parNom),
+    notes: this.liste.filter((n) => !n.deleted_at && n.role !== 'owner' && (!n.folder_id || !this.dossiers[n.folder_id])).sort(parDate),
+  }))
+
+  corbeille = $derived.by(() => ({
+    dossiers: Object.values(this.dossiers).filter((d) => d.deleted_at && d.role === 'owner' && !(d.parent_id && this.dossiers[d.parent_id]?.deleted_at === d.deleted_at)).sort(parNom),
+    notes: this.liste.filter((n) => n.deleted_at && n.role === 'owner' && !(n.folder_id && this.dossiers[n.folder_id]?.deleted_at === n.deleted_at)).sort(parDate),
+  }))
+
+  tags = $derived.by(() => {
+    const c = new Map<string, number>()
+    for (const n of this.liste) if (!n.deleted_at) for (const t of n.tags) c.set(t, (c.get(t) ?? 0) + 1)
+    return [...c.entries()].map(([tag, nombre]) => ({ tag, nombre })).sort((a, b) => a.tag.localeCompare(b.tag, 'fr'))
+  })
+
+  recentes = $derived(this.liste.filter((n) => !n.deleted_at).sort(parDate).slice(0, 30))
+
+  parTitre(titre: string): Note | undefined {
+    const t = titre.trim().toLowerCase()
+    return this.liste.filter((n) => !n.deleted_at && n.title.trim().toLowerCase() === t).sort(parDate)[0]
+  }
+
+  retroliens(id: string): Note[] {
+    const n = this.notes[id]
+    if (!n) return []
+    const t = n.title.trim().toLowerCase()
+    return this.liste.filter((x) => x.id !== id && !x.deleted_at && x.links.includes(t)).sort(parDate)
+  }
+
+  chemin(dossier: string | null): Dossier[] {
+    const c: Dossier[] = []
+    let d = dossier ? this.dossiers[dossier] : undefined
+    while (d && c.length < 64) {
+      c.unshift(d)
+      d = d.parent_id ? this.dossiers[d.parent_id] : undefined
+    }
+    return c
+  }
+}
+
+export const griffon = new EtatGriffon(griffonApi, { appareil: () => platform.label() })

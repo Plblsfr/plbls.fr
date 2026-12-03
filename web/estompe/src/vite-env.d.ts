@@ -16,6 +16,7 @@ interface ImportMetaEnv {
   readonly VITE_SABLIER_URL?: string
   readonly VITE_QUAI_URL?: string
   readonly VITE_TIRELIRE_URL?: string
+  readonly VITE_GRIFFON_URL?: string
 }
 
 declare module 'virtual:pwa-register' {

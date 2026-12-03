@@ -18,6 +18,7 @@ on:
       sablier_server: { value: "${{ jobs.changements.outputs.sablier_server }}" }
       regie_server: { value: "${{ jobs.changements.outputs.regie_server }}" }
       tirelire_server: { value: "${{ jobs.changements.outputs.tirelire_server }}" }
+      griffon_server: { value: "${{ jobs.changements.outputs.griffon_server }}" }
       quai_server: { value: "${{ jobs.changements.outputs.quai_server }}" }
       quai_console: { value: "${{ jobs.changements.outputs.quai_console }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
@@ -30,6 +31,7 @@ on:
       image_sablier: { value: "${{ jobs.changements.outputs.image_sablier }}" }
       image_regie: { value: "${{ jobs.changements.outputs.image_regie }}" }
       image_tirelire: { value: "${{ jobs.changements.outputs.image_tirelire }}" }
+      image_griffon: { value: "${{ jobs.changements.outputs.image_griffon }}" }
       image_security: { value: "${{ jobs.changements.outputs.image_security }}" }
       image_ui: { value: "${{ jobs.changements.outputs.image_ui }}" }
 
@@ -53,6 +55,7 @@ jobs:
       sablier_server: ${{ steps.c.outputs.sablier_server }}
       regie_server: ${{ steps.c.outputs.regie_server }}
       tirelire_server: ${{ steps.c.outputs.tirelire_server }}
+      griffon_server: ${{ steps.c.outputs.griffon_server }}
       quai_server: ${{ steps.c.outputs.quai_server }}
       quai_console: ${{ steps.c.outputs.quai_console }}
       lint: ${{ steps.c.outputs.lint }}
@@ -65,6 +68,7 @@ jobs:
       image_sablier: ${{ steps.c.outputs.image_sablier }}
       image_regie: ${{ steps.c.outputs.image_regie }}
       image_tirelire: ${{ steps.c.outputs.image_tirelire }}
+      image_griffon: ${{ steps.c.outputs.image_griffon }}
       image_security: ${{ steps.c.outputs.image_security }}
       image_ui: ${{ steps.c.outputs.image_ui }}
     steps:
@@ -101,6 +105,7 @@ jobs:
           c sablier_server 'api/sablier/**' 'api/commun/**' '!**/*.md' docs/sablier/openapi.yaml "${cargo[@]}"
           c regie_server 'api/regie/**' 'api/commun/**' '!**/*.md' docs/regie/openapi.yaml "${cargo[@]}"
           c tirelire_server 'api/tirelire/**' 'api/commun/**' '!**/*.md' docs/tirelire/openapi.yaml "${cargo[@]}"
+          c griffon_server 'api/griffon/**' 'api/commun/**' '!**/*.md' docs/griffon/openapi.yaml "${cargo[@]}"
           c quai_server 'api/quai/**' 'web/quai-console/**' 'packages/quai-ui/**' 'api/commun/**' '!**/*.md' docs/quai/openapi.yaml deploy/docker-compose.yml deploy/.env.example \
             'deploy/*/.env.example' plbls.env "${cargo[@]}"
           c quai_console 'web/quai-console/**' 'packages/quai-ui/**' api/quai/build.rs 'api/quai/src/console/**' '!**/*.md' "${npm[@]}" "${cargo[@]}"
@@ -119,6 +124,7 @@ jobs:
           c image_sablier "${cargo[@]}" .dockerignore 'api/sablier/**' 'api/commun/**' '!**/*.md' deploy/sablier/.env.example plbls.env
           c image_regie "${cargo[@]}" .dockerignore 'api/regie/**' 'api/commun/**' '!**/*.md' deploy/regie/.env.example plbls.env
           c image_tirelire "${cargo[@]}" .dockerignore 'api/tirelire/**' 'api/commun/**' '!**/*.md' deploy/tirelire/.env.example plbls.env
+          c image_griffon "${cargo[@]}" .dockerignore 'api/griffon/**' 'api/commun/**' '!**/*.md' deploy/griffon/.env.example plbls.env
           c image_ui "${npm[@]}" 'packages/ui/**' '!**/*.md' "${image[@]}"
       - id: e
         name: Projets npm à vérifier (job front)
