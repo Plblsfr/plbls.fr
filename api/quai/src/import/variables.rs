@@ -12,7 +12,7 @@ use crate::coffre::{
     operations::Operation,
 };
 
-pub const PROJETS: [(&str, &str, &str); 8] = [
+pub const PROJETS: [(&str, &str, &str); 9] = [
     (
         "security",
         "auth-gateway",
@@ -42,6 +42,11 @@ pub const PROJETS: [(&str, &str, &str); 8] = [
         "tirelire",
         "tirelire-api",
         include_str!("../../../../deploy/tirelire/.env.example"),
+    ),
+    (
+        "griffon",
+        "griffon-api",
+        include_str!("../../../../deploy/griffon/.env.example"),
     ),
     (
         "regie",

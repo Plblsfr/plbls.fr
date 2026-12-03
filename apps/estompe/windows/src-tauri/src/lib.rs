@@ -4,6 +4,7 @@ mod mesures;
 mod overlay_natif;
 mod replay;
 mod capture;
+mod dictee;
 mod capture_fenetre;
 mod screen_native;
 #[cfg(all(windows, any(feature = "livekit-native", feature = "instant-replay")))]
@@ -60,6 +61,7 @@ pub fn run() {
         .manage(screen_native::ScreenNative::default())
         .manage(mesures::Mesures::default())
         .manage(replay::Replay::default())
+        .manage(dictee::Dictee::default())
         .setup(|#[allow(unused_variables)] app| {
             {
                 use tauri::Manager as _;
@@ -108,6 +110,7 @@ pub fn run() {
             replay::montage_ouvrir, replay::montage_clip, replay::montage_projets, replay::montage_renommer, replay::montage_supprimer,
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
             overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,
+            dictee::dictee_disponible, dictee::dictee_demarrer, dictee::dictee_arreter,
             estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear]);
     // La fenêtre se masque au lieu de se fermer (bureau uniquement : sur mobile, c'est le système qui gère l'app).
     let builder = builder.on_window_event(|w, e| match e {

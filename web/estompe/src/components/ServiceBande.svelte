@@ -15,6 +15,7 @@
   import { LIENS_REGIE } from '../sections/regie/regie'
   import { liensQuai, lienQuaiActif } from '@plbls/quai-ui'
   import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
+  import { LIENS as LIENS_GRIFFON, lienActif as lienGriffonActif, vueDe as vueGriffon } from '../sections/griffon/vues'
 
   let { onmenu }: { onmenu: () => void } = $props()
 
@@ -38,6 +39,10 @@
     if (r.name === 'tirelire') {
       const actif = ongletActif(vueDe(r.section, r.id))
       return { titre: 'Tirelire', icon: 'tirelire', large: true, liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
+    }
+    if (r.name === 'griffon') {
+      const actif = lienGriffonActif(vueGriffon(r.section, r.id))
+      return { titre: 'Griffon', icon: 'griffon', liens: LIENS_GRIFFON.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
     }
     if (r.name === 'regie') {
       return { titre: 'Régie', icon: 'curseurs', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }

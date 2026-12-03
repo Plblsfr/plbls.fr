@@ -64,3 +64,4 @@ configs:
       CREATE DATABASE sillon;
       CREATE DATABASE sablier;
       CREATE DATABASE tirelire;
+      CREATE DATABASE griffon;

@@ -95,6 +95,17 @@ export interface SettingsPage {
   page: Component
 }
 
+export interface RappelsDictee {
+  partiel(texte: string): void
+  final(texte: string): void
+  fin(erreur?: string): void
+}
+
+export interface DicteeDriver {
+  disponible(langue: string): Promise<boolean>
+  demarrer(langue: string, rappels: RappelsDictee): Promise<() => Promise<void>>
+}
+
 export interface Platform {
   /** Plateforme déclarée au serveur (tableau de bord d'administration). */
   id(): string
@@ -151,6 +162,7 @@ export interface Platform {
   network?: NetworkDriver
   /** Application au premier plan (jeu en cours), si la plateforme sait la détecter. */
   foregroundApp?(): Promise<string | null>
+  dictee?: DicteeDriver
 }
 
 let current: Platform | null = null

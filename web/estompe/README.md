@@ -193,10 +193,23 @@ système de Chromium doivent être présentes).
     moyennes, abonnements, file des questions). `formats.ts` : montants en centimes entiers (au centime ou arrondis à l'euro), écarts, dates
     `AAAA-MM-JJ` lues en UTC. `tirelire.svelte.ts` : état (`tirelire`, classe `EtatTirelire`, client injectable). `essais.ts` : jeux d'essai
     inventés. Styles : `src/styles/tirelire.css` (classes `tir-*`, jetons de l'app ; une couleur fixe par catégorie, `--tir-<clé>`, en clair et en sombre).
+- `src/sections/griffon` : section Griffon (notes en Markdown étendu, API à part : service `griffon`, permission `griffon:access`,
+  [`docs/griffon`](../../docs/griffon/README.md)), `#/griffon[/<vue>[/<id>]]`, route `griffon`. Affichée selon `GET /me` de Griffon ;
+  `griffonUrl` : `GRIFFON_PUBLIC_URL` de l'image, `VITE_GRIFFON_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
+  (`ServerRail`), onglets de `ServiceBande` et panneau `GriffonNav` dans `SectionsShell`.
+  - `GriffonSpace` : arbre des dossiers (`GriffonArbre`), partagés avec moi, tags, recherche ; vues accueil, dossier, note, tag,
+    recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
+  - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
+    exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
+  - `GriffonEditeur` : éditeur par blocs (WYSIWYG) sur le Markdown, qui reste la source : `format.ts` découpe et réécrit les blocs,
+    `rendu.ts` rend le Markdown en ligne (DOMPurify, liens `[[…]]` et tags), `GriffonImage` affiche les fichiers joints.
+  - Hors ligne : `depot.ts` (IndexedDB par compte), `file.ts` (file des écritures rejouée au retour du réseau), `griffon.svelte.ts`
+    (état, synchronisation `GET /sync`, copies de conflit signalées). `dictee.svelte.ts` : dictée native (`platform.dictee`), absente sur le web.
+  - Styles : `src/styles/griffon.css` (classes `grf-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `QUAI_PUBLIC_URL` pour Quai, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
-  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Quai, Sablier, Tirelire, gateway) : un fichier vidéo ou un flux HLS
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `QUAI_PUBLIC_URL` pour Quai, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Quai, Sablier, Tirelire, Griffon, gateway) : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
@@ -226,8 +239,8 @@ marque le salon comme rejoint en important le module `voice.svelte.ts` dans la p
 ## Application Windows
 
 Nécessite Rust et, sous Windows, WebView2 (présent sur Windows 11). Configuration figée à la compilation
-(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `QUAI_PUBLIC_URL`, `SABLIER_PUBLIC_URL` et `TIRELIRE_PUBLIC_URL`
-(vide = pas de section Entracte, Sillon, Régie, Quai ou Tirelire, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SILLON_URL`, `VITE_REGIE_URL`, `VITE_QUAI_URL`, `VITE_SABLIER_URL` ou `VITE_TIRELIRE_URL` de l'environnement l'emporte.
+(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `QUAI_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
+(vide = pas de section Entracte, Sillon, Régie, Quai, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SILLON_URL`, `VITE_REGIE_URL`, `VITE_QUAI_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
 
 ```sh
 cd ../../apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build   # installeur NSIS dans apps/estompe/windows/src-tauri/target/release/bundle/nsis (le CLI Tauri est installé par `npm ci` à la racine du dépôt)

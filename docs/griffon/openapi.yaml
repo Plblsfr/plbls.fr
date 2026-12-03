@@ -1,0 +1,251 @@
+openapi: 3.1.0
+info:
+  title: Griffon
+  version: 0.1.0
+  description: |
+    Prise de notes de plbls.fr : notes en markdown étendu rangées dans des dossiers imbriqués, tags et liens `[[note]]` déduits du
+    contenu, recherche plein texte, corbeille, partage par adresse e-mail, images et PDF joints, synchronisation hors ligne.
+    Ce document suit le code : chaque route de `api/griffon/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
+
+    Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
+    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `griffon:access`, fermée par défaut.
+    Requêtes modifiantes avec cookie : `Origin` dans `GRIFFON_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Erreurs : `{"error": "<code>", "message": "…"}`.
+
+    Identifiants : UUID choisis par le client à la création (une note ou un dossier se crée hors ligne, et une création rejouée
+    renvoie l'élément existant en 200). Un élément invisible répond 404.
+
+    Accès (`role`) : `owner` (propriétaire), `write` ou `read` (partage). Un partage de dossier vaut pour tout son sous-arbre ;
+    une note créée dans un dossier partagé appartient au propriétaire du dossier. Seul le propriétaire partage, restaure, vide la
+    corbeille et sort un élément du partage (déplacement à la racine). Un élément partagé mis à la corbeille disparaît pour les
+    destinataires.
+
+    Synchronisation : `revision` croît à chaque écriture (une seule séquence pour tout le service, écritures sérialisées).
+    `GET /sync?since=<cursor>` renvoie les éléments visibles modifiés depuis, corbeille comprise pour le propriétaire, et la liste
+    complète des identifiants visibles : le client oublie ce qui n'y est plus et refait une synchronisation complète (`since=0`)
+    s'il y trouve un identifiant inconnu (partage reçu, dossier déplacé dans un partage).
+
+    Conflits : `PUT /notes/{id}` porte la `version` lue. Si la note a changé depuis (ou est à la corbeille), rien n'est écrasé :
+    le contenu envoyé devient une nouvelle note « <titre> (conflit <appareil>, <date>) » et la réponse est 409 avec les deux.
+
+    Markdown étendu (`docs/griffon/README.md`, « Format ») : tags `#mot` et liens `[[Titre]]`, `[[Titre|alias]]`, `![[Titre]]`
+    hors code ; fichiers joints `griffon:file/<id>`.
+servers:
+  - url: https://griffon-api.plbls.fr
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Secure-plbls_sid
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Note:
+      description: |
+        `{id, folder_id, title, content, tags, links, version, revision, updated_by, created_at, updated_at, deleted_at, role}`.
+        `title` : 300 caractères au plus, « Sans titre » si vide ; `content` : markdown, 1 Mo au plus ; `tags` : tags du contenu en
+        minuscules ; `links` : titres visés par les liens `[[…]]`, en minuscules ; `version` : +1 à chaque écriture ;
+        `updated_by` : `sub` de la dernière personne qui l'a écrite ; `deleted_at` : date de mise à la corbeille ou `null`.
+      type: object
+    Folder:
+      description: "`{id, parent_id, name, revision, created_at, updated_at, deleted_at, role}`. `name` : 1 à 200 caractères."
+      type: object
+    Share:
+      description: |
+        `{id, kind, target_id, role, created_at}` et `email` (partages donnés) ou `owner_name` (partages reçus).
+        `kind` : `note` ou `folder` ; `role` : `read` ou `write`.
+      type: object
+  responses:
+    "400":
+      description: "`invalid` : corps ou paramètre illisible (le message dit lequel)"
+    "401":
+      description: "`unauthorized` : connexion requise"
+    "403":
+      description: "`forbidden` : permission manquante ; `bad_origin` : origine non autorisée ; `read_only` : partage en lecture ; `owner_only` : réservé au propriétaire"
+    "404":
+      description: "`not_found` : introuvable ou invisible ; `folder_not_found` : dossier de destination introuvable ou en lecture seule"
+    "502":
+      description: "`gateway_unavailable` : service de connexion injoignable"
+    "503":
+      description: "`aegis_unavailable` : service de droits injoignable"
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      security: []
+      responses:
+        "200": {description: "`{status: ok, version}`"}
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      security: []
+      responses:
+        "200": {description: "`{status: ready}`"}
+        "503": {description: "`not_ready`"}
+  /me:
+    get:
+      summary: Identité et permissions, y compris sans `griffon:access`
+      responses:
+        "200": {description: "`{sub, name, email, permissions: {access}}`"}
+        "401": {$ref: "#/components/responses/401"}
+  /sync:
+    get:
+      summary: Éléments modifiés depuis un curseur et identifiants visibles
+      parameters:
+        - {name: since, in: query, schema: {type: integer, default: 0}, description: "`cursor` de la réponse précédente"}
+      responses:
+        "200": {description: "`{cursor, folders: [Folder], notes: [Note], visible: {folders: [uuid], notes: [uuid]}}`, triés par `revision`"}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+  /folders:
+    post:
+      summary: Créer un dossier
+      description: "Corps `{id, name, parent_id?}`. Dans un dossier partagé en écriture, le dossier appartient au propriétaire du parent."
+      responses:
+        "201": {description: Folder}
+        "200": {description: "création rejouée : le dossier existant"}
+        "400": {$ref: "#/components/responses/400"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`id_taken` : identifiant d'un élément invisible ; `folder_deleted` : parent à la corbeille"}
+  /folders/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch:
+      summary: Renommer ou déplacer un dossier
+      description: "Corps `{name?, parent_id?}` ; `parent_id: null` : à la racine (propriétaire). Vers un sous-dossier de lui-même ou les dossiers d'une autre personne : 400."
+      responses:
+        "200": {description: Folder}
+        "400": {$ref: "#/components/responses/400"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`folder_deleted`"}
+    delete:
+      summary: Mettre un dossier à la corbeille, avec ses sous-dossiers et ses notes
+      responses:
+        "204": {description: "à la corbeille (déjà à la corbeille : 204)"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /folders/{id}/restore:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      summary: Restaurer un dossier et ce qui a été mis à la corbeille avec lui
+      description: "Parent encore à la corbeille : le dossier revient à la racine."
+      responses:
+        "200": {description: Folder}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /notes:
+    post:
+      summary: Créer une note
+      description: "Corps `{id, title, content, folder_id?}`."
+      responses:
+        "201": {description: Note}
+        "200": {description: "création rejouée : la note existante"}
+        "400": {$ref: "#/components/responses/400"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`id_taken` ou `folder_deleted`"}
+        "413": {description: "`too_large` : contenu de plus de 1 Mo"}
+  /notes/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      summary: Lire une note
+      responses:
+        "200": {description: Note}
+        "404": {$ref: "#/components/responses/404"}
+    put:
+      summary: Écrire une note (titre, contenu, dossier)
+      description: "Corps `{title, content, folder_id, version, device?}` ; `device` : nom de l'appareil, repris dans le titre d'une copie de conflit."
+      responses:
+        "200": {description: Note}
+        "400": {$ref: "#/components/responses/400"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`conflict` : `{error, message, note: Note (actuelle), copy: Note (contenu envoyé)}`"}
+        "413": {description: "`too_large`"}
+    delete:
+      summary: Mettre une note à la corbeille
+      responses:
+        "204": {description: "à la corbeille"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /notes/{id}/restore:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      summary: Restaurer une note (à la racine si son dossier est encore à la corbeille)
+      responses:
+        "200": {description: Note}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /notes/{id}/files:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: name, in: query, schema: {type: string}, description: "nom affiché du fichier"}
+    post:
+      summary: Joindre un fichier à une note
+      description: "Corps : le fichier brut, `Content-Type` `image/png`, `image/jpeg`, `image/gif`, `image/webp` ou `application/pdf`, contenu vérifié par sa signature ; 10 Mo au plus. Il se cite dans la note par `griffon:file/<id>`."
+      requestBody:
+        content:
+          application/octet-stream: {schema: {type: string, format: binary}}
+      responses:
+        "201": {description: "`{id, note_id, name, type, size, created_at}`"}
+        "400": {description: "`invalid` : fichier vide ou contenu différent du type annoncé"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`deleted` : note à la corbeille"}
+        "413": {description: "plus de 10 Mo"}
+        "415": {description: "`unsupported_type`"}
+  /files/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      summary: Lire un fichier joint (accès de sa note)
+      description: "Images servies `inline`, PDF en `attachment`, avec `Content-Security-Policy: default-src 'none'; sandbox`."
+      responses:
+        "200": {description: le fichier}
+        "404": {$ref: "#/components/responses/404"}
+    delete:
+      summary: Supprimer un fichier joint
+      responses:
+        "204": {description: supprimé}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /trash:
+    delete:
+      summary: Vider sa corbeille (notes, dossiers et fichiers joints effacés définitivement)
+      description: "Sans appel, la corbeille se vide après `GRIFFON_CORBEILLE_JOURS` jours (30 par défaut)."
+      responses:
+        "204": {description: vidée}
+  /search:
+    get:
+      summary: Recherche plein texte (français) dans les notes visibles hors corbeille
+      parameters:
+        - {name: q, in: query, schema: {type: string}, description: "syntaxe de `websearch_to_tsquery` (mots, \"expression\", -exclu, or) ; un titre qui contient le texte compte aussi ; 200 caractères au plus"}
+        - {name: tag, in: query, schema: {type: string}, description: "tag exigé, avec ou sans `#`"}
+      responses:
+        "200": {description: "`{results: [{id, folder_id, title, snippet, tags, updated_at}]}`, 50 au plus ; `snippet` : texte brut où U+E000 et U+E001 entourent les mots trouvés"}
+        "400": {$ref: "#/components/responses/400"}
+  /shares:
+    get:
+      summary: Partages donnés et reçus
+      responses:
+        "200": {description: "`{given: [Share], received: [Share]}`"}
+    post:
+      summary: Partager une note ou un dossier avec une adresse e-mail (ou changer son rôle)
+      description: "Corps `{kind, target_id, email, role}`. L'adresse est celle du compte du destinataire ; 200 partages au plus par personne."
+      responses:
+        "201": {description: Share}
+        "200": {description: "partage existant : rôle mis à jour"}
+        "400": {$ref: "#/components/responses/400"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`deleted` ou `too_many_shares`"}
+  /shares/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    delete:
+      summary: Retirer un partage (propriétaire) ou le quitter (destinataire)
+      responses:
+        "204": {description: retiré}
+        "404": {$ref: "#/components/responses/404"}
