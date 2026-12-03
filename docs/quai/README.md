@@ -138,6 +138,10 @@ les échecs n'y comptent pas).
   démarre le service si on l'a demandé (`quai:operate`) ; « Modifier » (fiche, `quai:admin`) pré-remplit le même formulaire par `GET` et envoie
   `PUT /services/{name}` (définition complète, nom fixe ; l'état voulu n'en fait pas partie, il suit Démarrer et Arrêter). Les champs absents de la
   définition lue ne sont pas renvoyés ; `origin` est gardée. Les secrets restent dans le coffre, jamais dans `env`.
+  « Partir d'un docker compose », en tête du formulaire : un compose entier ou le bloc d'un seul service (complété en `services:`), un
+  projet et un `.env` facultatifs passent par `POST /import/compose/preview` (`from_containers: false`, aucune écriture), puis
+  « Pré-remplir » remplace le formulaire par la définition proposée du service choisi (le nom est gardé en modification), avec ses
+  avertissements et les `${VAR}` à mettre dans le coffre. « Importer tout le compose » ouvre l'import avec le même collage.
 - **Supprimer** est refusé tant qu'un conteneur du service tourne ; les conteneurs arrêtés sont retirés, les volumes gardés.
 
 Une action à la fois par service (verrou par nom). Chaque conteneur créé porte `fr.plbls.quai.gere=true`, `fr.plbls.quai.service=<nom>` et

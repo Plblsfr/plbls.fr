@@ -1,4 +1,4 @@
-import type { Dependance, FichierConfig, Healthcheck, Origine, Port, Service, Strategie, Volume } from './quai'
+import type { Dependance, FichierConfig, Healthcheck, Origine, Port, Service, ServiceImport, Strategie, Volume } from './quai'
 
 export type Redemarrage = 'no' | 'always' | 'unless-stopped' | 'on-failure'
 export type GenreSonde = 'aucun' | 'CMD' | 'CMD-SHELL' | 'HTTP' | 'TCP'
@@ -339,3 +339,22 @@ export function champErreurServeur(code: string, message: string): ChampFormulai
 }
 
 export const variablesSecretes = (f: FormService) => f.env.map((l) => net(l.cle)).filter((k) => k && cleSecrete(k))
+
+export function composeComplet(t: string): string {
+  if (!t.trim() || /^services[ \t]*:/m.test(t)) return t
+  return `services:\n${t.split('\n').map((l) => (l.trim() ? `  ${l}` : l)).join('\n')}`
+}
+
+export function formulaireDepuisCompose(s: ServiceImport, nom?: string): FormService {
+  const f = formulaireService(s.definition)
+  f.nom = nom ?? s.name
+  return f
+}
+
+export function referencesCoffre(f: FormService): string[] {
+  const noms = new Set<string>()
+  for (const t of [...f.commande, ...f.env.map((l) => l.valeur)]) {
+    for (const m of t.replaceAll('$$', '').matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g)) noms.add(m[1])
+  }
+  return [...noms].sort()
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { champErreurServeur, cleSecrete, definitionDuFormulaire, formulaireService, nomServiceValide, validerService, variablesSecretes, type DefinitionService, type FormService } from './definition'
-import type { Service } from './quai'
+import { champErreurServeur, cleSecrete, composeComplet, definitionDuFormulaire, formulaireDepuisCompose, formulaireService, referencesCoffre, nomServiceValide, validerService, variablesSecretes, type DefinitionService, type FormService } from './definition'
+import type { Service, ServiceImport } from './quai'
 
 const ref = (nom: string) => `\${${nom}}`
 const complete: DefinitionService = {
@@ -118,5 +118,27 @@ describe('quai : formulaire d’un service', () => {
     expect(cleSecrete('API_TOKEN')).toBe(true)
     expect(cleSecrete('RUST_LOG')).toBe(false)
     expect(variablesSecretes(valide({ env: [{ cle: 'DB_PASSWORD', valeur: 'x' }, { cle: 'PORT', valeur: '80' }] }))).toEqual(['DB_PASSWORD'])
+  })
+})
+
+describe('quai : formulaire depuis un compose', () => {
+  it('complète le bloc d’un seul service en compose', () => {
+    expect(composeComplet('redis:\n  image: redis:8-alpine\n\n  restart: always')).toBe('services:\n  redis:\n    image: redis:8-alpine\n\n    restart: always')
+    const entier = 'name: plbls\nservices:\n  redis:\n    image: redis'
+    expect(composeComplet(entier)).toBe(entier)
+    expect(composeComplet('  ')).toBe('  ')
+  })
+
+  it('pré-remplit le formulaire avec la définition proposée, sous le nom Quai ou le nom gardé', () => {
+    const x: ServiceImport = {
+      name: 'redis', compose_service: 'redis', status: 'new', errors: [], default_decision: 'create', differences: [], env_file: false, container: null,
+      variables: { own: [], inherited: [], receives: [] }, desired_state: 'stopped',
+      definition: { image: 'redis', tag: '8-alpine', command: ['redis-server', '--requirepass', ref('REDIS_PASSWORD'), '$${PAS_UNE_REF}'], env: { A: `x-${ref('SECRET_A')}`, B: 'b' }, networks: ['redis'], no_new_privileges: true, origin: { project: 'plbls', service: 'redis' } },
+    }
+    const f = formulaireDepuisCompose(x)
+    expect([f.nom, f.image, f.tag, f.reseaux, f.sans_nouveaux_privileges]).toEqual(['redis', 'redis', '8-alpine', ['redis'], true])
+    expect(definitionDuFormulaire(f).origin).toEqual({ project: 'plbls', service: 'redis' })
+    expect(formulaireDepuisCompose(x, 'cache').nom).toBe('cache')
+    expect(referencesCoffre(f)).toEqual(['REDIS_PASSWORD', 'SECRET_A'])
   })
 })
