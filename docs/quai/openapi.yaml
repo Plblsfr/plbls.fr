@@ -106,6 +106,7 @@ components:
               source: { type: string, description: "nom de volume, ou chemin absolu de l'hôte (ni `/`, ni le socket Docker)" }
               target: { type: string }
               read_only: { type: boolean, default: false }
+              shared: { type: boolean, default: false, description: "monté en écriture par deux versions pendant un bleu-vert (cache, fichiers temporaires, SQLite ; jamais les fichiers d'un serveur de base de données). En `bleu-vert`, tout volume en écriture doit l'avoir. Hors empreinte, absent de la réponse quand il vaut `false`" }
         networks: { type: array, items: { type: string }, description: "le premier à la création, les autres rattachés ; alias = nom du service" }
         ports:
           type: array

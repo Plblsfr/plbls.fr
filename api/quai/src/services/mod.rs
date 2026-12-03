@@ -78,11 +78,17 @@ pub struct VolumeService {
     pub cible: String,
     #[serde(rename = "read_only", default)]
     pub lecture_seule: bool,
+    #[serde(rename = "shared", default, skip_serializing_if = "std::ops::Not::not")]
+    pub partage: bool,
 }
 
 impl VolumeService {
     pub fn nomme(&self) -> bool {
         !self.source.starts_with('/')
+    }
+
+    pub fn ecrit_par_deux_versions(&self) -> bool {
+        !self.lecture_seule && !self.partage
     }
 }
 
@@ -655,7 +661,19 @@ impl Definition {
                     .into(),
             );
         }
+        if self.strategie == Strategie::BleuVert
+            && let Some(v) = self.volume_non_partageable()
+        {
+            return Err(format!(
+                "strategy bleu-vert : volume {} monté en écriture, que deux conteneurs monteraient pendant la bascule (une base de données s'y corrompt) : le monter en lecture seule, le marquer shared s'il supporte deux versions à la fois (cache, fichiers temporaires, SQLite), ou passer en recreation",
+                v.source
+            ));
+        }
         Ok(())
+    }
+
+    pub fn volume_non_partageable(&self) -> Option<&VolumeService> {
+        self.volumes.iter().find(|v| v.ecrit_par_deux_versions())
     }
 
     pub fn reference(&self) -> String {
@@ -672,6 +690,9 @@ impl Definition {
         d.delai_drainage_s = trente();
         d.dependances.clear();
         d.origine = None;
+        for v in &mut d.volumes {
+            v.partage = false;
+        }
         let mut texte = serde_json::to_string(&d).unwrap_or_default();
         if let Some(c) = coffre {
             texte.push('\n');
@@ -1019,11 +1040,48 @@ mod tests {
     }
 
     #[test]
+    fn bleu_vert_refuse_un_volume_ecrit_par_deux_versions() {
+        let mut d = exemple();
+        d.ports.clear();
+        d.strategie = Strategie::BleuVert;
+        let e = d.valider().unwrap_err();
+        assert!(
+            e.contains("volume web-donnees") && e.contains("shared"),
+            "{e}"
+        );
+        d.volumes[0].lecture_seule = true;
+        assert!(d.valider().is_ok());
+        d.volumes[0].lecture_seule = false;
+        d.volumes[0].partage = true;
+        assert!(d.valider().is_ok());
+        d.strategie = Strategie::Recreation;
+        d.volumes[0].partage = false;
+        assert!(d.valider().is_ok());
+        let v: VolumeService = serde_json::from_value(
+            serde_json::json!({"source": "cache", "target": "/tmp/c", "shared": true}),
+        )
+        .unwrap();
+        assert!(v.partage);
+        let defaut: VolumeService =
+            serde_json::from_value(serde_json::json!({"source": "cache", "target": "/tmp/c"}))
+                .unwrap();
+        assert!(
+            serde_json::to_value(&defaut)
+                .unwrap()
+                .get("shared")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn empreinte_ignore_la_strategie() {
         let a = exemple();
         let mut b = a.clone();
         b.strategie = Strategie::BleuVert;
         assert_eq!(a.empreinte(), b.empreinte());
+        let mut c = a.clone();
+        c.volumes[0].partage = true;
+        assert_eq!(a.empreinte(), c.empreinte());
         b.delai_drainage_s = 120;
         assert_eq!(a.empreinte(), b.empreinte());
         assert_ne!(a.empreinte(), a.empreinte_avec(Some("abc")));

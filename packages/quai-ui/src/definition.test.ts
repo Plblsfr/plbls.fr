@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { champErreurServeur, cleSecrete, composeComplet, definitionDuFormulaire, formulaireDepuisCompose, formulaireService, referencesCoffre, nomServiceValide, validerService, variablesSecretes, type DefinitionService, type FormService } from './definition'
+import { champErreurServeur, cleSecrete, composeComplet, definitionDuFormulaire, formulaireDepuisCompose, formulaireService, referencesCoffre, volumesNonPartageables, nomServiceValide, validerService, variablesSecretes, type DefinitionService, type FormService } from './definition'
 import type { Service, ServiceImport } from './quai'
 
 const ref = (nom: string) => `\${${nom}}`
@@ -85,6 +85,10 @@ describe('quai : formulaire d’un service', () => {
     expect(champs(valide({ ports: [{ ip: '', host: 80, container: 80, host_end: 90, container_end: 95, protocol: 'udp' }] }))).toEqual(['ports'])
     expect(champs(valide({ ports: [{ ip: '', host: 80, container: 80, host_end: null, container_end: null }], strategie: 'bleu-vert' }))).toEqual(['strategie'])
     expect(champs(valide({ volumes: [{ source: '/', target: '/data' }] }))).toEqual(['volumes'])
+    expect(champs(valide({ volumes: [{ source: 'pg-data', target: '/var/lib/postgresql' }], strategie: 'bleu-vert' }))).toEqual(['strategie'])
+    expect(champs(valide({ volumes: [{ source: '/srv/medias', target: '/srv/medias', read_only: true }, { source: 'cache', target: '/tmp/c', shared: true }], strategie: 'bleu-vert' }))).toEqual([])
+    expect(volumesNonPartageables(valide({ volumes: [{ source: 'a', target: '/a' }, { source: '', target: '' }, { source: 'b', target: '/b', shared: true }] }))).toEqual(['a'])
+    expect(definitionDuFormulaire(formulaireService({ name: 'c', image: 'x', tag: '1', volumes: [{ source: 'cache', target: '/tmp/c', shared: true }, { source: 'd', target: '/d' }] })).volumes).toEqual([{ source: 'cache', target: '/tmp/c', shared: true }, { source: 'd', target: '/d' }])
     expect(champs(valide({ volumes: [{ source: '/var/run/docker.sock', target: '/var/run/docker.sock' }] }))).toEqual(['volumes'])
     expect(champs(valide({ volumes: [{ source: '/run/docker.sock/', target: '/s' }] }))).toEqual(['volumes'])
     expect(champs(valide({ volumes: [{ source: 'data', target: '/' }] }))).toEqual(['volumes'])

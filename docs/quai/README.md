@@ -316,6 +316,13 @@ jour, Quai attend son prochain rechargement (5 s), puis le délai de drainage en
 Service sans route du proxy : rien à basculer, le bleu-vert se réduit à démarrer la nouvelle version, attendre sa santé, puis arrêter et
 supprimer l'ancienne (les deux tournent un moment, l'alias réseau `<service>` les désigne toutes deux).
 
+**Volumes en bleu-vert.** Les deux versions montent les mêmes volumes pendant la bascule. Un volume en écriture doit donc être marqué
+`shared: true` (« Partagé entre versions » dans le formulaire), sinon la définition est refusée à l'écriture comme au déploiement :
+un cache, des fichiers temporaires ou une base SQLite (verrous de fichiers partagés sur un même hôte, migrations compatibles N-1) le
+supportent ; les fichiers d'un serveur de base de données (PostgreSQL, Redis, MySQL) jamais, son verrou ne protège pas d'un second
+serveur dans un autre conteneur. Un volume en lecture seule est toujours permis. `shared` n'entre pas dans l'empreinte ; l'import le
+reprend du service existant, et repasse en `recreation` un service existant `bleu-vert` dont un volume en écriture ne l'a pas.
+
 **recreation** (redis, livekit, postgres). Arrêt propre de l'ancien conteneur (gardé), création et démarrage du nouveau, santé ; la
 coupure est assumée. Échec : le nouveau est supprimé et l'ancien redémarré ; succès : l'ancien est supprimé et la cible du proxy suit.
 

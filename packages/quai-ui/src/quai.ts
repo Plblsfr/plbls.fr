@@ -9,7 +9,7 @@ export type Strategie = 'bleu-vert' | 'recreation'
 
 export interface Conteneur { id: string; name: string; state: string; health: string | null; up_to_date: boolean }
 export interface ConteneurOrigine { id: string; name: string; image: string; state: string; status?: string; health: string | null; created?: number | string }
-export interface Volume { source: string; target: string; read_only?: boolean }
+export interface Volume { source: string; target: string; read_only?: boolean; shared?: boolean }
 export interface Port { host: number; container: number; protocol?: string; ip?: string; host_end?: number; container_end?: number }
 export interface FichierConfig { target: string; content: string; mode?: number }
 export interface Dependance { service: string; condition?: 'started' | 'healthy' }
