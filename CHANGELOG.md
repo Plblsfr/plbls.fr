@@ -4,6 +4,34 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.95.0 / applis 0.149.0 - 2026-12-03
+
+- [x] Griffon, prise de notes. Nouveau service `api/griffon` (permission aegis `griffon:access`), avec :
+  - des notes en Markdown étendu (tâches avec échéance, encadrés repliables, inclusions de notes, images et PDF joints, aperçus de liens) ;
+  - des dossiers imbriqués, des tags et des liens `[[note]]` avec rétroliens, et la recherche plein texte ;
+  - le partage en lecture ou en écriture par adresse e-mail, une corbeille de 30 jours et la synchronisation avec copie de conflit ;
+  - des fichiers joints chiffrés au repos (AES-256-GCM).
+
+  Nouvelle section Griffon dans Estompe (web, Android, Windows) : éditeur par blocs sur le Markdown, lecture et écriture hors ligne.
+  La dictée utilise le moteur de l'appareil (Android : reconnaissance embarquée ; Windows : SAPI). Câblage : CI, image, compose, version
+  et Quai.
+
+  Non fait :
+  - pas de dictée sur le web ni d'historique des versions ;
+  - le contenu des notes n'est pas chiffré dans PostgreSQL (la recherche plein texte se fait dans la base) : il dépend du chiffrement du disque.
+
+  Non vérifié :
+  - le rendu visuel ;
+  - la compilation Kotlin et la dictée sur un vrai appareil Android ;
+  - la dictée SAPI sur un vrai Windows (seulement `cargo check` et `clippy` en croisé) ;
+  - le build Tauri Windows et Android ;
+  - la construction de l'image Docker ;
+  - le déploiement Dokploy.
+- [x] Dump d'initialisation pour un service PostgreSQL dans Quai. Sur la fiche « Modifier » ou « Nouveau service » d'une image PostgreSQL, on envoie un `pg_dumpall` (ou un `pg_dump` texte), en `.sql` ou `.sql.gz`. Quai le stocke (`QUAI_DUMPS_DIR`, 10 Gio au plus par défaut), le vérifie (gzip relu entier, format custom `-Fc` et fichier binaire refusés) et le monte avec un script dans `/docker-entrypoint-initdb.d/`. Au premier démarrage sur un volume vide, l'image officielle recrée alors toutes les bases, les rôles et leurs mots de passe (hash copié), le superutilisateur compris. Le script retire la ligne `CREATE ROLE postgres;` de `pg_dumpall`, qui faisait échouer la restauration. Routes `GET`/`PUT`/`DELETE /services/{name}/init-dump` (`quai:admin`, journalisées). Le dump est retiré avec le service. Non fait : restauration dans une base qui existe déjà (passer par les sauvegardes), format custom `-Fc`. Non vérifié : démarrage réel d'un conteneur `postgres` avec Docker (script testé seulement avec PostgreSQL 16 hors conteneur), envoi d'un gros fichier depuis Estompe (délai d'envoi de 5 min, limites du gateway), rendu du formulaire.
+- [x] Héritage des clés communes depuis le coffre de Quai. Une clé de Communs n'arrivait dans un service que s'il en héritait, et seul l'import Dokploy savait poser cet héritage : une clé ajoutée à la main dans Communs n'était reçue par aucun service, et un `${VAR}` qui la citait faisait échouer la création du conteneur. Dans la portée d'un service, « Hériter d'une clé commune » coche les clés de Communs dont il n'hérite pas encore (brouillon compris, surcharge signalée) ; dans Communs, chaque clé indique les services qui la reçoivent et « Choisir les services » ajoute ou retire des héritiers. Tout passe par le brouillon, puis par la revue et le redéploiement habituels. L'API rend `inherited_by` sur les entrées de `commun`. Non fait : héritage d'une clé commune renommée dans le brouillon avant son application. Non vérifié : rendu dans la console locale, dans Estompe et dans les apps Tauri.
+- [x] Créer ou modifier un service de Quai à partir d'un docker compose collé. En tête du formulaire « Nouveau service » ou « Modifier », « Partir d'un docker compose » accepte un compose entier ou le bloc d'un seul service, avec un projet et un `.env` facultatifs pour l'interpolation. Quai le lit comme à l'import (ancres, `<<`, `${VAR:-défaut}`), sans rien écrire ni lire dans Docker, liste ses services et pré-remplit le formulaire avec celui qu'on choisit (le nom est gardé en modification). Il affiche aussi les avertissements (champs non pris en charge comme `cpus`, `mem_limit` ou `pull_policy`, dépendance absente du collage) et les `${VAR}` à mettre dans le coffre. « Importer tout le compose » ouvre l'import complet (services, routes, variables du coffre) avec le même collage. Non fait : limites CPU et mémoire dans la définition d'un service. Non vérifié : rendu dans la console locale, dans Estompe et dans les apps Tauri, aperçu avec un vrai serveur Quai (testé seulement par les tests du parseur).
+- [x] Quai refuse le bleu-vert sur un volume écrit par deux versions. En bleu-vert, l'ancien et le nouveau conteneur montent les mêmes volumes pendant la bascule : sur les fichiers d'un serveur de base de données (PostgreSQL, Redis, MySQL), deux serveurs à la fois corrompent la base, et rien ne l'empêchait. Un volume en écriture doit maintenant être marqué « Partagé entre versions » (`shared: true`, pour un cache, des fichiers temporaires ou SQLite), sinon la définition est refusée à l'enregistrement, à l'import et au déploiement, avec un message qui explique pourquoi. Un volume en lecture seule reste permis. Le formulaire propose la case en bleu-vert et prévient avant l'envoi. `shared` n'entre pas dans l'empreinte et l'import le reprend du service existant. Attention : un service existant déjà en bleu-vert avec un volume en écriture non marqué ne se déploie plus avant d'avoir coché la case ou d'être passé en recréation. Non vérifié : rendu du formulaire dans la console, dans Estompe et dans les apps Tauri.
+
 ## api 0.95.0 / applis 0.144.1 - 2026-12-02
 
 - [x] Plein écran depuis une fenêtre agrandie et souris bloquée en plein écran (Windows). Le passage en plein écran (partage d'écran, film, cinéma du Regarder ensemble) vérifie que la fenêtre couvre tout l'écran et n'est plus agrandie, et recommence sinon (trois essais) ; un plein écran redemandé pendant qu'il est actif ne fait plus oublier que la fenêtre était agrandie, elle est donc ré-agrandie à la sortie ; en plein écran, un clic sur un en-tête ne lance plus le déplacement de la fenêtre et un double-clic ne l'agrandit plus. Non fait : aucune cause n'est prouvée pour la souris bloquée, seule la piste du déplacement de fenêtre est fermée. Non vérifié : comportement sur Windows réel, build Tauri.
