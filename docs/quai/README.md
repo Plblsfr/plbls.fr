@@ -157,7 +157,8 @@ secrète est stockée en clair ; un secret est chiffré (XChaCha20-Poly1305, cl�
 entrée, portée et clé en données associées : un chiffré copié sur une autre entrée ne se déchiffre pas). Les clairs sont effacés de la
 mémoire après usage (`zeroize`).
 
-**Injection.** Un service reçoit ses propres entrées et les clés communes qu'il déclare hériter (table `heritages`) ; sa propre entrée
+**Injection.** Un service reçoit ses propres entrées et les clés communes qu'il déclare hériter (table `heritages`) : une clé de
+`commun` n'est donnée à aucun service tant qu'il n'en hérite pas, et `${VAR}` dans sa définition ne lit que ces entrées ; sa propre entrée
 l'emporte sur la commune, et le coffre sur les `env` de la définition. Rien d'autre : plus d'`env_file` partagé. `env` : variable
 d'environnement du conteneur ; `file` : fichier `/run/secrets/<CLE>` en lecture seule, monté depuis `QUAI_SECRETS_DIR/<service>/<CLE>`
 (tmpfs de `/run`, dossier 0700, fichier 0444), réécrit à chaque création de conteneur et au démarrage de Quai. L'injection se fait à la
@@ -824,8 +825,10 @@ front appelle Quai avec le cookie du gateway (web) ou en Bearer (apps), depuis u
   l'aperçu doit être revue avant d'appliquer.
 - **Variables et secrets** (`#/quai/coffre[/<portée>]`) : portées à gauche (point = changement en attente dans le brouillon), mode Lignes
   (chaque ligne quittée devient des opérations du brouillon ; un secret inchangé n'est ni lu ni réécrit ; l'œil lit la valeur appliquée
-  par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), recherche dans
-  tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
+  par `reveal`, après confirmation), mode « Coller un .env » (aperçu, décisions pour les cas à trancher, ajout au brouillon), héritage
+  (dans un service, « Hériter d'une clé commune » coche les clés de Communs dont il n'hérite pas encore ; dans Communs, chaque clé dit
+  quels services la reçoivent et « Choisir les services » coche ses héritiers : opérations `inherit` et `uninherit` du brouillon),
+  recherche dans tout le coffre, barre du brouillon (tout annuler, revoir et appliquer, avec ou sans redéploiement).
 - **Registre** (`#/quai/registre`) : état de la connexion GitHub, jeton et organisation (admin), images GHCR et services associés,
   association d'une image à un service, nettoyage des images (aperçu puis confirmation).
 - **Backups** (`#/quai/backups`) : ligne de la destination (« Chiffrés avant l'envoi », endpoint, bucket, région, taille du dépôt),

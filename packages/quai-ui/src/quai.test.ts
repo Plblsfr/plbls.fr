@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adoptes, aImporter, aUneValeur, bilanImport, choixApercu, choixServiceImport, choixVariableImport, cleBackupValide, contenuCible, corpsCible, corpsConnexion, corpsDestination, corpsNettoyage,
+  adoptes, aImporter, clesHeritables, heritagesDuService, heritiersDeLaCle, operationsHeritage, aUneValeur, bilanImport, choixApercu, choixServiceImport, choixVariableImport, cleBackupValide, contenuCible, corpsCible, corpsConnexion, corpsDestination, corpsNettoyage,
   decisionParDefaut, decisionsImport, decisionVariable, decouperSse, demandeImport, demandeRestauration, detailApercu, detailChangement, detailHistorique, digestCourt, dnsRoute, domainesParService,
   echecsExecution, enActivite, etapeMaj, etatMaj, majEnCours, proxyMaj, type EtatMiseAJour, enPlace, etapes, etatRessourceImport, etatService, filtrerEnregistrements, filtrerServices, formCible, formDestination, groupesVariables, integrite, lienQuaiActif,
   LIENS_QUAI, liensQuai, ligneDestination, lignesDeLaPortee, lignesJournal, lignesPlan, messageResultatDns, modeDns, modesRestauration, nomAction, nomDeploiement, nomPortee, operationRetrait,
@@ -284,6 +284,40 @@ describe('quai : brouillon du coffre', () => {
     expect(operationRetrait('web', l[0])).toEqual({ op: 'delete', scope: 'web', key: 'RUST_LOG' })
     expect(operationRetrait('web', l.at(-1)!)).toEqual({ op: 'uninherit', scope: 'web', key: 'REDIS_PASSWORD' })
     expect(operationRetrait('web', { ...l[0], etat: 'supprime' })).toBeNull()
+  })
+
+  it('propose les clés communes dont le service n’hérite pas encore, y compris celles du brouillon', () => {
+    const commun = portee({
+      scope: 'commun', kind: 'common',
+      entries: [
+        { key: 'REDIS_PASSWORD', value: null, secret: true, injection: 'env', description: '', inherited_by: ['web'] },
+        { key: 'RUST_LOG', value: 'warn', secret: false, injection: 'env', description: '', inherited_by: ['web'] },
+        { key: 'KEYCLOAK_ISSUER', value: 'https://id', secret: false, injection: 'env', description: '', inherited_by: [] },
+        { key: 'ANCIEN', value: 'x', secret: false, injection: 'env', description: '', inherited_by: [] },
+      ],
+    })
+    const lc = lignesDeLaPortee(commun, [{ key: 'ANCIEN', change: 'deleted', secret: false }, { key: 'NOUVELLE', change: 'added', secret: true }])
+    const h = heritagesDuService(p, [{ key: 'REDIS_PASSWORD', change: 'uninherited', secret: true }, { key: 'KEYCLOAK_ISSUER', change: 'inherited', secret: false }])
+    expect([...h].sort()).toEqual(['KEYCLOAK_ISSUER', 'RUST_LOG'])
+    expect(clesHeritables(lc, h, lignesDeLaPortee(p, []))).toEqual([
+      { cle: 'NOUVELLE', valeur: '', secret: true, surchargee: false },
+      { cle: 'REDIS_PASSWORD', valeur: '', secret: true, surchargee: false },
+    ])
+    expect(clesHeritables(lc, new Set(), lignesDeLaPortee(p, [])).find((c) => c.cle === 'RUST_LOG')).toEqual({ cle: 'RUST_LOG', valeur: 'warn', secret: false, surchargee: true })
+  })
+
+  it('choisit les services qui héritent d’une clé commune, brouillon compris', () => {
+    const entree = { key: 'REDIS_PASSWORD', value: null, secret: true, injection: 'env' as const, description: '', inherited_by: ['web', 'api'] }
+    const b: Brouillon = { operations: [], changes: 2, services: [], errors: [], scopes: [{ scope: 'api', changes: [{ key: 'REDIS_PASSWORD', change: 'uninherited', secret: true }] }, { scope: 'aegis', changes: [{ key: 'REDIS_PASSWORD', change: 'inherited', secret: true }, { key: 'AUTRE', change: 'inherited', secret: false }] }] }
+    const avant = heritiersDeLaCle('REDIS_PASSWORD', entree, b)
+    expect([...avant].sort()).toEqual(['aegis', 'web'])
+    expect([...heritiersDeLaCle('NOUVELLE', undefined, null)]).toEqual([])
+    expect(operationsHeritage('REDIS_PASSWORD', avant, new Set(['web', 'sablier', 'regie']))).toEqual([
+      { op: 'inherit', scope: 'regie', key: 'REDIS_PASSWORD' },
+      { op: 'inherit', scope: 'sablier', key: 'REDIS_PASSWORD' },
+      { op: 'uninherit', scope: 'aegis', key: 'REDIS_PASSWORD' },
+    ])
+    expect(operationsHeritage('X', avant, avant)).toEqual([])
   })
 
   it('résume le brouillon et décrit chaque changement sans valeur secrète', () => {
