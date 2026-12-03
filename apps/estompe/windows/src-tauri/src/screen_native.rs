@@ -76,7 +76,9 @@ mod imp {
     #[allow(clippy::too_many_arguments)]
     pub async fn start(state: &ScreenNative, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool) -> Result<String, String> {
         stop(state);
-        let (room, _events) = Room::connect(&url, &token, RoomOptions::default()).await.map_err(|e| e.to_string())?;
+        let mut options = RoomOptions::default();
+        options.auto_subscribe = false;
+        let (room, _events) = Room::connect(&url, &token, options).await.map_err(|e| e.to_string())?;
         let source = NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, !motion);
         let track = LocalVideoTrack::create_video_track("écran", RtcVideoSource::Native(source.clone()));
         room.local_participant()
