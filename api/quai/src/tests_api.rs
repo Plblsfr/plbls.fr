@@ -135,7 +135,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
             }
         }
     }
-    assert_eq!(protegees, 108);
+    assert_eq!(protegees, 111);
 }
 
 #[tokio::test]
@@ -1163,4 +1163,154 @@ async fn dependances_refusees() {
     );
     assert!(e.moteur.conteneur("quai-e").is_none());
     assert!(e.moteur.conteneur("quai-f").is_some());
+}
+
+async fn envoyer_dump(e: &Env, qui: &str, chemin: &str, corps: Vec<u8>) -> crate::testutil::Rep {
+    use tower::ServiceExt;
+    let req = axum::http::Request::builder()
+        .method("PUT")
+        .uri(chemin)
+        .header("authorization", format!("Bearer {qui}"))
+        .header("content-type", "application/octet-stream")
+        .body(axum::body::Body::from(corps))
+        .unwrap();
+    let r = e.app.clone().oneshot(req).await.unwrap();
+    let statut = r.status();
+    let entetes = r.headers().clone();
+    let corps = axum::body::to_bytes(r.into_body(), usize::MAX)
+        .await
+        .unwrap()
+        .to_vec();
+    crate::testutil::Rep {
+        statut,
+        entetes,
+        corps,
+    }
+}
+
+#[tokio::test]
+async fn dump_d_initialisation_envoye_monte_puis_supprime() {
+    let e = env().await;
+    let sql = b"CREATE ROLE postgres;\nALTER ROLE postgres WITH SUPERUSER;\nCREATE DATABASE app;\n"
+        .to_vec();
+    let r = envoyer_dump(&e, "admin", "/services/web/init-dump", sql.clone()).await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    avec_service(&e).await;
+    assert_eq!(
+        e.get("admin", "/services/web/init-dump").await.statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = envoyer_dump(
+        &e,
+        "admin",
+        "/services/web/init-dump?filename=prod.sql",
+        sql.clone(),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let m = r.json();
+    assert_eq!(m["filename"], "prod.sql");
+    assert_eq!(m["format"], "sql");
+    assert_eq!(m["size"], sql.len());
+    assert_eq!(m["mounted_at"], "/quai-init/dump.sql");
+    assert!(!r.texte().contains("CREATE ROLE"));
+    assert_eq!(e.get("admin", "/services/web/init-dump").await.json(), m);
+    let r = envoyer_dump(
+        &e,
+        "admin",
+        "/services/web/init-dump",
+        b"PGDMP\x01".to_vec(),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("-Fc"), "{}", r.texte());
+    let r = envoyer_dump(&e, "admin", "/services/web/init-dump", vec![]).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert_eq!(e.get("admin", "/services/web/init-dump").await.json(), m);
+
+    let r = e.post("operateur", "/services/web/start", json!({})).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let spec = e.moteur.spec_creee("quai-web").unwrap();
+    let dump = spec
+        .montages
+        .iter()
+        .find(|x| x.cible == "/quai-init/dump.sql")
+        .unwrap();
+    assert!(dump.lecture_seule);
+    assert_eq!(std::fs::read(&dump.source).unwrap(), sql);
+    let script = spec
+        .montages
+        .iter()
+        .find(|x| x.cible == crate::services::dump::SCRIPT_CIBLE)
+        .unwrap();
+    assert!(
+        std::fs::read_to_string(&script.source)
+            .unwrap()
+            .contains("cat /quai-init/dump.sql")
+    );
+
+    let r = e
+        .appel("admin", "DELETE", "/services/web/init-dump", None)
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(
+        e.appel("admin", "DELETE", "/services/web/init-dump", None)
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    assert!(
+        crate::services::dump::montages(&e.state.config().dossier_dumps, "web")
+            .unwrap()
+            .is_empty()
+    );
+    let audit = e.get("lecteur", "/audit?limit=50").await;
+    let a = actions(&audit.json());
+    assert!(a.contains(&(
+        "service.init_dump".into(),
+        "service:web".into(),
+        "ok".into()
+    )));
+    assert!(a.contains(&(
+        "service.init_dump".into(),
+        "service:web".into(),
+        "failed".into()
+    )));
+    assert!(a.contains(&(
+        "service.init_dump.delete".into(),
+        "service:web".into(),
+        "ok".into()
+    )));
+    assert!(!audit.texte().contains("CREATE ROLE"));
+}
+
+#[tokio::test]
+async fn dump_d_initialisation_trop_gros() {
+    let e = env_avec(|c| c.dump_max_octets = 16).await;
+    avec_service(&e).await;
+    let r = envoyer_dump(
+        &e,
+        "admin",
+        "/services/web/init-dump",
+        b"SELECT 1;\n".repeat(4),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(r.json()["error"], "too_large");
+    assert_eq!(
+        e.get("admin", "/services/web/init-dump").await.statut,
+        StatusCode::NOT_FOUND
+    );
+    let restes: Vec<_> = std::fs::read_dir(e.state.config().dossier_dumps.join("web"))
+        .unwrap()
+        .collect();
+    assert!(restes.is_empty());
+    let r = envoyer_dump(
+        &e,
+        "admin",
+        "/services/web/init-dump",
+        b"SELECT 1;\n".to_vec(),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK);
 }

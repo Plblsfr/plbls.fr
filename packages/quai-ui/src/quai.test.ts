@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adoptes, aImporter, clesHeritables, heritagesDuService, heritiersDeLaCle, operationsHeritage, aUneValeur, bilanImport, choixApercu, choixServiceImport, choixVariableImport, cleBackupValide, contenuCible, corpsCible, corpsConnexion, corpsDestination, corpsNettoyage,
+  adoptes, aImporter, fichierDumpAccepte, imagePostgres, clesHeritables, heritagesDuService, heritiersDeLaCle, operationsHeritage, aUneValeur, bilanImport, choixApercu, choixServiceImport, choixVariableImport, cleBackupValide, contenuCible, corpsCible, corpsConnexion, corpsDestination, corpsNettoyage,
   decisionParDefaut, decisionsImport, decisionVariable, decouperSse, demandeImport, demandeRestauration, detailApercu, detailChangement, detailHistorique, digestCourt, dnsRoute, domainesParService,
   echecsExecution, enActivite, etapeMaj, etatMaj, majEnCours, proxyMaj, type EtatMiseAJour, enPlace, etapes, etatRessourceImport, etatService, filtrerEnregistrements, filtrerServices, formCible, formDestination, groupesVariables, integrite, lienQuaiActif,
   LIENS_QUAI, liensQuai, ligneDestination, lignesDeLaPortee, lignesJournal, lignesPlan, messageResultatDns, modeDns, modesRestauration, nomAction, nomDeploiement, nomPortee, operationRetrait,
@@ -701,6 +701,30 @@ describe('quai : client de l’API', () => {
     await expect(quaiApi.deployer('web', 'v2')).rejects.toMatchObject({ status: 409, code: 'deployment_in_progress' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'dns_record_unmanaged', message: 'enregistrement non géré' }), { status: 409, headers: { 'Content-Type': 'application/json' } })))
     await expect(quaiApi.dnsAppliquer('app.plbls.fr', { proxied: false, confirm: false })).rejects.toMatchObject({ status: 409, code: 'dns_record_unmanaged' })
+  })
+
+  it('envoie un dump d’initialisation en corps brut, sans le passer en JSON', async () => {
+    const vus: { url: string; init: RequestInit }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      vus.push({ url, init })
+      return init.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ filename: 'prod.sql' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }))
+    const f = new File(['CREATE DATABASE app;\n'], 'prod base.sql.gz', { type: '' })
+    await expect(quaiApi.envoyerDump('pg main', f)).resolves.toEqual({ filename: 'prod.sql' })
+    expect(vus[0].url).toBe('/services/pg%20main/init-dump?filename=prod%20base.sql.gz')
+    expect(vus[0].init.method).toBe('PUT')
+    expect(vus[0].init.body).toBe(f)
+    expect((vus[0].init.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream')
+    await quaiApi.dumpInit('pg')
+    await expect(quaiApi.supprimerDump('pg')).resolves.toBeUndefined()
+    expect(vus.slice(1).map((v) => [v.init.method, v.url])).toEqual([['GET', '/services/pg/init-dump'], ['DELETE', '/services/pg/init-dump']])
+  })
+
+  it('reconnaît une image PostgreSQL et un fichier de dump', () => {
+    for (const i of ['postgres', 'postgres', 'docker.io/library/postgres', 'bitnami/postgresql', 'postgis/postgis', ' Postgres ']) expect(imagePostgres(i), i).toBe(true)
+    for (const i of ['redis', 'ghcr.io/plblsfr/postgres-exporter', 'pgadmin', '']) expect(imagePostgres(i), i).toBe(false)
+    for (const n of ['prod.sql', 'prod.SQL.GZ', 'dumpall.gz']) expect(fichierDumpAccepte(n), n).toBe(true)
+    for (const n of ['prod.dump', 'prod.tar', 'sql']) expect(fichierDumpAccepte(n), n).toBe(false)
   })
 
   it('accepte la déconnexion du registre sans corps de réponse', async () => {

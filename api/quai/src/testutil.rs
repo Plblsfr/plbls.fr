@@ -344,6 +344,7 @@ async fn construire(
     let secrets = tempfile::tempdir().expect("dossier des secrets");
     cfg.dossier_secrets = secrets.path().join("secrets");
     cfg.dossier_fichiers = secrets.path().join("fichiers");
+    cfg.dossier_dumps = secrets.path().join("dumps");
     cfg.dossier_sauvegardes = secrets.path().join("sauvegardes");
     cfg.trace_v4 = "http://127.0.0.1:9/cdn-cgi/trace".into();
     cfg.trace_v6 = "http://127.0.0.1:9/cdn-cgi/trace".into();

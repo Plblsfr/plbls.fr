@@ -20,6 +20,8 @@ pub struct Config {
     pub cle_par_systemd: bool,
     pub dossier_secrets: PathBuf,
     pub dossier_fichiers: PathBuf,
+    pub dossier_dumps: PathBuf,
+    pub dump_max_octets: u64,
     pub socket_proxy: PathBuf,
     pub dossier_sauvegardes: PathBuf,
     pub verification_sauvegardes: String,
@@ -167,6 +169,15 @@ impl Config {
         let dossier_secrets = env("QUAI_SECRETS_DIR").unwrap_or_else(|| "/run/quai/secrets".into());
         let dossier_fichiers =
             env("QUAI_FICHIERS_DIR").unwrap_or_else(|| "/var/lib/quai/fichiers".into());
+        let dossier_dumps = env("QUAI_DUMPS_DIR").unwrap_or_else(|| "/var/lib/quai/dumps".into());
+        let dump_max_mib: u64 = match env("QUAI_DUMP_MAX_MIB") {
+            None => 10240,
+            Some(v) => v
+                .parse()
+                .ok()
+                .filter(|n| (1..=1_048_576).contains(n))
+                .ok_or_else(|| format!("QUAI_DUMP_MAX_MIB invalide (1 à 1048576) : {v}"))?,
+        };
         let socket_proxy = env("QUAI_PROXY_CONTROL_SOCKET")
             .unwrap_or_else(|| crate::proxy::config::SOCKET_CONTROLE.into());
         let dossier_sauvegardes =
@@ -193,6 +204,7 @@ impl Config {
             ("QUAI_MASTER_KEY_FILE", &cle_maitresse),
             ("QUAI_SECRETS_DIR", &dossier_secrets),
             ("QUAI_FICHIERS_DIR", &dossier_fichiers),
+            ("QUAI_DUMPS_DIR", &dossier_dumps),
             ("QUAI_PROXY_CONTROL_SOCKET", &socket_proxy),
             ("QUAI_BACKUP_DIR", &dossier_sauvegardes),
             ("QUAI_INSTALL_DIR", &installation),
@@ -350,6 +362,8 @@ impl Config {
             cle_par_systemd,
             dossier_secrets: PathBuf::from(dossier_secrets),
             dossier_fichiers: PathBuf::from(dossier_fichiers),
+            dossier_dumps: PathBuf::from(dossier_dumps),
+            dump_max_octets: dump_max_mib * 1024 * 1024,
             socket_proxy: PathBuf::from(socket_proxy),
             dossier_sauvegardes: PathBuf::from(dossier_sauvegardes),
             verification_sauvegardes: verification,
@@ -406,6 +420,8 @@ mod tests {
         assert_eq!(c.cle_maitresse, PathBuf::from("/etc/quai/master.key"));
         assert_eq!(c.dossier_secrets, PathBuf::from("/run/quai/secrets"));
         assert_eq!(c.dossier_fichiers, PathBuf::from("/var/lib/quai/fichiers"));
+        assert_eq!(c.dossier_dumps, PathBuf::from("/var/lib/quai/dumps"));
+        assert_eq!(c.dump_max_octets, 10240 * 1024 * 1024);
         assert_eq!(
             c.socket_proxy,
             PathBuf::from("/run/quai-proxy/controle.sock")
