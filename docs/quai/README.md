@@ -114,6 +114,17 @@ Champs facultatifs repris de Compose (absents, le comportement et l'empreinte so
 - `origin` : `{project, service}` du service Compose d'origine (labels `com.docker.compose.*`) : reconnaît son conteneur d'origine
   (section Reprise) et ajoute l'alias réseau `origin.service` quand il diffère du nom du service ; hors empreinte.
 
+**Dump d'initialisation PostgreSQL** (hors définition, `GET`/`PUT`/`DELETE /services/{name}/init-dump`, `quai:admin`). Le fichier SQL
+d'un `pg_dumpall` (toutes les bases, les rôles et leurs mots de passe, dont le hash est copié tel quel) ou d'un `pg_dump` au format
+texte, éventuellement gzip, est reçu en flux dans `QUAI_DUMPS_DIR/<service>/` (dossier 0700, fichier 0444, `QUAI_DUMP_MAX_MIB` au plus)
+et vérifié : gzip relu entier, format custom (`-Fc`) et fichier binaire refusés. À chaque création de conteneur, Quai monte le dump en
+lecture seule dans `/quai-init/` et le script `/docker-entrypoint-initdb.d/00-quai-dump.sh`. L'image officielle de PostgreSQL ne lance
+ce script que sur un dossier de données vide (premier démarrage) : il rejoue le dump par `psql -v ON_ERROR_STOP=1` en `POSTGRES_USER`,
+après avoir retiré la ligne `CREATE ROLE <POSTGRES_USER>;` que `pg_dumpall` écrit et qui ferait échouer la restauration. Le
+superutilisateur reprend le mot de passe du dump ; `POSTGRES_DB` ne doit pas nommer une base du dump. Une restauration en échec laisse
+un dossier de données initialisé, que l'image ne réinitialise plus : le vider avant de redémarrer. Supprimer le dump une fois la base
+créée ; il est retiré avec le service. Journal : `service.init_dump`, `service.init_dump.delete`.
+
 Interpolation : dans `command` et les valeurs de `env`, `${VAR}` est remplacé à la création du conteneur par la valeur que le coffre
 injecte au service (`env` ou `file`, propre ou héritée), `$$` donne un `$` ; un `$` seul reste tel quel, `${VAR:-défaut}` est refusé. Une
 variable absente fait échouer la création (`400`, la variable est nommée, jamais sa valeur). La définition garde le texte `${VAR}` ; le
@@ -770,7 +781,7 @@ tourne reste un écart `stopped`).
 
 Toute requête modifiante qui passe le contrôle des droits est inscrite dans la table `journal`, acceptée ou refusée : quand, qui (`sub`
 et nom), action (`service.create`, `service.update`, `service.delete`, `service.start`, `service.stop`, `service.restart`,
-`service.recreate`, `service.takeover`, `service.handback`, `service.release_origin`, `volume.create`, `volume.delete`, `volume.adopt`,
+`service.recreate`, `service.takeover`, `service.handback`, `service.release_origin`, `service.init_dump`, `service.init_dump.delete`, `volume.create`, `volume.delete`, `volume.adopt`,
 `volume.release`, `network.create`, `network.adopt`, `vault.draft.add`, `vault.draft.discard`, `vault.import`,
 `vault.apply`, `vault.reveal`, `route.create`, `route.update`, `route.delete`, `dns.upsert`, `dns.delete`, `deployment.create`,
 `deployment.rollback`, `deployment.cancel`, `service.image`, `registry.update`, `registry.delete`, `images.prune`, `import.compose`,
@@ -894,6 +905,8 @@ passe (`LISTEN_FDS`), sinon il écoute sur `QUAI_ADDR`.
 | `QUAI_MASTER_KEY_FILE` | `/etc/quai/master.key` | clé maîtresse du coffre quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential systemd, prioritaire) |
 | `QUAI_SECRETS_DIR` | `/run/quai/secrets` | fichiers des secrets injectés en fichier (tmpfs, `RuntimeDirectory=quai` gardé entre deux redémarrages de Quai) |
 | `QUAI_FICHIERS_DIR` | `/var/lib/quai/fichiers` | fichiers de configuration des services (`files`), sous `StateDirectory=quai` ; ailleurs, l'ajouter à `ReadWritePaths` |
+| `QUAI_DUMPS_DIR` | `/var/lib/quai/dumps` | dumps d'initialisation PostgreSQL des services, sous `StateDirectory=quai` ; ailleurs, l'ajouter à `ReadWritePaths` |
+| `QUAI_DUMP_MAX_MIB` | `10240` | taille maximale d'un dump d'initialisation, en Mio (1 à 1048576) |
 | `AEGIS_TOKEN_QUAI` | vide | jeton de l'application `quai` chez aegis (secret) |
 | `QUAI_PROXY_CONTROL_SOCKET` | `/run/quai-proxy/controle.sock` | socket de contrôle de `quai-proxy` (lue par les deux binaires) |
 | `QUAI_PROXY_KEY_FILE` | `/etc/quai/proxy.key` | clé du proxy quand `CREDENTIALS_DIRECTORY` n'est pas posé (credential `proxy.key`, prioritaire) |

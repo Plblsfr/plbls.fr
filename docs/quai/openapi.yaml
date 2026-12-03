@@ -1085,6 +1085,47 @@ paths:
         "409": { $ref: "#/components/responses/409" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
+  /services/{name}/init-dump:
+    parameters:
+      - $ref: "#/components/parameters/name"
+    get:
+      summary: "Dump d'initialisation PostgreSQL du service (`quai:admin`)"
+      responses:
+        "200": { description: "`{filename, format: sql|gzip, size, sha256, uploaded_at, uploaded_by, mounted_at, script}`" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+    put:
+      summary: "Envoyer le dump d'initialisation PostgreSQL du service (`quai:admin`)"
+      description: |
+        Corps : le fichier brut (SQL de `pg_dumpall` ou de `pg_dump` au format texte, éventuellement gzip), reçu en flux dans
+        `QUAI_DUMPS_DIR/<service>/` (dossier 0700, fichier 0444), `QUAI_DUMP_MAX_MIB` au plus (413 `too_large`). Paramètre `filename`
+        facultatif, pour l'affichage. Refus 400 : dump vide, gzip illisible ou tronqué, format custom (`-Fc`), fichier binaire.
+        Remplace le précédent. À chaque création de conteneur, Quai monte le dump en lecture seule dans `/quai-init/` et un script
+        `/docker-entrypoint-initdb.d/00-quai-dump.sh` : l'image officielle de PostgreSQL ne le lance que sur un dossier de données vide,
+        avec `psql -v ON_ERROR_STOP=1` en `POSTGRES_USER`, après avoir retiré la ligne `CREATE ROLE <POSTGRES_USER>;` de `pg_dumpall`.
+        Journal : `service.init_dump`.
+      parameters:
+        - { name: filename, in: query, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream: { schema: { type: string, format: binary } }
+      responses:
+        "200": { description: "même corps que `GET`" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
+        "413": { description: "`too_large` : dump plus gros que `QUAI_DUMP_MAX_MIB`" }
+    delete:
+      summary: "Supprimer le dump d'initialisation du service (`quai:admin`)"
+      description: "Les prochains conteneurs ne le montent plus. Journal : `service.init_dump.delete`."
+      responses:
+        "204": { description: "supprimé" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
   /services/{name}/takeover:
     parameters:
       - $ref: "#/components/parameters/name"

@@ -14,13 +14,18 @@ export interface OptionsClientFetch {
   surNonAutorise?: (erreur: ErreurQuai) => void
 }
 
+export const DELAI_FICHIER = 6 * 3600_000
+
 export function clientFetch(o: OptionsClientFetch): ClientQuai {
   const appel = async (methode: MethodeQuai, chemin: string, corps: unknown, signal?: AbortSignal) => {
     const h: Record<string, string> = { ...(await o.entetes?.()) }
-    if (corps !== undefined) h['Content-Type'] = 'application/json'
-    const init: RequestInit = { method: methode, headers: h, signal: signal ?? AbortSignal.timeout(o.delai ?? 30_000) }
+    const brut = corps instanceof Blob
+    if (brut) h['Content-Type'] = corps.type || 'application/octet-stream'
+    else if (corps !== undefined) h['Content-Type'] = 'application/json'
+    const init: RequestInit = { method: methode, headers: h, signal: signal ?? AbortSignal.timeout(brut ? DELAI_FICHIER : (o.delai ?? 30_000)) }
     if (o.credentials) init.credentials = o.credentials
-    if (corps !== undefined) init.body = JSON.stringify(corps)
+    if (brut) init.body = corps
+    else if (corps !== undefined) init.body = JSON.stringify(corps)
     const res = await fetch(o.base + chemin, init).catch((e) => {
       if (e instanceof DOMException && e.name === 'TimeoutError') throw new ErreurQuai(0, 'timeout', 'Le serveur ne répond pas.')
       throw e

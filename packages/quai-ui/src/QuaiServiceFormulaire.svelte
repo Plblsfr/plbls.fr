@@ -1,9 +1,9 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import Loader from './Loader.svelte'
-  import { estErreurApi, hrefs, messageOf, notify, router } from './hote'
+  import { confirmer, estErreurApi, hrefs, messageOf, notify, router } from './hote'
   import { CHAMPS_AVANCES, champErreurServeur, composeComplet, DEFAUTS, definitionDuFormulaire, formulaireDepuisCompose, formulaireService, referencesCoffre, GENRES_SONDE, REDEMARRAGES, validerService, variablesSecretes, type ChampFormulaire, type ErreurChamp, type FormService } from './definition'
-  import { quaiApi, statutServiceImport, transmettreCompose, type ApercuImport, type DroitsQuai, type RemarqueImport, type Service, type ServiceImport } from './quai'
+  import { dateHeure, fichierDumpAccepte, imagePostgres, quaiApi, taille, type DumpInit, statutServiceImport, transmettreCompose, type ApercuImport, type DroitsQuai, type RemarqueImport, type Service, type ServiceImport } from './quai'
 
   let { nom, droits }: { nom?: string; droits: DroitsQuai } = $props()
 
@@ -23,6 +23,9 @@
   let projetCompose = $state('')
   let lectureCompose = $state.raw<ApercuImport | null>(null)
   let lecture = $state(false)
+  let dump = $state.raw<DumpInit | null>(null)
+  let dumpChoisi = $state.raw<File | null>(null)
+  let envoiDump = $state(false)
   let repris = $state.raw<{ service: string; remarques: RemarqueImport[] } | null>(null)
 
   const apercu = $derived(JSON.stringify(definitionDuFormulaire(f), null, 2))
@@ -55,6 +58,31 @@
     notify.ok(`Formulaire pré-rempli depuis ${x.compose_service} : rien n’est enregistré avant « ${nom ? 'Enregistrer la définition' : 'Créer le service'} ».`)
   }
 
+  function choisirDump(e: Event) {
+    const fichier = (e.currentTarget as HTMLInputElement).files?.[0] ?? null
+    ;(e.currentTarget as HTMLInputElement).value = ''
+    if (!fichier) return
+    if (!fichierDumpAccepte(fichier.name)) { notify.fail(`« ${fichier.name} » : un dump .sql ou .sql.gz est attendu.`); return }
+    if (nom) void envoyerDump(nom, fichier)
+    else dumpChoisi = fichier
+  }
+
+  async function envoyerDump(service: string, fichier: File) {
+    envoiDump = true
+    try {
+      dump = await quaiApi.envoyerDump(service, fichier)
+      notify.ok(`Dump ${fichier.name} enregistré pour ${service}.`)
+      return true
+    } catch (e) { notify.error(e, 'Le dump n’a pas pu être envoyé'); return false } finally { envoiDump = false }
+  }
+
+  async function supprimerDump() {
+    if (!nom || !dump) return
+    const ok = await confirmer({ titre: 'Supprimer le dump ?', message: `${dump.filename} ne sera plus monté dans les prochains conteneurs de ${nom}. La base déjà créée n’est pas touchée.`, action: 'Supprimer', destructif: true })
+    if (!ok) return
+    try { await quaiApi.supprimerDump(nom); dump = null; notify.ok('Dump supprimé.') } catch (e) { notify.error(e, 'Le dump n’a pas pu être supprimé') }
+  }
+
   function toutImporter() {
     transmettreCompose({ compose: composeComplet(compose), env: envCompose, projet: projetCompose.trim() })
     router.go(hrefs.quai('import'))
@@ -68,6 +96,7 @@
       try {
         service = await quaiApi.service(nom)
         f = formulaireService(service)
+        quaiApi.dumpInit(nom).then((d) => (dump = d), () => (dump = null))
         if (Object.values(champsAvancesRemplis(f)).some(Boolean)) avance = true
         failed = false
       } catch (e) { failed = true; notify.error(e, 'Le service n’a pas pu être lu') }
@@ -111,6 +140,8 @@
       } else {
         const s = await quaiApi.creerService(d)
         notify.ok(`Service ${s.name} créé.`)
+        const dumpPret = !dumpChoisi || (await envoyerDump(s.name, dumpChoisi))
+        if (!dumpPret) { router.go(hrefs.quai('service-modifier', s.name)); return }
         if (demarrer && droits.piloter) {
           try { await quaiApi.demarrer(s.name); notify.ok('Service démarré.') } catch (e) { notify.error(e, 'Le service est créé, mais il n’a pas pu démarrer') }
         }
@@ -301,6 +332,31 @@
         {@render ajouter('Ajouter un volume', () => f.volumes.push({ source: '', target: '' }))}
         {@render fautes('volumes')}
       </section>
+
+      {#if imagePostgres(f.image) || dump || dumpChoisi}
+        <section class="qa-carte qa-pile" aria-labelledby="qa-sf-dump">
+          <h3 id="qa-sf-dump" class="v-titre qa-petit-titre">Base PostgreSQL : dump d’initialisation</h3>
+          <p class="v-note">Au premier démarrage sur un volume de données vide, l’image officielle de PostgreSQL rejoue ce dump en <span class="v-mono">POSTGRES_USER</span>. Un <span class="v-mono">pg_dumpall</span> recrée toutes les bases, les rôles et leurs mots de passe (le hash est copié, le superutilisateur reprend aussi celui du dump) ; un <span class="v-mono">pg_dump</span> texte, une seule base. Fichier <span class="v-mono">.sql</span> ou <span class="v-mono">.sql.gz</span>, pas le format custom (<span class="v-mono">-Fc</span>). Ignoré si le volume contient déjà une base.</p>
+          {#if dump}
+            <dl class="qa-def-dump">
+              <dt>Fichier</dt><dd class="v-mono">{dump.filename} · {taille(dump.size)}{dump.format === 'gzip' ? ' · gzip' : ''}</dd>
+              <dt>Envoyé</dt><dd>{dateHeure(dump.uploaded_at)} par {dump.uploaded_by}</dd>
+              <dt>Monté</dt><dd class="v-mono">{dump.mounted_at}</dd>
+            </dl>
+          {:else if dumpChoisi}
+            <p class="v-mono">{dumpChoisi.name} · {taille(dumpChoisi.size)} <span class="v-note">· envoyé après la création du service</span></p>
+          {/if}
+          <div class="qa-actions-compose">
+            <label class="plbls-button plbls-button--contour qa-envoi" class:qa-occupe={envoiDump}>
+              {envoiDump ? 'Envoi…' : dump || dumpChoisi ? 'Remplacer le dump' : 'Choisir un dump'}
+              <input type="file" accept=".sql,.gz,application/sql,application/gzip" disabled={envoiDump} onchange={choisirDump} />
+            </label>
+            {#if dump}<button type="button" class="plbls-button plbls-button--discret" onclick={() => void supprimerDump()}>Supprimer</button>{/if}
+            {#if dumpChoisi && !nom}<button type="button" class="plbls-button plbls-button--discret" onclick={() => (dumpChoisi = null)}>Retirer</button>{/if}
+          </div>
+          <p class="qa-avertir" role="note"><Icon name="alerte" size={16} /> Stratégie Recréation, jamais deux conteneurs sur les fichiers de la base. Ne pas régler <span class="v-mono">POSTGRES_DB</span> sur une base du dump. Si la restauration échoue, le dossier de données est déjà initialisé : le vider avant de redémarrer. Une fois la base créée, supprimer le dump.</p>
+        </section>
+      {/if}
 
       <section class="qa-carte qa-pile" aria-labelledby="qa-sf-sante">
         <h3 id="qa-sf-sante" class="v-titre qa-petit-titre">Healthcheck</h3>
@@ -505,6 +561,13 @@
   .qa-fichier { font-size: 13px; color: var(--rose-texte); cursor: pointer; }
   .qa-fichier input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .qa-fichier:focus-within { box-shadow: var(--anneau); border-radius: var(--r-s); }
+  .qa-envoi { position: relative; cursor: pointer; }
+  .qa-envoi input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .qa-envoi:focus-within { box-shadow: var(--anneau); }
+  .qa-occupe { opacity: 0.6; pointer-events: none; }
+  .qa-def-dump { display: grid; grid-template-columns: max-content 1fr; gap: 4px var(--espace-3); margin: 0; font-size: 14px; }
+  .qa-def-dump dt { color: var(--encre-2); }
+  .qa-def-dump dd { margin: 0; overflow-wrap: anywhere; }
   .qa-actions-compose { display: flex; flex-wrap: wrap; gap: var(--espace-2); }
   .qa-services-compose { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .qa-services-compose li { padding: 8px 0; border-top: 1px solid var(--trait); }

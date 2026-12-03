@@ -259,6 +259,9 @@ pub async fn supprimer(
         if let Err(e) = super::fichiers::retirer(&state.config().dossier_fichiers, &nom) {
             tracing::warn!("fichiers de configuration de {nom} non retirés : {e}");
         }
+        if let Err(e) = super::dump::retirer(&state.config().dossier_dumps, &nom) {
+            tracing::warn!("dump d'initialisation de {nom} non retiré : {e}");
+        }
         Ok(json!({ "removed_containers": retires }))
     }
     .await;

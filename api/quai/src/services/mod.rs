@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod dependances;
 pub mod depot;
+pub mod dump;
 pub mod fichiers;
 pub mod http;
 pub mod origine;

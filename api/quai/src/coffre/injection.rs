@@ -144,6 +144,12 @@ pub async fn ajouts(state: &AppState, s: &Service) -> Result<Ajouts, Erreur> {
         Erreur::interne()
     })?;
     a.montages.extend(montages);
+    let dumps =
+        crate::services::dump::montages(&state.config().dossier_dumps, &s.nom).map_err(|e| {
+            tracing::error!("dump d'initialisation de {} non monté : {e}", s.nom);
+            Erreur::interne()
+        })?;
+    a.montages.extend(dumps);
     Ok(a)
 }
 
