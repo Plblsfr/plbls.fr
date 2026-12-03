@@ -5,8 +5,8 @@
   import Modal from './Modal.svelte'
   import { confirmer, hrefs, notify, router } from './hote'
   import {
-    COMMUN, CLE_VALIDE, aImporter, changementInfo, choixApercu, decisionParDefaut, detailApercu, detailChangement, lignesDeLaPortee, nomPortee, operationRetrait, operationsDeLigne,
-    peutReveler, quaiApi, resumeBrouillon, statutApercu, type Apercu, type Brouillon, type Coffre, type Decision, type DroitsQuai, type Ligne, type Operation, type Portee, type Recherche,
+    COMMUN, CLE_VALIDE, aImporter, changementInfo, choixApercu, clesHeritables, heritagesDuService, heritiersDeLaCle, operationsHeritage, decisionParDefaut, detailApercu, detailChangement, lignesDeLaPortee, nomPortee, operationRetrait, operationsDeLigne,
+    peutReveler, quaiApi, resumeBrouillon, statutApercu, type Apercu, type Brouillon, type CleHeritable, type Coffre, type Decision, type DroitsQuai, type Ligne, type Operation, type Portee, type Recherche,
   } from './quai'
 
   let { portee, droits }: { portee?: string; droits: DroitsQuai } = $props()
@@ -33,10 +33,50 @@
   let compteur = 0
   let file: Promise<unknown> = Promise.resolve()
   let table = $state<HTMLElement>()
+  let choixHeritage = $state<{ cles: CleHeritable[]; coches: Record<string, boolean> } | null>(null)
+  let choixHeritiers = $state<{ cle: string; avant: Set<string>; coches: Record<string, boolean> } | null>(null)
 
   const resume = $derived(resumeBrouillon(brouillon))
   const heritees = $derived(detail?.inherited.filter((h) => !h.overridden).length ?? 0)
   const nbImport = $derived(aImporter(apercu, decisions))
+  const services = $derived((coffre?.scopes ?? []).filter((s) => s.kind === 'service' && s.service_exists).map((s) => s.scope))
+  const nbHeritage = $derived(choixHeritage ? Object.values(choixHeritage.coches).filter(Boolean).length : 0)
+  const opsHeritiers = $derived(choixHeritiers ? operationsHeritage(choixHeritiers.cle, choixHeritiers.avant, new Set(Object.keys(choixHeritiers.coches).filter((s) => choixHeritiers?.coches[s]))) : [])
+
+  function changementsDe(s: string) {
+    return brouillon?.scopes.find((p) => p.scope === s)?.changes ?? []
+  }
+
+  function heritiers(l: Ligne) {
+    return heritiersDeLaCle(l.cle, detail?.entries.find((e) => e.key === l.cle), brouillon)
+  }
+
+  async function ouvrirHeritage() {
+    if (!detail) return
+    try {
+      const commun = await quaiApi.portee(COMMUN)
+      const cles = clesHeritables(lignesDeLaPortee(commun, changementsDe(COMMUN)), heritagesDuService(detail, changementsDe(scope)), lignes)
+      choixHeritage = { cles, coches: {} }
+    } catch (e) { notify.error(e, 'Les clés communes n’ont pas pu être lues') }
+  }
+
+  function heriter() {
+    if (!choixHeritage) return
+    const ops: Operation[] = choixHeritage.cles.filter((c) => choixHeritage?.coches[c.cle]).map((c) => ({ op: 'inherit', scope, key: c.cle }))
+    choixHeritage = null
+    if (ops.length) void envoyer(ops)
+  }
+
+  function ouvrirHeritiers(l: Ligne) {
+    const avant = heritiers(l)
+    choixHeritiers = { cle: l.cle, avant, coches: Object.fromEntries(services.map((s) => [s, avant.has(s)])) }
+  }
+
+  function enregistrerHeritiers() {
+    const ops = opsHeritiers
+    choixHeritiers = null
+    if (ops.length) void envoyer(ops)
+  }
 
   async function chargerResume() {
     try { coffre = await quaiApi.coffre() } catch (e) { notify.error(e, 'Le coffre est indisponible') }
@@ -277,6 +317,15 @@
                     <td>
                       <input class="qa-champ-cle v-mono" aria-label="Clé" data-cle={l.id} bind:value={l.cle} readonly={lecture} spellcheck="false" autocomplete="off" />
                       {#if l.herite}<div class="qa-petit qa-sous-champ">hérité de Communs</div>{/if}
+                      {#if scope === COMMUN && l.cle && !l.id.startsWith('n:')}
+                        {@const h = [...heritiers(l)].sort()}
+                        <div class="qa-petit qa-sous-champ qa-heritiers">
+                          <span>{h.length ? `reçue par ${h.join(', ')}` : 'reçue par aucun service'}</span>
+                          {#if droits.administrer && l.etat !== 'supprime' && l.etat !== 'renomme'}
+                            <button class="qa-lien" onclick={() => ouvrirHeritiers(l)}>Choisir les services</button>
+                          {/if}
+                        </div>
+                      {/if}
                     </td>
                     <td>
                       <div class="qa-valeur">
@@ -318,7 +367,12 @@
                 {#if droits.administrer}
                   <tr>
                     <td colspan="4">
-                      <button class="qa-ajout" onclick={() => void ajouterLigne()}><Icon name="plus" size={16} /> Ajouter une ligne <span class="v-mono qa-petit">Entrée sur la dernière ligne</span></button>
+                      <div class="qa-ajouts">
+                        <button class="qa-ajout" onclick={() => void ajouterLigne()}><Icon name="plus" size={16} /> Ajouter une ligne <span class="v-mono qa-petit">Entrée sur la dernière ligne</span></button>
+                        {#if scope !== COMMUN}
+                          <button class="qa-ajout" onclick={() => void ouvrirHeritage()}><Icon name="plus" size={16} /> Hériter d’une clé commune</button>
+                        {/if}
+                      </div>
                     </td>
                   </tr>
                 {/if}
@@ -387,6 +441,56 @@
     </div>
   {/if}
 </div>
+
+{#if choixHeritage}
+  <Modal title="Hériter de clés communes" onclose={() => (choixHeritage = null)}>
+    <div class="qa-revue">
+      {#if !choixHeritage.cles.length}
+        <p class="v-note">{scope} hérite déjà de toutes les clés communes. Ajoutez une clé dans Communs pour la partager.</p>
+      {:else}
+        <p class="v-note">{scope} recevra ces variables à son prochain déploiement, après application du brouillon. Sa propre valeur l’emporte sur la commune.</p>
+        <div class="qa-liste-choix">
+          {#each choixHeritage.cles as c (c.cle)}
+            <label class="plbls-checkbox">
+              <input class="plbls-checkbox__input" type="checkbox" bind:checked={choixHeritage.coches[c.cle]} />
+              <span class="plbls-checkbox__case"></span>
+              <span class="plbls-checkbox__texte"><span class="v-mono">{c.cle}</span> <span class="qa-petit">{c.secret ? 'secret' : c.valeur}{c.surchargee ? ' · surchargée par la valeur propre du service' : ''}</span></span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+      <div class="qa-revue-actions">
+        <button class="plbls-button plbls-button--contour" onclick={() => (choixHeritage = null)}>Annuler</button>
+        <button class="plbls-button" disabled={!nbHeritage} onclick={heriter}>Hériter{nbHeritage ? ` (${nbHeritage})` : ''}</button>
+      </div>
+    </div>
+  </Modal>
+{/if}
+
+{#if choixHeritiers}
+  <Modal title="Services qui reçoivent {choixHeritiers.cle}" onclose={() => (choixHeritiers = null)}>
+    <div class="qa-revue">
+      {#if !services.length}
+        <p class="v-note">Aucun service : créez-en un pour lui partager cette clé.</p>
+      {:else}
+        <p class="v-note">Les services cochés héritent de {choixHeritiers.cle} ; un service qui a sa propre valeur garde la sienne.</p>
+        <div class="qa-liste-choix">
+          {#each services as s (s)}
+            <label class="plbls-checkbox">
+              <input class="plbls-checkbox__input" type="checkbox" bind:checked={choixHeritiers.coches[s]} />
+              <span class="plbls-checkbox__case"></span>
+              <span class="plbls-checkbox__texte">{s}</span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+      <div class="qa-revue-actions">
+        <button class="plbls-button plbls-button--contour" onclick={() => (choixHeritiers = null)}>Annuler</button>
+        <button class="plbls-button" disabled={!opsHeritiers.length} onclick={enregistrerHeritiers}>Ajouter au brouillon{opsHeritiers.length ? ` (${opsHeritiers.length})` : ''}</button>
+      </div>
+    </div>
+  </Modal>
+{/if}
 
 {#if revue && brouillon}
   <Modal title="Revoir et appliquer" wide onclose={() => (revue = false)}>
@@ -465,6 +569,11 @@
   .qa-case { min-height: 40px; }
   .qa-ajout { display: inline-flex; gap: var(--espace-2); align-items: center; min-height: 40px; padding: 0 14px; border: 1px dashed var(--trait-fort); border-radius: var(--r-s); background: transparent; color: var(--encre-2); font: inherit; font-size: 14px; cursor: pointer; }
   .qa-ajout:hover { background: var(--papier-2); }
+  .qa-ajouts { display: flex; flex-wrap: wrap; gap: var(--espace-2); }
+  .qa-heritiers { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .qa-lien { padding: 0; border: 0; background: none; color: var(--rose-texte); font: inherit; text-decoration: underline; cursor: pointer; }
+  .qa-lien:focus-visible { outline: none; box-shadow: var(--anneau); }
+  .qa-liste-choix { display: flex; flex-direction: column; gap: var(--espace-2); max-height: 50vh; overflow-y: auto; }
   .qa-collage { display: flex; flex-wrap: wrap; }
   .qa-collage-saisie { flex: 1 1 340px; min-width: 0; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--trait); }
   .qa-colle { width: 100%; box-sizing: border-box; padding: 14px; border: 1px solid var(--trait-fort); border-radius: var(--r); background: var(--dock-fond); color: var(--dock-texte); font-family: var(--f-mono); font-size: 13px; line-height: 1.7; resize: vertical; }

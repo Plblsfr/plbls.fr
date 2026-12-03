@@ -1939,9 +1939,9 @@ paths:
       - $ref: "#/components/parameters/scope"
     get:
       summary: "Variables et secrets d'une portée (`quai:read`)"
-      description: "`value` est `null` pour un secret. `inherited` : clés communes héritées par le service."
+      description: "`value` est `null` pour un secret. `used_by` : services qui reçoivent l'entrée ; `inherited_by` (portée `commun`, vide sinon) : services qui en héritent, même s'ils la surchargent. `inherited` : clés communes héritées par le service."
       responses:
-        "200": { description: "`{scope, kind, service_exists, variables, secrets, entries: [{key, value, secret, injection, description, created_at, updated_at, rotated_at, used_by}], inherited: [{key, from, available, overridden, secret, value, injection, description}]}`" }
+        "200": { description: "`{scope, kind, service_exists, variables, secrets, entries: [{key, value, secret, injection, description, created_at, updated_at, rotated_at, used_by, inherited_by}], inherited: [{key, from, available, overridden, secret, value, injection, description}]}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { $ref: "#/components/responses/404" }

@@ -94,7 +94,7 @@ export interface Journal { entries: EntreeJournal[]; next: number | null }
 export const COMMUN = 'commun'
 export interface ResumePortee { scope: string; kind: 'common' | 'service'; service_exists: boolean; variables: number; secrets: number; inherited: number; draft_changes: number }
 export interface Coffre { scopes: ResumePortee[]; draft: { changes: number; services: string[] } | null }
-export interface EntreeCoffre { key: string; value: string | null; secret: boolean; injection: 'env' | 'file'; description: string; created_at?: string; updated_at?: string; rotated_at?: string | null; used_by?: string[] }
+export interface EntreeCoffre { key: string; value: string | null; secret: boolean; injection: 'env' | 'file'; description: string; created_at?: string; updated_at?: string; rotated_at?: string | null; used_by?: string[]; inherited_by?: string[] }
 export interface Heritee { key: string; from: string; available: boolean; overridden: boolean; secret: boolean; value: string | null; injection: 'env' | 'file' | null; description: string | null }
 export interface Portee { scope: string; kind: 'common' | 'service'; service_exists: boolean; variables: number; secrets: number; entries: EntreeCoffre[]; inherited: Heritee[] }
 export interface Revelation { scope: string; key: string; secret: boolean; value: string }
@@ -418,6 +418,44 @@ export function operationsDeLigne(scope: string, avant: Ligne | null, apres: Sai
 export function operationRetrait(scope: string, l: Ligne): Operation | null {
   if (l.etat === 'supprime') return null
   return l.herite ? { op: 'uninherit', scope, key: l.cle } : { op: 'delete', scope, key: l.cle }
+}
+
+export function heritagesDuService(p: Portee, changements: Changement[]): Set<string> {
+  const h = new Set(p.inherited.map((x) => x.key))
+  for (const c of changements) {
+    if (c.change === 'inherited') h.add(c.key)
+    else if (c.change === 'uninherited') h.delete(c.key)
+  }
+  return h
+}
+
+export interface CleHeritable { cle: string; valeur: string; secret: boolean; surchargee: boolean }
+export function clesHeritables(commun: Ligne[], herites: Set<string>, service: Ligne[]): CleHeritable[] {
+  const propres = new Set(service.filter((l) => !l.herite && l.etat !== 'supprime').map((l) => l.cle))
+  return commun
+    .filter((l) => !l.herite && l.etat !== 'supprime' && !herites.has(l.cle))
+    .map((l) => ({ cle: l.cle, valeur: l.secret ? '' : l.valeur, secret: l.secret, surchargee: propres.has(l.cle) }))
+    .sort((a, b) => a.cle.localeCompare(b.cle))
+}
+
+export function heritiersDeLaCle(cle: string, entree: EntreeCoffre | undefined, b: Brouillon | null): Set<string> {
+  const h = new Set(entree?.inherited_by ?? [])
+  for (const p of b?.scopes ?? []) {
+    if (p.scope === COMMUN) continue
+    for (const c of p.changes) {
+      if (c.key !== cle) continue
+      if (c.change === 'inherited') h.add(p.scope)
+      else if (c.change === 'uninherited') h.delete(p.scope)
+    }
+  }
+  return h
+}
+
+export function operationsHeritage(cle: string, avant: Set<string>, apres: Set<string>): Operation[] {
+  return [
+    ...[...apres].filter((s) => !avant.has(s)).sort().map((scope): Operation => ({ op: 'inherit', scope, key: cle })),
+    ...[...avant].filter((s) => !apres.has(s)).sort().map((scope): Operation => ({ op: 'uninherit', scope, key: cle })),
+  ]
 }
 
 export const peutReveler = (l: Ligne, administrer: boolean) => administrer && l.secret && !l.herite && l.etat === ''

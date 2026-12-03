@@ -59,6 +59,16 @@ fn utilisateurs(etat: &Etat, portee: &str, cle: &str) -> Vec<String> {
     }
 }
 
+fn heritiers(etat: &Etat, portee: &str, cle: &str) -> Vec<String> {
+    if portee != COMMUN {
+        return vec![];
+    }
+    etat.heritiers(cle)
+        .filter(|s| etat.services.contains(*s))
+        .map(str::to_string)
+        .collect()
+}
+
 pub(crate) struct Brouillon {
     pub(crate) avant: Etat,
     lignes: Vec<depot::Ligne>,
@@ -179,6 +189,7 @@ pub async fn portee(State(state): State<AppState>, Path(portee): Path<String>) -
                 "updated_at": e.modifie_le,
                 "rotated_at": e.tourne_le,
                 "used_by": utilisateurs(&etat, &portee, k),
+                "inherited_by": heritiers(&etat, &portee, k),
             })
         })
         .collect();

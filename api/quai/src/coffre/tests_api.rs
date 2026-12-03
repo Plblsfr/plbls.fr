@@ -217,6 +217,8 @@ async fn import_brouillon_puis_application_avec_redeploiement() {
         .find(|x| x["key"] == "REDIS_PASSWORD")
         .unwrap();
     assert_eq!(redis["used_by"], json!(["web"]));
+    assert_eq!(redis["inherited_by"], json!(["web"]));
+    assert_eq!(web["entries"][0]["inherited_by"], json!([]));
     let audit = j.garder(e.get("lecteur", "/audit?limit=200").await);
     let actions: Vec<&str> = audit["entries"]
         .as_array()
