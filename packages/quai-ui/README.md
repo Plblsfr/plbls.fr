@@ -9,13 +9,13 @@ Espace npm du dépôt, sans build : les sources (`src/index.ts`) sont compilées
 | `QuaiEcrans.svelte` | aiguillage par `section` et `id` (vue d'ensemble, fiche d'un service, nouveau service et modification d'un service, coffre, registre, DNS, sauvegardes et leurs réglages, sondes, alertes, journal, import) |
 | `Quai*.svelte` | écrans et onglets (déploiement, logs, métriques, restauration, règles d'alerte…) |
 | `quai.ts`, `surveillance.ts`, `alertes.ts` | client des routes de Quai (`quaiApi`…) et calculs purs, testés par vitest ; `LIENS_QUAI`, `liensQuai`, `lienQuaiActif` pour le menu de l'hôte |
-| `QuaiServiceFormulaire.svelte`, `definition.ts` | formulaire d'un service : `POST /services` (section `service-nouveau`) ou `PUT /services/{name}` pré-rempli par `GET` (section `service-modifier`, `id` = nom) ; `formulaireService` et `definitionDuFormulaire` convertissent sans ajouter de champ absent, `validerService` reprend les règles simples du serveur, `champErreurServeur` range un refus 400/409 sous son champ ; « Partir d'un docker compose » lit le collage par l'aperçu d'import (`composeComplet`, `formulaireDepuisCompose`, `referencesCoffre`) et passe le collage à l'import complet (`transmettreCompose`) |
+| `QuaiServiceFormulaire.svelte`, `definition.ts` | formulaire d'un service : `POST /services` (section `service-nouveau`) ou `PUT /services/{name}` pré-rempli par `GET` (section `service-modifier`, `id` = nom) ; `formulaireService` et `definitionDuFormulaire` convertissent sans ajouter de champ absent, `validerService` reprend les règles simples du serveur, `champErreurServeur` range un refus 400/409 sous son champ ; « Partir d'un docker compose » lit le collage par l'aperçu d'import (`composeComplet`, `formulaireDepuisCompose`, `referencesCoffre`) et passe le collage à l'import complet (`transmettreCompose`) ; pour une image PostgreSQL (`imagePostgres`), section « dump d'initialisation » : envoi brut du fichier (`quaiApi.envoyerDump`, après la création en mode nouveau service), consultation et suppression |
 
 Sections de `QuaiEcrans` : celles de `LIENS_QUAI`, plus `service` (fiche), `service-nouveau` et `service-modifier` (`SECTIONS_SERVICE`, toutes rattachées
 à la vue d'ensemble dans le menu) et `backups/reglages`. Le routeur de l'hôte doit les connaître toutes, sinon le lien direct ramène à la vue d'ensemble.
 | `quai.svelte.ts` | `SuiviDeploiement`, `SuiviLogs` : flux SSE lus par le `flux` de l'hôte |
 | `hote.ts` | interface d'injection (`HoteQuai`) et `installerHoteQuai` |
-| `client.ts` | `clientFetch` : client `ClientQuai` sur `fetch` (base, en-têtes, `credentials`, délai, rappel sur 401), `ErreurQuai`, `messageErreur` |
+| `client.ts` | `clientFetch` : client `ClientQuai` sur `fetch` (base, en-têtes, `credentials`, délai, rappel sur 401 ; un corps `Blob` part brut, avec un délai de six heures), `ErreurQuai`, `messageErreur` |
 
 ## Interface d'injection
 

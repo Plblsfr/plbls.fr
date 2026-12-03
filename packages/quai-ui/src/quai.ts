@@ -639,6 +639,10 @@ export function reprendreCompose(): ComposeTransmis | null {
   return c
 }
 
+export interface DumpInit { filename: string; format: 'sql' | 'gzip'; size: number; sha256: string; uploaded_at: string; uploaded_by: string; mounted_at: string; script: string }
+export const imagePostgres = (image: string) => /(^|\/)(postgres(ql)?|postgis)$/.test(image.trim().toLowerCase())
+export const fichierDumpAccepte = (nom: string) => /\.(sql|sql\.gz|gz)$/i.test(nom)
+
 export interface SaisieImport { compose: string; projet: string; prefixe: string; env: string; conteneurs: boolean }
 export function demandeImport(f: SaisieImport): DemandeImport {
   const env = f.env.trim() ? f.env : undefined
@@ -1158,6 +1162,9 @@ export const quaiApi = {
   dnsRetirer: (domaine: string) => requete<void>('DELETE', `/dns/domains/${enc(domaine)}`),
   creerRoute: (def: DefinitionRoute) => post<RouteCreee>('/routes', def),
   supprimerRoute: (id: number) => requete<void>('DELETE', `/routes/${id}`),
+  dumpInit: (nom: string) => get<DumpInit>(`/services/${enc(nom)}/init-dump`),
+  envoyerDump: (nom: string, f: File) => put<DumpInit>(`/services/${enc(nom)}/init-dump?filename=${enc(f.name)}`, f),
+  supprimerDump: (nom: string) => requete<void>('DELETE', `/services/${enc(nom)}/init-dump`),
   miseAJour: () => get<EtatMiseAJour>('/update'),
   verifierMiseAJour: () => post<EtatMiseAJour>('/update/check'),
   mettreAJour: (version: string) => post<{ in_progress: ProgressionMaj }>('/update', { version, confirm: true }),

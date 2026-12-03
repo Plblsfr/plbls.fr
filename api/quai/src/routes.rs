@@ -188,6 +188,24 @@ pub fn table() -> Vec<Entree> {
             post(services::http::redemarrer),
         ),
         entree(
+            Method::GET,
+            "/services/{name}/init-dump",
+            Garde::Droit(Droit::Administrer),
+            get(services::dump::consulter),
+        ),
+        entree(
+            Method::PUT,
+            "/services/{name}/init-dump",
+            Garde::Droit(Droit::Administrer),
+            put(services::dump::envoyer),
+        ),
+        entree(
+            Method::DELETE,
+            "/services/{name}/init-dump",
+            Garde::Droit(Droit::Administrer),
+            delete(services::dump::supprimer),
+        ),
+        entree(
             Method::POST,
             "/services/{name}/takeover",
             Garde::Droit(Droit::Operer),
