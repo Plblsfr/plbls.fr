@@ -1041,6 +1041,7 @@ impl Contexte<'_> {
             source,
             cible,
             lecture_seule,
+            partage: false,
         })
     }
 

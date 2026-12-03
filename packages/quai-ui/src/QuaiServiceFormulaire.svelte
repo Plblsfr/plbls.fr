@@ -283,7 +283,7 @@
 
       <section class="qa-carte qa-pile" aria-labelledby="qa-sf-volumes">
         <h3 id="qa-sf-volumes" class="v-titre qa-petit-titre">Volumes</h3>
-        <p class="v-note">Source : un volume nommé (créé au démarrage s’il manque) ou un chemin absolu de l’hôte, jamais / ni le socket Docker.</p>
+        <p class="v-note">Source : un volume nommé (créé au démarrage s’il manque) ou un chemin absolu de l’hôte, jamais / ni le socket Docker.{f.strategie === 'bleu-vert' ? ' En bleu-vert, un volume en écriture doit être « Partagé entre versions » (cache, fichiers temporaires, SQLite) : jamais les fichiers d’un serveur de base de données (PostgreSQL, Redis, MySQL).' : ''}</p>
         {#each f.volumes as v, i (i)}
           <div class="qa-ligne">
             <input class="plbls-input v-mono grow" aria-label="Source du volume {i + 1}" bind:value={v.source} list="qa-sf-volumes-connus" placeholder="web-data ou /srv/web" autocomplete="off" spellcheck="false" />
@@ -294,6 +294,13 @@
               <span class="plbls-checkbox__case"></span>
               <span class="plbls-checkbox__texte">Lecture seule</span>
             </label>
+            {#if f.strategie === 'bleu-vert' && !v.read_only}
+              <label class="plbls-checkbox" title="Deux versions du service le montent pendant la bascule : jamais pour une base de données">
+                <input class="plbls-checkbox__input" type="checkbox" bind:checked={v.shared} />
+                <span class="plbls-checkbox__case"></span>
+                <span class="plbls-checkbox__texte">Partagé entre versions</span>
+              </label>
+            {/if}
             {@render retirer(`Retirer le volume ${v.target || i + 1}`, () => f.volumes.splice(i, 1))}
           </div>
         {/each}
@@ -338,7 +345,7 @@
         <fieldset class="qa-groupe">
           <legend>Stratégie</legend>
           <label class="qa-choix"><input type="radio" name="qa-sf-strategie" value="recreation" bind:group={f.strategie} /><span><strong>Recréation</strong> · l’ancien conteneur est arrêté puis le nouveau démarre : courte coupure, ports publiés possibles.</span></label>
-          <label class="qa-choix"><input type="radio" name="qa-sf-strategie" value="bleu-vert" bind:group={f.strategie} /><span><strong>Bleu-vert</strong> · le nouveau démarre à côté, le proxy bascule une fois sa santé vérifiée, puis l’ancien est drainé : sans coupure, sans port publié.</span></label>
+          <label class="qa-choix"><input type="radio" name="qa-sf-strategie" value="bleu-vert" bind:group={f.strategie} /><span><strong>Bleu-vert</strong> · le nouveau démarre à côté, le proxy bascule une fois sa santé vérifiée, puis l’ancien est drainé : sans coupure, sans port publié, volumes en lecture seule ou partagés entre versions. Jamais pour une base de données.</span></label>
           {@render fautes('strategie')}
         </fieldset>
         {#if creation}

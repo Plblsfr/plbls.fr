@@ -224,7 +224,14 @@ async fn analyser(state: &AppState, p: &Personne, d: &Demande) -> Result<Analyse
         let mut proposee = s.definition.clone();
         if let (Some(p), Some(e)) = (&mut proposee, &existant) {
             p.delai_drainage_s = e.definition.delai_drainage_s;
-            if p.ports.is_empty() {
+            for v in &mut p.volumes {
+                v.partage = e
+                    .definition
+                    .volumes
+                    .iter()
+                    .any(|x| x.partage && x.source == v.source && x.cible == v.cible);
+            }
+            if p.ports.is_empty() && p.volume_non_partageable().is_none() {
                 p.strategie = e.definition.strategie;
             }
         }

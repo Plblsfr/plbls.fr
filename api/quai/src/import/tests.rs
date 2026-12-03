@@ -1069,6 +1069,12 @@ async fn decisions_et_refus() {
         modif.as_object_mut().unwrap().remove(k);
     }
     let r = e
+        .appel("admin", "PUT", "/services/estompe-api", Some(modif.clone()))
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert!(r.texte().contains("shared"), "{}", r.texte());
+    modif["volumes"][0]["shared"] = json!(true);
+    let r = e
         .appel("admin", "PUT", "/services/estompe-api", Some(modif))
         .await;
     assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
@@ -1080,6 +1086,7 @@ async fn decisions_et_refus() {
     assert_eq!(s["status"], "different");
     assert_eq!(s["default_decision"], "skip");
     assert_eq!(s["definition"]["strategy"], "bleu-vert");
+    assert_eq!(s["definition"]["volumes"][0]["shared"], true);
     assert_eq!(
         s["differences"],
         json!([{"field": "tag", "current": "9.9.9", "proposed": "latest"}])

@@ -33,7 +33,7 @@ export const CHAMPS_DEFINITION = ['image', 'tag', 'command', 'env', 'volumes', '
 export type ChampDefinition = (typeof CHAMPS_DEFINITION)[number]
 
 export interface LigneEnv { cle: string; valeur: string }
-export interface LigneVolume { source: string; target: string; read_only?: boolean }
+export interface LigneVolume { source: string; target: string; read_only?: boolean; shared?: boolean }
 export interface LignePort { ip: string; host: number | null; container: number | null; protocol?: 'tcp' | 'udp'; host_end: number | null; container_end: number | null }
 export interface LigneFichier { target: string; content: string; mode: string }
 export interface LigneDependance { service: string; condition?: ConditionDependance }
@@ -112,7 +112,7 @@ export function formulaireService(s?: Partial<Service> | Partial<DefinitionServi
     tag: s?.tag ?? '',
     commande: s?.command?.length ? [...s.command] : [],
     env: Object.entries(s?.env ?? {}).map(([cle, valeur]) => ({ cle, valeur })),
-    volumes: (s?.volumes ?? []).map((v) => ({ source: v.source, target: v.target, ...(v.read_only !== undefined ? { read_only: v.read_only } : {}) })),
+    volumes: (s?.volumes ?? []).map((v) => ({ source: v.source, target: v.target, ...(v.read_only !== undefined ? { read_only: v.read_only } : {}), ...(v.shared ? { shared: true } : {}) })),
     reseaux: [...(s?.networks ?? [])],
     ports: (s?.ports ?? []).map((p) => ({ ip: p.ip ?? '', host: p.host, container: p.container, ...(p.protocol ? { protocol: p.protocol as 'tcp' | 'udp' } : {}), host_end: p.host_end ?? null, container_end: p.container_end ?? null })),
     sonde: lireSonde(s?.healthcheck),
@@ -167,7 +167,7 @@ export function definitionDuFormulaire(f: FormService): DefinitionService {
   const env = f.env.filter((l) => !ligneVide.env(l))
   if (garder('env', env.length > 0)) d.env = Object.fromEntries(env.map((l) => [net(l.cle), l.valeur]))
   const volumes = f.volumes.filter((l) => !ligneVide.volume(l))
-  if (garder('volumes', volumes.length > 0)) d.volumes = volumes.map((v) => ({ source: net(v.source), target: net(v.target), ...(v.read_only !== undefined ? { read_only: v.read_only } : {}) }))
+  if (garder('volumes', volumes.length > 0)) d.volumes = volumes.map((v) => ({ source: net(v.source), target: net(v.target), ...(v.read_only !== undefined ? { read_only: v.read_only } : {}), ...(v.shared ? { shared: true } : {}) }))
   const reseaux = remplis(f.reseaux)
   if (garder('networks', reseaux.length > 0)) d.networks = reseaux
   const ports = f.ports.filter((l) => !ligneVide.port(l))
@@ -285,6 +285,8 @@ export function validerService(f: FormService, creation: boolean): ErreurChamp[]
     }
   }
   if (f.strategie === 'bleu-vert' && d.ports?.length) ajouter('strategie', 'Bleu-vert : aucun port publié sur l’hôte (deux conteneurs tournent pendant la bascule) ; passer par le proxy, ou choisir Recréation.')
+  const ecrits = volumesNonPartageables(f)
+  if (f.strategie === 'bleu-vert' && ecrits.length) ajouter('strategie', `Bleu-vert : volume en écriture (${ecrits.join(', ')}), ouvert par deux conteneurs pendant la bascule ; une base de données s’y corrompt. Lecture seule, « Partagé entre versions » pour un cache ou SQLite, ou Recréation.`)
   const s = f.sonde
   if (s.genre === 'HTTP' || s.genre === 'TCP') {
     if (!portValide(s.port)) ajouter('sonde', 'Healthcheck : port de 1 à 65535.')
@@ -358,3 +360,5 @@ export function referencesCoffre(f: FormService): string[] {
   }
   return [...noms].sort()
 }
+
+export const volumesNonPartageables = (f: FormService) => f.volumes.filter((v) => !ligneVide.volume(v) && !v.read_only && !v.shared).map((v) => net(v.source) || net(v.target))
