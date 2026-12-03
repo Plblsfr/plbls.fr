@@ -592,6 +592,15 @@ export interface ResultatImport {
   proxy_reloaded: boolean | null
 }
 
+export interface ComposeTransmis { compose: string; env: string; projet: string }
+let composeEnAttente: ComposeTransmis | null = null
+export function transmettreCompose(c: ComposeTransmis) { composeEnAttente = c }
+export function reprendreCompose(): ComposeTransmis | null {
+  const c = composeEnAttente
+  composeEnAttente = null
+  return c
+}
+
 export interface SaisieImport { compose: string; projet: string; prefixe: string; env: string; conteneurs: boolean }
 export function demandeImport(f: SaisieImport): DemandeImport {
   const env = f.env.trim() ? f.env : undefined

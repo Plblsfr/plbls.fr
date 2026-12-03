@@ -2,8 +2,8 @@
   import Icon from './Icon.svelte'
   import Loader from './Loader.svelte'
   import { estErreurApi, hrefs, messageOf, notify, router } from './hote'
-  import { CHAMPS_AVANCES, champErreurServeur, DEFAUTS, definitionDuFormulaire, formulaireService, GENRES_SONDE, REDEMARRAGES, validerService, variablesSecretes, type ChampFormulaire, type ErreurChamp, type FormService } from './definition'
-  import { quaiApi, type DroitsQuai, type Service } from './quai'
+  import { CHAMPS_AVANCES, champErreurServeur, composeComplet, DEFAUTS, definitionDuFormulaire, formulaireDepuisCompose, formulaireService, referencesCoffre, GENRES_SONDE, REDEMARRAGES, validerService, variablesSecretes, type ChampFormulaire, type ErreurChamp, type FormService } from './definition'
+  import { quaiApi, statutServiceImport, transmettreCompose, type ApercuImport, type DroitsQuai, type RemarqueImport, type Service, type ServiceImport } from './quai'
 
   let { nom, droits }: { nom?: string; droits: DroitsQuai } = $props()
 
@@ -18,9 +18,47 @@
   let services = $state.raw<string[]>([])
   let reseauxConnus = $state.raw<string[]>([])
   let volumesConnus = $state.raw<string[]>([])
+  let compose = $state('')
+  let envCompose = $state('')
+  let projetCompose = $state('')
+  let lectureCompose = $state.raw<ApercuImport | null>(null)
+  let lecture = $state(false)
+  let repris = $state.raw<{ service: string; remarques: RemarqueImport[] } | null>(null)
 
   const apercu = $derived(JSON.stringify(definitionDuFormulaire(f), null, 2))
   const secretes = $derived(variablesSecretes(f))
+  const references = $derived(repris ? referencesCoffre(f) : [])
+
+  async function lireFichierCompose(e: Event) {
+    const fichier = (e.currentTarget as HTMLInputElement).files?.[0]
+    if (!fichier) return
+    try { compose = await fichier.text() } catch (err) { notify.error(err, 'Le fichier n’a pas pu être lu') }
+  }
+
+  async function lireCompose() {
+    if (!compose.trim()) return
+    lecture = true
+    try {
+      const a = await quaiApi.apercuCompose({ compose: composeComplet(compose), project: projetCompose.trim() || undefined, ...(envCompose.trim() ? { env: envCompose } : {}), from_containers: false, prefix: '' })
+      lectureCompose = a
+      const utilisables = a.services.filter((x) => x.definition && x.status !== 'error')
+      if (a.services.length === 1 && utilisables.length === 1) reprendre(utilisables[0])
+    } catch (e) { notify.error(e, 'Le compose n’a pas pu être lu') } finally { lecture = false }
+  }
+
+  function reprendre(x: ServiceImport) {
+    if (!x.definition || !lectureCompose) return
+    f = formulaireDepuisCompose(x, nom)
+    erreurs = []
+    if (Object.values(champsAvancesRemplis(f)).some(Boolean)) avance = true
+    repris = { service: x.compose_service, remarques: [...lectureCompose.warnings, ...lectureCompose.notes].filter((r) => r.service === x.name || r.service === x.compose_service) }
+    notify.ok(`Formulaire pré-rempli depuis ${x.compose_service} : rien n’est enregistré avant « ${nom ? 'Enregistrer la définition' : 'Créer le service'} ».`)
+  }
+
+  function toutImporter() {
+    transmettreCompose({ compose: composeComplet(compose), env: envCompose, projet: projetCompose.trim() })
+    router.go(hrefs.quai('import'))
+  }
   const lienCoffre = $derived(nom ? hrefs.quai('coffre', nom) : hrefs.quai('coffre'))
   const de = (c: ChampFormulaire) => erreurs.filter((e) => e.champ === c)
   const enErreur = (c: ChampFormulaire) => erreurs.some((e) => e.champ === c)
@@ -124,6 +162,56 @@
         <p class="plbls-alert__corps">Rien ne redémarre : les conteneurs en place gardent l’ancienne définition et apparaissent « pas à jour » jusqu’au prochain déploiement (onglet Déploiements de la fiche) ; un service sans conteneur prend la nouvelle définition à son prochain démarrage. Changer le tag ici ne déploie pas cette version. Le nom ne change pas. État voulu : {service.desired_state === 'running' ? 'démarré' : 'arrêté'}, changé par Démarrer et Arrêter sur la fiche.</p>
       </div>
     {/if}
+
+    <details class="qa-carte qa-compose" open={creation && !repris}>
+      <summary class="v-titre qa-petit-titre">Partir d’un docker compose</summary>
+      <div class="qa-pile">
+        <p class="v-note">Collez un compose entier ou le bloc d’un seul service : Quai le lit comme à l’import (ancres, <span class="v-mono">{'<<'}</span>, interpolation) et pré-remplit {nom ? 'ce formulaire, sauf le nom' : 'ce formulaire'} avec le service choisi. Rien n’est enregistré ni lu dans Docker.</p>
+        <div class="plbls-field qa-large">
+          <div class="qa-libelle"><label class="plbls-field__label" for="qa-sf-compose">Compose</label><label class="qa-fichier">Lire un fichier <input type="file" accept=".yml,.yaml,text/yaml" onchange={(e) => void lireFichierCompose(e)} /></label></div>
+          <textarea id="qa-sf-compose" class="plbls-input v-mono qa-texte" rows="10" bind:value={compose} spellcheck="false" placeholder={'services:\n  redis:\n    image: redis:8-alpine'}></textarea>
+        </div>
+        <div class="qa-trois">
+          <div class="plbls-field">
+            <label class="plbls-field__label" for="qa-sf-compose-projet">Projet Compose</label>
+            <input id="qa-sf-compose-projet" class="plbls-input v-mono" bind:value={projetCompose} placeholder="name: du compose" autocomplete="off" spellcheck="false" />
+            <span class="plbls-field__aide">Préfixe des volumes et réseaux du projet (<span class="v-mono">projet_volume</span>) ; requis si le collage n’a pas de <span class="v-mono">name:</span>.</span>
+          </div>
+        </div>
+        <details class="qa-sous-details">
+          <summary>Valeurs pour l’interpolation (.env, facultatif)</summary>
+          <div class="plbls-field qa-large">
+            <label class="plbls-field__label" for="qa-sf-compose-env">.env</label>
+            <textarea id="qa-sf-compose-env" class="plbls-input v-mono qa-texte" rows="4" bind:value={envCompose} spellcheck="false" placeholder="MEDIAS_NETWORK=medias"></textarea>
+            <span class="plbls-field__aide">Résout les <span class="v-mono">{'${VAR}'}</span> des images, volumes, réseaux et ports. Dans la commande et les variables, une référence reste <span class="v-mono">{'${VAR}'}</span>, à mettre dans le coffre.</span>
+          </div>
+        </details>
+        <div class="qa-actions-compose">
+          <button type="button" class="plbls-button plbls-button--contour" disabled={lecture || !compose.trim()} onclick={() => void lireCompose()}>{lecture ? 'Lecture…' : 'Lire le compose'}</button>
+          {#if creation}<button type="button" class="plbls-button plbls-button--discret" disabled={!compose.trim()} onclick={toutImporter}>Importer tout le compose (services, routes, coffre)</button>{/if}
+        </div>
+        {#if lectureCompose}
+          {#if lectureCompose.env.errors.length}<p class="qa-faute">.env, ligne {lectureCompose.env.errors[0].line} : {lectureCompose.env.errors[0].message}</p>{/if}
+          <ul class="qa-services-compose">
+            {#each lectureCompose.services as x (x.compose_service)}
+              {@const st = statutServiceImport(x)}
+              <li>
+                <div class="qa-service-compose">
+                  <span class="v-mono"><strong>{x.compose_service}</strong>{x.definition ? ` · ${x.definition.image}:${x.definition.tag}` : ''}</span>
+                  {#if creation && x.status !== 'error' && x.status !== 'new'}<span class="v-tag att">{x.name} existe déjà</span>{:else if x.status === 'error'}<span class="v-tag {st.tone}">{st.label}</span>{/if}
+                  <button type="button" class="plbls-button plbls-button--compact" disabled={!x.definition || x.status === 'error'} aria-pressed={repris?.service === x.compose_service} onclick={() => reprendre(x)}>{repris?.service === x.compose_service ? 'Repris' : 'Pré-remplir'}</button>
+                </div>
+                {#each x.errors as e, i (i)}<p class="qa-faute">{e}</p>{/each}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if repris}
+          {#if references.length}<p class="qa-avertir" role="status"><Icon name="cle" size={16} /> À mettre dans le coffre{nom ? ` de ${nom}` : ' du service'} (propre ou hérité de Communs) avant le démarrage : <span class="v-mono">{references.join(', ')}</span>.</p>{/if}
+          {#each repris.remarques as r, i (i)}<p class="v-note">{r.field ? `${r.field} : ` : ''}{r.message}</p>{/each}
+        {/if}
+      </div>
+    </details>
 
     <form class="qa-pile" novalidate onsubmit={(e) => { e.preventDefault(); void enregistrer() }}>
       <section class="qa-carte qa-pile" aria-labelledby="qa-sf-image">
@@ -407,6 +495,21 @@
   .qa-sous { margin: 0; color: var(--encre-2); font-size: 15px; line-height: 1.5; }
   .qa-pile { display: flex; flex-direction: column; gap: var(--espace-3); min-width: 0; }
   .qa-pile p { margin: 0; }
+  .qa-compose summary { cursor: pointer; }
+  .qa-compose[open] > summary { margin-bottom: var(--espace-3); }
+  .qa-sous-details summary { cursor: pointer; font-size: 14px; color: var(--encre-2); }
+  .qa-sous-details[open] > summary { margin-bottom: var(--espace-2); }
+  .qa-large { max-width: none; }
+  .qa-texte { width: 100%; box-sizing: border-box; min-height: 0; padding: 10px 12px; font-size: 13px; line-height: 1.6; resize: vertical; }
+  .qa-libelle { display: flex; flex-wrap: wrap; gap: var(--espace-2); justify-content: space-between; align-items: baseline; }
+  .qa-fichier { font-size: 13px; color: var(--rose-texte); cursor: pointer; }
+  .qa-fichier input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .qa-fichier:focus-within { box-shadow: var(--anneau); border-radius: var(--r-s); }
+  .qa-actions-compose { display: flex; flex-wrap: wrap; gap: var(--espace-2); }
+  .qa-services-compose { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .qa-services-compose li { padding: 8px 0; border-top: 1px solid var(--trait); }
+  .qa-service-compose { display: flex; flex-wrap: wrap; gap: var(--espace-2); align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+  .qa-service-compose .v-mono { flex: 1 1 240px; min-width: 0; font-size: 13px; }
   .qa-trois { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--espace-3); }
   .qa-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: var(--espace-4); }
   .qa-quatre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: var(--espace-3); }

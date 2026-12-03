@@ -3,14 +3,15 @@
   import { confirmer, hrefs, notify } from './hote'
   import {
     bilanImport, choixServiceImport, choixVariableImport, decisionVariable, decisionsImport, demandeImport, etatRessourceImport, groupesVariables, nomPortee, porteesImport, quaiApi,
-    raisonVariableImport, remarquesParService, resumeBrouillon, statutRouteImport, statutServiceImport, statutVariableImport, texteChamp, valeurVariableImport,
+    raisonVariableImport, remarquesParService, reprendreCompose, resumeBrouillon, statutRouteImport, statutServiceImport, statutVariableImport, texteChamp, valeurVariableImport,
     type ApercuImport, type ChoixService, type DemandeImport, type ResultatImport,
   } from './quai'
 
-  let compose = $state('')
-  let projet = $state('plbls')
+  const transmis = reprendreCompose()
+  let compose = $state(transmis?.compose ?? '')
+  let projet = $state(transmis ? transmis.projet : 'plbls')
   let prefixe = $state('')
-  let env = $state('')
+  let env = $state(transmis?.env ?? '')
   let conteneurs = $state(true)
   let apercu = $state.raw<ApercuImport | null>(null)
   let demande = $state.raw<DemandeImport | null>(null)
