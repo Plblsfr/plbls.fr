@@ -131,90 +131,7 @@ export function lire(md: string): Bloc[] {
   return blocs
 }
 
-const enListe = (t: TypeBloc) => t === 'puce' || t === 'numero' || t === 'tache'
-const retrait = (n: number) => '  '.repeat(n)
-const chevrons = (texte: string) => texte.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n')
-
-export function ecrireBloc(b: ContenuBloc): string {
-  switch (b.type) {
-    case 'paragraphe': return b.texte
-    case 'titre': return `${'#'.repeat(b.niveau)} ${b.texte}`
-    case 'puce': return `${retrait(b.niveau)}${b.marque} ${b.texte}`
-    case 'numero': return `${retrait(b.niveau)}${b.numero}${b.delim} ${b.texte}`
-    case 'tache': return `${retrait(b.niveau)}- [${b.fait ? 'x' : ' '}] ${b.texte}${b.echeance ? ` ${ECHEANCE} ${b.echeance}` : ''}`
-    case 'citation': return chevrons(b.texte)
-    case 'callout': return `> [!${b.genre}]${b.repli}${b.titre ? ` ${b.titre}` : ''}${b.texte ? `\n${chevrons(b.texte)}` : ''}`
-    case 'code': return `${b.cloture}${b.langue}\n${b.texte ? `${b.texte}\n` : ''}${b.cloture}`
-    case 'separateur': return b.marque
-    case 'image': return `![${b.alt}](${b.src})`
-    case 'inclusion': return `![[${b.cible}]]`
-    case 'lien': return b.url
-    case 'brut': return b.texte
-  }
-}
-
-export function ecrire(blocs: ContenuBloc[]): string {
-  let md = ''
-  blocs.forEach((b, i) => {
-    if (i > 0) md += enListe(blocs[i - 1].type) && enListe(b.type) ? '\n' : '\n\n'
-    md += ecrireBloc(b)
-  })
-  return md
-}
-
-export const sansIds = (blocs: Bloc[]): ContenuBloc[] => blocs.map(({ id: _, ...b }) => b as ContenuBloc)
-
-export function canonique(blocs: Bloc[]): Bloc[] {
-  const sortie: Bloc[] = []
-  for (const b of blocs) {
-    const relus = lire(ecrireBloc(b))
-    if (relus.length === 1 && relus[0].type === b.type) sortie.push({ ...relus[0], id: b.id })
-    else if (relus.length === 0 && (b.type === 'paragraphe' || b.type === 'brut')) continue
-    else sortie.push(...relus)
-  }
-  return sortie
-}
-
-export const blocVide = (type: TypeBloc = 'paragraphe', modele?: ContenuBloc): Bloc => {
-  const n = modele && 'niveau' in modele && enListe(modele.type) ? modele.niveau : 0
-  switch (type) {
-    case 'titre': return avecId({ type, niveau: 2, texte: '' })
-    case 'puce': return avecId({ type, niveau: n, marque: modele?.type === 'puce' ? modele.marque : '-', texte: '' })
-    case 'numero': return avecId({ type, niveau: n, numero: modele?.type === 'numero' ? modele.numero + 1 : 1, delim: modele?.type === 'numero' ? modele.delim : '.', texte: '' })
-    case 'tache': return avecId({ type, niveau: n, fait: false, echeance: '', texte: '' })
-    case 'citation': return avecId({ type, texte: '' })
-    case 'callout': return avecId({ type, genre: 'note', repli: '', titre: '', texte: '' })
-    case 'code': return avecId({ type, cloture: '```', langue: '', texte: '' })
-    case 'separateur': return avecId({ type, marque: '---' })
-    case 'image': return avecId({ type, alt: '', src: '' })
-    case 'inclusion': return avecId({ type, cible: '' })
-    case 'lien': return avecId({ type, url: '' })
-    case 'brut': return avecId({ type, texte: '' })
-    default: return avecId({ type: 'paragraphe', texte: '' })
-  }
-}
-
 export const aDuTexte = (b: ContenuBloc): b is Extract<ContenuBloc, { texte: string }> => 'texte' in b
-
-export function raccourci(b: Bloc): Bloc | null {
-  if (b.type !== 'paragraphe') return null
-  const t = b.texte
-  const garder = (x: ContenuBloc): Bloc => ({ ...x, id: b.id }) as Bloc
-  let m = /^(#{1,6}) ([\s\S]*)$/.exec(t)
-  if (m) return garder({ type: 'titre', niveau: m[1].length, texte: m[2] })
-  m = /^(?:- )?\[( |x)?\] ([\s\S]*)$/.exec(t)
-  if (m) return garder({ type: 'tache', niveau: 0, fait: m[1] === 'x', echeance: '', texte: m[2] })
-  m = /^([-*+]) ([\s\S]*)$/.exec(t)
-  if (m) return garder({ type: 'puce', niveau: 0, marque: m[1], texte: m[2] })
-  m = /^(\d{1,9})([.)]) ([\s\S]*)$/.exec(t)
-  if (m) return garder({ type: 'numero', niveau: 0, numero: Number(m[1]), delim: m[2], texte: m[3] })
-  m = /^> ([\s\S]*)$/.exec(t)
-  if (m) return garder({ type: 'citation', texte: m[1] })
-  m = /^(`{3,}|~{3,})(\S*)$/.exec(t)
-  if (m) return garder({ type: 'code', cloture: m[1], langue: m[2], texte: '' })
-  if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) return garder({ type: 'separateur', marque: t })
-  return null
-}
 
 function horsCode(md: string): string {
   const sortie: string[] = []
@@ -280,11 +197,6 @@ export function liens(md: string): string[] {
 
 export const FICHIER = 'griffon:file/'
 export const LOCAL = 'griffon:local/'
-
-export function titreDe(md: string): string {
-  const b = lire(md).find((x) => aDuTexte(x) && x.type !== 'code' && x.type !== 'brut' && x.texte.trim())
-  return b && aDuTexte(b) ? b.texte.split('\n')[0].replace(/[*_`~[\]#]/g, '').trim().slice(0, 300) : ''
-}
 
 export function apercu(md: string, n = 140): string {
   const texte = lire(md)

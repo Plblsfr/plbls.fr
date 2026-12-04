@@ -14,7 +14,7 @@
   import GriffonNote from './GriffonNote.svelte'
   import GriffonPartage from './GriffonPartage.svelte'
   import { griffon } from './griffon.svelte'
-  import { hrefDossier, hrefNote, hrefRecherche, hrefTag, LIENS, lienActif, requeteDe, vueDe } from './vues'
+  import { hrefDossier, hrefNote, hrefRecherche, hrefTag, requeteDe, vueDe } from './vues'
 
   let { section, id, requete, onmenu }: { section?: string; id?: string; requete?: string; onmenu: () => void } = $props()
 
@@ -175,7 +175,7 @@
   const lignes = (notes: Note[]): Ligne[] => notes.map((note) => ({ note }))
   const dossier = $derived(vue === 'dossier' && id ? griffon.dossiers[id] : undefined)
   const notesTag = $derived(vue === 'tag' && id ? griffon.liste.filter((n) => !n.deleted_at && n.tags.includes(id.toLowerCase())).sort((a, b) => b.updated_at.localeCompare(a.updated_at)) : [])
-  const actif = $derived(lienActif(vue))
+  const recentes = $derived(griffon.recentes.slice(0, 10))
   const statut = $derived(griffon.reseau === 'hors-ligne' ? { texte: griffon.enAttente ? `Hors ligne · ${griffon.enAttente} en attente` : 'Hors ligne', classe: 'grf-statut--hors' } : griffon.enAttente || griffon.synchronisation ? { texte: 'Enregistrement…', classe: '' } : { texte: 'Enregistré', classe: 'grf-statut--ok' })
 </script>
 
@@ -191,12 +191,7 @@
       <button class="plbls-button grow" onclick={() => nouvelleNote()}><Icon name="plus" size={16} />Nouvelle note</button>
       <button class="ib" aria-label="Nouveau dossier" title="Nouveau dossier" onclick={() => void nouveauDossier(null)}><Icon name="dossier" size={18} /></button>
     </div>
-    <nav class="side-list grf-cote-liste" aria-label="Griffon">
-      {#each LIENS as l (l.id)}
-        <a class="nav-item" class:active={actif === l.id && vue !== 'dossier' && vue !== 'note' && vue !== 'tag'} href={l.href} aria-current={actif === l.id ? 'page' : undefined}>
-          <Icon name={l.id === 'notes' ? 'maison' : l.id === 'partages' ? 'gens' : 'corbeille'} size={16} /><span class="grow truncate">{l.label}</span>
-        </a>
-      {/each}
+    <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
       <p class="grf-cote-titre">Dossiers</p>
       <GriffonArbre parent={null} actif={dossierActif} {ouverts} menu={menuDossier} />
       {#if !griffon.sousDossiers(null).length}<p class="grf-cote-vide">Aucun dossier.</p>{/if}
@@ -322,9 +317,9 @@
             </div>
           {:else}
             <GriffonListe dossiers={griffon.sousDossiers(null)} notes={lignes(griffon.notesDe(null))} vide="Aucune note à la racine." {menuDossier} {menuNote} />
-            {#if griffon.recentes.length}
+            {#if recentes.some((n) => n.folder_id)}
               <h2 class="grf-sous-titre">Récentes</h2>
-              <GriffonListe notes={lignes(griffon.recentes.slice(0, 10))} {menuNote} />
+              <GriffonListe notes={lignes(recentes)} {menuNote} />
             {/if}
           {/if}
         </section>

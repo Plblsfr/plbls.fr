@@ -1,13 +1,19 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
+  import { onDestroy, onMount, tick } from 'svelte'
+  import { Editor } from '@tiptap/core'
+  import { BubbleMenu } from '@tiptap/extension-bubble-menu'
+  import { FileHandler } from '@tiptap/extension-file-handler'
+  import { Placeholder } from '@tiptap/extensions'
+  import { NodeSelection, TextSelection } from '@tiptap/pm/state'
+  import { computePosition, flip, offset, shift } from '@floating-ui/dom'
+  import Icon, { type IconName } from '../../components/Icon.svelte'
   import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
-  import GriffonImage from './GriffonImage.svelte'
-  import { aDuTexte, blocVide, CALLOUTS, canonique, ecrire, lire, raccourci, type Bloc, type ContenuBloc, type TypeBloc } from './format'
-  import { rendreBloc, rendreBrut } from './rendu'
-
-  export interface Inclusion { titre: string; apercu: string; href: string }
-  export interface Apercu { title: string; description?: string; site?: string }
+  import { router } from '../../lib/route.svelte'
+  import { TYPES_FICHIER } from './api'
+  import { commandes, filtrer, type Commande } from './commandes'
+  import { RaccourcisGriffon, suggestion, TagsGriffon, type EtatMenu, type PiloteMenu, type Proposition } from './extensionsEditeur'
+  import { extensionsGriffon, LIEN_TAG, versDoc, versMarkdown } from './schema'
+  import { Abonnes, vues, type Apercu, type Inclusion } from './vuesNoeuds'
 
   let {
     contenu,
@@ -19,6 +25,7 @@
     joindre,
     apercu,
     titres = [],
+    tags = [],
   }: {
     contenu: string
     lectureSeule?: boolean
@@ -29,516 +36,459 @@
     joindre: (f: File) => Promise<string | null>
     apercu: (url: string) => Promise<Apercu | null>
     titres?: string[]
+    tags?: string[]
   } = $props()
 
-  const depart = (md: string) => {
-    const b = lire(md)
-    return b.length ? b : [blocVide()]
+  const liste = `titres-${Math.random().toString(36).slice(2)}`
+  const tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  const abonnes = new Abonnes()
+
+  let hote = $state<HTMLDivElement>()
+  let cadre = $state<HTMLDivElement>()
+  let bulle = $state<HTMLDivElement>()
+  let popup = $state<HTMLDivElement>()
+  let choixFichier = $state<HTMLInputElement>()
+  let editor = $state<Editor | null>(null)
+  let dernier = ''
+  let version = $state(0)
+  let focus = $state(false)
+  let menu = $state<EtatMenu | null>(null)
+  let poignee = $state<{ pos: number; haut: number; gauche: number } | null>(null)
+  let lien = $state<{ href: string } | null>(null)
+  let clavier = $state(0)
+
+  function ouvrir(href: string) {
+    if (!href) return
+    if (href.startsWith('#/')) { router.go(href); return }
+    const a = document.createElement('a')
+    a.href = href
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer nofollow'
+    a.click()
   }
 
-  const initial = untrack(() => contenu)
-  let blocs = $state<Bloc[]>(depart(initial))
-  let dernier = initial
-  let actif = $state<string | null>(null)
-  let racine = $state<HTMLElement>()
-  let choixFichier = $state<HTMLInputElement>()
-  let cibleFichier: number | null = null
-  const apercus = new Map<string, Promise<Apercu | null>>()
-  const replis = $state<Record<string, boolean>>({})
-  const liste = `titres-${Math.random().toString(36).slice(2)}`
+  const pilote: PiloteMenu = {
+    ouvrir: (m) => { menu = { ...m, index: menu?.nom === m.nom ? Math.min(menu.index, Math.max(0, m.items.length - 1)) : 0 } },
+    fermer: (nom) => { if (menu?.nom === nom) menu = null },
+    touche: (e) => {
+      if (!menu || !menu.items.length) return false
+      const n = menu.items.length
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { menu.index = (menu.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; return true }
+      if (e.key === 'Enter' || e.key === 'Tab') { menu.choisir(menu.items[menu.index]); return true }
+      return false
+    },
+  }
 
   $effect(() => {
-    const c = contenu
-    if (c !== dernier) {
-      dernier = c
-      blocs = depart(c)
-    }
+    const m = menu
+    const p = popup
+    if (!m || !p || !m.items.length) return
+    const r = m.rect()
+    if (!r) return
+    void computePosition({ getBoundingClientRect: () => m.rect() ?? r }, p, { strategy: 'fixed', placement: 'bottom-start', middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })] }).then(({ x, y }) => {
+      p.style.left = `${x}px`
+      p.style.top = `${y}px`
+    })
+    p.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   })
 
-  const ENLISTE = new Set<TypeBloc>(['puce', 'numero', 'tache'])
-  const MULTILIGNE = new Set<TypeBloc>(['code', 'citation', 'callout', 'brut'])
-  const enListe = (b: ContenuBloc) => ENLISTE.has(b.type)
+  const liste_commandes = commandes({ joindre: () => choixFichier?.click() })
+  type Prop = Proposition & { commande?: Commande; cible?: string; tag?: string }
+
+  const slash = suggestion<Prop>({
+    nom: 'commandes',
+    char: '/',
+    items: (q) => filtrer(liste_commandes, q).map((c) => ({ id: c.id, label: c.label, aide: c.aide, icone: c.icone, commande: c })),
+    choisir: (e, r, item) => item.commande?.executer(e, r),
+    pilote,
+  })
+
+  const crochets = suggestion<Prop>({
+    nom: 'lienNote',
+    char: '[[',
+    allowSpaces: true,
+    prefixes: null,
+    items: (q) => {
+      const t = q.replace(/\]+$/, '').trim()
+      const trouves = filtrer(titres.map((x) => ({ label: x })), t).slice(0, 8).map((x) => ({ id: `n:${x.label}`, label: x.label, icone: 'file', cible: x.label }))
+      const exact = trouves.some((x) => x.label.toLowerCase() === t.toLowerCase())
+      return t && !exact ? [...trouves, { id: 'nouveau', label: `Lier à « ${t} »`, aide: 'Note à créer', icone: 'plus', cible: t }] : trouves
+    },
+    choisir: (e, r, item) => { if (item.cible) e.chain().focus().deleteRange(r).insertContent([{ type: 'lienNote', attrs: { cible: item.cible, libelle: null } }, { type: 'text', text: ' ' }]).run() },
+    pilote,
+  })
+
+  const diese = suggestion<Prop>({
+    nom: 'tag',
+    char: '#',
+    items: (q) => {
+      if (!q) return []
+      const t = q.toLowerCase()
+      const trouves = filtrer(tags.map((x) => ({ label: x })), t).slice(0, 8).map((x) => ({ id: `t:${x.label}`, label: `#${x.label}`, tag: x.label }))
+      return trouves.length === 1 && trouves[0].tag === t ? [] : trouves
+    },
+    choisir: (e, r, item) => { if (item.tag) e.chain().focus().deleteRange(r).insertContent(`#${item.tag} `).run() },
+    pilote,
+  })
 
   function publier() {
-    const md = ecrire(blocs)
+    if (!editor) return
+    const md = versMarkdown(editor.getJSON())
+    version++
     if (md === dernier) return
     dernier = md
     onchange(md)
   }
 
-  function maj(i: number, champs: Record<string, unknown>) {
-    blocs[i] = { ...blocs[i], ...champs } as Bloc
-    publier()
-  }
-
-  function remplacer(i: number, nouveau: ContenuBloc | Bloc) {
-    blocs[i] = { ...nouveau, id: 'id' in nouveau ? nouveau.id : blocs[i].id } as Bloc
-    publier()
-  }
-
-  function inserer(i: number, ...nouveaux: Bloc[]) {
-    blocs.splice(i, 0, ...nouveaux)
-    publier()
-  }
-
-  function supprimer(i: number) {
-    blocs.splice(i, 1)
-    if (!blocs.length) blocs.push(blocVide())
-    publier()
-  }
-
-  function deplacer(i: number, sens: -1 | 1) {
-    const j = i + sens
-    if (j < 0 || j >= blocs.length) return
-    const [b] = blocs.splice(i, 1)
-    blocs.splice(j, 0, b)
-    publier()
-    void focaliser(b.id)
-  }
-
-  async function focaliser(id: string, pos: number | 'debut' | 'fin' = 'fin') {
-    actif = id
-    await tick()
-    const zone = racine?.querySelector<HTMLElement>(`[data-bloc="${id}"]`)
-    const t = zone?.querySelector<HTMLTextAreaElement | HTMLInputElement>('[data-principal]')
-    if (!t) { zone?.querySelector<HTMLElement>('[data-focus]')?.focus(); return }
-    t.focus()
-    const p = pos === 'fin' ? t.value.length : pos === 'debut' ? 0 : pos
-    t.setSelectionRange(p, p)
-  }
-
-  export function insererTexte(texte: string) {
-    if (lectureSeule || !texte) return
-    let i = blocs.findIndex((b) => b.id === actif)
-    if (i < 0) i = blocs.length - 1
-    const b = blocs[i]
-    if (b && b.type === 'paragraphe' && !b.texte.trim()) {
-      maj(i, { texte })
-      void focaliser(b.id)
-      return
-    }
-    if (b && aDuTexte(b) && b.type !== 'code' && b.type !== 'brut' && actif === b.id) {
-      maj(i, { texte: b.texte ? `${b.texte.replace(/\s+$/, '')} ${texte}` : texte })
-      void focaliser(b.id)
-      return
-    }
-    const n = { ...blocVide(), texte } as Bloc
-    inserer(i + 1, n)
-    void focaliser(n.id)
-  }
-
-  function quitter(e: FocusEvent, i: number) {
-    const vers = e.relatedTarget as Node | null
-    const zone = e.currentTarget as HTMLElement
-    if (vers && zone.contains(vers)) return
-    const id = blocs[i]?.id
-    if (actif === id) actif = null
-    const b = blocs[i]
-    if (!b) return
-    const c = canonique([b])
-    if (c.length !== 1 || JSON.stringify(c[0]) !== JSON.stringify(b)) {
-      blocs.splice(i, 1, ...(c.length ? c : (blocs.length > 1 ? [] : [blocVide()])))
-      publier()
-    }
-  }
-
-  function suivantDe(b: Bloc): Bloc {
-    if (b.type === 'puce' || b.type === 'numero' || b.type === 'tache') return blocVide(b.type, b)
-    return blocVide()
-  }
-
-  const TYPES: { type: TypeBloc; label: string; niveau?: number }[] = [
-    { type: 'paragraphe', label: 'Texte' },
-    { type: 'titre', label: 'Titre 1', niveau: 1 },
-    { type: 'titre', label: 'Titre 2', niveau: 2 },
-    { type: 'titre', label: 'Titre 3', niveau: 3 },
-    { type: 'puce', label: 'Liste à puces' },
-    { type: 'numero', label: 'Liste numérotée' },
-    { type: 'tache', label: 'Tâche' },
-    { type: 'citation', label: 'Citation' },
-    { type: 'callout', label: 'Encadré' },
-    { type: 'code', label: 'Code' },
-    { type: 'separateur', label: 'Séparateur' },
-    { type: 'image', label: 'Image ou PDF…' },
-    { type: 'inclusion', label: 'Inclure une note' },
-    { type: 'lien', label: 'Lien web avec aperçu' },
-  ]
-
-  function transformer(i: number, type: TypeBloc, niveau?: number) {
-    const b = blocs[i]
-    if (type === 'image') { cibleFichier = i; choixFichier?.click(); return }
-    const texte = aDuTexte(b) ? b.texte.replace(/^\/$/, '') : ''
-    const n = blocVide(type) as Bloc & { texte?: string; niveau?: number }
-    if ('texte' in n && type !== 'code') n.texte = texte
-    if (type === 'code') (n as { texte: string }).texte = texte
-    if (type === 'titre' && niveau) n.niveau = niveau
-    remplacer(i, { ...n, id: b.id })
-    if (type === 'separateur') {
-      const p = blocVide()
-      inserer(i + 1, p)
-      void focaliser(p.id)
-    } else void focaliser(b.id)
-  }
-
-  function menuTypes(el: Element, i: number) {
-    menuFrom(el, TYPES.map((t) => ({ label: t.label, run: () => transformer(i, t.type, t.niveau) })))
-  }
-
-  function menuBloc(el: Element, i: number) {
-    const items: MenuItem[] = [
-      { label: 'Monter', run: () => deplacer(i, -1) },
-      { label: 'Descendre', run: () => deplacer(i, 1) },
-      ...TYPES.filter((t) => t.type !== 'image' && t.type !== 'separateur').map((t, k) => ({ label: `En ${t.label.toLowerCase()}`, sep: k === 0, run: () => transformer(i, t.type, t.niveau) })),
-      { label: 'Supprimer le bloc', danger: true, sep: true, run: () => supprimer(i) },
-    ]
-    menuFrom(el, items)
-  }
-
-  function envelopper(t: HTMLTextAreaElement, i: number, avant: string, apres = avant) {
-    const { selectionStart: d, selectionEnd: f, value: v } = t
-    const nouveau = `${v.slice(0, d)}${avant}${v.slice(d, f)}${apres}${v.slice(f)}`
-    maj(i, { texte: nouveau })
-    void tick().then(() => t.setSelectionRange(d + avant.length, f + avant.length))
-  }
-
-  function touche(e: KeyboardEvent, i: number) {
-    const t = e.currentTarget as HTMLTextAreaElement
-    const b = blocs[i]
-    if (!b || !aDuTexte(b)) return
-    const mod = e.ctrlKey || e.metaKey
-    if (mod && !e.shiftKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); envelopper(t, i, '**'); return }
-    if (mod && !e.shiftKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); envelopper(t, i, '_'); return }
-    if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); envelopper(t, i, '[[', ']]'); return }
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-      if (MULTILIGNE.has(b.type) && !mod) return
-      e.preventDefault()
-      if (enListe(b) && !t.value && 'niveau' in b) {
-        if (b.niveau > 0) maj(i, { niveau: b.niveau - 1 })
-        else remplacer(i, { type: 'paragraphe', texte: '' })
-        void focaliser(b.id)
-        return
-      }
-      const avant = MULTILIGNE.has(b.type) ? t.value : t.value.slice(0, t.selectionStart)
-      const apres = MULTILIGNE.has(b.type) ? '' : t.value.slice(t.selectionEnd)
-      maj(i, { texte: avant })
-      const n = suivantDe(b) as Bloc & { texte: string }
-      n.texte = apres
-      inserer(i + 1, n)
-      void focaliser(n.id, 'debut')
-      return
-    }
-    if (e.key === 'Tab' && enListe(b) && 'niveau' in b) {
-      e.preventDefault()
-      maj(i, { niveau: Math.max(0, Math.min(8, b.niveau + (e.shiftKey ? -1 : 1))) })
-      void focaliser(b.id, t.selectionStart)
-      return
-    }
-    if (e.key === 'Tab' && b.type === 'code' && !e.shiftKey) { e.preventDefault(); envelopper(t, i, '  ', ''); return }
-    const auDebut = t.selectionStart === 0 && t.selectionEnd === 0
-    if (e.key === 'Backspace' && auDebut) {
-      if (b.type !== 'paragraphe' && b.type !== 'code' && b.type !== 'brut') {
-        e.preventDefault()
-        remplacer(i, { type: 'paragraphe', texte: b.texte })
-        void focaliser(b.id, 'debut')
-        return
-      }
-      if (b.type === 'paragraphe' && i > 0) {
-        e.preventDefault()
-        const p = blocs[i - 1]
-        if (aDuTexte(p) && p.type !== 'code' && p.type !== 'brut') {
-          const pos = p.texte.length
-          maj(i - 1, { texte: p.texte + b.texte })
-          supprimer(i)
-          void focaliser(p.id, pos)
-        } else if (!b.texte) {
-          supprimer(i)
-          void focaliser(p.id)
-        } else supprimer(i - 1)
-        return
-      }
-    }
-    if (e.key === 'ArrowUp' && !t.value.slice(0, t.selectionStart).includes('\n') && i > 0) { e.preventDefault(); void focaliser(blocs[i - 1].id, 'fin'); return }
-    if (e.key === 'ArrowDown' && !t.value.slice(t.selectionEnd).includes('\n') && i < blocs.length - 1) { e.preventDefault(); void focaliser(blocs[i + 1].id, 'debut'); return }
-    if (e.key === 'Escape') { e.preventDefault(); t.blur() }
-  }
-
-  function saisie(e: Event, i: number) {
-    const t = e.currentTarget as HTMLTextAreaElement
-    const b = blocs[i]
-    if (!b) return
-    const v = t.value
-    if (b.type === 'paragraphe') {
-      if (v === '/') {
-        maj(i, { texte: v })
-        menuTypes(t, i)
-        return
-      }
-      const r = raccourci({ ...b, texte: v })
-      if (r) {
-        remplacer(i, r)
-        void focaliser(b.id, aDuTexte(r) ? r.texte.length : 'fin')
-        return
-      }
-    }
-    maj(i, { texte: v })
-  }
-
-  async function coller(e: ClipboardEvent, i: number) {
-    const fichiers = [...(e.clipboardData?.files ?? [])]
-    if (fichiers.length) {
-      e.preventDefault()
-      await joindreFichiers(fichiers, i + 1)
-      return
-    }
-    const texte = e.clipboardData?.getData('text/plain') ?? ''
-    const b = blocs[i]
-    if (!b || b.type !== 'paragraphe' || !/\n\s*\n|^\s*(#{1,6} |[-*+] |\d+[.)] |> |```|~~~|\|)/m.test(texte)) return
-    e.preventDefault()
-    const t = e.currentTarget as HTMLTextAreaElement
-    const avant = t.value.slice(0, t.selectionStart)
-    const apres = t.value.slice(t.selectionEnd)
-    const colles = lire(texte)
-    if (!colles.length) return
-    maj(i, { texte: avant })
-    const suite = apres ? [{ ...blocVide(), texte: apres } as Bloc] : []
-    inserer(i + 1, ...colles, ...suite)
-    if (!avant) supprimer(i)
-    void focaliser(colles[colles.length - 1].id)
-  }
-
-  async function joindreFichiers(fichiers: File[], position: number) {
-    let p = position
+  async function insererFichiers(e: Editor, fichiers: File[], pos?: number) {
+    let p = pos
     for (const f of fichiers) {
       const src = await joindre(f)
       if (!src) continue
-      const n: Bloc = { ...blocVide('image'), alt: f.type === 'application/pdf' ? f.name : f.name.replace(/\.[^.]+$/, ''), src } as Bloc
-      inserer(p, n)
-      p++
+      const n = { type: 'imageGriffon', attrs: { src, alt: f.type === 'application/pdf' ? f.name : f.name.replace(/\.[^.]+$/, '') } }
+      if (p === undefined) e.chain().focus().insertContent(n).run()
+      else { e.chain().insertContentAt(p, n).run(); p += 1 }
     }
   }
 
-  function fichiersChoisis(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
+  const MARKDOWN_COLLE = /\n\s*\n|^\s*(#{1,6} |[-*+] |\d+[.)] |> |```|~~~|\|)|\[\[/m
+
+  onMount(() => {
+    dernier = versMarkdown(versDoc(contenu))
+    editor = new Editor({
+      element: hote,
+      editable: !lectureSeule,
+      content: versDoc(contenu),
+      extensions: extensionsGriffon(vues({ modifiable: () => !!editor?.isEditable, existe, image, inclusion, apercu, listeTitres: liste, ouvrir }, abonnes), [
+        Placeholder.configure({
+          includeChildren: true,
+          placeholder: ({ node, editor: e }) => (node.type.name === 'heading' ? `Titre ${node.attrs.level}` : node.type.name === 'paragraph' ? (e.isEmpty ? 'Écris ici, ou tape « / » pour insérer un bloc' : 'Tape « / » pour les commandes') : ''),
+        }),
+        TagsGriffon,
+        RaccourcisGriffon,
+        slash,
+        crochets,
+        diese,
+        FileHandler.configure({
+          allowedMimeTypes: TYPES_FICHIER,
+          onPaste: (e, fichiers) => void insererFichiers(e, fichiers),
+          onDrop: (e, fichiers, pos) => void insererFichiers(e, fichiers, pos),
+        }),
+        BubbleMenu.configure({
+          element: bulle ?? null,
+          options: { placement: 'top', offset: 8, flip: true, shift: { padding: 8 } },
+          shouldShow: ({ editor: e, state, from, to }) => {
+            if (!e.isEditable || state.selection instanceof NodeSelection) return false
+            if (from === to) return e.isActive('link')
+            if (tactile) return false
+            if (e.isActive('codeBlock') || e.isActive('brut')) return false
+            return !!state.doc.textBetween(from, to).trim()
+          },
+        }),
+      ]),
+      editorProps: {
+        attributes: { class: 'grf-prose', 'aria-label': 'Contenu de la note', role: 'textbox', 'aria-multiline': 'true' },
+        scrollMargin: { top: 80, bottom: 120, left: 0, right: 0 },
+        scrollThreshold: { top: 80, bottom: 120, left: 0, right: 0 },
+        handleClick: (_view, _pos, ev) => {
+          const t = ev.target as HTMLElement
+          const tag = t.closest<HTMLElement>('.grf-tag[data-tag]')
+          if (tag && (!editor?.isEditable || ev.ctrlKey || ev.metaKey)) { ouvrir(`${LIEN_TAG}${encodeURIComponent(tag.dataset.tag ?? '')}`); return true }
+          const a = t.closest<HTMLAnchorElement>('a[href]')
+          if (a && !a.closest('[data-node-view-wrapper], .grf-carte, .grf-inclusion') && !a.classList.contains('grf-lien')) {
+            if (editor?.isEditable && !(ev.ctrlKey || ev.metaKey)) return false
+            ev.preventDefault()
+            ouvrir(a.getAttribute('href') ?? '')
+            return true
+          }
+          return false
+        },
+        handlePaste: (_view, ev) => {
+          const d = ev.clipboardData
+          if (!d || d.files.length || d.types.includes('text/html')) return false
+          const texte = d.getData('text/plain')
+          if (!texte || !MARKDOWN_COLLE.test(texte) || editor?.isActive('codeBlock')) return false
+          const doc = versDoc(texte)
+          editor?.chain().focus().insertContent(doc.content ?? []).run()
+          return true
+        },
+      },
+      onUpdate: publier,
+      onSelectionUpdate: () => { version++ },
+      onFocus: () => { focus = true },
+      onBlur: ({ event }) => {
+        const vers = event.relatedTarget as Node | null
+        if (vers && (cadre?.contains(vers) || bulle?.contains(vers))) return
+        focus = false
+        lien = null
+      },
+    })
+  })
+
+  onDestroy(() => { editor?.destroy() })
+
+  $effect(() => {
+    const c = contenu
+    const e = editor
+    if (!e || c === dernier) return
+    const doc = versDoc(c)
+    const md = versMarkdown(doc)
+    if (md === dernier) return
+    dernier = md
+    const { from, to } = e.state.selection
+    e.commands.setContent(doc, { emitUpdate: false })
+    const max = e.state.doc.content.size
+    if (e.isFocused) e.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) })
+  })
+
+  $effect(() => {
+    const ro = lectureSeule
+    if (editor && editor.isEditable === ro) { editor.setEditable(!ro); abonnes.notifier() }
+  })
+
+  $effect(() => {
+    titres
+    abonnes.notifier()
+  })
+
+  $effect(() => {
+    if (!tactile || !focus || typeof visualViewport === 'undefined' || !visualViewport) return
+    const vv = visualViewport
+    const maj = () => { clavier = Math.max(0, window.innerHeight - vv.height - vv.offsetTop) }
+    maj()
+    vv.addEventListener('resize', maj)
+    vv.addEventListener('scroll', maj)
+    return () => { vv.removeEventListener('resize', maj); vv.removeEventListener('scroll', maj) }
+  })
+
+  export function focaliser() {
+    editor?.commands.focus('start')
+  }
+
+  export function insererTexte(texte: string) {
+    const e = editor
+    if (!e || !e.isEditable || !texte) return
+    if (!e.isFocused) e.commands.focus('end')
+    const { from } = e.state.selection
+    const avant = from > 1 ? e.state.doc.textBetween(from - 1, from) : ''
+    e.chain().focus().insertContent(avant && !/\s/.test(avant) ? ` ${texte}` : texte).run()
+  }
+
+  function fichiersChoisis(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement
     const fichiers = [...(input.files ?? [])]
     input.value = ''
-    const i = cibleFichier
-    cibleFichier = null
-    if (i === null || !fichiers.length) return
-    const b = blocs[i]
-    const vide = b && b.type === 'paragraphe' && (!b.texte || b.texte === '/')
-    if (vide) supprimer(i)
-    void joindreFichiers(fichiers, vide ? i : i + 1)
+    if (editor && fichiers.length) void insererFichiers(editor, fichiers)
   }
 
-  function deposer(e: DragEvent) {
-    if (lectureSeule) return
-    const fichiers = [...(e.dataTransfer?.files ?? [])]
-    if (!fichiers.length) return
-    e.preventDefault()
-    const i = blocs.findIndex((b) => b.id === actif)
-    void joindreFichiers(fichiers, i < 0 ? blocs.length : i + 1)
-  }
-
-  function cliquer(e: MouseEvent, b: Bloc) {
-    if (lectureSeule) return
-    if ((e.target as HTMLElement).closest('a, input, button')) return
-    void focaliser(b.id)
-  }
-
-  function presser(e: MouseEvent) {
-    if ((e.target as HTMLElement).closest('a')) e.preventDefault()
-  }
-
-  function toucheNonTexte(e: KeyboardEvent, i: number) {
-    if (e.target !== e.currentTarget) return
-    if (e.key === 'Backspace' || e.key === 'Delete') {
-      e.preventDefault()
-      const voisin = blocs[i - 1] ?? blocs[i + 1]
-      supprimer(i)
-      if (voisin) void focaliser(voisin.id)
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      const n = blocVide()
-      inserer(i + 1, n)
-      void focaliser(n.id)
-    } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); void focaliser(blocs[i - 1].id) }
-    else if (e.key === 'ArrowDown' && i < blocs.length - 1) { e.preventDefault(); void focaliser(blocs[i + 1].id, 'debut') }
-  }
-
-  function apercuDe(url: string) {
-    let p = apercus.get(url)
-    if (!p) { p = apercu(url).catch(() => null); apercus.set(url, p) }
-    return p
-  }
-
-  type Entree = { actif: boolean; role?: string; touche?: (e: KeyboardEvent) => void }
-  const entree = (n: HTMLElement, o: Entree) => {
-    let courant = o
-    const appliquer = (x: Entree) => {
-      courant = x
-      if (x.actif) n.tabIndex = 0
-      else n.removeAttribute('tabindex')
-      if (x.role && x.actif) n.setAttribute('role', x.role)
-      else if (x.role) n.removeAttribute('role')
+  function blocSous(y: number): { pos: number; dom: HTMLElement } | null {
+    const e = editor
+    if (!e) return null
+    const r = e.view.dom.getBoundingClientRect()
+    const c = e.view.posAtCoords({ left: r.left + 12, top: y })
+    if (!c) return null
+    const doc = e.state.doc
+    let pos: number | null = null
+    if (c.inside >= 0) {
+      const ri = doc.resolve(c.inside)
+      if (ri.depth === 0) pos = c.inside
     }
-    const touche = (e: KeyboardEvent) => { if (courant.actif) courant.touche?.(e) }
-    appliquer(o)
-    n.addEventListener('keydown', touche)
-    return { update: appliquer, destroy: () => n.removeEventListener('keydown', touche) }
+    if (pos === null) {
+      const rp = doc.resolve(c.inside >= 0 ? c.inside + 1 : c.pos)
+      for (let d = rp.depth; d >= 1 && pos === null; d--) {
+        const t = rp.node(d).type.name
+        if (t === 'listItem' || t === 'taskItem') pos = rp.before(d)
+      }
+      if (pos === null && rp.depth >= 1) pos = rp.before(1)
+    }
+    if (pos === null) return null
+    const dom = e.view.nodeDOM(pos)
+    return dom instanceof HTMLElement ? { pos, dom } : null
   }
 
-  const ajusteur = (t: HTMLTextAreaElement) => {
-    const ajuster = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px` }
-    ajuster()
-    t.addEventListener('input', ajuster)
-    return { destroy: () => t.removeEventListener('input', ajuster), update: ajuster }
+  function survol(ev: MouseEvent) {
+    if (tactile || !editor?.isEditable || !cadre) return
+    if ((ev.target as HTMLElement).closest('.grf-poignee-bloc')) return
+    const b = blocSous(ev.clientY)
+    if (!b) { poignee = null; return }
+    const rc = cadre.getBoundingClientRect()
+    const rb = b.dom.getBoundingClientRect()
+    const style = getComputedStyle(b.dom)
+    const ligne = Number.parseFloat(style.lineHeight) || 24
+    const marge = Number.parseFloat(style.paddingTop) || 0
+    poignee = { pos: b.pos, haut: rb.top - rc.top + marge + Math.max(0, (Math.min(ligne, rb.height) - 24) / 2), gauche: rb.left - rc.left }
   }
 
-  const echeanceDepassee = (d: string) => !!d && d < new Date().toISOString().slice(0, 10)
-  const libelleCallout = (g: string) => CALLOUTS.find((c) => c.genre === g)?.label ?? g
-  const replie = (b: Bloc) => b.type === 'callout' && b.repli !== '' && (replis[b.id] ?? b.repli === '-')
-  const enEdition = (b: Bloc) => !lectureSeule && actif === b.id
-  const vide = (b: Bloc) => aDuTexte(b) && !b.texte
-  const indication = (b: Bloc, i: number) => (b.type === 'paragraphe' ? (blocs.length === 1 && i === 0 ? 'Écrire, ou « / » pour choisir un bloc' : '« / » pour choisir un bloc') : b.type === 'titre' ? 'Titre' : b.type === 'tache' ? 'Tâche' : b.type === 'code' ? 'Code' : '')
+  function noeudPoignee() {
+    const e = editor
+    const p = poignee
+    if (!e || !p) return null
+    const node = e.state.doc.nodeAt(p.pos)
+    return node ? { e, p, node } : null
+  }
+
+  function ajouterSous() {
+    const x = noeudPoignee()
+    if (!x) return
+    const rp = x.e.state.doc.resolve(x.p.pos)
+    const racine = rp.depth === 0 ? x.p.pos : rp.before(1)
+    const n = x.e.state.doc.nodeAt(racine)
+    if (!n) return
+    const apres = racine + n.nodeSize
+    x.e.chain().insertContentAt(apres, { type: 'paragraph' }).setTextSelection(apres + 1).insertContent('/').focus().run()
+  }
+
+  function glisser(ev: DragEvent) {
+    const x = noeudPoignee()
+    if (!x || !ev.dataTransfer) return
+    const { view } = x.e
+    const sel = NodeSelection.create(view.state.doc, x.p.pos)
+    view.dispatch(view.state.tr.setSelection(sel))
+    const dom = view.nodeDOM(x.p.pos)
+    ev.dataTransfer.effectAllowed = 'move'
+    ev.dataTransfer.setData('text/plain', x.node.textContent)
+    if (dom instanceof HTMLElement) ev.dataTransfer.setDragImage(dom, 0, 0)
+    view.dragging = { slice: sel.content(), move: true }
+  }
+
+  function selectionnerDans(e: Editor, pos: number) {
+    const node = e.state.doc.nodeAt(pos)
+    if (!node) return
+    if (node.isAtom || !node.isBlock || node.type.name === 'table') e.view.dispatch(e.state.tr.setSelection(NodeSelection.create(e.state.doc, pos)))
+    else e.view.dispatch(e.state.tr.setSelection(TextSelection.near(e.state.doc.resolve(pos + 1))))
+  }
+
+  function menuPoignee(el: HTMLElement) {
+    const x = noeudPoignee()
+    if (!x) return
+    const { e, p, node } = x
+    const transformer = (f: () => void) => () => { selectionnerDans(e, p.pos); f() }
+    const items: MenuItem[] = node.isAtom || node.type.name === 'table'
+      ? []
+      : [
+          { label: 'En texte', run: transformer(() => e.chain().focus().clearNodes().run()) },
+          { label: 'En titre 1', run: transformer(() => e.chain().focus().setHeading({ level: 1 }).run()) },
+          { label: 'En titre 2', run: transformer(() => e.chain().focus().setHeading({ level: 2 }).run()) },
+          { label: 'En titre 3', run: transformer(() => e.chain().focus().setHeading({ level: 3 }).run()) },
+          { label: 'En liste à puces', run: transformer(() => e.chain().focus().toggleBulletList().run()) },
+          { label: 'En liste numérotée', run: transformer(() => e.chain().focus().toggleOrderedList().run()) },
+          { label: 'En tâches', run: transformer(() => e.chain().focus().toggleTaskList().run()) },
+          { label: 'En citation', run: transformer(() => e.chain().focus().toggleBlockquote().run()) },
+          { label: 'En code', run: transformer(() => e.chain().focus().toggleCodeBlock().run()) },
+        ]
+    items.push(
+      { label: 'Dupliquer', sep: items.length > 0, run: () => e.chain().focus().insertContentAt(p.pos + node.nodeSize, node.toJSON()).run() },
+      { label: 'Supprimer', danger: true, run: () => { e.chain().focus().deleteRange({ from: p.pos, to: p.pos + node.nodeSize }).run(); poignee = null } },
+    )
+    menuFrom(el, items)
+  }
+
+  const actif = (nom: string, attrs?: Record<string, unknown>) => { version; return !!editor?.isActive(nom, attrs) }
+  const surLien = $derived.by(() => { version; return !!editor && editor.state.selection.empty && editor.isActive('link') })
+  const hrefActif = $derived.by(() => { version; return surLien ? String(editor?.getAttributes('link').href ?? '') : '' })
+  const peut = (f: (e: Editor) => boolean) => { version; return !!editor && f(editor) }
+
+  function basculerLien() {
+    const e = editor
+    if (!e) return
+    if (lien) { lien = null; return }
+    lien = { href: e.getAttributes('link').href ?? '' }
+    void tick().then(() => bulle?.querySelector<HTMLInputElement>('.grf-bulle-lien input')?.focus())
+  }
+
+  function validerLien(href: string) {
+    const e = editor
+    if (!e) return
+    const h = href.trim()
+    const url = h && !/^[a-z]+:|^#\//i.test(h) ? `https://${h}` : h
+    if (!url) e.chain().focus().extendMarkRange('link').unsetLink().run()
+    else e.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
+    lien = null
+  }
+
+  function enLienNote() {
+    const e = editor
+    if (!e) return
+    const { from, to } = e.state.selection
+    const t = e.state.doc.textBetween(from, to).trim()
+    if (t) e.chain().focus().insertContentAt({ from, to }, { type: 'lienNote', attrs: { cible: t, libelle: null } }).run()
+  }
+
+  function commandeMobile(f: (e: Editor) => void) {
+    return (ev: Event) => { ev.preventDefault(); if (editor) f(editor) }
+  }
+
+  function slashMobile(e: Editor) {
+    const { from } = e.state.selection
+    const avant = from > 1 ? e.state.doc.textBetween(Math.max(0, from - 1), from) : ''
+    e.chain().focus().insertContent(avant && !/\s/.test(avant) ? ' /' : '/').run()
+  }
+
+  const outils: { label: string; icone: IconName; run: (e: Editor) => void; on?: () => boolean; ok?: () => boolean }[] = [
+    { label: 'Insérer un bloc', icone: 'plus', run: slashMobile },
+    { label: 'Tâches', icone: 'tache', run: (e) => e.chain().focus().toggleTaskList().run(), on: () => actif('taskList') },
+    { label: 'Liste à puces', icone: 'list', run: (e) => e.chain().focus().toggleBulletList().run(), on: () => actif('bulletList') },
+    { label: 'Titre', icone: 'titre', run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), on: () => actif('heading') },
+    { label: 'Gras', icone: 'gras', run: (e) => e.chain().focus().toggleBold().run(), on: () => actif('bold') },
+    { label: 'Italique', icone: 'italique', run: (e) => e.chain().focus().toggleItalic().run(), on: () => actif('italic') },
+    { label: 'Désindenter', icone: 'desindente', run: (e) => { if (!e.chain().focus().liftListItem('taskItem').run()) e.chain().focus().liftListItem('listItem').run() }, ok: () => peut((e) => e.can().liftListItem('listItem') || e.can().liftListItem('taskItem')) },
+    { label: 'Indenter', icone: 'retrait', run: (e) => { if (!e.chain().focus().sinkListItem('taskItem').run()) e.chain().focus().sinkListItem('listItem').run() }, ok: () => peut((e) => e.can().sinkListItem('listItem') || e.can().sinkListItem('taskItem')) },
+    { label: 'Lien vers une note', icone: 'griffon', run: (e) => e.chain().focus().insertContent('[[').run() },
+    { label: 'Annuler', icone: 'annule', run: (e) => e.chain().focus().undo().run(), ok: () => peut((e) => e.can().undo()) },
+    { label: 'Rétablir', icone: 'retablis', run: (e) => e.chain().focus().redo().run(), ok: () => peut((e) => e.can().redo()) },
+    { label: 'Fermer le clavier', icone: 'clavier', run: (e) => e.commands.blur() },
+  ]
 </script>
 
-<input bind:this={choixFichier} type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" multiple hidden onchange={fichiersChoisis} />
+<input bind:this={choixFichier} type="file" accept={TYPES_FICHIER.join(',')} multiple hidden onchange={fichiersChoisis} />
 <datalist id={liste}>{#each titres as t (t)}<option value={t}></option>{/each}</datalist>
 
-{#snippet texte(b: Bloc & { texte: string }, i: number, classe = '')}
-  <textarea
-    data-principal
-    class="grf-ta {classe}"
-    rows="1"
-    value={b.texte}
-    placeholder={indication(b, i)}
-    aria-label={b.type === 'titre' ? `Titre de niveau ${'niveau' in b ? b.niveau : 1}` : 'Bloc de texte'}
-    spellcheck={b.type !== 'code'}
-    use:ajusteur
-    oninput={(e) => saisie(e, i)}
-    onkeydown={(e) => touche(e, i)}
-    onpaste={(e) => void coller(e, i)}
-  ></textarea>
-{/snippet}
-
-{#snippet rendu(t: string)}{@html rendreBloc(t, existe)}{/snippet}
-
-<div class="grf-editeur" class:grf-lecture={lectureSeule} bind:this={racine} role="presentation" ondragover={(e) => { if (!lectureSeule && e.dataTransfer?.types.includes('Files')) e.preventDefault() }} ondrop={deposer}>
-  {#each blocs as b, i (b.id)}
-    {@const edition = enEdition(b)}
-    <div class="grf-bloc" data-bloc={b.id} data-type={b.type} class:grf-actif={edition} onfocusin={() => (actif = b.id)} onfocusout={(e) => quitter(e, i)} role="presentation">
-      {#if !lectureSeule}
-        <button class="grf-poignee" type="button" aria-label="Options du bloc" tabindex="-1" onclick={(e) => menuBloc(e.currentTarget, i)}><Icon name="poignee" size={14} /></button>
-      {/if}
-      <div class="grf-bloc-corps" style:--niveau={'niveau' in b && enListe(b) ? b.niveau : 0} onclick={(e) => cliquer(e, b)} onmousedown={presser} role="presentation">
-        {#if b.type === 'tache'}
-          <input class="grf-coche" type="checkbox" checked={b.fait} disabled={lectureSeule} aria-label={b.fait ? 'Tâche faite' : 'Tâche à faire'} onchange={() => maj(i, { fait: !b.fait })} />
-        {:else if b.type === 'puce'}
-          <span class="grf-marque" aria-hidden="true">{b.niveau % 3 === 0 ? '•' : b.niveau % 3 === 1 ? '◦' : '▪'}</span>
-        {:else if b.type === 'numero'}
-          <span class="grf-marque grf-num" aria-hidden="true">{b.numero}{b.delim}</span>
-        {/if}
-
-        {#if b.type === 'separateur'}
-          <div class="grf-hr" data-focus aria-label="Séparateur" use:entree={{ actif: !lectureSeule, role: 'button', touche: (e) => toucheNonTexte(e, i) }}></div>
-        {:else if b.type === 'image'}
-          <figure class="grf-figure" data-focus use:entree={{ actif: !lectureSeule, role: 'button', touche: (e) => toucheNonTexte(e, i) }}>
-            {#if b.src.startsWith('griffon:') && /\.pdf$/i.test(b.alt)}
-              <span class="grf-pdf"><Icon name="file" size={18} />{b.alt}</span>
-            {:else}
-              <GriffonImage src={b.src} alt={b.alt} charger={image} />
-            {/if}
-            {#if edition}
-              <figcaption class="grf-legende"><input value={b.alt} placeholder="Légende" aria-label="Légende de l’image" oninput={(e) => maj(i, { alt: e.currentTarget.value })} /></figcaption>
-            {:else if b.alt}<figcaption class="grf-legende">{b.alt}</figcaption>{/if}
-          </figure>
-        {:else if b.type === 'inclusion'}
-          {@const n = b.cible ? inclusion(b.cible) : null}
-          <div class="grf-inclusion" data-focus use:entree={{ actif: !lectureSeule && !edition, role: 'button', touche: (e) => toucheNonTexte(e, i) }}>
-            {#if edition}
-              <input data-principal list={liste} value={b.cible} placeholder="Titre de la note à inclure" aria-label="Note incluse" oninput={(e) => maj(i, { cible: e.currentTarget.value })} />
-            {/if}
-            {#if n}
-              <a class="grf-inclusion-tete" href={n.href}><Icon name="file" size={16} />{n.titre}</a>
-              <p class="grf-inclusion-texte">{n.apercu || 'Note vide'}</p>
-            {:else if b.cible}
-              <span class="grf-absent">Aucune note « {b.cible} »</span>
-            {/if}
-          </div>
-        {:else if b.type === 'lien'}
-          <div class="grf-carte" data-focus use:entree={{ actif: !lectureSeule && !edition, role: 'button', touche: (e) => toucheNonTexte(e, i) }}>
-            {#if edition}
-              <input data-principal type="url" value={b.url} placeholder="https://…" aria-label="Adresse du lien" oninput={(e) => maj(i, { url: e.currentTarget.value.trim() })} />
-            {/if}
-            {#if /^https?:\/\/\S+$/.test(b.url)}
-              {#await apercuDe(b.url)}
-                <a href={b.url} target="_blank" rel="noopener noreferrer nofollow">{b.url}</a>
-              {:then a}
-                <a class="grf-carte-lien" href={b.url} target="_blank" rel="noopener noreferrer nofollow">
-                  <strong>{a?.title || b.url}</strong>
-                  {#if a?.description}<span>{a.description}</span>{/if}
-                  <small>{a?.site || new URL(b.url).hostname}</small>
-                </a>
-              {/await}
-            {/if}
-          </div>
-        {:else if b.type === 'code'}
-          {#if edition}
-            <div class="grf-code">
-              <input class="grf-langue" value={b.langue} placeholder="langage" aria-label="Langage" oninput={(e) => maj(i, { langue: e.currentTarget.value.replace(/\s/g, '') })} />
-              {@render texte(b, i, 'grf-ta-code')}
-            </div>
-          {:else}
-            <pre class="grf-code" data-focus use:entree={{ actif: !lectureSeule }}><code>{b.texte}</code></pre>
-          {/if}
-        {:else if b.type === 'callout'}
-          <aside class="grf-callout" data-genre={b.genre}>
-            <header class="grf-callout-tete">
-              {#if edition}
-                <button type="button" class="grf-callout-genre" onclick={(e) => menuFrom(e.currentTarget, CALLOUTS.map((c) => ({ label: c.label, checked: c.genre === b.genre, run: () => maj(i, { genre: c.genre }) })))}>{libelleCallout(b.genre)}</button>
-                <input value={b.titre} placeholder="Titre de l’encadré" aria-label="Titre de l’encadré" oninput={(e) => maj(i, { titre: e.currentTarget.value })} />
-                <button type="button" class="grf-ib-mini" aria-label={b.repli ? 'Ne plus replier' : 'Rendre repliable'} title={b.repli === '' ? 'Rendre repliable' : b.repli === '-' ? 'Replié par défaut' : 'Déplié par défaut'} onclick={() => maj(i, { repli: b.repli === '' ? '-' : b.repli === '-' ? '+' : '' })}><Icon name={b.repli ? 'bas' : 'minus'} size={14} /></button>
-              {:else}
-                <strong>{b.titre || libelleCallout(b.genre)}</strong>
-                {#if b.repli}
-                  <button type="button" class="grf-ib-mini" aria-expanded={!replie(b)} aria-label={replie(b) ? 'Déplier' : 'Replier'} onclick={() => (replis[b.id] = !replie(b))}><Icon name={replie(b) ? 'droite' : 'bas'} size={14} /></button>
-                {/if}
-              {/if}
-            </header>
-            {#if edition}{@render texte(b, i)}
-            {:else if !replie(b) && b.texte}<div class="grf-rendu" data-focus use:entree={{ actif: !lectureSeule }}>{@render rendu(b.texte)}</div>{/if}
-          </aside>
-        {:else if b.type === 'brut'}
-          {#if edition}{@render texte(b, i, 'grf-ta-code')}
-          {:else}<div class="grf-brut" data-focus use:entree={{ actif: !lectureSeule }}>{@html rendreBrut(b.texte)}</div>{/if}
-        {:else if aDuTexte(b)}
-          {#if edition || (!lectureSeule && vide(b))}
-            {@render texte(b, i, b.type === 'titre' ? `grf-t${Math.min(b.niveau, 4)}` : b.type === 'citation' ? 'grf-ta-citation' : '')}
-          {:else if b.type === 'titre'}
-            <svelte:element this={`h${Math.min(b.niveau + 1, 6)}`} class="grf-titre grf-t{Math.min(b.niveau, 4)}" data-focus use:entree={{ actif: !lectureSeule }}>{@render rendu(b.texte)}</svelte:element>
-          {:else if b.type === 'citation'}
-            <blockquote class="grf-citation" data-focus use:entree={{ actif: !lectureSeule }}>{@render rendu(b.texte)}</blockquote>
-          {:else}
-            <div class="grf-rendu" class:grf-fait={b.type === 'tache' && b.fait} data-focus use:entree={{ actif: !lectureSeule }}>{@render rendu(b.texte)}</div>
-          {/if}
-          {#if b.type === 'tache'}
-            {#if edition}
-              <input class="grf-echeance" type="date" value={b.echeance} aria-label="Échéance" onchange={(e) => maj(i, { echeance: e.currentTarget.value })} />
-            {:else if b.echeance}
-              <span class="grf-echeance-puce" class:grf-retard={!b.fait && echeanceDepassee(b.echeance)}><Icon name="calendar" size={12} />{new Date(`${b.echeance}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span>
-            {/if}
-          {/if}
-        {/if}
-      </div>
+<div class="grf-editeur" class:grf-lecture={lectureSeule} class:grf-tactile={tactile} bind:this={cadre} role="presentation" onmousemove={survol} onmouseleave={() => (poignee = null)}>
+  <div bind:this={hote} class="grf-hote"></div>
+  {#if poignee && !lectureSeule}
+    <div class="grf-poignee-bloc" style:top="{poignee.haut}px" style:left="{poignee.gauche}px">
+      <button type="button" class="grf-poignee-btn" aria-label="Ajouter un bloc dessous" title="Ajouter un bloc dessous" onclick={ajouterSous}><Icon name="plus" size={16} /></button>
+      <button type="button" class="grf-poignee-btn" aria-label="Options du bloc" title="Glisser pour déplacer, cliquer pour les options" draggable="true" ondragstart={glisser} ondragend={() => (poignee = null)} onclick={(e) => menuPoignee(e.currentTarget)}><Icon name="poignee" size={16} /></button>
     </div>
-  {/each}
-  {#if !lectureSeule}
-    <button type="button" class="grf-fin" aria-label="Ajouter un bloc à la fin" onclick={() => {
-      const d = blocs[blocs.length - 1]
-      if (d && d.type === 'paragraphe' && !d.texte) { void focaliser(d.id); return }
-      const n = blocVide()
-      inserer(blocs.length, n)
-      void focaliser(n.id)
-    }}></button>
   {/if}
 </div>
+
+<div bind:this={bulle} class="grf-bulle" role="toolbar" aria-label="Mise en forme">
+  {#if lien || surLien}
+    <form class="grf-bulle-lien" onsubmit={(e) => { e.preventDefault(); validerLien(new FormData(e.currentTarget).get('href')?.toString() ?? '') }}>
+      <input name="href" type="url" value={lien?.href ?? hrefActif} placeholder="https://…" aria-label="Adresse du lien" onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); lien = null; editor?.commands.focus() } }} />
+      <button type="submit" class="grf-bulle-btn" aria-label="Valider le lien"><Icon name="ok" size={16} /></button>
+      {#if lien?.href || hrefActif}
+        <button type="button" class="grf-bulle-btn" aria-label="Ouvrir le lien" onclick={() => ouvrir(lien?.href || hrefActif)}><Icon name="external" size={16} /></button>
+        <button type="button" class="grf-bulle-btn" aria-label="Retirer le lien" onclick={() => validerLien('')}><Icon name="x" size={16} /></button>
+      {/if}
+    </form>
+  {:else}
+    <button type="button" class="grf-bulle-btn" class:on={actif('bold')} aria-pressed={actif('bold')} aria-label="Gras" title="Gras (Ctrl+B)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleBold().run()}><Icon name="gras" size={16} /></button>
+    <button type="button" class="grf-bulle-btn" class:on={actif('italic')} aria-pressed={actif('italic')} aria-label="Italique" title="Italique (Ctrl+I)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleItalic().run()}><Icon name="italique" size={16} /></button>
+    <button type="button" class="grf-bulle-btn" class:on={actif('strike')} aria-pressed={actif('strike')} aria-label="Barré" title="Barré (Ctrl+Maj+S)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleStrike().run()}><Icon name="barre" size={16} /></button>
+    <button type="button" class="grf-bulle-btn" class:on={actif('code')} aria-pressed={actif('code')} aria-label="Code" title="Code (Ctrl+E)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleCode().run()}><Icon name="codeligne" size={16} /></button>
+    <span class="grf-bulle-sep" aria-hidden="true"></span>
+    <button type="button" class="grf-bulle-btn" class:on={actif('link')} aria-pressed={actif('link')} aria-label="Lien" title="Lien" onmousedown={(e) => e.preventDefault()} onclick={basculerLien}><Icon name="lien" size={16} /></button>
+    <button type="button" class="grf-bulle-btn" aria-label="Lien vers une note" title="Transformer en lien vers une note" onmousedown={(e) => e.preventDefault()} onclick={enLienNote}><Icon name="griffon" size={16} /></button>
+  {/if}
+</div>
+
+{#if menu && menu.items.length}
+  <div bind:this={popup} class="grf-suggestions" role="listbox" aria-label={menu.nom === 'commandes' ? 'Insérer un bloc' : menu.nom === 'tag' ? 'Tags' : 'Notes'}>
+    {#each menu.items as it, k (it.id)}
+      <button type="button" role="option" tabindex="-1" aria-selected={k === menu.index} class:grf-choisi={k === menu.index} onmousedown={(e) => e.preventDefault()} onmouseenter={() => { if (menu) menu.index = k }} onclick={() => menu?.choisir(it)}>
+        {#if it.icone}<span class="grf-suggestion-ico"><Icon name={it.icone as IconName} size={16} /></span>{/if}
+        <span class="grf-suggestion-texte"><span>{it.label}</span>{#if it.aide}<small>{it.aide}</small>{/if}</span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
+{#if tactile && focus && !lectureSeule}
+  <div class="grf-outils" role="toolbar" aria-label="Outils d’écriture" style:bottom="{clavier}px">
+    {#each outils as o (o.label)}
+      <button type="button" class="grf-outil" class:on={o.on?.()} aria-label={o.label} aria-pressed={o.on ? o.on() : undefined} disabled={o.ok ? !o.ok() : false} onpointerdown={commandeMobile(o.run)} onclick={(e) => e.preventDefault()}><Icon name={o.icone} size={20} /></button>
+    {/each}
+  </div>
+{/if}
