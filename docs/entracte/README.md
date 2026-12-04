@@ -10,6 +10,7 @@ On regarde à plusieurs dans le salon cinéma d'Estompe, qui lit les titres d'En
 | [`api/entracte`](../../api/entracte/README.md) | API Rust (axum, sqlx), membre du workspace Cargo |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`transcodage.md`](transcodage.md) | lecture directe, HLS, paliers, accélération matérielle |
+| [`telechargements.md`](telechargements.md) | téléchargements hors ligne : préparation des MP4, liens signés, stockage et lecture dans l'app |
 | [`import-estompe.md`](import-estompe.md) | import unique des progressions et « déjà vus » de l'ancien bloc films d'Estompe (`entracte importer-estompe`), à lancer avant le déploiement du retrait de ce bloc |
 | [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
 | `web/estompe/src/sections/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
@@ -22,6 +23,7 @@ Déclarées à aegis par manifeste (application `entracte`), toutes fermées par
 |---|---|
 | `entracte:access` | bibliothèque, lecture, reprise, historique, recherche, notifications |
 | `entracte:request` | demander un titre absent, « Mes demandes » |
+| `entracte:download` | télécharger des titres pour les regarder hors ligne (avec `entracte:access`, voir [telechargements.md](telechargements.md)) |
 | `entracte:admin` | liste et traitement des demandes, pilotage de Radarr et Sonarr (recherche, releases, file, titres), fichiers écartés, état des synchronisations, détection des intros |
 
 Chaque route relève d'une permission ou d'une exception motivée (santé, `GET /me`, flux signés, webhooks, appel interne d'Estompe) :
