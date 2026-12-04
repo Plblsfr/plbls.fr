@@ -55,6 +55,43 @@ describe('éditeur de blocs', () => {
     expect(dernier()).toBe('- [x] lait')
   })
 
+  it('passe un bloc écrit en édition au premier appui et garde le focus', async () => {
+    const { vue, dernier } = monter('Bonjour\n\nSuite')
+    await fireEvent.mouseDown(vue.getByText('Bonjour'))
+    const zone = vue.getByRole('textbox', { name: 'Bloc de texte' })
+    expect(zone).toHaveFocus()
+    expect(zone).toHaveValue('Bonjour')
+    await fireEvent.input(zone, { target: { value: 'Bonjour toi' } })
+    expect(dernier()).toBe('Bonjour toi\n\nSuite')
+  })
+
+  it('« / » ouvre une liste filtrée sans quitter le bloc, Entrée la choisit', async () => {
+    const { vue, dernier } = monter('')
+    const zone = vue.getByRole('textbox', { name: 'Bloc de texte' })
+    zone.focus()
+    await fireEvent.input(zone, { target: { value: '/tâ' } })
+    expect(vue.getAllByRole('option').map((o) => o.textContent)).toEqual(['Tâche', 'Citation'])
+    expect(zone).toHaveFocus()
+    await fireEvent.keyDown(zone, { key: 'Enter' })
+    await waitFor(() => expect(vue.queryByRole('listbox')).toBeNull())
+    const tache = vue.container.querySelector<HTMLTextAreaElement>('[data-type="tache"] textarea')!
+    expect(tache).toHaveFocus()
+    expect(tache).toHaveValue('')
+    await fireEvent.input(tache, { target: { value: 'pain' } })
+    expect(dernier()).toBe('- [ ] pain')
+  })
+
+  it('Échap ferme la liste et garde le texte tapé', async () => {
+    const { vue } = monter('')
+    const zone = vue.getByRole('textbox', { name: 'Bloc de texte' })
+    zone.focus()
+    await fireEvent.input(zone, { target: { value: '/' } })
+    expect(vue.getByRole('listbox', { name: 'Type de bloc' })).toBeInTheDocument()
+    await fireEvent.keyDown(zone, { key: 'Escape' })
+    expect(vue.queryByRole('listbox')).toBeNull()
+    expect(zone).toHaveValue('/')
+  })
+
   it('ne propose aucune édition en lecture seule', () => {
     const { vue } = monter('Bonjour', true)
     expect(vue.queryByRole('textbox')).toBeNull()

@@ -197,12 +197,16 @@ système de Chromium doivent être présentes).
   [`docs/griffon`](../../docs/griffon/README.md)), `#/griffon[/<vue>[/<id>]]`, route `griffon`. Affichée selon `GET /me` de Griffon ;
   `griffonUrl` : `GRIFFON_PUBLIC_URL` de l'image, `VITE_GRIFFON_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
   (`ServerRail`), onglets de `ServiceBande` et panneau `GriffonNav` dans `SectionsShell`.
-  - `GriffonSpace` : arbre des dossiers (`GriffonArbre`), partagés avec moi, tags, recherche ; vues accueil, dossier, note, tag,
+  - `GriffonSpace` : arbre des dossiers (`GriffonArbre`), partagés avec moi, tags, recherche (les vues Notes, Partagées et
+    Corbeille sont dans `ServiceBande` ou `GriffonNav`, pas dans ce panneau) ; vues accueil, dossier, note, tag,
     recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
   - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
     exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
   - `GriffonEditeur` : éditeur par blocs (WYSIWYG) sur le Markdown, qui reste la source : `format.ts` découpe et réécrit les blocs,
     `rendu.ts` rend le Markdown en ligne (DOMPurify, liens `[[…]]` et tags), `GriffonImage` affiche les fichiers joints.
+    Un bloc rendu passe en édition dès l'appui (`mousedown`, focus posé dans le même geste par `flushSync`, sinon le clavier
+    mobile ne s'ouvre pas). « / » en début de paragraphe ouvre une liste des types de blocs, filtrée par la suite du texte,
+    qui laisse le focus dans le bloc (pas de `ContextMenu`, qui le prendrait).
   - Hors ligne : `depot.ts` (IndexedDB par compte), `file.ts` (file des écritures rejouée au retour du réseau), `griffon.svelte.ts`
     (état, synchronisation `GET /sync`, copies de conflit signalées). `dictee.svelte.ts` : dictée native (`platform.dictee`), absente sur le web.
   - Styles : `src/styles/griffon.css` (classes `grf-*`).

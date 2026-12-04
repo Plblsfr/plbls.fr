@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
+  import { flushSync, tick, untrack } from 'svelte'
   import Icon from '../../components/Icon.svelte'
   import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import GriffonImage from './GriffonImage.svelte'
@@ -45,6 +45,7 @@
   let cibleFichier: number | null = null
   const apercus = new Map<string, Promise<Apercu | null>>()
   const replis = $state<Record<string, boolean>>({})
+  let commande = $state<{ id: string; filtre: string; index: number } | null>(null)
   const liste = `titres-${Math.random().toString(36).slice(2)}`
 
   $effect(() => {
@@ -93,12 +94,11 @@
     const [b] = blocs.splice(i, 1)
     blocs.splice(j, 0, b)
     publier()
-    void focaliser(b.id)
+    focaliser(b.id)
   }
 
-  async function focaliser(id: string, pos: number | 'debut' | 'fin' = 'fin') {
-    actif = id
-    await tick()
+  function focaliser(id: string, pos: number | 'debut' | 'fin' = 'fin') {
+    flushSync(() => { actif = id })
     const zone = racine?.querySelector<HTMLElement>(`[data-bloc="${id}"]`)
     const t = zone?.querySelector<HTMLTextAreaElement | HTMLInputElement>('[data-principal]')
     if (!t) { zone?.querySelector<HTMLElement>('[data-focus]')?.focus(); return }
@@ -114,17 +114,17 @@
     const b = blocs[i]
     if (b && b.type === 'paragraphe' && !b.texte.trim()) {
       maj(i, { texte })
-      void focaliser(b.id)
+      focaliser(b.id)
       return
     }
     if (b && aDuTexte(b) && b.type !== 'code' && b.type !== 'brut' && actif === b.id) {
       maj(i, { texte: b.texte ? `${b.texte.replace(/\s+$/, '')} ${texte}` : texte })
-      void focaliser(b.id)
+      focaliser(b.id)
       return
     }
     const n = { ...blocVide(), texte } as Bloc
     inserer(i + 1, n)
-    void focaliser(n.id)
+    focaliser(n.id)
   }
 
   function quitter(e: FocusEvent, i: number) {
@@ -132,6 +132,7 @@
     const zone = e.currentTarget as HTMLElement
     if (vers && zone.contains(vers)) return
     const id = blocs[i]?.id
+    if (commande?.id === id) commande = null
     if (actif === id) actif = null
     const b = blocs[i]
     if (!b) return
@@ -167,7 +168,8 @@
   function transformer(i: number, type: TypeBloc, niveau?: number) {
     const b = blocs[i]
     if (type === 'image') { cibleFichier = i; choixFichier?.click(); return }
-    const texte = aDuTexte(b) ? b.texte.replace(/^\/$/, '') : ''
+    commande = null
+    const texte = aDuTexte(b) ? b.texte.replace(/^\/\S*$/, '') : ''
     const n = blocVide(type) as Bloc & { texte?: string; niveau?: number }
     if ('texte' in n && type !== 'code') n.texte = texte
     if (type === 'code') (n as { texte: string }).texte = texte
@@ -176,12 +178,20 @@
     if (type === 'separateur') {
       const p = blocVide()
       inserer(i + 1, p)
-      void focaliser(p.id)
-    } else void focaliser(b.id)
+      focaliser(p.id)
+    } else focaliser(b.id)
   }
 
-  function menuTypes(el: Element, i: number) {
-    menuFrom(el, TYPES.map((t) => ({ label: t.label, run: () => transformer(i, t.type, t.niveau) })))
+  const sansAccent = (t: string) => t.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  const choix = $derived.by(() => {
+    if (!commande) return []
+    const f = sansAccent(commande.filtre)
+    return TYPES.map((t) => ({ t, k: sansAccent(t.label).indexOf(f) })).filter((x) => x.k >= 0).sort((a, b) => a.k - b.k).map((x) => x.t)
+  })
+
+  function choisir(i: number, k: number) {
+    const t = choix[k]
+    if (t) transformer(i, t.type, t.niveau)
   }
 
   function menuBloc(el: Element, i: number) {
@@ -206,6 +216,12 @@
     const b = blocs[i]
     if (!b || !aDuTexte(b)) return
     const mod = e.ctrlKey || e.metaKey
+    if (commande?.id === b.id && choix.length) {
+      const n = choix.length
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); commande.index = (commande.index + (e.key === 'ArrowDown' ? 1 : n - 1)) % n; return }
+      if ((e.key === 'Enter' || e.key === 'Tab') && !e.isComposing) { e.preventDefault(); choisir(i, Math.min(commande.index, n - 1)); return }
+      if (e.key === 'Escape') { e.preventDefault(); commande = null; return }
+    }
     if (mod && !e.shiftKey && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); envelopper(t, i, '**'); return }
     if (mod && !e.shiftKey && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); envelopper(t, i, '_'); return }
     if (mod && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); envelopper(t, i, '[[', ']]'); return }
@@ -215,7 +231,7 @@
       if (enListe(b) && !t.value && 'niveau' in b) {
         if (b.niveau > 0) maj(i, { niveau: b.niveau - 1 })
         else remplacer(i, { type: 'paragraphe', texte: '' })
-        void focaliser(b.id)
+        focaliser(b.id)
         return
       }
       const avant = MULTILIGNE.has(b.type) ? t.value : t.value.slice(0, t.selectionStart)
@@ -224,13 +240,13 @@
       const n = suivantDe(b) as Bloc & { texte: string }
       n.texte = apres
       inserer(i + 1, n)
-      void focaliser(n.id, 'debut')
+      focaliser(n.id, 'debut')
       return
     }
     if (e.key === 'Tab' && enListe(b) && 'niveau' in b) {
       e.preventDefault()
       maj(i, { niveau: Math.max(0, Math.min(8, b.niveau + (e.shiftKey ? -1 : 1))) })
-      void focaliser(b.id, t.selectionStart)
+      focaliser(b.id, t.selectionStart)
       return
     }
     if (e.key === 'Tab' && b.type === 'code' && !e.shiftKey) { e.preventDefault(); envelopper(t, i, '  ', ''); return }
@@ -239,7 +255,7 @@
       if (b.type !== 'paragraphe' && b.type !== 'code' && b.type !== 'brut') {
         e.preventDefault()
         remplacer(i, { type: 'paragraphe', texte: b.texte })
-        void focaliser(b.id, 'debut')
+        focaliser(b.id, 'debut')
         return
       }
       if (b.type === 'paragraphe' && i > 0) {
@@ -249,16 +265,16 @@
           const pos = p.texte.length
           maj(i - 1, { texte: p.texte + b.texte })
           supprimer(i)
-          void focaliser(p.id, pos)
+          focaliser(p.id, pos)
         } else if (!b.texte) {
           supprimer(i)
-          void focaliser(p.id)
+          focaliser(p.id)
         } else supprimer(i - 1)
         return
       }
     }
-    if (e.key === 'ArrowUp' && !t.value.slice(0, t.selectionStart).includes('\n') && i > 0) { e.preventDefault(); void focaliser(blocs[i - 1].id, 'fin'); return }
-    if (e.key === 'ArrowDown' && !t.value.slice(t.selectionEnd).includes('\n') && i < blocs.length - 1) { e.preventDefault(); void focaliser(blocs[i + 1].id, 'debut'); return }
+    if (e.key === 'ArrowUp' && !t.value.slice(0, t.selectionStart).includes('\n') && i > 0) { e.preventDefault(); focaliser(blocs[i - 1].id, 'fin'); return }
+    if (e.key === 'ArrowDown' && !t.value.slice(t.selectionEnd).includes('\n') && i < blocs.length - 1) { e.preventDefault(); focaliser(blocs[i + 1].id, 'debut'); return }
     if (e.key === 'Escape') { e.preventDefault(); t.blur() }
   }
 
@@ -268,15 +284,13 @@
     if (!b) return
     const v = t.value
     if (b.type === 'paragraphe') {
-      if (v === '/') {
-        maj(i, { texte: v })
-        menuTypes(t, i)
-        return
-      }
+      const m = /^\/([^\s/]*)$/.exec(v)
+      commande = m ? { id: b.id, filtre: m[1], index: 0 } : null
+      if (m) { maj(i, { texte: v }); return }
       const r = raccourci({ ...b, texte: v })
       if (r) {
         remplacer(i, r)
-        void focaliser(b.id, aDuTexte(r) ? r.texte.length : 'fin')
+        focaliser(b.id, aDuTexte(r) ? r.texte.length : 'fin')
         return
       }
     }
@@ -303,7 +317,7 @@
     const suite = apres ? [{ ...blocVide(), texte: apres } as Bloc] : []
     inserer(i + 1, ...colles, ...suite)
     if (!avant) supprimer(i)
-    void focaliser(colles[colles.length - 1].id)
+    focaliser(colles[colles.length - 1].id)
   }
 
   async function joindreFichiers(fichiers: File[], position: number) {
@@ -340,13 +354,24 @@
   }
 
   function cliquer(e: MouseEvent, b: Bloc) {
-    if (lectureSeule) return
-    if ((e.target as HTMLElement).closest('a, input, button')) return
-    void focaliser(b.id)
+    if (lectureSeule || actif === b.id) return
+    if ((e.target as HTMLElement).closest('a, input, button, textarea')) return
+    focaliser(b.id)
   }
 
-  function presser(e: MouseEvent) {
-    if ((e.target as HTMLElement).closest('a')) e.preventDefault()
+  function presser(e: MouseEvent, b: Bloc) {
+    const cible = e.target as HTMLElement
+    if (cible.closest('a')) { e.preventDefault(); return }
+    if (lectureSeule || actif === b.id || cible.closest('input, button, textarea')) return
+    e.preventDefault()
+    focaliser(b.id)
+  }
+
+  function entrer(e: FocusEvent, b: Bloc) {
+    if (actif === b.id) return
+    const cible = e.target as HTMLElement
+    if (!lectureSeule && aDuTexte(b) && cible.matches('[data-focus]')) focaliser(b.id)
+    else actif = b.id
   }
 
   function toucheNonTexte(e: KeyboardEvent, i: number) {
@@ -355,14 +380,14 @@
       e.preventDefault()
       const voisin = blocs[i - 1] ?? blocs[i + 1]
       supprimer(i)
-      if (voisin) void focaliser(voisin.id)
+      if (voisin) focaliser(voisin.id)
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const n = blocVide()
       inserer(i + 1, n)
-      void focaliser(n.id)
-    } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); void focaliser(blocs[i - 1].id) }
-    else if (e.key === 'ArrowDown' && i < blocs.length - 1) { e.preventDefault(); void focaliser(blocs[i + 1].id, 'debut') }
+      focaliser(n.id)
+    } else if (e.key === 'ArrowUp' && i > 0) { e.preventDefault(); focaliser(blocs[i - 1].id) }
+    else if (e.key === 'ArrowDown' && i < blocs.length - 1) { e.preventDefault(); focaliser(blocs[i + 1].id, 'debut') }
   }
 
   function apercuDe(url: string) {
@@ -426,11 +451,11 @@
 <div class="grf-editeur" class:grf-lecture={lectureSeule} bind:this={racine} role="presentation" ondragover={(e) => { if (!lectureSeule && e.dataTransfer?.types.includes('Files')) e.preventDefault() }} ondrop={deposer}>
   {#each blocs as b, i (b.id)}
     {@const edition = enEdition(b)}
-    <div class="grf-bloc" data-bloc={b.id} data-type={b.type} class:grf-actif={edition} onfocusin={() => (actif = b.id)} onfocusout={(e) => quitter(e, i)} role="presentation">
+    <div class="grf-bloc" data-bloc={b.id} data-type={b.type} class:grf-actif={edition} onfocusin={(e) => entrer(e, b)} onfocusout={(e) => quitter(e, i)} role="presentation">
       {#if !lectureSeule}
         <button class="grf-poignee" type="button" aria-label="Options du bloc" tabindex="-1" onclick={(e) => menuBloc(e.currentTarget, i)}><Icon name="poignee" size={14} /></button>
       {/if}
-      <div class="grf-bloc-corps" style:--niveau={'niveau' in b && enListe(b) ? b.niveau : 0} onclick={(e) => cliquer(e, b)} onmousedown={presser} role="presentation">
+      <div class="grf-bloc-corps" style:--niveau={'niveau' in b && enListe(b) ? b.niveau : 0} onclick={(e) => cliquer(e, b)} onmousedown={(e) => presser(e, b)} role="presentation">
         {#if b.type === 'tache'}
           <input class="grf-coche" type="checkbox" checked={b.fait} disabled={lectureSeule} aria-label={b.fait ? 'Tâche faite' : 'Tâche à faire'} onchange={() => maj(i, { fait: !b.fait })} />
         {:else if b.type === 'puce'}
@@ -530,15 +555,22 @@
           {/if}
         {/if}
       </div>
+      {#if commande?.id === b.id && edition && choix.length}
+        <ul class="grf-commandes" role="listbox" aria-label="Type de bloc">
+          {#each choix as t, k (t.label)}
+            <li role="presentation"><button type="button" role="option" tabindex="-1" aria-selected={k === commande.index} class:grf-choisi={k === commande.index} onmousedown={(e) => e.preventDefault()} onclick={() => choisir(i, k)}>{t.label}</button></li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   {/each}
   {#if !lectureSeule}
     <button type="button" class="grf-fin" aria-label="Ajouter un bloc à la fin" onclick={() => {
       const d = blocs[blocs.length - 1]
-      if (d && d.type === 'paragraphe' && !d.texte) { void focaliser(d.id); return }
+      if (d && d.type === 'paragraphe' && !d.texte) { focaliser(d.id); return }
       const n = blocVide()
       inserer(blocs.length, n)
-      void focaliser(n.id)
+      focaliser(n.id)
     }}></button>
   {/if}
 </div>
