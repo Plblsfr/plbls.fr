@@ -1,0 +1,81 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Markdown de Griffon > aperçu de lien 1`] = `"https://exemple.fr/page"`;
+
+exports[`Markdown de Griffon > citation 1`] = `
+"> une citation
+> sur deux lignes"
+`;
+
+exports[`Markdown de Griffon > code 1`] = `
+"\`\`\`rust
+fn main() {}
+\`\`\`"
+`;
+
+exports[`Markdown de Griffon > encadré replié 1`] = `
+"> [!astuce]- Titre
+> contenu **gras**
+>
+> - une puce"
+`;
+
+exports[`Markdown de Griffon > encadré sans titre 1`] = `
+"> [!danger]
+> attention"
+`;
+
+exports[`Markdown de Griffon > html 1`] = `
+"<div>
+brut
+</div>"
+`;
+
+exports[`Markdown de Griffon > image jointe 1`] = `"![photo](griffon:file/123)"`;
+
+exports[`Markdown de Griffon > inclusion 1`] = `"![[Autre note]]"`;
+
+exports[`Markdown de Griffon > lien 1`] = `"[site](https://exemple.fr) et [mailto:a@b.fr](mailto:a@b.fr)"`;
+
+exports[`Markdown de Griffon > liens entre notes 1`] = `"Voir [[Recettes]], [[Recettes|les recettes]] et [[Courses#lundi]]."`;
+
+exports[`Markdown de Griffon > liste numérotée 1`] = `
+"1. premier
+2. second"
+`;
+
+exports[`Markdown de Griffon > listes imbriquées 1`] = `
+"- un
+  - deux
+    - trois
+- quatre"
+`;
+
+exports[`Markdown de Griffon > séparateur 1`] = `
+"avant
+
+---
+
+après"
+`;
+
+exports[`Markdown de Griffon > tableau 1`] = `
+"| a   | b   |
+| --- | --- |
+| 1   | 2   |"
+`;
+
+exports[`Markdown de Griffon > tags 1`] = `"#projet en tête et #maison/travaux au milieu"`;
+
+exports[`Markdown de Griffon > titres et paragraphes 1`] = `
+"# Titre
+
+Un **gras**, *italique*, ~~barré~~ et \`code\`.
+
+### Sous-titre"
+`;
+
+exports[`Markdown de Griffon > tâches et échéance 1`] = `
+"- [ ] appeler 📅 2026-12-31
+- [x] fait"
+`;
