@@ -10,7 +10,7 @@
   import { FICHIER_MAX, TYPES_FICHIER } from './api'
   import { Dictee } from './dictee.svelte'
   import { apercu } from './format'
-  import GriffonEditeur from './GriffonEditeur.svelte'
+  import type GriffonEditeur from './GriffonEditeur.svelte'
   import { griffon } from './griffon.svelte'
   import { hrefDossier, hrefNote, hrefTag, quand } from './vues'
 
@@ -23,6 +23,8 @@
   const titres = $derived(griffon.liste.filter((n) => !n.deleted_at && n.id !== id && n.title).map((n) => n.title))
 
   let editeur = $state<ReturnType<typeof GriffonEditeur>>()
+  const chargement = import('./GriffonEditeur.svelte')
+  const tags = $derived(griffon.tags.map((t) => t.tag))
   const dictee = new Dictee(() => platform.dictee)
   void dictee.verifier()
   onDestroy(() => { void dictee.arreter() })
@@ -119,11 +121,14 @@
       value={note.title}
       maxlength={300}
       oninput={(e) => griffon.modifierNote(id, { title: e.currentTarget.value.replace(/\n/g, ' ') })}
-      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget.closest('.grf-note')?.querySelector('.grf-editeur textarea, .grf-editeur [data-focus]') as HTMLElement | null)?.focus() } }}
+      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); editeur?.focaliser() } }}
     ></textarea>
     <p class="grf-meta">Modifiée {quand(note.updated_at)}{note.tags.length ? ' · ' : ''}{#each note.tags as t, i (t)}{i ? ' ' : ''}<a class="grf-tag" href={hrefTag(t)}>#{t}</a>{/each}</p>
+    {#await chargement}
+      <p class="grf-meta">Chargement de l’éditeur…</p>
+    {:then { default: Editeur }}
     {#key id}
-      <GriffonEditeur
+      <Editeur
         bind:this={editeur}
         contenu={note.content}
         lectureSeule={lecture}
@@ -134,8 +139,12 @@
         {joindre}
         apercu={apercuLien}
         {titres}
+        {tags}
       />
     {/key}
+    {:catch}
+      <p class="grf-meta" role="alert">L’éditeur n’a pas pu être chargé. Recharge la page.</p>
+    {/await}
     {#if retro.length}
       <section class="grf-retro" aria-label="Notes qui mentionnent celle-ci">
         <h2>Mentionnée dans</h2>

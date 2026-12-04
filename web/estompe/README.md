@@ -202,11 +202,13 @@ système de Chromium doivent être présentes).
     recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
   - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
     exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
-  - `GriffonEditeur` : éditeur par blocs (WYSIWYG) sur le Markdown, qui reste la source : `format.ts` découpe et réécrit les blocs,
-    `rendu.ts` rend le Markdown en ligne (DOMPurify, liens `[[…]]` et tags), `GriffonImage` affiche les fichiers joints.
-    Un bloc rendu passe en édition dès l'appui (`mousedown`, focus posé dans le même geste par `flushSync`, sinon le clavier
-    mobile ne s'ouvre pas). « / » en début de paragraphe ouvre une liste des types de blocs, filtrée par la suite du texte,
-    qui laisse le focus dans le bloc (pas de `ContextMenu`, qui le prendrait).
+  - `GriffonEditeur` : éditeur riche bâti sur Tiptap (ProseMirror), chargé à part (`import()` dans `GriffonNote`) ; le Markdown reste
+    la source. `schema.ts` décrit les nœuds de Griffon (liens `[[…]]`, échéances, encadrés, inclusions, aperçus de liens, images
+    jointes, HTML gardé en bloc brut) et convertit Markdown ↔ document (`versDoc`, `versMarkdown`, testé aller-retour) ;
+    `vuesNoeuds.ts` dessine ces nœuds, `extensionsEditeur.ts` ajoute les tags, les raccourcis de saisie (`[ ]`, `📅 date`, `[[…]]`) et
+    les suggestions (« / », `[[`, `#`), `commandes.ts` liste les commandes du menu « / ». Poignée de bloc (ajout, glisser-déposer,
+    transformer, dupliquer, supprimer), bulle de mise en forme sur la sélection, barre d'outils au-dessus du clavier sur écran tactile.
+    `GriffonImage` affiche les fichiers joints ; `rendu.ts` surligne les résultats de recherche.
   - Hors ligne : `depot.ts` (IndexedDB par compte), `file.ts` (file des écritures rejouée au retour du réseau), `griffon.svelte.ts`
     (état, synchronisation `GET /sync`, copies de conflit signalées). `dictee.svelte.ts` : dictée native (`platform.dictee`), absente sur le web.
   - Styles : `src/styles/griffon.css` (classes `grf-*`).

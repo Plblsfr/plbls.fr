@@ -31,8 +31,8 @@ requête modifiante avec cookie doit porter une `Origin` de `GRIFFON_ALLOWED_ORI
 
 ## Format
 
-Le Markdown est la source : la note est enregistrée telle quelle, et l'éditeur par blocs d'Estompe la relit et la réécrit sans
-perte. Une ligne qu'il ne reconnaît pas reste un bloc brut, par exemple un tableau ou du HTML.
+Le Markdown est la source : la note est enregistrée en Markdown, que l'éditeur d'Estompe relit et réécrit. Le sens est gardé, pas
+toujours la forme : les puces s'écrivent `-`, les séparateurs `---`. Du HTML reste un bloc brut, affiché tel quel.
 
 | Bloc | Syntaxe |
 |---|---|
@@ -44,6 +44,7 @@ perte. Une ligne qu'il ne reconnaît pas reste un bloc brut, par exemple un tabl
 | bloc repliable | encadré suivi de `-` (replié) ou `+` (déplié) : `> [!note]- Titre` |
 | code | clôture ```` ``` ```` ou `~~~`, langue facultative |
 | séparateur | `---`, `***` ou `___` |
+| tableau | tableau Markdown (cellules séparées par des barres verticales, ligne de tirets sous l'en-tête), modifiable dans l'éditeur |
 | image | `![texte](url)`. L'url est `https:` ou un fichier joint, `griffon:file/<id>`. |
 | inclusion d'une note | `![[Titre]]` seul sur sa ligne |
 | aperçu d'un lien | une adresse `https://…` seule sur sa ligne |
@@ -59,7 +60,7 @@ Le serveur relit le contenu à chaque écriture, hors blocs et portions de code 
 - fichiers cités, pour savoir à quelle note appartient un fichier joint.
 
 Un lien `[[Titre]]` désigne la note de ce titre parmi les notes visibles, sans tenir compte de la casse. Vers une note absente, le lien
-s'affiche en pointillés ; l'ouvrir propose de créer la note. Le rendu passe par DOMPurify : seules les adresses `https:`, `mailto:` et les routes
+s'affiche en pointillés ; l'ouvrir propose de créer la note. Dans l'éditeur, seules les adresses `https:`, `mailto:` et les routes
 `#/griffon/` sont gardées.
 
 ## Dossiers, partage et corbeille
