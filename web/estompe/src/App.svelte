@@ -13,6 +13,7 @@
   import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
   import SectionsShell from './views/SectionsShell.svelte'
+  import OfflineView from './views/OfflineView.svelte'
   import ForcedUpdate from './components/ForcedUpdate.svelte'
   import MediaPicker from './components/MediaPicker.svelte'
   import ContextMenu from './components/ContextMenu.svelte'
@@ -63,6 +64,8 @@
   <ActivateView />
 {:else if app.phase === 'sections'}
   <SectionsShell />
+{:else if app.phase === 'offline'}
+  <OfflineView />
 {:else if app.phase === 'error'}
   <div class="acces">
     <div class="acces-carte">

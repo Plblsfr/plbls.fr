@@ -1,6 +1,7 @@
 import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler } from './api'
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
+import { horsLigne } from '../sections/entracte/telechargements.svelte'
 import { sillonApi, sillonOn, type SillonMe } from '../sections/sillon/sillon'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
@@ -33,7 +34,7 @@ import { sonde } from './sonde'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne n'a qu'Entracte ou Sillon (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
-export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error'
+export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error' | 'offline'
 
 export interface Conv {
   messages: Message[]
@@ -236,11 +237,22 @@ export class AppStore {
       if (this.entracteMe?.permissions.access) void entracte.start()
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.phase = 'login'
+      else if (!(e instanceof ApiError) && horsLigne.lisibles.length) this.openOffline()
       else {
         this.error = e instanceof Error ? e.message : String(e)
         this.phase = 'error'
       }
     }
+  }
+
+  private openOffline() {
+    this.phase = 'offline'
+    if (!location.hash.startsWith('#/films/offline/')) {
+      const cible = hrefs.films('downloads')
+      history.replaceState(null, '', cible)
+      router.current = parseHash(cible)
+    }
+    if (typeof window !== 'undefined') window.addEventListener('online', () => { if (this.phase === 'offline') void this.boot() }, { once: true })
   }
 
   private applyMe(me: Me) {

@@ -4,7 +4,7 @@ export interface EntracteMe {
   sub: string
   name: string
   email: string
-  permissions: { access: boolean; request: boolean; admin: boolean }
+  permissions: { access: boolean; request: boolean; admin: boolean; download?: boolean }
   push: { web: boolean; fcm: boolean }
 }
 
@@ -128,11 +128,11 @@ export function seasonsLabel(r: Pick<EntracteRequest, 'kind' | 'seasons'>): stri
   return r.seasons.length === 1 ? `Saison ${r.seasons[0]}` : `Saisons ${r.seasons.join(', ')}`
 }
 
-export type RubriqueIcon = 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille'
+export type RubriqueIcon = 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge'
 export interface Rubrique { id: string | undefined; label: string; icon: RubriqueIcon; count: number; alerte: boolean }
 
 /** Rubriques d'Entracte selon les permissions : « Reprendre » vit dans l'accueil, la recherche dans l'en-tête. */
-export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { movies: number; series: number; pending: number }): Rubrique[] {
+export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { movies: number; series: number; pending: number }, telecharges = 0): Rubrique[] {
   const liste: Rubrique[] = [
     { id: undefined, label: 'Accueil', icon: 'maison', count: 0, alerte: false },
     { id: 'movies', label: 'Films', icon: 'film', count: n.movies, alerte: false },
@@ -140,6 +140,7 @@ export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { mo
     { id: 'seen', label: 'Historique', icon: 'ok', count: 0, alerte: false },
     { id: 'badges', label: 'Badges', icon: 'medaille', count: 0, alerte: false },
   ]
+  if (droits?.download || telecharges > 0) liste.push({ id: 'downloads', label: 'Téléchargements', icon: 'telecharge', count: telecharges, alerte: false })
   if (droits?.request) liste.push({ id: 'requests', label: 'Mes demandes', icon: 'bulle', count: 0, alerte: false })
   if (droits?.admin) liste.push({ id: 'admin', label: 'Administration', icon: 'bouclier', count: n.pending, alerte: n.pending > 0 })
   return liste

@@ -142,6 +142,11 @@ describe('rubriques', () => {
     expect(admin).toMatchObject({ id: 'admin', count: 2, alerte: true })
     expect(rubriques({ access: true, request: false, admin: true }, { ...n, pending: 0 }).at(-1)!.alerte).toBe(false)
   })
+  it('« Téléchargements » avec la permission, ou tant que l’appareil garde des titres', () => {
+    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'downloads', 'requests'])
+    expect(rubriques({ access: true, request: false, admin: false }, n, 3).find((r) => r.id === 'downloads')).toMatchObject({ label: 'Téléchargements', count: 3 })
+    expect(rubriques({ access: true, request: false, admin: false }, n).some((r) => r.id === 'downloads')).toBe(false)
+  })
   it('la recherche éclaire « Mes demandes », « Reprendre » éclaire l’accueil', () => {
     expect(rubriqueActive('requests', 'search')).toBe(true)
     expect(rubriqueActive('requests', 'requests')).toBe(true)
