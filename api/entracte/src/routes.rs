@@ -8,10 +8,10 @@ use axum::{
 
 use crate::{
     badges, bibliotheque, demandes,
-    droits::Droit::{Acces, Admin, Demande},
+    droits::Droit::{Acces, Admin, Demande, Telechargement},
     etat::AppState,
     garde::{self, Garde},
-    gestion, interne, intros, lecture, progression, push,
+    gestion, interne, intros, lecture, progression, push, telechargements,
 };
 
 pub struct Route {
@@ -22,6 +22,10 @@ pub struct Route {
 
 const FLUX: Garde = Garde::Jeton(
     "jeton de flux signé, lié à la personne et vérifié contre ses droits à chaque requête",
+);
+
+const LIEN: Garde = Garde::Jeton(
+    "lien de téléchargement signé, lié à la personne et à la préparation, vérifié contre ses droits à chaque requête",
 );
 
 pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
@@ -169,6 +173,36 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             "/stream/{jeton}/{segment}",
             FLUX,
             get(lecture::segment),
+        ),
+        r(
+            Method::POST,
+            "/titles/{id}/download",
+            Garde::Droit(Telechargement),
+            post(telechargements::demander),
+        ),
+        r(
+            Method::GET,
+            "/downloads/{id}",
+            Garde::Droit(Telechargement),
+            get(telechargements::consulter),
+        ),
+        r(
+            Method::POST,
+            "/downloads/renew",
+            Garde::Droit(Telechargement),
+            post(telechargements::renouveler),
+        ),
+        r(
+            Method::GET,
+            "/download/{jeton}",
+            LIEN,
+            get(telechargements::fichier),
+        ),
+        r(
+            Method::GET,
+            "/download/{jeton}/sub/{n}",
+            LIEN,
+            get(telechargements::sous_titre),
         ),
         r(
             Method::GET,
