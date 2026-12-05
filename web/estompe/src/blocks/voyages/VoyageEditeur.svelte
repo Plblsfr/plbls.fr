@@ -1,0 +1,305 @@
+<script lang="ts">
+  import { untrack } from 'svelte'
+  import Icon from '../../components/Icon.svelte'
+  import Modal from '../../components/Modal.svelte'
+  import { confirmer, saisir } from '../../lib/confirm.svelte'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { notify } from '../../lib/ui'
+  import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit } from './api'
+  import Carte, { type HotelCarte, type Marqueur } from './Carte.svelte'
+  import CoutsJour from './CoutsJour.svelte'
+  import EtapeForm from './EtapeForm.svelte'
+  import { heuresDesEtapes, joursDesEtapes, manques, TYPES, typeParDefaut, versEntree } from './etapes'
+  import ExportGps from './ExportGps.svelte'
+  import { CARBURANTS, frise } from './feuille'
+  import { duree, heure, jourDeDate, km, periode } from './formats'
+  import { nommerPoint, type Lieu } from './geocodage'
+  import Hebergements from './Hebergements.svelte'
+  import NuitRegles from './NuitRegles.svelte'
+  import { decoderPolyline6 } from './polyline'
+  import RechercheLieu from './RechercheLieu.svelte'
+  import { FONDS, type Fond } from './style-ign'
+  import VoyageEnvoi from './VoyageEnvoi.svelte'
+  import { voyages } from './voyages.svelte'
+
+  let { id }: { id: string } = $props()
+
+  let jour = $state(0)
+  let replie = $state(false)
+  let formulaire = $state<{ edition: Etape | null; lieu: Lieu | null } | null>(null)
+  let posePoint = $state<Etape | null>(null)
+  let fond = $state<Fond>('plan')
+  let modal = $state<'' | 'partage' | 'gps'>('')
+  let erreur = $state('')
+  let carte = $state<ReturnType<typeof Carte>>()
+  let etroit = $state(false)
+
+  $effect(() => {
+    const cible = id
+    erreur = ''
+    jour = 0
+    formulaire = null
+    void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à vous.' : 'Le voyage n’a pas pu être ouvert.' })
+    void voyages.chargerVehicules().catch(() => {})
+  })
+
+  $effect(() => {
+    if (typeof matchMedia !== 'function') return
+    const mq = matchMedia('(max-width: 720px)')
+    const suivre = () => (etroit = mq.matches)
+    suivre()
+    mq.addEventListener('change', suivre)
+    return () => mq.removeEventListener('change', suivre)
+  })
+
+  const v = $derived(voyages.ouvert?.id === id ? voyages.ouvert : null)
+  const lecture = $derived(voyages.horsLigne)
+  const calcul = $derived(v?.calcul ?? null)
+  const perime = $derived(!!v?.calcul_perime)
+  const joursCalcul = $derived(calcul?.jours ?? [])
+  const joursEtapes = $derived(v ? joursDesEtapes(v.etapes) : [])
+  const nbJours = $derived(Math.max(joursEtapes.length, joursCalcul.length, 1))
+  $effect(() => { if (jour >= nbJours) jour = nbJours - 1 })
+  const j = $derived<Jour | undefined>(joursCalcul[jour])
+  const etapesDuJour = $derived(joursEtapes[jour] ?? [])
+  const heures = $derived(heuresDesEtapes(joursCalcul))
+  const manquants = $derived(v ? manques(v.etapes.map(versEntree)) : [])
+  const nuitDuJour = $derived(etapesDuJour.length > 1 ? etapesDuJour.findLast((e) => e.type === 'nuit') : undefined)
+  const nuitCalc = $derived(j?.nuit ?? null)
+  const nuitLibre = $derived(!!nuitDuJour && !nuitDuJour.fixee && !!nuitCalc && !perime)
+  const listeHotels = $derived(nuitLibre ? (voyages.hebergements?.liste ?? []) : [])
+
+  $effect(() => {
+    const n = nuitCalc
+    if (!nuitLibre || !n) return
+    untrack(() => void voyages.chercherHebergements({ lat: n.lat, lon: n.lon }, n.rayon_km))
+  })
+
+  const tracesCarte = $derived(joursCalcul.map((x) => ({ geometrie: x.geometrie, actif: x.index === jour })))
+  const marqueurs = $derived.by<Marqueur[]>(() => {
+    if (!v) return []
+    const m: Marqueur[] = []
+    for (const e of v.etapes) if (e.lat != null && e.lon != null) m.push({ id: e.id, lat: e.lat, lon: e.lon, genre: e.type, nom: e.hebergement?.nom || e.nom || TYPES[e.type] })
+    for (const x of joursCalcul) if (x.nuit && !x.nuit.fixee) m.push({ id: x.nuit.etape_id, lat: x.nuit.lat, lon: x.nuit.lon, genre: 'nuit', nom: `nuit vers ${x.arrivee.nom}` })
+    if (j) {
+      for (const p of j.pauses) m.push({ id: `pause-${p.debut}`, lat: p.lat, lon: p.lon, genre: 'pause', nom: heure(p.debut) })
+      for (const p of j.pleins) m.push({ id: `plein-${p.km}`, lat: p.lat, lon: p.lon, genre: 'plein', nom: `km ${Math.round(p.km)}` })
+    }
+    const l = formulaire?.lieu
+    if (l) m.push({ id: 'pose', lat: l.lat, lon: l.lon, genre: 'pose', nom: l.nom })
+    return m
+  })
+  const hotelsCarte = $derived<HotelCarte[]>(listeHotels.map((h, i) => ({ id: h.id, lat: h.lat, lon: h.lon, nom: h.nom, numero: i + 1 })))
+  const cercle = $derived(nuitLibre && nuitCalc ? { lat: nuitCalc.lat, lon: nuitCalc.lon, rayon_km: nuitDuJour?.nuit.rayon_km ?? nuitCalc.rayon_km } : null)
+
+  const pointsDuJour = $derived.by<Position[]>(() => {
+    if (j) return decoderPolyline6(j.geometrie)
+    return etapesDuJour.filter((e) => e.lat != null && e.lon != null).map((e) => ({ lat: e.lat!, lon: e.lon! }))
+  })
+  let cadre = ''
+  $effect(() => {
+    const cle = `${id}:${jour}:${calcul?.calcule_at ?? ''}:${pointsDuJour.length}`
+    if (!carte || !pointsDuJour.length || cle === cadre) return
+    cadre = cle
+    carte.cadrer(pointsDuJour)
+  })
+
+  const ecrire = async (faire: () => Promise<unknown>, echec: string) => {
+    try { await faire() } catch (e) { notify.error(e, echec) }
+  }
+
+  const remplacer = (etapes: EtapeEntree[]) => ecrire(async () => { await voyages.remplacerEtapes(etapes); formulaire = null }, 'Les étapes n’ont pas pu être enregistrées')
+  const patchEtape = (eid: string, p: Parameters<typeof voyages.modifierEtape>[1]) => ecrire(() => voyages.modifierEtape(eid, p), 'L’étape n’a pas pu être modifiée')
+
+  async function renommer() {
+    if (!v) return
+    const titre = await saisir({ titre: 'Renommer le voyage', saisie: { label: 'Titre', valeur: v.titre }, action: 'Renommer' })
+    if (titre?.trim() && titre.trim() !== v.titre) await ecrire(() => voyages.modifier({ titre: titre.trim().slice(0, 120) }), 'Le voyage n’a pas pu être renommé')
+  }
+
+  async function supprimer() {
+    if (!v || !(await confirmer({ titre: `Supprimer « ${v.titre} » ?`, message: 'Le voyage, ses étapes et sa feuille de route hors ligne seront effacés. Les cards déjà envoyées ne s’ouvriront plus.', action: 'Supprimer', destructif: true }))) return
+    await ecrire(async () => { await voyages.supprimer(v.id); router.go(hrefs.voyages()) }, 'Le voyage n’a pas pu être supprimé')
+  }
+
+  async function supprimerEtape(e: Etape) {
+    if (!v) return
+    await remplacer(v.etapes.filter((x) => x.id !== e.id).map(versEntree))
+  }
+
+  async function clic(p: Position) {
+    if (lecture) return
+    if (posePoint) {
+      const n = posePoint
+      posePoint = null
+      await patchEtape(n.id, { nuit: { ...n.nuit, point: p } })
+      return
+    }
+    if (!formulaire) formulaire = { edition: null, lieu: null }
+    const lieu: Lieu = { ...p, nom: '', detail: '', ville: '' }
+    formulaire = { ...formulaire, lieu }
+    const nom = await nommerPoint(p)
+    if (formulaire?.lieu === lieu) formulaire = { ...formulaire, lieu: { ...lieu, nom: nom || `Point ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}`, ville: nom } }
+  }
+
+  const choisirHotel = (n: Etape, h: Hebergement) => patchEtape(n.id, { hebergement_id: h.id })
+  const majHotel = (n: Etape, h: Hotel) => patchEtape(n.id, { hotel: h })
+  const majNuit = (n: Etape, r: ReglesNuit) => patchEtape(n.id, { nuit: r })
+  const debutJour = $derived(etapesDuJour[0])
+  const majOptions = (o: Options) => { if (debutJour) void patchEtape(debutJour.id, { options: o }) }
+
+  const sousTitre = (e: Etape, debut: boolean): string => {
+    if (debut && e.type === 'nuit') return `Départ de l’étape · reprise ${e.nuit.reprise}`
+    if (e.type === 'arret') return `Arrêt · ${duree((e.duree_min ?? 0) * 60)}`
+    if (e.type === 'depart') return e.depart_at ? `Départ · ${jourDeDate(e.depart_at.slice(0, 10))}` : 'Départ · date à fixer'
+    return TYPES[e.type]
+  }
+  const heureDe = (e: Etape, debut: boolean) => {
+    if (debut && e.type === 'nuit') return j ? heure(j.depart.heure) : e.nuit.reprise
+    const h = heures.get(e.id)
+    return h ? heure(h.heure) : ''
+  }
+
+  const fr = $derived(j ? frise(j) : null)
+  const vehicule = $derived(v?.vehicule ?? null)
+  const entete = $derived([joursCalcul.length ? periode(joursCalcul[0].depart.heure, joursCalcul.at(-1)!.arrivee.heure) : '', vehicule ? `${vehicule.nom} ${CARBURANTS[vehicule.carburant].toLowerCase()}` : ''].filter(Boolean).join(' · '))
+  const contexteForm = $derived(j ? `${jourDeDate(j.date)}${formulaire?.edition ? '' : ` · après ${etapesDuJour.filter((e) => e.type !== 'nuit' || e === etapesDuJour[0]).at(-1)?.nom || 'le départ'}`}` : '')
+
+  const ecartGauche = $derived(etroit || replie ? 0 : 400)
+</script>
+
+{#if erreur}
+  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+{:else}
+  <div class="voy-editeur" class:voy-editeur--replie={replie}>
+    <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} {ecartGauche} ecartBas={etroit ? 280 : 150} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
+
+    {#if !v}
+      <div class="voy-panneau voy-surface" aria-busy="true"><p class="voy-lab">Chargement du voyage…</p></div>
+    {:else if replie}
+      <button type="button" class="voy-pilule voy-surface" onclick={() => (replie = false)} aria-expanded="false">{v.titre} <span class="voy-lab">{v.etapes.length} étape{v.etapes.length > 1 ? 's' : ''}</span></button>
+    {:else}
+      <section class="voy-panneau voy-surface" aria-label="Étapes du voyage">
+        {#if formulaire}
+          <EtapeForm etapes={v.etapes} edition={formulaire.edition} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
+        {:else}
+          <div class="voy-panneau-tete">
+            <div class="grow">
+              {#if entete}<p class="voy-surtitre">{entete}</p>{/if}
+              <h1 class="voy-titre voy-titre--panneau"><button type="button" class="voy-titre-bouton" disabled={lecture} onclick={renommer} aria-label="Renommer le voyage {v.titre}">{v.titre}</button></h1>
+            </div>
+            <button type="button" class="voy-icone" aria-label="Replier le panneau" aria-expanded="true" onclick={() => (replie = true)}><Icon name="gauche" size={18} /></button>
+          </div>
+
+          {#if lecture}<p class="voy-alerte" role="status">Hors ligne : lecture seule. <a href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a></p>{/if}
+
+          {#if nbJours > 1}
+            <div class="voy-jours" role="tablist" aria-label="Jours">
+              {#each Array.from({ length: nbJours }, (_, i) => i) as i (i)}
+                <button type="button" class="voy-chip" role="tab" aria-selected={i === jour} onclick={() => (jour = i)}>{joursCalcul[i] ? jourDeDate(joursCalcul[i].date) : `Jour ${i + 1}`}</button>
+              {/each}
+            </div>
+          {/if}
+
+          {#if voyages.calcul === 'en_cours'}<p class="voy-lab" role="status">Calcul de l’itinéraire…</p>
+          {:else if voyages.erreurCalcul}<p class="voy-alerte" role="alert">{voyages.erreurCalcul} <button type="button" class="plbls-button plbls-button--lien" onclick={() => void voyages.calculer()}>Réessayer</button></p>
+          {:else if manquants.length}<ul class="voy-manques">{#each manquants as m (m)}<li>{m}</li>{/each}</ul>
+          {:else if perime && !lecture}<p class="voy-alerte">Itinéraire à recalculer. <button type="button" class="plbls-button plbls-button--lien" onclick={() => void voyages.calculer()}>Recalculer</button></p>{/if}
+
+          <ol class="voy-etapes">
+            {#each etapesDuJour as e, i (e.id + i)}
+              {@const debut = i === 0}
+              {#if e.type === 'nuit' && !debut}
+                <li class="voy-nuit">
+                  <button type="button" class="voy-etape voy-etape--nuit" disabled={lecture} onclick={() => (formulaire = { edition: e, lieu: null })}>
+                    <span class="voy-etape-ico voy-rose" aria-hidden="true"><Icon name="lune" size={20} /></span>
+                    <span class="voy-etape-nom">{e.fixee ? `Nuit · ${e.hebergement?.nom || e.nom || 'lieu choisi'}` : 'Où dormir ?'}</span>
+                    <span class="voy-heure voy-rose">{heureDe(e, false)}</span>
+                  </button>
+                  <div class="voy-creux">
+                    {#if !e.fixee}<NuitRegles etape={e} calcul={nuitCalc} {perime} pose={posePoint?.id === e.id} desactive={lecture || voyages.enCours} onchanger={(r) => void majNuit(e, r)} onpoint={() => (posePoint = e)} />{/if}
+                    <Hebergements liste={listeHotels} choisi={e.hebergement} fixee={e.fixee} hotel={e.hotel} chargement={nuitLibre && !!voyages.hebergements && !voyages.hebergements.liste.length && !voyages.hebergements.erreur && voyages.hebergements.maj_at === null} erreur={nuitLibre ? (voyages.hebergements?.erreur ?? '') : perime || !nuitCalc ? 'Les hébergements apparaissent une fois l’itinéraire calculé.' : ''} desactive={lecture || voyages.enCours} onchoisir={(h) => void choisirHotel(e, h)} onhotel={(h) => void majHotel(e, h)} onliberer={() => void patchEtape(e.id, { hebergement_id: null })} />
+                  </div>
+                </li>
+              {:else}
+                <li>
+                  <button type="button" class="voy-etape" disabled={lecture} onclick={() => (formulaire = { edition: e, lieu: null })}>
+                    <span class="voy-etape-pastille voy-etape-pastille--{debut && e.type === 'nuit' ? 'depart' : e.type}" aria-hidden="true"></span>
+                    <span class="voy-etape-texte"><span class="voy-etape-nom">{(debut && e.type === 'nuit' ? e.hebergement?.nom || e.nom || joursCalcul[jour]?.depart.nom : e.nom) || TYPES[e.type]}</span><span class="voy-lab">{sousTitre(e, debut)}</span></span>
+                    <span class="voy-heure">{heureDe(e, debut)}</span>
+                  </button>
+                </li>
+              {/if}
+            {/each}
+          </ol>
+
+          {#if !lecture}
+            <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commencez par le départ : cherchez un lieu ou touchez la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoutez maintenant l’arrivée.' : ''} />
+          {/if}
+
+          {#if debutJour && !lecture}
+            <details class="voy-details">
+              <summary>Options de route du jour</summary>
+              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_peages} onchange={(ev) => majOptions({ ...debutJour.options, eviter_peages: ev.currentTarget.checked })} />Éviter les péages</label>
+              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_autoroutes} onchange={(ev) => majOptions({ ...debutJour.options, eviter_autoroutes: ev.currentTarget.checked })} />Éviter les autoroutes</label>
+              <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_ferries} onchange={(ev) => majOptions({ ...debutJour.options, eviter_ferries: ev.currentTarget.checked })} />Éviter les ferries</label>
+              <p class="voy-lab">Autoroutes et ferries : une préférence de l’itinéraire, pas une garantie.</p>
+            </details>
+            <details class="voy-details">
+              <summary>Réglages du voyage</summary>
+              <label class="voy-champ">Véhicule
+                <select class="plbls-input" value={v.vehicule_id ?? ''} onchange={(ev) => void ecrire(() => voyages.modifier({ vehicule_id: ev.currentTarget.value || null }), 'Le véhicule n’a pas pu être changé')}>
+                  <option value="">Aucun</option>
+                  {#each voyages.vehicules as x (x.id)}<option value={x.id}>{x.nom}</option>{/each}
+                </select>
+              </label>
+              <a class="voy-lab" href={hrefs.voyages('vehicules')}>Gérer mes véhicules</a>
+              <label class="voy-case"><input type="checkbox" checked={v.pauses.actives} onchange={(ev) => void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, actives: ev.currentTarget.checked } }), 'Les pauses n’ont pas pu être changées')} />Pauses automatiques</label>
+              {#if v.pauses.actives}
+                <div class="voy-regles-reglages">
+                  <label class="voy-mini">Toutes les (min)<input type="number" min="30" max="480" step="10" value={v.pauses.toutes_min} onchange={(ev) => { const n = Math.round(Number(ev.currentTarget.value)); if (n >= 30 && n <= 480) void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, toutes_min: n } }), 'Les pauses n’ont pas pu être changées') }} /></label>
+                  <label class="voy-mini">Durée (min)<input type="number" min="5" max="120" step="5" value={v.pauses.duree_min} onchange={(ev) => { const n = Math.round(Number(ev.currentTarget.value)); if (n >= 5 && n <= 120) void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, duree_min: n } }), 'Les pauses n’ont pas pu être changées') }} /></label>
+                </div>
+              {/if}
+              <button type="button" class="plbls-button plbls-button--discret plbls-button--danger plbls-button--compact" onclick={supprimer}>Supprimer le voyage</button>
+            </details>
+          {/if}
+
+          {#if j}
+            <div class="voy-mobile-seul"><CoutsJour jour={j} carburant={calcul?.vehicule?.carburant ?? null} prixManuel={v.prix_litre_manuel_mil} editable={!lecture} onpeage={(c) => debutJour && void patchEtape(debutJour.id, { peage_manuel_cents: c })} onprix={(m) => void ecrire(() => voyages.modifier({ prix_litre_manuel_mil: m }), 'Le prix n’a pas pu être enregistré')} /></div>
+          {/if}
+
+          <div class="voy-panneau-pied">
+            <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a>
+            <button type="button" class="plbls-button plbls-button--contour plbls-button--compact" disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</button>
+          </div>
+        {/if}
+      </section>
+    {/if}
+
+    <div class="voy-outils">
+      <div class="voy-fonds voy-surface" role="group" aria-label="Fond de carte">
+        {#each FONDS as f (f.id)}<button type="button" class="voy-chip voy-chip--plat" aria-pressed={fond === f.id} onclick={() => (fond = f.id)}>{f.label}</button>{/each}
+      </div>
+      <button type="button" class="plbls-button voy-ombre" disabled={!v || lecture} onclick={() => (modal = 'partage')}><Icon name="envoie" size={16} />Partager</button>
+    </div>
+    <div class="voy-zoom voy-surface">
+      <button type="button" aria-label="Zoomer" onclick={() => carte?.zoomer(1)}><Icon name="plus" size={18} /></button>
+      <button type="button" aria-label="Dézoomer" onclick={() => carte?.zoomer(-1)}><Icon name="minus" size={18} /></button>
+    </div>
+
+    {#if v && j && fr}
+      <div class="voy-ruban voy-surface">
+        <div class="voy-frise">
+          <div class="voy-frise-tete"><span>{heure(j.depart.heure)} {j.depart.nom}</span><span>{jourDeDate(j.date)} · {km(j.distance_m)} · {duree(j.duree_conduite_s)} de route · {j.pauses.length} pause{j.pauses.length > 1 ? 's' : ''}</span><span>{heure(j.arrivee.heure)} {j.nuit ? 'nuit' : j.arrivee.nom}</span></div>
+          <div class="voy-frise-barre" aria-hidden="true">{#each fr.segments as s, i (i)}<span class="voy-frise-seg voy-frise-seg--{s.genre}" style:flex={s.poids}></span>{/each}</div>
+          {#if fr.reperes.length}<div class="voy-frise-reperes">{#each fr.reperes as r (r)}<span>{r}</span>{/each}</div>{/if}
+        </div>
+        <CoutsJour jour={j} carburant={calcul?.vehicule?.carburant ?? null} prixManuel={v.prix_litre_manuel_mil} editable={!lecture} onpeage={(c) => debutJour && void patchEtape(debutJour.id, { peage_manuel_cents: c })} onprix={(m) => void ecrire(() => voyages.modifier({ prix_litre_manuel_mil: m }), 'Le prix n’a pas pu être enregistré')} />
+      </div>
+    {/if}
+  </div>
+
+  {#if modal === 'partage' && v}<Modal title="Partager dans un message" wide onclose={() => (modal = '')}><VoyageEnvoi voyage={v} onsent={() => (modal = '')} /></Modal>{/if}
+  {#if modal === 'gps' && v}<Modal title="Ouvrir dans mon GPS" onclose={() => (modal = '')}><ExportGps voyage={v} {jour} /></Modal>{/if}
+{/if}

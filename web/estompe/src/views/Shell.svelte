@@ -25,6 +25,7 @@
   import SablierSpace from '../sections/sablier/SablierSpace.svelte'
   import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
   import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
+  import { voyages, voyagesActifs } from '../blocks/voyages/voyages.svelte'
   import SillonMini from '../sections/sillon/SillonMini.svelte'
   import { lecteur } from '../sections/sillon/sillon.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
@@ -99,7 +100,7 @@
     untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
   })
   const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
-  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, quai: !!app.quai?.read, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, admin: app.adminSections.length > 0 }))
+  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, quai: !!app.quai?.read, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -133,6 +134,8 @@
   $effect(() => { if (route.name === 'stats' && !app.stats) router.go('#/') })
   $effect(() => { if (route.name === 'tirelire' && !app.tirelire) router.go('#/') })
   $effect(() => { if (route.name === 'griffon' && !app.griffon) router.go('#/') })
+  $effect(() => { if (route.name === 'voyages' && !voyagesActifs()) router.go('#/') })
+  $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
 
@@ -196,6 +199,10 @@
       <TirelireSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'griffon' && app.griffon}
       <GriffonSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+    {:else if route.name === 'voyages' && voyagesActifs()}
+      {#await import('../blocks/voyages/VoyagesSpace.svelte') then { default: VoyagesSpace }}
+        <VoyagesSpace section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
+      {/await}
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'join'}

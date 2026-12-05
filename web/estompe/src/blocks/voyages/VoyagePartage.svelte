@@ -1,0 +1,88 @@
+<script lang="ts">
+  import Icon from '../../components/Icon.svelte'
+  import Modal from '../../components/Modal.svelte'
+  import { hrefs } from '../../lib/route.svelte'
+  import type { VoyagePartage } from './api'
+  import Carte, { type Marqueur } from './Carte.svelte'
+  import ExportGps from './ExportGps.svelte'
+  import FeuilleDeRoute from './FeuilleDeRoute.svelte'
+  import { feuilleDeRoute } from './feuille'
+  import { duree, km } from './formats'
+  import { decoderPolyline6 } from './polyline'
+  import { voyages } from './voyages.svelte'
+
+  let { id, message }: { id: string; message: string } = $props()
+
+  let voyage = $state.raw<VoyagePartage | null>(null)
+  let erreur = $state('')
+  let feuille = $state(false)
+  let gps = $state(false)
+  let carte = $state<ReturnType<typeof Carte>>()
+
+  $effect(() => {
+    const cle = `${id}:${message}`
+    voyage = null
+    erreur = ''
+    if (!message) { erreur = 'Ce lien de voyage n’indique pas de message.'; return }
+    voyages.partage(id, message).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec vous.' })
+  })
+
+  const f = $derived(voyage ? feuilleDeRoute(voyage) : null)
+  const jours = $derived(voyage?.calcul?.jours ?? [])
+  const marqueurs = $derived<Marqueur[]>(jours.flatMap((j, i) => [
+    ...(i ? [] : [{ id: j.depart.etape_id, lat: j.depart.lat, lon: j.depart.lon, genre: 'depart' as const, nom: j.depart.nom }]),
+    ...j.passages.map((p) => ({ id: p.etape_id, lat: p.lat, lon: p.lon, genre: p.type, nom: p.nom })),
+    j.nuit ? { id: j.nuit.etape_id, lat: j.nuit.lat, lon: j.nuit.lon, genre: 'nuit' as const, nom: j.nuit.hebergement?.nom || j.arrivee.nom } : { id: j.arrivee.etape_id, lat: j.arrivee.lat, lon: j.arrivee.lon, genre: 'destination' as const, nom: j.arrivee.nom },
+  ]))
+  let cadre = ''
+  $effect(() => {
+    if (!carte || !voyage?.calcul || cadre === voyage.id) return
+    cadre = voyage.id
+    carte.cadrer(decoderPolyline6(voyage.calcul.apercu))
+  })
+</script>
+
+{#if erreur}
+  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+{:else if voyage && feuille}
+  <div class="voy-page"><div class="voy-page-col voy-page-col--large">
+    <button type="button" class="voy-retour" onclick={() => (feuille = false)}><Icon name="gauche" size={18} />Retour au voyage</button>
+    <FeuilleDeRoute {voyage} />
+  </div></div>
+{:else}
+  <div class="voy-editeur voy-editeur--lecture">
+    <Carte bind:this={carte} traces={jours.map((j) => ({ geometrie: j.geometrie, actif: true }))} {marqueurs} ecartGauche={400} label="Carte de l’itinéraire partagé {voyage?.titre ?? ''}" />
+    <section class="voy-panneau voy-surface" aria-label="Voyage partagé" aria-busy={!voyage}>
+      {#if !voyage || !f}
+        <p class="voy-lab">Chargement du voyage…</p>
+      {:else}
+        <div class="voy-partage-tete">
+          <span class="voy-initiale" aria-hidden="true">{voyage.proprietaire.pseudo.charAt(0).toUpperCase()}</span>
+          <span class="grow">Partagé par <strong>{voyage.proprietaire.pseudo}</strong></span>
+          <span class="voy-badge">lecture seule</span>
+        </div>
+        <div>
+          <p class="voy-surtitre">{[f.periode, voyage.calcul ? `${km(voyage.calcul.totaux.distance_m)} · ${duree(voyage.calcul.totaux.duree_conduite_s)} de route` : ''].filter(Boolean).join(' · ')}</p>
+          <h1 class="voy-titre voy-titre--panneau">{voyage.titre}</h1>
+        </div>
+        {#each f.jours as j (j.index)}
+          <h2 class="voy-lab voy-partage-jour">{j.titre.split(' · ')[0]}</h2>
+          <ol class="voy-etapes voy-etapes--lecture">
+            {#each j.lignes.filter((l) => l.genre !== 'pause' && l.genre !== 'plein') as l, k (k)}
+              <li class="voy-etape"><span class="voy-etape-pastille voy-etape-pastille--{l.genre === 'arrivee' ? 'destination' : l.genre}" aria-hidden="true"></span><span class="voy-etape-texte"><span class="voy-etape-nom">{l.titre}</span><span class="voy-lab">{l.detail.split(' · ')[0]}</span></span><span class="voy-heure">{l.heure}</span></li>
+            {/each}
+          </ol>
+        {/each}
+        {#if f.couts.length}
+          <dl class="voy-partage-couts">{#each f.couts as c (c.label)}<div class:voy-partage-total={c.label === 'Total'}><dt>{c.label}</dt><dd>{c.valeur}</dd></div>{/each}</dl>
+        {/if}
+        <div class="voy-panneau-pied">
+          <button type="button" class="plbls-button" disabled={!jours.length} onclick={() => (gps = true)}>Ouvrir dans mon GPS</button>
+          <button type="button" class="plbls-button plbls-button--contour" onclick={() => (feuille = true)}>Feuille de route</button>
+        </div>
+      {/if}
+    </section>
+  </div>
+{/if}
+
+{#if gps && voyage}<Modal title="Ouvrir dans mon GPS" onclose={() => (gps = false)}><ExportGps {voyage} /></Modal>{/if}
