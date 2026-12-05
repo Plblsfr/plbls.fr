@@ -1,6 +1,7 @@
 import { entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { freshNotifications } from './entracte'
+import { horsLigne } from './telechargements.svelte'
 
 const POLL_MS = 60_000
 const LAST_KEY = 'entracte.notifications.vues'
@@ -28,6 +29,7 @@ class EntracteState {
   async start() {
     this.stop()
     const run = this.run
+    horsLigne.demarrer()
     await this.registerPush().catch(() => {})
     if (run !== this.run || platform.notifications.push) return
     void this.poll()

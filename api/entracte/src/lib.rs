@@ -27,6 +27,7 @@ pub mod push;
 pub mod routes;
 pub mod sablier;
 pub mod sous_titres;
+pub mod telechargements;
 pub mod tmdb;
 pub mod transcodage;
 pub mod tvmaze;

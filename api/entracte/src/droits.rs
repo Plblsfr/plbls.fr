@@ -17,16 +17,23 @@ pub enum Droit {
     Acces,
     Demande,
     Admin,
+    Telechargement,
 }
 
 impl Droit {
-    pub const TOUS: [Droit; 3] = [Droit::Acces, Droit::Demande, Droit::Admin];
+    pub const TOUS: [Droit; 4] = [
+        Droit::Acces,
+        Droit::Demande,
+        Droit::Admin,
+        Droit::Telechargement,
+    ];
 
     pub fn cle(self) -> &'static str {
         match self {
             Droit::Acces => "access",
             Droit::Demande => "request",
             Droit::Admin => "admin",
+            Droit::Telechargement => "download",
         }
     }
 
@@ -48,6 +55,10 @@ impl Droit {
                 "Administrer Entracte",
                 "Traiter les demandes, voir les fichiers écartés et l'état des synchronisations",
             ),
+            Droit::Telechargement => (
+                "Télécharger des titres",
+                "Garder des films et des épisodes sur un appareil pour les regarder hors ligne",
+            ),
         }
     }
 }
@@ -57,6 +68,7 @@ pub struct Droits {
     pub access: bool,
     pub request: bool,
     pub admin: bool,
+    pub download: bool,
 }
 
 impl Droits {
@@ -65,6 +77,7 @@ impl Droits {
             Droit::Acces => self.access,
             Droit::Demande => self.request,
             Droit::Admin => self.admin,
+            Droit::Telechargement => self.download && self.access,
         }
     }
 }
@@ -102,6 +115,7 @@ pub fn lire_effectifs(v: &Value) -> Droits {
         access: accorde(Droit::Acces),
         request: accorde(Droit::Demande),
         admin: accorde(Droit::Admin),
+        download: accorde(Droit::Telechargement),
     }
 }
 
@@ -177,7 +191,7 @@ mod tests {
         assert_eq!(m["app"], "entracte");
         let p = m["permissions"].as_array().unwrap();
         let cles: Vec<&str> = p.iter().map(|x| x["key"].as_str().unwrap()).collect();
-        assert_eq!(cles, ["access", "request", "admin"]);
+        assert_eq!(cles, ["access", "request", "admin", "download"]);
         assert!(p.iter().all(|x| x["open_default"] == false));
     }
 
@@ -187,6 +201,7 @@ mod tests {
             "entracte:access": {"allow": ["*"], "deny": []},
             "entracte:request": {"allow": ["*"], "deny": ["*"]},
             "entracte:admin": {"allow": [], "deny": []},
+            "entracte:download": {"allow": ["*"], "deny": []},
             "estompe:access": {"allow": ["*"], "deny": []}
         }});
         assert_eq!(
@@ -194,9 +209,15 @@ mod tests {
             Droits {
                 access: true,
                 request: false,
-                admin: false
+                admin: false,
+                download: true
             }
         );
         assert_eq!(lire_effectifs(&json!({})), Droits::default());
+        let sans_acces = Droits {
+            download: true,
+            ..Droits::default()
+        };
+        assert!(!sans_acces.a(Droit::Telechargement));
     }
 }

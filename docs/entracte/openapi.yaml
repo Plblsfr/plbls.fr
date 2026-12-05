@@ -9,7 +9,7 @@ info:
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
     vérifié par `GET /auth/me` du gateway. Droits : permissions aegis `entracte:access`, `entracte:request`, `entracte:admin`,
-    fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `ENTRACTE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    `entracte:download` (télécharger pour regarder hors ligne, avec `entracte:access`), fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `ENTRACTE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Les flux signés (`/stream/…`) acceptent toute origine en lecture (`Access-Control-Allow-Origin: *`, sans cookie) : une télé les lit depuis sa propre origine.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
@@ -69,7 +69,7 @@ paths:
     get:
       summary: "Identité et permissions de la personne (aucune permission Entracte exigée)"
       responses:
-        "200": { description: "`{sub, name, email, permissions: {access, request, admin}, push: {web, fcm}}`" }
+        "200": { description: "`{sub, name, email, permissions: {access, request, admin, download}, push: {web, fcm}}`" }
         "401": { $ref: "#/components/responses/401" }
   /library:
     get:
@@ -177,6 +177,62 @@ paths:
         "429": { description: "`too_many_streams`" }
         "502": { description: "`transcode_failed`" }
         "503": { description: "`serveur_charge` : limite de transcodages ou dossier temporaire plein" }
+  /titles/{id}/download:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      summary: "Préparer un téléchargement hors ligne (`entracte:download`)"
+      description: |
+        Corps : `{quality: original|1080p|720p|480p, audio: n, support: {containers, video, audio}}` (mêmes valeurs qu'à l'ouverture d'une lecture).
+        Entracte prépare un seul MP4 (H.264 réencodé au palier, ou vidéo recopiée en « Originale » si l'appareil la décode ; audio AAC stéréo de la piste choisie),
+        partagé par toutes les personnes qui demandent le même fichier, palier et piste. Une préparation en échec, ou dont le fichier source a changé, est relancée.
+        Réponse : une préparation, `{id, title_id, quality, audio, state: queued|running|ready|failed, progress, size, estimated_size, duration, error}` ;
+        quand `state` vaut `ready`, en plus `url` (lien signé de `GET /download/{jeton}`, valable 48 h), `subtitles: [{n, label, language, forced, url}]` et `expires_at`.
+      responses:
+        "200": { description: préparation }
+        "400": { description: piste ou qualité invalide }
+        "404": { $ref: "#/components/responses/404" }
+  /downloads/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: "État d'une préparation de téléchargement (même forme que `POST /titles/{id}/download`)"
+      description: "Une préparation retirée pour faire de la place sur le serveur répond 404 : l'app la redemande."
+      responses:
+        "200": { description: préparation }
+        "404": { $ref: "#/components/responses/404" }
+  /downloads/renew:
+    post:
+      summary: "Renouveler les téléchargements gardés sur un appareil"
+      description: |
+        Corps : `{titles: [id]}` (1000 au plus). Réponse : `{expires_at, items: [{id, available}]}`. `expires_at` est la nouvelle échéance
+        (30 jours) des titres disponibles ; un titre `available: false` (absent ou sans fichier) est retiré de l'appareil. Sans
+        `entracte:download`, la réponse est 403 et l'appareil retire tous ses téléchargements.
+      responses:
+        "200": { description: échéances }
+        "400": { description: liste absente, trop longue ou identifiant invalide }
+  /download/{jeton}:
+    parameters: [{ $ref: "#/components/parameters/jeton" }]
+    get:
+      summary: "Fichier MP4 d'une préparation prête, requêtes `Range` acceptées (reprise d'un téléchargement interrompu)"
+      description: "Jeton signé (HMAC, `ENTRACTE_STREAM_SECRET`), lié à la personne et à la préparation, revérifié contre `entracte:download` à chaque requête ; une requête qui porte la session d'une autre personne est refusée."
+      security: []
+      responses:
+        "200": { description: "fichier `video/mp4`" }
+        "206": { description: plage demandée }
+        "401": { description: "`download_expired`" }
+        "403": { description: permission retirée ou session d'une autre personne }
+        "404": { description: préparation inconnue, pas prête ou retirée }
+        "416": { description: plage invalide }
+  /download/{jeton}/sub/{n}:
+    parameters:
+      - { $ref: "#/components/parameters/jeton" }
+      - { name: n, in: path, required: true, schema: { type: integer } }
+    get:
+      summary: "Sous-titres WebVTT d'une préparation, à garder avec le fichier"
+      security: []
+      responses:
+        "200": { description: "`text/vtt`" }
+        "401": { description: "`download_expired`" }
+        "404": { $ref: "#/components/responses/404" }
   /continue:
     get:
       summary: "Reprendre (titres commencés, épisode suivant d'une série en cours)"

@@ -163,6 +163,8 @@ export interface Platform {
   /** Application au premier plan (jeu en cours), si la plateforme sait la détecter. */
   foregroundApp?(): Promise<string | null>
   dictee?: DicteeDriver
+  /** Téléchargements d'Entracte en cours : la plateforme garde l'app active en arrière-plan (`null` : plus rien en cours). */
+  telechargements?: { suivre(e: { titre: string; avancement: number; restants: number } | null): void }
 }
 
 let current: Platform | null = null

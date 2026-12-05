@@ -75,7 +75,7 @@ pub fn debit(hauteur: Option<i64>) -> u32 {
     }
 }
 
-fn entree_materielle(mode: ModeMateriel, peripherique: &str) -> Vec<String> {
+pub fn entree_materielle(mode: ModeMateriel, peripherique: &str) -> Vec<String> {
     let v: Vec<&str> = match mode {
         ModeMateriel::Cpu => vec![],
         ModeMateriel::Vaapi => vec![
@@ -99,7 +99,7 @@ fn entree_materielle(mode: ModeMateriel, peripherique: &str) -> Vec<String> {
     v.into_iter().map(String::from).collect()
 }
 
-fn encodeur(mode: ModeMateriel, hauteur: Option<i64>, grille: bool) -> Vec<String> {
+pub fn encodeur(mode: ModeMateriel, hauteur: Option<i64>, grille: bool) -> Vec<String> {
     let (filtre, codec): (String, &[&str]) = match (mode, hauteur) {
         (ModeMateriel::Cpu, Some(h)) => (
             format!("scale=-2:{h},format=yuv420p"),
