@@ -2,8 +2,15 @@
   {
     "version": "0.154.1",
     "date": "2026-12-05",
-    "new": [],
-    "fixes": []
+    "new": [
+      "Films et séries hors ligne : téléchargez un film ou un épisode pour le regarder sans connexion, ou enregistrez-le en fichier sur votre ordinateur.",
+      "« Épisode suivant » apparaît dès le début du générique de fin, même quand il est long.",
+      "Voyages : préparez un trajet en voiture sur une carte, avec étapes, nuits, pauses et coût estimé."
+    ],
+    "fixes": [
+      "Les messages ne redescendent plus tout seuls pendant que vous remontez une conversation.",
+      "Le son des films n'est plus en avance sur l'image."
+    ]
   },
   {
     "version": "0.144.1",
