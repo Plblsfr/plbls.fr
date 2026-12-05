@@ -20,6 +20,10 @@ Avec `entracte:download` (en plus d'`entracte:access`), un film ou un épisode s
 
 - Fiche d'un titre : bouton « Télécharger » (choix de la qualité avec la taille estimée, de la piste audio, et des autres épisodes de la saison) ;
   rubrique « Téléchargements » de la section films, visible avec la permission ou tant qu'un téléchargement reste sur l'appareil.
+- « Sur l'ordinateur, en fichier MP4 » (choix « Où ? » de la même fenêtre, ou « Enregistrer sur l'ordinateur » pour un titre déjà téléchargé dans l'app) :
+  la même préparation, puis le navigateur enregistre le MP4 dans son dossier de téléchargements (`GET /download/{jeton}?nom=…`, en pièce jointe).
+  Le fichier n'est ni suivi ni expiré par Estompe ; la préparation n'est suivie que tant que l'app reste ouverte. Pas proposé sur Android
+  (`enregistrementFichier: false` dans la plateforme : la WebView n'enregistre pas de fichier depuis un lien).
 - Stockage : espace privé du navigateur (OPFS, dossier `entracte-hors-ligne`), index dans `localStorage` (`entracte.telechargements`). Le transfert
   reprend où il en était (`Range`) ; sous-titres et affiche sont gardés avec le fichier.
 - Validité : 30 jours, renouvelés à chaque passage en ligne (`POST /downloads/renew`). Un titre retiré de la bibliothèque est supprimé de
