@@ -11,6 +11,7 @@ pub struct Reglages {
     pub trou: f64,
     pub consensus: f64,
     pub tolerance: f64,
+    pub debut_seul: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,7 +176,8 @@ fn accord(candidats: &[Segment], paires: usize, r: &Reglages) -> Option<Segment>
         candidats
             .iter()
             .filter(|x| {
-                (x.debut - c.debut).abs() <= r.tolerance && (x.fin - c.fin).abs() <= r.tolerance
+                (x.debut - c.debut).abs() <= r.tolerance
+                    && (r.debut_seul || (x.fin - c.fin).abs() <= r.tolerance)
             })
             .copied()
             .collect()
@@ -219,6 +221,7 @@ mod tests {
         trou: 3.0,
         consensus: 0.6,
         tolerance: 5.0,
+        debut_seul: false,
     };
 
     struct Hasard(u64);
@@ -367,6 +370,49 @@ mod tests {
         let b = episode(&mut h, 20.0, &silence, 30.0);
         assert_eq!(comparer(&a, &b, &R), None);
         assert_eq!(comparer(&[], &[], &R), None);
+    }
+
+    #[test]
+    fn generique_de_longueur_variable_retenu_sur_son_debut() {
+        let mut h = Hasard(8);
+        let generique = h.suite(60.0);
+        let episodes = vec![
+            episode(&mut h, 30.0, &generique[..points(60.0)], 0.0),
+            episode(&mut h, 45.0, &generique[..points(40.0)], 0.0),
+            episode(&mut h, 20.0, &generique[..points(50.0)], 0.0),
+            episode(&mut h, 35.0, &generique[..points(30.0)], 0.0),
+        ];
+        assert!(analyser(&episodes, &R).iter().any(Option::is_none));
+        let r = analyser(
+            &episodes,
+            &Reglages {
+                debut_seul: true,
+                ..R
+            },
+        );
+        for (n, debut) in [30.0, 45.0, 20.0, 35.0].into_iter().enumerate() {
+            let s = r[n].unwrap_or_else(|| panic!("épisode {n} sans générique"));
+            assert!((s.debut - debut).abs() < 1.0, "{s:?}, attendu {debut}");
+        }
+    }
+
+    #[test]
+    fn generique_plus_long_que_le_maximum_rejete() {
+        let mut h = Hasard(9);
+        let long = h.suite(300.0);
+        let episodes = vec![
+            episode(&mut h, 20.0, &long, 0.0),
+            episode(&mut h, 40.0, &long, 0.0),
+        ];
+        let fin = Reglages {
+            max: 240.0,
+            debut_seul: true,
+            ..R
+        };
+        assert_eq!(analyser(&episodes, &fin), vec![None, None]);
+        let r = analyser(&episodes, &Reglages { max: 600.0, ..fin });
+        proche(r[0], 20.0, 320.0);
+        proche(r[1], 40.0, 340.0);
     }
 
     #[test]
