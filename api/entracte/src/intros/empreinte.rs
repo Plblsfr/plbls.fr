@@ -29,9 +29,12 @@ pub fn muxer_present(sortie: &str) -> bool {
 }
 
 async fn sortie_de(mut c: Command, attente: Duration) -> Result<Vec<u8>, String> {
-    c.stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
+    c.stdin(Stdio::null());
+    executer(c, attente).await
+}
+
+async fn executer(mut c: Command, attente: Duration) -> Result<Vec<u8>, String> {
+    c.stderr(Stdio::null()).kill_on_drop(true);
     let s = tokio::time::timeout(attente, c.output())
         .await
         .map_err(|_| "délai dépassé".to_string())?
@@ -99,34 +102,60 @@ fn commande(programme: &str, nice: u8, avec_nice: bool) -> Command {
     }
 }
 
-fn arguments(c: &mut Command, outil: Outil, duree: u32, chemin: &Path) {
-    let duree = duree.to_string();
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plage {
+    pub debut: f64,
+    pub duree: u32,
+}
+
+impl Plage {
+    pub fn tete(duree: u32) -> Self {
+        Plage { debut: 0.0, duree }
+    }
+
+    pub fn fin(duree_episode: f64, analyse: u32) -> Option<Self> {
+        if !duree_episode.is_finite() || duree_episode <= 0.0 {
+            return None;
+        }
+        let debut = (duree_episode - f64::from(analyse))
+            .max(duree_episode / 2.0)
+            .max(0.0);
+        let debut = (debut * 1000.0).floor() / 1000.0;
+        Some(Plage {
+            debut,
+            duree: (duree_episode - debut).ceil() as u32 + 1,
+        })
+    }
+
+    fn depart(&self) -> Option<String> {
+        (self.debut > 0.0).then(|| format!("{:.3}", self.debut))
+    }
+}
+
+fn decodage(c: &mut Command, plage: Plage, chemin: &Path) {
+    c.args([
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-threads",
+        "1",
+    ]);
+    if let Some(depart) = plage.depart() {
+        c.args(["-ss", &depart]);
+    }
+    c.args(["-t", &plage.duree.to_string(), "-i"])
+        .arg(chemin)
+        .args([
+            "-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "1", "-ar", "11025", "-threads", "1",
+        ]);
+}
+
+fn arguments(c: &mut Command, outil: Outil, plage: Plage, chemin: &Path) {
     match outil {
         Outil::Ffmpeg => {
+            decodage(c, plage, chemin);
             c.args([
-                "-nostdin",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-threads",
-                "1",
-                "-t",
-                &duree,
-                "-i",
-            ])
-            .arg(chemin)
-            .args([
-                "-map",
-                "0:a:0",
-                "-vn",
-                "-sn",
-                "-dn",
-                "-ac",
-                "1",
-                "-ar",
-                "11025",
-                "-threads",
-                "1",
                 "-filter_threads",
                 "1",
                 "-f",
@@ -137,8 +166,53 @@ fn arguments(c: &mut Command, outil: Outil, duree: u32, chemin: &Path) {
             ]);
         }
         Outil::Fpcalc => {
-            c.args(["-raw", "-length", &duree]).arg(chemin);
+            c.args(["-raw", "-length", &plage.duree.to_string()])
+                .arg(chemin);
         }
+    }
+}
+
+async fn par_tube(
+    ffmpeg: &str,
+    cfg: &Intro,
+    plage: Plage,
+    chemin: &Path,
+    avec_nice: bool,
+) -> Result<Vec<u8>, String> {
+    let mut d = commande(ffmpeg, cfg.nice, avec_nice);
+    decodage(&mut d, plage, chemin);
+    d.args(["-f", "s16le", "-"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let mut decodeur = d.spawn().map_err(|e| e.kind().to_string())?;
+    let tube: Stdio = decodeur
+        .stdout
+        .take()
+        .ok_or("sortie de ffmpeg indisponible")?
+        .try_into()
+        .map_err(|_| "sortie de ffmpeg indisponible".to_string())?;
+    let mut c = commande(&cfg.fpcalc, cfg.nice, avec_nice);
+    c.args([
+        "-raw",
+        "-format",
+        "s16le",
+        "-rate",
+        "11025",
+        "-channels",
+        "1",
+        "-length",
+        &plage.duree.to_string(),
+        "-",
+    ])
+    .stdin(tube);
+    let r = executer(c, ATTENTE).await;
+    let fin = tokio::time::timeout(Duration::from_secs(20), decodeur.wait()).await;
+    match (r, fin) {
+        (Ok(b), Ok(Ok(s))) if s.success() => Ok(b),
+        (Err(e), _) => Err(e),
+        _ => Err("échec du décodage par ffmpeg".into()),
     }
 }
 
@@ -147,15 +221,20 @@ pub async fn extraire(
     cfg: &Intro,
     outil: Outil,
     chemin: &Path,
+    plage: Plage,
 ) -> Result<Vec<u32>, String> {
     let programme = match outil {
         Outil::Ffmpeg => ffmpeg,
         Outil::Fpcalc => cfg.fpcalc.as_str(),
     };
-    let lancer = |avec_nice: bool| {
+    let tube = outil == Outil::Fpcalc && plage.depart().is_some();
+    let lancer = async |avec_nice: bool| {
+        if tube {
+            return par_tube(ffmpeg, cfg, plage, chemin, avec_nice).await;
+        }
         let mut c = commande(programme, cfg.nice, avec_nice);
-        arguments(&mut c, outil, cfg.analyse, chemin);
-        sortie_de(c, ATTENTE)
+        arguments(&mut c, outil, plage, chemin);
+        sortie_de(c, ATTENTE).await
     };
     let brut = match lancer(true).await {
         Ok(b) => b,
@@ -202,5 +281,37 @@ mod tests {
             vec![1, 9]
         );
         assert_eq!(points_bruts(&[1, 2, 3]), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn plage_de_fin() {
+        assert_eq!(
+            Plage::fin(2700.0, 420),
+            Some(Plage {
+                debut: 2280.0,
+                duree: 421
+            })
+        );
+        assert_eq!(
+            Plage::fin(600.0, 420),
+            Some(Plage {
+                debut: 300.0,
+                duree: 301
+            })
+        );
+        assert_eq!(
+            Plage::fin(31.5, 420),
+            Some(Plage {
+                debut: 15.75,
+                duree: 17
+            })
+        );
+        assert_eq!(Plage::fin(0.0, 420), None);
+        assert_eq!(Plage::fin(f64::NAN, 420), None);
+        assert_eq!(Plage::tete(600).depart(), None);
+        assert_eq!(
+            Plage::fin(2700.0, 420).unwrap().depart().as_deref(),
+            Some("2280.000")
+        );
     }
 }

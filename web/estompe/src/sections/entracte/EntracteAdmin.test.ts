@@ -11,7 +11,7 @@ const etat = (over: Partial<IntroAdmin> = {}): IntroAdmin => ({
   mode: 'manuel', available: true,
   items: [
     { id: 'a', title: 'Les Veilleurs', year: 2019, seasons: [saison(), saison({ number: 2, episodes: 1 })] },
-    { id: 'b', title: 'La Combe', year: null, seasons: [saison({ state: 'trouvee', found: 12, updated_at: '2026-11-01T10:00:00.000Z' }), saison({ number: 2, state: 'erreur', error: 'empreinte audio impossible pour 3 épisode(s) sur 3' })] },
+    { id: 'b', title: 'La Combe', year: null, seasons: [saison({ state: 'trouvee', found: 12, outros: 11, updated_at: '2026-11-01T10:00:00.000Z' }), saison({ number: 2, state: 'erreur', error: 'empreinte audio impossible pour 3 épisode(s) sur 3' })] },
     { id: 'c', title: 'Les Marées', year: 2021, seasons: [saison({ state: 'en_cours' })] },
   ],
   ...over,
@@ -50,7 +50,7 @@ describe('EntracteAdmin : intros', () => {
     expect(veilleurs.textContent).toContain('Jamais analysée')
     expect(boutons(veilleurs)).toEqual(['Analyser'])
     const combe = ligne(vue, 'La Combe')
-    expect(combe.textContent).toContain('Intro trouvée (12 sur 13)')
+    expect(combe.textContent).toContain('Intro : 12 sur 13 · Générique : 11 sur 13')
     expect(combe.querySelector('[role="alert"]')!.textContent).toContain('empreinte audio impossible pour 3 épisode(s) sur 3')
     expect(boutons(combe)).toEqual(['Réanalyser', 'Effacer'])
     const marees = ligne(vue, 'Les Marées (2021)')

@@ -92,7 +92,7 @@ export interface EntracteStatus {
 
 export type IntroMode = 'manuel' | 'automatique'
 export type IntroState = 'jamais' | 'en_file' | 'en_cours' | 'trouvee' | 'rien' | 'erreur'
-export interface IntroSeason { number: number; episodes: number; found: number; state: IntroState; error: string | null; updated_at: string | null }
+export interface IntroSeason { number: number; episodes: number; found: number; outros?: number; state: IntroState; error: string | null; updated_at: string | null }
 export interface IntroSeries { id: string; title: string; year: number | null; seasons: IntroSeason[] }
 export interface IntroAdmin { mode: IntroMode; available: boolean; items: IntroSeries[] }
 
@@ -104,7 +104,8 @@ const INTRO_LABEL: Record<IntroState, string> = {
   rien: 'Rien trouvé',
   erreur: 'Erreur',
 }
-export const introLabel = (s: IntroSeason) => (s.state === 'trouvee' ? `Intro trouvée (${s.found} sur ${s.episodes})` : (INTRO_LABEL[s.state] ?? s.state))
+export const introLabel = (s: IntroSeason) =>
+  s.state === 'trouvee' ? `Intro : ${s.found} sur ${s.episodes} · Générique : ${s.outros ?? 0} sur ${s.episodes}` : (INTRO_LABEL[s.state] ?? s.state)
 export const introTone = (s: IntroState) => (s === 'trouvee' ? 'ok' : s === 'erreur' ? 'dgr' : s === 'en_file' || s === 'en_cours' ? 'info' : '')
 export const introPending = (s: IntroSeries) => s.seasons.some((x) => x.state === 'en_file' || x.state === 'en_cours')
 export const introAnalysed = (s: IntroSeries) => s.seasons.some((x) => x.state !== 'jamais')

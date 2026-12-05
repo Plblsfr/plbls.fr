@@ -120,7 +120,7 @@
   }
 
   async function clearIntros(s: IntroSeries) {
-    if (!(await confirmer({ titre: `Effacer les intros de « ${s.title} »`, message: 'Le bouton « Passer l’intro » disparaît pour cette série jusqu’à la prochaine analyse.', action: 'Effacer', destructif: true }))) return
+    if (!(await confirmer({ titre: `Effacer les intros de « ${s.title} »`, message: 'Le bouton « Passer l’intro » disparaît pour cette série jusqu’à la prochaine analyse, et « Épisode suivant » n’apparaît plus que dans les deux dernières minutes.', action: 'Effacer', destructif: true }))) return
     busy = s.id
     try { await entracteApi.introClear(s.id); notify.ok('Intros effacées.') } catch (e) { notify.error(e, 'Les intros n’ont pas pu être effacées') } finally { busy = ''; await loadIntros() }
   }
@@ -287,10 +287,10 @@
       <Loader />
     {:else}
       <section class="film-section">
-        <div class="film-section-head"><h2 class="v-titre">Passer l’intro</h2><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void loadIntros()}><Icon name="actualise" size={14} /> Actualiser</button></div>
+        <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void loadIntros()}><Icon name="actualise" size={14} /> Actualiser</button></div>
         <label class="adm-switch">
           <input type="checkbox" role="switch" checked={intros.mode === 'automatique'} disabled={busy === 'mode'} onchange={(e) => void setIntroMode(e.currentTarget.checked)} />
-          <span><span class="v-lbl">Détection automatique</span><span class="v-note">Après chaque synchronisation, les saisons jamais analysées sont mises en file. Désactivée : l’analyse se lance série par série, ci-dessous.</span></span>
+          <span><span class="v-lbl">Détection automatique</span><span class="v-note">Après chaque synchronisation, les saisons jamais analysées sont mises en file : intro et générique de fin sont cherchés ensemble. Désactivée : l’analyse se lance série par série, ci-dessous.</span></span>
         </label>
         {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Chromaprint est indisponible sur le serveur (ni ffmpeg, ni fpcalc) : aucune analyse ne peut aboutir.</p>{/if}
       </section>
