@@ -2,7 +2,7 @@
 
 ## Brancher une application
 
-1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SILLON`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`, `AEGIS_TOKEN_QUAI`),
+1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SILLON`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`),
    déclarée dans le `.env.example` de l'application et lue aussi par aegis, qui en tire le nom de l'application (suffixe en minuscules,
    `_` devenant `-`) ; un jeton par application, comparé en temps constant, révocable séparément. Le jeton ne lit que les droits de son application (plus `aegis:admin`) et ne déclare que son application.
 2. **Manifeste** au démarrage puis toutes les 10 minutes :
@@ -75,9 +75,7 @@ Passerelle : route `/api/aegis` vers `http://aegis:8080` (`api/security/config/r
 
 Estompe envoie son manifeste (permissions des blocs actifs), applique la garde du catalogue sur ses routes, plafonne les rôles
 de serveur, renvoie `capabilities` dans `GET /me` (confort d'affichage) et relaie `/admin/acces/*` vers `/v1/admin/*` d'aegis
-avec le justificatif de l'appelant : aegis reste seul juge. Pour les alertes de Quai poussées sur les appareils, il demande par
-`POST /v1/check/batch` lesquels de ses comptes abonnés aux notifications ont la permission `quai:*` choisie
-([docs/estompe/quai.md](../estompe/quai.md)). Détail : [fonctionnalites.md](fonctionnalites.md).
+avec le justificatif de l'appelant : aegis reste seul juge. Détail : [fonctionnalites.md](fonctionnalites.md).
 
 ## Entracte
 
@@ -114,12 +112,6 @@ et lit les droits comme Entracte. Sans aegis, sa permission est refusée. Voir [
 `AEGIS_URL` et `AEGIS_TOKEN_GRIFFON` (application `griffon` chez aegis) : Griffon envoie son manifeste (`griffon:access`, fermée par défaut)
 et lit les droits comme Entracte. Le partage d'une note se fait dans Griffon, par adresse e-mail, pas chez aegis. Sans aegis, sa permission
 est refusée. Voir [docs/griffon](../griffon/README.md).
-
-## Quai
-
-`QUAI_AEGIS_URL` (aegis vu de l'hôte, où tourne Quai ; `AEGIS_URL` sinon) et `AEGIS_TOKEN_QUAI` (application `quai` chez aegis) : Quai
-envoie son manifeste (`quai:read`, `quai:operate`, `quai:admin`, fermées par défaut et indépendantes) et lit les droits comme Entracte.
-Sans aegis, ses permissions sont refusées. Voir [docs/quai](../quai/README.md).
 
 ## Mise en service
 

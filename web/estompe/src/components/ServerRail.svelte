@@ -33,7 +33,6 @@
     ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', icon: 'griffon' as IconName, actif: route.name === 'griffon' }] : []),
     ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', icon: 'voiture' as IconName, actif: route.name === 'voyages' }] : []),
     ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', icon: 'curseurs' as IconName, actif: route.name === 'regie' }] : []),
-    ...(app.quai?.read ? [{ id: 'quai', href: hrefs.quai(), label: 'Quai', titre: 'Quai · serveur', nom: 'Quai, serveur', icon: 'boite' as IconName, actif: route.name === 'quai' }] : []),
     ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id })),
     ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(), label: 'Administration', titre: 'Administration d’Estompe', nom: 'Administration d\'Estompe', icon: 'bouclier' as IconName, actif: route.name === 'admin' }] : []),
   ])

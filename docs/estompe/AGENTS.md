@@ -58,7 +58,7 @@ Règles du cycle :
 ## Nom de la branche = numéro de version
 
 Le préfixe de la branche pilote la version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`,
-`sillon`, `sablier`, `regie`, `tirelire`, `griffon`, `quai`, `ui` pour les services), stockée dans `.version` et mise à jour
+`sillon`, `sablier`, `regie`, `tirelire`, `griffon`, `ui` pour les services), stockée dans `.version` et mise à jour
 par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version` de `livraison.yml`) :
 
 | Branche | Effet à la fusion dans `main` |
@@ -69,12 +69,12 @@ par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version
 | majeure | **à la main** : modifier la valeur dans `.version` |
 
 Détails :
-- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`), `packages/quai-ui/` (écrans de Quai),
+- Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces ;
   `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
-  part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` une ancienne clé `natif`, que `version-seule` accepte encore.
-- Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui ; `web/quai-console/` et `packages/quai-ui/` (aussi app,
-  ci-dessus) → quai, qui embarque la console. Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
+  part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` les anciennes clés `natif` et `quai`, que `version-seule` accepte encore.
+- Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
+  Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
@@ -245,7 +245,6 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
   vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
-  `smallint`), uuid lus en `id::text` et liés en `$1::uuid`. Tout service ajouté à `deploy/docker-compose.yml` casse `api/quai/src/import/tests.rs` (nombre de services et de volumes figé,
-  aucun avertissement) : mettre le test à jour, et n'utiliser que les champs que lit l'import de Quai (`CHAMPS_LUS` de `api/quai/src/import/compose.rs` : ni `mem_limit` ni `deploy`).
+  `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
 - **Synchronisation (regarder ensemble, musique, vocal)** : aucun comportement ne dépend d'un délai fixe (`setTimeout`, pause supposée suffisante) ;
   passer par des états explicites et des évènements.

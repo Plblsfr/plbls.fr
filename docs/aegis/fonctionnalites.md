@@ -121,7 +121,6 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `POST /voice/webhook` | webhook LiveKit signé, sans compte |
 | `GET /internal/aegis/resources/{type}` | route interne appelée par aegis avec son jeton |
 | `GET /internal/profile-visible` | route interne appelée par Sablier avec son jeton |
-| `POST /internal/quai/notify` | route interne appelée par Quai avec son jeton (bloc notifications) |
 | `* /admin/acces/**` | administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak) |
 
 ## Droits de serveur non plafonnés

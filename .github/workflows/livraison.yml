@@ -1,7 +1,6 @@
 # Livraison : après une fusion dans main, publie seulement ce que la fusion a changé (images :edge, PR de version d'Estompe,
 # image de job d'Estompe, caches partagés) sans rejouer les tests de la PR ; sur un tag <composant>-vX.Y.Z, publie ce composant.
 # Les apps natives d'Estompe (Windows, Android, image web) partent du tag estompe-app-v* : estompe-livraison-app.yml.
-# Quai (binaires signés de l'hôte, sans image) part du tag quai-v* : quai-livraison.yml.
 name: livraison
 on:
   push:
@@ -287,7 +286,7 @@ jobs:
           git add -- "${fichiers[@]}"
           git commit -m "$title"
           git push origin "$b"
-          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, quai, ui). Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre. La fusion de cette PR ne change aucune version : elle ne modifie que .version, les manifestes des services et changelog.json ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')). L'entrée de la version applis courante y est créée sans texte : pour une note de version, modifier cette PR (texte de nouveauté ou de correctif dans changelog.json) ; le texte reste d'une mise à jour à l'autre."
+          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, ui). Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre. La fusion de cette PR ne change aucune version : elle ne modifie que .version, les manifestes des services et changelog.json ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')). L'entrée de la version applis courante y est créée sans texte : pour une note de version, modifier cette PR (texte de nouveauté ou de correctif dans changelog.json) ; le texte reste d'une mise à jour à l'autre."
           pr="$(gh pr list --head "$b" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
       - run: |

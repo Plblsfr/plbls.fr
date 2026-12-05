@@ -21,7 +21,6 @@
   import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
   import SillonSpace from '../sections/sillon/SillonSpace.svelte'
   import RegieSpace from '../sections/regie/RegieSpace.svelte'
-  import QuaiSpace from '../sections/quai/QuaiSpace.svelte'
   import SablierSpace from '../sections/sablier/SablierSpace.svelte'
   import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
   import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
@@ -100,7 +99,7 @@
     untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
   })
   const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
-  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, quai: !!app.quai?.read, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
+  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -130,7 +129,6 @@
   $effect(() => { if (route.name === 'films' && !app.movies) router.go('#/') })
   $effect(() => { if (route.name === 'musique' && !app.sillonMe) router.go('#/') })
   $effect(() => { if (route.name === 'regie' && !app.regie) router.go('#/') })
-  $effect(() => { if (route.name === 'quai' && !app.quai?.read) router.go('#/') })
   $effect(() => { if (route.name === 'stats' && !app.stats) router.go('#/') })
   $effect(() => { if (route.name === 'tirelire' && !app.tirelire) router.go('#/') })
   $effect(() => { if (route.name === 'griffon' && !app.griffon) router.go('#/') })
@@ -191,8 +189,6 @@
       <SillonSpace section={route.section} id={route.id} acces={app.musique} onmenu={() => (nav = true)} />
     {:else if route.name === 'regie' && app.regie}
       <RegieSpace section={route.section} onmenu={() => (nav = true)} />
-    {:else if route.name === 'quai' && app.quai?.read}
-      <QuaiSpace section={route.section} id={route.id} onmenu={() => (nav = true)} />
     {:else if route.name === 'stats' && app.stats}
       <SablierSpace section={route.section} id={route.id} detail={route.detail} onmenu={() => (nav = true)} />
     {:else if route.name === 'tirelire' && app.tirelire}

@@ -62,8 +62,6 @@ services:
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]
-    ports:
-      - "127.0.0.1:7421:8080"
     networks: [default, postgres-net, redis]
 
   entracte-api:
@@ -138,7 +136,6 @@ services:
       ENTRACTE_PUBLIC_URL: ${ENTRACTE_PUBLIC_URL:-}
       SILLON_PUBLIC_URL: ${SILLON_PUBLIC_URL:-}
       REGIE_PUBLIC_URL: ${REGIE_PUBLIC_URL:-}
-      QUAI_PUBLIC_URL: ${QUAI_PUBLIC_URL:-}
       SABLIER_PUBLIC_URL: ${SABLIER_PUBLIC_URL:-}
       TIRELIRE_PUBLIC_URL: ${TIRELIRE_PUBLIC_URL:-}
       GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}

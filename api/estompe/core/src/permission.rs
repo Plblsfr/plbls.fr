@@ -11,7 +11,6 @@ use crate::http::{champ, lire_corps, premier_objet};
 const CACHE_TTL: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 1000;
 const JOKER: &str = "*";
-pub const COMPTES_PAR_APPEL: usize = 500;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Indisponible;
@@ -222,41 +221,6 @@ impl Client {
         Ok((droits, validite))
     }
 
-    pub async fn autorises(
-        &self,
-        permission: &str,
-        subs: &[String],
-    ) -> Result<Vec<String>, Indisponible> {
-        let mut autorises = Vec::new();
-        for lot in subs.chunks(COMPTES_PAR_APPEL) {
-            let reponse = self
-                .0
-                .client
-                .post(format!("{}/v1/check/batch", self.0.url))
-                .bearer_auth(&self.0.token)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .body(json!({"subs": lot, "permission": permission}).to_string())
-                .send()
-                .await
-                .map_err(|_| Indisponible)?;
-            if reponse.status() != reqwest::StatusCode::OK {
-                return Err(Indisponible);
-            }
-            let octets = lire_corps(reponse).await.ok_or(Indisponible)?;
-            let objet = premier_objet(&octets).ok_or(Indisponible)?;
-            let Some(Value::Array(liste)) = champ(&objet, "allowed") else {
-                return Err(Indisponible);
-            };
-            for v in liste {
-                let sub = v.as_str().ok_or(Indisponible)?;
-                if lot.iter().any(|s| s == sub) {
-                    autorises.push(sub.to_string());
-                }
-            }
-        }
-        Ok(autorises)
-    }
-
     pub async fn envoyer_manifeste(&self, manifeste: &Value) -> Result<Value, Indisponible> {
         let reponse = self
             .0
@@ -350,47 +314,6 @@ mod tests {
         let url = f.url.clone();
         drop(f);
         assert_eq!(client(&url).droits("a").await, Err(Indisponible));
-    }
-
-    #[tokio::test]
-    async fn comptes_autorises_par_lots() {
-        let f = faux(|r| {
-            assert_eq!(
-                (r.methode.as_str(), r.chemin.as_str()),
-                ("POST", "/v1/check/batch")
-            );
-            let corps: Value = serde_json::from_slice(&r.corps).unwrap();
-            assert_eq!(corps["permission"], "quai:read");
-            let subs = corps["subs"].as_array().unwrap();
-            assert!(subs.len() <= COMPTES_PAR_APPEL);
-            let mut allowed: Vec<Value> = subs
-                .iter()
-                .filter(|s| s.as_str().unwrap().ends_with('0'))
-                .cloned()
-                .collect();
-            allowed.push(json!("intrus"));
-            (200, json!({ "allowed": allowed }).to_string().into_bytes())
-        })
-        .await;
-        let subs: Vec<String> = (0..COMPTES_PAR_APPEL + 20)
-            .map(|i| format!("s{i}"))
-            .collect();
-        let r = client(&f.url).autorises("quai:read", &subs).await.unwrap();
-        assert_eq!(f.appels(), 2);
-        assert_eq!(r.len(), (COMPTES_PAR_APPEL + 20).div_ceil(10));
-        assert!(r.iter().all(|s| s.ends_with('0')), "{r:?}");
-        assert!(
-            client(&f.url)
-                .autorises("quai:read", &[])
-                .await
-                .unwrap()
-                .is_empty()
-        );
-        let f = faux(|_| (403, vec![])).await;
-        assert_eq!(
-            client(&f.url).autorises("quai:read", &subs).await,
-            Err(Indisponible)
-        );
     }
 
     #[tokio::test]
