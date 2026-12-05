@@ -155,16 +155,17 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   moment où le mode est activé), les saisons jamais analysées sont mises en file.
 - **Empreinte** : pour chaque épisode, les 10 premières minutes de la première piste audio (mono, 11 025 Hz, un seul fil, `nice`),
   passées à Chromaprint par le muxer `chromaprint` de ffmpeg, à défaut par `fpcalc` (les deux sont dans l'image). Une seconde
-  empreinte couvre la fin : les 7 dernières minutes, jamais plus que la seconde moitié de l'épisode, placées grâce à la durée du
+  empreinte couvre la fin : les 10 dernières minutes, jamais plus que la seconde moitié de l'épisode, placées grâce à la durée du
   fichier relevée par ffprobe (`fpcalc` la reçoit de ffmpeg par un tube). Les empreintes sont gardées en base (`empreintes`,
   `empreintes_fin`) et recalculées seulement si la taille ou la date du fichier change.
 - **Comparaison** : les épisodes sont comparés deux à deux, à tous les décalages ; deux points se ressemblent s'ils diffèrent d'au
   plus `ENTRACTE_INTRO_BITS` bits (distance de Hamming) ; on garde la plus longue suite contiguë de 15 à 120 s, les trous d'au plus
   3 s étant tolérés. Une suite trop uniforme (silence) est ignorée. Les fins sont comparées de même, avec des génériques de 15 à
-  240 s ; un générique qui commencerait avant la fin de l'intro du même épisode est écarté.
+  600 s (un générique de 5 min ou plus est courant) ; un générique qui commencerait avant la fin de l'intro du même épisode est écarté.
 - **Consensus** : pour un épisode, l'intro (comme le générique) est retenue si au moins 60 % de ses paires donnent les mêmes bornes (à 5 s près, médiane
   du groupe) ; un segment commun à deux épisodes seulement est rejeté dès que la saison en compte trois. Avec deux épisodes, leur
-  unique paire suffit.
+  unique paire suffit. Pour le générique, seul le début doit s'accorder : sa fin varie d'un épisode à l'autre (longueur de la
+  distribution, scène après le générique) et ne sert pas au bouton.
 - **File** : un seul travailleur, une saison à la fois ; une analyse interrompue par un redémarrage reprend. États d'une saison :
   jamais analysée, en file, en cours, trouvée (nombre d'intros et de génériques), rien trouvé, erreur (message sans chemin de
   fichier). Moins de deux épisodes ou aucun consensus, ni sur l'intro ni sur le générique, donne « rien trouvé » ; un échec de
@@ -174,8 +175,8 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   les leurs jusqu'à la nouvelle analyse.
 - **Réglages** : `ENTRACTE_INTRO_*` de [`plbls.env`](../../plbls.env) (durée analysée, durées minimale et maximale, bits, trou,
   consensus, tolérance, priorité `nice`, chemin de `fpcalc`), communs aux génériques sauf `ENTRACTE_GENERIQUE_ANALYSE_SECONDES`
-  (durée analysée à la fin, 420) et `ENTRACTE_GENERIQUE_MAX_SECONDES` (durée maximale d'un générique, 240).
-- **Saisons analysées avant les génériques** : la migration `0006_generiques` les ramène à « jamais analysée » ; en mode automatique
+  (durée analysée à la fin, 600) et `ENTRACTE_GENERIQUE_MAX_SECONDES` (durée maximale d'un générique, 600).
+- **Saisons analysées avant les génériques** : les migrations `0006_generiques` et `0007_generiques_longs` (réglages ci-dessus) les ramènent à « jamais analysée » ; en mode automatique
   elles sont remises en file à la synchronisation suivante (les empreintes du début sont réutilisées), en mode manuel il faut
   « Analyser ». Leurs intros restent servies en attendant.
 - **Valider sur le serveur** : `entracte analyser-intro <dossier d'une saison>` calcule les empreintes des vidéos du dossier, les
