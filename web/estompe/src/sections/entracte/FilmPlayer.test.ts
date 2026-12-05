@@ -441,6 +441,15 @@ describe('FilmPlayer : épisode suivant', () => {
     expect(bouton(vue)).toBeNull()
   })
 
+  it('apparaît dès le début du générique de fin détecté', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    handlers().onTracks!({ audio: [], subtitles: [], audioN: 0, subN: null, intro: null, outro: { debut: 2600, fin: 2690 } })
+    await avancer(2590)
+    expect(bouton(vue)).toBeNull()
+    await avancer(2600)
+    expect(bouton(vue)).toBeTruthy()
+  })
+
   it('reste proposé une fois l’épisode terminé, et passe à la saison suivante après le dernier épisode', async () => {
     const { vue, handlers, avancer } = await ouvert({ 1: [episode(1)], 2: [episode(3, { season: 2, available: false }), episode(4, { season: 2 })] }, 100)
     handlers().onState('ended')

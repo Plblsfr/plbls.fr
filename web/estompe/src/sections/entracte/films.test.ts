@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolute, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -81,10 +81,20 @@ describe('progression', () => {
     expect(seasonAfter(saisons, 0)?.id).toBe('s·1')
     expect(seasonAfter(saisons, 3)).toBeUndefined()
   })
-  it('fin d’un titre : les trente dernières secondes', () => {
+  it('fin d’un titre : les deux dernières minutes', () => {
     expect(nearEnd(2879, 3000)).toBe(false)
     expect(nearEnd(2880, 3000)).toBe(true)
     expect(nearEnd(10, 0)).toBe(false)
+  })
+  it('fin d’un titre : dès le générique détecté, sinon les deux dernières minutes', () => {
+    const outro = { debut: 2700, fin: 2790 }
+    expect(atCredits(2699, 3000, outro)).toBe(false)
+    expect(atCredits(2700, 3000, outro)).toBe(true)
+    expect(atCredits(2950, 3000, outro)).toBe(true)
+    expect(atCredits(2879, 3000, null)).toBe(false)
+    expect(atCredits(2880, 3000, undefined)).toBe(true)
+    expect(atCredits(2880, 3000, { debut: 10, fin: 10 })).toBe(true)
+    expect(atCredits(100, 3000, { debut: 10, fin: 10 })).toBe(false)
   })
 })
 

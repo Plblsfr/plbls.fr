@@ -9,7 +9,7 @@
   import Icon from '../../components/Icon.svelte'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
-  import { AUDIO_PREFS, BUFFER_PREFS, bufferedAhead, clock, episodeAfter, IDLE_MS, fullTitle, inIntro, nearEnd, pickAudio, pickSubtitle, playPrefs, QUALITY_LABEL, resumeAt, savePlayPrefs, seasonAfter, seekTrack, SEEK_STEP, shortcut, SUBTITLE_PREFS, trackName, VOLUME_STEP, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, bufferedAhead, clock, episodeAfter, IDLE_MS, fullTitle, inIntro, pickAudio, pickSubtitle, playPrefs, QUALITY_LABEL, resumeAt, savePlayPrefs, seasonAfter, seekTrack, SEEK_STEP, shortcut, SUBTITLE_PREFS, trackName, VOLUME_STEP, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -54,7 +54,7 @@
     seek(intro.fin)
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(id)}/intro-skipped`).catch(() => {})
   }
-  const nextDue = $derived(!!next && !error && (st === 'ended' || nearEnd(position, duration)))
+  const nextDue = $derived(!!next && !error && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
   const playNext = () => {
     if (!next) return
     void filmsApi.outroSkipped(id).catch(() => {})
