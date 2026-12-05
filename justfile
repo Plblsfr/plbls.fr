@@ -135,12 +135,19 @@ build-ui:
     npm ci && npm run build --workspace packages/ui
 
 # Dépendances de dev de tous les projets, éphémères (deploy/docker-compose.dev.yml) : Postgres :5432 (postgres/postgres, une base
-# par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev.env
+# par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev.env.
+# Valhalla (profil voyages) n'en fait pas partie : just voyages-valhalla-dev
 dev-up:
     docker compose -f deploy/docker-compose.dev.yml up -d --wait
 
 dev-down:
     docker compose -f deploy/docker-compose.dev.yml down
+
+# Valhalla (voyages d'Estompe) sur 127.0.0.1:8002, tuiles gardées dans .dev/valhalla. Premier build de la France : plusieurs heures
+# et 10 à 16 Go de RAM ; une région plus petite : VALHALLA_TILE_URLS=https://download.geofabrik.de/europe/france/bretagne-latest.osm.pbf
+voyages-valhalla-dev:
+    mkdir -p .dev/valhalla
+    docker compose -f deploy/docker-compose.dev.yml --profile voyages up -d valhalla
 
 # security : dépendances de dev en Docker (Redis, Keycloak, Mailpit, écho), gateway en local.
 # Actions : up, start (build puis lance le gateway), stop, down, reset (supprime les volumes), logs, status
