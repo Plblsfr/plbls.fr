@@ -221,6 +221,9 @@ pub static CATALOGUE: &[Entree] = &[
     e("videos.use", "Médias", "Salons Vidéos", "Créer des listes, planifier des séances, marquer vu et répondre dans les salons « Vidéos »")
         .bloc("videos")
         .routes(&["POST /channels/{cid}/videos/**", "PUT /channels/{cid}/videos/**", "DELETE /channels/{cid}/videos/**"]),
+    e("voyages.use", "Médias", "Voyages", "Préparer des voyages en voiture sur une carte et les partager dans les messages")
+        .bloc("voyages")
+        .routes(&["* /voyages/**"]),
     e("profile.avatar", "Profil", "Avatar", "Définir son avatar et sa photo par serveur")
         .bloc("avatars")
         .routes(&["PUT /me/avatar", "DELETE /me/avatar", "PUT /servers/{id}/me/avatar", "DELETE /servers/{id}/me/avatar"]),

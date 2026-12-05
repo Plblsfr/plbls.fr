@@ -4,7 +4,7 @@ export type EtatRail = Record<ContexteNav, boolean>
 
 export const RAIL_DEFAUT: EtatRail = { service: false, messagerie: true }
 
-export type ServicesDispo = { films: boolean; musique: boolean; regie: boolean; quai: boolean; stats: boolean; tirelire: boolean; griffon: boolean; admin: boolean }
+export type ServicesDispo = { films: boolean; musique: boolean; regie: boolean; quai: boolean; stats: boolean; tirelire: boolean; griffon: boolean; voyages: boolean; admin: boolean }
 
 export function contexteNav(route: string, dispo: ServicesDispo): ContexteNav {
   return route in dispo && dispo[route as keyof ServicesDispo] ? 'service' : 'messagerie'

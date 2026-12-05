@@ -900,3 +900,22 @@ describe('rôles et permissions', () => {
     expect(s.details.s1.channels[0].permissions).toEqual(['view_channel'])
   })
 })
+
+describe('démarrage sans réseau avec des feuilles de route gardées (Voyages, C11)', () => {
+  afterEach(() => { localStorage.clear(); history.replaceState(null, '', '#/') })
+
+  it('ouvre la vue hors ligne sur les voyages, ou garde l’adresse d’une feuille', async () => {
+    Object.assign(api, { me: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
+    history.replaceState(null, '', '#/')
+    await s.boot()
+    expect(s.phase).toBe('error')
+    localStorage.setItem('estompe-voyages-index', JSON.stringify({ compte: 'me', voyages: [{ id: 'v1', titre: 'Lyon → Biarritz', garde_at: '2026-06-12T17:00:00Z' }] }))
+    await s.boot()
+    expect(s.phase).toBe('offline')
+    expect(location.hash).toBe('#/voyages')
+    history.replaceState(null, '', '#/voyages/v/v1/feuille')
+    await s.boot()
+    expect(s.phase).toBe('offline')
+    expect(location.hash).toBe('#/voyages/v/v1/feuille')
+  })
+})

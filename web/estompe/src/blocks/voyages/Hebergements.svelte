@@ -1,0 +1,71 @@
+<script lang="ts">
+  import type { Hebergement, HebergementChoisi, Hotel } from './api'
+  import { centimesDe, kmPrecis, saisieEuros } from './formats'
+
+  let { liste = [], choisi = null, fixee = false, hotel, chargement = false, erreur = '', desactive = false, onchoisir, onhotel, onliberer }: {
+    liste?: Hebergement[]
+    choisi?: HebergementChoisi | null
+    fixee?: boolean
+    hotel: Hotel
+    chargement?: boolean
+    erreur?: string
+    desactive?: boolean
+    onchoisir: (h: Hebergement) => void
+    onhotel: (h: Hotel) => void
+    onliberer: () => void
+  } = $props()
+
+  let prix = $state('')
+  let nuits = $state(1)
+  let lien = $state('')
+  let invalide = $state('')
+  $effect(() => { prix = saisieEuros(hotel.prix_nuit_cents); nuits = hotel.nuits; lien = hotel.lien })
+
+  function enregistrer() {
+    const c = centimesDe(prix)
+    if (Number.isNaN(c)) return void (invalide = 'Prix invalide.')
+    if (lien && !/^https:\/\/\S+$/.test(lien)) return void (invalide = 'Le lien doit commencer par https://')
+    invalide = ''
+    if (c === hotel.prix_nuit_cents && nuits === hotel.nuits && lien === hotel.lien) return
+    onhotel({ prix_nuit_cents: c, nuits: Math.min(30, Math.max(1, Math.round(nuits) || 1)), lien })
+  }
+</script>
+
+<div class="voy-hotels">
+  {#if choisi}
+    <div class="voy-hotel voy-hotel--choisi">
+      <span class="voy-num voy-num--actif" aria-hidden="true">✓</span>
+      <span class="voy-hotel-nom">{choisi.nom}</span>
+      <button type="button" class="plbls-button plbls-button--lien" disabled={desactive} onclick={onliberer}>Changer</button>
+    </div>
+    {#if choisi.site_web}<a class="voy-lab" href={choisi.site_web} target="_blank" rel="noopener noreferrer">Site de l’hébergement</a>{/if}
+  {:else if fixee}
+    <p class="voy-lab">Nuit à un lieu choisi : saisissez le prix de l’hébergement si vous le connaissez.</p>
+  {:else if chargement}
+    <p class="voy-lab" role="status">Recherche des hébergements…</p>
+  {:else if erreur}
+    <p class="voy-lab" role="status">{erreur}</p>
+  {:else if !liste.length}
+    <p class="voy-lab">Aucun hébergement connu dans ce rayon : élargissez-le ou placez la nuit à la main.</p>
+  {:else}
+    <ul class="voy-hotels-liste" aria-label="Hébergements proposés">
+      {#each liste as h, i (h.id)}
+        <li>
+          <button type="button" class="voy-hotel" disabled={desactive} onclick={() => onchoisir(h)} aria-label="{i + 1}. {h.nom}, {h.categorie || 'hébergement'}, à {kmPrecis(h.distance_km)}">
+            <span class="voy-num" aria-hidden="true">{i + 1}</span>
+            <span class="voy-hotel-nom">{h.nom}</span>
+            <span class="voy-hotel-info">{h.categorie || 'Hébergement'} · {kmPrecis(h.distance_km)}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  {#if choisi || fixee || hotel.prix_nuit_cents != null}
+    <div class="voy-hotel-prix">
+      <label class="voy-mini voy-mini--large">Prix / nuit<input inputmode="decimal" placeholder="—" disabled={desactive} bind:value={prix} onchange={enregistrer} /><span aria-hidden="true">€</span></label>
+      <label class="voy-mini">Nuits<input type="number" min="1" max="30" disabled={desactive} bind:value={nuits} onchange={enregistrer} /></label>
+      <label class="voy-mini voy-mini--plein">Lien<input type="url" inputmode="url" placeholder="https://…" maxlength="500" disabled={desactive} bind:value={lien} onchange={enregistrer} /></label>
+      {#if invalide}<p class="voy-erreur" role="alert">{invalide}</p>{/if}
+    </div>
+  {/if}
+</div>

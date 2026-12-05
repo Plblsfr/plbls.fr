@@ -1,0 +1,205 @@
+# Voyages
+
+Bloc `voyages` d'Estompe : préparer un voyage en voiture en France sur une carte, sur un ou plusieurs jours (départ, arrêts, points de
+passage, nuits, destination), en estimer le coût (péage, carburant, hôtel) et le partager dans un message. Le voyage est personnel : pas
+de co-édition, pas de lien public, pas d'évènement WebSocket ; les destinataires d'un partage le relisent à l'ouverture.
+
+Code : [`api/estompe/blocks/voyages`](../../api/estompe/blocks/voyages/src/lib.rs) (API, calcul, imports),
+[`web/estompe/src/blocks/voyages`](../../web/estompe/src/blocks/voyages) (interface), migration
+[`042_voyages.sql`](../../api/estompe/core/migrations/042_voyages.sql), contrat REST dans [`openapi.yaml`](openapi.yaml) (tag `voyages`),
+service `valhalla` dans [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) ([`deploy/README.md`](../../deploy/README.md)).
+Permission : `voyages.use` (catalogue d'aegis, routes `* /voyages/**`). `BLOCK_VOYAGES=false` retire le bloc et toutes ses routes (404).
+
+## Carte
+
+MapLibre GL JS affiche le Plan IGN vectoriel : les tuiles, sprites et glyphes viennent directement de la Géoplateforme
+(`https://data.geopf.fr/`, gratuite, sans clé), le style est une copie du style IGN `PLAN.IGN/standard.json` hébergée par l'app
+(`web/estompe/public/voyages/plan-ign.json`) et décliné en variante sombre selon le thème d'Estompe. Ni tuile OpenStreetMap ni Google.
+La recherche d'adresse passe par le géocodage de la Géoplateforme. Attribution affichée : « © IGN – Plan IGN · itinéraire Valhalla,
+données © contributeurs OpenStreetMap ». La carte ne fonctionne qu'en ligne.
+
+## Étapes
+
+Un voyage est une liste ordonnée de 2 à 60 étapes ; la première est le seul **Départ** (lieu, date et heure), la dernière la seule
+**Destination**. Entre les deux :
+
+- **Arrêt** : lieu et durée (1 à 1440 min) ; il découpe l'itinéraire (`break` pour Valhalla) ;
+- **Point de passage** : lieu sans arrêt (`through`) ;
+- **Nuit** : termine un jour. 30 nuits au plus, jamais deux de suite. Une nuit est **fixée** si elle a un lieu (hôtel choisi ou lieu
+  saisi) ; sinon elle suit ses **règles** (au moins une).
+
+Coordonnées limitées à la France métropolitaine et à la Corse (lat 41,0 à 51,5, lon −5,8 à 9,9). Une liste vide est acceptée à la
+création et à l'enregistrement (voyage en brouillon) ; le calcul la refuse (422 `invalid_steps`, moins de 2 étapes).
+
+`PUT /voyages/{id}/etapes` remplace toute la liste (corps `{"etapes": [...]}`, jamais un tableau nu). Une entrée qui porte l'`id` d'une
+étape existante la reprend : les champs omis (lieu, règles, hôtel, options, péage manuel) et l'hébergement choisi sont gardés.
+`PATCH /voyages/{id}/etapes/{eid}` modifie une seule étape (nom, lieu, règles de nuit, hôtel, options, péage manuel, hébergement) ;
+déplacer le lieu d'une nuit oublie son hébergement.
+
+## Nuits à règles
+
+Règles combinables, la **première limite atteinte** l'emporte et le calcul l'indique (`nuit.raison`) :
+
+| Règle | Champ | `raison` |
+|---|---|---|
+| heure limite (locale, Europe/Paris, le jour du départ) | `nuit.heure_limite` (`"19:00"`) | `heure_limite` |
+| durée de conduite maximale du jour (30 à 900 min) | `nuit.conduite_max_min` | `duree_conduite` |
+| distance maximale du jour (10 à 2000 km) | `nuit.distance_max_km` | `distance` |
+| point placé à la main, projeté sur l'itinéraire | `nuit.point` | `point_manuel` |
+
+Sans limite atteinte, la nuit tombe au bout du tracé (`aucune_limite`) ; une nuit fixée a `raison: "fixee"`. Une heure limite qui tombe
+pendant un arrêt ou une pause garde la position de cet arrêt ou de cette pause. La nuit n'est jamais placée avant le dernier arrêt ou
+point de passage intermédiaire du jour. Pour une nuit à règles, l'itinéraire du jour est d'abord calculé jusqu'à l'étape suivante qui a
+un lieu, puis coupé au point retenu.
+
+Le point calculé est affiché avec un rayon (`nuit.rayon_km`, 1 à 50, 15 par défaut). `GET /voyages/hebergements?lat=&lon=&rayon_km=`
+liste les hébergements DATAtourisme dans ce rayon (100 au plus, triés par distance, sans prix ; `rayon_km` hors de 1 à 50 ou position
+hors de France : 400 `invalid_position`). En choisir un (`PATCH` de l'étape avec `hebergement_id`) copie son nom, son site et sa position
+dans l'étape (une réimportation ne casse pas le voyage) et fixe la nuit ; le jour suivant repart de l'hôtel.
+
+Le jour suivant part du point de la nuit à l'heure de reprise (`nuit.reprise`, 08:00 par défaut), à la date locale d'arrivée avancée
+du nombre de nuits d'hôtel (`hotel.nuits`), ou d'une nuit de moins si l'arrivée a lieu avant 04:00 locale ; jamais avant l'arrivée.
+
+## Pauses
+
+Réglables par voyage (`PATCH /voyages/{id}`, `pauses`) : 20 min toutes les 2 h par défaut (`toutes_min` 30 à 480, `duree_min` 5 à 120),
+désactivables. Une pause est placée dès que la conduite continue atteint l'intervalle, sauf s'il reste moins de 10 min de conduite dans
+le jour ; un arrêt au moins aussi long qu'une pause remet le compteur à zéro. Les pauses comptent dans les heures de passage
+(`duree_totale_s`), pas dans la durée de conduite.
+
+## Itinéraire (Valhalla)
+
+Le calcul (`POST /voyages/{id}/calcul`, 10 par minute et par compte) découpe le voyage en jours et demande à Valhalla (`/route`, profil
+`auto`) la géométrie, la durée, la distance et les manœuvres de chaque jour. Options par jour, portées par l'étape qui commence le
+jour (départ ou nuit) : éviter les péages (`exclude_tolls`, fiable), les autoroutes et les ferries (`use_highways`, `use_ferry` à 0 :
+préférence, pas garantie). Le résultat est enregistré dans le voyage (`calcul`) ; toute modification du voyage, de ses étapes ou de son
+véhicule le marque à recalculer (`calcul_perime`).
+
+Erreurs : 501 `no_routing` si `VOYAGES_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
+premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.
+
+## Péage
+
+Tronçons à péage repérés par `/trace_attributes` de Valhalla (arêtes `toll`, nœuds `toll_booth` ou `toll_gantry`) ; si la réponse
+manque ou est illisible, repli sur les manœuvres marquées `toll`, sans gares, donc estimé.
+
+- **Exact** : les deux nœuds extrêmes d'un tronçon sont à moins de 3 km d'une gare connue et le tarif gare à gare (dans un sens ou dans
+  l'autre) est dans la grille importée (APRR d'abord). La correspondance des noms OSM et des noms de la grille passe par une
+  normalisation (minuscules, accents, mots « péage », « gare », « sortie »… retirés), donc imparfaite.
+- **Estimé** : sinon, `km × VOYAGES_PEAGE_CENTS_KM` (9 c/km par défaut) × coefficient de classe (1 ; 1,5 ; 2,3 ; 3,1 ; 0,6 pour les classes
+  1 à 5 ; seuls la classe 1 et le tarif au km viennent du besoin, les autres coefficients sont des hypothèses).
+- Statut du jour : `exact` (tous les tronçons trouvés), `estime` (au moins un estimé), `aucun` (pas de péage ou péages évités),
+  `manuel` (`peage_manuel_cents` saisi sur le départ ou la nuit qui commence le jour ; `calcule_cents` garde le montant calculé).
+
+Comparaison : un jour avec péage est recalculé sans péage entre les mêmes extrémités ; `sans_peage` donne distance, conduite, carburant
+et total, et `ecart_cents` / `ecart_s` = sans péage − avec péage (négatif : le trajet sans péage coûte moins ou dure moins).
+
+## Carburant et pleins
+
+Profils de véhicules par compte (`/voyages/vehicules`, 50 au plus) : nom, carburant (`gazole`, `sp95`, `sp98`, `e10`, `e85`, `gplc`),
+consommation (L/100 km), autonomie (km), classe de péage. Litres = km × consommation / 100. Prix au litre, par ordre de priorité :
+prix saisi sur le voyage (`prix_litre_manuel_mil`, source `manuel`), moyenne des stations à moins de 3 km du tracé du jour (`trajet`),
+moyenne nationale (`national`), rien (`aucune`, carburant à 0). Seuls les prix de moins de 7 jours comptent. Sans véhicule, pas de coût
+carburant.
+
+Pleins suggérés selon l'autonomie, réservoir plein au départ : station la moins chère du couloir entre 55 % et 80 % de l'autonomie
+depuis le dernier plein, à défaut la dernière avant 80 %, à défaut un plein « sans station ». Ils sont rangés dans le jour de leur km.
+
+## Coûts
+
+Par jour : péage + carburant + hôtel de la nuit qui termine le jour (prix par nuit × nombre de nuits, saisis à la main avec un lien
+facultatif en `https`). `totaux` additionne les jours. Montants en centimes, prix au litre en millièmes d'euro, distances en mètres,
+durées en secondes ; `donnees` donne la date du dernier import réussi de chaque source.
+
+## Partage
+
+Le front envoie dans un message privé ou un salon un message texte ordinaire contenant le lien `…#/voyages/partage/<uuid>` ; il
+l'affiche en card (aperçu du tracé, étapes, jours, durée, distance, coûts). `GET /voyages/partages/{id}?message={mid}` répond 200
+(voyage en lecture seule, sans `vehicule_id`, avec `proprietaire`) seulement si le lecteur voit le message (`voit_message`, droits du
+salon compris), si le message contient le lien vers ce voyage et si son auteur est le propriétaire du voyage ; sinon 404 `no_share`.
+Le destinataire lit l'état du voyage au moment où il l'ouvre.
+
+## Sur la route
+
+Export par jour vers une app GPS (liens d'itinéraire avec étapes, GPX) et feuille de route (heures, arrêts, pauses, pleins, nuit,
+grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gardé sur l'appareil. La carte, elle, demande le réseau.
+
+## Sources de données et licences
+
+| Donnée | Source | Licence | Import |
+|---|---|---|---|
+| Fond de carte, géocodage | Plan IGN, Géoplateforme (`data.geopf.fr`) | Licence Ouverte Etalab 2.0 | aucun, lu par le navigateur |
+| Itinéraire | Valhalla sur l'extrait France de Geofabrik | données OpenStreetMap, ODbL | build des tuiles (voir plus bas) |
+| Prix des carburants | flux instantané v2, data.economie.gouv.fr | Licence Ouverte | `VOYAGES_CARBURANTS_URL`, toutes les heures |
+| Hébergements | DATAtourisme (flux CSV personnel) | Licence Ouverte Etalab 2.0 | `VOYAGES_DATATOURISME_URL`, toutes les semaines |
+| Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `VOYAGES_PEAGES_TARIFS_URL`, tous les 30 jours |
+| Gares de péage | OpenStreetMap (Overpass) | ODbL | `VOYAGES_PEAGES_GARES_URL`, tous les 30 jours |
+
+Imports (`import/`) : un planificateur lancé par `brancher` passe toutes les 5 min ; une source configurée est importée quand son
+dernier succès date de plus que sa période et son dernier essai de plus de 15 min. Chaque import remplace toute la table dans une
+transaction ; un import sans aucune ligne valide échoue et garde les anciennes données (`voyage_imports.erreur`). Corps bornés
+(carburants 64 Mo, DATAtourisme 512 Mo, CSV de péage 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
+
+- **Carburants** : tableau JSON ; position `geom.lat`/`geom.lon` ou `latitude`/`longitude` divisés par 100 000 ; `<carburant>_prix`
+  (point ou virgule) ; date = le plus récent des `<carburant>_maj`. Stations hors de France ignorées.
+- **DATAtourisme** : CSV (`;` ou `,`), colonnes `Nom_du_POI`, `Latitude`, `Longitude`, `Categories_de_POI`, `Adresse_postale`,
+  `Code_postal_et_commune`, `URI_ID_du_POI`, `Contacts_du_POI` (première URL `https://` et premier numéro). Seules les catégories
+  d'hébergement sont gardées (accommodation, hotel, camping, hostel, guesthouse, bedandbreakfast, hébergement). Le JSON-LD n'est pas lu.
+- **Tarifs** : CSV avec des colonnes `entrée…`, `sortie…`, `classe 1` (ou `classe1`, `cl1`, `c1`, `prix`, `tarif`) et classes 2 à 5
+  si présentes, `reseau` facultatif (`APRR` par défaut). L'URL exacte du CSV APRR sur data.gouv.fr reste à trouver et à confronter à
+  ce lecteur ; tant que la variable est vide, tous les péages sont estimés.
+- **Gares** : CSV `nom|name`, `lat|@lat|latitude`, `lon|@lon|longitude` ; la sortie CSV d'Overpass est lue telle quelle. Requête des
+  barrières de péage de France, à servir depuis un fichier préparé (ou par `https://overpass-api.de/api/interpreter?data=` suivi de la
+  requête encodée, lourde pour le serveur public) :
+
+  ```
+  [out:csv(::lat,::lon,name;true)][timeout:600];
+  area["ISO3166-1"="FR"][admin_level=2]->.fr;
+  node["barrier"="toll_booth"](area.fr);
+  out;
+  ```
+
+## Variables
+
+Lues par le bloc lui-même dans le `.env` d'`estompe-api`. **Absente** : valeur par défaut ; **vide** : la fonction est coupée.
+
+| Variable | Où | Défaut | Vide |
+|---|---|---|---|
+| `BLOCK_VOYAGES` | `plbls.env` | `true` | — |
+| `VOYAGES_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
+| `VOYAGES_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
+| `VOYAGES_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
+| `VOYAGES_DATATOURISME_URL` | secret, `deploy/estompe/.env.example` (Vault) | vide | pas d'hébergements |
+| `VOYAGES_DATATOURISME_HEURES` | `plbls.env` | `168` | — |
+| `VOYAGES_PEAGES_TARIFS_URL`, `VOYAGES_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
+| `VOYAGES_PEAGES_HEURES` | `plbls.env` | `720` | — |
+| `VOYAGES_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
+
+Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
+`VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
+
+## Valhalla
+
+Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`), non exposé, joint par `estompe-api` seul,
+qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
+administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
+Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.
+
+En dev : profil `voyages` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lancé par `just voyages-valhalla-dev` (port
+`127.0.0.1:8002`, tuiles dans `.dev/valhalla`) ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS`.
+
+## Actions manuelles
+
+- Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
+- Créer le compte et le flux DATAtourisme en CSV, mettre son URL dans Vault (`VOYAGES_DATATOURISME_URL`).
+- Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
+- Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
+
+## Limites
+
+- France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
+  co-édition, de lien public ni de partage des coûts.
+- La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
+  les péages estimés.
+- Le repérage des gares par le nom est approximatif ; les coefficients des classes 2 à 5 sont des hypothèses.
+- Éviter autoroutes et ferries est une préférence de Valhalla, pas une garantie.

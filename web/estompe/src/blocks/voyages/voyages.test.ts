@@ -1,0 +1,102 @@
+import { render } from '@testing-library/svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import ServerRail from '../../components/ServerRail.svelte'
+import { ApiError } from '../../lib/api'
+import { app } from '../../lib/store.svelte'
+import type { voyagesApi } from './api'
+import { depotMemoire, ecrireIndex, lireIndex } from './depot'
+import { calculEssai, ID_VOYAGE, partageEssai, voyageEssai } from './essais'
+import { EtatVoyages, horsReseau, messageCalcul, voyagesActifs } from './voyages.svelte'
+
+type Api = typeof voyagesApi
+const fausseApi = (p: Partial<Record<keyof Api, unknown>>) => p as unknown as Api
+const avecDepots = () => {
+  const depots = new Map<string, ReturnType<typeof depotMemoire>>()
+  const fabrique = (compte: string) => { if (!depots.has(compte)) depots.set(compte, depotMemoire()); return depots.get(compte)! }
+  return { depots, fabrique }
+}
+const PERMISSION = { 'estompe:voyages.use': { allow: ['*'], deny: [] } }
+
+describe('bloc Voyages (C1)', () => {
+  afterEach(() => { app.blocks = undefined; app.capacites = null })
+
+  it('n’apparaît qu’avec le bloc annoncé et la permission voyages.use', () => {
+    app.capacites = PERMISSION
+    app.blocks = ['gifs']
+    expect(voyagesActifs()).toBe(false)
+    app.blocks = ['voyages']
+    expect(voyagesActifs()).toBe(true)
+    app.capacites = {}
+    expect(voyagesActifs()).toBe(false)
+  })
+
+  it('retire l’entrée Voyages du rail quand le bloc est coupé', () => {
+    Element.prototype.scrollIntoView ??= () => {}
+    app.capacites = PERMISSION
+    app.blocks = ['voyages']
+    const avec = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
+    expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
+    avec.unmount()
+    app.blocks = []
+    const sans = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
+    expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
+  })
+})
+
+describe('état des voyages hors ligne (C11)', () => {
+  afterEach(() => localStorage.clear())
+
+  it('enregistre le voyage calculé puis le relit sans réseau', async () => {
+    const { depots, fabrique } = avecDepots()
+    const lire = vi.fn(async () => ({ ...voyageEssai, calcul: null }))
+    const etat = new EtatVoyages(fausseApi({ lire, calculer: vi.fn(async () => calculEssai) }), fabrique)
+    await etat.demarrer('moi')
+    await etat.ouvrir(ID_VOYAGE)
+    expect(await depots.get('moi')?.lire(ID_VOYAGE)).toBeNull()
+    await etat.calculer()
+    expect((await depots.get('moi')?.lire(ID_VOYAGE))?.calcul?.totaux.total_cents).toBe(12422)
+    expect(lireIndex()).toMatchObject({ compte: 'moi', voyages: [{ id: ID_VOYAGE, titre: 'Lyon → Biarritz' }] })
+    lire.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await etat.ouvrir(ID_VOYAGE)
+    expect(etat.horsLigne).toBe(true)
+    expect(etat.ouvert?.calcul?.jours).toHaveLength(2)
+    expect(etat.gardeAt).not.toBe('')
+  })
+
+  it('ne masque pas les vraies erreurs derrière la copie locale', async () => {
+    const { fabrique } = avecDepots()
+    const etat = new EtatVoyages(fausseApi({ lire: vi.fn(async () => { throw new ApiError(404, 'not_found', 'introuvable') }) }), fabrique)
+    await etat.demarrer('moi')
+    await expect(etat.ouvrir(ID_VOYAGE)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('garde un voyage partagé et le rend sans réseau', async () => {
+    const { fabrique } = avecDepots()
+    const partage = vi.fn(async () => partageEssai)
+    const etat = new EtatVoyages(fausseApi({ partage }), fabrique)
+    await etat.demarrer('moi')
+    await etat.partage(ID_VOYAGE, '81273645')
+    await vi.waitFor(() => expect(lireIndex()?.voyages[0]).toMatchObject({ id: ID_VOYAGE, partage: true }))
+    partage.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    expect((await etat.partage(ID_VOYAGE, '81273645')).lecture_seule).toBe(true)
+  })
+
+  it('efface les feuilles d’un autre compte au démarrage', async () => {
+    const { depots, fabrique } = avecDepots()
+    await fabrique('ancien').enregistrer({ ...voyageEssai, garde_at: '2026-06-12T17:00:00Z' })
+    ecrireIndex({ compte: 'ancien', voyages: [{ id: ID_VOYAGE, titre: 'Lyon → Biarritz', garde_at: '2026-06-12T17:00:00Z' }] })
+    const etat = new EtatVoyages(fausseApi({}), fabrique)
+    await etat.demarrer('moi')
+    expect(await depots.get('ancien')?.tous()).toEqual([])
+    expect(lireIndex()).toBeNull()
+    expect(etat.gardes).toEqual([])
+  })
+
+  it('reconnaît une coupure réseau et explique les erreurs de calcul', () => {
+    expect(horsReseau(new TypeError('Failed to fetch'))).toBe(true)
+    expect(horsReseau(new ApiError(0, '', ''))).toBe(true)
+    expect(horsReseau(new ApiError(500, '', ''))).toBe(false)
+    expect(messageCalcul(new ApiError(422, 'no_route', ''))).toBe('Aucun itinéraire trouvé entre ces étapes.')
+    expect(messageCalcul(new TypeError('x'))).toMatch(/Pas de réseau/)
+  })
+})
