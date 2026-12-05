@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Icon from '../../components/Icon.svelte'
   import { confirmer } from '../../lib/confirm.svelte'
   import { hrefs } from '../../lib/route.svelte'
@@ -19,7 +20,7 @@
   let envoi = $state(false)
   let erreur = $state('')
 
-  $effect(() => { void voyages.chargerVehicules().catch((e) => notify.error(e, 'Véhicules indisponibles')) })
+  $effect(() => { untrack(() => void voyages.chargerVehicules().catch((e) => notify.error(e, 'Véhicules indisponibles'))) })
 
   function editer(v: Vehicule | null) {
     choisi = v?.id ?? 'nouveau'

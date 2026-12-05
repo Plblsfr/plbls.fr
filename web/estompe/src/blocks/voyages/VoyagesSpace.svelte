@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Icon from '../../components/Icon.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -11,14 +12,15 @@
 
   let { section, id, detail, requete = '' }: { section?: string; id?: string; detail?: string; requete?: string; onmenu?: () => void } = $props()
 
-  $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
+  $effect(() => { const moi = app.meId; if (moi) untrack(() => void voyages.demarrer(moi)) })
 
   const message = $derived(new URLSearchParams(requete).get('m') ?? '')
   let erreur = $state('')
   $effect(() => {
     if (section !== 'v' || !id || detail !== 'feuille') return
     erreur = ''
-    void voyages.ouvrir(id).catch(() => { erreur = 'Cette feuille de route n’est pas disponible.' })
+    const cible = id
+    untrack(() => void voyages.ouvrir(cible).catch(() => { erreur = 'Cette feuille de route n’est pas disponible.' }))
   })
 </script>
 

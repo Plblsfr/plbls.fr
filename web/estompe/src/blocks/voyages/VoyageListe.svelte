@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Icon from '../../components/Icon.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -13,8 +14,10 @@
   let erreur = $state('')
 
   $effect(() => {
-    void voyages.chargerListe().catch((e) => { erreur = horsReseau(e) ? 'Pas de réseau : seuls les voyages enregistrés sur cet appareil sont lisibles.' : 'La liste des voyages n’a pas pu être chargée.' })
-    void voyages.chargerVehicules().catch(() => {})
+    untrack(() => {
+      void voyages.chargerListe().catch((e) => { erreur = horsReseau(e) ? 'Pas de réseau : seuls les voyages enregistrés sur cet appareil sont lisibles.' : 'La liste des voyages n’a pas pu être chargée.' })
+      void voyages.chargerVehicules().catch(() => {})
+    })
   })
 
   const JOUR = 86_400_000
