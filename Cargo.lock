@@ -1106,7 +1106,7 @@ dependencies = [
 
 [[package]]
 name = "entracte"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3192,7 +3192,7 @@ checksum = "d55d956fa96f5ec02be2e13af0e20391a5aa83d6a074e3ad368959d0fab299ea"
 
 [[package]]
 name = "quai"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
  "anyhow",
  "arc-swap",
