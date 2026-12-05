@@ -340,6 +340,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
             ("sub-bob".to_string(), vec!["access", "request"]),
             ("sub-carole".to_string(), vec!["access"]),
             ("sub-admin".to_string(), vec!["access", "request", "admin"]),
+            ("sub-dora".to_string(), vec!["access", "download"]),
         ])));
     let gateway = faux_avec_entetes(|r| {
         let qui = r
@@ -436,6 +437,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     .unwrap();
     cfg.medias = medias.to_path_buf();
     cfg.dossier_transcodage = transcodage.path().join("t");
+    cfg.dossier_telechargements = transcodage.path().join("telechargements");
     cfg.jeton_service = "jeton-service-estompe".into();
     cfg.jeton_webhook = "jeton-webhook".into();
     regler(&mut cfg);
@@ -649,6 +651,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                     Droit::Acces => None,
                     Droit::Demande => Some("carole"),
                     Droit::Admin => Some("alice"),
+                    Droit::Telechargement => Some("carole"),
                 };
                 if let Some(q) = sous {
                     let r = appel(&e, Some(q), m, &chemin, corps.clone()).await;
@@ -664,7 +667,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
                 assert_eq!(r.statut, StatusCode::OK);
                 assert_eq!(
                     r.json()["permissions"],
-                    json!({"access": false, "request": false, "admin": false})
+                    json!({"access": false, "request": false, "admin": false, "download": false})
                 );
             }
             Garde::Service(_) | Garde::Webhook(_) => {
@@ -696,7 +699,7 @@ async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
     let r = appel(&e, Some("alice"), "GET", "/me", None).await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": true, "request": true, "admin": false})
+        json!({"access": true, "request": true, "admin": false, "download": false})
     );
 }
 
@@ -3293,4 +3296,204 @@ async fn badges_de_la_personne_avec_titres_et_saisons() {
     )
     .await;
     assert_ne!(r.statut, StatusCode::OK);
+}
+
+async fn preparation_prete(e: &Env, qui: &str, id: &str) -> Value {
+    let limite = Instant::now() + Duration::from_secs(60);
+    loop {
+        let r = get(e, qui, &format!("/downloads/{id}")).await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        let v = r.json();
+        match v["state"].as_str() {
+            Some("ready") => return v,
+            Some("failed") => panic!("préparation en échec : {v}"),
+            _ => {}
+        }
+        assert!(Instant::now() < limite, "préparation trop longue : {v}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+fn sonder(octets: &[u8]) -> Value {
+    let f = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(f.path(), octets).unwrap();
+    let sortie = Command::new("ffprobe")
+        .args([
+            "-v",
+            "error",
+            "-show_streams",
+            "-show_format",
+            "-of",
+            "json",
+        ])
+        .arg(f.path())
+        .output()
+        .unwrap();
+    serde_json::from_slice(&sortie.stdout).unwrap()
+}
+
+#[tokio::test]
+async fn telechargement_prepare_signe_et_renouvele() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let a = id_de(&e, "Film A").await;
+    let chemin = format!("/titles/{a}/download");
+    let corps = json!({"quality": "480p", "support": navigateur()});
+    for qui in ["alice", "carole"] {
+        let r = appel(&e, Some(qui), "POST", &chemin, Some(corps.clone())).await;
+        assert_eq!(r.statut, StatusCode::FORBIDDEN, "{qui}");
+    }
+    let r = appel(
+        &e,
+        Some("dora"),
+        "POST",
+        &chemin,
+        Some(json!({"quality": "2160p"})),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let r = appel(&e, Some("dora"), "POST", &chemin, Some(json!({"audio": 9}))).await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+
+    let r = appel(&e, Some("dora"), "POST", &chemin, Some(corps.clone())).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    sans_fuite(&e, &r.texte(), "download");
+    let v = r.json();
+    assert_eq!(v["state"], "queued");
+    assert_eq!(
+        (v["quality"].clone(), v["title_id"].clone()),
+        (json!("480p"), json!(a))
+    );
+    assert!(v["estimated_size"].as_i64().unwrap() > 0);
+    assert!(v.get("url").is_none());
+    let id = v["id"].as_str().unwrap().to_string();
+    let encore = appel(&e, Some("dora"), "POST", &chemin, Some(corps.clone()))
+        .await
+        .json();
+    assert_eq!(
+        encore["id"],
+        json!(id),
+        "même fichier, palier et piste : même préparation"
+    );
+
+    tokio::spawn(crate::telechargements::travailleur(e.state.clone()));
+    let pret = preparation_prete(&e, "dora", &id).await;
+    sans_fuite(&e, &pret.to_string(), "download prêt");
+    assert_eq!(pret["progress"], json!(1.0));
+    assert!(pret["expires_at"].as_str().is_some());
+    let url = pret["url"].as_str().unwrap().to_string();
+    assert!(url.starts_with("/download/"));
+    let taille = pret["size"].as_u64().unwrap();
+
+    let tout = appel(&e, None, "GET", &url, None).await;
+    assert_eq!(tout.statut, StatusCode::OK);
+    assert_eq!(tout.entetes["content-type"], "video/mp4");
+    assert_eq!(tout.corps.len() as u64, taille);
+    let info = sonder(&tout.corps);
+    let flux = info["streams"].as_array().unwrap();
+    let video = flux.iter().find(|s| s["codec_type"] == "video").unwrap();
+    assert_eq!(
+        (video["codec_name"].clone(), video["height"].clone()),
+        (json!("h264"), json!(480))
+    );
+    assert!(
+        flux.iter()
+            .any(|s| s["codec_type"] == "audio" && s["codec_name"] == "aac")
+    );
+    assert!(
+        info["format"]["format_name"]
+            .as_str()
+            .unwrap()
+            .contains("mp4")
+    );
+
+    let suite = appel_avec(&e, None, "GET", &url, None, &[("range", "bytes=100-")]).await;
+    assert_eq!(suite.statut, StatusCode::PARTIAL_CONTENT);
+    assert_eq!(suite.corps, tout.corps[100..]);
+    assert_eq!(
+        appel(&e, Some("bob"), "GET", &url, None).await.statut,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        appel(&e, None, "GET", &format!("{url}x"), None)
+            .await
+            .statut,
+        StatusCode::UNAUTHORIZED
+    );
+    let st = pret["subtitles"].as_array().unwrap();
+    assert!(!st.is_empty());
+    let vtt = appel(&e, None, "GET", st[0]["url"].as_str().unwrap(), None).await;
+    assert_eq!(vtt.statut, StatusCode::OK);
+    assert!(vtt.texte().starts_with("WEBVTT"), "{}", vtt.texte());
+
+    let original = appel(
+        &e,
+        Some("dora"),
+        "POST",
+        &chemin,
+        Some(json!({"support": navigateur()})),
+    )
+    .await
+    .json();
+    assert_ne!(original["id"], json!(id));
+    let original = preparation_prete(&e, "dora", original["id"].as_str().unwrap()).await;
+    let octets = appel(&e, None, "GET", original["url"].as_str().unwrap(), None)
+        .await
+        .corps;
+    let info = sonder(&octets);
+    let video = info["streams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["codec_type"] == "video")
+        .unwrap()
+        .clone();
+    assert_eq!(
+        (video["codec_name"].clone(), video["height"].clone()),
+        (json!("h264"), json!(720))
+    );
+
+    let inconnu = "00000000-0000-0000-0000-000000000009";
+    let r = appel(
+        &e,
+        Some("dora"),
+        "POST",
+        "/downloads/renew",
+        Some(json!({"titles": [a, inconnu]})),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let v = r.json();
+    assert!(v["expires_at"].as_str().is_some());
+    assert_eq!(
+        v["items"],
+        json!([{"id": a, "available": true}, {"id": inconnu, "available": false}])
+    );
+    for faux in [
+        json!({}),
+        json!({"titles": ["x"]}),
+        json!({"titles": vec![inconnu; 1001]}),
+    ] {
+        let r = appel(&e, Some("dora"), "POST", "/downloads/renew", Some(faux)).await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    }
+    assert_eq!(
+        get(&e, "dora", &format!("/downloads/{inconnu}"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    sqlx::query("UPDATE fichiers SET taille = taille + 1 WHERE titre_id = $1::uuid")
+        .bind(&a)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    let relance = appel(&e, Some("dora"), "POST", &chemin, Some(corps))
+        .await
+        .json();
+    assert_eq!(relance["id"], json!(id));
+    assert_ne!(
+        relance["state"], "ready",
+        "fichier remplacé : préparation refaite"
+    );
 }

@@ -151,6 +151,11 @@ fn compose_reel_importe_entierement() {
     assert_eq!(entracte.volumes[0].cible, "/srv/medias");
     assert!(entracte.volumes[0].lecture_seule);
     assert_eq!(entracte.volumes[1].source, "plbls_entracte-transcodage");
+    assert_eq!(entracte.volumes[2].source, "plbls_entracte-telechargements");
+    assert_eq!(
+        entracte.volumes[2].cible,
+        "/var/lib/entracte/telechargements"
+    );
     assert!(!entracte.racine_lecture_seule && entracte.tmpfs.is_empty());
     assert_eq!(entracte.cap_drop, ["ALL"]);
     assert_eq!(
@@ -244,7 +249,7 @@ fn compose_reel_importe_entierement() {
     assert_eq!(reseaux["redis"], ("plbls_redis", false, true));
     assert_eq!(reseaux["medias"], ("medias-stack", true, false));
     assert_eq!(reseaux["dokploy-network"], ("dokploy-network", true, false));
-    assert_eq!(i.volumes.len(), 7);
+    assert_eq!(i.volumes.len(), 8);
     assert!(
         i.volumes
             .iter()

@@ -7,6 +7,7 @@
   import Loader from '../../components/Loader.svelte'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
+  import FilmDownload from './FilmDownload.svelte'
   import { films } from './films.svelte'
   import { percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
 
@@ -22,6 +23,7 @@
   const next = $derived(pickEpisode(seasons.flatMap((s) => s.episodes)))
   const play = $derived(item?.kind === 'series' ? next : item && item.available !== false ? item : undefined)
   const cinema = $derived(app.phase === 'ready' && app.cinemaOn)
+  const telecharger = $derived(!!app.entracteMe?.permissions.download)
   const started = $derived(!!play && resumeAt(play) > 0)
   const prog = $derived(play?.progress && !play.progress.seen ? play.progress : null)
   const short = (e: FilmItem) => (e.season != null && e.episode != null ? `S${e.season}E${e.episode}` : '')
@@ -72,6 +74,7 @@
             <div class="film-actions">
               <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
               {#if cinema}<button class="plbls-button film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</button>{/if}
+              {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {#if prog}
                 <span class="film-progress"><span class="v-mono">{remaining(prog)}</span><span class="film-bar"><span style="width:{percent(prog)}"></span></span></span>
               {:else if item.progress?.seen}
@@ -106,7 +109,7 @@
         <ol class="film-episodes">
           {#each episodes as e (e.id)}
             {@const cur = e.id === next?.id && !!e.progress && !e.progress.seen}
-            <li>
+            <li class="film-episode-ligne">
               <a class="film-episode" class:cur class:off={e.available === false} href={e.available === false ? undefined : hrefs.films('watch', e.id)} aria-disabled={e.available === false || undefined}>
                 <span class="film-episode-n v-mono">{e.episode ?? ''}</span>
                 {#if e.poster}
@@ -123,6 +126,7 @@
                 </span>
                 <span class="v-mono v-mute">{shortDuration(e.duration)}</span>
               </a>
+              {#if telecharger && e.available !== false}<FilmDownload item={e} saison={episodes} compact />{/if}
             </li>
           {/each}
         </ol>
@@ -140,5 +144,7 @@
 
 <style>
   .film-episode.off { opacity: 0.55; cursor: default; }
+  .film-episode-ligne { display: flex; align-items: center; gap: var(--espace-1); }
+  .film-episode-ligne > .film-episode { flex: 1; min-width: 0; }
   .film-absent { display: flex; align-items: center; gap: var(--espace-2); }
 </style>

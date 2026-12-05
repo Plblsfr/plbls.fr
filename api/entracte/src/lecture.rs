@@ -106,7 +106,7 @@ pub fn recopiable(v: &Video, s: &Support) -> bool {
     }
 }
 
-async fn completer_bits(state: &AppState, fichier: Uuid, chemin: &str, video: &mut Video) {
+pub async fn completer_bits(state: &AppState, fichier: Uuid, chemin: &str, video: &mut Video) {
     let Ok(a) = ffprobe::analyser(&state.config().ffprobe, CheminFs::new(chemin)).await else {
         return;
     };
@@ -126,7 +126,7 @@ async fn completer_bits(state: &AppState, fichier: Uuid, chemin: &str, video: &m
     }
 }
 
-fn hauteur_palier(a: &Analyse, palier: &str) -> Result<Option<i64>, ()> {
+pub(crate) fn hauteur_palier(a: &Analyse, palier: &str) -> Result<Option<i64>, ()> {
     if palier == "original" {
         return Ok(None);
     }
@@ -156,7 +156,7 @@ fn mime_direct(chemin: &str) -> &'static str {
     }
 }
 
-fn entetes_de_flux(r: &mut Response, mime: &'static str) {
+pub fn entetes_de_flux(r: &mut Response, mime: &'static str) {
     let h = r.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static(mime));
     h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -461,7 +461,7 @@ async fn fichier(state: &AppState, id: Uuid) -> Result<(String, Analyse), Respon
     Ok((l.get(0), a.0))
 }
 
-fn plage(entetes: &HeaderMap, taille: u64) -> Result<Option<(u64, u64)>, ()> {
+pub(crate) fn plage(entetes: &HeaderMap, taille: u64) -> Result<Option<(u64, u64)>, ()> {
     let Some(v) = entetes.get(header::RANGE) else {
         return Ok(None);
     };
@@ -804,7 +804,13 @@ pub async fn sous_titre(
     entetes: HeaderMap,
 ) -> Result<Response, Response> {
     let a = acces(&state, &jeton, &entetes).await?;
-    let fichier_id = a.ouverture.fichier;
+    let vtt = vtt_de(&state, a.ouverture.fichier, n).await?;
+    let mut r = Response::new(Body::from(vtt));
+    entetes_de_flux(&mut r, "text/vtt; charset=utf-8");
+    Ok(r)
+}
+
+pub async fn vtt_de(state: &AppState, fichier_id: Uuid, n: usize) -> Result<String, Response> {
     let cle = n.to_string();
     let en_cache: Option<String> =
         sqlx::query_scalar("SELECT vtt FROM sous_titres WHERE fichier_id = $1 AND piste = $2")
@@ -816,13 +822,13 @@ pub async fn sous_titre(
     let vtt = match en_cache {
         Some(v) => v,
         None => {
-            let (chemin, analyse) = fichier(&state, fichier_id).await?;
+            let (chemin, analyse) = fichier(state, fichier_id).await?;
             let piste = analyse.sous_titres.get(n).ok_or_else(introuvable)?;
             let (source, index) = match &piste.externe {
                 Some(e) => (PathBuf::from(e), None),
                 None => (PathBuf::from(chemin), piste.index),
             };
-            let (etat, piste_cle) = (&state, cle.clone());
+            let (etat, piste_cle) = (state, cle.clone());
             state
                 .extractions()
                 .obtenir(fichier_id, &piste_cle, || async move {
@@ -862,9 +868,7 @@ pub async fn sous_titre(
                 })?
         }
     };
-    let mut r = Response::new(Body::from(vtt));
-    entetes_de_flux(&mut r, "text/vtt; charset=utf-8");
-    Ok(r)
+    Ok(vtt)
 }
 
 pub async fn menage(state: &AppState) {
