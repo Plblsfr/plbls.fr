@@ -33,6 +33,7 @@ export const platform: Platform = {
   slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined } },
   voiceCall,
   telechargements,
+  enregistrementFichier: false,
   start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio() },
   windows: {},
   restoresLastView: () => true,
