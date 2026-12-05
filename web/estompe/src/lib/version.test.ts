@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 // @ts-expect-error pas de @types/node dans le projet : le test tourne sous Node via vitest
 import { readFileSync } from 'node:fs'
-import { bump, concerned, nextVersions, pendingVersions, SERVICES } from '../../../../scripts/estompe/version.mjs'
+import { bump, concerned, nextVersions, pendingVersions, ANCIENNES_CLES, SERVICES } from '../../../../scripts/estompe/version.mjs'
 import { policy } from '../../../../scripts/estompe/update-policy.mjs'
 
 const merge = (b: string) => `Merge pull request #1 from Plblsfr/${b}`
@@ -27,7 +27,7 @@ describe('éléments concernés', () => {
   it('services : leur dossier, api/commun/ pour chaque service Rust', () => {
     expect(concerned(['api/sillon/src/main.rs', 'packages/ui/src/a.css']).sort()).toEqual(['sillon', 'ui'])
     expect(concerned(['api/security/Cargo.toml'])).toEqual(['security'])
-    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'griffon', 'quai', 'regie', 'sablier', 'security', 'sillon', 'tirelire'])
+    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'griffon', 'regie', 'sablier', 'security', 'sillon', 'tirelire'])
   })
   it('services : un fichier .md ne compte pas', () => expect(concerned(['api/entracte/README.md', 'packages/ui/CHANGELOG.md', 'api/commun/NOTES.md'])).toEqual([]))
 })
@@ -71,7 +71,7 @@ describe('version', () => {
 describe('fichier .version', () => {
   const versions = JSON.parse(readFileSync('../../.version', 'utf8'))
   it('liste la version de chaque élément d\'Estompe', () => expect(['api', 'app'].every((k) => k in versions)).toBe(true))
-  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', 'natif', ...SERVICES]).toContain(k) })
+  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', ...ANCIENNES_CLES, ...SERVICES]).toContain(k) })
   it('au format x.y.z', () => { for (const v of Object.values(versions)) expect(v).toMatch(/^\d+\.\d+\.\d+$/) })
 })
 

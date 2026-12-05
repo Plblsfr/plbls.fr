@@ -298,10 +298,6 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "route interne appelée par Sablier avec son jeton",
     ),
     (
-        "POST /internal/quai/notify",
-        "route interne appelée par Quai avec son jeton (bloc notifications)",
-    ),
-    (
         "* /admin/acces/**",
         "administration des accès : jugée par aegis (aegis:admin ou rôle Keycloak)",
     ),

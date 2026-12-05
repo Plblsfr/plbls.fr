@@ -1,7 +1,6 @@
 import { render, within } from '@testing-library/svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseHash, router } from '../lib/route.svelte'
-import { app } from '../lib/store.svelte'
 import ServiceBande from './ServiceBande.svelte'
 
 const aller = (hash: string) => { router.current = parseHash(hash) }
@@ -40,21 +39,6 @@ describe('ServiceBande', () => {
     aller('#/regie')
     const vue = render(ServiceBande, { onmenu: () => {} })
     expect(onglets(vue, 'Régie')[0]).toEqual(['Santé', '#/regie', 'page'])
-  })
-
-  it('donne à Quai ses onglets et garde la vue d’ensemble active sur une fiche de service', () => {
-    aller('#/quai/service/estompe-web')
-    const vue = render(ServiceBande, { onmenu: () => {} })
-    expect(onglets(vue, 'Quai')).toEqual([['Vue d’ensemble', '#/quai', 'page'], ['Variables et secrets', '#/quai/coffre', null], ['Registre', '#/quai/registre', null], ['DNS', '#/quai/dns', null], ['Disponibilité', '#/quai/sondes', null], ['Alertes', '#/quai/alertes', null], ['Backups', '#/quai/backups', null], ['Journal', '#/quai/journal', null], ['Mise à jour', '#/quai/mise-a-jour', null]])
-  })
-
-  it('ajoute l’import depuis Dokploy aux onglets de Quai avec quai:admin', () => {
-    app.quai = { read: true, operate: true, admin: true }
-    try {
-      aller('#/quai/import')
-      const vue = render(ServiceBande, { onmenu: () => {} })
-      expect(onglets(vue, 'Quai').at(-1)).toEqual(['Import depuis Dokploy', '#/quai/import', 'page'])
-    } finally { app.quai = null }
   })
 
   it('n’affiche rien hors d’un service', () => {

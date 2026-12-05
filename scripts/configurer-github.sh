@@ -150,6 +150,6 @@ ruleset "tags de livraison" <<'EOF'
 EOF
 
 etape "Fait. Reste à la main (Settings > Environments, voir docs/estompe/ci.md) : y mettre les secrets, puis supprimer ceux du dépôt"
-echo "livraison : TAURI_SIGNING_PRIVATE_KEY ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD GOOGLE_SERVICES_JSON_B64 QUAI_MINISIGN_KEY QUAI_MINISIGN_PASSWORD DOKPLOY_WEBHOOK_URL PACKAGES_PAT (read:packages)"
+echo "livraison : TAURI_SIGNING_PRIVATE_KEY ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD GOOGLE_SERVICES_JSON_B64 DOKPLOY_WEBHOOK_URL PACKAGES_PAT (read:packages)"
 echo "packages : PACKAGES_PAT (write:packages, delete:packages)"
 echo "beta : PACKAGES_PAT (write:packages seul, jeton distinct)"

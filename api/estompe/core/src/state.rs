@@ -154,22 +154,6 @@ pub trait Notifieur: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async {})
     }
-
-    fn diffuser<'a>(
-        &'a self,
-        _diffusion: &'a Diffusion,
-    ) -> Pin<Box<dyn Future<Output = Option<usize>> + Send + 'a>> {
-        Box::pin(async { None })
-    }
-}
-
-pub struct Diffusion {
-    pub comptes: Vec<String>,
-    pub titre: String,
-    pub texte: String,
-    pub etiquette: String,
-    pub url: String,
-    pub genre: String,
 }
 
 pub struct DbIndisponible;
@@ -555,16 +539,6 @@ impl AppState {
         if let Some(n) = notifieur {
             n.retirer(user, conv, last).await;
         }
-    }
-
-    pub async fn diffuser(&self, diffusion: &Diffusion) -> Option<usize> {
-        let notifieur = self
-            .0
-            .notifieur
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        notifieur?.diffuser(diffusion).await
     }
 
     pub fn cle_liens(&self) -> &[u8; 32] {

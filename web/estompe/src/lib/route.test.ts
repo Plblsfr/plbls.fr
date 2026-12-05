@@ -40,11 +40,3 @@ describe('route de la section Tirelire', () => {
     expect(hrefs.griffon('recherche', undefined, 'q=a')).toBe('#/griffon/recherche?q=a')
   })
 })
-
-describe('route de la section Quai', () => {
-  it('lit et écrit les écrans d’un service, création et modification comprises', () => {
-    expect(parseHash('#/quai/service-nouveau')).toEqual({ name: 'quai', section: 'service-nouveau', id: undefined })
-    expect(parseHash(hrefs.quai('service-modifier', 'estompe-web'))).toEqual({ name: 'quai', section: 'service-modifier', id: 'estompe-web' })
-    expect(parseHash(hrefs.quai('service', 'a b'))).toEqual({ name: 'quai', section: 'service', id: 'a b' })
-  })
-})

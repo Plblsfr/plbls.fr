@@ -1,6 +1,5 @@
 pub mod decision;
 pub mod fcm;
-pub mod quai;
 pub mod webpush;
 
 use std::{collections::HashMap, future::Future, pin::Pin, sync::Arc, time::Duration};
@@ -18,7 +17,7 @@ use estompe_core::{
     http::{champ, champ_texte, decode, internal, write_err, write_json},
     messages::{Conv, EvenementMessage, participants},
     openapi,
-    state::{AppState, Diffusion, Notifieur},
+    state::{AppState, Notifieur},
 };
 use fcm::Fcm;
 use serde_json::{Map, Value, json};
@@ -67,7 +66,7 @@ impl Envoyeur for EnvoyeurWeb {
                 endpoint: &appareil.endpoint,
                 p256dh: &appareil.p256dh,
                 auth: &appareil.auth,
-                urgent: matches!(n.kind.as_str(), "dm" | "mention" | "quai"),
+                urgent: matches!(n.kind.as_str(), "dm" | "mention"),
             };
             webpush::envoyer(&self.0, &cible, &charge).await
         })
@@ -363,42 +362,6 @@ impl Service {
     }
 }
 
-impl Service {
-    async fn diffuser(&self, d: &Diffusion) -> Option<usize> {
-        if self.envoyeurs.is_empty() {
-            return None;
-        }
-        let Ok(pool) = self.etat.pool() else {
-            return Some(0);
-        };
-        let n = Arc::new(Notification {
-            title: d.titre.clone(),
-            body: d.texte.clone(),
-            tag: d.etiquette.clone(),
-            url: d.url.clone(),
-            kind: d.genre.clone(),
-            ..Default::default()
-        });
-        let mut nombre = 0;
-        for user in &d.comptes {
-            let appareils = match appareils(pool, user).await {
-                Ok(a) => a,
-                Err(err) => {
-                    tracing::warn!("notify : appareils de {user} : {err}");
-                    continue;
-                }
-            };
-            for a in appareils {
-                if let Some(envoyeur) = self.envoyeurs.get(a.kind.as_str()) {
-                    self.expedier(pool, user, envoyeur, a, n.clone());
-                    nombre += 1;
-                }
-            }
-        }
-        Some(nombre)
-    }
-}
-
 struct Passerelle(Arc<Service>);
 
 impl Notifieur for Passerelle {
@@ -428,10 +391,6 @@ impl Notifieur for Passerelle {
                     .await;
         });
         Box::pin(async {})
-    }
-
-    fn diffuser<'a>(&'a self, d: &'a Diffusion) -> Futur<'a, Option<usize>> {
-        Box::pin(self.0.diffuser(d))
     }
 }
 
@@ -478,7 +437,7 @@ fn fcm_configure(etat: &AppState) -> bool {
 }
 
 pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    quai::routes(routes(router))
+    routes(router)
 }
 
 fn routes(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
@@ -1570,159 +1529,5 @@ mod tests {
         verrou.add_permits(1);
         attendre(|| async { faux_fcm.nombre() > ENVOIS_SIMULTANES }).await;
         assert_eq!(faux_fcm.nombre(), ENVOIS_SIMULTANES + 1);
-    }
-
-    async fn appel_quai(app: &Router, jeton: &str, corps: Value) -> (StatusCode, Value) {
-        let rep = app
-            .clone()
-            .oneshot(
-                Request::post(quai::CHEMIN)
-                    .header(header::AUTHORIZATION, format!("Bearer {jeton}"))
-                    .body(Body::from(corps.to_string()))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        let s = rep.status();
-        let c = to_bytes(rep.into_body(), 1 << 20).await.unwrap();
-        (s, serde_json::from_slice(&c).unwrap_or(Value::Null))
-    }
-
-    #[tokio::test]
-    async fn alerte_de_quai_coupee_sans_jeton() {
-        let etat = AppState::new(testutil::config(), vec![]);
-        let app = Router::from(mount(OpenApiRouter::new())).with_state(etat);
-        let (s, _) = appel_quai(&app, "", json!({})).await;
-        assert_eq!(s, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn alerte_de_quai_aux_comptes_autorises() {
-        let panne = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let en_panne = panne.clone();
-        let aegis = faux(move |r| {
-            if en_panne.load(std::sync::atomic::Ordering::SeqCst) || r.chemin != "/v1/check/batch" {
-                return (500, vec![]);
-            }
-            let corps: Value = serde_json::from_slice(&r.corps).unwrap();
-            let allowed: Vec<&Value> = corps["subs"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .filter(|s| corps["permission"] == "quai:read" && *s == "sub-bob")
-                .collect();
-            (200, json!({ "allowed": allowed }).to_string().into_bytes())
-        })
-        .await;
-        let Some(e) = env(&[
-            ("QUAI_ESTOMPE_TOKEN", "jeton-quai"),
-            ("AEGIS_URL", aegis.url.as_str()),
-        ])
-        .await
-        else {
-            return;
-        };
-        let (bob, alice) = (e.ids["bob"].clone(), e.ids["alice"].clone());
-        let alerte = json!({"permission": "quai:read", "title": "Quai : disque", "body": "[critique] disque : 95 %", "tag": "alerte-7"});
-        assert_eq!(
-            appel_quai(&e.app, "faux", alerte.clone()).await.0,
-            StatusCode::UNAUTHORIZED
-        );
-        for mauvais in [
-            json!({"permission": "estompe:admin", "title": "x"}),
-            json!({"permission": "aegis:admin", "title": "x"}),
-            json!({"permission": "quai:", "title": "x"}),
-            json!({"permission": "quai:READ", "title": "x"}),
-            json!({"permission": "quai:read", "title": " "}),
-            json!({"permission": "quai:read", "title": "x".repeat(quai::TITRE_MAX + 1)}),
-            json!({"permission": "quai:read", "title": "x", "body": "y".repeat(quai::TEXTE_MAX + 1)}),
-            json!({"permission": "quai:read", "title": "x", "tag": "Pas bon"}),
-            json!({"permission": ["quai:read"], "title": "x"}),
-        ] {
-            assert_eq!(
-                appel_quai(&e.app, "jeton-quai", mauvais.clone()).await.0,
-                StatusCode::BAD_REQUEST,
-                "{mauvais}"
-            );
-        }
-        assert_eq!(aegis.appels(), 0);
-        let (s, v) = appel_quai(&e.app, "jeton-quai", alerte.clone()).await;
-        assert_eq!(
-            (s, v["error"].as_str()),
-            (StatusCode::NOT_IMPLEMENTED, Some("no_push"))
-        );
-        let faux_push = Arc::new(FauxEnvoyeur::default());
-        let mut envoyeurs: HashMap<&'static str, Arc<dyn Envoyeur>> = HashMap::new();
-        envoyeurs.insert("fcm", Arc::new(faux_push.clone()));
-        envoyeurs.insert("web", Arc::new(faux_push.clone()));
-        installer_avec(&e.etat, envoyeurs);
-        let (s, v) = appel_quai(&e.app, "jeton-quai", alerte.clone()).await;
-        assert_eq!(
-            (s, v),
-            (StatusCode::OK, json!({"accounts": 0, "devices": 0}))
-        );
-        assert_eq!(aegis.appels(), 0, "aucun abonné : aegis n'est pas appelé");
-        for (u, ep) in [
-            (&bob, "fcm:b1"),
-            (&bob, "https://push.test/b"),
-            (&bob, "desktop:pc"),
-            (&alice, "fcm:a1"),
-        ] {
-            enregistrer(&e.pool, u, ep, "p", "a").await.unwrap();
-        }
-        let (s, v) = appel_quai(&e.app, "jeton-quai", alerte.clone()).await;
-        assert_eq!(
-            (s, v),
-            (StatusCode::OK, json!({"accounts": 1, "devices": 2}))
-        );
-        attendre(|| async { faux_push.nombre() == 2 }).await;
-        {
-            let recus = faux_push.recus.lock().unwrap();
-            let mut appareils: Vec<&str> = recus.iter().map(|(a, _)| a.as_str()).collect();
-            appareils.sort();
-            assert_eq!(appareils, ["fcm:b1", "https://push.test/b"]);
-            let n = &recus[0].1;
-            assert_eq!(
-                (
-                    n.title.as_str(),
-                    n.body.as_str(),
-                    n.tag.as_str(),
-                    n.url.as_str(),
-                    n.kind.as_str()
-                ),
-                (
-                    "Quai : disque",
-                    "[critique] disque : 95 %",
-                    "quai-alerte-7",
-                    quai::URL,
-                    "quai"
-                )
-            );
-        }
-        let requete = &aegis.requetes()[0];
-        assert_eq!(requete.entete("authorization"), "Bearer jeton");
-        let corps: Value = serde_json::from_slice(&requete.corps).unwrap();
-        let mut subs: Vec<&str> = corps["subs"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| s.as_str().unwrap())
-            .collect();
-        subs.sort();
-        assert_eq!(subs, ["sub-alice", "sub-bob"]);
-        let mut admin = alerte.clone();
-        admin["permission"] = json!("quai:admin");
-        let (s, v) = appel_quai(&e.app, "jeton-quai", admin).await;
-        assert_eq!(
-            (s, v),
-            (StatusCode::OK, json!({"accounts": 0, "devices": 0}))
-        );
-        panne.store(true, std::sync::atomic::Ordering::SeqCst);
-        let (s, v) = appel_quai(&e.app, "jeton-quai", alerte).await;
-        assert_eq!(
-            (s, v["error"].as_str()),
-            (StatusCode::SERVICE_UNAVAILABLE, Some("aegis_unavailable"))
-        );
-        assert_eq!(faux_push.nombre(), 2);
     }
 }

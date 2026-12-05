@@ -70,16 +70,6 @@ système de Chromium doivent être présentes).
   apps ; sans elle, pas de section. `regie.ts` : client de l'API et calculs purs (état d'un service, tri des indexeurs, tailles et débits, états et filtre des torrents) ;
   `regie.svelte.ts` : `Suivi`, qui enchaîne les lectures de `GET /admin/downloads?since=` tant que la page des téléchargements est affichée, et `envoyerFichier`, l'envoi d'un fichier de dépôt par morceaux avec reprise ;
   `matchFiles` (`regie.ts`) associe les fichiers choisis sur l'appareil à ceux du torrent, `sheetText` rédige la fiche technique à copier.
-- `src/sections/quai` : section Quai (serveur, API à part, [`docs/quai`](../../docs/quai/README.md)), affichée dans la messagerie seulement,
-  selon `GET /me` de Quai (`quai:read`) ; `quaiUrl` : `QUAI_PUBLIC_URL` de l'image, `VITE_QUAI_URL` au build des apps ; sans elle, pas de section.
-  Les écrans et leur logique sont dans [`@plbls/quai-ui`](../../packages/quai-ui/README.md), partagés avec la console locale de Quai
-  (`web/quai-console`) : `adaptateur.ts` installe l'hôte d'Estompe (`requestAt` et `fluxAt` de `lib/api.ts` : cookie ou Bearer, `notify`,
-  `confirmer`, routes `#/quai/…`, `Icon`, `Loader`, `Modal`), `QuaiSpace.svelte` porte le cadre de la section. Dans le paquet,
-  `quai.ts` : client de l'API, permissions d'affichage (`permissionsQuai` : actions de `quai:operate` et `quai:admin` masquées sans elles),
-  état d'un service, étapes et journal d'un déploiement, découpage SSE, lignes d'une portée du coffre après le brouillon (`lignesDeLaPortee`)
-  et opérations d'une ligne éditée (`operationsDeLigne`), descriptions de l'aperçu d'un collage `.env` ; `surveillance.ts` : métriques, logs et sondes ;
-  `definition.ts` : formulaire d'un service (`#/quai/service-nouveau`, `#/quai/service-modifier/<nom>`) et sa conversion en définition ; `alertes.ts` : client des routes `/alerts`, règles, canaux (secrets envoyés seulement s'ils sont saisis), silences, mise à jour de Quai ; `quai.svelte.ts` : `SuiviDeploiement`,
-  qui lit `GET …/deployments/{id}/events` par le `flux` de l'hôte (ici `fluxAt`, `fetch` en flux : cookie ou Bearer) jusqu'à `event: end`.
 - `src/sections/sillon` : section Sillon (musique, API à part, [`docs/sillon`](../../docs/sillon/README.md)), affichée selon `GET /me` de
   Sillon (`sillon:access`) comme Entracte ; `sillonUrl` : `SILLON_PUBLIC_URL` de l'image, `VITE_SILLON_URL` au build des apps ; sans elle,
   pas de section. `sillon.ts` : client de l'API et calculs purs (formats annoncés d'après `canPlayType`, gain, délai de l'encodeur) ;
@@ -214,8 +204,8 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/griffon.css` (classes `grf-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `QUAI_PUBLIC_URL` pour Quai, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
-  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Quai, Sablier, Tirelire, Griffon, gateway) : un fichier vidéo ou un flux HLS
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Sablier, Tirelire, Griffon, gateway) : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
@@ -245,8 +235,8 @@ marque le salon comme rejoint en important le module `voice.svelte.ts` dans la p
 ## Application Windows
 
 Nécessite Rust et, sous Windows, WebView2 (présent sur Windows 11). Configuration figée à la compilation
-(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `QUAI_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
-(vide = pas de section Entracte, Sillon, Régie, Quai, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SILLON_URL`, `VITE_REGIE_URL`, `VITE_QUAI_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
+(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
+(vide = pas de section Entracte, Sillon, Régie, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SILLON_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
 
 ```sh
 cd ../../apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build   # installeur NSIS dans apps/estompe/windows/src-tauri/target/release/bundle/nsis (le CLI Tauri est installé par `npm ci` à la racine du dépôt)

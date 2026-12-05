@@ -927,20 +927,6 @@ paths:
         "400": {description: bad_request}
         "401": {description: unauthorized}
         "404": {description: not_found}
-  /internal/quai/notify:
-    post:
-      tags: [interne]
-      summary: "Pousse une alerte de Quai sur les appareils abonnés (Web Push, FCM) des comptes qui ont la permission `quai:*` demandée, résolue par aegis : `{permission, title, body, tag}` → `{accounts, devices}`. Jeton `QUAI_ESTOMPE_TOKEN` ; 404 sans ce jeton"
-      requestBody:
-        required: true
-        content: {application/json: {schema: {type: object, required: [permission, title], properties: {permission: {type: string, pattern: "^quai:[a-z0-9._-]{1,64}$", description: "permission de l'application quai (quai:read, quai:operate, quai:admin)"}, title: {type: string, minLength: 1, maxLength: 200}, body: {type: string, maxLength: 3000}, tag: {type: string, pattern: "^[a-z0-9-]{1,64}$", description: "remplace une notification de même étiquette (préfixée par quai-)"}}}}}
-      responses:
-        "200": {description: "ok — {accounts, devices} : comptes retenus et appareils auxquels l'envoi est lancé", content: {application/json: {schema: {type: object, required: [accounts, devices], properties: {accounts: {type: integer}, devices: {type: integer}}}}}}
-        "400": {description: bad_request}
-        "401": {description: unauthorized}
-        "404": {description: not_found}
-        "501": {description: no_push}
-        "503": {description: aegis_unavailable}
   /admin/overview:
     get:
       tags: [administration]

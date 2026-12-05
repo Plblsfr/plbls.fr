@@ -11,7 +11,6 @@ import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { aimes, lecteur } from '../sections/sillon/sillon.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
-import { quaiApi, quaiOn, type QuaiDroits } from '../sections/quai/adaptateur'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
 import { prefs } from './prefs.svelte'
@@ -82,7 +81,6 @@ export class AppStore {
   griffon = $state(false)
   /** Administration des médias ouverte (`regie:admin` annoncé par Régie). */
   regie = $state(false)
-  quai = $state.raw<QuaiDroits | null>(null)
   servers = $state<Server[]>([])
   details = $state<Record<string, ServerDetail>>({})
   dms = $state<DM[]>([])
@@ -177,13 +175,8 @@ export class AppStore {
     try { this.regie = (await regieApi.me()).permissions.admin } catch { this.regie = false }
   }
 
-  private async loadQuai() {
-    if (!quaiOn()) { this.quai = null; return }
-    try { const d = (await quaiApi.me()).permissions; this.quai = d.read ? d : null } catch { this.quai = null }
-  }
-
   private async loadSections(): Promise<boolean> {
-    const [films, musique] = await Promise.all([this.loadEntracte(), this.loadSillon(), this.loadRegie(), this.loadQuai(), this.loadSablier(), this.loadTirelire(), this.loadGriffon()])
+    const [films, musique] = await Promise.all([this.loadEntracte(), this.loadSillon(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon()])
     return films || musique
   }
 
