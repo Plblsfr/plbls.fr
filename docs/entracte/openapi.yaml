@@ -210,7 +210,9 @@ paths:
         "200": { description: échéances }
         "400": { description: liste absente, trop longue ou identifiant invalide }
   /download/{jeton}:
-    parameters: [{ $ref: "#/components/parameters/jeton" }]
+    parameters:
+      - { $ref: "#/components/parameters/jeton" }
+      - { name: nom, in: query, required: false, schema: { type: string }, description: "Présent : réponse en pièce jointe (`Content-Disposition: attachment`) nommée d'après ce titre, nettoyé, suivi de `.mp4`, pour que le navigateur enregistre le fichier." }
     get:
       summary: "Fichier MP4 d'une préparation prête, requêtes `Range` acceptées (reprise d'un téléchargement interrompu)"
       description: "Jeton signé (HMAC, `ENTRACTE_STREAM_SECRET`), lié à la personne et à la préparation, revérifié contre `entracte:download` à chaque requête ; une requête qui porte la session d'une autre personne est refusée."

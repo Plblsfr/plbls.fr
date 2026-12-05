@@ -3428,6 +3428,13 @@ async fn telechargement_prepare_signe_et_renouvele() {
     assert_eq!(tout.statut, StatusCode::OK);
     assert_eq!(tout.entetes["content-type"], "video/mp4");
     assert_eq!(tout.corps.len() as u64, taille);
+    assert!(tout.entetes.get("content-disposition").is_none());
+    let joint = appel(&e, None, "GET", &format!("{url}?nom=Film%20A"), None).await;
+    assert_eq!(joint.statut, StatusCode::OK);
+    assert_eq!(
+        joint.entetes["content-disposition"],
+        "attachment; filename=\"Film A.mp4\"; filename*=UTF-8''Film%20A.mp4"
+    );
     let info = sonder(&tout.corps);
     let flux = info["streams"].as_array().unwrap();
     let video = flux.iter().find(|s| s["codec_type"] == "video").unwrap();

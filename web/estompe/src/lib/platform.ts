@@ -165,6 +165,8 @@ export interface Platform {
   dictee?: DicteeDriver
   /** Téléchargements d'Entracte en cours : la plateforme garde l'app active en arrière-plan (`null` : plus rien en cours). */
   telechargements?: { suivre(e: { titre: string; avancement: number; restants: number } | null): void }
+  /** Faux : un lien de téléchargement n'enregistre pas de fichier sur l'appareil (pas de gestionnaire de téléchargements) ; Entracte ne propose alors que le téléchargement dans l'app. */
+  enregistrementFichier?: boolean
 }
 
 let current: Platform | null = null

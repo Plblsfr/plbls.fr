@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     io::SeekFrom,
     path::{Path as CheminFs, PathBuf},
     process::Stdio,
@@ -7,7 +8,7 @@ use std::{
 
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -442,9 +443,53 @@ async fn acces(state: &AppState, jeton: &str, entetes: &HeaderMap) -> Result<Uui
     }
 }
 
+fn nom_de_fichier(nom: &str) -> String {
+    let propre: String = nom
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_.,()'!&+".contains(c) {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(150)
+        .collect();
+    let propre = propre.trim_matches(|c: char| c == ' ' || c == '.');
+    let base = if propre.is_empty() { "film" } else { propre };
+    if base.to_lowercase().ends_with(".mp4") {
+        base.to_string()
+    } else {
+        format!("{base}.mp4")
+    }
+}
+
+fn en_piece_jointe(nom: &str) -> Option<HeaderValue> {
+    let nom = nom_de_fichier(nom);
+    let ascii: String = nom
+        .chars()
+        .map(|c| if c.is_ascii() && c != '"' { c } else { '_' })
+        .collect();
+    let encode: String = nom
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    HeaderValue::from_str(&format!(
+        "attachment; filename=\"{ascii}\"; filename*=UTF-8''{encode}"
+    ))
+    .ok()
+}
+
 pub async fn fichier(
     State(state): State<AppState>,
     Path(jeton): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
     entetes: HeaderMap,
 ) -> Result<Response, Response> {
     let id = acces(&state, &jeton, &entetes).await?;
@@ -486,6 +531,9 @@ pub async fn fichier(
     let h = r.headers_mut();
     h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     h.insert(header::CONTENT_LENGTH, HeaderValue::from(longueur));
+    if let Some(v) = q.get("nom").and_then(|n| en_piece_jointe(n)) {
+        h.insert(header::CONTENT_DISPOSITION, v);
+    }
     *r.body_mut() = Body::from_stream(ReaderStream::new(f.take(longueur)));
     Ok(r)
 }
@@ -853,6 +901,22 @@ mod tests {
             peripherique: "/dev/dri/renderD128".into(),
             threads: 3,
         }
+    }
+
+    #[test]
+    fn piece_jointe_au_nom_du_titre_sans_caractere_dangereux() {
+        assert_eq!(
+            nom_de_fichier("Série · S01E02 · Pilote"),
+            "Série _ S01E02 _ Pilote.mp4"
+        );
+        assert_eq!(nom_de_fichier("../../etc/passwd"), "_.._etc_passwd.mp4");
+        assert_eq!(nom_de_fichier("a\"b\r\nc"), "a_b__c.mp4");
+        assert_eq!(nom_de_fichier(" . "), "film.mp4");
+        assert_eq!(nom_de_fichier("Film.MP4"), "Film.MP4");
+        assert_eq!(
+            en_piece_jointe("Élise").unwrap(),
+            "attachment; filename=\"_lise.mp4\"; filename*=UTF-8''%C3%89lise.mp4"
+        );
     }
 
     fn suite(a: &[String], attendu: &[&str]) -> bool {

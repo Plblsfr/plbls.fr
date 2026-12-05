@@ -77,6 +77,8 @@ export function retenirQualite(store: Pick<Storage, 'setItem'> | null, q: Qualit
   try { store?.setItem(QUALITE_KEY, q) } catch { return }
 }
 
+export const lienFichier = (url: string, item: FilmItem) => `${url}${url.includes('?') ? '&' : '?'}nom=${encodeURIComponent(fullTitle(item))}`
+
 export const cleFichier = (id: string) => `film-${id.replace(/[^A-Za-z0-9_-]/g, '_')}.mp4`
 export const cleSousTitre = (id: string, n: number) => `st-${id.replace(/[^A-Za-z0-9_-]/g, '_')}-${n}.vtt`
 export const cleAffiche = (id: string) => `affiche-${id.replace(/[^A-Za-z0-9_-]/g, '_')}`
