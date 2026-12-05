@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { animerRail, basculerRail, contexteNav, RAIL_DEFAUT, railReplie, type DocTransition } from './rail'
 
-const tout = { films: true, musique: true, regie: true, stats: true, tirelire: true, griffon: true, admin: true }
+const tout = { films: true, musique: true, regie: true, stats: true, tirelire: true, griffon: true, voyages: true, admin: true }
 
 describe('contexteNav', () => {
   it('range les services ouverts côté service', () => {
-    for (const r of ['films', 'musique', 'regie', 'stats', 'tirelire', 'griffon', 'admin']) expect(contexteNav(r, tout)).toBe('service')
+    for (const r of ['films', 'musique', 'regie', 'stats', 'tirelire', 'griffon', 'voyages', 'admin']) expect(contexteNav(r, tout)).toBe('service')
   })
   it('range messages, serveurs et espaces de plateforme côté messagerie', () => {
     for (const r of ['home', 'dm', 'channel', 'join', 'space']) expect(contexteNav(r, tout)).toBe('messagerie')
   })
   it('traite un service fermé comme la messagerie', () => {
     expect(contexteNav('films', { ...tout, films: false })).toBe('messagerie')
+    expect(contexteNav('voyages', { ...tout, voyages: false })).toBe('messagerie')
   })
 })
 

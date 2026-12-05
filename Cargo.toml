@@ -30,7 +30,9 @@ aws-lc-rs = "1"
 axum = { version = "0.8", features = ["ws", "multipart"] }
 base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
+csv = "1"
 config = { version = "0.15", default-features = false, features = ["toml"] }
+flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
 hmac = "0.13"
 html5gum = { version = "0.9", default-features = false }
@@ -68,6 +70,7 @@ url = "2"
 utoipa = { version = "6", features = ["yaml", "uuid"] }
 utoipa-axum = "0.3"
 uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 commun = { path = "api/commun" }
 estompe-core = { path = "api/estompe/core" }
 estompe-block = { path = "api/estompe/block" }
@@ -85,6 +88,7 @@ estompe-block-avatars = { path = "api/estompe/blocks/avatars" }
 estompe-block-badges = { path = "api/estompe/blocks/badges" }
 estompe-block-signalements = { path = "api/estompe/blocks/signalements" }
 estompe-block-activite-statut = { path = "api/estompe/blocks/activite-statut" }
+estompe-block-voyages = { path = "api/estompe/blocks/voyages" }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

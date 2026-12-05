@@ -57,6 +57,8 @@ pub struct Intro {
     pub trou: f64,
     pub consensus: f64,
     pub tolerance: f64,
+    pub analyse_fin: u32,
+    pub max_fin: f64,
     pub nice: u8,
     pub fpcalc: String,
 }
@@ -96,6 +98,16 @@ impl Intro {
                 lu("ENTRACTE_INTRO_TOLERANCE_SECONDES"),
                 5.0,
             )?,
+            analyse_fin: nombre(
+                "ENTRACTE_GENERIQUE_ANALYSE_SECONDES",
+                lu("ENTRACTE_GENERIQUE_ANALYSE_SECONDES"),
+                600,
+            )?,
+            max_fin: nombre(
+                "ENTRACTE_GENERIQUE_MAX_SECONDES",
+                lu("ENTRACTE_GENERIQUE_MAX_SECONDES"),
+                600.0,
+            )?,
             nice: nombre("ENTRACTE_INTRO_NICE", lu("ENTRACTE_INTRO_NICE"), 19)?,
             fpcalc: lu("ENTRACTE_FPCALC").unwrap_or_else(|| "fpcalc".into()),
         };
@@ -108,6 +120,17 @@ impl Intro {
         if f64::from(i.analyse) < i.max {
             return Err(
                 "ENTRACTE_INTRO_ANALYSE_SECONDES : au moins ENTRACTE_INTRO_MAX_SECONDES".into(),
+            );
+        }
+        if !(fini(i.max_fin) && i.max_fin > i.min) {
+            return Err(
+                "ENTRACTE_GENERIQUE_MAX_SECONDES : plus que ENTRACTE_INTRO_MIN_SECONDES".into(),
+            );
+        }
+        if f64::from(i.analyse_fin) < i.max_fin {
+            return Err(
+                "ENTRACTE_GENERIQUE_ANALYSE_SECONDES : au moins ENTRACTE_GENERIQUE_MAX_SECONDES"
+                    .into(),
             );
         }
         if i.bits > 32 {
@@ -136,6 +159,15 @@ impl Intro {
             trou: self.trou,
             consensus: self.consensus,
             tolerance: self.tolerance,
+            debut_seul: false,
+        }
+    }
+
+    pub fn reglages_fin(&self) -> crate::intros::comparaison::Reglages {
+        crate::intros::comparaison::Reglages {
+            max: self.max_fin,
+            debut_seul: true,
+            ..self.reglages()
         }
     }
 }
@@ -438,6 +470,8 @@ mod tests {
                 trou: 3.0,
                 consensus: 0.6,
                 tolerance: 5.0,
+                analyse_fin: 600,
+                max_fin: 600.0,
                 nice: 19,
                 fpcalc: "fpcalc".into(),
             }
@@ -527,13 +561,19 @@ mod tests {
         assert!(charge(&[base, ("ENTRACTE_INTRO_CONSENSUS", "1.5")]).is_err());
         assert!(charge(&[base, ("ENTRACTE_INTRO_BITS", "33")]).is_err());
         assert!(charge(&[base, ("ENTRACTE_INTRO_ANALYSE_SECONDES", "60")]).is_err());
+        assert!(charge(&[base, ("ENTRACTE_GENERIQUE_MAX_SECONDES", "700")]).is_err());
+        assert!(charge(&[base, ("ENTRACTE_GENERIQUE_MAX_SECONDES", "10")]).is_err());
         let c = charge(&[
             base,
             ("ENTRACTE_INTRO_MIN_SECONDES", "20"),
             ("ENTRACTE_INTRO_CONSENSUS", "0.75"),
             ("ENTRACTE_INTRO_NICE", "0"),
+            ("ENTRACTE_GENERIQUE_MAX_SECONDES", "300"),
+            ("ENTRACTE_GENERIQUE_ANALYSE_SECONDES", "400"),
         ])
         .unwrap();
+        assert_eq!(c.intro.reglages_fin().max, 300.0);
+        assert_eq!(c.intro.reglages_fin().min, 20.0);
         assert_eq!(
             (c.intro.min, c.intro.consensus, c.intro.nice),
             (20.0, 0.75, 0)

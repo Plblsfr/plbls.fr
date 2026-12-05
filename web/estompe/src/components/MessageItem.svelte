@@ -20,6 +20,9 @@
   import EditAttachments, { type EditItem } from './EditAttachments.svelte'
   import VoiceMessage from './VoiceMessage.svelte'
   import LinkCard from '../blocks/apercu-liens/LinkCard.svelte'
+  import VoyageCard from '../blocks/voyages/VoyageCard.svelte'
+  import { lienVoyage } from '../blocks/voyages/lien'
+  import { voyagesActifs } from '../blocks/voyages/voyages.svelte'
   import { placePopup, popupAt } from '../lib/popup'
   import { ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '../lib/ctxmenu.svelte'
 
@@ -75,6 +78,7 @@
   }
   const link = $derived(prefs.showPreviews ? firstLink(m.content) : null)
   let lienIntegre = $state(false)
+  const voyage = $derived(voyagesActifs() ? lienVoyage(m.content) : null)
   const texte = $derived(lienIntegre && link ? m.content.replace(link, '').trim() : m.content)
   const html = $derived(renderMarkdown(texte, pseudos, emojis.names()))
 
@@ -257,7 +261,7 @@
           {#each m.attachments as a (a.id)}{#if a.kind === 'voice'}<VoiceMessage attachment={a} {mine} />{:else}<AttachmentView attachment={a} />{/if}{/each}
         </div>
       {/if}
-      {#if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
+      {#if voyage}<VoyageCard id={voyage} message={m.id} />{:else if link}<LinkCard url={link} message={m.id} onintegre={(v) => (lienIntegre = v)} />{/if}
     {/if}
 
     {#if m.reactions.length || readers.length}

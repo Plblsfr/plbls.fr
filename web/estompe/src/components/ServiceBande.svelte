@@ -44,6 +44,9 @@
       const actif = lienGriffonActif(vueGriffon(r.section, r.id))
       return { titre: 'Griffon', icon: 'griffon', liens: LIENS_GRIFFON.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
     }
+    if (r.name === 'voyages') {
+      return { titre: 'Voyages', icon: 'voiture', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
+    }
     if (r.name === 'regie') {
       return { titre: 'Régie', icon: 'curseurs', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
     }

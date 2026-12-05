@@ -22,7 +22,7 @@ use crate::{
     http::{self, bd, horodatage, introuvable, invalide, objet, ok},
 };
 use comparaison::Segment;
-use empreinte::Outil;
+use empreinte::{Outil, Plage};
 
 pub const COMMANDE: &str = "analyser-intro";
 const CLE_MODE: &str = "intros_mode";
@@ -84,7 +84,7 @@ pub async fn oublier_si_change(
     taille: i64,
     modifie: Option<DateTime<Utc>>,
 ) -> Result<(), sqlx::Error> {
-    for table in ["intros", "empreintes"] {
+    for table in ["intros", "generiques", "empreintes", "empreintes_fin"] {
         sqlx::query(sqlx::AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE fichier_id = (SELECT id FROM fichiers WHERE chemin = $1
                AND (taille <> $2 OR modifie_le IS DISTINCT FROM $3))"
@@ -180,42 +180,101 @@ struct Episode {
     chemin: String,
     taille: i64,
     modifie: Option<DateTime<Utc>>,
+    duree: Option<f64>,
 }
 
+type Bornes = Vec<(Uuid, Uuid, Segment)>;
+
 enum Verdict {
-    Trouvee(Vec<(Uuid, Uuid, Segment)>),
+    Trouvee { intros: Bornes, generiques: Bornes },
     Rien,
 }
 
-async fn empreinte_de(state: &AppState, outil: Outil, e: &Episode) -> Result<Vec<u32>, String> {
-    let connue: Option<Vec<u8>> = sqlx::query_scalar(
-        "SELECT points FROM empreintes WHERE fichier_id = $1 AND taille = $2 AND modifie_le IS NOT DISTINCT FROM $3",
-    )
-    .bind(e.fichier)
-    .bind(e.taille)
-    .bind(e.modifie)
-    .fetch_optional(state.pool())
-    .await
-    .map_err(|e| format!("base : {e}"))?;
-    if let Some(octets) = connue {
-        return Ok(empreinte::depuis_octets(&octets));
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Partie {
+    Debut,
+    Fin,
+}
+
+impl Partie {
+    fn table(self) -> &'static str {
+        match self {
+            Partie::Debut => "empreintes",
+            Partie::Fin => "empreintes_fin",
+        }
     }
+
+    fn plage(self, cfg: &Intro, duree: Option<f64>) -> Option<Plage> {
+        match self {
+            Partie::Debut => Some(Plage::tete(cfg.analyse)),
+            Partie::Fin => Plage::fin(duree?, cfg.analyse_fin),
+        }
+    }
+}
+
+async fn empreinte_de(
+    state: &AppState,
+    outil: Outil,
+    e: &Episode,
+    partie: Partie,
+) -> Result<(f64, Vec<u32>), String> {
     let cfg = state.config();
-    let points =
-        empreinte::extraire(&cfg.ffmpeg, &cfg.intro, outil, CheminFs::new(&e.chemin)).await?;
-    sqlx::query(
-        "INSERT INTO empreintes (fichier_id, taille, modifie_le, points) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (fichier_id) DO UPDATE SET taille = EXCLUDED.taille, modifie_le = EXCLUDED.modifie_le,
-           points = EXCLUDED.points, cree_le = now()",
-    )
+    let plage = partie
+        .plage(&cfg.intro, e.duree)
+        .ok_or("durée du fichier inconnue")?;
+    let table = partie.table();
+    let condition = match partie {
+        Partie::Debut => "",
+        Partie::Fin => " AND debut = $4",
+    };
+    let mut q = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT points FROM {table} WHERE fichier_id = $1 AND taille = $2 AND modifie_le IS NOT DISTINCT FROM $3{condition}"
+    )))
     .bind(e.fichier)
     .bind(e.taille)
-    .bind(e.modifie)
-    .bind(empreinte::en_octets(&points))
-    .execute(state.pool())
-    .await
-    .map_err(|e| format!("base : {e}"))?;
-    Ok(points)
+    .bind(e.modifie);
+    if partie == Partie::Fin {
+        q = q.bind(plage.debut);
+    }
+    let connue: Option<Vec<u8>> = q
+        .fetch_optional(state.pool())
+        .await
+        .map_err(|e| format!("base : {e}"))?;
+    if let Some(octets) = connue {
+        return Ok((plage.debut, empreinte::depuis_octets(&octets)));
+    }
+    let points = empreinte::extraire(
+        &cfg.ffmpeg,
+        &cfg.intro,
+        outil,
+        CheminFs::new(&e.chemin),
+        plage,
+    )
+    .await?;
+    let requete = match partie {
+        Partie::Debut => {
+            "INSERT INTO empreintes (fichier_id, taille, modifie_le, points) VALUES ($1, $2, $3, $4)
+             ON CONFLICT (fichier_id) DO UPDATE SET taille = EXCLUDED.taille, modifie_le = EXCLUDED.modifie_le,
+               points = EXCLUDED.points, cree_le = now()"
+        }
+        Partie::Fin => {
+            "INSERT INTO empreintes_fin (fichier_id, taille, modifie_le, points, debut) VALUES ($1, $2, $3, $4, $5)
+             ON CONFLICT (fichier_id) DO UPDATE SET taille = EXCLUDED.taille, modifie_le = EXCLUDED.modifie_le,
+               points = EXCLUDED.points, debut = EXCLUDED.debut, cree_le = now()"
+        }
+    };
+    let mut q = sqlx::query(requete)
+        .bind(e.fichier)
+        .bind(e.taille)
+        .bind(e.modifie)
+        .bind(empreinte::en_octets(&points));
+    if partie == Partie::Fin {
+        q = q.bind(plage.debut);
+    }
+    q.execute(state.pool())
+        .await
+        .map_err(|e| format!("base : {e}"))?;
+    Ok((plage.debut, points))
 }
 
 async fn signature_de(pool: &PgPool, serie: Uuid, saison: i32) -> Result<String, sqlx::Error> {
@@ -229,11 +288,78 @@ async fn signature_de(pool: &PgPool, serie: Uuid, saison: i32) -> Result<String,
     Ok(s.unwrap_or_default())
 }
 
+pub fn decaler(segments: Vec<Option<Segment>>, debuts: &[f64]) -> Vec<Option<Segment>> {
+    segments
+        .into_iter()
+        .zip(debuts)
+        .map(|(s, d)| {
+            s.map(|s| Segment {
+                debut: s.debut + d,
+                fin: s.fin + d,
+            })
+        })
+        .collect()
+}
+
+pub fn apres_intro(generique: Option<Segment>, intro: Option<Segment>) -> Option<Segment> {
+    generique.filter(|g| intro.is_none_or(|i| g.debut >= i.fin))
+}
+
+async fn comparer_partie(
+    state: &AppState,
+    outil: Outil,
+    episodes: &[Episode],
+    partie: Partie,
+) -> Result<Vec<Option<Segment>>, String> {
+    let mut lus: Vec<(usize, f64, Vec<u32>)> = Vec::new();
+    let mut echecs = 0usize;
+    for (n, e) in episodes.iter().enumerate() {
+        match empreinte_de(state, outil, e, partie).await {
+            Ok((debut, p)) => lus.push((n, debut, p)),
+            Err(m) => {
+                echecs += 1;
+                tracing::warn!(
+                    "empreinte {} de {} impossible : {m}",
+                    if partie == Partie::Debut {
+                        "du début"
+                    } else {
+                        "de la fin"
+                    },
+                    filtre::nom_de_fichier(&e.chemin)
+                );
+            }
+        }
+    }
+    if lus.len() < 2 {
+        return Err(format!(
+            "empreinte audio impossible pour {echecs} épisode(s) sur {}",
+            episodes.len()
+        ));
+    }
+    let cfg = &state.config().intro;
+    let reglages = match partie {
+        Partie::Debut => cfg.reglages(),
+        Partie::Fin => cfg.reglages_fin(),
+    };
+    let debuts: Vec<f64> = lus.iter().map(|(_, d, _)| *d).collect();
+    let empreintes: Vec<Vec<u32>> = lus.iter().map(|(_, _, p)| p.clone()).collect();
+    let segments =
+        tokio::task::spawn_blocking(move || comparaison::analyser(&empreintes, &reglages))
+            .await
+            .map_err(|_| "comparaison interrompue".to_string())?;
+    let mut tous = vec![None; episodes.len()];
+    for ((n, _, _), s) in lus.iter().zip(decaler(segments, &debuts)) {
+        tous[*n] = s;
+    }
+    Ok(tous)
+}
+
 async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<Verdict, String> {
     let base = |e: sqlx::Error| format!("base : {e}");
     let lignes = sqlx::query(
-        "SELECT titre, fichier, chemin, taille, modifie_le FROM (
-           SELECT DISTINCT ON (t.id) t.id AS titre, t.episode, f.id AS fichier, f.chemin, f.taille, f.modifie_le
+        "SELECT titre, fichier, chemin, taille, modifie_le, duree FROM (
+           SELECT DISTINCT ON (t.id) t.id AS titre, t.episode, f.id AS fichier, f.chemin, f.taille, f.modifie_le,
+             coalesce(CASE WHEN jsonb_typeof(f.infos->'duree') = 'number' THEN (f.infos->>'duree')::double precision END, t.duree) AS duree
            FROM titres t JOIN fichiers f ON f.titre_id = t.id
            WHERE t.genre = 'episode' AND t.serie_id = $1 AND t.saison = $2
            ORDER BY t.id, f.taille DESC) e
@@ -252,6 +378,7 @@ async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<V
             chemin: l.get(2),
             taille: l.get(3),
             modifie: l.get(4),
+            duree: l.get(5),
         })
         .collect();
     if episodes.len() < 2 {
@@ -261,41 +388,31 @@ async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<V
         .outil_empreinte()
         .await
         .ok_or("Chromaprint indisponible : ni muxer chromaprint dans ffmpeg, ni fpcalc")?;
-    let mut lus: Vec<(&Episode, Vec<u32>)> = Vec::new();
-    let mut echecs = 0usize;
-    for e in &episodes {
-        match empreinte_de(state, outil, e).await {
-            Ok(p) => lus.push((e, p)),
-            Err(m) => {
-                echecs += 1;
-                tracing::warn!(
-                    "empreinte de {} impossible : {m}",
-                    filtre::nom_de_fichier(&e.chemin)
-                );
-            }
+    let intros = comparer_partie(state, outil, &episodes, Partie::Debut).await?;
+    let generiques = match comparer_partie(state, outil, &episodes, Partie::Fin).await {
+        Ok(g) => g,
+        Err(m) => {
+            tracing::warn!("génériques de la saison {saison} : {m}");
+            vec![None; episodes.len()]
         }
-    }
-    if lus.len() < 2 {
-        return Err(format!(
-            "empreinte audio impossible pour {echecs} épisode(s) sur {}",
-            episodes.len()
-        ));
-    }
-    let reglages = state.config().intro.reglages();
-    let empreintes: Vec<Vec<u32>> = lus.iter().map(|(_, p)| p.clone()).collect();
-    let segments =
-        tokio::task::spawn_blocking(move || comparaison::analyser(&empreintes, &reglages))
-            .await
-            .map_err(|_| "comparaison interrompue".to_string())?;
-    let trouves: Vec<(Uuid, Uuid, Segment)> = lus
-        .iter()
-        .zip(segments)
-        .filter_map(|((e, _), s)| s.map(|s| (e.titre, e.fichier, s)))
+    };
+    let bornes = |segments: Vec<Option<Segment>>| -> Bornes {
+        episodes
+            .iter()
+            .zip(segments)
+            .filter_map(|(e, s)| s.map(|s| (e.titre, e.fichier, s)))
+            .collect()
+    };
+    let generiques: Vec<Option<Segment>> = generiques
+        .into_iter()
+        .zip(&intros)
+        .map(|(g, i)| apres_intro(g, *i))
         .collect();
-    if trouves.is_empty() {
+    let (intros, generiques) = (bornes(intros), bornes(generiques));
+    if intros.is_empty() && generiques.is_empty() {
         Ok(Verdict::Rien)
     } else {
-        Ok(Verdict::Trouvee(trouves))
+        Ok(Verdict::Trouvee { intros, generiques })
     }
 }
 
@@ -306,10 +423,10 @@ async fn enregistrer(
     signature: &str,
     resultat: Result<Verdict, String>,
 ) -> Result<(), sqlx::Error> {
-    let (etat, erreur, trouves) = match resultat {
-        Ok(Verdict::Trouvee(t)) => ("trouvee", None, t),
-        Ok(Verdict::Rien) => ("rien", None, Vec::new()),
-        Err(m) => ("erreur", Some(m), Vec::new()),
+    let (etat, erreur, intros, generiques) = match resultat {
+        Ok(Verdict::Trouvee { intros, generiques }) => ("trouvee", None, intros, generiques),
+        Ok(Verdict::Rien) => ("rien", None, Vec::new(), Vec::new()),
+        Err(m) => ("erreur", Some(m), Vec::new(), Vec::new()),
     };
     let mut tx = pool.begin().await?;
     let maj = sqlx::query(
@@ -327,25 +444,27 @@ async fn enregistrer(
         return tx.rollback().await;
     }
     if etat != "erreur" {
-        sqlx::query(
-            "DELETE FROM intros i USING titres t
-             WHERE i.titre_id = t.id AND t.serie_id = $1 AND t.saison = $2",
-        )
-        .bind(serie)
-        .bind(saison)
-        .execute(&mut *tx)
-        .await?;
-        for (titre, fichier, s) in trouves {
-            sqlx::query(
-                "INSERT INTO intros (titre_id, fichier_id, debut, fin)
-                 SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM fichiers WHERE id = $2 AND titre_id = $1)",
-            )
-            .bind(titre)
-            .bind(fichier)
-            .bind(s.debut)
-            .bind(s.fin)
+        for (table, trouves) in [("intros", intros), ("generiques", generiques)] {
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "DELETE FROM {table} x USING titres t
+                 WHERE x.titre_id = t.id AND t.serie_id = $1 AND t.saison = $2"
+            )))
+            .bind(serie)
+            .bind(saison)
             .execute(&mut *tx)
             .await?;
+            for (titre, fichier, s) in trouves {
+                sqlx::query(sqlx::AssertSqlSafe(format!(
+                    "INSERT INTO {table} (titre_id, fichier_id, debut, fin)
+                     SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM fichiers WHERE id = $2 AND titre_id = $1)"
+                )))
+                .bind(titre)
+                .bind(fichier)
+                .bind(s.debut)
+                .bind(s.fin)
+                .execute(&mut *tx)
+                .await?;
+            }
         }
     }
     tx.commit().await
@@ -390,10 +509,24 @@ pub async fn travailleur(state: AppState) {
 }
 
 pub async fn intro_de(pool: &PgPool, fichier: Uuid) -> Result<Option<Segment>, sqlx::Error> {
-    let l = sqlx::query("SELECT debut, fin FROM intros WHERE fichier_id = $1")
-        .bind(fichier)
-        .fetch_optional(pool)
-        .await?;
+    segment_de(pool, "intros", fichier).await
+}
+
+pub async fn generique_de(pool: &PgPool, fichier: Uuid) -> Result<Option<Segment>, sqlx::Error> {
+    segment_de(pool, "generiques", fichier).await
+}
+
+async fn segment_de(
+    pool: &PgPool,
+    table: &str,
+    fichier: Uuid,
+) -> Result<Option<Segment>, sqlx::Error> {
+    let l = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT debut, fin FROM {table} WHERE fichier_id = $1"
+    )))
+    .bind(fichier)
+    .fetch_optional(pool)
+    .await?;
     Ok(l.map(|l| Segment {
         debut: l.get(0),
         fin: l.get(1),
@@ -413,7 +546,9 @@ pub async fn liste(State(state): State<AppState>) -> Result<Response, Response> 
         "WITH actuelles AS ({SIGNATURES})
          SELECT s.id, s.titre, s.annee, a.saison, a.episodes, i.etat, i.erreur, i.maj,
            (SELECT count(*) FROM intros x JOIN titres e ON e.id = x.titre_id
-            WHERE e.serie_id = s.id AND e.saison = a.saison) AS trouves
+            WHERE e.serie_id = s.id AND e.saison = a.saison) AS trouves,
+           (SELECT count(*) FROM generiques x JOIN titres e ON e.id = x.titre_id
+            WHERE e.serie_id = s.id AND e.saison = a.saison) AS generiques
          FROM actuelles a
          JOIN titres s ON s.id = a.serie_id
          LEFT JOIN intros_saisons i ON i.serie_id = a.serie_id AND i.saison = a.saison
@@ -429,6 +564,7 @@ pub async fn liste(State(state): State<AppState>) -> Result<Response, Response> 
             "number": l.get::<i32, _>(3),
             "episodes": l.get::<i64, _>(4),
             "found": l.get::<i64, _>(8),
+            "outros": l.get::<i64, _>(9),
             "state": l.get::<Option<String>, _>(5).unwrap_or_else(|| "jamais".into()),
             "error": l.get::<Option<String>, _>(6),
             "updated_at": l.get::<Option<DateTime<Utc>>, _>(7).as_ref().map(horodatage),
@@ -522,7 +658,10 @@ pub async fn effacer(
     let mut tx = state.pool().begin().await.map_err(bd)?;
     for requete in [
         "DELETE FROM intros i USING titres t WHERE i.titre_id = t.id AND t.serie_id = $1",
+        "DELETE FROM generiques g USING titres t WHERE g.titre_id = t.id AND t.serie_id = $1",
         "DELETE FROM empreintes e USING fichiers f, titres t
+         WHERE e.fichier_id = f.id AND f.titre_id = t.id AND t.serie_id = $1",
+        "DELETE FROM empreintes_fin e USING fichiers f, titres t
          WHERE e.fichier_id = f.id AND f.titre_id = t.id AND t.serie_id = $1",
         "DELETE FROM intros_saisons WHERE serie_id = $1",
     ] {
@@ -562,7 +701,7 @@ pub fn horaire(secondes: f64) -> String {
     )
 }
 
-pub fn rapport(noms: &[String], segments: &[Option<Segment>]) -> String {
+pub fn rapport(noms: &[String], segments: &[Option<Segment>], quoi: &str) -> String {
     let largeur = noms.iter().map(|n| n.chars().count()).max().unwrap_or(0);
     let mut texte = String::new();
     for (nom, s) in noms.iter().zip(segments) {
@@ -580,7 +719,7 @@ pub fn rapport(noms: &[String], segments: &[Option<Segment>]) -> String {
     }
     let trouves = segments.iter().filter(|s| s.is_some()).count();
     texte.push_str(&format!(
-        "{trouves} intro(s) sur {} épisode(s)\n",
+        "{trouves} {quoi} sur {} épisode(s)\n",
         segments.len()
     ));
     texte
@@ -604,42 +743,84 @@ pub async fn lancer(
             fichiers.len()
         ));
     }
+    let ffprobe = env("ENTRACTE_FFPROBE")
+        .filter(|v| !v.trim().is_empty())
+        .unwrap_or_else(|| "ffprobe".into());
     let outil = empreinte::outil(&ffmpeg, &cfg.fpcalc)
         .await
         .ok_or("Chromaprint indisponible : ni muxer chromaprint dans ffmpeg, ni fpcalc")?;
     eprintln!("empreintes par {}", outil.nom());
-    let mut noms = Vec::new();
-    let mut empreintes = Vec::new();
-    for f in &fichiers {
-        let nom = f
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let debut = std::time::Instant::now();
-        match empreinte::extraire(&ffmpeg, &cfg, outil, f).await {
-            Ok(p) => {
-                eprintln!(
-                    "{nom} : {} points en {:.1} s",
-                    p.len(),
-                    debut.elapsed().as_secs_f64()
-                );
-                noms.push(nom);
-                empreintes.push(p);
+    let mut texte = String::new();
+    let mut intros: Vec<(String, Option<Segment>)> = Vec::new();
+    for partie in [Partie::Debut, Partie::Fin] {
+        let mut noms = Vec::new();
+        let mut debuts = Vec::new();
+        let mut empreintes = Vec::new();
+        for f in &fichiers {
+            let nom = f
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let duree = match partie {
+                Partie::Debut => None,
+                Partie::Fin => crate::ffprobe::analyser(&ffprobe, f)
+                    .await
+                    .ok()
+                    .and_then(|a| a.duree),
+            };
+            let Some(plage) = partie.plage(&cfg, duree) else {
+                eprintln!("{nom} : durée inconnue, fin ignorée");
+                continue;
+            };
+            let debut = std::time::Instant::now();
+            match empreinte::extraire(&ffmpeg, &cfg, outil, f, plage).await {
+                Ok(p) => {
+                    eprintln!(
+                        "{nom} : {} points à partir de {} en {:.1} s",
+                        p.len(),
+                        horaire(plage.debut),
+                        debut.elapsed().as_secs_f64()
+                    );
+                    noms.push(nom);
+                    debuts.push(plage.debut);
+                    empreintes.push(p);
+                }
+                Err(m) => eprintln!("{nom} : empreinte impossible ({m})"),
             }
-            Err(m) => eprintln!("{nom} : empreinte impossible ({m})"),
+        }
+        if empreintes.len() < 2 {
+            if partie == Partie::Debut {
+                return Err("moins de 2 empreintes : aucune comparaison possible".into());
+            }
+            texte.push_str("génériques : moins de 2 empreintes, aucune comparaison possible\n");
+            continue;
+        }
+        let reglages = match partie {
+            Partie::Debut => cfg.reglages(),
+            Partie::Fin => cfg.reglages_fin(),
+        };
+        let debut = std::time::Instant::now();
+        let segments =
+            tokio::task::spawn_blocking(move || comparaison::analyser(&empreintes, &reglages))
+                .await
+                .map_err(|_| "comparaison interrompue".to_string())?;
+        eprintln!("comparaison en {:.1} s", debut.elapsed().as_secs_f64());
+        let mut segments = decaler(segments, &debuts);
+        match partie {
+            Partie::Debut => {
+                intros = noms.iter().cloned().zip(segments.iter().copied()).collect();
+                texte.push_str(&rapport(&noms, &segments, "intro(s)"));
+            }
+            Partie::Fin => {
+                for (nom, g) in noms.iter().zip(segments.iter_mut()) {
+                    let intro = intros.iter().find(|(n, _)| n == nom).and_then(|(_, i)| *i);
+                    *g = apres_intro(*g, intro);
+                }
+                texte.push_str(&rapport(&noms, &segments, "générique(s)"));
+            }
         }
     }
-    if empreintes.len() < 2 {
-        return Err("moins de 2 empreintes : aucune comparaison possible".into());
-    }
-    let reglages = cfg.reglages();
-    let debut = std::time::Instant::now();
-    let segments =
-        tokio::task::spawn_blocking(move || comparaison::analyser(&empreintes, &reglages))
-            .await
-            .map_err(|_| "comparaison interrompue".to_string())?;
-    eprintln!("comparaison en {:.1} s", debut.elapsed().as_secs_f64());
-    Ok(rapport(&noms, &segments))
+    Ok(texte)
 }
 
 #[cfg(test)]
@@ -660,11 +841,28 @@ mod tests {
                 }),
                 None,
             ],
+            "intro(s)",
         );
         assert_eq!(
             r,
             "S01E01.mkv       01:02.0 → 02:01.5 (60 s)\nS01E02 long.mkv  rien trouvé\n1 intro(s) sur 2 épisode(s)\n"
         );
+    }
+
+    #[test]
+    fn generiques_places_dans_l_episode() {
+        let s = |debut: f64, fin: f64| Segment { debut, fin };
+        assert_eq!(
+            decaler(vec![Some(s(10.0, 70.0)), None], &[2280.0, 2300.0]),
+            vec![Some(s(2290.0, 2350.0)), None]
+        );
+        assert_eq!(apres_intro(Some(s(50.0, 80.0)), Some(s(10.0, 60.0))), None);
+        assert_eq!(
+            apres_intro(Some(s(60.0, 80.0)), Some(s(10.0, 60.0))),
+            Some(s(60.0, 80.0))
+        );
+        assert_eq!(apres_intro(Some(s(5.0, 30.0)), None), Some(s(5.0, 30.0)));
+        assert_eq!(apres_intro(None, Some(s(10.0, 60.0))), None);
     }
 
     #[test]

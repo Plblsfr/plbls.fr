@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, filmsApi } from '../../lib/api'
 import type { FilmItem } from './films'
 import type { EtatFichier, Stockage } from './stockage'
-import { HorsLigne } from './telechargements.svelte'
+import { Enregistrements, HorsLigne } from './telechargements.svelte'
 import {
-  apresRenouvellement, choixQualites, cleFichier, depuisPreparation, estimation, etatLisible, INDEX, joursRestants, lireIndex, lisible, qualiteRetenue, taille,
+  apresRenouvellement, choixQualites, cleFichier, depuisPreparation, estimation, etatLisible, INDEX, joursRestants, lienFichier, lireIndex, lisible, qualiteRetenue, taille,
   trierTelechargements, type Preparation, type Telechargement,
 } from './telechargements'
 
@@ -179,5 +179,44 @@ describe('téléchargements : parcours sur l’appareil', () => {
     await h.synchroniser()
     expect(progress).toHaveBeenLastCalledWith('a', 1234, 3600)
     expect(h.de('a')?.aEnvoyer).toBe(false)
+  })
+})
+
+describe('téléchargements : fichier enregistré sur l’ordinateur', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('nomme le fichier d’après le titre complet', () => {
+    expect(lienFichier('/download/j', film('a', { title: 'Été & co' }))).toBe('/download/j?nom=%C3%89t%C3%A9%20%26%20co')
+    expect(lienFichier('/download/j?x=1', film('a'))).toBe('/download/j?x=1&nom=Titre%20a')
+  })
+
+  it('attend la préparation puis ouvre le lien de téléchargement, sans rien garder sur l’appareil', async () => {
+    const api = fausseApi()
+    api.preparation.mockResolvedValueOnce(prep({ state: 'running', progress: 0.4 }))
+    const ouvrir = vi.fn()
+    const e = new Enregistrements(api, ouvrir)
+    await e.ajouter(film('a'), '1080p', 1)
+    expect(api.demander).toHaveBeenCalledWith('a', '1080p', 1)
+    await e.tour()
+    expect(e.de('a')?.avancement).toBe(0.4)
+    expect(ouvrir).not.toHaveBeenCalled()
+    await e.tour()
+    expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/\/download\/jeton\?nom=Titre%20a$/))
+    expect(e.liste).toEqual([])
+    expect(localStorage.getItem(INDEX)).toBeNull()
+    e.arreter()
+  })
+
+  it('ouvre tout de suite un fichier déjà prêt et signale un échec', async () => {
+    const api = fausseApi()
+    const ouvrir = vi.fn()
+    const e = new Enregistrements(api, ouvrir)
+    api.demander.mockResolvedValueOnce(prep({ state: 'ready', size: 800, url: '/download/pret' }))
+    await e.ajouter(film('a'), '720p')
+    expect(ouvrir).toHaveBeenCalledWith(expect.stringMatching(/\/download\/pret\?nom=Titre%20a$/))
+    api.demander.mockResolvedValueOnce(prep({ state: 'failed', error: 'ffmpeg' }))
+    await e.ajouter(film('b'), '720p')
+    expect(e.de('b')).toMatchObject({ erreur: 'ffmpeg', audio: 0 })
+    e.arreter()
   })
 })

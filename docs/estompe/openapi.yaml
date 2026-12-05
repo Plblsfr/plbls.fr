@@ -38,6 +38,7 @@ tags:
   - name: vocal
   - name: vidéos
   - name: temps réel
+  - name: voyages
 paths:
   /healthz:
     get: {summary: Liveness, security: [], responses: {"200": {description: ok}}}
@@ -2175,6 +2176,154 @@ paths:
       security: []
       parameters: [{name: ticket, in: query, required: true, schema: {type: string}}]
       responses: {"101": {description: Switching Protocols}, "401": {description: bad_ticket}}
+
+  /voyages/vehicules:
+    get:
+      tags: [voyages]
+      summary: "Véhicules de l'utilisateur : [{id, nom, carburant (gazole|sp95|sp98|e10|e85|gplc), conso_l_100, autonomie_km, classe_peage}]"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+    post:
+      tags: [voyages]
+      summary: Crée un véhicule (nom 1..60, carburant, conso_l_100 de 0 à 40, autonomie_km de 50 à 3000, classe_peage de 1 à 5) ; 50 au plus
+      responses:
+        "201": {description: ok — Vehicule}
+        "400": {description: invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+  /voyages/vehicules/{vid}:
+    parameters:
+      - {name: vid, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [voyages]
+      summary: Modifie un véhicule (mêmes champs que la création) ; les voyages qui l'utilisent passent en calcul périmé
+      responses:
+        "200": {description: ok — Vehicule}
+        "400": {description: invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      tags: [voyages]
+      summary: Supprime un véhicule (les voyages qui l'utilisent n'ont plus de véhicule)
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /voyages:
+    get:
+      tags: [voyages]
+      summary: "Voyages de l'utilisateur, du plus récent au plus ancien, 200 au plus : [{id, titre, depart_at, updated_at, calcule_at, resume: {jours, distance_m, duree_conduite_s, total_cents} | null}]"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+    post:
+      tags: [voyages]
+      summary: "Crée un voyage : {titre (1..120), vehicule_id?, etapes?: [EtapeEntree]} ; 100 voyages au plus par compte. Voir docs/estompe/voyages.md pour EtapeEntree"
+      responses:
+        "201": {description: ok — Voyage}
+        "400": {description: invalid_trip / invalid_steps / invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "409": {description: too_many_trips, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /voyages/hebergements:
+    get:
+      tags: [voyages]
+      summary: "Hébergements DATAtourisme dans un rayon, triés par distance, 100 au plus : {maj_at, hebergements: [{id, nom, categorie, adresse, commune, lat, lon, site_web, telephone, distance_km}]} ; 60 requêtes par minute"
+      parameters:
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: lon, in: query, required: true, schema: {type: number}}
+        - {name: rayon_km, in: query, required: false, schema: {type: number, minimum: 1, maximum: 50, default: 15}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_position (hors de la France métropolitaine et de la Corse, ou rayon invalide), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /voyages/partages/{id}:
+    get:
+      tags: [voyages]
+      summary: "Voyage en lecture seule (Voyage sans vehicule_id, plus proprietaire {id, pseudo} et lecture_seule: true), seulement si le message `message` est lisible par le lecteur, contient `#/voyages/partage/<id>` et a pour auteur le propriétaire"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: message, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: ok — VoyagePartage}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {description: no_share, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /voyages/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [voyages]
+      summary: "Voyage : {id, titre, vehicule_id, vehicule, pauses, prix_litre_manuel_mil, etapes, calcul, calcul_perime, created_at, updated_at}"
+      responses:
+        "200": {description: ok — Voyage}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    patch:
+      tags: [voyages]
+      summary: "Modifie {titre?, vehicule_id?: uuid|null, pauses?: {actives, toutes_min (30..480), duree_min (5..120)}, prix_litre_manuel_mil?: int (100..9999)|null}"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_trip / invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    delete:
+      tags: [voyages]
+      summary: Supprime un voyage et ses étapes
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /voyages/{id}/etapes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [voyages]
+      summary: "Remplace la liste ordonnée des étapes : {etapes: [EtapeEntree]} (vide, ou de 2 à 60 ; un départ en premier, une destination en dernier, 30 nuits au plus, jamais deux de suite) ; un `id` existant garde l'hébergement et les champs absents"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_steps, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /voyages/{id}/etapes/{eid}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: eid, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      tags: [voyages]
+      summary: "Modifie une étape : {hebergement_id?: string|null (fixe ou libère la nuit), hotel?, nuit?, options?, peage_manuel_cents?: int|null, nom?, lat?, lon?}"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_steps, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {description: "not_found : voyage, étape ou hébergement inconnu", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /voyages/{id}/calcul:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [voyages]
+      summary: "Calcule l'itinéraire (Valhalla), les heures de passage avec pauses, les nuits, péages, carburant, pleins, hôtels et totaux, et l'enregistre dans `calcul` ; 10 par minute. sans_peage.ecart_cents et ecart_s = sans péage moins avec péage"
+      responses:
+        "200": {description: ok — Calcul}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/NotActivated"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {description: "invalid_steps (voyage incomplet) / no_route (aucun itinéraire)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "501": {description: no_routing (VOYAGES_VALHALLA_URL vide)}
+        "502": {description: routing_unavailable (Valhalla injoignable)}
 
 components:
   securitySchemes:

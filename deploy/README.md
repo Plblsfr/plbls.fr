@@ -25,10 +25,16 @@ Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegi
 Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just sillon-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just security-dev start`).
 Rien n'est conservé : `just dev-down` efface tout, le realm Keycloak de [`security/keycloak`](security/keycloak) est réimporté au démarrage.
 
+Seule exception, Valhalla (routage des voyages d'Estompe), hors de `dev-up` (profil `voyages`) : `just voyages-valhalla-dev` le lance sur
+`127.0.0.1:8002` (`VOYAGES_VALHALLA_URL` de `dev.env`) et garde ses tuiles dans `.dev/valhalla`, ignoré par git, car les reconstruire coûte des heures.
+La France par défaut ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS` (ex. `https://download.geofabrik.de/europe/france/bretagne-latest.osm.pbf`),
+après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur). `just dev-down` ne l'arrête pas :
+`docker compose -f deploy/docker-compose.dev.yml --profile voyages down`.
+
 ## Production
 
 Une seule stack Dokploy (type Compose) avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `regie-api`, `estompe-web`, `estompe-api`, `transcribe`, `livekit`, `cdn`.
+`entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `regie-api`, `estompe-web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
 Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau de Dokploy (Keycloak),
 `entracte-api`, `sillon-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
@@ -43,6 +49,14 @@ démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission
 `SILLON_MEDIAS` (musique) en lecture seule et garde ses fichiers transcodés dans le volume `sillon-cache`. `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
 Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 
+`valhalla` (routage des voyages d'Estompe, image `valhalla-scripted`) n'est joint que par `estompe-api` (`VOYAGES_VALHALLA_URL=http://valhalla:8002`,
+`plbls.env`) et n'a pas de domaine. Au premier démarrage, il télécharge le PBF de `VALHALLA_TILE_URLS` (France de Geofabrik par défaut)
+dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
+10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `estompe-api` ne l'attend pas : le calcul
+d'itinéraire répond 502 tant qu'il n'est pas prêt. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
+Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
+Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
+
 ### Variables
 
 Trois sources, de la moins prioritaire à la plus prioritaire :
@@ -56,7 +70,8 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    de chaque projet, mis bout à bout. Dokploy l'écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET`, `estompe-web` ses URL publiques si l'onglet les redéfinit ; `transcribe` et
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET`, `estompe-web` ses URL publiques si l'onglet les redéfinit,
+   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là).
 
 Variables communes, de même nom et de même sens partout :
@@ -84,16 +99,16 @@ Variables communes, de même nom et de même sens partout :
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
 
 Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `griffon-api` 8080 (griffon-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
-`estompe-api` 8080, `livekit` 7880, `cdn` 8080. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+`estompe-api` 8080, `livekit` 7880, `cdn` 8080 ; aucun pour `valhalla`, interne à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `estompe-web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur
 (`docker run --rm -v <projet>_cdn-data:/srv alpine chown -R 101:0 /srv`, une fois, pour un volume écrit par l'ancienne image).
 Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
-pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur) ni `transcribe`.
+pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe` ni `valhalla` (root, son entrypoint prépare `/custom_files`).
 `read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api` et `tirelire-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers` ;
-pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api`, `sillon-api` et ffmpeg, Redis, LiveKit, `transcribe`).
+pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api`, `sillon-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`).
 
 ### Ajouter une variable
 
@@ -106,5 +121,5 @@ Pour un backend Rust le compose ne change pas ; pour un autre service, ajouter `
 ### Volumes
 
 Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom d'application que Dokploy passe à `docker compose -p`) :
-`<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage` (`docker volume ls` pour les noms).
+`<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data` (`docker volume ls` pour les noms).
 Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/`.

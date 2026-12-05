@@ -1,4 +1,4 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section> · #/films · #/musique · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/<espace de la plateforme>/<section>  */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/dm/<id>[/<message>] · #/join/<code> · #/admin/<section> · #/films · #/musique · #/regie/<section> · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]][?<filtres>] · #/griffon[/<vue>[/<id>]][?<requête>] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]][?m=<message>] · #/<espace de la plateforme>/<section>  */
 import { platform, platformReady } from './platform'
 
 
@@ -14,6 +14,7 @@ export type Route =
   | { name: 'stats'; section?: string; id?: string; detail?: string }
   | { name: 'tirelire'; section?: string; id?: string; requete?: string }
   | { name: 'griffon'; section?: string; id?: string; requete?: string }
+  | { name: 'voyages'; section?: string; id?: string; detail?: string; requete?: string }
   | { name: 'space'; space: string; section?: string }
 
 export function parseHash(hash: string): Route {
@@ -30,6 +31,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'stats') return { name: 'stats', section: parts[1], id: parts[2], detail: parts[3] }
   if (parts[0] === 'tirelire') return { name: 'tirelire', section: parts[1], id: parts[2], ...(requete ? { requete } : {}) }
   if (parts[0] === 'griffon') return { name: 'griffon', section: parts[1], id: parts[2], ...(requete ? { requete } : {}) }
+  if (parts[0] === 'voyages') return { name: 'voyages', section: parts[1], id: parts[2], detail: parts[3], ...(requete ? { requete } : {}) }
   if (parts[0] && platformReady() && platform.spaces.some((s) => s.id === parts[0])) return { name: 'space', space: parts[0], section: parts[1] }
   return { name: 'home' }
 }
@@ -45,6 +47,7 @@ export const hrefs = {
   stats: (section?: string, id?: string | number, detail?: string | number) => `#/stats${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${detail !== undefined && detail !== '' ? '/' + encodeURIComponent(detail) : ''}`,
   tirelire: (section?: string, id?: string | number, requete = '') => `#/tirelire${section ? '/' + section : ''}${id !== undefined && id !== '' ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
   griffon: (section?: string, id?: string, requete = '') => `#/griffon${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${requete ? '?' + requete : ''}`,
+  voyages: (section?: string, id?: string, detail?: string, requete = '') => `#/voyages${section ? '/' + section : ''}${id ? '/' + encodeURIComponent(id) : ''}${id && detail ? '/' + detail : ''}${requete ? '?' + requete : ''}`,
   space: (space: string, section?: string) => `#/${space}${section ? '/' + section : ''}`,
   join: (code: string) => `#/join/${encodeURIComponent(code)}`,
 }

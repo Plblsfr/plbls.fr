@@ -10,7 +10,7 @@
   import Avatar from '../../components/Avatar.svelte'
   import Icon from '../../components/Icon.svelte'
   import { PROVIDER_LABEL } from './providers'
-  import { BUFFER_PREFS, inIntro, nearEnd, playPrefs, QUALITY_LABEL, seekTrack, shortcut, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
+  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, seekTrack, shortcut, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
   import { hrefs } from '../../lib/route.svelte'
   import type { SessionKind } from '../../lib/types'
 
@@ -53,7 +53,7 @@
   $effect(() => { s?.provider; s?.video; player?.setVolume(muted ? 0 : vol) })
   const pct = (v: number, max: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`
   const stop = () => {
-    if (s?.provider === 'film' && player && nearEnd(player.position, player.duration)) void filmsApi.outroSkipped(s.video).catch(() => {})
+    if (s?.provider === 'film' && player && atCredits(player.position, player.duration, player.tracks?.outro)) void filmsApi.outroSkipped(s.video).catch(() => {})
     void api.watchAction(channelId, 'ended', { rev: s!.rev }, kind).catch(fail)
   }
   const toggle = () => player?.command({ action: s!.playing ? 'pause' : 'play', position: player.position })
@@ -65,7 +65,7 @@
     player?.command({ action: 'seek', position: intro.fin })
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(titre)}/intro-skipped`).catch(() => {})
   }
-  const nextDue = $derived(!!player && !!s && s.provider === 'film' && canDrive && s.queue.length > 0 && !player.error && nearEnd(player.position, player.duration))
+  const nextDue = $derived(!!player && !!s && s.provider === 'film' && canDrive && s.queue.length > 0 && !player.error && atCredits(player.position, player.duration, player.tracks?.outro))
   const key = (e: KeyboardEvent) => {
     if (shortcut(e) !== 'skip' || e.defaultPrevented || !skippable) return
     if (document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')) return

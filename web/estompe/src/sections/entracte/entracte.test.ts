@@ -120,7 +120,8 @@ describe('états de la détection des intros', () => {
   it('nomme chaque état en français', () => {
     expect((['jamais', 'en_file', 'en_cours', 'rien', 'erreur'] as const).map((state) => introLabel(saison({ state }))))
       .toEqual(['Jamais analysée', 'En file', 'Analyse en cours', 'Rien trouvé', 'Erreur'])
-    expect(introLabel(saison({ state: 'trouvee', found: 12 }))).toBe('Intro trouvée (12 sur 13)')
+    expect(introLabel(saison({ state: 'trouvee', found: 12, outros: 10 }))).toBe('Intro : 12 sur 13 · Générique : 10 sur 13')
+    expect(introLabel(saison({ state: 'trouvee', found: 12 }))).toBe('Intro : 12 sur 13 · Générique : 0 sur 13')
     expect([introTone('trouvee'), introTone('erreur'), introTone('en_file'), introTone('en_cours'), introTone('rien'), introTone('jamais')]).toEqual(['ok', 'dgr', 'info', 'info', '', ''])
   })
 

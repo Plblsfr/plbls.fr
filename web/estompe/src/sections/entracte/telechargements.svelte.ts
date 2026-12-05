@@ -3,7 +3,7 @@ import { platform, platformReady } from '../../lib/platform'
 import { refusedCodecs, support, type FilmItem, type Quality } from './films'
 import { racineNavigateur, stockageOpfs, type Stockage } from './stockage'
 import {
-  apresRenouvellement, cleAffiche, cleFichier, cleSousTitre, depuisPreparation, ecrireIndex, estimation, expire, lireIndex, lisible, trierTelechargements,
+  apresRenouvellement, cleAffiche, cleFichier, cleSousTitre, depuisPreparation, ecrireIndex, estimation, expire, lienFichier, lireIndex, lisible, trierTelechargements,
   type Preparation, type Renouvellement, type Telechargement,
 } from './telechargements'
 
@@ -234,3 +234,81 @@ export class HorsLigne {
 }
 
 export const horsLigne = new HorsLigne().charger()
+
+export interface FichierAEnregistrer { id: string; item: FilmItem; quality: Quality; audio: number; preparation: string; avancement: number; erreur: string | null }
+
+const ouvrirLien = (url: string) => {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = ''
+  a.rel = 'noopener'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+export class Enregistrements {
+  liste = $state<FichierAEnregistrer[]>([])
+  private minuterie: ReturnType<typeof setInterval> | null = null
+  private enTour: Promise<void> | null = null
+
+  constructor(private api = telechargementsApi, private ouvrir: (url: string) => void = ouvrirLien) {}
+
+  de(id: string) { return this.liste.find((f) => f.id === id) }
+
+  private maj(id: string, f: (x: FichierAEnregistrer) => FichierAEnregistrer) {
+    this.liste = this.liste.map((x) => (x.id === id ? f(x) : x))
+  }
+
+  async ajouter(item: FilmItem, quality: Quality, audio = 0) {
+    const p = await this.api.demander(item.id, quality, audio)
+    this.liste = [...this.liste.filter((x) => x.id !== item.id), { id: item.id, item, quality, audio, preparation: p.id, avancement: 0, erreur: null }]
+    this.suivre(item.id, p)
+    this.relancer()
+  }
+
+  retirer(id: string) {
+    this.liste = this.liste.filter((x) => x.id !== id)
+    if (!this.liste.length) this.arreter()
+  }
+
+  private suivre(id: string, p: Preparation) {
+    const f = this.de(id)
+    if (!f) return
+    if (p.state === 'failed') { this.maj(id, (x) => ({ ...x, erreur: p.error || 'La préparation a échoué.' })); return }
+    if (p.state === 'ready' && p.url) {
+      this.retirer(id)
+      this.ouvrir(absolue(lienFichier(p.url, f.item)))
+      return
+    }
+    this.maj(id, (x) => ({ ...x, preparation: p.id, avancement: p.progress, erreur: null }))
+  }
+
+  private relancer() {
+    if (this.minuterie || !this.liste.some((f) => !f.erreur)) return
+    this.minuterie = setInterval(() => void this.tour(), TOUR_MS)
+  }
+
+  arreter() {
+    if (this.minuterie) clearInterval(this.minuterie)
+    this.minuterie = null
+  }
+
+  tour(): Promise<void> {
+    if (this.enTour) return this.enTour
+    this.enTour = (async () => {
+      try {
+        for (const f of this.liste.filter((x) => !x.erreur)) {
+          const p = await this.api.preparation(f.preparation).catch(() => null)
+          if (p) this.suivre(f.id, p)
+        }
+      } finally {
+        this.enTour = null
+        if (!this.liste.some((f) => !f.erreur)) this.arreter()
+      }
+    })()
+    return this.enTour
+  }
+}
+
+export const enregistrements = new Enregistrements()

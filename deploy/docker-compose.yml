@@ -165,6 +165,29 @@ services:
     volumes: [transcribe-models:/home/ubuntu/.cache/huggingface/hub]
     expose: ["8000"]
 
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      tile_urls: ${VALHALLA_TILE_URLS:-https://download.geofabrik.de/europe/france-latest.osm.pbf}
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: ${VALHALLA_FORCE_REBUILD:-False}
+      build_elevation: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_transit: "False"
+      serve_tiles: "True"
+      server_threads: ${VALHALLA_THREADS:-2}
+    volumes: [valhalla-data:/custom_files]
+    expose: ["8002"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8002/status || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 6h
+
   livekit:
     image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     restart: unless-stopped
@@ -231,3 +254,4 @@ volumes:
   entracte-transcodage:
   entracte-telechargements:
   sillon-cache:
+  valhalla-data:

@@ -1,5 +1,6 @@
-# Dépendances de dev de tous les projets, éphémères (aucun volume). Les backends et les fronts tournent en local avec deploy/dev.env.
-# Tout : just dev-up. Une partie : docker compose -f deploy/docker-compose.dev.yml up -d --wait postgres redis
+# Dépendances de dev de tous les projets, éphémères (aucun volume, sauf les données de Valhalla). Les backends et les fronts tournent en
+# local avec deploy/dev.env. Tout : just dev-up. Une partie : docker compose -f deploy/docker-compose.dev.yml up -d --wait postgres redis
+# Valhalla (profil voyages, hors dev-up) : just voyages-valhalla-dev.
 name: plbls-dev
 services:
   postgres:
@@ -54,6 +55,24 @@ services:
     image: traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
     command: ["--port", "8081"]
     ports: ["127.0.0.1:8081:8081"]
+
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
+    profiles: [voyages]
+    environment:
+      tile_urls: ${VALHALLA_TILE_URLS:-https://download.geofabrik.de/europe/france-latest.osm.pbf}
+      use_tiles_ignore_pbf: "True"
+      force_rebuild: ${VALHALLA_FORCE_REBUILD:-False}
+      build_elevation: "False"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_transit: "False"
+      serve_tiles: "True"
+      server_threads: ${VALHALLA_THREADS:-2}
+    ports: ["127.0.0.1:8002:8002"]
+    # Exception à « aucun volume » : reconstruire les tuiles coûte des heures, elles restent dans .dev/valhalla (ignoré par git).
+    volumes:
+      - ../.dev/valhalla:/custom_files
 
 configs:
   bases:

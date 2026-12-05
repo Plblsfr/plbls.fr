@@ -2551,7 +2551,7 @@ fn episodes_avec_intro() -> &'static [std::path::PathBuf; 4] {
             ]
             .map(|(avant, apres, a, b)| {
                 let dest = d.path().join(format!("{avant}-{apres}.mkv"));
-                let duree = avant + 12 + apres;
+                let duree = avant + 12 + apres + 9;
                 generer(
                     &dest,
                     &[
@@ -2570,11 +2570,15 @@ fn episodes_avec_intro() -> &'static [std::path::PathBuf; 4] {
                         "-f",
                         "lavfi",
                         "-i",
+                        &melodie(1500, 120, "3", 250, 3, 9),
+                        "-f",
+                        "lavfi",
+                        "-i",
                         &format!("color=c=black:s=160x90:r=2:d={duree}"),
                         "-filter_complex",
-                        "[0:a][1:a][2:a]concat=n=3:v=0:a=1[a]",
+                        "[0:a][1:a][2:a][3:a]concat=n=4:v=0:a=1[a]",
                         "-map",
-                        "3:v",
+                        "4:v",
                         "-map",
                         "[a]",
                         "-c:v",
@@ -2594,6 +2598,7 @@ fn episodes_avec_intro() -> &'static [std::path::PathBuf; 4] {
 }
 
 const DEBUTS_INTRO: [f64; 4] = [3.0, 8.0, 1.0, 5.0];
+const DEBUTS_GENERIQUE: [f64; 4] = [21.0, 24.0, 22.0, 20.0];
 
 fn saison_avec_intro(e: &Env, saison: i64) {
     let dossier = medias().join("series/La Serie");
@@ -2606,7 +2611,11 @@ fn saison_avec_intro(e: &Env, saison: i64) {
 }
 
 async fn env_intros() -> Option<Env> {
-    env_avec(|c| c.intro.min = 5.0).await
+    env_avec(|c| {
+        c.intro.min = 5.0;
+        c.intro.trou = 1.5;
+    })
+    .await
 }
 
 async fn intros_admin(e: &Env) -> Value {
@@ -2645,11 +2654,19 @@ async fn serie_et_episodes(e: &Env, saison: i64) -> (String, Vec<String>) {
 }
 
 async fn intro_lue(e: &Env, titre: &str) -> Value {
+    segment_lu(e, titre, "intro").await
+}
+
+async fn generique_lu(e: &Env, titre: &str) -> Value {
+    segment_lu(e, titre, "outro").await
+}
+
+async fn segment_lu(e: &Env, titre: &str, cle: &str) -> Value {
     let support = json!({"containers": ["mkv", "mp4"], "video": ["h264"], "audio": ["aac"]});
     let r = ouvrir(e, "alice", titre, json!({ "support": support })).await;
     assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
     let v = r.json();
-    assert!(v.as_object().unwrap().contains_key("intro"), "{v}");
+    assert!(v.as_object().unwrap().contains_key(cle), "{v}");
     let flux = v["stream_id"].as_str().unwrap();
     let f = appel(
         e,
@@ -2660,7 +2677,21 @@ async fn intro_lue(e: &Env, titre: &str) -> Value {
     )
     .await;
     assert_eq!(f.statut, StatusCode::NO_CONTENT);
-    v["intro"].clone()
+    v[cle].clone()
+}
+
+fn generique_plausible(generique: &Value, episode: usize) {
+    let (debut, fin) = (
+        generique["debut"].as_f64().unwrap_or(-100.0),
+        generique["fin"].as_f64().unwrap_or(-100.0),
+    );
+    let attendu = DEBUTS_GENERIQUE[episode];
+    assert!(
+        (debut - attendu).abs() <= 3.5 && fin - debut >= 5.0 && fin <= attendu + 9.5,
+        "épisode {} : {generique}, attendu {attendu} à {}",
+        episode + 1,
+        attendu + 9.0
+    );
 }
 
 fn intro_plausible(intro: &Value, episode: usize) {
@@ -2763,8 +2794,8 @@ async fn intros_en_mode_manuel_file_et_administration() {
     let l = intros_admin(&e).await;
     let s3 = saison_de(&l, 3);
     assert_eq!(
-        (&s3["state"], &s3["found"]),
-        (&json!("trouvee"), &json!(3)),
+        (&s3["state"], &s3["found"], &s3["outros"]),
+        (&json!("trouvee"), &json!(3), &json!(3)),
         "{l}"
     );
     assert!(s3["error"].is_null() && s3["updated_at"].is_string());
@@ -2776,8 +2807,10 @@ async fn intros_en_mode_manuel_file_et_administration() {
     );
     for (n, id) in episodes.iter().enumerate() {
         intro_plausible(&intro_lue(&e, id).await, n);
+        generique_plausible(&generique_lu(&e, id).await, n);
     }
     assert_eq!(intro_lue(&e, &film).await, Value::Null);
+    assert_eq!(generique_lu(&e, &film).await, Value::Null);
     let (_, premiere) = serie_et_episodes(&e, 1).await;
     assert_eq!(intro_lue(&e, &premiere[0]).await, Value::Null);
 
@@ -2822,8 +2855,11 @@ async fn intros_en_mode_manuel_file_et_administration() {
     let s3 = saison_de(&l, 3);
     assert_eq!((&s3["state"], &s3["found"]), (&json!("jamais"), &json!(0)));
     assert_eq!(compte(&e, "SELECT count(*) FROM empreintes").await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM empreintes_fin").await, 0);
     assert_eq!(compte(&e, "SELECT count(*) FROM intros").await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM generiques").await, 0);
     assert_eq!(intro_lue(&e, &episodes[0]).await, Value::Null);
+    assert_eq!(generique_lu(&e, &episodes[0]).await, Value::Null);
 }
 
 #[tokio::test]
@@ -2938,6 +2974,8 @@ async fn intros_en_mode_automatique_et_fichier_remplace() {
         Value::Null,
         "bornes invalidées"
     );
+    assert_eq!(generique_lu(&e, &episodes[0]).await, Value::Null);
+    generique_plausible(&generique_lu(&e, &episodes[1]).await, 1);
     intro_plausible(&intro_lue(&e, &episodes[1]).await, 1);
     assert_eq!(
         compte(&e, "SELECT count(*) FROM empreintes e JOIN fichiers f ON f.id = e.fichier_id WHERE f.chemin LIKE '%S04%'").await,
@@ -2947,6 +2985,7 @@ async fn intros_en_mode_automatique_et_fichier_remplace() {
     assert_eq!(etat_de_saison(&e, 4).await.as_deref(), Some("trouvee"));
     intro_plausible(&intro_lue(&e, &episodes[0]).await, 3);
     intro_plausible(&intro_lue(&e, &episodes[2]).await, 2);
+    generique_plausible(&generique_lu(&e, &episodes[0]).await, 3);
 }
 
 #[tokio::test]
@@ -3389,6 +3428,13 @@ async fn telechargement_prepare_signe_et_renouvele() {
     assert_eq!(tout.statut, StatusCode::OK);
     assert_eq!(tout.entetes["content-type"], "video/mp4");
     assert_eq!(tout.corps.len() as u64, taille);
+    assert!(tout.entetes.get("content-disposition").is_none());
+    let joint = appel(&e, None, "GET", &format!("{url}?nom=Film%20A"), None).await;
+    assert_eq!(joint.statut, StatusCode::OK);
+    assert_eq!(
+        joint.entetes["content-disposition"],
+        "attachment; filename=\"Film A.mp4\"; filename*=UTF-8''Film%20A.mp4"
+    );
     let info = sonder(&tout.corps);
     let flux = info["streams"].as_array().unwrap();
     let video = flux.iter().find(|s| s["codec_type"] == "video").unwrap();

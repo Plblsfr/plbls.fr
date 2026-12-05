@@ -369,6 +369,9 @@ pub async fn ouvrir(
     let intro = crate::intros::intro_de(state.pool(), fichier)
         .await
         .map_err(bd)?;
+    let generique = crate::intros::generique_de(state.pool(), fichier)
+        .await
+        .map_err(bd)?;
     let pistes = bibliotheque::pistes(&analyse);
     let sous_titres: Vec<Value> = pistes["subtitles"]
         .as_array()
@@ -393,6 +396,7 @@ pub async fn ouvrir(
         "audio_n": audio,
         "subtitles": sous_titres,
         "intro": crate::intros::en_json(intro),
+        "outro": crate::intros::en_json(generique),
         "video": {"codec": video.codec, "copy": copie},
         "cache": cache,
     })))

@@ -2,6 +2,7 @@ import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
 import { horsLigne } from '../sections/entracte/telechargements.svelte'
+import { feuillesHorsLigne } from '../blocks/voyages/depot'
 import { sillonApi, sillonOn, type SillonMe } from '../sections/sillon/sillon'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
@@ -230,7 +231,7 @@ export class AppStore {
       if (this.entracteMe?.permissions.access) void entracte.start()
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.phase = 'login'
-      else if (!(e instanceof ApiError) && horsLigne.lisibles.length) this.openOffline()
+      else if (!(e instanceof ApiError) && (horsLigne.lisibles.length || feuillesHorsLigne().length)) this.openOffline()
       else {
         this.error = e instanceof Error ? e.message : String(e)
         this.phase = 'error'
@@ -240,8 +241,8 @@ export class AppStore {
 
   private openOffline() {
     this.phase = 'offline'
-    if (!location.hash.startsWith('#/films/offline/')) {
-      const cible = hrefs.films('downloads')
+    if (!location.hash.startsWith('#/films/offline/') && !location.hash.startsWith('#/voyages/')) {
+      const cible = horsLigne.lisibles.length ? hrefs.films('downloads') : hrefs.voyages()
       history.replaceState(null, '', cible)
       router.current = parseHash(cible)
     }
