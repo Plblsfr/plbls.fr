@@ -5,6 +5,7 @@
   import { notify } from '../lib/ui'
   import { parseHash, router } from '../lib/route.svelte'
   import { windowOf } from '../lib/virtual'
+  import { suitLeBas } from '../lib/defilement'
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
   import MessageItem from './MessageItem.svelte'
@@ -58,7 +59,6 @@
     requestAnimationFrame(() => {
       pending = false
       measured++
-      if (stick && el) el.scrollTop = el.scrollHeight
     })
   })
   /** Mesure la hauteur réelle d'une ligne (uniquement en mode fenêtré). */
@@ -73,12 +73,49 @@
     for (const k of heights.keys()) if (!keys.has(k)) heights.delete(k)
   })
 
-  function atBottom() {
-    return el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  let ancre: { n: Element; cle?: string; y: number; st: number } | null = null
+  function noterAncre() {
+    ancre = null
+    if (stick || !rowsEl?.children.length) return
+    const haut = el.getBoundingClientRect().top
+    const enfants = rowsEl.children
+    let lo = 0
+    let hi = enfants.length - 1
+    while (lo < hi) {
+      const mi = (lo + hi) >> 1
+      if (enfants[mi].getBoundingClientRect().top >= haut) hi = mi
+      else lo = mi + 1
+    }
+    if (lo > 0 && enfants[lo].getBoundingClientRect().top >= el.getBoundingClientRect().bottom) lo--
+    while (lo < enfants.length - 1 && enfants[lo].matches('.day, .newline, [data-row^="day-"], [data-row^="new-"]')) lo++
+    ancre = { n: enfants[lo], cle: (enfants[lo] as HTMLElement).dataset.row, y: enfants[lo].getBoundingClientRect().top - haut, st: el.scrollTop }
+  }
+  function tenirAncre() {
+    if (!el) return
+    if (stick) {
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    if (ancre && !ancre.n.isConnected && ancre.cle) ancre.n = rowsEl?.querySelector(`[data-row="${CSS.escape(ancre.cle)}"]`) ?? ancre.n
+    if (!ancre?.n.isConnected) return noterAncre()
+    const d = ancre.n.getBoundingClientRect().top - el.getBoundingClientRect().top - ancre.y + el.scrollTop - ancre.st
+    if (Math.abs(d) < 1) return
+    const avant = el.scrollTop
+    el.scrollTop += d
+    ancre.st += el.scrollTop - avant
   }
 
+  let premiere: string | undefined
+  $effect.pre(() => {
+    const debut = rows.find((r) => r.m)?.key
+    const avant = premiere
+    premiere = debut
+    if (!avant || avant === debut) return
+    const at = rows.findIndex((r) => r.key === avant)
+    if (at > 0) scrollTop = untrack(() => scrollTop) + rows.slice(0, at).reduce((h, r) => h + (heights.get(r.key) ?? ESTIMATE), 0)
+  })
+
   async function older() {
-    const before = el.scrollHeight
     failed = false
     try {
       await app.loadOlder(convKey)
@@ -88,7 +125,9 @@
       return
     }
     await tick()
-    el.scrollTop += el.scrollHeight - before // reste sur le même message
+    if (virtual && rowsEl) for (const n of rowsEl.children) if (n instanceof HTMLElement && n.dataset.row) heights.set(n.dataset.row, Math.round(n.getBoundingClientRect().height))
+    tenirAncre()
+    scrollTop = el.scrollTop
   }
 
   // Appuyer sur du texte déjà sélectionné lance un glisser-déposer natif (curseur interdit) au lieu d'une nouvelle sélection.
@@ -96,17 +135,20 @@
 
   onMount(() => { viewport = el.clientHeight })
 
+  let dernier = 0
   function onscroll() {
+    if (!stick) tenirAncre()
+    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight)
+    dernier = el.scrollTop
     scrollTop = el.scrollTop
     viewport = el.clientHeight
-    stick = atBottom()
+    noterAncre()
     if (el.scrollTop < 160 && conv.hasMore && !conv.loading && !failed) void older()
   }
 
-  // Images, GIF et aperçus changent de hauteur après le rendu : on reste en bas tant que l'utilisateur n'a pas remonté.
   $effect(() => {
     if (!rowsEl || typeof ResizeObserver === 'undefined') return
-    const o = new ResizeObserver(() => { if (stick) el.scrollTop = el.scrollHeight })
+    const o = new ResizeObserver(tenirAncre)
     o.observe(rowsEl)
     return () => o.disconnect()
   })
