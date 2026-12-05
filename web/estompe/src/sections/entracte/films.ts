@@ -22,13 +22,15 @@ export interface FilmPlayback {
   quality?: Quality
   qualities?: Quality[]
   intro?: Intro | null
+  /** Entracte : générique de fin détecté, « Épisode suivant » est proposé dès son début. */
+  outro?: Intro | null
   /** Entracte : codec de la source et vidéo recopiée sans réencodage. */
   video?: { codec: string; copy: boolean }
   /** Entracte : deux flux de même clé ont les mêmes segments (même fichier, qualité, piste audio, découpage). */
   cache?: string | null
 }
 export interface Intro { debut: number; fin: number }
-export interface FilmTracks { audio: FilmTrack[]; subtitles: FilmTrack[]; audioN: number; subN: number | null; qualities?: Quality[]; quality?: Quality; intro?: Intro | null }
+export interface FilmTracks { audio: FilmTrack[]; subtitles: FilmTrack[]; audioN: number; subN: number | null; qualities?: Quality[]; quality?: Quality; intro?: Intro | null; outro?: Intro | null }
 export const inIntro = (position: number, intro: Intro | null | undefined): intro is Intro => !!intro && intro.fin > intro.debut && position >= intro.debut && position < intro.fin
 /** Diffusion sur un autre appareil (Chromecast, AirPlay) par le navigateur. */
 export type CastState = 'disconnected' | 'connecting' | 'connected'
@@ -349,6 +351,9 @@ export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
 export const NEXT_BEFORE_END = 120
 
 export const nearEnd = (position: number, duration: number) => duration > 0 && position >= duration - NEXT_BEFORE_END
+
+export const atCredits = (position: number, duration: number, outro: Intro | null | undefined) =>
+  outro && outro.fin > outro.debut ? position >= outro.debut : nearEnd(position, duration)
 
 export function episodeAfter(episodes: FilmItem[], id: string): FilmItem | undefined {
   const i = episodes.findIndex((e) => e.id === id)

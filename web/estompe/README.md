@@ -61,7 +61,8 @@ système de Chromium doivent être présentes).
   affiche). `FilmBadgeAnimee` charge l'affiche une fois par titre, attend les polices de l'app, joue l'animation quand la carte est
   visible (`IntersectionObserver`), propose « Rejouer », et peint la dernière image avec `prefers-reduced-motion`. Dans une
   conversation, `LinkCard` affiche cette animation pour `entracte_badge` de l'aperçu, et le lien vers la fiche si le lecteur a Entracte. `FilmBadgeLigne` (titre lu dans Entracte, mis en cache) sert aussi au réglage de partage et au profil.
-  « Épisode suivant » (lecteur et salon cinéma) paraît dans les deux dernières minutes (`NEXT_BEFORE_END`) et envoie
+  « Épisode suivant » (lecteur et salon cinéma) paraît dès le début du générique de fin détecté par Entracte (`outro`, `atCredits`),
+  à défaut dans les deux dernières minutes (`NEXT_BEFORE_END` ; toujours ainsi pour les titres téléchargés) et envoie
   `POST /titles/{id}/outro-skipped`, comme « Passer l'intro » envoie `intro-skipped`.
   Sans messagerie, la phase `sections` (`views/SectionsShell.svelte`) affiche Entracte, Sillon ou les deux, sans WebSocket ; la section Stats s'y ajoute
   avec `sablier:access`, mais ne suffit pas à ouvrir cette phase.

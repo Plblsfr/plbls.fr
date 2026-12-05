@@ -82,9 +82,10 @@ pub fn credit_intro(position: Option<f64>, debut: f64, fin: f64) -> f64 {
     }
 }
 
-pub fn credit_fin(position: f64, duree: f64) -> f64 {
+pub fn credit_fin(position: f64, duree: f64, generique: Option<f64>) -> f64 {
     let reste = duree - position;
-    if reste > 0.0 && reste <= FIN_SAUTABLE {
+    let dans_le_generique = generique.is_some_and(|d| position >= d - MARGE_INTRO);
+    if reste > 0.0 && (reste <= FIN_SAUTABLE || dans_le_generique) {
         reste
     } else {
         0.0
@@ -204,17 +205,20 @@ pub async fn sauter_fin(
     titre: Uuid,
     maintenant: Instant,
 ) -> Result<Option<Vec<Evenement>>, sqlx::Error> {
-    let Some((position, duree, creditee)): Option<(f64, f64, bool)> = sqlx::query_as(
-        "SELECT position, duree, fin_creditee FROM progression WHERE sub = $1 AND titre_id = $2",
-    )
-    .bind(sub)
-    .bind(titre)
-    .fetch_optional(pool)
-    .await?
+    let Some((position, duree, creditee, generique)): Option<(f64, f64, bool, Option<f64>)> =
+        sqlx::query_as(
+            "SELECT p.position, p.duree, p.fin_creditee, g.debut FROM progression p
+             LEFT JOIN generiques g ON g.titre_id = p.titre_id
+             WHERE p.sub = $1 AND p.titre_id = $2",
+        )
+        .bind(sub)
+        .bind(titre)
+        .fetch_optional(pool)
+        .await?
     else {
         return Ok(None);
     };
-    let saute = credit_fin(position, duree);
+    let saute = credit_fin(position, duree, generique);
     if creditee || saute <= 0.0 {
         return Ok(Some(Vec::new()));
     }
@@ -725,10 +729,21 @@ mod tests {
 
     #[test]
     fn credit_de_la_fin_passee() {
-        assert_eq!(credit_fin(1100.0, 1200.0), 100.0);
-        assert_eq!(credit_fin(1020.0, 1200.0), 180.0);
-        assert_eq!(credit_fin(1019.0, 1200.0), 0.0, "trop tôt");
-        assert_eq!(credit_fin(1200.0, 1200.0), 0.0);
+        assert_eq!(credit_fin(1100.0, 1200.0, None), 100.0);
+        assert_eq!(credit_fin(1020.0, 1200.0, None), 180.0);
+        assert_eq!(credit_fin(1019.0, 1200.0, None), 0.0, "trop tôt");
+        assert_eq!(credit_fin(1200.0, 1200.0, None), 0.0);
+        assert_eq!(
+            credit_fin(900.0, 1200.0, Some(910.0)),
+            300.0,
+            "dans le générique"
+        );
+        assert_eq!(
+            credit_fin(880.0, 1200.0, Some(910.0)),
+            0.0,
+            "avant le générique"
+        );
+        assert_eq!(credit_fin(1100.0, 1200.0, Some(910.0)), 100.0);
     }
 
     #[test]
