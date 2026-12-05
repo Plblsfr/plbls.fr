@@ -82,6 +82,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | Permission | Libellé | Défaut | Ressource | Bloc | Routes protégées | Plafond |
 | --- | --- | --- | --- | --- | --- | --- |
 | `estompe:videos.use` | Salons Vidéos | ouverte | — | videos | `POST /channels/{cid}/videos/**`<br>`PUT /channels/{cid}/videos/**`<br>`DELETE /channels/{cid}/videos/**` | — |
+| `estompe:voyages.use` | Voyages | ouverte | — | voyages | `* /voyages/**` | — |
 
 ## Profil
 

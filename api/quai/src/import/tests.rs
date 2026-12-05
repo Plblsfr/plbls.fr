@@ -62,7 +62,7 @@ fn definition<'a>(i: &'a compose::Import, nom: &str) -> &'a Definition {
 fn compose_reel_importe_entierement() {
     let i = convertir(COMPOSE, &pool());
     assert_eq!(i.projet, "plbls");
-    assert_eq!(i.services.len(), 14);
+    assert_eq!(i.services.len(), 15);
     for s in &i.services {
         assert!(s.erreurs.is_empty(), "{} : {:?}", s.nom, s.erreurs);
         assert_eq!(s.nom, s.nom_compose);
@@ -235,6 +235,26 @@ fn compose_reel_importe_entierement() {
     );
     assert_eq!(tr.volumes[0].cible, "/home/ubuntu/.cache/huggingface/hub");
 
+    let va = definition(&i, "valhalla");
+    assert_eq!(
+        (va.image.as_str(), va.tag.as_str()),
+        ("ghcr.io/valhalla/valhalla-scripted", "3.9.3")
+    );
+    assert_eq!(va.volumes.len(), 1);
+    assert_eq!(va.volumes[0].source, "plbls_valhalla-data");
+    assert_eq!(va.volumes[0].cible, "/custom_files");
+    assert!(!va.volumes[0].lecture_seule);
+    assert_eq!(
+        va.variables["tile_urls"],
+        "https://download.geofabrik.de/europe/france-latest.osm.pbf"
+    );
+    assert_eq!(va.variables["force_rebuild"], "False");
+    assert_eq!(va.variables["server_threads"], "2");
+    assert!(va.ports.is_empty());
+    assert!(va.dependances.is_empty());
+    assert_eq!(va.healthcheck.as_ref().unwrap().demarrage_s, 6 * 3600);
+    assert!(!api.dependances.iter().any(|d| d.service == "valhalla"));
+
     let reseaux: BTreeMap<&str, (&str, bool, bool)> = i
         .reseaux
         .iter()
@@ -249,7 +269,7 @@ fn compose_reel_importe_entierement() {
     assert_eq!(reseaux["redis"], ("plbls_redis", false, true));
     assert_eq!(reseaux["medias"], ("medias-stack", true, false));
     assert_eq!(reseaux["dokploy-network"], ("dokploy-network", true, false));
-    assert_eq!(i.volumes.len(), 8);
+    assert_eq!(i.volumes.len(), 9);
     assert!(
         i.volumes
             .iter()
@@ -672,7 +692,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     sans_secret("aperçu", &ap.texte());
     let r = ap.json();
     assert_eq!(r["project"], "plbls");
-    assert_eq!(r["summary"]["services"]["new"], 14);
+    assert_eq!(r["summary"]["services"]["new"], 15);
     assert!(r["env"]["errors"].as_array().unwrap().is_empty());
     for s in r["services"].as_array().unwrap() {
         assert!(s["errors"].as_array().unwrap().is_empty(), "{s}");
@@ -838,7 +858,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     assert_eq!(ap2.statut, StatusCode::OK, "{}", ap2.texte());
     sans_secret("application", &ap2.texte());
     let a = ap2.json();
-    assert_eq!(a["services"]["created"].as_array().unwrap().len(), 14);
+    assert_eq!(a["services"]["created"].as_array().unwrap().len(), 15);
     assert_eq!(a["routes"]["created"].as_array().unwrap().len(), 5);
     assert!(
         a["draft"]["errors"].as_array().unwrap().is_empty(),
@@ -903,7 +923,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
             .as_array()
             .unwrap()
             .len(),
-        14
+        15
     );
     let brut: Vec<(String,)> = sqlx::query_as("SELECT details FROM journal")
         .fetch_all(e.state.base())
@@ -919,7 +939,7 @@ async fn import_du_compose_reel_de_bout_en_bout() {
     sans_secret("réimport", &re.texte());
     assert_eq!(
         r["summary"]["services"],
-        json!({"same": 14}),
+        json!({"same": 15}),
         "{}",
         r["services"]
     );
@@ -1025,6 +1045,7 @@ async fn decisions_et_refus() {
         "estompe-web",
         "livekit",
         "transcribe",
+        "valhalla",
         "cdn",
         "redis",
     ] {

@@ -136,6 +136,7 @@
     tableau: '<path d="M3 5h18v14H3zM3 10h18M3 15h18M10 5v14"/>',
     retrait: '<path d="M10 6h11M10 12h11M10 18h11M3 9l3 3-3 3"/>',
     desindente: '<path d="M10 6h11M10 12h11M10 18h11M6 9l-3 3 3 3"/>',
+    voiture: '<path d="M5 17h14M6 17l1.500-6h9L18 17M8 11l1-4h6l1 4"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
     clavier: '<path d="M3 6h18v10H3zM7 10h.01M11 10h.01M15 10h.01M8 13h8M9 20l3-2 3 2"/>',
   } as const
 

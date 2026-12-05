@@ -80,6 +80,11 @@ fn block_list() -> Vec<Block<AppState>> {
             needs: &[],
             mount: estompe_block_activite_statut::mount,
         },
+        Block {
+            name: "voyages",
+            needs: &[],
+            mount: estompe_block_voyages::mount,
+        },
     ]
 }
 
@@ -183,6 +188,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if set.has("apercu-liens") {
         estompe_block_apercu_liens::brancher(&state);
+    }
+    if set.has("voyages") {
+        estompe_block_voyages::brancher(&state);
     }
     let ouverture = {
         let state = state.clone();
@@ -452,7 +460,8 @@ mod tests {
                 "avatars",
                 "badges",
                 "signalements",
-                "activite-statut"
+                "activite-statut",
+                "voyages"
             ]
         );
         for b in &blocs {
@@ -730,6 +739,46 @@ mod tests {
             ("GET", "/gifs/search"),
             ("GET", "/gifs/trending"),
             ("POST", "/gifs/import"),
+        ] {
+            assert_eq!(
+                appeler(sans(), methode, chemin).await,
+                StatusCode::NOT_FOUND,
+                "{chemin}"
+            );
+            assert_eq!(
+                appeler(Set::all(), methode, chemin).await,
+                StatusCode::UNAUTHORIZED,
+                "{chemin}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn voyages_absent_quand_le_bloc_est_desactive() {
+        let appeler = |set: Set, methode: &'static str, chemin: &'static str| async move {
+            app(AppState::new(testutil::config(), vec![]), &set)
+                .oneshot(
+                    Request::builder()
+                        .method(methode)
+                        .uri(chemin)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap()
+                .status()
+        };
+        let sans = || {
+            select(&block_list(), |k| {
+                (k == "BLOCK_VOYAGES").then(|| "false".to_string())
+            })
+            .unwrap()
+        };
+        for (methode, chemin) in [
+            ("GET", "/voyages"),
+            ("POST", "/voyages/x/calcul"),
+            ("GET", "/voyages/hebergements"),
+            ("GET", "/voyages/partages/x"),
         ] {
             assert_eq!(
                 appeler(sans(), methode, chemin).await,

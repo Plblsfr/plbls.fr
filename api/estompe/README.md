@@ -15,7 +15,7 @@ licences, sources et avis de sécurité contrôlés par `../../deny.toml` (cargo
 - `core` (`estompe-core`) : cœur. Feature `testutil` : `testutil::postgres()` crée une base par test sur `TEST_DATABASE_URL` (supprimée à la fin, avec les bases rattachées par `BasePostgres::supprimer_aussi`), ou démarre un conteneur (testcontainers) sans cette variable ; sinon `None`.
 - `block` (`estompe-block`) : mécanisme de blocs.
 - `blocks/<nom>` (`estompe-block-<nom>`) : un crate par bloc optionnel, mêmes noms que `web/estompe/src/blocks/registry.ts` : gifs, musique, vocal,
-  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut.
+  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut, voyages.
 
 Dépendances : `core` ne dépend d'aucun bloc ; un bloc dépend de `core`, de `block`, et d'un autre bloc seulement s'il le déclare dans `Needs`
 (`regarder-ensemble`, `draw2gether` et `transcription` dépendent de `vocal`) ; `estompe-api` assemble tout ; aucune dépendance circulaire.
@@ -124,6 +124,28 @@ La fin d'un ban ou d'une exclusion est calculée par PostgreSQL (`now() + n * in
 
 Écarts laissés avec le Go, constatés par les scénarios de contenu (EST-226) : l'aperçu de liens répond 400 `blocked_url` pour les écritures IPv4 non canoniques (`127.1`, `2130706433`, `0x7f.0.0.1`, `0177.0.0.1`) que la bibliothèque `url` normalise en adresse de bouclage, là où le Go les laisse à la résolution DNS (404 `no_preview`, ou 400 selon le résolveur du système) : refus plus sûr et indépendant du DNS ; une séance de vidéos dont un identifiant n'est pas une carte répond 400 au lieu du 500 du Go (déjà noté plus haut). Le JPEG d'un avatar, d'une icône ou d'un fond est validé comme `image/jpeg` du Go : un en-tête sans APP0 JFIF ni SOS, un SOF mal formé ou un sous-échantillonnage non pris en charge sont refusés.
 
+## Voyages
+
+`blocks/voyages` (`needs: []`, `mount` + `brancher`) prépare des voyages en voiture en France ([`docs/estompe/voyages.md`](../../docs/estompe/voyages.md) : règles, sources de données, variables).
+Tables de la migration `042_voyages.sql` (`voyages`, `voyage_etapes`, `voyage_vehicules`, données importées `voyage_hebergements`, `voyage_stations`, `voyage_peage_gares`,
+`voyage_peage_tarifs`, suivi `voyage_imports`), montants en centimes et prix au litre en millièmes (`integer`), heures en minutes. `mount` lit lui-même ses variables
+`VOYAGES_*` (`Reglages::depuis`, `commun::env::Env::charger()`) : absente = défaut, vide = fonction coupée ; `Config` du cœur ne les connaît pas. Les tests montent `routes(Arc<Voyages>)` avec des réglages explicites.
+
+Modules : `modele.rs` (lecture, validation et écriture des étapes et des véhicules, JSON rendu), `geo.rs` (haversine, polyline6, Douglas-Peucker, `Trace` : projection,
+coupe, bbox), `heure.rs` (Europe/Paris sans `chrono-tz`), `valhalla.rs` (client `/route` et `/trace_attributes`, `commun::http::client`, 20 s ; repli sur les manœuvres
+`toll`), `chronologie.rs` (temps cumulé le long du tracé, arrêts et pauses), `nuit.rs` (placement d'une nuit à règles, première limite atteinte), `peage.rs` (exact par
+la grille gare à gare, sinon estimé au km), `carburant.rs` (prix moyen du couloir de 3 km, pleins), `calcul.rs` (découpe en jours, coûts, comparaison sans péage, `apercu`),
+`hebergements.rs` (recherche dans un rayon), `partage.rs` (contrôle du message), `import/` (planificateur lancé par `brancher` toutes les 5 min ; carburants en JSON,
+DATAtourisme et péages en CSV par `commun::http::client_public`, gzip et ZIP reconnus, remplacement de la table dans une transaction, ancienne donnée gardée si aucune ligne n'est valide).
+
+14 routes sous `/voyages`, toutes derrière `ActiveUser` (permission `voyages.use`) : véhicules (`GET`, `POST /voyages/vehicules`, `PUT`, `DELETE /voyages/vehicules/{vid}`),
+voyages (`GET`, `POST /voyages` ; `GET`, `PATCH`, `DELETE /voyages/{id}`), étapes (`PUT /voyages/{id}/etapes` : liste complète `{"etapes": [...]}` ; `PATCH /voyages/{id}/etapes/{eid}`),
+`POST /voyages/{id}/calcul` (10 par minute et par compte ; 422 `invalid_steps` ou `no_route`, 501 `no_routing`, 502 `routing_unavailable`), `GET /voyages/hebergements`
+(60 par minute ; 400 `invalid_position`, dont `rayon_km` hors de 1 à 50) et `GET /voyages/partages/{id}?message=` (404 `no_share` si le lecteur ne voit pas le message
+(`salons::voit_message`), si le message ne contient pas `#/voyages/partage/<id>` ou si son auteur n'est pas le propriétaire). Un identifiant mal formé ou le voyage d'un
+autre compte répondent 404 `not_found`. 100 voyages et 50 véhicules au plus par compte. Aucun évènement WebSocket : le voyage n'est lu que par son propriétaire, et en
+lecture par les destinataires d'un partage.
+
 ## Middlewares transverses
 
 `middleware::envelopper(routes, state)` (appelé par `app()` de `estompe-api`) pose, de l'extérieur vers l'intérieur, comme `Handler` du Go :
@@ -160,7 +182,7 @@ Les cas de succès de chaque route (corps valides, données créées) restent da
 
 | Bloc | Dépend de |
 |---|---|
-| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut` | aucun |
+| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut`, `voyages` | aucun |
 | `regarder-ensemble`, `draw2gether`, `transcription` | `vocal` |
 
 La liste de référence est `block_list()` dans `estompe-api/src/main.rs` (le test `les_seize_blocs` la fige).
