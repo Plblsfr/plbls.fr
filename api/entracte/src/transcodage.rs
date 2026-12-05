@@ -189,6 +189,9 @@ pub fn arguments(p: &Parametres, dossier: &Path) -> Vec<String> {
     if grille {
         a.extend(["-ss".into(), format!("{:.6}", p.debut), "-copyts".into()]);
     } else if p.debut > 0.0 {
+        if p.copie_video {
+            a.push("-noaccurate_seek".into());
+        }
         a.extend(["-ss".into(), format!("{:.6}", p.debut)]);
     }
     if !p.copie_video && p.vitesse > 0.0 {
@@ -863,7 +866,8 @@ mod tests {
             "{l}"
         );
         assert!(
-            !l.contains("-copyts")
+            !l.contains("-noaccurate_seek")
+                && !l.contains("-copyts")
                 && !l.contains("-start_number")
                 && !l.contains("force_key_frames"),
             "{l}"
@@ -878,7 +882,7 @@ mod tests {
         p.debut = 61.5;
         let l = ligne(&p);
         assert!(
-            l.contains("-ss 61.500000 -i /medias/Film.mkv -map 0:0 -map 0:2 -c:v copy -tag:v hvc1 -c:a aac -ac 2 -b:a 160k"),
+            l.contains("-noaccurate_seek -ss 61.500000 -i /medias/Film.mkv -map 0:0 -map 0:2 -c:v copy -tag:v hvc1 -c:a aac -ac 2 -b:a 160k"),
             "{l}"
         );
         assert!(
