@@ -17,6 +17,7 @@ import { platform } from './platform'
 import { prefs } from './prefs.svelte'
 import { avatars, serverIcons } from '../blocks/avatars/avatars.svelte'
 import { emojis } from '../blocks/emojis/emojis.svelte'
+import { nouveautes } from './nouveautes.svelte'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
@@ -282,6 +283,7 @@ export class AppStore {
     this.loadPeople()
     void this.loadNotifySettings()
     void emojis.load()
+    void nouveautes.load()
     await Promise.all(servers.map((s) => this.loadServer(s.id)))
   }
 
@@ -431,6 +433,9 @@ export class AppStore {
         break
       case 'emoji.updated':
         void emojis.load()
+        break
+      case 'changelog.published':
+        void nouveautes.load()
         break
       case 'presence':
         if (d.online) this.online[d.user_id] = true

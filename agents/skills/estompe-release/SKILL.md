@@ -1,13 +1,15 @@
 ---
 name: estompe-release
-description: Prépare et publie une release d'Estompe (branche release/…, changelogs, PR, puis tags, release GitHub et suivi des issues livrées). À utiliser avec /estompe-release.
+description: Prépare et publie une release d'Estompe (branche release/…, CHANGELOG.md, PR, puis tags qui publient les paquets, texte de la note de version à publier dans l'administration, suivi des issues livrées). Aucune release GitHub. À utiliser avec /estompe-release.
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(cargo *), Bash(gh *), Bash(node *), Bash(npx *), Bash(npm *), Bash(test *), Bash(rm -r */.ai/GH-*), Read, Edit, Write, Glob, Grep, mcp__github__issue_read, mcp__github__add_issue_comment
 ---
 
 # Release Estompe
 
-Référence : `docs/estompe/AGENTS.md` (branches, version, GitHub) et `docs/estompe/release.md` (release, tags, changelog). Ne jamais commiter sur `main`.
+Référence : `docs/estompe/AGENTS.md` (branches, version, GitHub) et `docs/estompe/release.md` (release, tags, notes de version). Ne jamais commiter sur `main`.
+
+Une release ne produit que des paquets : les tags `estompe-api-v*` et `estompe-app-v*` publient les images (`ghcr.io`), l'installeur Windows et l'APK. **Jamais de release GitHub** (`gh release …` interdit). Les notes de version des utilisateurs ne sont plus dans le dépôt : elles se publient dans l'administration d'Estompe (section Nouveautés).
 
 ## Conventions
 - Jamais de `cd … &&` : lancer cargo et les scripts depuis la racine du worktree, `npm --prefix web/estompe`, `git -C`.
@@ -57,10 +59,6 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - `cargo test -p estompe-core` doit passer. Si `minVersion` est posé, le rappeler dans la PR : l'API refuse (426) les clients plus anciens dès son déploiement.
 
 ## 5. Fichiers de release
-- `api/estompe/core/src/notes_version/changelog.json` (du plus récent au plus ancien) : l'entrée de la version applis courante existe déjà, créée sans texte par la PR de version (`ci/version`) : ne pas en ajouter, ni la modifier ici. Si elle est absente, la stopper et le dire. Si la version applis ne change pas, aucune entrée ; poser la question si des changements visibles par les utilisateurs le justifieraient. Le texte se rédige dans la PR de version, pas ici.
-  - Texte court, en français simple, sans jargon, orienté bénéfice : il est envoyé en message privé à chaque utilisateur par le compte « Estompe ».
-  - Ne jamais modifier une entrée déjà publiée (elle a déjà été envoyée) : en ajouter une nouvelle.
-  - Faire relire le texte à l'utilisateur avec AskUserQuestion avant de l'écrire.
 - `CHANGELOG.md` : insérer `## api A.B.C / applis X.Y.Z - AAAA-MM-JJ` sous `## Non publié`, y déplacer les entrées de « Non publié » et celles des fichiers de `changelog.d/` (hors `README.md`), puis supprimer ces fichiers (voir `changelog.d/README.md`).
 - Ne pas toucher à `version` dans `tauri.conf.json`.
 
@@ -72,20 +70,28 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 
 ## 7. Après la fusion (l'utilisateur confirme)
 - `git switch main && git pull`. Vérifier que HEAD est le commit de fusion de la release.
-- Vérifier que les versions de `.version` sur HEAD sont celles écrites dans `changelog.json` et `CHANGELOG.md`. Sinon, s'arrêter et le dire.
+- Vérifier que les versions de `.version` sur HEAD sont celles écrites dans `CHANGELOG.md`. Sinon, s'arrêter et le dire.
 - Demander avec AskUserQuestion ce qu'il faut livrer : **API** (`estompe-api-vX.Y.Z`), **applications** (`estompe-app-vX.Y.Z`) ou **les deux** (même commit). Ne proposer que ce dont la version a augmenté depuis le dernier tag correspondant (`git tag -l 'estompe-api-v*'`, `git tag -l 'estompe-app-v*'`). L'app native ne se livre pas : projet abandonné, sans version ni workflow de livraison.
 - Pour chaque tag : vérifier qu'il n'existe pas, `git tag -a <tag> -m "<tag>"`, puis `git push origin <tag>` (ce tag seul, jamais `--tags`). `estompe-api-v*` déclenche `livraison.yml` (job `estompe-api-image` : image Rust de l'API), `estompe-app-v*` déclenche `estompe-livraison-app.yml` (images web, installeur, APK).
-- `gh release create <tag> --repo Plblsfr/plbls.fr --verify-tag --title "<tag>" --notes "<Nouveautés / Corrections>"` pour chaque tag (`--notes`, pas `--body`).
+- Ne pas créer de release GitHub : le tag suffit, les workflows publient les paquets. Suivre les runs (`gh run list --repo Plblsfr/plbls.fr --workflow livraison.yml`, idem `estompe-livraison-app.yml`) et vérifier les paquets publiés (tag `X.Y.Z` des images `ghcr.io/plblsfr/estompe` et `ghcr.io/plblsfr/estompe-web`).
+
+## 7 bis. Note de version (si la version applis change)
+- Rédiger le texte d'après les entrées de la release dans `CHANGELOG.md`, en ne gardant que ce qui est visible par les utilisateurs : version applis, titre facultatif, introduction facultative, puis une ligne par élément dans « Nouveautés », « Améliorations » et « Corrections ».
+  - Texte court, en français simple, sans jargon, orienté bénéfice ; rien d'interne (refactorisation, CI, dépendances).
+  - Faire relire le texte à l'utilisateur avec AskUserQuestion.
+- Le donner à l'utilisateur prêt à coller dans Administration › Nouveautés (« Nouvelle note »), à enregistrer en brouillon puis à publier une fois la version déployée. L'agent ne publie pas la note lui-même.
+- Si la version applis ne change pas : pas de note, sauf si l'utilisateur la juge utile (poser la question si des changements visibles le justifieraient).
 
 ## 8. Issues et nettoyage
 - Pour chaque issue livrée (fermée par `Closes #<n>` à la fusion de sa PR) : `gh issue comment` avec le tag et la version. Si un de ses critères n'est pas vérifié : `gh issue reopen` et commentaire listant ce qui reste à vérifier.
 - Demander avec AskUserQuestion s'il faut supprimer les worktrees (`git worktree remove .worktree/<slug-court>`), les branches locales et les dossiers `.ai/GH-*` des issues livrées et fermées.
 
 ## 9. Sortie
-Résumer : versions, raison du niveau, PR, tag(s) posé(s), lien des releases, issues fermées et celles rouvertes. Rappeler de vérifier les workflows dans l'onglet Actions de GitHub.
+Résumer : versions, raison du niveau, PR, tag(s) posé(s), paquets publiés (ou workflows encore en cours), texte de la note de version à publier dans l'administration, issues fermées et celles rouvertes.
 
 ## Règles
 - Ne jamais publier si les tests échouent.
+- Ne jamais créer de release GitHub.
 - Ne jamais écraser ni supprimer un tag existant, ni forcer un push.
 - Ne jamais commiter sur `main`.
 - Ne jamais deviner sur un point ambigu : poser la question.

@@ -7,7 +7,7 @@ import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type Arr
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
 import type {
-  AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError,
+  AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
   Server, ServerDetail, ServerInvite, Role, RoleInput, Override, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, GifResult, Status, NotifySettings,
@@ -153,7 +153,12 @@ export const api = {
   adminStats: () => get<AdminStats>('/admin/stats'),
   adminLog: () => get<AdminLogEntry[]>('/admin/log'),
   adminErrors: () => get<AdminError[]>('/admin/errors'),
-  adminBot: () => get<{ pseudo: string; releases: string[] }>('/admin/bot'),
+  changelog: () => get<Changelog>('/changelog'),
+  changelogSeen: () => post<void>('/changelog/seen'),
+  adminChangelog: () => get<ChangelogEntry[]>('/admin/changelog'),
+  createChangelog: (c: ChangelogInput) => post<ChangelogEntry>('/admin/changelog', c),
+  updateChangelog: (id: string, c: ChangelogInput) => send<ChangelogEntry>('PUT', `/admin/changelog/${id}`, c),
+  deleteChangelog: (id: string) => send<void>('DELETE', `/admin/changelog/${id}`),
   botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
   adminReports: (f: Record<string, string>) => get<Report[]>(`/admin/reports?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
   adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),

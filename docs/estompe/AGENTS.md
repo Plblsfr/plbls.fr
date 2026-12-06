@@ -41,7 +41,7 @@ Guide pas à pas : `docs/estompe/ticket-claude-code.md`. Les skills sont version
 | `/estompe-implement <n>` | worktree, commits locaux, `.ai/GH-<n>/verify.md` | suit le plan (ou les corrections), lance `scripts/estompe/check.sh`, prouve chaque critère |
 | `/estompe-code-review <n>` | section « Revue N » de `plan.md` | revue 1 : trois relecteurs filtrés ; revue 2 : corrections seules ; rapport seul |
 | `/estompe-pr <n>` | `changelog.d/<slug-court>.md`, push, PR (`Closes #<n>`) | commentaire sur l'issue, puis suppression du worktree |
-| `/estompe-release` | release, tags, release GitHub | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
+| `/estompe-release` | release, tags (paquets seulement, aucune release GitHub), texte de la note de version | issues livrées commentées ; rouvertes s'il reste un critère non vérifié |
 
 Règles du cycle :
 - Un ticket est une issue GitHub de `Plblsfr/plbls.fr`, désignée par `#<n>` ; on la lit avec `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et on la commente avec `gh issue comment`.
@@ -79,7 +79,7 @@ Détails :
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
-  unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version`, les manifestes des services et `changelog.json` (entrée de la version applis, sans texte par défaut ; une note se rédige en modifiant cette PR) :
+  unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services (les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :
   dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Fusionner cette PR (« merge ») avant de poser un tag de livraison.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
@@ -90,7 +90,7 @@ Détails :
 
 ## Release et livraison
 
-Branche `release/…`, `changelog.json`, forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` : voir `docs/estompe/release.md` (lu par `/estompe-release`).
+Branche `release/…`, notes de version (administration › Nouveautés), forçage de mise à jour, tags `estompe-api-v*` et `estompe-app-v*` (paquets, jamais de release GitHub) : voir `docs/estompe/release.md` (lu par `/estompe-release`).
 Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.
 
 ## Git et GitHub

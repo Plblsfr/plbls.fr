@@ -24,7 +24,7 @@ pub mod metrics;
 pub mod middleware;
 pub mod moderation;
 pub mod mp4;
-pub mod notes_version;
+pub mod nouveautes;
 pub mod openapi;
 pub mod permission;
 pub mod ratelimit;

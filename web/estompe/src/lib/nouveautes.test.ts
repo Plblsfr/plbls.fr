@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChangelogEntry } from './types'
+
+const { api } = vi.hoisted(() => ({ api: { changelog: vi.fn(), changelogSeen: vi.fn() } }))
+vi.mock('./api', () => ({ api }))
+
+const { lignes, nouveautes, titreNote } = await import('./nouveautes.svelte')
+
+const note = (id: string, version = '', title = ''): ChangelogEntry =>
+  ({ id, version, title, intro: '', new: ['x'], improvements: [], fixes: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
+
+describe('nouveautés', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    api.changelogSeen.mockResolvedValue(undefined)
+    nouveautes.ecartee = false
+  })
+
+  it('titre : le titre, sinon la version, sinon un libellé générique', () => {
+    expect(titreNote(note('a', '1.2.0', 'Grande mise à jour'))).toBe('Grande mise à jour')
+    expect(titreNote(note('a', '1.2.0'))).toBe('Estompe 1.2.0')
+    expect(titreNote(note('a'))).toBe('Mise à jour')
+  })
+
+  it('une ligne par élément, lignes vides ignorées', () => {
+    expect(lignes(' Un \n\n  Deux\n ')).toEqual(['Un', 'Deux'])
+  })
+
+  it('charge les notes, signale les non lues puis les marque vues en gardant leur surlignage', async () => {
+    api.changelog.mockResolvedValue({ entries: [note('c'), note('b'), note('a')], unread: 2, seen_at: null })
+    await nouveautes.load()
+    expect(nouveautes.derniere?.id).toBe('c')
+    expect([0, 1, 2].map((i) => nouveautes.estNouvelle(i))).toEqual([true, true, false])
+    await nouveautes.marquerVues()
+    expect(api.changelogSeen).toHaveBeenCalledOnce()
+    expect(nouveautes.unread).toBe(0)
+    expect(nouveautes.derniere).toBeUndefined()
+    expect(nouveautes.ecartee).toBe(true)
+    expect([0, 1, 2].map((i) => nouveautes.estNouvelle(i))).toEqual([true, true, false])
+  })
+
+  it('rien à marquer : aucun appel', async () => {
+    api.changelog.mockResolvedValue({ entries: [note('a')], unread: 0, seen_at: '2026-12-06T11:00:00Z' })
+    await nouveautes.load()
+    await nouveautes.marquerVues()
+    expect(api.changelogSeen).not.toHaveBeenCalled()
+    expect(nouveautes.derniere).toBeUndefined()
+  })
+
+  it('une erreur de chargement garde la liste précédente', async () => {
+    api.changelog.mockResolvedValue({ entries: [note('a')], unread: 1, seen_at: null })
+    await nouveautes.load()
+    api.changelog.mockRejectedValue(new Error('hors ligne'))
+    await nouveautes.load()
+    expect(nouveautes.entries.map((n) => n.id)).toEqual(['a'])
+    expect(nouveautes.unread).toBe(1)
+  })
+})

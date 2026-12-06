@@ -21,6 +21,8 @@
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
+  import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
+  import { nouveautes } from '../lib/nouveautes.svelte'
 
   const { settingsUpdate: Update, settingsPtt: Ptt, settingsShare: Share, settingsVoice: Player } = platform.slots
   const pages = $derived((platform.slots.settingsPages ?? []).filter((p) => p.visible()))
@@ -203,7 +205,7 @@
         {@const extra = pages.find((p) => p.id === t.id)}
         <button class="p-onglet" class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined} onclick={() => go(t.id)}>
           <Icon name={extra?.icon ?? SETTINGS_ICONS[t.id as SettingsTab]} size={18} />
-          <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
+          <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{:else if t.id === 'nouveautes' && nouveautes.unread} <span class="plbls-badge">{nouveautes.unread}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
         </button>
       {:else}
         <p class="v-note p-vide">Aucun réglage ne correspond.</p>
@@ -264,6 +266,9 @@
 
       {:else if tab === 'debug'}
         <SettingsDebug />
+
+      {:else if tab === 'nouveautes'}
+        <SettingsNouveautes />
 
       {:else if tab === 'reports'}
         {#if app.on('signalements') && app.peut('reports.create')}<SettingsReports />{/if}

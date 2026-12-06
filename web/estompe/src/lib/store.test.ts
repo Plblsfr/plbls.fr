@@ -4,7 +4,7 @@ const unauthorized = vi.hoisted(() => ({ fn: null as null | (() => void) }))
 const ApiErrorMock = vi.hoisted(() => class extends Error { status = 0 })
 const entracteMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; request: boolean; admin: boolean }; push: { web: boolean; fcm: boolean } } }))
 vi.mock('./api', () => ({
-  api: { videos: vi.fn(async () => ({ posts: [], lists: [], sessions: [] })), channelMessages: vi.fn(), deleteMessage: vi.fn(async () => {}), readNotifications: vi.fn(async () => {}), markRead: vi.fn(async () => {}), notifySettings: vi.fn(async () => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })), setNotifySettings: vi.fn(async () => {}), reads: vi.fn(async () => []), unread: vi.fn(async () => ({ channels: [], dms: [] })), avatars: vi.fn(async () => ({})), statuses: vi.fn(async () => ({})), notifications: vi.fn(async () => []), dms: vi.fn(async () => []), servers: vi.fn(async () => []), server: vi.fn(async () => ({ server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 1, permissions: ['view_channel'] }], members: [], roles: [], permissions: ['view_channel'] })) },
+  api: { changelog: vi.fn(async () => ({ entries: [], unread: 1, seen_at: null })), videos: vi.fn(async () => ({ posts: [], lists: [], sessions: [] })), channelMessages: vi.fn(), deleteMessage: vi.fn(async () => {}), readNotifications: vi.fn(async () => {}), markRead: vi.fn(async () => {}), notifySettings: vi.fn(async () => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })), setNotifySettings: vi.fn(async () => {}), reads: vi.fn(async () => []), unread: vi.fn(async () => ({ channels: [], dms: [] })), avatars: vi.fn(async () => ({})), statuses: vi.fn(async () => ({})), notifications: vi.fn(async () => []), dms: vi.fn(async () => []), servers: vi.fn(async () => []), server: vi.fn(async () => ({ server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 1, permissions: ['view_channel'] }], members: [], roles: [], permissions: ['view_channel'] })) },
   ApiError: ApiErrorMock,
   API_URL: '',
   setUnauthorizedHandler: (h: () => void) => { unauthorized.fn = h },
@@ -48,6 +48,7 @@ import { voice } from '../blocks/vocal/voice.svelte'
 import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
 import { pollWinners } from './poll'
+import { nouveautes } from './nouveautes.svelte'
 import { channelNameError } from './channel-create.svelte'
 import { BOT_ID, formatDuration, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
 import { isVoiceKind, type ChannelKind, type Message } from './types'
@@ -313,6 +314,14 @@ describe('sections selon les permissions (Sillon)', () => {
   it('Sillon sans sillon:access et sans messagerie : page « aucun accès »', async () => {
     await boot(refus, sillon(false))
     expect(s.phase).toBe('denied')
+  })
+})
+
+describe('nouveautés', () => {
+  it('changelog.published recharge les notes de version', async () => {
+    ev('changelog.published', { id: 'n1' })
+    await vi.waitFor(() => expect(nouveautes.unread).toBe(1))
+    expect(api.changelog).toHaveBeenCalled()
   })
 })
 
