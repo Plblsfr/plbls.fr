@@ -88,12 +88,12 @@ fn embedded_roots_client() -> Result<reqwest::Client, String> {
 }
 
 #[cfg(target_os = "android")]
-fn client() -> Result<reqwest::Client, String> {
+pub(crate) fn client() -> Result<reqwest::Client, String> {
     embedded_roots_client()
 }
 
 #[cfg(not(target_os = "android"))]
-fn client() -> Result<reqwest::Client, String> {
+pub(crate) fn client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder().build().map_err(|e| e.to_string())
 }
 

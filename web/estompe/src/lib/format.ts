@@ -16,7 +16,8 @@ export const dayKey = (iso: string) => {
 export function formatSize(n: number): string {
   if (n < 1024) return `${n} o`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} Ko`
-  return `${(n / 1024 / 1024).toFixed(1)} Mo`
+  if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} Mo`
+  return `${(n / 1024 ** 3).toFixed(2)} Go`
 }
 
 export const initials = (pseudo: string) => pseudo.slice(0, 2).toUpperCase()

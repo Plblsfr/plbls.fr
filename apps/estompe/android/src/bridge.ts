@@ -7,7 +7,7 @@ export interface Bridge {
   // mode conduite (DriveService)
   driveSettings(): string; saveDriveSettings(json: string): void; driveActive(): boolean; driveStart(): string; driveStop(): void
   pipState?(json: string): void
-  telechargerFichier?(url: string, nom: string): string
+  telechargementDemarrer?(json: string): string; telechargementAnnuler?(id: string): void; telechargementChoisirDossier?(id: string): void
   castDisponible?(): boolean; castEtat?(): string; castDemarrer?(json: string): void; castAppareil?(): void; castCommande?(op: string, secondes: number): void
   dicteeDisponible?(langue: string): boolean; dicteeDemarrer?(langue: string): string; dicteeArreter?(): void
   driveEngines(): string; driveBluetooth(): string; driveModel(): string; driveDownloadModel(): void; driveLog(): string

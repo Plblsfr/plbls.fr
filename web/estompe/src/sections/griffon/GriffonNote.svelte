@@ -12,6 +12,7 @@
   import { apercu } from './format'
   import type GriffonEditeur from './GriffonEditeur.svelte'
   import { griffon } from './griffon.svelte'
+  import { telecharger } from '../../lib/telechargements.svelte'
   import { hrefDossier, hrefNote, hrefTag, quand } from './vues'
 
   let { id, ondeplacer, onpartager }: { id: string; ondeplacer: () => void; onpartager: () => void } = $props()
@@ -59,12 +60,7 @@
 
   function exporter() {
     if (!note) return
-    const b = new Blob([note.content], { type: 'text/markdown;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(b)
-    a.download = `${(note.title || 'note').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120)}.md`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    void telecharger({ blob: new Blob([note.content], { type: 'text/markdown;charset=utf-8' }), nom: `${(note.title || 'note').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120)}.md` })
   }
 
   async function supprimer() {

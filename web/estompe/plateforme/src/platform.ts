@@ -3,6 +3,7 @@ import type { Platform } from '../../src/lib/platform'
 import { reseauDuNavigateur } from '../../src/lib/reseau'
 import { isStandalone } from './browser'
 import Downloads from './Downloads.svelte'
+import { enregistrement } from './enregistrement'
 import { notifications } from './notifications'
 import UpdateSettings from './UpdateSettings.svelte'
 import { updates } from './updates'
@@ -39,6 +40,7 @@ export const platform: Platform = {
   openFromNotification: () => false,
   cancelNotification() {},
   network: reseauDuNavigateur,
+  enregistrement,
   reportShortcut: true,
   micHelp: ' Autorisez-le dans les réglages du navigateur ou du système (sur Mac : Réglages Système › Confidentialité et sécurité › Microphone).',
   label: () => (isStandalone() ? 'PWA' : 'navigateur'),

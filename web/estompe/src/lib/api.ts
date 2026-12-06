@@ -333,6 +333,7 @@ export const api = {
   fileToken: async (id: string) => (await post<{ token: string }>(`/files/${id}/link`)).token,
   thumbUrl: (id: string) => `${API_URL}/files/${id}/thumb`,
   fileUrl: (id: string) => `${API_URL}/files/${id}`,
+  fileDownloadUrl: async (id: string) => (usesBearer() ? `${API_URL}/files/${id}?t=${(await post<{ token: string }>(`/files/${id}/link`)).token}&download=1` : `${API_URL}/files/${id}?download=1`),
   /** Télécharge un fichier avec l'authentification courante et renvoie une URL locale (mode Bearer). */
   fileBlobUrl: async (id: string) => {
     const res = await fetch(`${API_URL}/files/${id}`, { credentials: 'include', headers: await headers(false) })

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { notify } from '../lib/ui'
+  import { telecharger } from '../lib/telechargements.svelte'
   import Lightbox from './Lightbox.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { api, usesBearer } from '../lib/api'
@@ -39,6 +39,10 @@
   const videoSrc = $derived(signed(direct))
   const thumbSrc = $derived(a.thumb ? signed(api.thumbUrl(a.id)) : '')
   const downloadSrc = $derived(signed(direct) && (usesBearer() ? `${signed(direct)}&download=1` : `${direct}?download=1`))
+  function enregistrer(e: Event) {
+    e.preventDefault()
+    void telecharger({ url: () => api.fileDownloadUrl(a.id), nom: a.name, taille: a.size })
+  }
   async function refreshToken() {
     try { token = await api.fileToken(a.id) } catch { failed = true }
   }
@@ -66,7 +70,7 @@
       <span class="truncate" title={a.name}>{gameOfName(a.name) || a.name}</span>
       <span class="ra-size">{formatSize(a.size)}</span>
       <button class="v-ib sm" onclick={() => (open = true)} aria-label="Agrandir la vidéo" title="Agrandir" disabled={!videoSrc}><Icon name="agrandir" size={16} /></button>
-      <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={() => notify.info(`Téléchargement de ${a.name}…`)}><Icon name="telecharge" size={16} /></a>
+      <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
     </div>
     {#if open}<Lightbox src={videoSrc} name={a.name} video onclose={() => (open = false)} />{/if}
   </div>
@@ -81,13 +85,13 @@
   {#if src}
     <div class="video-att">
       <VideoPlayer {src} onerror={() => (unplayable = true)} />
-      {#if unplayable}<a class="file-chip file-chip-att" href={src} download={a.name}><Icon name="telecharge" size={15} /> Lecture impossible : télécharger {a.name}</a>{/if}
+      {#if unplayable}<a class="file-chip file-chip-att" href={src} download={a.name} onclick={enregistrer}><Icon name="telecharge" size={15} /> Lecture impossible : télécharger {a.name}</a>{/if}
     </div>
   {:else if failed}
     <span class="file-chip expired"><Icon name="trombone" size={15} /> <span class="file-chip-name">{a.name}</span> <span class="file-chip-note">(indisponible)</span></span>
   {/if}
 {:else}
-  <a class="file-chip" href={src || direct} download={a.name} target="_blank" rel="noopener noreferrer" title="Télécharger" onclick={() => notify.info(`Téléchargement de ${a.name}…`)}>
+  <a class="file-chip" href={src || direct} download={a.name} target="_blank" rel="noopener noreferrer" title="Télécharger" onclick={enregistrer}>
     <Icon name="telecharge" size={15} /> <span class="truncate">{a.name}</span> <span class="file-chip-size">{formatSize(a.size)}</span>
   </a>
 {/if}

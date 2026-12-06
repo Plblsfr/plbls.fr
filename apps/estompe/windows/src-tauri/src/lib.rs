@@ -7,6 +7,7 @@ mod capture;
 mod dictee;
 mod capture_fenetre;
 mod screen_native;
+mod telechargements;
 #[cfg(all(windows, any(feature = "livekit-native", feature = "instant-replay")))]
 mod son_wasapi;
 mod toast;
@@ -58,6 +59,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .manage(estompe_core::commands::OAuth::default())
+        .manage(estompe_core::telechargements::Telechargements::default())
         .manage(screen_native::ScreenNative::default())
         .manage(mesures::Mesures::default())
         .manage(replay::Replay::default())
@@ -101,6 +103,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![video::video_to_h264, estompe_core::commands::oauth_start, estompe_core::commands::oauth_wait, estompe_core::commands::native_fetch, estompe_core::commands::secret_set, estompe_core::commands::secret_get, estompe_core::commands::secret_delete,
+            estompe_core::telechargements::telechargement_lancer, estompe_core::telechargements::telechargement_ecrire, estompe_core::telechargements::telechargement_annuler,
+            telechargements::telechargement_destination, telechargements::telechargement_choisir_dossier,
             foreground::foreground_info, capture::capture_sources, capture::capture_thumb, capture::capture_self,
             toast::toast_show, screen_native::screen_native_start, screen_native::screen_native_stop,
             mesures::mesures_demarrer, mesures::mesures_arreter, mesures::mesures_systeme, webview2_options::webview2_options_get, webview2_options::webview2_options_set,
