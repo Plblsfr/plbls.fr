@@ -103,3 +103,17 @@ for (const [nom, viewport] of [['portrait', { width: 390, height: 844 }], ['pays
     })
   })
 }
+
+for (const navigation of ['classique', 'lanceur', 'arbre', 'espaces'] as const) {
+  test(`grand écran, navigation ${navigation} : le mode cinéma remplit l’écran malgré le rail déplié et la marge ouverte`, async ({ page }) => {
+    const viewport = { width: 1600, height: 900 }
+    await page.setViewportSize(viewport)
+    await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, railReplie: { service: false, messagerie: false } })), navigation)
+    await seance(page)
+    await expect(page.locator('.app')).toHaveAttribute('data-marge', 'ouverte')
+    await page.getByRole('button', { name: 'Mode cinéma' }).click()
+    await expect(page.getByRole('button', { name: 'Quitter le mode cinéma' })).toBeVisible()
+    await expect.poll(async () => (await mesurer(page)).lecteur).toEqual({ largeur: viewport.width - 24, hauteur: viewport.height - 24 })
+    expect((await mesurer(page)).horsEcran).toEqual([])
+  })
+}

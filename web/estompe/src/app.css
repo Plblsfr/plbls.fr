@@ -119,8 +119,8 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 .vthreshold input { width: 100%; }
 
 /* Scène vocale : tout le monde sur un seul écran, sans défilement */
-html[data-theater] .nav-drawer, html[data-theater] .main-head, html[data-theater] .conn-banner { display: none; }
-html[data-theater] .app { grid-template-columns: minmax(0, 1fr); }
+html[data-theater] .nav-drawer, html[data-theater] .main-head, html[data-theater] .conn-banner, html[data-theater] .espaces-barre { display: none; }
+html[data-theater] .app, html[data-theater] .app[data-arbre][data-marge='ouverte'] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 
 /* Modales (kit) : plus larges, corps défilant ; titres de groupes de réglages */
 plbls-modal .plbls-modal { max-width: 560px; }
