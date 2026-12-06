@@ -18,3 +18,15 @@ describe('suivi du bas des messages', () => {
     expect(suitLeBas(false, 500, 600, 400)).toBe(false)
   })
 })
+
+describe('recul de la position sans geste', () => {
+  it('reste accroché quand la position recule parce que le contenu raccourcit pendant que la liste rétrécit (clavier)', () => {
+    expect(suitLeBas(true, 5249, 5207, 339, false)).toBe(true)
+  })
+  it('se décroche quand le recul vient d’un geste', () => {
+    expect(suitLeBas(true, 5249, 5207, 339, true)).toBe(false)
+  })
+  it('ne se raccroche pas loin du bas sans geste', () => {
+    expect(suitLeBas(false, 5249, 5207, 339, false)).toBe(false)
+  })
+})
