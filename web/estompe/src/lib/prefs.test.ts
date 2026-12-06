@@ -25,3 +25,20 @@ describe('réduire les animations', () => {
     expect(el.dataset.motion).toBeUndefined()
   })
 })
+
+describe('navigation', () => {
+  afterEach(() => { prefs.navigation = 'classique'; prefs.servicesEpingles = []; prefs.save() })
+
+  it('garde la navigation classique sans épingle par défaut', () => {
+    expect(prefs.navigation).toBe('classique')
+    expect(prefs.servicesEpingles).toEqual([])
+  })
+  it('enregistre le mode choisi et les services épinglés', () => {
+    prefs.navigation = 'lanceur'
+    prefs.servicesEpingles = ['films', 'musique']
+    prefs.save()
+    const lu = JSON.parse(localStorage.getItem('estompe.prefs') ?? '{}')
+    expect(lu.navigation).toBe('lanceur')
+    expect(lu.servicesEpingles).toEqual(['films', 'musique'])
+  })
+})
