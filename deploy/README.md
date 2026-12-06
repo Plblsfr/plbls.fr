@@ -70,7 +70,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    de chaque projet, mis bout à bout. Dokploy l'écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
-   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET`, `estompe-web` ses URL publiques si l'onglet les redéfinit,
+   `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `estompe-web` ses URL publiques si l'onglet les redéfinit,
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là).
 
@@ -101,6 +101,8 @@ Variables communes, de même nom et de même sens partout :
 
 Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `griffon-api` 8080 (griffon-api.plbls.fr), `escale-api` 8080 (escale-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
 `estompe-api` 8080, `livekit` 7880, `cdn` 8080 ; aucun pour `valhalla`, interne à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine Dokploy)
+termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut dans le compose) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `estompe-web` et `cdn` sont construits
 sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-data` doit appartenir à cet utilisateur
