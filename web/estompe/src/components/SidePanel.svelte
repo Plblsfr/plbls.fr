@@ -44,13 +44,14 @@
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
-  let { serverId, activeChannel, onnewdm, onsettings, onserver, onmembres }: {
+  let { serverId, activeChannel, onnewdm, onsettings, onserver, onmembres, integre = false }: {
     serverId: string
     activeChannel?: string
     onnewdm: () => void
     onsettings: () => void
     onserver: () => void
     onmembres: () => void
+    integre?: boolean
   } = $props()
 
   const route = $derived(router.current)
@@ -110,12 +111,12 @@
   {#if n}<span class="pip" aria-label="{n} mentions">{n}</span>{:else if app.unread[k]}<span class="pip pip-nb" aria-label="{app.unread[k]} nouveaux messages">{badge(app.unread[k])}</span>{/if}
 {/snippet}
 
-<aside class="side">
+<svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={integre}>
   {#if space?.visible()}
     <space.nav />
   {:else if detail}
     <div class="side-head">
-      <ServerIcon server={detail.server} size="lg" />
+      {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
       <h2 class="truncate">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
       <button class="ib" onclick={onmembres} aria-pressed={marge.visible && marge.onglet === 'membres'} aria-label="Membres" title="Membres (Ctrl+.)"><Icon name="gens" /></button>
       <button class="ib" onclick={onserver} aria-label="Paramètres du serveur" title="Paramètres du serveur"><Icon name="sliders" /></button>
@@ -187,5 +188,5 @@
     </div>
   {/if}
 
-  <Dock {serverId} {onsettings} />
-</aside>
+  {#if !integre}<Dock {serverId} {onsettings} />{/if}
+</svelte:element>

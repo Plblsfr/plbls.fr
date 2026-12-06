@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { platform } from '../lib/platform'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { router, hrefs } from '../lib/route.svelte'
@@ -9,12 +8,12 @@
   import { badge } from '../lib/format'
   import { openSearch } from '../lib/search.svelte'
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
-  import Icon, { type IconName } from './Icon.svelte'
+  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
-  import { sablier } from '../sections/sablier/sablier.svelte'
-  import { voyagesActifs } from '../sections/escale/voyages.svelte'
+  import { servicesNav, type ServiceNav } from '../lib/servicesnav'
+  import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'
 
-  let { onadd, replie, onbascule, dock }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet } = $props()
+  let { onadd, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
 
   const route = $derived(router.current)
   const homeActive = $derived(route.name === 'home' || route.name === 'dm')
@@ -24,18 +23,24 @@
   const dmMentions = $derived(app.mentions.filter((m) => m.dm_id).length)
   const dmUnread = $derived(app.dms.reduce((n, d) => n + (app.unread[`d:${d.id}`] ?? 0), 0))
 
-  type Service = { id: string; href: string; label: string; titre: string; nom: string; icon: IconName; actif: boolean; pastille?: string }
-  const services = $derived<Service[]>([
-    ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'clap' as IconName, actif: route.name === 'films' }] : []),
-    ...(app.musique ? [{ id: 'musique', href: hrefs.musique(), label: 'Sillon', titre: 'Sillon · musique', nom: 'Sillon, musique', icon: 'note' as IconName, actif: route.name === 'musique' }] : []),
-    ...(app.stats ? [{ id: 'stats', href: hrefs.stats(), label: 'Stats', titre: 'Stats', nom: 'Stats', icon: 'sablier' as IconName, actif: route.name === 'stats', pastille: sablier.pastille ? 'Du nouveau dans Stats' : '' }] : []),
-    ...(app.tirelire ? [{ id: 'tirelire', href: hrefs.tirelire(), label: 'Tirelire', titre: 'Tirelire · comptes', nom: 'Tirelire, comptes', icon: 'tirelire' as IconName, actif: route.name === 'tirelire' }] : []),
-    ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', icon: 'griffon' as IconName, actif: route.name === 'griffon' }] : []),
-    ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', icon: 'voiture' as IconName, actif: route.name === 'voyages' }] : []),
-    ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', icon: 'curseurs' as IconName, actif: route.name === 'regie' }] : []),
-    ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id })),
-    ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(), label: 'Administration', titre: 'Administration d’Estompe', nom: 'Administration d\'Estompe', icon: 'bouclier' as IconName, actif: route.name === 'admin' }] : []),
-  ])
+  type Service = ServiceNav
+  const services = $derived(servicesNav(route))
+
+  const grille = $derived(mode === 'arbre' && !replie)
+  const duRail = $derived(servicesDuRail(services, prefs.servicesEpingles))
+  const sousTitre = (s: Service) => s.titre.split(' · ')[1] ?? ''
+  let lanceur = $state<HTMLElement>()
+  let lanceurBtn = $state<HTMLElement>()
+  function placerLanceur(e: ToggleEvent) {
+    if (e.newState !== 'open' || !lanceur || !lanceurBtn) return
+    const r = lanceurBtn.getBoundingClientRect()
+    lanceur.style.top = `${Math.max(8, Math.min(r.top, innerHeight - lanceur.offsetHeight - 8))}px`
+    lanceur.style.left = `${Math.min(r.right + 8, innerWidth - lanceur.offsetWidth - 8)}px`
+  }
+  function epingler(id: string) {
+    prefs.servicesEpingles = basculerEpingle(prefs.servicesEpingles, id)
+    prefs.save()
+  }
 
   function serverUnread(id: string): number {
     return (app.details[id]?.channels ?? []).reduce((n, c) => n + (app.unread[channelKey(c.id)] ?? 0), 0)
@@ -69,7 +74,22 @@
 
 <svelte:window onkeydown={step} />
 
-<nav class="rail" class:replie aria-label="Navigation principale">
+{#snippet messages()}
+  <a class="rail-item" class:active={homeActive} class:unread={dmUnread > 0 && !homeActive} href={hrefs.home()} title={replie ? 'Messages privés' : undefined} aria-current={homeActive ? 'page' : undefined}>
+    <span class="rail-ico"><Icon name="bulle" size={19} /></span><span class="rail-l grow truncate">Messages privés</span>
+    {#if dmMentions}<span class="pip rail-badge" aria-label="{dmMentions} mentions">{dmMentions}</span>
+    {:else if dmUnread}<span class="pip pip-nb rail-badge" aria-label="{dmUnread} nouveaux messages">{badge(dmUnread)}</span>{/if}
+  </a>
+{/snippet}
+
+{#snippet service(s: Service)}
+  <a class="rail-item" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+    <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow truncate">{s.label}</span>
+    {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
+  </a>
+{/snippet}
+
+<nav class="rail" class:replie class:arbre={grille} class:espaces={mode === 'espaces'} aria-label="Navigation principale">
   <div class="rail-tete">
     <span class="rail-logo" aria-hidden="true">E</span>
     <span class="rail-nom rail-l">Estompe</span>
@@ -77,19 +97,34 @@
   </div>
   <button class="rail-cherche" onclick={openSearch} aria-label="Recherche globale" title="Rechercher (Ctrl+K)"><Icon name="cherche" size={18} /><span class="rail-l grow">Rechercher</span><kbd class="rail-l">Ctrl K</kbd></button>
   <div class="rail-list" bind:this={list}>
-    <p class="rail-titre">Services</p>
-    <a class="rail-item" class:active={homeActive} class:unread={dmUnread > 0 && !homeActive} href={hrefs.home()} title={replie ? 'Messages privés' : undefined} aria-current={homeActive ? 'page' : undefined}>
-      <span class="rail-ico"><Icon name="bulle" size={19} /></span><span class="rail-l grow truncate">Messages privés</span>
-      {#if dmMentions}<span class="pip rail-badge" aria-label="{dmMentions} mentions">{dmMentions}</span>
-      {:else if dmUnread}<span class="pip pip-nb rail-badge" aria-label="{dmUnread} nouveaux messages">{badge(dmUnread)}</span>{/if}
-    </a>
-    {#each services as s (s.id)}
-      <a class="rail-item" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-        <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow truncate">{s.label}</span>
-        {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
-      </a>
-    {/each}
-    <p class="rail-titre">Serveurs</p>
+    {#if mode === 'lanceur'}
+      <button class="rail-item" bind:this={lanceurBtn} popovertarget="rail-lanceur" title={replie ? 'Applications' : undefined} aria-label="Applications"><span class="rail-ico"><Icon name="grid" size={19} /></span><span class="rail-l grow truncate">Applications</span></button>
+      {#each duRail as s (s.id)}{@render service(s)}{/each}
+      <p class="rail-titre">Discussions</p>
+      {@render messages()}
+    {:else if mode === 'espaces'}
+      <p class="rail-titre">Discussions</p>
+      {@render messages()}
+    {:else if grille}
+      <p class="rail-titre">Applications</p>
+      <div class="rail-grille">
+        {#each services as s (s.id)}
+          <a class="rail-tuile" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+            <Icon name={s.icon} size={19} /><span class="truncate">{s.label}</span>
+            {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
+          </a>
+        {/each}
+      </div>
+      {#if route.name === 'space' && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
+      <p class="rail-titre">Discussions</p>
+      {@render messages()}
+      {#if homeActive && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
+    {:else}
+      <p class="rail-titre">Services</p>
+      {@render messages()}
+      {#each services as s (s.id)}{@render service(s)}{/each}
+      <p class="rail-titre">Serveurs</p>
+    {/if}
     {#each servers as s (s.id)}
       {@const m = app.serverMentionCount(s.id)}
       {@const u = serverUnread(s.id)}
@@ -102,11 +137,30 @@
         {#if m}<span class="pip rail-badge" aria-label="{m} mentions">{m}</span>
         {:else if u && !active}<span class="rail-point rail-nonlu" role="img" aria-label="Nouveaux messages"></span>{/if}
       </a>
+      {#if grille && active && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
     {/each}
     <button class="rail-item rail-add" onclick={onadd} title={replie ? 'Créer ou rejoindre un serveur' : undefined} aria-label="Créer ou rejoindre un serveur"><span class="rail-ico"><Icon name="plus" size={16} /></span><span class="rail-l truncate">Créer ou rejoindre</span></button>
   </div>
   {#if dock}<div class="rail-dock">{@render dock()}</div>{/if}
 </nav>
+{#if mode === 'lanceur'}
+  <div class="lanceur" id="rail-lanceur" popover="auto" role="dialog" bind:this={lanceur} onbeforetoggle={placerLanceur} ontoggle={placerLanceur} aria-label="Applications">
+    <p class="lanceur-titre">Applications</p>
+    <ul class="lanceur-grille">
+      {#each services as s (s.id)}
+        {@const epingle = prefs.servicesEpingles.includes(s.id)}
+        <li class="lanceur-app" class:active={s.actif}>
+          <a href={s.href} onclick={() => lanceur?.hidePopover()} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+            <span class="lanceur-ico"><Icon name={s.icon} size={22} />{#if s.pastille}<span class="sab-pip rail-point"></span>{/if}</span>
+            <strong class="truncate">{s.label}</strong>
+            {#if sousTitre(s)}<span class="lanceur-sous truncate">{sousTitre(s)}</span>{/if}
+          </a>
+          <button class="lanceur-epingle" class:on={epingle} onclick={() => epingler(s.id)} aria-pressed={epingle} aria-label={epingle ? `Détacher ${s.label} du menu` : `Épingler ${s.label} dans le menu`} title={epingle ? 'Détacher du menu' : 'Épingler dans le menu'}><Icon name="epingle" size={14} /></button>
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/if}
 
 <style>
   .rail { --rail-doux: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); --rail-survol: color-mix(in srgb, var(--dock-texte) 9%, transparent); flex: none; width: var(--rail-l, 248px); display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 14px 10px var(--espace-2); box-sizing: border-box; background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset -1px 0 0 var(--dock-trait); }
@@ -137,6 +191,38 @@
   .rail-voice { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 7px; background: var(--rose); color: var(--encre); }
   .rail-dock { flex: none; margin: 0 -10px; color: var(--encre); }
   .rail-dock :global(.dock-w) { padding-left: 0; padding-right: 0; margin: 0 var(--espace-2); }
+
+  .arbre { --rail-l: 288px; }
+  .espaces .rail-logo, .espaces .rail-nom, .espaces .rail-cherche { display: none; }
+  .espaces .rail-tete { justify-content: flex-end; }
+  .rail-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: none; }
+  .rail-tuile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 56px; padding: 8px 2px 6px; box-sizing: border-box; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 5%, transparent); color: var(--rail-doux); font-size: 11.5px; text-decoration: none; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
+  .rail-tuile > span { max-width: 100%; }
+  .rail-tuile:hover { background: var(--rail-survol); color: var(--dock-texte); }
+  .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
+  .rail-tuile.active { background: var(--rose); color: var(--encre); font-weight: 600; }
+  .rail-tuile .rail-point { position: absolute; top: 6px; right: 6px; }
+  .rail-deplie { flex: none; margin: 2px 0 6px 18px; padding-left: 8px; box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--dock-texte) 14%, transparent); }
+  .lanceur { position: fixed; inset: auto; margin: 0; width: min(392px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 16px; box-sizing: border-box; border: 0; border-radius: var(--r-l); background: var(--surface); color: var(--encre); box-shadow: var(--o3); }
+  .lanceur-titre { margin: 0 0 12px; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .lanceur-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .lanceur-app { position: relative; min-width: 0; border-radius: var(--r-l); }
+  .lanceur-app > a { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 14px 6px 12px; border-radius: inherit; color: var(--encre); text-decoration: none; text-align: center; }
+  .lanceur-app > a > * { max-width: 100%; }
+  .lanceur-app > a:hover { background: var(--papier-2); }
+  .lanceur-app > a:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
+  .lanceur-app.active > a { background: var(--rose-doux); }
+  .lanceur-ico { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-s); background: var(--papier-2); }
+  .lanceur-app.active .lanceur-ico { background: var(--rose); }
+  .lanceur-ico .rail-point { position: absolute; top: -2px; right: -2px; }
+  .lanceur-app strong { font-size: 13.5px; }
+  .lanceur-sous { margin-top: -4px; font-size: 11.5px; color: var(--gris); }
+  .lanceur-epingle { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--gris); opacity: 0; cursor: pointer; }
+  .lanceur-app:hover .lanceur-epingle, .lanceur-epingle:focus-visible, .lanceur-epingle.on { opacity: 1; }
+  .lanceur-epingle.on { color: var(--rose-texte); }
+  .lanceur-epingle:hover { background: var(--papier-3); color: var(--encre); }
+  .lanceur-epingle:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
+  @media (pointer: coarse) { .lanceur-epingle { opacity: 1; } }
 
   .replie { --rail-l: 68px; align-items: center; padding-left: 0; padding-right: 0; }
   .replie .rail-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

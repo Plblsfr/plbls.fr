@@ -8,6 +8,7 @@
   import SidePanel from '../components/SidePanel.svelte'
   import Dock from '../components/Dock.svelte'
   import ServiceBande from '../components/ServiceBande.svelte'
+  import EspacesBarre from '../components/EspacesBarre.svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { animerRail, basculerRail, contexteNav, railReplie } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
@@ -109,7 +110,8 @@
     mq.addEventListener('change', suivre)
     return () => mq.removeEventListener('change', suivre)
   })
-  const replie = $derived(railReplie(prefs.railReplie, contexte, etroit))
+  const replie = $derived(railReplie(prefs.railReplie, contexte, etroit, prefs.navigation))
+  const arbre = $derived(prefs.navigation === 'arbre' && !replie && contexte === 'messagerie')
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, contexte); prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
@@ -154,19 +156,23 @@
 }} />
 <a class="skip-link" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById("main")?.focus() }}>Aller au contenu</a>
 {#snippet dock()}<Dock {serverId} onsettings={() => ouvrir('settings')} compact={replie} />{/snippet}
-<div class="app" data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-contexte={contexte} style:--marge-l="{marge.largeur}px">
+{#snippet panneau(integre: boolean)}
+  <SidePanel
+    {serverId}
+    {integre}
+    activeChannel={channel?.id}
+    onnewdm={() => (modal = 'dm')}
+    onsettings={() => ouvrir('settings')}
+    onserver={() => ouvrir('server')}
+    onmembres={() => { if (marge.visible && onglet === 'membres') marge.fermer(); else marge.montrer('membres') }}
+  />
+{/snippet}
+{#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
+<div class="app" data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-contexte={contexte} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
+  {#if prefs.navigation === 'espaces'}<EspacesBarre messagerie={contexte === 'messagerie'} />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} dock={contexte === 'service' ? dock : undefined} />
-    {#if contexte !== 'service'}
-    <SidePanel
-      {serverId}
-      activeChannel={channel?.id}
-      onnewdm={() => (modal = 'dm')}
-      onsettings={() => ouvrir('settings')}
-      onserver={() => ouvrir('server')}
-      onmembres={() => { if (marge.visible && onglet === 'membres') marge.fermer(); else marge.montrer('membres') }}
-    />
-    {/if}
+    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={contexte === 'service' || arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
+    {#if contexte !== 'service' && !arbre}{@render panneau(false)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}
   <SoloDock />

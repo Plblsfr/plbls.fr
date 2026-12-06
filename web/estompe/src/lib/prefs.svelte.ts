@@ -1,4 +1,4 @@
-import { RAIL_DEFAUT, type EtatRail } from './rail'
+import { modeNav, RAIL_DEFAUT, type EtatRail, type ModeNav } from './rail'
 /** Réglages de l'overlay de l'app Windows (pastille des participants, messages). */
 export type OverlayCorner = 'tl' | 'ml' | 'bl' | 'tr' | 'mr' | 'br'
 export type OverlayWhen = 'games' | 'always' | 'never'
@@ -67,6 +67,8 @@ interface Stored {
   /** Ordre des serveurs dans la barre de gauche (identifiants), choisi par glisser-déposer. */
   serverOrder: string[]
   railReplie: EtatRail
+  navigation: ModeNav
+  servicesEpingles: string[]
 }
 const KEY = 'estompe.prefs'
 const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', showPreviews: true, theme: 'auto', reduceMotion: false, transcribeAuto: true,
@@ -74,7 +76,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   vad: false, vadThreshold: -45, cameraQuality: '720p', videoCodec: 'auto', cameraFx: 'none', cameraBlur: 10, cameraBg: 'aube', customBg: '',
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
   joinSound: 'rise', leaveSound: 'fall', soundVolume: 60, customJoin: '', customLeave: '', volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, settingsTab: 'account', notifAsked: false,
-  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT },
+  overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT }, navigation: 'classique', servicesEpingles: [],
 }
 
 function load(): Stored {
@@ -86,7 +88,7 @@ function load(): Stored {
       if (old && !p.screenRes) Object.assign(p, { screenRes: old[1], screenFps: Number(old[2]) })
       if (p.overlay === false && !p.overlayWhen) p.overlayWhen = 'never' // ancien interrupteur de l'overlay
       if (!p.watchAutoSet) delete p.watchAuto
-      return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie } }
+      return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie }, navigation: modeNav(p.navigation), servicesEpingles: Array.isArray(p.servicesEpingles) ? p.servicesEpingles.filter((e: unknown) => typeof e === 'string') : [] }
     }
   } catch { /* stockage indisponible : valeurs par défaut */ }
   return { ...DEFAULTS, railReplie: { ...RAIL_DEFAUT } }
@@ -159,6 +161,8 @@ class Prefs {
   alpha = $state(DEFAULTS.alpha)
   serverOrder = $state<string[]>(DEFAULTS.serverOrder)
   railReplie = $state<EtatRail>({ ...RAIL_DEFAUT })
+  navigation = $state<ModeNav>(DEFAULTS.navigation)
+  servicesEpingles = $state<string[]>(DEFAULTS.servicesEpingles)
 
   constructor() {
     Object.assign(this, load())
@@ -171,7 +175,7 @@ class Prefs {
       ptt: this.ptt, pttKey: this.pttKey, voiceSounds: this.voiceSounds, screenRes: this.screenRes, screenFps: this.screenFps, screenAuto: this.screenAuto, screenMotion: this.screenMotion, watchAuto: this.watchAuto, watchAutoSet: this.watchAutoSet,
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
       joinSound: this.joinSound, leaveSound: this.leaveSound, soundVolume: this.soundVolume, customJoin: this.customJoin, customLeave: this.customLeave, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), settingsTab: this.settingsTab, notifAsked: this.notifAsked,
-      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie),
+      overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie), navigation: this.navigation, servicesEpingles: $state.snapshot(this.servicesEpingles),
     }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignoré */ }
     applyMotion(this.reduceMotion)
