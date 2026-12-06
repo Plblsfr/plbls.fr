@@ -36,8 +36,8 @@
 .voy-retour:hover { color: var(--noir); }
 .voy-lien-mini { min-height: 32px; padding: 0 6px; border: 0; background: none; color: var(--gris); font: inherit; font-size: 12px; text-decoration: underline; text-decoration-color: var(--rose-fonce); text-underline-offset: 3px; cursor: pointer; }
 
-.voy-champ { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--gris); }
-.voy-champ .plbls-input, .voy-champ select, .voy-champ input { min-height: 44px; font-size: 15px; color: var(--noir); }
+.voy-champ { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 13px; color: var(--gris); }
+.voy-champ .plbls-input, .voy-champ select, .voy-champ input { width: 100%; min-width: 0; min-height: 44px; font-size: 15px; color: var(--noir); }
 .voy-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gris); }
 .voy-mini input, .voy-mini select { min-width: 0; width: 84px; min-height: 40px; padding: 0 10px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface); color: var(--noir); font: inherit; font-size: 14px; }
 .voy-mini--large { flex: 1; }
@@ -80,7 +80,7 @@
 .voy-vehicule[aria-pressed='true'] { border-color: var(--rose-fonce); box-shadow: inset 0 0 0 1px var(--rose-fonce); }
 .voy-vehicule-texte { display: flex; flex-direction: column; min-width: 0; }
 .voy-vehicule-nom { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.voy-vehicule-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 22px; }
+.voy-vehicule-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 22px; }
 .voy-champ--large { grid-column: 1 / -1; }
 
 .voy-editeur { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
