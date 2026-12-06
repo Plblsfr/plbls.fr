@@ -278,7 +278,7 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .gifp-skel { background: linear-gradient(90deg, var(--papier-2), var(--papier-3), var(--papier-2)); background-size: 200% 100%; animation: skel-wash 1.8s ease-in-out infinite; cursor: default; }
 .gifp-msg { margin: 16px 0; color: var(--gris); font-size: 13px; text-align: center; }
 .gifp-foot { margin: 0; color: var(--gris); font-size: 11.5px; text-align: center; }
-.ep { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; width: min(360px, 92vw); max-height: min(480px, calc(100dvh - 120px)); padding: 10px; }
+.ep { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; width: min(360px, 92vw); max-height: min(480px, calc(100dvh - 120px)); padding: 10px; }
 .ep-tabs { display: flex; justify-content: space-between; gap: 2px; }
 .ep .ep-tabs button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; font-size: 17px; filter: grayscale(1); opacity: 0.8; cursor: pointer; }
 .ep .ep-tabs button:hover { opacity: 1; }
@@ -295,7 +295,9 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .ep .ep-grid button:hover, .ep .ep-grid button:focus-visible { background: var(--rose-doux); outline: none; }
 .ep .ep-grid button img { width: 1.4em; height: 1.4em; object-fit: contain; }
 .ep-foot { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; padding-top: 8px; border-top: 1px solid var(--trait); font-size: 13px; }
-.ep-foot .mono { font-family: var(--f-mono); font-size: 11.5px; }
+.ep-foot .truncate { min-width: 0; }
+.ep-foot .ep-big { flex-shrink: 0; }
+.ep-foot .mono { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-mono); font-size: 11.5px; }
 .ep-big { font-size: 28px; line-height: 1; }
 .ep-big img { display: block; width: 28px; height: 28px; object-fit: contain; }
 
