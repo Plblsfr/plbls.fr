@@ -4,7 +4,7 @@ mod datatourisme;
 mod peages;
 
 use std::{
-    io::{Cursor, Read},
+    io::{self, BufRead, BufReader, Cursor, Read},
     sync::Arc,
     time::Duration,
 };
@@ -16,6 +16,7 @@ use crate::reglages::Reglages;
 
 const PERIODE: Duration = Duration::from_secs(300);
 const NOUVEL_ESSAI_S: f64 = 900.0;
+const DELAI_FLUX: Duration = Duration::from_secs(1800);
 pub const LOT: usize = 1000;
 
 pub async fn lire_borne(mut reponse: reqwest::Response, max: usize) -> Option<Vec<u8>> {
@@ -67,6 +68,66 @@ pub fn decompresser(octets: Vec<u8>, max: usize) -> Result<Vec<u8>, String> {
     Ok(octets)
 }
 
+struct Borne<R> {
+    lecteur: R,
+    reste: usize,
+}
+
+impl<R: Read> Read for Borne<R> {
+    fn read(&mut self, tampon: &mut [u8]) -> io::Result<usize> {
+        let n = self.lecteur.read(tampon)?;
+        self.reste = self
+            .reste
+            .checked_sub(n)
+            .ok_or_else(|| io::Error::other("fichier trop lourd"))?;
+        Ok(n)
+    }
+}
+
+struct LecteurCanal {
+    canal: tokio::sync::mpsc::Receiver<Result<Vec<u8>, String>>,
+    morceau: Vec<u8>,
+    pos: usize,
+}
+
+impl Read for LecteurCanal {
+    fn read(&mut self, tampon: &mut [u8]) -> io::Result<usize> {
+        while self.pos >= self.morceau.len() {
+            match self.canal.blocking_recv() {
+                Some(Ok(m)) => {
+                    self.morceau = m;
+                    self.pos = 0;
+                }
+                Some(Err(e)) => return Err(io::Error::other(e)),
+                None => return Ok(0),
+            }
+        }
+        let n = tampon.len().min(self.morceau.len() - self.pos);
+        tampon[..n].copy_from_slice(&self.morceau[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
+fn lire_hebergements(lecteur: impl Read, max: usize) -> Result<Vec<datatourisme::Ligne>, String> {
+    let mut brut = BufReader::with_capacity(1 << 16, lecteur);
+    let debut = brut
+        .fill_buf()
+        .map_err(|e| format!("téléchargement : {e}"))?;
+    if debut.starts_with(&[0x1f, 0x8b]) {
+        let gz = flate2::read::MultiGzDecoder::new(brut);
+        return datatourisme::lire_flux(BufReader::new(Borne {
+            lecteur: gz,
+            reste: max,
+        }));
+    }
+    if debut.starts_with(b"PK\x03\x04") {
+        let octets = lire_au_plus(brut, max)?;
+        return datatourisme::lire(&decompresser(octets, max)?);
+    }
+    datatourisme::lire_flux(brut)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Carburants,
@@ -112,7 +173,7 @@ impl Source {
     fn max(self) -> usize {
         match self {
             Source::Carburants => 64 << 20,
-            Source::Datatourisme => 512 << 20,
+            Source::Datatourisme => 2048 << 20,
             Source::PeagesGares | Source::PeagesTarifs => 32 << 20,
         }
     }
@@ -207,22 +268,82 @@ impl Planificateur {
         decompresser(octets, source.max())
     }
 
+    async fn hebergements(&self) -> Result<Vec<datatourisme::Ligne>, String> {
+        let source = Source::Datatourisme;
+        let mut reponse = self
+            .client
+            .get(source.url(&self.reglages))
+            .timeout(DELAI_FLUX)
+            .send()
+            .await
+            .map_err(|e| format!("téléchargement : {}", commun::http::cause(&e)))?;
+        if !reponse.status().is_success() {
+            return Err(format!(
+                "téléchargement : statut {}",
+                reponse.status().as_u16()
+            ));
+        }
+        let max = source.max();
+        let (envoi, canal) = tokio::sync::mpsc::channel(32);
+        let analyse = tokio::task::spawn_blocking(move || {
+            lire_hebergements(
+                LecteurCanal {
+                    canal,
+                    morceau: Vec::new(),
+                    pos: 0,
+                },
+                max,
+            )
+        });
+        let mut total = 0usize;
+        loop {
+            let morceau = match reponse.chunk().await {
+                Ok(Some(m)) => {
+                    total += m.len();
+                    if total > max {
+                        Err("téléchargement trop lourd".to_string())
+                    } else {
+                        Ok(m.to_vec())
+                    }
+                }
+                Ok(None) => break,
+                Err(e) => Err(format!("téléchargement : {}", commun::http::cause(&e))),
+            };
+            let fin = morceau.is_err();
+            if envoi.send(morceau).await.is_err() || fin {
+                break;
+            }
+        }
+        drop(envoi);
+        analyse
+            .await
+            .map_err(|e| format!("analyse interrompue : {e}"))?
+    }
+
     async fn importer(&self, pool: &PgPool, source: Source) -> Result<usize, String> {
-        let octets = self.telecharger(source).await?;
         let base = |e: sqlx::Error| format!("base : {e}");
         let n = match source {
-            Source::Carburants => carburants::enregistrer(pool, carburants::lire(&octets)?)
+            Source::Datatourisme => datatourisme::enregistrer(pool, self.hebergements().await?)
                 .await
                 .map_err(base)?,
-            Source::Datatourisme => datatourisme::enregistrer(pool, datatourisme::lire(&octets)?)
-                .await
-                .map_err(base)?,
-            Source::PeagesGares => peages::enregistrer_gares(pool, peages::lire_gares(&octets)?)
-                .await
-                .map_err(base)?,
-            Source::PeagesTarifs => peages::enregistrer_tarifs(pool, peages::lire_tarifs(&octets)?)
-                .await
-                .map_err(base)?,
+            Source::Carburants => {
+                let octets = self.telecharger(source).await?;
+                carburants::enregistrer(pool, carburants::lire(&octets)?)
+                    .await
+                    .map_err(base)?
+            }
+            Source::PeagesGares => {
+                let octets = self.telecharger(source).await?;
+                peages::enregistrer_gares(pool, peages::lire_gares(&octets)?)
+                    .await
+                    .map_err(base)?
+            }
+            Source::PeagesTarifs => {
+                let octets = self.telecharger(source).await?;
+                peages::enregistrer_tarifs(pool, peages::lire_tarifs(&octets)?)
+                    .await
+                    .map_err(base)?
+            }
         };
         Ok(n)
     }
@@ -268,6 +389,53 @@ pub async fn maj(pool: &PgPool, sources: &[Source]) -> Result<Option<String>, sq
 pub mod tests {
     use super::*;
     use std::io::Write;
+
+    const CSV: &str = "Nom_du_POI;Categories_de_POI;Latitude;Longitude\nHôtel du Centre;core#Hotel;47,02;4,84\nMusée;core#Museum;47,02;4,84\n";
+
+    fn canal(morceaux: Vec<Result<Vec<u8>, String>>) -> LecteurCanal {
+        let (envoi, canal) = tokio::sync::mpsc::channel(morceaux.len().max(1));
+        for m in morceaux {
+            envoi.try_send(m).unwrap();
+        }
+        LecteurCanal {
+            canal,
+            morceau: Vec::new(),
+            pos: 0,
+        }
+    }
+
+    #[test]
+    fn flux_par_morceaux() {
+        let morceaux = CSV.as_bytes().chunks(7).map(|m| Ok(m.to_vec())).collect();
+        let l = lire_hebergements(canal(morceaux), 1 << 20).unwrap();
+        assert_eq!(l.len(), 1);
+        assert_eq!(l[0].categorie, "Hôtel");
+    }
+
+    #[test]
+    fn flux_gzip_borne_et_coupure() {
+        let compresse = gzip(CSV.as_bytes());
+        assert_eq!(
+            lire_hebergements(canal(vec![Ok(compresse.clone())]), 1 << 20)
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(
+            lire_hebergements(canal(vec![Ok(compresse)]), 10)
+                .unwrap_err()
+                .contains("trop lourd")
+        );
+        let coupe = canal(vec![
+            Ok(CSV.as_bytes()[..40].to_vec()),
+            Err("téléchargement trop lourd".into()),
+        ]);
+        assert!(
+            lire_hebergements(coupe, 1 << 20)
+                .unwrap_err()
+                .contains("trop lourd")
+        );
+    }
 
     pub fn gzip(octets: &[u8]) -> Vec<u8> {
         let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
