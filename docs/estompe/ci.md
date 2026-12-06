@@ -98,6 +98,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   dans leurs manifestes (`api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json`, `package-lock.json`), pousse le tout sur la branche unique
   `ci/version` et ouvre ou met à jour la PR « chore(version) » (secret `CI_PAT` : avec `GITHUB_TOKEN`, la PR ne déclencherait aucune CI).
   Une seule PR de version à la fois : des fusions rapprochées, ou un run annulé par la file d'attente, ne perdent aucune montée.
+  Pour mettre à jour `ci/version`, il y fusionne `main` en reprenant tout l'arbre de `main` (`git read-tree --reset`) puis ses fichiers de version : un conflit, même sur un fichier supprimé dans `main`, ne le bloque pas.
   Fusionner cette PR avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
 - `estompe-ci-image` : image de job `ghcr.io/plblsfr/estompe-ci` ; incrémenter `:4` dans `livraison.yml`, `deploy/estompe/ci/Dockerfile` et `estompe-livraison-app.yml`.
 - `cache-rust`, `cache-npm` : écrivent sur `main` les caches lus par les PR (voir plus bas).

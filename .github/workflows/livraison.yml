@@ -276,7 +276,7 @@ jobs:
             cp .version "$RUNNER_TEMP/version" && git checkout -- "${fichiers[@]}"
             git switch -c "$b" "origin/$b"
             git merge --no-ff --no-commit "$sha" || true
-            git checkout "$sha" -- "${fichiers[@]}"
+            git read-tree -u --reset "$sha"
             cp "$RUNNER_TEMP/version" .version
             node scripts/estompe/bump-version.mjs --manifestes
           else
