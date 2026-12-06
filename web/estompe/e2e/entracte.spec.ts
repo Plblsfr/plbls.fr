@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { ecranPlein } from './plein-ecran'
 
 // Trois profils : Entracte seul, Estompe seul, les deux. Les deux API sont simulées ; on vérifie ce que l'app affiche
 // et qu'aucun appel à l'API d'Estompe ne renvoie d'erreur à une personne qui n'a qu'Entracte.
@@ -204,6 +205,32 @@ test('Lecteur : langue, sous-titres et volume retenus, commandes au clavier', as
   await page.getByRole('button', { name: 'Audio et sous-titres' }).click()
   await expect(page.getByRole('button', { name: 'Français forcés' })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(modes).toEqual(['disabled', 'disabled', 'showing'])
+})
+
+test.describe('grand écran', () => {
+  const ecran = { width: 1600, height: 900 }
+  test.use({ viewport: ecran, screen: ecran })
+
+  test('Lecteur seul : le bouton et la touche F mettent le lecteur en plein écran, sa vidéo couvre tout l’écran', async ({ page }) => {
+    await simuler(page, { estompe: true, entracte: true })
+    await page.goto(`/#/films/watch/${film.id}`)
+    const bouton = page.getByRole('button', { name: 'Plein écran' })
+    await expect(bouton).toBeVisible()
+    const plein = { largeur: ecran.width, hauteur: ecran.height, gauche: 0, haut: 0 }
+    const attendu = { element: '.film-player', ecran: { largeur: ecran.width, hauteur: ecran.height }, boite: plein, video: plein, hors: [] }
+    const pleinEcran = () => page.evaluate(() => !!document.fullscreenElement)
+    await bouton.click()
+    await expect.poll(pleinEcran).toBe(true)
+    await expect.poll(() => ecranPlein(page, '.film-player')).toMatchObject(attendu)
+    await page.getByRole('button', { name: 'Plein écran' }).click()
+    await expect.poll(pleinEcran).toBe(false)
+    await page.locator('.film-player-video').click({ position: { x: 5, y: 200 } })
+    await page.keyboard.press('f')
+    await expect.poll(pleinEcran).toBe(true)
+    await expect.poll(() => ecranPlein(page, '.film-player')).toMatchObject(attendu)
+    await page.evaluate(() => document.exitFullscreen())
+    await expect.poll(pleinEcran).toBe(false)
+  })
 })
 
 test('Administration : suivi des demandes, recherche interactive, file, manquants et fiche d’un titre', async ({ page }) => {
