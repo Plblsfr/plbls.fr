@@ -8,6 +8,7 @@
   import { sizeLabel } from '../lib/files'
   import { api, ApiError } from '../lib/api'
   import { formatSize } from '../lib/format'
+  import { positionCaractere } from '../lib/curseur'
   import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
   import { confirmer } from '../lib/confirm.svelte'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
@@ -69,6 +70,15 @@
   const canSend = $derived(!sending && !uploading && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
 
   $effect(() => { void options; void codeOptions; sel = 0 })
+
+  let boite = $state<HTMLDivElement>()
+  let suggestX = $state<number | null>(null)
+  const debutSuggest = $derived(options.length ? mention?.start : code ? code.start : undefined)
+  $effect(() => {
+    const debut = debutSuggest
+    if (debut === undefined || !ta || !boite) { suggestX = null; return }
+    suggestX = ta.getBoundingClientRect().left - boite.getBoundingClientRect().left + positionCaractere(ta, debut)
+  })
 
   // Un smiley personnalisé du même nom garde la priorité sur le smiley standard.
   const known = (name: string) => (emojis.resolve(name) ? undefined : emojiByCode(name))
@@ -281,7 +291,9 @@
   if (plus && !t.closest?.('.plus-anchor')) plus = false
 }} />
 <div
+  bind:this={boite}
   class="composer"
+  style:--suggest-x={suggestX === null ? null : `${suggestX}px`}
   class:dropping={dragging && canAttach}
   role="group"
   aria-label="Nouveau message"
