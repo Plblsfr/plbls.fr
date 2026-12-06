@@ -1,0 +1,88 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+
+const ORIGINE = 'http://localhost:4179'
+const ESTOMPE = 'http://estompe.test'
+const cors = { 'access-control-allow-origin': ORIGINE, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body), headers: cors })
+const serveur = { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }
+const personnes = [{ id: 'me', pseudo: 'moi' }, { id: 'u2', pseudo: 'camille' }, { id: 'u3', pseudo: 'dominique' }]
+const debut = Date.parse('2026-01-01T08:00:00Z')
+const messages = Array.from({ length: 1500 }, (_, i) => {
+  const lignes = (i * 7919) % 5 === 0 ? 6 : (i * 104729) % 3 === 0 ? 3 : 1
+  return {
+    id: String(1000 + i), channel_id: 'c1', author: personnes[(i * 31) % 3 === 0 ? 0 : i % 7 < 4 ? 1 : 2],
+    content: Array.from({ length: lignes }, (_, l) => `Message ${i} ligne ${l} — un peu de texte pour remplir la ligne et forcer un retour.`).join('\n'),
+    created_at: new Date(debut + i * 9 * 60_000).toISOString(), edited_at: null, attachments: [], reactions: [], mentions: [],
+  }
+})
+
+async function salon(page: Page, ancrageNatif: boolean) {
+  if (!ancrageNatif) await page.addInitScript(() => {
+    const supporte = CSS.supports.bind(CSS)
+    CSS.supports = ((a: string, b?: string) => (a === 'overflow-anchor' ? false : b === undefined ? supporte(a) : supporte(a, b))) as typeof CSS.supports
+  })
+  await page.route(`${ESTOMPE}/**`, async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    switch (url.pathname) {
+      case '/me': return json(route, { activated: true, allowed: true, admin: false, rights: ['access'], id: 'me', pseudo: 'moi', sub: 'kc-moi', blocks: [] })
+      case '/unread': return json(route, { channels: [], dms: [], counts: {} })
+      case '/me/notify-settings': return json(route, { levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
+      case '/avatars': case '/statuses': case '/banners': return json(route, {})
+      case '/ws-ticket': return json(route, { ticket: 't' })
+      case '/servers': return json(route, [serveur])
+      case '/servers/s1': return json(route, { server: serveur, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 0 }], members: personnes.map((p) => ({ ...p, online: true })), roles: [], permissions: ['view_channel', 'send_messages'] })
+      case '/channels/c1/messages': {
+        const limite = Number(url.searchParams.get('limit') ?? 50)
+        const avant = url.searchParams.get('before')
+        const fin = avant ? messages.findIndex((m) => m.id === avant) : messages.length
+        if (avant) await new Promise((r) => setTimeout(r, 250))
+        return json(route, { messages: messages.slice(Math.max(0, fin - limite), fin), has_more: fin - limite > 0 })
+      }
+      default: return json(route, route.request().method() === 'GET' ? [] : {})
+    }
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/#/s/s1/c1')
+  await expect(page.getByText('Message 1499 ligne 0')).toBeVisible()
+  await page.locator('.messages').hover()
+}
+
+const etat = (page: Page) => page.evaluate(async () => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0))))
+  const el = document.querySelector<HTMLElement>('.messages')!
+  const haut = el.getBoundingClientRect().top
+  const visibles = [...el.querySelectorAll<HTMLElement>('[data-id]')]
+    .map((n) => ({ id: n.dataset.id!, y: n.getBoundingClientRect().top - haut, bas: n.getBoundingClientRect().bottom - haut }))
+    .filter((r) => r.bas > 0 && r.y < el.clientHeight)
+  return { st: el.scrollTop, visibles }
+})
+
+for (const ancrageNatif of [true, false]) {
+  test(`défilement rapide vers le haut (${ancrageNatif ? 'ancrage du navigateur' : 'ancrage tenu par l’app'}) : chaque cran déplace le texte lu d'exactement un cran, au chargement de l'historique comme au passage en liste fenêtrée`, async ({ page }) => {
+    await salon(page, ancrageNatif)
+    const sauts: string[] = []
+    for (let i = 0; i < 90; i++) {
+      const avant = await etat(page)
+      await page.mouse.wheel(0, -250)
+      await page.waitForFunction(() => !document.querySelector('.thread-more button:disabled'))
+      const apres = await etat(page)
+      const commun = avant.visibles.find((v) => apres.visibles.some((w) => w.id === v.id))
+      if (!commun) { sauts.push(`cran ${i} : plus aucun message commun à l'écran`); continue }
+      const deplace = apres.visibles.find((w) => w.id === commun.id)!.y - commun.y
+      if (Math.abs(deplace - Math.min(250, avant.st)) > 2) sauts.push(`cran ${i} : le message ${commun.id} bouge de ${Math.round(deplace)} px au lieu de ${Math.round(Math.min(250, avant.st))}`)
+    }
+    expect(sauts).toEqual([])
+  })
+}
+
+test('défilement rapide vers le haut : l’historique arrive avant que la liste bute en haut', async ({ page }) => {
+  await salon(page, true)
+  let butees = 0
+  for (let i = 0; i < 100; i++) {
+    await page.mouse.wheel(0, -400)
+    await page.waitForTimeout(50)
+    if (await page.evaluate(() => document.querySelector('.messages')!.scrollTop === 0 && !document.querySelector('.thread-start'))) butees++
+  }
+  expect(butees).toBe(0)
+})

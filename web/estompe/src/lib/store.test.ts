@@ -335,6 +335,19 @@ describe('limites de stockage', () => {
 
 describe('loadFrom', () => {
   const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id })), has_more })
+  it('loadOlder prévient la liste une fois la page reçue, juste avant d\'ajouter les messages au-dessus', async () => {
+    Object.assign(s.convs['c:c1'], { messages: [msg({ id: '99' })], hasMore: true, loading: false })
+    let resoudre = (_: unknown) => {}
+    vi.mocked(api.channelMessages).mockReturnValueOnce(new Promise((r) => (resoudre = r)) as never)
+    const vus: string[][] = []
+    const charge = s.loadOlder('c:c1', () => vus.push(s.convs['c:c1'].messages.map((m) => m.id)))
+    await Promise.resolve()
+    expect(vus).toEqual([])
+    resoudre(page(['97', '98'], false))
+    await charge
+    expect(vus).toEqual([['99']])
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['97', '98', '99'])
+  })
   it('remplace l\'historique par les messages depuis le message visé jusqu\'au présent, en gardant ceux arrivés entre-temps', async () => {
     s.convs['c:c1'].messages = [msg({ id: '99' }), msg({ id: '101' })]
     vi.mocked(api.channelMessages).mockResolvedValueOnce(page(['5', '6'], true)).mockResolvedValueOnce(page(['7'], false))
