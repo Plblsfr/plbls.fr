@@ -81,6 +81,9 @@ Le calcul (`POST /voyages/{id}/calcul`, 10 par minute et par compte) découpe le
 jour (départ ou nuit) : éviter les péages (`exclude_tolls`, fiable), les autoroutes et les ferries (`use_highways`, `use_ferry` à 0 :
 préférence, pas garantie). Le résultat est enregistré dans le voyage (`calcul`) ; toute modification du voyage, de ses étapes ou de son
 véhicule le marque à recalculer (`calcul_perime`).
+Un calcul enchaîne plusieurs appels à Valhalla par jour (itinéraire, péages, variante sans péage, 20 s au plus chacun) : l'app l'attend
+3 minutes, au lieu des 30 s des autres appels. Elle distingue un calcul trop long (délai dépassé ou 504), une absence de réseau
+(`navigator.onLine` faux) et un serveur injoignable ; aucun calcul n'est relancé tout seul à la reconnexion.
 
 Erreurs : 501 `no_routing` si `VOYAGES_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
 premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.
