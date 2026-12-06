@@ -485,7 +485,8 @@
   .ssp-ni[aria-current='page'] { background: var(--rose); color: var(--encre); font-weight: 600; }
   .ssp-main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
   .ssp-top { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: env(safe-area-inset-top) 16px 0 32px; box-shadow: 0 1px 0 var(--trait); }
-  .ssp-top h1 { font-size: 22px; }
+  .ssp-top h1 { min-width: 0; overflow: hidden; font-size: 22px; white-space: nowrap; text-overflow: ellipsis; }
+  .ssp-role { flex: none; }
   .ssp-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28px; padding: 28px 40px 110px; max-width: 960px; scrollbar-width: thin; }
   .ssp-roles { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .ssp-sec { display: flex; flex-direction: column; gap: 14px; }
