@@ -1,0 +1,20 @@
+import type { IconName } from '../components/Icon.svelte'
+import { app } from './store.svelte'
+import { platform } from './platform'
+import { hrefs, type Route } from './route.svelte'
+import { sablier } from '../sections/sablier/sablier.svelte'
+import { voyagesActifs } from '../sections/escale/voyages.svelte'
+
+export type ServiceNav = { id: string; href: string; label: string; titre: string; nom: string; icon: IconName; actif: boolean; pastille?: string }
+
+export const servicesNav = (route: Route): ServiceNav[] => [
+  ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'clap' as IconName, actif: route.name === 'films' }] : []),
+  ...(app.musique ? [{ id: 'musique', href: hrefs.musique(), label: 'Sillon', titre: 'Sillon · musique', nom: 'Sillon, musique', icon: 'note' as IconName, actif: route.name === 'musique' }] : []),
+  ...(app.stats ? [{ id: 'stats', href: hrefs.stats(), label: 'Stats', titre: 'Stats', nom: 'Stats', icon: 'sablier' as IconName, actif: route.name === 'stats', pastille: sablier.pastille ? 'Du nouveau dans Stats' : '' }] : []),
+  ...(app.tirelire ? [{ id: 'tirelire', href: hrefs.tirelire(), label: 'Tirelire', titre: 'Tirelire · comptes', nom: 'Tirelire, comptes', icon: 'tirelire' as IconName, actif: route.name === 'tirelire' }] : []),
+  ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', icon: 'griffon' as IconName, actif: route.name === 'griffon' }] : []),
+  ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', icon: 'voiture' as IconName, actif: route.name === 'voyages' }] : []),
+  ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', icon: 'curseurs' as IconName, actif: route.name === 'regie' }] : []),
+  ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id })),
+  ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(), label: 'Administration', titre: 'Administration d’Estompe', nom: 'Administration d\'Estompe', icon: 'bouclier' as IconName, actif: route.name === 'admin' }] : []),
+]

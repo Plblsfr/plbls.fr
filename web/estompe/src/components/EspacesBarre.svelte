@@ -1,0 +1,56 @@
+<script lang="ts">
+  import { app } from '../lib/store.svelte'
+  import { router, hrefs } from '../lib/route.svelte'
+  import { openSearch } from '../lib/search.svelte'
+  import { servicesNav } from '../lib/servicesnav'
+  import Icon from './Icon.svelte'
+
+  let { messagerie }: { messagerie: boolean } = $props()
+
+  const route = $derived(router.current)
+  const services = $derived(servicesNav(route))
+  const mentions = $derived(app.mentions.length)
+
+  let liste: HTMLElement
+  $effect(() => {
+    route
+    liste.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+</script>
+
+<header class="espaces-barre">
+  <span class="espaces-logo" aria-hidden="true">E</span>
+  <nav class="espaces-liste" aria-label="Espaces" bind:this={liste}>
+    <a class="espace" class:active={messagerie} href={hrefs.home()} aria-current={messagerie ? 'page' : undefined}>
+      <Icon name="bulle" size={17} /><span>Discussions</span>
+      {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
+    </a>
+    {#each services as s (s.id)}
+      <a class="espace" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+        <Icon name={s.icon} size={17} /><span>{s.label}</span>
+        {#if s.pastille}<span class="sab-pip espaces-point"></span>{/if}
+      </a>
+    {/each}
+  </nav>
+  <button class="espaces-cherche" onclick={openSearch} aria-label="Recherche globale" title="Rechercher (Ctrl+K)"><Icon name="cherche" size={16} /><span class="grow">Rechercher</span><kbd>Ctrl K</kbd></button>
+</header>
+
+<style>
+  .espaces-barre { --doux: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); grid-column: 1 / -1; display: flex; align-items: center; gap: var(--espace-2); min-width: 0; height: 52px; padding: 0 12px 0 14px; box-sizing: border-box; background: var(--dock-fond); color: var(--dock-texte); }
+  .espaces-logo { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-s); background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-weight: 800; font-size: 17px; line-height: 1; }
+  .espaces-liste { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  .espace { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: var(--r-s); color: var(--doux); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
+  .espace:hover { background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--dock-texte); }
+  .espace:focus-visible, .espaces-cherche:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
+  .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; }
+  .espace .pip { background: var(--rose-fonce); color: var(--dock-fond); }
+  .espaces-point { position: absolute; top: 6px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); }
+  .espaces-cherche { display: flex; align-items: center; gap: 8px; flex: none; width: 220px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+  .espaces-cherche kbd { font-family: var(--f-mono); font-size: 10.5px; }
+  @media (max-width: 900px) {
+    .espaces-barre { padding: env(safe-area-inset-top) 6px 0 10px; height: calc(48px + env(safe-area-inset-top)); }
+    .espaces-logo { width: 28px; height: 28px; font-size: 15px; }
+    .espaces-cherche { display: none; }
+    .espace { height: 40px; }
+  }
+</style>

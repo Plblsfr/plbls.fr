@@ -35,6 +35,11 @@ describe('railReplie', () => {
     expect(railReplie({ service: true, messagerie: false }, 'messagerie', true)).toBe(true)
     expect(railReplie({ service: true, messagerie: false }, 'service', true)).toBe(false)
   })
+  it('déplie l’arbre dans le tiroir sur petit écran, et suit le choix enregistré sur grand écran', () => {
+    expect(railReplie({ service: false, messagerie: true }, 'messagerie', true, 'arbre')).toBe(false)
+    expect(railReplie({ service: false, messagerie: true }, 'messagerie', false, 'arbre')).toBe(true)
+    expect(railReplie({ service: false, messagerie: false }, 'messagerie', true, 'lanceur')).toBe(true)
+  })
 })
 
 describe('animerRail', () => {
@@ -79,7 +84,7 @@ describe('animerRail', () => {
 
 describe('modeNav', () => {
   it('garde un mode connu', () => {
-    for (const m of ['classique', 'lanceur', 'arbre']) expect(modeNav(m)).toBe(m)
+    for (const m of ['classique', 'lanceur', 'espaces', 'arbre']) expect(modeNav(m)).toBe(m)
   })
   it('revient à la navigation classique pour une valeur inconnue ou absente', () => {
     expect(modeNav('onglets')).toBe('classique')

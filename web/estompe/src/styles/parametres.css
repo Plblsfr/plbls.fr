@@ -98,6 +98,9 @@ legend.p-sec { margin-bottom: 14px; }
 .p-nav-apercu-lanceur { grid-template-columns: 18px 50px 1fr; }
 .p-nav-apercu-lanceur i:nth-child(1) { background: linear-gradient(var(--rose), var(--rose)) 4px 10px / 10px 10px no-repeat, var(--dock-fond); }
 .p-nav-apercu-lanceur::after { content: ''; position: absolute; top: 8px; left: 24px; width: 52px; height: 40px; border-radius: 6px; background: repeating-linear-gradient(90deg, var(--rose) 0 12px, transparent 12px 18px) 6px 8px / 40px 10px no-repeat, repeating-linear-gradient(90deg, var(--papier-3) 0 12px, transparent 12px 18px) 6px 22px / 40px 10px no-repeat, var(--surface); box-shadow: var(--o2); }
+.p-nav-apercu-espaces { grid-template-rows: 14px 1fr; grid-template-columns: 18px 50px 1fr; }
+.p-nav-apercu-espaces::before { content: ''; grid-column: 1 / -1; background: linear-gradient(var(--rose), var(--rose)) 22px 4px / 22px 6px no-repeat, repeating-linear-gradient(90deg, color-mix(in srgb, var(--dock-texte) 30%, transparent) 0 16px, transparent 16px 22px) 50px 4px / 90px 6px no-repeat, var(--dock-fond); }
+.p-nav-apercu-espaces i:nth-child(1) { background: var(--papier-3); }
 .p-nav-apercu-arbre { grid-template-columns: 62px 0 1fr; }
 .p-nav-apercu-arbre i:nth-child(1) { background: linear-gradient(color-mix(in srgb, var(--dock-texte) 22%, transparent), color-mix(in srgb, var(--dock-texte) 22%, transparent)) 8px 10px / 46px 14px no-repeat, linear-gradient(var(--rose), var(--rose)) 16px 34px / 34px 5px no-repeat, linear-gradient(color-mix(in srgb, var(--dock-texte) 30%, transparent), color-mix(in srgb, var(--dock-texte) 30%, transparent)) 16px 44px / 28px 5px no-repeat, var(--dock-fond); }
 .p-nav-note { padding: 0 12px 12px 40px; }

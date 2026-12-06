@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { platform } from '../lib/platform'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { router, hrefs } from '../lib/route.svelte'
@@ -9,10 +8,9 @@
   import { badge } from '../lib/format'
   import { openSearch } from '../lib/search.svelte'
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
-  import Icon, { type IconName } from './Icon.svelte'
+  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
-  import { sablier } from '../sections/sablier/sablier.svelte'
-  import { voyagesActifs } from '../sections/escale/voyages.svelte'
+  import { servicesNav, type ServiceNav } from '../lib/servicesnav'
   import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'
 
   let { onadd, replie, onbascule, dock, mode = 'classique', deplie }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet; mode?: ModeNav; deplie?: Snippet } = $props()
@@ -25,18 +23,8 @@
   const dmMentions = $derived(app.mentions.filter((m) => m.dm_id).length)
   const dmUnread = $derived(app.dms.reduce((n, d) => n + (app.unread[`d:${d.id}`] ?? 0), 0))
 
-  type Service = { id: string; href: string; label: string; titre: string; nom: string; icon: IconName; actif: boolean; pastille?: string }
-  const services = $derived<Service[]>([
-    ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'clap' as IconName, actif: route.name === 'films' }] : []),
-    ...(app.musique ? [{ id: 'musique', href: hrefs.musique(), label: 'Sillon', titre: 'Sillon · musique', nom: 'Sillon, musique', icon: 'note' as IconName, actif: route.name === 'musique' }] : []),
-    ...(app.stats ? [{ id: 'stats', href: hrefs.stats(), label: 'Stats', titre: 'Stats', nom: 'Stats', icon: 'sablier' as IconName, actif: route.name === 'stats', pastille: sablier.pastille ? 'Du nouveau dans Stats' : '' }] : []),
-    ...(app.tirelire ? [{ id: 'tirelire', href: hrefs.tirelire(), label: 'Tirelire', titre: 'Tirelire · comptes', nom: 'Tirelire, comptes', icon: 'tirelire' as IconName, actif: route.name === 'tirelire' }] : []),
-    ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', icon: 'griffon' as IconName, actif: route.name === 'griffon' }] : []),
-    ...(voyagesActifs() ? [{ id: 'voyages', href: hrefs.voyages(), label: 'Voyages', titre: 'Voyages · itinéraires en voiture', nom: 'Voyages, itinéraires en voiture', icon: 'voiture' as IconName, actif: route.name === 'voyages' }] : []),
-    ...(app.regie ? [{ id: 'regie', href: hrefs.regie(), label: 'Régie', titre: 'Régie · administration des médias', nom: 'Régie, administration des médias', icon: 'curseurs' as IconName, actif: route.name === 'regie' }] : []),
-    ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id })),
-    ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(), label: 'Administration', titre: 'Administration d’Estompe', nom: 'Administration d\'Estompe', icon: 'bouclier' as IconName, actif: route.name === 'admin' }] : []),
-  ])
+  type Service = ServiceNav
+  const services = $derived(servicesNav(route))
 
   const grille = $derived(mode === 'arbre' && !replie)
   const duRail = $derived(servicesDuRail(services, prefs.servicesEpingles))
@@ -101,7 +89,7 @@
   </a>
 {/snippet}
 
-<nav class="rail" class:replie class:arbre={grille} aria-label="Navigation principale">
+<nav class="rail" class:replie class:arbre={grille} class:espaces={mode === 'espaces'} aria-label="Navigation principale">
   <div class="rail-tete">
     <span class="rail-logo" aria-hidden="true">E</span>
     <span class="rail-nom rail-l">Estompe</span>
@@ -112,6 +100,9 @@
     {#if mode === 'lanceur'}
       <button class="rail-item" bind:this={lanceurBtn} popovertarget="rail-lanceur" title={replie ? 'Applications' : undefined} aria-label="Applications"><span class="rail-ico"><Icon name="grid" size={19} /></span><span class="rail-l grow truncate">Applications</span></button>
       {#each duRail as s (s.id)}{@render service(s)}{/each}
+      <p class="rail-titre">Discussions</p>
+      {@render messages()}
+    {:else if mode === 'espaces'}
       <p class="rail-titre">Discussions</p>
       {@render messages()}
     {:else if grille}
@@ -202,6 +193,8 @@
   .rail-dock :global(.dock-w) { padding-left: 0; padding-right: 0; margin: 0 var(--espace-2); }
 
   .arbre { --rail-l: 288px; }
+  .espaces .rail-logo, .espaces .rail-nom, .espaces .rail-cherche { display: none; }
+  .espaces .rail-tete { justify-content: flex-end; }
   .rail-grille { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: none; }
   .rail-tuile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 56px; padding: 8px 2px 6px; box-sizing: border-box; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 5%, transparent); color: var(--rail-doux); font-size: 11.5px; text-decoration: none; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .rail-tuile > span { max-width: 100%; }

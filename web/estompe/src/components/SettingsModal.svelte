@@ -177,6 +177,7 @@
   const NAVIGATIONS = [
     ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],
     ['lanceur', 'Lanceur', 'Services dans un menu Applications, à épingler au besoin.'],
+    ['espaces', 'Espaces', 'Services en onglets dans une barre en haut, serveurs et salons à gauche.'],
     ['arbre', 'Arbre', 'Une seule colonne : applications en grille, salons sous leur serveur.'],
   ] as const satisfies readonly (readonly [ModeNav, string, string])[]
   function choisirNavigation() {
@@ -284,7 +285,7 @@
         </fieldset>
         <fieldset class="p-section">
           <legend class="p-sec">Navigation</legend>
-          <div class="p-choix p-choix-3">
+          <div class="p-choix">
             {#each NAVIGATIONS as [id, nom, note] (id)}
               <label class="p-carte-choix" class:on={prefs.navigation === id}>
                 <span class="p-nav-apercu p-nav-apercu-{id}" aria-hidden="true"><i></i><i></i><i></i></span>
