@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
+import { ecranPlein } from './plein-ecran'
 
 const ORIGINE = 'http://localhost:4178'
 const ESTOMPE = 'http://estompe.test'
@@ -73,6 +74,36 @@ const mesurer = (page: Page) => page.evaluate(() => {
     horsBarre: visibles('.watch-bar > *').filter(({ b }) => b.left < barre.left || b.right > barre.right).map(({ e }) => e.getAttribute('aria-label') ?? e.className),
     hauteurQuitter: boite('.watch-top button').height,
   }
+})
+
+test.describe('grand écran : plein écran d’un partage d’écran', () => {
+  const ecran = { width: 1600, height: 900 }
+  test.use({ viewport: ecran, screen: ecran })
+
+  test('un double-clic sur la tuile d’un écran partagé la met en plein écran et la vidéo couvre tout l’écran', async ({ page }) => {
+    await seance(page)
+    await page.evaluate(async (chemin) => {
+      const { voice } = await import(chemin)
+      const toile = document.createElement('canvas')
+      toile.width = 1920
+      toile.height = 1080
+      const dessin = toile.getContext('2d')!
+      const peindre = () => { dessin.fillStyle = '#3a6'; dessin.fillRect(0, 0, toile.width, toile.height); requestAnimationFrame(peindre) }
+      peindre()
+      const flux = toile.captureStream(30)
+      const piste = { attach: (v: HTMLVideoElement) => { v.srcObject = flux }, detach: (v: HTMLVideoElement) => { v.srcObject = null } }
+      voice.tiles = [{ sid: 'TR_ecran', userId: 'u2', name: 'camille', screen: true, track: piste }]
+    }, MODULE_VOCAL)
+    const tuile = page.locator('.ptile.screen')
+    await expect(tuile).toBeVisible()
+    await expect.poll(() => tuile.locator('video').evaluate((v: HTMLVideoElement) => v.videoWidth)).toBe(1920)
+    await tuile.dblclick()
+    await expect.poll(() => pleinEcran(page)).toBe(true)
+    const plein = { largeur: ecran.width, hauteur: ecran.height, gauche: 0, haut: 0 }
+    await expect.poll(() => ecranPlein(page, '.ptile.screen')).toEqual({ element: '.ptile.screen', ecran: { largeur: ecran.width, hauteur: ecran.height }, boite: plein, video: plein, image: { largeur: 1920, hauteur: 1080 }, hors: [] })
+    await tuile.dblclick()
+    await expect.poll(() => pleinEcran(page)).toBe(false)
+  })
 })
 
 for (const [nom, viewport] of [['portrait', { width: 390, height: 844 }], ['paysage', { width: 844, height: 390 }]] as const) {
