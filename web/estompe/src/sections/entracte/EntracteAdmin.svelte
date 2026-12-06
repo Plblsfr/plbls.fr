@@ -2,7 +2,7 @@
   import Icon from '../../components/Icon.svelte'
   import Loader from '../../components/Loader.svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
-  import { confirmer, saisir } from '../../lib/confirm.svelte'
+  import { saisir } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
@@ -14,7 +14,8 @@
   import { reasonLabel, type FilmReject } from './films'
   import EntractePoster from './EntractePoster.svelte'
   import { films } from './films.svelte'
-  import { failedSends, introAnalysed, introLabel, introPending, introTone, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type IntroAdmin, type IntroSeries, type RequestState } from './entracte'
+  import EntracteIntros from './EntracteIntros.svelte'
+  import { failedSends, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
   let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros'>('requests')
   let filtre = $state<'' | RequestState>('en_attente')
@@ -24,7 +25,6 @@
   let rejected = $state<FilmReject[] | null>(null)
   let status = $state<EntracteStatus | null>(null)
   let busy = $state('')
-  let intros = $state<IntroAdmin | null>(null)
   let accepting = $state<EntracteRequest | null>(null)
   let titles = $state<ArrTitle[] | null>(null)
   let titleErrors = $state<ArrError[]>([])
@@ -97,33 +97,6 @@
   $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
   $effect(() => { if (tab === 'rejected') void filmsApi.rejects().then((r) => (rejected = r.items)).catch((e) => { rejected = []; notify.error(e, 'Liste indisponible') }) })
   $effect(() => { void loadStatus() })
-
-  async function loadIntros() {
-    try { intros = await entracteApi.intros() } catch (e) { notify.error(e, 'Les intros sont indisponibles') }
-  }
-  $effect(() => { if (tab === 'intros') void loadIntros() })
-
-  async function setIntroMode(auto: boolean) {
-    busy = 'mode'
-    try {
-      await entracteApi.introMode(auto ? 'automatique' : 'manuel')
-      notify.ok(auto ? 'Détection automatique activée.' : 'Détection manuelle : rien ne démarre seul.')
-    } catch (e) { notify.error(e, 'Le mode n’a pas pu être changé') } finally { busy = ''; await loadIntros() }
-  }
-
-  async function analyseIntros(s: IntroSeries) {
-    busy = s.id
-    try {
-      const r = await entracteApi.introAnalyze(s.id)
-      notify.ok(r.queued ? `« ${s.title} » : ${r.queued} saison${r.queued > 1 ? 's' : ''} en file.` : `« ${s.title} » est déjà en file.`)
-    } catch (e) { notify.error(e, 'L’analyse n’a pas pu être lancée') } finally { busy = ''; await loadIntros() }
-  }
-
-  async function clearIntros(s: IntroSeries) {
-    if (!(await confirmer({ titre: `Effacer les intros de « ${s.title} »`, message: 'Le bouton « Passer l’intro » disparaît pour cette série jusqu’à la prochaine analyse, et « Épisode suivant » n’apparaît plus que dans les deux dernières minutes.', action: 'Effacer', destructif: true }))) return
-    busy = s.id
-    try { await entracteApi.introClear(s.id); notify.ok('Intros effacées.') } catch (e) { notify.error(e, 'Les intros n’ont pas pu être effacées') } finally { busy = ''; await loadIntros() }
-  }
 
   function accepted(out: EntracteRequest) {
     if (out.send_error) notify.fail(`Acceptée, mais l’envoi a échoué : ${out.send_error}`)
@@ -283,39 +256,7 @@
       </ul>
     {/if}
   {:else if tab === 'intros'}
-    {#if !intros}
-      <Loader />
-    {:else}
-      <section class="film-section">
-        <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void loadIntros()}><Icon name="actualise" size={14} /> Actualiser</button></div>
-        <label class="adm-switch">
-          <input type="checkbox" role="switch" checked={intros.mode === 'automatique'} disabled={busy === 'mode'} onchange={(e) => void setIntroMode(e.currentTarget.checked)} />
-          <span><span class="v-lbl">Détection automatique</span><span class="v-note">Après chaque synchronisation, les saisons jamais analysées sont mises en file : intro et générique de fin sont cherchés ensemble. Désactivée : l’analyse se lance série par série, ci-dessous.</span></span>
-        </label>
-        {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Chromaprint est indisponible sur le serveur (ni ffmpeg, ni fpcalc) : aucune analyse ne peut aboutir.</p>{/if}
-      </section>
-      {#if !intros.items.length}
-        <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucune série dans la bibliothèque.</p></div>
-      {:else}
-        <ul class="adm-list">
-          {#each intros.items as s (s.id)}
-            <li class="adm-item adm-intro">
-              <span class="grow adm-body">
-                <strong>{s.title}{s.year ? ` (${s.year})` : ''}</strong>
-                {#each s.seasons as x (x.number)}
-                  <span class="adm-season"><span class="v-note">Saison {x.number} · {x.episodes} épisode{x.episodes > 1 ? 's' : ''}{x.updated_at && x.state !== 'jamais' ? ` · ${date(x.updated_at)}` : ''}</span><span class="v-tag {introTone(x.state)}">{introLabel(x)}</span></span>
-                  {#if x.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {x.error}</span>{/if}
-                {/each}
-              </span>
-              <button class="plbls-button plbls-button--compact" disabled={busy === s.id || introPending(s)} onclick={() => void analyseIntros(s)}>{introAnalysed(s) ? 'Réanalyser' : 'Analyser'}</button>
-              {#if introAnalysed(s)}
-                <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === s.id} aria-label={`Effacer les intros de ${s.title}`} onclick={() => void clearIntros(s)}>Effacer</button>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    {/if}
+    <EntracteIntros />
   {/if}
 </div>
 {/if}

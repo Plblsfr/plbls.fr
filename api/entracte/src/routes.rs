@@ -295,6 +295,12 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             post(intros::analyser),
         ),
         r(
+            Method::GET,
+            "/admin/intros/titles/{id}",
+            Garde::Droit(Admin),
+            get(intros::detail),
+        ),
+        r(
             Method::DELETE,
             "/admin/intros/titles/{id}",
             Garde::Droit(Admin),

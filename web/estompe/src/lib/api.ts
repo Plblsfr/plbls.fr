@@ -4,7 +4,7 @@ import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
 import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
-import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
+import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
 import type {
   AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError,
   Person,
@@ -439,7 +439,8 @@ export const entracteApi = {
   sync: () => esend<void>('POST', '/admin/sync'),
   intros: () => eget<IntroAdmin>('/admin/intros'),
   introMode: (mode: IntroMode) => esend<{ mode: IntroMode }>('PUT', '/admin/intros/mode', { mode }),
-  introAnalyze: (id: string) => esend<{ queued: number }>('POST', `/admin/intros/titles/${enc(id)}/analyze`, {}),
+  introDetail: (id: string) => eget<IntroDetail>(`/admin/intros/titles/${enc(id)}`),
+  introAnalyze: (id: string, season?: number) => esend<{ queued: number }>('POST', `/admin/intros/titles/${enc(id)}/analyze`, season == null ? {} : { season }),
   introClear: (id: string) => esend<void>('DELETE', `/admin/intros/titles/${enc(id)}`),
   arrTitles: () => eget<{ items: ArrTitle[]; errors: ArrError[]; services: Record<ArrService, boolean> }>('/admin/arr/titles'),
   arrAdd: (service: ArrService, b: { tmdb_id: number; folder?: string; profile?: number; tags?: number[]; seasons?: number[]; search?: boolean }) => esend<void>('POST', `/admin/arr/${service}/titles`, b),

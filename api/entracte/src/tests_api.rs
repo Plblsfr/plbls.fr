@@ -2809,6 +2809,40 @@ async fn intros_en_mode_manuel_file_et_administration() {
         intro_plausible(&intro_lue(&e, id).await, n);
         generique_plausible(&generique_lu(&e, id).await, n);
     }
+    let r = get(&e, "admin", &format!("/admin/intros/titles/{serie}")).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    sans_fuite(&e, &r.texte(), "/admin/intros/titles");
+    let d = r.json();
+    let saisons = d["seasons"].as_array().unwrap();
+    assert_eq!(
+        saisons
+            .iter()
+            .map(|s| s["number"].clone())
+            .collect::<Vec<_>>(),
+        [json!(1), json!(3)],
+        "{d}"
+    );
+    let detail = saisons[1]["episodes"].as_array().unwrap();
+    assert_eq!(detail.len(), 3, "{d}");
+    for (n, ep) in detail.iter().enumerate() {
+        assert_eq!(ep["number"], n as i64 + 1);
+        assert_eq!(ep["id"], json!(episodes[n]));
+        intro_plausible(&ep["intro"], n);
+        generique_plausible(&ep["outro"], n);
+    }
+    assert!(saisons[0]["episodes"][0]["intro"].is_null());
+    assert_eq!(
+        get(&e, "alice", &format!("/admin/intros/titles/{serie}"))
+            .await
+            .statut,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        get(&e, "admin", &format!("/admin/intros/titles/{film}"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
     assert_eq!(intro_lue(&e, &film).await, Value::Null);
     assert_eq!(generique_lu(&e, &film).await, Value::Null);
     let (_, premiere) = serie_et_episodes(&e, 1).await;

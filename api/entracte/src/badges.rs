@@ -123,7 +123,21 @@ const ATTRIBUTION: &str = "WITH attendus AS (
     ON CONFLICT DO NOTHING
     RETURNING sub, genre, titre_id, saison, obtenu_le";
 
+const REGARDES: &str = "INSERT INTO regardes (sub, titre_id)
+     SELECT p.sub, p.titre_id FROM progression p LEFT JOIN generiques g ON g.titre_id = p.titre_id
+     WHERE ($1::text IS NULL OR p.sub = $1) AND ($2::uuid IS NULL OR p.titre_id = $2)
+       AND p.secondes_vues >= CASE WHEN g.debut > p.duree / 2 THEN LEAST(p.duree, g.debut) ELSE p.duree END * $3
+     ON CONFLICT DO NOTHING RETURNING titre_id";
+
 pub async fn attribuer(pool: &PgPool, sub: Option<&str>) -> Result<Vec<Badge>, sqlx::Error> {
+    if sub.is_none() {
+        sqlx::query(REGARDES)
+            .bind(sub)
+            .bind(None::<Uuid>)
+            .bind(SEUIL_REGARDE)
+            .execute(pool)
+            .await?;
+    }
     let lignes = sqlx::query(ATTRIBUTION).bind(sub).fetch_all(pool).await?;
     let mut badges: Vec<Badge> = lignes.iter().filter_map(Badge::lu).collect();
     badges.sort_by_key(|b| (b.obtenu_le, b.genre.nom() == "serie"));
@@ -131,18 +145,13 @@ pub async fn attribuer(pool: &PgPool, sub: Option<&str>) -> Result<Vec<Badge>, s
 }
 
 pub async fn regarder(pool: &PgPool, sub: &str, titre: Uuid) -> Result<Vec<Badge>, sqlx::Error> {
-    let nouveau = sqlx::query(
-        "INSERT INTO regardes (sub, titre_id)
-         SELECT sub, titre_id FROM progression
-         WHERE sub = $1 AND titre_id = $2 AND secondes_vues >= duree * $3
-         ON CONFLICT DO NOTHING RETURNING titre_id",
-    )
-    .bind(sub)
-    .bind(titre)
-    .bind(SEUIL_REGARDE)
-    .fetch_optional(pool)
-    .await?
-    .is_some();
+    let nouveau = sqlx::query(REGARDES)
+        .bind(Some(sub))
+        .bind(titre)
+        .bind(SEUIL_REGARDE)
+        .fetch_optional(pool)
+        .await?
+        .is_some();
     if nouveau {
         attribuer(pool, Some(sub)).await
     } else {
@@ -505,6 +514,61 @@ mod tests {
             .unwrap();
         assert_eq!(e.id, format!("badge:entracte:alice:film:{film}:-"));
         assert!(!e.importe && e.verifier().is_ok());
+    }
+
+    #[tokio::test]
+    async fn episode_vu_des_le_debut_d_un_generique_long() {
+        let Some((_base, pool)) = base().await else {
+            return;
+        };
+        let serie = titre(&pool, "serie", None, 0.0, 30).await;
+        let episode = titre(&pool, "episode", Some((serie, 1, 1)), 600.0, 31).await;
+        sqlx::query(
+            "INSERT INTO fichiers (titre_id, chemin, taille, infos) VALUES ($1, '/srv/long.mkv', 1, '{}')",
+        )
+        .bind(episode)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let mut l = Lecteur {
+            pool: &pool,
+            lectures: Lectures::default(),
+            debut: Instant::now(),
+            horloge: 0,
+            evenements: Vec::new(),
+        };
+        l.regarder("alice", episode, 0.0, 450.0, 600.0).await;
+        assert!(
+            !l.evenements
+                .iter()
+                .any(|e| e.donnees.nom() == "entracte.vu"),
+            "sans générique connu, 75 % ne suffisent pas"
+        );
+        sqlx::query("INSERT INTO generiques (titre_id, fichier_id, debut, fin) SELECT titre_id, id, 450, 600 FROM fichiers WHERE titre_id = $1")
+            .bind(episode)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(attribuer(&pool, Some("alice")).await.unwrap().is_empty());
+        let rattrapes = attribuer(&pool, None).await.unwrap();
+        assert_eq!(
+            rattrapes.iter().map(|b| b.genre.nom()).collect::<Vec<_>>(),
+            ["saison", "serie"],
+            "le passage périodique rattrape les épisodes arrêtés au générique"
+        );
+        l.regarder("alice", episode, 450.0, 450.0, 600.0).await;
+        assert!(
+            l.evenements
+                .iter()
+                .any(|e| e.donnees.nom() == "entracte.vu")
+        );
+        assert_eq!(
+            badges_de(&pool, "alice").await,
+            [
+                ("saison".to_string(), serie, Some(1)),
+                ("serie".to_string(), serie, None)
+            ]
+        );
     }
 
     #[tokio::test]

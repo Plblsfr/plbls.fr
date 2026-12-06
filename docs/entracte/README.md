@@ -53,8 +53,8 @@ Attribution : l'app affiche « Données et images fournies par TMDB » (conditio
 
 ## Progression et historique
 
-Position enregistrée par personne et par titre. Au-delà de 90 % de la durée, le titre est vu : une entrée datée par titre, que revoir le titre
-met à jour. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
+Position enregistrée par personne et par titre. Au-delà de 90 % de la durée, ou dès le début du générique de fin détecté s'il commence
+plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
 fichier. Chacun ne lit et n'écrit que les siens (la personne est celle de la session, jamais un paramètre).
 Dans l'app, l'historique est une liste par jour (« Aujourd'hui », « Hier », puis la date) : les épisodes d'une même série vus le même
 jour tiennent sur une ligne (`S1 · E5 à E8 · 4 épisodes`), qui ouvre la fiche de la série ; il se charge par pages de 100 titres.
@@ -70,8 +70,9 @@ Un badge dit qu'un film, une saison ou une série a été **réellement regardé
   position connue y est, ou au plus 20 s avant, et « Épisode suivant » (`POST /titles/{id}/outro-skipped`) crédite le reste du titre si
   la dernière position est à 180 s au plus de la fin, ou dans le générique de fin détecté (au plus 20 s avant son début), puis place
   la position à la fin (le titre devient vu).
-- **Regardé** : un titre l'est dès que `secondes_vues` atteint 90 % de la durée (table `regardes`, une ligne par personne et par titre,
-  jamais retirée). Revoir un passage compte : le cumul porte sur toutes les lectures du titre.
+- **Regardé** : un titre l'est dès que `secondes_vues` atteint 90 % de la durée, ou 90 % du temps avant le générique de fin détecté
+  s'il commence après la moitié du titre (table `regardes`, une ligne par personne et par titre, jamais retirée). Le passage horaire
+  des badges refait ce calcul pour toutes les progressions (générique détecté après coup). Revoir un passage compte : le cumul porte sur toutes les lectures du titre.
 - **Badges** (table `badges`, jamais retirés) : un film regardé ; une saison (hors saison 0, les épisodes spéciaux) dont tous les épisodes
   sont regardés, le nombre attendu étant le plus grand de celui de TMDB (`saisons.episodes`) et des épisodes connus d'Entracte ; une
   série dont toutes les saisons ont leur badge. Daté du dernier titre regardé qui le complète. Une saison qui gagne des épisodes plus
@@ -171,6 +172,9 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   fichier). Moins de deux épisodes ou aucun consensus, ni sur l'intro ni sur le générique, donne « rien trouvé » ; un échec de
   l'empreinte de fin ne met pas la saison en erreur, il la prive seulement de générique. Une saison « rien trouvé » ou « erreur » n'est pas réanalysée seule : elle le sera si un de
   ses fichiers change (épisode ajouté, retiré ou remplacé), ce qui la ramène à « jamais analysée », ou sur « Réanalyser ».
+- **Administration › Intros** : une carte par série, une ligne par saison avec la part des épisodes dont l'intro et le générique
+  sont connus (jauge verte si tous, orange sinon), « Analyser » pour une saison seule ou toute la série, et « Épisodes » qui détaille
+  les bornes retenues pour chaque épisode (`GET /admin/intros/titles/{id}` : intro, début du générique et sa part de la durée).
 - **Fichier remplacé** : ses bornes et son empreinte sont effacées à la synchronisation qui le constate ; les autres épisodes gardent
   les leurs jusqu'à la nouvelle analyse.
 - **Réglages** : `ENTRACTE_INTRO_*` de [`plbls.env`](../../plbls.env) (durée analysée, durées minimale et maximale, bits, trou,
