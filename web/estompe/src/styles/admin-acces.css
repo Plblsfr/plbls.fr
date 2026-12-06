@@ -111,7 +111,7 @@ button.acc-case:hover { filter: brightness(0.94); }
 .acc-regle .v-note { overflow-wrap: anywhere; }
 .acc-tri { display: inline-flex; flex: none; gap: 2px; padding: 3px; border-radius: var(--r-p); background: var(--papier-2); }
 .acc-regle.change .acc-tri { background: color-mix(in srgb, var(--encre) 8%, transparent); }
-.acc-tri-o { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: var(--r-p); color: var(--encre-2); font-size: 14px; cursor: pointer; }
+.acc-tri-o { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: var(--r-p); color: var(--encre-2); font-size: 14px; cursor: pointer; }
 .acc-tri-o input { position: absolute; opacity: 0; pointer-events: none; }
 .acc-tri-o:has(input:checked) { background: var(--surface); color: var(--encre); font-weight: 600; box-shadow: var(--o1); }
 .acc-tri-o[data-v='allow']:has(input:checked) { background: var(--ok); color: var(--surface); box-shadow: none; }
