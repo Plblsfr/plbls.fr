@@ -5,6 +5,7 @@
   const o = prefs.camOverlay
   const changed = () => { prefs.save(); void voice.applyOverlay() }
   const live = () => prefs.save()
+  let apercu = $state(false)
   const corner = (x: number, y: number) => { o.x = x; o.y = y; prefs.save() }
 </script>
 
@@ -16,7 +17,12 @@
 </label>
 {#if o.enabled}
   <p class="v-note">Calculée sur ton appareil avant l'envoi : les spectateurs la voient sans rien régler. Active quand la caméra et le partage (sélecteur du système) sont en cours.</p>
-  {#await import('./CameraOverlayPreview.svelte') then { default: Preview }}<Preview />{/await}
+  {#if apercu}
+    {#await import('./CameraOverlayPreview.svelte') then { default: Preview }}<Preview />{/await}
+    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (apercu = false)}>Arrêter l'aperçu</button>
+  {:else}
+    <button class="plbls-button plbls-button--compact" onclick={() => (apercu = true)}>Voir l'aperçu avec ma caméra</button>
+  {/if}
   <div class="plbls-field">
     <span class="plbls-field__label">Position (ou glisser dans l'aperçu)</span>
     <div class="corners">

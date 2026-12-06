@@ -106,6 +106,7 @@
   let cams = $state<MediaDeviceInfo[]>([])
   const canSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
   let capturing = $state(false)
+  let camTest = $state(false)
 
   async function listDevices() {
     try {
@@ -550,7 +551,14 @@
             <section class="p-section">
               <h3 class="p-sec">Arrière-plan de la caméra</h3>
               <div class="p-carte">
-                {#if !voice.camera}<div class="p-apercu-cam"><CameraPreview /></div>{/if}
+                {#if !voice.camera}
+                  {#if camTest}
+                    <div class="p-apercu-cam"><CameraPreview /></div>
+                    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</button>
+                  {:else}
+                    <button class="plbls-button plbls-button--compact" onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</button>
+                  {/if}
+                {/if}
                 <CameraFxControls />
                 <CameraOverlayControls />
               </div>
