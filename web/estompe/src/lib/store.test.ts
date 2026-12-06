@@ -335,11 +335,54 @@ describe('loadFrom', () => {
     expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['5', '6', '7', '99', '101'])
     expect(s.convs['c:c1'].hasMore).toBe(true)
   })
+  it('charge depuis le premier message postérieur au dernier lu', async () => {
+    s.convs['c:c1'].messages = [msg({ id: '99' })]
+    vi.mocked(api.channelMessages).mockResolvedValueOnce(page(['42', '43'], false))
+    expect(await s.loadAfter('c:c1', '40')).toBe(true)
+    expect(vi.mocked(api.channelMessages).mock.calls.at(-1)?.[3]).toBe('40')
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['42', '43', '99'])
+    vi.mocked(api.channelMessages).mockResolvedValueOnce(page([], false))
+    expect(await s.loadAfter('c:c1', '200')).toBe(false)
+  })
   it('laisse l\'historique intact si le message n\'existe plus', async () => {
     s.convs['c:c1'].messages = [msg({ id: '99' })]
     vi.mocked(api.channelMessages).mockResolvedValueOnce(page(['7'], false))
     expect(await s.loadFrom('c:c1', '5')).toBe(false)
     expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['99'])
+  })
+})
+
+describe('ligne « Nouveaux messages » à l\'ouverture', () => {
+  it('se place après le dernier message lu annoncé par /unread', async () => {
+    vi.mocked(api.unread).mockResolvedValueOnce({ channels: ['c1'], dms: [], counts: { c1: 3 }, last_read: { c1: '40' } })
+    await s.loadAll()
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toEqual({ apres: '40', n: 3 })
+  })
+  it('se place avant le premier message arrivé non lu', async () => {
+    ev('message.created', msg({ id: '50' }))
+    ev('message.created', msg({ id: '51' }))
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toEqual({ apres: '49', n: 2 })
+  })
+  it('suit ma lecture faite ailleurs et disparaît quand la conversation est rouverte sans non lu', async () => {
+    ev('read.updated', { channel_id: 'c1', user_id: 'me', pseudo: 'moi', last_id: '60', read_at: '' })
+    s.unread['c:c1'] = 2
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toEqual({ apres: '60', n: 2 })
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toEqual({ apres: '60', n: 2 })
+    await s.open(null)
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toBeUndefined()
+  })
+  it('absente quand rien n\'est non lu, retirée sur demande', async () => {
+    await s.open('c:c1')
+    expect(s.nouveaux['c:c1']).toBeUndefined()
+    s.unread['c:c1'] = 1
+    await s.open('c:c1')
+    s.oublierNouveaux('c:c1')
+    expect(s.nouveaux['c:c1']).toBeUndefined()
   })
 })
 

@@ -115,7 +115,7 @@ paths:
       tags: [messages]
       summary: Conversations contenant des messages non lus
       responses:
-        "200": {description: ok, content: {application/json: {schema: {type: object, properties: {channels: {type: array, items: {type: string}}, dms: {type: array, items: {type: string}}, counts: {type: object, additionalProperties: {type: integer}}}}}}}
+        "200": {description: ok, content: {application/json: {schema: {type: object, properties: {channels: {type: array, items: {type: string}}, dms: {type: array, items: {type: string}}, counts: {type: object, additionalProperties: {type: integer}}, last_read: {type: object, additionalProperties: {type: string}, description: "Dernier message lu de chaque conversation listée (\"0\" si aucun) : le client y place la ligne « Nouveaux messages »"}}}}}}
   /channels/{cid}/read:
     post:
       tags: [messages]
