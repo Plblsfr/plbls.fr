@@ -1,37 +1,27 @@
-# Téléchargements hors ligne
+# Téléchargements
 
-Avec `entracte:download` (en plus d'`entracte:access`), un film ou un épisode se télécharge pour être regardé sans connexion, dans l'app
-(web et PWA, Windows, Android ; d'abord pensé pour Android). Routes : [`openapi.yaml`](openapi.yaml) (`/titles/{id}/download`, `/downloads/…`, `/download/{jeton}`).
+Avec `entracte:download` (en plus d'`entracte:access`), un film ou un épisode se télécharge **tel qu'il est sur le serveur** : même fichier,
+même conteneur, mêmes pistes audio et sous-titres intégrés, extension d'origine. Rien n'est réencodé ni préparé, aucun ffmpeg ne tourne :
+le téléchargement commence aussitôt et ne coûte que le transfert. Le fichier appartient ensuite à la personne, qui le lit avec le lecteur
+de son choix (VLC, mpv…). Il n'y a pas de lecture hors ligne dans l'app. Routes : [`openapi.yaml`](openapi.yaml) (`/titles/{id}/download`, `/download/{jeton}`).
 
 ## Côté serveur
 
-- **Préparation** : un MP4 par fichier source, palier (`original`, `1080p`, `720p`, `480p`) et piste audio, partagé par tous ceux qui le demandent.
-  La vidéo est réencodée en H.264 au palier (repli sur le CPU si l'accélération matérielle échoue, voir [transcodage.md](transcodage.md)), ou recopiée
-  en « Originale » si l'appareil la décode ; l'audio passe en AAC stéréo ; `+faststart` pour une lecture immédiate. Le fichier est écrit en `.part`, puis renommé.
-- **File** : table `preparations`, prise par `ENTRACTE_TELECHARGEMENTS_PREPARATIONS` travailleurs (1 par défaut, `FOR UPDATE SKIP LOCKED`), à la
-  priorité `ENTRACTE_TELECHARGEMENTS_NICE` (10). Au démarrage, une préparation restée « en cours » repart dans la file. Une préparation en échec,
-  ou dont la source a changé (taille ou date), est relancée à la demande suivante.
-- **Place** : dossier `ENTRACTE_TELECHARGEMENTS_DIR` (volume `entracte-telechargements`), plafonné à `ENTRACTE_TELECHARGEMENTS_MAX_GO` (50) ; au-delà, les
-  fichiers les moins récemment servis sont retirés, sauf ceux servis depuis moins de 6 h. Un fichier sans ligne en base est supprimé toutes les 10 minutes.
-- **Liens** : signés par `ENTRACTE_STREAM_SECRET`, liés à la personne et à la préparation, valables 48 h, revérifiés contre `entracte:download` à
-  chaque requête ; requêtes `Range` acceptées pour reprendre un transfert interrompu.
+- `POST /titles/{id}/download` vérifie l'accès au titre et renvoie un lien signé vers son fichier source (le plus gros s'il y en a plusieurs),
+  le nom proposé (« Titre (année).ext », ou « Série - S01E02 - Titre.ext ») et la taille. Chaque demande est notée dans la table `telechargements`
+  (personne, titre, taille, date ; historique de la rubrique Activité, gardé 90 jours) et comptée dans l'activité de la personne.
+- `GET /download/{jeton}` sert le fichier source en `application/octet-stream`, en pièce jointe à ce nom, avec les requêtes `Range` (reprise
+  d'un transfert interrompu).
+- **Liens** : signés par `ENTRACTE_STREAM_SECRET`, liés à la personne et au titre, valables 48 h, revérifiés contre `entracte:download` et
+  l'accès au titre à chaque requête. Un lien ouvert avec la session d'une autre personne est refusé.
+- Aucune configuration ni aucun volume propre aux téléchargements. La migration `0009_sans_preparations` retire l'ancienne table `preparations`.
 
 ## Côté app
 
-- Fiche d'un titre : bouton « Télécharger » (choix de la qualité avec la taille estimée, de la piste audio, et des autres épisodes de la saison) ;
-  rubrique « Téléchargements » de la section films, visible avec la permission ou tant qu'un téléchargement reste sur l'appareil.
-- « Sur l'ordinateur, en fichier MP4 » (choix « Où ? » de la même fenêtre, ou « Enregistrer sur l'ordinateur » pour un titre déjà téléchargé dans l'app) :
-  la même préparation, puis le navigateur enregistre le MP4 dans son dossier de téléchargements (`GET /download/{jeton}?nom=…`, en pièce jointe).
-  Le fichier n'est ni suivi ni expiré par Estompe ; la préparation n'est suivie que tant que l'app reste ouverte. Pas proposé sur Android
-  (`enregistrementFichier: false` dans la plateforme : la WebView n'enregistre pas de fichier depuis un lien).
-- Stockage : espace privé du navigateur (OPFS, dossier `entracte-hors-ligne`), index dans `localStorage` (`entracte.telechargements`). Le transfert
-  reprend où il en était (`Range`) ; sous-titres et affiche sont gardés avec le fichier.
-- Validité : 30 jours, renouvelés à chaque passage en ligne (`POST /downloads/renew`). Un titre retiré de la bibliothèque est supprimé de
-  l'appareil ; sans la permission, tous les téléchargements le sont.
-- Hors ligne : si l'app ne joint pas le serveur au démarrage et qu'un téléchargement est lisible, elle s'ouvre sur « Hors ligne » (liste et lecteur),
-  et repart normalement au retour du réseau.
-- Progression : la position est gardée sur l'appareil et envoyée au retour en ligne (« vu » compris). Le temps regardé hors ligne n'est pas
-  crédité (badges, Sablier) : il est mesuré par le serveur pendant la lecture en ligne.
-- Android : un service au premier plan (`DownloadService`, type `dataSync`, notification de progression) garde l'app active pendant le transfert,
-  écran éteint ou app en arrière-plan. Le transfert s'arrête si l'app est fermée (balayée) et reprend à l'ouverture suivante ; Android limite ce type de
-  service à 6 h par jour.
+- Fiche d'un titre et de chaque épisode : bouton « Télécharger », qui affiche le nom du fichier, son format et sa taille, puis lance le téléchargement.
+- Web, PWA et Windows : un lien en pièce jointe, enregistré par le navigateur ou la webview dans son dossier de téléchargements.
+- Android : `platform.telecharger` passe le lien au gestionnaire de téléchargements du système (`Telechargements.kt`, `DownloadManager`), qui écrit
+  dans le dossier public « Download », affiche sa propre notification de progression et continue app fermée. Avant Android 10, l'accès au stockage
+  est demandé au premier téléchargement.
+- Au démarrage d'Entracte, l'app efface une fois les restes de l'ancien hors-ligne : dossier `entracte-hors-ligne` de l'espace privé du navigateur (OPFS)
+  et clés `entracte.telechargements` de `localStorage`.

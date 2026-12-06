@@ -147,10 +147,8 @@ describe('rubriques', () => {
     expect(admin).toMatchObject({ id: 'admin', count: 2, alerte: true })
     expect(rubriques({ access: true, request: false, admin: true }, { ...n, pending: 0 }).at(-1)!.alerte).toBe(false)
   })
-  it('« Téléchargements » avec la permission, ou tant que l’appareil garde des titres', () => {
-    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'downloads', 'requests'])
-    expect(rubriques({ access: true, request: false, admin: false }, n, 3).find((r) => r.id === 'downloads')).toMatchObject({ label: 'Téléchargements', count: 3 })
-    expect(rubriques({ access: true, request: false, admin: false }, n).some((r) => r.id === 'downloads')).toBe(false)
+  it('plus de rubrique « Téléchargements », même avec la permission', () => {
+    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests'])
   })
   it('la recherche éclaire « Mes demandes », « Reprendre » éclaire l’accueil', () => {
     expect(rubriqueActive('requests', 'search')).toBe(true)
@@ -190,17 +188,17 @@ describe('activité', () => {
     cpu: { percent: 42.4, cores: 8, load: [1.5, 0.75, 0.2] },
     memory: { total: 16 * 1024 ** 3, available: 2 * 1024 ** 3 },
     container: { cpus: 3, memory_limit: null, memory_used: 512 * 1024 ** 2 },
-    disks: [{ name: 'medias', total: 1000, used: 950, available: 50 }, { name: 'downloads', total: null, used: null, available: null }],
+    disks: [{ name: 'medias', total: 1000, used: 950, available: 50 }, { name: 'transcoding', total: null, used: null, available: null }],
     transcoding_dir: 0,
     ...over,
   })
 
   it('jauges du serveur, avec seuils', () => {
-    const [cpu, ram, medias, telechargements] = gauges(systeme())
+    const [cpu, ram, medias, transcodage] = gauges(systeme())
     expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (conteneur limité à 3) · charge 1,5 / 0,75 / 0,2', tone: '' })
     expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · conteneur 512 Mo'])
     expect([medias.label, medias.percent, medias.tone]).toEqual(['Disque · Médias', 95, 'dgr'])
-    expect([telechargements.percent, telechargements.detail]).toEqual([null, 'Illisible'])
+    expect([transcodage.label, transcodage.percent, transcodage.detail]).toEqual(['Disque · Transcodage', null, 'Illisible'])
     expect(gauges(systeme({ cpu: { percent: null, cores: 1, load: null }, container: { cpus: null, memory_limit: null, memory_used: null } }))[0]).toMatchObject({ percent: null, detail: '1 cœur', tone: '' })
   })
 

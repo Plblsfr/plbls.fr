@@ -13,7 +13,7 @@ import { setupBgAudio } from './bgaudio.svelte'
 import SettingsBgAudio from './SettingsBgAudio.svelte'
 import { setupPip } from './pip.svelte'
 import SettingsPlayer from './SettingsPlayer.svelte'
-import { telechargements } from './telechargements'
+import { telecharger } from './telechargements'
 import { updates } from './updates'
 import { setupVoiceCall, voiceCall } from './voicecall'
 
@@ -33,8 +33,7 @@ export const platform: Platform = {
   spaces: [],
   slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined } },
   voiceCall,
-  telechargements,
-  enregistrementFichier: false,
+  telecharger,
   cast: castAndroid,
   start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio() },
   windows: {},

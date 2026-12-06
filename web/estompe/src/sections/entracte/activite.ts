@@ -20,39 +20,14 @@ export type ActivityTranscode = {
   memory: number | null
 }
 
-export type ActivityPreparation = {
-  id: string
-  title: ActivityTitle
-  quality: string
-  copy: boolean
-  state: 'en_file' | 'en_cours'
-  progress: number
-  requested_at: string
-  user: ActivityUser | null
-  cpu: number | null
-  memory: number | null
-}
-
 export type ActivityTasks = {
   streams: ActivityStream[]
   transcodes: ActivityTranscode[]
-  preparations: ActivityPreparation[]
-  limits: { transcodes: number; preparations: number; threads: number; speed: number; nice: number }
+  limits: { transcodes: number; threads: number; speed: number }
   cpu: number | null
 }
 
-export type ActivityHistoryItem = {
-  id: string
-  title: ActivityTitle
-  quality: string
-  copy: boolean
-  state: 'pret' | 'echec'
-  size: number | null
-  error: string | null
-  requested_at: string
-  used_at: string
-  user: ActivityUser | null
-}
+export type ActivityHistoryItem = { id: string; title: ActivityTitle; size: number; requested_at: string; user: ActivityUser }
 
 export type ActivityPerson = {
   sub: string
@@ -68,7 +43,7 @@ export type ActivityPerson = {
 
 export type ActivityUsers = { active_minutes: number; retention_days: number; items: ActivityPerson[] }
 
-export type ActivityDisk = { name: 'medias' | 'downloads' | 'transcoding'; total: number | null; used: number | null; available: number | null }
+export type ActivityDisk = { name: 'medias' | 'transcoding'; total: number | null; used: number | null; available: number | null }
 
 export type ActivitySystem = {
   cpu: { percent: number | null; cores: number; load: [number, number, number] | null }
@@ -80,7 +55,7 @@ export type ActivitySystem = {
 
 export type Gauge = { label: string; percent: number | null; detail: string; tone: '' | 'att' | 'dgr' }
 
-const DISQUES: Record<ActivityDisk['name'], string> = { medias: 'Médias', downloads: 'Téléchargements', transcoding: 'Transcodage' }
+const DISQUES: Record<ActivityDisk['name'], string> = { medias: 'Médias', transcoding: 'Transcodage' }
 
 export const octets = (n: number | null | undefined) => (n === 0 ? '0 o' : bytes(n) || '—')
 

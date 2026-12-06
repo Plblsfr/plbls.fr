@@ -25,7 +25,7 @@ const FLUX: Garde = Garde::Jeton(
 );
 
 const LIEN: Garde = Garde::Jeton(
-    "lien de téléchargement signé, lié à la personne et à la préparation, vérifié contre ses droits à chaque requête",
+    "lien de téléchargement signé, lié à la personne et au titre, vérifié contre ses droits à chaque requête",
 );
 
 pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
@@ -182,27 +182,9 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
         ),
         r(
             Method::GET,
-            "/downloads/{id}",
-            Garde::Droit(Telechargement),
-            get(telechargements::consulter),
-        ),
-        r(
-            Method::POST,
-            "/downloads/renew",
-            Garde::Droit(Telechargement),
-            post(telechargements::renouveler),
-        ),
-        r(
-            Method::GET,
             "/download/{jeton}",
             LIEN,
             get(telechargements::fichier),
-        ),
-        r(
-            Method::GET,
-            "/download/{jeton}/sub/{n}",
-            LIEN,
-            get(telechargements::sous_titre),
         ),
         r(
             Method::GET,
@@ -287,12 +269,6 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             "/admin/activity/transcodes/{id}",
             Garde::Droit(Admin),
             delete(activite::arreter_transcodage),
-        ),
-        r(
-            Method::DELETE,
-            "/admin/activity/preparations/{id}",
-            Garde::Droit(Admin),
-            delete(activite::annuler_preparation),
         ),
         r(
             Method::GET,

@@ -2,14 +2,10 @@
   import Icon from '../components/Icon.svelte'
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
-  import FilmDownloads from '../sections/entracte/FilmDownloads.svelte'
-  import FilmOffline from '../sections/entracte/FilmOffline.svelte'
-  import { horsLigne } from '../sections/entracte/telechargements.svelte'
   import FeuilleDeRoute from '../sections/escale/FeuilleDeRoute.svelte'
   import { depotPour, lireIndex, type VoyageGarde } from '../sections/escale/depot'
 
   const r = $derived(router.current)
-  const lecture = $derived(r.name === 'films' && r.section === 'offline' && r.id ? r.id : null)
   const index = lireIndex()
   const feuilles = index?.voyages ?? []
   const feuilleId = $derived(r.name === 'voyages' && (r.section === 'v' || r.section === 'partage') && r.id ? r.id : null)
@@ -25,9 +21,7 @@
   })
 </script>
 
-{#if lecture}
-  {#key lecture}<FilmOffline id={lecture} />{/key}
-{:else if feuilleId && garde}
+{#if feuilleId && garde}
   <div class="voy-page"><div class="voy-page-col voy-page-col--large"><FeuilleDeRoute voyage={garde} gardeAt={garde.garde_at} retour={hrefs.voyages()} /></div></div>
 {:else}
   <div class="hors-ligne">
@@ -36,7 +30,7 @@
       <span class="grow"></span>
       <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => app.boot()}><Icon name="actualise" size={16} /> Se reconnecter</button>
     </header>
-    <p class="v-note hors-ligne-note">Estompe n’arrive pas à joindre le serveur. {horsLigne.liste.length ? 'Tes téléchargements restent lisibles ; ta progression sera envoyée à la reconnexion.' : ''}{feuilles.length ? ' Tes feuilles de route restent consultables.' : ''}</p>
+    <p class="v-note hors-ligne-note">Estompe n’arrive pas à joindre le serveur.{feuilles.length ? ' Tes feuilles de route restent consultables.' : ''}</p>
     {#if feuilleId && introuvable}<p class="v-note hors-ligne-note" role="status">Ce voyage n’est pas enregistré sur cet appareil.</p>{/if}
     {#if feuilles.length}
       <section class="hors-ligne-feuilles" aria-labelledby="hors-ligne-feuilles">
@@ -48,7 +42,6 @@
         </ul>
       </section>
     {/if}
-    {#if horsLigne.liste.length || !feuilles.length}<FilmDownloads />{/if}
   </div>
 {/if}
 

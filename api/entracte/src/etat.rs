@@ -31,7 +31,6 @@ pub struct Inner {
     push: Push,
     extractions: Extractions,
     reveil_intros: tokio::sync::Notify,
-    reveil_preparations: tokio::sync::Notify,
     outil_empreinte: tokio::sync::OnceCell<Option<Outil>>,
     emetteur: Emetteur,
     lectures: Lectures,
@@ -75,7 +74,6 @@ impl AppState {
                 sous_titres::DUREE_ECHEC,
             ),
             reveil_intros: tokio::sync::Notify::new(),
-            reveil_preparations: tokio::sync::Notify::new(),
             outil_empreinte: tokio::sync::OnceCell::new(),
             emetteur,
             lectures: Lectures::default(),
@@ -159,14 +157,6 @@ impl AppState {
         self.0.reveil_intros.notified().await;
     }
 
-    pub fn reveiller_preparations(&self) {
-        self.0.reveil_preparations.notify_one();
-    }
-
-    pub async fn attendre_preparations(&self) {
-        self.0.reveil_preparations.notified().await;
-    }
-
     pub async fn outil_empreinte(&self) -> Option<Outil> {
         *self
             .0
@@ -245,16 +235,6 @@ impl AppState {
             }
         });
         tokio::spawn(crate::intros::travailleur(self.clone()));
-        tokio::spawn(crate::telechargements::travailleur(self.clone()));
-        let etat = self.clone();
-        tokio::spawn(async move {
-            let mut t = tokio::time::interval(Duration::from_secs(600));
-            t.tick().await;
-            loop {
-                t.tick().await;
-                crate::telechargements::menage(&etat, false).await;
-            }
-        });
         let etat = self.clone();
         let periode = self.config().periode_synchro;
         if !periode.is_zero() {
