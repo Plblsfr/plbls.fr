@@ -2,6 +2,7 @@
 import type { Component } from 'svelte'
 import type { IconName } from '../components/Icon.svelte'
 import type { NetworkDriver } from './reseau'
+import type { CastDriver } from '../sections/entracte/films'
 import type { Available, Remote } from './updater.svelte'
 
 export interface UpdateDriver {
@@ -167,6 +168,7 @@ export interface Platform {
   telechargements?: { suivre(e: { titre: string; avancement: number; restants: number } | null): void }
   /** Faux : un lien de téléchargement n'enregistre pas de fichier sur l'appareil (pas de gestionnaire de téléchargements) ; Entracte ne propose alors que le téléchargement dans l'app. */
   enregistrementFichier?: boolean
+  cast?: CastDriver
 }
 
 let current: Platform | null = null

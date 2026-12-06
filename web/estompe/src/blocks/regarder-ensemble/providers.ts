@@ -1,7 +1,7 @@
 import { filmsApi, ApiError } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { debug } from '../../lib/debuglog.svelte'
-import { absolute, castRefusal, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playPrefs, saveDue, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
+import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playPrefs, saveDue, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
 import { playerError } from './watch'
 
 import type Hls from 'hls.js'
@@ -268,6 +268,11 @@ const film: Factory = async (el, h) => {
   let subPending = false
   let depot: Depot | undefined
   let depotKey: string | null = null
+  const natif = platform.cast?.disponible() ? platform.cast : undefined
+  let distant = false
+  let distantLecture = false
+  let distantFini = false
+  let distantVu = false
   const store = () => { try { return localStorage } catch { return null } }
   const racine = racineDuNavigateur()
   void racine.then((r) => purgerRestes(r))
@@ -339,7 +344,8 @@ const film: Factory = async (el, h) => {
       }
       showSubtitle()
       h.onTracks?.({ audio: p.audio, subtitles: p.subtitles, audioN: audio, subN: sub, qualities: p.qualities, quality: p.quality ?? quality, intro: p.intro ?? null, outro: p.outro ?? null })
-      adapter.load(filmsApi.base + p.url, Math.max(0, start - offset), play)
+      adapter.load(filmsApi.base + p.url, Math.max(0, start - offset), play && !distant)
+      if (distant) void envoyer(p, start, play)
     } catch (e) {
       if (!gone) h.onError(e instanceof ApiError ? e.message : 'La lecture n’a pas pu démarrer.')
     }
@@ -362,7 +368,7 @@ const film: Factory = async (el, h) => {
   }
   const { adapter, video, wake } = htmlVideo(el, {
     ...h,
-    onState: (s) => { if (s === 'playing') { retried = false; clearTimeout(guet) } h.onState(s) },
+    onState: (s) => { if (s === 'playing') { retried = false; clearTimeout(guet) } if (!distant) h.onState(s) },
     onError: repli,
   }, true, () => tele, TAMPON_FILM, {
     budget: () => BUDGETS[effectiveBuffer(playPrefs(store()), platform.network?.kind() ?? 'unknown')],
@@ -377,7 +383,46 @@ const film: Factory = async (el, h) => {
       return castRefusal(name)
     }
   }
-  const now = () => absolute(video.currentTime, offset)
+  const now = () => (distant ? position : absolute(video.currentTime, offset))
+  const envoyer = async (p: FilmPlayback, start: number, play: boolean) => {
+    const titre = await filmsApi.item(ref).then((i) => i.title, () => '')
+    if (gone || stream !== p || !natif) return
+    const decale = (p.offset ?? 0) > 0
+    natif.diffuser({
+      url: filmsApi.base + p.url, type: castType(p.mode), titre, position: Math.max(0, start - (p.offset ?? 0)), lecture: play,
+      sousTitres: decale ? [] : p.subtitles.map((t) => ({ url: filmsApi.base + t.url, langue: t.language ?? '', label: t.label ?? t.language ?? `Piste ${t.n + 1}` })),
+      sousTitre: decale ? null : sub,
+    })
+  }
+  const versTele = async (): Promise<string | null> => {
+    if (!natif || !stream) return null
+    if (distant) { natif.appareil(); return null }
+    await envoyer(stream, now(), true)
+    return null
+  }
+  const suivre = natif?.ecouter((e) => {
+    if (gone) return
+    h.onCast?.(e.etat)
+    if (e.etat === 'connected') {
+      if (!distant) { distant = true; video.pause() }
+      if (e.position > 0) position = absolute(e.position, offset)
+      const avant = distantFini ? 'ended' : distantLecture ? 'playing' : 'paused'
+      const nouveau = e.fini ? 'ended' : e.lecture ? 'playing' : 'paused'
+      const premier = !distantVu
+      distantVu = true
+      distantLecture = e.lecture
+      distantFini = e.fini
+      if (premier || nouveau !== avant) h.onState(nouveau)
+      if (stream && saveDue(savedAt, Date.now())) save()
+    } else if (distant && e.etat === 'disconnected') {
+      distant = false
+      distantVu = false
+      save()
+      if (stream) void open(position, false)
+      h.onState('paused')
+    }
+  })
+  if (natif) h.onCast?.(natif.etat())
   const reachable = (url: string) => new Promise<boolean>((ok) => {
     const probe = document.createElement('video')
     probe.preload = 'none'
@@ -404,7 +449,7 @@ const film: Factory = async (el, h) => {
     await loaded
     return gone ? null : ask()
   }
-  if (remote) {
+  if (remote && !natif) {
     for (const ev of ['connecting', 'connect', 'disconnect']) remote.addEventListener(ev, () => { if (!gone) h.onCast?.(remote.state) })
     remote.addEventListener('disconnect', () => {
       if (gone || !tele || stream?.mode !== 'hls') return
@@ -425,7 +470,7 @@ const film: Factory = async (el, h) => {
     }
   })
   video.addEventListener('timeupdate', () => {
-    if (video.currentTime > 0) position = absolute(video.currentTime, offset)
+    if (!distant && video.currentTime > 0) position = absolute(video.currentTime, offset)
     if (stream && saveDue(savedAt, Date.now())) save()
   })
   video.addEventListener('pause', () => { if (stream && !video.seeking) save() })
@@ -434,12 +479,17 @@ const film: Factory = async (el, h) => {
   window.addEventListener('pagehide', leave)
   return {
     ...adapter,
+    play: () => (distant ? natif?.commande('play') : adapter.play()),
+    pause: () => (distant ? natif?.commande('pause') : adapter.pause()),
+    state: () => (distant ? (distantFini ? 'ended' : distantLecture ? 'playing' : 'paused') : adapter.state()),
+    ready: () => distant || adapter.ready!(),
     time: now,
     duration: total,
     buffered: () => adapter.buffered!().map(([a, b]): Range => [absolute(a, offset), absolute(b, offset)]),
     seek: (s) => {
       const ready = Number.isFinite(video.duration) ? video.duration : 0
-      if (stream?.mode === 'hls' && stream.offset !== undefined && (tele || needsReopen(s, offset, ready))) { position = s; void open(s, !video.paused); return }
+      if (stream?.mode === 'hls' && stream.offset !== undefined && (tele || distant || needsReopen(s, offset, ready))) { position = s; void open(s, distant ? distantLecture : !video.paused); return }
+      if (distant) { position = s; natif?.commande('seek', Math.max(0, s - offset)); return }
       adapter.seek(Math.max(0, s - offset))
     },
     load: (r, start, play) => {
@@ -457,13 +507,13 @@ const film: Factory = async (el, h) => {
       tele = false
       void open(start, play)
     },
-    setAudio: (n) => { audio = n; audioPending = false; void open(now(), !video.paused) },
-    setSubtitle: (n) => { sub = n; subPending = false; showSubtitle() },
-    setQuality: (q) => { quality = q; saveQuality(store(), q); void open(now(), !video.paused) },
+    setAudio: (n) => { audio = n; audioPending = false; void open(now(), distant ? distantLecture : !video.paused) },
+    setSubtitle: (n) => { sub = n; subPending = false; showSubtitle(); if (distant && stream) void open(now(), distantLecture) },
+    setQuality: (q) => { quality = q; saveQuality(store(), q); void open(now(), distant ? distantLecture : !video.paused) },
     setBuffer: (b) => { savePlayPrefs(store(), { buffer: b }); wake() },
     setWifiOnly: (on) => { savePlayPrefs(store(), { wifiOnly: on }); wake() },
-    ...(remote ? { cast } : {}),
-    destroy: () => { gone = true; clearTimeout(guet); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
+    ...(natif ? { cast: versTele } : remote ? { cast } : {}),
+    destroy: () => { gone = true; suivre?.(); if (distant) natif?.commande('stop'); clearTimeout(guet); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
   }
 }
 

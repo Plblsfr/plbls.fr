@@ -71,6 +71,8 @@
         <!-- Android Auto et surcouches voiture (Gearslip…) : lecture et réponse dictée via les notifications de messagerie -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
 
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="fr.plbls.estompe.OptionsDiffusion" />
+
         <!-- Vocal en arrière-plan et écran éteint : service au premier plan, boutons de la notification -->
         <service android:name=".VoiceService" android:exported="false" android:foregroundServiceType="microphone" />
         <receiver android:name=".VoiceActionReceiver" android:exported="false" />

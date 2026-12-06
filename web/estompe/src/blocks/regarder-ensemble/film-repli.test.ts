@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { filmsApi } from '../../lib/api'
-import { castRefusal, type FilmPlayback } from '../../sections/entracte/films'
+import { platform as installee } from '@platform'
+import { castRefusal, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
 import { providers, type PState } from './providers'
 
 const hlsjs = vi.hoisted(() => ({ loadSource: vi.fn(), attachMedia: vi.fn(), on: {} as Record<string, (e: string, d: unknown) => void> }))
@@ -316,5 +317,96 @@ describe('lecteur de films : diffusion sur une télé', () => {
     prompt.mockRejectedValueOnce(new DOMException('fermé', 'NotAllowedError'))
     expect(await a.cast!()).toBeNull()
     a.destroy()
+  })
+})
+
+describe('lecteur de films : diffusion native (app Android)', () => {
+  let ecoute: ((s: CastStatus) => void) | null
+  let pilote: CastDriver & { diffuser: Mock<CastDriver['diffuser']>; commande: Mock<CastDriver['commande']>; appareil: Mock<CastDriver['appareil']> }
+  let playback: ReturnType<typeof vi.spyOn>
+  const etat = (s: Partial<CastStatus>) => ecoute!({ etat: 'connected', position: 0, lecture: false, fini: false, ...s })
+  const ouvrir = async (mode: 'direct' | 'hls', h: { onState?: (s: PState) => void } = {}) => {
+    let n = 0
+    playback = vi.spyOn(filmsApi, 'playback').mockImplementation(async (_id, b) => ({ ...flux(++n, mode), offset: mode === 'hls' ? b.start ?? 0 : 0, subtitles: [{ n: 0, label: 'Français', language: 'fre', url: `/s/${n}` }] }))
+    const el = document.createElement('div')
+    const onCast = vi.fn<(s: CastState) => void>()
+    const a = await providers.film(el, { onState: h.onState ?? (() => {}), onError: () => {}, onCast })
+    a.load('f', 0, false)
+    await vi.waitFor(() => expect(mode === 'hls' ? hlsjs.loadSource : vi.mocked(HTMLMediaElement.prototype.load)).toHaveBeenCalled())
+    return { a, video: el.querySelector('video')!, onCast }
+  }
+  beforeEach(() => {
+    ecoute = null
+    hlsjs.loadSource.mockClear()
+    pilote = {
+      disponible: () => true,
+      etat: () => 'disconnected',
+      diffuser: vi.fn<CastDriver['diffuser']>(),
+      appareil: vi.fn<CastDriver['appareil']>(),
+      commande: vi.fn<CastDriver['commande']>(),
+      ecouter: (f) => { ecoute = f; return () => { ecoute = null } },
+    }
+    Object.assign(installee, { cast: pilote })
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    vi.spyOn(filmsApi, 'item').mockResolvedValue({ title: 'Le film' } as unknown as FilmDetail)
+  })
+  afterEach(() => { Reflect.deleteProperty(installee, 'cast'); vi.restoreAllMocks() })
+
+  it('propose la diffusion sans l’API du navigateur et envoie le flux en cours à l’appareil', async () => {
+    const { a, video, onCast } = await ouvrir('direct')
+    expect(onCast).toHaveBeenLastCalledWith('disconnected')
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 120 })
+    expect(await a.cast!()).toBeNull()
+    expect(pilote.diffuser).toHaveBeenCalledWith({
+      url: expect.stringContaining('/stream/j1/direct'), type: 'video/mp4', titre: 'Le film', position: 120, lecture: true,
+      sousTitres: [{ url: expect.stringContaining('/s/1'), langue: 'fre', label: 'Français' }], sousTitre: null,
+    })
+    a.destroy()
+  })
+
+  it('suit la position de la télé et lui transmet lecture, pause et saut', async () => {
+    const etats: PState[] = []
+    const { a, onCast } = await ouvrir('direct', { onState: (s) => etats.push(s) })
+    etat({ position: 300, lecture: true })
+    expect(onCast).toHaveBeenLastCalledWith('connected')
+    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalled()
+    expect(a.time()).toBe(300)
+    expect(a.state()).toBe('playing')
+    etat({ position: 301, lecture: true })
+    expect(etats.filter((s) => s === 'playing')).toHaveLength(1)
+    a.pause()
+    expect(pilote.commande).toHaveBeenLastCalledWith('pause')
+    a.seek(900)
+    expect(pilote.commande).toHaveBeenLastCalledWith('seek', 900)
+    expect(a.time()).toBe(900)
+    a.destroy()
+    expect(pilote.commande).toHaveBeenLastCalledWith('stop')
+  })
+
+  it('rouvre un flux HLS au saut et l’envoie à la télé, sans sous-titres décalés', async () => {
+    const { a } = await ouvrir('hls')
+    etat({ position: 10, lecture: true })
+    a.seek(1200)
+    await vi.waitFor(() => expect(pilote.diffuser).toHaveBeenCalled())
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 1200 }))
+    expect(pilote.diffuser).toHaveBeenLastCalledWith(expect.objectContaining({ url: expect.stringContaining('/stream/j2/hls.m3u8'), type: 'application/x-mpegURL', position: 0, lecture: true, sousTitres: [], sousTitre: null }))
+    a.destroy()
+  })
+
+  it('ouvre le réglage de l’appareil pendant la diffusion et reprend sur le téléphone à la déconnexion', async () => {
+    const { a, onCast } = await ouvrir('direct')
+    etat({ position: 450, lecture: true })
+    expect(await a.cast!()).toBeNull()
+    expect(pilote.appareil).toHaveBeenCalledTimes(1)
+    expect(pilote.diffuser).not.toHaveBeenCalled()
+    etat({ etat: 'disconnected' })
+    expect(onCast).toHaveBeenLastCalledWith('disconnected')
+    await vi.waitFor(() => expect(playback).toHaveBeenCalledTimes(2))
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 450 }))
+    a.destroy()
+    expect(pilote.commande).not.toHaveBeenCalledWith('stop')
   })
 })
