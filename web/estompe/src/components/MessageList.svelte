@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, onDestroy, onMount, untrack } from 'svelte'
-  import { app } from '../lib/store.svelte'
+  import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
   import { notify } from '../lib/ui'
   import { parseHash, router } from '../lib/route.svelte'
@@ -28,15 +28,40 @@
   let newFrom = $state<string | null>(null)
   let fresh = $state<string | null>(null)
   let failed = $state(false)
+  let saute = $state(false)
+  const depuis = $derived(app.nouveaux[convKey])
+  const nonLu = $derived.by(() => {
+    if (!depuis) return null
+    if (!saute && conv.hasMore && !conv.messages.some((m) => !idAfter(m.id, depuis.apres))) return { charge: false, id: null }
+    return { charge: true, id: conv.messages.find((m) => idAfter(m.id, depuis.apres) && m.author.id !== app.meId)?.id ?? null }
+  })
+  const marque = $derived(newFrom ?? nonLu?.id ?? null)
   const rows = $derived.by<Row[]>(() => {
     const out: Row[] = []
     conv.messages.forEach((m, i) => {
       const prev = conv.messages[i - 1]
       if (!prev || dayKey(prev.created_at) !== dayKey(m.created_at)) out.push({ key: 'day-' + m.id, day: dayOf(m.created_at) })
-      if (m.id === newFrom) out.push({ key: 'new-' + m.id, nouveau: true })
-      out.push({ key: m.id, m, cont: m.id !== newFrom && continues(prev, m) })
+      if (m.id === marque) out.push({ key: 'new-' + m.id, nouveau: true })
+      out.push({ key: m.id, m, cont: m.id !== marque && continues(prev, m) })
     })
     return out
+  })
+  const nbNonLus = $derived.by(() => {
+    if (!marque) return depuis?.n ?? 0
+    const at = conv.messages.findIndex((m) => m.id === marque)
+    return conv.messages.slice(at).filter((m) => m.author.id !== app.meId).length
+  })
+  let nonLuAuDessus = $state(false)
+  function situerNonLu() {
+    if (nonLu && !nonLu.charge) return (nonLuAuDessus = true)
+    if (!marque || !el) return (nonLuAuDessus = false)
+    const ligne = el.querySelector<HTMLElement>('.newline')
+    if (ligne) return (nonLuAuDessus = ligne.getBoundingClientRect().bottom < el.getBoundingClientRect().top)
+    nonLuAuDessus = rows.findIndex((r) => r.key === 'new-' + marque) < win.start
+  }
+  $effect(() => {
+    void [marque, nonLu, win.start]
+    tick().then(situerNonLu)
   })
   const virtual = $derived(rows.length > VIRTUAL_FROM)
   const heights = new Map<string, number>()
@@ -172,6 +197,7 @@
     scrollTop = el.scrollTop
     viewport = el.clientHeight
     noterAncre()
+    situerNonLu()
     if (el.scrollTop < 160 && conv.hasMore && !conv.loading && !failed) void older()
   }
 
@@ -191,8 +217,10 @@
     const n = conv.messages.length
     const last = conv.messages.at(-1)
     if (seen > 0 && last && lastId !== undefined && last.id !== lastId) {
-      if (last.author.id === app.meId) newFrom = null
-      else if (!untrack(() => newFrom) && (!stick || !document.hasFocus())) newFrom = last.id
+      if (last.author.id === app.meId) {
+        newFrom = null
+        app.oublierNouveaux(convKey)
+      } else if (!untrack(() => marque) && (!stick || !document.hasFocus())) newFrom = last.id
       fresh = last.id
       clearTimeout(freshTimer)
       freshTimer = setTimeout(() => (fresh = null), 600)
@@ -203,6 +231,55 @@
     seen = n
   })
   onDestroy(() => clearTimeout(freshTimer))
+
+  let positionne = false
+  $effect(() => {
+    const id = nonLu?.id
+    if (positionne || !id || !conv.loaded) return
+    positionne = true
+    void tick().then(async () => {
+      const at = rows.findIndex((r) => r.key === 'new-' + id)
+      const ligne = await amener(at, () => el.querySelector<HTMLElement>('.newline'))
+      if (!ligne) return
+      const y = ligne.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+      if (el.scrollHeight - y <= el.clientHeight) {
+        el.scrollTop = el.scrollHeight
+        return
+      }
+      stick = false
+      el.scrollTop = y
+    })
+  })
+
+  async function amener(at: number, trouver: () => HTMLElement | null) {
+    if (at < 0) return null
+    if (virtual) {
+      el.scrollTop = (rowsEl?.offsetTop ?? 0) + rows.slice(0, at).reduce((h, r) => h + (heights.get(r.key) ?? ESTIMATE), 0) - el.clientHeight / 2
+      await tick()
+      await new Promise(requestAnimationFrame)
+    }
+    return trouver()
+  }
+
+  async function allerAuNonLu() {
+    stick = false
+    if (nonLu && !nonLu.charge && depuis) {
+      try {
+        if (!(await app.loadAfter(convKey, depuis.apres))) return notify.info('Trop de messages non lus pour remonter jusqu\'au premier.')
+      } catch (e) { return notify.error(e, "Impossible de charger l'historique") }
+      saute = true
+      await tick()
+    }
+    if (!marque) return
+    const ligne = await amener(rows.findIndex((r) => r.key === 'new-' + marque), () => el.querySelector<HTMLElement>('.newline'))
+    ligne?.scrollIntoView({ block: 'start' })
+    situerNonLu()
+  }
+
+  function marquerLu() {
+    newFrom = null
+    app.oublierNouveaux(convKey)
+  }
 
   /** Adresse d'une notification ou d'un résultat de recherche (« …/<message> ») : charge l'historique jusqu'au message, s'y place et le met en évidence. */
   async function goTo(id: string, base: string) {
@@ -215,12 +292,7 @@
     await tick()
     const at = rows.findIndex((r) => r.m?.id === id)
     if (at < 0) return notify.info("Ce message n'existe plus ou n'est plus accessible.")
-    if (virtual) { // message hors de la fenêtre : on s'en approche d'après les hauteurs connues pour qu'il soit rendu
-      el.scrollTop = (rowsEl?.offsetTop ?? 0) + rows.slice(0, at).reduce((h, r) => h + (heights.get(r.key) ?? ESTIMATE), 0) - el.clientHeight / 2
-      await tick()
-      await new Promise(requestAnimationFrame)
-    }
-    const t = el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
+    const t = await amener(at, () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
     if (!t) return
     t.scrollIntoView({ block: 'center' })
     t.classList.add('flash')
@@ -245,6 +317,12 @@
       {#each [60, 85, 40, 70] as w}<div class="skel-msg"><span class="skel-av v-sk"></span><span class="skel-lines"><span class="skel-line v-sk" style:width="{Math.round(w / 3)}%"></span><span class="skel-line v-sk" style:width="{w}%"></span></span></div>{/each}
     </div>
   {:else}
+    {#if nonLuAuDessus && nbNonLus > 0}
+      <div class="nonlu-barre"><div class="nonlu-barre-in" role="status">
+        <button class="nonlu-aller" onclick={allerAuNonLu}>{nbNonLus} nouveau{nbNonLus > 1 ? 'x' : ''} message{nbNonLus > 1 ? 's' : ''} · Aller au premier non lu</button>
+        <button class="nonlu-lu" onclick={marquerLu}>Marquer comme lu</button>
+      </div></div>
+    {/if}
     {#if failed}
       <div class="v-alert dgr thread-alert" role="alert"><Icon name="alerte" size={18} /><span class="grow">Impossible de charger l'historique.</span><button class="v-btn sm sec" onclick={older} disabled={conv.loading}>Réessayer</button></div>
     {:else if conv.hasMore}

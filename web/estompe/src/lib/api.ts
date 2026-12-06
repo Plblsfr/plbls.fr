@@ -276,7 +276,7 @@ export const api = {
   react: (id: string, emoji: string) => send<void>('PUT', `/messages/${id}/reactions/${enc(emoji)}`),
   unreact: (id: string, emoji: string) => send<void>('DELETE', `/messages/${id}/reactions/${enc(emoji)}`),
 
-  unread: () => get<{ channels: string[]; dms: string[]; counts: Record<string, number> }>('/unread'),
+  unread: () => get<{ channels: string[]; dms: string[]; counts: Record<string, number>; last_read?: Record<string, string> }>('/unread'),
   markRead: (key: string) => post<void>(key.startsWith('c:') ? `/channels/${key.slice(2)}/read` : `/dms/${key.slice(2)}/read`),
 
   notifications: () => get<Mention[]>('/notifications'),

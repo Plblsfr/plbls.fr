@@ -406,3 +406,8 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
   .gifp-grid button:hover, .msg-picker-grid button:hover, .react:active { transform: none; }
 }
 :root[data-motion='reduit'] :is(.newline, .typing)::before, :root[data-motion='reduit'] :is(.skel-line, .gifp-skel, .readers-btn .av, .msg-tools, .ctxmenu, .confirm-back, .confirm, .lightbox) { animation: none; }
+.nonlu-barre { position: sticky; top: -8px; height: 0; z-index: 2; }
+.nonlu-barre-in { display: flex; align-items: center; margin: 0 16px; border-radius: 0 0 var(--r-s) var(--r-s); background: var(--rose-texte); color: var(--papier); font-family: var(--f-mono); font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px rgb(0 0 0 / 0.2); animation: v-fondu var(--d) var(--sortie); }
+.nonlu-barre-in button { padding: 6px 12px; color: inherit; font: inherit; background: none; border: 0; cursor: pointer; }
+.nonlu-aller { flex: 1; text-align: left; }
+.nonlu-barre-in button:hover { text-decoration: underline; }
