@@ -1,8 +1,14 @@
 import { fireEvent, render, waitFor } from '@testing-library/svelte'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EmojiPicker from './EmojiPicker.svelte'
+import { emojis } from './emojis.svelte'
 
-beforeEach(() => localStorage.clear())
+vi.mock('../../lib/api', () => ({ api: { emojiBlobUrl: () => Promise.resolve('blob:echec') } }))
+
+beforeEach(() => {
+  localStorage.clear()
+  emojis.list = []
+})
 
 describe('EmojiPicker', () => {
   it("donne le focus à la recherche à l'ouverture et affiche les catégories", async () => {
@@ -39,5 +45,20 @@ describe('EmojiPicker', () => {
     const { getByRole } = render(EmojiPicker, { onpick: () => {}, onclose })
     await fireEvent.keyDown(getByRole('dialog'), { key: 'Escape' })
     expect(onclose).toHaveBeenCalled()
+  })
+
+  it('place les smileys des serveurs en tête de la liste, des onglets et de la recherche', async () => {
+    emojis.list = [{ id: 'e1', server_id: 's1', name: 'echec', created_by: 'u1' }]
+    const onpick = vi.fn()
+    const { getByLabelText, getByRole, findByText, container } = render(EmojiPicker, { onpick, onclose: () => {} })
+    await findByText('Smileys et émotions')
+    expect([...container.querySelectorAll('.ep-body h3')].map((h) => h.textContent)[0]).toBe('Smileys des serveurs')
+    expect(getByRole('group', { name: 'Catégories' }).querySelector('button')?.getAttribute('aria-label')).toBe('Smileys des serveurs')
+    await waitFor(() => expect(container.querySelector('.ep-body button img')?.getAttribute('src')).toBe('blob:echec'))
+    await fireEvent.input(getByLabelText('Rechercher un smiley'), { target: { value: 'ec' } })
+    await waitFor(() => expect(container.querySelectorAll('.ep-grid button').length).toBeGreaterThan(1))
+    expect(container.querySelector('.ep-grid button')?.getAttribute('aria-label')).toBe(':echec:')
+    await fireEvent.keyDown(getByLabelText('Rechercher un smiley'), { key: 'Enter' })
+    expect(onpick).toHaveBeenLastCalledWith(':echec:', false)
   })
 })
