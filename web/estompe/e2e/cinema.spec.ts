@@ -104,16 +104,44 @@ for (const [nom, viewport] of [['portrait', { width: 390, height: 844 }], ['pays
   })
 }
 
-for (const navigation of ['classique', 'lanceur', 'arbre', 'espaces'] as const) {
-  test(`grand écran, navigation ${navigation} : le mode cinéma remplit l’écran malgré le rail déplié et la marge ouverte`, async ({ page }) => {
-    const viewport = { width: 1600, height: 900 }
-    await page.setViewportSize(viewport)
-    await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, railReplie: { service: false, messagerie: false } })), navigation)
-    await seance(page)
-    await expect(page.locator('.app')).toHaveAttribute('data-marge', 'ouverte')
-    await page.getByRole('button', { name: 'Mode cinéma' }).click()
-    await expect(page.getByRole('button', { name: 'Quitter le mode cinéma' })).toBeVisible()
-    await expect.poll(async () => (await mesurer(page)).lecteur).toEqual({ largeur: viewport.width - 24, hauteur: viewport.height - 24 })
-    expect((await mesurer(page)).horsEcran).toEqual([])
-  })
-}
+const couverture = (page: Page) => page.evaluate(() => {
+  const racine = document.documentElement.getBoundingClientRect()
+  const pas = 40
+  const hors: string[] = []
+  for (let x = 1; x < screen.width; x += pas) {
+    for (let y = 1; y < screen.height; y += pas) {
+      const e = document.elementFromPoint(x, y)
+      if (!e?.closest('.stage, .plbls-toast')) hors.push(`${x},${y}:${e ? e.className || e.tagName : 'rien'}`)
+    }
+  }
+  return {
+    element: document.fullscreenElement === document.documentElement ? 'racine' : document.fullscreenElement?.tagName ?? null,
+    ecran: { largeur: screen.width, hauteur: screen.height },
+    fenetre: { largeur: innerWidth, hauteur: innerHeight },
+    page: { largeur: racine.width, hauteur: racine.height },
+    hors: hors.slice(0, 5),
+  }
+})
+
+test.describe('grand écran', () => {
+  const ecran = { width: 1600, height: 900 }
+  test.use({ viewport: ecran, screen: ecran })
+
+  for (const navigation of ['classique', 'lanceur', 'arbre', 'espaces'] as const) {
+    test(`navigation ${navigation} : le plein écran demandé par le mode cinéma couvre tout l’écran, rail déplié et marge ouverte`, async ({ page }) => {
+      await page.addInitScript((nav) => localStorage.setItem('estompe.prefs', JSON.stringify({ navigation: nav, railReplie: { service: false, messagerie: false } })), navigation)
+      await seance(page)
+      await expect(page.locator('.app')).toHaveAttribute('data-marge', 'ouverte')
+      await page.getByRole('button', { name: 'Mode cinéma' }).click()
+      await expect(page.getByRole('button', { name: 'Quitter le mode cinéma' })).toBeVisible()
+      await expect.poll(() => pleinEcran(page)).toBe(true)
+      const taille = { largeur: ecran.width, hauteur: ecran.height }
+      await expect.poll(() => couverture(page)).toEqual({ element: 'racine', ecran: taille, fenetre: taille, page: taille, hors: [] })
+      await expect.poll(async () => (await mesurer(page)).lecteur).toEqual({ largeur: ecran.width - 24, hauteur: ecran.height - 24 })
+      expect((await mesurer(page)).horsEcran).toEqual([])
+      await page.evaluate(() => document.exitFullscreen())
+      await expect(page.getByRole('button', { name: 'Mode cinéma', exact: true })).toBeVisible()
+      await expect(page.locator('html')).not.toHaveAttribute('data-theater')
+    })
+  }
+})
