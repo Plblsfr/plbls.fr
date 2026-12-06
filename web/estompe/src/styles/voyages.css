@@ -84,7 +84,7 @@
 .voy-champ--large { grid-column: 1 / -1; }
 
 .voy-editeur { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--creme-creux); }
-.voy-carte { position: absolute; inset: 0; }
+.voy-carte, .voy-carte.maplibregl-map { position: absolute; inset: 0; }
 .voy-carte-erreur { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; padding: 16px; border-radius: var(--rayon); background: var(--surface); color: var(--gris); text-align: center; }
 .voy-carte .maplibregl-ctrl-attrib, .voy-carte .maplibregl-ctrl-scale { background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--gris); }
 .voy-carte .maplibregl-ctrl-attrib a { color: var(--gris); }
