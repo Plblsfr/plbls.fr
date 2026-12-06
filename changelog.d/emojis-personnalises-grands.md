@@ -1,0 +1,1 @@
+- [x] Smileys des serveurs plus grands dans les messages. Un smiley de serveur (`:nom:`) fait maintenant 2 fois la taille du texte au lieu de 1,5, et 3 fois quand le message ne contient que des smileys (27 au plus, emojis Unicode et espaces compris). Non vérifié : rendu visuel dans un navigateur, dans l'app Windows et sur Android.
