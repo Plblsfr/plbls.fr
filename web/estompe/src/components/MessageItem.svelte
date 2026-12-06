@@ -58,6 +58,10 @@
       el.title = `:${e.name}:`
       el.classList.add('ready')
     })
+    if (!body) return
+    const cemojis = body.querySelectorAll('.cemoji.ready')
+    const reste = [...body.querySelectorAll('.cemoji.ready, .edited')].reduce((t, el) => t.replace(el.textContent ?? '', ''), body.textContent ?? '')
+    body.classList.toggle('emojis-seuls', cemojis.length > 0 && cemojis.length <= 27 && !reste.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\u200d|\ufe0f|\s/gu, '').length)
   })
 
   function jumpTo(id: string) {
