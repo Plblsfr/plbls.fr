@@ -5,7 +5,8 @@
 - Notes de version (ce que voient les utilisateurs) : rédigées et publiées par un administrateur dans l'administration d'Estompe,
   section **Nouveautés** (permission `estompe:admin.changelog`, routes `/admin/changelog`), jamais dans le dépôt : aucune PR ni déploiement
   n'est nécessaire pour en écrire, corriger ou retirer une.
-  - Une note a une version et/ou un titre, une introduction facultative et trois rubriques (nouveautés, améliorations, corrections), une ligne par élément.
+  - Une note a une version et/ou un titre, une introduction et un avertissement facultatifs, jusqu'à 3 éléments « À la une » (« Titre : description »)
+    et trois rubriques (nouveautés, améliorations, corrections), une ligne par élément. Une ligne qui commence par « Sujet : » est rangée dans la tuile de ce sujet, les autres dans « Général ».
   - Brouillon tant qu'elle n'est pas publiée ; publiée, elle apparaît dans Paramètres › Nouveautés de chaque utilisateur avec une pastille
     et un encart jusqu'à ce qu'il l'ait lue (évènement `changelog.published` aux comptes connectés). Plus aucun message privé du compte « Estompe ».
   - Texte court, en français simple, sans jargon, orienté bénéfice. Elle porte en principe la **version applis** livrée.

@@ -4,10 +4,10 @@ import type { ChangelogEntry } from './types'
 const { api } = vi.hoisted(() => ({ api: { changelog: vi.fn(), changelogSeen: vi.fn() } }))
 vi.mock('./api', () => ({ api }))
 
-const { decouperLigne, lignes, nouveautes, titreNote } = await import('./nouveautes.svelte')
+const { decouperLigne, lignes, nouveautes, parSujet, resumeNote, titreNote } = await import('./nouveautes.svelte')
 
 const note = (id: string, version = '', title = ''): ChangelogEntry =>
-  ({ id, version, title, intro: '', new: ['x'], improvements: [], fixes: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
+  ({ id, version, title, intro: '', warning: '', highlights: [], new: ['x'], improvements: [], fixes: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
 
 describe('nouveautés', () => {
   beforeEach(() => {
@@ -31,6 +31,26 @@ describe('nouveautés', () => {
     expect(decouperLigne('Voyages : la carte s\'affiche de nouveau.')).toEqual({ sujet: 'Voyages', texte: 'La carte s\'affiche de nouveau.' })
     expect(decouperLigne('Navigation au choix dans Paramètres › Apparence : Classique, Lanceur.')).toEqual({ sujet: '', texte: 'Navigation au choix dans Paramètres › Apparence : Classique, Lanceur.' })
     expect(decouperLigne('Les émojis sont les mêmes partout')).toEqual({ sujet: '', texte: 'Les émojis sont les mêmes partout' })
+  })
+
+  it('à la une : titre plus long accepté', () => {
+    expect(decouperLigne('Une navigation à votre goût : choisissez-la', 80)).toEqual({ sujet: 'Une navigation à votre goût', texte: 'Choisissez-la' })
+  })
+
+  it('regroupe les lignes par sujet, Général en tête, dans l\'ordre des rubriques', () => {
+    const g = parSujet({ new: ['Voyages : une nuit', 'Navigation au choix'], improvements: ['Entracte : vu au générique', 'voyages : hébergements'], fixes: ['Voyages : la carte'] })
+    expect(g).toEqual([
+      { sujet: 'Général', lignes: [{ rubrique: 'new', texte: 'Navigation au choix' }] },
+      { sujet: 'Voyages', lignes: [{ rubrique: 'new', texte: 'Une nuit' }, { rubrique: 'improvements', texte: 'Hébergements' }, { rubrique: 'fixes', texte: 'La carte' }] },
+      { sujet: 'Entracte', lignes: [{ rubrique: 'improvements', texte: 'Vu au générique' }] },
+    ])
+  })
+
+  it('résumé : le titre, sinon l\'introduction, sinon les deux premiers éléments', () => {
+    const vide = { version: '1.0.0', title: '', intro: '', highlights: [], new: [], improvements: [], fixes: [] }
+    expect(resumeNote({ ...vide, title: 'Grande' })).toBe('Grande')
+    expect(resumeNote({ ...vide, intro: 'Intro' })).toBe('Intro')
+    expect(resumeNote({ ...vide, highlights: ['Télé : diffusez'], new: ['Voyages : une nuit', 'Autre'] })).toBe('Télé · Une nuit')
   })
 
   it('charge les notes, signale les non lues puis les marque vues en gardant leur surlignage', async () => {

@@ -8,8 +8,8 @@
 
   let { fail }: { fail: (e: unknown) => void } = $props()
 
-  type Formulaire = { version: string; title: string; intro: string; new: string; improvements: string; fixes: string }
-  const vide = (): Formulaire => ({ version: __APP_VERSION__, title: '', intro: '', new: '', improvements: '', fixes: '' })
+  type Formulaire = { version: string; title: string; intro: string; warning: string; highlights: string; new: string; improvements: string; fixes: string }
+  const vide = (): Formulaire => ({ version: __APP_VERSION__, title: '', intro: '', warning: '', highlights: '', new: '', improvements: '', fixes: '' })
 
   let notes = $state<ChangelogEntry[]>([])
   let chargees = $state(false)
@@ -19,11 +19,11 @@
   let info = $state('')
 
   const saisie = (published: boolean): ChangelogInput => ({
-    version: form.version.trim(), title: form.title.trim(), intro: form.intro.trim(),
+    version: form.version.trim(), title: form.title.trim(), intro: form.intro.trim(), warning: form.warning.trim(), highlights: lignes(form.highlights),
     new: lignes(form.new), improvements: lignes(form.improvements), fixes: lignes(form.fixes), published,
   })
   const apercu = $derived({ ...saisie(false), published_at: edition?.publiee ?? null })
-  const complete = $derived(!!(apercu.version || apercu.title) && !!(apercu.intro || apercu.new.length || apercu.improvements.length || apercu.fixes.length))
+  const complete = $derived(!!(apercu.version || apercu.title) && !!(apercu.intro || apercu.highlights.length || apercu.new.length || apercu.improvements.length || apercu.fixes.length))
 
   const charger = () => api.adminChangelog().then((l) => { notes = l; chargees = true }).catch(fail)
   void charger()
@@ -32,7 +32,7 @@
     info = ''
     edition = { id: n?.id ?? null, publiee: n?.published_at ?? null }
     form = n
-      ? { version: n.version, title: n.title, intro: n.intro, new: n.new.join('\n'), improvements: n.improvements.join('\n'), fixes: n.fixes.join('\n') }
+      ? { version: n.version, title: n.title, intro: n.intro, warning: n.warning, highlights: n.highlights.join('\n'), new: n.new.join('\n'), improvements: n.improvements.join('\n'), fixes: n.fixes.join('\n') }
       : vide()
   }
 
@@ -76,10 +76,12 @@
           <div class="plbls-field grow"><label class="plbls-field__label" for="nva-titre">Titre (facultatif)</label><input id="nva-titre" class="plbls-input" bind:value={form.title} maxlength="120" placeholder="Estompe {form.version || '…'}" /></div>
         </div>
         <div class="plbls-field"><label class="plbls-field__label" for="nva-intro">Introduction (facultative)</label><textarea id="nva-intro" class="plbls-input plbls-textarea" rows="3" bind:value={form.intro} maxlength="1000"></textarea></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="nva-avert">Avertissement (facultatif)</label><input id="nva-avert" class="plbls-input" bind:value={form.warning} maxlength="300" placeholder="Les voyages déjà créés ne sont plus disponibles." /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="nva-une">À la une <span class="v-note">· 3 au plus, « Titre : description »</span></label><textarea id="nva-une" class="plbls-input plbls-textarea" rows="3" bind:value={form.highlights}></textarea></div>
         {#each RUBRIQUES as r (r.cle)}
           <div class="plbls-field"><label class="plbls-field__label" for="nva-{r.cle}">{r.titre} <span class="v-note">· une ligne par élément</span></label><textarea id="nva-{r.cle}" class="plbls-input plbls-textarea" rows="4" bind:value={form[r.cle]}></textarea></div>
         {/each}
-        <p class="v-note">Texte court, en français simple, orienté bénéfice pour l'utilisateur. Une version ou un titre, et au moins une ligne ou une introduction.</p>
+        <p class="v-note">Commencez une ligne par « Entracte : », « Voyages : »… pour la ranger dans la tuile de ce sujet ; sans sujet, elle va dans « Général ». Texte court, en français simple, orienté bénéfice pour l'utilisateur. Une version ou un titre, et au moins une ligne ou une introduction.</p>
         <div class="nva-actions">
           {#if edition.id}<button type="button" class="plbls-button plbls-button--compact plbls-button--discret adm-dgr" disabled={busy} onclick={supprimer}>Supprimer</button>{/if}
           <span class="grow"></span>

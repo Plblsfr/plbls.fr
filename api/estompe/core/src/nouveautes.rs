@@ -23,6 +23,8 @@ pub const EVENEMENT: &str = "changelog.published";
 const VERSION_MAX: usize = 32;
 const TITRE_MAX: usize = 120;
 const INTRO_MAX: usize = 1000;
+const AVERTISSEMENT_MAX: usize = 300;
+const UNE_MAX: usize = 3;
 const LIGNE_MAX: usize = 500;
 const LIGNES_MAX: usize = 30;
 const PUBLIEES_MAX: i64 = 200;
@@ -56,7 +58,7 @@ const INTERDIT: (&str, &str) = ("403", "forbidden");
 const INTROUVABLE: (&str, &str) = ("404", "not_found");
 const INVALIDE: (&str, &str) = (
     "400",
-    "bad_request / invalid_version / invalid_title / invalid_intro / invalid_items / empty_entry",
+    "bad_request / invalid_version / invalid_title / invalid_intro / invalid_warning / invalid_items / invalid_highlights / empty_entry",
 );
 
 const DOC: &[Doc] = &[
@@ -109,6 +111,8 @@ struct Note {
     version: String,
     title: String,
     intro: String,
+    warning: String,
+    highlights: Vec<String>,
     listes: [Vec<String>; 3],
     published: bool,
 }
@@ -176,6 +180,17 @@ fn lire_note(objet: &Map<String, Value>) -> Result<Note, Response> {
         return Err(refus("invalid_title", "titre : une seule ligne"));
     }
     let intro = texte(objet, "intro", INTRO_MAX, "invalid_intro")?;
+    let warning = texte(objet, "warning", AVERTISSEMENT_MAX, "invalid_warning")?;
+    if warning.contains('\n') {
+        return Err(refus("invalid_warning", "avertissement : une seule ligne"));
+    }
+    let highlights = liste(objet, "highlights")?;
+    if highlights.len() > UNE_MAX {
+        return Err(refus(
+            "invalid_highlights",
+            &format!("{UNE_MAX} éléments à la une au plus"),
+        ));
+    }
     let listes = [
         liste(objet, LISTES[0])?,
         liste(objet, LISTES[1])?,
@@ -189,7 +204,7 @@ fn lire_note(objet: &Map<String, Value>) -> Result<Note, Response> {
     if version.is_empty() && title.is_empty() {
         return Err(refus("empty_entry", "une version ou un titre est requis"));
     }
-    if intro.is_empty() && listes.iter().all(Vec::is_empty) {
+    if intro.is_empty() && highlights.is_empty() && listes.iter().all(Vec::is_empty) {
         return Err(refus(
             "empty_entry",
             "une introduction ou au moins une ligne est requise",
@@ -199,6 +214,8 @@ fn lire_note(objet: &Map<String, Value>) -> Result<Note, Response> {
         version,
         title,
         intro,
+        warning,
+        highlights,
         listes,
         published,
     })
@@ -206,7 +223,7 @@ fn lire_note(objet: &Map<String, Value>) -> Result<Note, Response> {
 
 fn colonnes() -> String {
     format!(
-        "id::text, version, title, intro, new, improvements, fixes, {}, {}",
+        "id::text, version, title, intro, new, improvements, fixes, {}, {}, warning, highlights",
         horodatage("published_at"),
         horodatage("updated_at")
     )
@@ -224,6 +241,8 @@ fn ligne(r: &PgRow) -> Result<Value, sqlx::Error> {
         "fixes": r.try_get::<Vec<String>, _>(6)?,
         "published_at": publiee.as_deref().map(rfc3339),
         "updated_at": rfc3339(&r.try_get::<String, _>(8)?),
+        "warning": r.try_get::<String, _>(9)?,
+        "highlights": r.try_get::<Vec<String>, _>(10)?,
     }))
 }
 
@@ -318,8 +337,8 @@ async fn creer(State(state): State<AppState>, Admin(idn): Admin, corps: Body) ->
     let n = lire_note(&decode(corps).await?)?;
     let [nouveau, amelioration, correctif] = &n.listes;
     let id: String = sqlx::query_scalar(
-        "INSERT INTO changelog_entries (version, title, intro, new, improvements, fixes, published_at)
-         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END) RETURNING id::text",
+        "INSERT INTO changelog_entries (version, title, intro, new, improvements, fixes, published_at, warning, highlights)
+         VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN now() END, $8, $9) RETURNING id::text",
     )
     .bind(&n.version)
     .bind(&n.title)
@@ -328,6 +347,8 @@ async fn creer(State(state): State<AppState>, Admin(idn): Admin, corps: Body) ->
     .bind(amelioration)
     .bind(correctif)
     .bind(n.published)
+    .bind(&n.warning)
+    .bind(&n.highlights)
     .fetch_one(pool)
     .await
     .map_err(bd)?;
@@ -368,7 +389,8 @@ async fn modifier(
     };
     sqlx::query(
         "UPDATE changelog_entries SET version = $2, title = $3, intro = $4, new = $5, improvements = $6, fixes = $7,
-            published_at = CASE WHEN $8 THEN coalesce(published_at, now()) END, updated_at = now()
+            published_at = CASE WHEN $8 THEN coalesce(published_at, now()) END, updated_at = now(),
+            warning = $9, highlights = $10
          WHERE id = $1::uuid",
     )
     .bind(&id)
@@ -379,6 +401,8 @@ async fn modifier(
     .bind(amelioration)
     .bind(correctif)
     .bind(n.published)
+    .bind(&n.warning)
+    .bind(&n.highlights)
     .execute(pool)
     .await
     .map_err(bd)?;
@@ -467,6 +491,8 @@ mod tests {
         let n = lire_note(&objet(json!({
             "version": " 1.2.0 ",
             "title": "",
+            "warning": " Attention ",
+            "highlights": [" Titre : texte "],
             "new": ["  Un  ", "", "Deux"],
             "fixes": ["Trois"],
             "published": true
@@ -478,6 +504,8 @@ mod tests {
                 version: "1.2.0".into(),
                 title: String::new(),
                 intro: String::new(),
+                warning: "Attention".into(),
+                highlights: vec!["Titre : texte".into()],
                 listes: [
                     vec!["Un".into(), "Deux".into()],
                     vec![],
@@ -505,6 +533,14 @@ mod tests {
                 "invalid_items",
             ),
             (json!({ "title": "T", "new": "Un" }), "bad_request"),
+            (
+                json!({ "title": "T", "highlights": ["a", "b", "c", "d"] }),
+                "invalid_highlights",
+            ),
+            (
+                json!({ "title": "T", "intro": "x", "warning": "a\nb" }),
+                "invalid_warning",
+            ),
             (
                 json!({ "title": "T", "intro": "x", "published": "oui" }),
                 "bad_request",
@@ -592,12 +628,16 @@ mod tests {
             "root",
             "PUT",
             &chemin,
-            Some(r#"{"version":"9.0.0","title":"Grande mise à jour","new":["Un"],"fixes":["Trois"],"published":true}"#),
+            Some(r#"{"version":"9.0.0","title":"Grande mise à jour","warning":"Prudence","highlights":["Titre : texte"],"new":["Un"],"fixes":["Trois"],"published":true}"#),
         )
         .await;
         assert_eq!(s, StatusCode::OK);
         assert!(publiee["published_at"].is_string());
         assert_eq!(publiee["fixes"], json!(["Trois"]));
+        assert_eq!(
+            (&publiee["warning"], &publiee["highlights"]),
+            (&json!("Prudence"), &json!(["Titre : texte"]))
+        );
         let recu: Value = serde_json::from_str(&rx.try_recv().unwrap()).unwrap();
         assert_eq!(
             (&recu["type"], &recu["data"]["id"]),

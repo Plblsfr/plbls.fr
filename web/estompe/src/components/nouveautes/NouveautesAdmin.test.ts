@@ -6,7 +6,7 @@ import type { ChangelogEntry, ChangelogInput } from '../../lib/types'
 import NouveautesAdmin from './NouveautesAdmin.svelte'
 
 const publiee: ChangelogEntry = {
-  id: 'n1', version: '0.150.0', title: '', intro: '', new: ['Ancienne'], improvements: [], fixes: [],
+  id: 'n1', version: '0.150.0', title: '', intro: '', warning: '', highlights: [], new: ['Ancienne'], improvements: [], fixes: [],
   published_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
 }
 
@@ -40,11 +40,11 @@ describe('administration des notes de version', () => {
     await fireEvent.input(screen.getByLabelText(/^Corrections/), { target: { value: 'Trois' } })
     const apercu = screen.getByRole('region', { name: 'Aperçu' })
     expect(apercu.textContent).toContain('Estompe 0.160.0')
-    expect([...apercu.querySelectorAll('.nv-lignes li')].map((l) => l.textContent)).toEqual(['Une', 'Deux', 'Trois'])
+    expect([...apercu.querySelectorAll('.nv-tuile li')].map((l) => l.textContent)).toEqual(['NouveauUne', 'NouveauDeux', 'CorrigéTrois'])
 
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
     await screen.findByText('Brouillon enregistré')
-    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.160.0', title: '', intro: '', new: ['Une', 'Deux'], improvements: [], fixes: ['Trois'], published: false })
+    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.160.0', title: '', intro: '', warning: '', highlights: [], new: ['Une', 'Deux'], improvements: [], fixes: ['Trois'], published: false })
 
     await fireEvent.click(screen.getByRole('button', { name: /Publier/ }))
     await waitFor(() => expect(confirmation.en?.titre).toBe('Publier la note'))
