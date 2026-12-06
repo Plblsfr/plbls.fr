@@ -265,7 +265,29 @@ test('Sablier injoignable après le démarrage : la section le dit, « Réessaye
   await expect(page.getByRole('heading', { name: 'Ton mois de novembre, domaine par domaine', level: 2 })).toBeVisible()
 })
 
-test('export : le téléchargement porte le nom annoncé et le contenu servi par Sablier', async ({ page }) => {
+test('export : la fenêtre d’enregistrement propose le nom annoncé et reçoit le contenu servi par Sablier', async ({ page }) => {
+  await page.addInitScript(() => {
+    const fichier = { nom: '', contenu: '', ferme: false }
+    Object.assign(window, {
+      __fichier: fichier,
+      showSaveFilePicker: async ({ suggestedName }: { suggestedName: string }) => {
+        fichier.nom = suggestedName
+        return { createWritable: async () => ({ write: async (d: Blob) => { fichier.contenu += await d.text() }, close: async () => { fichier.ferme = true }, abort: async () => {} }) }
+      },
+    })
+  })
+  const srv = await simuler(page, {}, toutVu())
+  await page.goto('/#/stats/partage')
+  await page.getByRole('button', { name: 'Télécharger mes données' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fichier: { ferme: boolean } }).__fichier.ferme)).toBe(true)
+  const fichier = await page.evaluate(() => (window as unknown as { __fichier: { nom: string; contenu: string } }).__fichier)
+  expect(fichier.nom).toBe('sablier-export-2026-11-18.json')
+  expect(JSON.parse(fichier.contenu)).toEqual(exportDe(srv))
+  expect(srv.appels.filter((a) => a.chemin === '/export')).toHaveLength(1)
+})
+
+test('export sans fenêtre d’enregistrement : le téléchargement porte le nom annoncé et le contenu servi par Sablier', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('estompe.prefs', JSON.stringify({ telechargementDemander: false })))
   const srv = await simuler(page, {}, toutVu())
   await page.goto('/#/stats/partage')
   const attente = page.waitForEvent('download')
