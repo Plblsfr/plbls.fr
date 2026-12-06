@@ -57,7 +57,7 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 
 /* Tableau admin */
 .table-wrap { overflow-x: auto; }
-.mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: 0.04em; }
+.mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, 'Estompe Emoji', monospace; letter-spacing: 0.04em; }
 
 
 
