@@ -41,7 +41,7 @@
     <div class="voy-cout">
       <span>{carburant ? CARBURANTS[carburant] : 'Carburant'}</span>
       <strong>{jour.carburant ? euros(jour.carburant.montant_cents) : '—'}</strong>
-      {#if jour.carburant}<span class="voy-lab" title={SOURCES[jour.carburant.source]}>{prixLitre(jour.carburant.prix_litre_mil)}{jour.carburant.source === 'manuel' ? ' · saisi' : ''}</span>{:else if prixManuel != null}<span class="voy-lab">{prixLitre(prixManuel)} · saisi, choisissez un véhicule pour le coût</span>{:else}<span class="voy-lab">choisissez un véhicule pour le coût</span>{/if}
+      {#if jour.carburant}<span class="voy-lab" title={SOURCES[jour.carburant.source]}>{prixLitre(jour.carburant.prix_litre_mil)}{jour.carburant.source === 'manuel' ? ' · saisi' : ''}{jour.carburant.par_defaut ? ` · ${String(jour.carburant.conso_l_100 ?? '').replace('.', ',')} L/100 par défaut, choisissez un véhicule pour affiner` : ''}</span>{:else if prixManuel != null}<span class="voy-lab">{prixLitre(prixManuel)} · saisi, choisissez un véhicule pour le coût</span>{:else}<span class="voy-lab">choisissez un véhicule pour le coût</span>{/if}
       {#if editable && onprix}<button type="button" class="voy-lien-mini" aria-label="Modifier le prix du carburant" onclick={() => ouvrir('prix')}>Modifier</button>{/if}
     </div>
     <div class="voy-cout">

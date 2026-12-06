@@ -1323,10 +1323,11 @@ mod tests {
         assert_eq!(
             (
                 j["peage"]["statut"].as_str(),
-                j["carburant"].clone(),
+                j["carburant"]["source"].as_str(),
+                j["carburant"]["par_defaut"].as_bool(),
                 j["sans_peage"].clone()
             ),
-            (Some("aucun"), Value::Null, Value::Null)
+            (Some("aucun"), Some("aucune"), Some(true), Value::Null)
         );
         assert_eq!(c["totaux"]["distance_m"], j["distance_m"]);
         assert_eq!(e.routes_valhalla().len(), 1);
@@ -1798,6 +1799,35 @@ mod tests {
             (Some("manuel"), Some(2000))
         );
         assert!(proche(carb["montant_cents"].as_f64().unwrap(), 3000.0, 1.0));
+        ok(
+            &e,
+            "alice",
+            "PATCH",
+            &format!("/voyages/{id}"),
+            json!({"vehicule_id": null}),
+        )
+        .await;
+        let c = calcul(&e, &id).await;
+        let j0 = &c["jours"][0];
+        let carb = &j0["carburant"];
+        assert_eq!(
+            (carb["par_defaut"].as_bool(), carb["conso_l_100"].as_f64()),
+            (Some(true), Some(6.5))
+        );
+        let attendu = j0["distance_m"].as_f64().unwrap() / 1000.0 * 6.5 / 100.0 * 200.0;
+        assert!(
+            proche(carb["montant_cents"].as_f64().unwrap(), attendu, 1.0),
+            "{carb}"
+        );
+        assert_eq!(j0["pleins"].as_array().unwrap().len(), 0);
+        ok(
+            &e,
+            "alice",
+            "PATCH",
+            &format!("/voyages/{id}"),
+            json!({"vehicule_id": veh["id"]}),
+        )
+        .await;
         ok(
             &e,
             "alice",

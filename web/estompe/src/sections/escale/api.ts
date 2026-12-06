@@ -57,7 +57,7 @@ export interface Pause { lat: number; lon: number; km: number; debut: string; fi
 export interface NuitCalculee { etape_id: string; raison: RaisonNuit; lat: number; lon: number; km: number; heure: string; rayon_km: number; fixee: boolean; hebergement: HebergementChoisi | null }
 export interface Troncon { entree: string | null; sortie: string | null; km: number; montant_cents: number; statut: 'exact' | 'estime' }
 export interface Peage { montant_cents: number; statut: StatutPeage; km_peage: number; troncons: Troncon[]; calcule_cents: number }
-export interface CarburantJour { litres: number; prix_litre_mil: number; source: SourcePrix; stations: number; montant_cents: number }
+export interface CarburantJour { litres: number; prix_litre_mil: number; source: SourcePrix; stations: number; montant_cents: number; conso_l_100?: number; par_defaut?: boolean }
 export interface Plein { station_id: number | null; adresse: string; ville: string; lat: number; lon: number; km: number; prix_litre_mil: number | null }
 export interface HotelJour { prix_nuit_cents: number | null; nuits: number; montant_cents: number; lien: string }
 export interface SansPeage { distance_m: number; duree_conduite_s: number; carburant_cents: number; total_cents: number; ecart_cents: number; ecart_s: number }

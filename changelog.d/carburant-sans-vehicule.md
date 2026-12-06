@@ -1,0 +1,1 @@
+- [x] Voyages : coût du carburant calculé sans véhicule. Sans véhicule choisi, le coût est calculé avec un profil par défaut (SP95-E10, 6,5 L/100 km), avec le prix saisi ou celui des stations ; l'écran l'indique et invite à choisir un véhicule pour affiner. Non fait : pleins suggérés sans véhicule (l'autonomie est inconnue). Non vérifié : rendu visuel dans l'app.
