@@ -391,14 +391,11 @@ pub fn lire_etape(v: &Value, ancienne: Option<&Etape>) -> R<Etape> {
     Ok(e)
 }
 
-pub fn valider(etapes: &[Etape]) -> R<()> {
-    if etapes.is_empty() {
-        return Ok(());
+pub fn valider_brouillon(etapes: &[Etape]) -> R<()> {
+    if etapes.len() > ETAPES_MAX {
+        return Err(format!("{ETAPES_MAX} étapes au plus"));
     }
-    if !(2..=ETAPES_MAX).contains(&etapes.len()) {
-        return Err(format!("de 2 à {ETAPES_MAX} étapes"));
-    }
-    let dernier = etapes.len() - 1;
+    let dernier = etapes.len().saturating_sub(1);
     let mut nuits = 0;
     for (i, e) in etapes.iter().enumerate() {
         match e.type_ {
@@ -424,14 +421,22 @@ pub fn valider(etapes: &[Etape]) -> R<()> {
             _ => {}
         }
     }
+    if nuits > NUITS_MAX {
+        return Err(format!("{NUITS_MAX} nuits au plus"));
+    }
+    Ok(())
+}
+
+pub fn valider(etapes: &[Etape]) -> R<()> {
+    valider_brouillon(etapes)?;
+    if etapes.len() < 2 {
+        return Err(format!("de 2 à {ETAPES_MAX} étapes"));
+    }
     if etapes[0].type_ != TypeEtape::Depart {
         return Err("la première étape est le départ".into());
     }
-    if etapes[dernier].type_ != TypeEtape::Destination {
+    if etapes[etapes.len() - 1].type_ != TypeEtape::Destination {
         return Err("la dernière étape est la destination".into());
-    }
-    if nuits > NUITS_MAX {
-        return Err(format!("{NUITS_MAX} nuits au plus"));
     }
     Ok(())
 }
@@ -765,8 +770,14 @@ mod tests {
     fn validation_de_la_liste() {
         let b = base();
         assert!(valider(&b).is_ok());
-        assert!(valider(&[]).is_ok());
+        assert!(valider_brouillon(&[]).is_ok());
+        assert!(valider(&[]).is_err());
         assert!(valider(&b[..1]).is_err());
+        assert!(valider_brouillon(&b[..1]).is_ok());
+        assert!(valider_brouillon(&[b[0].clone(), b[1].clone()]).is_ok());
+        assert!(valider_brouillon(&b[2..]).is_ok());
+        assert!(valider(&[b[0].clone(), b[1].clone()]).is_err());
+        assert!(valider_brouillon(&[b[2].clone(), b[0].clone()]).is_err());
         let mut sans_regle = b.clone();
         sans_regle[1].nuit = ReglesNuit::default();
         assert!(valider(&sans_regle).is_err());
@@ -776,9 +787,11 @@ mod tests {
         let mut inverse = b.clone();
         inverse.swap(0, 2);
         assert!(valider(&inverse).is_err());
+        assert!(valider_brouillon(&inverse).is_err());
         let mut sans_lieu = b.clone();
         sans_lieu[2].point = None;
         assert!(valider(&sans_lieu).is_err());
+        assert!(valider_brouillon(&sans_lieu).is_err());
     }
 
     #[test]

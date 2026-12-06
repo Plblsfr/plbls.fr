@@ -20,7 +20,7 @@ données © contributeurs OpenStreetMap ». La carte ne fonctionne qu'en ligne.
 
 ## Étapes
 
-Un voyage est une liste ordonnée de 2 à 60 étapes ; la première est le seul **Départ** (lieu, date et heure), la dernière la seule
+Un voyage complet est une liste ordonnée de 2 à 60 étapes ; la première est le seul **Départ** (lieu, date et heure), la dernière la seule
 **Destination**. Entre les deux :
 
 - **Arrêt** : lieu et durée (1 à 1440 min) ; il découpe l'itinéraire (`break` pour Valhalla) ;
@@ -28,8 +28,11 @@ Un voyage est une liste ordonnée de 2 à 60 étapes ; la première est le seul 
 - **Nuit** : termine un jour. 30 nuits au plus, jamais deux de suite. Une nuit est **fixée** si elle a un lieu (hôtel choisi ou lieu
   saisi) ; sinon elle suit ses **règles** (au moins une).
 
-Coordonnées limitées à la France métropolitaine et à la Corse (lat 41,0 à 51,5, lon −5,8 à 9,9). Une liste vide est acceptée à la
-création et à l'enregistrement (voyage en brouillon) ; le calcul la refuse (422 `invalid_steps`, moins de 2 étapes).
+Coordonnées limitées à la France métropolitaine et à la Corse (lat 41,0 à 51,5, lon −5,8 à 9,9). Un voyage en brouillon
+s'enregistre étape par étape (création, `PUT` et `PATCH` des étapes) : liste vide, départ seul, ou sans destination encore. Seules les
+règles de structure s'appliquent alors (60 étapes et 30 nuits au plus, un départ seulement en premier, une destination seulement en
+dernier, jamais deux nuits de suite, un lieu pour toute étape autre qu'une nuit, une règle pour une nuit sans lieu). Le calcul exige le
+voyage complet (422 `invalid_steps` sinon).
 
 `PUT /voyages/{id}/etapes` remplace toute la liste (corps `{"etapes": [...]}`, jamais un tableau nu). Une entrée qui porte l'`id` d'une
 étape existante la reprend : les champs omis (lieu, règles, hôtel, options, péage manuel) et l'hébergement choisi sont gardés.

@@ -2289,7 +2289,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
     put:
       tags: [voyages]
-      summary: "Remplace la liste ordonnée des étapes : {etapes: [EtapeEntree]} (vide, ou de 2 à 60 ; un départ en premier, une destination en dernier, 30 nuits au plus, jamais deux de suite) ; un `id` existant garde l'hébergement et les champs absents"
+      summary: "Remplace la liste ordonnée des étapes : {etapes: [EtapeEntree]} (brouillon accepté : 60 au plus, un départ seulement en premier, une destination seulement en dernier, 30 nuits au plus, jamais deux de suite ; le calcul exige départ et destination) ; un `id` existant garde l'hébergement et les champs absents"
       responses:
         "200": {description: ok — Voyage}
         "400": {description: invalid_steps, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}

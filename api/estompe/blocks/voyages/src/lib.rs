@@ -310,7 +310,7 @@ fn lire_liste(v: Option<&Value>, anciennes: &[Etape]) -> Result<Vec<Etape>, Resp
     };
     if liste.len() > modele::ETAPES_MAX {
         return Err(etapes_invalides(format!(
-            "de 2 à {} étapes",
+            "{} étapes au plus",
             modele::ETAPES_MAX
         )));
     }
@@ -335,7 +335,7 @@ fn lire_liste(v: Option<&Value>, anciennes: &[Etape]) -> Result<Vec<Etape>, Resp
                 .map_err(|m| etapes_invalides(format!("étape {} : {m}", i + 1)))?,
         );
     }
-    modele::valider(&sortie).map_err(etapes_invalides)?;
+    modele::valider_brouillon(&sortie).map_err(etapes_invalides)?;
     Ok(sortie)
 }
 
@@ -577,7 +577,7 @@ async fn modifier_etape(
     if e.type_ != TypeEtape::Nuit {
         e.hebergement = None;
     }
-    modele::valider(&etapes).map_err(invalide)?;
+    modele::valider_brouillon(&etapes).map_err(invalide)?;
     enregistrer_etapes(pool, &v.id, &etapes).await?;
     rendre(pool, &v.id, StatusCode::OK).await
 }
@@ -1326,7 +1326,7 @@ mod tests {
                 "invalid_steps",
             ),
             (
-                json!({"titre": "T", "etapes": [depart(0.0)]}),
+                json!({"titre": "T", "etapes": [etape("arret", 0.0), depart(10.0)]}),
                 "invalid_steps",
             ),
         ] {
@@ -1337,6 +1337,38 @@ mod tests {
                 "{corps}"
             );
         }
+        let brouillon = voyage(&e, "alice", json!([])).await;
+        let chemin = format!("/voyages/{}/etapes", brouillon["id"].as_str().unwrap());
+        let v = ok(
+            &e,
+            "alice",
+            "PUT",
+            &chemin,
+            json!({"etapes": [depart(0.0)]}),
+        )
+        .await;
+        assert_eq!(v["etapes"].as_array().map(Vec::len), Some(1));
+        let v = ok(
+            &e,
+            "alice",
+            "PUT",
+            &chemin,
+            json!({"etapes": [depart(0.0), etape("passage", 5.0)]}),
+        )
+        .await;
+        assert_eq!(v["etapes"][1]["type"], "passage");
+        let (s, v) = appel(
+            &e,
+            "alice",
+            "POST",
+            &format!("/voyages/{}/calcul", brouillon["id"].as_str().unwrap()),
+            json!({}),
+        )
+        .await;
+        assert_eq!(
+            (s, v["error"].as_str()),
+            (StatusCode::UNPROCESSABLE_ENTITY, Some("invalid_steps"))
+        );
         let (s, v) = appel(
             &e,
             "alice",
