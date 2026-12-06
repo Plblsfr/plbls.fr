@@ -15,7 +15,7 @@ licences, sources et avis de sécurité contrôlés par `../../deny.toml` (cargo
 - `core` (`estompe-core`) : cœur. Feature `testutil` : `testutil::postgres()` crée une base par test sur `TEST_DATABASE_URL` (supprimée à la fin, avec les bases rattachées par `BasePostgres::supprimer_aussi`), ou démarre un conteneur (testcontainers) sans cette variable ; sinon `None`.
 - `block` (`estompe-block`) : mécanisme de blocs.
 - `blocks/<nom>` (`estompe-block-<nom>`) : un crate par bloc optionnel, mêmes noms que `web/estompe/src/blocks/registry.ts` : gifs, musique, vocal,
-  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut, voyages.
+  regarder-ensemble, draw2gether, transcription, videos, apercu-liens, notifications, emojis, avatars, badges, signalements, activite-statut.
 
 Dépendances : `core` ne dépend d'aucun bloc ; un bloc dépend de `core`, de `block`, et d'un autre bloc seulement s'il le déclare dans `Needs`
 (`regarder-ensemble`, `draw2gether` et `transcription` dépendent de `vocal`) ; `estompe-api` assemble tout ; aucune dépendance circulaire.
@@ -124,27 +124,12 @@ La fin d'un ban ou d'une exclusion est calculée par PostgreSQL (`now() + n * in
 
 Écarts laissés avec le Go, constatés par les scénarios de contenu (EST-226) : l'aperçu de liens répond 400 `blocked_url` pour les écritures IPv4 non canoniques (`127.1`, `2130706433`, `0x7f.0.0.1`, `0177.0.0.1`) que la bibliothèque `url` normalise en adresse de bouclage, là où le Go les laisse à la résolution DNS (404 `no_preview`, ou 400 selon le résolveur du système) : refus plus sûr et indépendant du DNS ; une séance de vidéos dont un identifiant n'est pas une carte répond 400 au lieu du 500 du Go (déjà noté plus haut). Le JPEG d'un avatar, d'une icône ou d'un fond est validé comme `image/jpeg` du Go : un en-tête sans APP0 JFIF ni SOS, un SOF mal formé ou un sous-échantillonnage non pris en charge sont refusés.
 
-## Voyages
+## Escale
 
-`blocks/voyages` (`needs: []`, `mount` + `brancher`) prépare des voyages en voiture en France ([`docs/estompe/voyages.md`](../../docs/estompe/voyages.md) : règles, sources de données, variables).
-Tables de la migration `042_voyages.sql` (`voyages`, `voyage_etapes`, `voyage_vehicules`, données importées `voyage_hebergements`, `voyage_stations`, `voyage_peage_gares`,
-`voyage_peage_tarifs`, suivi `voyage_imports`), montants en centimes et prix au litre en millièmes (`integer`), heures en minutes. `mount` lit lui-même ses variables
-`VOYAGES_*` (`Reglages::depuis`, `commun::env::Env::charger()`) : absente = défaut, vide = fonction coupée ; `Config` du cœur ne les connaît pas. Les tests montent `routes(Arc<Voyages>)` avec des réglages explicites.
-
-Modules : `modele.rs` (lecture, validation et écriture des étapes et des véhicules, JSON rendu), `geo.rs` (haversine, polyline6, Douglas-Peucker, `Trace` : projection,
-coupe, bbox), `heure.rs` (Europe/Paris sans `chrono-tz`), `valhalla.rs` (client `/route` et `/trace_attributes`, `commun::http::client`, 20 s ; repli sur les manœuvres
-`toll`), `chronologie.rs` (temps cumulé le long du tracé, arrêts et pauses), `nuit.rs` (placement d'une nuit à règles, première limite atteinte), `peage.rs` (exact par
-la grille gare à gare, sinon estimé au km), `carburant.rs` (prix moyen du couloir de 3 km, pleins), `calcul.rs` (découpe en jours, coûts, comparaison sans péage, `apercu`),
-`hebergements.rs` (recherche dans un rayon), `partage.rs` (contrôle du message), `import/` (planificateur lancé par `brancher` toutes les 5 min ; carburants en JSON,
-DATAtourisme et péages en CSV par `commun::http::client_public`, gzip et ZIP reconnus, remplacement de la table dans une transaction, ancienne donnée gardée si aucune ligne n'est valide).
-
-14 routes sous `/voyages`, toutes derrière `ActiveUser` (permission `voyages.use`) : véhicules (`GET`, `POST /voyages/vehicules`, `PUT`, `DELETE /voyages/vehicules/{vid}`),
-voyages (`GET`, `POST /voyages` ; `GET`, `PATCH`, `DELETE /voyages/{id}`), étapes (`PUT /voyages/{id}/etapes` : liste complète `{"etapes": [...]}` ; `PATCH /voyages/{id}/etapes/{eid}`),
-`POST /voyages/{id}/calcul` (10 par minute et par compte ; 422 `invalid_steps` ou `no_route`, 501 `no_routing`, 502 `routing_unavailable`), `GET /voyages/hebergements`
-(60 par minute ; 400 `invalid_position`, dont `rayon_km` hors de 1 à 50) et `GET /voyages/partages/{id}?message=` (404 `no_share` si le lecteur ne voit pas le message
-(`salons::voit_message`), si le message ne contient pas `#/voyages/partage/<id>` ou si son auteur n'est pas le propriétaire). Un identifiant mal formé ou le voyage d'un
-autre compte répondent 404 `not_found`. 100 voyages et 50 véhicules au plus par compte. Aucun évènement WebSocket : le voyage n'est lu que par son propriétaire, et en
-lecture par les destinataires d'un partage.
+Les voyages sont un service à part, Escale ([`docs/escale`](../../docs/escale/README.md)). Estompe ne garde que la route interne
+`GET /internal/escale/partages/{message}?lecteur=<sub>&voyage=<id>` (`core/src/escale.rs`, jeton `ESCALE_ESTOMPE_TOKEN`, `Config::escale_token` ; absent = 404) :
+200 `{auteur, pseudo}` (sub Keycloak et pseudo de l'auteur du message) si le lecteur existe, voit le message (`salons::voit_message`) et que le message contient
+le lien `#/voyages/partage/<voyage>` ; sinon 404. La migration `043_retrait_voyages.sql` supprime les tables de l'ancien bloc.
 
 ## Middlewares transverses
 
@@ -182,10 +167,10 @@ Les cas de succès de chaque route (corps valides, données créées) restent da
 
 | Bloc | Dépend de |
 |---|---|
-| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut`, `voyages` | aucun |
+| `gifs`, `musique`, `vocal`, `videos`, `apercu-liens`, `notifications`, `emojis`, `avatars`, `badges`, `signalements`, `activite-statut` | aucun |
 | `regarder-ensemble`, `draw2gether`, `transcription` | `vocal` |
 
-La liste de référence est `block_list()` dans `estompe-api/src/main.rs` (le test `les_seize_blocs` la fige).
+La liste de référence est `block_list()` dans `estompe-api/src/main.rs` (le test `les_quinze_blocs` la fige).
 
 ## Ajouter un bloc
 
@@ -194,7 +179,7 @@ Exemple à suivre : `blocks/gifs`. Pour un bloc `mon-bloc` :
 1. **Crate** : créer `blocks/mon-bloc/Cargo.toml` (copie de celui de `blocks/gifs` : `name = "estompe-block-mon-bloc"`, `[lints] workspace = true`, dépendances `estompe-core`, `estompe-block` et `axum`, `utoipa`, `utoipa-axum`, `serde`… issues de `[workspace.dependencies]` ; `estompe-core` avec la feature `testutil` en `[dev-dependencies]`). `blocks/*` est déjà un membre du workspace. Une dépendance absente de `[workspace.dependencies]` s'y ajoute d'abord, jamais directement dans le crate.
 2. **Déclaration** : ajouter `estompe-block-mon-bloc = { path = "blocks/mon-bloc" }` à `[workspace.dependencies]` de `Cargo.toml`, et `estompe-block-mon-bloc.workspace = true` aux dépendances de `estompe-api/Cargo.toml`. `core` ne doit jamais dépendre d'un bloc (la CI le vérifie).
 3. **Code** : `src/lib.rs` expose `pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>` qui fusionne les routes du bloc (`router.merge(routes())`). Les routes utilisent les extracteurs du cœur (`api::ActiveUser`, `api::Auth`), `http::{write_json, write_err, decode}` et `state::AppState`. Chaque route est décrite avec `openapi::operation` et `openapi::documenter`, avec les codes de réponse réels. Tout évènement visible par d'autres passe par le hub du cœur. Un bloc qui a besoin d'un autre le déclare dans `needs`.
-4. **Enregistrement** : ajouter un `Block { name: "mon-bloc", needs: &[…], mount: estompe_block_mon_bloc::mount }` à `block_list()` dans `estompe-api/src/main.rs` (le nom est celui du dossier et de `web/estompe/src/blocks/mon-bloc/`), puis mettre à jour le test `les_seize_blocs` et un test « bloc désactivé : routes absentes » sur le modèle de `gifs_absent_quand_le_bloc_est_desactive`.
+4. **Enregistrement** : ajouter un `Block { name: "mon-bloc", needs: &[…], mount: estompe_block_mon_bloc::mount }` à `block_list()` dans `estompe-api/src/main.rs` (le nom est celui du dossier et de `web/estompe/src/blocks/mon-bloc/`), puis mettre à jour le test `les_quinze_blocs` et un test « bloc désactivé : routes absentes » sur le modèle de `gifs_absent_quand_le_bloc_est_desactive`.
 5. **Variable** : `BLOCK_MON_BLOC` (tirets remplacés par `_`) dans [`plbls.env`](../../plbls.env), section Estompe (`BLOCK_MON_BLOC=true` ; l'image le porte, le compose ne change pas), ainsi que toute variable propre au bloc, lue par `Config` si elle est commune ou par le bloc lui-même.
 6. **Documentation** : `docs/estompe/openapi.yaml` (chaque route) et `docs/estompe/realtime.md` (chaque évènement). Le test `openapi_compatible_avec_le_contrat_go` échoue si le code et ce fichier divergent.
 7. **Tests** : dans le module `#[cfg(test)]` de `src/lib.rs`, avec `testutil::postgres()`, `testutil::faux` (gateway et aegis) et les migrations (`db::migrate_embarquees`). Couvrir le cas nominal, le refus de droits, les entrées invalides et l'absence du bloc quand il est désactivé.

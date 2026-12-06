@@ -5,7 +5,7 @@ name: livraison
 on:
   push:
     branches: [main]
-    tags: ["aegis-v*", "entracte-v*", "sillon-v*", "sablier-v*", "regie-v*", "tirelire-v*", "griffon-v*", "security-v*", "ui-v*", "estompe-api-v*"]
+    tags: ["aegis-v*", "entracte-v*", "sillon-v*", "sablier-v*", "regie-v*", "tirelire-v*", "griffon-v*", "escale-v*", "security-v*", "ui-v*", "estompe-api-v*"]
   workflow_dispatch:
 
 permissions:
@@ -122,6 +122,20 @@ jobs:
       context: .
       dockerfile: api/griffon/Dockerfile
       dir: api/griffon
+    secrets: inherit
+
+  image-escale:
+    needs: changements
+    if: (github.ref == 'refs/heads/main' && needs.changements.outputs.image_escale == 'true') || startsWith(github.ref, 'refs/tags/escale-v')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/_image.yml
+    with:
+      component: escale
+      name: escale
+      context: .
+      dockerfile: api/escale/Dockerfile
+      dir: api/escale
     secrets: inherit
 
   image-security:
@@ -286,7 +300,7 @@ jobs:
           git add -- "${fichiers[@]}"
           git commit -m "$title"
           git push origin "$b"
-          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, ui). Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre. La fusion de cette PR ne change aucune version : elle ne modifie que .version, les manifestes des services et changelog.json ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')). L'entrée de la version applis courante y est créée sans texte : pour une note de version, modifier cette PR (texte de nouveauté ou de correctif dans changelog.json) ; le texte reste d'une mise à jour à l'autre."
+          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, escale, ui). Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre. La fusion de cette PR ne change aucune version : elle ne modifie que .version, les manifestes des services et changelog.json ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')). L'entrée de la version applis courante y est créée sans texte : pour une note de version, modifier cette PR (texte de nouveauté ou de correctif dans changelog.json) ; le texte reste d'une mise à jour à l'autre."
           pr="$(gh pr list --head "$b" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
       - run: |

@@ -113,9 +113,15 @@ et lit les droits comme Entracte. Sans aegis, sa permission est refusée. Voir [
 et lit les droits comme Entracte. Le partage d'une note se fait dans Griffon, par adresse e-mail, pas chez aegis. Sans aegis, sa permission
 est refusée. Voir [docs/griffon](../griffon/README.md).
 
+## Escale
+
+`AEGIS_URL` et `AEGIS_TOKEN_ESCALE` (application `escale` chez aegis) : Escale envoie son manifeste (`escale:access`, fermée par défaut)
+et lit les droits comme Entracte. Le partage d'un voyage passe par un message d'Estompe, vérifié par Estompe, pas chez aegis. Sans aegis,
+sa permission est refusée. Voir [docs/escale](../escale/README.md).
+
 ## Mise en service
 
-1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Sillon, de Régie, de Sablier, de Tirelire et de Griffon.
+1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Sillon, de Régie, de Sablier, de Tirelire, de Griffon et d'Escale.
 2. Donner le rôle Keycloak `aegis-admin` (et `user`) aux administrateurs.
 3. Démarrer Estompe pour qu'il envoie son manifeste, puis configurer dans Administration › accès : un rôle `Membre` avec
-   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sillon:access`, `sablier:access`, `tirelire:access` et `griffon:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.
+   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sillon:access`, `sablier:access`, `tirelire:access`, `griffon:access` et `escale:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.

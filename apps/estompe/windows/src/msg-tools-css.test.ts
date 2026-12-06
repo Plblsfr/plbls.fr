@@ -108,6 +108,8 @@ it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Wi
   for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://tirelire-api.plbls.fr')
   expect(dir(web, 'connect-src')).toContain('$GRIFFON_PUBLIC_URL')
   for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://griffon-api.plbls.fr')
+  expect(dir(web, 'connect-src')).toContain('$ESCALE_PUBLIC_URL')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://escale-api.plbls.fr')
 })
 
 it('apps : le navigateur système n’ouvre que des liens https, mailto et tel', () => {

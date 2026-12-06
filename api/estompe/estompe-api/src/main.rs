@@ -433,7 +433,7 @@ mod tests {
     }
 
     #[test]
-    fn les_seize_blocs() {
+    fn les_quinze_blocs() {
         let blocs = block_list();
         let noms: Vec<_> = blocs.iter().map(|b| b.name).collect();
         assert_eq!(
