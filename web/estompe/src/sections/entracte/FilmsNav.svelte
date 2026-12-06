@@ -4,14 +4,13 @@
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { entracte } from './entracte.svelte'
-  import { horsLigne } from './telechargements.svelte'
   import { rubriqueActive, rubriques, TMDB_ATTRIBUTION } from './entracte'
   import Icon from '../../components/Icon.svelte'
 
   const route = $derived(router.current)
   const section = $derived(route.name === 'films' ? route.section : undefined)
   const droits = $derived(app.entracteMe?.permissions)
-  const links = $derived(rubriques(droits, films, horsLigne.liste.length))
+  const links = $derived(rubriques(droits, films))
   const notifier = async () => {
     if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée de tes demandes.')
     else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')

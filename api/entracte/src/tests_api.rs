@@ -437,7 +437,6 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     .unwrap();
     cfg.medias = medias.to_path_buf();
     cfg.dossier_transcodage = transcodage.path().join("t");
-    cfg.dossier_telechargements = transcodage.path().join("telechargements");
     cfg.jeton_service = "jeton-service-estompe".into();
     cfg.jeton_webhook = "jeton-webhook".into();
     regler(&mut cfg);
@@ -3371,125 +3370,58 @@ async fn badges_de_la_personne_avec_titres_et_saisons() {
     assert_ne!(r.statut, StatusCode::OK);
 }
 
-async fn preparation_prete(e: &Env, qui: &str, id: &str) -> Value {
-    let limite = Instant::now() + Duration::from_secs(60);
-    loop {
-        let r = get(e, qui, &format!("/downloads/{id}")).await;
-        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
-        let v = r.json();
-        match v["state"].as_str() {
-            Some("ready") => return v,
-            Some("failed") => panic!("préparation en échec : {v}"),
-            _ => {}
-        }
-        assert!(Instant::now() < limite, "préparation trop longue : {v}");
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-}
-
-fn sonder(octets: &[u8]) -> Value {
-    let f = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(f.path(), octets).unwrap();
-    let sortie = Command::new("ffprobe")
-        .args([
-            "-v",
-            "error",
-            "-show_streams",
-            "-show_format",
-            "-of",
-            "json",
-        ])
-        .arg(f.path())
-        .output()
-        .unwrap();
-    serde_json::from_slice(&sortie.stdout).unwrap()
-}
-
 #[tokio::test]
-async fn telechargement_prepare_signe_et_renouvele() {
+async fn telechargement_du_fichier_original_signe() {
     let Some(e) = env().await else { return };
     synchro(&e).await;
     let a = id_de(&e, "Film A").await;
     let chemin = format!("/titles/{a}/download");
-    let corps = json!({"quality": "480p", "support": navigateur()});
     for qui in ["alice", "carole"] {
-        let r = appel(&e, Some(qui), "POST", &chemin, Some(corps.clone())).await;
+        let r = appel(&e, Some(qui), "POST", &chemin, None).await;
         assert_eq!(r.statut, StatusCode::FORBIDDEN, "{qui}");
     }
+    let inconnu = "00000000-0000-0000-0000-000000000009";
     let r = appel(
         &e,
         Some("dora"),
         "POST",
-        &chemin,
-        Some(json!({"quality": "2160p"})),
+        &format!("/titles/{inconnu}/download"),
+        None,
     )
     .await;
-    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
-    let r = appel(&e, Some("dora"), "POST", &chemin, Some(json!({"audio": 9}))).await;
-    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
 
-    let r = appel(&e, Some("dora"), "POST", &chemin, Some(corps.clone())).await;
+    let source: String = sqlx::query_scalar(
+        "SELECT chemin FROM fichiers WHERE titre_id = $1::uuid ORDER BY taille DESC LIMIT 1",
+    )
+    .bind(&a)
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    let octets = std::fs::read(&source).unwrap();
+    let r = appel(&e, Some("dora"), "POST", &chemin, None).await;
     assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
     sans_fuite(&e, &r.texte(), "download");
     let v = r.json();
-    assert_eq!(v["state"], "queued");
-    assert_eq!(
-        (v["quality"].clone(), v["title_id"].clone()),
-        (json!("480p"), json!(a))
-    );
-    assert!(v["estimated_size"].as_i64().unwrap() > 0);
-    assert!(v.get("url").is_none());
-    let id = v["id"].as_str().unwrap().to_string();
-    let encore = appel(&e, Some("dora"), "POST", &chemin, Some(corps.clone()))
-        .await
-        .json();
-    assert_eq!(
-        encore["id"],
-        json!(id),
-        "même fichier, palier et piste : même préparation"
-    );
-
-    tokio::spawn(crate::telechargements::travailleur(e.state.clone()));
-    let pret = preparation_prete(&e, "dora", &id).await;
-    sans_fuite(&e, &pret.to_string(), "download prêt");
-    assert_eq!(pret["progress"], json!(1.0));
-    assert!(pret["expires_at"].as_str().is_some());
-    let url = pret["url"].as_str().unwrap().to_string();
+    assert_eq!(v["name"], "Film A (2020).mp4");
+    assert_eq!(v["size"].as_u64().unwrap(), octets.len() as u64);
+    let url = v["url"].as_str().unwrap().to_string();
     assert!(url.starts_with("/download/"));
-    let taille = pret["size"].as_u64().unwrap();
 
     let tout = appel(&e, None, "GET", &url, None).await;
     assert_eq!(tout.statut, StatusCode::OK);
-    assert_eq!(tout.entetes["content-type"], "video/mp4");
-    assert_eq!(tout.corps.len() as u64, taille);
-    assert!(tout.entetes.get("content-disposition").is_none());
-    let joint = appel(&e, None, "GET", &format!("{url}?nom=Film%20A"), None).await;
-    assert_eq!(joint.statut, StatusCode::OK);
+    assert_eq!(tout.entetes["content-type"], "application/octet-stream");
     assert_eq!(
-        joint.entetes["content-disposition"],
-        "attachment; filename=\"Film A.mp4\"; filename*=UTF-8''Film%20A.mp4"
+        tout.entetes["content-disposition"],
+        "attachment; filename=\"Film A (2020).mp4\"; filename*=UTF-8''Film%20A%20%282020%29.mp4"
     );
-    let info = sonder(&tout.corps);
-    let flux = info["streams"].as_array().unwrap();
-    let video = flux.iter().find(|s| s["codec_type"] == "video").unwrap();
     assert_eq!(
-        (video["codec_name"].clone(), video["height"].clone()),
-        (json!("h264"), json!(480))
+        tout.corps, octets,
+        "fichier servi tel quel, sans réencodage"
     );
-    assert!(
-        flux.iter()
-            .any(|s| s["codec_type"] == "audio" && s["codec_name"] == "aac")
-    );
-    assert!(
-        info["format"]["format_name"]
-            .as_str()
-            .unwrap()
-            .contains("mp4")
-    );
-
     let suite = appel_avec(&e, None, "GET", &url, None, &[("range", "bytes=100-")]).await;
     assert_eq!(suite.statut, StatusCode::PARTIAL_CONTENT);
-    assert_eq!(suite.corps, tout.corps[100..]);
+    assert_eq!(suite.corps, octets[100..]);
     assert_eq!(
         appel(&e, Some("bob"), "GET", &url, None).await.statut,
         StatusCode::FORBIDDEN
@@ -3500,82 +3432,17 @@ async fn telechargement_prepare_signe_et_renouvele() {
             .statut,
         StatusCode::UNAUTHORIZED
     );
-    let st = pret["subtitles"].as_array().unwrap();
-    assert!(!st.is_empty());
-    let vtt = appel(&e, None, "GET", st[0]["url"].as_str().unwrap(), None).await;
-    assert_eq!(vtt.statut, StatusCode::OK);
-    assert!(vtt.texte().starts_with("WEBVTT"), "{}", vtt.texte());
-
-    let original = appel(
-        &e,
-        Some("dora"),
-        "POST",
-        &chemin,
-        Some(json!({"support": navigateur()})),
-    )
-    .await
-    .json();
-    assert_ne!(original["id"], json!(id));
-    let original = preparation_prete(&e, "dora", original["id"].as_str().unwrap()).await;
-    let octets = appel(&e, None, "GET", original["url"].as_str().unwrap(), None)
-        .await
-        .corps;
-    let info = sonder(&octets);
-    let video = info["streams"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["codec_type"] == "video")
-        .unwrap()
-        .clone();
-    assert_eq!(
-        (video["codec_name"].clone(), video["height"].clone()),
-        (json!("h264"), json!(720))
-    );
-
-    let inconnu = "00000000-0000-0000-0000-000000000009";
-    let r = appel(
-        &e,
-        Some("dora"),
-        "POST",
-        "/downloads/renew",
-        Some(json!({"titles": [a, inconnu]})),
-    )
-    .await;
-    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
-    let v = r.json();
-    assert!(v["expires_at"].as_str().is_some());
-    assert_eq!(
-        v["items"],
-        json!([{"id": a, "available": true}, {"id": inconnu, "available": false}])
-    );
-    for faux in [
-        json!({}),
-        json!({"titles": ["x"]}),
-        json!({"titles": vec![inconnu; 1001]}),
-    ] {
-        let r = appel(&e, Some("dora"), "POST", "/downloads/renew", Some(faux)).await;
-        assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    for ancienne in ["/downloads/renew", &format!("/downloads/{inconnu}")] {
+        let r = appel(&e, Some("dora"), "POST", ancienne, Some(json!({}))).await;
+        assert!(
+            matches!(
+                r.statut,
+                StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
+            ),
+            "{ancienne} : {}",
+            r.statut
+        );
     }
-    assert_eq!(
-        get(&e, "dora", &format!("/downloads/{inconnu}"))
-            .await
-            .statut,
-        StatusCode::NOT_FOUND
-    );
-    sqlx::query("UPDATE fichiers SET taille = taille + 1 WHERE titre_id = $1::uuid")
-        .bind(&a)
-        .execute(e.state.pool())
-        .await
-        .unwrap();
-    let relance = appel(&e, Some("dora"), "POST", &chemin, Some(corps))
-        .await
-        .json();
-    assert_eq!(relance["id"], json!(id));
-    assert_ne!(
-        relance["state"], "ready",
-        "fichier remplacé : préparation refaite"
-    );
 }
 
 async fn activite_de(e: &Env, sub: &str) -> Value {
@@ -3597,7 +3464,7 @@ async fn activite_de(e: &Env, sub: &str) -> Value {
 }
 
 #[tokio::test]
-async fn activite_lectures_transcodages_preparations_et_systeme() {
+async fn activite_lectures_transcodages_telechargements_et_systeme() {
     let Some(e) = env_avec(|c| c.max_transcodages = 2).await else {
         return;
     };
@@ -3668,7 +3535,7 @@ async fn activite_lectures_transcodages_preparations_et_systeme() {
         .iter()
         .map(|d| d["name"].as_str().unwrap())
         .collect();
-    assert_eq!(disques, ["medias", "downloads", "transcoding"]);
+    assert_eq!(disques, ["medias", "transcoding"]);
     assert!(s["disks"][0]["total"].as_u64().unwrap() > 0, "{s}");
 
     let rang = t["id"].as_u64().unwrap();
@@ -3715,44 +3582,24 @@ async fn activite_lectures_transcodages_preparations_et_systeme() {
         Some("dora"),
         "POST",
         &format!("/titles/{a}/download"),
-        Some(json!({"quality": "480p", "support": navigateur()})),
+        None,
     )
     .await;
     assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
-    let prep = r.json()["id"].as_str().unwrap().to_string();
+    let taille = r.json()["size"].as_i64().unwrap();
     let v = get(&e, "admin", "/admin/activity/tasks").await.json();
-    let p = &v["preparations"][0];
+    assert!(v.get("preparations").is_none(), "{v}");
     assert_eq!(
-        (
-            p["id"].clone(),
-            p["state"].clone(),
-            p["quality"].clone(),
-            p["title"]["name"].clone()
-        ),
-        (
-            json!(prep),
-            json!("en_file"),
-            json!("480p"),
-            json!("Film A")
+        appel(
+            &e,
+            Some("admin"),
+            "DELETE",
+            "/admin/activity/preparations/00000000-0000-0000-0000-000000000001",
+            None
         )
-    );
-    assert_eq!(p["user"]["sub"], "sub-dora");
-    let chemin = format!("/admin/activity/preparations/{prep}");
-    assert_eq!(
-        appel(&e, Some("admin"), "DELETE", &chemin, None)
-            .await
-            .statut,
-        StatusCode::NO_CONTENT
-    );
-    assert_eq!(
-        appel(&e, Some("admin"), "DELETE", &chemin, None)
-            .await
-            .statut,
+        .await
+        .statut,
         StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        get(&e, "admin", "/admin/activity/tasks").await.json()["preparations"],
-        json!([])
     );
 
     let h = get(&e, "admin", "/admin/activity/history?user=sub-dora")
@@ -3762,13 +3609,13 @@ async fn activite_lectures_transcodages_preparations_et_systeme() {
     assert_eq!(items.len(), 1, "{h}");
     assert_eq!(
         (
-            items[0]["state"].clone(),
-            items[0]["error"].clone(),
+            items[0]["title"].clone(),
+            items[0]["size"].clone(),
             items[0]["user"]["name"].clone()
         ),
         (
-            json!("echec"),
-            json!("annulée par l’administration"),
+            json!({"id": a, "name": "Film A"}),
+            json!(taille),
             json!("dora")
         )
     );
@@ -3805,4 +3652,13 @@ async fn activite_lectures_transcodages_preparations_et_systeme() {
         .collect();
     assert!(!subs.contains(&json!("sub-bob")), "{subs:?}");
     assert!(subs.contains(&json!("sub-alice")));
+    sqlx::query("UPDATE telechargements SET demande_le = now() - interval '91 days'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    crate::activite::menage(&e.state).await;
+    assert_eq!(
+        get(&e, "admin", "/admin/activity/history").await.json()["items"],
+        json!([])
+    );
 }

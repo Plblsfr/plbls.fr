@@ -72,7 +72,6 @@ services:
     volumes:
       - ${ENTRACTE_MEDIAS:-/srv/medias}:${ENTRACTE_MEDIAS:-/srv/medias}:ro
       - entracte-transcodage:/tmp/entracte
-      - entracte-telechargements:/var/lib/entracte/telechargements
     expose: ["8080"]
     networks: [default, postgres-net, medias, redis]
 
@@ -261,6 +260,5 @@ volumes:
   transcribe-models:
   cdn-data:
   entracte-transcodage:
-  entracte-telechargements:
   sillon-cache:
   valhalla-data:

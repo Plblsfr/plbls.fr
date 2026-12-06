@@ -1,27 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { charge, INTERVALLE_MS, suiviAndroid } from './telechargements'
+import { telechargerAndroid } from './telechargements'
 
-describe('suivi des téléchargements Android', () => {
-  it('borne le pourcentage', () => {
-    expect(JSON.parse(charge({ titre: 'Film', avancement: 1.4, restants: 1 }))).toEqual({ titre: 'Film', pourcent: 100, restants: 1 })
-    expect(JSON.parse(charge({ titre: 'Film', avancement: 0.426, restants: 2 })).pourcent).toBe(42)
+describe('téléchargement d’un fichier sur Android', () => {
+  it('confie le lien et le nom au gestionnaire de téléchargements', async () => {
+    const appels: [string, string][] = []
+    const t = telechargerAndroid(() => ({ telechargerFichier: (u, n) => { appels.push([u, n]); return '' } }))
+    expect(await t('https://films.example/download/j', 'Film (2020).mkv')).toBeNull()
+    expect(appels).toEqual([['https://films.example/download/j', 'Film (2020).mkv']])
   })
 
-  it('limite les mises à jour et arrête le service une seule fois', () => {
-    const appels: string[] = []
-    let t = 0
-    const s = suiviAndroid(() => ({ downloadsUpdate: (j) => appels.push(j), downloadsStop: () => appels.push('stop') }), () => t)
-    s.suivre({ titre: 'A', avancement: 0.1, restants: 1 })
-    s.suivre({ titre: 'A', avancement: 0.2, restants: 1 })
-    t += INTERVALLE_MS
-    s.suivre({ titre: 'A', avancement: 0.2, restants: 1 })
-    s.suivre(null)
-    s.suivre(null)
-    expect(appels).toHaveLength(3)
-    expect(appels[2]).toBe('stop')
+  it('rend le refus de l’app (permission, lien invalide)', async () => {
+    const t = telechargerAndroid(() => ({ telechargerFichier: () => 'Autorise l’accès au stockage, puis relance le téléchargement.' }))
+    expect(await t('https://films.example/download/j', 'Film.mkv')).toBe('Autorise l’accès au stockage, puis relance le téléchargement.')
   })
 
-  it('ne fait rien sans pont natif', () => {
-    expect(() => suiviAndroid(() => undefined).suivre({ titre: 'A', avancement: 0, restants: 1 })).not.toThrow()
+  it('demande une mise à jour quand l’app est trop ancienne', async () => {
+    expect(await telechargerAndroid(() => undefined)('https://films.example/download/j', 'Film.mkv')).toMatch(/mets-la à jour/)
   })
 })

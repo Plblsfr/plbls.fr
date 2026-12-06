@@ -4,7 +4,7 @@
   import { entracteApi } from '../../lib/api'
   import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
-  import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivityHistoryItem, type ActivityPreparation, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
+  import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
   import { clock } from './films'
 
   const RAFRAICHIR = 5_000
@@ -47,12 +47,6 @@
     busy = `t${t.id}`
     try { await entracteApi.activityStopTranscode(t.id); notify.ok('Transcodage arrêté.') } catch (e) { notify.error(e, 'Le transcodage n’a pas pu être arrêté') } finally { busy = ''; await load() }
   }
-
-  async function cancel(p: ActivityPreparation) {
-    if (!(await confirmer({ titre: `Annuler la préparation de « ${p.title.name} »`, message: `${personName(p.user)} verra le téléchargement en échec et pourra le relancer.`, action: 'Annuler la préparation', destructif: true }))) return
-    busy = p.id
-    try { await entracteApi.activityCancelPreparation(p.id); notify.ok('Préparation annulée.') } catch (e) { notify.error(e, 'La préparation n’a pas pu être annulée') } finally { busy = ''; await load(); await loadHistory() }
-  }
 </script>
 
 <section class="adm-etat" aria-label="Charge du serveur">
@@ -73,11 +67,11 @@
 <section class="film-section">
   <div class="film-section-head">
     <h2 class="v-titre">En cours</h2>
-    {#if tasks}<span class="v-note">Transcodages : {tasks.transcodes.length}/{tasks.limits.transcodes} · préparations simultanées : {tasks.limits.preparations} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
+    {#if tasks}<span class="v-note">Transcodages : {tasks.transcodes.length}/{tasks.limits.transcodes} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
   </div>
   {#if !tasks}
     <Loader />
-  {:else if !tasks.transcodes.length && !tasks.preparations.length && !directes.length}
+  {:else if !tasks.transcodes.length && !directes.length}
     <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Rien ne tourne en ce moment.</p></div>
   {:else}
     <ul class="adm-list" aria-label="Tâches en cours">
@@ -96,25 +90,6 @@
           <span class="adm-col"><span class="v-lbl">CPU</span><span class="adm-mono">{cpuLabel(t.cpu)}</span></span>
           <span class="adm-col"><span class="v-lbl">Mémoire</span><span class="adm-mono">{octets(t.memory)}</span></span>
           <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</button>
-        </li>
-      {/each}
-      {#each tasks.preparations as p (p.id)}
-        {@const pct = Math.round(p.progress * 100)}
-        <li class="adm-item adm-tache">
-          <span class="grow adm-body">
-            <strong class="truncate">{p.title.name}</strong>
-            <span class="v-note">Téléchargement · {qualityLabel(p.quality, p.copy)} · {personName(p.user)} · demandé {ago(p.requested_at, now)}</span>
-            {#if p.state === 'en_cours'}
-              <span class="adm-suivi"><span class="adm-jauge" role="progressbar" aria-label={`Préparation de ${p.title.name}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}><span style:width="{pct}%"></span></span><span class="adm-mono">{pct} %</span></span>
-            {/if}
-          </span>
-          {#if p.state === 'en_cours'}
-            <span class="adm-col"><span class="v-lbl">CPU</span><span class="adm-mono">{cpuLabel(p.cpu)}</span></span>
-            <span class="adm-col"><span class="v-lbl">Mémoire</span><span class="adm-mono">{octets(p.memory)}</span></span>
-          {:else}
-            <span class="v-tag">En file</span>
-          {/if}
-          <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === p.id} aria-label={`Annuler la préparation de ${p.title.name}`} onclick={() => void cancel(p)}>Annuler</button>
         </li>
       {/each}
       {#each directes as s (s.id)}
@@ -166,17 +141,15 @@
   {#if !history}
     <Loader />
   {:else if !history.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement terminé.</p></div>
+    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement.</p></div>
   {:else}
     <ul class="adm-list" aria-label="Historique des téléchargements">
       {#each history as h (h.id)}
         <li class="adm-item">
           <span class="grow adm-body">
             <strong class="truncate">{h.title.name}</strong>
-            <span class="v-note">{qualityLabel(h.quality, h.copy)} · {personName(h.user)} · {date(h.requested_at)}{h.size ? ` · ${octets(h.size)}` : ''}</span>
-            {#if h.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {h.error}</span>{/if}
+            <span class="v-note">{personName(h.user)} · {date(h.requested_at)} · {octets(h.size)}</span>
           </span>
-          <span class="v-tag {h.state === 'pret' ? 'ok' : 'dgr'}">{h.state === 'pret' ? 'Prêt' : 'Échec'}</span>
         </li>
       {/each}
     </ul>

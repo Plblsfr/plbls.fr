@@ -246,11 +246,7 @@ describe('EntracteAdmin : activité', () => {
       { id: 'f2', user: { sub: 'sub-bob', name: 'Bob' }, title: { id: 'b', name: 'La Combe · S1 E2 · Retour' }, mode: 'direct', transcode: null },
     ],
     transcodes: [{ id: 3, title: { id: 'a', name: 'Le Règne' }, description: 'source hevc, réencodage cpu, 720p', copy: false, height: 720, started_at: new Date().toISOString(), from: 0, covered: 1800, duration: 7200, viewers: [alice], cpu: 287.4, memory: 300 * 1024 ** 2 }],
-    preparations: [
-      { id: 'p1', title: { id: 'c', name: 'Les Marées' }, quality: '480p', copy: false, state: 'en_cours', progress: 0.4, requested_at: new Date().toISOString(), user: { sub: 'sub-dora', name: 'Dora' }, cpu: 95, memory: null },
-      { id: 'p2', title: { id: 'd', name: 'Le Phare' }, quality: 'original', copy: true, state: 'en_file', progress: 0, requested_at: new Date().toISOString(), user: null, cpu: null, memory: null },
-    ],
-    limits: { transcodes: 4, preparations: 1, threads: 3, speed: 2, nice: 10 },
+    limits: { transcodes: 4, threads: 3, speed: 2 },
     cpu: 60,
     ...over,
   })
@@ -269,7 +265,7 @@ describe('EntracteAdmin : activité', () => {
     ],
   }
   const historique: ActivityHistoryItem[] = [
-    { id: 'h1', title: { id: 'c', name: 'Les Marées' }, quality: '480p', copy: false, state: 'echec', size: null, error: 'annulée par l’administration', requested_at: '2026-11-20T10:00:00.000Z', used_at: '2026-11-20T10:00:00.000Z', user: { sub: 'sub-dora', name: 'Dora' } },
+    { id: 'h1', title: { id: 'c', name: 'Les Marées' }, size: 4.5 * 1024 ** 3, requested_at: '2026-11-20T10:00:00.000Z', user: { sub: 'sub-dora', name: 'Dora' } },
   ]
 
   async function activite(t = taches()) {
@@ -295,29 +291,27 @@ describe('EntracteAdmin : activité', () => {
     expect(cpu.getAttribute('aria-valuenow')).toBe('93')
     expect(cpu.closest('.adm-carte')!.classList.contains('erreur')).toBe(true)
     expect(vue.getByRole('progressbar', { name: 'Mémoire' }).getAttribute('aria-valuenow')).toBe('50')
-    expect(vue.getByText('Transcodages : 1/4 · préparations simultanées : 1 · threads : 3')).toBeTruthy()
+    expect(vue.getByText('Transcodages : 1/4 · threads : 3')).toBeTruthy()
     const lignes = [...vue.getByLabelText('Tâches en cours').querySelectorAll('li')]
-    expect(lignes.map((l) => l.querySelector('strong')!.textContent)).toEqual(['Le Règne', 'Les Marées', 'Le Phare', 'La Combe · S1 E2 · Retour'])
+    expect(lignes.map((l) => l.querySelector('strong')!.textContent)).toEqual(['Le Règne', 'La Combe · S1 E2 · Retour'])
     expect(lignes[0].textContent).toContain('Lecture · 720p · Alice')
     expect(lignes[0].textContent).toContain('287 %')
     expect(lignes[0].textContent).toContain('300 Mo')
     expect(vue.getByRole('progressbar', { name: 'Transcodage de Le Règne' }).getAttribute('aria-valuenow')).toBe('25')
-    expect(vue.getByRole('progressbar', { name: 'Préparation de Les Marées' }).getAttribute('aria-valuenow')).toBe('40')
-    expect(lignes[2].textContent).toContain('Originale, recopiée · inconnu')
-    expect(lignes[2].textContent).toContain('En file')
-    expect(lignes[3].textContent).toContain('Lecture directe, sans transcodage · Bob')
-    expect(lignes[3].querySelector('button')).toBeNull()
+    expect(lignes[1].textContent).toContain('Lecture directe, sans transcodage · Bob')
+    expect(lignes[1].querySelector('button')).toBeNull()
     expect(vue.getByText('1 actif dans les 5 dernières minutes · gardé 90 jours')).toBeTruthy()
     const alice = vue.getByRole('cell', { name: /Alice/ }).closest('tr')!
     expect([...alice.querySelectorAll('td')].map((c) => c.textContent?.trim())).toEqual(['Alice regarde (actif)', 'à l’instant', '4', '0', '120'])
-    expect((await vue.findByText('annulée par l’administration')).closest('li')!.textContent).toContain('Échec')
+    const telecharge = (await vue.findByText('Les Marées')).closest('li')!
+    expect(telecharge.textContent).toContain('Dora')
+    expect(telecharge.textContent).toContain('4,5 Go')
   })
 
-  it('arrête un transcodage et annule une préparation après confirmation', async () => {
+  it('arrête un transcodage après confirmation', async () => {
     const { vue, lister } = await activite()
     await vue.findByLabelText('Tâches en cours')
     const arreter = vi.spyOn(entracteApi, 'activityStopTranscode').mockResolvedValue(undefined)
-    const annuler = vi.spyOn(entracteApi, 'activityCancelPreparation').mockResolvedValue(undefined)
     await fireEvent.click(vue.getByRole('button', { name: 'Arrêter le transcodage de Le Règne' }))
     await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Arrêter le transcodage de « Le Règne »'))
     expect(confirmation.en!.message).toContain('La lecture de Alice s’arrête.')
@@ -330,10 +324,6 @@ describe('EntracteAdmin : activité', () => {
     confirmation.en!.resoudre({ ok: true, valeur: '' })
     await vi.waitFor(() => expect(arreter).toHaveBeenCalledWith(3))
     await vi.waitFor(() => expect(vue.queryByText('Le Règne')).toBeNull())
-    await fireEvent.click(vue.getByRole('button', { name: 'Annuler la préparation de Les Marées' }))
-    await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Annuler la préparation de « Les Marées »'))
-    confirmation.en!.resoudre({ ok: true, valeur: '' })
-    await vi.waitFor(() => expect(annuler).toHaveBeenCalledWith('p1'))
   })
 
   it('filtre l’historique par personne', async () => {
@@ -346,7 +336,7 @@ describe('EntracteAdmin : activité', () => {
   })
 
   it('rien en cours', async () => {
-    const { vue } = await activite(taches({ streams: [], transcodes: [], preparations: [] }))
+    const { vue } = await activite(taches({ streams: [], transcodes: [] }))
     await vue.findByText('Rien ne tourne en ce moment.')
     expect(vue.queryByLabelText('Tâches en cours')).toBeNull()
   })

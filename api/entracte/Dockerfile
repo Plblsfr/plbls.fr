@@ -21,7 +21,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools mesa-va-drivers intel-media-va-driver ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --system --uid 65532 --no-create-home entracte \
-  && mkdir -p /tmp/entracte /var/lib/entracte/telechargements && chown entracte /tmp/entracte /var/lib/entracte/telechargements
+  && mkdir -p /tmp/entracte && chown entracte /tmp/entracte
 COPY --from=build /src/target/release/entracte /app/entracte
 COPY plbls.env /etc/plbls.env
 USER 65532

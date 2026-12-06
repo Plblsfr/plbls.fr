@@ -57,7 +57,7 @@ impl Droit {
             ),
             Droit::Telechargement => (
                 "Télécharger des titres",
-                "Garder des films et des épisodes sur un appareil pour les regarder hors ligne",
+                "Récupérer le fichier original d'un film ou d'un épisode sur son appareil",
             ),
         }
     }

@@ -200,10 +200,6 @@ pub struct Config {
     pub peripherique: String,
     pub transcodage_vitesse: f64,
     pub transcodage_threads: u32,
-    pub dossier_telechargements: PathBuf,
-    pub telechargements_max_octets: u64,
-    pub preparations_max: usize,
-    pub preparation_nice: u8,
     pub max_flux: usize,
     pub max_transcodages: usize,
     pub inactivite: Duration,
@@ -322,19 +318,6 @@ impl Config {
             env("ENTRACTE_TRANSCODE_MAX_GO"),
             20,
         )?;
-        let go_telechargements: u64 = nombre(
-            "ENTRACTE_TELECHARGEMENTS_MAX_GO",
-            env("ENTRACTE_TELECHARGEMENTS_MAX_GO"),
-            50,
-        )?;
-        let preparation_nice: u8 = nombre(
-            "ENTRACTE_TELECHARGEMENTS_NICE",
-            env("ENTRACTE_TELECHARGEMENTS_NICE"),
-            10,
-        )?;
-        if preparation_nice > 19 {
-            return Err("ENTRACTE_TELECHARGEMENTS_NICE : de 0 à 19".into());
-        }
         let minutes: u64 = nombre("ENTRACTE_SYNC_MINUTES", env("ENTRACTE_SYNC_MINUTES"), 15)?;
         let inactivite: u64 = nombre(
             "ENTRACTE_INACTIVITE_SECONDES",
@@ -392,17 +375,6 @@ impl Config {
                 env("ENTRACTE_TRANSCODE_THREADS"),
                 0,
             )?,
-            dossier_telechargements: PathBuf::from(
-                env("ENTRACTE_TELECHARGEMENTS_DIR")
-                    .unwrap_or_else(|| "/var/lib/entracte/telechargements".into()),
-            ),
-            telechargements_max_octets: go_telechargements.saturating_mul(1 << 30),
-            preparations_max: nombre(
-                "ENTRACTE_TELECHARGEMENTS_PREPARATIONS",
-                env("ENTRACTE_TELECHARGEMENTS_PREPARATIONS"),
-                1,
-            )?,
-            preparation_nice,
             max_flux: nombre("ENTRACTE_MAX_FLUX", env("ENTRACTE_MAX_FLUX"), 2)?,
             max_transcodages: nombre(
                 "ENTRACTE_MAX_TRANSCODAGES",
@@ -452,12 +424,6 @@ mod tests {
         assert_eq!(c.mode_materiel, ModeMateriel::Cpu);
         assert_eq!((c.max_flux, c.max_transcodages), (2, 2));
         assert_eq!((c.transcodage_vitesse, c.transcodage_threads), (2.0, 0));
-        assert_eq!(
-            c.dossier_telechargements,
-            PathBuf::from("/var/lib/entracte/telechargements")
-        );
-        assert_eq!(c.telechargements_max_octets, 50 << 30);
-        assert_eq!((c.preparations_max, c.preparation_nice), (1, 10));
         assert_eq!(c.periode_synchro, Duration::from_secs(900));
         assert_eq!(c.langue, "fr-FR");
         assert_eq!(
