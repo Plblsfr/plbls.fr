@@ -64,6 +64,13 @@
   }
 
   const current = $derived(route.name === 'channel' ? route.serverId : homeActive ? '' : '\0')
+  let replieArbre = $state('')
+  $effect(() => { if (current !== replieArbre) replieArbre = '' })
+  function basculerArbre(e: MouseEvent, id: string, active: boolean) {
+    if (!grille || !active || !deplie) return
+    e.preventDefault()
+    replieArbre = replieArbre === id ? '' : id
+  }
   function step(e: KeyboardEvent) {
     if (!e.ctrlKey || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
     e.preventDefault()
@@ -129,15 +136,17 @@
       {@const m = app.serverMentionCount(s.id)}
       {@const u = serverUnread(s.id)}
       {@const active = route.name === 'channel' && route.serverId === s.id}
-      <a class="rail-item rail-srv" class:active class:unread={u > 0 && !active} class:dragging={dragged === s.id} class:over={over === s.id} href={hrefs.channel(s.id)} title={replie ? s.name : undefined} aria-current={active ? 'page' : undefined}
-        draggable="true" ondragstart={(e) => { dragged = s.id; e.dataTransfer?.setData('text/plain', s.name) }} ondragend={() => { dragged = ''; over = '' }}
+      {@const ouvert = grille && active && !!deplie && replieArbre !== s.id}
+      <a class="rail-item rail-srv" class:active class:unread={u > 0 && !active} class:dragging={dragged === s.id} class:over={over === s.id} href={hrefs.channel(s.id)} title={replie ? s.name : grille && active && deplie ? (ouvert ? 'Replier le serveur' : 'Déplier le serveur') : undefined} aria-current={active ? 'page' : undefined} aria-expanded={grille && active && deplie ? ouvert : undefined}
+        onclick={(e) => basculerArbre(e, s.id, active)} draggable="true" ondragstart={(e) => { dragged = s.id; e.dataTransfer?.setData('text/plain', s.name) }} ondragend={() => { dragged = ''; over = '' }}
         ondragover={(e) => { if (dragged && dragged !== s.id) { e.preventDefault(); over = s.id } }} ondragleave={() => { if (over === s.id) over = '' }} ondrop={(e) => { e.preventDefault(); drop(s.id) }}>
         <span class="rail-ico"><ServerIcon server={s} /></span><span class="rail-l grow truncate">{s.name}</span>
+        {#if grille}<span class="rail-chevron" class:ouvert aria-hidden="true"><Icon name="droite" size={14} /></span>{/if}
         {#if voiceServer === s.id}<span class="rail-voice" role="img" aria-label="Connecté en vocal" title="Connecté en vocal"><Icon name="onde" size={12} /></span>{/if}
         {#if m}<span class="pip rail-badge" aria-label="{m} mentions">{m}</span>
         {:else if u && !active}<span class="rail-point rail-nonlu" role="img" aria-label="Nouveaux messages"></span>{/if}
       </a>
-      {#if grille && active && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
+      {#if ouvert && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
     {/each}
     <button class="rail-item rail-add" onclick={onadd} title={replie ? 'Créer ou rejoindre un serveur' : undefined} aria-label="Créer ou rejoindre un serveur"><span class="rail-ico"><Icon name="plus" size={16} /></span><span class="rail-l truncate">Créer ou rejoindre</span></button>
   </div>
@@ -202,6 +211,8 @@
   .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
   .rail-tuile.active { background: var(--rose); color: var(--encre); font-weight: 600; }
   .rail-tuile .rail-point { position: absolute; top: 6px; right: 6px; }
+  .rail-chevron { display: grid; place-items: center; flex: none; opacity: 0.6; transition: transform var(--d) var(--sortie); }
+  .rail-chevron.ouvert { transform: rotate(90deg); }
   .rail-deplie { flex: none; margin: 2px 0 6px 18px; padding-left: 8px; box-shadow: inset 1.5px 0 0 color-mix(in srgb, var(--dock-texte) 14%, transparent); }
   .lanceur { position: fixed; inset: auto; margin: 0; width: min(392px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 16px; box-sizing: border-box; border: 0; border-radius: var(--r-l); background: var(--surface); color: var(--encre); box-shadow: var(--o3); }
   .lanceur-titre { margin: 0 0 12px; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
