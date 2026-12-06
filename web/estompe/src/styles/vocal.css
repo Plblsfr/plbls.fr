@@ -267,8 +267,36 @@ html[data-theater] .watch-voice .vbtn.off, html[data-theater] .watch-voice .vspl
 .adm-onglets { align-self: flex-start; }
 .adm-filtres { flex-wrap: wrap; border-radius: var(--r-l); }
 .adm-body { display: flex; flex-direction: column; min-width: 0; }
-.adm-intro .adm-body { flex-basis: 260px; gap: 2px; }
-.adm-season { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
+.adm-intro { display: flex; flex-direction: column; gap: var(--espace-2); padding: var(--espace-3) var(--espace-4); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
+.adm-intro-tete { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-2); min-width: 0; }
+.adm-saisons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.adm-saison { display: flex; flex-direction: column; gap: var(--espace-2); padding: var(--espace-2) 0; border-top: 1px solid var(--trait); }
+.adm-saison-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: var(--espace-2) var(--espace-4); }
+.adm-saison-nom { display: flex; flex-direction: column; min-width: 150px; }
+.adm-saison-etat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2) var(--espace-4); flex: 1; min-width: 0; }
+.adm-saison-actions { display: flex; gap: var(--espace-2); margin-left: auto; }
+.adm-couverture { display: inline-flex; align-items: center; gap: var(--espace-2); font-size: 12px; font-weight: 600; color: var(--encre-2); }
+.adm-couverture-n { font-variant-numeric: tabular-nums; min-width: 38px; }
+.adm-jauge { position: relative; width: 96px; height: 6px; border-radius: 3px; background: var(--papier-2); overflow: hidden; }
+.adm-jauge > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: var(--encre-2); }
+.adm-couverture.ok .adm-jauge > span { background: var(--ok); }
+.adm-couverture.att .adm-jauge > span { background: var(--attention); }
+.adm-couverture.att .adm-couverture-n { color: var(--attention); }
+.adm-couverture.dgr .adm-couverture-n { color: var(--danger); }
+.adm-episodes { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.adm-episodes th { text-align: left; font-size: 11px; font-weight: 600; color: var(--encre-2); padding: 4px 8px; }
+.adm-episodes td { padding: 5px 8px; border-top: 1px solid var(--trait); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adm-episodes th:nth-child(1), .adm-episodes td:nth-child(1) { width: 44px; }
+.adm-episodes th:nth-child(3), .adm-episodes th:nth-child(4) { width: 150px; }
+.adm-episodes th:nth-child(5) { width: 72px; }
+.adm-episodes .adm-manque { color: var(--danger); }
+@media (max-width: 640px) {
+  .adm-episodes { table-layout: auto; }
+  .adm-episodes th, .adm-episodes td { width: auto !important; padding: 5px 4px; }
+  .adm-episodes th:nth-child(2), .adm-episodes td:nth-child(2) { display: none; }
+  .adm-saison-etat { flex-basis: 100%; }
+  .adm-jauge { width: 56px; }
+}
 .adm-switch { display: flex; align-items: center; gap: 10px; max-width: 560px; cursor: pointer; }
 .adm-switch input { flex: none; width: 18px; height: 18px; accent-color: var(--rose-fonce); }
 .adm-switch > span { display: grid; gap: 2px; flex: 1; min-width: 0; }

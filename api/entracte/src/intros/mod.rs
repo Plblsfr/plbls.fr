@@ -590,6 +590,53 @@ pub async fn liste(State(state): State<AppState>) -> Result<Response, Response> 
     })))
 }
 
+pub async fn detail(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, Response> {
+    let id = uuid(&id)?;
+    serie_existe(state.pool(), id).await?;
+    let lignes = sqlx::query(
+        "SELECT t.id, t.saison, t.episode, t.titre,
+           (SELECT coalesce(CASE WHEN jsonb_typeof(f.infos->'duree') = 'number' THEN (f.infos->>'duree')::double precision END, t.duree)
+            FROM fichiers f WHERE f.titre_id = t.id ORDER BY f.taille DESC LIMIT 1) AS duree,
+           i.debut, i.fin, g.debut, g.fin
+         FROM titres t
+         LEFT JOIN intros i ON i.titre_id = t.id
+         LEFT JOIN generiques g ON g.titre_id = t.id
+         WHERE t.genre = 'episode' AND t.serie_id = $1 AND EXISTS (SELECT 1 FROM fichiers f WHERE f.titre_id = t.id)
+         ORDER BY t.saison, t.episode",
+    )
+    .bind(id)
+    .fetch_all(state.pool())
+    .await
+    .map_err(bd)?;
+    let segment = |debut: Option<f64>, fin: Option<f64>| {
+        en_json(debut.zip(fin).map(|(debut, fin)| Segment { debut, fin }))
+    };
+    let mut saisons: Vec<Value> = Vec::new();
+    for l in &lignes {
+        let numero: i32 = l.get(1);
+        let episode = json!({
+            "id": l.get::<Uuid, _>(0),
+            "number": l.get::<i32, _>(2),
+            "title": l.get::<String, _>(3),
+            "duration": l.get::<Option<f64>, _>(4).map(|d| d.round()),
+            "intro": segment(l.get(5), l.get(6)),
+            "outro": segment(l.get(7), l.get(8)),
+        });
+        match saisons.last_mut() {
+            Some(s) if s["number"] == json!(numero) => {
+                if let Some(a) = s["episodes"].as_array_mut() {
+                    a.push(episode);
+                }
+            }
+            _ => saisons.push(json!({ "number": numero, "episodes": [episode] })),
+        }
+    }
+    Ok(ok(&json!({ "id": id, "seasons": saisons })))
+}
+
 pub async fn changer_mode(
     State(state): State<AppState>,
     corps: Body,

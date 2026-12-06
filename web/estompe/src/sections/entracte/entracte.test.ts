@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { entracte } from './entracte.svelte'
-import { failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, introAnalysed, introLabel, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
+import { failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
 const serie = (seasons: Partial<RequestableSeries['seasons'][number]>[]): RequestableSeries => ({
   tmdb_id: 201, title: 'La Série', year: 2019, poster_url: null,
@@ -120,8 +120,11 @@ describe('états de la détection des intros', () => {
   it('nomme chaque état en français', () => {
     expect((['jamais', 'en_file', 'en_cours', 'rien', 'erreur'] as const).map((state) => introLabel(saison({ state }))))
       .toEqual(['Jamais analysée', 'En file', 'Analyse en cours', 'Rien trouvé', 'Erreur'])
-    expect(introLabel(saison({ state: 'trouvee', found: 12, outros: 10 }))).toBe('Intro : 12 sur 13 · Générique : 10 sur 13')
-    expect(introLabel(saison({ state: 'trouvee', found: 12 }))).toBe('Intro : 12 sur 13 · Générique : 0 sur 13')
+    expect(introCoverage(saison({ state: 'trouvee', found: 13, outros: 8 }))).toEqual([{ label: 'Intro', n: 13, tone: 'ok' }, { label: 'Générique', n: 8, tone: 'att' }])
+    expect(introCoverage(saison({ state: 'trouvee', found: 12 }))[1]).toEqual({ label: 'Générique', n: 0, tone: 'dgr' })
+    expect([coverageTone(0, 0), coverageTone(3, 3), coverageTone(4, 3)]).toEqual(['dgr', 'ok', 'ok'])
+    const ep = { id: 'e', number: 1, title: 'x', duration: 2000, intro: null, outro: { debut: 1700, fin: 2000 } }
+    expect([outroShare(ep), outroShare({ ...ep, outro: null }), outroShare({ ...ep, duration: null })]).toEqual([85, null, null])
     expect([introTone('trouvee'), introTone('erreur'), introTone('en_file'), introTone('en_cours'), introTone('rien'), introTone('jamais')]).toEqual(['ok', 'dgr', 'info', 'info', '', ''])
   })
 

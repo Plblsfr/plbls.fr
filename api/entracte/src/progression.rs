@@ -38,6 +38,13 @@ pub fn valider(position: Option<f64>, duree: Option<f64>) -> Result<(f64, f64), 
     Ok((p.min(d), d))
 }
 
+pub fn seuil_fin(duree: f64, generique: Option<f64>) -> f64 {
+    let seuil = duree * SEUIL_VU;
+    generique
+        .filter(|g| g.is_finite() && *g > duree / 2.0)
+        .map_or(seuil, |g| seuil.min(g))
+}
+
 pub async fn enregistrer(
     pool: &PgPool,
     sub: &str,
@@ -46,7 +53,12 @@ pub async fn enregistrer(
     duree: f64,
     regarde: f64,
 ) -> Result<bool, sqlx::Error> {
-    let termine = position >= duree * SEUIL_VU;
+    let generique: Option<f64> =
+        sqlx::query_scalar("SELECT debut FROM generiques WHERE titre_id = $1")
+            .bind(titre)
+            .fetch_optional(pool)
+            .await?;
+    let termine = position >= seuil_fin(duree, generique);
     sqlx::query(
         "INSERT INTO progression (sub, titre_id, position, duree, termine, secondes_vues)
          VALUES ($1, $2, $3, $4, $5, LEAST($4, $6))
@@ -249,5 +261,14 @@ mod tests {
         ] {
             assert!(valider(p, d).is_err(), "{p:?} {d:?}");
         }
+    }
+
+    #[test]
+    fn fin_avancee_par_le_generique() {
+        assert_eq!(seuil_fin(1000.0, None), 900.0);
+        assert_eq!(seuil_fin(1000.0, Some(800.0)), 800.0);
+        assert_eq!(seuil_fin(1000.0, Some(950.0)), 900.0);
+        assert_eq!(seuil_fin(1000.0, Some(300.0)), 900.0);
+        assert_eq!(seuil_fin(1000.0, Some(f64::NAN)), 900.0);
     }
 }

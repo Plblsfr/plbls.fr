@@ -95,6 +95,9 @@ export type IntroState = 'jamais' | 'en_file' | 'en_cours' | 'trouvee' | 'rien' 
 export interface IntroSeason { number: number; episodes: number; found: number; outros?: number; state: IntroState; error: string | null; updated_at: string | null }
 export interface IntroSeries { id: string; title: string; year: number | null; seasons: IntroSeason[] }
 export interface IntroAdmin { mode: IntroMode; available: boolean; items: IntroSeries[] }
+export interface IntroSegment { debut: number; fin: number }
+export interface IntroEpisode { id: string; number: number; title: string; duration: number | null; intro: IntroSegment | null; outro: IntroSegment | null }
+export interface IntroDetail { id: string; seasons: { number: number; episodes: IntroEpisode[] }[] }
 
 const INTRO_LABEL: Record<IntroState, string> = {
   jamais: 'Jamais analysée',
@@ -104,8 +107,13 @@ const INTRO_LABEL: Record<IntroState, string> = {
   rien: 'Rien trouvé',
   erreur: 'Erreur',
 }
-export const introLabel = (s: IntroSeason) =>
-  s.state === 'trouvee' ? `Intro : ${s.found} sur ${s.episodes} · Générique : ${s.outros ?? 0} sur ${s.episodes}` : (INTRO_LABEL[s.state] ?? s.state)
+export const introLabel = (s: IntroSeason) => INTRO_LABEL[s.state] ?? s.state
+export const coverageTone = (n: number, total: number) => (total > 0 && n >= total ? 'ok' : n > 0 ? 'att' : 'dgr')
+export const introCoverage = (s: IntroSeason) => [
+  { label: 'Intro', n: s.found, tone: coverageTone(s.found, s.episodes) },
+  { label: 'Générique', n: s.outros ?? 0, tone: coverageTone(s.outros ?? 0, s.episodes) },
+]
+export const outroShare = (e: IntroEpisode) => (e.outro && e.duration ? Math.round((e.outro.debut / e.duration) * 100) : null)
 export const introTone = (s: IntroState) => (s === 'trouvee' ? 'ok' : s === 'erreur' ? 'dgr' : s === 'en_file' || s === 'en_cours' ? 'info' : '')
 export const introPending = (s: IntroSeries) => s.seasons.some((x) => x.state === 'en_file' || x.state === 'en_cours')
 export const introAnalysed = (s: IntroSeries) => s.seasons.some((x) => x.state !== 'jamais')

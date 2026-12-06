@@ -34,7 +34,8 @@ async function ouvrir(reponse: IntroAdmin = etat()) {
   await vue.findByText('Les Veilleurs (2019)')
   return { vue, liste }
 }
-const ligne = (vue: Awaited<ReturnType<typeof ouvrir>>['vue'], titre: string) => vue.getByText(titre).closest('li')!
+const ligne = (vue: Awaited<ReturnType<typeof ouvrir>>['vue'], titre: string) => vue.getByText(titre).closest('li.adm-intro')!
+const tete = (li: Element) => li.querySelector('.adm-intro-tete')!
 const boutons = (li: Element) => [...li.querySelectorAll('button')].map((b) => b.textContent?.trim())
 
 describe('EntracteAdmin : intros', () => {
@@ -45,17 +46,21 @@ describe('EntracteAdmin : intros', () => {
     const mode = vue.getByRole('switch', { name: /Détection automatique/ }) as HTMLInputElement
     expect(mode.checked).toBe(false)
     const veilleurs = ligne(vue, 'Les Veilleurs (2019)')
-    expect(veilleurs.textContent).toContain('Saison 1 · 13 épisodes')
-    expect(veilleurs.textContent).toContain('Saison 2 · 1 épisode')
+    expect(veilleurs.textContent).toContain('Saison 1')
+    expect(veilleurs.textContent).toContain('13 épisodes')
+    expect(veilleurs.textContent).toContain('1 épisode')
     expect(veilleurs.textContent).toContain('Jamais analysée')
-    expect(boutons(veilleurs)).toEqual(['Analyser'])
+    expect(boutons(tete(veilleurs))).toEqual(['Analyser'])
+    expect(vue.queryByRole('button', { name: 'Épisodes de la saison 1 de Les Veilleurs' })).toBeNull()
     const combe = ligne(vue, 'La Combe')
-    expect(combe.textContent).toContain('Intro : 12 sur 13 · Générique : 11 sur 13')
+    const couvertures = [...combe.querySelectorAll('.adm-couverture')].map((c) => [c.textContent?.replace(/\s+/g, ' ').trim(), c.classList.contains('att')])
+    expect(couvertures).toEqual([['Intro 12/13', true], ['Générique 11/13', true]])
     expect(combe.querySelector('[role="alert"]')!.textContent).toContain('empreinte audio impossible pour 3 épisode(s) sur 3')
-    expect(boutons(combe)).toEqual(['Réanalyser', 'Effacer'])
+    expect(boutons(tete(combe))).toEqual(['Tout réanalyser', 'Effacer'])
     const marees = ligne(vue, 'Les Marées (2021)')
     expect(marees.textContent).toContain('Analyse en cours')
-    expect((marees.querySelector('button') as HTMLButtonElement).disabled).toBe(true)
+    expect((tete(marees).querySelector('button') as HTMLButtonElement).disabled).toBe(true)
+    expect((vue.getByRole('button', { name: 'Analyser la saison 1 de Les Marées' }) as HTMLButtonElement).disabled).toBe(true)
     expect(vue.queryByText(/Chromaprint est indisponible/)).toBeNull()
   })
 
@@ -71,14 +76,41 @@ describe('EntracteAdmin : intros', () => {
     expect(regler).toHaveBeenLastCalledWith('manuel')
   })
 
-  it('« Analyser » met la série en file et « Réanalyser » la relance', async () => {
+  it('« Analyser » met la série en file, une saison se relance seule', async () => {
     const { vue, liste } = await ouvrir()
     const analyser = vi.spyOn(entracteApi, 'introAnalyze').mockResolvedValue({ queued: 2 })
-    await fireEvent.click(ligne(vue, 'Les Veilleurs (2019)').querySelector('button')!)
-    expect(analyser).toHaveBeenCalledWith('a')
+    await fireEvent.click(tete(ligne(vue, 'Les Veilleurs (2019)')).querySelector('button')!)
+    expect(analyser).toHaveBeenCalledWith('a', undefined)
     await vi.waitFor(() => expect(liste).toHaveBeenCalledTimes(2))
-    await fireEvent.click(ligne(vue, 'La Combe').querySelector('button')!)
-    expect(analyser).toHaveBeenLastCalledWith('b')
+    await fireEvent.click(tete(ligne(vue, 'La Combe')).querySelector('button')!)
+    expect(analyser).toHaveBeenLastCalledWith('b', undefined)
+    await vi.waitFor(() => expect(liste).toHaveBeenCalledTimes(3))
+    await fireEvent.click(vue.getByRole('button', { name: 'Analyser la saison 2 de La Combe' }))
+    expect(analyser).toHaveBeenLastCalledWith('b', 2)
+  })
+
+  it('« Épisodes » détaille l’intro et le générique de chaque épisode', async () => {
+    const { vue } = await ouvrir()
+    const detail = vi.spyOn(entracteApi, 'introDetail').mockResolvedValue({
+      id: 'b',
+      seasons: [{ number: 1, episodes: [
+        { id: 'e1', number: 1, title: 'Le Col', duration: 2700, intro: { debut: 62, fin: 121.5 }, outro: { debut: 2295, fin: 2700 } },
+        { id: 'e2', number: 2, title: 'La Crue', duration: 2640, intro: null, outro: null },
+      ] }],
+    })
+    const bouton = vue.getByRole('button', { name: 'Épisodes de la saison 1 de La Combe' })
+    expect(bouton.getAttribute('aria-expanded')).toBe('false')
+    await fireEvent.click(bouton)
+    expect(detail).toHaveBeenCalledWith('b')
+    const lignes = await vue.findAllByRole('row')
+    expect(lignes.map((l) => [...l.querySelectorAll('td')].map((c) => c.textContent?.replace(/\s+/g, ' ').trim()))).toEqual([
+      [],
+      ['1', 'Le Col', '1:02 → 2:01', '38:15 (85 %)', '45:00'],
+      ['2', 'La Crue', 'Non trouvée', 'Non trouvé', '44:00'],
+    ])
+    expect(bouton.getAttribute('aria-expanded')).toBe('true')
+    await fireEvent.click(bouton)
+    expect(vue.queryAllByRole('row')).toEqual([])
   })
 
   it('« Effacer » demande une confirmation avant d’effacer', async () => {

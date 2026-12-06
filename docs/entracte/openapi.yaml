@@ -134,7 +134,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     put:
       summary: "Enregistrer sa position"
-      description: "`{position, duration}` en secondes. Au-delà de 90 % de la durée, le titre est marqué vu (date mise à jour s'il l'était)."
+      description: "`{position, duration}` en secondes. Au-delà de 90 % de la durée, ou dès le début du générique de fin détecté s'il commence plus tôt (après la moitié du titre), le titre est marqué vu (date mise à jour s'il l'était)."
       responses:
         "204": { description: ok }
         "400": { description: position ou durée hors bornes }
@@ -417,7 +417,7 @@ paths:
       summary: "Détection des intros : mode et état de chaque saison"
       description: "`mode` : `manuel` (défaut) ou `automatique`. `available` : faux si ni le muxer chromaprint de ffmpeg ni fpcalc ne sont utilisables. État d'une saison : `jamais`, `en_file`, `en_cours`, `trouvee`, `rien` ou `erreur` (`error` : message sans chemin de fichier). `found` : épisodes dont l'intro est connue."
       responses:
-        "200": { description: "`{mode, available, items: [{id, title, year, seasons: [{number, episodes, found, state, error, updated_at}]}]}`" }
+        "200": { description: "`{mode, available, items: [{id, title, year, seasons: [{number, episodes, found, outros, state, error, updated_at}]}]}`. `outros` : épisodes dont le générique de fin est connu." }
         "403": { $ref: "#/components/responses/403" }
   /admin/intros/mode:
     put:
@@ -439,6 +439,13 @@ paths:
         "404": { $ref: "#/components/responses/404" }
   /admin/intros/titles/{id}:
     parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      summary: "Bornes détectées de chaque épisode d'une série"
+      description: "Épisodes qui ont un fichier, par saison. `duration` : durée du fichier (à défaut celle de TMDB), `null` si inconnue. `intro` et `outro` : `{debut, fin}` en secondes, `null` si rien n'a été retenu."
+      responses:
+        "200": { description: "`{id, seasons: [{number, episodes: [{id, number, title, duration, intro, outro}]}]}`" }
+        "403": { $ref: "#/components/responses/403" }
+        "404": { $ref: "#/components/responses/404" }
     delete:
       summary: "Effacer les intros, les empreintes et l'état d'analyse d'une série"
       responses:
