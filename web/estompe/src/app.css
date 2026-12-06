@@ -160,6 +160,9 @@ select option:checked { background: var(--rose); color: var(--noir); }
   .plbls-toast { min-width: 0; }
 }
 .plbls-tooltip { z-index: var(--z-infobulle); }
+.infobulle { position: fixed; inset: auto; margin: 0; border: 0; width: max-content; max-width: min(300px, calc(100vw - 16px)); box-shadow: var(--o2); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+.infobulle.est-placee { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .infobulle { transition: none; } }
 .profile-link { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-align: left; }
 
 

@@ -23,12 +23,14 @@ import { mount } from 'svelte'
 import App from './App.svelte'
 import { startActivity } from './blocks/activite-statut/activity.svelte'
 import { debug } from './lib/debuglog.svelte'
+import { installerInfobulles } from './lib/infobulle'
 import { platform } from './lib/platform'
 import { startViewport } from './lib/viewport'
 import { updater } from './lib/updater.svelte'
 
 // Fenêtres annexes de la plateforme (overlays) : page légère, sans session ni mises à jour.
 const aux = platform.windows[location.hash]
+installerInfobulles()
 if (!aux) {
   startViewport()
   debug.start() // mode debug : rétabli tel que laissé
