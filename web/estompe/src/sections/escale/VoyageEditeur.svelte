@@ -12,7 +12,7 @@
   import { heuresDesEtapes, joursDesEtapes, manques, TYPES, typeParDefaut, versEntree } from './etapes'
   import ExportGps from './ExportGps.svelte'
   import { CARBURANTS, frise } from './feuille'
-  import { duree, heure, jourDeDate, km, periode } from './formats'
+  import { duree, euros, heure, jourDeDate, km, periode } from './formats'
   import { nommerPoint, type Lieu } from './geocodage'
   import Hebergements from './Hebergements.svelte'
   import NuitRegles from './NuitRegles.svelte'
@@ -25,6 +25,7 @@
   let { id }: { id: string } = $props()
 
   let jour = $state(0)
+  let global = $state(false)
   let replie = $state(false)
   let formulaire = $state<{ edition: Etape | null; lieu: Lieu | null; type?: TypeEtape } | null>(null)
   let posePoint = $state<Etape | null>(null)
@@ -38,6 +39,7 @@
     const cible = id
     erreur = ''
     jour = 0
+    global = false
     formulaire = null
     untrack(() => {
       void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à vous.' : 'Le voyage n’a pas pu être ouvert.' })
@@ -77,13 +79,13 @@
     untrack(() => void voyages.chercherHebergements({ lat: n.lat, lon: n.lon }, n.rayon_km))
   })
 
-  const tracesCarte = $derived(joursCalcul.map((x) => ({ geometrie: x.geometrie, actif: x.index === jour })))
+  const tracesCarte = $derived(joursCalcul.map((x) => ({ geometrie: x.geometrie, actif: global || x.index === jour })))
   const marqueurs = $derived.by<Marqueur[]>(() => {
     if (!v) return []
     const m: Marqueur[] = []
     for (const e of v.etapes) if (e.lat != null && e.lon != null) m.push({ id: e.id, lat: e.lat, lon: e.lon, genre: e.type, nom: e.hebergement?.nom || e.nom || TYPES[e.type] })
     for (const x of joursCalcul) if (x.nuit && !x.nuit.fixee) m.push({ id: x.nuit.etape_id, lat: x.nuit.lat, lon: x.nuit.lon, genre: 'nuit', nom: `nuit vers ${x.arrivee.nom}` })
-    if (j) {
+    if (j && !global) {
       for (const p of j.pauses) m.push({ id: `pause-${p.debut}`, lat: p.lat, lon: p.lon, genre: 'pause', nom: heure(p.debut) })
       for (const p of j.pleins) m.push({ id: `plein-${p.km}`, lat: p.lat, lon: p.lon, genre: 'plein', nom: `km ${Math.round(p.km)}` })
     }
@@ -95,12 +97,16 @@
   const cercle = $derived(nuitLibre && nuitCalc ? { lat: nuitCalc.lat, lon: nuitCalc.lon, rayon_km: nuitDuJour?.nuit.rayon_km ?? nuitCalc.rayon_km } : null)
 
   const pointsDuJour = $derived.by<Position[]>(() => {
+    if (global) {
+      const tous = joursCalcul.flatMap((x) => decoderPolyline6(x.geometrie))
+      return tous.length ? tous : (v?.etapes ?? []).filter((e) => e.lat != null && e.lon != null).map((e) => ({ lat: e.lat!, lon: e.lon! }))
+    }
     if (j) return decoderPolyline6(j.geometrie)
     return etapesDuJour.filter((e) => e.lat != null && e.lon != null).map((e) => ({ lat: e.lat!, lon: e.lon! }))
   })
   let cadre = ''
   $effect(() => {
-    const cle = `${id}:${jour}:${calcul?.calcule_at ?? ''}:${pointsDuJour.length}`
+    const cle = `${id}:${global ? 'tout' : jour}:${calcul?.calcule_at ?? ''}:${pointsDuJour.length}`
     if (!carte || !pointsDuJour.length || cle === cadre) return
     cadre = cle
     carte.cadrer(pointsDuJour)
@@ -197,8 +203,9 @@
 
           {#if nbJours > 1}
             <div class="voy-jours" role="tablist" aria-label="Jours">
+              {#if joursCalcul.length > 1}<button type="button" class="voy-chip" role="tab" aria-selected={global} onclick={() => (global = true)}>Tout le voyage</button>{/if}
               {#each Array.from({ length: nbJours }, (_, i) => i) as i (i)}
-                <button type="button" class="voy-chip" role="tab" aria-selected={i === jour} onclick={() => (jour = i)}>{joursCalcul[i] ? jourDeDate(joursCalcul[i].date) : `Jour ${i + 1}`}</button>
+                <button type="button" class="voy-chip" role="tab" aria-selected={!global && i === jour} onclick={() => { jour = i; global = false }}>{joursCalcul[i] ? jourDeDate(joursCalcul[i].date) : `Jour ${i + 1}`}</button>
               {/each}
             </div>
           {/if}
@@ -208,6 +215,18 @@
           {:else if manquants.length}<ul class="voy-manques">{#each manquants as m (m)}<li>{m}</li>{/each}</ul>
           {:else if perime && !lecture}<p class="voy-alerte">Itinéraire à recalculer. <button type="button" class="plbls-button plbls-button--lien" onclick={() => void voyages.calculer()}>Recalculer</button></p>{/if}
 
+          {#if global}
+            <ol class="voy-jours-liste">
+              {#each joursCalcul as x (x.index)}
+                <li>
+                  <button type="button" class="voy-etape" onclick={() => { jour = x.index; global = false }}>
+                    <span class="voy-etape-texte"><span class="voy-etape-nom">{x.depart.nom || 'Départ'} → {x.nuit ? (x.nuit.hebergement?.nom || `nuit vers ${x.arrivee.nom}`) : x.arrivee.nom}</span><span class="voy-lab">{jourDeDate(x.date)} · {km(x.distance_m)} · {duree(x.duree_conduite_s)} de route</span></span>
+                    <span class="voy-heure">{euros(x.total_cents)}</span>
+                  </button>
+                </li>
+              {/each}
+            </ol>
+          {:else}
           <ol class="voy-etapes">
             {#each etapesDuJour as e, i (e.id + i)}
               {@const debut = i === 0}
@@ -234,13 +253,14 @@
               {/if}
             {/each}
           </ol>
+          {/if}
 
-          {#if !lecture}
+          {#if !lecture && !global}
             <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commencez par le départ : cherchez un lieu ou touchez la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoutez maintenant l’arrivée.' : ''} />
             {#if v.etapes.length}<button type="button" class="plbls-button plbls-button--contour plbls-button--compact" onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</button>{/if}
           {/if}
 
-          {#if debutJour && !lecture}
+          {#if debutJour && !lecture && !global}
             <details class="voy-details">
               <summary>Options de route du jour</summary>
               <label class="voy-case"><input type="checkbox" checked={debutJour.options.eviter_peages} onchange={(ev) => majOptions({ ...debutJour.options, eviter_peages: ev.currentTarget.checked })} />Éviter les péages</label>
@@ -268,7 +288,7 @@
             </details>
           {/if}
 
-          {#if j}
+          {#if j && !global}
             <div class="voy-mobile-seul"><CoutsJour jour={j} carburant={calcul?.vehicule?.carburant ?? null} prixManuel={v.prix_litre_manuel_mil} editable={!lecture} onpeage={(c) => debutJour && void patchEtape(debutJour.id, { peage_manuel_cents: c })} onprix={(m) => void ecrire(() => voyages.modifier({ prix_litre_manuel_mil: m }), 'Le prix n’a pas pu être enregistré')} /></div>
           {/if}
 
@@ -291,7 +311,15 @@
       <button type="button" aria-label="Dézoomer" onclick={() => carte?.zoomer(-1)}><Icon name="minus" size={18} /></button>
     </div>
 
-    {#if v && j && fr}
+    {#if v && global && calcul}
+      <div class="voy-ruban voy-surface">
+        <div class="voy-frise">
+          <div class="voy-frise-tete"><span>{joursCalcul[0] ? `${heure(joursCalcul[0].depart.heure)} ${joursCalcul[0].depart.nom}` : ''}</span><span>{joursCalcul.length} jour{joursCalcul.length > 1 ? 's' : ''} · {km(calcul.totaux.distance_m)} · {duree(calcul.totaux.duree_conduite_s)} de route</span><span>{joursCalcul.at(-1) ? `${heure(joursCalcul.at(-1)!.arrivee.heure)} ${joursCalcul.at(-1)!.arrivee.nom}` : ''}</span></div>
+          <p class="voy-lab">Carburant {euros(calcul.totaux.carburant_cents)} · péages {euros(calcul.totaux.peage_cents)} · hébergements {euros(calcul.totaux.hotel_cents)}</p>
+        </div>
+        <div class="voy-cout-total"><span class="voy-lab">Tout le voyage</span><span class="voy-total">{euros(calcul.totaux.total_cents)}</span></div>
+      </div>
+    {:else if v && j && fr}
       <div class="voy-ruban voy-surface">
         <div class="voy-frise">
           <div class="voy-frise-tete"><span>{heure(j.depart.heure)} {j.depart.nom}</span><span>{jourDeDate(j.date)} · {km(j.distance_m)} · {duree(j.duree_conduite_s)} de route · {j.pauses.length} pause{j.pauses.length > 1 ? 's' : ''}</span><span>{heure(j.arrivee.heure)} {j.nuit ? 'nuit' : j.arrivee.nom}</span></div>
