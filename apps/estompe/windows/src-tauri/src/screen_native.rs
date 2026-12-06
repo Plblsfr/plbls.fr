@@ -46,8 +46,9 @@ mod imp {
     const FRAME: usize = (RATE / 100) as usize; // 10 ms par canal : taille imposée à la source sans file d'attente
 
     /// Son du partage (EST-52) : « process loopback » WASAPI (`son_wasapi::capturer`), converti en trames de 10 ms (PCM 16 bits) pour `source`.
-    /// Fenêtre : le son de son processus (et de ses enfants) seul. Écran : tout le système sauf Estompe, pour ne pas renvoyer
-    /// la voix des participants dans le partage (écho). `ready` reçoit le résultat de l'ouverture, puis la boucle tourne jusqu'à `stop`.
+    /// Fenêtre : le son de son processus (et de ses enfants) seul. Écran : tout le système sauf le processus navigateur de WebView2
+    /// (qui joue la voix des participants et n'est pas forcément un enfant d'Estompe), pour ne pas la renvoyer dans le partage (écho).
+    /// `ready` reçoit le résultat de l'ouverture, puis la boucle tourne jusqu'à `stop`.
     fn capture_audio(pid: u32, include_tree: bool, source: NativeAudioSource, stop: Arc<AtomicBool>, ready: std::sync::mpsc::Sender<Result<(), String>>) {
         use crate::son_wasapi::{capturer, pcm16};
         let frame_bytes = FRAME * CHANNELS as usize * 4;
@@ -74,7 +75,7 @@ mod imp {
 
     /// Renvoie les encodeurs vidéo disponibles (pour savoir si l'encodage matériel existe).
     #[allow(clippy::too_many_arguments)]
-    pub async fn start(state: &ScreenNative, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool) -> Result<String, String> {
+    pub async fn start(state: &ScreenNative, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool, voix: Option<u32>) -> Result<String, String> {
         stop(state);
         let mut options = RoomOptions::default();
         options.auto_subscribe = false;
@@ -95,8 +96,7 @@ mod imp {
 
         let stop_flag = Arc::new(AtomicBool::new(false));
         if audio {
-            // Fenêtre : son de son processus ; écran : tout sauf Estompe (pas d'écho de la voix des participants).
-            let (pid, include) = crate::capture::window_pid(&id).map_or((std::process::id(), false), |p| (p, true));
+            let (pid, include) = crate::capture::window_pid(&id).map_or((voix.unwrap_or_else(std::process::id), false), |p| (p, true));
             let source = NativeAudioSource::new(AudioSourceOptions::default(), RATE, CHANNELS, 0); // sans traitement : c'est du son d'application
             let track = LocalAudioTrack::create_audio_track("écran (son)", RtcAudioSource::Native(source.clone()));
             let (tx, rx) = std::sync::mpsc::channel();
@@ -154,6 +154,19 @@ mod imp {
         Ok(format!("{:?}", VideoEncoderBackend::list_available().into_iter().collect::<Vec<_>>()))
     }
 
+    /// Processus navigateur de WebView2 : c'est lui (et ses processus audio) qui joue le son de l'appel.
+    pub async fn processus_voix(fenetre: &tauri::WebviewWindow) -> Option<u32> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        fenetre
+            .with_webview(move |wv| unsafe {
+                let mut pid = 0u32;
+                let ok = wv.controller().CoreWebView2().and_then(|w| w.BrowserProcessId(&mut pid)).is_ok();
+                let _ = tx.send((ok && pid != 0).then_some(pid));
+            })
+            .ok()?;
+        tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(Duration::from_secs(2)).ok().flatten()).await.ok().flatten()
+    }
+
     pub fn stop(state: &ScreenNative) {
         if let Some(flag) = state.0.lock().ok().and_then(|mut g| g.take()) {
             flag.store(true, Ordering::Relaxed);
@@ -165,8 +178,11 @@ mod imp {
 mod imp {
     use super::*;
     #[allow(clippy::too_many_arguments)]
-    pub async fn start(_: &ScreenNative, _: String, _: String, _: String, _: u32, _: u32, _: u64, _: bool, _: bool) -> Result<String, String> {
+    pub async fn start(_: &ScreenNative, _: String, _: String, _: String, _: u32, _: u32, _: u64, _: bool, _: bool, _: Option<u32>) -> Result<String, String> {
         Err("partage d'écran natif indisponible : installeur compilé sans la feature livekit-native (variable de dépôt NATIVE_ALPHA=1 absente)".into())
+    }
+    pub async fn processus_voix(_: &tauri::WebviewWindow) -> Option<u32> {
+        None
     }
     pub fn stop(_: &ScreenNative) {}
 }
@@ -174,9 +190,13 @@ mod imp {
 /// Publie la source `id` (écran `m:…` ou fenêtre `w:…`, voir `capture_sources`) avec le jeton du participant `#screen`.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-pub async fn screen_native_start(state: tauri::State<'_, ScreenNative>, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool) -> Result<String, String> {
+pub async fn screen_native_start(state: tauri::State<'_, ScreenNative>, fenetre: tauri::WebviewWindow, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool) -> Result<String, String> {
     crate::debuglog::log("info", "natif/partage", &format!("démarrage : source {id}, {fps} i/s, {height} px, {bitrate} bit/s, son {audio}, fluidité {motion}"));
-    let r = imp::start(&state, url, token, id, fps, height, bitrate, audio, motion).await;
+    let voix = if audio { imp::processus_voix(&fenetre).await } else { None };
+    if audio {
+        crate::debuglog::log("info", "natif/partage", &format!("son : processus exclu {}, Estompe {}", voix.map_or("inconnu".into(), |p| p.to_string()), std::process::id()));
+    }
+    let r = imp::start(&state, url, token, id, fps, height, bitrate, audio, motion, voix).await;
     match &r {
         Ok(enc) => crate::debuglog::log("info", "natif/partage", &format!("publié, encodeurs {enc}")),
         Err(e) => crate::debuglog::log("error", "natif/partage", &format!("échec : {e}")),
