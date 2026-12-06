@@ -5,7 +5,7 @@
   import { confirmer, saisir } from '../../lib/confirm.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit } from './api'
+  import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
   import Carte, { type HotelCarte, type Marqueur } from './Carte.svelte'
   import CoutsJour from './CoutsJour.svelte'
   import EtapeForm from './EtapeForm.svelte'
@@ -26,7 +26,7 @@
 
   let jour = $state(0)
   let replie = $state(false)
-  let formulaire = $state<{ edition: Etape | null; lieu: Lieu | null } | null>(null)
+  let formulaire = $state<{ edition: Etape | null; lieu: Lieu | null; type?: TypeEtape } | null>(null)
   let posePoint = $state<Etape | null>(null)
   let fond = $state<Fond>('plan')
   let modal = $state<'' | 'partage' | 'gps'>('')
@@ -183,7 +183,7 @@
     {:else}
       <section class="voy-panneau voy-surface" aria-label="Étapes du voyage">
         {#if formulaire}
-          <EtapeForm etapes={v.etapes} edition={formulaire.edition} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
+          <EtapeForm etapes={v.etapes} edition={formulaire.edition} typeInitial={formulaire.type ?? null} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
         {:else}
           <div class="voy-panneau-tete">
             <div class="grow">
@@ -237,6 +237,7 @@
 
           {#if !lecture}
             <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commencez par le départ : cherchez un lieu ou touchez la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoutez maintenant l’arrivée.' : ''} />
+            {#if v.etapes.length}<button type="button" class="plbls-button plbls-button--contour plbls-button--compact" onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</button>{/if}
           {/if}
 
           {#if debutJour && !lecture}
