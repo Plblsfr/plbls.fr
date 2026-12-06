@@ -42,6 +42,11 @@ système de Chromium doivent être présentes).
   serveurs, espaces de plateforme), il est replié en icônes à côté du panneau (`SidePanel`). Le bouton du rail inverse ce choix pour le contexte courant,
   mémorisé dans `prefs.railReplie`, avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
   de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau dans la messagerie, le rail déplié seul dans un service.
+  Paramètres › Apparence › Navigation (`prefs.navigation`, `ModeNav` de `lib/rail.ts`) choisit la présentation du rail : `classique` (ci-dessus) ;
+  `lanceur`, où les services quittent la liste pour un menu « Applications » (popover natif) dont chaque service s'épingle dans le rail
+  (`prefs.servicesEpingles`, `servicesDuRail` : épinglés et service ouvert) ; `arbre`, où le rail déplié montre les services en grille et intègre le panneau
+  (`SidePanel` avec `integre`, rendu sous le serveur actif, les messages privés ou l'espace ouvert, couleurs du rail par ses jetons) : plus de panneau à côté,
+  le Dock passe en bas du rail (`data-arbre` sur `.app`). Rail replié ou sous 900 px, l'arbre revient à la présentation classique.
   Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Sillon, Stats, Régie) est masqué à l'écran mais garde son titre pour
   les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
 - `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.

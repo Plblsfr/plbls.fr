@@ -3,6 +3,7 @@
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import CameraOverlayControls from './CameraOverlayControls.svelte'
+  import type { ModeNav } from '../lib/rail'
   import { prefs, type Density, type Theme, type NoiseMode, type ScreenRes, type CameraQuality, type VideoCodecPref, type SoundChoice } from '../lib/prefs.svelte'
   import { playTone, SOUND_PRESETS } from '../blocks/notifications/notify'
   import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
@@ -173,6 +174,15 @@
 
   const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['sepia', 'Sépia', 'Liseuse'], ['dark', 'Sombre', 'Fusain'], ['oled', 'Noir pur', 'Écrans OLED']] as const satisfies readonly (readonly [Theme, string, string])[]
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
+  const NAVIGATIONS = [
+    ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],
+    ['lanceur', 'Lanceur', 'Services dans un menu Applications, à épingler au besoin.'],
+    ['arbre', 'Arbre', 'Une seule colonne : applications en grille, salons sous leur serveur.'],
+  ] as const satisfies readonly (readonly [ModeNav, string, string])[]
+  function choisirNavigation() {
+    if (prefs.navigation === 'arbre') prefs.railReplie = { ...prefs.railReplie, messagerie: false }
+    prefs.save()
+  }
 </script>
 
 <svelte:window onkeydown={keydown} />
@@ -268,6 +278,21 @@
                   <input type="radio" name="theme" value={id} bind:group={prefs.theme} onchange={() => prefs.save()} />
                   <strong class="p-grow">{nom}</strong><span class="v-note">{note}</span>
                 </span>
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+        <fieldset class="p-section">
+          <legend class="p-sec">Navigation</legend>
+          <div class="p-choix p-choix-3">
+            {#each NAVIGATIONS as [id, nom, note] (id)}
+              <label class="p-carte-choix" class:on={prefs.navigation === id}>
+                <span class="p-nav-apercu p-nav-apercu-{id}" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="p-choix-pied">
+                  <input type="radio" name="navigation" value={id} bind:group={prefs.navigation} onchange={choisirNavigation} />
+                  <strong class="p-grow">{nom}</strong>
+                </span>
+                <span class="v-note p-nav-note">{note}</span>
               </label>
             {/each}
           </div>
