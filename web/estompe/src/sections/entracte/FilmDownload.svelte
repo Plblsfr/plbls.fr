@@ -1,17 +1,16 @@
 <script lang="ts">
-  import { platform, platformReady } from '../../lib/platform'
+  import { telecharger } from '../../lib/telechargements.svelte'
   import { notify } from '../../lib/ui'
   import Icon from '../../components/Icon.svelte'
   import Loader from '../../components/Loader.svelte'
   import Modal from '../../components/Modal.svelte'
   import { fullTitle, type FilmItem } from './films'
-  import { absolue, extension, ouvrirLien, taille, telechargementsApi, type LienTelechargement } from './telechargements'
+  import { absolue, extension, taille, telechargementsApi, type LienTelechargement } from './telechargements'
 
   let { item, compact = false }: { item: FilmItem; compact?: boolean } = $props()
 
   let ouvert = $state(false)
   let lien = $state<LienTelechargement | null>(null)
-  let envoi = $state(false)
 
   async function ouvrir() {
     ouvert = true
@@ -21,18 +20,10 @@
     } catch (e) { notify.error(e, 'Ce titre est indisponible'); ouvert = false }
   }
 
-  async function lancer() {
+  function lancer() {
     if (!lien) return
-    envoi = true
-    try {
-      const url = absolue(lien.url)
-      if (platformReady() && platform.telecharger) {
-        const refus = await platform.telecharger(url, lien.name)
-        if (refus) { notify.fail(refus); return }
-        notify.ok('Téléchargement lancé, suivi dans les notifications')
-      } else ouvrirLien(url, lien.name)
-      ouvert = false
-    } catch (e) { notify.error(e, 'Le téléchargement n’a pas pu commencer') } finally { envoi = false }
+    ouvert = false
+    void telecharger({ url: absolue(lien.url), nom: lien.name, taille: lien.size })
   }
 </script>
 
@@ -52,10 +43,10 @@
       {:else}
         <p class="film-dl-fichier"><span class="v-mono">{lien.name}</span></p>
         <p>{[extension(lien.name), taille(lien.size)].filter(Boolean).join(' · ')}</p>
-        <p class="v-note">Le fichier original, tel qu’il est sur le serveur : même format, mêmes pistes audio et sous-titres intégrés, sans conversion. Il s’enregistre dans le dossier de téléchargements de l’appareil. Pour le lire, utilise un lecteur qui accepte ce format, comme VLC ou mpv.</p>
+        <p class="v-note">Le fichier original, tel qu’il est sur le serveur : même format, mêmes pistes audio et sous-titres intégrés, sans conversion. L’emplacement se choisit au lancement, ou suit le réglage Paramètres › Application › Téléchargements. Pour le lire, utilise un lecteur qui accepte ce format, comme VLC ou mpv.</p>
         <div class="film-dl-actions">
           <button class="plbls-button plbls-button--contour" onclick={() => (ouvert = false)}>Annuler</button>
-          <button class="plbls-button" disabled={envoi} onclick={lancer}><Icon name="telecharge" size={16} /> Télécharger</button>
+          <button class="plbls-button" onclick={lancer}><Icon name="telecharge" size={16} /> Télécharger</button>
         </div>
       {/if}
     </div>

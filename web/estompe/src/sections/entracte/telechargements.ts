@@ -25,16 +25,6 @@ export const telechargementsApi = {
   lien: (id: string) => requestAt<LienTelechargement>(ENTRACTE_URL, 'POST', `/titles/${encodeURIComponent(id)}/download`),
 }
 
-export function ouvrirLien(url: string, nom: string) {
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nom
-  a.rel = 'noopener'
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-}
-
 export async function oublierHorsLigne(store: Pick<Storage, 'getItem' | 'removeItem'> | null, racine: () => Promise<RacineOpfs | null>) {
   if (!store || !ANCIENNES_CLES.some((c) => store.getItem(c) !== null)) return
   for (const c of ANCIENNES_CLES) store.removeItem(c)

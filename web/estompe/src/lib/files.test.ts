@@ -50,6 +50,7 @@ describe('format', () => {
     expect(formatSize(1536)).toBe('1.5 Ko')
     expect(formatSize(50 * 1024)).toBe('50 Ko')
     expect(formatSize(3.5 * 1024 * 1024)).toBe('3.5 Mo')
+    expect(formatSize(2.5 * 1024 ** 3)).toBe('2.50 Go')
   })
   it('regroupe les messages proches du même auteur', () => {
     const a = { author: { id: 'u1' }, created_at: '2026-10-13T10:00:00Z' }

@@ -20,6 +20,7 @@
   import { settingsNav, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
+  import SettingsTelechargements from './SettingsTelechargements.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
   import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
@@ -569,10 +570,13 @@
       {:else if page}
         <page.page />
 
-      {:else if Update}
-        <div class="p-carte p-carte-pleine">
-          <Update />
-        </div>
+      {:else if tab === 'app'}
+        {#if Update}
+          <div class="p-carte p-carte-pleine">
+            <Update />
+          </div>
+        {/if}
+        <SettingsTelechargements />
       {/if}
     </div>
   </div>

@@ -19,10 +19,16 @@
   import { api, usesBearer } from '../lib/api'
   import { seekRatio } from '../lib/files'
   import { notify } from '../lib/ui'
+  import { telecharger } from '../lib/telechargements.svelte'
   import { transcriptionOn } from '../blocks/transcription/transcript'
   import type { Attachment } from '../lib/types'
 
   let { attachment: a, mine = false }: { attachment: Attachment; mine?: boolean } = $props()
+
+  function enregistrer(e: Event) {
+    e.preventDefault()
+    void telecharger({ url: () => api.fileDownloadUrl(a.id), nom: a.name, taille: a.size })
+  }
 
   // Transcription (EST-158) : texte du message, replié sur trois lignes ; l'auteur peut le corriger ou le retirer.
   let hidden = $state(false)
@@ -103,7 +109,7 @@
 {:else if failed}
   <span class="v-chip vm-bad">
     <Icon name="mic" size={15} /> Message vocal illisible sur cet appareil
-    <a class="link" href={src || direct} download={a.name}>Télécharger</a>
+    <a class="link" href={src || direct} download={a.name} onclick={enregistrer}>Télécharger</a>
   </span>
 {:else}
   <div class="voice-msg" bind:this={root}>
@@ -116,7 +122,7 @@
     <span class="time">{clock(playing || cur ? cur : total)}</span>
     <button class="speed" onclick={nextSpeed} aria-label="Vitesse de lecture">{LABELS[speed]}</button>
     {#if !heard}<span class="unheard" title="Non écouté" aria-label="Non écouté"></span>{/if}
-    <a class="v-ib sm" href={src || direct} download={a.name} title="Télécharger" aria-label="Télécharger le message vocal"><Icon name="telecharge" size={16} /></a>
+    <a class="v-ib sm" href={src || direct} download={a.name} title="Télécharger" aria-label="Télécharger le message vocal" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
     <audio
       bind:this={audio}
       src={src || undefined}

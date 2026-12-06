@@ -246,5 +246,7 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes
   `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
+- **Téléchargements** ([`telechargements.md`](telechargements.md)) : un fichier enregistré sur l'appareil passe toujours par `telecharger()` (`lib/telechargements.svelte.ts`), jamais par un `<a download>` ni un `URL.createObjectURL` suivi d'un clic dans un composant : sinon ni la fenêtre « Enregistrer sous », ni le dossier par défaut, ni le temps de téléchargement ne s'appliquent.
+- **Modules chargés par la plateforme** : `test-setup.ts` installe la plateforme web avant les tests ; tout ce qu'elle importe est chargé avant les `vi.mock` d'un fichier de test, qui ne s'y appliquent plus (un `notify` lié au vrai `toast`, par exemple). `plateforme/src` n'importe ni `lib/ui` ni un module qui l'importe : un pilote partagé vit dans un module sans dépendance (`lib/enregistrement.ts`).
 - **Synchronisation (regarder ensemble, musique, vocal)** : aucun comportement ne dépend d'un délai fixe (`setTimeout`, pause supposée suffisante) ;
   passer par des états explicites et des évènements.

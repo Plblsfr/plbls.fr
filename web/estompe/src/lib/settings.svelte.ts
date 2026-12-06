@@ -25,7 +25,7 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
     'Seuil de voix', 'Regarder automatiquement les streams', "Sons d'arrivée et de départ", 'Volume des sons', "Son de l'écran", 'Qualité de la caméra', 'Codec vidéo',
     'Arrière-plan de la caméra', 'Flou', 'Incrustation caméra', "Afficher ce que j'écoute", "Résolution du partage d'écran", 'Images par seconde'],
   appearance: ['Thème', 'Clair', 'Sombre', 'Densité des messages', 'Aperçu des liens', 'Transcrire automatiquement', 'Réduire les animations'],
-  app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android'],
+  app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android', 'Téléchargements', 'Demander où enregistrer', 'Dossier de téléchargement'],
   debug: ['Mode debug', 'Journal', 'Copier', 'Exporter', 'Vider'],
   reports: ['Signaler un bug', 'Mes signalements'],
   nouveautes: ['Notes de version', 'Quoi de neuf', 'Améliorations', 'Corrections', 'Historique des mises à jour'],

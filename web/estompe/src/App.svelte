@@ -18,6 +18,7 @@
   import MediaPicker from './components/MediaPicker.svelte'
   import ContextMenu from './components/ContextMenu.svelte'
   import ConfirmModal from './components/ConfirmModal.svelte'
+  import TelechargementsEnCours from './components/TelechargementsEnCours.svelte'
 
   void app.boot()
   void loadDrafts()
@@ -83,3 +84,4 @@
 <MediaPicker />
 <ContextMenu />
 <ConfirmModal />
+<TelechargementsEnCours />

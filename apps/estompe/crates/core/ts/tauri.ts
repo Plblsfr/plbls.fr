@@ -1,12 +1,12 @@
 /** Appels aux commandes Rust (crates/core) communs aux apps Windows et Android. */
-import type { InvokeArgs } from '@tauri-apps/api/core'
+import type { InvokeArgs, InvokeOptions } from '@tauri-apps/api/core'
 import { config } from '../../../../../web/estompe/src/lib/config'
 import { authUrl, challengeS256, completeLogin, randomString, type PendingLogin, type Tokens } from './desktop-auth'
 import type { DebugStore } from '../../../../../web/estompe/src/lib/platform'
 
-export async function invoke<T = void>(cmd: string, args?: InvokeArgs): Promise<T> {
+export async function invoke<T = void>(cmd: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   const { invoke: call } = await import('@tauri-apps/api/core')
-  return call<T>(cmd, args)
+  return call<T>(cmd, args, options)
 }
 
 /** fetch fait par Rust (commande native_fetch) : sans en-tête Origin, que Keycloak refuse depuis le webview. */
