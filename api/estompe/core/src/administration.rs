@@ -14,9 +14,10 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::{
     api::Auth,
     db,
-    fichiers::{TAILLE_MAX, est_admin},
+    fichiers::est_admin,
     http::{champ_texte, decode, write_err, write_json},
     identity::Identity,
+    limites::{self, Limite},
     messages::{self, SYSTEME},
     openapi,
     servers::{
@@ -304,6 +305,7 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
         json!(c.allowed_origins)
     };
     let positif = |v: i64, defaut: i64| if v <= 0 { defaut } else { v };
+    let limites = limites::lire(&state).await;
     Ok(write_json(
         StatusCode::OK,
         &json!({
@@ -317,10 +319,10 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
                     "metrics": !c.metrics_token.is_empty(),
                     "allow_video": c.livekit.allow_video,
                     "livekit_url": c.livekit.url,
-                    "max_storage": c.max_storage_bytes,
+                    "max_storage": limites.de(Limite::Stockage),
                     "origins": origines,
                 },
-                "max_file_size": TAILLE_MAX,
+                "max_file_size": limites.de(Limite::Fichier),
                 "max_participants": MAX_PARTICIPANTS_VOCAL,
                 "screen_max_fps": positif(c.livekit.max_screen_fps, MAX_ECRAN_FPS),
                 "screen_max_height": positif(c.livekit.max_screen_height, MAX_ECRAN_HAUTEUR),

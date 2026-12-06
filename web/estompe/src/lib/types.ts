@@ -18,6 +18,10 @@ export interface Badge { id: string; name: string; icon: string; color: string; 
 export type BadgeInput = Pick<Badge, 'name' | 'color' | 'description' | 'sort_order'>
 export interface AdminBadge extends Badge { holders: { id: string; pseudo: string }[] }
 export interface AdminUser { id: string; pseudo: string; created_at: string; suspended: boolean; servers: number; messages: number }
+/** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
+export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
+export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
+export interface AdminLimits { limits: AdminLimit[]; storage_bytes: number }
 export interface AdminStats {
   users: number; new_users_7d: number; suspended: number; servers: number; messages: number; messages_24h: number
   files: number; storage_bytes: number; errors_24h: number
@@ -35,7 +39,7 @@ export interface ReportInput { title: string; description: string; category: str
 export interface AdminError { at: string; method: string; path: string; status: number }
 export interface Capacite { allow: string[]; deny: string[] }
 export type Capacites = Record<string, Capacite>
-export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; transcription?: '' | 'alpha' | 'on'; blocks?: string[] }
+export interface Me { activated: boolean; allowed: boolean; admin?: boolean; rights?: ('access' | 'admin' | 'acces' | 'users')[]; capabilities?: Capacites; id?: string; pseudo?: string; sub?: string; cinema?: boolean; max_video_size?: number; limits?: Partial<Limites>; transcription?: '' | 'alpha' | 'on'; blocks?: string[] }
 /** `icon_version` : 0 sans icône ; change à chaque modification. */
 export interface Server { id: string; name: string; owner_id: string; icon_version: number }
 /** Clés de permission, dans l'ordre de l'API (voir docs/openapi.yaml, schéma Permissions). */

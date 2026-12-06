@@ -18,6 +18,7 @@ pub mod http;
 pub mod hub;
 pub mod identity;
 pub mod journal;
+pub mod limites;
 pub mod mentions;
 pub mod messages;
 pub mod metrics;

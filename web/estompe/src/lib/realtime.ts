@@ -1,6 +1,6 @@
 import { debug } from './debuglog.svelte'
 import type { ChatLine, DrawOp, DrawPrivate, DrawState } from '../blocks/draw2gether/draw'
-import type { Channel, ChangelogEntry, Member, Message, NotifySettings, Read, ServerNotification, Status, WatchView } from './types'
+import type { Channel, ChangelogEntry, Limites, Member, Message, NotifySettings, Read, ServerNotification, Status, WatchView } from './types'
 
 type Conversation = { channel_id: string; dm_id?: undefined } | { channel_id?: undefined; dm_id: string }
 type Salon = { channel_id: string }
@@ -17,6 +17,7 @@ export interface RealtimeEvents {
   notification: ServerNotification
   'emoji.updated': { server_id: string }
   'changelog.published': ChangelogEntry
+  'limits.updated': Partial<Limites>
   presence: { user_id: string; online: boolean }
   'message.created': Message
   'message.updated': Message

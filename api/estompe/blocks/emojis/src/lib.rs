@@ -10,6 +10,7 @@ use axum::{
 use estompe_core::{
     api::ActiveUser,
     http::{champ_texte, decode, internal, write_err, write_json},
+    limites::{self, Limite},
     openapi,
     servers::{self, Params, acces, bd, evenement_serveur, mauvais, param, pool, sans_contenu},
     sniff,
@@ -19,7 +20,6 @@ use serde_json::{Value, json};
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
-const OCTETS_MAX: usize = 128 << 10;
 const COTE_MAX: u32 = 256;
 const PAR_SERVEUR: i64 = 50;
 
@@ -212,11 +212,12 @@ async fn creer(
     if !nom_valide(nom) {
         return Ok(nom_invalide());
     }
-    let Ok(octets) = to_bytes(body, OCTETS_MAX).await else {
+    let max = limites::valeur(&state, Limite::Emoji).await;
+    let Ok(octets) = to_bytes(body, max as usize).await else {
         return Ok(write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
             "too_large",
-            "image trop lourde (128 Ko maximum)",
+            &format!("image trop lourde ({} maximum)", limites::lisible(max)),
         ));
     };
     let mime = sniff::detecter(&octets);

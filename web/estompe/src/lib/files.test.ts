@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSize, fitWithin, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
+import { DEFAULT_LIMITS, checkSize, fitWithin, mergeLimits, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
 import { continues, formatSize } from './format'
 
 describe('fitWithin', () => {
@@ -25,9 +25,22 @@ describe('swapExt', () => {
 })
 
 describe('checkSize', () => {
-  it('refuse au-delà de 10 Mo', () => {
-    expect(checkSize(10 * 1024 * 1024)).toBeNull()
-    expect(checkSize(10 * 1024 * 1024 + 1)).toMatch(/10 Mo/)
+  it('refuse au-delà de la limite annoncée', () => {
+    expect(checkSize(10 * 1024 * 1024, DEFAULT_LIMITS.file)).toBeNull()
+    expect(checkSize(10 * 1024 * 1024 + 1, DEFAULT_LIMITS.file)).toBe('Fichier trop gros (10 Mo maximum)')
+    expect(checkSize(65 * 1024, 64 * 1024)).toBe('Fichier trop gros (64 Ko maximum)')
+  })
+})
+
+describe('limites', () => {
+  it('écrit une taille lisible', () => {
+    expect(sizeLabel(64 << 10)).toBe('64 Ko')
+    expect(sizeLabel(10 << 20)).toBe('10 Mo')
+    expect(sizeLabel(3 << 29)).toBe('1,5 Go')
+  })
+  it('complète les limites du serveur', () => {
+    expect(mergeLimits(DEFAULT_LIMITS, { file: 1 << 20 })).toEqual({ ...DEFAULT_LIMITS, file: 1 << 20 })
+    expect(mergeLimits(DEFAULT_LIMITS, undefined)).toEqual(DEFAULT_LIMITS)
   })
 })
 

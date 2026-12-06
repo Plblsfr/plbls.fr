@@ -104,9 +104,9 @@ export async function envoyerClip(clip: Clip, conv: ConvKey, mode: 'direct' | 'h
   const travail = { id: `${clip.chemin}>${conv}`, libelle: `Envoi de « ${clip.nom} »` }
   replay.travaux.push(travail)
   try {
-    const chemin = mode === 'direct' ? clip.chemin : await invoke<string>('replay_vers_h264', { chemin: clip.chemin, tailleMaxOctets: mode === 'leger' ? app.maxVideo : null })
+    const chemin = mode === 'direct' ? clip.chemin : await invoke<string>('replay_vers_h264', { chemin: clip.chemin, tailleMaxOctets: mode === 'leger' ? app.limits.video : null })
     const blob = await (await fetch(urlFichier(chemin))).blob()
-    if (blob.size > app.maxVideo) throw new TropGros()
+    if (blob.size > app.limits.video) throw new TropGros()
     const piece = await uploadAttachment(new File([blob], `${clip.nom}.mp4`, { type: 'video/mp4' }))
     await app.send(conv, '', [piece.id])
   } finally {

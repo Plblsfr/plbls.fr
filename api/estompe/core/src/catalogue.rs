@@ -256,6 +256,9 @@ pub static CATALOGUE: &[Entree] = &[
     e("admin.changelog", "Administration", "Nouveautés", "Rédiger, publier et retirer les notes de version")
         .ferme()
         .routes(&["* /admin/changelog/**"]),
+    e("admin.limits", "Administration", "Limites de stockage", "Modifier les limites de stockage et de taille des envois")
+        .ferme()
+        .routes(&["* /admin/limits/**"]),
     e("admin.badges", "Administration", "Badges", "Créer et attribuer des badges")
         .ferme()
         .bloc("badges")

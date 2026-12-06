@@ -18,7 +18,7 @@
   let monte = true
   onDestroy(() => (monte = false))
 
-  const mode = $derived(leger ? 'leger' : decisionEnvoi(clip, app.maxVideo))
+  const mode = $derived(leger ? 'leger' : decisionEnvoi(clip, app.limits.video))
   const destinations = $derived.by(() => {
     const out: { cle: ConvKey; nom: string; ou: string }[] = []
     for (const s of app.servers) for (const c of app.details[s.id]?.channels ?? []) {
@@ -51,12 +51,12 @@
     {#if mode === 'refus'}
       <div class="plbls-alert plbls-alert--erreur" role="alert">
         <p class="plbls-alert__titre">Clip trop long pour être envoyé</p>
-        <p class="plbls-alert__corps">Ce clip dépasse la limite d’envoi ({taille(app.maxVideo)}) et, même réencodé, il ne tiendrait pas dedans avec une qualité lisible. Enregistre un clip plus court.</p>
+        <p class="plbls-alert__corps">Ce clip dépasse la limite d’envoi ({taille(app.limits.video)}) et, même réencodé, il ne tiendrait pas dedans avec une qualité lisible. Enregistre un clip plus court.</p>
       </div>
     {:else}
       {#if mode === 'leger'}
         <div class="plbls-alert" role="status">
-          <p class="plbls-alert__titre">Clip plus gros que la limite d’envoi ({taille(app.maxVideo)})</p>
+          <p class="plbls-alert__titre">Clip plus gros que la limite d’envoi ({taille(app.limits.video)})</p>
           <p class="plbls-alert__corps">Il peut être réencodé plus léger, en H.264, pour tenir dans la limite : la qualité de la copie envoyée baisse, le clip d’origine n’est pas modifié.</p>
         </div>
       {:else if mode === 'h264'}
