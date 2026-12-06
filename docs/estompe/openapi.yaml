@@ -1066,6 +1066,12 @@ paths:
       summary: Statuts (idle, dnd) des personnes côtoyées, soi-même compris ; absent = en ligne
       responses:
         "200": {description: "ok — {user_id: statut}"}
+  /banners:
+    get:
+      tags: [comptes]
+      summary: Couleurs de bannière des personnes côtoyées, soi-même compris ; absent = couleur du rôle
+      responses:
+        "200": {description: "ok — {user_id: \"#rrggbb\"}"}
   /me/status:
     put:
       tags: [comptes]

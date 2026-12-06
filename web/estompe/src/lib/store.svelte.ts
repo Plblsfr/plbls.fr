@@ -105,6 +105,7 @@ export class AppStore {
   unread = $state<Record<ConvKey, number>>({})
   /** Statuts choisis (« idle », « dnd ») ; absent = en ligne. */
   statuses = $state<Record<string, Status>>({})
+  banners = $state<Record<string, string>>({})
   /** Jeu en cours des autres (partagé par eux) ; le sien est dans `localActivity`, connu même sans le partager. */
   activities = $state<Record<string, string>>({})
   localActivity = $state('')
@@ -290,6 +291,7 @@ export class AppStore {
   private loadPeople() {
     void avatars.load()
     api.statuses().then((s) => (this.statuses = s)).catch(() => {})
+    api.banners().then((b) => (this.banners = b)).catch(() => {})
   }
 
   addDm(dm: DM) {
@@ -491,6 +493,8 @@ export class AppStore {
         break
       }
       case 'banner.updated':
+        if (d.color) this.banners[d.user_id] = d.color
+        else delete this.banners[d.user_id]
         for (const det of Object.values(this.details)) { const m = det.members.find((m) => m.id === d.user_id); if (m) m.banner_color = d.color }
         break
       case 'channel.deleted': {

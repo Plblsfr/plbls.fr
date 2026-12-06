@@ -52,7 +52,7 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `channel.created` | membres du serveur ; pour un salon privé, ceux qui le voient | `{server_id, channel, after}` — `after` : salon du même type après lequel il est placé (vide : à la fin) (EST-159) |
 | `channel.updated` | membres qui voient le salon | `{server_id, id, name}` |
 | `channel.reordered` | membres du serveur | `{server_id, kind, ids}` — nouvel ordre des salons du type `kind` (EST-125) |
-| `banner.updated` | la personne et ses contacts | `{user_id, color}` — couleur de bannière du profil (`#rrggbb`, vide : couleur du rôle le plus élevé) (EST-124) |
+| `banner.updated` | la personne et ses contacts | `{user_id, color}` — couleur de bannière du profil (`#rrggbb`, vide : couleur du rôle le plus élevé) ; l'état initial vient de `GET /banners` (EST-124) |
 | `channel.deleted` | membres qui voyaient le salon | `{server_id, id}` — un membre qui perd la vue d'un salon ne reçoit rien : `roles.updated` lui fait recharger `GET /servers/{id}`, et le client oublie les salons absents de la réponse |
 | `server.updated` | membres du serveur | `{id, name}` |
 | `server_icon.updated` | membres du serveur | `{id, version}` — `version` 0 = icône retirée (initiales) ; l'image se charge par `GET /servers/{id}/icon?v=<version>` |

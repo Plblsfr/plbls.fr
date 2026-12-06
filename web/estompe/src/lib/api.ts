@@ -338,6 +338,7 @@ export const api = {
   },
   statuses: () => get<Record<string, Status>>('/statuses'),
   setActivity: (name: string) => send<void>('PUT', '/me/activity', { name }),
+  banners: () => get<Record<string, string>>('/banners'),
   setBanner: (color: string) => send<void>('PUT', '/me/banner', { color }),
   setStatus: (status: Status) => send<void>('PUT', '/me/status', { status }),
   notifySettings: () => get<NotifySettings>('/me/notify-settings'),
