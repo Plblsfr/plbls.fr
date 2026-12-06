@@ -466,6 +466,62 @@ paths:
       responses:
         "200": {description: "ok — [{id, name, icon, color, description, icon_version, sort_order, created_at}] ; `icon_version` 0 : emoji `icon`, sinon image `GET /badges/{id}/icon`"}
         "401": {$ref: "#/components/responses/Unauthorized"}
+  /changelog:
+    get:
+      tags: [compte]
+      summary: "Notes de version publiées, de la plus récente à la plus ancienne (200 au plus), et nombre de notes publiées depuis la dernière lecture (ou depuis l'inscription)"
+      responses:
+        "200": {description: "ok — {entries: [{id, version, title, intro, new: [texte], improvements: [texte], fixes: [texte], published_at (null : brouillon), updated_at}], unread, seen_at}"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /changelog/seen:
+    post:
+      tags: [compte]
+      summary: "Marque toutes les notes de version publiées comme lues"
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /admin/changelog:
+    get:
+      tags: [administration]
+      summary: "Toutes les notes de version, brouillons en tête puis de la plus récente à la plus ancienne. Permission `estompe:admin.changelog`"
+      responses:
+        "200": {description: "ok — [{id, version, title, intro, new: [texte], improvements: [texte], fixes: [texte], published_at (null : brouillon), updated_at}]"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+    post:
+      tags: [administration]
+      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Permission `estompe:admin.changelog`"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}
+      responses:
+        "201": {description: "ok — la note"}
+        "400": {description: bad_request / invalid_version / invalid_title / invalid_intro / invalid_items / empty_entry}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+  /admin/changelog/{id}:
+    put:
+      tags: [administration]
+      summary: "Modifie une note de version (mêmes champs et contrôles que la création) ; `published` la publie (date de première publication gardée, évènement `changelog.published`) ou la repasse en brouillon. Journalisé. Permission `estompe:admin.changelog`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}
+      responses:
+        "200": {description: "ok — la note"}
+        "400": {description: bad_request / invalid_version / invalid_title / invalid_intro / invalid_items / empty_entry}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
+    delete:
+      tags: [administration]
+      summary: "Supprime une note de version. Journalisé. Permission `estompe:admin.changelog`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
   /admin/badges:
     get:
       tags: [administration]
@@ -628,9 +684,9 @@ paths:
   /admin/bot:
     get:
       tags: [administration]
-      summary: "Compte du bot Estompe et notes de version déjà envoyées. Permission `estompe:admin`"
+      summary: "Pseudo du compte « Estompe ». Permission `estompe:admin`"
       responses:
-        "200": {description: "ok — {pseudo, releases: [version]}"}
+        "200": {description: "ok — {pseudo}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
   /admin/bot/messages:

@@ -22,6 +22,9 @@ export interface AdminStats {
   users: number; new_users_7d: number; suspended: number; servers: number; messages: number; messages_24h: number
   files: number; storage_bytes: number; errors_24h: number
 }
+export interface ChangelogInput { version: string; title: string; intro: string; new: string[]; improvements: string[]; fixes: string[]; published: boolean }
+export interface ChangelogEntry extends Omit<ChangelogInput, 'published'> { id: string; published_at: string | null; updated_at: string }
+export interface Changelog { entries: ChangelogEntry[]; unread: number; seen_at: string | null }
 export interface AdminLogEntry { at: string; actor: string; action: string; target: string }
 export type ReportStatus = 'new' | 'in_progress' | 'resolved' | 'rejected' | 'duplicate'
 export interface Report {

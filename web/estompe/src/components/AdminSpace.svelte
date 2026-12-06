@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
+  import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
@@ -24,7 +25,7 @@
   let users = $state<AdminUser[]>([])
   let ov = $state<AdminOverview | null>(null)
   let badges = $state<AdminBadge[]>([])
-  let bot = $state({ releases: [] as string[], to: '', content: '' })
+  let bot = $state({ to: '', content: '' })
   let stats = $state<AdminStats | null>(null)
   let live = $state<AdminLive | null>(null)
   let installers = $state({ windows: '…', android: '…' })
@@ -45,7 +46,6 @@
   const loadUsers = () => api.adminUsers(query.trim()).then((l) => (users = l))
   const loadServers = () => api.adminOverview().then((o) => (ov = o))
   const loadBadges = () => api.adminBadges().then((l) => (badges = l))
-  const loadBot = () => api.adminBot().then((b) => (bot.releases = b.releases))
   const loadLog = async () => { log = await api.adminLog(); errors = await api.adminErrors() }
 
   const suspend = async (u: AdminUser) =>
@@ -55,7 +55,7 @@
   const sendBot = async () => {
     const target = bot.to.trim() ? bot.to.trim() : 'tous les comptes'
     if (!(await confirmer({ titre: 'Envoyer le message', message: `Envoyer ce message en privé à ${target} ?`, action: 'Envoyer' }))) return
-    void act(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' }, loadBot)
+    void load(async () => { const r = await api.botMessage(bot.content.trim(), bot.to.trim()); info = `${r.sent} message(s) envoyé(s)`; bot.content = '' })
   }
 
   $effect(() => {
@@ -63,7 +63,6 @@
     if (current === 'users') void load(loadUsers)
     else if (current === 'servers') void load(loadServers)
     else if (current === 'badges') void load(loadBadges)
-    else if (current === 'bot') void load(loadBot)
     else if (current === 'logs') void load(loadLog)
     else if (current === 'stats') {
       void load(async () => { stats = await api.adminStats(); await loadServers() })
@@ -139,6 +138,9 @@
   {:else if current === 'reports'}
     <AdminReports {fail} />
 
+  {:else if current === 'nouveautes'}
+    <NouveautesAdmin {fail} />
+
   {:else if current === 'bot'}
     <section class="v-card adm-card adm-narrow">
       <h2 class="adm-t">Bot « Estompe »</h2>
@@ -154,9 +156,6 @@
         </div>
         <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><button class="plbls-button"><Icon name="envoi" size={16} />Envoyer</button></div>
       </form>
-      <hr class="v-hr" />
-      <h3 class="v-eyebrow">Notes de version envoyées</h3>
-      <ul class="adm-list">{#each bot.releases as v}<li class="v-mono">{v}</li>{:else}<li class="v-note">Aucune</li>{/each}</ul>
     </section>
 
   {:else if current === 'stats'}
@@ -267,8 +266,6 @@
   .adm-form { display: flex; flex-direction: column; gap: 12px; }
   .adm-f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   textarea { resize: vertical; }
-  .adm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  h3.v-eyebrow { margin: 0; font-weight: 400; }
   .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .adm-st { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); min-width: 0; }
   .adm-st b { font-family: var(--f-titre); font-size: 34px; letter-spacing: -0.04em; line-height: 1.1; overflow-wrap: anywhere; }

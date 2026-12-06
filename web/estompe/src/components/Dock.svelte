@@ -3,6 +3,7 @@
   import Avatar from './Avatar.svelte'
   import Quality from './Quality.svelte'
   import UpdateNotice from './UpdateNotice.svelte'
+  import NouveautesNotice from './nouveautes/NouveautesNotice.svelte'
   import MusicMini from '../blocks/musique/MusicMini.svelte'
   import SoloMini from '../blocks/videos/SoloMini.svelte'
   import VoiceControls from '../blocks/vocal/VoiceControls.svelte'
@@ -65,6 +66,7 @@
   {/if}
 
   <UpdateNotice />
+  <NouveautesNotice />
 
   <div class="me-bar">
     <button class="me-id" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} title={app.pseudo}>

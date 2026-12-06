@@ -3,14 +3,13 @@
 // Fusions pas encore comptées : celles qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version (fusion de la PR de version ou modification à la main).
 // Un service absent de .version part de la version de son manifeste.
 // Avec --manifestes : écrit la version de chaque service de .version (un service Rust absent de .version garde son manifeste) dans api/<service>/Cargo.toml, Cargo.lock, packages/ui/package.json et package-lock.json.
-// Avec --notes [fichier] : met à jour changelog.json pour la version applis de .version (entrée sans texte si elle manque, texte gardé depuis le fichier de la PR de version).
 // Avec --fichiers : liste les fichiers que la PR de version peut modifier.
 // Avec --apply (build des apps) : écrit les versions de .version dans les tauri.conf.json, Cargo.toml et Cargo.lock de apps/estompe/{windows,android}.
 // Les chemins sont relatifs à la racine du dépôt.
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { fusionnerNotes, pendingVersions, SERVICES_RUST } from './version.mjs'
+import { pendingVersions, SERVICES_RUST } from './version.mjs'
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 process.chdir(fileURLToPath(new URL('../..', import.meta.url)))
@@ -23,8 +22,7 @@ const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')
 const UI = 'packages/ui'
 const cargo = (s) => `api/${s}/Cargo.toml`
 const paquet = (s) => lire(cargo(s)).match(/^name = "(.*)"/m)[1]
-const NOTES = 'api/estompe/core/src/notes_version/changelog.json'
-const FICHIERS = ['.version', ...SERVICES_RUST.map(cargo), 'Cargo.lock', `${UI}/package.json`, 'package-lock.json', NOTES]
+const FICHIERS = ['.version', ...SERVICES_RUST.map(cargo), 'Cargo.lock', `${UI}/package.json`, 'package-lock.json']
 
 function versionManifeste(service) {
   if (service === 'ui') return lireJson(`${UI}/package.json`).version
@@ -48,10 +46,6 @@ if (process.argv.includes('--fichiers')) {
   console.log(FICHIERS.join('\n'))
 } else if (process.argv.includes('--manifestes')) {
   ecrireManifestes(versions)
-} else if (process.argv.includes('--notes')) {
-  const i = process.argv.indexOf('--notes')
-  const branche = process.argv[i + 1] ? lireJson(process.argv[i + 1]) : []
-  ecrireJson(NOTES, fusionnerNotes(lireJson(NOTES), branche, versions.app, new Date().toISOString().slice(0, 10)))
 } else if (process.argv.includes('--apply')) {
   const v = versions.app
   for (const app of ['windows', 'android']) {

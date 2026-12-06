@@ -98,7 +98,7 @@ pub static CATALOGUE: &[Entree] = &[
             "DELETE /push/subscription", "DELETE /push/fcm", "DELETE /push/desktop", "GET /servers/{id}/voice",
             "GET /servers/{id}/voice/stats", "GET /servers/{id}/music", "GET /servers/{id}/watch", "GET /voice/{cid}/music",
             "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /channels/{cid}/videos",
-            "GET /channels/{cid}/videos/posts/{mid}/thumb", "GET /ws", "POST /ws-ticket",
+            "GET /channels/{cid}/videos/posts/{mid}/thumb", "GET /ws", "POST /ws-ticket", "GET /changelog", "POST /changelog/seen",
         ]),
     e("servers.create", "Serveurs", "Créer un serveur", "Créer de nouveaux serveurs").routes(&["POST /servers"]),
     e("servers.join", "Serveurs", "Rejoindre un serveur", "Rejoindre un serveur avec un lien d'invitation")
@@ -253,6 +253,9 @@ pub static CATALOGUE: &[Entree] = &[
     e("admin.bot", "Administration", "Compte « Estompe »", "Envoyer des messages du compte « Estompe »")
         .ferme()
         .routes(&["* /admin/bot/**"]),
+    e("admin.changelog", "Administration", "Nouveautés", "Rédiger, publier et retirer les notes de version")
+        .ferme()
+        .routes(&["* /admin/changelog/**"]),
     e("admin.badges", "Administration", "Badges", "Créer et attribuer des badges")
         .ferme()
         .bloc("badges")

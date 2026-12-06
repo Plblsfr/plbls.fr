@@ -7,6 +7,7 @@ export const ADMIN_SECTIONS = [
   { id: 'servers', label: 'serveurs', icon: 'monitor', right: 'admin', cap: 'estompe:admin.view' },
   { id: 'badges', label: 'badges', icon: 'pin', right: 'admin', cap: 'estompe:admin.badges' },
   { id: 'reports', label: 'signalements', icon: 'flag', right: 'admin', cap: 'estompe:admin.reports' },
+  { id: 'nouveautes', label: 'nouveautés', icon: 'etincelle', right: 'admin', cap: 'estompe:admin.changelog' },
   { id: 'bot', label: 'bot', icon: 'mail', right: 'admin', cap: 'estompe:admin.bot' },
   { id: 'stats', label: 'statistiques', icon: 'chart', right: 'admin', cap: 'estompe:admin.view' },
   { id: 'logs', label: 'logs', icon: 'file', right: 'admin', cap: 'estompe:admin.logs' },

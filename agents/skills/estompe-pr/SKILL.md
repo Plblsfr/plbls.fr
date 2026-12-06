@@ -25,7 +25,7 @@ allowed-tools: Bash(git *), Bash(gh *), Bash(*/scripts/estompe/check.sh*), Read,
 ## 2. Changelog technique
 - Obligatoire sauf pour les branches `ci/`, `docs/` et `release/` (la CI échoue sinon).
 - Créer `changelog.d/<slug-court>.md` dans le worktree, au format décrit par `changelog.d/README.md` : `- [x] <Titre> (#<n>). Ce qui change. Non fait : … Non vérifié : …`.
-- Ne pas toucher à `api/estompe/core/src/notes_version/changelog.json` ni à `CHANGELOG.md` : c'est le rôle de `/estompe-release`.
+- Ne pas toucher à `CHANGELOG.md` : c'est le rôle de `/estompe-release`. Les notes de version des utilisateurs ne sont pas dans le dépôt (administration › Nouveautés).
 - Commit : `<type>(<portée>): changelog` (type de la branche).
 
 ## 3. Push et PR

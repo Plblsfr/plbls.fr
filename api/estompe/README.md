@@ -73,7 +73,7 @@ La fin d'un ban ou d'une exclusion est calculée par PostgreSQL (`now() + n * in
 
 `/admin/live` interroge le vocal par `state::Vocal::participants(salon)` (`AppState::participants_vocal` renvoie `None` sans bloc vocal : `voice: []`). `/admin/overview` : `version` = variable de compilation `ESTOMPE_REVISION` tronquée à 7 caractères (`dev` par défaut ; `ARG ESTOMPE_REVISION` du `Dockerfile`, à renseigner à la publication, EST-227).
 
-`notes_version` embarque une copie de `changelog.json` (`notes_version/changelog.json`) et envoie chaque version une seule fois au démarrage, avant d'ouvrir le service (une transaction par version, table `release_announced` partagée avec le Go, sans évènement WebSocket).
+`nouveautes` porte les notes de version (table `changelog_entries`) : rédigées, publiées ou retirées par un administrateur (`/admin/changelog*`, permission `estompe:admin.changelog`, journalisées), lues par chaque compte (`GET /changelog`, `POST /changelog/seen`, colonne `users.changelog_seen_at` ; sans lecture, les notes publiées après l'inscription comptent comme non lues). Une publication envoie `changelog.published` à tous les comptes connectés. Aucune note n'est embarquée dans le binaire ni envoyée en message privé.
 
 ## Messages
 

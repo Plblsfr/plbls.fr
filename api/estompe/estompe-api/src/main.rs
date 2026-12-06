@@ -189,7 +189,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         async move {
             match estompe_core::db::open(&config.database_url).await {
                 Ok(pool) => {
-                    estompe_core::notes_version::annoncer_toutes(&pool).await;
                     state.set_pool(pool);
                     tracing::info!("base de données prête");
                     std::future::pending().await
