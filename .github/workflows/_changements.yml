@@ -19,6 +19,7 @@ on:
       regie_server: { value: "${{ jobs.changements.outputs.regie_server }}" }
       tirelire_server: { value: "${{ jobs.changements.outputs.tirelire_server }}" }
       griffon_server: { value: "${{ jobs.changements.outputs.griffon_server }}" }
+      escale_server: { value: "${{ jobs.changements.outputs.escale_server }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
       front: { value: "${{ jobs.changements.outputs.front }}" }
       espaces: { value: "${{ jobs.changements.outputs.espaces }}" }
@@ -30,6 +31,7 @@ on:
       image_regie: { value: "${{ jobs.changements.outputs.image_regie }}" }
       image_tirelire: { value: "${{ jobs.changements.outputs.image_tirelire }}" }
       image_griffon: { value: "${{ jobs.changements.outputs.image_griffon }}" }
+      image_escale: { value: "${{ jobs.changements.outputs.image_escale }}" }
       image_security: { value: "${{ jobs.changements.outputs.image_security }}" }
       image_ui: { value: "${{ jobs.changements.outputs.image_ui }}" }
 
@@ -54,6 +56,7 @@ jobs:
       regie_server: ${{ steps.c.outputs.regie_server }}
       tirelire_server: ${{ steps.c.outputs.tirelire_server }}
       griffon_server: ${{ steps.c.outputs.griffon_server }}
+      escale_server: ${{ steps.c.outputs.escale_server }}
       lint: ${{ steps.c.outputs.lint }}
       front: ${{ steps.e.outputs.front }}
       espaces: ${{ steps.e.outputs.espaces }}
@@ -65,6 +68,7 @@ jobs:
       image_regie: ${{ steps.c.outputs.image_regie }}
       image_tirelire: ${{ steps.c.outputs.image_tirelire }}
       image_griffon: ${{ steps.c.outputs.image_griffon }}
+      image_escale: ${{ steps.c.outputs.image_escale }}
       image_security: ${{ steps.c.outputs.image_security }}
       image_ui: ${{ steps.c.outputs.image_ui }}
     steps:
@@ -102,6 +106,7 @@ jobs:
           c regie_server 'api/regie/**' 'api/commun/**' '!**/*.md' docs/regie/openapi.yaml "${cargo[@]}"
           c tirelire_server 'api/tirelire/**' 'api/commun/**' '!**/*.md' docs/tirelire/openapi.yaml "${cargo[@]}"
           c griffon_server 'api/griffon/**' 'api/commun/**' '!**/*.md' docs/griffon/openapi.yaml "${cargo[@]}"
+          c escale_server 'api/escale/**' 'api/commun/**' '!**/*.md' docs/escale/openapi.yaml "${cargo[@]}"
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
@@ -116,6 +121,7 @@ jobs:
           c image_regie "${cargo[@]}" .dockerignore 'api/regie/**' 'api/commun/**' '!**/*.md' deploy/regie/.env.example plbls.env
           c image_tirelire "${cargo[@]}" .dockerignore 'api/tirelire/**' 'api/commun/**' '!**/*.md' deploy/tirelire/.env.example plbls.env
           c image_griffon "${cargo[@]}" .dockerignore 'api/griffon/**' 'api/commun/**' '!**/*.md' deploy/griffon/.env.example plbls.env
+          c image_escale "${cargo[@]}" .dockerignore 'api/escale/**' 'api/commun/**' '!**/*.md' deploy/escale/.env.example plbls.env
           c image_ui "${npm[@]}" 'packages/ui/**' '!**/*.md' "${image[@]}"
       - id: e
         name: Projets npm à vérifier (job front)

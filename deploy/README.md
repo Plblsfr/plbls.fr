@@ -20,22 +20,22 @@ just dev-up      # Postgres :5432, Redis :6379, Keycloak :8180, Mailpit :8025 (S
 just dev-down
 ```
 
-Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sillon`, `sablier`, `tirelire`, `griffon`) ; les tests utilisent
+Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sillon`, `sablier`, `tirelire`, `griffon`, `escale`) ; les tests utilisent
 `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` et `TEST_REDIS_URL=redis://localhost:6379`.
-Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just sillon-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just security-dev start`).
+Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just sillon-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just escale-dev-run`, `just security-dev start`).
 Rien n'est conservé : `just dev-down` efface tout, le realm Keycloak de [`security/keycloak`](security/keycloak) est réimporté au démarrage.
 
-Seule exception, Valhalla (routage des voyages d'Estompe), hors de `dev-up` (profil `voyages`) : `just voyages-valhalla-dev` le lance sur
-`127.0.0.1:8002` (`VOYAGES_VALHALLA_URL` de `dev.env`) et garde ses tuiles dans `.dev/valhalla`, ignoré par git, car les reconstruire coûte des heures.
+Seule exception, Valhalla (routage des voyages d'Escale), hors de `dev-up` (profil `escale`) : `just escale-valhalla-dev` le lance sur
+`127.0.0.1:8002` (`ESCALE_VALHALLA_URL` de `dev.env`) et garde ses tuiles dans `.dev/valhalla`, ignoré par git, car les reconstruire coûte des heures.
 La France par défaut ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS` (ex. `https://download.geofabrik.de/europe/france/bretagne-latest.osm.pbf`),
 après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur). `just dev-down` ne l'arrête pas :
-`docker compose -f deploy/docker-compose.dev.yml --profile voyages down`.
+`docker compose -f deploy/docker-compose.dev.yml --profile escale down`.
 
 ## Production
 
 Une seule stack Dokploy (type Compose) avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `regie-api`, `estompe-web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
-Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api` et `estompe-api` rejoignent
+`entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `estompe-web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
+Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau de Dokploy (Keycloak),
 `entracte-api`, `sillon-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
 `dokploy-network`). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
@@ -49,10 +49,10 @@ démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission
 `SILLON_MEDIAS` (musique) en lecture seule et garde ses fichiers transcodés dans le volume `sillon-cache`. `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
 Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 
-`valhalla` (routage des voyages d'Estompe, image `valhalla-scripted`) n'est joint que par `estompe-api` (`VOYAGES_VALHALLA_URL=http://valhalla:8002`,
+`valhalla` (routage des voyages d'Escale, image `valhalla-scripted`) n'est joint que par `escale-api` (`ESCALE_VALHALLA_URL=http://valhalla:8002`,
 `plbls.env`) et n'a pas de domaine. Au premier démarrage, il télécharge le PBF de `VALHALLA_TILE_URLS` (France de Geofabrik par défaut)
 dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
-10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `estompe-api` ne l'attend pas : le calcul
+10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `escale-api` ne l'attend pas : le calcul
 d'itinéraire répond 502 tant qu'il n'est pas prêt. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
 Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
@@ -65,10 +65,10 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
 2. **[`plbls.env`](../plbls.env)** (racine du dépôt) : toutes les valeurs non secrètes de production, copiées dans chaque image au build
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `estompe-web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
-   `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL` au démarrage.
+   `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `ESCALE_PUBLIC_URL` au démarrage.
 3. **Environnement du conteneur** : l'onglet Environment de la stack, qui contient [`.env.example`](.env.example) puis le `.env.example`
    de chaque projet, mis bout à bout. Dokploy l'écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
-   (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
+   (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET`, `estompe-web` ses URL publiques si l'onglet les redéfinit,
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose) ; `transcribe` et
@@ -78,16 +78,17 @@ Variables communes, de même nom et de même sens partout :
 
 | Variable | Source | Lue par |
 |---|---|---|
-| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sillon, sablier, tirelire, griffon : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
+| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sillon, sablier, tirelire, griffon, escale : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Sillon et Estompe (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
-| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, sillon, regie, sablier, tirelire, griffon (aucun appel entre services ne sort du VPS) |
+| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, sillon, regie, sablier, tirelire, griffon, escale (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
 | `ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN` | `plbls.env` / Vault `secret/entracte` | Entracte et le salon cinéma d'Estompe |
 | `SILLON_INTERNE_URL`, `SILLON_SERVICE_TOKEN` | `plbls.env` / Vault `secret/sillon` | Sillon et les cartes de liens Sillon d'Estompe |
 | `SABLIER_ESTOMPE_URL`, `SABLIER_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/sablier` | Sablier (appel) et Estompe (jeton attendu par `GET /internal/profile-visible`) : visibilité d'un profil avant de servir des statistiques partagées |
+| `ESCALE_ESTOMPE_URL`, `ESCALE_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/escale` | Escale (appel) et Estompe (jeton attendu par `GET /internal/escale/partages/{message}`) : un voyage partagé dans un message est-il lisible par ce lecteur |
 | `VAPID_*`, `FCM_SERVICE_ACCOUNT` | `plbls.env` / Vault `secret/commun` | notifications push d'Estompe et d'Entracte |
 
 - **Secrets** : les exemples ne contiennent que des références `${{vault.plbls.<secret>:<CLE>}}`. Dokploy les résout au déploiement
@@ -98,7 +99,7 @@ Variables communes, de même nom et de même sens partout :
 - **Noms** : une variable appartient à un seul projet, sauf les communes ci-dessus ; un jeton partagé par deux services n'a qu'un nom.
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
 
-Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `griffon-api` 8080 (griffon-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
+Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `griffon-api` 8080 (griffon-api.plbls.fr), `escale-api` 8080 (escale-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
 `estompe-api` 8080, `livekit` 7880, `cdn` 8080 ; aucun pour `valhalla`, interne à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `estompe-web` et `cdn` sont construits
@@ -107,7 +108,7 @@ sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-
 Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe` ni `valhalla` (root, son entrypoint prépare `/custom_files`).
-`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api` et `tirelire-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers` ;
+`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api`, `tirelire-api` et `escale-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers` ;
 pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api`, `sillon-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`).
 
 ### Ajouter une variable

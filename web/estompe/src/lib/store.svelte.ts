@@ -2,7 +2,7 @@ import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
 import { horsLigne } from '../sections/entracte/telechargements.svelte'
-import { feuillesHorsLigne } from '../blocks/voyages/depot'
+import { feuillesHorsLigne } from '../sections/escale/depot'
 import { sillonApi, sillonOn, type SillonMe } from '../sections/sillon/sillon'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
@@ -10,6 +10,7 @@ import { tirelireApi, tirelireOn, type TirelireMe } from '../sections/tirelire/a
 import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
+import { escaleOn, voyagesApi } from '../sections/escale/api'
 import { aimes, lecteur } from '../sections/sillon/sillon.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
@@ -80,6 +81,7 @@ export class AppStore {
   tirelire = $state(false)
   griffonMe = $state.raw<GriffonMe | null>(null)
   griffon = $state(false)
+  escale = $state(false)
   /** Administration des médias ouverte (`regie:admin` annoncé par Régie). */
   regie = $state(false)
   servers = $state<Server[]>([])
@@ -171,20 +173,25 @@ export class AppStore {
     if (!this.griffon) griffon.reinitialiser()
   }
 
+  private async loadEscale() {
+    if (!escaleOn()) { this.escale = false; return }
+    try { this.escale = (await voyagesApi.me()).permissions.access } catch { this.escale = false }
+  }
+
   private async loadRegie() {
     if (!regieOn()) { this.regie = false; return }
     try { this.regie = (await regieApi.me()).permissions.admin } catch { this.regie = false }
   }
 
   private async loadSections(): Promise<boolean> {
-    const [films, musique] = await Promise.all([this.loadEntracte(), this.loadSillon(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon()])
+    const [films, musique] = await Promise.all([this.loadEntracte(), this.loadSillon(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadEscale()])
     return films || musique
   }
 
   private openSectionsOnly() {
     this.movies = !!this.entracteMe?.permissions.access
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.musique && location.hash.startsWith('#/musique')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon'))
+    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.musique && location.hash.startsWith('#/musique')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.escale && location.hash.startsWith('#/voyages'))
     if (!ici) {
       const cible = this.movies ? hrefs.films() : hrefs.musique()
       history.replaceState(null, '', cible)

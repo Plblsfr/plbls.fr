@@ -1,6 +1,6 @@
 # Dépendances de dev de tous les projets, éphémères (aucun volume, sauf les données de Valhalla). Les backends et les fronts tournent en
 # local avec deploy/dev.env. Tout : just dev-up. Une partie : docker compose -f deploy/docker-compose.dev.yml up -d --wait postgres redis
-# Valhalla (profil voyages, hors dev-up) : just voyages-valhalla-dev.
+# Valhalla (profil escale, hors dev-up) : just escale-valhalla-dev.
 name: plbls-dev
 services:
   postgres:
@@ -58,7 +58,7 @@ services:
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:3.9.3@sha256:d438516425e785442562852d2f38d048478b6895bb15850491b81332f85bc4be
-    profiles: [voyages]
+    profiles: [escale]
     environment:
       tile_urls: ${VALHALLA_TILE_URLS:-https://download.geofabrik.de/europe/france-latest.osm.pbf}
       use_tiles_ignore_pbf: "True"
@@ -84,3 +84,4 @@ configs:
       CREATE DATABASE sablier;
       CREATE DATABASE tirelire;
       CREATE DATABASE griffon;
+      CREATE DATABASE escale;

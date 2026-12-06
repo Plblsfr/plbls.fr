@@ -126,24 +126,28 @@ test-tirelire:
 test-griffon:
     cargo test --locked -p griffon
 
+# Escale : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), services voisins simulés
+test-escale:
+    cargo test --locked -p escale
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
 
 # Dépendances de dev de tous les projets, éphémères (deploy/docker-compose.dev.yml) : Postgres :5432 (postgres/postgres, une base
 # par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev.env.
-# Valhalla (profil voyages) n'en fait pas partie : just voyages-valhalla-dev
+# Valhalla (profil escale) n'en fait pas partie : just escale-valhalla-dev
 dev-up:
     docker compose -f deploy/docker-compose.dev.yml up -d --wait
 
 dev-down:
     docker compose -f deploy/docker-compose.dev.yml down
 
-# Valhalla (voyages d'Estompe) sur 127.0.0.1:8002, tuiles gardées dans .dev/valhalla. Premier build de la France : plusieurs heures
+# Valhalla (voyages d'Escale) sur 127.0.0.1:8002, tuiles gardées dans .dev/valhalla. Premier build de la France : plusieurs heures
 # et 10 à 16 Go de RAM ; une région plus petite : VALHALLA_TILE_URLS=https://download.geofabrik.de/europe/france/bretagne-latest.osm.pbf
-voyages-valhalla-dev:
+escale-valhalla-dev:
     mkdir -p .dev/valhalla
-    docker compose -f deploy/docker-compose.dev.yml --profile voyages up -d valhalla
+    docker compose -f deploy/docker-compose.dev.yml --profile escale up -d valhalla
 
 # security : dépendances de dev en Docker (Redis, Keycloak, Mailpit, écho), gateway en local.
 # Actions : up, start (build puis lance le gateway), stop, down, reset (supprime les volumes), logs, status
@@ -217,3 +221,10 @@ griffon-dev-run:
 
 griffon-image:
     docker build -f api/griffon/Dockerfile -t griffon:local .
+
+# Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
+escale-dev-run:
+    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p escale
+
+escale-image:
+    docker build -f api/escale/Dockerfile -t escale:local .

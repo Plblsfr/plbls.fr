@@ -38,17 +38,17 @@ impl Reglages {
                 .unwrap_or(defaut)
         };
         Self {
-            valhalla_url: texte("VOYAGES_VALHALLA_URL", VALHALLA_DEFAUT),
-            carburants_url: texte("VOYAGES_CARBURANTS_URL", CARBURANTS_DEFAUT),
-            carburants_periode: Duration::from_secs(nombre("VOYAGES_CARBURANTS_MINUTES", 60) * 60),
-            datatourisme_url: texte("VOYAGES_DATATOURISME_URL", ""),
+            valhalla_url: texte("ESCALE_VALHALLA_URL", VALHALLA_DEFAUT),
+            carburants_url: texte("ESCALE_CARBURANTS_URL", CARBURANTS_DEFAUT),
+            carburants_periode: Duration::from_secs(nombre("ESCALE_CARBURANTS_MINUTES", 60) * 60),
+            datatourisme_url: texte("ESCALE_DATATOURISME_URL", ""),
             datatourisme_periode: Duration::from_secs(
-                nombre("VOYAGES_DATATOURISME_HEURES", 168) * 3600,
+                nombre("ESCALE_DATATOURISME_HEURES", 168) * 3600,
             ),
-            peages_tarifs_url: texte("VOYAGES_PEAGES_TARIFS_URL", ""),
-            peages_gares_url: texte("VOYAGES_PEAGES_GARES_URL", ""),
-            peages_periode: Duration::from_secs(nombre("VOYAGES_PEAGES_HEURES", 720) * 3600),
-            peage_cents_km: get("VOYAGES_PEAGE_CENTS_KM")
+            peages_tarifs_url: texte("ESCALE_PEAGES_TARIFS_URL", ""),
+            peages_gares_url: texte("ESCALE_PEAGES_GARES_URL", ""),
+            peages_periode: Duration::from_secs(nombre("ESCALE_PEAGES_HEURES", 720) * 3600),
+            peage_cents_km: get("ESCALE_PEAGE_CENTS_KM")
                 .and_then(|v| v.trim().parse::<u32>().ok())
                 .filter(|n| *n <= 1000)
                 .unwrap_or(9),
@@ -68,9 +68,9 @@ mod tests {
         assert_eq!(r.carburants_periode, Duration::from_secs(3600));
         assert_eq!((r.datatourisme_url.as_str(), r.peage_cents_km), ("", 9));
         let r = Reglages::depuis(|k| match k {
-            "VOYAGES_VALHALLA_URL" | "VOYAGES_CARBURANTS_URL" => Some(String::new()),
-            "VOYAGES_PEAGES_HEURES" => Some("24".into()),
-            "VOYAGES_PEAGE_CENTS_KM" => Some("12".into()),
+            "ESCALE_VALHALLA_URL" | "ESCALE_CARBURANTS_URL" => Some(String::new()),
+            "ESCALE_PEAGES_HEURES" => Some("24".into()),
+            "ESCALE_PEAGE_CENTS_KM" => Some("12".into()),
             _ => None,
         });
         assert_eq!(

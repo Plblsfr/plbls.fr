@@ -34,7 +34,6 @@ estompe-block-avatars.workspace = true
 estompe-block-badges.workspace = true
 estompe-block-signalements.workspace = true
 estompe-block-activite-statut.workspace = true
-estompe-block-voyages.workspace = true
 
 [dev-dependencies]
 estompe-core = { workspace = true, features = ["testutil"] }

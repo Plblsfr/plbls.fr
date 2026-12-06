@@ -24,7 +24,7 @@
   import SablierSpace from '../sections/sablier/SablierSpace.svelte'
   import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
   import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
-  import { voyages, voyagesActifs } from '../blocks/voyages/voyages.svelte'
+  import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
   import SillonMini from '../sections/sillon/SillonMini.svelte'
   import { lecteur } from '../sections/sillon/sillon.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
@@ -196,7 +196,7 @@
     {:else if route.name === 'griffon' && app.griffon}
       <GriffonSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'voyages' && voyagesActifs()}
-      {#await import('../blocks/voyages/VoyagesSpace.svelte') then { default: VoyagesSpace }}
+      {#await import('../sections/escale/VoyagesSpace.svelte') then { default: VoyagesSpace }}
         <VoyagesSpace section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
       {/await}
     {:else if route.name === 'space' && space?.visible()}

@@ -1,6 +1,6 @@
 [package]
-name = "estompe-block-voyages"
-version = "0.0.0"
+name = "escale"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,23 +10,24 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-estompe-core.workspace = true
-estompe-block.workspace = true
 commun.workspace = true
+anyhow.workspace = true
 axum.workspace = true
 chrono.workspace = true
 csv.workspace = true
 flate2.workspace = true
-reqwest.workspace = true
+reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
-sqlx.workspace = true
+sha2.workspace = true
+sqlx = { workspace = true, features = ["macros", "migrate"] }
 tokio.workspace = true
 tracing.workspace = true
-utoipa.workspace = true
-utoipa-axum.workspace = true
+tracing-subscriber.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
-estompe-core = { workspace = true, features = ["testutil"] }
+serde_norway.workspace = true
+testcontainers.workspace = true
+testcontainers-modules.workspace = true
 tower.workspace = true

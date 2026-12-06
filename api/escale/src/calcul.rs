@@ -5,9 +5,9 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 
 use crate::{
-    Voyages,
     carburant::{self, CARBURANTS, COULOIR_M, FRAICHEUR_JOURS, Station},
     chronologie::{Pauses, chronologie, derouler},
+    etat::AppState,
     geo::{Point, Trace, encoder_polyline6, simplifier, simplifier_au_plus},
     heure::{date_locale, instant_local, minutes_locales, rfc3339},
     import::{Source, maj},
@@ -163,7 +163,7 @@ fn lieu_json(e: &Etape, p: Point, heure: DateTime<Utc>) -> Value {
 }
 
 pub async fn calculer(
-    v: &Voyages,
+    v: &AppState,
     pool: &PgPool,
     voyage: &Voyage,
     etapes: &[Etape],
@@ -178,7 +178,7 @@ pub async fn calculer(
         return Err(ErreurRoutage::NonConfigure.into());
     }
     let vehicule: Option<Vehicule> = match &voyage.vehicule_id {
-        Some(id) => vehicule(pool, id, &voyage.user_id).await?,
+        Some(id) => vehicule(pool, id, &voyage.user_sub).await?,
         None => None,
     };
     let pauses = Pauses {
@@ -314,7 +314,7 @@ pub async fn calculer(
                 &proches,
                 &lire,
                 classe.clamp(1, 5) as u8,
-                v.reglages.peage_cents_km,
+                v.config().reglages.peage_cents_km,
             )
         }
         .avec_manuel(debut.peage_manuel_cents.map(|x| x.max(0) as u32));
