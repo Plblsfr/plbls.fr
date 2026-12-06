@@ -35,6 +35,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::relais_aegis::router())
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
+        .merge(crate::escale::router())
 }
 
 pub fn routes() -> Router<AppState> {

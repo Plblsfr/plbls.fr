@@ -927,6 +927,19 @@ paths:
         "400": {description: bad_request}
         "401": {description: unauthorized}
         "404": {description: not_found}
+  /internal/escale/partages/{message}:
+    get:
+      tags: [interne]
+      summary: "Dit à Escale si `lecteur` (`sub`) voit le message `message` et si ce message contient le lien du voyage `voyage` (`#/voyages/partage/<voyage>`) : `{auteur, pseudo}` de l'auteur du message, 404 sinon. Jeton `ESCALE_ESTOMPE_TOKEN`, réseau interne ; 404 sans ce jeton"
+      parameters:
+        - {name: message, in: path, required: true, schema: {type: string}, description: Entier sérialisé en chaîne}
+        - {name: lecteur, in: query, required: true, description: "`sub` de la personne qui ouvre le voyage", schema: {type: string}}
+        - {name: voyage, in: query, required: true, description: identifiant du voyage dans Escale, schema: {type: string, format: uuid}}
+      responses:
+        "200": {description: "ok — {auteur, pseudo} : `sub` et pseudo de l'auteur du message", content: {application/json: {schema: {type: object, required: [auteur, pseudo], properties: {auteur: {type: string}, pseudo: {type: string}}}}}}
+        "400": {description: bad_request}
+        "401": {description: unauthorized}
+        "404": {description: "no_share : message invisible ou sans le lien ; not_found : jeton non configuré"}
   /admin/overview:
     get:
       tags: [administration]

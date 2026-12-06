@@ -9,6 +9,7 @@ pub mod catalogue;
 pub mod config;
 pub mod db;
 pub mod emoji;
+pub mod escale;
 pub mod etat_lecture;
 pub mod fichiers;
 pub mod garde;
