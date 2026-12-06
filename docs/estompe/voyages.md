@@ -131,20 +131,25 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Fond de carte, géocodage | Plan IGN, Géoplateforme (`data.geopf.fr`) | Licence Ouverte Etalab 2.0 | aucun, lu par le navigateur |
 | Itinéraire | Valhalla sur l'extrait France de Geofabrik | données OpenStreetMap, ODbL | build des tuiles (voir plus bas) |
 | Prix des carburants | flux instantané v2, data.economie.gouv.fr | Licence Ouverte | `VOYAGES_CARBURANTS_URL`, toutes les heures |
-| Hébergements | DATAtourisme (flux CSV personnel) | Licence Ouverte Etalab 2.0 | `VOYAGES_DATATOURISME_URL`, toutes les semaines |
+| Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `VOYAGES_DATATOURISME_URL`, toutes les semaines |
 | Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `VOYAGES_PEAGES_TARIFS_URL`, tous les 30 jours |
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `VOYAGES_PEAGES_GARES_URL`, tous les 30 jours |
 
 Imports (`import/`) : un planificateur lancé par `brancher` passe toutes les 5 min ; une source configurée est importée quand son
 dernier succès date de plus que sa période et son dernier essai de plus de 15 min. Chaque import remplace toute la table dans une
 transaction ; un import sans aucune ligne valide échoue et garde les anciennes données (`voyage_imports.erreur`). Corps bornés
-(carburants 64 Mo, DATAtourisme 512 Mo, CSV de péage 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
+(carburants 64 Mo, DATAtourisme 2 Go, CSV de péage 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
+DATAtourisme (environ 500 Mo) est lu en flux pendant le téléchargement (30 min au plus) : seuls les hébergements restent en mémoire,
+et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 - **Carburants** : tableau JSON ; position `geom.lat`/`geom.lon` ou `latitude`/`longitude` divisés par 100 000 ; `<carburant>_prix`
   (point ou virgule) ; date = le plus récent des `<carburant>_maj`. Stations hors de France ignorées.
 - **DATAtourisme** : CSV (`;` ou `,`), colonnes `Nom_du_POI`, `Latitude`, `Longitude`, `Categories_de_POI`, `Adresse_postale`,
-  `Code_postal_et_commune`, `URI_ID_du_POI`, `Contacts_du_POI` (première URL `https://` et premier numéro). Seules les catégories
-  d'hébergement sont gardées (accommodation, hotel, camping, hostel, guesthouse, bedandbreakfast, hébergement). Le JSON-LD n'est pas lu.
+  `Code_postal_et_commune` (`#` remplacé par une espace), `URI_ID_du_POI`, `Contacts_du_POI` (première URL `https://` et premier
+  numéro ; l'export data.gouv.fr n'a plus de téléphones). Seuls les lieux portant une catégorie d'hébergement de l'ontologie
+  (`Accommodation` et ses sous-classes ; `HotelTrade` et `AccommodationProduct` seuls ne suffisent pas) ou un libellé libre (hôtel,
+  gîte, camping, hébergement…) sont gardés ; la catégorie enregistrée est le libellé français du type le plus précis (`TYPES` de
+  `import/datatourisme.rs` : Hôtel-restaurant, Hôtel, Chambre d'hôtes, Camping, Aire de camping-car, Gîte ou meublé…). Le JSON-LD n'est pas lu.
 - **Tarifs** : CSV avec des colonnes `entrée…`, `sortie…`, `classe 1` (ou `classe1`, `cl1`, `c1`, `prix`, `tarif`) et classes 2 à 5
   si présentes, `reseau` facultatif (`APRR` par défaut). L'URL exacte du CSV APRR sur data.gouv.fr reste à trouver et à confronter à
   ce lecteur ; tant que la variable est vide, tous les péages sont estimés.
@@ -169,7 +174,7 @@ Lues par le bloc lui-même dans le `.env` d'`estompe-api`. **Absente** : valeur 
 | `VOYAGES_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
 | `VOYAGES_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `VOYAGES_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
-| `VOYAGES_DATATOURISME_URL` | secret, `deploy/estompe/.env.example` (Vault) | vide | pas d'hébergements |
+| `VOYAGES_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
 | `VOYAGES_DATATOURISME_HEURES` | `plbls.env` | `168` | — |
 | `VOYAGES_PEAGES_TARIFS_URL`, `VOYAGES_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
 | `VOYAGES_PEAGES_HEURES` | `plbls.env` | `720` | — |
@@ -191,7 +196,6 @@ En dev : profil `voyages` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lan
 ## Actions manuelles
 
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
-- Créer le compte et le flux DATAtourisme en CSV, mettre son URL dans Vault (`VOYAGES_DATATOURISME_URL`).
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
 

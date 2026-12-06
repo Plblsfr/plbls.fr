@@ -1,25 +1,65 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, io::BufRead};
 
+use ::csv::StringRecord;
 use sqlx::PgPool;
 
 use super::{
     LOT,
-    csv::{champ, lire as lire_csv, nombre},
+    csv::{Flux, champ, flux, nombre, position},
 };
 use crate::{
     geo::{Point, en_france},
     peage::simplifier_texte,
 };
 
-const MOTS: [&str; 7] = [
-    "accommodation",
-    "hotel",
-    "camping",
-    "hostel",
-    "guesthouse",
-    "bedandbreakfast",
-    "hebergement",
+const TYPES: [(&str, &str); 31] = [
+    ("hotelrestaurant", "Hôtel-restaurant"),
+    ("hotel", "Hôtel"),
+    ("tablehoteguesthouse", "Chambre d’hôtes"),
+    ("guesthouse", "Chambre d’hôtes"),
+    ("bedandbreakfast", "Chambre d’hôtes"),
+    ("youthhostelandinternationalcenter", "Auberge de jeunesse"),
+    ("collectivehostel", "Auberge de jeunesse"),
+    ("hostel", "Auberge de jeunesse"),
+    ("stopoverorgrouplodge", "Gîte d’étape ou de groupe"),
+    ("grouplodging", "Gîte d’étape ou de groupe"),
+    ("childrensgite", "Gîte d’enfants"),
+    ("cluborholidayvillage", "Village vacances"),
+    ("holidayresort", "Résidence de tourisme"),
+    ("holidaycentre", "Centre de vacances"),
+    ("residentialleisurepark", "Parc résidentiel de loisirs"),
+    ("campervanarea", "Aire de camping-car"),
+    ("campingcar", "Aire de camping-car"),
+    ("rvservicearea", "Aire de camping-car"),
+    ("farmcamping", "Camping à la ferme"),
+    ("naturalcampingarea", "Aire naturelle de camping"),
+    ("camping", "Camping"),
+    ("campingandcaravanning", "Camping"),
+    ("selfcateringaccommodation", "Gîte ou meublé"),
+    ("rentalaccommodation", "Location"),
+    ("collectiveaccommodation", "Hébergement collectif"),
+    ("accommodation", "Hébergement"),
+    ("hebergement", "Hébergement"),
+    ("hotellerie", "Hôtel"),
+    ("gite", "Gîte ou meublé"),
+    ("chambredhotes", "Chambre d’hôtes"),
+    ("aubergedejeunesse", "Auberge de jeunesse"),
 ];
+
+fn libelle(brute: &str) -> Option<&'static str> {
+    let noms: Vec<String> = brute
+        .split(['|', ',', ';'])
+        .map(|c| {
+            let c = c.trim();
+            simplifier_texte(c.rsplit(['#', '/']).next().unwrap_or(c))
+                .replace([' ', '\'', '’', '-'], "")
+        })
+        .collect();
+    TYPES
+        .iter()
+        .find(|(cle, _)| noms.iter().any(|n| n == cle))
+        .map(|(_, l)| *l)
+}
 
 #[derive(Debug, PartialEq)]
 pub struct Ligne {
@@ -74,63 +114,67 @@ pub fn premier_telephone(s: &str) -> String {
     String::new()
 }
 
-fn categorie(brute: &str) -> String {
-    let premiere = brute
-        .split(['|', ',', ';'])
-        .next()
-        .unwrap_or_default()
-        .trim();
-    let nom = premiere.rsplit(['#', '/']).next().unwrap_or(premiere);
-    nom.chars().take(80).collect()
+pub fn lire(octets: &[u8]) -> Result<Vec<Ligne>, String> {
+    lire_flux(octets)
 }
 
-pub fn lire(octets: &[u8]) -> Result<Vec<Ligne>, String> {
-    let t = lire_csv(octets)?;
-    let c_nom = t.colonne(&["Nom_du_POI", "nom", "label", "name"]);
-    let (c_lat, c_lon) = (
-        t.colonne(&["Latitude", "lat"]),
-        t.colonne(&["Longitude", "lon"]),
-    );
+pub fn lire_flux(r: impl BufRead) -> Result<Vec<Ligne>, String> {
+    let Flux {
+        entetes,
+        mut lecteur,
+    } = flux(r)?;
+    let col = |noms: &[&str]| position(&entetes, noms);
+    let c_nom = col(&["Nom_du_POI", "nom", "label", "name"]);
+    let (c_lat, c_lon) = (col(&["Latitude", "lat"]), col(&["Longitude", "lon"]));
     if c_nom.is_none() || c_lat.is_none() || c_lon.is_none() {
         return Err("CSV DATAtourisme : colonnes nom, latitude et longitude attendues".into());
     }
-    let c_cat = t.colonne(&["Categories_de_POI", "categories", "categorie", "type"]);
-    let c_adresse = t.colonne(&["Adresse_postale", "adresse"]);
-    let c_commune = t.colonne(&["Code_postal_et_commune", "commune"]);
-    let c_id = t.colonne(&["URI_ID_du_POI", "id", "uri"]);
-    let c_contacts = t.colonne(&["Contacts_du_POI", "contacts"]);
+    let c_cat = col(&["Categories_de_POI", "categories", "categorie", "type"]);
+    let c_adresse = col(&["Adresse_postale", "adresse"]);
+    let c_commune = col(&["Code_postal_et_commune", "commune"]);
+    let c_id = col(&["URI_ID_du_POI", "id", "uri"]);
+    let c_contacts = col(&["Contacts_du_POI", "contacts"]);
     let mut vus = HashSet::new();
     let mut sortie = Vec::new();
-    for l in &t.lignes {
-        let categories = champ(l, c_cat);
-        if c_cat.is_some() {
-            let simple = simplifier_texte(categories).replace(' ', "");
-            if !MOTS.iter().any(|m| simple.contains(m)) {
-                continue;
-            }
+    let mut l = StringRecord::new();
+    loop {
+        match lecteur.read_record(&mut l) {
+            Ok(true) => {}
+            Ok(false) => break,
+            Err(e) if e.is_io_error() => return Err(format!("lecture interrompue : {e}")),
+            Err(_) => continue,
         }
-        let nom: String = champ(l, c_nom).chars().take(200).collect();
-        let (Some(lat), Some(lon)) = (nombre(champ(l, c_lat)), nombre(champ(l, c_lon))) else {
+        let categories = champ(&l, c_cat);
+        let type_ = libelle(categories);
+        if c_cat.is_some() && type_.is_none() {
+            continue;
+        }
+        let nom: String = champ(&l, c_nom).chars().take(200).collect();
+        let (Some(lat), Some(lon)) = (nombre(champ(&l, c_lat)), nombre(champ(&l, c_lon))) else {
             continue;
         };
         let point = Point::new(lat, lon);
         if nom.is_empty() || !en_france(point) {
             continue;
         }
-        let mut id: String = champ(l, c_id).chars().take(300).collect();
+        let mut id: String = champ(&l, c_id).chars().take(300).collect();
         if id.is_empty() {
             id = format!("{nom}@{lat:.5},{lon:.5}");
         }
         if !vus.insert(id.clone()) {
             continue;
         }
-        let contacts = champ(l, c_contacts);
+        let contacts = champ(&l, c_contacts);
         sortie.push(Ligne {
             id,
             nom,
-            categorie: categorie(categories),
-            adresse: champ(l, c_adresse).chars().take(300).collect(),
-            commune: champ(l, c_commune).chars().take(200).collect(),
+            categorie: type_.unwrap_or_default().to_string(),
+            adresse: champ(&l, c_adresse).chars().take(300).collect(),
+            commune: champ(&l, c_commune)
+                .replace('#', " ")
+                .chars()
+                .take(200)
+                .collect(),
             point,
             site_web: premiere_url(contacts).chars().take(500).collect(),
             telephone: premier_telephone(contacts),
@@ -188,7 +232,7 @@ Hors France;core#Hotel;40,4;-3,7;;;;https://data.datatourisme.fr/1/c
         assert_eq!(l[0].nom, "Hôtel du Centre");
         assert_eq!(
             (l[0].categorie.as_str(), l[0].commune.as_str()),
-            ("Hotel", "21200 Beaune")
+            ("Hôtel", "21200 Beaune")
         );
         assert_eq!(l[0].site_web, "https://hotel-centre.fr/");
         assert_eq!(l[0].telephone, "+33 3 80 00 00 00");
@@ -197,5 +241,113 @@ Hors France;core#Hotel;40,4;-3,7;;;;https://data.datatourisme.fr/1/c
         let sans_categories = lire(b"nom,lat,lon\nGite,47.1,4.9\n").unwrap();
         assert_eq!(sans_categories.len(), 1);
         assert!(lire(b"a,b\n1,2\n").is_err());
+    }
+
+    const CORE: &str = "https://www.datatourisme.fr/ontology/core#";
+
+    fn ligne_datagouv(nom: &str, types: &[&str]) -> String {
+        let categories: Vec<String> = types.iter().map(|t| format!("{CORE}{t}")).collect();
+        format!(
+            "\"{nom}\",{},44.5,1.4,1 rue Haute,46000#Cahors,,Créateur,SIT,2026-12-01,{nom}#https://exemple.fr/{nom},,Description,https://data.datatourisme.fr/23/{nom}\n",
+            categories.join("|")
+        )
+    }
+
+    #[test]
+    fn export_data_gouv() {
+        let mut csv = String::from(
+            "Nom_du_POI,Categories_de_POI,Latitude,Longitude,Adresse_postale,Code_postal_et_commune,Covid19_mesures_specifiques,Createur_de_la_donnee,SIT_diffuseur,Date_de_mise_a_jour,Contacts_du_POI,Classements_du_POI,Description,URI_ID_du_POI\n",
+        );
+        csv += &ligne_datagouv(
+            "auberge",
+            &[
+                "PlaceOfInterest",
+                "PointOfInterest",
+                "Accommodation",
+                "FoodEstablishment",
+                "Restaurant",
+                "Hotel",
+                "HotelRestaurant",
+                "HotelTrade",
+            ],
+        );
+        csv += &ligne_datagouv(
+            "gite",
+            &[
+                "PlaceOfInterest",
+                "PointOfInterest",
+                "Accommodation",
+                "RentalAccommodation",
+                "SelfCateringAccommodation",
+                "House",
+            ],
+        );
+        csv += &ligne_datagouv(
+            "aire",
+            &[
+                "PlaceOfInterest",
+                "PointOfInterest",
+                "Accommodation",
+                "CampingAndCaravanning",
+                "CamperVanArea",
+            ],
+        );
+        csv += &ligne_datagouv(
+            "brasserie",
+            &[
+                "PlaceOfInterest",
+                "PointOfInterest",
+                "FoodEstablishment",
+                "Restaurant",
+                "HotelTrade",
+            ],
+        );
+        csv += &ligne_datagouv(
+            "boutique",
+            &[
+                "PlaceOfInterest",
+                "PointOfInterest",
+                "Product",
+                "AccommodationProduct",
+                "House",
+                "Store",
+            ],
+        );
+        let l = lire(csv.as_bytes()).unwrap();
+        let types: Vec<(&str, &str)> = l
+            .iter()
+            .map(|x| (x.nom.as_str(), x.categorie.as_str()))
+            .collect();
+        assert_eq!(
+            types,
+            [
+                ("auberge", "Hôtel-restaurant"),
+                ("gite", "Gîte ou meublé"),
+                ("aire", "Aire de camping-car")
+            ]
+        );
+        assert_eq!(l[0].site_web, "https://exemple.fr/auberge");
+        assert_eq!(l[0].id, "https://data.datatourisme.fr/23/auberge");
+        assert_eq!(l[0].commune, "46000 Cahors");
+    }
+
+    struct Coupe<'a>(&'a [u8]);
+
+    impl std::io::Read for Coupe<'_> {
+        fn read(&mut self, tampon: &mut [u8]) -> std::io::Result<usize> {
+            if self.0.is_empty() {
+                return Err(std::io::Error::other("connexion coupée"));
+            }
+            let n = tampon.len().min(self.0.len());
+            tampon[..n].copy_from_slice(&self.0[..n]);
+            self.0 = &self.0[n..];
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn coupure_fait_echouer_l_import() {
+        let e = lire_flux(std::io::BufReader::new(Coupe(CSV.as_bytes()))).unwrap_err();
+        assert!(e.contains("connexion coupée"), "{e}");
     }
 }
