@@ -13,6 +13,11 @@ export const titreNote = (n: Pick<ChangelogEntry, 'version' | 'title'>): string 
 export const dateNote = (iso: string): string =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
+export const decouperLigne = (ligne: string): { sujet: string; texte: string } => {
+  const m = /^([^:]{1,24}?)\s+:\s+(.+)$/s.exec(ligne)
+  return m ? { sujet: m[1].trim(), texte: m[2].charAt(0).toUpperCase() + m[2].slice(1) } : { sujet: '', texte: ligne }
+}
+
 export const lignes = (texte: string): string[] => texte.split('\n').map((l) => l.trim()).filter(Boolean)
 
 class Nouveautes {

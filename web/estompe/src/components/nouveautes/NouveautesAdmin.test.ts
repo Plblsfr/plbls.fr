@@ -40,7 +40,7 @@ describe('administration des notes de version', () => {
     await fireEvent.input(screen.getByLabelText(/^Corrections/), { target: { value: 'Trois' } })
     const apercu = screen.getByRole('region', { name: 'Aperçu' })
     expect(apercu.textContent).toContain('Estompe 0.160.0')
-    expect([...apercu.querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Une', 'Deux', 'Trois'])
+    expect([...apercu.querySelectorAll('.nv-lignes li')].map((l) => l.textContent)).toEqual(['Une', 'Deux', 'Trois'])
 
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
     await screen.findByText('Brouillon enregistré')

@@ -4,7 +4,7 @@ import type { ChangelogEntry } from './types'
 const { api } = vi.hoisted(() => ({ api: { changelog: vi.fn(), changelogSeen: vi.fn() } }))
 vi.mock('./api', () => ({ api }))
 
-const { lignes, nouveautes, titreNote } = await import('./nouveautes.svelte')
+const { decouperLigne, lignes, nouveautes, titreNote } = await import('./nouveautes.svelte')
 
 const note = (id: string, version = '', title = ''): ChangelogEntry =>
   ({ id, version, title, intro: '', new: ['x'], improvements: [], fixes: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
@@ -24,6 +24,13 @@ describe('nouveautés', () => {
 
   it('une ligne par élément, lignes vides ignorées', () => {
     expect(lignes(' Un \n\n  Deux\n ')).toEqual(['Un', 'Deux'])
+  })
+
+  it('sujet en tête de ligne : séparé du texte, sinon ligne entière', () => {
+    expect(decouperLigne('Entracte : un épisode est compté comme vu')).toEqual({ sujet: 'Entracte', texte: 'Un épisode est compté comme vu' })
+    expect(decouperLigne('Voyages : la carte s\'affiche de nouveau.')).toEqual({ sujet: 'Voyages', texte: 'La carte s\'affiche de nouveau.' })
+    expect(decouperLigne('Navigation au choix dans Paramètres › Apparence : Classique, Lanceur.')).toEqual({ sujet: '', texte: 'Navigation au choix dans Paramètres › Apparence : Classique, Lanceur.' })
+    expect(decouperLigne('Les émojis sont les mêmes partout')).toEqual({ sujet: '', texte: 'Les émojis sont les mêmes partout' })
   })
 
   it('charge les notes, signale les non lues puis les marque vues en gardant leur surlignage', async () => {
