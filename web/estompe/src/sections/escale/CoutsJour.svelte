@@ -21,7 +21,7 @@
   function ouvrir(quoi: 'peage' | 'prix') {
     edition = quoi
     invalide = false
-    saisie = quoi === 'peage' ? saisieEuros(jour.peage.montant_cents) : jour.carburant ? String(jour.carburant.prix_litre_mil / 1000).replace('.', ',') : ''
+    saisie = quoi === 'peage' ? saisieEuros(jour.peage.montant_cents) : prixManuel != null ? String(prixManuel / 1000).replace('.', ',') : jour.carburant?.prix_litre_mil ? String(jour.carburant.prix_litre_mil / 1000).replace('.', ',') : ''
   }
 
   function valider(e: SubmitEvent) {
@@ -41,7 +41,7 @@
     <div class="voy-cout">
       <span>{carburant ? CARBURANTS[carburant] : 'Carburant'}</span>
       <strong>{jour.carburant ? euros(jour.carburant.montant_cents) : '—'}</strong>
-      {#if jour.carburant}<span class="voy-lab" title={SOURCES[jour.carburant.source]}>{prixLitre(jour.carburant.prix_litre_mil)}{jour.carburant.source === 'manuel' ? ' · saisi' : ''}</span>{/if}
+      {#if jour.carburant}<span class="voy-lab" title={SOURCES[jour.carburant.source]}>{prixLitre(jour.carburant.prix_litre_mil)}{jour.carburant.source === 'manuel' ? ' · saisi' : ''}</span>{:else if prixManuel != null}<span class="voy-lab">{prixLitre(prixManuel)} · saisi, choisissez un véhicule pour le coût</span>{:else}<span class="voy-lab">choisissez un véhicule pour le coût</span>{/if}
       {#if editable && onprix}<button type="button" class="voy-lien-mini" aria-label="Modifier le prix du carburant" onclick={() => ouvrir('prix')}>Modifier</button>{/if}
     </div>
     <div class="voy-cout">

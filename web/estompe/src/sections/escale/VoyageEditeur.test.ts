@@ -35,6 +35,23 @@ it('ajoute une nuit sans lieu réglée sur l’heure d’arrivée à l’hôtel'
   expect(etapes[1]).toMatchObject({ lat: null, lon: null, nuit: { heure_limite: '18:30' } })
 })
 
+it('garde le prix du carburant saisi sans véhicule et le propose à la saisie suivante', async () => {
+  const sansVehicule = { ...voyageEssai, vehicule_id: null, vehicule: null, calcul: { ...voyageEssai.calcul!, vehicule: null, jours: voyageEssai.calcul!.jours.map((j) => ({ ...j, carburant: null })) } }
+  vi.spyOn(voyagesApi, 'lire').mockResolvedValue(sansVehicule)
+  vi.spyOn(voyagesApi, 'vehicules').mockResolvedValue([])
+  vi.spyOn(voyagesApi, 'calculer').mockResolvedValue(sansVehicule.calcul)
+  const modifier = vi.spyOn(voyagesApi, 'modifier').mockResolvedValue({ ...sansVehicule, prix_litre_manuel_mil: 1799 })
+  const vue = render(VoyageEditeur, { id: ID_VOYAGE })
+  const [bouton] = await vue.findAllByRole('button', { name: 'Modifier le prix du carburant' })
+  await fireEvent.click(bouton)
+  await fireEvent.input(vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)'), { target: { value: '1,799' } })
+  await fireEvent.click(vue.getByRole('button', { name: 'OK' }))
+  expect(modifier).toHaveBeenCalledWith(ID_VOYAGE, { prix_litre_manuel_mil: 1799 })
+  expect((await vue.findAllByText(/1,799 €\/L · saisi, choisissez un véhicule/)).length).toBeGreaterThan(0)
+  await fireEvent.click(vue.getAllByRole('button', { name: 'Modifier le prix du carburant' })[0])
+  expect((vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)') as HTMLInputElement).value).toBe('1,799')
+})
+
 it('affiche tout le voyage sur plusieurs jours puis revient à un jour', async () => {
   vi.spyOn(voyagesApi, 'lire').mockResolvedValue(voyageEssai)
   vi.spyOn(voyagesApi, 'vehicules').mockResolvedValue([])
