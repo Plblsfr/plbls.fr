@@ -113,11 +113,26 @@ async fn ecrire_regles(
     regles: &[RegleSaisie],
     acteur: &str,
 ) -> ApiResult<()> {
-    sqlx::query("DELETE FROM rules WHERE subject_kind = 'role' AND subject_id = $1")
-        .bind(id.to_string())
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        "DELETE FROM rules WHERE subject_kind = 'role' AND subject_id = $1
+         AND permission NOT IN (SELECT name FROM permissions WHERE obsolete_at IS NOT NULL)",
+    )
+    .bind(id.to_string())
+    .execute(&mut *tx)
+    .await?;
+    let gardees: Vec<(String, String)> = sqlx::query_as(
+        "SELECT permission, resource FROM rules WHERE subject_kind = 'role' AND subject_id = $1",
+    )
+    .bind(id.to_string())
+    .fetch_all(&mut *tx)
+    .await?;
     for r in regles {
+        if gardees
+            .iter()
+            .any(|(p, res)| *p == r.permission && res == r.resource.trim())
+        {
+            continue;
+        }
         valider_regle(tx, r).await?;
         sqlx::query(
             "INSERT INTO rules (subject_kind, subject_id, permission, resource, effect, expires_at, note, granted_by)

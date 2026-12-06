@@ -894,6 +894,87 @@ async fn edition_d_un_role_et_tout_le_monde() {
 }
 
 #[tokio::test]
+async fn edition_d_un_role_qui_garde_une_permission_obsolete() {
+    let Some(b) = banc().await else { return };
+    b.manifeste().await;
+    let id = b
+        .role(
+            "Cinéphiles",
+            json!([
+                {"permission": "estompe:films.use", "effect": "allow"},
+                {"permission": "estompe:access", "effect": "allow"}
+            ]),
+        )
+        .await;
+    let mut m = manifeste_estompe();
+    m["permissions"].as_array_mut().unwrap().remove(3);
+    let (s, _) = b
+        .appel(
+            Qui::Service("jeton-estompe"),
+            "PUT",
+            "/v1/manifest",
+            Some(m),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    let detail = b.admin("GET", &format!("/v1/admin/roles/{id}"), None).await;
+    let regles: Vec<Value> = detail["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| json!({"permission": r["permission"], "resource": r["resource"], "effect": r["effect"]}))
+        .collect();
+    assert_eq!(regles.len(), 2);
+    b.admin(
+        "PUT",
+        &format!("/v1/admin/roles/{id}"),
+        Some(json!({"name": "Cinéphiles 2", "rules": regles})),
+    )
+    .await;
+    b.admin(
+        "PUT",
+        &format!("/v1/admin/roles/{id}"),
+        Some(json!({"name": "Cinéphiles 2", "rules": [{"permission": "estompe:gifs.use", "effect": "deny"}]})),
+    )
+    .await;
+    let detail = b.admin("GET", &format!("/v1/admin/roles/{id}"), None).await;
+    let mut noms: Vec<&str> = detail["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["permission"].as_str().unwrap())
+        .collect();
+    noms.sort();
+    assert_eq!(
+        noms,
+        ["estompe:films.use", "estompe:gifs.use"],
+        "la règle obsolète est gardée telle quelle"
+    );
+    let (s, _) = b
+        .appel(
+            Qui::User("root", "aegis-admin", ""),
+            "PUT",
+            &format!("/v1/admin/roles/{id}"),
+            Some(json!({"name": "Cinéphiles 2", "rules": [{"permission": "estompe:films.use", "resource": "srv", "effect": "deny"}]})),
+        )
+        .await;
+    assert_eq!(
+        s,
+        StatusCode::BAD_REQUEST,
+        "nouvelle règle obsolète refusée"
+    );
+    let (s, _) = b
+        .appel(
+            Qui::User("root", "aegis-admin", ""),
+            "POST",
+            "/v1/admin/roles",
+            Some(json!({"name": "Autre", "rules": [{"permission": "estompe:films.use", "effect": "allow"}]})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
 async fn cache_redis_et_invalidation() {
     let Some(b) = banc().await else { return };
     let Ok(url) = std::env::var("TEST_REDIS_URL") else {
