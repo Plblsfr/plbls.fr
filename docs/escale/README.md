@@ -76,6 +76,10 @@ pendant un arrêt ou une pause garde la position de cet arrêt ou de cette pause
 point de passage intermédiaire du jour. Pour une nuit à règles, l'itinéraire du jour est d'abord calculé jusqu'à l'étape suivante qui a
 un lieu, puis coupé au point retenu.
 
+Dans l'éditeur, « Ajouter une nuit » ouvre directement une nuit sans lieu : son champ « Arriver à l'hôtel vers » règle l'heure limite
+(19:00 par défaut), avant la destination. Les autres règles, le rayon et la reprise se règlent ensuite sous la nuit. Une nuit placée sur
+un lieu repasse aux règles avec « Placer plutôt d'après l'heure d'arrivée ».
+
 Le point calculé est affiché avec un rayon (`nuit.rayon_km`, 1 à 50, 15 par défaut). `GET /voyages/hebergements?lat=&lon=&rayon_km=`
 liste les hébergements DATAtourisme dans ce rayon (100 au plus, triés par distance, sans prix ; `rayon_km` hors de 1 à 50 ou position
 hors de France : 400 `invalid_position`). En choisir un (`PATCH` de l'étape avec `hebergement_id`) copie son nom, son site et sa position
@@ -98,6 +102,9 @@ Le calcul (`POST /voyages/{id}/calcul`, 10 par minute et par compte) découpe le
 jour (départ ou nuit) : éviter les péages (`exclude_tolls`, fiable), les autoroutes et les ferries (`use_highways`, `use_ferry` à 0 :
 préférence, pas garantie). Le résultat est enregistré dans le voyage (`calcul`) ; toute modification du voyage, de ses étapes ou de son
 véhicule le marque à recalculer (`calcul_perime`).
+Un calcul enchaîne plusieurs appels à Valhalla par jour (itinéraire, péages, variante sans péage, 20 s au plus chacun) : l'app l'attend
+3 minutes, au lieu des 30 s des autres appels. Elle distingue un calcul trop long (délai dépassé ou 504), une absence de réseau
+(`navigator.onLine` faux) et un serveur injoignable ; aucun calcul n'est relancé tout seul à la reconnexion.
 
 Erreurs : 501 `no_routing` si `ESCALE_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
 premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.

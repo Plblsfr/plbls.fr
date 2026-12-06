@@ -207,7 +207,9 @@ export class EtatVoyages {
 }
 
 export function messageCalcul(e: unknown): string {
-  if (!(e instanceof ApiError)) return horsReseau(e) ? 'Pas de réseau : le calcul reprendra à la reconnexion.' : 'Le calcul a échoué.'
+  if (e instanceof ApiError && (e.code === 'timeout' || e.status === 504)) return 'Le calcul a pris trop de temps : réessayez dans un moment.'
+  if (horsReseau(e)) return typeof navigator !== 'undefined' && navigator.onLine === false ? 'Pas de réseau : réessayez une fois reconnecté.' : 'Le serveur n’a pas pu être joint : réessayez dans un moment.'
+  if (!(e instanceof ApiError)) return 'Le calcul a échoué.'
   if (e.code === 'no_route') return 'Aucun itinéraire trouvé entre ces étapes.'
   if (e.code === 'no_routing') return 'Le calcul d’itinéraire n’est pas disponible sur ce serveur.'
   if (e.code === 'routing_unavailable') return 'Le calcul d’itinéraire ne répond pas, réessayez dans un moment.'

@@ -8,9 +8,10 @@
   import type { Lieu } from './geocodage'
   import RechercheLieu from './RechercheLieu.svelte'
 
-  let { etapes, edition = null, jour = 0, lieu = null, contexte = '', enCours = false, onlieu, onannuler, onvalider, onsupprimer }: {
+  let { etapes, edition = null, typeInitial = null, jour = 0, lieu = null, contexte = '', enCours = false, onlieu, onannuler, onvalider, onsupprimer }: {
     etapes: Etape[]
     edition?: Etape | null
+    typeInitial?: TypeEtape | null
     jour?: number
     lieu?: Lieu | null
     contexte?: string
@@ -27,14 +28,16 @@
   let nom = $state('')
   let depart = $state('')
   let dureeMin = $state(20)
+  let arrivee = $state('')
   let erreur = $state('')
 
   $effect(() => {
     const e = edition
-    type = e?.type ?? typeParDefaut(etapes)
+    type = e?.type ?? (typeInitial && typesPossibles(etapes).includes(typeInitial) ? typeInitial : typeParDefaut(etapes))
     nom = e?.nom ?? ''
     depart = local(e?.depart_at) || ''
     dureeMin = e?.duree_min ?? 20
+    arrivee = e ? (e.nuit.heure_limite ?? '') : (NUIT_DEFAUT.heure_limite ?? '')
     erreur = ''
   })
   $effect(() => { const l = lieu; if (l) untrack(() => { if (!nom || !edition) nom = l.nom }) })
@@ -49,8 +52,11 @@
     if (position && !enFrance(position)) return void (erreur = 'Ce lieu est hors de France.')
     if (type === 'depart' && !vers(depart)) return void (erreur = 'Indiquez la date et l’heure du départ.')
     if (nom.length > 120) return void (erreur = '120 caractères au plus.')
+    const nuitLibre = type === 'nuit' && !position
+    const regles = edition?.nuit ?? NUIT_DEFAUT
+    if (nuitLibre && !arrivee && !regles.conduite_max_min && !regles.distance_max_km && !regles.point) return void (erreur = 'Indiquez l’heure d’arrivée à l’hôtel.')
     const base = edition ? versEntree(edition) : nouvelleEtape(type, null)
-    const etape: EtapeEntree = versEntree({ ...base, type, nom: nom.trim(), lat: position?.lat ?? null, lon: position?.lon ?? null, depart_at: type === 'depart' ? vers(depart) : null, duree_min: dureeMin, nuit: base.nuit ?? NUIT_DEFAUT, hotel: base.hotel ?? { prix_nuit_cents: null, nuits: 1, lien: '' } })
+    const etape: EtapeEntree = versEntree({ ...base, type, nom: nom.trim(), lat: position?.lat ?? null, lon: position?.lon ?? null, depart_at: type === 'depart' ? vers(depart) : null, duree_min: dureeMin, nuit: nuitLibre ? { ...(base.nuit ?? NUIT_DEFAUT), heure_limite: arrivee || null } : (base.nuit ?? NUIT_DEFAUT), hotel: base.hotel ?? { prix_nuit_cents: null, nuits: 1, lien: '' } })
     const liste = etapes.map(versEntree)
     if (edition) {
       const i = etapes.findIndex((x) => x.id === edition.id)
@@ -77,7 +83,7 @@
   <div class="voy-champ">
     <span>Lieu{type === 'nuit' ? ' (facultatif)' : ''}</span>
     <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? `Point : ${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} · touchez la carte pour le déplacer` : 'ou touchez la carte pour poser un point'} />
-    {#if type === 'nuit' && position}<button type="button" class="plbls-button plbls-button--lien" onclick={() => onlieu(null)}>Laisser les règles choisir le lieu</button>{/if}
+    {#if type === 'nuit' && position}<button type="button" class="plbls-button plbls-button--lien" onclick={() => onlieu(null)}>Placer plutôt d’après l’heure d’arrivée</button>{/if}
   </div>
   <label class="voy-champ">Nom affiché<input class="plbls-input" maxlength="120" placeholder={TYPES[type]} bind:value={nom} /></label>
   {#if type === 'depart'}
@@ -86,8 +92,9 @@
     <label class="voy-champ">Durée de l’arrêt<select class="plbls-input" bind:value={dureeMin}>{#each DUREES as d (d)}<option value={d}>{d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`}</option>{/each}</select></label>
   {:else if type === 'passage'}
     <p class="voy-lab">Un point de passage oriente l’itinéraire sans arrêt.</p>
-  {:else if type === 'nuit'}
-    <p class="voy-lab">Une nuit sans lieu se règle ensuite avec les règles (heure, durée, distance) : laissez le lieu vide pour choisir plus tard.</p>
+  {:else if type === 'nuit' && !position}
+    <label class="voy-champ">Arriver à l’hôtel vers<input class="plbls-input" type="time" bind:value={arrivee} /></label>
+    <p class="voy-lab">La nuit se place là où vous serez à cette heure ; l’app propose ensuite les hôtels autour. Durée de conduite et distance maximales se règlent après l’ajout.</p>
   {/if}
   {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
   <div class="voy-actions">

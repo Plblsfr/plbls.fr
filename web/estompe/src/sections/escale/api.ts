@@ -119,7 +119,8 @@ export interface PatchVoyage { titre?: string; vehicule_id?: string | null; paus
 export interface PatchEtape { hebergement_id?: string | null; hotel?: Hotel; nuit?: ReglesNuit; options?: Options; peage_manuel_cents?: number | null; nom?: string; lat?: number; lon?: number }
 
 const enc = encodeURIComponent
-const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(ESCALE_URL, methode, chemin, corps)
+const DELAI_CALCUL = 180_000
+const appel = <T>(methode: string, chemin: string, corps?: unknown, delai?: number) => requestAt<T>(ESCALE_URL, methode, chemin, corps, delai ? { delai } : undefined)
 
 export const voyagesApi = {
   me: () => appel<EscaleMe>('GET', '/me'),
@@ -134,7 +135,7 @@ export const voyagesApi = {
   supprimer: (id: string) => appel<void>('DELETE', `/voyages/${enc(id)}`),
   remplacerEtapes: (id: string, etapes: EtapeEntree[]) => appel<Voyage>('PUT', `/voyages/${enc(id)}/etapes`, { etapes }),
   modifierEtape: (id: string, eid: string, p: PatchEtape) => appel<Voyage>('PATCH', `/voyages/${enc(id)}/etapes/${enc(eid)}`, p),
-  calculer: (id: string) => appel<Calcul>('POST', `/voyages/${enc(id)}/calcul`, {}),
+  calculer: (id: string) => appel<Calcul>('POST', `/voyages/${enc(id)}/calcul`, {}, DELAI_CALCUL),
   hebergements: (p: Position, rayonKm: number) => appel<Hebergements>('GET', `/voyages/hebergements?lat=${p.lat}&lon=${p.lon}&rayon_km=${rayonKm}`),
   partage: (id: string, message: string) => appel<VoyagePartage>('GET', `/voyages/partages/${enc(id)}?message=${enc(message)}`),
 }
