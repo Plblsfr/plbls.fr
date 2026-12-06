@@ -1,5 +1,5 @@
-export function suitLeBas(suivait: boolean, avant: number, apres: number, distanceAuBas: number): boolean {
+export function suitLeBas(suivait: boolean, avant: number, apres: number, distanceAuBas: number, parGeste = true): boolean {
   if (distanceAuBas < 2) return true
-  if (apres < avant) return false
+  if (apres < avant) return suivait && !parGeste
   return suivait || distanceAuBas < 80
 }

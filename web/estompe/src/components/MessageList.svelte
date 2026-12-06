@@ -73,10 +73,14 @@
     for (const k of heights.keys()) if (!keys.has(k)) heights.delete(k)
   })
 
-  let ancre: { n: Element; cle?: string; y: number; st: number } | null = null
+  const natif = typeof CSS !== 'undefined' && CSS.supports('overflow-anchor', 'auto')
+  type Repere = { n: Element; cle?: string; y: number; st: number }
+  let ancre: Repere | null = null
   function noterAncre() {
-    ancre = null
-    if (stick || !rowsEl?.children.length) return
+    ancre = natif || stick ? null : reperer()
+  }
+  function reperer(): Repere | null {
+    if (!rowsEl?.children.length) return null
     const haut = el.getBoundingClientRect().top
     const enfants = rowsEl.children
     let lo = 0
@@ -88,7 +92,11 @@
     }
     if (lo > 0 && enfants[lo].getBoundingClientRect().top >= el.getBoundingClientRect().bottom) lo--
     while (lo < enfants.length - 1 && enfants[lo].matches('.day, .newline, [data-row^="day-"], [data-row^="new-"]')) lo++
-    ancre = { n: enfants[lo], cle: (enfants[lo] as HTMLElement).dataset.row, y: enfants[lo].getBoundingClientRect().top - haut, st: el.scrollTop }
+    return { n: enfants[lo], cle: (enfants[lo] as HTMLElement).dataset.row, y: enfants[lo].getBoundingClientRect().top - haut, st: el.scrollTop }
+  }
+  function retrouver(r: Repere) {
+    const n = r.n.isConnected ? r.n : r.cle ? rowsEl?.querySelector(`[data-row="${CSS.escape(r.cle)}"]`) : null
+    if (n) el.scrollTop += n.getBoundingClientRect().top - el.getBoundingClientRect().top - r.y + el.scrollTop - r.st
   }
   function tenirAncre() {
     if (!el) return
@@ -96,6 +104,7 @@
       el.scrollTop = el.scrollHeight
       return
     }
+    if (natif) return
     if (ancre && !ancre.n.isConnected && ancre.cle) ancre.n = rowsEl?.querySelector(`[data-row="${CSS.escape(ancre.cle)}"]`) ?? ancre.n
     if (!ancre?.n.isConnected) return noterAncre()
     const d = ancre.n.getBoundingClientRect().top - el.getBoundingClientRect().top - ancre.y + el.scrollTop - ancre.st
@@ -117,16 +126,22 @@
 
   async function older() {
     failed = false
+    const repere = natif && !stick ? reperer() : null
+    if (repere) el.style.overflowAnchor = 'none'
     try {
       await app.loadOlder(convKey)
     } catch (e) {
+      el.style.overflowAnchor = 'auto'
       failed = true
       notify.error(e, "Impossible de charger l'historique")
       return
     }
     await tick()
     if (virtual && rowsEl) for (const n of rowsEl.children) if (n instanceof HTMLElement && n.dataset.row) heights.set(n.dataset.row, Math.round(n.getBoundingClientRect().height))
-    tenirAncre()
+    if (repere) {
+      retrouver(repere)
+      el.style.overflowAnchor = 'auto'
+    } else tenirAncre()
     scrollTop = el.scrollTop
   }
 
@@ -136,9 +151,23 @@
   onMount(() => { viewport = el.clientHeight })
 
   let dernier = 0
+  let geste = -Infinity
+  const noterGeste = () => (geste = performance.now())
+  onMount(() => {
+    const barre = (e: PointerEvent) => { if (e.target === el) noterGeste() }
+    const evs = ['wheel', 'touchmove', 'keydown'] as const
+    for (const t of evs) el.addEventListener(t, noterGeste, { passive: true })
+    el.addEventListener('pointerdown', barre, { passive: true })
+    return () => {
+      for (const t of evs) el.removeEventListener(t, noterGeste)
+      el.removeEventListener('pointerdown', barre)
+    }
+  })
   function onscroll() {
     if (!stick) tenirAncre()
-    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight)
+    const suivait = stick
+    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, performance.now() - geste < 600)
+    if (suivait && stick) el.scrollTop = el.scrollHeight
     dernier = el.scrollTop
     scrollTop = el.scrollTop
     viewport = el.clientHeight
@@ -150,6 +179,7 @@
     if (!rowsEl || typeof ResizeObserver === 'undefined') return
     const o = new ResizeObserver(tenirAncre)
     o.observe(rowsEl)
+    o.observe(el)
     return () => o.disconnect()
   })
 
@@ -209,7 +239,7 @@
   {:else}<div class="day" role="separator" aria-label={r.day}><span>{r.day}</span></div>{/if}
 {/snippet}
 
-<div class="messages" bind:this={el} {onscroll} onmousedowncapture={startSelection} role="log" aria-live="polite" aria-label="Messages">
+<div class="messages" style:overflow-anchor={natif ? 'auto' : 'none'} bind:this={el} {onscroll} onmousedowncapture={startSelection} role="log" aria-live="polite" aria-label="Messages">
   {#if conv.loading && conv.messages.length === 0}
     <div class="skel-list" role="status" aria-label="Chargement des messages">
       {#each [60, 85, 40, 70] as w}<div class="skel-msg"><span class="skel-av v-sk"></span><span class="skel-lines"><span class="skel-line v-sk" style:width="{Math.round(w / 3)}%"></span><span class="skel-line v-sk" style:width="{w}%"></span></span></div>{/each}
