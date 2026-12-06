@@ -55,6 +55,10 @@ pendant un arrêt ou une pause garde la position de cet arrêt ou de cette pause
 point de passage intermédiaire du jour. Pour une nuit à règles, l'itinéraire du jour est d'abord calculé jusqu'à l'étape suivante qui a
 un lieu, puis coupé au point retenu.
 
+Dans l'éditeur, « Ajouter une nuit » ouvre directement une nuit sans lieu : son champ « Arriver à l'hôtel vers » règle l'heure limite
+(19:00 par défaut), avant la destination. Les autres règles, le rayon et la reprise se règlent ensuite sous la nuit. Une nuit placée sur
+un lieu repasse aux règles avec « Placer plutôt d'après l'heure d'arrivée ».
+
 Le point calculé est affiché avec un rayon (`nuit.rayon_km`, 1 à 50, 15 par défaut). `GET /voyages/hebergements?lat=&lon=&rayon_km=`
 liste les hébergements DATAtourisme dans ce rayon (100 au plus, triés par distance, sans prix ; `rayon_km` hors de 1 à 50 ou position
 hors de France : 400 `invalid_position`). En choisir un (`PATCH` de l'étape avec `hebergement_id`) copie son nom, son site et sa position
