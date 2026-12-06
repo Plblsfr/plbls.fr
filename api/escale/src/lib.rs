@@ -1,0 +1,51 @@
+#![allow(clippy::result_large_err)]
+
+mod calcul;
+mod carburant;
+mod chronologie;
+pub mod config;
+pub mod droits;
+pub mod etat;
+pub mod garde;
+mod geo;
+mod hebergements;
+mod heure;
+pub mod http;
+pub mod identite;
+mod import;
+pub mod interne;
+mod modele;
+mod nuit;
+mod outils;
+mod partage;
+mod peage;
+pub mod reglages;
+pub mod routes;
+mod valhalla;
+mod voyages;
+
+#[cfg(test)]
+mod testutil;
+
+use std::net::SocketAddr;
+
+use tokio::net::TcpListener;
+
+pub use config::Config;
+pub use etat::AppState;
+
+pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+pub async fn serve(
+    listener: TcpListener,
+    state: AppState,
+    arret: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    state.demarrer_taches();
+    axum::serve(
+        listener,
+        routes::routeur(state).into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(arret)
+    .await
+}

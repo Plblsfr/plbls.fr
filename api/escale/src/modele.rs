@@ -1,5 +1,5 @@
+use crate::outils::{self as servers, champ};
 use chrono::{DateTime, Utc};
-use estompe_core::{http::champ, servers};
 use serde_json::{Map, Value, json};
 use sqlx::{PgPool, Postgres, Row, Transaction, postgres::PgRow};
 
@@ -626,7 +626,7 @@ pub async fn vehicule(
         return Ok(None);
     }
     let r = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLONNES_VEHICULE} FROM voyage_vehicules WHERE id=$1::uuid AND user_id=$2::uuid"
+        "SELECT {COLONNES_VEHICULE} FROM voyage_vehicules WHERE id=$1::uuid AND user_sub=$2"
     )))
     .bind(id)
     .bind(user)
@@ -638,7 +638,7 @@ pub async fn vehicule(
 #[derive(Clone, Debug)]
 pub struct Voyage {
     pub id: String,
-    pub user_id: String,
+    pub user_sub: String,
     pub titre: String,
     pub vehicule_id: Option<String>,
     pub pauses_actives: bool,
@@ -656,7 +656,7 @@ pub async fn voyage(pool: &PgPool, id: &str) -> Result<Option<Voyage>, sqlx::Err
         return Ok(None);
     }
     let r = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT id::text, user_id::text, titre, vehicule_id::text, pauses_actives, pause_toutes_min, pause_duree_min,
+        "SELECT id::text, user_sub, titre, vehicule_id::text, pauses_actives, pause_toutes_min, pause_duree_min,
             prix_litre_manuel_mil, calcul, coalesce(updated_at > calcule_at, false), {}, {}
          FROM voyages WHERE id=$1::uuid",
         servers::horodatage("created_at"),
@@ -668,7 +668,7 @@ pub async fn voyage(pool: &PgPool, id: &str) -> Result<Option<Voyage>, sqlx::Err
     let Some(r) = r else { return Ok(None) };
     Ok(Some(Voyage {
         id: r.try_get(0)?,
-        user_id: r.try_get(1)?,
+        user_sub: r.try_get(1)?,
         titre: r.try_get(2)?,
         vehicule_id: r.try_get(3)?,
         pauses_actives: r.try_get(4)?,
@@ -685,7 +685,7 @@ pub async fn voyage(pool: &PgPool, id: &str) -> Result<Option<Voyage>, sqlx::Err
 pub async fn voyage_json(pool: &PgPool, v: &Voyage) -> Result<Map<String, Value>, sqlx::Error> {
     let etapes = charger_etapes(pool, &v.id).await?;
     let vehicule = match &v.vehicule_id {
-        Some(id) => vehicule(pool, id, &v.user_id).await?,
+        Some(id) => vehicule(pool, id, &v.user_sub).await?,
         None => None,
     };
     let mut m = Map::new();

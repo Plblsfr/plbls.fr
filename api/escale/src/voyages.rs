@@ -1,48 +1,23 @@
-#![allow(clippy::result_large_err)]
-
-mod calcul;
-mod carburant;
-mod chronologie;
-mod geo;
-mod hebergements;
-mod heure;
-mod import;
-mod modele;
-mod nuit;
-mod partage;
-mod peage;
-mod reglages;
-mod valhalla;
-
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use axum::{
-    Extension,
     body::Body,
     extract::{Path, Query, State},
     http::{HeaderValue, StatusCode, header},
     response::Response,
-    routing::{get, patch, post, put},
-};
-use estompe_core::{
-    api::ActiveUser,
-    http::{champ, decode, write_err, write_json},
-    openapi,
-    ratelimit::RateLimiter,
-    servers,
-    state::AppState,
 };
 use serde_json::{Map, Value, json};
 use sqlx::PgPool;
-use utoipa::openapi::HttpMethod;
-use utoipa_axum::router::OpenApiRouter;
-
-pub use reglages::Reglages;
 
 use crate::{
-    calcul::ErreurCalcul,
+    calcul::{self, ErreurCalcul},
+    etat::AppState,
+    garde::Personne,
     geo::{Point, en_france},
+    hebergements, import, modele,
     modele::{Etape, TypeEtape, Voyage},
+    outils::{self as servers, champ, decode, write_err, write_json},
+    partage,
     valhalla::ErreurRoutage,
 };
 
@@ -50,28 +25,6 @@ const VOYAGES_MAX: i64 = 100;
 const LISTE_MAX: i64 = 200;
 const CALCULS_PAR_MINUTE: usize = 10;
 const RECHERCHES_PAR_MINUTE: usize = 60;
-
-pub struct Voyages {
-    reglages: Reglages,
-    valhalla: valhalla::Client,
-    limiteur_calcul: RateLimiter,
-    limiteur_recherche: RateLimiter,
-}
-
-impl Voyages {
-    pub fn new(reglages: Reglages) -> Self {
-        Self {
-            valhalla: valhalla::Client::new(&reglages.valhalla_url),
-            reglages,
-            limiteur_calcul: RateLimiter::default(),
-            limiteur_recherche: RateLimiter::default(),
-        }
-    }
-
-    pub fn depuis_env(env: &commun::env::Env) -> Self {
-        Self::new(Reglages::depuis(|k| env.get(k)))
-    }
-}
 
 type Reponse = Result<Response, Response>;
 type LigneResume = (
@@ -82,7 +35,6 @@ type LigneResume = (
     Option<String>,
     Option<Value>,
 );
-type Ctx = Extension<Arc<Voyages>>;
 
 fn introuvable() -> Response {
     servers::non_trouve("voyage introuvable")
@@ -113,7 +65,7 @@ fn trop_de_requetes() -> Response {
 
 async fn proprio(pool: &PgPool, id: &str, user: &str) -> Result<Voyage, Response> {
     match modele::voyage(pool, id).await.map_err(bd)? {
-        Some(v) if v.user_id == user => Ok(v),
+        Some(v) if v.user_sub == user => Ok(v),
         _ => Err(introuvable()),
     }
 }
@@ -127,13 +79,13 @@ async fn rendre(pool: &PgPool, id: &str, statut: StatusCode) -> Reponse {
     Ok(write_json(statut, &Value::Object(m)))
 }
 
-async fn lister_vehicules(State(state): State<AppState>, ActiveUser(u): ActiveUser) -> Reponse {
-    let pool = servers::pool(&state)?;
+pub async fn lister_vehicules(State(state): State<AppState>, p: Personne) -> Reponse {
+    let pool = state.pool();
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {} FROM voyage_vehicules WHERE user_id=$1::uuid ORDER BY created_at, id",
+        "SELECT {} FROM voyage_vehicules WHERE user_sub=$1 ORDER BY created_at, id",
         modele::COLONNES_VEHICULE
     )))
-    .bind(&u.id)
+    .bind(p.sub())
     .fetch_all(pool)
     .await
     .map_err(bd)?;
@@ -150,15 +102,11 @@ async fn lire_vehicule(corps: Body) -> Result<modele::Vehicule, Response> {
     modele::lire_vehicule(&o).map_err(|m| refus("invalid_vehicle", &m))
 }
 
-async fn creer_vehicule(
-    State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
-    corps: Body,
-) -> Reponse {
+pub async fn creer_vehicule(State(state): State<AppState>, p: Personne, corps: Body) -> Reponse {
     let mut v = lire_vehicule(corps).await?;
-    let pool = servers::pool(&state)?;
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM voyage_vehicules WHERE user_id=$1::uuid")
-        .bind(&u.id)
+    let pool = state.pool();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM voyage_vehicules WHERE user_sub=$1")
+        .bind(p.sub())
         .fetch_one(pool)
         .await
         .map_err(bd)?;
@@ -166,10 +114,10 @@ async fn creer_vehicule(
         return Err(refus("invalid_vehicle", "50 véhicules au plus"));
     }
     v.id = sqlx::query_scalar(
-        "INSERT INTO voyage_vehicules (user_id, nom, carburant, conso_l_100, autonomie_km, classe_peage)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6) RETURNING id::text",
+        "INSERT INTO voyage_vehicules (user_sub, nom, carburant, conso_l_100, autonomie_km, classe_peage)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text",
     )
-    .bind(&u.id)
+    .bind(p.sub())
     .bind(&v.nom)
     .bind(&v.carburant)
     .bind(v.conso_l_100)
@@ -181,9 +129,9 @@ async fn creer_vehicule(
     Ok(write_json(StatusCode::CREATED, &v.json()))
 }
 
-async fn modifier_vehicule(
+pub async fn modifier_vehicule(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(vid): Path<String>,
     corps: Body,
 ) -> Reponse {
@@ -191,13 +139,13 @@ async fn modifier_vehicule(
         return Err(introuvable());
     }
     let mut v = lire_vehicule(corps).await?;
-    let pool = servers::pool(&state)?;
+    let pool = state.pool();
     let res = sqlx::query(
         "UPDATE voyage_vehicules SET nom=$3, carburant=$4, conso_l_100=$5, autonomie_km=$6, classe_peage=$7
-         WHERE id=$1::uuid AND user_id=$2::uuid",
+         WHERE id=$1::uuid AND user_sub=$2",
     )
     .bind(&vid)
-    .bind(&u.id)
+    .bind(p.sub())
     .bind(&v.nom)
     .bind(&v.carburant)
     .bind(v.conso_l_100)
@@ -218,18 +166,18 @@ async fn modifier_vehicule(
     Ok(write_json(StatusCode::OK, &v.json()))
 }
 
-async fn supprimer_vehicule(
+pub async fn supprimer_vehicule(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(vid): Path<String>,
 ) -> Reponse {
     if !servers::uuid_valide(&vid) {
         return Err(introuvable());
     }
-    let pool = servers::pool(&state)?;
-    let res = sqlx::query("DELETE FROM voyage_vehicules WHERE id=$1::uuid AND user_id=$2::uuid")
+    let pool = state.pool();
+    let res = sqlx::query("DELETE FROM voyage_vehicules WHERE id=$1::uuid AND user_sub=$2")
         .bind(&vid)
-        .bind(&u.id)
+        .bind(p.sub())
         .execute(pool)
         .await
         .map_err(bd)?;
@@ -239,8 +187,8 @@ async fn supprimer_vehicule(
     Ok(servers::sans_contenu())
 }
 
-async fn lister_voyages(State(state): State<AppState>, ActiveUser(u): ActiveUser) -> Reponse {
-    let pool = servers::pool(&state)?;
+pub async fn lister_voyages(State(state): State<AppState>, p: Personne) -> Reponse {
+    let pool = state.pool();
     let lignes: Vec<LigneResume> =
         sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT v.id::text, v.titre,
@@ -251,12 +199,12 @@ async fn lister_voyages(State(state): State<AppState>, ActiveUser(u): ActiveUser
                     'distance_m', coalesce(v.calcul->'totaux'->'distance_m', '0'::jsonb),
                     'duree_conduite_s', coalesce(v.calcul->'totaux'->'duree_conduite_s', '0'::jsonb),
                     'total_cents', coalesce(v.calcul->'totaux'->'total_cents', '0'::jsonb)) END
-             FROM voyages v WHERE v.user_id=$1::uuid ORDER BY v.updated_at DESC, v.id LIMIT $2",
+             FROM voyages v WHERE v.user_sub=$1 ORDER BY v.updated_at DESC, v.id LIMIT $2",
             servers::horodatage("e.depart_at"),
             servers::horodatage("v.updated_at"),
             servers::horodatage("v.calcule_at"),
         )))
-        .bind(&u.id)
+        .bind(p.sub())
         .bind(LISTE_MAX)
         .fetch_all(pool)
         .await
@@ -339,18 +287,14 @@ fn lire_liste(v: Option<&Value>, anciennes: &[Etape]) -> Result<Vec<Etape>, Resp
     Ok(sortie)
 }
 
-async fn creer_voyage(
-    State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
-    corps: Body,
-) -> Reponse {
+pub async fn creer_voyage(State(state): State<AppState>, p: Personne, corps: Body) -> Reponse {
     let o = decode(corps).await?;
     let titre = titre(&o)?.ok_or_else(|| refus("invalid_trip", "titre : 1 à 120 caractères"))?;
     let etapes = lire_liste(champ(&o, "etapes"), &[])?;
-    let pool = servers::pool(&state)?;
-    let vehicule = vehicule_choisi(pool, &o, &u.id).await?.flatten();
-    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM voyages WHERE user_id=$1::uuid")
-        .bind(&u.id)
+    let pool = state.pool();
+    let vehicule = vehicule_choisi(pool, &o, p.sub()).await?.flatten();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM voyages WHERE user_sub=$1")
+        .bind(p.sub())
         .fetch_one(pool)
         .await
         .map_err(bd)?;
@@ -363,9 +307,9 @@ async fn creer_voyage(
     }
     let mut tx = pool.begin().await.map_err(bd)?;
     let id: String = sqlx::query_scalar(
-        "INSERT INTO voyages (user_id, titre, vehicule_id) VALUES ($1::uuid, $2, $3::uuid) RETURNING id::text",
+        "INSERT INTO voyages (user_sub, titre, vehicule_id) VALUES ($1, $2, $3::uuid) RETURNING id::text",
     )
-    .bind(&u.id)
+    .bind(p.sub())
     .bind(&titre)
     .bind(&vehicule)
     .fetch_one(&mut *tx)
@@ -378,27 +322,27 @@ async fn creer_voyage(
     rendre(pool, &id, StatusCode::CREATED).await
 }
 
-async fn lire_voyage(
+pub async fn lire_voyage(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
-async fn modifier_voyage(
+pub async fn modifier_voyage(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
     corps: Body,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
     let o = decode(corps).await?;
     let titre = titre(&o)?.unwrap_or(v.titre.clone());
-    let vehicule = vehicule_choisi(pool, &o, &u.id)
+    let vehicule = vehicule_choisi(pool, &o, p.sub())
         .await?
         .unwrap_or(v.vehicule_id.clone());
     let (mut actives, mut toutes, mut duree) =
@@ -457,13 +401,13 @@ async fn modifier_voyage(
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
-async fn supprimer_voyage(
+pub async fn supprimer_voyage(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
     sqlx::query("DELETE FROM voyages WHERE id=$1::uuid")
         .bind(&v.id)
         .execute(pool)
@@ -485,14 +429,14 @@ async fn enregistrer_etapes(pool: &PgPool, id: &str, etapes: &[Etape]) -> Result
     tx.commit().await.map_err(bd)
 }
 
-async fn remplacer_etapes(
+pub async fn remplacer_etapes(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
     corps: Body,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
     let o = decode(corps).await?;
     if !matches!(champ(&o, "etapes"), Some(Value::Array(_))) {
         return Err(etapes_invalides("etapes : tableau attendu".into()));
@@ -503,14 +447,14 @@ async fn remplacer_etapes(
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
-async fn modifier_etape(
+pub async fn modifier_etape(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path((id, eid)): Path<(String, String)>,
     corps: Body,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
     let mut etapes = modele::charger_etapes(pool, &v.id).await.map_err(bd)?;
     let eid = eid.to_lowercase();
     let i = etapes
@@ -582,22 +526,21 @@ async fn modifier_etape(
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
-async fn calculer(
+pub async fn calculer(
     State(state): State<AppState>,
-    Extension(ctx): Ctx,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
 ) -> Reponse {
-    let pool = servers::pool(&state)?;
-    let v = proprio(pool, &id, &u.id).await?;
-    if !ctx
+    let pool = state.pool();
+    let v = proprio(pool, &id, p.sub()).await?;
+    if !state
         .limiteur_calcul
-        .allow(&u.id, CALCULS_PAR_MINUTE, Duration::from_secs(60))
+        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
     {
         return Err(trop_de_requetes());
     }
     let etapes = modele::charger_etapes(pool, &v.id).await.map_err(bd)?;
-    let resultat = calcul::calculer(&ctx, pool, &v, &etapes)
+    let resultat = calcul::calculer(&state, pool, &v, &etapes)
         .await
         .map_err(|e| match e {
             ErreurCalcul::Incomplet(m) => {
@@ -629,10 +572,9 @@ async fn calculer(
     Ok(write_json(StatusCode::OK, &resultat))
 }
 
-async fn rechercher_hebergements(
+pub async fn rechercher_hebergements(
     State(state): State<AppState>,
-    Extension(ctx): Ctx,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Reponse {
     let param = |nom: &str| params.iter().find(|(k, _)| k == nom).map(|(_, v)| v.trim());
@@ -656,13 +598,13 @@ async fn rechercher_hebergements(
             .filter(|r| (1.0..=50.0).contains(r))
             .ok_or_else(|| refus("invalid_position", "rayon_km : de 1 à 50"))?,
     };
-    if !ctx
+    if !state
         .limiteur_recherche
-        .allow(&u.id, RECHERCHES_PAR_MINUTE, Duration::from_secs(60))
+        .allow(p.sub(), RECHERCHES_PAR_MINUTE, Duration::from_secs(60))
     {
         return Err(trop_de_requetes());
     }
-    let pool = servers::pool(&state)?;
+    let pool = state.pool();
     let liste = hebergements::rechercher(pool, position, rayon)
         .await
         .map_err(bd)?;
@@ -675,9 +617,9 @@ async fn rechercher_hebergements(
     ))
 }
 
-async fn lire_partage(
+pub async fn lire_partage(
     State(state): State<AppState>,
-    ActiveUser(u): ActiveUser,
+    p: Personne,
     Path(id): Path<String>,
     Query(params): Query<Vec<(String, String)>>,
 ) -> Reponse {
@@ -687,231 +629,47 @@ async fn lire_partage(
         .find(|(k, _)| k == "message")
         .and_then(|(_, v)| v.trim().parse::<i64>().ok())
         .ok_or_else(sans)?;
-    let pool = servers::pool(&state)?;
+    let pool = state.pool();
     let v = modele::voyage(pool, &id)
         .await
         .map_err(bd)?
         .ok_or_else(sans)?;
-    let auteur = partage::auteur_du_partage(pool, message, &u.id, &v.id)
+    let auteur = partage::auteur_du_partage(&state, message, p.sub(), &v.id)
         .await
-        .map_err(bd)?
-        .ok_or_else(sans)?;
-    if auteur != v.user_id {
+        .map_err(|r| match r {
+            partage::Refus::NonPartage => sans(),
+            partage::Refus::Indisponible => write_err(
+                StatusCode::BAD_GATEWAY,
+                "estompe_unavailable",
+                "Estompe injoignable",
+            ),
+        })?;
+    if auteur.sub != v.user_sub {
         return Err(sans());
     }
     let mut m = modele::voyage_json(pool, &v).await.map_err(bd)?;
     m.remove("vehicule_id");
-    let pseudo: String = sqlx::query_scalar("SELECT pseudo FROM users WHERE id=$1::uuid")
-        .bind(&v.user_id)
-        .fetch_one(pool)
-        .await
-        .map_err(bd)?;
     m.insert(
         "proprietaire".into(),
-        json!({"id": v.user_id, "pseudo": pseudo}),
+        json!({"id": v.user_sub, "pseudo": auteur.pseudo}),
     );
     m.insert("lecture_seule".into(), json!(true));
     Ok(write_json(StatusCode::OK, &Value::Object(m)))
 }
 
-type Doc = (
-    HttpMethod,
-    &'static str,
-    &'static str,
-    &'static [(&'static str, &'static str)],
-);
-
-const NON_AUTH: (&str, &str) = ("401", "Non authentifié");
-const INTERDIT: (&str, &str) = ("403", "not_activated / forbidden");
-const INTROUVABLE: (&str, &str) = ("404", "not_found");
-
-const DOC: &[Doc] = &[
-    (
-        HttpMethod::Get,
-        "/voyages/vehicules",
-        "Véhicules de l'utilisateur",
-        &[("200", "ok"), NON_AUTH, INTERDIT],
-    ),
-    (
-        HttpMethod::Post,
-        "/voyages/vehicules",
-        "Crée un véhicule (nom, carburant, conso_l_100, autonomie_km, classe_peage)",
-        &[
-            ("201", "ok"),
-            ("400", "invalid_vehicle"),
-            NON_AUTH,
-            INTERDIT,
-        ],
-    ),
-    (
-        HttpMethod::Put,
-        "/voyages/vehicules/{vid}",
-        "Modifie un véhicule",
-        &[
-            ("200", "ok"),
-            ("400", "invalid_vehicle"),
-            NON_AUTH,
-            INTERDIT,
-            INTROUVABLE,
-        ],
-    ),
-    (
-        HttpMethod::Delete,
-        "/voyages/vehicules/{vid}",
-        "Supprime un véhicule",
-        &[("204", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
-    ),
-    (
-        HttpMethod::Get,
-        "/voyages",
-        "Voyages de l'utilisateur, du plus récent au plus ancien (200 au plus)",
-        &[("200", "ok"), NON_AUTH, INTERDIT],
-    ),
-    (
-        HttpMethod::Post,
-        "/voyages",
-        "Crée un voyage (titre, vehicule_id, etapes) ; 100 voyages au plus par compte",
-        &[
-            ("201", "ok"),
-            ("400", "invalid_trip / invalid_steps / invalid_vehicle"),
-            NON_AUTH,
-            INTERDIT,
-            ("409", "too_many_trips"),
-        ],
-    ),
-    (
-        HttpMethod::Get,
-        "/voyages/{id}",
-        "Voyage, étapes et dernier calcul",
-        &[("200", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
-    ),
-    (
-        HttpMethod::Patch,
-        "/voyages/{id}",
-        "Modifie titre, véhicule, pauses et prix manuel du litre",
-        &[
-            ("200", "ok"),
-            ("400", "invalid_trip / invalid_vehicle"),
-            NON_AUTH,
-            INTERDIT,
-            INTROUVABLE,
-        ],
-    ),
-    (
-        HttpMethod::Delete,
-        "/voyages/{id}",
-        "Supprime un voyage",
-        &[("204", "ok"), NON_AUTH, INTERDIT, INTROUVABLE],
-    ),
-    (
-        HttpMethod::Put,
-        "/voyages/{id}/etapes",
-        "Remplace la liste ordonnée des étapes ({\"etapes\": [...]})",
-        &[
-            ("200", "ok"),
-            ("400", "invalid_steps"),
-            NON_AUTH,
-            INTERDIT,
-            INTROUVABLE,
-        ],
-    ),
-    (
-        HttpMethod::Patch,
-        "/voyages/{id}/etapes/{eid}",
-        "Modifie une étape : hébergement choisi (fixe la nuit), hôtel, règles de nuit, options, péage saisi",
-        &[
-            ("200", "ok"),
-            ("400", "invalid_steps"),
-            NON_AUTH,
-            INTERDIT,
-            ("404", "not_found (voyage, étape ou hébergement)"),
-        ],
-    ),
-    (
-        HttpMethod::Post,
-        "/voyages/{id}/calcul",
-        "Calcule l'itinéraire, les heures de passage, les nuits et les coûts, et l'enregistre ; 10 par minute",
-        &[
-            ("200", "ok"),
-            NON_AUTH,
-            INTERDIT,
-            INTROUVABLE,
-            ("422", "invalid_steps / no_route"),
-            ("429", "too_many_requests (en-tête Retry-After)"),
-            ("501", "no_routing"),
-            ("502", "routing_unavailable"),
-        ],
-    ),
-    (
-        HttpMethod::Get,
-        "/voyages/hebergements",
-        "Hébergements DATAtourisme dans un rayon (lat, lon, rayon_km de 1 à 50), triés par distance, 100 au plus ; 60 par minute",
-        &[
-            ("200", "ok"),
-            ("400", "invalid_position"),
-            NON_AUTH,
-            INTERDIT,
-            ("429", "too_many_requests (en-tête Retry-After)"),
-        ],
-    ),
-    (
-        HttpMethod::Get,
-        "/voyages/partages/{id}",
-        "Voyage en lecture seule, partagé par un message (`message`) lisible, qui contient son lien et dont l'auteur est le propriétaire",
-        &[("200", "ok"), NON_AUTH, INTERDIT, ("404", "no_share")],
-    ),
-];
-
-pub fn routes(v: Arc<Voyages>) -> OpenApiRouter<AppState> {
-    let mut r = OpenApiRouter::new()
-        .route(
-            "/voyages/vehicules",
-            get(lister_vehicules).post(creer_vehicule),
-        )
-        .route(
-            "/voyages/vehicules/{vid}",
-            put(modifier_vehicule).delete(supprimer_vehicule),
-        )
-        .route("/voyages", get(lister_voyages).post(creer_voyage))
-        .route("/voyages/hebergements", get(rechercher_hebergements))
-        .route("/voyages/partages/{id}", get(lire_partage))
-        .route(
-            "/voyages/{id}",
-            get(lire_voyage)
-                .patch(modifier_voyage)
-                .delete(supprimer_voyage),
-        )
-        .route("/voyages/{id}/etapes", put(remplacer_etapes))
-        .route("/voyages/{id}/etapes/{eid}", patch(modifier_etape))
-        .route("/voyages/{id}/calcul", post(calculer));
-    for (methode, chemin, resume, reponses) in DOC {
-        let op = openapi::operation("voyages", resume, reponses, chemin);
-        r = openapi::documenter(r, chemin, methode.clone(), op);
-    }
-    r.layer(Extension(v))
-}
-
-pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    router.merge(routes(Arc::new(Voyages::depuis_env(
-        &commun::env::Env::charger(),
-    ))))
-}
-
-pub fn brancher(state: &AppState) {
-    let env = commun::env::Env::charger();
-    let reglages = Arc::new(Reglages::depuis(|k| env.get(k)));
-    Arc::new(import::Planificateur::new(state.clone(), reglages)).lancer();
-}
-
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
-    use crate::geo::{decoder_polyline6, distance_m, encoder_polyline6};
-    use axum::{Router, body::to_bytes, http::Request};
-    use estompe_core::{
-        db::migrate_embarquees,
+    use crate::{
+        config::Config,
+        geo::{decoder_polyline6, distance_m, encoder_polyline6},
+        reglages::Reglages,
+        routes,
         testutil::{self, BasePostgres, Faux, faux},
     };
+    use axum::{Router, body::to_bytes, http::Request};
     use tower::ServiceExt;
 
     const DEPART: &str = "2027-07-14T06:00:00Z";
@@ -1013,22 +771,53 @@ mod tests {
         state: AppState,
         pool: PgPool,
         valhalla: Faux,
+        estompe: Faux,
+        url: String,
         _faux: (Faux, Faux),
         _pg: BasePostgres,
     }
 
+    fn faux_estompe(r: &testutil::Requete) -> (u16, Vec<u8>) {
+        if r.entete("authorization") != "Bearer jeton-estompe" {
+            return (401, vec![]);
+        }
+        let params: Vec<(&str, &str)> = r
+            .query
+            .split('&')
+            .filter_map(|p| p.split_once('='))
+            .collect();
+        let param = |k: &str| {
+            params
+                .iter()
+                .find(|(c, _)| *c == k)
+                .map(|(_, v)| *v)
+                .unwrap_or_default()
+        };
+        let lecteur = param("lecteur");
+        let auteur = match (r.chemin.as_str(), lecteur) {
+            ("/internal/escale/partages/1", "sub-bob") => "alice",
+            ("/internal/escale/partages/2", "sub-bob") => "bob",
+            ("/internal/escale/partages/3", _) => return (500, vec![]),
+            _ => return (404, vec![]),
+        };
+        (
+            200,
+            json!({"auteur": format!("sub-{auteur}"), "pseudo": auteur})
+                .to_string()
+                .into_bytes(),
+        )
+    }
+
+    fn etat(e_url: &str, pool: PgPool, regler: impl FnOnce(&mut Config)) -> AppState {
+        let mut cfg = Config::pour_tests(e_url);
+        regler(&mut cfg);
+        AppState::new(cfg, pool)
+    }
+
     async fn env(peage: bool) -> Option<Env> {
-        let gateway = faux(|r| {
-            let nom = r.entete("authorization").replace("Bearer ", "");
-            (
-                200,
-                json!({ "id": format!("sub-{nom}"), "name": nom })
-                    .to_string()
-                    .into_bytes(),
-            )
-        })
-        .await;
-        let permission = testutil::faux_aegis(|_, _| true).await;
+        let gateway = testutil::faux_gateway().await;
+        let aegis = testutil::faux_aegis(testutil::droits_par_defaut()).await;
+        let estompe = faux(faux_estompe).await;
         let valhalla = faux(move |r| {
             let corps: Value = serde_json::from_slice(&r.corps).unwrap_or(Value::Null);
             match r.chemin.as_str() {
@@ -1043,41 +832,39 @@ mod tests {
         .await;
         let (pg, url) = testutil::postgres().await?;
         let pool = PgPool::connect(&url).await.unwrap();
-        migrate_embarquees(&pool).await.unwrap();
-        for nom in ["alice", "bob", "carole"] {
-            sqlx::query("INSERT INTO users (keycloak_sub, pseudo) VALUES ($1, $2)")
-                .bind(format!("sub-{nom}"))
-                .bind(nom)
-                .execute(&pool)
-                .await
-                .unwrap();
-        }
-        let state = AppState::new(
-            testutil::config_avec(&[
-                ("GATEWAY_URL", gateway.url.as_str()),
-                ("AEGIS_URL", permission.url.as_str()),
-            ]),
-            vec![],
+        crate::MIGRATIONS.run(&pool).await.unwrap();
+        let (g, a, es, va) = (
+            gateway.url.clone(),
+            aegis.url.clone(),
+            estompe.url.clone(),
+            valhalla.url.clone(),
         );
-        state.set_pool(pool.clone());
-        let reglages =
-            Reglages::depuis(|k| (k == "VOYAGES_VALHALLA_URL").then(|| valhalla.url.clone()));
+        let state = etat(&url, pool.clone(), move |c| {
+            c.gateway_url = g;
+            c.aegis = Some((a, "jeton-aegis".into()));
+            c.estompe = Some((es, "jeton-estompe".into()));
+            c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+        });
         Some(Env {
-            app: Router::from(routes(Arc::new(Voyages::new(reglages)))).with_state(state.clone()),
+            app: routes::routeur(state.clone()),
             state,
             pool,
             valhalla,
-            _faux: (gateway, permission),
+            estompe,
+            url,
+            _faux: (gateway, aegis),
             _pg: pg,
         })
     }
 
     impl Env {
         fn app_avec(&self, valhalla_url: &str) -> Router {
-            let r = Reglages::depuis(|k| {
-                (k == "VOYAGES_VALHALLA_URL").then(|| valhalla_url.to_string())
-            });
-            Router::from(routes(Arc::new(Voyages::new(r)))).with_state(self.state.clone())
+            let base = self.state.config().clone();
+            let va = valhalla_url.to_string();
+            routes::routeur(etat(&self.url, self.pool.clone(), move |c| {
+                *c = base;
+                c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+            }))
         }
 
         fn routes_valhalla(&self) -> Vec<Value> {
@@ -1089,12 +876,8 @@ mod tests {
                 .collect()
         }
 
-        async fn id_de(&self, nom: &str) -> String {
-            sqlx::query_scalar("SELECT id::text FROM users WHERE pseudo=$1")
-                .bind(nom)
-                .fetch_one(&self.pool)
-                .await
-                .unwrap()
+        fn id_de(&self, nom: &str) -> String {
+            format!("sub-{nom}")
         }
     }
 
@@ -1182,6 +965,11 @@ mod tests {
     #[tokio::test]
     async fn crud_reserve_au_proprietaire() {
         let Some(e) = env(false).await else { return };
+        let (s, v) = appel(&e, "personne", "GET", "/voyages", Value::Null).await;
+        assert_eq!(
+            (s, v["error"].as_str()),
+            (StatusCode::FORBIDDEN, Some("forbidden"))
+        );
         let (s, veh) = appel(
             &e,
             "alice",
@@ -1473,8 +1261,8 @@ mod tests {
             StatusCode::NOT_FOUND
         );
 
-        let alice = e.id_de("alice").await;
-        sqlx::query("INSERT INTO voyages (user_id, titre) SELECT $1::uuid, 'v' || g FROM generate_series(1, 100) g")
+        let alice = e.id_de("alice");
+        sqlx::query("INSERT INTO voyages (user_sub, titre) SELECT $1, 'v' || g FROM generate_series(1, 100) g")
             .bind(&alice)
             .execute(&e.pool)
             .await
@@ -1697,10 +1485,10 @@ mod tests {
     fn reglages_imports(base: &str, carburants: &str) -> Reglages {
         let mut r = Reglages::depuis(|k| {
             Some(match k {
-                "VOYAGES_CARBURANTS_URL" => format!("{base}{carburants}"),
-                "VOYAGES_DATATOURISME_URL" => format!("{base}/hebergements"),
-                "VOYAGES_PEAGES_GARES_URL" => format!("{base}/gares"),
-                "VOYAGES_PEAGES_TARIFS_URL" => format!("{base}/tarifs"),
+                "ESCALE_CARBURANTS_URL" => format!("{base}{carburants}"),
+                "ESCALE_DATATOURISME_URL" => format!("{base}/hebergements"),
+                "ESCALE_PEAGES_GARES_URL" => format!("{base}/gares"),
+                "ESCALE_PEAGES_TARIFS_URL" => format!("{base}/tarifs"),
                 _ => return None,
             })
         });
@@ -2081,25 +1869,6 @@ mod tests {
         );
     }
 
-    async fn message(
-        pool: &PgPool,
-        dm: Option<&str>,
-        salon: Option<&str>,
-        auteur: &str,
-        contenu: &str,
-    ) -> i64 {
-        sqlx::query_scalar(
-            "INSERT INTO messages (dm_id, channel_id, author_id, content) VALUES ($1::uuid, $2::uuid, $3::uuid, $4) RETURNING id",
-        )
-        .bind(dm)
-        .bind(salon)
-        .bind(auteur)
-        .bind(contenu)
-        .fetch_one(pool)
-        .await
-        .unwrap()
-    }
-
     #[tokio::test]
     async fn partage_par_message() {
         let Some(e) = env(false).await else { return };
@@ -2114,26 +1883,13 @@ mod tests {
         let v = ok(&e, "alice", "POST", "/voyages", json!({"titre": "Été", "vehicule_id": veh["id"], "etapes": [depart(0.0), etape("destination", 100.0)]})).await;
         let id = v["id"].as_str().unwrap().to_string();
         calcul(&e, &id).await;
-        let (alice, bob) = (e.id_de("alice").await, e.id_de("bob").await);
-        let (ua, ub) = if alice < bob {
-            (&alice, &bob)
-        } else {
-            (&bob, &alice)
-        };
-        let dm: String = sqlx::query_scalar("INSERT INTO dm_conversations (user_a, user_b) VALUES ($1::uuid, $2::uuid) RETURNING id::text")
-            .bind(ua)
-            .bind(ub)
-            .fetch_one(&e.pool)
-            .await
-            .unwrap();
-        let lien = format!("🚗 Été · 1 jour · 100 km\nhttps://estompe.test/#/voyages/partage/{id}");
-        let de_alice = message(&e.pool, Some(&dm), None, &alice, &lien).await;
-        let de_bob = message(&e.pool, Some(&dm), None, &bob, &lien).await;
-        let sans_lien = message(&e.pool, Some(&dm), None, &alice, "bonjour").await;
         let chemin = |m: i64| format!("/voyages/partages/{id}?message={m}");
-        let (s, p) = appel(&e, "bob", "GET", &chemin(de_alice), Value::Null).await;
+        let (s, p) = appel(&e, "bob", "GET", &chemin(1), Value::Null).await;
         assert_eq!(s, StatusCode::OK, "{p}");
-        assert_eq!(p["proprietaire"], json!({"id": alice, "pseudo": "alice"}));
+        assert_eq!(
+            p["proprietaire"],
+            json!({"id": "sub-alice", "pseudo": "alice"})
+        );
         assert_eq!(
             (p["lecture_seule"].as_bool(), p.get("vehicule_id")),
             (Some(true), None)
@@ -2141,10 +1897,13 @@ mod tests {
         assert_eq!(p["titre"], "Été");
         assert_eq!(p["etapes"].as_array().unwrap().len(), 2);
         assert!(p["calcul"]["jours"].is_array());
+        let demande = e.estompe.requetes().into_iter().last().unwrap();
+        assert_eq!(demande.chemin, "/internal/escale/partages/1");
+        assert_eq!(demande.query, format!("lecteur=sub-bob&voyage={id}"));
         for (qui, chemin) in [
-            ("carole", chemin(de_alice)),
-            ("bob", chemin(de_bob)),
-            ("bob", chemin(sans_lien)),
+            ("carole", chemin(1)),
+            ("bob", chemin(2)),
+            ("bob", chemin(4)),
             ("bob", format!("/voyages/partages/{id}")),
             ("bob", "/voyages/partages/x?message=1".to_string()),
         ] {
@@ -2155,48 +1914,19 @@ mod tests {
                 "{qui} {chemin}"
             );
         }
-        let serveur: String = sqlx::query_scalar(
-            "INSERT INTO servers (name, owner_id) VALUES ('S', $1::uuid) RETURNING id::text",
-        )
-        .bind(&alice)
-        .fetch_one(&e.pool)
-        .await
-        .unwrap();
-        for u in [&alice, &bob] {
-            sqlx::query(
-                "INSERT INTO server_members (server_id, user_id) VALUES ($1::uuid, $2::uuid)",
-            )
-            .bind(&serveur)
-            .bind(u)
-            .execute(&e.pool)
-            .await
-            .unwrap();
-        }
-        let salon: String = sqlx::query_scalar("INSERT INTO channels (server_id, name, kind) VALUES ($1::uuid, 'general', 'text') RETURNING id::text")
-            .bind(&serveur)
-            .fetch_one(&e.pool)
-            .await
-            .unwrap();
-        let dans_salon = message(&e.pool, None, Some(&salon), &alice, &lien).await;
-        let (s, _) = appel(&e, "bob", "GET", &chemin(dans_salon), Value::Null).await;
-        assert_eq!(s, StatusCode::NOT_FOUND, "salon sans view_channel");
-        sqlx::query("INSERT INTO roles (server_id, name, position, permissions, is_default) VALUES ($1::uuid, '@everyone', 0, $2, true)")
-            .bind(&serveur)
-            .bind(estompe_core::salons::VOIR_SALON)
-            .execute(&e.pool)
-            .await
-            .unwrap();
+        let (s, r) = appel(&e, "bob", "GET", &chemin(3), Value::Null).await;
         assert_eq!(
-            appel(&e, "bob", "GET", &chemin(dans_salon), Value::Null)
-                .await
-                .0,
-            StatusCode::OK
+            (s, r["error"].as_str()),
+            (StatusCode::BAD_GATEWAY, Some("estompe_unavailable"))
         );
-        assert_eq!(
-            appel(&e, "carole", "GET", &chemin(dans_salon), Value::Null)
-                .await
-                .0,
-            StatusCode::NOT_FOUND
-        );
+        let sans_estompe = {
+            let base = e.state.config().clone();
+            routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+                *c = base;
+                c.estompe = None;
+            }))
+        };
+        let (s, _) = appel_sur(&sans_estompe, "bob", "GET", &chemin(1), Value::Null).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
     }
 }

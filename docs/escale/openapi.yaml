@@ -1,0 +1,197 @@
+openapi: 3.1.0
+info:
+  title: Escale
+  version: 0.1.0
+  description: |
+    Voyages en voiture de plbls.fr : étapes, nuits à règles, hébergements, péages, carburant et feuille de route hors ligne, ouverts
+    dans Estompe. Ce document suit le code : chaque route de `api/escale/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
+
+    Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
+    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, fermée par défaut.
+    Requêtes modifiantes avec cookie : `Origin` dans `ESCALE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    Erreurs : `{"error": "<code>", "message": "…"}`. Un voyage d'une autre personne répond 404.
+servers:
+  - url: https://escale-api.plbls.fr
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Secure-plbls_sid
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      properties:
+        error: {type: string}
+        message: {type: string}
+  responses:
+    "401":
+      description: "`unauthorized` : connexion requise"
+    "403":
+      description: "`forbidden` : permission `escale:access` manquante ; `bad_origin` : origine non autorisée"
+    "404":
+      description: "`not_found` : introuvable ou voyage d'une autre personne"
+    "502":
+      description: "`gateway_unavailable` : service de connexion injoignable"
+    "503":
+      description: "`aegis_unavailable` : service de droits injoignable"
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      security: []
+      responses:
+        "200": {description: "`{status: ok, version}`"}
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      security: []
+      responses:
+        "200": {description: "`{status: ready}`"}
+        "503": {description: "`not_ready`"}
+  /me:
+    get:
+      summary: Identité et permissions, y compris sans `escale:access`
+      responses:
+        "200": {description: "`{sub, name, email, permissions: {access}}`"}
+        "401": {$ref: "#/components/responses/401"}
+  /voyages/vehicules:
+    get:
+      summary: "Véhicules de l'utilisateur : [{id, nom, carburant (gazole|sp95|sp98|e10|e85|gplc), conso_l_100, autonomie_km, classe_peage}]"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+    post:
+      summary: Crée un véhicule (nom 1..60, carburant, conso_l_100 de 0 à 40, autonomie_km de 50 à 3000, classe_peage de 1 à 5) ; 50 au plus
+      responses:
+        "201": {description: ok — Vehicule}
+        "400": {description: invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+  /voyages/vehicules/{vid}:
+    parameters:
+      - {name: vid, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      summary: Modifie un véhicule (mêmes champs que la création) ; les voyages qui l'utilisent passent en calcul périmé
+      responses:
+        "200": {description: ok — Vehicule}
+        "400": {description: invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+    delete:
+      summary: Supprime un véhicule (les voyages qui l'utilisent n'ont plus de véhicule)
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /voyages:
+    get:
+      summary: "Voyages de l'utilisateur, du plus récent au plus ancien, 200 au plus : [{id, titre, depart_at, updated_at, calcule_at, resume: {jours, distance_m, duree_conduite_s, total_cents} | null}]"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+    post:
+      summary: "Crée un voyage : {titre (1..120), vehicule_id?, etapes?: [EtapeEntree]} ; 100 voyages au plus par compte. Voir docs/escale/README.md pour EtapeEntree"
+      responses:
+        "201": {description: ok — Voyage}
+        "400": {description: invalid_trip / invalid_steps / invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "409": {description: too_many_trips, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /voyages/hebergements:
+    get:
+      summary: "Hébergements DATAtourisme dans un rayon, triés par distance, 100 au plus : {maj_at, hebergements: [{id, nom, categorie, adresse, commune, lat, lon, site_web, telephone, distance_km}]} ; 60 requêtes par minute"
+      parameters:
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: lon, in: query, required: true, schema: {type: number}}
+        - {name: rayon_km, in: query, required: false, schema: {type: number, minimum: 1, maximum: 50, default: 15}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_position (hors de la France métropolitaine et de la Corse, ou rayon invalide), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /voyages/partages/{id}:
+    get:
+      summary: "Voyage en lecture seule (Voyage sans vehicule_id, plus proprietaire {id, pseudo} et lecture_seule: true), seulement si Estompe confirme que le message `message` est lisible par le lecteur et contient `#/voyages/partage/<id>`, et que son auteur est le propriétaire (`GET /internal/escale/partages/{message}` d'Estompe)"
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: message, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: ok — VoyagePartage}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {description: no_share, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "502": {description: "estompe_unavailable : Estompe injoignable pour vérifier le message"}
+  /voyages/{id}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: "Voyage : {id, titre, vehicule_id, vehicule, pauses, prix_litre_manuel_mil, etapes, calcul, calcul_perime, created_at, updated_at}"
+      responses:
+        "200": {description: ok — Voyage}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+    patch:
+      summary: "Modifie {titre?, vehicule_id?: uuid|null, pauses?: {actives, toutes_min (30..480), duree_min (5..120)}, prix_litre_manuel_mil?: int (100..9999)|null}"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_trip / invalid_vehicle, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+    delete:
+      summary: Supprime un voyage et ses étapes
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /voyages/{id}/etapes:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      summary: "Remplace la liste ordonnée des étapes : {etapes: [EtapeEntree]} (brouillon accepté : 60 au plus, un départ seulement en premier, une destination seulement en dernier, 30 nuits au plus, jamais deux de suite ; le calcul exige départ et destination) ; un `id` existant garde l'hébergement et les champs absents"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_steps, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+  /voyages/{id}/etapes/{eid}:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: eid, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      summary: "Modifie une étape : {hebergement_id?: string|null (fixe ou libère la nuit), hotel?, nuit?, options?, peage_manuel_cents?: int|null, nom?, lat?, lon?}"
+      responses:
+        "200": {description: ok — Voyage}
+        "400": {description: invalid_steps, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {description: "not_found : voyage, étape ou hébergement inconnu", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /voyages/{id}/calcul:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      summary: "Calcule l'itinéraire (Valhalla), les heures de passage avec pauses, les nuits, péages, carburant, pleins, hôtels et totaux, et l'enregistre dans `calcul` ; 10 par minute. sans_peage.ecart_cents et ecart_s = sans péage moins avec péage"
+      responses:
+        "200": {description: ok — Calcul}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {$ref: "#/components/responses/404"}
+        "422": {description: "invalid_steps (voyage incomplet) / no_route (aucun itinéraire)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
+        "502": {description: routing_unavailable (Valhalla injoignable)}

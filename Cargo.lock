@@ -1041,6 +1041,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "escale"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "commun",
+ "csv",
+ "flate2",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_norway",
+ "sha2",
+ "sqlx",
+ "testcontainers",
+ "testcontainers-modules",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "zip",
+]
+
+[[package]]
 name = "estompe-api"
 version = "0.0.0"
 dependencies = [
@@ -1061,7 +1086,6 @@ dependencies = [
  "estompe-block-transcription",
  "estompe-block-videos",
  "estompe-block-vocal",
- "estompe-block-voyages",
  "estompe-core",
  "jsonschema",
  "serde_json",
@@ -1352,29 +1376,6 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-axum",
-]
-
-[[package]]
-name = "estompe-block-voyages"
-version = "0.0.0"
-dependencies = [
- "axum",
- "chrono",
- "commun",
- "csv",
- "estompe-block",
- "estompe-core",
- "flate2",
- "reqwest",
- "serde",
- "serde_json",
- "sqlx",
- "tokio",
- "tower",
- "tracing",
- "utoipa",
- "utoipa-axum",
- "zip",
 ]
 
 [[package]]
