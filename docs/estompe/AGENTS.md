@@ -241,7 +241,7 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   Ni `Text` ni `StyledText` ne sélectionnent du texte en Slint 1.18 : la copie d'un message passe par `texte_brut` et un `TextInput` caché.
   Toute compilation de l'app passe par le verrou de `scripts/estompe/natif-verrou.sh` (`natif-check.sh`, recettes `estompe-natif-…`) : deux builds en même temps saturent la mémoire.
   Une fenêtre n'a qu'un gestionnaire `on_winit_window_event` (focus et dépôt de fichiers passent par `suivre_la_fenetre` de `lib.rs`) ; winit ne signale aucun dépôt de fichier sous Wayland.
-- **Voyages** (`docs/estompe/voyages.md`) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
+- **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
   vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux
   `tauri.conf.json`. Les features sqlx du workspace n'ont ni `chrono`, ni `uuid`, ni `decimal` : pas de colonne `numeric` ni `time` (centimes et millièmes en `integer`, heures en minutes

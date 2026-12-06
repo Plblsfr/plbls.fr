@@ -4,7 +4,7 @@ import { voyagesApi, type EtapeEntree, type Hebergement, type PatchEtape, type P
 import { depotMemoire, depotPour, ecrireIndex, indexAvec, indexSans, lireIndex, type Depot, type EntreeIndex, type VoyageGarde } from './depot'
 import { manques, versEntree } from './etapes'
 
-export const voyagesActifs = () => app.on('voyages') && app.peut('voyages.use')
+export const voyagesActifs = () => app.escale
 
 export const horsReseau = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && e.status === 0)
 

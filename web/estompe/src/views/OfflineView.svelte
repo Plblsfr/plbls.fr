@@ -5,8 +5,8 @@
   import FilmDownloads from '../sections/entracte/FilmDownloads.svelte'
   import FilmOffline from '../sections/entracte/FilmOffline.svelte'
   import { horsLigne } from '../sections/entracte/telechargements.svelte'
-  import FeuilleDeRoute from '../blocks/voyages/FeuilleDeRoute.svelte'
-  import { depotPour, lireIndex, type VoyageGarde } from '../blocks/voyages/depot'
+  import FeuilleDeRoute from '../sections/escale/FeuilleDeRoute.svelte'
+  import { depotPour, lireIndex, type VoyageGarde } from '../sections/escale/depot'
 
   const r = $derived(router.current)
   const lecture = $derived(r.name === 'films' && r.section === 'offline' && r.id ? r.id : null)

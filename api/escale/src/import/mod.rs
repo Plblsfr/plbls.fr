@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use estompe_core::state::AppState;
+use crate::etat::AppState;
 use sqlx::PgPool;
 
 use crate::reglages::Reglages;
@@ -209,9 +209,7 @@ impl Planificateur {
     }
 
     pub async fn passage(&self) {
-        let Ok(pool) = self.state.pool() else {
-            return;
-        };
+        let pool = self.state.pool();
         for source in SOURCES {
             if source.url(&self.reglages).is_empty() {
                 continue;
@@ -220,7 +218,7 @@ impl Planificateur {
                 Ok(true) => {}
                 Ok(false) => continue,
                 Err(e) => {
-                    tracing::warn!("voyages : import {} : {e}", source.code());
+                    tracing::warn!("escale : import {} : {e}", source.code());
                     continue;
                 }
             }
@@ -228,7 +226,7 @@ impl Planificateur {
             let (lignes, erreur) = match &resultat {
                 Ok(n) => (*n as i32, String::new()),
                 Err(e) => {
-                    tracing::warn!("voyages : import {} : {e}", source.code());
+                    tracing::warn!("escale : import {} : {e}", source.code());
                     (0, e.chars().take(500).collect())
                 }
             };
@@ -244,7 +242,7 @@ impl Planificateur {
             .execute(pool)
             .await;
             if let Err(e) = fin {
-                tracing::warn!("voyages : import {} : {e}", source.code());
+                tracing::warn!("escale : import {} : {e}", source.code());
             }
         }
     }
@@ -377,12 +375,12 @@ pub async fn maj(pool: &PgPool, sources: &[Source]) -> Result<Option<String>, sq
     let codes: Vec<&str> = sources.iter().map(|s| s.code()).collect();
     let t: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM voyage_imports WHERE source = ANY($1) AND reussi_at IS NOT NULL ORDER BY reussi_at LIMIT 1",
-        estompe_core::servers::horodatage("reussi_at")
+        crate::outils::horodatage("reussi_at")
     )))
     .bind(&codes)
     .fetch_optional(pool)
     .await?;
-    Ok(t.map(|t| estompe_core::servers::rfc3339(&t)))
+    Ok(t.map(|t| crate::outils::rfc3339(&t)))
 }
 
 #[cfg(test)]

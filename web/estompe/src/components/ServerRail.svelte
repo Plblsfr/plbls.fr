@@ -12,7 +12,7 @@
   import Icon, { type IconName } from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { sablier } from '../sections/sablier/sablier.svelte'
-  import { voyagesActifs } from '../blocks/voyages/voyages.svelte'
+  import { voyagesActifs } from '../sections/escale/voyages.svelte'
 
   let { onadd, replie, onbascule, dock }: { onadd: () => void; replie: boolean; onbascule: () => void; dock?: Snippet } = $props()
 

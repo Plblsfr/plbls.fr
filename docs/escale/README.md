@@ -1,14 +1,35 @@
-# Voyages
+# Escale
 
-Bloc `voyages` d'Estompe : préparer un voyage en voiture en France sur une carte, sur un ou plusieurs jours (départ, arrêts, points de
-passage, nuits, destination), en estimer le coût (péage, carburant, hôtel) et le partager dans un message. Le voyage est personnel : pas
-de co-édition, pas de lien public, pas d'évènement WebSocket ; les destinataires d'un partage le relisent à l'ouverture.
+Service de voyages de plbls.fr, ouvert dans Estompe (section Voyages) : préparer un voyage en voiture en France sur une carte, sur un ou
+plusieurs jours (départ, arrêts, points de passage, nuits, destination), en estimer le coût (péage, carburant, hôtel) et le partager dans
+un message d'Estompe. Le voyage est personnel : pas de co-édition, pas de lien public, pas d'évènement WebSocket ; les destinataires d'un
+partage le relisent à l'ouverture.
 
-Code : [`api/estompe/blocks/voyages`](../../api/estompe/blocks/voyages/src/lib.rs) (API, calcul, imports),
-[`web/estompe/src/blocks/voyages`](../../web/estompe/src/blocks/voyages) (interface), migration
-[`042_voyages.sql`](../../api/estompe/core/migrations/042_voyages.sql), contrat REST dans [`openapi.yaml`](openapi.yaml) (tag `voyages`),
-service `valhalla` dans [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) ([`deploy/README.md`](../../deploy/README.md)).
-Permission : `voyages.use` (catalogue d'aegis, routes `* /voyages/**`). `BLOCK_VOYAGES=false` retire le bloc et toutes ses routes (404).
+| Où | Quoi |
+|---|---|
+| [`api/escale`](../../api/escale/README.md) | API Rust (axum, sqlx), membre du workspace Cargo, base `escale` de PostgreSQL : voyages, calcul, imports |
+| [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test : chaque route du code y figure, et rien d'autre |
+| [`deploy/escale/.env.example`](../../deploy/escale/.env.example) | secrets du service `escale-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
+| `web/estompe/src/sections/escale` | section Voyages de l'app Estompe, décrite dans [`web/estompe/README.md`](../../web/estompe/README.md) |
+
+Le service `valhalla` du compose ([`deploy/README.md`](../../deploy/README.md)) calcule les itinéraires ; seul `escale-api` le joint.
+
+## Permission
+
+Escale se déclare à aegis par un manifeste (application `escale`, renvoyé toutes les 10 minutes). Sa permission est fermée par défaut :
+
+| Permission | Ouvre |
+|---|---|
+| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
+
+Chaque route relève de cette permission ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
+(`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce cette permission.
+
+- Si aegis est injoignable, les routes soumises à la permission répondent 503 `aegis_unavailable`.
+- Sans `AEGIS_TOKEN_ESCALE`, tout est refusé.
+
+Authentification : cookie de session du gateway ou `Authorization: Bearer` (apps natives), vérifié par `GET /auth/me` du gateway. Une
+requête modifiante avec cookie doit porter une `Origin` de `ESCALE_ALLOWED_ORIGINS`.
 
 ## Carte
 
@@ -85,7 +106,7 @@ Un calcul enchaîne plusieurs appels à Valhalla par jour (itinéraire, péages,
 3 minutes, au lieu des 30 s des autres appels. Elle distingue un calcul trop long (délai dépassé ou 504), une absence de réseau
 (`navigator.onLine` faux) et un serveur injoignable ; aucun calcul n'est relancé tout seul à la reconnexion.
 
-Erreurs : 501 `no_routing` si `VOYAGES_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
+Erreurs : 501 `no_routing` si `ESCALE_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
 premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.
 
 ## Péage
@@ -96,7 +117,7 @@ manque ou est illisible, repli sur les manœuvres marquées `toll`, sans gares, 
 - **Exact** : les deux nœuds extrêmes d'un tronçon sont à moins de 3 km d'une gare connue et le tarif gare à gare (dans un sens ou dans
   l'autre) est dans la grille importée (APRR d'abord). La correspondance des noms OSM et des noms de la grille passe par une
   normalisation (minuscules, accents, mots « péage », « gare », « sortie »… retirés), donc imparfaite.
-- **Estimé** : sinon, `km × VOYAGES_PEAGE_CENTS_KM` (9 c/km par défaut) × coefficient de classe (1 ; 1,5 ; 2,3 ; 3,1 ; 0,6 pour les classes
+- **Estimé** : sinon, `km × ESCALE_PEAGE_CENTS_KM` (9 c/km par défaut) × coefficient de classe (1 ; 1,5 ; 2,3 ; 3,1 ; 0,6 pour les classes
   1 à 5 ; seuls la classe 1 et le tarif au km viennent du besoin, les autres coefficients sont des hypothèses).
 - Statut du jour : `exact` (tous les tronçons trouvés), `estime` (au moins un estimé), `aucun` (pas de péage ou péages évités),
   `manuel` (`peage_manuel_cents` saisi sur le départ ou la nuit qui commence le jour ; `calcule_cents` garde le montant calculé).
@@ -125,8 +146,11 @@ durées en secondes ; `donnees` donne la date du dernier import réussi de chaqu
 
 Le front envoie dans un message privé ou un salon un message texte ordinaire contenant le lien `…#/voyages/partage/<uuid>` ; il
 l'affiche en card (aperçu du tracé, étapes, jours, durée, distance, coûts). `GET /voyages/partages/{id}?message={mid}` répond 200
-(voyage en lecture seule, sans `vehicule_id`, avec `proprietaire`) seulement si le lecteur voit le message (`voit_message`, droits du
-salon compris), si le message contient le lien vers ce voyage et si son auteur est le propriétaire du voyage ; sinon 404 `no_share`.
+(voyage en lecture seule, sans `vehicule_id`, avec `proprietaire`) seulement si le lecteur voit le message (droits du salon compris),
+si le message contient le lien vers ce voyage et si son auteur est le propriétaire du voyage ; sinon 404 `no_share`. Escale ne connaît pas
+les messages : il le demande à Estompe par `GET /internal/escale/partages/{message}?lecteur=&voyage=` (`ESCALE_ESTOMPE_URL`, Bearer
+`ESCALE_ESTOMPE_TOKEN`, même valeur des deux côtés), qui répond l'auteur du message ou 404. Estompe injoignable : 502
+`estompe_unavailable` ; jeton absent d'un côté : 404 `no_share`.
 Le destinataire lit l'état du voyage au moment où il l'ouvre.
 
 ## Sur la route
@@ -140,10 +164,10 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 |---|---|---|---|
 | Fond de carte, géocodage | Plan IGN, Géoplateforme (`data.geopf.fr`) | Licence Ouverte Etalab 2.0 | aucun, lu par le navigateur |
 | Itinéraire | Valhalla sur l'extrait France de Geofabrik | données OpenStreetMap, ODbL | build des tuiles (voir plus bas) |
-| Prix des carburants | flux instantané v2, data.economie.gouv.fr | Licence Ouverte | `VOYAGES_CARBURANTS_URL`, toutes les heures |
-| Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `VOYAGES_DATATOURISME_URL`, toutes les semaines |
-| Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `VOYAGES_PEAGES_TARIFS_URL`, tous les 30 jours |
-| Gares de péage | OpenStreetMap (Overpass) | ODbL | `VOYAGES_PEAGES_GARES_URL`, tous les 30 jours |
+| Prix des carburants | flux instantané v2, data.economie.gouv.fr | Licence Ouverte | `ESCALE_CARBURANTS_URL`, toutes les heures |
+| Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `ESCALE_DATATOURISME_URL`, toutes les semaines |
+| Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `ESCALE_PEAGES_TARIFS_URL`, tous les 30 jours |
+| Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
 
 Imports (`import/`) : un planificateur lancé par `brancher` passe toutes les 5 min ; une source configurée est importée quand son
 dernier succès date de plus que sa période et son dernier essai de plus de 15 min. Chaque import remplace toute la table dans une
@@ -176,34 +200,49 @@ et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 ## Variables
 
-Lues par le bloc lui-même dans le `.env` d'`estompe-api`. **Absente** : valeur par défaut ; **vide** : la fonction est coupée.
+Lues par `escale-api` dans son `.env` (Dokploy). **Absente** : valeur par défaut ; **vide** : la fonction est coupée.
 
 | Variable | Où | Défaut | Vide |
 |---|---|---|---|
-| `BLOCK_VOYAGES` | `plbls.env` | `true` | — |
-| `VOYAGES_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
-| `VOYAGES_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
-| `VOYAGES_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
-| `VOYAGES_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
-| `VOYAGES_DATATOURISME_HEURES` | `plbls.env` | `168` | — |
-| `VOYAGES_PEAGES_TARIFS_URL`, `VOYAGES_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
-| `VOYAGES_PEAGES_HEURES` | `plbls.env` | `720` | — |
-| `VOYAGES_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
+| `ESCALE_PORT` | `deploy/dev.env` (`8099`) | `8080` | — |
+| `ESCALE_ALLOWED_ORIGINS` | `plbls.env`, `deploy/dev.env` | — | requêtes modifiantes par cookie refusées |
+| `ESCALE_ESTOMPE_URL` | `plbls.env` (`http://estompe-api:8080`), `deploy/dev.env` | — | voyages partagés introuvables |
+| `ESCALE_ESTOMPE_TOKEN` | Vault `secret/escale` ([`deploy/escale/.env.example`](../../deploy/escale/.env.example)), lu aussi par `estompe-api` | — | voyages partagés introuvables |
+| `AEGIS_TOKEN_ESCALE` | Vault `secret/escale` | — | tout refusé |
+| `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
+| `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
+| `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
+| `ESCALE_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
+| `ESCALE_DATATOURISME_HEURES` | `plbls.env` | `168` | — |
+| `ESCALE_PEAGES_TARIFS_URL`, `ESCALE_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
+| `ESCALE_PEAGES_HEURES` | `plbls.env` | `720` | — |
+| `ESCALE_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
 
 Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
 `VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
 
 ## Valhalla
 
-Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`), non exposé, joint par `estompe-api` seul,
+Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
 Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.
 
-En dev : profil `voyages` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lancé par `just voyages-valhalla-dev` (port
+En dev : profil `escale` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lancé par `just escale-valhalla-dev` (port
 `127.0.0.1:8002`, tuiles dans `.dev/valhalla`) ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS`.
 
+## Développement
+
+```sh
+just test-escale          # une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), services voisins simulés
+just escale-dev-run       # 127.0.0.1:8099, variables de deploy/dev.env
+just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
+```
+
 ## Actions manuelles
+
+- Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
+  `escale-api.plbls.fr` dans Dokploy, puis donner `escale:access` aux personnes concernées.
 
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
