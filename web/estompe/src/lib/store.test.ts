@@ -325,6 +325,14 @@ describe('nouveautés', () => {
   })
 })
 
+describe('limites de stockage', () => {
+  it('limits.updated remplace les tailles maximales annoncées', () => {
+    const avant = s.limits
+    ev('limits.updated', { file: 1 << 20, emoji: 64 << 10 })
+    expect(s.limits).toEqual({ ...avant, file: 1 << 20, emoji: 64 << 10 })
+  })
+})
+
 describe('loadFrom', () => {
   const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id })), has_more })
   it('remplace l\'historique par les messages depuis le message visé jusqu\'au présent, en gardant ceux arrivés entre-temps', async () => {

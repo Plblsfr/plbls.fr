@@ -51,7 +51,7 @@ export const notify = {
 export function messageOf(e: unknown, fallback = 'Une erreur est survenue'): string {
   if (e instanceof ApiError) {
     if (e.status === 429 && e.code !== 'slowmode') return 'Trop de demandes, patientez quelques secondes.'
-    if (e.status === 413) return 'Fichier trop gros (10 Mo maximum).'
+    if (e.status === 413) return e.code.startsWith('http_') || !e.message ? 'Fichier trop gros.' : e.message
     if (e.status === 0 || e.status >= 500) return fallback
     return e.message || fallback
   }

@@ -21,7 +21,7 @@ import { nouveautes } from './nouveautes.svelte'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
-import { DEFAULT_MAX_VIDEO } from './files'
+import { DEFAULT_LIMITS, mergeLimits } from './files'
 import { hrefs, parseHash, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { blockOn } from '../blocks/registry'
@@ -56,7 +56,7 @@ export class AppStore {
   error = $state('')
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
-  maxVideo = $state(DEFAULT_MAX_VIDEO)
+  limits = $state(DEFAULT_LIMITS)
   /** Transcription des messages vocaux (EST-158) : désactivée, alpha (fonctions alpha débloquées) ou pour tous. */
   transcription = $state<'' | 'alpha' | 'on'>('')
   /** Blocs actifs annoncés par le serveur ; `undefined` (ancien serveur) : tous. */
@@ -261,7 +261,7 @@ export class AppStore {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
     if (!me.allowed || !me.activated) return
-    this.maxVideo = me.max_video_size ?? DEFAULT_MAX_VIDEO
+    this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''
     this.blocks = me.blocks
     this.movies = !!this.entracteMe?.permissions.access
@@ -438,6 +438,9 @@ export class AppStore {
         break
       case 'changelog.published':
         void nouveautes.load()
+        break
+      case 'limits.updated':
+        this.limits = mergeLimits(this.limits, d)
         break
       case 'presence':
         if (d.online) this.online[d.user_id] = true

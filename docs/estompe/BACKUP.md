@@ -3,7 +3,7 @@
 La base d'Estompe est la base `estompe` du PostgreSQL partagé (`postgres-main`, stack de `plbls.fr-infra`) : messages, comptes,
 serveurs, emojis et avatars, l'essentiel. Elle est sauvegardée hors de la stack Dokploy, avec les autres bases de `postgres-main`.
 
-Les fichiers envoyés sont dans le volume `<projet>_estompe-data` (20 Go au plus, `MAX_STORAGE_GB`) : à sauvegarder aussi, par exemple
+Les fichiers envoyés sont dans le volume `<projet>_estompe-data` (20 Go au plus par défaut, `MAX_STORAGE_GB`, modifiable dans administration › Limites) : à sauvegarder aussi, par exemple
 `docker run --rm -v <projet>_estompe-data:/data -v "$PWD":/vers alpine tar czf /vers/estompe-data-AAAA-MM-JJ.tar.gz -C /data .`.
 Sans eux, un fichier perdu apparaît comme « expiré » dans son message (le même mécanisme que la purge des plus anciens).
 Une sauvegarde sur le même disque ne protège pas d'une panne du VPS : la copier ailleurs.

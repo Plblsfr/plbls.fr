@@ -104,6 +104,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:admin.logs` | Journaux | fermée | — | — | `GET /admin/log`<br>`GET /admin/errors` | — |
 | `estompe:admin.bot` | Compte « Estompe » | fermée | — | — | `* /admin/bot/**` | — |
 | `estompe:admin.changelog` | Nouveautés | fermée | — | — | `* /admin/changelog/**` | — |
+| `estompe:admin.limits` | Limites de stockage | fermée | — | — | `* /admin/limits/**` | — |
 | `estompe:admin.badges` | Badges | fermée | — | badges | `* /admin/badges/**` | — |
 | `estompe:admin.reports` | Signalements | fermée | — | signalements | `* /admin/reports/**` | — |
 | `estompe:admin.files` | Fichiers signalés | fermée | — | — | contrôle dans le code : fichiers::acces : ouvre un fichier hors conversation quand il est joint à un signalement | — |

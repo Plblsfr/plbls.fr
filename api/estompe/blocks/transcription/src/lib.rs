@@ -13,8 +13,8 @@ use axum::{
 use estompe_core::{
     api::ActiveUser,
     blob::{Disque, nouvelle_cle},
-    fichiers::TAILLE_VOCAL_MAX,
     http::{champ_texte, decode, internal, write_err, write_json},
+    limites::Limite,
     messages::{conv_du_message, message_complet, publier},
     openapi, salons,
     servers::uuid_valide,
@@ -291,7 +291,7 @@ async fn transcrire_fichier(
     };
     let mut audio = Vec::new();
     if (&mut source)
-        .take(TAILLE_VOCAL_MAX as u64 + 1)
+        .take(Limite::Vocal.plafond() as u64 + 1)
         .read_to_end(&mut audio)
         .await
         .is_err()

@@ -4,6 +4,7 @@
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
+  import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
@@ -140,6 +141,9 @@
 
   {:else if current === 'nouveautes'}
     <NouveautesAdmin {fail} />
+
+  {:else if current === 'limites'}
+    <LimitesAdmin {fail} />
 
   {:else if current === 'bot'}
     <section class="v-card adm-card adm-narrow">

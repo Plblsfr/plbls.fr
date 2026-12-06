@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
+  import { sizeLabel } from '../lib/files'
   import { api, ApiError } from '../lib/api'
   import { formatSize } from '../lib/format'
   import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
@@ -314,7 +315,7 @@
 
   <div class="composer-box">
     {#if dragging && canAttach}
-      <div class="composer-drop" aria-hidden="true"><Icon name="envoie" size={22} /><span>Dépose pour joindre · 10 Mo max par fichier</span></div>
+      <div class="composer-drop" aria-hidden="true"><Icon name="envoie" size={22} /><span>Dépose pour joindre · {sizeLabel(app.limits.file)} max par fichier</span></div>
     {/if}
     {#if reply}
       <div class="reply-bar">
@@ -352,7 +353,7 @@
           <button class="v-ib composer-ib" onclick={() => { plus = !plus; gif = false; emoji = false }} aria-label="Joindre ou créer" aria-haspopup="true" aria-expanded={plus} title="Joindre un fichier ou créer un sondage"><Icon name="plus" /></button>
           {#if plus}
             <div class="v-menu composer-plus">
-              {#if canAttach}<button class="v-mi" onclick={pickFiles} title="Joindre un fichier (10 Mo max)"><Icon name="trombone" size={16} />Joindre un fichier<span class="composer-plus-note">10 Mo max</span></button>{/if}
+              {#if canAttach}<button class="v-mi" onclick={pickFiles} title="Joindre un fichier ({sizeLabel(app.limits.file)} max)"><Icon name="trombone" size={16} />Joindre un fichier<span class="composer-plus-note">{sizeLabel(app.limits.file)} max</span></button>{/if}
               {#if canPoll}<button class="v-mi" onclick={openPoll} aria-haspopup="dialog" title="Créer un sondage"><Icon name="sondage" size={16} />Sondage</button>{/if}
             </div>
           {/if}

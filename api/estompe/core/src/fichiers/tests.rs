@@ -1,5 +1,6 @@
 use super::*;
 use crate::{
+    config::Config,
     mp4::tests::mp4_valide,
     testutil::{self, BasePostgres, Faux, faux},
     users,
@@ -623,7 +624,7 @@ async fn messages_vocaux() {
             Some("unsupported_voice")
         )
     );
-    let gros = [WEBM, &vec![0; TAILLE_VOCAL_MAX]].concat();
+    let gros = [WEBM, &vec![0; 5 << 20]].concat();
     let (s, v) = e
         .envoi("alice", &vocal("1000", "1"), Some(("m.webm", &gros)), None)
         .await;
@@ -642,10 +643,10 @@ async fn limites_de_taille() {
         return;
     };
     e.user("alice").await;
-    let juste = vec![b'a'; TAILLE_MAX as usize];
+    let juste = vec![b'a'; 10 << 20];
     let (s, _) = e.envoi("alice", &[], Some(("a.txt", &juste)), None).await;
     assert_eq!(s, StatusCode::CREATED);
-    let trop = vec![b'a'; TAILLE_MAX as usize + 1];
+    let trop = vec![b'a'; (10 << 20) + 1];
     let (s, v) = e.envoi("alice", &[], Some(("b.txt", &trop)), None).await;
     assert_eq!(
         (s, v["error"].as_str(), v["message"].as_str()),
@@ -754,6 +755,57 @@ async fn videos_et_miniatures() {
 }
 
 #[tokio::test]
+async fn limites_reglees_dans_l_administration() {
+    let Some(e) = env(&[], |_| {}).await else {
+        return;
+    };
+    e.user("alice").await;
+    sqlx::query("INSERT INTO storage_limits (key, bytes) VALUES ('file', 65536), ('voice', 65536)")
+        .execute(e.pool())
+        .await
+        .unwrap();
+    let (s, _) = e
+        .envoi("alice", &[], Some(("a.txt", &[b'a'; 65536])), None)
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (s, v) = e
+        .envoi("alice", &[], Some(("b.txt", &[b'a'; 65537])), None)
+        .await;
+    assert_eq!(
+        (s, v["message"].as_str()),
+        (StatusCode::PAYLOAD_TOO_LARGE, Some("64 Ko maximum"))
+    );
+    let gros = [WEBM, &vec![0; 65536]].concat();
+    let (s, v) = e
+        .envoi(
+            "alice",
+            &[
+                ("kind", "voice"),
+                ("duration_ms", "1000"),
+                ("waveform", "1"),
+            ],
+            Some(("m.webm", &gros)),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (s, v["message"].as_str()),
+        (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Some("64 Ko maximum pour un message vocal")
+        )
+    );
+    sqlx::query("UPDATE storage_limits SET bytes = 1 WHERE key = 'file'")
+        .execute(e.pool())
+        .await
+        .unwrap();
+    let (s, _) = e
+        .envoi("alice", &[], Some(("c.txt", &[b'a'; 65537])), None)
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "valeur hors bornes ignorée");
+}
+
+#[tokio::test]
 async fn envois_de_videos_simultanes() {
     let e = AppState::new(testutil::config(), vec![]);
     assert!((0..ENVOIS_VIDEO_MAX).all(|_| e.reserver_envoi_video(ENVOIS_VIDEO_MAX)));
@@ -808,22 +860,27 @@ async fn debit_par_heure_et_par_jour() {
     };
     let alice = e.user("alice").await;
     e.envoi_ok("alice", "a.txt", &[b'a'; 20]).await;
-    let config = e.state.config();
+    let base = limites::lire(&e.state).await;
+    let debit = |heure: i64, jour: i64| {
+        base.clone()
+            .avec(Limite::EnvoiHeure, heure)
+            .avec(Limite::EnvoiJour, jour)
+    };
     let code = |r: Result<(), Response>| r.err().map(|r| r.status());
     assert_eq!(
-        code(controle_quota(e.pool(), config, &alice, 5, 25, 1000).await),
+        code(controle_quota(e.pool(), &debit(25, 1000), &alice, 5).await),
         None
     );
     assert_eq!(
-        code(controle_quota(e.pool(), config, &alice, 6, 25, 1000).await),
+        code(controle_quota(e.pool(), &debit(25, 1000), &alice, 6).await),
         Some(StatusCode::TOO_MANY_REQUESTS)
     );
     assert_eq!(
-        code(controle_quota(e.pool(), config, &alice, 6, 1000, 25).await),
+        code(controle_quota(e.pool(), &debit(1000, 25), &alice, 6).await),
         Some(StatusCode::TOO_MANY_REQUESTS)
     );
     assert_eq!(
-        code(controle_quota(e.pool(), config, &alice, 6, 1000, 26).await),
+        code(controle_quota(e.pool(), &debit(1000, 26), &alice, 6).await),
         None
     );
 }
