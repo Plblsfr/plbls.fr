@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
+import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
 import { failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
@@ -181,5 +182,48 @@ describe('suivi des demandes', () => {
     expect(sourceLabel('tmdb')).toBe('TMDB')
     expect(sourceLabel('radarr')).toBe('Radarr')
     expect(sourceLabel('autre')).toBe('autre')
+  })
+})
+
+describe('activité', () => {
+  const systeme = (over: Partial<ActivitySystem> = {}): ActivitySystem => ({
+    cpu: { percent: 42.4, cores: 8, load: [1.5, 0.75, 0.2] },
+    memory: { total: 16 * 1024 ** 3, available: 2 * 1024 ** 3 },
+    container: { cpus: 3, memory_limit: null, memory_used: 512 * 1024 ** 2 },
+    disks: [{ name: 'medias', total: 1000, used: 950, available: 50 }, { name: 'downloads', total: null, used: null, available: null }],
+    transcoding_dir: 0,
+    ...over,
+  })
+
+  it('jauges du serveur, avec seuils', () => {
+    const [cpu, ram, medias, telechargements] = gauges(systeme())
+    expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (conteneur limité à 3) · charge 1,5 / 0,75 / 0,2', tone: '' })
+    expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · conteneur 512 Mo'])
+    expect([medias.label, medias.percent, medias.tone]).toEqual(['Disque · Médias', 95, 'dgr'])
+    expect([telechargements.percent, telechargements.detail]).toEqual([null, 'Illisible'])
+    expect(gauges(systeme({ cpu: { percent: null, cores: 1, load: null }, container: { cpus: null, memory_limit: null, memory_used: null } }))[0]).toMatchObject({ percent: null, detail: '1 cœur', tone: '' })
+  })
+
+  it('libellés des tâches', () => {
+    expect(coverage({ covered: 30, duration: 120 })).toBe(25)
+    expect(coverage({ covered: 30, duration: null })).toBeNull()
+    expect(coverage({ covered: 200, duration: 120 })).toBe(100)
+    expect(transcodeQuality({ height: 720, copy: false })).toBe('720p')
+    expect(transcodeQuality({ height: null, copy: true })).toBe('Originale, recopiée')
+    expect(qualityLabel('original')).toBe('Originale')
+    expect([cpuLabel(null), cpuLabel(187.6)]).toEqual(['—', '188 %'])
+    expect([octets(null), octets(0), octets(20 * 1024 ** 2)]).toEqual(['—', '0 o', '20 Mo'])
+    expect(personName(null)).toBe('inconnu')
+    expect(personName({ sub: 'sub-a', name: '' })).toBe('sub-a')
+  })
+
+  it('« il y a » relatif', () => {
+    const t = Date.parse('2026-12-06T12:00:00Z')
+    expect(ago('2026-12-06T11:59:30Z', t)).toBe('à l’instant')
+    expect(ago('2026-12-06T11:55:00Z', t)).toBe('il y a 5 min')
+    expect(ago('2026-12-06T10:00:00Z', t)).toBe('il y a 2 h')
+    expect(ago('2026-12-06T09:45:00Z', t)).toBe('il y a 2 h 15')
+    expect(ago('2026-12-04T12:00:00Z', t)).toBe('il y a 2 jours')
+    expect(ago(null, t)).toBe('')
   })
 })

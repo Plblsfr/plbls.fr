@@ -35,6 +35,7 @@ pub struct Inner {
     outil_empreinte: tokio::sync::OnceCell<Option<Outil>>,
     emetteur: Emetteur,
     lectures: Lectures,
+    suivi: crate::activite::Suivi,
 }
 
 #[derive(Clone)]
@@ -78,6 +79,7 @@ impl AppState {
             outil_empreinte: tokio::sync::OnceCell::new(),
             emetteur,
             lectures: Lectures::default(),
+            suivi: crate::activite::Suivi::default(),
         }))
     }
 
@@ -143,6 +145,10 @@ impl AppState {
 
     pub fn lectures(&self) -> &Lectures {
         &self.0.lectures
+    }
+
+    pub fn suivi(&self) -> &crate::activite::Suivi {
+        &self.0.suivi
     }
 
     pub fn reveiller_intros(&self) {
@@ -228,6 +234,14 @@ impl AppState {
                         .for_each(|b| etat.emetteur().emettre(b.evenement(true))),
                     Err(e) => tracing::warn!("badges non attribués : {e}"),
                 }
+            }
+        });
+        let etat = self.clone();
+        tokio::spawn(async move {
+            let mut t = tokio::time::interval(crate::activite::PERIODE_MENAGE);
+            loop {
+                t.tick().await;
+                crate::activite::menage(&etat).await;
             }
         });
         tokio::spawn(crate::intros::travailleur(self.clone()));
