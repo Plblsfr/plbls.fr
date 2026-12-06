@@ -5,9 +5,6 @@
   import FilmHistory from './FilmHistory.svelte'
   import FilmBadges from './FilmBadges.svelte'
   import FilmsLibrary from './FilmsLibrary.svelte'
-  import FilmDownloads from './FilmDownloads.svelte'
-  import FilmOffline from './FilmOffline.svelte'
-  import { horsLigne } from './telechargements.svelte'
   import EntracteSearch from './EntracteSearch.svelte'
   import EntracteAdmin from './EntracteAdmin.svelte'
   import { app } from '../../lib/store.svelte'
@@ -18,7 +15,7 @@
   let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
 
   const droits = $derived(app.entracteMe?.permissions)
-  const links = $derived(rubriques(droits, films, horsLigne.liste.length))
+  const links = $derived(rubriques(droits, films))
   const demandes = $derived(section === 'search' || (section === 'requests' && !!droits?.request))
 
   function chercher(texte: string) {
@@ -31,13 +28,11 @@
     if (avant && !demandes) films.query = ''
     avant = demandes
   })
-  $effect(() => { if (section !== 'watch' && section !== 'offline' && section !== 'downloads') void films.refresh(!!droits?.admin).catch(() => {}) })
+  $effect(() => { if (section !== 'watch') void films.refresh(!!droits?.admin).catch(() => {}) })
 </script>
 
 {#if section === 'watch' && id}
   <FilmPlayer {id} />
-{:else if section === 'offline' && id}
-  {#key id}<FilmOffline {id} />{/key}
 {:else}
   <header class="main-head film-head">
     <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
@@ -60,8 +55,6 @@
     <EntracteSearch />
   {:else if section === 'admin' && droits?.admin}
     <EntracteAdmin />
-  {:else if section === 'downloads'}
-    <FilmDownloads />
   {:else if section === 'seen'}
     <FilmHistory />
   {:else if section === 'badges' || section === 'badge'}

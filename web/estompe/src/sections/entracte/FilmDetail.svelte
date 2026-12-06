@@ -126,7 +126,7 @@
                 </span>
                 <span class="v-mono v-mute">{shortDuration(e.duration)}</span>
               </a>
-              {#if telecharger && e.available !== false}<FilmDownload item={e} saison={episodes} compact />{/if}
+              {#if telecharger && e.available !== false}<FilmDownload item={e} compact />{/if}
             </li>
           {/each}
         </ol>

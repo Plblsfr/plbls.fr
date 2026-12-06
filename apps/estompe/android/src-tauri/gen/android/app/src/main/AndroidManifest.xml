@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -79,7 +79,6 @@
 
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="mediaPlayback|microphone" />
         <service android:name=".PlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
-        <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".PlaybackActionReceiver" android:exported="false" />
         <service android:name=".DriveTile" android:exported="true" android:label="Mode conduite"
             android:icon="@drawable/ic_launcher_monochrome" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

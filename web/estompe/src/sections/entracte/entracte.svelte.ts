@@ -1,7 +1,7 @@
 import { entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { freshNotifications } from './entracte'
-import { horsLigne } from './telechargements.svelte'
+import { oublierHorsLigne, racineNavigateur } from './telechargements'
 
 const POLL_MS = 60_000
 const LAST_KEY = 'entracte.notifications.vues'
@@ -12,6 +12,8 @@ const b64ToBytes = (s: string) => {
 }
 
 const webPush = () => typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined' && 'PushManager' in window && typeof Notification !== 'undefined'
+
+const stockage = () => { try { return localStorage } catch { return null } }
 
 function readLast(): number | null {
   try { const v = localStorage.getItem(LAST_KEY); return v === null ? null : Number(v) || 0 } catch { return null }
@@ -29,7 +31,7 @@ class EntracteState {
   async start() {
     this.stop()
     const run = this.run
-    horsLigne.demarrer()
+    void oublierHorsLigne(stockage(), racineNavigateur)
     await this.registerPush().catch(() => {})
     if (run !== this.run || platform.notifications.push) return
     void this.poll()

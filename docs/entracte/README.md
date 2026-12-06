@@ -10,7 +10,7 @@ On regarde à plusieurs dans le salon cinéma d'Estompe, qui lit les titres d'En
 | [`api/entracte`](../../api/entracte/README.md) | API Rust (axum, sqlx), membre du workspace Cargo |
 | [`openapi.yaml`](openapi.yaml) | routes, vérifiées par un test (chaque route du code y figure, et rien d'autre) |
 | [`transcodage.md`](transcodage.md) | lecture directe, HLS, paliers, accélération matérielle |
-| [`telechargements.md`](telechargements.md) | téléchargements hors ligne : préparation des MP4, liens signés, stockage et lecture dans l'app |
+| [`telechargements.md`](telechargements.md) | téléchargement du fichier original : liens signés, enregistrement sur l'appareil |
 | [`import-estompe.md`](import-estompe.md) | import unique des progressions et « déjà vus » de l'ancien bloc films d'Estompe (`entracte importer-estompe`), à lancer avant le déploiement du retrait de ce bloc |
 | [`deploy/entracte/.env.example`](../../deploy/entracte/.env.example) | variables, service `entracte-api` de [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml) |
 | `web/estompe/src/sections/entracte/` | section Entracte de l'app (web, PWA, Windows, Android) |
@@ -23,7 +23,7 @@ Déclarées à aegis par manifeste (application `entracte`), toutes fermées par
 |---|---|
 | `entracte:access` | bibliothèque, lecture, reprise, historique, recherche, notifications |
 | `entracte:request` | demander un titre absent, « Mes demandes » |
-| `entracte:download` | télécharger des titres pour les regarder hors ligne (avec `entracte:access`, voir [telechargements.md](telechargements.md)) |
+| `entracte:download` | télécharger le fichier original d'un titre (avec `entracte:access`, voir [telechargements.md](telechargements.md)) |
 | `entracte:admin` | liste et traitement des demandes, pilotage de Radarr et Sonarr (recherche, releases, file, titres), fichiers écartés, état des synchronisations, détection des intros, activité du serveur |
 
 Chaque route relève d'une permission ou d'une exception motivée (santé, `GET /me`, flux signés, webhooks, appel interne d'Estompe) :
@@ -263,21 +263,19 @@ Rubrique « Activité » de l'administration (`/admin/activity/…`, voir [`open
 Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entracte/EntracteActivite.svelte`.
 
 - **Charge** : processeur de la machine (mesuré sur 250 ms dans `/proc/stat`), charge moyenne, mémoire (`/proc/meminfo`), limites cgroup v2 du
-  conteneur (`cpu.max`, `memory.max`), et place des disques des médias, des téléchargements et du transcodage (`df`). Dans le conteneur, `/proc/stat`
+  conteneur (`cpu.max`, `memory.max`), et place des disques des médias et du transcodage (`df`). Dans le conteneur, `/proc/stat`
   et `/proc/meminfo` donnent les chiffres de la machine : rien à monter. Jauge orange à 75 %, rouge à 90 %.
 - **En cours** : chaque transcodage de lecture (titre, palier, lecteurs, seconde produite, CPU et mémoire de son ffmpeg lus dans `/proc/<pid>`),
-  chaque préparation de téléchargement en cours ou en file (demandeur, avancement, CPU), et les lectures directes, sans ffmpeg. Le CPU d'un
-  processus est en pour cent d'un cœur (plus de 100 sur plusieurs cœurs). Rappel des réglages qui bornent la charge : `ENTRACTE_MAX_TRANSCODAGES`,
-  `ENTRACTE_TELECHARGEMENTS_PREPARATIONS`, `ENTRACTE_TRANSCODE_THREADS` (voir [transcodage.md](transcodage.md#charge-du-processeur)).
+  et les lectures directes, sans ffmpeg. Le CPU d'un processus est en pour cent d'un cœur (plus de 100 sur plusieurs cœurs). Rappel des réglages
+  qui bornent la charge : `ENTRACTE_MAX_TRANSCODAGES`, `ENTRACTE_TRANSCODE_THREADS` (voir [transcodage.md](transcodage.md#charge-du-processeur)).
+  Un téléchargement ne lance aucun ffmpeg (fichier original servi tel quel, voir [telechargements.md](telechargements.md)) et n'apparaît pas ici.
 - **Arrêter** un transcodage : ffmpeg est arrêté, ses segments supprimés et les lectures qui le lisaient fermées (le lecteur reçoit 401).
-  **Annuler** une préparation : elle passe en échec (« annulée par l’administration »), ffmpeg s'arrête dans les 2 s et le fichier partiel est
-  supprimé ; le demandeur voit le téléchargement en échec et peut le relancer.
 - **Utilisateurs** : table `activite`, une ligne par personne (nom tel que donné par la passerelle, première et dernière activité, requêtes,
   ouvertures de lecture, demandes de téléchargement). Chaque requête authentifiée la met à jour, écrite au plus une fois par minute et par
   personne (au plus une minute de requêtes perdue à l'arrêt). Active : vue dans les 5 dernières minutes. Une personne absente depuis 90 jours
   est retirée (ménage horaire).
-- **Historique** : préparations terminées (prêtes ou en échec), les plus récentes d'abord, filtrables par personne ; le demandeur est la dernière
-  personne à avoir demandé la préparation (colonne `preparations.demandeur`, vide pour les préparations antérieures).
+- **Historique** : table `telechargements`, une ligne par lien de téléchargement demandé (personne, titre, taille, date), les plus récents d'abord,
+  filtrables par personne, gardés 90 jours (ménage horaire). Les préparations d'avant le passage au fichier original ne sont pas reprises.
 - Les transcodages de lecture ne sont pas historisés : ils vivent en mémoire et disparaissent à leur arrêt (le journal d'Entracte garde une
   ligne par transcodage arrêté). Aucun chemin de fichier n'est renvoyé.
 

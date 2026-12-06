@@ -440,7 +440,6 @@ export const entracteApi = {
   sync: () => esend<void>('POST', '/admin/sync'),
   activityTasks: () => eget<ActivityTasks>('/admin/activity/tasks'),
   activityStopTranscode: (id: number) => esend<void>('DELETE', `/admin/activity/transcodes/${id}`),
-  activityCancelPreparation: (id: string) => esend<void>('DELETE', `/admin/activity/preparations/${enc(id)}`),
   activityHistory: (user = '') => eget<{ items: ActivityHistoryItem[] }>(`/admin/activity/history?${new URLSearchParams(user ? { user } : {})}`),
   activityUsers: () => eget<ActivityUsers>('/admin/activity/users'),
   activitySystem: () => eget<ActivitySystem>('/admin/activity/system'),

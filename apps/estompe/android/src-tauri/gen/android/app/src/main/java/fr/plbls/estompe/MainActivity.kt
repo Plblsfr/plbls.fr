@@ -118,8 +118,7 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun bgAudioStop() = PlaybackService.stop(activity)
   @JavascriptInterface fun voiceUpdate(title: String, href: String, muted: Boolean, deafened: Boolean) = VoiceService.update(activity, title, href, muted, deafened)
   @JavascriptInterface fun voiceStop() = VoiceService.stop(activity)
-  @JavascriptInterface fun downloadsUpdate(json: String) = DownloadService.update(activity, json)
-  @JavascriptInterface fun downloadsStop() = DownloadService.stop(activity)
+  @JavascriptInterface fun telechargerFichier(url: String, nom: String): String = Telechargements.lancer(activity, url, nom)
 
   // Mode conduite (DriveService) : réglages en JSON, démarrage/arrêt, moteurs de voix, voitures Bluetooth, modèle de dictée
   private val drive by lazy { DriveStore(activity) }

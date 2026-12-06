@@ -9,7 +9,7 @@ info:
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
     vérifié par `GET /auth/me` du gateway. Droits : permissions aegis `entracte:access`, `entracte:request`, `entracte:admin`,
-    `entracte:download` (télécharger pour regarder hors ligne, avec `entracte:access`), fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `ENTRACTE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
+    `entracte:download` (télécharger le fichier original, avec `entracte:access`), fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `ENTRACTE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Les flux signés (`/stream/…`) acceptent toute origine en lecture (`Access-Control-Allow-Origin: *`, sans cookie) : une télé les lit depuis sa propre origine.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
@@ -180,61 +180,28 @@ paths:
   /titles/{id}/download:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
-      summary: "Préparer un téléchargement hors ligne (`entracte:download`)"
+      summary: "Lien de téléchargement du fichier original (`entracte:download`)"
       description: |
-        Corps : `{quality: original|1080p|720p|480p, audio: n, support: {containers, video, audio}}` (mêmes valeurs qu'à l'ouverture d'une lecture).
-        Entracte prépare un seul MP4 (H.264 réencodé au palier, ou vidéo recopiée en « Originale » si l'appareil la décode ; audio AAC stéréo de la piste choisie),
-        partagé par toutes les personnes qui demandent le même fichier, palier et piste. Une préparation en échec, ou dont le fichier source a changé, est relancée.
-        Réponse : une préparation, `{id, title_id, quality, audio, state: queued|running|ready|failed, progress, size, estimated_size, duration, error}` ;
-        quand `state` vaut `ready`, en plus `url` (lien signé de `GET /download/{jeton}`, valable 48 h), `subtitles: [{n, label, language, forced, url}]` et `expires_at`.
+        Aucun corps. Entracte ne prépare rien : il signe un lien vers le fichier source du titre, servi tel quel (conteneur, codecs,
+        pistes et extension d'origine). Réponse : `{url, name, size, expires_in}` ; `url` est le lien de `GET /download/{jeton}`, valable
+        `expires_in` secondes (48 h) ; `name` est le nom proposé pour le fichier (« Titre (année).ext », ou « Série - S01E02 - Titre.ext »).
       responses:
-        "200": { description: préparation }
-        "400": { description: piste ou qualité invalide }
+        "200": { description: lien signé }
         "404": { $ref: "#/components/responses/404" }
-  /downloads/{id}:
-    parameters: [{ $ref: "#/components/parameters/id" }]
-    get:
-      summary: "État d'une préparation de téléchargement (même forme que `POST /titles/{id}/download`)"
-      description: "Une préparation retirée pour faire de la place sur le serveur répond 404 : l'app la redemande."
-      responses:
-        "200": { description: préparation }
-        "404": { $ref: "#/components/responses/404" }
-  /downloads/renew:
-    post:
-      summary: "Renouveler les téléchargements gardés sur un appareil"
-      description: |
-        Corps : `{titles: [id]}` (1000 au plus). Réponse : `{expires_at, items: [{id, available}]}`. `expires_at` est la nouvelle échéance
-        (30 jours) des titres disponibles ; un titre `available: false` (absent ou sans fichier) est retiré de l'appareil. Sans
-        `entracte:download`, la réponse est 403 et l'appareil retire tous ses téléchargements.
-      responses:
-        "200": { description: échéances }
-        "400": { description: liste absente, trop longue ou identifiant invalide }
   /download/{jeton}:
     parameters:
       - { $ref: "#/components/parameters/jeton" }
-      - { name: nom, in: query, required: false, schema: { type: string }, description: "Présent : réponse en pièce jointe (`Content-Disposition: attachment`) nommée d'après ce titre, nettoyé, suivi de `.mp4`, pour que le navigateur enregistre le fichier." }
     get:
-      summary: "Fichier MP4 d'une préparation prête, requêtes `Range` acceptées (reprise d'un téléchargement interrompu)"
-      description: "Jeton signé (HMAC, `ENTRACTE_STREAM_SECRET`), lié à la personne et à la préparation, revérifié contre `entracte:download` à chaque requête ; une requête qui porte la session d'une autre personne est refusée."
+      summary: "Fichier original du titre, en pièce jointe, requêtes `Range` acceptées (reprise d'un téléchargement interrompu)"
+      description: "Jeton signé (HMAC, `ENTRACTE_STREAM_SECRET`), lié à la personne et au titre, revérifié contre `entracte:download` et l'accès au titre à chaque requête ; une requête qui porte la session d'une autre personne est refusée. Réponse `application/octet-stream` avec `Content-Disposition: attachment` au nom du titre et à l'extension d'origine."
       security: []
       responses:
-        "200": { description: "fichier `video/mp4`" }
+        "200": { description: fichier source }
         "206": { description: plage demandée }
         "401": { description: "`download_expired`" }
         "403": { description: permission retirée ou session d'une autre personne }
-        "404": { description: préparation inconnue, pas prête ou retirée }
+        "404": { description: titre inconnu ou sans fichier }
         "416": { description: plage invalide }
-  /download/{jeton}/sub/{n}:
-    parameters:
-      - { $ref: "#/components/parameters/jeton" }
-      - { name: n, in: path, required: true, schema: { type: integer } }
-    get:
-      summary: "Sous-titres WebVTT d'une préparation, à garder avec le fichier"
-      security: []
-      responses:
-        "200": { description: "`text/vtt`" }
-        "401": { description: "`download_expired`" }
-        "404": { $ref: "#/components/responses/404" }
   /continue:
     get:
       summary: "Reprendre (titres commencés, épisode suivant d'une série en cours)"
@@ -414,10 +381,10 @@ paths:
         "403": { $ref: "#/components/responses/403" }
   /admin/activity/tasks:
     get:
-      summary: "Activité en direct : lectures ouvertes, transcodages ffmpeg et préparations de téléchargement en cours ou en file"
+      summary: "Activité en direct : lectures ouvertes et transcodages ffmpeg"
       description: "Mesure le CPU sur 250 ms avant de répondre. `cpu` d'un processus : pour cent d'un cœur (plus de 100 sur plusieurs cœurs), `null` s'il n'a pas pu être lu ; `memory` : mémoire résidente en octets. `transcode` d'une lecture : identifiant du transcodage qu'elle lit, `null` en lecture directe. `covered` : seconde du titre jusqu'où le transcodage a produit. Aucun chemin de fichier."
       responses:
-        "200": { description: "`{streams: [{id, user: {sub, name}, title: {id, name}, mode, transcode}], transcodes: [{id, title, description, copy, height, started_at, from, covered, duration, viewers: [{sub, name}], cpu, memory}], preparations: [{id, title, quality, copy, state, progress, requested_at, user, cpu, memory}], limits: {transcodes, preparations, threads, speed, nice}, cpu}`" }
+        "200": { description: "`{streams: [{id, user: {sub, name}, title: {id, name}, mode, transcode}], transcodes: [{id, title, description, copy, height, started_at, from, covered, duration, viewers: [{sub, name}], cpu, memory}], limits: {transcodes, threads, speed}, cpu}`" }
         "403": { $ref: "#/components/responses/403" }
   /admin/activity/transcodes/{id}:
     parameters: [{ name: id, in: path, required: true, schema: { type: integer, minimum: 0 } }]
@@ -428,23 +395,14 @@ paths:
         "204": { description: arrêté }
         "404": { description: transcodage inconnu ou déjà terminé }
         "403": { $ref: "#/components/responses/403" }
-  /admin/activity/preparations/{id}:
-    parameters: [{ $ref: "#/components/parameters/id" }]
-    delete:
-      summary: "Annuler une préparation de téléchargement en file ou en cours"
-      description: "La préparation passe en échec (`annulée par l’administration`) ; ffmpeg s'arrête dans les 2 s et le fichier partiel est supprimé. Une nouvelle demande la remet en file."
-      responses:
-        "204": { description: annulée }
-        "404": { description: préparation inconnue ou déjà terminée }
-        "403": { $ref: "#/components/responses/403" }
   /admin/activity/history:
     get:
-      summary: "Historique des préparations de téléchargement terminées (prêtes ou en échec), les plus récentes d'abord"
+      summary: "Historique des téléchargements (liens de fichier original demandés), les plus récents d'abord, gardés 90 jours"
       parameters:
         - { name: user, in: query, schema: { type: string }, description: "`sub` du demandeur" }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
       responses:
-        "200": { description: "`{items: [{id, title: {id, name}, quality, copy, state, size, error, requested_at, used_at, user: {sub, name}}]}`. `user` : dernière personne à l'avoir demandée." }
+        "200": { description: "`{items: [{id, title: {id, name}, size, requested_at, user: {sub, name}}]}`. Une ligne par demande de lien (`POST /titles/{id}/download`), pas par transfert." }
         "400": { description: "`limit` hors bornes" }
         "403": { $ref: "#/components/responses/403" }
   /admin/activity/users:
