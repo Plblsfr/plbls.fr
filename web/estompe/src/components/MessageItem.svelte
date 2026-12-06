@@ -20,9 +20,9 @@
   import EditAttachments, { type EditItem } from './EditAttachments.svelte'
   import VoiceMessage from './VoiceMessage.svelte'
   import LinkCard from '../blocks/apercu-liens/LinkCard.svelte'
-  import VoyageCard from '../blocks/voyages/VoyageCard.svelte'
-  import { lienVoyage } from '../blocks/voyages/lien'
-  import { voyagesActifs } from '../blocks/voyages/voyages.svelte'
+  import VoyageCard from '../sections/escale/VoyageCard.svelte'
+  import { lienVoyage } from '../sections/escale/lien'
+  import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { placePopup, popupAt } from '../lib/popup'
   import { ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '../lib/ctxmenu.svelte'
 

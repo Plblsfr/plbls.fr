@@ -15,29 +15,22 @@ const avecDepots = () => {
   const fabrique = (compte: string) => { if (!depots.has(compte)) depots.set(compte, depotMemoire()); return depots.get(compte)! }
   return { depots, fabrique }
 }
-const PERMISSION = { 'estompe:voyages.use': { allow: ['*'], deny: [] } }
+describe('section Voyages (Escale)', () => {
+  afterEach(() => { app.escale = false })
 
-describe('bloc Voyages (C1)', () => {
-  afterEach(() => { app.blocks = undefined; app.capacites = null })
-
-  it('n’apparaît qu’avec le bloc annoncé et la permission voyages.use', () => {
-    app.capacites = PERMISSION
-    app.blocks = ['gifs']
+  it('n’apparaît qu’avec la permission escale:access annoncée par Escale', () => {
     expect(voyagesActifs()).toBe(false)
-    app.blocks = ['voyages']
+    app.escale = true
     expect(voyagesActifs()).toBe(true)
-    app.capacites = {}
-    expect(voyagesActifs()).toBe(false)
   })
 
-  it('retire l’entrée Voyages du rail quand le bloc est coupé', () => {
+  it('retire l’entrée Voyages du rail sans accès à Escale', () => {
     Element.prototype.scrollIntoView ??= () => {}
-    app.capacites = PERMISSION
-    app.blocks = ['voyages']
+    app.escale = true
     const avec = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
     expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
     avec.unmount()
-    app.blocks = []
+    app.escale = false
     const sans = render(ServerRail, { onadd: () => {}, replie: false, onbascule: () => {} })
     expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
   })

@@ -12,6 +12,8 @@ interface RuntimeConfig {
   sablierUrl?: string
   tirelireUrl?: string
   griffonUrl?: string
+  /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
+  escaleUrl?: string
 }
 
 const rc: RuntimeConfig = (typeof window !== 'undefined' && (window as unknown as { __ESTOMPE__?: RuntimeConfig }).__ESTOMPE__) || {}
@@ -27,4 +29,5 @@ export const config = {
   sablierUrl: strip(rc.sablierUrl || import.meta.env.VITE_SABLIER_URL || ''),
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
   griffonUrl: strip(rc.griffonUrl || import.meta.env.VITE_GRIFFON_URL || ''),
+  escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
 }

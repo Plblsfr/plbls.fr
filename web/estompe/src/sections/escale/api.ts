@@ -1,4 +1,10 @@
-import { API_URL, requestAt } from '../../lib/api'
+import { requestAt } from '../../lib/api'
+import { config } from '../../lib/config'
+
+export const ESCALE_URL = config.escaleUrl
+export const escaleOn = () => !!ESCALE_URL
+
+export interface EscaleMe { sub: string; name: string; email: string; permissions: { access: boolean } }
 
 export type Carburant = 'gazole' | 'sp95' | 'sp98' | 'e10' | 'e85' | 'gplc'
 export type TypeEtape = 'depart' | 'arret' | 'passage' | 'nuit' | 'destination'
@@ -113,9 +119,10 @@ export interface PatchVoyage { titre?: string; vehicule_id?: string | null; paus
 export interface PatchEtape { hebergement_id?: string | null; hotel?: Hotel; nuit?: ReglesNuit; options?: Options; peage_manuel_cents?: number | null; nom?: string; lat?: number; lon?: number }
 
 const enc = encodeURIComponent
-const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(API_URL, methode, chemin, corps)
+const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(ESCALE_URL, methode, chemin, corps)
 
 export const voyagesApi = {
+  me: () => appel<EscaleMe>('GET', '/me'),
   vehicules: () => appel<Vehicule[]>('GET', '/voyages/vehicules'),
   creerVehicule: (v: VehiculeEntree) => appel<Vehicule>('POST', '/voyages/vehicules', v),
   modifierVehicule: (id: string, v: VehiculeEntree) => appel<Vehicule>('PUT', `/voyages/vehicules/${enc(id)}`, v),
