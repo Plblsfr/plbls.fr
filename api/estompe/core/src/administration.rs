@@ -14,11 +14,12 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::{
     api::Auth,
     db,
-    fichiers::{TAILLE_MAX, est_admin},
+    fichiers::est_admin,
     http::{champ_texte, decode, write_err, write_json},
     identity::Identity,
+    limites::{self, Limite},
     messages::{self, SYSTEME},
-    notes_version, openapi,
+    openapi,
     servers::{
         MAX_PARTICIPANTS_VOCAL, Params, bd, horodatage, mauvais, membres_ids, non_trouve, param,
         pool, rfc3339, sans_contenu, uuid_valide,
@@ -174,7 +175,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Get,
         "/admin/bot",
-        "Compte « Estompe » et versions dont la note a déjà été envoyée",
+        "Pseudo du compte « Estompe »",
         &[
             ("200", "ok"),
             ("401", "Non authentifié"),
@@ -304,6 +305,7 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
         json!(c.allowed_origins)
     };
     let positif = |v: i64, defaut: i64| if v <= 0 { defaut } else { v };
+    let limites = limites::lire(&state).await;
     Ok(write_json(
         StatusCode::OK,
         &json!({
@@ -317,10 +319,10 @@ async fn apercu(State(state): State<AppState>, _: Admin) -> Result<Response, Res
                     "metrics": !c.metrics_token.is_empty(),
                     "allow_video": c.livekit.allow_video,
                     "livekit_url": c.livekit.url,
-                    "max_storage": c.max_storage_bytes,
+                    "max_storage": limites.de(Limite::Stockage),
                     "origins": origines,
                 },
-                "max_file_size": TAILLE_MAX,
+                "max_file_size": limites.de(Limite::Fichier),
                 "max_participants": MAX_PARTICIPANTS_VOCAL,
                 "screen_max_fps": positif(c.livekit.max_screen_fps, MAX_ECRAN_FPS),
                 "screen_max_height": positif(c.livekit.max_screen_height, MAX_ECRAN_HAUTEUR),
@@ -530,13 +532,8 @@ async fn erreurs(State(state): State<AppState>, _: Admin) -> Result<Response, Re
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
 }
 
-async fn bot(State(state): State<AppState>, _: Admin) -> Result<Response, Response> {
-    let pool = pool(&state)?;
-    let versions = notes_version::envoyees(pool).await.map_err(bd)?;
-    Ok(write_json(
-        StatusCode::OK,
-        &json!({ "pseudo": "Estompe", "releases": versions }),
-    ))
+async fn bot(_: Admin) -> Result<Response, Response> {
+    Ok(write_json(StatusCode::OK, &json!({ "pseudo": "Estompe" })))
 }
 
 pub async fn ecrire_bot(
@@ -1063,25 +1060,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn bot_liste_les_versions_envoyees() {
+    async fn bot_donne_son_pseudo() {
         let Some(e) = env().await else { return };
         let (s, v) = admin(&e, "GET", "/admin/bot", None).await;
-        assert_eq!(
-            (s, &v["pseudo"], &v["releases"]),
-            (StatusCode::OK, &json!("Estompe"), &json!([]))
-        );
-        for i in 0..32 {
-            sql(
-                &e,
-                &format!("INSERT INTO release_announced (version, sent_at) VALUES ('1.0.{i:02}', now() - make_interval(mins => {}))", 100 - i),
-            )
-            .await;
-        }
-        let (_, v) = admin(&e, "GET", "/admin/bot", None).await;
-        let l = v["releases"].as_array().unwrap();
-        assert_eq!(l.len(), 30);
-        assert_eq!(l[0], "1.0.31");
-        assert_eq!(l[29], "1.0.02");
+        assert_eq!((s, v), (StatusCode::OK, json!({ "pseudo": "Estompe" })));
     }
 
     struct Salons(String);

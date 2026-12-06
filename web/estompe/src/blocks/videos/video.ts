@@ -2,7 +2,7 @@ import { api } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { app } from '../../lib/store.svelte'
 import type { Attachment } from '../../lib/types'
-import { checkSize, prepareUpload } from '../../lib/files'
+import { checkSize, prepareUpload, sizeLabel } from '../../lib/files'
 
 const MAX_THUMB = 60 * 1024
 
@@ -66,7 +66,7 @@ export async function mp4Codec(file: Blob): Promise<string | null> {
 export async function uploadVideoFile(file: File): Promise<Attachment> {
   let blob: Blob = file
   if (platform.toH264 && (await mp4Codec(file)) !== 'avc1') blob = await platform.toH264(file).catch(() => file)
-  if (blob.size > app.maxVideo) throw new Error(`Vidéo trop grosse (${Math.round(app.maxVideo / 1048576)} Mo maximum)`)
+  if (blob.size > app.limits.video) throw new Error(`Vidéo trop grosse (${sizeLabel(app.limits.video)} maximum)`)
   return api.uploadVideo(blob, file.name, await videoThumb(blob), () => {})
 }
 
@@ -74,7 +74,7 @@ export async function uploadVideoFile(file: File): Promise<Attachment> {
 export async function uploadAttachment(file: File): Promise<Attachment> {
   if (file.type === 'video/mp4') return uploadVideoFile(file)
   const { blob, name } = await prepareUpload(file)
-  const tooBig = checkSize(blob.size)
+  const tooBig = checkSize(blob.size, app.limits.file)
   if (tooBig) throw new Error(tooBig)
   return api.upload(blob, name)
 }

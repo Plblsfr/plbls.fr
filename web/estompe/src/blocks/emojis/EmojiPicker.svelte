@@ -12,7 +12,7 @@
   let rows = $state<EmojiRow[]>([])
   let recents = $state(loadRecents())
   let q = $state('')
-  let hover = $state<{ char?: string; name: string; code: string } | null>(null)
+  let hover = $state<{ char?: string; src?: string; name: string; code: string } | null>(null)
   let active = $state(0)
   let shown = $state<Record<number, boolean>>({})
   let box: HTMLElement
@@ -33,6 +33,7 @@
   const found = $derived(term ? searchEmojis(rows, term) : [])
   const foundCustom = $derived(term ? emojis.list.filter((e) => e.name.includes(term)) : [])
   const custom = $derived(term ? [] : emojis.list)
+  const off = $derived(custom.length ? 1 : 0)
 
   /** Affiche une catégorie quand elle approche de la zone visible (chargement par catégorie). */
   function lazy(node: HTMLElement, i: number) {
@@ -55,7 +56,7 @@
     const b = (e.target as Element).closest<HTMLElement>('[data-i]')
     if (!b) return
     const r = rows[+b.dataset.i!]
-    hover = r ? { char: r[0], name: r[4], code: `:${r[1]}:` } : { name: b.dataset.n ?? '', code: b.dataset.c ?? '' }
+    hover = r ? { char: r[0], name: r[4], code: `:${r[1]}:` } : { src: b.querySelector('img')?.src, name: b.dataset.n ?? '', code: b.dataset.c ?? '' }
   }
 
   function choose(b: HTMLElement, keep: boolean) {
@@ -113,33 +114,24 @@
   </div>
   {#if !term}
     <div class="ep-tabs" role="group" aria-label="Catégories">
-      {#each sections as s, i}<button class:on={i === active} onclick={() => goto(i)} aria-label={s.label} title={s.label}>{s.icon}</button>{/each}
+      {#if custom.length}<button class:on={active === 0} onclick={() => goto(0)} aria-label="Smileys des serveurs" title="Smileys des serveurs">{#if emojis.src(custom[0].id)}<img src={emojis.src(custom[0].id)} alt="" />{:else}⭐{/if}</button>{/if}
+      {#each sections as s, i}<button class:on={i + off === active} onclick={() => goto(i + off)} aria-label={s.label} title={s.label}>{s.icon}</button>{/each}
     </div>
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_mouse_events_have_key_events, a11y_click_events_have_key_events -->
   <div class="ep-body" bind:this={body} {onscroll} {onclick} onmouseover={show} onfocusin={show}>
     {#if term}
       <div class="ep-grid">
-        {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
         {#each foundCustom as e (e.id)}
           {@const _ = emojis.ensure(e.id)}
           <button tabindex="-1" data-i="-1" data-n={e.name} data-c=":{e.name}:" aria-label=":{e.name}:">{#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{:else}:{/if}</button>
         {/each}
+        {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
       </div>
       {#if !found.length && !foundCustom.length}<p class="muted small gifp-msg">{rows.length ? 'Aucun smiley trouvé.' : 'Chargement…'}</p>{/if}
     {:else}
-      {#each sections as s, i (s.label)}
-        <section data-sec={i} use:lazy={i}>
-          <h3>{s.label}</h3>
-          <div class="ep-grid" style:min-height="{Math.ceil(s.items.length / COLS) * CELL}px">
-            {#if shown[i]}{#each s.items as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}{/if}
-          </div>
-        </section>
-      {:else}
-        <p class="muted small gifp-msg">Chargement…</p>
-      {/each}
       {#if custom.length}
-        <section data-sec={sections.length}>
+        <section data-sec={0}>
           <h3>Smileys des serveurs</h3>
           <div class="ep-grid">
             {#each custom as e (e.id)}
@@ -149,9 +141,19 @@
           </div>
         </section>
       {/if}
+      {#each sections as s, i (s.label)}
+        <section data-sec={i + off} use:lazy={i}>
+          <h3>{s.label}</h3>
+          <div class="ep-grid" style:min-height="{Math.ceil(s.items.length / COLS) * CELL}px">
+            {#if shown[i]}{#each s.items as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}{/if}
+          </div>
+        </section>
+      {:else}
+        <p class="muted small gifp-msg">Chargement…</p>
+      {/each}
     {/if}
   </div>
   <p class="ep-foot" aria-live="polite">
-    {#if hover}<span class="ep-big">{hover.char ?? ''}</span><strong class="truncate">{hover.name}</strong><span class="muted mono">{hover.code}</span>{:else}<span class="muted">Maj + clic pour en insérer plusieurs</span>{/if}
+    {#if hover}<span class="ep-big">{#if hover.src}<img src={hover.src} alt="" />{:else}{hover.char ?? ''}{/if}</span><strong class="truncate">{hover.name}</strong><span class="muted mono">{hover.code}</span>{:else}<span class="muted">Maj + clic pour en insérer plusieurs</span>{/if}
   </p>
 </div>

@@ -15,6 +15,7 @@ use crate::{
     catalogue, db,
     http::{champ_texte, decode, internal, text_error, write_err, write_json},
     identity::{Erreur, Identity, cred_of},
+    limites::Limite,
     metrics::{Instantane, Stockage, Totaux},
     openapi::{self, Base},
     state::{AppState, DbIndisponible},
@@ -36,6 +37,8 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(crate::aegis::router())
         .merge(crate::sablier::router())
         .merge(crate::escale::router())
+        .merge(crate::nouveautes::router())
+        .merge(crate::limites::router())
 }
 
 pub fn routes() -> Router<AppState> {
@@ -183,7 +186,7 @@ async fn metrics(State(state): State<AppState>, headers: HeaderMap) -> Response 
             Ok(utilise) => {
                 stockage = Some(Stockage {
                     utilise,
-                    plafond: state.config().max_storage_bytes,
+                    plafond: crate::limites::valeur(&state, Limite::Stockage).await,
                 });
             }
             Err(e) => tracing::warn!("métriques : stockage : {e}"),
@@ -216,6 +219,8 @@ struct MeReponse {
     suspended: Option<bool>,
     cinema: Option<bool>,
     max_video_size: Option<u64>,
+    #[schema(value_type = Option<std::collections::HashMap<String, u64>>)]
+    limits: Option<serde_json::Value>,
     #[schema(inline, value_type = Option<String>)]
     transcription: Option<Transcription>,
     blocks: Option<Vec<String>>,
@@ -274,6 +279,7 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
         ),
         Err(_) => internal(),
         Ok(Some(u)) => {
+            let limites = crate::limites::lire(&state).await;
             let transcription = match (config.transcribe_url.is_empty(), config.transcribe_alpha) {
                 (true, _) => "",
                 (false, true) => "alpha",
@@ -292,7 +298,8 @@ async fn me(State(state): State<AppState>, Auth(idn): Auth) -> Response {
                     "pseudo": u.pseudo,
                     "sub": idn.sub,
                     "cinema": crate::servers::cinema_disponible(&state),
-                    "max_video_size": config.max_video_bytes,
+                    "max_video_size": limites.de(Limite::Video),
+                    "limits": limites.publiques(),
                     "transcription": transcription,
                     "blocks": state.blocs_actifs(),
                 }),
@@ -642,6 +649,7 @@ mod tests {
                 "capabilities",
                 "cinema",
                 "id",
+                "limits",
                 "max_video_size",
                 "pseudo",
                 "rights",
@@ -651,6 +659,10 @@ mod tests {
             ]
         );
         assert_eq!(v["max_video_size"], 100 << 20);
+        assert_eq!(
+            v["limits"],
+            json!({ "file": 10 << 20, "video": 100 << 20, "voice": 5 << 20, "avatar": 256 << 10, "camera_background": 1 << 20, "emoji": 128 << 10 })
+        );
         assert_eq!(v["transcription"], "");
         assert_eq!(v["blocks"], json!(["gifs", "vocal"]));
         assert_eq!(v["id"].as_str().unwrap().len(), 36);

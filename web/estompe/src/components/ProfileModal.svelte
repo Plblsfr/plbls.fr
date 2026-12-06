@@ -24,7 +24,8 @@
   let card = $state<HTMLElement>()
   let menuBtn = $state<HTMLElement>()
   let addBtn = $state<HTMLElement>()
-  let colorInput = $state<HTMLInputElement>()
+  let draft = $state<string | null>(null)
+  let saving = $state(false)
   let pos = $state<{ left: number; top: number } | null>(null)
   // Mode fixé à l'ouverture : la carte ne change pas de forme si la fenêtre est redimensionnée.
   // svelte-ignore state_referenced_locally
@@ -36,7 +37,17 @@
     return () => clearInterval(t)
   })
   $effect(() => {
-    if (!modal && card) pos = placeCard(at!, card.offsetWidth, card.offsetHeight, window.innerWidth, window.innerHeight)
+    if (modal || !card) return
+    const el = card
+    const placer = () => (pos = placeCard(at!, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
+    placer()
+    const ro = new ResizeObserver(placer)
+    ro.observe(el)
+    window.addEventListener('resize', placer)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', placer)
+    }
   })
 
   const detail = $derived(serverId ? app.details[serverId] : undefined)
@@ -54,7 +65,9 @@
   const mine = $derived(userId === app.meId)
   const statsPubliques = $derived(sablierOn() && app.stats && !isBot(userId))
   const memberRoles = $derived(rolesOf(detail, member))
-  const banner = $derived(member?.banner_color || nameColor(detail, member))
+  const savedBanner = $derived(app.banners[userId] ?? member?.banner_color ?? '')
+  const banner = $derived((draft ?? savedBanner) || nameColor(detail, member))
+  const BANNIERES = ['#e8a0b4', '#d97757', '#e0b354', '#7fb77e', '#5fa8a0', '#6b9bd2', '#8e7cc3', '#4a4a4a']
   const date = (s?: string) => (s ? new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
   // Mêmes règles que le serveur : « Gérer les rôles », et ne gérer que ce qui est sous son rôle le plus élevé.
   const myTop = $derived(rankOf(detail, app.meId))
@@ -72,9 +85,22 @@
   const roleLabel = (r: { icon: string; name: string }) => `${r.icon} ${r.name}`.trim()
   const pickRole = () => menuFrom(addBtn!, addable.map((r) => ({ label: roleLabel(r), run: () => void setRole(r.id, true) })))
 
-  const setBanner = (color: string) => api.setBanner(color).catch((e) => notify.error(e, 'Couleur non enregistrée'))
+  async function setBanner(color: string) {
+    saving = true
+    try {
+      await api.setBanner(color)
+      if (color) app.banners[userId] = color
+      else delete app.banners[userId]
+      if (member) member.banner_color = color
+      draft = null
+    } catch (e) {
+      notify.error(e, 'Couleur non enregistrée')
+    } finally {
+      saving = false
+    }
+  }
   const menu = $derived([
-    ...(mine ? [{ label: 'Choisir la couleur de la bannière', run: () => colorInput?.click() }, { label: 'Couleur du rôle', run: () => void setBanner('') }] : []),
+    ...(mine ? [{ label: 'Changer la couleur de la bannière', run: () => (draft = savedBanner || nameColor(detail, member) || '#e8a0b4') }] : []),
     ...actions.map((a, i) => ({ label: a.label.replace(/…$/, ''), danger: a.danger, sep: a.danger && !actions[i - 1]?.danger, run: () => { onclose(); a.run() } })),
   ])
 
@@ -90,7 +116,10 @@
   }
 
   function key(e: KeyboardEvent) {
-    if (e.key === 'Escape') return void onclose()
+    if (e.key === 'Escape') {
+      if ((e.target as HTMLElement).closest?.('.pc-ban')) return void (draft = null)
+      return void onclose()
+    }
     if (e.key !== 'Tab' || !card) return
     const f = [...card.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled') && el.offsetParent)
     if (!f.length) return
@@ -102,11 +131,10 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="pc-back" class:modal onpointerdown={(e) => { if (e.target === e.currentTarget) onclose() }}>
+<div class="pc-back" class:modal onpointerdown={(e) => { if (e.target === e.currentTarget && draft === null) onclose() }}>
   <div class="pc" bind:this={card} role="dialog" aria-modal="true" aria-label="Profil de {pseudo}" tabindex="-1" onkeydown={key} style={pos ? `left: ${pos.left}px; top: ${pos.top}px` : modal ? '' : 'visibility: hidden'}>
     <div class="pc-banner" style:--banniere={banner || undefined}></div>
     {#if menu.length}<button class="v-ib pc-menu" bind:this={menuBtn} onclick={() => menuFrom(menuBtn!, menu)} aria-haspopup="menu" aria-label="Plus d'actions" title="Plus d'actions"><Icon name="plus3" size={18} /></button>{/if}
-    {#if mine}<input bind:this={colorInput} type="color" hidden value={member?.banner_color || '#808080'} onchange={(e) => void setBanner(e.currentTarget.value)} />{/if}
     <div class="pc-head">
       <Avatar {pseudo} {userId} {serverId} size="lg" status={presence} />
       <div class="pc-name">
@@ -119,6 +147,21 @@
       {#if detail && isTimedOut(member, now)}<span class="v-tag att pc-to"><Icon name="horloge" size={12} />Exclu temporairement jusqu'au {new Date(member!.timeout_until!).toLocaleString('fr-FR')}</span>{/if}
     </div>
     <div class="pc-body">
+      {#if mine && draft !== null}
+        <div class="pc-sec v-well pc-ban" role="group" aria-label="Couleur de la bannière">
+          <span class="v-eyebrow">Couleur de la bannière</span>
+          <div class="pc-ban-l">
+            {#each BANNIERES as c (c)}<button class="pc-sw" class:on={draft.toLowerCase() === c} style:background={c} onclick={() => (draft = c)} aria-label="Couleur {c}" aria-pressed={draft.toLowerCase() === c}></button>{/each}
+            <input class="pc-sw pc-perso" type="color" value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : '#808080'} oninput={(e) => (draft = e.currentTarget.value)} aria-label="Couleur personnalisée" title="Couleur personnalisée" />
+          </div>
+          <div class="pc-ban-a">
+            <button class="plbls-button plbls-button--compact plbls-button--discret" disabled={saving} onclick={() => void setBanner('')}>Couleur du rôle</button>
+            <span class="grow"></span>
+            <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={saving} onclick={() => (draft = null)}>Annuler</button>
+            <button class="plbls-button plbls-button--compact" disabled={saving || !/^#[0-9a-f]{6}$/i.test(draft)} onclick={() => void setBanner(draft!.toLowerCase())}>Enregistrer</button>
+          </div>
+        </div>
+      {/if}
       {#if detail}
         <div class="pc-sec">
           <span class="v-eyebrow">Rôles</span>
@@ -193,6 +236,17 @@
   .pc-x:focus-visible, .pc-add:focus-visible { outline: none; box-shadow: var(--anneau); }
   .pc-hist { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; }
   .pc-hist p { margin: 0; font-size: 12.5px; }
+  .pc-ban { gap: 10px; padding: 12px; }
+  .pc-ban-l { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pc-sw { width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-s); box-shadow: inset 0 0 0 1px var(--trait-fort); cursor: pointer; }
+  .pc-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--encre); }
+  .pc-sw:focus-visible { outline: none; box-shadow: var(--anneau); }
+  .pc-perso { background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+  .pc-perso::-webkit-color-swatch-wrapper { padding: 3px; }
+  .pc-perso::-webkit-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
+  .pc-perso::-moz-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
+  .pc-ban-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .pc-ban-a .plbls-button { min-width: 0; }
   .pc-actions { display: flex; gap: 8px; }
   .pc-actions .plbls-button { flex: 1; }
   @media (pointer: coarse) { .pc-x { padding: 8px; margin: -6px -8px -6px 0; } .pc-chip, .pc-add { min-height: 36px; } }

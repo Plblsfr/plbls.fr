@@ -52,7 +52,7 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `channel.created` | membres du serveur ; pour un salon privé, ceux qui le voient | `{server_id, channel, after}` — `after` : salon du même type après lequel il est placé (vide : à la fin) (EST-159) |
 | `channel.updated` | membres qui voient le salon | `{server_id, id, name}` |
 | `channel.reordered` | membres du serveur | `{server_id, kind, ids}` — nouvel ordre des salons du type `kind` (EST-125) |
-| `banner.updated` | la personne et ses contacts | `{user_id, color}` — couleur de bannière du profil (`#rrggbb`, vide : couleur du rôle le plus élevé) (EST-124) |
+| `banner.updated` | la personne et ses contacts | `{user_id, color}` — couleur de bannière du profil (`#rrggbb`, vide : couleur du rôle le plus élevé) ; l'état initial vient de `GET /banners` (EST-124) |
 | `channel.deleted` | membres qui voyaient le salon | `{server_id, id}` — un membre qui perd la vue d'un salon ne reçoit rien : `roles.updated` lui fait recharger `GET /servers/{id}`, et le client oublie les salons absents de la réponse |
 | `server.updated` | membres du serveur | `{id, name}` |
 | `server_icon.updated` | membres du serveur | `{id, version}` — `version` 0 = icône retirée (initiales) ; l'image se charge par `GET /servers/{id}/icon?v=<version>` |
@@ -77,6 +77,8 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `draw.chat` | selon `kind` | `{server_id, channel_id, kind, from, pseudo, text, at}` — chat de la partie. `guess` (proposition fausse) et `chat` (hors tour) : membres qui voient le salon ; `found` (« X a trouvé ») : membres qui voient le salon, `text` vide ; `close` (mot proche) : le joueur seul, `text` vide ; `chat_private` : le dessinateur et les joueurs qui ont trouvé. `at` en millisecondes Unix |
 | `draw.ops` | membres qui voient le salon | `{server_id, channel_id, seq, ops[]}` — opérations de dessin vectorielles `{op: stroke, id, tool, color, size, pts}`, `{op: undo}` ou `{op: clear}`, numérotées par `seq` (un par opération, `state.draw_seq` à jour). Les évènements peuvent arriver dans le désordre : le client applique par `seq` croissant et, s'il manque un numéro, relit `drawing` avec `GET /voice/{salon}/draw` |
 | `videos.changed` | membres qui voient le salon | `{server_id, channel_id}` — le contenu d'un salon « Vidéos » ou « Musique » a changé (carte publiée ou enrichie, vue par le groupe, liste, séance planifiée, répondue, annulée ou lancée, EST-149) ; le client qui l'a ouvert recharge `GET /channels/{salon}/videos`. Réactions, réponses et suppressions de messages passent par leurs évènements habituels (le compte de la carte suit `reaction.updated`) |
+| `changelog.published` | tous les comptes connectés | note de version publiée ou modifiée après publication, même forme qu'une entrée de `GET /changelog` ; le client recharge `GET /changelog` (pastille « Nouveautés ») |
+| `limits.updated` | tous les comptes connectés | une limite de taille a changé dans l'administration (`/admin/limits`) : même objet que `limits` de `GET /me` (`file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`, en octets) ; le client contrôle ses envois avec ces valeurs |
 | `pong` | l'utilisateur | réponse à `ping` |
 | `renewed` | l'utilisateur | réponse à `renew` : le nouveau justificatif est retenu |
 

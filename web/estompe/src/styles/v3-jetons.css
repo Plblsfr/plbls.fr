@@ -73,10 +73,17 @@
   --o3: 0 0 0 1px rgb(255 255 255 / 13%);
 }
 
+@font-face {
+  font-family: 'Estompe Emoji';
+  font-display: swap;
+  src: url('../fonts/twemoji.woff2') format('woff2');
+  unicode-range: U+23, U+2A, U+30-39, U+A9, U+AE, U+200D, U+203C-3299, U+FE0F, U+1F000-1FAFF, U+E0020-E007F;
+}
+
 :root {
-  --f-titre: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
-  --f-texte: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
-  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  --f-titre: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Estompe Emoji', system-ui, sans-serif;
+  --f-texte: 'Instrument Sans Variable', 'Instrument Sans', 'Estompe Emoji', system-ui, sans-serif;
+  --f-mono: 'JetBrains Mono Variable', 'JetBrains Mono', 'Estompe Emoji', ui-monospace, monospace;
   --r-xs: 6px; --r-s: 10px; --r: 14px; --r-l: 20px; --r-xl: 28px; --r-p: 999px;
   --d: 160ms; --d-l: 280ms; --sortie: cubic-bezier(0.2, 0, 0, 1); --ressort: cubic-bezier(0.34, 1.4, 0.64, 1);
   --halo: 0 0 0 4px color-mix(in srgb, var(--rose-fonce) 26%, transparent);

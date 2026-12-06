@@ -21,6 +21,8 @@
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
+  import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
+  import { nouveautes } from '../lib/nouveautes.svelte'
 
   const { settingsUpdate: Update, settingsPtt: Ptt, settingsShare: Share, settingsVoice: Player } = platform.slots
   const pages = $derived((platform.slots.settingsPages ?? []).filter((p) => p.visible()))
@@ -104,6 +106,7 @@
   let cams = $state<MediaDeviceInfo[]>([])
   const canSink = typeof HTMLMediaElement !== 'undefined' && 'setSinkId' in HTMLMediaElement.prototype
   let capturing = $state(false)
+  let camTest = $state(false)
 
   async function listDevices() {
     try {
@@ -203,7 +206,7 @@
         {@const extra = pages.find((p) => p.id === t.id)}
         <button class="p-onglet" class:on={tab === t.id} aria-current={tab === t.id ? 'page' : undefined} onclick={() => go(t.id)}>
           <Icon name={extra?.icon ?? SETTINGS_ICONS[t.id as SettingsTab]} size={18} />
-          <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
+          <span class="p-onglet-txt"><span>{t.label}{#if extra?.badge} <span class="plbls-badge">{extra.badge}</span>{:else if t.id === 'nouveautes' && nouveautes.unread} <span class="plbls-badge">{nouveautes.unread}</span>{/if}</span>{#if t.hits.length}<span class="p-onglet-hits">{t.hits.slice(0, 3).join(' · ')}</span>{/if}</span>
         </button>
       {:else}
         <p class="v-note p-vide">Aucun réglage ne correspond.</p>
@@ -264,6 +267,9 @@
 
       {:else if tab === 'debug'}
         <SettingsDebug />
+
+      {:else if tab === 'nouveautes'}
+        <SettingsNouveautes />
 
       {:else if tab === 'reports'}
         {#if app.on('signalements') && app.peut('reports.create')}<SettingsReports />{/if}
@@ -545,7 +551,14 @@
             <section class="p-section">
               <h3 class="p-sec">Arrière-plan de la caméra</h3>
               <div class="p-carte">
-                {#if !voice.camera}<div class="p-apercu-cam"><CameraPreview /></div>{/if}
+                {#if !voice.camera}
+                  {#if camTest}
+                    <div class="p-apercu-cam"><CameraPreview /></div>
+                    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</button>
+                  {:else}
+                    <button class="plbls-button plbls-button--compact" onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</button>
+                  {/if}
+                {/if}
                 <CameraFxControls />
                 <CameraOverlayControls />
               </div>

@@ -23,14 +23,23 @@ pub(super) async fn lire_borne(
     Ok(v)
 }
 
-pub(super) fn limite_du_type(kind: &str, video_max: i64) -> (i64, String) {
-    if kind == "video" {
-        (
-            video_max,
-            format!("{} Mo maximum pour une vidéo", video_max >> 20),
-        )
-    } else {
-        (TAILLE_MAX, "10 Mo maximum".to_string())
+pub(super) fn limite_du_type(kind: &str, limites: &Valeurs) -> (i64, String) {
+    match kind {
+        "video" => {
+            let max = limites.de(Limite::Video);
+            (max, format!("{} maximum pour une vidéo", lisible(max)))
+        }
+        "voice" => {
+            let max = limites.de(Limite::Vocal);
+            (
+                max,
+                format!("{} maximum pour un message vocal", lisible(max)),
+            )
+        }
+        _ => {
+            let max = limites.de(Limite::Fichier);
+            (max, format!("{} maximum", lisible(max)))
+        }
     }
 }
 
@@ -59,8 +68,13 @@ pub(super) async fn envoyer(State(state): State<AppState>, req: Request) -> Resp
         Ok(a) => a,
         Err(r) => return r,
     };
-    let video_max = state.config().max_video_bytes;
-    let plafond = (video_max as usize)
+    let limites = limites::lire(&state).await;
+    let plus_grand = [Limite::Fichier, Limite::Video, Limite::Vocal]
+        .into_iter()
+        .map(|l| limites.de(l))
+        .max()
+        .unwrap_or(0);
+    let plafond = (plus_grand as usize)
         .saturating_add(MINIATURE_MAX)
         .saturating_add(MARGE_CORPS);
     let req = Request::from_parts(parts, Body::new(Limited::new(corps, plafond)));
@@ -83,7 +97,7 @@ pub(super) async fn envoyer(State(state): State<AppState>, req: Request) -> Resp
                 return write_err(
                     StatusCode::PAYLOAD_TOO_LARGE,
                     "file_too_large",
-                    &limite_du_type(champs.get("kind").map_or("", String::as_str), video_max).1,
+                    &limite_du_type(champs.get("kind").map_or("", String::as_str), &limites).1,
                 );
             }
             _ => return manquant(),
@@ -94,7 +108,7 @@ pub(super) async fn envoyer(State(state): State<AppState>, req: Request) -> Resp
         {
             let nom = nom_propre(fichier);
             let type_envoi = champs.get("kind").cloned().unwrap_or_default();
-            let (limite, message) = limite_du_type(&type_envoi, video_max);
+            let (limite, message) = limite_du_type(&type_envoi, &limites);
             let _garde = if type_envoi == "video" {
                 if !state.reserver_envoi_video(ENVOIS_VIDEO_MAX) {
                     return write_err(
@@ -226,13 +240,11 @@ pub(super) async fn sauvegarder(
             "le contenu ne correspond pas au type annoncé par l'extension",
         );
     }
+    let limites = limites::lire(state).await;
     if meta.kind == "voice" {
-        if donnees.len() > TAILLE_VOCAL_MAX {
-            return write_err(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "file_too_large",
-                "5 Mo maximum pour un message vocal",
-            );
+        let (max, message) = limite_du_type("voice", &limites);
+        if donnees.len() as i64 > max {
+            return write_err(StatusCode::PAYLOAD_TOO_LARGE, "file_too_large", &message);
         }
         if !VOCAUX.contains(&mime) {
             return write_err(
@@ -248,16 +260,7 @@ pub(super) async fn sauvegarder(
     };
     let cle = nouvelle_cle();
     let _verrou = state.verrou_stockage().await;
-    if let Err(r) = controle_quota(
-        pool,
-        state.config(),
-        &u.id,
-        donnees.len() as i64,
-        LIMITE_HEURE,
-        LIMITE_JOUR,
-    )
-    .await
-    {
+    if let Err(r) = controle_quota(pool, &limites, &u.id, donnees.len() as i64).await {
         return r;
     }
     let id = match creer_fichier(pool, &u.id, &meta, mime, donnees.len() as i64, &cle).await {
@@ -298,14 +301,12 @@ pub(super) async fn sauvegarder(
 
 pub async fn controle_quota(
     pool: &PgPool,
-    config: &Config,
+    limites: &Valeurs,
     envoyeur: &str,
     entrant: i64,
-    limite_heure: i64,
-    limite_jour: i64,
 ) -> Result<(), Response> {
     let total = db::octets_stockes(pool).await.map_err(|_| internal())?;
-    if total + entrant > config.max_storage_bytes {
+    if total + entrant > limites.de(Limite::Stockage) {
         return Err(write_err(
             StatusCode::INSUFFICIENT_STORAGE,
             "storage_full",
@@ -322,13 +323,15 @@ pub async fn controle_quota(
     .fetch_one(pool)
     .await
     .map_err(|_| internal())?;
-    if stocke + entrant > config.max_user_storage_bytes {
+    if stocke + entrant > limites.de(Limite::Quota) {
         Err(write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
             "quota_exceeded",
             "quota de stockage atteint : supprimez des messages avec fichiers pour libérer de la place",
         ))
-    } else if heure + entrant > limite_heure || jour + entrant > limite_jour {
+    } else if heure + entrant > limites.de(Limite::EnvoiHeure)
+        || jour + entrant > limites.de(Limite::EnvoiJour)
+    {
         Err(write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "upload_rate_limited",

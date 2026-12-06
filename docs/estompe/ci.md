@@ -8,7 +8,7 @@ un pour les apps natives d'Estompe. Runners GitHub (`ubuntu-latest`).
 | `ci.yml` | toute PR (un push annule le run précédent de la PR) | contrôles de ce que la PR touche, puis job final `ci` |
 | `pr-conventions.yml` | toute PR, et à chaque modification de sa description | nom de branche et description (`scripts/ci-conventions-pr.mjs`) |
 | `livraison.yml` | push sur `main`, tags `aegis-v*`, `entracte-v*`, `sillon-v*`, `sablier-v*`, `regie-v*`, `tirelire-v*`, `griffon-v*`, `security-v*`, `ui-v*`, `estompe-api-v*`, lancement manuel | publie ce que la fusion a changé, sans rejouer les tests |
-| `estompe-livraison-app.yml` | tag `estompe-app-v*` ou lancement manuel (case `beta` : appelle `estompe-beta.yml`) | front web, installeur Windows signé, APK, image `ghcr.io/plblsfr/estompe-web` |
+| `estompe-livraison-app.yml` | tag `estompe-app-v*` ou lancement manuel (case `beta` : appelle `estompe-beta.yml`) | front web, installeur Windows signé, APK, image `ghcr.io/plblsfr/estompe-web` (aucune release GitHub) |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/estompe-web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
 | `packages-cleanup.yml` | chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
 | `_changements.yml`, `_image.yml` | appelés par les autres | ce qu'un évènement touche ; build, publication et release d'une image |
@@ -91,13 +91,14 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 - `image-<projet>` (`_image.yml`) : après une fusion qui touche le projet, image `:edge` + `:<sha>` ; sur le tag `<composant>-vX.Y.Z`, image
   `:X.Y.Z` + `:latest`, release GitHub et webhook Dokploy (environnement `livraison`). L'étape de test du Dockerfile n'est pas rejouée.
 - `ui-dist` : tag `ui-v*` : archives de `packages/ui/dist` jointes à la release.
-- `estompe-api-image` (+ `estompe-api-release` sur tag) : image `ghcr.io/plblsfr/estompe` (`edge` sur `main`, `X.Y.Z`, `latest`, `sha-…` sur le
+- `estompe-api-image` : image `ghcr.io/plblsfr/estompe` (`edge` sur `main`, `X.Y.Z`, `latest`, `sha-…` sur le
   tag `estompe-api-vX.Y.Z`), cache d'image `:buildcache` alimenté ici.
 - `estompe-version` : à chaque fusion dans `main`, recalcule `.version` (éléments d'Estompe et services) d'après toutes les fusions depuis le dernier commit de `main` qui a
   modifié `.version` (nom de branche lu dans le message du commit de fusion, voir `docs/estompe/AGENTS.md`), recopie la version des services
   dans leurs manifestes (`api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json`, `package-lock.json`), pousse le tout sur la branche unique
   `ci/version` et ouvre ou met à jour la PR « chore(version) » (secret `CI_PAT` : avec `GITHUB_TOKEN`, la PR ne déclencherait aucune CI).
   Une seule PR de version à la fois : des fusions rapprochées, ou un run annulé par la file d'attente, ne perdent aucune montée.
+  Pour mettre à jour `ci/version`, il y fusionne `main` en reprenant tout l'arbre de `main` (`git read-tree --reset`) puis ses fichiers de version : un conflit, même sur un fichier supprimé dans `main`, ne le bloque pas.
   Fusionner cette PR avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
 - `estompe-ci-image` : image de job `ghcr.io/plblsfr/estompe-ci` ; incrémenter `:4` dans `livraison.yml`, `deploy/estompe/ci/Dockerfile` et `estompe-livraison-app.yml`.
 - `cache-rust`, `cache-npm` : écrivent sur `main` les caches lus par les PR (voir plus bas).

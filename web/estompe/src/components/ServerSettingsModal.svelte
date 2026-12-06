@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
+  import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
   import { notify } from '../lib/ui'
@@ -122,7 +123,7 @@
   async function stageEmoji(file?: File) {
     if (!file) return
     if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type)) return notify.fail('Image PNG, JPEG ou GIF attendue')
-    if (file.size > 128 << 10) return notify.fail('Image trop lourde : 128 Ko au plus')
+    if (file.size > app.limits.emoji) return notify.fail(`Image trop lourde : ${sizeLabel(app.limits.emoji)} au plus`)
     const bmp = await createImageBitmap(file).catch(() => null)
     if (!bmp) return notify.fail('Image illisible')
     const big = bmp.width > 256 || bmp.height > 256
@@ -283,7 +284,7 @@
     {:else if tab === 'emojis'}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Emojis du serveur</h2><span class="v-mono v-mute">{mine.length} / {MAX_EMOJIS} emojis</span></div>
-        <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Image PNG, JPEG ou GIF de 256 px et 128 Ko au plus.</p>
+        <p class="v-note">Utilisables avec <code class="v-mono">:nom:</code> dans les messages. Image PNG, JPEG ou GIF de 256 px et {sizeLabel(app.limits.emoji)} au plus.</p>
         {#if pending}
           <div class="v-well ssp-pending">
             <img src={pending.url} alt="Aperçu de l'emoji" />
@@ -300,7 +301,7 @@
         {:else if mine.length < MAX_EMOJIS}
           <div class="ssp-drop" class:over role="group" aria-label="Ajouter un emoji" ondragover={(e) => { e.preventDefault(); over = true }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void stageEmoji(e.dataTransfer?.files[0]) }}>
             <span class="ssp-drop-i"><Icon name="envoie" size={28} /></span>
-            <span class="grow ssp-col"><b>Glisse une image ici</b><span class="v-note">PNG, JPEG ou GIF · 256 px et 128 Ko au plus · utilisables avec :nom:</span></span>
+            <span class="grow ssp-col"><b>Glisse une image ici</b><span class="v-note">PNG, JPEG ou GIF · 256 px et {sizeLabel(app.limits.emoji)} au plus · utilisables avec :nom:</span></span>
             <label class="plbls-button plbls-button--compact plbls-button--contour">Ajouter un emoji<input type="file" accept="image/png,image/jpeg,image/gif" hidden onchange={pickEmoji} /></label>
           </div>
         {/if}

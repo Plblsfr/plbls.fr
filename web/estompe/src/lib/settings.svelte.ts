@@ -9,11 +9,12 @@ export const SETTINGS_TABS = [
   { id: 'app', label: 'Application' },
   { id: 'debug', label: 'Débogage' },
   { id: 'reports', label: 'Signalements' },
+  { id: 'nouveautes', label: 'Nouveautés' },
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 
 export const SETTINGS_ICONS: Record<SettingsTab, IconName> = {
-  account: 'perso', notifications: 'cloche', voice: 'mic', appearance: 'soleil', app: 'telecharge', debug: 'bug', reports: 'drapeau',
+  account: 'perso', notifications: 'cloche', voice: 'mic', appearance: 'soleil', app: 'telecharge', debug: 'bug', reports: 'drapeau', nouveautes: 'etincelle',
 }
 
 export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
@@ -27,6 +28,7 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
   app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android'],
   debug: ['Mode debug', 'Journal', 'Copier', 'Exporter', 'Vider'],
   reports: ['Signaler un bug', 'Mes signalements'],
+  nouveautes: ['Notes de version', 'Quoi de neuf', 'Améliorations', 'Corrections', 'Historique des mises à jour'],
 }
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()

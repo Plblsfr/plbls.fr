@@ -23,9 +23,9 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     api::ActiveUser,
     blob::{Disque, ErreurBlob, nouvelle_cle},
-    config::Config,
     db,
     http::{internal, write_err, write_json},
+    limites::{self, Limite, Valeurs, lisible},
     mp4, salons,
     servers::uuid_valide,
     sniff,
@@ -44,13 +44,9 @@ pub use purge::*;
 mod telechargement;
 pub use telechargement::*;
 
-pub const TAILLE_MAX: i64 = 10 << 20;
-pub const TAILLE_VOCAL_MAX: usize = 5 << 20;
 pub const MINIATURE_MAX: usize = 64 << 10;
 pub const ENVOIS_VIDEO_MAX: i64 = 4;
 pub const FICHIERS_EN_ATTENTE_MAX: i64 = 20;
-pub const LIMITE_HEURE: i64 = 200 << 20;
-pub const LIMITE_JOUR: i64 = 1 << 30;
 pub const AGE_ORPHELINS: Duration = Duration::from_secs(3600);
 pub const INTERVALLE_PURGE: Duration = Duration::from_secs(10 * 60);
 const DUREE_VOCAL_MAX_MS: i64 = 5 * 60 * 1000;

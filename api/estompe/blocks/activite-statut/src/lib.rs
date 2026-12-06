@@ -21,6 +21,7 @@ const ACTIVITE_MAX: usize = 64;
 pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let r = OpenApiRouter::new()
         .route("/statuses", get(lister_statuts))
+        .route("/banners", get(lister_bannieres))
         .route("/me/status", put(definir_statut))
         .route("/me/banner", put(definir_banniere))
         .route("/me/activity", put(definir_activite));
@@ -31,6 +32,17 @@ pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         openapi::operation(
             "comptes",
             "Statuts (idle, dnd) des personnes côtoyées, soi-même compris ; absent = en ligne",
+            &[("200", "ok")],
+            "",
+        ),
+    );
+    let r = openapi::documenter(
+        r,
+        "/banners",
+        HttpMethod::Get,
+        openapi::operation(
+            "comptes",
+            "Couleurs de bannière des personnes côtoyées, soi-même compris ; absent = couleur du rôle",
             &[("200", "ok")],
             "",
         ),
@@ -84,6 +96,28 @@ async fn voisins(state: &AppState, id: &str) -> Option<Vec<String>> {
 
 fn sans_contenu() -> Response {
     StatusCode::NO_CONTENT.into_response()
+}
+
+async fn lister_bannieres(State(state): State<AppState>, ActiveUser(user): ActiveUser) -> Response {
+    let Some(ids) = voisins(&state, &user.id).await else {
+        return internal();
+    };
+    let Ok(pool) = state.pool() else {
+        return internal();
+    };
+    let lignes: Result<Vec<(String, String)>, _> = sqlx::query_as(
+        "SELECT id::text, banner_color FROM users WHERE id::text = ANY($1) AND banner_color <> ''",
+    )
+    .bind(&ids)
+    .fetch_all(pool)
+    .await;
+    match lignes {
+        Ok(l) => write_json(
+            StatusCode::OK,
+            &Value::Object(l.into_iter().map(|(i, c)| (i, Value::String(c))).collect()),
+        ),
+        Err(_) => internal(),
+    }
 }
 
 async fn lister_statuts(State(state): State<AppState>, ActiveUser(user): ActiveUser) -> Response {
@@ -466,6 +500,19 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(c, "#aa00FF");
+        let (s, v) = appel(&e.app, "bob", "GET", "/banners", "").await;
+        assert_eq!(
+            (s, v),
+            (StatusCode::OK, json!({ e.ids[0].clone(): "#aa00FF" }))
+        );
+        assert_eq!(
+            appel(&e.app, "alice", "GET", "/banners", "").await.1,
+            json!({ e.ids[0].clone(): "#aa00FF" })
+        );
+        assert_eq!(
+            appel(&e.app, "carol", "GET", "/banners", "").await.1,
+            json!({})
+        );
         assert_eq!(
             appel(&e.app, "alice", "PUT", "/me/banner", r#"{"color":""}"#)
                 .await
@@ -473,6 +520,10 @@ mod tests {
             StatusCode::NO_CONTENT
         );
         assert_eq!(recevoir(&mut rx, "banner.updated").await["color"], "");
+        assert_eq!(
+            appel(&e.app, "bob", "GET", "/banners", "").await.1,
+            json!({})
+        );
     }
 
     #[tokio::test]

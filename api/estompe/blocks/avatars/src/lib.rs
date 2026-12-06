@@ -15,6 +15,7 @@ use estompe_core::{
     api::ActiveUser,
     fichiers::est_admin,
     http::{write_err, write_json},
+    limites::{self, Limite},
     openapi,
     roles::MANAGE_SERVER,
     servers::{acces, bd, evenement_serveur, non_trouve, param, pool, sans_contenu, uuid_valide},
@@ -26,9 +27,7 @@ use sqlx::PgPool;
 use utoipa::openapi::HttpMethod;
 use utoipa_axum::router::OpenApiRouter;
 
-const AVATAR_OCTETS: usize = 256 << 10;
 const AVATAR_COTE: u32 = 512;
-const FOND_OCTETS: usize = 1 << 20;
 const FOND_COTE: u32 = 1920;
 
 type Params = Path<HashMap<String, String>>;
@@ -56,17 +55,21 @@ fn introuvable_image() -> Response {
 }
 
 async fn lire_image(
+    etat: &AppState,
     corps: Body,
-    max_octets: usize,
+    limite: Limite,
     max_cote: u32,
-    poids: &str,
     cote: &str,
 ) -> Result<(Vec<u8>, &'static str), Response> {
-    let Ok(octets) = to_bytes(corps, max_octets).await else {
+    let max_octets = limites::valeur(etat, limite).await;
+    let Ok(octets) = to_bytes(corps, max_octets as usize).await else {
         return Err(write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
             "too_large",
-            &format!("image trop lourde ({poids} maximum)"),
+            &format!(
+                "image trop lourde ({} maximum)",
+                limites::lisible(max_octets)
+            ),
         ));
     };
     match image::analyser(&octets) {
@@ -81,8 +84,8 @@ async fn lire_image(
     }
 }
 
-async fn lire_avatar(corps: Body) -> Result<(Vec<u8>, &'static str), Response> {
-    lire_image(corps, AVATAR_OCTETS, AVATAR_COTE, "256 Ko", "512 px").await
+async fn lire_avatar(etat: &AppState, corps: Body) -> Result<(Vec<u8>, &'static str), Response> {
+    lire_image(etat, corps, Limite::Avatar, AVATAR_COTE, "512 px").await
 }
 
 fn versions(lignes: Vec<(String, i64)>) -> Response {
@@ -151,7 +154,7 @@ async fn deposer_avatar(
     ActiveUser(u): ActiveUser,
     corps: Body,
 ) -> Resultat {
-    let (octets, type_mime) = lire_avatar(corps).await?;
+    let (octets, type_mime) = lire_avatar(&etat, corps).await?;
     definir_avatar(&etat, &u, Some((octets, type_mime))).await
 }
 
@@ -188,7 +191,8 @@ async fn deposer_fond(
     corps: Body,
 ) -> Resultat {
     let pool = pool(&etat)?;
-    let (octets, type_mime) = lire_image(corps, FOND_OCTETS, FOND_COTE, "1 Mo", "1920 px").await?;
+    let (octets, type_mime) =
+        lire_image(&etat, corps, Limite::FondCamera, FOND_COTE, "1920 px").await?;
     ecrire_fond(pool, &u.id, Some(octets), Some(type_mime)).await
 }
 
@@ -287,7 +291,7 @@ async fn deposer_avatar_serveur(
     Path(p): Params,
     corps: Body,
 ) -> Resultat {
-    let (octets, type_mime) = lire_avatar(corps).await?;
+    let (octets, type_mime) = lire_avatar(&etat, corps).await?;
     definir_avatar_serveur(&etat, &u, &p, Some((octets, type_mime))).await
 }
 
@@ -373,7 +377,7 @@ async fn deposer_icone(
     corps: Body,
 ) -> Resultat {
     let serveur = gerant_icone(&etat, &u, &p).await?;
-    let (octets, type_mime) = lire_avatar(corps).await?;
+    let (octets, type_mime) = lire_avatar(&etat, corps).await?;
     definir_icone(&etat, &serveur, Some((octets, type_mime))).await
 }
 
@@ -566,7 +570,10 @@ pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AVATAR_OCTETS, FOND_OCTETS, image, mount};
+    use super::{image, mount};
+
+    const AVATAR_OCTETS: usize = 256 << 10;
+    const FOND_OCTETS: usize = 1 << 20;
     use axum::{
         Router,
         body::{Body, to_bytes},

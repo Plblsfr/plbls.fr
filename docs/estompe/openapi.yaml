@@ -62,7 +62,8 @@ paths:
                   capabilities: {type: object, additionalProperties: {type: object, properties: {allow: {type: array, items: {type: string}}, deny: {type: array, items: {type: string}}}}, description: "permissions `estompe:*` accordées : ressources autorisées (`*` = tous les serveurs) et refusées. Confort d'affichage ; le contrôle se fait côté API"}
                   activated: {type: boolean}
                   cinema: {type: boolean, description: "salon cinéma disponible : bloc `regarder-ensemble` actif et Entracte branché (`ENTRACTE_INTERNE_URL`, `ENTRACTE_SERVICE_TOKEN`)"}
-                  max_video_size: {type: integer, description: "taille maximale d'une vidéo en octets (`MAX_VIDEO_SIZE_MB`, 100 Mo par défaut)"}
+                  max_video_size: {type: integer, description: "taille maximale d'une vidéo en octets (`limits.video`)"}
+                  limits: {type: object, description: "tailles maximales en octets, réglées dans l'administration (`/admin/limits`) : `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`", additionalProperties: {type: integer}}
                   transcription: {type: string, enum: ["", alpha, "on"], description: "transcription des messages vocaux : désactivée (`TRANSCRIBE_URL` vide), `alpha` (`TRANSCRIBE_ALPHA`, défaut : réservée aux fonctions alpha débloquées côté client) ou `on` pour tous"}
                   blocks: {type: array, items: {type: string}, description: "blocs actifs du backend (variables `BLOCK_<NOM>=false` pour en désactiver) : un bloc absent n'a pas ses routes"}
                   sub: {type: string, description: "identifiant du compte dans le gateway"}
@@ -157,7 +158,7 @@ paths:
   /me/avatar:
     put:
       tags: [comptes]
-      summary: Définir son avatar (PNG ou JPEG, 256 Ko et 512 px au plus)
+      summary: Définir son avatar (PNG ou JPEG, 512 px et `limits.avatar` au plus, 256 Ko par défaut)
       requestBody:
         required: true
         content:
@@ -175,7 +176,7 @@ paths:
   /me/camera-background:
     put:
       tags: [comptes]
-      summary: Définir son fond de caméra personnalisé (PNG ou JPEG, 1 Mo et 1920 px au plus)
+      summary: Définir son fond de caméra personnalisé (PNG ou JPEG, 1920 px et `limits.camera_background` au plus, 1 Mo par défaut)
       requestBody:
         required: true
         content:
@@ -378,14 +379,14 @@ paths:
   /servers/{id}/emojis:
     post:
       tags: [serveurs]
-      summary: Ajouter un emoji (corps = image PNG, JPEG ou GIF de 256 px et 128 Ko au plus ; ?name=2 à 32 caractères a-z 0-9 _)
+      summary: Ajouter un emoji (corps = image PNG, JPEG ou GIF de 256 px et `limits.emoji` au plus, 128 Ko par défaut ; ?name=2 à 32 caractères a-z 0-9 _)
       parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: name, in: query, required: true, schema: {type: string}}]
       responses:
         "201": {description: ok (évènement `emoji.updated`)}
         "400": {description: invalid_name ou invalid_image}
         "404": {description: serveur introuvable}
         "409": {description: emoji_taken ou too_many_emojis (50 par serveur)}
-        "413": {description: too_large (128 Ko au plus)}
+        "413": {description: too_large (au-delà de `limits.emoji`)}
   /servers/{id}/emojis/{eid}:
     patch:
       tags: [serveurs]
@@ -466,6 +467,93 @@ paths:
       responses:
         "200": {description: "ok — [{id, name, icon, color, description, icon_version, sort_order, created_at}] ; `icon_version` 0 : emoji `icon`, sinon image `GET /badges/{id}/icon`"}
         "401": {$ref: "#/components/responses/Unauthorized"}
+  /changelog:
+    get:
+      tags: [compte]
+      summary: "Notes de version publiées, de la plus récente à la plus ancienne (200 au plus), et nombre de notes publiées depuis la dernière lecture (ou depuis l'inscription)"
+      responses:
+        "200": {description: "ok — {entries: [{id, version, title, intro, new: [texte], improvements: [texte], fixes: [texte], published_at (null : brouillon), updated_at}], unread, seen_at}"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /changelog/seen:
+    post:
+      tags: [compte]
+      summary: "Marque toutes les notes de version publiées comme lues"
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+  /admin/changelog:
+    get:
+      tags: [administration]
+      summary: "Toutes les notes de version, brouillons en tête puis de la plus récente à la plus ancienne. Permission `estompe:admin.changelog`"
+      responses:
+        "200": {description: "ok — [{id, version, title, intro, new: [texte], improvements: [texte], fixes: [texte], published_at (null : brouillon), updated_at}]"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+    post:
+      tags: [administration]
+      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Permission `estompe:admin.changelog`"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}
+      responses:
+        "201": {description: "ok — la note"}
+        "400": {description: bad_request / invalid_version / invalid_title / invalid_intro / invalid_items / empty_entry}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+  /admin/changelog/{id}:
+    put:
+      tags: [administration]
+      summary: "Modifie une note de version (mêmes champs et contrôles que la création) ; `published` la publie (date de première publication gardée, évènement `changelog.published`) ou la repasse en brouillon. Journalisé. Permission `estompe:admin.changelog`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}
+      responses:
+        "200": {description: "ok — la note"}
+        "400": {description: bad_request / invalid_version / invalid_title / invalid_intro / invalid_items / empty_entry}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
+    delete:
+      tags: [administration]
+      summary: "Supprime une note de version. Journalisé. Permission `estompe:admin.changelog`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
+  /admin/limits:
+    get:
+      tags: [administration]
+      summary: "Limites de stockage et de taille des envois (blocs actifs seulement) et place occupée par les fichiers. Permission `estompe:admin.limits`"
+      responses:
+        "200": {description: "ok — {limits: [{key, label, description, bytes, default, min, max, custom (valeur réglée dans l'administration), updated_at (null : jamais réglée)}], storage_bytes}"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+  /admin/limits/{key}:
+    put:
+      tags: [administration]
+      summary: "Modifie une limite (`bytes`, en octets, entre `min` et `max`), appliquée dès la requête suivante ; les comptes connectés reçoivent `limits.updated`. Clés : `storage`, `user_quota`, `upload_hour`, `upload_day`, `file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`. Journalisé. Permission `estompe:admin.limits`"
+      parameters: [{name: key, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [bytes], properties: {bytes: {type: integer, format: int64}}}}}
+      responses:
+        "200": {description: "ok — la limite"}
+        "400": {description: bad_request / invalid_limit}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: "not_found : limite inconnue ou bloc désactivé"}
+    delete:
+      tags: [administration]
+      summary: "Rend sa valeur par défaut (variable d'environnement ou valeur intégrée) à une limite ; les comptes connectés reçoivent `limits.updated`. Journalisé. Permission `estompe:admin.limits`"
+      parameters: [{name: key, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: "ok — la limite"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: "not_found : limite inconnue ou bloc désactivé"}
   /admin/badges:
     get:
       tags: [administration]
@@ -628,9 +716,9 @@ paths:
   /admin/bot:
     get:
       tags: [administration]
-      summary: "Compte du bot Estompe et notes de version déjà envoyées. Permission `estompe:admin`"
+      summary: "Pseudo du compte « Estompe ». Permission `estompe:admin`"
       responses:
-        "200": {description: "ok — {pseudo, releases: [version]}"}
+        "200": {description: "ok — {pseudo}"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
   /admin/bot/messages:
@@ -1010,6 +1098,12 @@ paths:
       summary: Statuts (idle, dnd) des personnes côtoyées, soi-même compris ; absent = en ligne
       responses:
         "200": {description: "ok — {user_id: statut}"}
+  /banners:
+    get:
+      tags: [comptes]
+      summary: Couleurs de bannière des personnes côtoyées, soi-même compris ; absent = couleur du rôle
+      responses:
+        "200": {description: "ok — {user_id: \"#rrggbb\"}"}
   /me/status:
     put:
       tags: [comptes]
@@ -1537,7 +1631,7 @@ paths:
         "404": {description: pas d'icône, ou non membre}
     put:
       tags: [serveurs]
-      summary: Définir l'icône du serveur (PNG ou JPEG, 256 Ko et 512 px au plus) — créateur ou administrateur d'Estompe
+      summary: Définir l'icône du serveur (PNG ou JPEG, 512 px et `limits.avatar` au plus, 256 Ko par défaut) — créateur ou administrateur d'Estompe
       requestBody:
         required: true
         content:
@@ -1664,15 +1758,15 @@ paths:
   /files:
     post:
       tags: [fichiers]
-      summary: Envoyer un fichier (10 Mo max ; une vidéo, la limite vidéo), à joindre ensuite à un message via `file_ids`
+      summary: Envoyer un fichier (`limits.file` au plus, 10 Mo par défaut ; une vidéo, `limits.video`), à joindre ensuite à un message via `file_ids`
       description: |
         Le type est détecté côté serveur. Une extension d'image dont le contenu n'est pas cette image est refusée (415).
         Seules les images PNG, JPEG, GIF et WebP sont servies en ligne ; tout le reste est téléchargé.
         20 fichiers en attente au maximum par utilisateur ; les fichiers jamais joints sont purgés après 1 h.
         Le stockage est plafonné (20 Go par défaut) : au-delà, les plus anciens fichiers sont supprimés du serveur.
         Leur pièce jointe reste sur le message avec `expired: true` et leur téléchargement répond 410.
-        Message vocal : `kind` = `voice`, avec `duration_ms` (1 à 300 000) et `waveform` (1 à 100 valeurs de 0 à 100, séparées par des virgules) envoyés avant le fichier ; contenu Opus/Ogg, WebM ou MP4 (AAC), 5 Mo au plus. Il s'envoie seul, sans texte ni autre fichier (`invalid_voice`).
-        Vidéo (replay) : `kind` = `video`, taille au plus `max_video_size` (`GET /me`, 100 Mo par défaut) au lieu de 10 Mo, et comptée dans les quotas. Le contenu doit être un MP4 : H.264, HEVC ou AV1, avec AAC ou Opus (415 `unsupported_video` sinon) ; la durée est lue par le serveur (`duration_ms`). `thumb` : miniature JPEG de 64 Ko au plus, placée avant le fichier (400 `invalid_thumb`), servie par `GET /files/{id}/thumb` (`thumb: true` sur la pièce jointe). La pièce jointe d'une vidéo se joint comme les autres (permission « joindre des fichiers », mode lent du salon). 4 envois de vidéos simultanés au plus (429 `too_many_video_uploads`).
+        Message vocal : `kind` = `voice`, avec `duration_ms` (1 à 300 000) et `waveform` (1 à 100 valeurs de 0 à 100, séparées par des virgules) envoyés avant le fichier ; contenu Opus/Ogg, WebM ou MP4 (AAC), `limits.voice` au plus (5 Mo par défaut). Il s'envoie seul, sans texte ni autre fichier (`invalid_voice`).
+        Vidéo (replay) : `kind` = `video`, taille au plus `limits.video` (`GET /me`, 100 Mo par défaut) au lieu de `limits.file`, et comptée dans les quotas. Le contenu doit être un MP4 : H.264, HEVC ou AV1, avec AAC ou Opus (415 `unsupported_video` sinon) ; la durée est lue par le serveur (`duration_ms`). `thumb` : miniature JPEG de 64 Ko au plus, placée avant le fichier (400 `invalid_thumb`), servie par `GET /files/{id}/thumb` (`thumb: true` sur la pièce jointe). La pièce jointe d'une vidéo se joint comme les autres (permission « joindre des fichiers », mode lent du salon). 4 envois de vidéos simultanés au plus (429 `too_many_video_uploads`).
       requestBody:
         required: true
         content:
@@ -1689,9 +1783,9 @@ paths:
       responses:
         "201": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/Attachment"}}}}
         "400": {description: "bad_request ou invalid_voice (durée ou forme d'onde hors bornes)"}
-        "413": {description: "file_too_large (10 Mo, 5 Mo pour un message vocal, limite vidéo pour une vidéo), ou quota_exceeded (quota de stockage de l'utilisateur, MAX_USER_STORAGE_MB)"}
+        "413": {description: "file_too_large (`limits.file`, `limits.voice` pour un message vocal, `limits.video` pour une vidéo), ou quota_exceeded (quota de stockage du compte, réglé dans l'administration)"}
         "415": {description: "type_mismatch, unsupported_voice (format de message vocal non pris en charge) ou unsupported_video (MP4 H.264/HEVC/AV1 + AAC/Opus attendu)"}
-        "429": {description: "too_many_pending_files, ou upload_rate_limited (plus de 200 Mo en une heure ou 1 Go en un jour)"}
+        "429": {description: "too_many_pending_files, ou upload_rate_limited (au-delà des envois par heure ou par jour réglés dans l'administration, 200 Mo et 1 Go par défaut)"}
         "507": {description: "storage_full : le stockage est plein (aucun fichier n'est supprimé pour faire de la place)"}
   /files/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]

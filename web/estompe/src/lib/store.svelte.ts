@@ -17,10 +17,11 @@ import { platform } from './platform'
 import { prefs } from './prefs.svelte'
 import { avatars, serverIcons } from '../blocks/avatars/avatars.svelte'
 import { emojis } from '../blocks/emojis/emojis.svelte'
+import { nouveautes } from './nouveautes.svelte'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
-import { DEFAULT_MAX_VIDEO } from './files'
+import { DEFAULT_LIMITS, mergeLimits } from './files'
 import { hrefs, parseHash, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { blockOn } from '../blocks/registry'
@@ -55,7 +56,7 @@ export class AppStore {
   error = $state('')
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
-  maxVideo = $state(DEFAULT_MAX_VIDEO)
+  limits = $state(DEFAULT_LIMITS)
   /** Transcription des messages vocaux (EST-158) : désactivée, alpha (fonctions alpha débloquées) ou pour tous. */
   transcription = $state<'' | 'alpha' | 'on'>('')
   /** Blocs actifs annoncés par le serveur ; `undefined` (ancien serveur) : tous. */
@@ -104,6 +105,7 @@ export class AppStore {
   unread = $state<Record<ConvKey, number>>({})
   /** Statuts choisis (« idle », « dnd ») ; absent = en ligne. */
   statuses = $state<Record<string, Status>>({})
+  banners = $state<Record<string, string>>({})
   /** Jeu en cours des autres (partagé par eux) ; le sien est dans `localActivity`, connu même sans le partager. */
   activities = $state<Record<string, string>>({})
   localActivity = $state('')
@@ -259,7 +261,7 @@ export class AppStore {
     this.rights = rightsOf(me)
     this.capacites = me.capabilities ?? null
     if (!me.allowed || !me.activated) return
-    this.maxVideo = me.max_video_size ?? DEFAULT_MAX_VIDEO
+    this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''
     this.blocks = me.blocks
     this.movies = !!this.entracteMe?.permissions.access
@@ -282,12 +284,14 @@ export class AppStore {
     this.loadPeople()
     void this.loadNotifySettings()
     void emojis.load()
+    void nouveautes.load()
     await Promise.all(servers.map((s) => this.loadServer(s.id)))
   }
 
   private loadPeople() {
     void avatars.load()
     api.statuses().then((s) => (this.statuses = s)).catch(() => {})
+    api.banners().then((b) => (this.banners = b)).catch(() => {})
   }
 
   addDm(dm: DM) {
@@ -432,6 +436,12 @@ export class AppStore {
       case 'emoji.updated':
         void emojis.load()
         break
+      case 'changelog.published':
+        void nouveautes.load()
+        break
+      case 'limits.updated':
+        this.limits = mergeLimits(this.limits, d)
+        break
       case 'presence':
         if (d.online) this.online[d.user_id] = true
         else { delete this.online[d.user_id]; delete this.activities[d.user_id] }
@@ -486,6 +496,8 @@ export class AppStore {
         break
       }
       case 'banner.updated':
+        if (d.color) this.banners[d.user_id] = d.color
+        else delete this.banners[d.user_id]
         for (const det of Object.values(this.details)) { const m = det.members.find((m) => m.id === d.user_id); if (m) m.banner_color = d.color }
         break
       case 'channel.deleted': {

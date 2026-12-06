@@ -4,7 +4,7 @@ const unauthorized = vi.hoisted(() => ({ fn: null as null | (() => void) }))
 const ApiErrorMock = vi.hoisted(() => class extends Error { status = 0 })
 const entracteMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; request: boolean; admin: boolean }; push: { web: boolean; fcm: boolean } } }))
 vi.mock('./api', () => ({
-  api: { videos: vi.fn(async () => ({ posts: [], lists: [], sessions: [] })), channelMessages: vi.fn(), deleteMessage: vi.fn(async () => {}), readNotifications: vi.fn(async () => {}), markRead: vi.fn(async () => {}), notifySettings: vi.fn(async () => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })), setNotifySettings: vi.fn(async () => {}), reads: vi.fn(async () => []), unread: vi.fn(async () => ({ channels: [], dms: [] })), avatars: vi.fn(async () => ({})), statuses: vi.fn(async () => ({})), notifications: vi.fn(async () => []), dms: vi.fn(async () => []), servers: vi.fn(async () => []), server: vi.fn(async () => ({ server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 1, permissions: ['view_channel'] }], members: [], roles: [], permissions: ['view_channel'] })) },
+  api: { changelog: vi.fn(async () => ({ entries: [], unread: 1, seen_at: null })), videos: vi.fn(async () => ({ posts: [], lists: [], sessions: [] })), channelMessages: vi.fn(), deleteMessage: vi.fn(async () => {}), readNotifications: vi.fn(async () => {}), markRead: vi.fn(async () => {}), notifySettings: vi.fn(async () => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })), setNotifySettings: vi.fn(async () => {}), reads: vi.fn(async () => []), unread: vi.fn(async () => ({ channels: [], dms: [] })), avatars: vi.fn(async () => ({})), statuses: vi.fn(async () => ({})), banners: vi.fn(async () => ({})), notifications: vi.fn(async () => []), dms: vi.fn(async () => []), servers: vi.fn(async () => []), server: vi.fn(async () => ({ server: { id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 1, permissions: ['view_channel'] }], members: [], roles: [], permissions: ['view_channel'] })) },
   ApiError: ApiErrorMock,
   API_URL: '',
   setUnauthorizedHandler: (h: () => void) => { unauthorized.fn = h },
@@ -48,6 +48,7 @@ import { voice } from '../blocks/vocal/voice.svelte'
 import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
 import { pollWinners } from './poll'
+import { nouveautes } from './nouveautes.svelte'
 import { channelNameError } from './channel-create.svelte'
 import { BOT_ID, formatDuration, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
 import { isVoiceKind, type ChannelKind, type Message } from './types'
@@ -316,6 +317,22 @@ describe('sections selon les permissions (Sillon)', () => {
   })
 })
 
+describe('nouveautés', () => {
+  it('changelog.published recharge les notes de version', async () => {
+    ev('changelog.published', { id: 'n1' })
+    await vi.waitFor(() => expect(nouveautes.unread).toBe(1))
+    expect(api.changelog).toHaveBeenCalled()
+  })
+})
+
+describe('limites de stockage', () => {
+  it('limits.updated remplace les tailles maximales annoncées', () => {
+    const avant = s.limits
+    ev('limits.updated', { file: 1 << 20, emoji: 64 << 10 })
+    expect(s.limits).toEqual({ ...avant, file: 1 << 20, emoji: 64 << 10 })
+  })
+})
+
 describe('loadFrom', () => {
   const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id })), has_more })
   it('remplace l\'historique par les messages depuis le message visé jusqu\'au présent, en gardant ceux arrivés entre-temps', async () => {
@@ -533,11 +550,13 @@ describe('serveurs, membres et présence', () => {
   it('charge le profil complet d\'un arrivant : photo, statut, bannière', async () => {
     vi.mocked(api.avatars).mockClear()
     vi.mocked(api.statuses).mockClear().mockResolvedValueOnce({ carol: 'dnd' })
+    vi.mocked(api.banners).mockClear().mockResolvedValueOnce({ carol: '#112233' })
     vi.mocked(api.server).mockResolvedValueOnce({ server: s.servers[0], channels: s.details.s1.channels, members: [...s.details.s1.members, { id: 'carol', pseudo: 'carol', online: true, banner_color: '#112233' }], roles: [], permissions: [] })
     ev('member.joined', { server_id: 's1', member: { id: 'carol', pseudo: 'carol', online: true } })
     expect(api.avatars).toHaveBeenCalledTimes(1)
     await vi.waitFor(() => expect(s.statuses.carol).toBe('dnd'))
     await vi.waitFor(() => expect(s.details.s1.members.find((m) => m.id === 'carol')?.banner_color).toBe('#112233'))
+    await vi.waitFor(() => expect(s.banners.carol).toBe('#112233'))
   })
   it('charge photos et statuts des membres d\'un serveur que je viens de rejoindre', async () => {
     vi.mocked(api.avatars).mockClear()
@@ -723,6 +742,11 @@ describe('serveurs, membres et présence', () => {
     expect(s.details.s1.channels.filter((c) => c.kind === 'text').map((c) => c.id)).toEqual(texts)
     ev('banner.updated', { user_id: 'bob', color: '#aa00ff' })
     expect(s.details.s1.members.find((m) => m.id === 'bob')?.banner_color).toBe('#aa00ff')
+    expect(s.banners.bob).toBe('#aa00ff')
+    ev('banner.updated', { user_id: 'zoe', color: '#00aa00' })
+    expect(s.banners.zoe).toBe('#00aa00')
+    ev('banner.updated', { user_id: 'bob', color: '' })
+    expect(s.banners.bob).toBeUndefined()
   })
   it('suit les participants du vocal', () => {
     ev('voice.state', { channel_id: 'v1', user_id: 'bob', pseudo: 'bob', joined: true })

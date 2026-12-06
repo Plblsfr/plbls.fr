@@ -1,6 +1,16 @@
-export const MAX_FILE_SIZE = 10 * 1024 * 1024
-/** Limite des vidéos avant que le serveur ne l'annonce (`max_video_size` de `GET /me`). */
-export const DEFAULT_MAX_VIDEO = 100 * 1024 * 1024
+import type { Limites } from './types'
+
+/** Limites avant que le serveur ne les annonce (`limits` de `GET /me`) : valeurs par défaut du serveur. */
+export const DEFAULT_LIMITS: Limites = { file: 10 << 20, video: 100 << 20, voice: 5 << 20, avatar: 256 << 10, camera_background: 1 << 20, emoji: 128 << 10 }
+
+/** Taille lisible d'une limite : « 64 Ko », « 10 Mo », « 1,5 Go ». */
+export function sizeLabel(n: number): string {
+  const [unit, name] = n >= 1 << 30 ? [1 << 30, 'Go'] : n >= 1 << 20 ? [1 << 20, 'Mo'] : [1 << 10, 'Ko']
+  return `${(Math.round((n / unit) * 10) / 10).toLocaleString('fr-FR')} ${name}`
+}
+
+/** Limites annoncées par le serveur, complétées des valeurs par défaut. */
+export const mergeLimits = (base: Limites, l: Partial<Limites> | undefined): Limites => ({ ...base, ...l })
 const MAX_SIDE = 1920
 const COMPRESSIBLE = ['image/jpeg', 'image/png', 'image/webp']
 
@@ -41,8 +51,8 @@ export async function prepareUpload(file: File): Promise<{ blob: Blob; name: str
 }
 
 /** Contrôle côté client avant l'envoi ; renvoie un message d'erreur ou null. */
-export function checkSize(size: number): string | null {
-  return size > MAX_FILE_SIZE ? 'Fichier trop gros (10 Mo maximum)' : null
+export function checkSize(size: number, max: number): string | null {
+  return size > max ? `Fichier trop gros (${sizeLabel(max)} maximum)` : null
 }
 
 /** Durée maximale d'un message vocal (le serveur refuse au-delà). */
