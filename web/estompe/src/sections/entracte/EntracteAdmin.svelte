@@ -14,10 +14,11 @@
   import { reasonLabel, type FilmReject } from './films'
   import EntractePoster from './EntractePoster.svelte'
   import { films } from './films.svelte'
+  import EntracteActivite from './EntracteActivite.svelte'
   import EntracteIntros from './EntracteIntros.svelte'
   import { failedSends, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
-  let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros'>('requests')
+  let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros' | 'activity'>('requests')
   let filtre = $state<'' | RequestState>('en_attente')
   let requester = $state('')
   let requests = $state<EntracteRequest[] | null>(null)
@@ -159,6 +160,7 @@
     {/if}
     <button aria-pressed={tab === 'rejected'} onclick={() => (tab = 'rejected')}>Fichiers écartés</button>
     <button aria-pressed={tab === 'intros'} onclick={() => (tab = 'intros')}>Intros</button>
+    <button aria-pressed={tab === 'activity'} onclick={() => (tab = 'activity')}>Activité</button>
   </div>
 
   {#if tab === 'requests'}
@@ -257,6 +259,8 @@
     {/if}
   {:else if tab === 'intros'}
     <EntracteIntros />
+  {:else if tab === 'activity'}
+    <EntracteActivite />
   {/if}
 </div>
 {/if}

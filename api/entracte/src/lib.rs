@@ -1,5 +1,6 @@
 #![allow(clippy::result_large_err)]
 
+pub mod activite;
 pub mod arr;
 pub mod arr_gestion;
 pub mod badges;

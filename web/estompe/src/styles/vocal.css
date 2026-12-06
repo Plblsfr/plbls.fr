@@ -314,6 +314,17 @@ html[data-theater] .watch-voice .vbtn.off, html[data-theater] .watch-voice .vspl
 .adm-bloque { box-shadow: inset 0 0 0 1.5px var(--danger); }
 .adm-rejetee { opacity: 0.82; }
 .adm-pile { flex-direction: column; align-items: stretch; }
+.adm-tache .adm-col { flex-basis: 64px; }
+.adm-carte .adm-jauge { flex: none; width: 100%; }
+.adm-utilisateurs th:nth-child(n), .adm-utilisateurs td:nth-child(n) { width: auto; }
+.adm-utilisateurs th:nth-child(1) { width: 40%; }
+.adm-utilisateurs th:nth-child(n + 3), .adm-utilisateurs td:nth-child(n + 3) { text-align: right; }
+.adm-presence { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--trait-fort); vertical-align: middle; }
+.adm-presence.actif { background: var(--ok); }
+@media (max-width: 640px) {
+  .adm-utilisateurs th:nth-child(2), .adm-utilisateurs td:nth-child(2) { display: table-cell; }
+  .adm-utilisateurs th:nth-child(5), .adm-utilisateurs td:nth-child(5) { display: none; }
+}
 .adm-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2) var(--espace-3); }
 .adm-sous { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .adm-sous > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--espace-3); padding: var(--espace-2) 0; border-top: 1px solid var(--trait); }

@@ -412,6 +412,55 @@ paths:
       responses:
         "202": { description: lancée }
         "403": { $ref: "#/components/responses/403" }
+  /admin/activity/tasks:
+    get:
+      summary: "Activité en direct : lectures ouvertes, transcodages ffmpeg et préparations de téléchargement en cours ou en file"
+      description: "Mesure le CPU sur 250 ms avant de répondre. `cpu` d'un processus : pour cent d'un cœur (plus de 100 sur plusieurs cœurs), `null` s'il n'a pas pu être lu ; `memory` : mémoire résidente en octets. `transcode` d'une lecture : identifiant du transcodage qu'elle lit, `null` en lecture directe. `covered` : seconde du titre jusqu'où le transcodage a produit. Aucun chemin de fichier."
+      responses:
+        "200": { description: "`{streams: [{id, user: {sub, name}, title: {id, name}, mode, transcode}], transcodes: [{id, title, description, copy, height, started_at, from, covered, duration, viewers: [{sub, name}], cpu, memory}], preparations: [{id, title, quality, copy, state, progress, requested_at, user, cpu, memory}], limits: {transcodes, preparations, threads, speed, nice}, cpu}`" }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/activity/transcodes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: integer, minimum: 0 } }]
+    delete:
+      summary: "Arrêter un transcodage et fermer les lectures qui le lisent"
+      description: "ffmpeg est arrêté et ses segments supprimés ; les lecteurs concernés reçoivent 401 à la requête suivante et s'arrêtent."
+      responses:
+        "204": { description: arrêté }
+        "404": { description: transcodage inconnu ou déjà terminé }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/activity/preparations/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: "Annuler une préparation de téléchargement en file ou en cours"
+      description: "La préparation passe en échec (`annulée par l’administration`) ; ffmpeg s'arrête dans les 2 s et le fichier partiel est supprimé. Une nouvelle demande la remet en file."
+      responses:
+        "204": { description: annulée }
+        "404": { description: préparation inconnue ou déjà terminée }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/activity/history:
+    get:
+      summary: "Historique des préparations de téléchargement terminées (prêtes ou en échec), les plus récentes d'abord"
+      parameters:
+        - { name: user, in: query, schema: { type: string }, description: "`sub` du demandeur" }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 100 } }
+      responses:
+        "200": { description: "`{items: [{id, title: {id, name}, quality, copy, state, size, error, requested_at, used_at, user: {sub, name}}]}`. `user` : dernière personne à l'avoir demandée." }
+        "400": { description: "`limit` hors bornes" }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/activity/users:
+    get:
+      summary: "Personnes vues par Entracte, la plus récemment active d'abord"
+      description: "Mis à jour à chaque requête authentifiée, écrit en base au plus une fois par minute et par personne. `active` : vue dans les `active_minutes` dernières minutes ; `streams` : lectures ouvertes en ce moment ; `playbacks` : ouvertures de lecture (changer de qualité ou de piste en rouvre une) ; `downloads` : demandes de téléchargement. Une personne absente depuis `retention_days` jours est retirée."
+      responses:
+        "200": { description: "`{active_minutes, retention_days, items: [{sub, name, first_seen, last_seen, requests, playbacks, downloads, active, streams}]}`" }
+        "403": { $ref: "#/components/responses/403" }
+  /admin/activity/system:
+    get:
+      summary: "Charge du serveur : CPU, mémoire, limites du conteneur, disques"
+      description: "`cpu.percent` : occupation de la machine mesurée sur 250 ms ; `memory` : mémoire de la machine (`/proc/meminfo`) ; `container` : limites cgroup v2 du conteneur (`null` sans limite) ; `disks` : `medias`, `downloads` et `transcoding`, en octets (`null` si illisible) ; `transcoding_dir` : octets occupés par les segments HLS."
+      responses:
+        "200": { description: "`{cpu: {percent, cores, load: [1, 5, 15]}, memory: {total, available}, container: {cpus, memory_limit, memory_used}, disks: [{name, total, used, available}], transcoding_dir}`" }
+        "403": { $ref: "#/components/responses/403" }
   /admin/intros:
     get:
       summary: "Détection des intros : mode et état de chaque saison"

@@ -191,6 +191,16 @@ impl Flux {
         self.verrou().remove(flux).map(|s| s.ouverture.mode)
     }
 
+    pub fn sessions(&self) -> Vec<(String, Ouverture)> {
+        let mut liste: Vec<(String, Ouverture)> = self
+            .verrou()
+            .iter()
+            .map(|(id, s)| (id.clone(), s.ouverture.clone()))
+            .collect();
+        liste.sort_by(|a, b| a.0.cmp(&b.0));
+        liste
+    }
+
     pub fn existe(&self, flux: &str) -> bool {
         self.verrou().contains_key(flux)
     }

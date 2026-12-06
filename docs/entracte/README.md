@@ -24,7 +24,7 @@ Déclarées à aegis par manifeste (application `entracte`), toutes fermées par
 | `entracte:access` | bibliothèque, lecture, reprise, historique, recherche, notifications |
 | `entracte:request` | demander un titre absent, « Mes demandes » |
 | `entracte:download` | télécharger des titres pour les regarder hors ligne (avec `entracte:access`, voir [telechargements.md](telechargements.md)) |
-| `entracte:admin` | liste et traitement des demandes, pilotage de Radarr et Sonarr (recherche, releases, file, titres), fichiers écartés, état des synchronisations, détection des intros |
+| `entracte:admin` | liste et traitement des demandes, pilotage de Radarr et Sonarr (recherche, releases, file, titres), fichiers écartés, état des synchronisations, détection des intros, activité du serveur |
 
 Chaque route relève d'une permission ou d'une exception motivée (santé, `GET /me`, flux signés, webhooks, appel interne d'Estompe) :
 la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt toutes les routes (401 sans session, 403 sans la permission).
@@ -256,6 +256,30 @@ Estompe garde la séance (salon `cinema`, pilotée par l'hôte, évènement `cin
 `GET /internal/titles/{id}?sub=` (jeton `ENTRACTE_SERVICE_TOKEN`, lu par les deux ; côté Estompe, Entracte est joint par `ENTRACTE_INTERNE_URL`) : titre
 jouable, durée, épisodes suivants et droit d'accès de l'hôte. Chaque participant ouvre son propre flux auprès d'Entracte (qualité, piste et
 sous-titres à lui) ; seule la position est synchronisée, et sa progression est enregistrée comme en lecture seule.
+
+## Activité
+
+Rubrique « Activité » de l'administration (`/admin/activity/…`, voir [`openapi.yaml`](openapi.yaml)), rafraîchie toutes les 5 s tant que la page est visible.
+Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entracte/EntracteActivite.svelte`.
+
+- **Charge** : processeur de la machine (mesuré sur 250 ms dans `/proc/stat`), charge moyenne, mémoire (`/proc/meminfo`), limites cgroup v2 du
+  conteneur (`cpu.max`, `memory.max`), et place des disques des médias, des téléchargements et du transcodage (`df`). Dans le conteneur, `/proc/stat`
+  et `/proc/meminfo` donnent les chiffres de la machine : rien à monter. Jauge orange à 75 %, rouge à 90 %.
+- **En cours** : chaque transcodage de lecture (titre, palier, lecteurs, seconde produite, CPU et mémoire de son ffmpeg lus dans `/proc/<pid>`),
+  chaque préparation de téléchargement en cours ou en file (demandeur, avancement, CPU), et les lectures directes, sans ffmpeg. Le CPU d'un
+  processus est en pour cent d'un cœur (plus de 100 sur plusieurs cœurs). Rappel des réglages qui bornent la charge : `ENTRACTE_MAX_TRANSCODAGES`,
+  `ENTRACTE_TELECHARGEMENTS_PREPARATIONS`, `ENTRACTE_TRANSCODE_THREADS` (voir [transcodage.md](transcodage.md#charge-du-processeur)).
+- **Arrêter** un transcodage : ffmpeg est arrêté, ses segments supprimés et les lectures qui le lisaient fermées (le lecteur reçoit 401).
+  **Annuler** une préparation : elle passe en échec (« annulée par l’administration »), ffmpeg s'arrête dans les 2 s et le fichier partiel est
+  supprimé ; le demandeur voit le téléchargement en échec et peut le relancer.
+- **Utilisateurs** : table `activite`, une ligne par personne (nom tel que donné par la passerelle, première et dernière activité, requêtes,
+  ouvertures de lecture, demandes de téléchargement). Chaque requête authentifiée la met à jour, écrite au plus une fois par minute et par
+  personne (au plus une minute de requêtes perdue à l'arrêt). Active : vue dans les 5 dernières minutes. Une personne absente depuis 90 jours
+  est retirée (ménage horaire).
+- **Historique** : préparations terminées (prêtes ou en échec), les plus récentes d'abord, filtrables par personne ; le demandeur est la dernière
+  personne à avoir demandé la préparation (colonne `preparations.demandeur`, vide pour les préparations antérieures).
+- Les transcodages de lecture ne sont pas historisés : ils vivent en mémoire et disparaissent à leur arrêt (le journal d'Entracte garde une
+  ligne par transcodage arrêté). Aucun chemin de fichier n'est renvoyé.
 
 ## Actions manuelles
 
