@@ -94,7 +94,7 @@ pub static CATALOGUE: &[Entree] = &[
             "GET /emojis", "GET /emojis/{eid}/image", "GET /unread", "GET /notifications", "POST /notifications/read",
             "GET /me/notify-settings", "PUT /me/notify-settings", "GET /me/camera-background", "DELETE /me/camera-background",
             "GET /avatars", "GET /users/{id}/avatar", "GET /servers/{id}/avatars", "GET /servers/{id}/users/{uid}/avatar",
-            "GET /statuses", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /reports", "GET /push/key",
+            "GET /statuses", "GET /banners", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /reports", "GET /push/key",
             "DELETE /push/subscription", "DELETE /push/fcm", "DELETE /push/desktop", "GET /servers/{id}/voice",
             "GET /servers/{id}/voice/stats", "GET /servers/{id}/music", "GET /servers/{id}/watch", "GET /voice/{cid}/music",
             "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /channels/{cid}/videos",

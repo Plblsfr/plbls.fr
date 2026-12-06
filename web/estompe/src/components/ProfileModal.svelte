@@ -37,7 +37,17 @@
     return () => clearInterval(t)
   })
   $effect(() => {
-    if (!modal && card) pos = placeCard(at!, card.offsetWidth, card.offsetHeight, window.innerWidth, window.innerHeight)
+    if (modal || !card) return
+    const el = card
+    const placer = () => (pos = placeCard(at!, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
+    placer()
+    const ro = new ResizeObserver(placer)
+    ro.observe(el)
+    window.addEventListener('resize', placer)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', placer)
+    }
   })
 
   const detail = $derived(serverId ? app.details[serverId] : undefined)
@@ -55,7 +65,8 @@
   const mine = $derived(userId === app.meId)
   const statsPubliques = $derived(sablierOn() && app.stats && !isBot(userId))
   const memberRoles = $derived(rolesOf(detail, member))
-  const banner = $derived((draft ?? member?.banner_color) || nameColor(detail, member))
+  const savedBanner = $derived(app.banners[userId] ?? member?.banner_color ?? '')
+  const banner = $derived((draft ?? savedBanner) || nameColor(detail, member))
   const BANNIERES = ['#e8a0b4', '#d97757', '#e0b354', '#7fb77e', '#5fa8a0', '#6b9bd2', '#8e7cc3', '#4a4a4a']
   const date = (s?: string) => (s ? new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
   // Mêmes règles que le serveur : « Gérer les rôles », et ne gérer que ce qui est sous son rôle le plus élevé.
@@ -78,6 +89,8 @@
     saving = true
     try {
       await api.setBanner(color)
+      if (color) app.banners[userId] = color
+      else delete app.banners[userId]
       if (member) member.banner_color = color
       draft = null
     } catch (e) {
@@ -87,7 +100,7 @@
     }
   }
   const menu = $derived([
-    ...(mine ? [{ label: 'Changer la couleur de la bannière', run: () => (draft = member?.banner_color || nameColor(detail, member) || '#e8a0b4') }] : []),
+    ...(mine ? [{ label: 'Changer la couleur de la bannière', run: () => (draft = savedBanner || nameColor(detail, member) || '#e8a0b4') }] : []),
     ...actions.map((a, i) => ({ label: a.label.replace(/…$/, ''), danger: a.danger, sep: a.danger && !actions[i - 1]?.danger, run: () => { onclose(); a.run() } })),
   ])
 
