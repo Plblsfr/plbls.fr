@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Icon from '../../components/Icon.svelte'
   import Modal from '../../components/Modal.svelte'
   import { hrefs } from '../../lib/route.svelte'
@@ -24,7 +25,7 @@
     voyage = null
     erreur = ''
     if (!message) { erreur = 'Ce lien de voyage n’indique pas de message.'; return }
-    voyages.partage(id, message).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec vous.' })
+    untrack(() => voyages.partage(id, message)).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec vous.' })
   })
 
   const f = $derived(voyage ? feuilleDeRoute(voyage) : null)

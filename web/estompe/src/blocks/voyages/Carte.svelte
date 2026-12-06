@@ -39,6 +39,7 @@
   let carte = $state.raw<CarteML | null>(null)
   let pret = $state(false)
   let erreur = $state('')
+  let tuileVue = $state(false)
   let variante = $state(varianteDeTheme(typeof document === 'undefined' ? null : document.documentElement.dataset.theme, typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches))
   let styleBase: StyleSpecification | null = null
   let dom: Marker[] = []
@@ -167,7 +168,11 @@
         c.addControl(new m.ScaleControl({ unit: 'metric' }), 'bottom-left')
         c.on('style.load', poserCouches)
         c.on('click', (e) => onclic?.({ lat: Math.round(e.lngLat.lat * 1e6) / 1e6, lon: Math.round(e.lngLat.lng * 1e6) / 1e6 }))
-        c.on('error', (e) => { if (!pret) erreur = e.error?.message ?? 'Carte indisponible.' })
+        c.on('sourcedata', (e) => { if (e.tile && !e.sourceId.startsWith('voy-')) tuileVue = true })
+        c.on('error', (e) => {
+          console.error('[voyages] carte', e.error)
+          if (!pret || !tuileVue) erreur = e.error?.message ?? 'Carte indisponible.'
+        })
         carte = c
       } catch (e) {
         erreur = e instanceof Error ? e.message : 'Carte indisponible.'
@@ -185,5 +190,5 @@
 </script>
 
 <div class="voy-carte" bind:this={conteneur} role="region" aria-label={label}>
-  {#if erreur && !pret}<p class="voy-carte-erreur" role="status">La carte ne s’affiche pas ({erreur}). Les étapes, horaires et coûts restent disponibles.</p>{/if}
+  {#if erreur && !tuileVue}<p class="voy-carte-erreur" role="status">La carte ne s’affiche pas ({erreur}). Les étapes, horaires et coûts restent disponibles.</p>{/if}
 </div>

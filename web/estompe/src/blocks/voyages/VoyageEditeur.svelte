@@ -39,8 +39,10 @@
     erreur = ''
     jour = 0
     formulaire = null
-    void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à vous.' : 'Le voyage n’a pas pu être ouvert.' })
-    void voyages.chargerVehicules().catch(() => {})
+    untrack(() => {
+      void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à vous.' : 'Le voyage n’a pas pu être ouvert.' })
+      void voyages.chargerVehicules().catch(() => {})
+    })
   })
 
   $effect(() => {
