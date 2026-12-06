@@ -109,7 +109,7 @@
         <ol class="film-episodes">
           {#each episodes as e (e.id)}
             {@const cur = e.id === next?.id && !!e.progress && !e.progress.seen}
-            <li class="film-episode-ligne">
+            <li class="film-episode-ligne" class:dl={telecharger && e.available !== false}>
               <a class="film-episode" class:cur class:off={e.available === false} href={e.available === false ? undefined : hrefs.films('watch', e.id)} aria-disabled={e.available === false || undefined}>
                 <span class="film-episode-n v-mono">{e.episode ?? ''}</span>
                 {#if e.poster}
@@ -144,7 +144,11 @@
 
 <style>
   .film-episode.off { opacity: 0.55; cursor: default; }
-  .film-episode-ligne { display: flex; align-items: center; gap: var(--espace-1); }
-  .film-episode-ligne > .film-episode { flex: 1; min-width: 0; }
+  .film-episode-ligne { position: relative; }
+  .film-episode-ligne.dl > .film-episode { padding-right: 64px; }
+  .film-episode-ligne > :global(.film-dl-mini) { position: absolute; top: 50%; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--gris); transform: translateY(-50%); }
+  .film-episode-ligne > :global(.film-dl-mini:hover) { background: color-mix(in srgb, var(--encre) 10%, transparent); color: var(--encre); }
+  .film-episode-ligne > :global(.film-dl-mini:focus-visible) { outline: none; box-shadow: var(--anneau); }
+  .film-episode-ligne:has(.cur) > :global(.film-dl-mini) { color: var(--encre); }
   .film-absent { display: flex; align-items: center; gap: var(--espace-2); }
 </style>
