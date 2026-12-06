@@ -21,21 +21,24 @@ use crate::{
     state::AppState,
 };
 
-const SQL_SALONS: &str = "SELECT id, n FROM (
-        SELECT ch.id::text AS id, (
+const SQL_SALONS: &str = "SELECT id, n, COALESCE(lu,
+            (SELECT max(m.id) FROM messages m WHERE m.channel_id = t.cid AND m.created_at <= t.joined_at), 0)::text FROM (
+        SELECT ch.id AS cid, ch.id::text AS id, sm.joined_at, r.last_id AS lu, (
             SELECT count(*) FROM messages m
             WHERE m.channel_id = ch.id AND m.author_id <> $1::uuid AND m.created_at > sm.joined_at
-              AND m.id > COALESCE((SELECT r.last_id FROM read_states r WHERE r.user_id = $1::uuid AND r.channel_id = ch.id), 0)) AS n
+              AND m.id > COALESCE(r.last_id, 0)) AS n
         FROM server_members sm
         JOIN channels ch ON ch.server_id = sm.server_id AND ch.kind = 'text'
+        LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.channel_id = ch.id
         WHERE sm.user_id = $1::uuid) t WHERE n > 0";
 
-const SQL_DMS: &str = "SELECT id, n FROM (
-        SELECT d.id::text AS id, (
+const SQL_DMS: &str = "SELECT id, n, lu::text FROM (
+        SELECT d.id::text AS id, COALESCE(r.last_id, 0) AS lu, (
             SELECT count(*) FROM messages m
             WHERE m.dm_id = d.id AND m.author_id <> $1::uuid
-              AND m.id > COALESCE((SELECT r.last_id FROM read_states r WHERE r.user_id = $1::uuid AND r.dm_id = d.id), 0)) AS n
+              AND m.id > COALESCE(r.last_id, 0)) AS n
         FROM dm_conversations d
+        LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.dm_id = d.id
         WHERE d.user_a = $1::uuid OR d.user_b = $1::uuid) t WHERE n > 0";
 
 struct Lecture {
@@ -58,7 +61,8 @@ impl Lecture {
 
 async fn non_lus(pool: &PgPool, user: &str) -> Result<Value, sqlx::Error> {
     let mut comptes = Map::new();
-    let salons = sqlx::query_as::<_, (String, i64)>(SQL_SALONS)
+    let mut lus = Map::new();
+    let salons = sqlx::query_as::<_, (String, i64, String)>(SQL_SALONS)
         .bind(user)
         .fetch_all(pool)
         .await?;
@@ -68,22 +72,24 @@ async fn non_lus(pool: &PgPool, user: &str) -> Result<Value, sqlx::Error> {
         salons_visibles(pool, user, "").await?.into_iter().collect()
     };
     let mut channels = Vec::new();
-    for (id, n) in salons {
+    for (id, n, lu) in salons {
         if visibles.contains(&id) {
             comptes.insert(id.clone(), json!(n));
+            lus.insert(id.clone(), json!(lu));
             channels.push(id);
         }
     }
     let mut dms = Vec::new();
-    for (id, n) in sqlx::query_as::<_, (String, i64)>(SQL_DMS)
+    for (id, n, lu) in sqlx::query_as::<_, (String, i64, String)>(SQL_DMS)
         .bind(user)
         .fetch_all(pool)
         .await?
     {
         comptes.insert(id.clone(), json!(n));
+        lus.insert(id.clone(), json!(lu));
         dms.push(id);
     }
-    Ok(json!({ "channels": channels, "dms": dms, "counts": comptes }))
+    Ok(json!({ "channels": channels, "dms": dms, "counts": comptes, "last_read": lus }))
 }
 
 fn colonne(conv: &Conv) -> (&'static str, String) {
@@ -262,7 +268,10 @@ const DOC: &[Doc] = &[
         HttpMethod::Get,
         "/unread",
         "Conversations contenant des messages non lus",
-        &[("200", "ok — {channels, dms, counts}")],
+        &[(
+            "200",
+            "ok — {channels, dms, counts, last_read} (last_read : dernier message lu de chaque conversation listée, \"0\" si aucun)",
+        )],
     ),
     (
         HttpMethod::Post,
@@ -325,7 +334,7 @@ mod tests {
     }
 
     fn vide() -> Value {
-        json!({ "channels": [], "dms": [], "counts": {} })
+        json!({ "channels": [], "dms": [], "counts": {}, "last_read": {} })
     }
 
     #[tokio::test]
@@ -335,15 +344,19 @@ mod tests {
         c.poster("alice", "salut").await;
         assert_eq!(
             non_lus_de(&c, "bob").await,
-            json!({ "channels": [c.salon], "dms": [], "counts": { c.salon.clone(): 1 } })
+            json!({ "channels": [c.salon], "dms": [], "counts": { c.salon.clone(): 1 }, "last_read": { c.salon.clone(): "0" } })
         );
         assert_eq!(non_lus_de(&c, "alice").await, vide());
         let lu = format!("/channels/{}/read", c.salon);
         assert_eq!(c.api("bob", "POST", &lu, Value::Null).await.0, 204);
         assert_eq!(non_lus_de(&c, "bob").await, vide());
-        c.poster("alice", "un").await;
+        let un = c.poster("alice", "un").await["id"].clone();
         c.poster("alice", "deux").await;
-        assert_eq!(non_lus_de(&c, "bob").await["counts"][&c.salon], 2);
+        let v = non_lus_de(&c, "bob").await;
+        assert_eq!(v["counts"][&c.salon], 2);
+        let lu_avant: i64 = v["last_read"][&c.salon].as_str().unwrap().parse().unwrap();
+        assert!(lu_avant > 0);
+        assert!(lu_avant < un.as_str().unwrap().parse::<i64>().unwrap());
 
         c.poster("alice", "coucou @bob").await;
         let mentions = |c: &crate::messages::tests::Cadre| {
@@ -376,7 +389,7 @@ mod tests {
         assert_eq!(s, 201);
         assert_eq!(
             non_lus_de(&c, "bob").await,
-            json!({ "channels": [], "dms": [dm], "counts": { dm.clone(): 1 } })
+            json!({ "channels": [], "dms": [dm], "counts": { dm.clone(): 1 }, "last_read": { dm.clone(): "0" } })
         );
         assert_eq!(non_lus_de(&c, "alice").await, vide());
         let lu_dm = format!("/dms/{dm}/read");
@@ -417,7 +430,19 @@ mod tests {
             c.bob
         ))
         .await;
-        assert_eq!(non_lus_de(&c, "bob").await["counts"][&c.salon], 1);
+        let v = non_lus_de(&c, "bob").await;
+        assert_eq!(v["counts"][&c.salon], 1);
+        assert_eq!(v["last_read"][&c.salon], "0");
+        c.sql(&format!(
+            "UPDATE server_members SET joined_at = (SELECT max(created_at) FROM messages WHERE channel_id='{}'::uuid) WHERE user_id='{}'::uuid",
+            c.salon, c.bob
+        ))
+        .await;
+        let apres = c.poster("alice", "après").await["id"].clone();
+        let v = non_lus_de(&c, "bob").await;
+        assert_eq!(v["counts"][&c.salon], 1);
+        let lu: i64 = v["last_read"][&c.salon].as_str().unwrap().parse().unwrap();
+        assert!(lu > 0 && lu < apres.as_str().unwrap().parse::<i64>().unwrap());
 
         let (s, prive) = c
             .api(
@@ -460,7 +485,7 @@ mod tests {
         assert_eq!(s, 204);
         assert_eq!(
             non_lus_de(&c, "bob").await,
-            json!({ "channels": [c.salon], "dms": [], "counts": { c.salon.clone(): 1 } })
+            json!({ "channels": [c.salon], "dms": [], "counts": { c.salon.clone(): 1 }, "last_read": { c.salon.clone(): lu.to_string() } })
         );
         assert_eq!(non_lus_de(&c, "alice").await["counts"][&prive], Value::Null);
         let v = non_lus_de(&c, "alice").await;

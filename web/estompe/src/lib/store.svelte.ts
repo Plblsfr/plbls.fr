@@ -47,7 +47,7 @@ export interface Conv {
 const PAGE = 50
 const MAX_JUMP = 5000 // messages rechargés au plus pour atteindre un message ancien
 /** Les ids de message sont des entiers 64 bits en texte : on compare la longueur puis les caractères. */
-const idAfter = (a: string, b: string) => a.length > b.length || (a.length === b.length && a > b)
+export const idAfter = (a: string, b: string) => a.length > b.length || (a.length === b.length && a > b)
 const emptyConv = (): Conv => ({ messages: [], hasMore: false, loading: false, loaded: false })
 
 /** État de l'application. Tout ce que le serveur pousse (WebSocket) passe par handleEvent. */
@@ -116,6 +116,8 @@ export class AppStore {
   private signalerCoupure = coupureDifferee((v) => (this.coupure = v))
   /** Personnes en train d'écrire, par conversation (id → pseudo) ; entrées retirées au bout de 5 s. */
   typing = $state<Record<ConvKey, Record<string, string>>>({})
+  nouveaux = $state<Record<ConvKey, { apres: string; n: number }>>({})
+  private dernierLu: Record<ConvKey, string> = {}
   /** Accusés de lecture : dernier message vu par personne (id → lecture), par conversation. */
   reads = $state<Record<ConvKey, Record<string, Read>>>({})
   /** Message auquel l'utilisateur est en train de répondre. */
@@ -281,6 +283,8 @@ export class AppStore {
     this.mentions = mentions
     // Non lus conservés côté serveur ; la conversation affichée est considérée comme lue.
     this.unread = Object.fromEntries([...unread.channels.map((id) => [channelKey(id), unread.counts[id] ?? 1] as const), ...unread.dms.map((id) => [dmKey(id), unread.counts[id] ?? 1] as const)].filter(([k]) => k !== this.current))
+    for (const id of unread.channels) if (unread.last_read?.[id]) this.dernierLu[channelKey(id)] = unread.last_read[id]
+    for (const id of unread.dms) if (unread.last_read?.[id]) this.dernierLu[dmKey(id)] = unread.last_read[id]
     this.loadPeople()
     void this.loadNotifySettings()
     void emojis.load()
@@ -416,7 +420,10 @@ export class AppStore {
       {
         const key = convKeyOf(d)
         ;(this.reads[key] ??= {})[d.user_id] = d
-        if (d.user_id === this.meId) this.clearLocalUnread(key)
+        if (d.user_id === this.meId) {
+          this.dernierLu[key] = d.last_id
+          this.clearLocalUnread(key)
+        }
         break
       }
       case 'status.updated':
@@ -693,8 +700,12 @@ export class AppStore {
 
   /** Affiche une conversation : charge la première page, efface la pastille et les mentions lues. */
   async open(key: ConvKey | null) {
+    const avant = this.current
     this.current = key
     if (!key) return
+    const n = this.unread[key]
+    if (n) this.nouveaux[key] = { apres: this.dernierLu[key] ?? '0', n }
+    else if (key !== avant) delete this.nouveaux[key]
     delete this.unread[key]
     this.markMentionsRead(key)
     if (document.hasFocus()) this.markRead(key)
@@ -727,15 +738,18 @@ export class AppStore {
    * Message trop ancien pour la pagination vers le haut : remplace l'historique chargé par les messages depuis `id` jusqu'au présent
    * (pas de trou, les nouveaux messages continuent de s'ajouter). Faux si le message n'existe plus ou si le présent est à plus de MAX_JUMP messages.
    */
-  async loadFrom(key: ConvKey, id: string): Promise<boolean> {
+  loadFrom(key: ConvKey, id: string): Promise<boolean> {
+    return this.loadAfter(key, (BigInt(id) - 1n).toString(), id)
+  }
+
+  async loadAfter(key: ConvKey, after: string, first?: string): Promise<boolean> {
     const c = this.convs[key]
     if (!c) return false
     const fetchAfter = (after: string) => key.startsWith('c:') ? api.channelMessages(key.slice(2), undefined, 100, after) : api.dmMessages(key.slice(2), undefined, 100, after)
     const msgs: Message[] = []
-    let after = (BigInt(id) - 1n).toString()
     for (let more = true; more; ) {
       const page = await fetchAfter(after)
-      if (msgs.length === 0 && page.messages[0]?.id !== id) return false
+      if (msgs.length === 0 && (!page.messages.length || (first && page.messages[0].id !== first))) return false
       msgs.push(...page.messages)
       more = page.has_more
       if (more && msgs.length >= MAX_JUMP) return false
@@ -764,7 +778,10 @@ export class AppStore {
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
     this.stopTyping(key, m.author.id)
-    if (!mine && this.current !== key) this.unread[key] = (this.unread[key] ?? 0) + 1
+    if (!mine && this.current !== key) {
+      if (!this.unread[key]) this.dernierLu[key] = (BigInt(m.id) - 1n).toString()
+      this.unread[key] = (this.unread[key] ?? 0) + 1
+    }
     else if (!mine && document.hasFocus()) this.markRead(key)
   }
 
@@ -892,6 +909,10 @@ export class AppStore {
 
   serverMentionCount(serverId: string): number {
     return this.counted.filter((m) => m.server_id === serverId).length
+  }
+
+  oublierNouveaux(key: ConvKey) {
+    delete this.nouveaux[key]
   }
 
   /** Marque une conversation lue à la demande de l'utilisateur (action d'une notification). */
