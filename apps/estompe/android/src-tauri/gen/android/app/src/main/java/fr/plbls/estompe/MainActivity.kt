@@ -2,10 +2,12 @@ package fr.plbls.estompe
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.AppOpsManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.IntentFilter
@@ -28,6 +30,7 @@ import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
@@ -118,7 +121,9 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun bgAudioStop() = PlaybackService.stop(activity)
   @JavascriptInterface fun voiceUpdate(title: String, href: String, muted: Boolean, deafened: Boolean) = VoiceService.update(activity, title, href, muted, deafened)
   @JavascriptInterface fun voiceStop() = VoiceService.stop(activity)
-  @JavascriptInterface fun telechargerFichier(url: String, nom: String): String = Telechargements.lancer(activity, url, nom)
+  @JavascriptInterface fun telechargementDemarrer(json: String): String = Telechargements.demarrer(activity, json)
+  @JavascriptInterface fun telechargementAnnuler(id: String) = Telechargements.annuler(activity, id)
+  @JavascriptInterface fun telechargementChoisirDossier(id: String) = Telechargements.choisirDossier(activity, id)
 
   // Mode conduite (DriveService) : réglages en JSON, démarrage/arrêt, moteurs de voix, voitures Bluetooth, modèle de dictée
   private val drive by lazy { DriveStore(activity) }
@@ -215,6 +220,10 @@ class MainActivity : TauriActivity() {
   private var pipOn = false
   private var pipSquare = false
   private var pipPlaying = false
+  private val creationDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    Telechargements.documentCree(this, if (r.resultCode == Activity.RESULT_OK) r.data?.data else null)
+  }
+  private val choixDossier = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> Telechargements.dossierChoisi(this, uri) }
   private val pipReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       val evt = intent.action?.removePrefix(PIP_PREFIX) ?: return
@@ -310,6 +319,18 @@ class MainActivity : TauriActivity() {
   }
 
   fun versPage(js: String) = runOnUiThread { webView?.evaluateJavascript(js, null) }
+
+  fun creerDocument(nom: String, mime: String) {
+    try {
+      creationDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, nom))
+    } catch (e: ActivityNotFoundException) {
+      Telechargements.documentCree(this, null)
+    }
+  }
+
+  fun choisirDossierTelechargement() {
+    try { choixDossier.launch(null) } catch (e: ActivityNotFoundException) { Telechargements.dossierChoisi(this, null) }
+  }
 
   private fun pip(evt: String) = webView?.evaluateJavascript("window.estompePip?.(${JSONObject.quote(evt)})", null)
 

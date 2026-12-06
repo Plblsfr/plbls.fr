@@ -3,6 +3,7 @@
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
+  import { telecharger } from '../../lib/telechargements.svelte'
   import Icon from '../../components/Icon.svelte'
   import type { Report, ReportStatus } from '../../lib/types'
 
@@ -49,11 +50,7 @@
   }
   const copy = () => navigator.clipboard.writeText(formatReport(open!)).then(() => notify.info('Signalement copié.'), () => notify.info('Copie impossible.'))
   function downloadLogs() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([open?.logs ?? ''], { type: 'text/plain' }))
-    a.download = `signalement-${open?.id}.log`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    void telecharger({ blob: new Blob([open?.logs ?? ''], { type: 'text/plain' }), nom: `signalement-${open?.id}.log` })
   }
 </script>
 

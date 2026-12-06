@@ -107,6 +107,24 @@ export interface DicteeDriver {
   demarrer(langue: string, rappels: RappelsDictee): Promise<() => Promise<void>>
 }
 
+export type SourceEnregistrement = { url: string; nom: string; taille: number | null } | { blob: Blob; nom: string }
+
+export interface OptionsEnregistrement {
+  demander: boolean
+  dossier: string | null
+  progression(recu: number, total: number | null): void
+  signal: AbortSignal
+}
+
+export type FinEnregistrement = 'termine' | 'annule' | 'confie'
+
+export interface EnregistrementDriver {
+  telephone: boolean
+  selecteur: boolean
+  dossier?: { choisir(): Promise<string | null>; libelle(dossier: string | null): string }
+  enregistrer(source: SourceEnregistrement, o: OptionsEnregistrement): Promise<FinEnregistrement>
+}
+
 export interface Platform {
   /** Plateforme déclarée au serveur (tableau de bord d'administration). */
   id(): string
@@ -164,7 +182,7 @@ export interface Platform {
   /** Application au premier plan (jeu en cours), si la plateforme sait la détecter. */
   foregroundApp?(): Promise<string | null>
   dictee?: DicteeDriver
-  telecharger?(url: string, nom: string): Promise<string | null>
+  enregistrement?: EnregistrementDriver
   cast?: CastDriver
 }
 

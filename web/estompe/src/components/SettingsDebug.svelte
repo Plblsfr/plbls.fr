@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import { debug, filterEntries, formatEntry, type Level } from '../lib/debuglog.svelte'
   import { notify } from '../lib/ui'
+  import { telecharger } from '../lib/telechargements.svelte'
   import { platform } from '../lib/platform'
   import Icon from './Icon.svelte'
 
@@ -31,11 +32,7 @@
     try { await navigator.clipboard.writeText(all()); notify.info('Journal copié.') } catch { notify.info('Copie impossible.') }
   }
   function exportLog() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([all()], { type: 'text/plain' }))
-    a.download = `estompe-debug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    void telecharger({ blob: new Blob([all()], { type: 'text/plain' }), nom: `estompe-debug-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log` })
   }
 </script>
 

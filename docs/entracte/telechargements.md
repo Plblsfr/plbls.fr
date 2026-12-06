@@ -19,9 +19,8 @@ de son choix (VLC, mpv…). Il n'y a pas de lecture hors ligne dans l'app. Route
 ## Côté app
 
 - Fiche d'un titre et de chaque épisode : bouton « Télécharger », qui affiche le nom du fichier, son format et sa taille, puis lance le téléchargement.
-- Web, PWA et Windows : un lien en pièce jointe, enregistré par le navigateur ou la webview dans son dossier de téléchargements.
-- Android : `platform.telecharger` passe le lien au gestionnaire de téléchargements du système (`Telechargements.kt`, `DownloadManager`), qui écrit
-  dans le dossier public « Download », affiche sa propre notification de progression et continue app fermée. Avant Android 10, l'accès au stockage
-  est demandé au premier téléchargement.
+- L'enregistrement suit le fonctionnement commun des téléchargements d'Estompe ([`docs/estompe/telechargements.md`](../estompe/telechargements.md)) :
+  fenêtre « Enregistrer sous » ou dossier par défaut, avancement, temps restant et durée finale. Sur Android sans dossier choisi, le gestionnaire de
+  téléchargements du système écrit dans « Download » et continue app fermée ; avant Android 10, l'accès au stockage est demandé au premier téléchargement.
 - Au démarrage d'Entracte, l'app efface une fois les restes de l'ancien hors-ligne : dossier `entracte-hors-ligne` de l'espace privé du navigateur (OPFS)
   et clés `entracte.telechargements` de `localStorage`.

@@ -2,6 +2,7 @@ import type { IconName } from '../../components/Icon.svelte'
 import { fichierAt, requestAt } from '../../lib/api'
 import type { GenreBadge } from '../entracte/badges'
 import { config } from '../../lib/config'
+import { telecharger } from '../../lib/telechargements.svelte'
 
 export const SABLIER_URL = config.sablierUrl
 export const sablierOn = () => !!SABLIER_URL
@@ -251,11 +252,7 @@ export const adminApi = {
 }
 
 export function enregistrer(blob: Blob, nom: string) {
-  const lien = document.createElement('a')
-  lien.href = URL.createObjectURL(blob)
-  lien.download = nom
-  lien.click()
-  URL.revokeObjectURL(lien.href)
+  void telecharger({ blob, nom })
 }
 
 export interface LienSablier { id: string | undefined; label: string; icon: IconName; nouveau: string }

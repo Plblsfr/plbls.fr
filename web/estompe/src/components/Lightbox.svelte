@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import Icon from './Icon.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
-  import { notify } from '../lib/ui'
+  import { telecharger } from '../lib/telechargements.svelte'
 
   let { src, name, video = false, embed = false, onclose }: { src: string; name: string; video?: boolean; embed?: boolean; onclose: () => void } = $props()
 
@@ -41,7 +41,7 @@
   <div class="lightbox-bar">
     <span class="lightbox-icon" aria-hidden="true"><Icon name={embed || video ? 'film' : 'image'} size={16} /></span>
     <span class="lightbox-name">{name}</span>
-    {#if !embed}<a class="lightbox-ib" href={src} download={name} aria-label="Télécharger" title="Télécharger" onclick={() => notify.info(`Téléchargement de ${name}…`)}><Icon name="telecharge" size={18} /></a>{/if}
+    {#if !embed}<a class="lightbox-ib" href={src} download={name} aria-label="Télécharger" title="Télécharger" onclick={(e) => { e.preventDefault(); void telecharger({ url: src, nom: name }) }}><Icon name="telecharge" size={18} /></a>{/if}
     <button class="lightbox-ib" onclick={onclose} aria-label="Fermer" title="Fermer (Échap)"><Icon name="x" size={18} /></button>
   </div>
   {#if embed}

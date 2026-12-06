@@ -2,6 +2,7 @@
   import type { Voyage, VoyagePartage } from './api'
   import { jourDeDate, km } from './formats'
   import { gpx, lienApple, liensGoogle, lienWaze, nomFichier, pointsDuJour } from './gps'
+  import { telecharger as enregistrer } from '../../lib/telechargements.svelte'
 
   let { voyage, jour = 0 }: { voyage: Voyage | VoyagePartage; jour?: number } = $props()
 
@@ -16,12 +17,7 @@
 
   function telecharger() {
     if (!j) return
-    const url = URL.createObjectURL(new Blob([gpx(`${voyage.titre} · ${jourDeDate(j.date)}`, points)], { type: 'application/gpx+xml' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = nomFichier(voyage.titre, j.index)
-    a.click()
-    URL.revokeObjectURL(url)
+    void enregistrer({ blob: new Blob([gpx(`${voyage.titre} · ${jourDeDate(j.date)}`, points)], { type: 'application/gpx+xml' }), nom: nomFichier(voyage.titre, j.index) })
   }
 </script>
 
