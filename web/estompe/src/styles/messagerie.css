@@ -60,7 +60,8 @@
 .spoiler.revealed { background: var(--papier-2); color: inherit; cursor: auto; user-select: text; -webkit-user-select: text; }
 .edited { color: var(--gris); font-size: 12px; }
 .msg-body > p:has(+ .edited) { display: inline; }
-.cemoji.ready { display: inline-block; width: 1.5em; height: 1.5em; vertical-align: middle; background-size: contain; background-repeat: no-repeat; background-position: center; overflow: hidden; color: transparent; text-indent: 100%; white-space: nowrap; }
+.cemoji.ready { display: inline-block; width: 2em; height: 2em; vertical-align: middle; background-size: contain; background-repeat: no-repeat; background-position: center; overflow: hidden; color: transparent; text-indent: 100%; white-space: nowrap; }
+.msg-body.emojis-seuls .cemoji.ready { width: 3em; height: 3em; }
 
 .reply-ref { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; min-height: 24px; margin-bottom: 2px; padding: 0; border: 0; background: transparent; color: var(--gris); font: inherit; font-size: 13px; text-align: left; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .reply-ref > .icon { flex: none; }
