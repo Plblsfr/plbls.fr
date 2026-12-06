@@ -51,3 +51,18 @@ it('garde le prix du carburant saisi sans véhicule et le propose à la saisie s
   await fireEvent.click(vue.getAllByRole('button', { name: 'Modifier le prix du carburant' })[0])
   expect((vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)') as HTMLInputElement).value).toBe('1,799')
 })
+
+it('affiche tout le voyage sur plusieurs jours puis revient à un jour', async () => {
+  vi.spyOn(voyagesApi, 'lire').mockResolvedValue(voyageEssai)
+  vi.spyOn(voyagesApi, 'vehicules').mockResolvedValue([])
+  const vue = render(VoyageEditeur, { id: ID_VOYAGE })
+  const tout = await vue.findByRole('tab', { name: 'Tout le voyage' })
+  await fireEvent.click(tout)
+  expect(tout.getAttribute('aria-selected')).toBe('true')
+  const jours = vue.getAllByRole('listitem').filter((li) => li.closest('.voy-jours-liste'))
+  expect(jours).toHaveLength(voyageEssai.calcul!.jours.length)
+  expect(vue.getByText('Tout le voyage', { selector: '.voy-cout-total .voy-lab' })).toBeTruthy()
+  await fireEvent.click(jours[1].querySelector('button')!)
+  expect(tout.getAttribute('aria-selected')).toBe('false')
+  expect(vue.getAllByRole('tab')[2].getAttribute('aria-selected')).toBe('true')
+})
