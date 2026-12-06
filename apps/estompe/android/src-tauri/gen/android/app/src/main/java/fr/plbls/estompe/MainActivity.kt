@@ -68,6 +68,7 @@ class EstompeNative(private val activity: MainActivity) {
   @Volatile var openUrl = ""
   private val session by lazy { Session(activity) }
   val dictee by lazy { Dictee(activity) }
+  val diffusion by lazy { Diffusion(activity) }
   @JavascriptInterface fun fcmToken(): String = token
   @JavascriptInterface fun takeOpenUrl(): String = openUrl.also { openUrl = "" }
   @JavascriptInterface fun takeAuthUrl(): String = authUrl.also { authUrl = "" }
@@ -79,6 +80,11 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun dicteeDemarrer(langue: String): String = dictee.demarrer(langue)
   @JavascriptInterface fun dicteeArreter() = dictee.arreter()
   @JavascriptInterface fun installProgress(): Float = progress
+  @JavascriptInterface fun castDisponible(): Boolean = diffusion.pret
+  @JavascriptInterface fun castEtat(): String = diffusion.etat()
+  @JavascriptInterface fun castDemarrer(json: String) = diffusion.demarrer(json)
+  @JavascriptInterface fun castAppareil() = diffusion.appareil()
+  @JavascriptInterface fun castCommande(op: String, secondes: Double) = diffusion.commande(op, secondes)
 
   fun sessionMessage(json: String): String {
     val m = try { JSONObject(json) } catch (e: JSONException) { return JSONObject().put("status", 400).toString() }
@@ -231,6 +237,7 @@ class MainActivity : TauriActivity() {
     keepAuthUrl(intent)
     keepOpenUrl(intent)
     ensureChannels(this)
+    native.diffusion.preparer()
     try {
       FirebaseMessaging.getInstance().token.addOnSuccessListener { native.token = it; Session(this).fcmToken = it }
     } catch (e: IllegalStateException) {
@@ -278,6 +285,7 @@ class MainActivity : TauriActivity() {
     PlaybackService.page = null
     PlaybackService.stop(this)
     unregisterReceiver(pipReceiver)
+    native.diffusion.liberer()
     super.onDestroy()
   }
 

@@ -34,6 +34,17 @@ export interface FilmTracks { audio: FilmTrack[]; subtitles: FilmTrack[]; audioN
 export const inIntro = (position: number, intro: Intro | null | undefined): intro is Intro => !!intro && intro.fin > intro.debut && position >= intro.debut && position < intro.fin
 /** Diffusion sur un autre appareil (Chromecast, AirPlay) par le navigateur. */
 export type CastState = 'disconnected' | 'connecting' | 'connected'
+export interface CastMedia { url: string; type: string; titre: string; position: number; lecture: boolean; sousTitres: { url: string; langue: string; label: string }[]; sousTitre: number | null }
+export interface CastStatus { etat: CastState; position: number; lecture: boolean; fini: boolean }
+export interface CastDriver {
+  disponible(): boolean
+  etat(): CastState
+  diffuser(m: CastMedia): void
+  appareil(): void
+  commande(op: 'play' | 'pause' | 'seek' | 'stop', secondes?: number): void
+  ecouter(f: (s: CastStatus) => void): () => void
+}
+export const castType = (mode: 'direct' | 'hls'): string => (mode === 'hls' ? 'application/x-mpegURL' : 'video/mp4')
 
 const CAST_REFUSALS: Record<string, string> = {
   NotFoundError: 'Aucune télé ni appareil de diffusion trouvé sur ce réseau.',

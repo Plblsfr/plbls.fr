@@ -5,6 +5,7 @@ import { debugStore } from '../../crates/core/ts/tauri'
 import { auth } from './auth'
 import { nativeBridge, nativeSession } from './bridge'
 import { dicteeAndroid, type PontDictee } from './dictee'
+import { castAndroid } from './diffusion'
 import { openFromNotification, setupLinks } from './links'
 import { notifications } from './notifications'
 import SettingsDrive from './SettingsDrive.svelte'
@@ -34,6 +35,7 @@ export const platform: Platform = {
   voiceCall,
   telechargements,
   enregistrementFichier: false,
+  cast: castAndroid,
   start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio() },
   windows: {},
   restoresLastView: () => true,
