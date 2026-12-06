@@ -1,3 +1,5 @@
+use std::io::{BufRead, Chain, Cursor, Read};
+
 use crate::peage::simplifier_texte;
 
 pub struct Tableau {
@@ -13,29 +15,51 @@ fn separateur(octets: &[u8]) -> u8 {
         .unwrap_or(b',')
 }
 
-pub fn lire(octets: &[u8]) -> Result<Tableau, String> {
-    let octets = octets.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(octets);
+pub struct Flux<R: Read> {
+    pub entetes: Vec<String>,
+    pub lecteur: ::csv::Reader<Chain<Cursor<Vec<u8>>, R>>,
+}
+
+pub fn flux<R: BufRead>(mut r: R) -> Result<Flux<R>, String> {
+    let mut premiere = Vec::new();
+    r.read_until(b'\n', &mut premiere)
+        .map_err(|e| format!("lecture CSV : {e}"))?;
+    if premiere.starts_with(b"\xEF\xBB\xBF") {
+        premiere.drain(..3);
+    }
     let mut lecteur = ::csv::ReaderBuilder::new()
-        .delimiter(separateur(octets))
+        .delimiter(separateur(&premiere))
         .flexible(true)
         .has_headers(true)
-        .from_reader(octets);
+        .from_reader(Cursor::new(premiere).chain(r));
     let entetes = lecteur
         .headers()
         .map_err(|e| format!("en-tête CSV illisible : {e}"))?
         .iter()
         .map(simplifier_texte)
         .collect();
+    Ok(Flux { entetes, lecteur })
+}
+
+pub fn lire(octets: &[u8]) -> Result<Tableau, String> {
+    let Flux {
+        entetes,
+        mut lecteur,
+    } = flux(octets)?;
     let lignes = lecteur.records().filter_map(Result::ok).collect();
     Ok(Tableau { entetes, lignes })
 }
 
+pub fn position(entetes: &[String], noms: &[&str]) -> Option<usize> {
+    noms.iter().find_map(|n| {
+        let n = simplifier_texte(n);
+        entetes.iter().position(|e| *e == n)
+    })
+}
+
 impl Tableau {
     pub fn colonne(&self, noms: &[&str]) -> Option<usize> {
-        noms.iter().find_map(|n| {
-            let n = simplifier_texte(n);
-            self.entetes.iter().position(|e| *e == n)
-        })
+        position(&self.entetes, noms)
     }
 
     pub fn colonne_prefixe(&self, prefixe: &str) -> Option<usize> {
