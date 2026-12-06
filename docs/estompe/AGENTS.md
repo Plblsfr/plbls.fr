@@ -248,3 +248,4 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   `smallint`), uuid lus en `id::text` et liés en `$1::uuid`.
 - **Synchronisation (regarder ensemble, musique, vocal)** : aucun comportement ne dépend d'un délai fixe (`setTimeout`, pause supposée suffisante) ;
   passer par des états explicites et des évènements.
+- **Liste fenêtrée des messages** : la hauteur des lignes non dessinées va dans des cales (`.cale`, éléments frères des lignes, `overflow-anchor: none`), jamais dans le `padding` du conteneur des lignes : un `padding` qui change sur un ancêtre du message lu empêche le navigateur de tenir la position, et chaque message qui entre par le haut avec une hauteur estimée décale le texte. L'historique se charge à quatre hauteurs d'écran du haut (`PRECHARGE`), et le repère du message lu se prend à l'arrivée de la page (rappel de `loadOlder`), pas au départ de la requête. Contrôle : `npm run e2e:defilement`.

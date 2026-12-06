@@ -19,11 +19,13 @@
 
   let el: HTMLElement
   let rowsEl = $state<HTMLElement>()
+  let caleEl = $state<HTMLElement>()
   let stick = true
 
   // Au-delà de VIRTUAL_FROM lignes, seules celles proches de l'écran sont dans le DOM (mémoire et temps de rendu bornés).
   const VIRTUAL_FROM = 150
   const ESTIMATE = 72
+  const PRECHARGE = 4
   type Row = { key: string; day?: string; nouveau?: boolean; m?: Message; cont?: boolean }
   let newFrom = $state<string | null>(null)
   let fresh = $state<string | null>(null)
@@ -71,7 +73,7 @@
   const win = $derived.by(() => {
     void measured
     if (!virtual) return { start: 0, end: rows.length, top: 0, bottom: 0 }
-    const offset = rowsEl?.offsetTop ?? 0
+    const offset = caleEl?.offsetTop ?? 0
     return windowOf(rows.map((r) => r.key), (k) => heights.get(k) ?? ESTIMATE, scrollTop - offset, viewport)
   })
   const shown = $derived(rows.slice(win.start, win.end))
@@ -117,10 +119,22 @@
     }
     if (lo > 0 && enfants[lo].getBoundingClientRect().top >= el.getBoundingClientRect().bottom) lo--
     while (lo < enfants.length - 1 && enfants[lo].matches('.day, .newline, [data-row^="day-"], [data-row^="new-"]')) lo++
-    return { n: enfants[lo], cle: (enfants[lo] as HTMLElement).dataset.row, y: enfants[lo].getBoundingClientRect().top - haut, st: el.scrollTop }
+    const n = enfants[lo] as HTMLElement
+    return { n, cle: n.dataset.row ?? n.dataset.id, y: n.getBoundingClientRect().top - haut, st: el.scrollTop }
+  }
+  function ligne(r: Repere) {
+    if (r.n.isConnected || !r.cle) return r.n.isConnected ? r.n : null
+    const k = CSS.escape(r.cle)
+    return rowsEl?.querySelector(`[data-row="${k}"], [data-id="${k}"]`) ?? null
+  }
+  function mesurer() {
+    if (!rowsEl) return
+    const enfants = [...rowsEl.children]
+    if (virtual) for (const n of enfants) { if (n instanceof HTMLElement && n.dataset.row) heights.set(n.dataset.row, Math.round(n.getBoundingClientRect().height)) }
+    else if (enfants.length === shown.length) shown.forEach((r, i) => heights.set(r.key, Math.round(enfants[i].getBoundingClientRect().height)))
   }
   function retrouver(r: Repere) {
-    const n = r.n.isConnected ? r.n : r.cle ? rowsEl?.querySelector(`[data-row="${CSS.escape(r.cle)}"]`) : null
+    const n = ligne(r)
     if (n) el.scrollTop += n.getBoundingClientRect().top - el.getBoundingClientRect().top - r.y + el.scrollTop - r.st
   }
   function tenirAncre() {
@@ -130,7 +144,7 @@
       return
     }
     if (natif) return
-    if (ancre && !ancre.n.isConnected && ancre.cle) ancre.n = rowsEl?.querySelector(`[data-row="${CSS.escape(ancre.cle)}"]`) ?? ancre.n
+    if (ancre && !ancre.n.isConnected) ancre.n = ligne(ancre) ?? ancre.n
     if (!ancre?.n.isConnected) return noterAncre()
     const d = ancre.n.getBoundingClientRect().top - el.getBoundingClientRect().top - ancre.y + el.scrollTop - ancre.st
     if (Math.abs(d) < 1) return
@@ -151,10 +165,13 @@
 
   async function older() {
     failed = false
-    const repere = natif && !stick ? reperer() : null
-    if (repere) el.style.overflowAnchor = 'none'
+    let repere = null as Repere | null
     try {
-      await app.loadOlder(convKey)
+      await app.loadOlder(convKey, () => {
+        mesurer()
+        repere = natif && !stick ? reperer() : null
+        if (repere) el.style.overflowAnchor = 'none'
+      })
     } catch (e) {
       el.style.overflowAnchor = 'auto'
       failed = true
@@ -162,7 +179,7 @@
       return
     }
     await tick()
-    if (virtual && rowsEl) for (const n of rowsEl.children) if (n instanceof HTMLElement && n.dataset.row) heights.set(n.dataset.row, Math.round(n.getBoundingClientRect().height))
+    mesurer()
     if (repere) {
       retrouver(repere)
       el.style.overflowAnchor = 'auto'
@@ -198,8 +215,13 @@
     viewport = el.clientHeight
     noterAncre()
     situerNonLu()
-    if (el.scrollTop < 160 && conv.hasMore && !conv.loading && !failed) void older()
+    if (el.scrollTop < (stick ? 160 : el.clientHeight * PRECHARGE) && conv.hasMore && !conv.loading && !failed) void older()
   }
+
+  $effect(() => {
+    void [shown, win.top]
+    if (!natif) tenirAncre()
+  })
 
   $effect(() => {
     if (!rowsEl || typeof ResizeObserver === 'undefined') return
@@ -254,7 +276,7 @@
   async function amener(at: number, trouver: () => HTMLElement | null) {
     if (at < 0) return null
     if (virtual) {
-      el.scrollTop = (rowsEl?.offsetTop ?? 0) + rows.slice(0, at).reduce((h, r) => h + (heights.get(r.key) ?? ESTIMATE), 0) - el.clientHeight / 2
+      el.scrollTop = (caleEl?.offsetTop ?? 0) + rows.slice(0, at).reduce((h, r) => h + (heights.get(r.key) ?? ESTIMATE), 0) - el.clientHeight / 2
       await tick()
       await new Promise(requestAnimationFrame)
     }
@@ -330,7 +352,8 @@
     {:else if conv.loaded}
       <div class="thread-start"><span class="thread-start-icon" aria-hidden="true"><Icon name="bulle" size={22} /></span><p class="thread-start-title">Début de la conversation</p></div>
     {/if}
-    <div bind:this={rowsEl} style:padding-top="{win.top}px" style:padding-bottom="{win.bottom}px">
+    <div class="cale" bind:this={caleEl} style:height="{win.top}px"></div>
+    <div bind:this={rowsEl}>
       {#each shown as r (r.key)}
         {#if virtual}
           <div data-row={r.key} use:measure>{@render item(r)}</div>
@@ -339,5 +362,6 @@
         {/if}
       {/each}
     </div>
+    <div class="cale" style:height="{win.bottom}px"></div>
   {/if}
 </div>

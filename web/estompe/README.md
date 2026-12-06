@@ -17,6 +17,7 @@ npm run e2e          # bout en bout : vrai navigateur + vrai backend (Docker et 
 npm run e2e:entracte # sections selon les permissions (Entracte seul, Estompe seul, les deux) : API simulées, sans Docker
 npm run e2e:sillon   # section Sillon : permissions, lecture, playlists, file, reprise, ajout, administration, URL à froid : API simulées
 npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphone (portrait et paysage) : API simulées, serveur de dev
+npm run e2e:defilement # défilement rapide d'une longue conversation (historique, liste fenêtrée, avec et sans ancrage du navigateur) : API simulée, serveur de dev
 npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
 npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
 ```
@@ -252,7 +253,9 @@ reclassement, questions (case « toujours me demander », autre catégorie, écr
 écran de 390 px sans débordement ni cible de moins de 44 px, axe en clair et en sombre ; `TIRELIRE_CAPTURES=<dossier>` y enregistre les captures des écrans. `CHROMIUM_PATH` désigne un Chromium déjà installé
 si la version de Playwright n'a pas le sien. `npm run e2e:cinema` (`playwright.cinema.config.ts`, `e2e/cinema.spec.ts`) vérifie le mode cinéma du salon cinéma
 sur un écran de téléphone, en portrait et en paysage : il tourne sur le serveur de dev de Vite, parce que le vocal (LiveKit) n'est pas simulé et que le test
-marque le salon comme rejoint en important le module `voice.svelte.ts` dans la page. La CI les lance dans le job `front`.
+marque le salon comme rejoint en important le module `voice.svelte.ts` dans la page. `npm run e2e:defilement` (`playwright.defilement.config.ts`,
+`e2e/defilement.spec.ts`) défile vite vers le haut dans un salon de 1 500 messages : chaque cran doit déplacer le texte lu d'exactement un cran
+(chargement de l'historique, passage en liste fenêtrée, ancrage du navigateur ou tenu par l'app) et l'historique doit arriver avant que la liste bute en haut. La CI les lance dans le job `front`.
 
 ## Application Windows
 

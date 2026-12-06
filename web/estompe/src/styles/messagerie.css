@@ -1,4 +1,5 @@
 .messages { flex: 1; overflow-y: auto; overflow-anchor: none; overflow-x: hidden; padding: 8px 0 12px; overscroll-behavior: contain; user-select: text; -webkit-user-select: text; }
+.messages .cale { overflow-anchor: none; }
 .day { display: flex; align-items: center; gap: 12px; padding: 16px 24px 8px 72px; font-family: var(--f-mono); font-size: 11px; color: var(--gris); user-select: none; -webkit-user-select: none; }
 .day::after { content: ''; flex: 1; height: 1px; background: var(--trait); }
 .newline { display: flex; align-items: center; gap: 12px; padding: 8px 24px 8px 72px; font-family: var(--f-mono); font-size: 11px; font-weight: 700; color: var(--rose-texte); user-select: none; -webkit-user-select: none; }

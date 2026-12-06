@@ -719,7 +719,7 @@ export class AppStore {
     }
   }
 
-  async loadOlder(key: ConvKey) {
+  async loadOlder(key: ConvKey, avantAjout?: () => void) {
     const c = this.convs[key]
     if (!c || c.loading || !c.hasMore || c.messages.length === 0) return
     c.loading = true
@@ -727,6 +727,7 @@ export class AppStore {
       const before = c.messages[0].id
       const page = key.startsWith('c:') ? await api.channelMessages(key.slice(2), before, PAGE) : await api.dmMessages(key.slice(2), before, PAGE)
       const known = new Set(c.messages.map((m) => m.id))
+      avantAjout?.()
       c.messages = [...page.messages.filter((m) => !known.has(m.id)), ...c.messages]
       c.hasMore = page.has_more
     } finally {
