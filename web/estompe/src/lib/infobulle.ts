@@ -105,7 +105,9 @@ export function fermer() {
   retire = false
 }
 
-const hoteSous = (cible: EventTarget | null) => (cible instanceof Element ? cible.closest(`[title], [${ATTRIBUT}]`) : null)
+const accepte = (el: Element | null) => (el && !el.localName.includes('-') && el.localName !== 'iframe' ? el : null)
+
+const hoteSous = (cible: EventTarget | null) => (cible instanceof Element ? accepte(cible.closest(`[title], [${ATTRIBUT}]`)) : null)
 
 export function installerInfobulles() {
   if (installe || typeof document === 'undefined' || !('showPopover' in HTMLElement.prototype)) return
@@ -122,7 +124,7 @@ export function installerInfobulles() {
   })
   document.addEventListener('focusin', (e) => {
     const cible = e.target
-    if (cible instanceof Element && cible.hasAttribute('title') && cible.matches(':focus-visible')) ouvrir(cible, false)
+    if (cible instanceof Element && accepte(cible) && cible.hasAttribute('title') && cible.matches(':focus-visible')) ouvrir(cible, false)
   })
   document.addEventListener('focusout', (e) => {
     if (e.target === hote && !retire) fermer()

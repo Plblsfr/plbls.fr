@@ -90,6 +90,12 @@ describe('infobulles', () => {
     expect(b.getAttribute('title')).toBe('Couper le micro')
   })
 
+  it('laisse le title des éléments personnalisés, qui s’en servent comme donnée', () => {
+    document.body.innerHTML = '<plbls-modal title="Ancien Film (1999)"><button>OK</button></plbls-modal>'
+    survoler(document.querySelector('button')!)
+    expect(document.querySelector('plbls-modal')?.getAttribute('title')).toBe('Ancien Film (1999)')
+  })
+
   it('ignore le toucher', () => {
     const b = bouton()
     const e = new MouseEvent('pointerover', { bubbles: true })
