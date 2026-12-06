@@ -7,7 +7,7 @@ use axum::{
 };
 
 use crate::{
-    badges, bibliotheque, demandes,
+    activite, badges, bibliotheque, demandes,
     droits::Droit::{Acces, Admin, Demande, Telechargement},
     etat::AppState,
     garde::{self, Garde},
@@ -275,6 +275,42 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             "/admin/sync",
             Garde::Droit(Admin),
             post(bibliotheque::lancer_synchro),
+        ),
+        r(
+            Method::GET,
+            "/admin/activity/tasks",
+            Garde::Droit(Admin),
+            get(activite::taches),
+        ),
+        r(
+            Method::DELETE,
+            "/admin/activity/transcodes/{id}",
+            Garde::Droit(Admin),
+            delete(activite::arreter_transcodage),
+        ),
+        r(
+            Method::DELETE,
+            "/admin/activity/preparations/{id}",
+            Garde::Droit(Admin),
+            delete(activite::annuler_preparation),
+        ),
+        r(
+            Method::GET,
+            "/admin/activity/history",
+            Garde::Droit(Admin),
+            get(activite::historique),
+        ),
+        r(
+            Method::GET,
+            "/admin/activity/users",
+            Garde::Droit(Admin),
+            get(activite::utilisateurs),
+        ),
+        r(
+            Method::GET,
+            "/admin/activity/system",
+            Garde::Droit(Admin),
+            get(activite::systeme),
         ),
         r(
             Method::GET,

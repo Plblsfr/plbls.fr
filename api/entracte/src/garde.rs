@@ -163,6 +163,7 @@ pub async fn garder(
     match garde {
         Garde::Droit(d) => match personne(&state, req.headers(), true).await {
             Ok(p) if p.droits.a(d) => {
+                crate::activite::noter(&state, &p.identite);
                 req.extensions_mut().insert(p);
             }
             Ok(_) => return interdit(d),
@@ -170,6 +171,7 @@ pub async fn garder(
         },
         Garde::Session(_) => match personne(&state, req.headers(), false).await {
             Ok(p) => {
+                crate::activite::noter(&state, &p.identite);
                 req.extensions_mut().insert(p);
             }
             Err(r) => return r,

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
 import { confirmation } from '../../lib/confirm.svelte'
 import EntracteAdmin from './EntracteAdmin.svelte'
+import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
 import type { ArrQueueItem, ArrRelease, ArrTitle } from './arr'
 import type { EntracteRequest, EntracteStatus, IntroAdmin, IntroSeason } from './entracte'
 
@@ -232,5 +233,121 @@ describe('EntracteAdmin : état et demandes', () => {
     await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Autre version de « Le Règne (2023) »'))
     confirmation.en!.resoudre({ ok: true, valeur: '' })
     await vi.waitFor(() => expect(retirer).toHaveBeenCalledWith('radarr', 55, { blocklist: true, search: true }))
+  })
+})
+
+describe('EntracteAdmin : activité', () => {
+  afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+
+  const alice = { sub: 'sub-alice', name: 'Alice' }
+  const taches = (over: Partial<ActivityTasks> = {}): ActivityTasks => ({
+    streams: [
+      { id: 'f1', user: alice, title: { id: 'a', name: 'Le Règne' }, mode: 'hls', transcode: 3 },
+      { id: 'f2', user: { sub: 'sub-bob', name: 'Bob' }, title: { id: 'b', name: 'La Combe · S1 E2 · Retour' }, mode: 'direct', transcode: null },
+    ],
+    transcodes: [{ id: 3, title: { id: 'a', name: 'Le Règne' }, description: 'source hevc, réencodage cpu, 720p', copy: false, height: 720, started_at: new Date().toISOString(), from: 0, covered: 1800, duration: 7200, viewers: [alice], cpu: 287.4, memory: 300 * 1024 ** 2 }],
+    preparations: [
+      { id: 'p1', title: { id: 'c', name: 'Les Marées' }, quality: '480p', copy: false, state: 'en_cours', progress: 0.4, requested_at: new Date().toISOString(), user: { sub: 'sub-dora', name: 'Dora' }, cpu: 95, memory: null },
+      { id: 'p2', title: { id: 'd', name: 'Le Phare' }, quality: 'original', copy: true, state: 'en_file', progress: 0, requested_at: new Date().toISOString(), user: null, cpu: null, memory: null },
+    ],
+    limits: { transcodes: 4, preparations: 1, threads: 3, speed: 2, nice: 10 },
+    cpu: 60,
+    ...over,
+  })
+  const systeme: ActivitySystem = {
+    cpu: { percent: 93, cores: 6, load: [5.2, 4, 3] },
+    memory: { total: 8 * 1024 ** 3, available: 4 * 1024 ** 3 },
+    container: { cpus: null, memory_limit: null, memory_used: null },
+    disks: [{ name: 'medias', total: 100, used: 50, available: 50 }],
+    transcoding_dir: 0,
+  }
+  const utilisateurs: ActivityUsers = {
+    active_minutes: 5, retention_days: 90,
+    items: [
+      { sub: 'sub-alice', name: 'Alice', first_seen: '2026-11-01T10:00:00.000Z', last_seen: new Date().toISOString(), requests: 120, playbacks: 4, downloads: 0, active: true, streams: 1 },
+      { sub: 'sub-dora', name: 'Dora', first_seen: '2026-11-01T10:00:00.000Z', last_seen: '2026-11-20T10:00:00.000Z', requests: 9, playbacks: 0, downloads: 2, active: false, streams: 0 },
+    ],
+  }
+  const historique: ActivityHistoryItem[] = [
+    { id: 'h1', title: { id: 'c', name: 'Les Marées' }, quality: '480p', copy: false, state: 'echec', size: null, error: 'annulée par l’administration', requested_at: '2026-11-20T10:00:00.000Z', used_at: '2026-11-20T10:00:00.000Z', user: { sub: 'sub-dora', name: 'Dora' } },
+  ]
+
+  async function activite(t = taches()) {
+    vi.spyOn(entracteApi, 'adminRequests').mockResolvedValue({ items: [] })
+    vi.spyOn(entracteApi, 'status').mockResolvedValue(sain)
+    vi.spyOn(entracteApi, 'arrTitles').mockResolvedValue({ items: [], errors: [], services: { radarr: true, sonarr: true } })
+    vi.spyOn(entracteApi, 'arrQueue').mockResolvedValue({ items: [], errors: [] })
+    const lister = vi.spyOn(entracteApi, 'activityTasks').mockResolvedValue(t)
+    vi.spyOn(entracteApi, 'activitySystem').mockResolvedValue(systeme)
+    vi.spyOn(entracteApi, 'activityUsers').mockResolvedValue(utilisateurs)
+    const histo = vi.spyOn(entracteApi, 'activityHistory').mockResolvedValue({ items: historique })
+    const vue = render(EntracteAdmin)
+    await fireEvent.click(vue.getByRole('button', { name: 'Activité' }))
+    await vue.findByRole('heading', { name: 'En cours' })
+    await vi.waitFor(() => expect(lister).toHaveBeenCalled())
+    return { vue, lister, histo }
+  }
+
+  it('montre la charge, les tâches, les utilisateurs et l’historique', async () => {
+    const { vue } = await activite()
+    await vue.findByLabelText('Tâches en cours')
+    const cpu = vue.getByRole('progressbar', { name: 'Processeur' })
+    expect(cpu.getAttribute('aria-valuenow')).toBe('93')
+    expect(cpu.closest('.adm-carte')!.classList.contains('erreur')).toBe(true)
+    expect(vue.getByRole('progressbar', { name: 'Mémoire' }).getAttribute('aria-valuenow')).toBe('50')
+    expect(vue.getByText('Transcodages : 1/4 · préparations simultanées : 1 · threads : 3')).toBeTruthy()
+    const lignes = [...vue.getByLabelText('Tâches en cours').querySelectorAll('li')]
+    expect(lignes.map((l) => l.querySelector('strong')!.textContent)).toEqual(['Le Règne', 'Les Marées', 'Le Phare', 'La Combe · S1 E2 · Retour'])
+    expect(lignes[0].textContent).toContain('Lecture · 720p · Alice')
+    expect(lignes[0].textContent).toContain('287 %')
+    expect(lignes[0].textContent).toContain('300 Mo')
+    expect(vue.getByRole('progressbar', { name: 'Transcodage de Le Règne' }).getAttribute('aria-valuenow')).toBe('25')
+    expect(vue.getByRole('progressbar', { name: 'Préparation de Les Marées' }).getAttribute('aria-valuenow')).toBe('40')
+    expect(lignes[2].textContent).toContain('Originale, recopiée · inconnu')
+    expect(lignes[2].textContent).toContain('En file')
+    expect(lignes[3].textContent).toContain('Lecture directe, sans transcodage · Bob')
+    expect(lignes[3].querySelector('button')).toBeNull()
+    expect(vue.getByText('1 actif dans les 5 dernières minutes · gardé 90 jours')).toBeTruthy()
+    const alice = vue.getByRole('cell', { name: /Alice/ }).closest('tr')!
+    expect([...alice.querySelectorAll('td')].map((c) => c.textContent?.trim())).toEqual(['Alice regarde (actif)', 'à l’instant', '4', '0', '120'])
+    expect((await vue.findByText('annulée par l’administration')).closest('li')!.textContent).toContain('Échec')
+  })
+
+  it('arrête un transcodage et annule une préparation après confirmation', async () => {
+    const { vue, lister } = await activite()
+    await vue.findByLabelText('Tâches en cours')
+    const arreter = vi.spyOn(entracteApi, 'activityStopTranscode').mockResolvedValue(undefined)
+    const annuler = vi.spyOn(entracteApi, 'activityCancelPreparation').mockResolvedValue(undefined)
+    await fireEvent.click(vue.getByRole('button', { name: 'Arrêter le transcodage de Le Règne' }))
+    await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Arrêter le transcodage de « Le Règne »'))
+    expect(confirmation.en!.message).toContain('La lecture de Alice s’arrête.')
+    confirmation.en!.resoudre({ ok: false, valeur: '' })
+    await vi.waitFor(() => expect(confirmation.en).toBeFalsy())
+    expect(arreter).not.toHaveBeenCalled()
+    await fireEvent.click(vue.getByRole('button', { name: 'Arrêter le transcodage de Le Règne' }))
+    await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Arrêter le transcodage de « Le Règne »'))
+    lister.mockResolvedValue(taches({ transcodes: [], streams: [] }))
+    confirmation.en!.resoudre({ ok: true, valeur: '' })
+    await vi.waitFor(() => expect(arreter).toHaveBeenCalledWith(3))
+    await vi.waitFor(() => expect(vue.queryByText('Le Règne')).toBeNull())
+    await fireEvent.click(vue.getByRole('button', { name: 'Annuler la préparation de Les Marées' }))
+    await vi.waitFor(() => expect(confirmation.en?.titre).toBe('Annuler la préparation de « Les Marées »'))
+    confirmation.en!.resoudre({ ok: true, valeur: '' })
+    await vi.waitFor(() => expect(annuler).toHaveBeenCalledWith('p1'))
+  })
+
+  it('filtre l’historique par personne', async () => {
+    const { vue, histo } = await activite()
+    await vi.waitFor(() => expect(histo).toHaveBeenCalledWith(''))
+    const choix = (await vue.findByLabelText('Personne')) as HTMLSelectElement
+    await vi.waitFor(() => expect(choix.options.length).toBe(3))
+    await fireEvent.change(choix, { target: { value: 'sub-dora' } })
+    await vi.waitFor(() => expect(histo).toHaveBeenLastCalledWith('sub-dora'))
+  })
+
+  it('rien en cours', async () => {
+    const { vue } = await activite(taches({ streams: [], transcodes: [], preparations: [] }))
+    await vue.findByText('Rien ne tourne en ce moment.')
+    expect(vue.queryByLabelText('Tâches en cours')).toBeNull()
   })
 })

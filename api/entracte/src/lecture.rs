@@ -383,6 +383,7 @@ pub async fn ouvrir(
             s
         })
         .collect();
+    crate::activite::lecture_ouverte(&state, &p.identite);
     Ok(ok(&json!({
         "stream_id": flux_id,
         "mode": if mode == Mode::Hls { "hls" } else { "direct" },

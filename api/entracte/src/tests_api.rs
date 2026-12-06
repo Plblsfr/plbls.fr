@@ -3577,3 +3577,232 @@ async fn telechargement_prepare_signe_et_renouvele() {
         "fichier remplacé : préparation refaite"
     );
 }
+
+async fn activite_de(e: &Env, sub: &str) -> Value {
+    let limite = Instant::now() + Duration::from_secs(20);
+    loop {
+        let r = get(e, "admin", "/admin/activity/users").await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        if let Some(u) = r.json()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|u| u["sub"] == sub)
+        {
+            return u.clone();
+        }
+        assert!(Instant::now() < limite, "{sub} absent de l'activité");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn activite_lectures_transcodages_preparations_et_systeme() {
+    let Some(e) = env_avec(|c| c.max_transcodages = 2).await else {
+        return;
+    };
+    synchro(&e).await;
+    let a = id_de(&e, "Film A").await;
+
+    let alice = ouvrir(&e, "alice", &a, json!({"quality": "480p"})).await;
+    assert_eq!(alice.statut, StatusCode::OK, "{}", alice.texte());
+    let alice = alice.json();
+    let flux = alice["stream_id"].as_str().unwrap().to_string();
+    let url = alice["url"].as_str().unwrap().to_string();
+    let directe = ouvrir(&e, "bob", &a, json!({"support": navigateur()})).await;
+    assert_eq!(directe.json()["mode"], "direct");
+
+    let u = activite_de(&e, "sub-alice").await;
+    assert_eq!(
+        (u["name"].clone(), u["active"].clone()),
+        (json!("alice"), json!(true))
+    );
+    assert_eq!(u["streams"], 1);
+    let limite = Instant::now() + Duration::from_secs(20);
+    while activite_de(&e, "sub-alice").await["playbacks"] != 1 {
+        assert!(Instant::now() < limite, "lecture non comptée");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    let r = get(&e, "admin", "/admin/activity/tasks").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    sans_fuite(&e, &r.texte(), "activité");
+    assert!(!r.texte().contains("/tmp"), "{}", r.texte());
+    let v = r.json();
+    let lectures = v["streams"].as_array().unwrap();
+    assert_eq!(lectures.len(), 2, "{v}");
+    let de_alice = lectures.iter().find(|s| s["id"] == json!(flux)).unwrap();
+    assert_eq!(
+        de_alice["user"],
+        json!({"sub": "sub-alice", "name": "alice"})
+    );
+    assert_eq!(de_alice["title"], json!({"id": a, "name": "Film A"}));
+    assert_eq!(de_alice["mode"], "hls");
+    let de_bob = lectures
+        .iter()
+        .find(|s| s["user"]["sub"] == "sub-bob")
+        .unwrap();
+    assert_eq!(
+        (de_bob["mode"].clone(), de_bob["transcode"].clone()),
+        (json!("direct"), Value::Null)
+    );
+    let transcodages = v["transcodes"].as_array().unwrap();
+    assert_eq!(transcodages.len(), 1, "{v}");
+    let t = &transcodages[0];
+    assert_eq!(t["id"], de_alice["transcode"]);
+    assert_eq!(t["title"]["name"], "Film A");
+    assert_eq!(t["height"], 480);
+    assert_eq!(t["viewers"], json!([{"sub": "sub-alice", "name": "alice"}]));
+    assert!(t["description"].as_str().unwrap().contains("480p"), "{t}");
+    assert_eq!(v["limits"]["transcodes"], 2);
+
+    let r = get(&e, "admin", "/admin/activity/system").await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    sans_fuite(&e, &r.texte(), "système");
+    let s = r.json();
+    assert!(s["cpu"]["cores"].as_u64().unwrap() >= 1, "{s}");
+    assert!(s["memory"]["total"].as_u64().unwrap() > 0, "{s}");
+    let disques: Vec<&str> = s["disks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(disques, ["medias", "downloads", "transcoding"]);
+    assert!(s["disks"][0]["total"].as_u64().unwrap() > 0, "{s}");
+
+    let rang = t["id"].as_u64().unwrap();
+    let chemin = format!("/admin/activity/transcodes/{rang}");
+    assert_eq!(
+        appel(&e, Some("alice"), "DELETE", &chemin, None)
+            .await
+            .statut,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        appel(&e, Some("admin"), "DELETE", &chemin, None)
+            .await
+            .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(e.state.transcodeur().nombre(), 0);
+    assert!(!e.state.flux().existe(&flux));
+    assert_eq!(
+        appel(&e, None, "GET", &url, None).await.statut,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        appel(&e, Some("admin"), "DELETE", &chemin, None)
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        appel(
+            &e,
+            Some("admin"),
+            "DELETE",
+            "/admin/activity/transcodes/abc",
+            None
+        )
+        .await
+        .statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let r = appel(
+        &e,
+        Some("dora"),
+        "POST",
+        &format!("/titles/{a}/download"),
+        Some(json!({"quality": "480p", "support": navigateur()})),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let prep = r.json()["id"].as_str().unwrap().to_string();
+    let v = get(&e, "admin", "/admin/activity/tasks").await.json();
+    let p = &v["preparations"][0];
+    assert_eq!(
+        (
+            p["id"].clone(),
+            p["state"].clone(),
+            p["quality"].clone(),
+            p["title"]["name"].clone()
+        ),
+        (
+            json!(prep),
+            json!("en_file"),
+            json!("480p"),
+            json!("Film A")
+        )
+    );
+    assert_eq!(p["user"]["sub"], "sub-dora");
+    let chemin = format!("/admin/activity/preparations/{prep}");
+    assert_eq!(
+        appel(&e, Some("admin"), "DELETE", &chemin, None)
+            .await
+            .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        appel(&e, Some("admin"), "DELETE", &chemin, None)
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        get(&e, "admin", "/admin/activity/tasks").await.json()["preparations"],
+        json!([])
+    );
+
+    let h = get(&e, "admin", "/admin/activity/history?user=sub-dora")
+        .await
+        .json();
+    let items = h["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{h}");
+    assert_eq!(
+        (
+            items[0]["state"].clone(),
+            items[0]["error"].clone(),
+            items[0]["user"]["name"].clone()
+        ),
+        (
+            json!("echec"),
+            json!("annulée par l’administration"),
+            json!("dora")
+        )
+    );
+    assert_eq!(
+        get(&e, "admin", "/admin/activity/history?user=sub-alice")
+            .await
+            .json()["items"],
+        json!([])
+    );
+    assert_eq!(
+        get(&e, "admin", "/admin/activity/history?limit=0")
+            .await
+            .statut,
+        StatusCode::BAD_REQUEST
+    );
+    let limite = Instant::now() + Duration::from_secs(20);
+    while activite_de(&e, "sub-dora").await["downloads"] != 1 {
+        assert!(Instant::now() < limite, "téléchargement non compté");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    sqlx::query(
+        "UPDATE activite SET derniere_le = now() - interval '91 days' WHERE sub = 'sub-bob'",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    crate::activite::menage(&e.state).await;
+    let subs: Vec<Value> = get(&e, "admin", "/admin/activity/users").await.json()["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["sub"].clone())
+        .collect();
+    assert!(!subs.contains(&json!("sub-bob")), "{subs:?}");
+    assert!(subs.contains(&json!("sub-alice")));
+}

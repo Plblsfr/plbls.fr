@@ -372,6 +372,19 @@ impl Registre {
         self.taches.remove(&rang).map(|t| (rang, t))
     }
 
+    fn retirer(&mut self, rang: u64) -> Option<(Tache, Vec<String>)> {
+        let lecteurs: Vec<String> = self
+            .flux
+            .iter()
+            .filter(|(_, a)| a.tache == rang)
+            .map(|(id, _)| id.clone())
+            .collect();
+        for id in &lecteurs {
+            self.flux.remove(id);
+        }
+        self.taches.remove(&rang).map(|t| (t, lecteurs))
+    }
+
     fn attacher(&mut self, flux: &str, rang: u64, abonnement: Abonnement) -> bool {
         let Some(t) = self.taches.get_mut(&rang) else {
             return false;
@@ -396,6 +409,16 @@ pub struct Transcodeur {
     sauts: tokio::sync::Mutex<()>,
 }
 
+#[derive(Clone, Debug)]
+pub struct Instantane {
+    pub rang: u64,
+    pub pid: Option<u32>,
+    pub parametres: Parametres,
+    pub dossier: PathBuf,
+    pub depuis: SystemTime,
+    pub flux: Vec<String>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Etat {
     EnCours,
@@ -410,7 +433,7 @@ pub enum Refus {
     Erreur(String),
 }
 
-fn nature(p: &Parametres) -> String {
+pub fn nature(p: &Parametres) -> String {
     let palier = p
         .hauteur
         .map_or("originale".to_string(), |h| format!("{h}p"));
@@ -675,6 +698,41 @@ impl Transcodeur {
         self.verrou().tache(flux).and_then(|t| t.processus.id())
     }
 
+    pub fn instantanes(&self) -> Vec<Instantane> {
+        let r = self.verrou();
+        let mut liste: Vec<Instantane> = r
+            .taches
+            .iter()
+            .map(|(rang, t)| {
+                let mut flux: Vec<String> = r
+                    .flux
+                    .iter()
+                    .filter(|(_, a)| a.tache == *rang)
+                    .map(|(id, _)| id.clone())
+                    .collect();
+                flux.sort();
+                Instantane {
+                    rang: *rang,
+                    pid: t.processus.id(),
+                    parametres: t.parametres.clone(),
+                    dossier: t.dossier.clone(),
+                    depuis: t.depuis,
+                    flux,
+                }
+            })
+            .collect();
+        liste.sort_by_key(|i| i.rang);
+        liste
+    }
+
+    pub async fn arreter_tache(&self, rang: u64) -> Option<Vec<String>> {
+        let retiree = self.verrou().retirer(rang);
+        let (t, mut lecteurs) = retiree?;
+        self.finir(rang, t).await;
+        lecteurs.sort();
+        Some(lecteurs)
+    }
+
     pub async fn taille(&self) -> u64 {
         let mut total = 0;
         let Ok(mut l) = tokio::fs::read_dir(&self.racine).await else {
@@ -698,16 +756,7 @@ impl Transcodeur {
                 let Some(rang) = r.taches.keys().min().copied() else {
                     break;
                 };
-                let lecteurs: Vec<String> = r
-                    .flux
-                    .iter()
-                    .filter(|(_, a)| a.tache == rang)
-                    .map(|(id, _)| id.clone())
-                    .collect();
-                for id in &lecteurs {
-                    r.flux.remove(id);
-                }
-                r.taches.remove(&rang).map(|t| (rang, t, lecteurs))
+                r.retirer(rang).map(|(t, lecteurs)| (rang, t, lecteurs))
             };
             let Some((rang, t, mut lecteurs)) = retiree else {
                 break;

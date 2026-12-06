@@ -4,6 +4,7 @@ import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
 import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
+import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from '../sections/entracte/activite'
 import type { EntracteMe, EntracteNotification, EntracteRequest, EntracteStatus, IntroAdmin, IntroDetail, IntroMode, RequestKind, RequestableSeries, SearchResult, SendChoice, SendOptions } from '../sections/entracte/entracte'
 import type {
   AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError,
@@ -437,6 +438,12 @@ export const entracteApi = {
   refuse: (id: string, reason: string) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/refuse`, { reason }),
   status: () => eget<EntracteStatus>('/admin/status'),
   sync: () => esend<void>('POST', '/admin/sync'),
+  activityTasks: () => eget<ActivityTasks>('/admin/activity/tasks'),
+  activityStopTranscode: (id: number) => esend<void>('DELETE', `/admin/activity/transcodes/${id}`),
+  activityCancelPreparation: (id: string) => esend<void>('DELETE', `/admin/activity/preparations/${enc(id)}`),
+  activityHistory: (user = '') => eget<{ items: ActivityHistoryItem[] }>(`/admin/activity/history?${new URLSearchParams(user ? { user } : {})}`),
+  activityUsers: () => eget<ActivityUsers>('/admin/activity/users'),
+  activitySystem: () => eget<ActivitySystem>('/admin/activity/system'),
   intros: () => eget<IntroAdmin>('/admin/intros'),
   introMode: (mode: IntroMode) => esend<{ mode: IntroMode }>('PUT', '/admin/intros/mode', { mode }),
   introDetail: (id: string) => eget<IntroDetail>(`/admin/intros/titles/${enc(id)}`),

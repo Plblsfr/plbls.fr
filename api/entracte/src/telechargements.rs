@@ -319,10 +319,11 @@ pub async fn demander(
     let copie = hauteur.is_none() && recopiable(&video, &support);
     let audio_n = i32::try_from(audio).map_err(|_| invalide("piste audio invalide"))?;
     let preparation_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO preparations AS p (fichier_id, palier, audio, copie, etat, source_taille, source_modifie_le)
-         SELECT f.id, $2, $3, $4, 'en_file', f.taille, f.modifie_le FROM fichiers f WHERE f.id = $1
+        "INSERT INTO preparations AS p (fichier_id, palier, audio, copie, etat, source_taille, source_modifie_le, demandeur)
+         SELECT f.id, $2, $3, $4, 'en_file', f.taille, f.modifie_le, $5 FROM fichiers f WHERE f.id = $1
          ON CONFLICT (fichier_id, palier, audio, copie) DO UPDATE SET
            utilise_le = now(),
+           demandeur = EXCLUDED.demandeur,
            etat = CASE WHEN p.etat = 'echec' OR p.source_taille <> EXCLUDED.source_taille
                          OR p.source_modifie_le IS DISTINCT FROM EXCLUDED.source_modifie_le
                        THEN 'en_file' ELSE p.etat END,
@@ -341,9 +342,11 @@ pub async fn demander(
     .bind(&palier)
     .bind(audio_n)
     .bind(copie)
+    .bind(p.sub())
     .fetch_one(state.pool())
     .await
     .map_err(bd)?;
+    crate::activite::telechargement_demande(&state, &p.identite);
     state.reveiller_preparations();
     let l = preparation(&state, preparation_id)
         .await?
@@ -696,6 +699,13 @@ async fn encoder(state: &AppState, t: &Tache, c: &Commande, sortie: &CheminFs) -
         },
         Err(e) => return Fin::Echec(format!("ffmpeg : {e}")),
     };
+    state.suivi().preparation_lancee(t.id, enfant.id());
+    let fin = suivre(state, t, &mut enfant).await;
+    state.suivi().preparation_finie(t.id);
+    fin
+}
+
+async fn suivre(state: &AppState, t: &Tache, enfant: &mut tokio::process::Child) -> Fin {
     let duree = t.analyse.duree.unwrap_or_default();
     let mut erreurs = enfant.stderr.take();
     let journal = tokio::spawn(async move {
