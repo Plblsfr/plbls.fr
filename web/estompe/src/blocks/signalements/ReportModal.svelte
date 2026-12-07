@@ -123,7 +123,7 @@
         <span class="plbls-checkbox__texte v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — activez le mode debug dans les paramètres, reproduisez le bug, puis signalez-le.{/if}</span>
       </label>
 
-      <div class="rp-f">
+      <div class="v-actions">
         <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
         <button class="plbls-button" disabled={busy || !title.trim() || !description.trim()}>{busy ? 'Envoi…' : 'Envoyer'}</button>
       </div>
@@ -151,6 +151,5 @@
   .rp-det-b { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .rp-tech { display: flex; overflow-wrap: anywhere; }
   textarea { resize: vertical; }
-  .rp-f { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   @media (pointer: coarse) { .v-chip { min-height: 44px; } .rp-shot :global(button) { width: 36px; height: 36px; } }
 </style>

@@ -96,7 +96,7 @@
       {/if}
     {/if}
 
-    <div class="rg-actions">
+    <div class="v-actions">
       <button class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" disabled={busy || !count} onclick={() => void lancer()}>Importer {count || ''} fichier{count > 1 ? 's' : ''}</button>
     </div>
@@ -113,7 +113,6 @@
   .rg-cherche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
   .rg-choix { display: flex; flex-wrap: wrap; gap: var(--espace-1); }
   .rg-choix button { border: 0; cursor: pointer; font: inherit; font-size: 12px; height: 26px; }
-  .rg-actions { display: flex; justify-content: flex-end; gap: var(--espace-2); }
   .rg-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
   .rg-warn { color: var(--attention); }
 </style>

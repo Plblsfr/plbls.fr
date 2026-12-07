@@ -95,7 +95,7 @@
         <textarea id="m-reason" class="plbls-input plbls-textarea" rows="2" bind:value={reason} onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} maxlength="200" required={kind === 'warn'}></textarea>
       </div>
     {/if}
-    <div class="mod-f">
+    <div class="v-actions mod-f">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" class:plbls-button--danger={kind === 'kick' || kind === 'ban'} disabled={busy || !valid}>{kind === 'kick' || kind === 'ban' ? `${TITLE[kind]} ${pseudo}` : 'Confirmer'}</button>
     </div>
@@ -112,6 +112,6 @@
   .v-chip:focus-visible, :global(.mod-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
   :global(.mod-seg > button[aria-pressed='false']:hover) { color: var(--encre); }
   textarea { resize: vertical; }
-  .mod-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding-top: 4px; }
+  .mod-f { padding-top: 4px; }
   @media (pointer: coarse) { .v-chip, :global(.mod-seg > button) { min-height: 44px; } }
 </style>

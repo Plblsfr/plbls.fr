@@ -184,7 +184,7 @@
       <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={del.exclude} /> Empêcher une liste d’import de le rajouter</label>
       <label class="adm-champ"><span>Motif envoyé aux demandeurs</span><input class="plbls-input" maxlength="500" placeholder="Titre retiré du catalogue" bind:value={del.reason} /></label>
       {#if delError}<Alerte ton="danger">{delError}</Alerte>{/if}
-      <div class="sup-actions">
+      <div class="v-actions">
         <button type="button" class="plbls-button plbls-button--contour" onclick={() => (deleting = false)}>Annuler</button>
         <button type="submit" class="plbls-button plbls-button--danger" disabled={busy === 'suppression'}><Icon name="corbeille" size={16} /> Supprimer de {nom}</button>
       </div>
@@ -194,5 +194,4 @@
 
 <style>
   .sup { display: flex; flex-direction: column; gap: var(--espace-3); }
-  .sup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

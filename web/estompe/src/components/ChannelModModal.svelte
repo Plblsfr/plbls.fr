@@ -49,7 +49,7 @@
         </div>
         <p id="c-slow-aide" class="v-note">Délai minimum entre deux messages d'un même membre, sauf pour ceux qui peuvent gérer les messages.</p>
         <Interrupteur bind:checked={locked}>Verrouiller le salon (lecture seule pour les membres sans « Gérer les messages »)</Interrupteur>
-        <div class="cm-f"><button class="plbls-button plbls-button--compact" disabled={busy}>Enregistrer</button></div>
+        <div class="v-actions"><button class="plbls-button plbls-button--compact" disabled={busy}>Enregistrer</button></div>
       </form>
     {/if}
     {#if canSettings && canClean}<hr class="v-hr" />{/if}
@@ -69,7 +69,7 @@
             </select>
           </div>
         </div>
-        <div class="cm-f"><button class="plbls-button plbls-button--compact plbls-button--danger" disabled={busy || !(last >= 1 && last <= 100)}><Icon name="corbeille" size={16} />Supprimer</button></div>
+        <div class="v-actions"><button class="plbls-button plbls-button--compact plbls-button--danger" disabled={busy || !(last >= 1 && last <= 100)}><Icon name="corbeille" size={16} />Supprimer</button></div>
       </form>
     {/if}
   </div>
@@ -84,5 +84,4 @@
   .cm-t { font-family: var(--f-titre); font-size: 16px; }
   .cm-clean { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
   .cm-n { width: 110px; }
-  .cm-f { display: flex; justify-content: flex-end; }
 </style>

@@ -28,7 +28,7 @@
     <label class="plbls-field"><span>Réception (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={d === null} bind:value={download} /></label>
     <label class="plbls-field"><span>Envoi (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={u === null} bind:value={upload} /></label>
     <label class="rg-case"><input type="checkbox" bind:checked={alternative} /> Mode alternatif (limites réduites réglées dans qBittorrent)</label>
-    <div class="rg-actions">
+    <div class="v-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" disabled={busy || d === null || u === null}>Enregistrer</button>
     </div>
@@ -39,5 +39,4 @@
   .rg-form { display: flex; flex-direction: column; gap: var(--espace-3); }
   .rg-form .v-note { margin: 0; }
   .rg-case { display: flex; align-items: center; gap: var(--espace-2); }
-  .rg-actions { display: flex; justify-content: flex-end; gap: var(--espace-2); }
 </style>

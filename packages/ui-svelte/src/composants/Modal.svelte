@@ -6,9 +6,9 @@
 
 <plbls-modal open {title} data-wide={wide || undefined} onplbls-close={onclose}>
   {@render children()}
-  {#if pied}<div class="modal-pied">{@render pied()}</div>{/if}
+  {#if pied}<div class="v-actions modal-pied">{@render pied()}</div>{/if}
 </plbls-modal>
 
 <style>
-  .modal-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .modal-pied { margin-top: 20px; }
 </style>

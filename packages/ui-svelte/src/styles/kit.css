@@ -209,6 +209,7 @@ button.v-chip:hover:not(.on, [aria-pressed='true']), a.v-chip:hover:not(.on) { b
 .v-wave { display: flex; align-items: center; gap: 2px; height: 28px; color: var(--rose-fonce); }
 .v-wave > i { display: block; width: 3px; border-radius: 2px; background: currentColor; }
 
+.v-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .v-alert { display: flex; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--info-fond); color: var(--encre); }
 .v-alert.att { background: var(--attention-fond); }
 .v-alert.dgr { background: var(--danger-fond); }

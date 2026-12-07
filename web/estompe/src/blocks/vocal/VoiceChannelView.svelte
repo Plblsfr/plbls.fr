@@ -190,7 +190,7 @@
           <p class="plbls-field__aide">Chaque participant lit la vidéo avec le lecteur de sa source ; Estompe ne fait que synchroniser la lecture. Les directs et clips Twitch se lancent en même temps, sans pause ni déplacement partagés.</p>
         </div>
       {/if}
-      <div class="vc-start-actions">
+      <div class="v-actions">
         <button type="button" class="plbls-button plbls-button--contour" onclick={() => (startOpen = null)}>Annuler</button>
         <button class="plbls-button v-rose" disabled={!startLink.trim()}>Lancer</button>
       </div>
@@ -218,5 +218,4 @@
   .join-faces .profile-link:focus-visible { outline: none; box-shadow: var(--anneau); }
   .join-name { font-size: 13px; color: var(--encre-2); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vc-start { display: grid; gap: 16px; min-width: min(420px, 80vw); }
-  .vc-start-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

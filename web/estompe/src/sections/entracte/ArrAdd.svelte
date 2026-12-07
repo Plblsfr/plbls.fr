@@ -82,7 +82,7 @@
     {/if}
     <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={search} /> Lancer la recherche dès l’ajout</label>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
-    <div class="aj-actions">
+    <div class="v-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</button>
     </div>
@@ -93,5 +93,4 @@
   .aj { display: flex; flex-direction: column; gap: var(--espace-3); }
   .aj-groupe { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 var(--espace-4); }
   .aj-groupe legend { padding: 0; margin-bottom: var(--espace-1); font-size: 13px; font-weight: 600; }
-  .aj-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

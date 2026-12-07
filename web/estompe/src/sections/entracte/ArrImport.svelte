@@ -62,7 +62,7 @@
       </ul>
     {/if}
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
-    <div class="imp-actions">
+    <div class="v-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button type="submit" class="plbls-button" disabled={busy || !chosen.length}>Importer {chosen.length || ''}</button>
     </div>
@@ -71,5 +71,4 @@
 
 <style>
   .imp { display: flex; flex-direction: column; gap: var(--espace-3); }
-  .imp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

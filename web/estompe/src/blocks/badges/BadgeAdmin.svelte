@@ -171,7 +171,7 @@
           <div class="plbls-field"><label class="plbls-field__label" for="bd-order">Ordre d'affichage</label><input id="bd-order" class="plbls-input v-mono num" type="number" min="0" max="9999" bind:value={form.sort_order} /></div>
         </div>
         {#if message}<p class="err" role="alert"><Icon name="alerte" size={14} />{message}</p>{/if}
-        <div class="actions">
+        <div class="v-actions">
           {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={remove}>Supprimer</button>{/if}
           <span class="grow"></span>
           <button type="button" class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
@@ -242,7 +242,6 @@
   .swatch:focus-visible { outline: none; box-shadow: var(--anneau); }
   .err { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--danger); font-size: 13px; }
   .dgr { color: var(--danger); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
   h3 { margin: 0; }
   .holders-sec { padding-top: 14px; box-shadow: 0 -1px 0 var(--trait); }
   .holders { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 14rem; overflow-y: auto; }

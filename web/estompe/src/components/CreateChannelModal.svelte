@@ -144,7 +144,7 @@
       </div>
     </details>
 
-    <div class="cc-actions">
+    <div class="v-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" disabled={!valid || busy}>Créer le salon</button>
     </div>
@@ -180,7 +180,6 @@
   .cc-adv > summary { cursor: pointer; }
   .cc-adv > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
   .cc-adv-b { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-  .cc-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   @media (pointer: coarse) { .v-chip { min-height: 44px; } }
   @media (max-width: 720px) {
     .cc-cards { grid-template-columns: minmax(0, 1fr); }

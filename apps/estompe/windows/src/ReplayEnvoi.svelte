@@ -76,7 +76,7 @@
       {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
       {#if occupe}<p class="v-note" role="status">{mode === 'direct' ? 'Envoi en cours…' : 'Conversion puis envoi en cours… Tu peux fermer cette fenêtre : l’envoi continue.'}</p>{/if}
     {/if}
-    <div class="re-actions">
+    <div class="v-actions">
       <button class="plbls-button plbls-button--contour" onclick={onclose}>{mode === 'refus' || occupe ? 'Fermer' : 'Annuler'}</button>
       {#if mode !== 'refus'}<button class="plbls-button" disabled={!cible || occupe} onclick={envoyer}>{mode === 'leger' ? 'Réencoder et envoyer' : 'Envoyer'}</button>{/if}
     </div>
@@ -92,5 +92,4 @@
   .re-dest:hover { background: var(--papier-2); }
   .re-dest[aria-checked='true'] { background: var(--rose); }
   .re-dest:focus-visible { outline: none; box-shadow: var(--anneau-in); }
-  .re-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

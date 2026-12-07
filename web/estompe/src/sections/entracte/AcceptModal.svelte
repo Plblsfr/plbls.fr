@@ -70,7 +70,7 @@
       {/if}
     {/if}
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
-    <div class="acc-actions">
+    <div class="v-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</button>
     </div>
@@ -84,5 +84,4 @@
   .acc-tags { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: var(--espace-1) var(--espace-3); }
   .acc-tags legend { padding: 0; margin-bottom: var(--espace-1); }
   .acc-tag { display: inline-flex; align-items: center; gap: var(--espace-1); min-height: 32px; }
-  .acc-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>
