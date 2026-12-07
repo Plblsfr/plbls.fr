@@ -56,13 +56,14 @@
     if (!c) return
     const rose = jeton('--rose-fonce', '#d0688a')
     const bord = jeton('--surface', '#ffffff')
+    const trace = variante === 'sombre' ? '#5ea8ff' : '#1463d6'
     c.addSource('voy-traces', { type: 'geojson', data: lignes() })
     c.addSource('voy-zone', { type: 'geojson', data: zone() })
     c.addLayer({ id: 'voy-zone-fond', type: 'fill', source: 'voy-zone', paint: { 'fill-color': rose, 'fill-opacity': 0.16 } })
     c.addLayer({ id: 'voy-zone-bord', type: 'line', source: 'voy-zone', paint: { 'line-color': rose, 'line-width': 2, 'line-dasharray': [3, 3] } })
-    c.addLayer({ id: 'voy-autres', type: 'line', source: 'voy-traces', filter: ['!', ['get', 'actif']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': rose, 'line-width': 4, 'line-opacity': 0.7, 'line-dasharray': [0.3, 2.2] } })
-    c.addLayer({ id: 'voy-trace-bord', type: 'line', source: 'voy-traces', filter: ['get', 'actif'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': bord, 'line-width': 11 } })
-    c.addLayer({ id: 'voy-trace', type: 'line', source: 'voy-traces', filter: ['get', 'actif'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': rose, 'line-width': 5.5 } })
+    c.addLayer({ id: 'voy-autres', type: 'line', source: 'voy-traces', filter: ['!', ['get', 'actif']], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trace, 'line-width': 4, 'line-opacity': 0.7, 'line-dasharray': [0.3, 2.2] } })
+    c.addLayer({ id: 'voy-trace-bord', type: 'line', source: 'voy-traces', filter: ['get', 'actif'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': bord, 'line-width': 12 } })
+    c.addLayer({ id: 'voy-trace', type: 'line', source: 'voy-traces', filter: ['get', 'actif'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': trace, 'line-width': 6.5 } })
     pret = true
   }
 
