@@ -1,5 +1,7 @@
 import type { NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
+import { mount, unmount } from 'svelte'
+import GriffonEcheance from './GriffonEcheance.svelte'
 import { menuFrom } from '../../lib/ctxmenu.svelte'
 import { CALLOUTS, ECHEANCE } from './format'
 import { estPdf, hrefLienNote, titreDuLien, type Vues } from './schema'
@@ -84,31 +86,22 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
   const echeance: NodeViewRenderer = (p) => {
     const span = el('span', 'grf-echeance-puce')
     span.contentEditable = 'false'
-    const texte = el('span')
-    const input = el('input', 'grf-echeance-champ')
-    input.type = 'date'
-    input.tabIndex = -1
-    input.setAttribute('aria-label', 'Échéance')
-    span.append(texte, input)
     let node = p.node
+    const date = () => String(node.attrs.date ?? '')
+    const champ = mount(GriffonEcheance, { target: span, props: { date: date(), modifiable: ctx.modifiable(), format: (d: string) => `${ECHEANCE} ${dateCourte(d)}`, onchange: (d: string) => majAttrs(p, { date: d }) } })
     const rendre = () => {
-      const d = String(node.attrs.date ?? '')
-      texte.textContent = `${ECHEANCE} ${dateCourte(d)}`
-      input.value = d
+      const d = date()
+      champ.maj(d, ctx.modifiable())
       span.title = `Échéance : ${d}`
       span.classList.toggle('grf-retard', !!d && d < aujourdhui())
     }
     rendre()
-    span.addEventListener('click', (e) => {
-      if (!ctx.modifiable()) return
-      e.preventDefault()
-      try { input.showPicker() } catch { input.focus() }
-    })
-    input.addEventListener('change', () => { if (input.value) majAttrs(p, { date: input.value }) })
+    const fin = abonnes.ajouter(rendre)
     return {
       dom: span,
       update: (n: PMNode) => { if (n.type !== node.type) return false; node = n; rendre(); return true },
-      stopEvent: (e) => e.target === input,
+      destroy: () => { fin(); void unmount(champ) },
+      stopEvent: arretSurChamp(span),
       ignoreMutation: () => true,
     }
   }
