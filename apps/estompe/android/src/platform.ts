@@ -13,6 +13,7 @@ import { setupBgAudio } from './bgaudio.svelte'
 import SettingsBgAudio from './SettingsBgAudio.svelte'
 import { setupPip } from './pip.svelte'
 import SettingsPlayer from './SettingsPlayer.svelte'
+import { setupRetour } from './retour'
 import { enregistrement } from './telechargements'
 import { updates } from './updates'
 import { setupVoiceCall, voiceCall } from './voicecall'
@@ -35,7 +36,7 @@ export const platform: Platform = {
   voiceCall,
   enregistrement,
   cast: castAndroid,
-  start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio() },
+  start() { setupLinks(); setupVoiceCall(); setupPip(); setupBgAudio(); setupRetour() },
   windows: {},
   restoresLastView: () => true,
   openFromNotification,

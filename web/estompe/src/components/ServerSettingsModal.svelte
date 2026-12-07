@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -49,6 +50,7 @@
   const auditIcon = (a: string): IconName => a === 'member.ban' || a === 'member.kick' ? 'interdit' : a.startsWith('member.timeout') || a === 'member.untimeout' ? 'horloge' : a === 'member.warn' ? 'alerte' : a.startsWith('member') ? 'perso' : a.startsWith('role') ? 'couronne' : a.startsWith('channel') ? 'hash' : a.startsWith('voice') ? 'vol' : a.startsWith('message') ? 'corbeille' : 'reglages'
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  $effect(() => fermableParRetour(() => onclose()))
   function onkey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || cropping || confirmTransfer) return
     if (document.querySelector('plbls-modal, [role="menu"], [aria-modal="true"]')) return
