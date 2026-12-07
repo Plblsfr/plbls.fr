@@ -7,7 +7,7 @@
   import { sizeLabel } from '../lib/files'
   import { api, ApiError } from '../lib/api'
     import { positionCaractere } from '../lib/curseur'
-  import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
+  import { ajouterMention, groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import GifPicker from '../blocks/gifs/GifPicker.svelte'
@@ -15,6 +15,7 @@
   import type { GifResult } from '../lib/types'
   import { uploadAttachment } from '../blocks/videos/video'
   import { notify } from '../lib/ui'
+  import Avatar from './Avatar.svelte'
   import { clearDraft, keepSession, markDraft, persistFiles, restoreFiles, sessionFiles, type DraftFile } from '../lib/drafts.svelte'
 
   let { convKey, placeholder }: { convKey: string; placeholder: string } = $props()
@@ -57,6 +58,12 @@
   const mention = $derived(mentionAt(text, caret))
   const options = $derived(mention ? suggest(mention.query, [...app.pseudosOf(convKey), ...app.groupSuggestionsOf(convKey)], app.pseudo) : [])
   const GROUPES: Record<string, string> = { everyone: 'tout le salon', here: 'membres en ligne' }
+  const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
+  function personne(pseudo: string): { id: string; pseudo: string } | undefined {
+    if (serveurId) return app.details[serveurId]?.members.find((m) => m.pseudo === pseudo)
+    const other = app.dms.find((d) => `d:${d.id}` === convKey)?.other
+    return other?.pseudo === pseudo ? other : undefined
+  }
   const canAttach = $derived(app.canConv(convKey, 'attach_files'))
   const canPoll = $derived(app.canConv(convKey, 'create_polls'))
   let rows = $state<EmojiRow[]>([])
@@ -104,6 +111,16 @@
     caret = ta.selectionStart
     resize()
   }
+
+  $effect(() => {
+    const d = app.mentionDemandee
+    if (!d || d.key !== convKey) return
+    untrack(() => {
+      app.mentionDemandee = null
+      text = ajouterMention(text, d.pseudo)
+      void tick().then(() => { if (!ta) return; ta.focus(); ta.setSelectionRange(text.length, text.length); sync() })
+    })
+  })
 
   // Brouillon conservé par conversation, et signal « écrit… » au plus toutes les 3 s.
   $effect(() => {
@@ -302,7 +319,7 @@
     <div class="v-menu composer-suggest" role="listbox" aria-label="Mentionner">
       <div class="v-mh" aria-hidden="true">Mentionner</div>
       {#each options as o, i}
-        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}><span class="composer-suggest-main">@{o}</span>{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
+        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{o}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
       {/each}
     </div>
   {/if}
@@ -322,41 +339,8 @@
   {#if pollOpen}<PollModal {convKey} onclose={() => (pollOpen = false)} />{/if}
   {#if canAttach}<input bind:this={fileInput} type="file" multiple hidden onchange={(e) => { void addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} />{/if}
 
-  <div class="composer-box">
-    {#if dragging && canAttach}
-      <div class="composer-drop" aria-hidden="true"><Icon name="envoie" size={22} /><span>Dépose pour joindre · {sizeLabel(app.limits.file)} max par fichier</span></div>
-    {/if}
-    {#if reply}
-      <div class="reply-bar">
-        <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{reply.author.pseudo}</span> : {reply.content.slice(0, 80)}</span>
-        <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
-      </div>
-    {/if}
-
-    {#if files.length}
-      <div class="pending">
-        {#each files as f (f.key)}
-          {#if f.preview}
-            <span class="thumb" class:failed={f.failed} title="{f.name} · {octets(f.size)}">
-              {#if f.video}<video src={f.preview + '#t=0.1'} muted preload="metadata"></video>{:else}<img src={f.preview} alt={f.name} />{/if}
-              {#if f.video}<span class="thumb-badge"><Icon name="film" size={12} /></span>{/if}
-              {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<span class="thumb-wait thumb-failed">échec</span>{/if}
-              <button class="thumb-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
-            </span>
-          {:else}
-            <span class="file-chip" class:expired={f.failed}>
-              <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
-              <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
-            </span>
-          {/if}
-        {/each}
-      </div>
-    {/if}
-
-    {#if voiceOn}
-      <VoiceNote {convKey} hold={voiceHold} replyId={reply?.id} onclose={closeVoice} />
-    {:else}
-    <div class="composer-in">
+  <div class="composer-ligne">
+    {#if !voiceOn}
       {#if canAttach || canPoll}
         <span class="plus-anchor">
           <BoutonIcone icone="plus" label="Joindre ou créer" titre="Joindre un fichier ou créer un sondage" class="composer-ib" onclick={() => { plus = !plus; gif = false; emoji = false }} aria-haspopup="true" aria-expanded={plus} />
@@ -368,34 +352,73 @@
           {/if}
         </span>
       {/if}
-      <textarea
-        bind:this={ta}
-        bind:value={text}
-        rows="1"
-        maxlength="4000"
-        {placeholder}
-        aria-label={placeholder}
-        oninput={() => { sync(); typed(); convert() }}
-        onclick={sync}
-        onkeyup={(e) => { if (!['Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) sync() }}
-        {onkeydown}
-        {onpaste}
-      ></textarea>
-      {#if text.length > 3500}<span class="composer-count" class:over={text.length >= 3900}>{text.length} / 4000</span>{/if}
-      <span class="gif-anchor">
-        {#if app.on('gifs') && app.peut('gifs.use')}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
-        {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
-      </span>
-      <span class="emoji-anchor">
-        <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={() => { emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
-        {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} />{/if}
-      </span>
+    {/if}
+    <div class="composer-box">
+      {#if dragging && canAttach}
+        <div class="composer-drop" aria-hidden="true"><Icon name="envoie" size={22} /><span>Dépose pour joindre · {sizeLabel(app.limits.file)} max par fichier</span></div>
+      {/if}
+      {#if reply}
+        <div class="reply-bar">
+          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{reply.author.pseudo}</span> : {reply.content.slice(0, 80)}</span>
+          <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
+        </div>
+      {/if}
+
+      {#if files.length}
+        <div class="pending">
+          {#each files as f (f.key)}
+            {#if f.preview}
+              <span class="thumb" class:failed={f.failed} title="{f.name} · {octets(f.size)}">
+                {#if f.video}<video src={f.preview + '#t=0.1'} muted preload="metadata"></video>{:else}<img src={f.preview} alt={f.name} />{/if}
+                {#if f.video}<span class="thumb-badge"><Icon name="film" size={12} /></span>{/if}
+                {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<span class="thumb-wait thumb-failed">échec</span>{/if}
+                <button class="thumb-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
+              </span>
+            {:else}
+              <span class="file-chip" class:expired={f.failed}>
+                <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
+                <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
+              </span>
+            {/if}
+          {/each}
+        </div>
+      {/if}
+
+      {#if voiceOn}
+        <VoiceNote {convKey} hold={voiceHold} replyId={reply?.id} onclose={closeVoice} />
+      {:else}
+      <div class="composer-in">
+        <textarea
+          bind:this={ta}
+          bind:value={text}
+          rows="1"
+          maxlength="4000"
+          {placeholder}
+          aria-label={placeholder}
+          oninput={() => { sync(); typed(); convert() }}
+          onclick={sync}
+          onkeyup={(e) => { if (!['Enter', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) sync() }}
+          {onkeydown}
+          {onpaste}
+        ></textarea>
+        {#if text.length > 3500}<span class="composer-count" class:over={text.length >= 3900}>{text.length} / 4000</span>{/if}
+        <span class="gif-anchor">
+          {#if app.on('gifs') && app.peut('gifs.use')}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
+          {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
+        </span>
+        <span class="emoji-anchor">
+          <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={() => { emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
+          {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} />{/if}
+        </span>
+      </div>
+      {/if}
+    </div>
+    {#if !voiceOn}
       {#if text.trim() || files.length}
         <button class="composer-send" class:is-busy={sending} disabled={!canSend} onclick={send} aria-label="Envoyer" title="Envoyer"><Icon name="envoi" size={18} /></button>
       {:else if canAttach}
         <button class="composer-send" onpointerdown={voicePress} onclick={voiceClick} aria-label="Message vocal" title="Message vocal"><Icon name="mic" size={18} /></button>
       {/if}
-    </div>
     {/if}
   </div>
 </div>

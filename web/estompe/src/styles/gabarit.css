@@ -202,3 +202,10 @@ html[data-theater] .marge, html[data-theater] .tabbar, html[data-theater] .marge
   .tab:focus-visible .icon { box-shadow: var(--anneau); }
 }
 .film-hint { margin: 16px 0 0; }
+.main-head-faces { display: flex; flex: none; }
+.main-head-faces .av { box-shadow: 0 0 0 2px var(--papier); }
+.main-head-faces > * + * { margin-left: -8px; }
+.main-head-t--etat { flex-direction: column; align-items: flex-start; gap: 0; }
+.main-head-t--etat h1 { line-height: 1.15; }
+.main-head-t--etat .main-head-sujet { max-width: 100%; }
+.main-head-enligne { color: var(--ok); font-weight: 600; }

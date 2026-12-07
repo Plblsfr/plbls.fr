@@ -17,12 +17,15 @@ it('liste des messages : pas de défilement horizontal', () => {
   expect(rule).toContain('overflow-x: hidden')
 })
 
-// Mobile : le champ passe sur sa propre ligne, les boutons dessous (EST-20).
-it('zone de saisie : champ pleine largeur et options dessous sous 900 px', () => {
+it('zone de saisie : bouton plus, champ extensible et envoi rond sur une ligne', () => {
   const css = readFileSync('src/styles/messagerie.css', 'utf8')
+  const rule = (sel: string) => css.split('\n').find((l: string) => l.startsWith(sel + ' {')) ?? ''
+  expect(rule('.composer-ligne')).toContain('align-items: flex-end')
+  expect(rule('.composer-box')).toContain('flex: 1')
+  expect(rule('.composer-box')).toContain('min-width: 0')
+  expect(rule('.composer-ligne > .composer-send')).toContain('width: 44px')
   const mobile = css.slice(css.indexOf('@media (max-width: 900px)'))
-  expect(mobile).toContain('.composer-in { flex-wrap: wrap; }')
-  expect(mobile).toMatch(/\.composer textarea \{ order: -1; flex: 1 0 100%;/)
+  expect(mobile).not.toContain('order: -1')
 })
 
 // Sans colonne explicite, une citation non coupée élargit la colonne et pousse la réponse hors écran (EST-19).
@@ -63,10 +66,10 @@ it('badge BOT : sur la ligne du pseudo, hauteur fixe, contraste AA via les jeton
 it('liste des membres : hauteur fixe, pseudo borné, durée sur une ligne', () => {
   const css = readFileSync('src/components/MembersPanel.svelte', 'utf8')
   const rule = (sel: string) => css.split('\n').map((l: string) => l.trim()).find((l: string) => l.startsWith(sel + ' {')) ?? ''
-  expect(rule('.member-row')).toContain('min-height: 44px')
-  expect(rule('.member-pseudo')).toMatch(/min-width: \d+ch/)
-  expect(rule('.member-time')).toContain('white-space: nowrap')
-  expect(rule('.member-body')).toContain('min-width: 0')
+  expect(rule('.membre-id')).toContain('min-height: 52px')
+  expect(rule('.membre-pseudo')).toMatch(/min-width: \d+ch/)
+  expect(rule('.membre-temps')).toContain('white-space: nowrap')
+  expect(rule('.membre-corps')).toContain('min-width: 0')
 })
 
 // EST-93 : la barre d'actions déborde au-dessus du message au lieu d'en cacher le texte.

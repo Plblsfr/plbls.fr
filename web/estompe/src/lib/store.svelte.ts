@@ -124,6 +124,7 @@ export class AppStore {
   reads = $state<Record<ConvKey, Record<string, Read>>>({})
   /** Message auquel l'utilisateur est en train de répondre. */
   reply = $state<{ key: ConvKey; message: Message } | null>(null)
+  mentionDemandee = $state<{ key: ConvKey; pseudo: string } | null>(null)
   /** Conversation actuellement affichée. */
   current = $state<ConvKey | null>(null)
 
