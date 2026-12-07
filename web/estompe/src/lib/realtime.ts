@@ -72,6 +72,7 @@ export interface RealtimeOptions {
   url: string
   onEvent: (e: RealtimeEvent) => void
   onStatus?: (s: RealtimeStatus) => void
+  onOpened?: () => void
   /** Appelé après une reconnexion : des évènements ont pu être manqués, il faut recharger l'état. */
   onReconnected?: () => void
   /** Le serveur a fermé avec 4401 : la session a expiré, il faut se reconnecter. */
@@ -180,6 +181,7 @@ export class Realtime {
       this.attempt = 0
       this.o.onStatus?.('open')
       if (this.everOpen) this.o.onReconnected?.()
+      else this.o.onOpened?.()
       this.everOpen = true
       this.ping = setInterval(() => {
         if (Date.now() - this.lastSeen > DEAD_AFTER) { ws.close(); return }
