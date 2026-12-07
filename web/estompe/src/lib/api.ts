@@ -1,6 +1,7 @@
 import { config } from './config'
 import { debug } from './debuglog.svelte'
 import type { DrawOp, DrawView } from '../blocks/draw2gether/draw'
+import type { Evenement, EvenementAdmin, EvenementSaisie } from './evenement'
 import type { FilmDetail, FilmItem, FilmPlayback, FilmReject, PlaybackRequest } from '../sections/entracte/films'
 import type { FilmBadge } from '../sections/entracte/badges'
 import { releaseQuery, type ArrBlocked, type ArrError, type ArrHistory, type ArrImportFile, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrService, type ArrSheet, type ArrTitle, type ReleaseTarget } from '../sections/entracte/arr'
@@ -162,6 +163,11 @@ export const api = {
   createChangelog: (c: ChangelogInput) => post<ChangelogEntry>('/admin/changelog', c),
   updateChangelog: (id: string, c: ChangelogInput) => send<ChangelogEntry>('PUT', `/admin/changelog/${id}`, c),
   deleteChangelog: (id: string) => send<void>('DELETE', `/admin/changelog/${id}`),
+  evenements: () => requestAt<{ events: Evenement[] }>(API_URL, 'GET', '/events', undefined, { discret: true }),
+  adminEvenements: () => get<EvenementAdmin[]>('/admin/events'),
+  createEvenement: (e: EvenementSaisie) => post<EvenementAdmin>('/admin/events', e),
+  updateEvenement: (id: string, e: EvenementSaisie) => send<EvenementAdmin>('PUT', `/admin/events/${id}`, e),
+  deleteEvenement: (id: string) => send<void>('DELETE', `/admin/events/${id}`),
   botMessage: (content: string, to: string) => post<{ sent: number }>('/admin/bot/messages', { content, to }),
   adminReports: (f: Record<string, string>) => get<Report[]>(`/admin/reports?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
   adminReport: (id: string) => get<Report>(`/admin/reports/${id}`),

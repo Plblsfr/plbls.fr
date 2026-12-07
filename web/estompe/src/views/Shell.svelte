@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Particules from '../components/evenements/Particules.svelte'
   import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -180,6 +181,7 @@
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
 
   <main class="main" id="main" tabindex="-1">
+    <Particules />
     {#if app.coupure}
       <div class="conn-banner" role="status">Reconnexion en cours…</div>
     {/if}

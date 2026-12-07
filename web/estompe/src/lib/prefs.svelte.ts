@@ -71,6 +71,7 @@ interface Stored {
   servicesEpingles: string[]
   telechargementDemander: boolean | null
   telechargementDossier: string | null
+  decorsEteints: string[]
 }
 const KEY = 'estompe.prefs'
 const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', showPreviews: true, theme: 'auto', reduceMotion: false, transcribeAuto: true,
@@ -79,7 +80,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
   joinSound: 'rise', leaveSound: 'fall', soundVolume: 60, customJoin: '', customLeave: '', volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, settingsTab: 'account', notifAsked: false,
   overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT }, navigation: 'classique', servicesEpingles: [],
-  telechargementDemander: null, telechargementDossier: null,
+  telechargementDemander: null, telechargementDossier: null, decorsEteints: [],
 }
 
 function load(): Stored {
@@ -92,10 +93,11 @@ function load(): Stored {
       if (p.overlay === false && !p.overlayWhen) p.overlayWhen = 'never' // ancien interrupteur de l'overlay
       if (!p.watchAutoSet) delete p.watchAuto
       return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie }, navigation: modeNav(p.navigation), servicesEpingles: Array.isArray(p.servicesEpingles) ? p.servicesEpingles.filter((e: unknown) => typeof e === 'string') : [],
-        telechargementDemander: typeof p.telechargementDemander === 'boolean' ? p.telechargementDemander : null, telechargementDossier: typeof p.telechargementDossier === 'string' && p.telechargementDossier ? p.telechargementDossier : null }
+        telechargementDemander: typeof p.telechargementDemander === 'boolean' ? p.telechargementDemander : null, telechargementDossier: typeof p.telechargementDossier === 'string' && p.telechargementDossier ? p.telechargementDossier : null,
+        decorsEteints: Array.isArray(p.decorsEteints) ? p.decorsEteints.filter((e: unknown) => typeof e === 'string').slice(-20) : [] }
     }
   } catch { /* stockage indisponible : valeurs par défaut */ }
-  return { ...DEFAULTS, railReplie: { ...RAIL_DEFAUT } }
+  return { ...DEFAULTS, railReplie: { ...RAIL_DEFAUT }, decorsEteints: [] }
 }
 
 export function applyMotion(reduce: boolean, root = typeof document === 'undefined' ? undefined : document.documentElement) {
@@ -169,6 +171,7 @@ class Prefs {
   servicesEpingles = $state<string[]>(DEFAULTS.servicesEpingles)
   telechargementDemander = $state<boolean | null>(DEFAULTS.telechargementDemander)
   telechargementDossier = $state<string | null>(DEFAULTS.telechargementDossier)
+  decorsEteints = $state<string[]>([])
 
   constructor() {
     Object.assign(this, load())
@@ -182,7 +185,7 @@ class Prefs {
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
       joinSound: this.joinSound, leaveSound: this.leaveSound, soundVolume: this.soundVolume, customJoin: this.customJoin, customLeave: this.customLeave, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), settingsTab: this.settingsTab, notifAsked: this.notifAsked,
       overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie), navigation: this.navigation, servicesEpingles: $state.snapshot(this.servicesEpingles),
-      telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier,
+      telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints),
     }
     try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* ignoré */ }
     applyMotion(this.reduceMotion)

@@ -8,6 +8,7 @@ export const ADMIN_SECTIONS = [
   { id: 'badges', label: 'badges', icon: 'pin', right: 'admin', cap: 'estompe:admin.badges' },
   { id: 'reports', label: 'signalements', icon: 'flag', right: 'admin', cap: 'estompe:admin.reports' },
   { id: 'nouveautes', label: 'nouveautés', icon: 'etincelle', right: 'admin', cap: 'estompe:admin.changelog' },
+  { id: 'evenements', label: 'évènements', icon: 'etoile', right: 'admin', cap: 'estompe:admin.events' },
   { id: 'limites', label: 'limites de stockage', icon: 'boite', right: 'admin', cap: 'estompe:admin.limits' },
   { id: 'bot', label: 'bot', icon: 'mail', right: 'admin', cap: 'estompe:admin.bot' },
   { id: 'stats', label: 'statistiques', icon: 'chart', right: 'admin', cap: 'estompe:admin.view' },

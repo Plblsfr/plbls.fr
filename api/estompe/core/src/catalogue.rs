@@ -262,6 +262,9 @@ pub static CATALOGUE: &[Entree] = &[
     e("admin.changelog", "Administration", "Nouveautés", "Rédiger, publier et retirer les notes de version")
         .ferme()
         .routes(&["* /admin/changelog/**"]),
+    e("admin.events", "Administration", "Évènements", "Régler les décors d'évènements de l'interface (Noël…)")
+        .ferme()
+        .routes(&["* /admin/events/**"]),
     e("admin.limits", "Administration", "Limites de stockage", "Modifier les limites de stockage et de taille des envois")
         .ferme()
         .routes(&["* /admin/limits/**"]),
@@ -306,6 +309,10 @@ pub static HORS_PERMISSION: &[(&str, &str)] = &[
         "activation du compte : vérifie estompe:access elle-même",
     ),
     ("POST /voice/webhook", "webhook LiveKit signé, sans compte"),
+    (
+        "GET /events",
+        "décor d'évènement public : lu par la page de connexion, avant toute session",
+    ),
     (
         "GET /internal/aegis/resources/{type}",
         "route interne appelée par aegis avec son jeton",

@@ -5,6 +5,7 @@
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
+  import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adminSection } from '../lib/admin'
@@ -140,6 +141,9 @@
 
   {:else if current === 'nouveautes'}
     <NouveautesAdmin {fail} />
+
+  {:else if current === 'evenements'}
+    <EvenementsAdmin {fail} />
 
   {:else if current === 'limites'}
     <LimitesAdmin {fail} />
