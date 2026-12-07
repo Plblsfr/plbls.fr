@@ -11,11 +11,12 @@ export const SERVICES_RUST = ['security', 'aegis', 'entracte', 'sillon', 'sablie
 export const SERVICES = [...SERVICES_RUST, 'ui']
 export const ANCIENNES_CLES = ['natif', 'quai']
 
-/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust ; l'app native (abandonnée) ne monte aucune version. */
+/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front, sa bibliothèque de composants (packages/ui-svelte) et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust ; l'app native (abandonnée) ne monte aucune version. */
 const ELEMENTS = [
   ['api/commun/', SERVICES_RUST],
   ...SERVICES_RUST.map((s) => [`api/${s}/`, [s]]),
   ['packages/ui/', ['ui']],
+  ['packages/ui-svelte/', ['app']],
   ['api/estompe/', ['api']],
   ['web/estompe/', ['app']],
   ['apps/estompe/natif/', []],

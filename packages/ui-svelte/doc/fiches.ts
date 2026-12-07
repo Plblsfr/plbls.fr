@@ -56,8 +56,11 @@ export const FICHES: Fiche[] = [
     remplace: 'Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.',
     props: [
       { nom: 'checked', type: 'boolean', defaut: 'false', role: 'État, liable (`bind:checked`).' },
-      { nom: 'onchange', type: '(coche: boolean) => void', role: 'Appelé après chaque bascule, avec le nouvel état.' },
+      { nom: 'onchange', type: '(coche: boolean, champ: HTMLInputElement) => void', role: 'Appelé après chaque bascule, avec le nouvel état et la case (pour la remettre à l’état précédent si l’action échoue).' },
       { nom: 'children', type: 'Snippet', role: 'Libellé.' },
+      { nom: 'texteAvant', type: 'boolean', defaut: 'false', role: 'Place le libellé avant l’interrupteur.' },
+      { nom: 'classeTexte', type: 'string', role: 'Classe du `<span>` du libellé.' },
+      { nom: 'avant', type: 'Snippet', role: 'Contenu placé en tête du `<label>` (médaille, vignette).' },
       { nom: 'class', type: 'string', role: 'Classe du `<label>`.' },
       { nom: '…', type: 'HTMLInputAttributes', role: '`disabled`, `name`, `aria-describedby`… (posés sur la case).' },
     ],

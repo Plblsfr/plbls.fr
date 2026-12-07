@@ -58,7 +58,7 @@ describe('Interrupteur', () => {
     const c = screen.getByRole('checkbox', { name: 'Aperçu des liens' })
     expect(c).toHaveClass('plbls-toggle__input')
     await fireEvent.click(c)
-    expect(onchange).toHaveBeenCalledWith(true)
+    expect(onchange).toHaveBeenCalledWith(true, c)
   })
 })
 

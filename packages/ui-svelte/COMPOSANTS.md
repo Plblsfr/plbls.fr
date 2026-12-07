@@ -73,8 +73,11 @@ Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|
 | `checked` | `boolean` | `false` | État, liable (`bind:checked`). |
-| `onchange` | `(coche: boolean) => void` |  | Appelé après chaque bascule, avec le nouvel état. |
+| `onchange` | `(coche: boolean, champ: HTMLInputElement) => void` |  | Appelé après chaque bascule, avec le nouvel état et la case (pour la remettre à l’état précédent si l’action échoue). |
 | `children` | `Snippet` |  | Libellé. |
+| `texteAvant` | `boolean` | `false` | Place le libellé avant l’interrupteur. |
+| `classeTexte` | `string` |  | Classe du `<span>` du libellé. |
+| `avant` | `Snippet` |  | Contenu placé en tête du `<label>` (médaille, vignette). |
 | `class` | `string` |  | Classe du `<label>`. |
 | `…` | `HTMLInputAttributes` |  | `disabled`, `name`, `aria-describedby`… (posés sur la case). |
 
