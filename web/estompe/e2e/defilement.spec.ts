@@ -110,3 +110,27 @@ test('barre de défilement : tirer le curseur vers le haut après l’avoir tenu
   expect(pendant).toBeGreaterThan(1000)
   expect(apres).toBeGreaterThan(1000)
 })
+
+for (const ancrageNatif of [true, false]) {
+  test(`reconnexion du temps réel (${ancrageNatif ? 'ancrage du navigateur' : 'ancrage tenu par l’app'}) : le message lu dans l'historique reste à sa place`, async ({ page }) => {
+    const sockets: { close: () => Promise<void> }[] = []
+    await page.routeWebSocket(/\/ws\?/, (ws) => { sockets.push(ws) })
+    await salon(page, ancrageNatif)
+    for (let i = 0; i < 30; i++) {
+      await page.mouse.wheel(0, -400)
+      await page.waitForFunction(() => !document.querySelector('.thread-more button:disabled'))
+    }
+    await page.waitForTimeout(500)
+    const avant = await etat(page)
+    const lu = avant.visibles[0]
+    expect(Number(lu.id)).toBeLessThan(2450)
+    const resync = page.waitForRequest((r) => r.url().includes('/channels/c1/messages') && !r.url().includes('before='))
+    await sockets.at(-1)!.close()
+    await resync
+    await page.waitForTimeout(800)
+    const apres = await etat(page)
+    const meme = apres.visibles.find((v) => v.id === lu.id)
+    expect(meme, `le message ${lu.id} n'est plus à l'écran`).toBeTruthy()
+    expect(Math.abs(meme!.y - lu.y)).toBeLessThanOrEqual(2)
+  })
+}
