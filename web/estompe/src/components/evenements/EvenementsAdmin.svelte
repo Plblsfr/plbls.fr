@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Alerte, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer } from '@plbls/ui-svelte'
-  import SceneNoel from './SceneNoel.svelte'
+  import Accessoire from './Accessoire.svelte'
+  import ScenePage from './ScenePage.svelte'
   import { api } from '../../lib/api'
-  import { DECORS, MESSAGE_MAX, NOM_MAX, SURTITRE_MAX, erreurSaisie, etatDe, jourLocal, surtitreDu, type Decor, type EvenementAdmin, type EvenementSaisie } from '../../lib/evenement'
+  import { DECORS, MESSAGE_MAX, NOM_MAX, SURTITRE_MAX, THEMES, erreurSaisie, etatDe, jourLocal, propositionDe, surtitreDu, type Decor, type EvenementAdmin, type EvenementSaisie } from '../../lib/evenement'
   import { evenements } from '../../lib/evenement.svelte'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
@@ -18,6 +19,7 @@
   const aujourdhui = $derived(evenements.jour)
   const erreur = $derived(edition ? erreurSaisie(edition.saisie) : '')
   const jourApercu = $derived(edition ? (aujourdhui < edition.saisie.starts_on || aujourdhui > edition.saisie.ends_on ? edition.saisie.starts_on : aujourdhui) : aujourdhui)
+  const themeApercu = $derived(edition ? THEMES[edition.saisie.decor] : null)
   const surtitreApercu = $derived(edition ? surtitreDu(new Date(`${jourApercu}T12:00`), { ...edition.saisie, id: '' }) : '')
 
   const charger = () => api.adminEvenements().then((l) => { liste = l; chargee = true }).catch(fail)
@@ -29,9 +31,12 @@
   }
 
   function nouveau() {
-    const a = Number(aujourdhui.slice(0, 4)) + (aujourdhui.slice(5) > '12-25' ? 1 : 0)
     info = ''
-    edition = { id: null, saisie: { decor: 'noel', name: `Noël ${a}`, starts_on: `${a}-12-01`, ends_on: `${a + 1}-01-06`, active: true, subtitle: '', message: '' } }
+    edition = { id: null, saisie: { decor: 'noel', ...propositionDe('noel', aujourdhui), active: true, subtitle: '', message: '' } }
+  }
+
+  function choisirDecor(d: Decor) {
+    if (edition && !edition.id) Object.assign(edition.saisie, propositionDe(d, aujourdhui))
   }
 
   function modifier(e: EvenementAdmin) {
@@ -73,7 +78,7 @@
       <form class="evt-form" onsubmit={(e) => { e.preventDefault(); void enregistrer() }}>
         <div class="plbls-field">
           <span class="plbls-field__label" aria-hidden="true">Décor</span>
-          <Segments label="Décor" mode="radios" bind:valeur={edition.saisie.decor} options={DECORS.map((d) => ({ valeur: d.valeur as Decor, label: d.label }))} />
+          <Segments label="Décor" mode="radios" bind:valeur={edition.saisie.decor} options={DECORS.map((d) => ({ valeur: d.valeur as Decor, label: d.label }))} onchange={choisirDecor} />
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-nom">Nom</label>
@@ -90,7 +95,7 @@
           </div>
         </div>
         <Interrupteur bind:checked={edition.saisie.active} aria-describedby="evt-actif-aide">Activer le décor pendant ces dates</Interrupteur>
-        <p class="v-note" id="evt-actif-aide">Désactivé, l'évènement reste ici sans rien afficher. Chacun peut aussi éteindre le décor pour lui (boule sur la page de connexion, Paramètres › Apparence).</p>
+        <p class="v-note" id="evt-actif-aide">Désactivé, l'évènement reste ici sans rien afficher. Chacun peut aussi l'éteindre pour lui (boule sur la page de connexion, Paramètres › Apparence).</p>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-surtitre">Surtitre de la page de connexion</label>
           <input id="evt-surtitre" class="plbls-input" maxlength={SURTITRE_MAX} placeholder="Automatique : compte à rebours, Joyeux Noël, Bonne année…" bind:value={edition.saisie.subtitle} />
@@ -109,16 +114,16 @@
       </form>
       <aside class="evt-apercu" aria-label="Aperçu">
         <span class="v-eyebrow">Aperçu · page de connexion le {new Date(`${jourApercu}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
-        <div class="evt-vitrine" data-decor={edition.saisie.decor}>
-          {#if edition.saisie.decor === 'noel'}<SceneNoel flocons={18} />{/if}
-          <span class="evt-logo">plbls<span>.fr</span></span>
+        <div class="evt-vitrine" style:--c-fond={themeApercu?.ciel.fond} style:--c-encre={themeApercu?.ciel.encre} style:--c-accent={themeApercu?.ciel.accent}>
+          {#key edition.saisie.decor}<ScenePage decor={edition.saisie.decor} compact />{/key}
+          <span class="evt-logo">plbls<span>.fr</span><Accessoire decor={edition.saisie.decor} /></span>
           <div class="evt-texte">
             {#if surtitreApercu}<p class="evt-surtitre">{surtitreApercu}</p>{/if}
-            <p class="evt-titre">Un coin du web {edition.saisie.decor === 'noel' ? 'illuminé' : 'tenu'} entre <span>amis</span>.</p>
+            <p class="evt-titre">Un coin du web {themeApercu?.mot} entre <span>amis</span>.</p>
             <p class="evt-message">{edition.saisie.message.trim() || 'Messages, vocal, films et musique, à quelques-uns.'}</p>
           </div>
         </div>
-        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte, Sillon…), le décor reste discret : bonnet sur le logo, guirlande en haut de l'écran, neige au pied des panneaux, flocon dans les listes vides.</span>
+        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte, Sillon…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo d'Estompe.</span>
       </aside>
     </div>
   </section>
@@ -128,7 +133,7 @@
       <h2 class="adm-t grow">Évènements</h2>
       <Bouton compact onclick={nouveau}><Icon name="plus" size={16} />Nouvel évènement</Bouton>
     </div>
-    <p class="v-note">Un évènement actif habille l'interface de tous, page de connexion comprise, entre ses dates (heure locale de chacun). Hors évènement, aucun décor.</p>
+    <p class="v-note">Un évènement actif habille la page de connexion entre ses dates (heure locale de chacun), et fait tomber les particules de son thème (flocons, cœurs, fleurs, feuilles) sur tous les écrans. Hors évènement, aucun décor.</p>
     {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
     {#if chargee && !liste.length}
       <EtatVide icone="etoile" texte="Aucun évènement." />
@@ -167,13 +172,10 @@
   .evt-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .evt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .evt-apercu { position: sticky; top: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .evt-vitrine { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 280px; padding: 20px; border-radius: var(--r-l); background: var(--papier-2); box-shadow: var(--o1); }
-  .evt-vitrine[data-decor='noel'] { background: linear-gradient(180deg, #0b1124 0%, #111a35 50%, #18244a 100%); color: #e9edf5; }
+  .evt-vitrine { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 280px; padding: 20px; border-radius: var(--r-l); background: var(--c-fond); color: var(--c-encre); box-shadow: var(--o1); }
   .evt-logo, .evt-texte { position: relative; z-index: 1; }
   .evt-logo { align-self: flex-start; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
-  .evt-logo > span, .evt-titre span { color: #f39abb; }
-  .evt-vitrine:not([data-decor='noel']) .evt-logo > span, .evt-vitrine:not([data-decor='noel']) .evt-titre span { color: #a3304f; }
-  .evt-vitrine[data-decor='noel'] .evt-logo::after { content: ''; position: absolute; top: -12px; left: -8px; width: 22px; aspect-ratio: 40 / 32; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M6 24C8 10 18 2 30 6c4 2 5 8 4 12L26 12C22 16 18 22 18 24Z' fill='%23d6283b'/%3E%3Crect x='3' y='22' width='22' height='7' rx='3.5' fill='%23f4f6fb'/%3E%3Ccircle cx='34' cy='20' r='4' fill='%23f4f6fb'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-14deg); }
+  .evt-logo > span, .evt-titre span { color: var(--c-accent); }
   .evt-texte { display: flex; flex-direction: column; gap: 6px; margin-bottom: 30%; }
   .evt-texte p { margin: 0; }
   .evt-surtitre { font-family: var(--f-mono); font-size: 11.5px; opacity: 0.75; }

@@ -17,7 +17,7 @@
 {/if}
 
 <style>
-  .boule { display: grid; place-items: center; width: 44px; height: 52px; padding: 4px; border: 0; border-radius: var(--r-s); background: transparent; color: #d8283f; cursor: pointer; transform-origin: 50% 0; transition: transform var(--d) var(--sortie), filter var(--d) var(--sortie); }
+  .boule { display: grid; place-items: center; width: 44px; height: 52px; padding: 4px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--c-boule, #d8283f); cursor: pointer; transform-origin: 50% 0; transition: transform var(--d) var(--sortie), filter var(--d) var(--sortie); }
   .boule svg { width: 100%; height: 100%; }
   .boule:hover { transform: rotate(8deg); }
   .boule[aria-pressed='false'] { color: #8a8f99; filter: saturate(0); opacity: 0.7; }

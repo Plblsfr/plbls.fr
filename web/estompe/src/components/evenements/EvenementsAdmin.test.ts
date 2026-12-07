@@ -1,5 +1,5 @@
 import { confirmation } from '@plbls/ui-svelte'
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { EvenementAdmin, EvenementSaisie } from '../../lib/evenement'
@@ -63,6 +63,20 @@ describe('administration des évènements', () => {
     expect(screen.getByRole('complementary', { name: 'Aperçu' }).textContent).toContain('Bientôt les fêtes')
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(api.createEvenement).toHaveBeenCalledWith({ decor: 'noel', name: 'Fêtes', starts_on: '2026-12-01', ends_on: '2027-01-06', active: true, subtitle: 'Bientôt les fêtes', message: '' }))
+  })
+
+  it('change de thème : dates proposées, aperçu et accessoire du thème choisi', async () => {
+    await ouvrir()
+    await fireEvent.click(screen.getByRole('button', { name: /Nouvel évènement/ }))
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Décor' })).getByRole('radio', { name: 'Halloween' }))
+    expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('Halloween 2027')
+    const apercu = screen.getByRole('complementary', { name: 'Aperçu' })
+    expect(apercu.textContent).toContain('31 octobre · Halloween')
+    expect(apercu.textContent).toContain('Un coin du web ensorcelé entre amis.')
+    expect(apercu.textContent).toContain('chute légère de feuilles mortes')
+    expect(apercu.querySelector('.accessoire.halloween')).not.toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(api.createEvenement).toHaveBeenCalledWith({ decor: 'halloween', name: 'Halloween 2027', starts_on: '2027-10-24', ends_on: '2027-11-01', active: true, subtitle: '', message: '' }))
   })
 
   it('supprime après confirmation', async () => {

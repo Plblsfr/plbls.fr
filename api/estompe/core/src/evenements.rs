@@ -19,7 +19,7 @@ use crate::{
 };
 
 pub const EVENEMENT: &str = "events.updated";
-pub const DECORS: [&str; 1] = ["noel"];
+pub const DECORS: [&str; 4] = ["noel", "valentin", "paques", "halloween"];
 const NOM_MAX: usize = 60;
 const SURTITRE_MAX: usize = 60;
 const MESSAGE_MAX: usize = 160;
@@ -486,6 +486,12 @@ mod tests {
             "subtitle": " Bonnes fêtes ",
         })))
         .unwrap();
+        for decor in DECORS {
+            let o = objet(
+                json!({ "decor": decor, "name": "Fête", "starts_on": "2026-12-01", "ends_on": "2026-12-02" }),
+            );
+            assert_eq!(lire_evenement(&o).unwrap().decor, decor);
+        }
         assert_eq!(
             e,
             Evenement {
@@ -513,7 +519,7 @@ mod tests {
             Value::Object(o)
         };
         for (corps, attendu) in [
-            (avec("decor", json!("paques")), "invalid_decor"),
+            (avec("decor", json!("carnaval")), "invalid_decor"),
             (avec("decor", Value::Null), "invalid_decor"),
             (avec("name", json!("  ")), "invalid_name"),
             (avec("name", json!("x".repeat(61))), "invalid_name"),

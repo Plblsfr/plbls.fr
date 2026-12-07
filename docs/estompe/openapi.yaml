@@ -599,10 +599,10 @@ paths:
         "403": {description: forbidden}
     post:
       tags: [administration]
-      summary: "Crée un évènement : décor (`noel`), nom (60 au plus), dates de début et de fin incluses (AAAA-MM-JJ, 92 jours au plus), actif, surtitre (60 au plus, vide : surtitre automatique du décor) et message (160 au plus) facultatifs, sur une ligne. Évènement `events.updated` s'il est actif. Journalisé. Permission `estompe:admin.events`"
+      summary: "Crée un évènement : décor (`noel`, `valentin`, `paques`, `halloween`), nom (60 au plus), dates de début et de fin incluses (AAAA-MM-JJ, 92 jours au plus), actif, surtitre (60 au plus, vide : surtitre automatique du décor) et message (160 au plus) facultatifs, sur une ligne. Évènement `events.updated` s'il est actif. Journalisé. Permission `estompe:admin.events`"
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
+        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel, valentin, paques, halloween]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
       responses:
         "201": {description: "ok — l'évènement"}
         "400": {description: bad_request / invalid_decor / invalid_name / invalid_dates / invalid_subtitle / invalid_message}
@@ -615,7 +615,7 @@ paths:
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
+        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel, valentin, paques, halloween]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
       responses:
         "200": {description: "ok — l'évènement"}
         "400": {description: bad_request / invalid_decor / invalid_name / invalid_dates / invalid_subtitle / invalid_message}

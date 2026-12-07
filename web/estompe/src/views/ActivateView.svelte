@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Accessoire from '../components/evenements/Accessoire.svelte'
   import { Alerte, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { logout } from '../lib/auth'
@@ -30,7 +31,7 @@
 
 <div class="acces">
   <form class="acces-carte" onsubmit={submit}>
-    <span class="acces-logo" aria-hidden="true">E</span>
+    <span class="acces-logo" aria-hidden="true">E<Accessoire /></span>
     <h1><span class="v-surl">Bienvenue</span>.</h1>
     <p class="acces-texte">Tu es connecté. Pour activer ton compte Estompe, choisis un pseudo.</p>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}

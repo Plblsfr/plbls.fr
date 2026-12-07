@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./api', () => ({ api: { evenements: vi.fn() } }))
 
 import { api } from './api'
-import { erreurSaisie, etatDe, evenementDu, jourLocal, surtitreDu, type Evenement, type EvenementAdmin } from './evenement'
+import { DECORS, THEMES, propositionDe, erreurSaisie, etatDe, evenementDu, jourLocal, surtitreDu, type Evenement, type EvenementAdmin } from './evenement'
 import { appliquerDecor, evenements } from './evenement.svelte'
 import { prefs } from './prefs.svelte'
 
@@ -20,7 +20,8 @@ describe('évènement du jour', () => {
   })
 
   it('ignore un décor inconnu de cette version', () => {
-    expect(evenementDu([{ ...noel, decor: 'paques' as 'noel' }], '2026-12-10')).toBeNull()
+    expect(evenementDu([{ ...noel, decor: 'carnaval' as 'noel' }], '2026-12-10')).toBeNull()
+    expect(evenementDu([{ ...noel, decor: 'paques' }], '2026-12-10')?.decor).toBe('paques')
   })
 })
 
@@ -37,6 +38,11 @@ describe('surtitre', () => {
   it('reprend le surtitre réglé dans l’administration, rien hors évènement', () => {
     expect(surtitreDu(jour(12, 7), { ...noel, subtitle: ' Bonnes fêtes ' })).toBe('Bonnes fêtes')
     expect(surtitreDu(jour(12, 7), null)).toBe('')
+  })
+
+  it('prend le surtitre de la recette des autres thèmes', () => {
+    expect(surtitreDu(jour(2, 14), { ...noel, decor: 'valentin' })).toBe('14 février · Saint-Valentin')
+    expect(surtitreDu(jour(10, 31), { ...noel, decor: 'halloween' })).toBe('31 octobre · Halloween')
   })
 })
 
@@ -102,5 +108,28 @@ describe('décor de l’interface', () => {
     vi.mocked(api.evenements).mockRejectedValueOnce(new Error('hors ligne'))
     await evenements.charger()
     expect(evenements.liste).toEqual([noel])
+  })
+})
+
+describe('recettes de thème', () => {
+  it('donne une recette complète à chaque décor proposé', () => {
+    expect(DECORS.map((d) => d.label)).toEqual(['Noël', 'Saint-Valentin', 'Pâques', 'Halloween'])
+    for (const { valeur } of DECORS) {
+      const t = THEMES[valeur]
+      expect(t.mot).not.toBe('')
+      expect(t.particules.couleurs.length).toBeGreaterThan(0)
+      expect(t.particules.taille[0]).toBeLessThanOrEqual(t.particules.taille[1])
+    }
+  })
+})
+
+describe('dates proposées pour un nouvel évènement', () => {
+  it('propose la prochaine occurrence de chaque fête', () => {
+    expect(propositionDe('noel', '2026-12-07')).toEqual({ name: 'Noël 2026', starts_on: '2026-12-01', ends_on: '2027-01-06' })
+    expect(propositionDe('noel', '2026-12-26')).toEqual({ name: 'Noël 2027', starts_on: '2027-12-01', ends_on: '2028-01-06' })
+    expect(propositionDe('valentin', '2026-12-07')).toEqual({ name: 'Saint-Valentin 2027', starts_on: '2027-02-07', ends_on: '2027-02-15' })
+    expect(propositionDe('halloween', '2026-12-07')).toEqual({ name: 'Halloween 2027', starts_on: '2027-10-24', ends_on: '2027-11-01' })
+    expect(propositionDe('paques', '2026-12-07')).toEqual({ name: 'Pâques 2027', starts_on: '2027-03-21', ends_on: '2027-03-29' })
+    expect(propositionDe('paques', '2026-01-10')).toEqual({ name: 'Pâques 2026', starts_on: '2026-03-29', ends_on: '2026-04-06' })
   })
 })

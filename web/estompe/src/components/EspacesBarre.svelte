@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Accessoire from './evenements/Accessoire.svelte'
   import { Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { router, hrefs } from '../lib/route.svelte'
@@ -19,7 +20,7 @@
 </script>
 
 <header class="espaces-barre">
-  <span class="espaces-logo" aria-hidden="true">E</span>
+  <span class="espaces-logo" aria-hidden="true">E<Accessoire /></span>
   <nav class="espaces-liste" aria-label="Espaces" bind:this={liste}>
     <a class="espace" class:active={messagerie} href={hrefs.home()} aria-current={messagerie ? 'page' : undefined}>
       <Icon name="bulle" size={17} /><span>Discussions</span>
@@ -37,7 +38,7 @@
 
 <style>
   .espaces-barre { --doux: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); grid-column: 1 / -1; display: flex; align-items: center; gap: var(--espace-2); min-width: 0; height: 52px; padding: 0 12px 0 14px; box-sizing: border-box; background: var(--dock-fond); color: var(--dock-texte); }
-  .espaces-logo { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-s); background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-weight: 800; font-size: 17px; line-height: 1; }
+  .espaces-logo { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-s); background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-weight: 800; font-size: 17px; line-height: 1; }
   .espaces-liste { flex: 1; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
   .espace { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: var(--r-s); color: var(--doux); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .espace:hover { background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--dock-texte); }
