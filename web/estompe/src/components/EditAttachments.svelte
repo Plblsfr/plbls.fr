@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, octets } from '@plbls/ui-svelte'
   import AttachmentView from './AttachmentView.svelte'
   import { ApiError } from '../lib/api'
-  import { formatSize } from '../lib/format'
-  import { notify } from '../lib/ui'
+    import { notify } from '../lib/ui'
   import { uploadAttachment } from '../blocks/videos/video'
   import type { Attachment } from '../lib/types'
 
@@ -59,7 +58,7 @@
         {:else}
           <span class="file-chip" class:expired={it.failed || it.att?.expired}>
             <Icon name="trombone" size={15} /> <span class="truncate">{it.name}</span>
-            <span class="file-chip-size">{it.failed ? 'échec' : it.att ? formatSize(it.att.size) : ''}</span>
+            <span class="file-chip-size">{it.failed ? 'échec' : it.att ? octets(it.att.size) : ''}</span>
             {#if !it.att && !it.failed}<Loader size="sm" label="Envoi de {it.name}" />{/if}
           </span>
         {/if}

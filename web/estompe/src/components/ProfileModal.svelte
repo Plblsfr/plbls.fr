@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, duree } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
   import { app } from '../lib/store.svelte'
@@ -13,7 +13,7 @@
   import BadgeRow from '../blocks/badges/BadgeRow.svelte'
   import { notify } from '../lib/ui'
   import { isTimedOut, nameColor, rankOf, rolesOf, shownName } from '../lib/roles'
-  import { STATUS_LABEL, isBot, formatDuration, formatVoiceTotal, voiceTimes } from '../lib/format'
+  import { STATUS_LABEL, isBot, formatVoiceTotal, voiceTimes } from '../lib/format'
   import SablierProfil from '../sections/sablier/SablierProfil.svelte'
   import { sablierOn } from '../sections/sablier/sablier'
 
@@ -175,7 +175,7 @@
         <div class="pc-sec">
           <span class="v-eyebrow">Activité vocale</span>
           <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
-          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{formatDuration(times.current)}</b></div>{/if}
+          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
         </div>
         {#if member?.joined_at}
           <div class="pc-sec">

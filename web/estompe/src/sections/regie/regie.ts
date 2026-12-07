@@ -1,3 +1,4 @@
+import { octets } from '@plbls/ui-svelte'
 import type { IconName } from '@plbls/ui-svelte'
 import { requestAt } from '../../lib/api'
 import { config } from '../../lib/config'
@@ -68,14 +69,7 @@ export function sortIndexers(items: Indexer[]): Indexer[] {
   return items.toSorted((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, 'fr'))
 }
 
-const UNITES = ['o', 'Ko', 'Mo', 'Go', 'To']
-export function bytes(octets: number | null): string {
-  if (octets === null || !Number.isFinite(octets) || octets < 0) return ''
-  let v = octets
-  let u = 0
-  while (v >= 1024 && u < UNITES.length - 1) { v /= 1024; u++ }
-  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v >= 100 || u === 0 ? 0 : 1 })} ${UNITES[u]}`
-}
+export const bytes = (n: number | null) => octets(n)
 export const speed = (octets: number) => `${bytes(octets) || '0 o'}/s`
 
 /** Ce qui demande une action : services en défaut, indexeurs actifs en panne, dossiers inaccessibles, téléchargements bloqués. */

@@ -20,3 +20,4 @@ export { confirmation, confirmer, type Demande, peutValider, saisir } from './li
 export { ctx, ctxmenu, flipY, type MenuItem, menuFrom, placeMenu, selectAll, selectionIn } from './lib/ctxmenu.svelte'
 export { bouclerTab, FOCUSABLES, focusables, pieger, SURCOUCHES, surcoucheOuverte } from './lib/focus'
 export type { OptionSegment, Ton } from './lib/types'
+export * from './lib/format'

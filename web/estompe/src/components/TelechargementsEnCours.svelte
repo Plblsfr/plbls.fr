@@ -1,14 +1,13 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
-  import { formatSize } from '../lib/format'
-  import { dureeLisible, telechargements, tempsRestant, type Telechargement } from '../lib/telechargements.svelte'
+  import { Icon, BoutonIcone, octets } from '@plbls/ui-svelte'
+    import { dureeLisible, telechargements, tempsRestant, type Telechargement } from '../lib/telechargements.svelte'
 
   const visibles = $derived(telechargements.liste.filter((t) => t.debut !== null))
 
   function detail(t: Telechargement): string {
-    const quantite = t.total ? `${formatSize(t.recu)} sur ${formatSize(t.total)}` : formatSize(t.recu)
+    const quantite = t.total ? `${octets(t.recu)} sur ${octets(t.total)}` : octets(t.recu)
     const reste = tempsRestant(t)
-    return [quantite, t.debit > 0 ? `${formatSize(t.debit)}/s` : '', reste === null ? '' : `encore ${dureeLisible(reste)}`].filter(Boolean).join(' · ')
+    return [quantite, t.debit > 0 ? `${octets(t.debit)}/s` : '', reste === null ? '' : `encore ${dureeLisible(reste)}`].filter(Boolean).join(' · ')
   }
 </script>
 

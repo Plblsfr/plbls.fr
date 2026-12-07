@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { Loader, Icon, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Loader, Icon, confirmer, BoutonIcone, octets } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { sizeLabel } from '../lib/files'
   import { api, ApiError } from '../lib/api'
-  import { formatSize } from '../lib/format'
-  import { positionCaractere } from '../lib/curseur'
+    import { positionCaractere } from '../lib/curseur'
   import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
@@ -338,7 +337,7 @@
       <div class="pending">
         {#each files as f (f.key)}
           {#if f.preview}
-            <span class="thumb" class:failed={f.failed} title="{f.name} · {formatSize(f.size)}">
+            <span class="thumb" class:failed={f.failed} title="{f.name} · {octets(f.size)}">
               {#if f.video}<video src={f.preview + '#t=0.1'} muted preload="metadata"></video>{:else}<img src={f.preview} alt={f.name} />{/if}
               {#if f.video}<span class="thumb-badge"><Icon name="film" size={12} /></span>{/if}
               {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<span class="thumb-wait thumb-failed">échec</span>{/if}
@@ -346,7 +345,7 @@
             </span>
           {:else}
             <span class="file-chip" class:expired={f.failed}>
-              <Icon name="trombone" size={15} /> <span class="truncate">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? formatSize(f.size) : 'envoi…'}</span>
+              <Icon name="trombone" size={15} /> <span class="truncate">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
               <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
             </span>
           {/if}

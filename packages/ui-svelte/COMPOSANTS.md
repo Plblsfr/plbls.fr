@@ -11,7 +11,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
-- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte)
+- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [octets · duree · pluriel](#octets--duree--pluriel)
 
 ## Actions
 
@@ -377,4 +377,15 @@ menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)
 ```svelte
 <div role="dialog" aria-modal="true" use:pieger>…</div>
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()
+```
+
+### octets · duree · pluriel
+
+`octets(n, base?)` écrit une taille (« 1,5 Ko », « 250 Go », base 1024 ou 1000 pour les disques, chaîne vide si absente). `duree(s)` écrit une durée de média (« 42 s », « 7:05 », « 2 h 05 »). `pluriel(n, mot, pluriel?)` accorde à partir de deux (« 1 200 chevaux »).
+
+**Remplace** : `formatSize` et `formatDuration` de la messagerie, `bytes` d’Entracte et de Régie, `octets` de Sillon, `taille` du replay Windows, les `pluriel` écrits dans les composants.
+
+```svelte
+<span class="v-mono">{octets(fichier.size)} · {duree(video.duree)}</span>
+<p>{pluriel(comptes.length, 'compte')}</p>
 ```

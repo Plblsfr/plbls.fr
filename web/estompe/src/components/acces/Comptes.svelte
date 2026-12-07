@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import FicheCompte from './FicheCompte.svelte'
@@ -14,7 +14,6 @@
     return () => clearTimeout(h)
   })
   const page = charger<PageComptes>(() => `/accounts?limit=100${recherche ? `&q=${enc(recherche)}` : ''}`)
-  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
   const resume = (c: CompteResume) =>
     [c.roles_count ? pluriel(c.roles_count, 'rôle') : '', c.groups_count ? pluriel(c.groups_count, 'groupe') : '', c.denies_count ? `${c.denies_count} refus` : ''].filter(Boolean).join(' · ') || `vu ${quand(c.last_seen_at)}`
 </script>

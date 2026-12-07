@@ -292,4 +292,13 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
     exemple: `<div role="dialog" aria-modal="true" use:pieger>…</div>
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()`,
   },
+  {
+    nom: 'octets · duree · pluriel',
+    famille: 'Utilitaires',
+    resume: '`octets(n, base?)` écrit une taille (« 1,5 Ko », « 250 Go », base 1024 ou 1000 pour les disques, chaîne vide si absente). `duree(s)` écrit une durée de média (« 42 s », « 7:05 », « 2 h 05 »). `pluriel(n, mot, pluriel?)` accorde à partir de deux (« 1 200 chevaux »).',
+    remplace: '`formatSize` et `formatDuration` de la messagerie, `bytes` d’Entracte et de Régie, `octets` de Sillon, `taille` du replay Windows, les `pluriel` écrits dans les composants.',
+    props: [],
+    exemple: `<span class="v-mono">{octets(fichier.size)} · {duree(video.duree)}</span>
+<p>{pluriel(comptes.length, 'compte')}</p>`,
+  },
 ]

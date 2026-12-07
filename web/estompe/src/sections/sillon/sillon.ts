@@ -1,3 +1,4 @@
+import { octets as octetsDecimaux } from '@plbls/ui-svelte'
 import type { IconName } from '@plbls/ui-svelte'
 import { ApiError, imageAt, requestAt } from '../../lib/api'
 import { config } from '../../lib/config'
@@ -214,14 +215,7 @@ export interface Decouverte {
 
 const nombre = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-export function octets(n: number | null | undefined) {
-  if (n == null) return '—'
-  const unites = ['o', 'Ko', 'Mo', 'Go', 'To']
-  let v = n
-  let i = 0
-  while (v >= 1000 && i < unites.length - 1) { v /= 1000; i++ }
-  return `${i ? v.toFixed(v < 10 ? 1 : 0).replace('.', ',') : v} ${unites[i]}`
-}
+export const octets = (n: number | null | undefined) => (n == null ? '—' : octetsDecimaux(n, 1000))
 
 export function occupation(o: Occupation) {
   return o.limit ? `${octets(o.used + o.pending)} sur ${octets(o.limit)}` : `${octets(o.used + o.pending)}, sans plafond`
