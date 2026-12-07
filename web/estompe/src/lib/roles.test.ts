@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { outranks, groupMembers, nameColor, rolesOf, topPosition, PERM_GROUPS, isTimedOut, shownName } from './roles'
+import { outranks, groupMembers, groupesMembres, nameColor, rolesOf, topPosition, PERM_GROUPS, isTimedOut, shownName } from './roles'
 import type { Role, ServerDetail } from './types'
 
 const role = (id: string, position: number, o: Partial<Role> = {}): Role => ({ id, name: id, color: '', icon: '', position, hoist: false, permissions: [], is_default: false, ...o })
@@ -54,5 +54,26 @@ describe('modération', () => {
     expect(shownName({ pseudo: 'bob', nickname: 'Bobby' })).toBe('Bobby')
     expect(shownName({ pseudo: 'bob', nickname: '' })).toBe('bob')
     expect(shownName({ pseudo: 'bob' })).toBe('bob')
+  })
+})
+
+describe('groupesMembres', () => {
+  const d = detail([role('admin', 3, { hoist: true, icon: '★' }), role('e', 0, { is_default: true })], [])
+  const membres = [m('a'), m('b', ['admin']), m('c'), m('d'), m('e', ['admin'])]
+  const enLigne = (id: string) => id !== 'd' && id !== 'e'
+  it('place d\'abord les membres en vocal, puis les rôles affichés à part, puis le reste en ligne et les absents', () => {
+    const g = groupesMembres(d, membres, [{ id: 'bar', name: 'Le bar' }, { id: 'vide', name: 'Vide' }], { bar: [{ user_id: 'c' }, { user_id: 'a' }] }, enLigne)
+    expect(g.map((x) => [x.titre, x.membres.map((y) => y.id), x.horsLigne])).toEqual([
+      ['Dans Le bar', ['a', 'c'], false],
+      ['★ admin', ['b'], false],
+      ['Hors ligne', ['d', 'e'], true],
+    ])
+  })
+  it('ne compte un membre que dans le premier salon vocal où il apparaît', () => {
+    const g = groupesMembres(d, [m('a')], [{ id: 'x', name: 'X' }, { id: 'y', name: 'Y' }], { x: [{ user_id: 'a' }], y: [{ user_id: 'a' }] }, () => true)
+    expect(g.map((x) => x.titre)).toEqual(['Dans X'])
+  })
+  it('nomme « En ligne » le groupe des membres sans rôle affiché à part', () => {
+    expect(groupesMembres(d, [m('a')], [], {}, () => true).map((x) => x.titre)).toEqual(['En ligne'])
   })
 })

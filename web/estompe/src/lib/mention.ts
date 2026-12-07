@@ -28,3 +28,8 @@ export function groupesCites(text: string): ('everyone' | 'here')[] {
   const trouves = new Set([...sans.matchAll(/(?:^|[^A-Za-z0-9_.-])@(everyone|here)(?![\p{L}\p{N}_])/giu)].map((m) => m[1].toLowerCase() as 'everyone' | 'here'))
   return [...trouves]
 }
+
+export function ajouterMention(text: string, pseudo: string): string {
+  const avant = text && !/\s$/.test(text) ? `${text} ` : text
+  return `${avant}@${pseudo} `
+}

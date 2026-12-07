@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
-  import { BOT_ID } from '../lib/format'
+  import { BOT_ID, phraseVocal } from '../lib/format'
+  import { isVoiceKind } from '../lib/types'
+  import Avatar from './Avatar.svelte'
   import MessageList from './MessageList.svelte'
   import Composer from './Composer.svelte'
   import { openSearch } from '../lib/search.svelte'
@@ -20,6 +22,11 @@
   const readonly = $derived(app.dms.find((d) => `d:${d.id}` === convKey)?.other.id === BOT_ID)
   const canSend = $derived(app.canConv(convKey, 'send_messages'))
   const epingles = $derived(marge.visible && marge.onglet === 'epingles')
+  const serveur = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server : undefined)
+  const detail = $derived(serveur ? app.details[serveur.id] : undefined)
+  const dm = $derived(isDM ? app.dms.find((d) => `d:${d.id}` === convKey) : undefined)
+  const presents = $derived(detail?.members.filter((m) => app.presenceOf(m.id) !== 'off') ?? [])
+  const vocal = $derived(phraseVocal((detail?.channels ?? []).filter((c) => isVoiceKind(c.kind)).map((c) => ({ nom: c.name, pseudos: (app.voice[c.id] ?? []).map((p) => p.pseudo) }))))
   const typers = $derived(app.typingNames(convKey))
   const typingText = $derived(
     typers.length === 0 ? '' : typers.length === 1 ? `${typers[0]} est en train d'écrire…` : typers.length === 2 ? `${typers[0]} et ${typers[1]} écrivent…` : 'Plusieurs personnes écrivent…',
@@ -28,14 +35,23 @@
 
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t">
-    <h1 class="v-ell">{isDM ? '@' : '#'} {title}</h1>
-    {#if sujet}<span class="main-head-sujet v-ell" title={sujet}>{sujet}</span>{/if}
+  {#if detail && presents.length}
+    <span class="main-head-faces" aria-hidden="true">{#each presents.slice(0, 3) as m (m.id)}<Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" />{/each}</span>
+  {:else if dm}
+    <span class="main-head-faces" aria-hidden="true"><Avatar pseudo={dm.other.pseudo} userId={dm.other.id} size="sm" status={app.presenceOf(dm.other.id)} /></span>
+  {/if}
+  <div class="main-head-t main-head-t--etat">
+    <h1 class="v-ell" title={sujet || undefined}>{isDM ? '@' : '#'} {title}</h1>
+    {#if detail || sujet}
+      <span class="main-head-sujet v-ell">
+        {#if detail}<span class="main-head-enligne">{presents.length} en ligne</span>{#if vocal}{' · '}{vocal}{/if}{#if sujet}{' · '}{/if}{/if}{#if sujet}<span title={sujet}>{sujet}</span>{/if}
+      </span>
+    {/if}
   </div>
   <div class="main-head-actions">
+    <BoutonIcone icone="cherche" label="Rechercher" raccourci="Ctrl+K" onclick={openSearch} />
     <BoutonIcone icone="pin" label="Messages épinglés" onclick={() => marge.basculerEpingles()} actif={epingles} />
-    {#if margeDispo}<button class="v-ib" class:on={marge.visible} onclick={() => marge.basculer()} aria-label={marge.visible ? 'Masquer la marge' : 'Afficher la marge'} title="{marge.visible ? 'Masquer la marge' : 'Afficher la marge'} (Ctrl+.)"><Icon name="panneau" /></button>{/if}
-    <button class="main-search" onclick={openSearch} title="Rechercher (Ctrl+K)"><Icon name="search" size={16} /><span class="main-search-l">Rechercher ou aller à…</span><kbd class="v-kbd">Ctrl K</kbd></button>
+    {#if margeDispo}<BoutonIcone icone={detail ? 'gens' : 'panneau'} label={marge.visible ? 'Masquer le panneau' : 'Afficher le panneau'} raccourci="Ctrl+." onclick={() => marge.basculer()} actif={marge.visible && !epingles} />{/if}
   </div>
 </header>
 <MessageList {convKey} />
@@ -43,7 +59,7 @@
 {#if readonly}
   <!-- lecture seule -->
 {:else if canSend}
-  <Composer {convKey} placeholder={isDM ? `Écrire à ${title}` : `Écrire dans #${title}`} />
+  <Composer {convKey} placeholder={isDM ? `Message à ${title}` : `Message à #${title}`} />
 {:else}
   <p class="v-mute small" style="padding: 0.75rem 1rem">Tu n'as pas la permission d'écrire dans ce salon.</p>
 {/if}

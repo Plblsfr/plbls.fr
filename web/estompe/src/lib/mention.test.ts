@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupesCites, insertMention, mentionAt, suggest } from './mention'
+import { ajouterMention, groupesCites, insertMention, mentionAt, suggest } from './mention'
 
 describe('mentionAt', () => {
   it('détecte une mention en cours', () => {
@@ -40,5 +40,14 @@ describe('groupesCites', () => {
     expect(groupesCites('@here et @Everyone')).toEqual(['here', 'everyone'])
     expect(groupesCites('`@everyone` et ```\n@here\n```')).toEqual([])
     expect(groupesCites('mail@here.fr @heres')).toEqual([])
+  })
+})
+
+describe('ajouterMention', () => {
+  it('ajoute la mention à la fin du brouillon, séparée par une espace', () => {
+    expect(ajouterMention('', 'alice')).toBe('@alice ')
+    expect(ajouterMention('salut', 'alice')).toBe('salut @alice ')
+    expect(ajouterMention('salut ', 'alice')).toBe('salut @alice ')
+    expect(ajouterMention('salut\n', 'alice')).toBe('salut\n@alice ')
   })
 })
