@@ -340,6 +340,10 @@ export class AppStore {
     }))
   }
 
+  async rattraperVocal() {
+    await Promise.all(this.servers.map((sv) => this.refreshVoice(sv.id)))
+  }
+
   setWatch(channelId: string, v: WatchView, fresh = false, kind: SessionKind = 'watch') {
     const sessions = this[kind]
     if (v.state && !fresh && stale(sessions[channelId]?.state, v.state)) return
@@ -356,6 +360,7 @@ export class AppStore {
       url: `${wsUrl(API_URL)}?platform=${platform.id()}&v=${encodeURIComponent(__APP_VERSION__)}`,
       onEvent: (e) => this.handleEvent(e),
       onStatus: (s) => { this.connection = s; this.signalerCoupure(s) },
+      onOpened: () => void this.rattraperVocal(),
       onReconnected: () => void this.resync(),
       onSessionExpired: () => void this.recheckSession(),
       onAccessRevoked: () => { this.phase = 'denied'; this.stopRealtime(); void voice.leave() },
