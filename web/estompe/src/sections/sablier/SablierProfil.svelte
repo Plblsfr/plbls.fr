@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import { jourLong, jourMoyen, majuscule, nomMois, valeur } from './formats'
   import { sablierApi, type Profil, type ValeurPublique } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
@@ -34,10 +34,7 @@
         <div class="sab-tete" style:align-items="center">
           <h3 class="sab-h3" style:display="flex" style:align-items="center" style:gap="8px"><Icon name="sablier" size={18} />Stats</h3>
           {#if profil.month.length && (profil.total.length || profil.first_day)}
-            <div class="v-seg" role="group" aria-label="Période des stats">
-              <button type="button" aria-pressed={onglet === 'mois'} onclick={() => (choix = 'mois')}>{moisCourant}</button>
-              <button type="button" aria-pressed={onglet === 'total'} onclick={() => (choix = 'total')}>Total</button>
-            </div>
+            <Segments label="Période des stats" valeur={onglet} onchange={(v) => (choix = v)} options={[{ valeur: 'mois', label: moisCourant }, { valeur: 'total', label: 'Total' }]} />
           {:else}
             <span class="sab-note">{onglet === 'mois' ? moisCourant : 'Total'}</span>
           {/if}
@@ -69,7 +66,7 @@
       </section>
     {/if}
     {#if mien && onregler}
-      <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={onregler}>Régler ce que j’affiche</button></div>
+      <div class="sab-ligne"><Bouton variante="contour" compact onclick={onregler}>Régler ce que j’affiche</Bouton></div>
     {/if}
   </div>
 {/if}

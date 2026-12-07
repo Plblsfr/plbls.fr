@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { ModePeriode, Reglage } from './api'
   import { tirelire } from './tirelire.svelte'

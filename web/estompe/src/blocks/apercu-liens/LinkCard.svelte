@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { Icon } from '@plbls/ui-svelte'
   import { Lru } from '../../lib/lru'
   import { hrefs } from '../../lib/route.svelte'
   import type { LinkPreview, SillonCard } from '../../lib/types'
@@ -11,7 +12,6 @@
 <script lang="ts">
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Lightbox from '../../components/Lightbox.svelte'
   import { youtubeVideo } from '../regarder-ensemble/youtube'
   import SillonCover from '../../sections/sillon/SillonCover.svelte'

@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { openSearch } from '../lib/search.svelte'
   import { servicesNav } from '../lib/servicesnav'
-  import Icon from './Icon.svelte'
 
   let { messagerie }: { messagerie: boolean } = $props()
 

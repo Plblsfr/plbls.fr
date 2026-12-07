@@ -1,3 +1,4 @@
+import { octets } from '@plbls/ui-svelte'
 import type { EntracteRequest } from './entracte'
 
 export type ArrService = 'radarr' | 'sonarr'
@@ -84,14 +85,7 @@ export function releaseQuery(t: ReleaseTarget): string {
   return 'season' in t ? `title=${t.title}&season=${t.season}` : `title=${t.title}`
 }
 
-export function bytes(octets: number | null | undefined): string {
-  if (!octets || octets <= 0) return ''
-  const unites = ['o', 'Ko', 'Mo', 'Go', 'To']
-  let v = octets
-  let i = 0
-  while (v >= 1024 && i < unites.length - 1) { v /= 1024; i++ }
-  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: v >= 100 || i < 3 ? 0 : 1 })} ${unites[i]}`
-}
+export const bytes = (n: number | null | undefined) => (n ? octets(n) : '')
 
 const deux = (n: number) => String(n).padStart(2, '0')
 export function episodeCode(e: Pick<ArrEpisodeRef, 'season' | 'number'> | null | undefined): string {

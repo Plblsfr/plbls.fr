@@ -9,4 +9,6 @@ cargo test --locked "${paquets[@]}"
 cargo deny check
 npm --prefix web/estompe run check
 npm --prefix web/estompe test
+npm --prefix packages/ui-svelte run check
+npm --prefix packages/ui-svelte test
 echo "check.sh : tout passe"

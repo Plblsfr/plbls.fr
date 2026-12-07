@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { confirmer, Etiquette } from '@plbls/ui-svelte'
   import { ecrire, executer, quand, type LiaisonVue } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -16,11 +16,11 @@
 {:else}
   <div class="perm-defile">
     <table class="perm-tb">
-      <thead><tr>{#if sujet}<th scope="col">Compte ou groupe</th>{:else}<th scope="col">Rôle</th>{/if}<th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Depuis</th>{#if !lecture}<th scope="col"><span class="perm-sr">Actions</span></th>{/if}</tr></thead>
+      <thead><tr>{#if sujet}<th scope="col">Compte ou groupe</th>{:else}<th scope="col">Rôle</th>{/if}<th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Depuis</th>{#if !lecture}<th scope="col"><span class="v-sr">Actions</span></th>{/if}</tr></thead>
       <tbody>
         {#each liaisons as l (l.id)}
           <tr>
-            {#if sujet}<td><b>{l.subject_label ?? l.subject_id}</b> <span class="v-tag">{l.subject_kind === 'group' ? 'groupe' : 'compte'}</span></td>{:else}<td><span class="v-tag rose">{l.role}</span></td>{/if}
+            {#if sujet}<td><b>{l.subject_label ?? l.subject_id}</b> <Etiquette>{l.subject_kind === 'group' ? 'groupe' : 'compte'}</Etiquette></td>{:else}<td><Etiquette ton="rose">{l.role}</Etiquette></td>{/if}
             <td>{#if l.scope_id}<NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}</td>
             <td class="v-note">{l.expires_at ? quand(l.expires_at) : 'jamais'}</td>
             <td class="v-note">{quand(l.created_at)}</td>

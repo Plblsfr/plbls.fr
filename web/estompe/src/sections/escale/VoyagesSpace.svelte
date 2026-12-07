@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import FeuilleDeRoute from './FeuilleDeRoute.svelte'

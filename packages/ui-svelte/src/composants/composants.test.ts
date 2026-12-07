@@ -1,0 +1,190 @@
+import { fireEvent, render, screen } from '@testing-library/svelte'
+import { createRawSnippet } from 'svelte'
+import { describe, expect, it, vi } from 'vitest'
+import Alerte from './Alerte.svelte'
+import Bouton from './Bouton.svelte'
+import BoutonIcone from './BoutonIcone.svelte'
+import ChampRecherche from './ChampRecherche.svelte'
+import EtatVide from './EtatVide.svelte'
+import Etiquette from './Etiquette.svelte'
+import Interrupteur from './Interrupteur.svelte'
+import Progression from './Progression.svelte'
+import Puce from './Puce.svelte'
+import Segments from './Segments.svelte'
+
+const texte = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }))
+
+describe('Bouton', () => {
+  it('pose les classes du kit selon la variante', () => {
+    render(Bouton, { variante: 'contour', compact: true, danger: true, children: texte('Supprimer') })
+    const b = screen.getByRole('button', { name: 'Supprimer' })
+    expect(b).toHaveClass('plbls-button', 'plbls-button--contour', 'plbls-button--compact', 'plbls-button--danger')
+    expect(b).toHaveAttribute('type', 'button')
+  })
+
+  it('se désactive et annonce son travail quand il est occupé', () => {
+    render(Bouton, { occupe: true, children: texte('Envoyer') })
+    const b = screen.getByRole('button', { name: 'Envoyer' })
+    expect(b).toBeDisabled()
+    expect(b).toHaveClass('is-busy')
+    expect(b).toHaveAttribute('aria-busy', 'true')
+  })
+})
+
+describe('BoutonIcone', () => {
+  it('nomme le bouton et ajoute le raccourci à l\'infobulle', async () => {
+    const onclick = vi.fn()
+    render(BoutonIcone, { icone: 'x', label: 'Fermer', raccourci: 'Échap', onclick })
+    const b = screen.getByRole('button', { name: 'Fermer' })
+    expect(b).toHaveAttribute('title', 'Fermer (Échap)')
+    expect(b).toHaveClass('v-ib')
+    expect(b).not.toHaveAttribute('aria-pressed')
+    await fireEvent.click(b)
+    expect(onclick).toHaveBeenCalledOnce()
+  })
+
+  it('garde le libellé accessible quand l\'infobulle est plus courte', () => {
+    render(BoutonIcone, { icone: 'corbeille', label: 'Supprimer la liste', titre: 'Supprimer' })
+    expect(screen.getByRole('button', { name: 'Supprimer la liste' })).toHaveAttribute('title', 'Supprimer')
+  })
+
+  it('marque l\'état enfoncé et la taille', () => {
+    render(BoutonIcone, { icone: 'gens', label: 'Membres', actif: true, taille: 'sm' })
+    const b = screen.getByRole('button', { name: 'Membres' })
+    expect(b).toHaveAttribute('aria-pressed', 'true')
+    expect(b).toHaveClass('sm')
+  })
+})
+
+describe('Interrupteur', () => {
+  it('rend le dessin plbls-toggle et prévient du nouvel état', async () => {
+    const onchange = vi.fn()
+    render(Interrupteur, { checked: false, onchange, children: texte('Aperçu des liens') })
+    const c = screen.getByRole('checkbox', { name: 'Aperçu des liens' })
+    expect(c).toHaveClass('plbls-toggle__input')
+    await fireEvent.click(c)
+    expect(onchange).toHaveBeenCalledWith(true, c)
+  })
+})
+
+describe('Segments', () => {
+  const options = [{ valeur: 'a', label: 'Tous' }, { valeur: 'b', label: 'Films', compte: 3 }, { valeur: 'c', label: 'Séries', desactive: true }]
+
+  it('en pressions, marque le choix et prévient au clic', async () => {
+    const onchange = vi.fn()
+    render(Segments, { options, valeur: 'a', label: 'Filtre', onchange })
+    expect(screen.getByRole('group', { name: 'Filtre' })).toHaveClass('v-seg')
+    expect(screen.getByRole('button', { name: 'Tous' })).toHaveAttribute('aria-pressed', 'true')
+    await fireEvent.click(screen.getByRole('button', { name: /Films/ }))
+    expect(onchange).toHaveBeenCalledWith('b')
+    expect(screen.getByRole('button', { name: /Films/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('en onglets, se parcourt aux flèches en sautant les options désactivées', async () => {
+    const onchange = vi.fn()
+    render(Segments, { options, valeur: 'b', label: 'Rubriques', mode: 'onglets', onchange })
+    const liste = screen.getByRole('tablist', { name: 'Rubriques' })
+    expect(screen.getByRole('tab', { name: /Films/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Tous' })).toHaveAttribute('tabindex', '-1')
+    await fireEvent.keyDown(liste, { key: 'ArrowRight' })
+    expect(onchange).toHaveBeenLastCalledWith('a')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Tous' }))
+  })
+
+  it('en liens, marque la page courante', () => {
+    render(Segments, { options: [{ valeur: 'x', label: 'Un', href: '#/un' }, { valeur: 'y', label: 'Deux', href: '#/deux' }], valeur: 'y', label: 'Admin', mode: 'liens', apparence: 'onglets' })
+    expect(screen.getByRole('link', { name: 'Deux' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('navigation', { name: 'Admin' })).toHaveClass('v-tabs')
+  })
+
+  it('en puces, rend des v-chip', () => {
+    render(Segments, { options, valeur: 'a', label: 'Type', apparence: 'puces' })
+    expect(screen.getByRole('button', { name: 'Tous' })).toHaveClass('v-chip')
+  })
+})
+
+describe('EtatVide', () => {
+  it('affiche icône, titre, texte et action', () => {
+    const { container } = render(EtatVide, { icone: 'film', titre: 'Rien ici', texte: 'Aucun film.', action: texte('Ajouter') })
+    expect(container.querySelector('.v-empty svg')).not.toBeNull()
+    expect(screen.getByRole('heading', { name: 'Rien ici' })).toBeInTheDocument()
+    expect(screen.getByText('Aucun film.')).toHaveClass('v-note')
+    expect(screen.getByText('Ajouter')).toBeInTheDocument()
+  })
+
+  it('se réduit à une note en mode discret', () => {
+    const { container } = render(EtatVide, { texte: 'Aucune conversation.', discret: true })
+    expect(container.querySelector('.v-empty')).toBeNull()
+    expect(screen.getByText('Aucune conversation.')).toHaveClass('v-note')
+  })
+})
+
+describe('Alerte', () => {
+  it('une erreur est une alerte, avec son icône', () => {
+    const { container } = render(Alerte, { ton: 'danger', children: texte('Échec') })
+    expect(screen.getByRole('alert')).toHaveClass('v-alert', 'dgr')
+    expect(container.querySelector('svg')).not.toBeNull()
+  })
+
+  it('une information est un statut, l\'icône peut être retirée', () => {
+    const { container } = render(Alerte, { ton: 'ok', icone: false, titre: 'Fait', children: texte('Enregistré') })
+    expect(screen.getByRole('status')).toHaveClass('ok')
+    expect(container.querySelector('svg')).toBeNull()
+    expect(screen.getByText('Fait')).toBeInTheDocument()
+  })
+})
+
+describe('ChampRecherche', () => {
+  it('attend la fin de la frappe avant de chercher, et s\'efface', async () => {
+    vi.useFakeTimers()
+    const onrecherche = vi.fn()
+    render(ChampRecherche, { label: 'Rechercher un film', delai: 300, onrecherche })
+    const champ = screen.getByRole('searchbox', { name: 'Rechercher un film' })
+    await fireEvent.input(champ, { target: { value: 'du' } })
+    await fireEvent.input(champ, { target: { value: 'dune' } })
+    expect(onrecherche).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(300)
+    expect(onrecherche).toHaveBeenCalledExactlyOnceWith('dune')
+    vi.useRealTimers()
+    await fireEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }))
+    expect(champ).toHaveValue('')
+    expect(document.activeElement).toBe(champ)
+  })
+})
+
+describe('Puce', () => {
+  it('se retire avec un bouton nommé', async () => {
+    const onretirer = vi.fn()
+    render(Puce, { onretirer, labelRetirer: 'Retirer Alice', children: texte('Alice') })
+    await fireEvent.click(screen.getByRole('button', { name: 'Retirer Alice' }))
+    expect(onretirer).toHaveBeenCalledOnce()
+  })
+
+  it('devient un bouton à bascule quand elle est cliquable', () => {
+    render(Puce, { actif: true, onclick: () => {}, children: texte('Texte') })
+    expect(screen.getByRole('button', { name: 'Texte' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('Etiquette et Progression', () => {
+  it('traduit le ton de l\'étiquette', () => {
+    render(Etiquette, { ton: 'danger', children: texte('Erreur') })
+    expect(screen.getByText('Erreur').parentElement).toHaveClass('v-tag', 'dgr')
+  })
+
+  it('borne la progression et passe au rouge au seuil', () => {
+    const { container } = render(Progression, { valeur: 95, max: 100, label: 'Stockage utilisé', seuilDanger: 0.9 })
+    const barre = screen.getByRole('progressbar', { name: 'Stockage utilisé' })
+    expect(barre).toHaveAttribute('aria-valuenow', '95')
+    expect(barre).toHaveClass('prog-danger')
+    expect(container.querySelector('i')).toHaveStyle({ width: '95%' })
+  })
+
+  it('reste décorative sans label et n\'annonce pas de valeur quand le total est inconnu', () => {
+    const { container } = render(Progression, { indetermine: true })
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container.querySelector('.v-prog')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.v-prog')).toHaveClass('prog-indetermine')
+    expect(container.querySelector('i')).toHaveStyle({ width: '100%' })
+  })
+})

@@ -1,6 +1,6 @@
 /** Ce que chaque plateforme (web, windows, android) fournit au frontend : le frontend n'en teste aucune, il appelle `platform`. */
 import type { Component } from 'svelte'
-import type { IconName } from '../components/Icon.svelte'
+import type { IconName } from '@plbls/ui-svelte'
 import type { NetworkDriver } from './reseau'
 import type { CastDriver } from '../sections/entracte/films'
 import type { Available, Remote } from './updater.svelte'

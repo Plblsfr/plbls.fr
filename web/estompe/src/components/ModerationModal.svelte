@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from './Modal.svelte'
+  import { Modal, Segments, Bouton } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -80,10 +80,8 @@
     {/if}
     {#if kind === 'ban'}
       <div class="plbls-field">
-        <span class="plbls-field__label" id="m-purge">Supprimer ses messages récents</span>
-        <div class="v-seg" role="group" aria-labelledby="m-purge">
-          {#each PURGES as [label, v] (v)}<button type="button" aria-pressed={purge === v} onclick={() => (purge = v)}>{label}</button>{/each}
-        </div>
+        <span class="plbls-field__label">Supprimer ses messages récents</span>
+        <Segments class="mod-seg" label="Supprimer ses messages récents" bind:valeur={purge} options={PURGES.map(([label, valeur]) => ({ valeur, label }))} />
       </div>
     {/if}
     {#if kind === 'nickname'}
@@ -97,8 +95,8 @@
         <textarea id="m-reason" class="plbls-input plbls-textarea" rows="2" bind:value={reason} onkeydown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} maxlength="200" required={kind === 'warn'}></textarea>
       </div>
     {/if}
-    <div class="mod-f">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
+    <div class="v-actions mod-f">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <button class="plbls-button" class:plbls-button--danger={kind === 'kick' || kind === 'ban'} disabled={busy || !valid}>{kind === 'kick' || kind === 'ban' ? `${TITLE[kind]} ${pseudo}` : 'Confirmer'}</button>
     </div>
   </form>
@@ -110,10 +108,9 @@
   .mod-who p { margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .v-chip.line { border-style: dashed; }
-  .v-seg { flex-wrap: wrap; border-radius: var(--r); }
-  .v-chip:focus-visible, .v-seg > button:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .v-seg > button[aria-pressed='false']:hover { color: var(--encre); }
+  :global(.v-seg.mod-seg) { flex-wrap: wrap; border-radius: var(--r); }
+:global(.mod-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
+  :global(.mod-seg > button[aria-pressed='false']:hover) { color: var(--encre); }
   textarea { resize: vertical; }
-  .mod-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding-top: 4px; }
-  @media (pointer: coarse) { .v-chip, .v-seg > button { min-height: 44px; } }
+  .mod-f { padding-top: 4px; }
 </style>

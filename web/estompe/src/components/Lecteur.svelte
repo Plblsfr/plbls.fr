@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, surcoucheOuverte } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import Icon from './Icon.svelte'
   import { basculeSon, borne, bufferedAhead, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
 
   type Centre = 'lecture' | 'chargement' | null
@@ -98,7 +98,7 @@
     if (!action || e.defaultPrevented || !raccourcis || !permise(action)) return
     const t = e.target instanceof HTMLElement ? e.target : null
     const dedans = !!t && !!racine?.contains(t)
-    if (!dedans && (!globaux.includes(action) || document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]'))) return
+    if (!dedans && (!globaux.includes(action) || surcoucheOuverte())) return
     if (t?.isContentEditable || t?.matches('textarea, select, input:not([type="range"])')) return
     if ((e.key === ' ' || e.key.startsWith('Arrow')) && t?.matches('button, a, input') && t.matches(':focus-visible')) return
     e.preventDefault()

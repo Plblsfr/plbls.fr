@@ -1,0 +1,313 @@
+export type Prop = { nom: string; type: string; defaut?: string; role: string }
+
+export type Fiche = {
+  nom: string
+  famille: 'Actions' | 'Saisie' | 'Retour' | 'Navigation' | 'Surcouches' | 'Affichage' | 'Utilitaires'
+  resume: string
+  remplace?: string
+  props: Prop[]
+  exemple: string
+  accessibilite?: string
+}
+
+export const FICHES: Fiche[] = [
+  {
+    nom: 'Bouton',
+    famille: 'Actions',
+    resume: 'Bouton texte du kit (`plbls-button`), avec ses variantes, son état occupé et une icône facultative.',
+    remplace: '`<button class="plbls-button …">` écrit à la main, `.v-btn`, `.tir-bouton`, le couple `class:is-busy` + `disabled`.',
+    props: [
+      { nom: 'variante', type: `'plein' \\| 'contour' \\| 'discret' \\| 'lien' \\| 'rose'`, defaut: `'plein'`, role: 'Apparence.' },
+      { nom: 'danger', type: 'boolean', defaut: 'false', role: 'Action destructrice (rouge).' },
+      { nom: 'compact', type: 'boolean', defaut: 'false', role: 'Hauteur réduite (32 px).' },
+      { nom: 'bloc', type: 'boolean', defaut: 'false', role: 'Prend toute la largeur.' },
+      { nom: 'occupe', type: 'boolean', defaut: 'false', role: 'Travail en cours : désactivé, `aria-busy`, trait animé.' },
+      { nom: 'icone', type: 'IconName', role: 'Icône avant le texte.' },
+      { nom: 'element', type: 'HTMLButtonElement', role: 'Liable (`bind:element`) pour ancrer un menu.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte du bouton.' },
+      { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `type` (défaut `button`), `disabled`, `title`, `class`…' },
+    ],
+    exemple: `<Bouton variante="contour" compact onclick={annuler}>Annuler</Bouton>
+<Bouton danger occupe={envoi} onclick={supprimer}>Supprimer</Bouton>`,
+  },
+  {
+    nom: 'BoutonIcone',
+    famille: 'Actions',
+    resume: 'Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obligatoire et sert aussi d’infobulle.',
+    remplace: '`.ib`, `.v-ib`, `.tir-ib`, `.lightbox-ib`, `.ed-ib`, `.badge-btn`, `.grf-ib-mini`… et l’oubli de `aria-label`.',
+    props: [
+      { nom: 'icone', type: 'IconName', role: 'Icône affichée.' },
+      { nom: 'label', type: 'string', role: 'Nom accessible (`aria-label`) et infobulle (`title`).' },
+      { nom: 'raccourci', type: 'string', role: 'Ajouté à l’infobulle : « Fermer (Échap) ».' },
+      { nom: 'titre', type: 'string', role: 'Infobulle plus courte que le libellé accessible (« Supprimer » pour « Supprimer la liste »). Par défaut : le libellé.' },
+      { nom: 'taille', type: `'sm' \\| 'md' \\| 'lg'`, defaut: `'md'`, role: '30, 36 ou 48 px.' },
+      { nom: 'tailleIcone', type: 'number', role: 'Taille de l’icône (15, 18 ou 20 px selon `taille`).' },
+      { nom: 'actif', type: 'boolean', role: 'Bouton à bascule : pose `aria-pressed` (fond rose).' },
+      { nom: 'element', type: 'HTMLButtonElement', role: 'Liable (`bind:element`).' },
+      { nom: '…', type: 'HTMLButtonAttributes', role: '`onclick`, `disabled`, `class`…' },
+    ],
+    exemple: `<BoutonIcone icone="x" label="Fermer" raccourci="Échap" onclick={onclose} />
+<BoutonIcone icone="gens" label="Membres" actif={ouvert} onclick={basculer} />`,
+    accessibilite: 'Sans `actif`, aucun `aria-pressed` n’est posé : un bouton d’action ne se lit pas comme une bascule.',
+  },
+  {
+    nom: 'Interrupteur',
+    famille: 'Saisie',
+    resume: 'Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.',
+    remplace: 'Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.',
+    props: [
+      { nom: 'checked', type: 'boolean', defaut: 'false', role: 'État, liable (`bind:checked`).' },
+      { nom: 'onchange', type: '(coche: boolean, champ: HTMLInputElement) => void', role: 'Appelé après chaque bascule, avec le nouvel état et la case (pour la remettre à l’état précédent si l’action échoue).' },
+      { nom: 'children', type: 'Snippet', role: 'Libellé.' },
+      { nom: 'texteAvant', type: 'boolean', defaut: 'false', role: 'Place le libellé avant l’interrupteur.' },
+      { nom: 'classeTexte', type: 'string', role: 'Classe du `<span>` du libellé.' },
+      { nom: 'avant', type: 'Snippet', role: 'Contenu placé en tête du `<label>` (médaille, vignette).' },
+      { nom: 'class', type: 'string', role: 'Classe du `<label>`.' },
+      { nom: '…', type: 'HTMLInputAttributes', role: '`disabled`, `name`, `aria-describedby`… (posés sur la case).' },
+    ],
+    exemple: `<Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>`,
+  },
+  {
+    nom: 'ChampRecherche',
+    famille: 'Saisie',
+    resume: 'Champ de recherche avec loupe, bouton d’effacement et attente de fin de frappe.',
+    remplace: '`.film-search`, `.grf-recherche`, `.tir-champ`, `.voy-recherche`, `.gifp-search`, `.p-cherche`, `.members-filtre`, `.acc-cherche`, `.perm-filter`, et les minuteries de recherche recopiées.',
+    props: [
+      { nom: 'valeur', type: 'string', defaut: `''`, role: 'Texte, liable (`bind:valeur`).' },
+      { nom: 'label', type: 'string', role: 'Nom accessible, et texte indicatif si `placeholder` est absent.' },
+      { nom: 'delai', type: 'number', defaut: '0', role: 'Attente (ms) après la dernière frappe avant `onrecherche`.' },
+      { nom: 'onrecherche', type: '(valeur: string) => void', role: 'Recherche à lancer (après `delai`).' },
+      { nom: 'oninput', type: '(valeur: string) => void', role: 'Chaque frappe, sans attente.' },
+      { nom: 'effacable', type: 'boolean', defaut: 'true', role: 'Bouton « Effacer la recherche » quand le champ n’est pas vide.' },
+      { nom: 'arrondi', type: 'boolean', defaut: 'false', role: 'Champ en pilule (en-têtes de section).' },
+      { nom: 'element', type: 'HTMLInputElement', role: 'Liable (`bind:element`) pour donner le focus.' },
+      { nom: '…', type: 'HTMLInputAttributes', role: '`placeholder`, `autofocus`, `onkeydown`, `class` (sur le conteneur)…' },
+    ],
+    exemple: `<ChampRecherche label="Rechercher un film" bind:valeur={q} delai={300} onrecherche={chercher} />`,
+    accessibilite: 'Le champ est de type `search` (rôle `searchbox`) ; le bouton d’effacement rend le focus au champ.',
+  },
+  {
+    nom: 'ChampDate',
+    famille: 'Saisie',
+    resume: 'Champ de date, de date et heure ou d’heure avec calendrier dessiné (même format de valeur que l’`<input>` natif).',
+    remplace: '`<input type="date|datetime-local|time">`, dont le calendrier système ne se stylise pas.',
+    props: [
+      { nom: 'value', type: 'string', defaut: `''`, role: 'Valeur ISO (`2026-12-07`, `2026-12-07T18:30`, `18:30`), liable.' },
+      { nom: 'type', type: `'date' \\| 'datetime-local' \\| 'time'`, defaut: `'date'`, role: 'Nature de la valeur.' },
+      { nom: 'label', type: 'string', role: 'Nom accessible.' },
+      { nom: 'min / max', type: 'string', role: 'Bornes (même format que `value`).' },
+      { nom: 'pas', type: 'number', defaut: '5', role: 'Pas des minutes proposées.' },
+      { nom: 'format', type: '(valeur: string) => string', role: 'Affichage personnalisé de la valeur.' },
+      { nom: 'onchange', type: '(valeur: string) => void', role: 'Après chaque choix.' },
+      { nom: 'id, required, disabled, placeholder, class', type: '—', role: 'Comme un champ natif.' },
+    ],
+    exemple: `<ChampDate type="datetime-local" label="Début" bind:value={debut} min={maintenant} />`,
+  },
+  {
+    nom: 'Segments',
+    famille: 'Navigation',
+    resume: 'Choix d’une valeur parmi quelques options : contrôle segmenté, onglets, puces ou liens, avec la sémantique ARIA du mode.',
+    remplace: 'Les `<div class="v-seg">` écrits à la main (une trentaine), `.v-tabs`, `.src-tabs`, `.voy-segment`, `.rg-filtres`, `.svc-onglet`, les puces `v-chip` + `aria-pressed` utilisées comme choix.',
+    props: [
+      { nom: 'options', type: 'OptionSegment<T>[]', role: '`{ valeur, label, icone?, compte?, titre?, desactive?, href? }`.' },
+      { nom: 'valeur', type: 'T', role: 'Valeur choisie, liable (`bind:valeur`).' },
+      { nom: 'label', type: 'string', role: 'Nom accessible du groupe.' },
+      { nom: 'mode', type: `'pressions' \\| 'onglets' \\| 'radios' \\| 'liens'`, defaut: `'pressions'`, role: 'Boutons `aria-pressed`, onglets `role=tab` (flèches), radios `role=radio` (flèches), ou liens `aria-current`.' },
+      { nom: 'apparence', type: `'segment' \\| 'onglets' \\| 'puces'`, defaut: `'segment'`, role: 'Pilule grise (`v-seg`), soulignés (`v-tabs`) ou puces (`v-chip`).' },
+      { nom: 'id', type: 'string', role: 'Préfixe des `id` des boutons (`<id>-<valeur>`), pour `aria-labelledby`.' },
+      { nom: 'controle', type: 'string', role: 'Id du panneau commandé par les onglets (`aria-controls`, mode `onglets`).' },
+      { nom: 'onchange', type: '(valeur: T) => void', role: 'Après un changement de choix.' },
+    ],
+    exemple: `<Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }]} />
+<Segments label="Rubriques" mode="onglets" bind:valeur={onglet} options={onglets} />`,
+    accessibilite: 'En `onglets` et `radios`, seule l’option choisie est dans l’ordre de tabulation ; flèches, Début et Fin déplacent le choix.',
+  },
+  {
+    nom: 'Alerte',
+    famille: 'Retour',
+    resume: 'Message posé dans la page : information, succès, attention ou erreur, avec icône et action facultative.',
+    remplace: '`.v-alert` et `.plbls-alert` écrits à la main, les `<p role="alert">` à classe locale (`.cc-err`, `.p-erreur`, `.vn-err`…), les blocs « erreur + Réessayer ».',
+    props: [
+      { nom: 'ton', type: `'info' \\| 'ok' \\| 'attention' \\| 'danger'`, defaut: `'info'`, role: 'Couleur et icône par défaut.' },
+      { nom: 'icone', type: 'IconName \\| false', role: 'Autre icône, ou `false` pour aucune.' },
+      { nom: 'titre', type: 'string', role: 'Titre en gras au-dessus du texte.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte.' },
+      { nom: 'action', type: 'Snippet', role: 'Bouton à droite (« Réessayer »).' },
+    ],
+    exemple: `<Alerte ton="danger">Impossible de charger l’historique.
+  {#snippet action()}<Bouton variante="lien" compact onclick={reessayer}>Réessayer</Bouton>{/snippet}
+</Alerte>`,
+    accessibilite: '`danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.',
+  },
+  {
+    nom: 'EtatVide',
+    famille: 'Retour',
+    resume: 'Ce qu’affiche une liste ou une page sans contenu.',
+    remplace: '`<div class="v-empty"><Icon … size={28} /><p class="v-note">` (une quarantaine), `.sab-vide`, `.grf-vide`, `.pins-empty`, `.edit-att-empty`, `.perm-vide`, `.members-vide`, `.side-vide`.',
+    props: [
+      { nom: 'icone', type: 'IconName', role: 'Icône (28 px).' },
+      { nom: 'titre', type: 'string', role: 'Titre court.' },
+      { nom: 'texte', type: 'string', role: 'Texte, si `children` est absent.' },
+      { nom: 'discret', type: 'boolean', defaut: 'false', role: 'Simple note grise, sans cadre (dans une liste étroite).' },
+      { nom: 'children', type: 'Snippet', role: 'Texte riche.' },
+      { nom: 'action', type: 'Snippet', role: 'Bouton sous le texte.' },
+    ],
+    exemple: `<EtatVide icone="film" texte="Aucun film pour ces filtres." />
+<EtatVide discret>Aucune conversation.</EtatVide>`,
+  },
+  {
+    nom: 'Loader',
+    famille: 'Retour',
+    resume: 'Indicateur de chargement (logo animé) qui n’apparaît qu’après 300 ms, pour ne pas clignoter.',
+    remplace: '« Chargement… » écrit en texte, `.plbls-spinner`.',
+    props: [
+      { nom: 'size', type: `'sm' \\| 'md' \\| 'lg'`, defaut: `'md'`, role: '20, 40 ou 96 px.' },
+      { nom: 'label', type: 'string', defaut: `'Chargement'`, role: 'Nom accessible.' },
+      { nom: 'text', type: 'string', role: 'Texte visible sous le logo.' },
+    ],
+    exemple: `{#if chargement}<Loader text="Chargement des titres" />{/if}`,
+  },
+  {
+    nom: 'Progression',
+    famille: 'Retour',
+    resume: 'Barre de progression (`v-prog`) avec sa sémantique `progressbar`.',
+    remplace: '`.v-prog > i[style:width]`, `.adm-jauge`, `.rg-barre`, `.sab-prog`, `.film-bar`, `.sillon-barre`.',
+    props: [
+      { nom: 'valeur', type: 'number', defaut: '0', role: 'Valeur courante.' },
+      { nom: 'max', type: 'number', defaut: '100', role: 'Valeur pleine.' },
+      { nom: 'label', type: 'string', role: 'Nom accessible. Sans lui, la barre est décorative (`aria-hidden`) : le texte voisin dit déjà l’avancement.' },
+      { nom: 'texte', type: 'string', role: 'Valeur lue (`aria-valuetext`), ex. « 3,2 Go sur 10 Go ».' },
+      { nom: 'ton', type: `'encre' \\| 'rose' \\| 'danger'`, defaut: `'encre'`, role: 'Couleur du remplissage.' },
+      { nom: 'seuilDanger', type: 'number', role: 'Part (0 à 1) à partir de laquelle la barre passe au rouge.' },
+      { nom: 'indetermine', type: 'boolean', defaut: 'false', role: 'Total inconnu : barre pleine estompée, sans valeur annoncée.' },
+    ],
+    exemple: `<Progression label="Stockage utilisé" valeur={utilise} max={quota} seuilDanger={0.9} />`,
+  },
+  {
+    nom: 'Etiquette',
+    famille: 'Affichage',
+    resume: 'Petite étiquette de statut (`v-tag`).',
+    remplace: '`<span class="v-tag dgr">`, `.sab-etiquette`, `.grf-tag`, `.voy-badge`.',
+    props: [
+      { nom: 'ton', type: `'neutre' \\| 'ok' \\| 'attention' \\| 'danger' \\| 'info' \\| 'rose' \\| 'encre'`, defaut: `'neutre'`, role: 'Couleur.' },
+      { nom: 'icone', type: 'IconName', role: 'Icône (12 px) avant le texte.' },
+      { nom: 'titre', type: 'string', role: 'Infobulle.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte.' },
+    ],
+    exemple: `<Etiquette ton="ok">Disponible</Etiquette>`,
+  },
+  {
+    nom: 'Puce',
+    famille: 'Affichage',
+    resume: 'Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable (avec `onretirer`).',
+    remplace: 'Les puces retirables `.acc-puce-x`, `.chip-x`, `.pc-x`, `.file-chip-x`, `.edit-att-x`, `.thumb-x`.',
+    props: [
+      { nom: 'icone', type: 'IconName', role: 'Icône avant le texte.' },
+      { nom: 'actif', type: 'boolean', role: 'Choisie (fond rose) ; `aria-pressed` si cliquable.' },
+      { nom: 'contour', type: 'boolean', defaut: 'false', role: 'Fond transparent, bordure.' },
+      { nom: 'onclick', type: '() => void', role: 'Rend la puce cliquable (bouton à bascule).' },
+      { nom: 'onretirer', type: '() => void', role: 'Ajoute le bouton ×.' },
+      { nom: 'labelRetirer', type: 'string', defaut: `'Retirer'`, role: 'Nom du bouton × (« Retirer Alice »).' },
+      { nom: 'titre', type: 'string', role: 'Infobulle.' },
+      { nom: 'children', type: 'Snippet', role: 'Texte.' },
+    ],
+    exemple: `<Puce onretirer={() => retirer(g)} labelRetirer="Retirer {g.nom}">{g.nom}</Puce>`,
+  },
+  {
+    nom: 'Icon',
+    famille: 'Affichage',
+    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3.',
+    props: [
+      { nom: 'name', type: 'IconName', role: 'Nom de l’icône (`NOMS_ICONES` les liste).' },
+      { nom: 'size', type: 'number', defaut: '18', role: 'Côté en px.' },
+    ],
+    exemple: `<Icon name="cherche" size={16} />`,
+    accessibilite: 'Toujours `aria-hidden` : le nom accessible se pose sur le bouton ou le lien qui contient l’icône.',
+  },
+  {
+    nom: 'LogoChargement',
+    famille: 'Affichage',
+    resume: 'Logo animé seul, utilisé par `Loader` et par les écrans de démarrage.',
+    props: [],
+    exemple: `<LogoChargement />`,
+  },
+  {
+    nom: 'Modal',
+    famille: 'Surcouches',
+    resume: 'Boîte modale (web component `plbls-modal`) : titre, bouton de fermeture, Échap, focus gardé, pied facultatif.',
+    remplace: 'Les surcouches écrites à la main et la rangée de boutons de fin redéclarée dans chaque modale (`.acc-actions`, `.imp-actions`, `.rg-actions`, `.grf-actions`…).',
+    props: [
+      { nom: 'title', type: 'string', role: 'Titre.' },
+      { nom: 'wide', type: 'boolean', defaut: 'false', role: 'Version large.' },
+      { nom: 'onclose', type: '() => void', role: 'Fermeture (croix, Échap, fond).' },
+      { nom: 'children', type: 'Snippet', role: 'Corps.' },
+      { nom: 'pied', type: 'Snippet', role: 'Boutons de fin, alignés à droite.' },
+    ],
+    exemple: `<Modal title="Importer" onclose={fermer}>
+  …
+  {#snippet pied()}
+    <Bouton variante="contour" onclick={fermer}>Annuler</Bouton>
+    <Bouton occupe={envoi} onclick={importer}>Importer</Bouton>
+  {/snippet}
+</Modal>`,
+  },
+  {
+    nom: 'ConfirmModal',
+    famille: 'Surcouches',
+    resume: 'Boîte de confirmation unique de l’app, pilotée par `confirmer()` et `saisir()`. À monter une fois, à la racine.',
+    remplace: '`window.confirm`, `alert`, `prompt`, et les « Supprimer ce … ? » construits avec `Modal`.',
+    props: [],
+    exemple: `if (!(await confirmer({ titre: 'Supprimer ce message ?', action: 'Supprimer', destructif: true }))) return
+const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: ancien } })`,
+    accessibilite: 'Destructive : `role="alertdialog"`, focus sur « Annuler ». Sinon focus sur le champ ou sur le bouton de validation ; Entrée valide.',
+  },
+  {
+    nom: 'ContextMenu',
+    famille: 'Surcouches',
+    resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.',
+    remplace: 'Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.',
+    props: [],
+    exemple: `<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
+<BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />`,
+    accessibilite: 'Flèches haut et bas, Échap rend le focus à l’élément qui a ouvert le menu.',
+  },
+  {
+    nom: 'confirmer · saisir',
+    famille: 'Utilitaires',
+    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `Demande` : `{ titre, message?, action?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.',
+    props: [],
+    exemple: `await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })`,
+  },
+  {
+    nom: 'ctx · menuFrom',
+    famille: 'Utilitaires',
+    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`.',
+    props: [],
+    exemple: `menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)`,
+  },
+  {
+    nom: 'pieger · bouclerTab · surcoucheOuverte',
+    famille: 'Utilitaires',
+    resume: '`use:pieger` garde la tabulation dans une boîte maison (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.',
+    remplace: 'Les pièges à focus recopiés (ConfirmModal, ProfileModal, Lightbox) et les `document.querySelector(\'plbls-modal, [aria-modal="true"], [role="menu"]\')` répétés.',
+    props: [],
+    exemple: `<div role="dialog" aria-modal="true" use:pieger>…</div>
+if (e.key === 'Escape' && !surcoucheOuverte()) fermer()`,
+  },
+  {
+    nom: 'fermableParRetour · fermerDerniere',
+    famille: 'Utilitaires',
+    resume: '`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`.',
+    props: [],
+    exemple: `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`,
+  },
+  {
+    nom: 'octets · duree · pluriel',
+    famille: 'Utilitaires',
+    resume: '`octets(n, base?)` écrit une taille (« 1,5 Ko », « 250 Go », base 1024 ou 1000 pour les disques, chaîne vide si absente). `duree(s)` écrit une durée de média (« 42 s », « 7:05 », « 2 h 05 »). `pluriel(n, mot, pluriel?)` accorde à partir de deux (« 1 200 chevaux »).',
+    remplace: '`formatSize` et `formatDuration` de la messagerie, `bytes` d’Entracte et de Régie, `octets` de Sillon, `taille` du replay Windows, les `pluriel` écrits dans les composants.',
+    props: [],
+    exemple: `<span class="v-mono">{octets(fichier.size)} · {duree(video.duree)}</span>
+<p>{pluriel(comptes.length, 'compte')}</p>`,
+  },
+]

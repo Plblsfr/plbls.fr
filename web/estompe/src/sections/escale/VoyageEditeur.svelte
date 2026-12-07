@@ -1,8 +1,6 @@
 <script lang="ts">
+  import { Icon, Modal, confirmer, saisir, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
-  import { confirmer, saisir } from '../../lib/confirm.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
@@ -211,9 +209,9 @@
           {/if}
 
           {#if voyages.calcul === 'en_cours'}<p class="voy-lab" role="status">Calcul de l’itinéraire…</p>
-          {:else if voyages.erreurCalcul}<p class="voy-alerte" role="alert">{voyages.erreurCalcul} <button type="button" class="plbls-button plbls-button--lien" onclick={() => void voyages.calculer()}>Réessayer</button></p>
+          {:else if voyages.erreurCalcul}<p class="voy-alerte" role="alert">{voyages.erreurCalcul} <Bouton variante="lien" onclick={() => void voyages.calculer()}>Réessayer</Bouton></p>
           {:else if manquants.length}<ul class="voy-manques">{#each manquants as m (m)}<li>{m}</li>{/each}</ul>
-          {:else if perime && !lecture}<p class="voy-alerte">Itinéraire à recalculer. <button type="button" class="plbls-button plbls-button--lien" onclick={() => void voyages.calculer()}>Recalculer</button></p>{/if}
+          {:else if perime && !lecture}<p class="voy-alerte">Itinéraire à recalculer. <Bouton variante="lien" onclick={() => void voyages.calculer()}>Recalculer</Bouton></p>{/if}
 
           {#if global}
             <ol class="voy-jours-liste">
@@ -257,7 +255,7 @@
 
           {#if !lecture && !global}
             <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commencez par le départ : cherchez un lieu ou touchez la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoutez maintenant l’arrivée.' : ''} />
-            {#if v.etapes.length}<button type="button" class="plbls-button plbls-button--contour plbls-button--compact" onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</button>{/if}
+            {#if v.etapes.length}<Bouton variante="contour" compact onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</Bouton>{/if}
           {/if}
 
           {#if debutJour && !lecture && !global}
@@ -284,7 +282,7 @@
                   <label class="voy-mini">Durée (min)<input type="number" min="5" max="120" step="5" value={v.pauses.duree_min} onchange={(ev) => { const n = Math.round(Number(ev.currentTarget.value)); if (n >= 5 && n <= 120) void ecrire(() => voyages.modifier({ pauses: { ...v.pauses, duree_min: n } }), 'Les pauses n’ont pas pu être changées') }} /></label>
                 </div>
               {/if}
-              <button type="button" class="plbls-button plbls-button--discret plbls-button--danger plbls-button--compact" onclick={supprimer}>Supprimer le voyage</button>
+              <Bouton variante="discret" danger compact onclick={supprimer}>Supprimer le voyage</Bouton>
             </details>
           {/if}
 
@@ -294,7 +292,7 @@
 
           <div class="voy-panneau-pied">
             <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.voyages('v', v.id, 'feuille')}>Feuille de route</a>
-            <button type="button" class="plbls-button plbls-button--contour plbls-button--compact" disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</button>
+            <Bouton variante="contour" compact disabled={!calcul} onclick={() => (modal = 'gps')}>Ouvrir dans mon GPS</Bouton>
           </div>
         {/if}
       </section>
@@ -304,7 +302,7 @@
       <div class="voy-fonds voy-surface" role="group" aria-label="Fond de carte">
         {#each FONDS as f (f.id)}<button type="button" class="voy-chip voy-chip--plat" aria-pressed={fond === f.id} onclick={() => (fond = f.id)}>{f.label}</button>{/each}
       </div>
-      <button type="button" class="plbls-button voy-ombre" disabled={!v || lecture} onclick={() => (modal = 'partage')}><Icon name="envoie" size={16} />Partager</button>
+      <Bouton class="voy-ombre" disabled={!v || lecture} onclick={() => (modal = 'partage')}><Icon name="envoie" size={16} />Partager</Bouton>
     </div>
     <div class="voy-zoom voy-surface">
       <button type="button" aria-label="Zoomer" onclick={() => carte?.zoomer(1)}><Icon name="plus" size={18} /></button>

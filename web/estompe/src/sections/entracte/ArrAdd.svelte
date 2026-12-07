@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
@@ -60,7 +58,7 @@
 <Modal title="Ajouter « {title} »" {onclose}>
   <form class="aj" onsubmit={(e) => { e.preventDefault(); void send() }}>
     {#if unavailable}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{unavailable} Le titre peut être ajouté avec les réglages habituels de {nom}.</p></div>
+      <Alerte ton="danger">{unavailable} Le titre peut être ajouté avec les réglages habituels de {nom}.</Alerte>
     {:else if !options || !choice}
       <Loader />
     {:else}
@@ -83,10 +81,10 @@
       </fieldset>
     {/if}
     <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={search} /> Lancer la recherche dès l’ajout</label>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
-    <div class="aj-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</button>
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
+    <div class="v-actions">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</Bouton>
     </div>
   </form>
 </Modal>
@@ -95,5 +93,4 @@
   .aj { display: flex; flex-direction: column; gap: var(--espace-3); }
   .aj-groupe { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 0 var(--espace-4); }
   .aj-groupe legend { padding: 0; margin-bottom: var(--espace-1); font-size: 13px; font-weight: 600; }
-  .aj-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

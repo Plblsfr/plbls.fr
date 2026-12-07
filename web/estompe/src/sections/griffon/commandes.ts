@@ -1,5 +1,5 @@
 import type { Editor, Range } from '@tiptap/core'
-import type { IconName } from '../../components/Icon.svelte'
+import type { IconName } from '@plbls/ui-svelte'
 import { MERMAID, prochainIdNote } from './schema'
 
 export interface Commande {

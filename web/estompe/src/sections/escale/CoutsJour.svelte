@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bouton } from '@plbls/ui-svelte'
   import type { Jour, SourcePrix } from './api'
   import { CARBURANTS, STATUTS_PEAGE } from './feuille'
   import { centimesDe, duree, euros, jourDeDate, milliemesDe, prixLitre, saisieEuros } from './formats'
@@ -62,10 +63,10 @@
   {#if edition}
     <form class="voy-cout-edition" onsubmit={valider}>
       <label class="voy-mini voy-mini--large">{edition === 'peage' ? 'Péage du jour (€)' : 'Prix du carburant pour tout le voyage (€/L)'}<input inputmode="decimal" bind:value={saisie} aria-invalid={invalide} /></label>
-      <button type="submit" class="plbls-button plbls-button--compact">OK</button>
-      {#if edition === 'peage' && jour.peage.statut === 'manuel'}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => { onpeage?.(null); edition = '' }}>Calculé : {euros(jour.peage.calcule_cents)}</button>{/if}
-      {#if edition === 'prix' && prixManuel != null}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => { onprix?.(null); edition = '' }}>Prix du trajet</button>{/if}
-      <button type="button" class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => (edition = '')}>Annuler</button>
+      <Bouton compact type="submit">OK</Bouton>
+      {#if edition === 'peage' && jour.peage.statut === 'manuel'}<Bouton variante="contour" compact onclick={() => { onpeage?.(null); edition = '' }}>Calculé : {euros(jour.peage.calcule_cents)}</Bouton>{/if}
+      {#if edition === 'prix' && prixManuel != null}<Bouton variante="contour" compact onclick={() => { onprix?.(null); edition = '' }}>Prix du trajet</Bouton>{/if}
+      <Bouton variante="discret" compact onclick={() => (edition = '')}>Annuler</Bouton>
       {#if invalide}<p class="voy-erreur" role="alert">Montant invalide.</p>{/if}
     </form>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bouton } from '@plbls/ui-svelte'
   import type { Hebergement, HebergementChoisi, Hotel } from './api'
   import { centimesDe, kmPrecis, saisieEuros } from './formats'
 
@@ -36,7 +37,7 @@
     <div class="voy-hotel voy-hotel--choisi">
       <span class="voy-num voy-num--actif" aria-hidden="true">✓</span>
       <span class="voy-hotel-nom">{choisi.nom}</span>
-      <button type="button" class="plbls-button plbls-button--lien" disabled={desactive} onclick={onliberer}>Changer</button>
+      <Bouton variante="lien" disabled={desactive} onclick={onliberer}>Changer</Bouton>
     </div>
     {#if choisi.site_web}<a class="voy-lab" href={choisi.site_web} target="_blank" rel="noopener noreferrer">Site de l’hébergement</a>{/if}
   {:else if fixee}

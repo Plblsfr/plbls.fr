@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Icon, menuFrom, duree, bouclerTab, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
-  import Icon from './Icon.svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -9,13 +9,12 @@
   import { moderationActions } from '../lib/moderation.svelte'
   import { openSettings } from '../lib/settings.svelte'
   import { placeCard } from '../lib/profile.svelte'
-  import { menuFrom } from '../lib/ctxmenu.svelte'
   import { fermableParRetour } from '../lib/retour'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeRow from '../blocks/badges/BadgeRow.svelte'
   import { notify } from '../lib/ui'
   import { isTimedOut, nameColor, rankOf, rolesOf, shownName } from '../lib/roles'
-  import { STATUS_LABEL, isBot, formatDuration, formatVoiceTotal, voiceTimes } from '../lib/format'
+  import { STATUS_LABEL, isBot, formatVoiceTotal, voiceTimes } from '../lib/format'
   import SablierProfil from '../sections/sablier/SablierProfil.svelte'
   import { sablierOn } from '../sections/sablier/sablier'
 
@@ -122,13 +121,7 @@
       if ((e.target as HTMLElement).closest?.('.pc-ban')) return void (draft = null)
       return void onclose()
     }
-    if (e.key !== 'Tab' || !card) return
-    const f = [...card.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled') && el.offsetParent)
-    if (!f.length) return
-    const i = f.indexOf(document.activeElement as HTMLElement)
-    const next = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : i === f.length - 1 ? 0 : i + 1
-    e.preventDefault()
-    f[next].focus()
+    bouclerTab(e, card)
   }
 </script>
 
@@ -157,10 +150,10 @@
             <input class="pc-sw pc-perso" type="color" value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : '#808080'} oninput={(e) => (draft = e.currentTarget.value)} aria-label="Couleur personnalisée" title="Couleur personnalisée" />
           </div>
           <div class="pc-ban-a">
-            <button class="plbls-button plbls-button--compact plbls-button--discret" disabled={saving} onclick={() => void setBanner('')}>Couleur du rôle</button>
+            <Bouton variante="discret" compact disabled={saving} onclick={() => void setBanner('')}>Couleur du rôle</Bouton>
             <span class="grow"></span>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={saving} onclick={() => (draft = null)}>Annuler</button>
-            <button class="plbls-button plbls-button--compact" disabled={saving || !/^#[0-9a-f]{6}$/i.test(draft)} onclick={() => void setBanner(draft!.toLowerCase())}>Enregistrer</button>
+            <Bouton variante="contour" compact disabled={saving} onclick={() => (draft = null)}>Annuler</Bouton>
+            <Bouton compact disabled={saving || !/^#[0-9a-f]{6}$/i.test(draft)} onclick={() => void setBanner(draft!.toLowerCase())}>Enregistrer</Bouton>
           </div>
         </div>
       {/if}
@@ -178,7 +171,7 @@
         <div class="pc-sec">
           <span class="v-eyebrow">Activité vocale</span>
           <div class="pc-line"><span>Temps passé en vocal</span><b class="v-mono">{times.total < 60 ? 'Jamais venu en vocal' : formatVoiceTotal(times.total)}</b></div>
-          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{formatDuration(times.current)}</b></div>{/if}
+          {#if times.current !== null}<div class="pc-line"><span>En vocal depuis</span><b class="v-mono">{duree(times.current)}</b></div>{/if}
         </div>
         {#if member?.joined_at}
           <div class="pc-sec">
@@ -199,9 +192,9 @@
       {#if statsPubliques}<SablierProfil id={userId} mien={mine} onregler={() => { onclose(); router.go(hrefs.stats('partage')) }} />{/if}
       <div class="pc-actions">
         {#if mine}
-          <button class="plbls-button plbls-button--contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</button>
+          <Bouton variante="contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</Bouton>
         {:else if !isBot(userId)}
-          <button class="plbls-button" onclick={message}><Icon name="bulle" size={16} />Envoyer un message</button>
+          <Bouton onclick={message}><Icon name="bulle" size={16} />Envoyer un message</Bouton>
         {/if}
       </div>
     </div>
@@ -248,9 +241,9 @@
   .pc-perso::-webkit-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
   .pc-perso::-moz-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
   .pc-ban-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .pc-ban-a .plbls-button { min-width: 0; }
+  .pc-ban-a :global(.plbls-button) { min-width: 0; }
   .pc-actions { display: flex; gap: 8px; }
-  .pc-actions .plbls-button { flex: 1; }
+  .pc-actions :global(.plbls-button) { flex: 1; }
   @media (pointer: coarse) { .pc-x { padding: 8px; margin: -6px -8px -6px 0; } .pc-chip, .pc-add { min-height: 36px; } }
   @media (max-width: 640px) { .pc-back.modal { place-items: end center; padding: 0; } .pc-back.modal .pc { width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; } }
 </style>

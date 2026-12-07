@@ -1,8 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
+  import { Icon, Loader, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -55,7 +52,7 @@
 </script>
 
 <div class="film-page">
-  <h2 class="plbls-sr-only">Téléchargements</h2>
+  <h2 class="v-sr">Téléchargements</h2>
   {#if transfer}
     <dl class="rg-bandeau" aria-label="Session qBittorrent">
       <div><dt>Réception</dt><dd>{speed(transfer.download_speed)} <small>{limite(transfer.download_limit)}</small></dd></div>
@@ -81,11 +78,11 @@
           <button aria-pressed={group === g.id} onclick={() => (group = g.id)}>{g.label} <span>{counts[g.id]}</span></button>
         {/each}
       </div>
-      <span class="film-search"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength="80" bind:value={query} /></span>
+      <ChampRecherche class="film-search" label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength={80} bind:valeur={query} />
     </div>
 
     {#if !shown.length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">{all.length ? 'Aucun téléchargement ne correspond.' : 'Aucun téléchargement dans qBittorrent.'}</p></div>
+      <EtatVide icone="ok">{all.length ? 'Aucun téléchargement ne correspond.' : 'Aucun téléchargement dans qBittorrent.'}</EtatVide>
     {:else}
       <ul class="rg-list">
         {#each shown as t (t.hash)}

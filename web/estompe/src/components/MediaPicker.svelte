@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from './Loader.svelte'
-  import Modal from './Modal.svelte'
+  import { Loader, Modal, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -96,39 +95,35 @@
           {#each sources.filter((s) => s.kind === tab) as s (s.id)}
             <button class="src-card" onclick={() => voice.chooseSource(s)} title={s.title}>
               <span class="src-thumb">{#if thumbs[s.id]}<img src={thumbs[s.id]} alt="" />{:else}<Loader size="sm" />{/if}</span>
-              <strong class="truncate">{s.title}</strong>
-              <span class="small muted truncate">{s.app || `${s.width} × ${s.height}`}</span>
+              <strong class="v-ell">{s.title}</strong>
+              <span class="small v-mute v-ell">{s.app || `${s.width} × ${s.height}`}</span>
             </button>
           {:else}
-            {#if !loading}<p class="muted small">{tab === 'screen' ? 'Aucun écran trouvé.' : 'Aucune fenêtre trouvée.'}</p>{/if}
+            {#if !loading}<p class="v-mute small">{tab === 'screen' ? 'Aucun écran trouvé.' : 'Aucune fenêtre trouvée.'}</p>{/if}
           {/each}
         </div>
         {#if loadError || voice.error}<p class="picker-err-line small" role="alert">{loadError || voice.error}</p>{/if}
         <div class="row picker-actions">
-          <button class="plbls-button plbls-button--contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Autre méthode</button>
-          <button class="plbls-button plbls-button--contour" onclick={() => void loadSources()}>Actualiser</button>
-          <button class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
+          <Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Autre méthode</Bouton>
+          <Bouton variante="contour" onclick={() => void loadSources()}>Actualiser</Bouton>
+          <Bouton variante="contour" onclick={close}>Annuler</Bouton>
         </div>
       {:else if kind === 'screen'}
         {#if !live}
           {#if voice.nativeSource}
             <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio ? 'avec le son' : 'sans le son'}</p>
-            <label class="plbls-toggle">
-              <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.screenAudio} onchange={() => prefs.save()} />
-              <span class="plbls-toggle__piste"></span>
-              <span class="plbls-toggle__texte">{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</span>
-            </label>
+            <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>
           {:else}
             <div class="picker-preview">
               <video bind:this={shot} autoplay muted playsinline aria-label="Aperçu du partage"></video>
             </div>
-            <p class="small muted">Aperçu de ce qui sera montré · {voice.preview?.getAudioTracks().length ? 'son partagé' : 'sans le son'}.</p>
+            <p class="small v-mute">Aperçu de ce qui sera montré · {voice.preview?.getAudioTracks().length ? 'son partagé' : 'sans le son'}.</p>
           {/if}
         {/if}
         <div class="presets" role="radiogroup" aria-label="Qualité du partage">
           {#each PRESETS as p (p.id)}
             {@const on = eff.res === p.res && eff.fps === p.fps && prefs.screenMotion === p.motion}
-            <button class="preset" class:sel={on} role="radio" aria-checked={on} onclick={() => preset(p)}><strong>{p.label}</strong><span class="small muted">{p.hint}</span></button>
+            <button class="preset" class:sel={on} role="radio" aria-checked={on} onclick={() => preset(p)}><strong>{p.label}</strong><span class="small v-mute">{p.hint}</span></button>
           {/each}
         </div>
         <details class="advanced">
@@ -144,7 +139,7 @@
           <select id="pf" class="plbls-select" value={eff.fps} onchange={(e) => (prefs.screenFps = Number(e.currentTarget.value) as ScreenFps)}>
             {#each SCREEN_FPS as f (f)}<option value={f} disabled={f > voice.limits.fps}>{f} i/s{f > voice.limits.fps ? ' (non proposé par le serveur)' : ''}</option>{/each}
           </select>
-          <p class="small muted">Partage : <strong>{RES_LABEL[eff.res]} · {eff.fps} i/s</strong>, environ {mbps(screenBitrate(eff.res, eff.fps))} montants.
+          <p class="small v-mute">Partage : <strong>{RES_LABEL[eff.res]} · {eff.fps} i/s</strong>, environ {mbps(screenBitrate(eff.res, eff.fps))} montants.
             {#if prefs.screenAuto}Si la connexion ou l'ordinateur ne suit pas, la qualité baisse toute seule ({prefs.screenMotion ? 'résolution d\'abord, puis images/s' : 'images/s d\'abord, puis résolution'}).{:else}La qualité choisie est maintenue, même si la connexion est mauvaise.{/if}
             {#if eff.fps > 60}Beaucoup de systèmes plafonnent la capture d'écran à 60 i/s.{/if}
             {#if SCREEN_RES[eff.res].height > 1080}Au-delà de 1080p, chaque spectateur consomme aussi beaucoup côté serveur.{/if}</p>
@@ -175,15 +170,15 @@
           <select id="pcq" class="plbls-select" bind:value={prefs.cameraQuality}>
             {#each Object.keys(CAMERA) as q (q)}<option value={q}>{CAMERA_LABEL[q as CameraQuality]}</option>{/each}
           </select>
-          <p class="small muted">Débit montant : environ {mbps(CAMERA[prefs.cameraQuality].bitrate)}.</p>
+          <p class="small v-mute">Débit montant : environ {mbps(CAMERA[prefs.cameraQuality].bitrate)}.</p>
         </div>
       {/if}
       {#if !sourceStep}
       {#if voice.error}<p class="picker-err-line small" role="alert">{voice.error}</p>{/if}
       <div class="row picker-actions">
-        <button class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
-        {#if kind === 'screen' && !live}<button class="plbls-button plbls-button--contour" onclick={() => voice.changeSource()}>Changer de source</button>{/if}
-        <button class="plbls-button" onclick={start} disabled={(kind === 'screen' && !live && !voice.preview && !voice.nativeSource)}>{live ? 'Appliquer' : kind === 'screen' ? 'Partager' : 'Activer la caméra'}</button>
+        <Bouton variante="contour" onclick={close}>Annuler</Bouton>
+        {#if kind === 'screen' && !live}<Bouton variante="contour" onclick={() => voice.changeSource()}>Changer de source</Bouton>{/if}
+        <Bouton onclick={start} disabled={(kind === 'screen' && !live && !voice.preview && !voice.nativeSource)}>{live ? 'Appliquer' : kind === 'screen' ? 'Partager' : 'Activer la caméra'}</Bouton>
       </div>
       {/if}
     </div>

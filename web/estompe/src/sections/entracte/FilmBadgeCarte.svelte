@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Modal, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Modal from '../../components/Modal.svelte'
   import { sablier } from '../sablier/sablier.svelte'
   import FilmBadgeAnimee from './FilmBadgeAnimee.svelte'
   import FilmBadgeEnvoi from './FilmBadgeEnvoi.svelte'
@@ -41,11 +41,7 @@
       </section>
     {/if}
     {#if avecProfil && partage}
-      <label class="plbls-toggle film-badge-profil">
-        <span class="plbls-toggle__texte">Afficher sur mon profil</span>
-        <input class="plbls-toggle__input" type="checkbox" role="switch" checked={partage.shared} disabled={envoi} onchange={(e) => void surProfil(e.currentTarget)} />
-        <span class="plbls-toggle__piste"></span>
-      </label>
+      <Interrupteur class="film-badge-profil" texteAvant role="switch" checked={partage.shared} disabled={envoi} onchange={(_, champ) => void surProfil(champ)}>Afficher sur mon profil</Interrupteur>
       <p class="v-note">Visible seulement par les personnes qui peuvent ouvrir ton profil et qui ont accès à Entracte.</p>
     {/if}
   </div>

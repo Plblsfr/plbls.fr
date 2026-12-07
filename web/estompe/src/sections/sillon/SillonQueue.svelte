@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Icon, ctx, type MenuItem, EtatVide, BoutonIcone, Segments } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { clock } from '../../blocks/musique/music'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import SillonCover from './SillonCover.svelte'
@@ -71,10 +70,8 @@
     <button class="v-chip" aria-pressed={lecteur.aleatoire} onclick={() => faire(lecteur.basculerAleatoire())}><Icon name="shuffle" size={16} /> Aléatoire</button>
     <button class="v-chip" aria-pressed={lecteur.repetition !== 'off'} onclick={() => faire(lecteur.changerRepetition())} aria-label={`Répétition : ${repetition}`} title="Changer la répétition"><Icon name="repeat" size={16} /> {repetition}</button>
     <div class="sillon-reglage">
-      <span class="v-lbl" id="sillon-suggestions">Suggestions</span>
-      <div class="v-seg" role="radiogroup" aria-labelledby="sillon-suggestions">
-        {#each SUGGESTIONS as s (s.id)}<button role="radio" aria-checked={lecteur.suggestions === s.id} onclick={() => changerSuggestions(s.id)}>{s.label}</button>{/each}
-      </div>
+      <span class="v-lbl">Suggestions</span>
+      <Segments mode="radios" label="Suggestions" valeur={lecteur.suggestions} onchange={(v) => changerSuggestions(v)} options={SUGGESTIONS.map((s) => ({ valeur: s.id, label: s.label }))} />
     </div>
     <label class="sillon-reglage sillon-interrupteur">
       <input type="checkbox" role="switch" checked={lecteur.sansFin} onchange={(e) => faire(lecteur.reglerSansFin(e.currentTarget.checked))} />
@@ -93,7 +90,7 @@
       <h2 class="v-titre">En cours</h2>
       <div class="sillon-file-ligne cur">
         <span class="sillon-file-art"><SillonCover id={courant.track.album.id} title={courant.track.album.title} image={courant.track.album.cover} size="small" /></span>
-        <span class="grow sillon-file-t"><strong class="truncate">{courant.track.title}</strong><span class="v-note truncate">{courant.track.artist.name} · {courant.track.album.title}</span></span>
+        <span class="grow sillon-file-t"><strong class="v-ell">{courant.track.title}</strong><span class="v-note v-ell">{courant.track.artist.name} · {courant.track.album.title}</span></span>
         {#if marqueDe(courant)}<span class="v-tag" class:rose={!courant.discovery} class:info={courant.discovery}>{marqueDe(courant)}</span>{/if}
         <SillonLike kind="tracks" id={courant.track.id} titre={courant.track.title} />
       </div>
@@ -113,7 +110,7 @@
             <span class="sillon-poignee" aria-hidden="true"><Icon name="poignee" size={16} /></span>
             <button class="sillon-file-jouer" onclick={() => lecteur.aller(i)} onkeydown={(ev) => touche(ev, i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-label={`Lire : ${e.track.title}, ${e.track.artist.name}${marque ? ` (${marque.toLowerCase()})` : ''}`}>
               <span class="sillon-file-art"><SillonCover id={e.track.album.id} title={e.track.album.title} image={e.track.album.cover} size="small" /></span>
-              <span class="grow sillon-file-t"><strong class="truncate">{e.track.title}</strong><span class="v-note truncate">{e.track.artist.name} · {e.track.album.title}</span></span>
+              <span class="grow sillon-file-t"><strong class="v-ell">{e.track.title}</strong><span class="v-note v-ell">{e.track.artist.name} · {e.track.album.title}</span></span>
               {#if marque}<span class="v-tag" class:rose={!e.discovery} class:info={e.discovery}>{marque}</span>{/if}
               <span class="v-mono v-mute sillon-file-duree">{clock(e.track.duration ?? 0)}</span>
             </button>
@@ -128,12 +125,12 @@
               </span>
             {/if}
             <SillonLike kind="tracks" id={e.track.id} titre={e.track.title} />
-            <button class="v-ib sm" onclick={() => faire(lecteur.retirer(e.id))} aria-label={`Retirer ${e.track.title} de la file`} title="Retirer de la file"><Icon name="x" size={16} /></button>
+            <BoutonIcone icone="x" label={`Retirer ${e.track.title} de la file`} titre="Retirer de la file" taille="sm" tailleIcone={16} onclick={() => faire(lecteur.retirer(e.id))} />
           </li>
         {/each}
       </ol>
     {:else}
-      <div class="v-empty"><Icon name="list" size={28} /><p class="v-note">{lecteur.piste ? 'Rien après ce titre.' : 'La file est vide. Lance un album, une playlist, un titre ou « Tout mélanger » depuis l’accueil.'}</p></div>
+      <EtatVide icone="list">{lecteur.piste ? 'Rien après ce titre.' : 'La file est vide. Lance un album, une playlist, un titre ou « Tout mélanger » depuis l’accueil.'}</EtatVide>
     {/if}
   </section>
 </div>

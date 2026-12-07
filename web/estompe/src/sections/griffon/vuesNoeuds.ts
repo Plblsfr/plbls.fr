@@ -1,8 +1,8 @@
+import { menuFrom } from '@plbls/ui-svelte'
 import type { NodeViewRenderer, NodeViewRendererProps } from '@tiptap/core'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { mount, unmount } from 'svelte'
 import GriffonEcheance from './GriffonEcheance.svelte'
-import { menuFrom } from '../../lib/ctxmenu.svelte'
 import { CALLOUTS, ECHEANCE } from './format'
 import { estPdf, hrefLienNote, titreDuLien, type Vues } from './schema'
 

@@ -86,7 +86,7 @@ jobs:
           fi
           cargo=(Cargo.toml Cargo.lock rust-toolchain.toml deny.toml)
           npm=(package.json package-lock.json .nvmrc 'packages/deepmerge/**')
-          estompe=('api/estompe/**' 'web/estompe/**' 'apps/estompe/**' 'docs/estompe/**' 'deploy/estompe/**' 'scripts/estompe/**' \
+          estompe=('api/estompe/**' 'web/estompe/**' 'packages/ui-svelte/**' 'apps/estompe/**' 'docs/estompe/**' 'deploy/estompe/**' 'scripts/estompe/**' \
             .version CHANGELOG.md 'changelog.d/**' 'agents/**')
           c() { local nom="$1"; shift; scripts/ci-changements.sh --nom "$nom" "$@" "${ci[@]}"; }
 
@@ -112,7 +112,8 @@ jobs:
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'
-          c front_estompe 'web/estompe/**' 'apps/estompe/*/src/**' 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
+          c front_ui_svelte 'packages/ui-svelte/**' '!**/*.md'
+          c front_estompe 'web/estompe/**' 'packages/ui-svelte/**' 'apps/estompe/*/src/**' 'apps/estompe/crates/core/ts/**' 'scripts/estompe/*.mjs' api/estompe/core/src/catalogue.rs '!**/*.md'
           c image_security "${cargo[@]}" .dockerignore 'api/security/**' 'api/commun/**' '!**/*.md' "${image[@]}" plbls.env
           c image_aegis "${cargo[@]}" 'api/aegis/**' 'api/commun/**' "${image[@]}" plbls.env
           c image_entracte "${cargo[@]}" .dockerignore 'api/entracte/**' 'api/commun/**' '!**/*.md' deploy/entracte/.env.example plbls.env
@@ -129,11 +130,13 @@ jobs:
           NPM: ${{ steps.c.outputs.npm }}
           LINT: ${{ steps.c.outputs.lint }}
           UI: ${{ steps.c.outputs.front_ui }}
+          UI_SVELTE: ${{ steps.c.outputs.front_ui_svelte }}
           ESTOMPE: ${{ steps.c.outputs.front_estompe }}
         run: |
           espaces=()
           e() { if [ "$NPM" = true ] || [ "$1" = true ]; then espaces+=("$2"); fi; }
           e "$UI" packages/ui
+          e "$UI_SVELTE" packages/ui-svelte
           e false packages/deepmerge
           e "$ESTOMPE" web/estompe
           front=false

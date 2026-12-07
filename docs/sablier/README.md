@@ -279,7 +279,7 @@ L'évaluation ne ralentit pas la consommation : chaque évènement traité et ch
 stat ou l'exploit relève d'Entracte ou de Sillon n'est servi (et compté) qu'avec `entracte:access` ou `sillon:access`, comme les
 statistiques du domaine. `GET /unseen` donne le nombre de trophées et de récaps pas encore vus, `POST /seen` les marque vus.
 
-**Icônes.** `icon` est un nom d'icône du front d'Estompe (`web/estompe/src/components/Icon.svelte`) ; le serveur n'en vérifie que la
+**Icônes.** `icon` est un nom d'icône du front d'Estompe (`Icon` de `packages/ui-svelte/src/composants/Icon.svelte`) ; le serveur n'en vérifie que la
 forme (`[a-z0-9-]{1,40}`).
 
 ## Séries de jours

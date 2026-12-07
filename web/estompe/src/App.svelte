@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from './components/Loader.svelte'
-  import Icon from './components/Icon.svelte'
+  import { Loader, Icon, ContextMenu, ConfirmModal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { loadDrafts } from './lib/drafts.svelte'
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
@@ -16,8 +15,6 @@
   import OfflineView from './views/OfflineView.svelte'
   import ForcedUpdate from './components/ForcedUpdate.svelte'
   import MediaPicker from './components/MediaPicker.svelte'
-  import ContextMenu from './components/ContextMenu.svelte'
-  import ConfirmModal from './components/ConfirmModal.svelte'
   import TelechargementsEnCours from './components/TelechargementsEnCours.svelte'
 
   void app.boot()
@@ -72,8 +69,8 @@
     <div class="acces-carte">
       <span class="acces-pastille dgr" aria-hidden="true"><Icon name="alerte" size={22} /></span>
       <h1>Oups.</h1>
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{app.error || 'Le serveur est injoignable.'}</p></div>
-      <button class="plbls-button plbls-button--block" onclick={() => app.boot()}><Icon name="actualise" size={18} />Réessayer</button>
+      <Alerte ton="danger">{app.error || 'Le serveur est injoignable.'}</Alerte>
+      <Bouton bloc onclick={() => app.boot()}><Icon name="actualise" size={18} />Réessayer</Bouton>
     </div>
   </div>
 {:else}

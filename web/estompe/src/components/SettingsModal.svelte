@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { fermableParRetour } from '../lib/retour'
   import CameraPreview from './CameraPreview.svelte'
@@ -10,7 +11,6 @@
   import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
   import { api } from '../lib/api'
   import Avatar from './Avatar.svelte'
-  import Icon from './Icon.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { micTest, MIC_TEST_MAX_S } from '../lib/mictest.svelte'
   import { onDestroy } from 'svelte'
@@ -61,7 +61,7 @@
     if (e.key !== 'Escape' || e.defaultPrevented) return
     const t = e.target as HTMLElement | null
     if (t instanceof HTMLInputElement && t.type === 'search' && t.value) return
-    if (document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')) return
+    if (surcoucheOuverte()) return
     e.preventDefault()
     onclose()
   }
@@ -199,7 +199,7 @@
   <nav class="p-nav" aria-label="Catégories de réglages">
     <div class="p-nav-h">
       <span class="p-nav-titre">Paramètres</span>
-      <button class="v-ib p-nav-fermer" aria-label="Fermer les paramètres" onclick={onclose}><Icon name="x" /></button>
+      <BoutonIcone icone="x" label="Fermer les paramètres" class="p-nav-fermer" onclick={onclose} />
     </div>
     <div class="p-cherche">
       <Icon name="cherche" size={16} />
@@ -221,9 +221,9 @@
 
   <div class="p-page">
     <header class="p-top">
-      <button class="plbls-button plbls-button--compact plbls-button--discret p-retour" onclick={() => (view = 'list')}>‹ Paramètres</button>
+      <Bouton variante="discret" compact class="p-retour" onclick={() => (view = 'list')}>‹ Paramètres</Bouton>
       <h2 class="p-titre" id="set-h">{page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label}{#if page?.badge} <span class="plbls-badge">{page.badge}</span>{/if}</h2>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="x" size={16} />Fermer</button>
+      <Bouton variante="contour" compact onclick={onclose}><Icon name="x" size={16} />Fermer</Bouton>
     </header>
 
     <div class="p-corps" aria-labelledby="set-h" role="region">
@@ -237,7 +237,7 @@
               <label class="plbls-button plbls-button--compact" class:is-busy={avatarBusy}>
                 <Icon name="envoie" size={16} />Changer l'avatar<input type="file" accept="image/*" hidden onchange={pickAvatar} disabled={avatarBusy} />
               </label>
-              <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={removeAvatar} disabled={avatarBusy}>Supprimer</button>
+              <Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Supprimer</Bouton>
             </div>{/if}
           </div>
         </section>
@@ -249,12 +249,12 @@
               {#each app.servers as sv (sv.id)}
                 <div class="p-ligne">
                   <Avatar pseudo={app.pseudo} userId={app.meId} serverId={sv.id} size="sm" />
-                  <strong class="p-grow truncate">{sv.name}</strong>
+                  <strong class="p-grow v-ell">{sv.name}</strong>
                   <label class="plbls-button plbls-button--compact plbls-button--contour" class:is-busy={serverAvatarBusy === sv.id}>
                     Changer<input type="file" accept="image/*" hidden onchange={(e) => pickServerAvatar(sv.id, e)} disabled={serverAvatarBusy === sv.id} />
                   </label>
                   {#if avatars.serverVersion(app.meId, sv.id)}
-                    <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</button>
+                    <Bouton variante="discret" compact onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</Bouton>
                   {/if}
                 </div>
               {/each}
@@ -263,7 +263,7 @@
         {/if}
         <section class="p-ligne p-session">
           <h3 class="p-sec p-grow">Session</h3>
-          <button class="plbls-button plbls-button--contour plbls-button--danger" onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</button>
+          <Bouton variante="contour" danger onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</Bouton>
         </section>
 
       {:else if tab === 'notifications'}
@@ -323,21 +323,9 @@
           </div>
         </fieldset>
         <div class="p-carte">
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.showPreviews} onchange={() => prefs.save()} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Aperçu des liens</span>
-          </label>
-          {#if transcriptionOn()}<label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</span>
-          </label>{/if}
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide" />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Réduire les animations</span>
-          </label>
+          <Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>
+          {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</Interrupteur>{/if}
+          <Interrupteur bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide">Réduire les animations</Interrupteur>
           <p class="v-note p-aide" id="p-motion-aide">{prefs.reduceMotion ? 'Activé : animations réduites dans Estompe, quel que soit le réglage du système.' : 'Désactivé : suit le réglage du système.'}</p>
         </div>
 
@@ -404,7 +392,7 @@
                     {#if capturing}
                       <input class="plbls-input p-touche" readonly placeholder="Appuie sur une touche…" onkeydown={captureKey} onblur={() => (capturing = false)} {@attach (n) => n.focus()} />
                     {:else}
-                      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturing = true)}>Changer</button>
+                      <Bouton variante="contour" compact onclick={() => (capturing = true)}>Changer</Bouton>
                     {/if}
                   </div>
                 {/if}
@@ -416,14 +404,14 @@
               <div class="p-carte p-carte-pleine">
                 <div class="row">
                   {#if micTest.live}
-                    <button class="plbls-button plbls-button--compact" onclick={() => micTest.stop()}>Arrêter l'écoute</button>
+                    <Bouton compact onclick={() => micTest.stop()}>Arrêter l'écoute</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact" disabled={micTest.recording || voice.state !== 'idle'} onclick={() => void micTest.startLive()}><Icon name="casque" size={16} />M'écouter en direct</button>
+                    <Bouton compact disabled={micTest.recording || voice.state !== 'idle'} onclick={() => void micTest.startLive()}><Icon name="casque" size={16} />M'écouter en direct</Bouton>
                   {/if}
                   {#if micTest.recording}
-                    <button class="plbls-button plbls-button--compact" onclick={() => micTest.stopRecording()}>Terminer ({Math.round(micTest.elapsed)} / {MIC_TEST_MAX_S} s)</button>
+                    <Bouton compact onclick={() => micTest.stopRecording()}>Terminer ({Math.round(micTest.elapsed)} / {MIC_TEST_MAX_S} s)</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={voice.state !== 'idle'} onclick={() => void micTest.record()}><span class="p-rec" aria-hidden="true"></span>M'enregistrer</button>
+                    <Bouton variante="contour" compact disabled={voice.state !== 'idle'} onclick={() => void micTest.record()}><span class="p-rec" aria-hidden="true"></span>M'enregistrer</Bouton>
                   {/if}
                 </div>
                 {#if voice.state !== 'idle'}<p class="v-note">Quitte le salon vocal pour tester ton micro.</p>{/if}
@@ -467,11 +455,7 @@
             <section class="p-section">
               <h3 class="p-sec">Sons du vocal</h3>
               <div class="p-carte">
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.voiceSounds} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Sons d'arrivée et de départ dans le vocal</span>
-                </label>
+                <Interrupteur bind:checked={prefs.voiceSounds} onchange={() => prefs.save()}>Sons d'arrivée et de départ dans le vocal</Interrupteur>
                 {#if prefs.voiceSounds}
                   {#each [['join', 'Son d\'arrivée'], ['leave', 'Son de départ']] as [kind, title] (kind)}
                     {@const k = kind as 'join' | 'leave'}
@@ -484,7 +468,7 @@
                         <option value="off">Aucun</option>
                       </select>
                       <span class="row">
-                        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => playTone(k)}><Icon name="lecture" size={14} />Écouter</button>
+                        <Bouton variante="contour" compact onclick={() => playTone(k)}><Icon name="lecture" size={14} />Écouter</Bouton>
                         <label class="plbls-button plbls-button--compact plbls-button--contour">Mon fichier…<input type="file" accept="audio/*" hidden onchange={pickSound(k)} /></label>
                       </span>
                     </div>
@@ -494,11 +478,7 @@
                     <input id="snd-vol" type="range" min="0" max="100" step="5" bind:value={prefs.soundVolume} onchange={() => { prefs.save(); playTone('join') }} />
                   </div>
                 {/if}
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</span>
-                </label>
+                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</Interrupteur>
               </div>
             </section>
 
@@ -538,16 +518,8 @@
                     <option value={120}>120</option>
                   </select>
                 </div>
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.screenAudio} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Partager aussi le son de l'écran (si le navigateur le permet)</span>
-                </label>
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.shareListening} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Afficher ce que j'écoute (« 🎵 Écoute … » dans l'activité ; personne ne le voit sinon)</span>
-                </label>
+                <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>Partager aussi le son de l'écran (si le navigateur le permet)</Interrupteur>
+                <Interrupteur bind:checked={prefs.shareListening} onchange={() => prefs.save()}>Afficher ce que j'écoute (« 🎵 Écoute … » dans l'activité ; personne ne le voit sinon)</Interrupteur>
                 {#if Share}<Share />{/if}
               </div>
             </section>
@@ -558,9 +530,9 @@
                 {#if !voice.camera}
                   {#if camTest}
                     <div class="p-apercu-cam"><CameraPreview /></div>
-                    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</button>
+                    <Bouton variante="contour" compact onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact" onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</button>
+                    <Bouton compact onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</Bouton>
                   {/if}
                 {/if}
                 <CameraFxControls />

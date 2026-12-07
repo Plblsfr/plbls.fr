@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ecrire, executer, versIso, type Catalogue, type Effet, type Sujet } from '../../lib/acces.svelte'
-  import ChampDate from '../ChampDate.svelte'
+  import { ChampDate, Bouton } from '@plbls/ui-svelte'
   import ChoixRessource from './ChoixRessource.svelte'
 
   let { catalogue, sujet, id, onDone }: { catalogue: Catalogue; sujet: Exclude<Sujet, 'role'>; id: string; onDone: () => void } = $props()
@@ -44,7 +44,7 @@
         <p class="perm-en-ligne"><b>Partout</b></p>
         <ChoixRessource id="{uid}-r" type={typeRessource} onPick={(r) => { ressource = r.id; ressourceNom = r.name }} />
       {:else}
-        <p class="perm-en-ligne"><b>{ressourceNom || ressource}</b><button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => { ressource = '*'; ressourceNom = '' }}>Partout</button></p>
+        <p class="perm-en-ligne"><b>{ressourceNom || ressource}</b><Bouton variante="lien" compact onclick={() => { ressource = '*'; ressourceNom = '' }}>Partout</Bouton></p>
       {/if}
     </div>
   {/if}
@@ -56,6 +56,6 @@
     <label class="plbls-field__label" for="{uid}-n">Note</label>
     <input class="plbls-input" id="{uid}-n" bind:value={note} maxlength="200" placeholder="raison, ticket…" />
   </div>
-  <button class="plbls-button" disabled={!permission}>{effet === 'allow' ? 'Accorder' : 'Refuser'}</button>
+  <Bouton type="submit" disabled={!permission}>{effet === 'allow' ? 'Accorder' : 'Refuser'}</Bouton>
 </form>
 {#if choisie}<p class="v-note">{choisie.description}{choisie.resource_type ? ' · se restreint à une ressource' : ''}</p>{/if}

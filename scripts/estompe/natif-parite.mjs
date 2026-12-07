@@ -29,12 +29,12 @@ function lignes(markdown) {
     const cellules = brut.split('|').slice(1, -1).map((c) => c.trim());
     if (cellules.every((c) => /^:?-+:?$/.test(c)) || cellules[3] === 'État') return [];
     const chemin = cellules[0]?.match(/^`([^`]+)`$/)?.[1];
-    const cites = [...brut.matchAll(/`((?:apps|web)\/[^`]+)`/g)].map((m) => m[1]).filter((c) => c !== chemin);
+    const cites = [...brut.matchAll(/`((?:apps|web|packages)\/[^`]+)`/g)].map((m) => m[1]).filter((c) => c !== chemin);
     return [{ numero: i + 1, element: cellules[0] ?? '', chemin, cites, etat: cellules[3], colonnes: cellules.length }];
   });
 }
 
-const emplacement = (chemin) => join(racine, /^(apps|web)\//.test(chemin) ? chemin : `${SOURCES}/${chemin}`);
+const emplacement = (chemin) => join(racine, /^(apps|web|packages)\//.test(chemin) ? chemin : `${SOURCES}/${chemin}`);
 
 function existe(chemin) {
   const cible = emplacement(chemin);

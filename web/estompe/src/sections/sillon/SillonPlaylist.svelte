@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import SillonMosaique from './SillonMosaique.svelte'
@@ -87,15 +86,15 @@
           {#if fiche?.description}<p class="film-overview">{fiche.description}</p>{/if}
           <div class="film-actions">
             {#if ici}
-              <button class="plbls-button" onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</button>
+              <Bouton onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</Bouton>
             {:else}
-              <button class="plbls-button" disabled={!lisibles} onclick={() => jouer(false)}><Icon name="lecture" size={18} /> Écouter</button>
+              <Bouton disabled={!lisibles} onclick={() => jouer(false)}><Icon name="lecture" size={18} /> Écouter</Bouton>
             {/if}
-            <button class="plbls-button plbls-button--contour" disabled={!lisibles} onclick={() => jouer(true)}><Icon name="shuffle" size={18} /> Aléatoire</button>
+            <Bouton variante="contour" disabled={!lisibles} onclick={() => jouer(true)}><Icon name="shuffle" size={18} /> Aléatoire</Bouton>
             {#if fiche}
-              <button class="v-ib sq" onclick={() => void renommer()} aria-label="Renommer la playlist" title="Renommer"><Icon name="crayon" size={18} /></button>
-              <button class="v-ib sq" onclick={() => fiche && copierLien('playlist', fiche.id)} aria-label="Copier le lien de la playlist" title="Copier le lien"><Icon name="lien" size={18} /></button>
-              <button class="v-ib sq" onclick={() => void supprimer()} aria-label="Supprimer la playlist" title="Supprimer"><Icon name="corbeille" size={18} /></button>
+              <BoutonIcone icone="crayon" label="Renommer la playlist" titre="Renommer" class="sq" onclick={() => void renommer()} />
+              <BoutonIcone icone="lien" label="Copier le lien de la playlist" titre="Copier le lien" class="sq" onclick={() => fiche && copierLien('playlist', fiche.id)} />
+              <BoutonIcone icone="corbeille" label="Supprimer la playlist" titre="Supprimer" class="sq" onclick={() => void supprimer()} />
             {/if}
           </div>
         </div>
@@ -107,7 +106,7 @@
         <SillonTracks pistes={vue.pistes} cles={vue.cles} {contexte} deplacer={fiche ? (a, b) => void deplacer(a, b) : undefined}
           extra={fiche ? (_p, i) => [{ label: 'Retirer de la playlist', run: () => void retirer(i), danger: true }] : undefined} />
       {:else}
-        <div class="v-empty"><Icon name={id ? 'note' : 'coeur'} size={28} /><p class="v-note">{id ? 'Cette playlist est vide. Ajoute des titres depuis le menu d’un titre ou d’un album.' : 'Aucun titre liké pour l’instant.'}</p></div>
+        <EtatVide icone={id ? 'note' : 'coeur'}>{id ? 'Cette playlist est vide. Ajoute des titres depuis le menu d’un titre ou d’un album.' : 'Aucun titre liké pour l’instant.'}</EtatVide>
       {/if}
     </section>
   </div>

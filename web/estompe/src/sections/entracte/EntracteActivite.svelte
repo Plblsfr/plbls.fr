@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
   import { clock } from './films'
@@ -72,14 +70,14 @@
   {#if !tasks}
     <Loader />
   {:else if !tasks.transcodes.length && !directes.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Rien ne tourne en ce moment.</p></div>
+    <EtatVide icone="ok">Rien ne tourne en ce moment.</EtatVide>
   {:else}
     <ul class="adm-list" aria-label="Tâches en cours">
       {#each tasks.transcodes as t (t.id)}
         {@const c = coverage(t)}
         <li class="adm-item adm-tache">
           <span class="grow adm-body">
-            <strong class="truncate">{t.title?.name ?? 'Titre inconnu'}</strong>
+            <strong class="v-ell">{t.title?.name ?? 'Titre inconnu'}</strong>
             <span class="v-note">Lecture · {transcodeQuality(t)} · {t.viewers.length ? t.viewers.map(personName).join(', ') : 'aucun lecteur'}{t.started_at ? ` · ${ago(t.started_at, now)}` : ''}</span>
             <span class="adm-suivi">
               <span class="adm-jauge" role="progressbar" aria-label={`Transcodage de ${t.title?.name ?? 'titre inconnu'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={c ?? undefined}><span style:width="{c ?? 0}%"></span></span>
@@ -89,12 +87,12 @@
           </span>
           <span class="adm-col"><span class="v-lbl">CPU</span><span class="adm-mono">{cpuLabel(t.cpu)}</span></span>
           <span class="adm-col"><span class="v-lbl">Mémoire</span><span class="adm-mono">{octets(t.memory)}</span></span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</button>
+          <Bouton variante="contour" compact danger disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</Bouton>
         </li>
       {/each}
       {#each directes as s (s.id)}
         <li class="adm-item adm-tache">
-          <span class="grow adm-body"><strong class="truncate">{s.title.name}</strong><span class="v-note">Lecture directe, sans transcodage · {personName(s.user)}</span></span>
+          <span class="grow adm-body"><strong class="v-ell">{s.title.name}</strong><span class="v-note">Lecture directe, sans transcodage · {personName(s.user)}</span></span>
         </li>
       {/each}
     </ul>
@@ -109,14 +107,14 @@
   {#if !users}
     <Loader />
   {:else if !users.items.length}
-    <div class="v-empty"><Icon name="perso" size={28} /><p class="v-note">Personne n’est encore passé par Entracte.</p></div>
+    <EtatVide icone="perso">Personne n’est encore passé par Entracte.</EtatVide>
   {:else}
     <table class="adm-episodes adm-utilisateurs">
       <thead><tr><th scope="col">Personne</th><th scope="col">Dernière activité</th><th scope="col">Lectures</th><th scope="col">Téléch.</th><th scope="col">Requêtes</th></tr></thead>
       <tbody>
         {#each users.items as u (u.sub)}
           <tr>
-            <td class="truncate"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<span class="v-tag info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</span>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
+            <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
             <td class="adm-num">{u.playbacks}</td>
             <td class="adm-num">{u.downloads}</td>
@@ -141,13 +139,13 @@
   {#if !history}
     <Loader />
   {:else if !history.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement.</p></div>
+    <EtatVide icone="ok">Aucun téléchargement.</EtatVide>
   {:else}
     <ul class="adm-list" aria-label="Historique des téléchargements">
       {#each history as h (h.id)}
         <li class="adm-item">
           <span class="grow adm-body">
-            <strong class="truncate">{h.title.name}</strong>
+            <strong class="v-ell">{h.title.name}</strong>
             <span class="v-note">{personName(h.user)} · {date(h.requested_at)} · {octets(h.size)}</span>
           </span>
         </li>

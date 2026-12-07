@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { confirmation, peutValider } from '../lib/confirm.svelte'
+  import { bouclerTab } from '../lib/focus'
   import { fermableParRetour } from '../lib/retour'
 
   const d = $derived(confirmation.en)
@@ -38,12 +39,7 @@
       e.preventDefault()
       return valider()
     }
-    if (e.key !== 'Tab') return
-    const f = [...boite!.querySelectorAll<HTMLElement>('input:not([disabled]), button:not([disabled])')]
-    const i = f.indexOf(document.activeElement as HTMLElement)
-    const suivant = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : i === f.length - 1 ? 0 : i + 1
-    e.preventDefault()
-    f[suivant].focus()
+    bouclerTab(e, boite, 'input, button')
   }
 </script>
 

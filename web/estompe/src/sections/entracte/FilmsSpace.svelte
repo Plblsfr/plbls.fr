@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
   import FilmDetail from './FilmDetail.svelte'
   import FilmPlayer from './FilmPlayer.svelte'
   import FilmHistory from './FilmHistory.svelte'
@@ -35,13 +35,9 @@
   <FilmPlayer {id} />
 {:else}
   <header class="main-head film-head">
-    <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+    <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
     <h1>Entracte</h1>
-    <label class="film-search film-search--tete">
-      <Icon name="cherche" size={16} />
-      <span class="v-sr">Rechercher un film ou une série</span>
-      <input class="plbls-input" type="search" placeholder="Un film, une série, même absent du serveur…" maxlength="100" value={films.query} oninput={(e) => chercher(e.currentTarget.value)} />
-    </label>
+    <ChampRecherche class="film-search film-search--tete" label="Rechercher un film ou une série" placeholder="Un film, une série, même absent du serveur…" maxlength={100} valeur={films.query} oninput={chercher} />
   </header>
   <nav class="film-rubriques" aria-label="Rubriques d’Entracte">
     {#each links as l (l.label)}

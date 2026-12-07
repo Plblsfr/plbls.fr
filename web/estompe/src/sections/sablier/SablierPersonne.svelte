@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -76,7 +75,7 @@
     {/if}
     <SablierPeriode {etat} />
     {#if etat.erreur}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{etat.erreur}</p><button class="plbls-button plbls-button--compact plbls-button--contour" type="button" onclick={() => void etat.chargerStats()}>Réessayer</button></div>
+      <Alerte ton="danger">{etat.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void etat.chargerStats()}>Réessayer</Bouton>{/snippet}</Alerte>
     {/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · mêmes stats que celles que {nom} voit</p>
     <div class="sab-g sab-g2">
@@ -88,7 +87,7 @@
       <section class="sab-sec" aria-label="Récaps">
         <h2 class="sab-h2">Récaps</h2>
         <ul class="sab-ligne">
-          {#each etat.recaps as r (r.id)}<li><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (recap = r.id)} aria-label="Regarder le récap {libelleRecap(r.kind, r.period)}">{libelleRecap(r.kind, r.period)}</button></li>{/each}
+          {#each etat.recaps as r (r.id)}<li><Bouton variante="contour" compact onclick={() => (recap = r.id)} aria-label="Regarder le récap {libelleRecap(r.kind, r.period)}">{libelleRecap(r.kind, r.period)}</Bouton></li>{/each}
         </ul>
       </section>
     {/if}
@@ -96,7 +95,7 @@
   <div class="sab-card">
     <div class="sab-tete" style:align-items="center">
       <div class="sab-col"><p class="sab-h3">Effacer les données de {nom}</p><p class="sab-note">Stats, trophées, récaps et réglages, définitivement. La collecte continue ensuite. Un import d’historique rejoué après l’effacement serait compté de nouveau.</p></div>
-      <button class="plbls-button plbls-button--danger" type="button" disabled={effacement} onclick={effacer}>Effacer ses données…</button>
+      <Bouton danger disabled={effacement} onclick={effacer}>Effacer ses données…</Bouton>
     </div>
   </div>
 </section>

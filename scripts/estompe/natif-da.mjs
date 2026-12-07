@@ -4,8 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const racine = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const JETONS = 'web/estompe/src/styles/v3-jetons.css'
-const ICONES = 'web/estompe/src/components/Icon.svelte'
+const JETONS = 'packages/ui-svelte/src/styles/jetons.css'
+const ICONES = 'packages/ui-svelte/src/composants/Icon.svelte'
 const SORTIE = 'apps/estompe/natif/ui/genere'
 
 function bloc(css, selecteur) {

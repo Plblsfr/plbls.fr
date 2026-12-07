@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import DrawCanvas from './DrawCanvas.svelte'
-  import Icon from '../../components/Icon.svelte'
   import { draw } from './draw.svelte'
   import { chatText, formatClock, PALETTE, REASONS, remainingMs, SIZES, statusOf } from './draw'
 
@@ -97,12 +97,12 @@
       <div class="tools">
         {#each PALETTE as c}<button class="sw" class:on={tool !== 'eraser' && color === c} style="background: {c}" aria-label="Couleur {c}" aria-pressed={color === c} onclick={() => { color = c; if (tool === 'eraser') tool = 'pen' }}></button>{/each}
         <span class="sep"></span>
-        <button class="v-ib" aria-pressed={tool === 'pen'} onclick={() => (tool = 'pen')} aria-label="Crayon" title="Crayon"><Icon name="crayon" /></button>
-        <button class="v-ib" aria-pressed={tool === 'eraser'} onclick={() => (tool = 'eraser')} aria-label="Gomme" title="Gomme"><Icon name="gomme" /></button>
-        <button class="v-ib" aria-pressed={tool === 'fill'} onclick={() => (tool = 'fill')} aria-label="Remplir" title="Remplir"><Icon name="cible" /></button>
+        <BoutonIcone icone="crayon" label="Crayon" actif={tool === 'pen'} onclick={() => (tool = 'pen')} />
+        <BoutonIcone icone="gomme" label="Gomme" actif={tool === 'eraser'} onclick={() => (tool = 'eraser')} />
+        <BoutonIcone icone="cible" label="Remplir" actif={tool === 'fill'} onclick={() => (tool = 'fill')} />
         <span class="v-seg size" role="group" aria-label="Épaisseur">{#each SIZES as z}<button class="v-mono" aria-pressed={size === z} onclick={() => (size = z)}>{z}</button>{/each}</span>
         <button class="v-ib push" onclick={undo} aria-label="Annuler" title="Annuler"><Icon name="annule" /></button>
-        <button class="v-ib danger" onclick={clear} aria-label="Tout effacer" title="Tout effacer"><Icon name="corbeille" /></button>
+        <BoutonIcone icone="corbeille" label="Tout effacer" class="danger" onclick={clear} />
       </div>
     {:else if me && !me.spectator && (s.phase === 'drawing' || s.phase === 'choosing') && !isDrawer}
       <div class="tools">
@@ -158,7 +158,7 @@
   .sep { width: 1px; height: 24px; margin: 0 4px; background: var(--trait); }
   .size > button { min-width: 36px; justify-content: center; padding: 0 8px; }
   .push { margin-left: 4px; }
-  .v-ib.danger { color: var(--danger); }
+  :global(.v-ib.danger) { color: var(--danger); }
   .chat { grid-area: chat; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
   .log { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--r); background: var(--papier-2); font-size: 13.5px; }
   .line { overflow-wrap: anywhere; }
@@ -167,7 +167,7 @@
   .line.priv { color: var(--gris); }
   .chat input { width: 100%; box-sizing: border-box; height: 44px; font-size: 16px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  @media (pointer: coarse) { .sw { width: 44px; height: 44px; } .tools .v-ib, .size > button { min-width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .sw { width: 44px; height: 44px; } .tools :global(.v-ib), .size > button { min-width: 44px; height: 44px; } }
   @media (max-width: 760px) {
     .play { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: 'bar' 'board' 'players' 'chat'; padding: 12px; }
     .players { flex-direction: row; flex-wrap: wrap; overflow: visible; gap: 6px; }

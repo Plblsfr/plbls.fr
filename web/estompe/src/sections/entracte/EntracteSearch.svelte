@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import FilmPoster from './FilmPoster.svelte'
   import EntractePoster from './EntractePoster.svelte'
   import EntracteRequests from './EntracteRequests.svelte'
@@ -52,11 +51,11 @@
     <div class="dem-resultats">
       {#if tmdbError}<p class="v-note" role="status">La recherche des titres absents est indisponible pour l’instant : seuls les titres du serveur sont affichés.</p>{/if}
       {#if !text}
-        <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Cherche un film ou une série dans le champ en haut de la page{canRequest ? ' : s’il n’est pas sur le serveur, tu pourras le demander.' : '.'}</p></div>
+        <EtatVide icone="cherche">Cherche un film ou une série dans le champ en haut de la page{canRequest ? ' : s’il n’est pas sur le serveur, tu pourras le demander.' : '.'}</EtatVide>
       {:else if loading && !items.length}
         <Loader />
       {:else if !items.length}
-        <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucun titre ne correspond à « {text} ».</p></div>
+        <EtatVide icone="film">Aucun titre ne correspond à « {text} ».</EtatVide>
       {/if}
       {#if groups.present.length}
         <section class="film-section">
@@ -67,7 +66,7 @@
                 <div class="dem-tete">
                   <a class="dem-art" href={hrefs.films('item', i.id ?? '')} tabindex="-1" aria-hidden="true"><FilmPoster id={i.id ?? ''} title={i.title} image={!!i.poster} /></a>
                   <span class="dem-corps"><strong>{i.title}</strong><span class="v-mono v-mute">{meta(i)}</span></span>
-                  {#if canRequest && i.kind === 'series'}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={asked === key(i)} onclick={() => toggle(i)}>Demander des saisons</button>{/if}
+                  {#if canRequest && i.kind === 'series'}<Bouton variante="contour" compact aria-expanded={asked === key(i)} onclick={() => toggle(i)}>Demander des saisons</Bouton>{/if}
                   <a class="plbls-button plbls-button--compact dem-ouvrir" href={hrefs.films('item', i.id ?? '')}><Icon name="lecture" size={14} /> Ouvrir</a>
                 </div>
                 {#if asked === key(i)}<RequestForm kind="series" tmdbId={i.tmdb_id} title={i.title} onclose={() => (asked = '')} ondone={done} />{/if}
@@ -87,9 +86,9 @@
                   <span class="dem-corps"><strong>{i.title}</strong><span class="v-mono v-mute">{meta(i)}</span></span>
                   {#if pending(i) && i.request}
                     <span class="v-tag {stateTone(i.request.state) || 'att'}">Déjà demandé · {stateLabel(i.request.state).toLowerCase()}</span>
-                    {#if canRequest}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={asked === key(i)} onclick={() => toggle(i)}>Me prévenir aussi</button>{/if}
+                    {#if canRequest}<Bouton variante="contour" compact aria-expanded={asked === key(i)} onclick={() => toggle(i)}>Me prévenir aussi</Bouton>{/if}
                   {:else if canRequest && i.requestable}
-                    <button class="plbls-button plbls-button--compact" aria-expanded={asked === key(i)} onclick={() => toggle(i)}><Icon name="envoi" size={14} /> Demander</button>
+                    <Bouton compact aria-expanded={asked === key(i)} onclick={() => toggle(i)}><Icon name="envoi" size={14} /> Demander</Bouton>
                   {/if}
                 </div>
                 {#if asked === key(i)}<RequestForm kind={i.kind === 'series' ? 'series' : 'movie'} tmdbId={i.tmdb_id} title={i.title} onclose={() => (asked = '')} ondone={done} />{/if}

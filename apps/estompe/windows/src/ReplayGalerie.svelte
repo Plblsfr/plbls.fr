@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon, { type IconName } from '../../../../web/estompe/src/components/Icon.svelte'
-  import Modal from '../../../../web/estompe/src/components/Modal.svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
-  import { confirmer, saisir } from '../../../../web/estompe/src/lib/confirm.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
@@ -61,11 +59,11 @@
   {#key editeur.id}<ReplayEditeur {onmenu} />{/key}
 {:else}
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
-  <div class="main-head-t"><h1 class="truncate">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <div class="main-head-t"><h1 class="v-ell">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
   <div class="main-head-actions">
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
-    <button class="v-ib" aria-label="Réglages de l’instant replay" title="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)}><Icon name="reglages" /></button>
+    <Bouton variante="contour" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
+    <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)} />
   </div>
 </header>
 <div class="rg-page">
@@ -76,11 +74,10 @@
       <div class="plbls-progress__piste" role="progressbar" aria-label="Espace utilisé" aria-valuemin="0" aria-valuemax="100" aria-valuenow={partUtilisee(s)}><div class="plbls-progress__remplissage" style:width="{partUtilisee(s)}%"></div></div>
     </div>
     {#if s.depasse}
-      <div class="v-alert att" role="alert">
-        <Icon name="alerte" size={18} />
-        <span class="grow">Quota du dossier atteint : plus aucun clip n’est enregistré. Rien n’est supprimé sans ta confirmation.</span>
-        {#if s.plusAnciens.length}<button class="plbls-button plbls-button--compact" onclick={liberer}>Supprimer les plus anciens…</button>{/if}
-      </div>
+      <Alerte ton="attention">
+        Quota du dossier atteint : plus aucun clip n’est enregistré. Rien n’est supprimé sans ta confirmation.
+        {#snippet action()}{#if s.plusAnciens.length}<Bouton compact onclick={liberer}>Supprimer les plus anciens…</Bouton>{/if}{/snippet}
+      </Alerte>
     {/if}
   {/if}
   {#if editeur.preparation}
@@ -94,7 +91,7 @@
     <div class="v-alert" role="status">
       <Icon name="envoie" size={18} />
       {#if t.pct === undefined}<span>{t.libelle}…</span>{:else}{@render avancement(t.libelle, t.pct)}{/if}
-      {#if t.annuler}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={t.annuler}>Annuler</button>{/if}
+      {#if t.annuler}<Bouton variante="contour" compact onclick={t.annuler}>Annuler</Bouton>{/if}
     </div>
   {/each}
   {#if editeur.projets.length && !section}
@@ -105,13 +102,13 @@
           <li class="rg-projet">
             <Icon name="ciseaux" size={18} />
             <div class="rg-projet-infos">
-              <strong class="truncate" title={p.nom}>{p.nom}</strong>
-              <span class="v-note truncate">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
+              <strong class="v-ell" title={p.nom}>{p.nom}</strong>
+              <span class="v-note v-ell">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
               {#if p.manquants.length}<span class="v-tag att" title={p.manquants.map(sansExtension).join(', ')}><Icon name="alerte" size={12} />{p.manquants.length > 1 ? `${p.manquants.length} clips introuvables` : `Clip introuvable : ${sansExtension(p.manquants[0])}`}</span>{/if}
             </div>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</button>
-            <button class="v-ib" aria-label="Renommer le montage {p.nom}" title="Renommer" onclick={() => void renommerProjet(p)}><Icon name="crayon" size={18} /></button>
-            <button class="v-ib" aria-label="Supprimer le montage {p.nom}" title="Supprimer" onclick={() => void supprimerProjet(p)}><Icon name="corbeille" size={18} /></button>
+            <Bouton variante="contour" compact onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</Bouton>
+            <BoutonIcone icone="crayon" label="Renommer le montage {p.nom}" titre="Renommer" onclick={() => void renommerProjet(p)} />
+            <BoutonIcone icone="corbeille" label="Supprimer le montage {p.nom}" titre="Supprimer" onclick={() => void supprimerProjet(p)} />
           </li>
         {/each}
       </ul>
@@ -127,10 +124,10 @@
             {#if c.dureeS}<span class="rg-duree v-mono">{dureeClip(c.dureeS)}</span>{/if}
           </button>
           <div class="rg-infos">
-            <strong class="truncate" title={c.nom}>{c.nom}</strong>
-            {#if c.origine}<span class="v-note truncate rg-montage" title="Montage d’après {c.origine}"><span class="plbls-badge">Montage</span>d’après {c.origine}</span>{/if}
-            <span class="v-note truncate">{[jeuDe(c), dateClip(c.date)].filter(Boolean).join(' · ')}</span>
-            <span class="v-note truncate">{detailsClip(c)}</span>
+            <strong class="v-ell" title={c.nom}>{c.nom}</strong>
+            {#if c.origine}<span class="v-note v-ell rg-montage" title="Montage d’après {c.origine}"><span class="plbls-badge">Montage</span>d’après {c.origine}</span>{/if}
+            <span class="v-note v-ell">{[jeuDe(c), dateClip(c.date)].filter(Boolean).join(' · ')}</span>
+            <span class="v-note v-ell">{detailsClip(c)}</span>
           </div>
           <div class="rg-actions">
             {#each ACTIONS as a (a.id)}
@@ -152,7 +149,7 @@
         <span class="v-note">En jeu, appuie sur <kbd class="v-kbd">{raccourciLisible(replay.reglages.raccourci)}</kbd> pour enregistrer les dernières secondes.</span>
       {:else}
         <span class="v-note">L’instant replay est désactivé.</span>
-        <button class="plbls-button plbls-button--compact" onclick={() => openSettings(PAGE_REGLAGES)}>Ouvrir les réglages</button>
+        <Bouton compact onclick={() => openSettings(PAGE_REGLAGES)}>Ouvrir les réglages</Bouton>
       {/if}
     </div>
   {/if}
@@ -170,11 +167,8 @@
   <Modal title={lu.nom} wide onclose={() => (lu = null)}>
     {#if illisible}
       <div class="rg-illisible">
-        <div class="plbls-alert plbls-alert--erreur" role="alert">
-          <p class="plbls-alert__titre">Lecture impossible dans Estompe</p>
-          <p class="plbls-alert__corps">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</p>
-        </div>
-        <button class="plbls-button plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
+        <Alerte ton="danger" titre="Lecture impossible dans Estompe">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</Alerte>
+        <Bouton variante="contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
       </div>
     {:else}
       {#key lu.chemin}<VideoPlayer src={urlFichier(lu.chemin)} autoplay onerror={() => (illisible = true)} />{/key}
@@ -205,5 +199,5 @@
   .rg-actions { display: flex; align-items: center; gap: 4px; padding: 6px 8px 10px 14px; }
   .rg-grand { margin-right: auto; }
   .rg-illisible { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .rg-illisible .plbls-alert { margin: 0; align-self: stretch; }
+  .rg-illisible :global(.v-alert) { margin: 0; align-self: stretch; }
 </style>

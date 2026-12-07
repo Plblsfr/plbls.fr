@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { confirmer } from '../lib/confirm.svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
-  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adminSection } from '../lib/admin'
@@ -78,13 +77,13 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
   {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
 </header>
 <div class="adm-page">
-  {#if error}<div class="v-alert dgr" role="alert"><Icon name="alerte" size={18} /><span>{error}</span></div>{/if}
-  {#if info}<div class="v-alert ok" role="status"><Icon name="ok" size={18} /><span>{info}</span></div>{/if}
+  {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
+  {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}
     <section class="v-card adm-card">
@@ -92,7 +91,7 @@
         <h2 class="adm-t grow">Utilisateurs</h2>
         <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); void load(loadUsers) }}>
           <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
-          <button class="plbls-button plbls-button--compact">Rechercher</button>
+          <Bouton type="submit" compact>Rechercher</Bouton>
         </form>
       </div>
       <div class="adm-scroll">
@@ -158,7 +157,7 @@
           <label class="plbls-field__label" for="adm-msg">Message</label>
           <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" placeholder="Message" bind:value={bot.content} required maxlength="4000"></textarea>
         </div>
-        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><button class="plbls-button"><Icon name="envoi" size={16} />Envoyer</button></div>
+        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit"><Icon name="envoi" size={16} />Envoyer</Bouton></div>
       </form>
     </section>
 
@@ -168,7 +167,7 @@
         <div class="adm-st"><span class="v-eyebrow">Comptes</span><b>{num(stats.users)}</b><span class="v-note">{stats.new_users_7d} cette semaine · {stats.suspended} suspendu(s)</span></div>
         <div class="adm-st"><span class="v-eyebrow">Serveurs · messages</span><b>{num(stats.servers)} · {num(stats.messages)}</b><span class="v-note">+{num(stats.messages_24h)} ces dernières 24 h</span></div>
         <div class="adm-st"><span class="v-eyebrow">Stockage</span><b>{mb(stats.storage_bytes)}</b>
-          {#if usage !== null}<div class="v-prog" role="progressbar" aria-label="Stockage utilisé" aria-valuenow={Math.round(usage)} aria-valuemin={0} aria-valuemax={100}><i style:width="{usage}%"></i></div>{/if}
+          {#if usage !== null}<Progression valeur={usage} label="Stockage utilisé" />{/if}
           <span class="v-note">{#if ov}sur {Math.round(ov.config.settings.max_storage / (1 << 30))} Go · {/if}{num(stats.files)} fichier(s)</span></div>
         <div class="adm-st" class:dgr={stats.errors_24h > 0}><span class="v-eyebrow">Erreurs 24 h</span><b>{stats.errors_24h}</b><a class="v-note" href={hrefs.admin('logs')}>Voir les logs</a></div>
       </div>
@@ -179,7 +178,7 @@
         {#if live}
           <p class="v-note">{live.online.length} appareil(s) connecté(s)</p>
           <ul class="adm-kv">
-            {#each live.online as o}<li><span class="grow"><b>{o.pseudo}</b></span><span class="v-tag">{o.platform || '?'}</span><span class="v-mono v-mute">{o.version}</span></li>{:else}<li class="v-note">Personne</li>{/each}
+            {#each live.online as o}<li><span class="grow"><b>{o.pseudo}</b></span><Etiquette>{o.platform || '?'}</Etiquette><span class="v-mono v-mute">{o.version}</span></li>{:else}<li class="v-note">Personne</li>{/each}
           </ul>
           <h3 class="adm-t2">Salons vocaux actifs</h3>
           <ul class="adm-kv">
@@ -240,6 +239,9 @@
 
   {:else if current === 'acces'}
     <AccesAdmin />
+
+  {:else if current === 'composants'}
+    {#await import('@plbls/ui-svelte/vitrine')}<Loader />{:then { default: Vitrine }}<Vitrine />{:catch e}<Alerte ton="danger">{String(e)}</Alerte>{/await}
   {/if}
 </div>
 
@@ -273,7 +275,7 @@
   .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .adm-st { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); min-width: 0; }
   .adm-st b { font-family: var(--f-titre); font-size: 34px; letter-spacing: -0.04em; line-height: 1.1; overflow-wrap: anywhere; }
-  .adm-st .v-prog { margin-top: 6px; }
+  .adm-st :global(.v-prog) { margin-top: 6px; }
   .adm-st.dgr { box-shadow: inset 0 0 0 1.5px var(--danger); }
   .adm-st.dgr .v-eyebrow, .adm-st.dgr b { color: var(--danger); }
   .adm-st a { color: var(--encre); width: fit-content; }

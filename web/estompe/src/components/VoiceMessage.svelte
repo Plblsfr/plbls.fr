@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { api, usesBearer } from '../lib/api'
   import { seekRatio } from '../lib/files'
   import { notify } from '../lib/ui'

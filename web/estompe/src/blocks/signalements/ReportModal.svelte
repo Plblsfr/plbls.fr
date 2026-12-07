@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Modal from '../../components/Modal.svelte'
-  import Icon from '../../components/Icon.svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
   import { debug } from '../../lib/debuglog.svelte'
@@ -82,7 +81,7 @@
   <Modal title="Signaler un bug" {onclose}>
     <form class="rp" onsubmit={submit} ondragover={(e) => e.preventDefault()} {ondrop}>
       <p class="rp-intro"><span class="rp-ic" aria-hidden="true"><Icon name="bug" size={20} /></span><span class="v-note">Ton brouillon est gardé si tu fermes.</span></p>
-      {#if error}<div class="v-alert dgr" role="alert"><Icon name="alerte" size={18} /><p class="plbls-alert__corps">{error}</p></div>{/if}
+      {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
       <div class="plbls-field">
         <label class="plbls-field__label" for="rp-title">Titre</label>
         <input id="rp-title" class="plbls-input" bind:value={title} maxlength="120" required />
@@ -92,17 +91,15 @@
         <textarea id="rp-desc" class="plbls-input plbls-textarea" rows="5" bind:value={description} maxlength="4000" required></textarea>
       </div>
       <div class="plbls-field">
-        <span class="plbls-field__label" id="rp-cat">Catégorie (facultatif)</span>
-        <div class="chips" role="group" aria-labelledby="rp-cat">
-          {#each REPORT_CATEGORIES as c (c.id)}<button type="button" class="v-chip" aria-pressed={category === c.id} onclick={() => (category = c.id)}>{c.label}</button>{/each}
-        </div>
+        <span class="plbls-field__label">Catégorie (facultatif)</span>
+        <Segments apparence="puces" label="Catégorie (facultatif)" bind:valeur={category} options={REPORT_CATEGORIES.map((c) => ({ valeur: c.id, label: c.label }))} />
       </div>
 
       <fieldset class="rp-box">
         <legend class="v-lbl">Images · {shots.length}/{MAX_SHOTS}</legend>
         <div class="rp-shots">
           {#each shots as s, i (s.url)}
-            <div class="rp-shot"><img src={s.url} alt={s.name} /><button type="button" class="v-ib sm" aria-label="Retirer {s.name}" onclick={() => remove(i)}><Icon name="x" size={14} /></button></div>
+            <div class="rp-shot"><img src={s.url} alt={s.name} /><BoutonIcone icone="x" label="Retirer {s.name}" taille="sm" tailleIcone={14} onclick={() => remove(i)} /></div>
           {/each}
           {#if platform.screenshot && !platform.screenshot.auto}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour rp-add" onclick={capture}><Icon name="ecran" size={16} />Capturer la fenêtre</button>{/if}
           <label class="plbls-button plbls-button--compact plbls-button--discret rp-add"><Icon name="plus" size={16} />Ajouter des images<input type="file" accept="image/*" multiple hidden onchange={(e) => { addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>
@@ -124,9 +121,9 @@
         <span class="plbls-checkbox__texte v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — activez le mode debug dans les paramètres, reproduisez le bug, puis signalez-le.{/if}</span>
       </label>
 
-      <div class="rp-f">
-        <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-        <button class="plbls-button" disabled={busy || !title.trim() || !description.trim()}>{busy ? 'Envoi…' : 'Envoyer'}</button>
+      <div class="v-actions">
+        <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+        <Bouton type="submit" disabled={busy || !title.trim() || !description.trim()}>{busy ? 'Envoi…' : 'Envoyer'}</Bouton>
       </div>
     </form>
   </Modal>
@@ -136,15 +133,13 @@
   .rp { display: flex; flex-direction: column; gap: 14px; }
   .rp-intro { display: flex; align-items: center; gap: 10px; margin: -6px 0 0; }
   .rp-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--rose); color: var(--encre); flex: none; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
   .rp-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
   .rp-box legend { padding: 0; margin-bottom: 8px; }
   .rp-box p { margin: 0; }
   .rp-shots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .rp-shot { position: relative; }
   .rp-shot img { display: block; height: 54px; border-radius: var(--r-s); box-shadow: var(--o1); }
-  .rp-shot button { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
+  .rp-shot :global(button) { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
   .rp-add { height: 54px; }
   .rp-det { border-top: 1px solid var(--trait); padding-top: 10px; }
   .rp-det > summary { cursor: pointer; }
@@ -152,6 +147,5 @@
   .rp-det-b { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .rp-tech { display: flex; overflow-wrap: anywhere; }
   textarea { resize: vertical; }
-  .rp-f { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-  @media (pointer: coarse) { .v-chip { min-height: 44px; } .rp-shot button { width: 36px; height: 36px; } }
+  @media (pointer: coarse) { .rp-shot :global(button) { width: 36px; height: 36px; } }
 </style>

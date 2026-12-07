@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
-  import ChampDate from '../../components/ChampDate.svelte'
-  import Icon from '../../components/Icon.svelte'
+  import { ChampDate, Icon, confirmer, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -52,7 +50,7 @@
 
 <div class="stack vsessions">
   {#if canPlan}
-    <div class="vsess-head"><h2 class="v-eyebrow">Séances</h2><button class="plbls-button plbls-button--compact" onclick={() => (open = !open)} aria-expanded={open}><Icon name="plus" size={14} /> Planifier une séance</button></div>
+    <div class="vsess-head"><h2 class="v-eyebrow">Séances</h2><Bouton compact onclick={() => (open = !open)} aria-expanded={open}><Icon name="plus" size={14} /> Planifier une séance</Bouton></div>
     {#if open}
       <form class="stack vform" onsubmit={create}>
         <strong class="vform-title">Planifier une séance</strong>
@@ -77,11 +75,11 @@
         {#if !source}
           <ul class="vpick">
             {#each posts.filter(playable) as p (p.message_id)}
-              <li><label class="row"><input type="checkbox" bind:group={picked} value={p.message_id} /><span class="truncate">{p.title || p.url}</span></label></li>
+              <li><label class="row"><input type="checkbox" bind:group={picked} value={p.message_id} /><span class="v-ell">{p.title || p.url}</span></label></li>
             {:else}<li class="v-note">Aucune vidéo lisible dans le salon.</li>{/each}
           </ul>
         {/if}
-        <div class="vform-actions"><button class="plbls-button" disabled={!ready}>Planifier</button></div>
+        <div class="vform-actions"><Bouton type="submit" disabled={!ready}>Planifier</Bouton></div>
       </form>
     {/if}
   {/if}
@@ -93,16 +91,16 @@
     <section class="vsession" class:live>
       <header class="vsess-top">
         <span class="vsess-date" aria-hidden="true"><span class="v-mono">{d.toLocaleString('fr-FR', { month: 'short' }).replace('.', '').toUpperCase()}</span><b>{String(d.getDate()).padStart(2, '0')}</b></span>
-        <span class="vsess-title"><strong class="truncate">{s.title}</strong>
+        <span class="vsess-title"><strong class="v-ell">{s.title}</strong>
       <span class="v-note">{new Date(s.starts_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · {roomName(s.voice_channel_id)} · {s.videos.length} vidéo{s.videos.length > 1 ? 's' : ''}{s.remind_minutes ? ` · rappel ${s.remind_minutes} min avant` : ''}</span></span>
         <span class="v-tag" class:ok={live} class:att={!live}>{#if live}<span class="vsess-dot" aria-hidden="true"></span>{:else}<Icon name="horloge" size={12} />{/if}{live ? (s.started_at ? 'En cours' : 'À l’heure') : when(s.starts_at)}</span>
-        {#if s.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)}<button class="v-ib sm vdanger" onclick={() => cancel(s)} aria-label="Annuler la séance" title="Annuler la séance"><Icon name="corbeille" size={16} /></button>{/if}
+        {#if s.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)}<BoutonIcone icone="corbeille" label="Annuler la séance" taille="sm" tailleIcone={16} class="vdanger" onclick={() => cancel(s)} />{/if}
       </header>
-      <ul class="vq">{#each s.videos as id (id)}<li class="truncate">{byId.get(id)?.title || byId.get(id)?.url || 'Vidéo supprimée'}</li>{/each}</ul>
+      <ul class="vq">{#each s.videos as id (id)}<li class="v-ell">{byId.get(id)?.title || byId.get(id)?.url || 'Vidéo supprimée'}</li>{/each}</ul>
       <div class="vsess-rsvp">
         {#each RSVP as [a, label] (a)}<button class="v-chip" aria-pressed={mine === a} onclick={() => answer(s, a)}>{#if mine === a}<Icon name="ok" size={14} />{/if}{label}{c[a] ? ` (${c[a]})` : ''}</button>{/each}
         <span class="grow"></span>
-        {#if s.started_at || live}<button class="plbls-button plbls-button--compact v-rose" onclick={() => void joinSession(serverId, s.voice_channel_id).catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</button>{/if}
+        {#if s.started_at || live}<Bouton variante="rose" compact onclick={() => void joinSession(serverId, s.voice_channel_id).catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</Bouton>{/if}
       </div>
       {#if Object.keys(s.rsvps).length}
         <div class="v-note">
@@ -114,6 +112,6 @@
       {/if}
     </section>
   {:else}
-    <p class="v-empty v-note">Aucune séance prévue.</p>
+    <EtatVide>Aucune séance prévue.</EtatVide>
   {/each}
 </div>

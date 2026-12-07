@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { sablier } from './sablier.svelte'
@@ -16,7 +16,7 @@
   {#each liens as l (l.label)}
     <a class="nav-item" class:active={actif(l.id)} href={hrefs.stats(l.id)} aria-current={actif(l.id) ? 'page' : undefined}>
       <Icon name={l.icon} size={18} />
-      <span class="grow truncate">{l.label}</span>
+      <span class="grow v-ell">{l.label}</span>
       {#if l.nouveau}<span class="sab-pip" role="img" aria-label={l.nouveau}></span>{/if}
     </a>
   {/each}

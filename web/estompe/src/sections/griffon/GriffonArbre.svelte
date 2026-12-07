@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import type { Dossier } from './api'
   import GriffonArbre from './GriffonArbre.svelte'
   import { griffon } from './griffon.svelte'
@@ -24,7 +23,7 @@
             <button class="grf-deplier" type="button" aria-expanded={ouvert} aria-label={ouvert ? `Replier ${d.name}` : `Déplier ${d.name}`} onclick={() => (ouverts[d.id] = !ouvert)}><Icon name={ouvert ? 'bas' : 'droite'} size={12} /></button>
           {:else}<span class="grf-deplier" aria-hidden="true"></span>{/if}
           <a class="nav-item grow" href={hrefDossier(d.id)} aria-current={actif === d.id ? 'page' : undefined}>
-            <Icon name="dossier" size={16} /><span class="grow truncate">{d.name}</span>
+            <Icon name="dossier" size={16} /><span class="grow v-ell">{d.name}</span>
             {#if d.role !== 'owner'}<Icon name="gens" size={12} />{/if}
             <small class="grf-compte">{compte(d.id) || ''}</small>
           </a>

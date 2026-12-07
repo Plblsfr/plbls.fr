@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon, Etiquette, pluriel } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import FicheCompte from './FicheCompte.svelte'
@@ -14,7 +14,6 @@
     return () => clearTimeout(h)
   })
   const page = charger<PageComptes>(() => `/accounts?limit=100${recherche ? `&q=${enc(recherche)}` : ''}`)
-  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
   const resume = (c: CompteResume) =>
     [c.roles_count ? pluriel(c.roles_count, 'rôle') : '', c.groups_count ? pluriel(c.groups_count, 'groupe') : '', c.denies_count ? `${c.denies_count} refus` : ''].filter(Boolean).join(' · ') || `vu ${quand(c.last_seen_at)}`
 </script>
@@ -23,7 +22,7 @@
   <section class="acc-annuaire" aria-label="Comptes">
     <label class="acc-cherche">
       <Icon name="cherche" size={16} />
-      <span class="perm-sr">Rechercher un compte</span>
+      <span class="v-sr">Rechercher un compte</span>
       <input id="acc-q" type="search" bind:value={q} placeholder="E-mail, nom ou sub" autocomplete="off" />
     </label>
     {#if page.data === null}
@@ -35,8 +34,8 @@
           <button type="button" class="acc-compte" aria-current={choisi === c.sub} onclick={() => (choisi = c.sub)}>
             <span class="acc-av acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
             <span class="acc-compte-t">
-              <b class="truncate">{nomCompte(c)}</b>
-              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <span class="v-tag dgr">supprimé de Keycloak</span>{/if}</span>
+              <b class="v-ell">{nomCompte(c)}</b>
+              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</span>
             </span>
           </button>
         {:else}

@@ -6,7 +6,7 @@
   let { onversion }: { onversion?: () => void } = $props()
 </script>
 
-<p class="muted small" role="presentation" onclick={onversion}>Version installée : {updater.version || '…'}</p>
+<p class="v-mute small" role="presentation" onclick={onversion}>Version installée : {updater.version || '…'}</p>
 {#if updater.available}
   <p class="small">Estompe <strong>{updater.available.version}</strong> est disponible.{updater.available.notes ? ` ${updater.available.notes}` : ''}</p>
   <button class="plbls-button plbls-button--compact" class:is-busy={updater.installing} disabled={updater.installing} onclick={() => updater.install()}>
@@ -14,6 +14,6 @@
   </button>
 {:else}
   <button class="plbls-button plbls-button--compact plbls-button--contour" class:is-busy={updater.checking} disabled={updater.checking} onclick={() => updater.check(true)}>Rechercher une mise à jour</button>
-  {#if !updater.checking && !updater.error && updater.version}<p class="muted small">Tu as la dernière version, ou aucune vérification n'a encore abouti.</p>{/if}
+  {#if !updater.checking && !updater.error && updater.version}<p class="v-mute small">Tu as la dernière version, ou aucune vérification n'a encore abouti.</p>{/if}
 {/if}
 {#if updater.error}<p class="small" style="color: var(--danger)">{updater.error}</p>{/if}

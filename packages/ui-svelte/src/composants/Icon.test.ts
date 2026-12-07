@@ -1,20 +1,18 @@
 import { render } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
-import Icon, { cleIcone, type IconName, traceIcone } from './Icon.svelte'
+import Icon, { cleIcone, type IconName, NOMS_ICONES, traceIcone } from './Icon.svelte'
 
-const sources = import.meta.glob<string>(['../**/*.svelte', '!../vendor/**'], { query: '?raw', import: 'default', eager: true })
+const sources = import.meta.glob<string>(['../**/*.svelte', '../../vitrine/**/*.svelte'], { query: '?raw', import: 'default', eager: true })
 
 describe('Icon', () => {
-  it('trace chaque nom écrit en dur dans le code', () => {
-    const noms = new Set<string>()
+  it('trace chaque nom écrit en dur dans la bibliothèque', () => {
     for (const src of Object.values(sources)) {
-      for (const m of src.matchAll(/<Icon [^>]*?name=(?:"([^"]+)"|\{([^}]+)\})/g)) {
-        if (m[1]) noms.add(m[1])
-        for (const q of (m[2] ?? '').matchAll(/[?:]\s*'([a-z0-9-]+)'/g)) noms.add(q[1])
-      }
+      for (const m of src.matchAll(/<Icon [^>]*?name="([^"]+)"/g)) expect(traceIcone(m[1] as IconName), m[1]).toMatch(/^<(path|circle|rect)/)
     }
-    expect(noms.size).toBeGreaterThan(30)
-    for (const n of noms) expect(traceIcone(n as IconName), n).toMatch(/^<(path|circle|rect)/)
+  })
+
+  it('trace chaque nom du jeu', () => {
+    for (const n of NOMS_ICONES) expect(traceIcone(n), n).toMatch(/^<(path|circle|rect)/)
   })
 
   it('renvoie les anciens noms vers le jeu v3', () => {

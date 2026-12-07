@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon, type IconName, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { onDestroy, onMount, tick } from 'svelte'
   import { Editor } from '@tiptap/core'
   import { BubbleMenu } from '@tiptap/extension-bubble-menu'
@@ -6,8 +7,6 @@
   import { Placeholder } from '@tiptap/extensions'
   import { NodeSelection, TextSelection } from '@tiptap/pm/state'
   import { computePosition, flip, offset, shift } from '@floating-ui/dom'
-  import Icon, { type IconName } from '../../components/Icon.svelte'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { router } from '../../lib/route.svelte'
   import { TYPES_FICHIER } from './api'
   import { commandes, filtrer, type Commande } from './commandes'

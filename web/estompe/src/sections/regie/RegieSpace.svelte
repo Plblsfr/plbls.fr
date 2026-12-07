@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { BoutonIcone } from '@plbls/ui-svelte'
   import RegieHealth from './RegieHealth.svelte'
   import RegieDownloads from './RegieDownloads.svelte'
   import RegieDeposits from './RegieDeposits.svelte'
@@ -9,7 +9,7 @@
 </script>
 
 <header class="main-head main-head--service">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1>Régie</h1>
 </header>
 {#if section === 'downloads'}

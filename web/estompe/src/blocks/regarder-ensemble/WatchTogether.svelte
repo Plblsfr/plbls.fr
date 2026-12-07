@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, filmsApi, requestAt } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -8,7 +9,6 @@
   import { lastAction, waitingText } from './watch'
   import VoiceControls from '../vocal/VoiceControls.svelte'
   import Avatar from '../../components/Avatar.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
   import { PROVIDER_LABEL } from './providers'
   import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
@@ -79,20 +79,20 @@
   <span class="watch-chip">File {s?.queue.length ?? 0} / 10</span>
 {/snippet}
 {#snippet titreCinema()}
-  <strong class="truncate">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
+  <strong class="v-ell">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
 {/snippet}
 {#snippet vocal()}<VoiceControls />{/snippet}
 {#snippet calques()}
   {#if s && player?.error}
     <div class="lecteur-msg plbls-alert plbls-alert--erreur" role="alert">
       <p class="plbls-alert__corps">{player.error}</p>
-      <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}>Recharger</button>
-      {#if s.queue.length || canDrive}<button class="plbls-button plbls-button--compact" onclick={stop}>Passer à la suivante</button>{/if}
+      <Bouton compact onclick={() => player?.reload()}>Recharger</Bouton>
+      {#if s.queue.length || canDrive}<Bouton compact onclick={stop}>Passer à la suivante</Bouton>{/if}
     </div>
   {:else if player?.slow}
     <div class="lecteur-msg plbls-alert" role="alert">
       <p class="plbls-alert__corps">La vidéo ne se charge pas.</p>
-      <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}><Icon name="lecture" size={16} /> Recharger</button>
+      <Bouton compact onclick={() => player?.reload()}><Icon name="lecture" size={16} /> Recharger</Bouton>
     </div>
   {:else if player?.blocked}
     <button class="lecteur-msg plbls-button v-rose" onclick={() => player?.resume()}><Icon name="lecture" size={18} /> Lancer la lecture</button>
@@ -100,9 +100,9 @@
     <div class="lecteur-msg watch-wait plbls-alert" role="status"><span class="plbls-spinner plbls-spinner--sm" aria-hidden="true"></span><p class="plbls-alert__corps">{waiting}{canDrive ? ' Appuyez sur lecture pour reprendre sans attendre.' : ''}</p></div>
   {/if}
   {#if skippable}
-    <button class="plbls-button lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</button>
+    <Bouton class="lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</Bouton>
   {:else if nextDue && s}
-    <button class="plbls-button lecteur-saut" onclick={stop} title={s.queue[0]?.meta?.title}><Icon name="suivant" size={16} /> Épisode suivant</button>
+    <Bouton class="lecteur-saut" onclick={stop} title={s.queue[0]?.meta?.title}><Icon name="suivant" size={16} /> Épisode suivant</Bouton>
   {/if}
 {/snippet}
 {#snippet options()}
@@ -148,9 +148,9 @@
         {#if isHost && s.provider !== 'film'}
           <label class="plbls-checkbox watch-host"><input class="plbls-checkbox__input" type="checkbox" checked={s.host_only} onchange={(e) => void api.watchHostOnly(channelId, e.currentTarget.checked, kind).catch(fail)} /><span class="plbls-checkbox__case"></span><span class="plbls-checkbox__texte">Seul l'hôte pilote</span></label>
         {:else if s.host_only}<span class="v-tag"><Icon name="cadenas" size={12} /> Seul l'hôte pilote</span>{/if}
-        {#if canDrive && queued}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={stop}><Icon name="suivant" size={14} /> {s.provider === 'film' ? 'Épisode suivant' : 'Suivante'}</button>{/if}
-        {#if player}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => player?.reload()} title="Recharger la vidéo chez moi seulement">Recharger</button>{/if}
-        {#if canDrive}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void api.watchStop(channelId, kind).catch(fail)}>Arrêter</button>{/if}
+        {#if canDrive && queued}<Bouton variante="contour" compact onclick={stop}><Icon name="suivant" size={14} /> {s.provider === 'film' ? 'Épisode suivant' : 'Suivante'}</Bouton>{/if}
+        {#if player}<Bouton variante="contour" compact onclick={() => player?.reload()} title="Recharger la vidéo chez moi seulement">Recharger</Bouton>{/if}
+        {#if canDrive}<Bouton variante="contour" compact onclick={() => void api.watchStop(channelId, kind).catch(fail)}>Arrêter</Bouton>{/if}
       </div>
       <Lecteur classe="watch-player" label={kind === 'cinema' ? 'Lecteur du cinéma' : 'Lecteur partagé'} lecture={s.playing} position={player?.position ?? 0} duree={player?.duration ?? 0} tampon={player?.buffered ?? []}
         bind:volume={vol} bind:muet={muted} ontoggle={toggle} onseek={(p) => player?.command({ action: 'seek', position: p })} onsaut={skip} sautable={skippable} globaux={['skip']}
@@ -164,7 +164,7 @@
           <h2>{s.meta?.title ?? PROVIDER_LABEL[s.provider] ?? 'Vidéo'}</h2>
           <p class="v-note">{s.meta?.title ? `${PROVIDER_LABEL[s.provider] ?? 'Vidéo'} · ` : ''}ajouté par {s.by}</p>
         </div>
-        {#if ontheater}<button class="plbls-button plbls-button--contour" onclick={ontheater}><Icon name="film" size={18} /> Mode cinéma</button>{/if}
+        {#if ontheater}<Bouton variante="contour" onclick={ontheater}><Icon name="film" size={18} /> Mode cinéma</Bouton>{/if}
       </div>
     </div>
     <aside class="watch-side" aria-label="Participants et file d'attente">
@@ -172,7 +172,7 @@
       <h3 class="watch-h">Sur scène <span class="watch-count">{people.length}</span></h3>
       <ul class="watch-people" aria-label="Participants">
         {#each people as p (p.user_id)}
-          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow truncate">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : '…'}</span></li>
+          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow v-ell">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : '…'}</span></li>
         {/each}
       </ul>
       </section>
@@ -189,17 +189,17 @@
       {/if}
       <ol class="watch-queue">
         <li class="row now">
-          <Icon name="lecture" size={14} /><span class="grow truncate small"><strong class="watch-now">En lecture</strong> · {s.meta?.title ?? (s.provider === 'file' ? s.video.replace(/^https?:\/\//, '') : PROVIDER_LABEL[s.provider] ?? 'Vidéo')}</span>
+          <Icon name="lecture" size={14} /><span class="grow v-ell small"><strong class="watch-now">En lecture</strong> · {s.meta?.title ?? (s.provider === 'file' ? s.video.replace(/^https?:\/\//, '') : PROVIDER_LABEL[s.provider] ?? 'Vidéo')}</span>
         </li>
         {#each s.queue as q, i (q.id)}
           <li class="row">
             {#if q.provider === 'youtube'}<img src="https://img.youtube.com/vi/{q.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-            <span class="grow truncate small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
+            <span class="grow v-ell small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
             {#if canDrive}
-              <button class="v-ib sm" disabled={i === 0} onclick={() => move(i, -1)} aria-label="Monter"><Icon name="envoi" size={14} /></button>
-              <button class="v-ib sm" disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} aria-label="Descendre"><Icon name="bas" size={14} /></button>
+              <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => move(i, -1)} />
+              <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} />
             {/if}
-            {#if canDrive || q.by_id === app.meId}<button class="v-ib sm" onclick={() => void api.watchDequeue(channelId, q.id, kind).catch(fail)} aria-label="Retirer de la file"><Icon name="x" size={14} /></button>{/if}
+            {#if canDrive || q.by_id === app.meId}<BoutonIcone icone="x" label="Retirer de la file" taille="sm" tailleIcone={14} onclick={() => void api.watchDequeue(channelId, q.id, kind).catch(fail)} />{/if}
           </li>
         {/each}
       </ol>

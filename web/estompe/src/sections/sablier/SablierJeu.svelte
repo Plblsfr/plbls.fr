@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { pluriel } from './formats'
@@ -61,10 +60,10 @@
         <h2 class="sab-h2">{t.avant}<span class="sab-hl">{t.fort}</span>, domaine par domaine</h2>
         <SablierPeriode />
         {#if sablier.erreur}
-          <div class="plbls-alert plbls-alert--erreur" role="alert">
-            <p class="plbls-alert__corps">{sablier.erreur}</p>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" type="button" onclick={() => void sablier.chargerStats()}>Réessayer</button>
-          </div>
+          <Alerte ton="danger">
+            {sablier.erreur}
+            {#snippet action()}<Bouton variante="contour" compact onclick={() => void sablier.chargerStats()}>Réessayer</Bouton>{/snippet}
+          </Alerte>
         {/if}
         <div class="sab-g sab-g2">
           {#each liste as c (c.domaine)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -15,7 +15,6 @@
   import type { Message, Read } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
-  import Modal from './Modal.svelte'
   import PollCard from './PollCard.svelte'
   import AttachmentView from './AttachmentView.svelte'
   import EditAttachments, { type EditItem } from './EditAttachments.svelte'
@@ -25,7 +24,6 @@
   import { lienVoyage } from '../sections/escale/lien'
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { placePopup, popupAt } from '../lib/popup'
-  import { ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '../lib/ctxmenu.svelte'
 
   let { message: m, cont, pseudos, convKey, readers = [], fresh = false }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean } = $props()
 
@@ -89,7 +87,6 @@
 
   let editing = $state(false)
   let draft = $state('')
-  let confirmDelete = $state(false)
   let picker = $state(false)
   let pickerFrom: HTMLElement | null = null
 
@@ -132,12 +129,8 @@
   }
 
   async function remove() {
-    try {
-      await app.deleteMessage(convKey, m.id)
-      confirmDelete = false
-    } catch (e) {
-      notify.error(e, 'Suppression impossible')
-    }
+    if (!(await confirmer({ titre: 'Supprimer ce message ?', message: 'Cette action est définitive.', action: 'Supprimer', destructif: true }))) return
+    await app.deleteMessage(convKey, m.id).catch((e) => notify.error(e, 'Suppression impossible'))
   }
 
   const copy = (t: string) => void navigator.clipboard.writeText(t).catch((e) => notify.error(e, 'Copie impossible'))
@@ -148,7 +141,7 @@
     ...(m.content ? [{ label: 'Copier le message', run: () => copy(m.content) }] : []),
     ...(canPin ? [{ label: m.pinned_at ? 'Désépingler' : 'Épingler', run: togglePin }] : []),
     ...(mine ? [{ label: 'Modifier', run: startEdit }] : []),
-    ...(canRemove ? [{ label: 'Supprimer', run: () => (confirmDelete = true), danger: true }] : []),
+    ...(canRemove ? [{ label: 'Supprimer', run: () => void remove(), danger: true }] : []),
   ]
 
   let who = $state<string | null>(null) // emoji dont on affiche les personnes (appui long ou clic droit)
@@ -244,10 +237,10 @@
         <EditAttachments bind:this={attach} bind:items canAttach={app.canConv(convKey, 'attach_files')} />
         <textarea class="plbls-textarea" rows="2" bind:value={draft} onkeydown={editKey} onpaste={editPaste} maxlength="4000" aria-label="Modifier le message"></textarea>
         {#if proposeDelete}
-          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; confirmDelete = true }}>Supprimer le message</button></p>
+          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
-          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="plbls-sr-only">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
+          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="v-sr">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
           <button class="v-btn sm" disabled={uploading} onclick={saveEdit}>Enregistrer</button>
           <button class="v-btn sm sec" onclick={() => (editing = false)}>Annuler</button>
           <span class="edit-hint"><kbd class="v-kbd">Entrée</kbd> pour valider · <kbd class="v-kbd">Échap</kbd> pour annuler</span>
@@ -316,12 +309,12 @@
         {#each QUICK_REACTIONS.slice(0, 3) as e}<button class="v-ib sm msg-tool" onclick={() => react(e)} aria-label="Réagir avec {e}" title="Réagir avec {e}">{e}</button>{/each}
         <span class="msg-tools-sep" aria-hidden="true"></span>
       {/if}
-      <button class="v-ib sm msg-tool" onclick={() => (app.reply = { key: convKey, message: m })} aria-label="Répondre" title="Répondre"><Icon name="repondre" size={16} /></button>
-      {#if canPin}<button class="v-ib sm msg-tool" onclick={togglePin} aria-label={m.pinned_at ? 'Désépingler' : 'Épingler'} aria-pressed={!!m.pinned_at} title={m.pinned_at ? 'Désépingler' : 'Épingler'}><Icon name="epingle" size={16} /></button>{/if}
-      {#if canReact}<button class="v-ib sm msg-tool" data-picker onclick={togglePicker} aria-label="Plus de réactions" aria-expanded={picker} title="Plus de réactions"><Icon name="sourire" size={16} /></button>{/if}
-      {#if mine}<button class="v-ib sm msg-tool" onclick={startEdit} aria-label="Modifier" title="Modifier"><Icon name="crayon" size={16} /></button>{/if}
-      {#if canRemove}<button class="v-ib sm msg-tool msg-tool-dgr" onclick={() => (confirmDelete = true)} aria-label="Supprimer" title="Supprimer"><Icon name="corbeille" size={16} /></button>{/if}
-      {#if !m.system}<button class="v-ib sm msg-tool" onclick={moreActions} aria-label="Plus d'actions" aria-haspopup="menu" title="Plus d'actions"><Icon name="plus3" size={16} /></button>{/if}
+      <BoutonIcone icone="repondre" label="Répondre" taille="sm" tailleIcone={16} class="msg-tool" onclick={() => (app.reply = { key: convKey, message: m })} />
+      {#if canPin}<BoutonIcone icone="epingle" label={m.pinned_at ? 'Désépingler' : 'Épingler'} taille="sm" tailleIcone={16} class="msg-tool" onclick={togglePin} actif={!!m.pinned_at} />{/if}
+      {#if canReact}<BoutonIcone icone="sourire" label="Plus de réactions" taille="sm" tailleIcone={16} class="msg-tool" data-picker onclick={togglePicker} aria-expanded={picker} />{/if}
+      {#if mine}<BoutonIcone icone="crayon" label="Modifier" taille="sm" tailleIcone={16} class="msg-tool" onclick={startEdit} />{/if}
+      {#if canRemove}<BoutonIcone icone="corbeille" label="Supprimer" taille="sm" tailleIcone={16} class="msg-tool msg-tool-dgr" onclick={remove} />{/if}
+      {#if !m.system}<BoutonIcone icone="plus3" label="Plus d'actions" taille="sm" tailleIcone={16} class="msg-tool" onclick={moreActions} aria-haspopup="menu" />{/if}
     </div>
   {/if}
   {#if picker}
@@ -332,13 +325,3 @@
     </div>
   {/if}
 </article>
-
-{#if confirmDelete}
-  <Modal title="Supprimer ce message ?" onclose={() => (confirmDelete = false)}>
-    <p class="msg-confirm-text">Cette action est définitive.</p>
-    <div class="msg-confirm-actions">
-      <button class="plbls-button plbls-button--contour" onclick={() => (confirmDelete = false)}>Annuler</button>
-      <button class="plbls-button plbls-button--danger" onclick={remove}>Supprimer</button>
-    </div>
-  </Modal>
-{/if}

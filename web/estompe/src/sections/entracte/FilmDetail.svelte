@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { Icon, Loader, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
@@ -73,7 +72,7 @@
             {@const verb = `${started ? 'Reprendre' : 'Regarder'} seul`}
             <div class="film-actions">
               <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
-              {#if cinema}<button class="plbls-button film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</button>{/if}
+              {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</Bouton>{/if}
               {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {#if prog}
                 <span class="film-progress"><span class="v-mono">{remaining(prog)}</span><span class="film-bar"><span style="width:{percent(prog)}"></span></span></span>
@@ -83,7 +82,7 @@
             </div>
           {/if}
           {#if item.available === false && item.kind !== 'series'}
-            <p class="v-note film-absent"><span class="v-tag">Indisponible</span> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen} Il reste dans ton historique.{/if}</p>
+            <p class="v-note film-absent"><Etiquette>Indisponible</Etiquette> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen} Il reste dans ton historique.{/if}</p>
           {/if}
           {#if item.audio?.length || item.subtitles?.length}
             <dl class="film-tracks v-note">
@@ -99,9 +98,7 @@
         <div class="film-eps-head">
           <h2 class="v-titre">Épisodes</h2>
           {#if seasons.length > 1}
-            <div class="v-seg film-seasons" role="group" aria-label="Saison">
-              {#each seasons as s, i (s.season.id)}<button aria-pressed={i === shown} onclick={() => (shown = i)}>{s.season.title}</button>{/each}
-            </div>
+            <Segments class="film-seasons" label="Saison" bind:valeur={shown} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
           {#if app.entracteMe?.permissions.request}<button class="film-lien film-eps-demande" onclick={demander}>Il manque une saison ? La demander</button>{/if}
@@ -118,7 +115,7 @@
                   <span class="film-episode-play" aria-hidden="true"><Icon name="lecture" size={16} /></span>
                 {/if}
                 <span class="grow film-episode-body">
-                  <strong class="truncate">{e.title}</strong>
+                  <strong class="v-ell">{e.title}</strong>
                   {#if e.available === false}<span class="v-note">Indisponible</span>
                   {:else if e.progress?.seen}<span class="v-note film-seen"><Icon name="ok" size={14} /> Vu</span>
                   {:else if e.progress}<span class="v-mono film-left">{remaining(e.progress)}</span><span class="film-bar"><span style="width:{percent(e.progress)}"></span></span>

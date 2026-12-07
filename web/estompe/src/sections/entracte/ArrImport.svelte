@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
@@ -63,15 +61,14 @@
         {/each}
       </ul>
     {/if}
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
-    <div class="imp-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || !chosen.length}>Importer {chosen.length || ''}</button>
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
+    <div class="v-actions">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || !chosen.length}>Importer {chosen.length || ''}</Bouton>
     </div>
   </form>
 </Modal>
 
 <style>
   .imp { display: flex; flex-direction: column; gap: var(--espace-3); }
-  .imp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

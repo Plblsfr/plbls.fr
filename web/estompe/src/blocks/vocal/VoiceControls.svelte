@@ -1,11 +1,10 @@
 <script lang="ts">
+  import { Icon, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { voice, SHORTCUT } from './voice.svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { platform } from '../../lib/platform'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { openSettings } from '../../lib/settings.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Quality from '../../components/Quality.svelte'
   import { soundboard } from '../soundboard/soundboard.svelte'
 
@@ -108,5 +107,5 @@
 {#if mutedTalking}<p class="small vwarn" role="status">Ton micro est coupé</p>{/if}
 
 {#if panel && prefs.ptt}
-  <p class="small muted vptt">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  <p class="small v-mute vptt">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
 {/if}

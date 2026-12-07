@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
-  import Icon from '../components/Icon.svelte'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'
@@ -97,7 +97,7 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow">Accueil</h1>
   <button class="v-btn sec sm palette" onclick={openSearch} aria-label="Rechercher ou aller à…" aria-keyshortcuts="Control+K">
     <Icon name="cherche" size={16} /><span class="palette-libelle">Rechercher ou aller à…</span><span class="v-kbd">Ctrl K</span>
@@ -123,7 +123,7 @@
           <b>Pour commencer</b>
           <p class="v-note">Tu n'es dans aucun serveur. Crée le tien, ou rejoins celui d'un ami avec son lien ou son code d'invitation.</p>
         </div>
-        <button class="plbls-button" onclick={oncreate}>Créer ou rejoindre un serveur</button>
+        <Bouton onclick={oncreate}>Créer ou rejoindre un serveur</Bouton>
       </div>
     {/if}
 
@@ -202,17 +202,12 @@
     {/if}
 
     {#if app.servers.length > 0}
-      <div class="v-empty">
-        <Icon name="bulle" size={28} />
-        <h3 class="home-choisis">Choisis une conversation</h3>
-        <p class="v-note">Sélectionne un serveur à gauche, ou ouvre un message privé.</p>
-      </div>
+      <EtatVide icone="bulle" titre="Choisis une conversation" texte="Sélectionne un serveur à gauche, ou ouvre un message privé." />
     {/if}
   </div>
 </div>
 
 <style>
-  .home-choisis { margin: 0; font-family: var(--f-texte); font-size: 15px; font-weight: 700; letter-spacing: 0; }
   .palette { gap: 10px; color: var(--gris); }
   .palette .v-kbd { margin-left: 4px; }
   .accueil { flex: 1; min-height: 0; overflow: auto; }

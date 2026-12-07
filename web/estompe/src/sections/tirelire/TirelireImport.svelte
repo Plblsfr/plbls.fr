@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, Loader, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
   import { retourDe } from './banque'
@@ -48,7 +46,7 @@
 
 <header class="tir-tete-bloc">
   <div class="tir-tete-ligne">
-    {#if onmenu}<button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>{/if}
+    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
     <h1 class="tir-titre">Importer</h1>
   </div>
   <p class="tir-note" style:font-size="14px">Ta banque par Enable Banking, ou tes relevés de compte PDF du Crédit Mutuel de Bretagne</p>

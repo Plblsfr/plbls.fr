@@ -1,8 +1,6 @@
 <script lang="ts">
+  import { Modal, Icon, Loader, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Modal from '../../components/Modal.svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { griffon } from './griffon.svelte'
 
   let { genre, id, onclose }: { genre: 'note' | 'folder'; id: string; onclose: () => void } = $props()
@@ -44,27 +42,27 @@
         <option value="read">Lecture</option>
         <option value="write">Écriture</option>
       </select>
-      <button class="plbls-button" type="submit" disabled={!valide || occupe}><Icon name="plus" size={16} />Partager</button>
+      <Bouton type="submit" disabled={!valide || occupe}><Icon name="plus" size={16} />Partager</Bouton>
     </div>
   </form>
-  {#if erreur || griffon.erreurPartages}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{erreur || griffon.erreurPartages}</p></div>{/if}
+  {#if erreur || griffon.erreurPartages}<Alerte ton="danger">{erreur || griffon.erreurPartages}</Alerte>{/if}
   {#if !griffon.partages && !griffon.erreurPartages}
     <Loader />
   {:else if donnes.length}
     <ul class="grf-partages" aria-label="Personnes ayant accès">
       {#each donnes as p (p.id)}
         <li class="grf-partage">
-          <span class="grow truncate">{p.email}</span>
+          <span class="grow v-ell">{p.email}</span>
           <select class="plbls-select" aria-label="Droit de {p.email}" value={p.role} onchange={(e) => void changer(p.email, e.currentTarget.value as 'read' | 'write')}>
             <option value="read">Lecture</option>
             <option value="write">Écriture</option>
           </select>
-          <button class="ib" type="button" aria-label="Retirer l’accès de {p.email}" title="Retirer l’accès" onclick={() => void retirer(p.id)}><Icon name="x" size={16} /></button>
+          <BoutonIcone icone="x" label="Retirer l’accès de {p.email}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void retirer(p.id)} />
         </li>
       {/each}
     </ul>
   {:else}
     <p class="v-note">Pas encore partagé.</p>
   {/if}
-  <div class="grf-actions"><button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Fermer</button></div>
+  <div class="grf-actions"><Bouton variante="contour" onclick={onclose}>Fermer</Bouton></div>
 </Modal>

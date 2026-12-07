@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
   import type { Dossier, Note } from './api'
   import { apercu } from './format'
   import { surligner } from './rendu'
@@ -35,7 +34,7 @@
         <a class="grf-item-lien" href={d.deleted_at ? undefined : hrefDossier(d.id)} aria-disabled={d.deleted_at ? 'true' : undefined}>
           <span class="grf-item-ico" aria-hidden="true"><Icon name="dossier" size={18} /></span>
           <span class="grf-item-corps">
-            <strong class="truncate">{d.name}</strong>
+            <strong class="v-ell">{d.name}</strong>
             <small>{d.deleted_at ? `Supprimé ${quand(d.deleted_at)}` : 'Dossier'}{d.role === 'read' ? ' · lecture seule' : d.role === 'write' ? ' · partagé' : ''}</small>
           </span>
         </a>
@@ -48,7 +47,7 @@
         <a class="grf-item-lien" href={hrefNote(n.id)}>
           <span class="grf-item-ico" aria-hidden="true"><Icon name="file" size={18} /></span>
           <span class="grf-item-corps">
-            <strong class="truncate">{n.title || 'Sans titre'}</strong>
+            <strong class="v-ell">{n.title || 'Sans titre'}</strong>
             <span class="grf-item-apercu">
               {#if l.extrait}{#each surligner(l.extrait) as m, i (i)}{#if m.trouve}<mark>{m.texte}</mark>{:else}{m.texte}{/if}{/each}{:else}{apercu(n.content) || 'Note vide'}{/if}
             </span>

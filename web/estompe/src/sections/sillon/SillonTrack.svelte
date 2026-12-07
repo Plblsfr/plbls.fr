@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbum from './SillonAlbum.svelte'
   import { echec } from './sillon.svelte'

@@ -1,4 +1,4 @@
-import { confirmer } from '../../lib/confirm.svelte'
+import { confirmer } from '@plbls/ui-svelte'
 import { MOT_EFFACER } from './sablier'
 
 const saisie = { label: `Écris ${MOT_EFFACER} pour confirmer`, exiger: MOT_EFFACER }

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Loader from './Loader.svelte'
+  import { Loader, Icon, type IconName, Modal } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon, { type IconName } from './Icon.svelte'
-  import Modal from './Modal.svelte'
   import CreateJoinModal from './CreateJoinModal.svelte'
   import NewDMModal from './NewDMModal.svelte'
   import { app } from '../lib/store.svelte'

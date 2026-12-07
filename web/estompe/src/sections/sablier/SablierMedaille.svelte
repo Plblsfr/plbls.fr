@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon, { traceIcone, type IconName } from '../../components/Icon.svelte'
+  import { Icon, traceIcone, type IconName } from '@plbls/ui-svelte'
   import type { Matiere } from './stats'
 
   let { icone, taille = 'l', etat = 'acquis', pose = false, matiere, anneau, nomAnneau = '' }: { icone: string; taille?: 's' | 'm' | 'l' | 'g' | 'xl'; etat?: 'acquis' | 'cours' | 'cache'; pose?: boolean; matiere?: Matiere; anneau?: { pct: number; vers: Matiere }; nomAnneau?: string } = $props()

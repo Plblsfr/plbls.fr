@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { chercherLieux, type Lieu } from './geocodage'
 
   let { onchoix, placeholder = 'Ajouter une étape : ville, adresse…', label = 'Rechercher un lieu', valeur = '', note = '' }: { onchoix: (l: Lieu) => void; placeholder?: string; label?: string; valeur?: string; note?: string } = $props()

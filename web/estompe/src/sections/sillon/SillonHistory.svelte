@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Loader, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import SillonTracks from './SillonTracks.svelte'
@@ -45,13 +44,9 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Historique</h2>
-    <div class="v-seg" role="tablist" aria-label="Historique">
-      {#each ONGLETS as o (o.id)}<button role="tab" aria-selected={onglet === o.id} onclick={() => (onglet = o.id)}>{o.label}</button>{/each}
-    </div>
+    <Segments mode="onglets" label="Historique" bind:valeur={onglet} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label }))} />
     {#if onglet !== 'recent'}
-      <div class="v-seg" role="radiogroup" aria-label="Période">
-        {#each PERIODES as p (p.id)}<button role="radio" aria-checked={periode === p.id} onclick={() => (periode = p.id)}>{p.label}</button>{/each}
-      </div>
+      <Segments mode="radios" label="Période" bind:valeur={periode} options={PERIODES.map((p) => ({ valeur: p.id, label: p.label }))} />
     {/if}
   </div>
   <section class="film-section">
@@ -60,9 +55,9 @@
     {:else if onglet === 'recent'}
       {#if ecoutes.length}
         <SillonTracks pistes={ecoutes.map((e) => e.track)} cles={ecoutes.map((e) => e.id)} />
-        {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void plus(suite)}>Afficher plus</button>{/if}
+        {#if suite}<Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void plus(suite)}>Afficher plus</Bouton>{/if}
       {:else}
-        <div class="v-empty"><Icon name="horloge" size={28} /><p class="v-note">Aucune écoute pour l’instant.</p></div>
+        <EtatVide icone="horloge">Aucune écoute pour l’instant.</EtatVide>
       {/if}
     {:else if onglet === 'tracks'}
       {#if pistes.length}
@@ -72,14 +67,14 @@
               <button class="sillon-top-l" disabled={!t.track.available} onclick={() => lecteur.jouer(pistes.map((x) => x.track), i)} aria-label={`Lire : ${t.track.title}, ${t.track.artist.name}`}>
                 <span class="sillon-top-n v-mono">{i + 1}</span>
                 <span class="sillon-top-art"><SillonCover id={t.track.album.id} title={t.track.album.title} image={t.track.album.cover} size="small" /></span>
-                <span class="grow sillon-top-t"><strong class="truncate">{t.track.title}</strong><span class="v-note truncate">{t.track.artist.name}</span></span>
+                <span class="grow sillon-top-t"><strong class="v-ell">{t.track.title}</strong><span class="v-note v-ell">{t.track.artist.name}</span></span>
                 <span class="v-mono v-mute">{fois(t.plays)}</span>
               </button>
             </li>
           {/each}
         </ol>
       {:else}
-        <div class="v-empty"><Icon name="trophee" size={28} /><p class="v-note">Aucune écoute comptée sur cette période.</p></div>
+        <EtatVide icone="trophee">Aucune écoute comptée sur cette période.</EtatVide>
       {/if}
     {:else if artistes.length}
       <ol class="sillon-top">
@@ -88,14 +83,14 @@
             <a class="sillon-top-l" href={hrefs.musique('artist', a.artist.id)}>
               <span class="sillon-top-n v-mono">{i + 1}</span>
               <span class="sillon-top-art sillon-rond"><SillonCover id={a.artist.id} title={a.artist.name} image={a.artist.image} kind="artiste" size="small" /></span>
-              <strong class="grow truncate">{a.artist.name}</strong>
+              <strong class="grow v-ell">{a.artist.name}</strong>
               <span class="v-mono v-mute">{fois(a.plays)}</span>
             </a>
           </li>
         {/each}
       </ol>
     {:else}
-      <div class="v-empty"><Icon name="trophee" size={28} /><p class="v-note">Aucune écoute comptée sur cette période.</p></div>
+      <EtatVide icone="trophee">Aucune écoute comptée sur cette période.</EtatVide>
     {/if}
   </section>
 </div>

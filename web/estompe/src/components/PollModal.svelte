@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import ChampDate from './ChampDate.svelte'
-  import Modal from './Modal.svelte'
+  import { Icon, ChampDate, Modal, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
 
@@ -44,7 +42,7 @@
         <div class="poll-form-choice">
           <span class="poll-form-n" aria-hidden="true">{i + 1}</span>
           <input class="plbls-input grow" bind:value={options[i]} maxlength="100" placeholder="Choix {i + 1}" aria-label="Choix {i + 1}" />
-          {#if options.length > 2}<button type="button" class="v-ib sm" onclick={() => options.splice(i, 1)} aria-label="Supprimer le choix {i + 1}"><Icon name="x" size={15} /></button>{/if}
+          {#if options.length > 2}<BoutonIcone icone="x" label="Supprimer le choix {i + 1}" taille="sm" onclick={() => options.splice(i, 1)} />{/if}
         </div>
       {/each}
       {#if options.length < 10}<button type="button" class="v-btn sm ghost poll-form-add" onclick={() => options.push('')}><Icon name="plus" size={15} />Ajouter un choix</button>{/if}
@@ -60,8 +58,8 @@
     </div>
     {#if hours < 0}<ChampDate type="datetime-local" bind:value={custom} label="Date de clôture" />{/if}
     <div class="poll-form-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button class="plbls-button" disabled={!ok}>Publier le sondage</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={!ok}>Publier le sondage</Bouton>
     </div>
   </form>
 </Modal>

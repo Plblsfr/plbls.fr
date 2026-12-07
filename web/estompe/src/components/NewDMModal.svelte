@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { Modal, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
   import { messageOf } from '../lib/ui'
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
   import Avatar from './Avatar.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -76,7 +75,7 @@
 
 <Modal title="Nouveau message privé" {onclose}>
   <form class="ndm" onsubmit={submit}>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="plbls-field">
       <label class="plbls-field__label" for="dm-pseudo">Pseudo</label>
       <div class="ndm-champ">
@@ -95,8 +94,8 @@
         {/each}
       </ul>
     {/if}
-    <div class="ndm-pied">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
+    <div class="v-actions ndm-pied">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <button class="plbls-button" class:is-busy={busy} disabled={busy || !pseudo.trim()}>Ouvrir la conversation</button>
     </div>
   </form>
@@ -104,15 +103,15 @@
 
 <style>
   .ndm { display: flex; flex-direction: column; gap: 12px; }
-  .ndm .plbls-alert, .ndm .plbls-field { margin: 0; }
+  .ndm .plbls-field { margin: 0; }
   .ndm-champ { position: relative; }
   .ndm-champ .plbls-input { width: 100%; padding-left: 36px; }
   .ndm-arobase { position: absolute; left: 12px; top: 50%; display: inline-flex; color: var(--gris); transform: translateY(-50%); pointer-events: none; }
   .ndm-liste { margin: 0; list-style: none; min-width: 0; }
   .ndm-option { height: auto; min-height: 40px; }
   .ndm-ou { margin-left: auto; font-size: 12px; }
-  .ndm-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .ndm-pied { margin-top: 4px; }
   @media (pointer: coarse) {
-    .ndm-option, .ndm-pied .plbls-button { min-height: 44px; }
+    .ndm-option, .ndm-pied :global(.plbls-button) { min-height: 44px; }
   }
 </style>

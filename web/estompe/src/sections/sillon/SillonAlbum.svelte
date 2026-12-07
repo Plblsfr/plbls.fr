@@ -1,11 +1,9 @@
 <script lang="ts">
+  import { Icon, Loader, menuFrom, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import SillonTracks from './SillonTracks.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
   import SillonLike from './SillonLike.svelte'
   import { copierLien, echec, lecteur, menuContenu, type Contexte } from './sillon.svelte'
   import { anneeEtType, sillonApi, titresDe, totalAlbum, type FicheAlbum } from './sillon'
@@ -40,14 +38,14 @@
           <p class="film-overview"><a class="sillon-lien" href={hrefs.musique('artist', fiche.artist.id)}>{fiche.artist.name}</a>{#if fiche.genres.length}{' · '}{fiche.genres.slice(0, 3).join(', ')}{/if}</p>
           <div class="film-actions">
             {#if ici}
-              <button class="plbls-button" onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</button>
+              <Bouton onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</Bouton>
             {:else}
-              <button class="plbls-button" disabled={!lisibles} onclick={() => fiche && lecteur.jouer(fiche.tracks, 0, contexte)}><Icon name="lecture" size={18} /> Écouter l’album</button>
+              <Bouton disabled={!lisibles} onclick={() => fiche && lecteur.jouer(fiche.tracks, 0, contexte)}><Icon name="lecture" size={18} /> Écouter l’album</Bouton>
             {/if}
             <SillonLike kind="albums" id={fiche.id} titre={fiche.title} grand />
-            <button class="v-ib sq" bind:this={plus} aria-label="Plus d’actions sur l’album" title="Plus" onclick={() => fiche && plus && menuFrom(plus, [...(lisibles ? menuContenu({ album: fiche.id }, fiche.title) : []), { label: 'Copier le lien', run: () => fiche && copierLien('album', fiche.id), sep: !!lisibles }])}><Icon name="plus3" size={18} /></button>
+            <BoutonIcone icone="plus3" label="Plus d’actions sur l’album" titre="Plus" class="sq" bind:element={plus} onclick={() => fiche && plus && menuFrom(plus, [...(lisibles ? menuContenu({ album: fiche.id }, fiche.title) : []), { label: 'Copier le lien', run: () => fiche && copierLien('album', fiche.id), sep: !!lisibles }])} />
           </div>
-          {#if !fiche.available}<p class="v-note"><span class="v-tag">Indisponible</span> Les fichiers de cet album ne sont plus sur le serveur.</p>{/if}
+          {#if !fiche.available}<p class="v-note"><Etiquette>Indisponible</Etiquette> Les fichiers de cet album ne sont plus sur le serveur.</p>{/if}
         </div>
       </div>
     </div>
