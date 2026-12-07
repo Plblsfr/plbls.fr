@@ -73,6 +73,7 @@ async function simuler(page: Page, p: Profil) {
         return json(route, p.estompe
           ? { activated: true, allowed: true, admin: false, rights: ['access'], id: 'me', pseudo: 'moi', sub: 'kc-moi', cinema: p.entracte, blocks: ['vocal', 'regarder-ensemble'] }
           : { activated: false, allowed: false, admin: false, rights: [] })
+      case '/events': return json(route, { events: [] })
       case '/unread': return json(route, { channels: [], dms: [], counts: {} })
       case '/me/notify-settings': return json(route, { levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
       case '/avatars': case '/statuses': return json(route, {})
@@ -119,7 +120,7 @@ test('Entracte seul : la section Entracte, sans messagerie', async ({ page }) =>
   await expect(page.getByRole('link', { name: 'Mes demandes' })).toBeVisible()
   await expect(page.getByText('Messages privés')).toHaveCount(0)
   expect(s.erreursEstompe).toEqual([])
-  expect(s.appelsEstompe.filter((c) => c !== '/me')).toEqual([])
+  expect(s.appelsEstompe.filter((c) => c !== '/me' && c !== '/events')).toEqual([])
 })
 
 test('Historique : un jour par section, les épisodes d’une série regroupés', async ({ page }) => {

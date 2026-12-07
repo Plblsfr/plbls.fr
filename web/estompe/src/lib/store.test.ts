@@ -49,6 +49,7 @@ import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
 import { pollWinners } from './poll'
 import { nouveautes } from './nouveautes.svelte'
+import { evenements } from './evenement.svelte'
 import { channelNameError } from './channel-create.svelte'
 import { BOT_ID, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
 import { isVoiceKind, type ChannelKind, type Message } from './types'
@@ -322,6 +323,16 @@ describe('nouveautés', () => {
     ev('changelog.published', { id: 'n1' })
     await vi.waitFor(() => expect(nouveautes.unread).toBe(1))
     expect(api.changelog).toHaveBeenCalled()
+  })
+})
+
+describe('évènements', () => {
+  it('events.updated remplace la liste des décors', () => {
+    const noel = { id: 'e1', decor: 'noel', name: 'Noël', starts_on: '2026-12-01', ends_on: '2027-01-06', subtitle: '', message: '' }
+    ev('events.updated', { events: [noel] })
+    expect(evenements.liste).toEqual([noel])
+    ev('events.updated', { events: [] })
+    expect(evenements.liste).toEqual([])
   })
 })
 

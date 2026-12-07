@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Particules from '../components/evenements/Particules.svelte'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
   import { adminSection } from '../lib/admin'
@@ -36,6 +37,7 @@
   </div>
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
   <main class="main" id="main" tabindex="-1">
+    <Particules />
     <AdminSpace {section} onmenu={() => (nav = true)} />
   </main>
 </div>

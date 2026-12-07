@@ -1,4 +1,5 @@
 import { debug } from './debuglog.svelte'
+import type { Evenement } from './evenement'
 import type { ChatLine, DrawOp, DrawPrivate, DrawState } from '../blocks/draw2gether/draw'
 import type { Channel, ChangelogEntry, Limites, Member, Message, NotifySettings, Read, ServerNotification, Status, WatchView } from './types'
 
@@ -20,6 +21,7 @@ export interface RealtimeEvents {
   'sound.played': Salon & { server_id: string; sound_id: string; user_id: string }
   'changelog.published': ChangelogEntry
   'limits.updated': Partial<Limites>
+  'events.updated': { events: Evenement[] }
   presence: { user_id: string; online: boolean }
   'message.created': Message
   'message.updated': Message

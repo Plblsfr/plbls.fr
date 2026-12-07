@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Particules from '../components/evenements/Particules.svelte'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import FilmsNav from '../sections/entracte/FilmsNav.svelte'
   import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
@@ -52,6 +53,7 @@
   </div>
   <button class="scrim" aria-label="Fermer le menu" onclick={() => (nav = false)}></button>
   <main class="main" id="main" tabindex="-1">
+    <Particules />
     {#if stats}
       <SablierSpace section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
     {:else if comptes}

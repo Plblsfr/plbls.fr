@@ -19,6 +19,7 @@ import { avatars, serverIcons } from '../blocks/avatars/avatars.svelte'
 import { emojis } from '../blocks/emojis/emojis.svelte'
 import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
+import { evenements } from './evenement.svelte'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
 import { lastViewHref } from './lastview'
@@ -453,6 +454,9 @@ export class AppStore {
         break
       case 'changelog.published':
         void nouveautes.load()
+        break
+      case 'events.updated':
+        evenements.remplacer(d.events)
         break
       case 'limits.updated':
         this.limits = mergeLimits(this.limits, d)

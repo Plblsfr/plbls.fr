@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { evenements } from '../lib/evenement.svelte'
   import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { fermableParRetour } from '../lib/retour'
@@ -327,6 +328,10 @@
           {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</Interrupteur>{/if}
           <Interrupteur bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide">Réduire les animations</Interrupteur>
           <p class="v-note p-aide" id="p-motion-aide">{prefs.reduceMotion ? 'Activé : animations réduites dans Estompe, quel que soit le réglage du système.' : 'Désactivé : suit le réglage du système.'}</p>
+          {#if evenements.actif}
+            <Interrupteur checked={!evenements.eteint} onchange={() => evenements.basculer()} aria-describedby="p-decor-aide">Décor « {evenements.actif.name} »</Interrupteur>
+            <p class="v-note p-aide" id="p-decor-aide">Habille l'interface jusqu'au {new Date(`${evenements.actif.ends_on}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}, sur cet appareil.</p>
+          {/if}
         </div>
 
       {:else if tab === 'voice'}

@@ -106,6 +106,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:admin.logs` | Journaux | fermée | — | — | `GET /admin/log`<br>`GET /admin/errors` | — |
 | `estompe:admin.bot` | Compte « Estompe » | fermée | — | — | `* /admin/bot/**` | — |
 | `estompe:admin.changelog` | Nouveautés | fermée | — | — | `* /admin/changelog/**` | — |
+| `estompe:admin.events` | Évènements | fermée | — | — | `* /admin/events/**` | — |
 | `estompe:admin.limits` | Limites de stockage | fermée | — | — | `* /admin/limits/**` | — |
 | `estompe:admin.badges` | Badges | fermée | — | badges | `* /admin/badges/**` | — |
 | `estompe:admin.reports` | Signalements | fermée | — | signalements | `* /admin/reports/**` | — |
@@ -123,6 +124,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `GET /me` | état du compte : répond aussi à qui n'a pas estompe:access |
 | `POST /activate` | activation du compte : vérifie estompe:access elle-même |
 | `POST /voice/webhook` | webhook LiveKit signé, sans compte |
+| `GET /events` | décor d'évènement public : lu par la page de connexion, avant toute session |
 | `GET /internal/aegis/resources/{type}` | route interne appelée par aegis avec son jeton |
 | `GET /internal/profile-visible` | route interne appelée par Sablier avec son jeton |
 | `GET /internal/escale/partages/{message}` | route interne appelée par Escale avec son jeton |
