@@ -585,6 +585,8 @@ export class AppStore {
       case 'voice.moved':
         if (voice.channelId === d.from || (voice.channelId === null && voice.dropped?.id === d.from && Date.now() - (voice.dropped?.at ?? 0) < 5000)) {
           notify.info(`${d.by} vous a déplacé dans ${d.to_name}`)
+          const vue = router.current
+          if (vue.name === 'channel' && vue.channelId === d.from) router.go(hrefs.channel(vue.serverId, d.to))
           void voice.move(d.to)
         }
         break

@@ -53,6 +53,7 @@ import { evenements } from './evenement.svelte'
 import { channelNameError } from './channel-create.svelte'
 import { BOT_ID, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
 import { isVoiceKind, type ChannelKind, type Message } from './types'
+import { parseHash, router } from './route.svelte'
 
 const msg = (o: Partial<Message> = {}): Message => ({
   id: '1', channel_id: 'c1', author: { id: 'bob', pseudo: 'bob' }, content: 'salut',
@@ -775,6 +776,21 @@ describe('serveurs, membres et présence', () => {
     ev('voice.moved', { server_id: 's1', from: 'v1', to: 'v2', by: 'Modo', to_name: 'Salon 2' })
     expect(move).toHaveBeenCalledWith('v2')
     voice.dropped = null
+    voice.channelId = null
+    move.mockRestore()
+  })
+  it('affiche le salon cible quand le membre déplacé regardait l\'ancien salon vocal, et pas sinon', () => {
+    const move = vi.spyOn(voice, 'move').mockResolvedValue()
+    voice.channelId = 'v1'
+    location.hash = '#/s/s1/v1'
+    router.current = parseHash(location.hash)
+    ev('voice.moved', { server_id: 's1', from: 'v1', to: 'v2', by: 'Modo', to_name: 'Salon 2' })
+    expect(location.hash).toBe('#/s/s1/v2')
+    voice.channelId = 'v2'
+    location.hash = '#/s/s1/c1'
+    router.current = parseHash(location.hash)
+    ev('voice.moved', { server_id: 's1', from: 'v2', to: 'v1', by: 'Modo', to_name: 'Salon 1' })
+    expect(location.hash).toBe('#/s/s1/c1')
     voice.channelId = null
     move.mockRestore()
   })
