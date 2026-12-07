@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Modal } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Modal from '../../components/Modal.svelte'
   import { notify } from '../../lib/ui'
   import { limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
 

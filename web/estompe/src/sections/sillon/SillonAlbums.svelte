@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ctx } from '../../lib/ctxmenu.svelte'
+  import { ctx } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { copierLien, menuContenu } from './sillon.svelte'
   import SillonCover from './SillonCover.svelte'

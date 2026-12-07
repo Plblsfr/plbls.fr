@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Modal } from '@plbls/ui-svelte'
   import SillonMosaique from './SillonMosaique.svelte'
   import { choix, collection } from './sillon.svelte'
   import { titresDe } from './sillon'

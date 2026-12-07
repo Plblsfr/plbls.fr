@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Loader from '../../components/Loader.svelte'
   import { messageDe } from './admin.svelte'
   import { duree, jourCourt, nombre } from './formats'
   import { intitule } from './periodes'

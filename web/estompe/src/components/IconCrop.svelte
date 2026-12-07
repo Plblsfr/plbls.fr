@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
+  import { Modal, Icon } from '@plbls/ui-svelte'
   import { cropRect, squareAvatar, type Crop } from '../blocks/avatars/avatars.svelte'
   import { notify } from '../lib/ui'
 

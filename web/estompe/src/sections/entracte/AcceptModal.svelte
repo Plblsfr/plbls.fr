@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Modal from '../../components/Modal.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Icon from '../../components/Icon.svelte'
+  import { Modal, Loader, Icon } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf } from '../../lib/ui'
   import { freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'

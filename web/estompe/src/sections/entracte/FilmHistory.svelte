@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { episodeLabel, episodesLabel, historyDays, shortDuration, type FilmItem, type HistoryEntry } from './films'
 

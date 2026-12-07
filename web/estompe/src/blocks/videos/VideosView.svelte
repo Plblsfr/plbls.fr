@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'

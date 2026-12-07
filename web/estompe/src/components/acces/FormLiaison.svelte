@@ -1,6 +1,6 @@
 <script lang="ts">
   import { charger, ecrire, executer, versIso, type Catalogue, type RoleResume, type Sujet } from '../../lib/acces.svelte'
-  import ChampDate from '../ChampDate.svelte'
+  import { ChampDate } from '@plbls/ui-svelte'
   import ChoixRessource from './ChoixRessource.svelte'
 
   let { catalogue, sujet, id, onDone }: { catalogue: Catalogue; sujet: Exclude<Sujet, 'role'>; id: string; onDone: () => void } = $props()

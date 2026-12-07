@@ -1,5 +1,4 @@
-/* Styles propres à l'app ; les composants génériques viennent de @plbls/ui v2 (classes plbls-*, jetons --creme, --rose, --rayon…). */
-:root { --z-contenu: 1; --z-barre: 20; --z-modal: 100; --z-menu: 200; --z-confirmation: 250; --z-infobulle: 300; --z-notification: 400; --z-bloquant: 500; }
+/* Styles propres à l'app ; jetons, kit et composants génériques viennent de @plbls/ui-svelte (packages/ui-svelte). */
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body { background: var(--papier); color: var(--encre); font-family: var(--f-texte); font-size: 15px; line-height: 1.45; overflow: hidden; -webkit-font-smoothing: antialiased; }

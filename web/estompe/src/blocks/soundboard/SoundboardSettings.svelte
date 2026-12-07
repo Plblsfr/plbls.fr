@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { sizeLabel } from '../../lib/files'
   import type { ServerDetail } from '../../lib/types'
-  import Icon from '../../components/Icon.svelte'
   import { soundboard } from './soundboard.svelte'
   import { FORMATS_SON, SON_TAILLE_MAX, SONS_PAR_SERVEUR, nomPropose, nomValide } from './sons'
 

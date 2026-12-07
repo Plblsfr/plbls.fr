@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'

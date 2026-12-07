@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
-  import Icon from './Icon.svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -9,7 +9,6 @@
   import { moderationActions } from '../lib/moderation.svelte'
   import { openSettings } from '../lib/settings.svelte'
   import { placeCard } from '../lib/profile.svelte'
-  import { menuFrom } from '../lib/ctxmenu.svelte'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeRow from '../blocks/badges/BadgeRow.svelte'
   import { notify } from '../lib/ui'

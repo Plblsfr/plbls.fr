@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChampDate from '../../components/ChampDate.svelte'
+  import { ChampDate } from '@plbls/ui-svelte'
   import type { Etape, NuitCalculee, ReglesNuit } from './api'
   import { REGLES } from './etapes'
   import { raisonNuit } from './feuille'

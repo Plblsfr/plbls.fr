@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from './Modal.svelte'
+  import { Modal } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'

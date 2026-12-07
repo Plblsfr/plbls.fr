@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { confirmer, Icon } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import Icon from '../Icon.svelte'
   import NoteVersion from './NoteVersion.svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import {
     ETIQUETTES, RUBRIQUES, UNE_MAX, type Brouillon, type LigneEdition, type Rubrique,
     alertesLigne, dateNote, depuisBrouillon, importerNote, ligneVide, nouvelId, parSujet, titreNote, versBrouillon,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { BOT_ID } from '../lib/format'
   import MessageList from './MessageList.svelte'

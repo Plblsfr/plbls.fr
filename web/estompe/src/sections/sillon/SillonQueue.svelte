@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { clock } from '../../blocks/musique/music'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import SillonCover from './SillonCover.svelte'

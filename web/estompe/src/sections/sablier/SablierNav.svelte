@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { sablier } from './sablier.svelte'

@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
   import type { Dossier, Note } from './api'
   import { apercu } from './format'
   import { surligner } from './rendu'

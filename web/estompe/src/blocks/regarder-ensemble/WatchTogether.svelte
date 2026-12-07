@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, filmsApi, requestAt } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -8,7 +9,6 @@
   import { lastAction, waitingText } from './watch'
   import VoiceControls from '../vocal/VoiceControls.svelte'
   import Avatar from '../../components/Avatar.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
   import { PROVIDER_LABEL } from './providers'
   import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'

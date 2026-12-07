@@ -1,8 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
+  import { Icon, Loader, confirmer, menuFrom } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { voice } from '../vocal/voice.svelte'
@@ -7,7 +8,6 @@
   import { notify } from '../../lib/ui'
   import { coverUrl } from './music'
   import { expectedPosition } from '../regarder-ensemble/watch'
-  import Icon from '../../components/Icon.svelte'
   import MiniProgress from '../../components/MiniProgress.svelte'
 
   let { channelId, salon = false }: { channelId: string; salon?: boolean } = $props()

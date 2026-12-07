@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
   import RoleEditeur from './RoleEditeur.svelte'

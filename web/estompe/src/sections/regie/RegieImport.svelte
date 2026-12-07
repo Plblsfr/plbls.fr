@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 

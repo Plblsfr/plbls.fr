@@ -1,10 +1,9 @@
 <script lang="ts">
-  import Icon, { type IconName } from './Icon.svelte'
+  import { Icon, type IconName, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { adminSection } from '../lib/admin'
-  import { menuFrom, type MenuItem } from '../lib/ctxmenu.svelte'
   import { films } from '../sections/entracte/films.svelte'
   import { entracte } from '../sections/entracte/entracte.svelte'
   import { rubriqueActive, rubriques } from '../sections/entracte/entracte'

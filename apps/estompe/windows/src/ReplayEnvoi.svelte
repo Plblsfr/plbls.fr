@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Modal } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
-  import Modal from '../../../../web/estompe/src/components/Modal.svelte'
   import { ApiError } from '../../../../web/estompe/src/lib/api'
   import { app } from '../../../../web/estompe/src/lib/store.svelte'
   import type { ConvKey } from '../../../../web/estompe/src/lib/types'

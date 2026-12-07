@@ -1,4 +1,4 @@
-import type { MenuItem } from './ctxmenu.svelte'
+import type { MenuItem } from '@plbls/ui-svelte'
 
 /** Réglage d'écoute d'un participant pour une piste : volume en % (100 par défaut) et sourdine propre à cette piste. */
 export interface ChannelPrefs { volumes: Record<string, number>; muted: Record<string, boolean> }

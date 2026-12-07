@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
   import { etiquetteBadge, lienBadge, type FilmBadge } from './badges'
 
   let { badge, onsent }: { badge: FilmBadge; onsent?: () => void } = $props()

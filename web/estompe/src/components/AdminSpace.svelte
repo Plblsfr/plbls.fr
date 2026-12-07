@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { confirmer } from '../lib/confirm.svelte'
+  import { Icon, confirmer } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
-  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adminSection } from '../lib/admin'

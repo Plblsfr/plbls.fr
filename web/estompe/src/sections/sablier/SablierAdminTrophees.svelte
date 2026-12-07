@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, traceIcone, type IconName, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon, { traceIcone, type IconName } from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { ligneTrophee, resumeTrophees } from './admin'

@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Modal } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
-  import Icon from '../../../../web/estompe/src/components/Icon.svelte'
-  import Modal from '../../../../web/estompe/src/components/Modal.svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
     hauteursPossibles, imageDe, lieu, lireTemps, pas, pics, POLICES, position, RACCOURCIS, RAPPORTS, recadrer, regler, reglerSegment, reglerSortie, reglerTexte, retirerClip, retirerTexte, rogner, saccade, sourceDe, sourcesDe,

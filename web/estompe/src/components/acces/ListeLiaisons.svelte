@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { confirmer } from '@plbls/ui-svelte'
   import { ecrire, executer, quand, type LiaisonVue } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 

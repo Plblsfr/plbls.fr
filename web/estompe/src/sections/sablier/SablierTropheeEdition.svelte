@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon, { NOMS_ICONES, traceIcone, type IconName } from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { choisirExploit, choisirStat, cleDepuisNom, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'

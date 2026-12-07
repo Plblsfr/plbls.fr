@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Icon, Modal } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
   import { api } from '../../lib/api'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'

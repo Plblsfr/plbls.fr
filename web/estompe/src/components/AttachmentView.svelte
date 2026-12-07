@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { telecharger } from '../lib/telechargements.svelte'
   import Lightbox from './Lightbox.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'

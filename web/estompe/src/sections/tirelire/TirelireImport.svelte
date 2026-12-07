@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
   import { retourDe } from './banque'

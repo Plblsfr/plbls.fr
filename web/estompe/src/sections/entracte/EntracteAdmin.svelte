@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, saisir } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
-  import { saisir } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'

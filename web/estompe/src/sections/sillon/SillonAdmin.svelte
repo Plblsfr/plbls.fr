@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'

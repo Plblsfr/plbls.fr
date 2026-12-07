@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
-  import Icon from '../../../../web/estompe/src/components/Icon.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { SCENARIOS } from './mesures'

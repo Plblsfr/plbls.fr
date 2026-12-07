@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { app } from '../../lib/store.svelte'
   import { ApiError } from '../../lib/api'
   import { ecransDuRecap, titreRecap, type Ecran } from './recap'

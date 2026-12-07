@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, confirmer } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
   import { telecharger } from '../../lib/telechargements.svelte'
-  import Icon from '../../components/Icon.svelte'
   import type { Report, ReportStatus } from '../../lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import type { Abonnements, Categorie } from './api'
   import { groupesAbonnements } from './calculs'
   import { eurosRonds, pluriel } from './formats'

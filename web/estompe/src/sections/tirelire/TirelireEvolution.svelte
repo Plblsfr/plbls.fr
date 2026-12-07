@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import type { Categorie, Historique } from './api'
   import { hauteur, milieu, mouvements, moyenneHistorique, titreDe } from './calculs'
   import { ecartRond, eurosRonds, moisSeul, sensDe } from './formats'

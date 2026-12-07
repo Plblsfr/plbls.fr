@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
@@ -9,7 +10,6 @@
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
   import MessageItem from './MessageItem.svelte'
-  import Icon from './Icon.svelte'
 
   let { convKey }: { convKey: string } = $props()
 

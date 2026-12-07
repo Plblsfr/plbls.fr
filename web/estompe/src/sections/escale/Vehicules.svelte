@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, confirmer } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Carburant, Vehicule } from './api'

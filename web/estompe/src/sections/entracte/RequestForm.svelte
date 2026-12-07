@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from '../../components/Loader.svelte'
-  import Icon from '../../components/Icon.svelte'
+  import { Loader, Icon } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { requestableSeasons, requestBody, stateLabel, type EntracteRequest, type RequestKind, type RequestableSeries } from './entracte'

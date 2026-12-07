@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from './components/Loader.svelte'
-  import Icon from './components/Icon.svelte'
+  import { Loader, Icon, ContextMenu, ConfirmModal } from '@plbls/ui-svelte'
   import { loadDrafts } from './lib/drafts.svelte'
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
@@ -16,8 +15,6 @@
   import OfflineView from './views/OfflineView.svelte'
   import ForcedUpdate from './components/ForcedUpdate.svelte'
   import MediaPicker from './components/MediaPicker.svelte'
-  import ContextMenu from './components/ContextMenu.svelte'
-  import ConfirmModal from './components/ConfirmModal.svelte'
   import TelechargementsEnCours from './components/TelechargementsEnCours.svelte'
 
   void app.boot()

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../lib/confirm.svelte'
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
+  import { Modal, Icon, confirmer } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'

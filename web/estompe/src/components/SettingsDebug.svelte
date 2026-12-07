@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { debug, filterEntries, formatEntry, type Level } from '../lib/debuglog.svelte'
   import { notify } from '../lib/ui'
   import { telecharger } from '../lib/telechargements.svelte'
   import { platform } from '../lib/platform'
-  import Icon from './Icon.svelte'
 
   const Extra = platform.slots.settingsDebug
 

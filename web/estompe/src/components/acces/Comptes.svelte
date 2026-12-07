@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import FicheCompte from './FicheCompte.svelte'

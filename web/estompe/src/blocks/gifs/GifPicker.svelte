@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../../lib/api'
   import type { GifResult } from '../../lib/types'
-  import Icon from '../../components/Icon.svelte'
 
   let { onpick, onclose }: { onpick: (g: GifResult) => void; onclose: () => void } = $props()
 

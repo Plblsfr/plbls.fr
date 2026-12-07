@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { NOM_ACTION } from './admin'

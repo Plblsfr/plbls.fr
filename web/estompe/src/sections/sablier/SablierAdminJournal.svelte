@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Loader from '../../components/Loader.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'

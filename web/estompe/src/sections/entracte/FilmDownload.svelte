@@ -1,9 +1,7 @@
 <script lang="ts">
+  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
   import { telecharger } from '../../lib/telechargements.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
   import { fullTitle, type FilmItem } from './films'
   import { absolue, extension, taille, telechargementsApi, type LienTelechargement } from './telechargements'
 

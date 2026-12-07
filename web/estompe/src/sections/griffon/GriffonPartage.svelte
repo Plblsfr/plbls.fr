@@ -1,8 +1,6 @@
 <script lang="ts">
+  import { Modal, Icon, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Modal from '../../components/Modal.svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { griffon } from './griffon.svelte'
 
   let { genre, id, onclose }: { genre: 'note' | 'folder'; id: string; onclose: () => void } = $props()

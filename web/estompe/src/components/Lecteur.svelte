@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import Icon from './Icon.svelte'
   import { basculeSon, borne, bufferedAhead, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
 
   type Centre = 'lecture' | 'chargement' | null

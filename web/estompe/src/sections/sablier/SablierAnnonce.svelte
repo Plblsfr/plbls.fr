@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Modal from '../../components/Modal.svelte'
+  import { Modal } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { deMois, jourLong, valeur } from './formats'

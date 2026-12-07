@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import FilmPoster from './FilmPoster.svelte'
   import EntractePoster from './EntractePoster.svelte'
   import EntracteRequests from './EntracteRequests.svelte'

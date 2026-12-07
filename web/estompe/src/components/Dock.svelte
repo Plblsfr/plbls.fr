@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, ctxmenu, menuFrom } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import Quality from './Quality.svelte'
   import UpdateNotice from './UpdateNotice.svelte'
@@ -14,7 +14,6 @@
   import { app } from '../lib/store.svelte'
   import { hrefs } from '../lib/route.svelte'
   import { STATUS_LABEL } from '../lib/format'
-  import { ctxmenu, menuFrom } from '../lib/ctxmenu.svelte'
   import { menuMoi } from './SidePanel.svelte'
 
   let { serverId, onsettings, compact = false }: { serverId: string; onsettings: () => void; compact?: boolean } = $props()

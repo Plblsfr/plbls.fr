@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from './Icon.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { telecharger } from '../lib/telechargements.svelte'
 

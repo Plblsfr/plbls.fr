@@ -1,11 +1,10 @@
 <script lang="ts">
+  import { Icon, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { voice, SHORTCUT } from './voice.svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { platform } from '../../lib/platform'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { openSettings } from '../../lib/settings.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Quality from '../../components/Quality.svelte'
   import { soundboard } from '../soundboard/soundboard.svelte'
 

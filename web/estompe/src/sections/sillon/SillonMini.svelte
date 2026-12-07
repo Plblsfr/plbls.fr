@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import MiniProgress from '../../components/MiniProgress.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'

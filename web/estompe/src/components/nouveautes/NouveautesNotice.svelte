@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { nouveautes, titreNote } from '../../lib/nouveautes.svelte'
   import { openSettings } from '../../lib/settings.svelte'
 </script>

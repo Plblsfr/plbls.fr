@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'

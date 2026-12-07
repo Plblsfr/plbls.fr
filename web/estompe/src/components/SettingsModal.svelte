@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
@@ -9,7 +10,6 @@
   import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
   import { api } from '../lib/api'
   import Avatar from './Avatar.svelte'
-  import Icon from './Icon.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { micTest, MIC_TEST_MAX_S } from '../lib/mictest.svelte'
   import { onDestroy } from 'svelte'

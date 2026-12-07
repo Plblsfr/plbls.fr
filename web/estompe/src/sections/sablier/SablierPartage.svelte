@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'

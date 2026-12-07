@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -10,7 +11,6 @@
   import type { Cmd } from '../blocks/regarder-ensemble/watchsync'
   import type { MusicTrack } from '../lib/types'
   import Avatar from './Avatar.svelte'
-  import Icon from './Icon.svelte'
 
   let { channelId, serverId, people }: { channelId: string; serverId?: string; people: { user_id: string; pseudo: string }[] } = $props()
 

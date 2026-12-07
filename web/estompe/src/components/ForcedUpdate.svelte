@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
   import { updater } from '../lib/updater.svelte'
 

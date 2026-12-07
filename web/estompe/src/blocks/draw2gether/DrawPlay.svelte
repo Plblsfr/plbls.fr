@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import DrawCanvas from './DrawCanvas.svelte'
-  import Icon from '../../components/Icon.svelte'
   import { draw } from './draw.svelte'
   import { chatText, formatClock, PALETTE, REASONS, remainingMs, SIZES, statusOf } from './draw'
 

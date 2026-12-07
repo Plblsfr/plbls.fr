@@ -1,9 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer, saisir } from '../../lib/confirm.svelte'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'

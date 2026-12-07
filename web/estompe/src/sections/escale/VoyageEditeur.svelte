@@ -1,8 +1,6 @@
 <script lang="ts">
+  import { Icon, Modal, confirmer, saisir } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
-  import { confirmer, saisir } from '../../lib/confirm.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'

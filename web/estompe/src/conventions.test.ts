@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { type IconName, traceIcone } from '@plbls/ui-svelte'
+
+const sources = import.meta.glob<string>(['./**/*.svelte', '!./vendor/**', '../../../apps/estompe/*/src/**/*.svelte'], { query: '?raw', import: 'default', eager: true })
+
+describe('icônes de l\'app', () => {
+  it('trace chaque nom écrit en dur dans le code', () => {
+    const noms = new Set<string>()
+    for (const src of Object.values(sources)) {
+      for (const m of src.matchAll(/<Icon [^>]*?name=(?:"([^"]+)"|\{([^}]+)\})/g)) {
+        if (m[1]) noms.add(m[1])
+        for (const q of (m[2] ?? '').matchAll(/[?:]\s*'([a-z0-9-]+)'/g)) noms.add(q[1])
+      }
+    }
+    expect(noms.size).toBeGreaterThan(30)
+    for (const n of noms) expect(traceIcone(n as IconName), n).toMatch(/^<(path|circle|rect)/)
+  })
+})
+
+const fichiers = import.meta.glob(['./**/*.ts', './**/*.svelte', '!./vendor/**', '!./**/*.test.ts', '../../../packages/ui-svelte/src/**/*.ts', '../../../packages/ui-svelte/src/**/*.svelte', '!../../../packages/ui-svelte/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+
+describe('boîtes natives interdites', () => {
+  it('aucun confirm/alert/prompt dans src/', () => {
+    const re = /(^|[^.\w$])(window\.)?(confirm|alert|prompt)\s*\(/
+    const trouves = Object.entries(fichiers).filter(([, t]) => t.split('\n').some((l) => re.test(l))).map(([f]) => f)
+    expect(Object.keys(fichiers).length).toBeGreaterThan(100)
+    expect(trouves).toEqual([])
+  })
+})

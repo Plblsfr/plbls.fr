@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { formatSize } from '../lib/format'
   import { dureeLisible, telechargements, tempsRestant, type Telechargement } from '../lib/telechargements.svelte'
 

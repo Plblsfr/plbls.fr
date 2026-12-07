@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { CONTROLES, messageRefus, raisonControle, type Issue } from './envoi'
   import { euros, instant, intervalle, pluriel } from './formats'
 

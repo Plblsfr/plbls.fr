@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { ChampDate, Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import ChampDate from '../../components/ChampDate.svelte'
-  import Icon from '../../components/Icon.svelte'
   import type { Etape, EtapeEntree, TypeEtape } from './api'
   import { insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
   import { enFrance } from './geo'

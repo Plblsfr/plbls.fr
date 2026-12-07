@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { ChampDate } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import ChampDate from '../../components/ChampDate.svelte'
 
   type Props = { date: string; modifiable: boolean; format: (date: string) => string; onchange: (date: string) => void }
   let props: Props = $props()

@@ -1,7 +1,6 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { confirmer, Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
   import type { AdminLimit } from '../../lib/types'

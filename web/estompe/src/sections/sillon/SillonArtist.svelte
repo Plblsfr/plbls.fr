@@ -1,11 +1,9 @@
 <script lang="ts">
+  import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
   import SillonLike from './SillonLike.svelte'
   import { copierLien, echec, menuContenu } from './sillon.svelte'
   import { sillonApi, type FicheArtiste } from './sillon'

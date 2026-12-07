@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -8,7 +8,6 @@
   import { videos } from './videos.svelte'
   import { voice } from '../vocal/voice.svelte'
   import { solo } from './solo.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
   import type { SessionKind, VideoList, VideoPost } from '../../lib/types'
 
   let { post, channelId, serverId, lists, compact = false, onwatch }: {

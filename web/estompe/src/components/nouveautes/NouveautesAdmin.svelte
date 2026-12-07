@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import EditeurNote from './EditeurNote.svelte'
   import { api } from '../../lib/api'
   import { RUBRIQUES, dateNote, decouperLigne, titreNote } from '../../lib/nouveautes.svelte'

@@ -1,12 +1,11 @@
 <script lang="ts">
+  import { Icon, ctx } from '@plbls/ui-svelte'
   import type { StageItem } from './stage'
   import { voice } from './voice.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { app } from '../../lib/store.svelte'
-  import { ctx } from '../../lib/ctxmenu.svelte'
   import { participantMenu } from '../../lib/volume'
   import Avatar from '../../components/Avatar.svelte'
-  import Icon from '../../components/Icon.svelte'
   import Quality from '../../components/Quality.svelte'
   import Watchers from '../regarder-ensemble/Watchers.svelte'
   import { outranks } from '../../lib/roles'

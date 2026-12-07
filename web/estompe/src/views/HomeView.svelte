@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
-  import Icon from '../components/Icon.svelte'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
   import { hrefs, router } from '../lib/route.svelte'

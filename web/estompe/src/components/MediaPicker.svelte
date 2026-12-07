@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from './Loader.svelte'
-  import Modal from './Modal.svelte'
+  import { Loader, Modal } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'

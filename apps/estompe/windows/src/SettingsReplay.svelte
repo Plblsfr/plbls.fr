@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../../../web/estompe/src/components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'

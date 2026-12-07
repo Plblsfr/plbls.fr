@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'

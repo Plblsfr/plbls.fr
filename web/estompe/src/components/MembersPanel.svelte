@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from './Icon.svelte'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { formatVoiceTotal, isBot } from '../lib/format'
@@ -11,7 +11,6 @@
   import type { ServerDetail } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
-  import { ctx, type MenuItem } from '../lib/ctxmenu.svelte'
   import { groupMembers, isTimedOut, nameColor, shownName } from '../lib/roles'
   import { moderationActions } from '../lib/moderation.svelte'
   

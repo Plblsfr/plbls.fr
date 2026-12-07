@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { Icon } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { afficheBadge, type FilmBadge } from './badges'
   import { paletteDe, type Affiche, type Palette, type Polices } from './badges-anim'
@@ -48,7 +49,6 @@
 </script>
 
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
   import { CARTE, DUREES, dessinerBadge, styleDe } from './badges-anim'
   import { etiquetteBadge } from './badges'
 

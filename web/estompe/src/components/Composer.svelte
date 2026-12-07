@@ -1,8 +1,7 @@
 <script lang="ts">
-  import Loader from './Loader.svelte'
+  import { Loader, Icon, confirmer } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
-  import Icon from './Icon.svelte'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { sizeLabel } from '../lib/files'
@@ -10,7 +9,6 @@
   import { formatSize } from '../lib/format'
   import { positionCaractere } from '../lib/curseur'
   import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
-  import { confirmer } from '../lib/confirm.svelte'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import GifPicker from '../blocks/gifs/GifPicker.svelte'

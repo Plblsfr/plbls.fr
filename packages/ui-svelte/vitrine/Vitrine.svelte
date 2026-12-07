@@ -1,0 +1,238 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments } from '../src/index'
+  import { type Fiche, FICHES } from '../doc/fiches'
+
+  const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
+  const THEMES = [{ valeur: 'light', label: 'Papier' }, { valeur: 'sepia', label: 'Sépia' }, { valeur: 'dark', label: 'Fusain' }, { valeur: 'oled', label: 'OLED' }]
+
+  let theme = $state('light')
+  $effect(() => { document.documentElement.dataset.theme = theme })
+
+  let occupe = $state(false)
+  let bascule = $state(false)
+  let interrupteur = $state(true)
+  let recherche = $state('')
+  let lancee = $state('')
+  let date = $state('2026-12-07')
+  let heure = $state('2026-12-07T18:30')
+  let periode = $state('semaine')
+  let onglet = $state('films')
+  let puces = $state(['texte'])
+  let personnes = $state(['Alice', 'Bastien', 'Chloé'])
+  let progression = $state(42)
+  let modale = $state(false)
+  let boite = $state(false)
+  let menuBouton = $state<HTMLButtonElement>()
+  let retour = $state('')
+  let filtreIcones = $state('')
+
+  const icones = $derived(NOMS_ICONES.filter((n) => n.includes(filtreIcones.trim().toLowerCase())))
+  const travailler = () => { occupe = true; setTimeout(() => (occupe = false), 1500) }
+  const entrees = () => [{ label: 'Copier', run: () => (retour = 'Copier') }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
+</script>
+
+{#snippet demoBouton()}
+  <div class="ligne">
+    <Bouton onclick={travailler} {occupe}>Plein</Bouton>
+    <Bouton variante="contour">Contour</Bouton>
+    <Bouton variante="discret">Discret</Bouton>
+    <Bouton variante="rose" icone="plus">Rose</Bouton>
+    <Bouton variante="lien">Lien</Bouton>
+  </div>
+  <div class="ligne">
+    <Bouton compact danger>Supprimer</Bouton>
+    <Bouton compact variante="contour" danger>Retirer</Bouton>
+    <Bouton compact disabled>Désactivé</Bouton>
+  </div>
+{/snippet}
+
+{#snippet demoBoutonIcone()}
+  <div class="ligne">
+    <BoutonIcone icone="x" label="Fermer" raccourci="Échap" />
+    <BoutonIcone icone="gens" label="Membres" actif={bascule} onclick={() => (bascule = !bascule)} />
+    <BoutonIcone icone="sliders" label="Réglages" taille="sm" />
+    <BoutonIcone icone="mic-off" label="Micro" taille="lg" />
+    <BoutonIcone icone="edit" label="Modifier" disabled />
+  </div>
+{/snippet}
+
+{#snippet demoInterrupteur()}
+  <Interrupteur bind:checked={interrupteur}>Aperçu des liens ({interrupteur ? 'activé' : 'désactivé'})</Interrupteur>
+  <Interrupteur disabled>Option indisponible</Interrupteur>
+{/snippet}
+
+{#snippet demoChampRecherche()}
+  <ChampRecherche label="Rechercher un film" bind:valeur={recherche} delai={300} onrecherche={(v) => (lancee = v)} />
+  <ChampRecherche label="Rechercher dans les notes" arrondi />
+  <p class="v-note">Recherche lancée : « {lancee} »</p>
+{/snippet}
+
+{#snippet demoChampDate()}
+  <div class="ligne">
+    <ChampDate label="Jour" bind:value={date} />
+    <ChampDate type="datetime-local" label="Début" bind:value={heure} />
+  </div>
+{/snippet}
+
+{#snippet demoSegments()}
+  <Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }, { valeur: 'annee', label: 'Année' }]} />
+  <Segments label="Rubriques" mode="onglets" apparence="onglets" bind:valeur={onglet} options={[{ valeur: 'films', label: 'Films', compte: 12 }, { valeur: 'series', label: 'Séries', compte: 4 }, { valeur: 'docs', label: 'Documentaires', desactive: true }]} />
+  <Segments label="Type de salon" mode="radios" apparence="puces" bind:valeur={puces[0]} options={[{ valeur: 'texte', label: 'Texte', icone: 'hash' }, { valeur: 'vocal', label: 'Vocal', icone: 'volume' }, { valeur: 'cinema', label: 'Cinéma', icone: 'film' }]} />
+{/snippet}
+
+{#snippet demoAlerte()}
+  <Alerte>Les nouveautés sont publiées chaque semaine.</Alerte>
+  <Alerte ton="ok" titre="Enregistré">Vos réglages sont à jour.</Alerte>
+  <Alerte ton="attention">Votre stockage est presque plein.</Alerte>
+  <Alerte ton="danger">Impossible de charger l’historique.
+    {#snippet action()}<Bouton variante="lien" compact>Réessayer</Bouton>{/snippet}
+  </Alerte>
+{/snippet}
+
+{#snippet demoEtatVide()}
+  <EtatVide icone="film" titre="Rien à voir" texte="Aucun film pour ces filtres.">
+    {#snippet action()}<Bouton compact variante="contour">Effacer les filtres</Bouton>{/snippet}
+  </EtatVide>
+  <EtatVide discret>Aucune conversation. Utilise le bouton « + » pour écrire à quelqu’un.</EtatVide>
+{/snippet}
+
+{#snippet demoLoader()}
+  <div class="ligne"><Loader size="sm" /><Loader /><Loader text="Chargement des titres" /></div>
+{/snippet}
+
+{#snippet demoProgression()}
+  <Progression label="Téléchargement" valeur={progression} />
+  <Progression label="Stockage utilisé" valeur={progression} seuilDanger={0.9} ton="rose" />
+  <input type="range" min="0" max="100" bind:value={progression} aria-label="Valeur de démonstration" />
+{/snippet}
+
+{#snippet demoEtiquette()}
+  <div class="ligne">
+    <Etiquette>Neutre</Etiquette><Etiquette ton="ok">Disponible</Etiquette><Etiquette ton="attention">En attente</Etiquette>
+    <Etiquette ton="danger" icone="alerte">Erreur</Etiquette><Etiquette ton="info">Info</Etiquette><Etiquette ton="rose">Nouveau</Etiquette><Etiquette ton="encre">Admin</Etiquette>
+  </div>
+{/snippet}
+
+{#snippet demoPuce()}
+  <div class="ligne">
+    {#each personnes as p (p)}<Puce onretirer={() => (personnes = personnes.filter((x) => x !== p))} labelRetirer="Retirer {p}">{p}</Puce>{/each}
+    <Puce icone="film" actif={bascule} onclick={() => (bascule = !bascule)}>À bascule</Puce>
+    <Puce contour>Contour</Puce>
+  </div>
+{/snippet}
+
+{#snippet demoIcon()}
+  <ChampRecherche label="Filtrer les icônes" bind:valeur={filtreIcones} />
+  <ul class="icones">
+    {#each icones as n (n)}<li title={n}><Icon name={n} size={20} /><span class="v-mono v-mute">{n}</span></li>{/each}
+  </ul>
+{/snippet}
+
+{#snippet demoLogoChargement()}
+  <div class="logo"><LogoChargement /></div>
+{/snippet}
+
+{#snippet demoModal()}
+  <Bouton onclick={() => (modale = true)}>Ouvrir la modale</Bouton>
+  {#if modale}
+    <Modal title="Importer des titres" onclose={() => (modale = false)}>
+      <p>Le corps de la modale.</p>
+      {#snippet pied()}
+        <Bouton variante="contour" onclick={() => (modale = false)}>Annuler</Bouton>
+        <Bouton onclick={() => (modale = false)}>Importer</Bouton>
+      {/snippet}
+    </Modal>
+  {/if}
+{/snippet}
+
+{#snippet demoConfirmModal()}
+  <div class="ligne">
+    <Bouton danger onclick={async () => (retour = (await confirmer({ titre: 'Supprimer ce message ?', message: 'Cette action est définitive.', action: 'Supprimer', destructif: true })) ? 'Supprimé' : 'Annulé')}>Confirmer</Bouton>
+    <Bouton variante="contour" onclick={async () => (retour = (await saisir({ titre: 'Renommer le salon', saisie: { label: 'Nom', valeur: 'général' } })) ?? 'Annulé')}>Saisir</Bouton>
+  </div>
+  <p class="v-note">Réponse : {retour}</p>
+{/snippet}
+
+{#snippet demoContextMenu()}
+  <div class="zone" use:ctx={entrees}>Clic droit ici</div>
+  <Bouton variante="contour" icone="bas" bind:element={menuBouton} onclick={() => menuFrom(menuBouton!, entrees())}>Menu ancré</Bouton>
+  <p class="v-note">Choix : {retour}</p>
+{/snippet}
+
+{#snippet confirmerSaisir()}{@render demoConfirmModal()}{/snippet}
+{#snippet ctxMenuFrom()}{@render demoContextMenu()}{/snippet}
+{#snippet focus()}
+  <Bouton variante="contour" onclick={() => (boite = !boite)}>{boite ? 'Fermer' : 'Ouvrir'} une boîte piégée</Bouton>
+  {#if boite}
+    <div class="v-card piege" role="dialog" aria-modal="true" aria-label="Boîte piégée" use:pieger>
+      <p>La tabulation reste dans cette boîte.</p>
+      <div class="ligne"><Bouton compact>Un</Bouton><Bouton compact>Deux</Bouton><Bouton compact variante="contour" onclick={() => (boite = false)}>Fermer</Bouton></div>
+    </div>
+  {/if}
+{/snippet}
+
+<ConfirmModal />
+<ContextMenu />
+
+<div class="vitrine">
+  <nav class="sommaire" aria-label="Composants">
+    <p class="v-eyebrow">@plbls/ui-svelte</p>
+    {#each FAMILLES as famille (famille)}
+      <p class="famille">{famille}</p>
+      {#each FICHES.filter((f) => f.famille === famille) as f (f.nom)}<a href="#{f.nom}">{f.nom}</a>{/each}
+    {/each}
+  </nav>
+  <main>
+    <header class="tete">
+      <h1 class="v-titre">Composants</h1>
+      <Segments label="Thème" bind:valeur={theme} options={THEMES} />
+    </header>
+    {#each FICHES as f (f.nom)}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      <section class="v-card fiche" id={f.nom}>
+        <h2>{f.nom}</h2>
+        <p>{f.resume}</p>
+        {#if f.remplace}<p class="v-note"><b>Remplace</b> : {f.remplace}</p>{/if}
+        {#if demos[f.nom]}<div class="demo">{@render demos[f.nom]()}</div>{/if}
+        {#if f.props.length}
+          <table>
+            <thead><tr><th>Prop</th><th>Type</th><th>Défaut</th><th>Rôle</th></tr></thead>
+            <tbody>{#each f.props as p (p.nom)}<tr><td class="v-mono">{p.nom}</td><td class="v-mono">{p.type.replaceAll('\\|', '|').replaceAll('`', '')}</td><td class="v-mono">{p.defaut ?? ''}</td><td>{p.role}</td></tr>{/each}</tbody>
+          </table>
+        {/if}
+        <pre><code>{f.exemple}</code></pre>
+        {#if f.accessibilite}<p class="v-note"><b>Accessibilité</b> : {f.accessibilite}</p>{/if}
+      </section>
+    {/each}
+  </main>
+</div>
+
+<style>
+  :global(body) { margin: 0; background: var(--papier); color: var(--encre); font-family: var(--f-texte); }
+  .vitrine { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
+  .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }
+  .sommaire a { padding: 4px 8px; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
+  .sommaire a:hover { background: var(--papier-2); color: var(--encre); }
+  .famille { margin: 14px 0 4px; color: var(--gris); font-size: 12px; font-weight: 700; }
+  main { display: grid; gap: 20px; max-width: 980px; padding: 24px 32px 64px; }
+  .tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .fiche { display: grid; gap: 12px; scroll-margin-top: 16px; }
+  .fiche h2 { margin: 0; font-family: var(--f-titre); }
+  .fiche p { margin: 0; }
+  .demo { display: grid; gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
+  .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 6px 8px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: 11px; font-weight: 400; text-align: left; text-transform: uppercase; }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--trait); vertical-align: top; }
+  pre { margin: 0; padding: 14px; overflow-x: auto; border-radius: var(--r); background: var(--papier-2); font-family: var(--f-mono); font-size: 12px; }
+  .icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .icones li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px; overflow: hidden; }
+  .logo { width: 64px; height: 64px; }
+  .zone { display: grid; place-items: center; height: 80px; border: 1.5px dashed var(--trait-fort); border-radius: var(--r); color: var(--gris); }
+  .piege { display: grid; gap: 10px; }
+  @media (max-width: 760px) {
+    .vitrine { grid-template-columns: 1fr; }
+    .sommaire { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--trait); }
+  }
+</style>

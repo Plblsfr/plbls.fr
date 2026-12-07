@@ -1,7 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, confirmer } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import RegieImport from './RegieImport.svelte'
   import { envoyerFichier } from './regie.svelte'

@@ -1,7 +1,7 @@
 <script lang="ts">
+  import { Modal } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Modal from '../../components/Modal.svelte'
   import { sablier } from '../sablier/sablier.svelte'
   import FilmBadgeAnimee from './FilmBadgeAnimee.svelte'
   import FilmBadgeEnvoi from './FilmBadgeEnvoi.svelte'

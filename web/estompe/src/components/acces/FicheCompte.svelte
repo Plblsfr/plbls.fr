@@ -1,9 +1,6 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
+  import { confirmer, menuFrom, ChampDate, Icon } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
-  import ChampDate from '../ChampDate.svelte'
-  import Icon from '../Icon.svelte'
   import Attente from './Attente.svelte'
   import {
     charger, compterEffectifs, ecrire, enc, ETATS, executer, FILTRES_EFFECTIFS, ICONES_ETAT, initiales, libellesPermissions, nomCompte, origine, quand,

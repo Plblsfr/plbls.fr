@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import FilmsNav from '../sections/entracte/FilmsNav.svelte'
   import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
   import SillonNav from '../sections/sillon/SillonNav.svelte'
@@ -12,7 +13,6 @@
   import GriffonNav from '../sections/griffon/GriffonNav.svelte'
   import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
   import { lecteur } from '../sections/sillon/sillon.svelte'
-  import Icon from '../components/Icon.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'

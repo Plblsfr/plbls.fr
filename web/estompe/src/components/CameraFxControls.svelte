@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { BACKGROUNDS, FX_LABEL, prepareBackground } from '../lib/camerafx'
   import { prefs, type CameraFx } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
-  import Icon from './Icon.svelte'
 
   let error = $state('')
   const changed = () => { prefs.save(); void voice.applyFx() }

@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import ChampDate from './ChampDate.svelte'
-  import Modal from './Modal.svelte'
+  import { Icon, ChampDate, Modal } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
 

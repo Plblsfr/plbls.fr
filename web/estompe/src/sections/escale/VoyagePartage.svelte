@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Modal } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { VoyagePartage } from './api'
   import Carte, { type Marqueur } from './Carte.svelte'

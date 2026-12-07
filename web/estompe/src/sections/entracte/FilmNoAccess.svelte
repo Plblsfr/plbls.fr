@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { tint } from './films'
-  import Icon from '../../components/Icon.svelte'
 
   let { channelId, roomName, people }: { channelId: string; roomName: string; people: { user_id: string; pseudo: string }[] } = $props()
 

@@ -1,10 +1,11 @@
 <script module lang="ts">
+  import { Icon, ctx, menuFrom } from '@plbls/ui-svelte'
+  import type { MenuItem } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { openProfile } from '../lib/profile.svelte'
   import { openSettings } from '../lib/settings.svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
-  import type { MenuItem } from '../lib/ctxmenu.svelte'
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]
@@ -18,7 +19,6 @@
 </script>
 
 <script lang="ts">
-  import Icon from './Icon.svelte'
   import { draftKeys } from '../lib/drafts.svelte'
   import Watchers from '../blocks/regarder-ensemble/Watchers.svelte'
   import MusicMini from '../blocks/musique/MusicMini.svelte'
@@ -31,7 +31,6 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import { voice } from '../blocks/vocal/voice.svelte'
-  import { ctx, menuFrom } from '../lib/ctxmenu.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import Dock from './Dock.svelte'
   import Avatar from './Avatar.svelte'

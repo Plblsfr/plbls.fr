@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../../../web/estompe/src/components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { ESPACE, jeuxDe, PAGE_REGLAGES, partUtilisee, taille } from './replay'

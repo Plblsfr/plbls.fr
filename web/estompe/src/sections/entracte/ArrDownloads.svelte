@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
   import { bytes, eventLabel, eventTone, queueLabel, queueTone, serviceName, since, titleLabel, type ArrBlocked, type ArrError, type ArrHistory, type ArrQueueItem, type ArrService } from './arr'

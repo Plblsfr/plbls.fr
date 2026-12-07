@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Loader from '../Loader.svelte'
-  import Icon from '../Icon.svelte'
+  import { Loader, Icon } from '@plbls/ui-svelte'
 
   let { error, retry }: { error: string | null; retry: () => void } = $props()
 </script>

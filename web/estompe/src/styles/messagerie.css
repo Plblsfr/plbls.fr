@@ -303,24 +303,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .ep-big { font-size: 28px; line-height: 1; }
 .ep-big img { display: block; width: 28px; height: 28px; object-fit: contain; }
 
-.ctxmenu { position: fixed; z-index: var(--z-menu); max-width: min(320px, 92vw); max-height: calc(100dvh - 16px); overflow-y: auto; animation: v-fondu var(--d) var(--sortie); }
-.ctxmenu .v-mi { white-space: nowrap; }
-.ctxmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ctxmenu .v-mi .icon { flex: none; }
-.ctxmenu .v-mi.dgr:hover, .ctxmenu .v-mi.dgr:focus-visible { background: var(--danger-fond); color: var(--danger); }
-
-.confirm-back { position: fixed; inset: 0; z-index: var(--z-confirmation); display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--encre) 30%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: v-fondu var(--d) var(--sortie); }
-.confirm { display: flex; flex-direction: column; width: min(460px, 100%); max-height: 100%; overflow-y: auto; border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--o3); animation: v-monte var(--d-l) var(--sortie); }
-.confirm-head { display: flex; align-items: flex-start; gap: 14px; padding: 24px 28px 16px; }
-.confirm-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--attention-fond); color: var(--attention); }
-.confirm.destructif .confirm-icon { background: var(--danger-fond); color: var(--danger); }
-.confirm-text { display: grid; gap: 4px; min-width: 0; }
-.confirm h3 { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; }
-.confirm p { margin: 0; color: var(--gris); overflow-wrap: anywhere; }
-.confirm-body { display: grid; gap: 12px; padding: 0 28px 20px; }
-.confirm-case { display: inline-flex; align-items: center; gap: 10px; color: var(--encre-2); font-size: 14px; cursor: pointer; }
-.confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 16px 28px; border-top: 1px solid var(--trait); background: var(--surface-2); }
-
 .lightbox { position: fixed; inset: 0; z-index: var(--z-menu); display: grid; place-items: center; padding: 64px 16px 16px; background: rgb(14 12 11 / 94%); color: #f1ece6; cursor: zoom-out; animation: v-fondu var(--d) var(--sortie); }
 .lightbox img, .lightbox video { max-width: 92vw; max-height: calc(100dvh - 96px); border-radius: 12px; background: #000; box-shadow: 0 24px 60px rgb(0 0 0 / 50%); cursor: default; }
 .lightbox iframe { width: min(92vw, 160vh); aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; cursor: default; }

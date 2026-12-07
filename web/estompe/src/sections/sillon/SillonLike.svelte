@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { aimes, type GenreLike } from './sillon.svelte'
 
   let { kind, id, titre, grand = false }: { kind: GenreLike; id: string; titre: string; grand?: boolean } = $props()

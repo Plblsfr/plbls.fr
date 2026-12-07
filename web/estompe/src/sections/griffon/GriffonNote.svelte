@@ -1,9 +1,7 @@
 <script lang="ts">
+  import { Icon, confirmer, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'

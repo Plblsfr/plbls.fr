@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
-  import Icon from './Icon.svelte'
   import { PERM_GROUPS } from '../lib/roles'
   import type { Override, PermKey, ServerDetail } from '../lib/types'
 

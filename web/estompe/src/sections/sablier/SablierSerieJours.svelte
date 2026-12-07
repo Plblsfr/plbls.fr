@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { jourSansAnnee, pluriel } from './formats'
   import type { JourDuree, Series } from './sablier'
   import { cartesSeries, quatreSemaines } from './stats'

@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Modal, Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Modal from '../../components/Modal.svelte'
-  import Icon from '../../components/Icon.svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
   import { debug } from '../../lib/debuglog.svelte'

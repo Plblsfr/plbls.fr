@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { isVoiceKind, type NotifyLevel, type NotifySettings } from '../../lib/types'
@@ -6,7 +7,6 @@
   import { notify } from '../../lib/ui'
   import { platform } from '../../lib/platform'
   import { pushState } from './push'
-  import Icon from '../../components/Icon.svelte'
 
   const driver = platform.notifications
   const Extra = platform.slots.settingsNotifications

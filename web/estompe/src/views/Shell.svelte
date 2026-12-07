@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -47,10 +48,8 @@
   import { searchNav, openSearch } from '../lib/search.svelte'
   import SearchModal from '../components/SearchModal.svelte'
   import Marge from '../components/Marge.svelte'
-  import Icon from '../components/Icon.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { menuFrom } from '../lib/ctxmenu.svelte'
 
   let nav = $state(false)
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')

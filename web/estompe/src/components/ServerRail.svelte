@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { prefs } from '../lib/prefs.svelte'
@@ -8,7 +9,6 @@
   import { badge } from '../lib/format'
   import { openSearch } from '../lib/search.svelte'
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
-  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { servicesNav, type ServiceNav } from '../lib/servicesnav'
   import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'

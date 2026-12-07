@@ -1,0 +1,376 @@
+# Composants de @plbls/ui-svelte
+
+Fichier généré depuis `doc/fiches.ts` : ne pas le modifier à la main. Après un changement de fiche : `DOC=1 npm test --workspace packages/ui-svelte`.
+Chaque composant a une démonstration dans la vitrine (`npm run vitrine --workspace packages/ui-svelte`).
+
+## Sommaire
+
+- **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone)
+- **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChampDate](#champdate)
+- **Navigation** : [Segments](#segments)
+- **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Progression](#progression)
+- **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
+- **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
+- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte)
+
+## Actions
+
+### Bouton
+
+Bouton texte du kit (`plbls-button`), avec ses variantes, son état occupé et une icône facultative.
+
+**Remplace** : `<button class="plbls-button …">` écrit à la main, `.v-btn`, `.tir-bouton`, le couple `class:is-busy` + `disabled`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `variante` | `'plein' \| 'contour' \| 'discret' \| 'lien' \| 'rose'` | `'plein'` | Apparence. |
+| `danger` | `boolean` | `false` | Action destructrice (rouge). |
+| `compact` | `boolean` | `false` | Hauteur réduite (32 px). |
+| `bloc` | `boolean` | `false` | Prend toute la largeur. |
+| `occupe` | `boolean` | `false` | Travail en cours : désactivé, `aria-busy`, trait animé. |
+| `icone` | `IconName` |  | Icône avant le texte. |
+| `element` | `HTMLButtonElement` |  | Liable (`bind:element`) pour ancrer un menu. |
+| `children` | `Snippet` |  | Texte du bouton. |
+| `…` | `HTMLButtonAttributes` |  | `onclick`, `type` (défaut `button`), `disabled`, `title`, `class`… |
+
+```svelte
+<Bouton variante="contour" compact onclick={annuler}>Annuler</Bouton>
+<Bouton danger occupe={envoi} onclick={supprimer}>Supprimer</Bouton>
+```
+
+### BoutonIcone
+
+Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obligatoire et sert aussi d’infobulle.
+
+**Remplace** : `.ib`, `.v-ib`, `.tir-ib`, `.lightbox-ib`, `.ed-ib`, `.badge-btn`, `.grf-ib-mini`… et l’oubli de `aria-label`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `icone` | `IconName` |  | Icône affichée. |
+| `label` | `string` |  | Nom accessible (`aria-label`) et infobulle (`title`). |
+| `raccourci` | `string` |  | Ajouté à l’infobulle : « Fermer (Échap) ». |
+| `taille` | `'sm' \| 'md' \| 'lg'` | `'md'` | 30, 36 ou 48 px. |
+| `tailleIcone` | `number` |  | Taille de l’icône (15, 18 ou 20 px selon `taille`). |
+| `actif` | `boolean` |  | Bouton à bascule : pose `aria-pressed` (fond rose). |
+| `element` | `HTMLButtonElement` |  | Liable (`bind:element`). |
+| `…` | `HTMLButtonAttributes` |  | `onclick`, `disabled`, `class`… |
+
+```svelte
+<BoutonIcone icone="x" label="Fermer" raccourci="Échap" onclick={onclose} />
+<BoutonIcone icone="gens" label="Membres" actif={ouvert} onclick={basculer} />
+```
+
+**Accessibilité** : Sans `actif`, aucun `aria-pressed` n’est posé : un bouton d’action ne se lit pas comme une bascule.
+
+## Saisie
+
+### Interrupteur
+
+Case à cocher dessinée en interrupteur (`plbls-toggle`), avec son libellé.
+
+**Remplace** : Les quatre lignes `label.plbls-toggle > input + piste + texte` copiées dans chaque écran de réglages.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `checked` | `boolean` | `false` | État, liable (`bind:checked`). |
+| `onchange` | `(coche: boolean) => void` |  | Appelé après chaque bascule, avec le nouvel état. |
+| `children` | `Snippet` |  | Libellé. |
+| `class` | `string` |  | Classe du `<label>`. |
+| `…` | `HTMLInputAttributes` |  | `disabled`, `name`, `aria-describedby`… (posés sur la case). |
+
+```svelte
+<Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>
+```
+
+### ChampRecherche
+
+Champ de recherche avec loupe, bouton d’effacement et attente de fin de frappe.
+
+**Remplace** : `.film-search`, `.grf-recherche`, `.tir-champ`, `.voy-recherche`, `.gifp-search`, `.p-cherche`, `.members-filtre`, `.acc-cherche`, `.perm-filter`, et les minuteries de recherche recopiées.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `valeur` | `string` | `''` | Texte, liable (`bind:valeur`). |
+| `label` | `string` |  | Nom accessible, et texte indicatif si `placeholder` est absent. |
+| `delai` | `number` | `0` | Attente (ms) après la dernière frappe avant `onrecherche`. |
+| `onrecherche` | `(valeur: string) => void` |  | Recherche à lancer (après `delai`). |
+| `oninput` | `(valeur: string) => void` |  | Chaque frappe, sans attente. |
+| `effacable` | `boolean` | `true` | Bouton « Effacer la recherche » quand le champ n’est pas vide. |
+| `arrondi` | `boolean` | `false` | Champ en pilule (en-têtes de section). |
+| `element` | `HTMLInputElement` |  | Liable (`bind:element`) pour donner le focus. |
+| `…` | `HTMLInputAttributes` |  | `placeholder`, `autofocus`, `onkeydown`, `class` (sur le conteneur)… |
+
+```svelte
+<ChampRecherche label="Rechercher un film" bind:valeur={q} delai={300} onrecherche={chercher} />
+```
+
+**Accessibilité** : Le champ est de type `search` (rôle `searchbox`) ; le bouton d’effacement rend le focus au champ.
+
+### ChampDate
+
+Champ de date, de date et heure ou d’heure avec calendrier dessiné (même format de valeur que l’`<input>` natif).
+
+**Remplace** : `<input type="date|datetime-local|time">`, dont le calendrier système ne se stylise pas.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `value` | `string` | `''` | Valeur ISO (`2026-12-07`, `2026-12-07T18:30`, `18:30`), liable. |
+| `type` | `'date' \| 'datetime-local' \| 'time'` | `'date'` | Nature de la valeur. |
+| `label` | `string` |  | Nom accessible. |
+| `min / max` | `string` |  | Bornes (même format que `value`). |
+| `pas` | `number` | `5` | Pas des minutes proposées. |
+| `format` | `(valeur: string) => string` |  | Affichage personnalisé de la valeur. |
+| `onchange` | `(valeur: string) => void` |  | Après chaque choix. |
+| `id, required, disabled, placeholder, class` | `—` |  | Comme un champ natif. |
+
+```svelte
+<ChampDate type="datetime-local" label="Début" bind:value={debut} min={maintenant} />
+```
+
+## Navigation
+
+### Segments
+
+Choix d’une valeur parmi quelques options : contrôle segmenté, onglets, puces ou liens, avec la sémantique ARIA du mode.
+
+**Remplace** : Les `<div class="v-seg">` écrits à la main (une trentaine), `.v-tabs`, `.src-tabs`, `.voy-segment`, `.rg-filtres`, `.svc-onglet`, les puces `v-chip` + `aria-pressed` utilisées comme choix.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `options` | `OptionSegment<T>[]` |  | `{ valeur, label, icone?, compte?, titre?, desactive?, href? }`. |
+| `valeur` | `T` |  | Valeur choisie, liable (`bind:valeur`). |
+| `label` | `string` |  | Nom accessible du groupe. |
+| `mode` | `'pressions' \| 'onglets' \| 'radios' \| 'liens'` | `'pressions'` | Boutons `aria-pressed`, onglets `role=tab` (flèches), radios `role=radio` (flèches), ou liens `aria-current`. |
+| `apparence` | `'segment' \| 'onglets' \| 'puces'` | `'segment'` | Pilule grise (`v-seg`), soulignés (`v-tabs`) ou puces (`v-chip`). |
+| `id` | `string` |  | Préfixe des `id` des boutons (`<id>-<valeur>`), pour `aria-labelledby`. |
+| `onchange` | `(valeur: T) => void` |  | Après un changement de choix. |
+
+```svelte
+<Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }]} />
+<Segments label="Rubriques" mode="onglets" bind:valeur={onglet} options={onglets} />
+```
+
+**Accessibilité** : En `onglets` et `radios`, seule l’option choisie est dans l’ordre de tabulation ; flèches, Début et Fin déplacent le choix.
+
+## Retour
+
+### Alerte
+
+Message posé dans la page : information, succès, attention ou erreur, avec icône et action facultative.
+
+**Remplace** : `.v-alert` et `.plbls-alert` écrits à la main, les `<p role="alert">` à classe locale (`.cc-err`, `.p-erreur`, `.vn-err`…), les blocs « erreur + Réessayer ».
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `ton` | `'info' \| 'ok' \| 'attention' \| 'danger'` | `'info'` | Couleur et icône par défaut. |
+| `icone` | `IconName \| false` |  | Autre icône, ou `false` pour aucune. |
+| `titre` | `string` |  | Titre en gras au-dessus du texte. |
+| `children` | `Snippet` |  | Texte. |
+| `action` | `Snippet` |  | Bouton à droite (« Réessayer »). |
+
+```svelte
+<Alerte ton="danger">Impossible de charger l’historique.
+  {#snippet action()}<Bouton variante="lien" compact onclick={reessayer}>Réessayer</Bouton>{/snippet}
+</Alerte>
+```
+
+**Accessibilité** : `danger` pose `role="alert"` (annoncé tout de suite), les autres tons `role="status"`.
+
+### EtatVide
+
+Ce qu’affiche une liste ou une page sans contenu.
+
+**Remplace** : `<div class="v-empty"><Icon … size={28} /><p class="v-note">` (une quarantaine), `.sab-vide`, `.grf-vide`, `.pins-empty`, `.edit-att-empty`, `.perm-vide`, `.members-vide`, `.side-vide`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `icone` | `IconName` |  | Icône (28 px). |
+| `titre` | `string` |  | Titre court. |
+| `texte` | `string` |  | Texte, si `children` est absent. |
+| `discret` | `boolean` | `false` | Simple note grise, sans cadre (dans une liste étroite). |
+| `children` | `Snippet` |  | Texte riche. |
+| `action` | `Snippet` |  | Bouton sous le texte. |
+
+```svelte
+<EtatVide icone="film" texte="Aucun film pour ces filtres." />
+<EtatVide discret>Aucune conversation.</EtatVide>
+```
+
+### Loader
+
+Indicateur de chargement (logo animé) qui n’apparaît qu’après 300 ms, pour ne pas clignoter.
+
+**Remplace** : « Chargement… » écrit en texte, `.plbls-spinner`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | 20, 40 ou 96 px. |
+| `label` | `string` | `'Chargement'` | Nom accessible. |
+| `text` | `string` |  | Texte visible sous le logo. |
+
+```svelte
+{#if chargement}<Loader text="Chargement des titres" />{/if}
+```
+
+### Progression
+
+Barre de progression (`v-prog`) avec sa sémantique `progressbar`.
+
+**Remplace** : `.v-prog > i[style:width]`, `.adm-jauge`, `.rg-barre`, `.sab-prog`, `.film-bar`, `.sillon-barre`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `valeur` | `number` |  | Valeur courante. |
+| `max` | `number` | `100` | Valeur pleine. |
+| `label` | `string` |  | Nom accessible. |
+| `texte` | `string` |  | Valeur lue (`aria-valuetext`), ex. « 3,2 Go sur 10 Go ». |
+| `ton` | `'encre' \| 'rose' \| 'danger'` | `'encre'` | Couleur du remplissage. |
+| `seuilDanger` | `number` |  | Part (0 à 1) à partir de laquelle la barre passe au rouge. |
+
+```svelte
+<Progression label="Stockage utilisé" valeur={utilise} max={quota} seuilDanger={0.9} />
+```
+
+## Affichage
+
+### Etiquette
+
+Petite étiquette de statut (`v-tag`).
+
+**Remplace** : `<span class="v-tag dgr">`, `.sab-etiquette`, `.grf-tag`, `.voy-badge`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `ton` | `'neutre' \| 'ok' \| 'attention' \| 'danger' \| 'info' \| 'rose' \| 'encre'` | `'neutre'` | Couleur. |
+| `icone` | `IconName` |  | Icône (12 px) avant le texte. |
+| `titre` | `string` |  | Infobulle. |
+| `children` | `Snippet` |  | Texte. |
+
+```svelte
+<Etiquette ton="ok">Disponible</Etiquette>
+```
+
+### Puce
+
+Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable (avec `onretirer`).
+
+**Remplace** : Les puces retirables `.acc-puce-x`, `.chip-x`, `.pc-x`, `.file-chip-x`, `.edit-att-x`, `.thumb-x`.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `icone` | `IconName` |  | Icône avant le texte. |
+| `actif` | `boolean` |  | Choisie (fond rose) ; `aria-pressed` si cliquable. |
+| `contour` | `boolean` | `false` | Fond transparent, bordure. |
+| `onclick` | `() => void` |  | Rend la puce cliquable (bouton à bascule). |
+| `onretirer` | `() => void` |  | Ajoute le bouton ×. |
+| `labelRetirer` | `string` | `'Retirer'` | Nom du bouton × (« Retirer Alice »). |
+| `titre` | `string` |  | Infobulle. |
+| `children` | `Snippet` |  | Texte. |
+
+```svelte
+<Puce onretirer={() => retirer(g)} labelRetirer="Retirer {g.nom}">{g.nom}</Puce>
+```
+
+### Icon
+
+Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `name` | `IconName` |  | Nom de l’icône (`NOMS_ICONES` les liste). |
+| `size` | `number` | `18` | Côté en px. |
+
+```svelte
+<Icon name="cherche" size={16} />
+```
+
+**Accessibilité** : Toujours `aria-hidden` : le nom accessible se pose sur le bouton ou le lien qui contient l’icône.
+
+### LogoChargement
+
+Logo animé seul, utilisé par `Loader` et par les écrans de démarrage.
+
+```svelte
+<LogoChargement />
+```
+
+## Surcouches
+
+### Modal
+
+Boîte modale (web component `plbls-modal`) : titre, bouton de fermeture, Échap, focus gardé, pied facultatif.
+
+**Remplace** : Les surcouches écrites à la main et la rangée de boutons de fin redéclarée dans chaque modale (`.acc-actions`, `.imp-actions`, `.rg-actions`, `.grf-actions`…).
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `title` | `string` |  | Titre. |
+| `wide` | `boolean` | `false` | Version large. |
+| `onclose` | `() => void` |  | Fermeture (croix, Échap, fond). |
+| `children` | `Snippet` |  | Corps. |
+| `pied` | `Snippet` |  | Boutons de fin, alignés à droite. |
+
+```svelte
+<Modal title="Importer" onclose={fermer}>
+  …
+  {#snippet pied()}
+    <Bouton variante="contour" onclick={fermer}>Annuler</Bouton>
+    <Bouton occupe={envoi} onclick={importer}>Importer</Bouton>
+  {/snippet}
+</Modal>
+```
+
+### ConfirmModal
+
+Boîte de confirmation unique de l’app, pilotée par `confirmer()` et `saisir()`. À monter une fois, à la racine.
+
+**Remplace** : `window.confirm`, `alert`, `prompt`, et les « Supprimer ce … ? » construits avec `Modal`.
+
+```svelte
+if (!(await confirmer({ titre: 'Supprimer ce message ?', action: 'Supprimer', destructif: true }))) return
+const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: ancien } })
+```
+
+**Accessibilité** : Destructive : `role="alertdialog"`, focus sur « Annuler ». Sinon focus sur le champ ou sur le bouton de validation ; Entrée valide.
+
+### ContextMenu
+
+Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.
+
+**Remplace** : Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.
+
+```svelte
+<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
+<BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />
+```
+
+**Accessibilité** : Flèches haut et bas, Échap rend le focus à l’élément qui a ouvert le menu.
+
+## Utilitaires
+
+### confirmer · saisir
+
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `Demande` : `{ titre, message?, action?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.
+
+```svelte
+await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
+```
+
+### ctx · menuFrom
+
+`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`.
+
+```svelte
+menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)
+```
+
+### pieger · bouclerTab · surcoucheOuverte
+
+`use:pieger` garde la tabulation dans une boîte maison (`bouclerTab(e, boite)` pour un gestionnaire existant). `surcoucheOuverte()` dit si une modale, une boîte modale ou un menu est ouvert : un raccourci global (Échap d’un panneau, espace d’un lecteur) ne doit pas agir dessous.
+
+**Remplace** : Les pièges à focus recopiés (ConfirmModal, ProfileModal, Lightbox) et les `document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')` répétés.
+
+```svelte
+<div role="dialog" aria-modal="true" use:pieger>…</div>
+if (e.key === 'Escape' && !surcoucheOuverte()) fermer()
+```

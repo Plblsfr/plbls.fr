@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
 
   let { message, onretry }: { message: string; onretry: () => void } = $props()
 </script>

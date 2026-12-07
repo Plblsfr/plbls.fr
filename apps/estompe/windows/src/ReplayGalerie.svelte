@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon, { type IconName } from '../../../../web/estompe/src/components/Icon.svelte'
-  import Modal from '../../../../web/estompe/src/components/Modal.svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
-  import { confirmer, saisir } from '../../../../web/estompe/src/lib/confirm.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'

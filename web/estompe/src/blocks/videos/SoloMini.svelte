@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { voice } from '../vocal/voice.svelte'
@@ -6,7 +7,6 @@
   import { notify } from '../../lib/ui'
   import { coverUrl } from '../musique/music'
   import { musicLink } from './videos'
-  import Icon from '../../components/Icon.svelte'
   import MiniProgress from '../../components/MiniProgress.svelte'
 
   const t = $derived(solo.current)

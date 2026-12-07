@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { films } from './films.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { entracte } from './entracte.svelte'
   import { rubriqueActive, rubriques, TMDB_ATTRIBUTION } from './entracte'
-  import Icon from '../../components/Icon.svelte'
 
   const route = $derived(router.current)
   const section = $derived(route.name === 'films' ? route.section : undefined)

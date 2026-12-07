@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { confirmer, Icon } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import Icon from '../Icon.svelte'
   import Attente from './Attente.svelte'
   import {
     charger, ecrire, executer, permissionsModifiees, quand, resumeModifications,

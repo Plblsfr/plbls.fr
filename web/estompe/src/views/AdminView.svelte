@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
-  import Icon from '../components/Icon.svelte'
   import { adminSection } from '../lib/admin'
   import { logout } from '../lib/auth'
   import { router, hrefs } from '../lib/route.svelte'

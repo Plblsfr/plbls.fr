@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Modal } from '@plbls/ui-svelte'
   import type { Voyage, VoyagePartage } from './api'
   import Apercu from './Apercu.svelte'
   import ExportGps from './ExportGps.svelte'

@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmBadgeCarte from './FilmBadgeCarte.svelte'
   import { hrefs, router } from '../../lib/route.svelte'

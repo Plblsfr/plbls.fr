@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { majuscule, nomMois, versDate } from './formats'
   import { enCours, enPeriode } from './periodes'
   import type { Periode } from './sablier'

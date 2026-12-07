@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, Modal, ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -14,7 +14,6 @@
   import type { Message, Read } from '../lib/types'
   import Avatar from './Avatar.svelte'
   import { openProfile } from '../lib/profile.svelte'
-  import Modal from './Modal.svelte'
   import PollCard from './PollCard.svelte'
   import AttachmentView from './AttachmentView.svelte'
   import EditAttachments, { type EditItem } from './EditAttachments.svelte'
@@ -24,7 +23,6 @@
   import { lienVoyage } from '../sections/escale/lien'
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { placePopup, popupAt } from '../lib/popup'
-  import { ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '../lib/ctxmenu.svelte'
 
   let { message: m, cont, pseudos, convKey, readers = [], fresh = false }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean } = $props()
 

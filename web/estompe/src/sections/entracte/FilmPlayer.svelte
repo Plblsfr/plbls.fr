@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { filmsApi, requestAt } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -6,7 +7,6 @@
   import { platform } from '../../lib/platform'
   import { notify } from '../../lib/ui'
   import { medias } from '../../lib/medias'
-  import Icon from '../../components/Icon.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
   import { RACCOURCIS } from '../../lib/lecteur'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'

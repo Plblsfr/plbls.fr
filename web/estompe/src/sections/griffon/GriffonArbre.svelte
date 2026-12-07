@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import { ctx, type MenuItem } from '../../lib/ctxmenu.svelte'
+  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
   import type { Dossier } from './api'
   import GriffonArbre from './GriffonArbre.svelte'
   import { griffon } from './griffon.svelte'

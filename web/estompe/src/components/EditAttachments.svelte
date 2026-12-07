@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
-  import Loader from './Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import AttachmentView from './AttachmentView.svelte'
   import { ApiError } from '../lib/api'
   import { formatSize } from '../lib/format'

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../components/Icon.svelte'
-  import Loader from '../components/Loader.svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../lib/api'
   import { app } from '../lib/store.svelte'

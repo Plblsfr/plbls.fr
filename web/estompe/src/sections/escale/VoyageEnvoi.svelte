@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
   import type { Voyage } from './api'
   import CarteVoyage from './CarteVoyage.svelte'
   import { contenuPartage } from './lien'

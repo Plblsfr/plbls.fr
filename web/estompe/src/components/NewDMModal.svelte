@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { Modal, Icon } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
   import { messageOf } from '../lib/ui'
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
   import Avatar from './Avatar.svelte'
 
   let { onclose }: { onclose: () => void } = $props()

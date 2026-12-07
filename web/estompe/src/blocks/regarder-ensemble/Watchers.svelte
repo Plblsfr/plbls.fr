@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
-  import Icon from '../../components/Icon.svelte'
 
   let { list }: { list: { id: string; name: string }[] } = $props()
   let open = $state(false)
