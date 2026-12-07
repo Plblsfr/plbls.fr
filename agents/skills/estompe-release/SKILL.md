@@ -76,10 +76,28 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - Ne pas créer de release GitHub : le tag suffit, les workflows publient les paquets. Suivre les runs (`gh run list --repo Plblsfr/plbls.fr --workflow livraison.yml`, idem `estompe-livraison-app.yml`) et vérifier les paquets publiés (tag `X.Y.Z` des images `ghcr.io/plblsfr/estompe` et `ghcr.io/plblsfr/estompe-web`).
 
 ## 7 bis. Note de version (si la version applis change)
-- Rédiger le texte d'après les entrées de la release dans `CHANGELOG.md`, en ne gardant que ce qui est visible par les utilisateurs : version applis, titre facultatif, introduction facultative, puis une ligne par élément dans « Nouveautés », « Améliorations » et « Corrections ».
-  - Texte court, en français simple, sans jargon, orienté bénéfice ; rien d'interne (refactorisation, CI, dépendances).
+- Rédiger le texte d'après les entrées de la release dans `CHANGELOG.md`, en ne gardant que ce qui est visible par les utilisateurs, au format d'import de l'éditeur (`docs/estompe/release.md`), dans un bloc de code :
+  ```
+  # Estompe X.Y.Z — Titre facultatif
+  Introduction facultative, une ou deux phrases.
+  Attention : avertissement facultatif (donnée perdue, action à faire).
+
+  ## À la une
+  - Titre : description (1 à 3 éléments marquants)
+
+  ## Nouveautés
+  - Sujet : texte
+
+  ## Améliorations
+  - Sujet : texte
+
+  ## Corrections
+  - Sujet : texte
+  ```
+  - `Sujet :` range la ligne dans la tuile de ce sujet (Messagerie, Vocal, Entracte, Voyages, Profil…) ; sans sujet, elle va dans « Général ». Un élément à la une n'est pas répété dans les rubriques.
+  - Texte court (140 caractères au plus), en français simple, sans jargon, orienté bénéfice ; rien d'interne (refactorisation, CI, dépendances).
   - Faire relire le texte à l'utilisateur avec AskUserQuestion.
-- Le donner à l'utilisateur prêt à coller dans Administration › Nouveautés (« Nouvelle note »), à enregistrer en brouillon puis à publier une fois la version déployée. L'agent ne publie pas la note lui-même.
+- Le donner à l'utilisateur prêt à coller dans Administration › Nouveautés (« Nouvelle note », puis « Importer un texte »), à relire dans l'aperçu, enregistrer en brouillon puis publier une fois la version déployée. L'agent ne publie pas la note lui-même.
 - Si la version applis ne change pas : pas de note, sauf si l'utilisateur la juge utile (poser la question si des changements visibles le justifieraient).
 
 ## 8. Issues et nettoyage

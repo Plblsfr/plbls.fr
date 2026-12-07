@@ -1,12 +1,11 @@
 <script lang="ts">
   import Icon, { type IconName } from '../Icon.svelte'
-  import { RUBRIQUES, type Rubrique, dateNote, decouperLigne, parSujet, resumeNote, titreNote } from '../../lib/nouveautes.svelte'
+  import { ETIQUETTES, RUBRIQUES, dateNote, decouperLigne, majuscule, parSujet, resumeNote, titreNote } from '../../lib/nouveautes.svelte'
   import type { ChangelogEntry } from '../../lib/types'
 
   type Note = Pick<ChangelogEntry, 'version' | 'title' | 'intro' | 'warning' | 'highlights' | 'new' | 'improvements' | 'fixes' | 'published_at'>
   let { note, nouvelle = false, vedette = true }: { note: Note; nouvelle?: boolean; vedette?: boolean } = $props()
 
-  const ETIQUETTES: Record<Rubrique, string> = { new: 'Nouveau', improvements: 'Mieux', fixes: 'Corrigé' }
   const ICONES: Record<string, IconName> = {
     général: 'etincelle', messagerie: 'bulle', messages: 'bulle', entracte: 'tele', voyages: 'globe', profil: 'perso', vocal: 'mic',
     sondages: 'sondage', sillon: 'note', tirelire: 'tirelire', sablier: 'sablier', griffon: 'griffon', notifications: 'cloche',
@@ -16,7 +15,7 @@
 
   const rubriques = $derived(RUBRIQUES.filter((r) => note[r.cle].length))
   const groupes = $derived(parSujet(note))
-  const une = $derived(note.highlights.map((l) => { const d = decouperLigne(l, 80); return d.sujet ? { titre: d.sujet, texte: d.texte } : { titre: l, texte: '' } }))
+  const une = $derived(note.highlights.map((l) => { const d = decouperLigne(l, 80); return d.sujet ? { titre: d.sujet, texte: majuscule(d.texte) } : { titre: l, texte: '' } }))
   const date = $derived(note.published_at ? dateNote(note.published_at) : 'Brouillon')
   const entete = $derived([titreNote(note) !== `Estompe ${note.version}` && note.version ? `Estompe ${note.version}` : '', date].filter(Boolean).join(' · '))
 </script>
