@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
@@ -15,7 +15,6 @@
 
   // null : modal fermé ; 'new' : création ; sinon identifiant du badge ouvert
   let open = $state<string | null>(null)
-  let confirming = $state(false)
   let busy = $state(false)
   let message = $state('')
   let form = $state({ name: '', description: '', color: '#3b82f6', sort_order: 0 })
@@ -28,7 +27,6 @@
     form = b ? { name: b.name, description: b.description, color: b.color, sort_order: b.sort_order } : { name: '', description: '', color: '#3b82f6', sort_order: 0 }
     clearIcon()
     message = ''
-    confirming = false
     picked = []
     q = ''
   }
@@ -80,6 +78,9 @@
   }
 
   async function remove() {
+    if (!current) return
+    const n = current.holders.length
+    if (!(await confirmer({ titre: 'Supprimer le badge ?', message: `Supprimer le badge « ${current.name} » ? ${n ? `Il sera retiré à ${count(n).toLowerCase()}.` : 'Personne ne le détient.'} Cette action est définitive.`, action: 'Supprimer', destructif: true }))) return
     busy = true
     try {
       await api.deleteBadge(open!)
@@ -140,90 +141,78 @@
 </ul>
 
 {#if open}
-  {#if confirming && current}
-    <Modal title="Supprimer le badge" onclose={() => (confirming = false)}>
-      <div class="stk">
-        <p class="v-note">Supprimer le badge « {current.name} » ? {#if current.holders.length}Il sera retiré à {count(current.holders.length).toLowerCase()}.{:else}Personne ne le détient.{/if} Cette action est définitive.</p>
-        <div class="actions">
-          <button class="plbls-button plbls-button--contour" onclick={() => (confirming = false)}>Annuler</button>
-          <button class="plbls-button plbls-button--danger" disabled={busy} onclick={remove}>Supprimer</button>
+  <Modal title={current ? 'Modifier le badge' : 'Nouveau badge'} wide onclose={close}>
+    <div class="stk">
+      <form class="stk" onsubmit={(e) => { e.preventDefault(); void save() }}>
+        <div class="icon-row" style:--accent={form.color}>
+          <span class="bi big" title="Aperçu">
+            {#if icon}<img src={icon.url} alt="" width="44" height="44" />
+            {:else if current && !dropIcon}<BadgeIcon badge={current} size={44} />
+            {:else}<Icon name="medaille" size={32} />{/if}
+          </span>
+          <span class="bi real" title="Aperçu à la taille réelle">
+            {#if icon}<img src={icon.url} alt="" width="12" height="12" />
+            {:else if current && !dropIcon}<BadgeIcon badge={current} size={12} />{/if}
+          </span>
+          <div class="stk tight grow">
+            <span class="v-note">Icône : SVG, WebP, PNG ou JPEG (carrée, 512 px au plus)</span>
+            <div class="row-w">
+              <label class="plbls-button plbls-button--compact plbls-button--contour">Choisir une image<input type="file" accept={BADGE_ICON_ACCEPT} hidden onchange={pickIcon} /></label>
+              {#if icon || (current?.icon_version && !dropIcon)}
+                <button type="button" class="plbls-button plbls-button--compact plbls-button--discret dgr" onclick={() => { const had = !!icon; clearIcon(); dropIcon = !had || !!current?.icon_version }}>Retirer l'image</button>
+              {/if}
+            </div>
+          </div>
         </div>
-      </div>
-    </Modal>
-  {:else}
-    <Modal title={current ? 'Modifier le badge' : 'Nouveau badge'} wide onclose={close}>
-      <div class="stk">
-        <form class="stk" onsubmit={(e) => { e.preventDefault(); void save() }}>
-          <div class="icon-row" style:--accent={form.color}>
-            <span class="bi big" title="Aperçu">
-              {#if icon}<img src={icon.url} alt="" width="44" height="44" />
-              {:else if current && !dropIcon}<BadgeIcon badge={current} size={44} />
-              {:else}<Icon name="medaille" size={32} />{/if}
-            </span>
-            <span class="bi real" title="Aperçu à la taille réelle">
-              {#if icon}<img src={icon.url} alt="" width="12" height="12" />
-              {:else if current && !dropIcon}<BadgeIcon badge={current} size={12} />{/if}
-            </span>
-            <div class="stk tight grow">
-              <span class="v-note">Icône : SVG, WebP, PNG ou JPEG (carrée, 512 px au plus)</span>
-              <div class="row-w">
-                <label class="plbls-button plbls-button--compact plbls-button--contour">Choisir une image<input type="file" accept={BADGE_ICON_ACCEPT} hidden onchange={pickIcon} /></label>
-                {#if icon || (current?.icon_version && !dropIcon)}
-                  <button type="button" class="plbls-button plbls-button--compact plbls-button--discret dgr" onclick={() => { const had = !!icon; clearIcon(); dropIcon = !had || !!current?.icon_version }}>Retirer l'image</button>
-                {/if}
-              </div>
-            </div>
-          </div>
-          <div class="plbls-field"><label class="plbls-field__label" for="bd-name">Nom</label><input id="bd-name" class="plbls-input" bind:value={form.name} required minlength="2" maxlength="32" /></div>
-          <div class="plbls-field"><label class="plbls-field__label" for="bd-desc">Description</label><input id="bd-desc" class="plbls-input" bind:value={form.description} maxlength="200" /></div>
-          <div class="row-w">
-            <div class="plbls-field grow"><label class="plbls-field__label" for="bd-color">Couleur d'accent</label><span class="row-w"><input id="bd-color" class="swatch" type="color" bind:value={form.color} /><span class="v-mono v-mute">{form.color}</span></span></div>
-            <div class="plbls-field"><label class="plbls-field__label" for="bd-order">Ordre d'affichage</label><input id="bd-order" class="plbls-input v-mono num" type="number" min="0" max="9999" bind:value={form.sort_order} /></div>
-          </div>
-          {#if message}<p class="err" role="alert"><Icon name="alerte" size={14} />{message}</p>{/if}
-          <div class="actions">
-            {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={() => (confirming = true)}>Supprimer</button>{/if}
-            <span class="grow"></span>
-            <button type="button" class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
-            <button class="plbls-button" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</button>
-          </div>
-        </form>
+        <div class="plbls-field"><label class="plbls-field__label" for="bd-name">Nom</label><input id="bd-name" class="plbls-input" bind:value={form.name} required minlength="2" maxlength="32" /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="bd-desc">Description</label><input id="bd-desc" class="plbls-input" bind:value={form.description} maxlength="200" /></div>
+        <div class="row-w">
+          <div class="plbls-field grow"><label class="plbls-field__label" for="bd-color">Couleur d'accent</label><span class="row-w"><input id="bd-color" class="swatch" type="color" bind:value={form.color} /><span class="v-mono v-mute">{form.color}</span></span></div>
+          <div class="plbls-field"><label class="plbls-field__label" for="bd-order">Ordre d'affichage</label><input id="bd-order" class="plbls-input v-mono num" type="number" min="0" max="9999" bind:value={form.sort_order} /></div>
+        </div>
+        {#if message}<p class="err" role="alert"><Icon name="alerte" size={14} />{message}</p>{/if}
+        <div class="actions">
+          {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={remove}>Supprimer</button>{/if}
+          <span class="grow"></span>
+          <button type="button" class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
+          <button class="plbls-button" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</button>
+        </div>
+      </form>
 
-        {#if current}
-          <section class="stk holders-sec" aria-label="Détenteurs">
-            <h3 class="v-lbl">{count(current.holders.length)}</h3>
-            <ul class="holders">
-              {#each current.holders as h (h.id)}
-                <li class="v-chip">
-                  <Avatar pseudo={h.pseudo} userId={h.id} size="sm" />
-                  <span class="v-ell">{h.pseudo}</span>
-                  <button class="chip-x" onclick={() => revoke(h.pseudo)} aria-label="Retirer à {h.pseudo}" title="Retirer"><Icon name="x" size={12} /></button>
-                </li>
-              {/each}
-            </ul>
-            <div class="stk tight">
-              <input class="plbls-input" type="search" placeholder="Ajouter des détenteurs : chercher un pseudo" aria-label="Chercher un pseudo à ajouter" role="combobox" aria-expanded={choices.length > 0} aria-controls="holder-choices" autocomplete="off" bind:value={q} />
-              {#if choices.length}
-                <ul class="choices v-menu" id="holder-choices" role="listbox">
-                  {#each choices as u (u.id)}
-                    <li role="option" aria-selected="false"><button type="button" class="v-mi" onclick={() => pick(u)}><Avatar pseudo={u.pseudo} userId={u.id} size="sm" /> {u.pseudo}</button></li>
-                  {/each}
-                </ul>
-              {/if}
-              {#if picked.length}
-                <div class="row-w">
-                  {#each picked as u (u.id)}
-                    <span class="v-chip on">{u.pseudo} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.pseudo}"><Icon name="x" size={12} /></button></span>
-                  {/each}
-                  <button type="button" class="plbls-button plbls-button--compact" onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</button>
-                </div>
-              {/if}
-            </div>
-          </section>
-        {/if}
-      </div>
-    </Modal>
-  {/if}
+      {#if current}
+        <section class="stk holders-sec" aria-label="Détenteurs">
+          <h3 class="v-lbl">{count(current.holders.length)}</h3>
+          <ul class="holders">
+            {#each current.holders as h (h.id)}
+              <li class="v-chip">
+                <Avatar pseudo={h.pseudo} userId={h.id} size="sm" />
+                <span class="v-ell">{h.pseudo}</span>
+                <button class="chip-x" onclick={() => revoke(h.pseudo)} aria-label="Retirer à {h.pseudo}" title="Retirer"><Icon name="x" size={12} /></button>
+              </li>
+            {/each}
+          </ul>
+          <div class="stk tight">
+            <input class="plbls-input" type="search" placeholder="Ajouter des détenteurs : chercher un pseudo" aria-label="Chercher un pseudo à ajouter" role="combobox" aria-expanded={choices.length > 0} aria-controls="holder-choices" autocomplete="off" bind:value={q} />
+            {#if choices.length}
+              <ul class="choices v-menu" id="holder-choices" role="listbox">
+                {#each choices as u (u.id)}
+                  <li role="option" aria-selected="false"><button type="button" class="v-mi" onclick={() => pick(u)}><Avatar pseudo={u.pseudo} userId={u.id} size="sm" /> {u.pseudo}</button></li>
+                {/each}
+              </ul>
+            {/if}
+            {#if picked.length}
+              <div class="row-w">
+                {#each picked as u (u.id)}
+                  <span class="v-chip on">{u.pseudo} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.pseudo}"><Icon name="x" size={12} /></button></span>
+                {/each}
+                <button type="button" class="plbls-button plbls-button--compact" onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</button>
+              </div>
+            {/if}
+          </div>
+        </section>
+      {/if}
+    </div>
+  </Modal>
 {/if}
 
 <style>

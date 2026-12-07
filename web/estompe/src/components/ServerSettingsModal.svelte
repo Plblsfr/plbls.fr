@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, ctxmenu, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -47,7 +47,7 @@
   const auditTone = (a: string) => a === 'member.ban' || a === 'member.kick' || a.startsWith('message') ? 'dgr' : a === 'member.timeout' || a === 'member.warn' ? 'att' : ''
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   function onkey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || cropping || confirmTransfer) return
+    if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
     if (document.querySelector('plbls-modal, [role="menu"], [aria-modal="true"]')) return
     const t = e.target as HTMLElement | null
     if (t?.closest?.('input:not([readonly]), textarea, select')) return
@@ -58,7 +58,6 @@
   let inviteUses = $state(0)
   let inviteExpiry = $state(0)
   let transferTo = $state('')
-  let confirmTransfer = $state(false)
   let audit = $state<AuditEntry[]>([])
   let permsFor = $state<string | null>(null)
   const AUDIT_LABEL: Record<string, string> = {
@@ -76,7 +75,11 @@
   const unban = (uid: string) => run(async () => { await api.unban(sid, uid); await refreshBans() }, 'Bannissement levé')
   const EXPIRY: [string, number][] = [['Sans expiration', 0], ['30 minutes', 1800], ['1 heure', 3600], ['24 heures', 86400], ['7 jours', 604800]]
   const USES: [string, number][] = [['Illimitées', 0], ['1 utilisation', 1], ['5 utilisations', 5], ['10 utilisations', 10], ['100 utilisations', 100]]
-  const transfer = () => run(async () => { await api.transferServer(sid, transferTo); confirmTransfer = false; transferTo = ''; await app.reloadServer(sid) }, 'Serveur transféré')
+  async function transfer() {
+    const pseudo = detail?.members.find((m) => m.id === transferTo)?.pseudo ?? ''
+    if (!(await confirmer({ titre: 'Transférer le serveur ?', message: `« ${detail?.server.name ?? ''} » appartiendra à ${pseudo}. Tu perdras tous tes droits de créateur et seul le nouveau propriétaire pourra te les rendre.`, action: 'Transférer définitivement', destructif: true }))) return
+    await run(async () => { await api.transferServer(sid, transferTo); transferTo = ''; await app.reloadServer(sid) }, 'Serveur transféré')
+  }
   // Valeur initiale volontaire : le champ est ensuite libre jusqu'à l'enregistrement.
   // svelte-ignore state_referenced_locally
   let name = $state(detail.server.name)
@@ -427,7 +430,7 @@
         <h2 class="ssp-sec-t">Transférer la propriété</h2>
         <div class="ssp-inv-row">
           <select class="plbls-select grow" bind:value={transferTo} aria-label="Nouveau propriétaire"><option value="">Choisir un membre…</option>{#each detail.members.filter((m) => m.id !== app.meId) as m (m.id)}<option value={m.id}>{m.pseudo}</option>{/each}</select>
-          <button class="plbls-button plbls-button--contour" disabled={!transferTo} onclick={() => (confirmTransfer = true)}>Transférer</button>
+          <button class="plbls-button plbls-button--contour" disabled={!transferTo} onclick={transfer}>Transférer</button>
         </div>
         <p class="v-note">Tu deviendras un membre ordinaire du serveur.</p>
       </section>
@@ -464,15 +467,6 @@
 
 {#if cropping}<IconCrop file={cropping} onclose={() => (cropping = null)} onconfirm={(img) => { iconFile = img; iconRemoved = false; cropping = null }} />{/if}
 
-{#if confirmTransfer}
-  <Modal title="Transférer le serveur ?" onclose={() => (confirmTransfer = false)}>
-    <p>« {detail.server.name} » appartiendra à <strong>{detail.members.find((m) => m.id === transferTo)?.pseudo}</strong>. Tu perdras tous tes droits de créateur et seul le nouveau propriétaire pourra te les rendre.</p>
-    <div class="ssp-modal-f">
-      <button class="plbls-button plbls-button--contour" onclick={() => (confirmTransfer = false)}>Annuler</button>
-      <button class="plbls-button plbls-button--danger" onclick={transfer}>Transférer définitivement</button>
-    </div>
-  </Modal>
-{/if}
 
 <style>
   .ssp { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); background: var(--papier); }
@@ -553,7 +547,6 @@
   .ssp-save-i { display: inline-flex; color: var(--rose); }
   .ssp-save-annuler { color: var(--papier); }
   .ssp-save-annuler:hover:not(:disabled) { background: color-mix(in srgb, var(--papier) 14%, transparent); color: var(--papier); }
-  .ssp-modal-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   @media (hover: none) { .ssp-chan .acts, .ssp-emoji .acts { opacity: 1; display: flex; } }
   @media (max-width: 760px) {
     .ssp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

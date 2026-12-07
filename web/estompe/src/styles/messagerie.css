@@ -111,8 +111,6 @@
 .edit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .edit-hint { display: inline-flex; align-items: center; gap: 4px; color: var(--gris); font-size: 12px; }
 .edit-empty { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--attention); font-size: 13px; }
-.msg-confirm-text { margin: 0 0 16px; color: var(--gris); }
-.msg-confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .attachments img { display: block; max-width: min(360px, 100%); max-height: 300px; border-radius: var(--r); background: var(--papier-2); box-shadow: var(--o1); cursor: zoom-in; }

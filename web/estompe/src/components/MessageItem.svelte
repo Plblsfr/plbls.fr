@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, ctx, menuFrom, selectionIn, selectAll, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -86,7 +86,6 @@
 
   let editing = $state(false)
   let draft = $state('')
-  let confirmDelete = $state(false)
   let picker = $state(false)
   let pickerFrom: HTMLElement | null = null
 
@@ -129,12 +128,8 @@
   }
 
   async function remove() {
-    try {
-      await app.deleteMessage(convKey, m.id)
-      confirmDelete = false
-    } catch (e) {
-      notify.error(e, 'Suppression impossible')
-    }
+    if (!(await confirmer({ titre: 'Supprimer ce message ?', message: 'Cette action est définitive.', action: 'Supprimer', destructif: true }))) return
+    await app.deleteMessage(convKey, m.id).catch((e) => notify.error(e, 'Suppression impossible'))
   }
 
   const copy = (t: string) => void navigator.clipboard.writeText(t).catch((e) => notify.error(e, 'Copie impossible'))
@@ -145,7 +140,7 @@
     ...(m.content ? [{ label: 'Copier le message', run: () => copy(m.content) }] : []),
     ...(canPin ? [{ label: m.pinned_at ? 'Désépingler' : 'Épingler', run: togglePin }] : []),
     ...(mine ? [{ label: 'Modifier', run: startEdit }] : []),
-    ...(canRemove ? [{ label: 'Supprimer', run: () => (confirmDelete = true), danger: true }] : []),
+    ...(canRemove ? [{ label: 'Supprimer', run: () => void remove(), danger: true }] : []),
   ]
 
   let who = $state<string | null>(null) // emoji dont on affiche les personnes (appui long ou clic droit)
@@ -240,7 +235,7 @@
         <EditAttachments bind:this={attach} bind:items canAttach={app.canConv(convKey, 'attach_files')} />
         <textarea class="plbls-textarea" rows="2" bind:value={draft} onkeydown={editKey} onpaste={editPaste} maxlength="4000" aria-label="Modifier le message"></textarea>
         {#if proposeDelete}
-          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; confirmDelete = true }}>Supprimer le message</button></p>
+          <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
           {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="plbls-sr-only">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
@@ -316,7 +311,7 @@
       {#if canPin}<button class="v-ib sm msg-tool" onclick={togglePin} aria-label={m.pinned_at ? 'Désépingler' : 'Épingler'} aria-pressed={!!m.pinned_at} title={m.pinned_at ? 'Désépingler' : 'Épingler'}><Icon name="epingle" size={16} /></button>{/if}
       {#if canReact}<button class="v-ib sm msg-tool" data-picker onclick={togglePicker} aria-label="Plus de réactions" aria-expanded={picker} title="Plus de réactions"><Icon name="sourire" size={16} /></button>{/if}
       {#if mine}<button class="v-ib sm msg-tool" onclick={startEdit} aria-label="Modifier" title="Modifier"><Icon name="crayon" size={16} /></button>{/if}
-      {#if canRemove}<button class="v-ib sm msg-tool msg-tool-dgr" onclick={() => (confirmDelete = true)} aria-label="Supprimer" title="Supprimer"><Icon name="corbeille" size={16} /></button>{/if}
+      {#if canRemove}<button class="v-ib sm msg-tool msg-tool-dgr" onclick={remove} aria-label="Supprimer" title="Supprimer"><Icon name="corbeille" size={16} /></button>{/if}
       {#if !m.system}<button class="v-ib sm msg-tool" onclick={moreActions} aria-label="Plus d'actions" aria-haspopup="menu" title="Plus d'actions"><Icon name="plus3" size={16} /></button>{/if}
     </div>
   {/if}
@@ -328,13 +323,3 @@
     </div>
   {/if}
 </article>
-
-{#if confirmDelete}
-  <Modal title="Supprimer ce message ?" onclose={() => (confirmDelete = false)}>
-    <p class="msg-confirm-text">Cette action est définitive.</p>
-    <div class="msg-confirm-actions">
-      <button class="plbls-button plbls-button--contour" onclick={() => (confirmDelete = false)}>Annuler</button>
-      <button class="plbls-button plbls-button--danger" onclick={remove}>Supprimer</button>
-    </div>
-  </Modal>
-{/if}
