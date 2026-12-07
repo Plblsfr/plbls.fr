@@ -232,6 +232,17 @@ test.describe('grand écran', () => {
     await page.evaluate(() => document.exitFullscreen())
     await expect.poll(pleinEcran).toBe(false)
   })
+
+  test('Lecteur seul : le volume reste à droite, à côté des pistes et du plein écran', async ({ page }) => {
+    await simuler(page, { estompe: true, entracte: true })
+    await page.goto(`/#/films/watch/${film.id}`)
+    const pistes = page.getByRole('button', { name: 'Audio et sous-titres' })
+    await expect(pistes).toBeVisible()
+    const volume = await page.getByRole('slider', { name: 'Volume' }).boundingBox()
+    const bouton = await pistes.boundingBox()
+    expect(volume!.x).toBeGreaterThan(ecran.width / 2)
+    expect(bouton!.x - (volume!.x + volume!.width)).toBeLessThan(24)
+  })
 })
 
 test('Administration : suivi des demandes, recherche interactive, file, manquants et fiche d’un titre', async ({ page }) => {
