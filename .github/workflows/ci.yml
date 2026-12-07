@@ -36,12 +36,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Seuls .version et les manifestes des services changent, au format attendu
+      - name: Seuls .version, les manifestes des services et le regroupement de changelog.d changent, au format attendu
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          autres="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -vxF -f <(node scripts/estompe/bump-version.mjs --fichiers) || true)"
-          [ -z "$autres" ] || { echo "::error::la PR de version ne doit modifier que .version et les manifestes des services, pas : $autres"; exit 1; }
+          supprimees="$(git diff --name-only --diff-filter=D "origin/$BASE_REF...HEAD" -- 'changelog.d/*.md' | grep -vxF changelog.d/README.md || true)"
+          autres="$(git diff --name-only "origin/$BASE_REF...HEAD" | grep -vxF -f <(node scripts/estompe/bump-version.mjs --fichiers; echo CHANGELOG.md; echo "$supprimees") || true)"
+          [ -z "$autres" ] || { echo "::error::la PR de version ne doit modifier que .version, les manifestes des services, CHANGELOG.md et supprimer des entrées de changelog.d, pas : $autres"; exit 1; }
+          git diff --numstat "origin/$BASE_REF...HEAD" -- CHANGELOG.md | awk '$2 != 0 { exit 1 }' || { echo "::error::la PR de version ne doit qu'ajouter des lignes à CHANGELOG.md"; exit 1; }
           node -e 'const v = JSON.parse(require("fs").readFileSync(".version", "utf8")); const k = Object.keys(v).filter((e) => e !== "natif" && e !== "quai" && e !== "griffon" && e !== "escale").sort().join(); if (k !== "aegis,api,app,entracte,regie,sablier,security,sillon,tirelire,ui" || !Object.values(v).every((x) => /^\d+\.\d+\.\d+$/.test(x))) { console.error(`::error::.version invalide : ${JSON.stringify(v)}`); process.exit(1) }'
           node scripts/estompe/bump-version.mjs --manifestes
           git diff --exit-code || { echo "::error::les manifestes des services ne reprennent pas les versions de .version"; exit 1; }
