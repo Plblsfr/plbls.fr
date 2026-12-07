@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -26,12 +25,12 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Rechercher</h2>
-    <span class="film-search sillon-recherche"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Rechercher dans la musique" placeholder="Artiste, album, titre…" maxlength="100" bind:value={q} /></span>
+    <ChampRecherche class="film-search sillon-recherche" label="Rechercher dans la musique" placeholder="Artiste, album, titre…" maxlength={100} bind:valeur={q} />
   </div>
   {#if loading && !res}
     <Loader />
   {:else if vide}
-    <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Aucun résultat pour « {q.trim()} ».</p></div>
+    <EtatVide icone="cherche">Aucun résultat pour « {q.trim()} ».</EtatVide>
   {:else if res}
     {#if res.tracks.length}
       <section class="film-section"><h2 class="v-titre">Titres</h2><SillonTracks pistes={res.tracks} /></section>
@@ -43,7 +42,7 @@
           {#each res.artists as a (a.id)}
             <a class="film-card sillon-artiste" href={hrefs.musique('artist', a.id)}>
               <span class="film-card-art sillon-rond"><SillonCover id={a.id} title={a.name} image={a.image} kind="artiste" /></span>
-              <strong class="truncate">{a.name}</strong>
+              <strong class="v-ell">{a.name}</strong>
             </a>
           {/each}
         </div>
@@ -58,5 +57,5 @@
 </div>
 
 <style>
-  .sillon-recherche { flex: 1 1 360px; }
+  :global(.sillon-recherche) { flex: 1 1 360px; }
 </style>

@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon, { NOMS_ICONES, traceIcone, type IconName } from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { choisirExploit, choisirStat, cleDepuisNom, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
@@ -102,22 +101,18 @@
               {#each icones as nom (nom)}
                 <button class="v-ib sab-icone" type="button" aria-label="Icône {nom}" title={nom} aria-pressed={f.icone === nom} onclick={() => { if (f) f.icone = nom }}><Icon name={nom} size={22} /></button>
               {/each}
-              <button class="plbls-button plbls-button--contour plbls-button--compact" type="button" aria-pressed={toutes} onclick={() => (toutes = !toutes)}>{toutes ? 'Moins d’icônes' : 'Toutes les icônes'}</button>
+              <Bouton variante="contour" compact aria-pressed={toutes} onclick={() => (toutes = !toutes)}>{toutes ? 'Moins d’icônes' : 'Toutes les icônes'}</Bouton>
             </div>
             {#if erreurs.icone}<p class="plbls-field__message">{erreurs.icone}</p>{/if}
           </div>
-          <label class="sab-reg sab-reg--trait plbls-toggle"><span class="sab-col sab-grow plbls-toggle__texte" style:gap="0"><b>Trophée caché</b><span class="sab-note">Invisible tant qu’il n’est pas débloqué.</span></span><input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Trophée caché" bind:checked={f.cache} /><span class="plbls-toggle__piste"></span></label>
-          <label class="sab-reg sab-reg--trait plbls-toggle"><span class="sab-col sab-grow plbls-toggle__texte" style:gap="0"><b>Actif</b><span class="sab-note">Désactivé, il n’est plus affiché à personne ; il revient s’il est réactivé.</span></span><input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Actif" bind:checked={f.actif} /><span class="plbls-toggle__piste"></span></label>
+          <Interrupteur class="sab-reg sab-reg--trait" texteAvant classeTexte="sab-col sab-grow sab-serre" role="switch" aria-label="Trophée caché" bind:checked={f.cache}><b>Trophée caché</b><span class="sab-note">Invisible tant qu’il n’est pas débloqué.</span></Interrupteur>
+          <Interrupteur class="sab-reg sab-reg--trait" texteAvant classeTexte="sab-col sab-grow sab-serre" role="switch" aria-label="Actif" bind:checked={f.actif}><b>Actif</b><span class="sab-note">Désactivé, il n’est plus affiché à personne ; il revient s’il est réactivé.</span></Interrupteur>
         </div>
         <div class="sab-card">
           {#if !original}
             <div class="plbls-field">
-              <span class="plbls-field__label" id="sab-t-genre">Genre</span>
-              <div class="v-seg sab-onglets" role="group" aria-labelledby="sab-t-genre">
-                {#each [['tiers', 'Paliers'], ['exploit', 'Exploit codé']] as [g, label] (g)}
-                  <button type="button" aria-pressed={f.genre === g} onclick={() => { if (f) f.genre = g as GenreTrophee }}>{label}</button>
-                {/each}
-              </div>
+              <span class="plbls-field__label">Genre</span>
+              <Segments class="sab-onglets" label="Genre" bind:valeur={f.genre} options={[{ valeur: 'tiers' as GenreTrophee, label: 'Paliers' }, { valeur: 'exploit' as GenreTrophee, label: 'Exploit codé' }]} />
             </div>
           {/if}
           {#if f.genre === 'tiers'}
@@ -149,8 +144,8 @@
               </div>
               {#if erreurs.seuils}<p class="plbls-field__message" role="alert">{erreurs.seuils}</p>{/if}
               <div class="sab-ligne">
-                {#if f.seuils.length < MAX_PALIERS}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => f?.seuils.push('')}><Icon name="plus" size={16} />Ajouter un palier</button>{/if}
-                {#if f.seuils.length > 1}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => f?.seuils.pop()}><Icon name="minus" size={16} />Retirer le dernier</button>{/if}
+                {#if f.seuils.length < MAX_PALIERS}<Bouton variante="contour" compact onclick={() => f?.seuils.push('')}><Icon name="plus" size={16} />Ajouter un palier</Bouton>{/if}
+                {#if f.seuils.length > 1}<Bouton variante="contour" compact onclick={() => f?.seuils.pop()}><Icon name="minus" size={16} />Retirer le dernier</Bouton>{/if}
               </div>
             </fieldset>
             {#if original}<div class="sab-alerte" role="note"><Icon name="trophee" size={18} /><p>Un seuil abaissé débloque à l’enregistrement les personnes dont l’historique l’atteint ; un seuil relevé ne retire rien. Un trophée déjà débloqué le reste.</p></div>{/if}
@@ -173,10 +168,10 @@
           {/if}
         </div>
       </div>
-      {#if refus}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">Le serveur a refusé : {refus}</p></div>{/if}
+      {#if refus}<Alerte ton="danger">Le serveur a refusé : {refus}</Alerte>{/if}
       <div class="sab-ligne sab-ligne--fin">
         <a class="plbls-button plbls-button--contour" href={retour}>Annuler</a>
-        <button class="plbls-button" type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
       </div>
     </form>
   {/if}

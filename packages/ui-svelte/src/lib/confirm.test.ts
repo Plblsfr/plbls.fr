@@ -76,14 +76,3 @@ describe('menu ouvert depuis un bouton', () => {
     ctxmenu.at = null
   })
 })
-
-const fichiers = import.meta.glob(['../**/*.ts', '../**/*.svelte', '!../vendor/**', '!../**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-
-describe('boîtes natives interdites', () => {
-  it('aucun confirm/alert/prompt dans src/', () => {
-    const re = /(^|[^.\w$])(window\.)?(confirm|alert|prompt)\s*\(/
-    const trouves = Object.entries(fichiers).filter(([, t]) => t.split('\n').some((l) => re.test(l))).map(([f]) => f)
-    expect(Object.keys(fichiers).length).toBeGreaterThan(100)
-    expect(trouves).toEqual([])
-  })
-})

@@ -1,4 +1,4 @@
-import type { IconName } from '../components/Icon.svelte'
+import type { IconName } from '@plbls/ui-svelte'
 import type { SettingsPage } from './platform'
 
 export const SETTINGS_TABS = [

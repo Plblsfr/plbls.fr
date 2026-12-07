@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { majuscule, nomMois, versDate } from './formats'
   import { enCours, enPeriode } from './periodes'
   import type { Periode } from './sablier'
@@ -31,7 +31,7 @@
     <p class="sab-h3">{titreVide}</p>
     {#if renvoi && ailleurs}
       <p class="sab-note">{renvoi.phrase}</p>
-      <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => onaller?.(ailleurs)}>{renvoi.bouton}</button></div>
+      <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => onaller?.(ailleurs)}>{renvoi.bouton}</Bouton></div>
     {/if}
   </div>
 {:else if carte.etat === 'pleine'}

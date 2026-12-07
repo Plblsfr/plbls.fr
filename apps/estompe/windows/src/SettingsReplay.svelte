@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../../../web/estompe/src/components/Icon.svelte'
+  import { Icon, Interrupteur, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'
@@ -64,24 +64,17 @@
   <h3 class="p-sec">Activation <span class="plbls-badge">bêta</span></h3>
   <p class="v-note">Garde en mémoire les dernières secondes de ton jeu et les enregistre en clip sur un raccourci. Rien n’est écrit sur le disque tant que tu ne sauvegardes pas, et aucun clip ne quitte ton PC sans action de ta part. Fonction en bêta : vérifiée sur carte graphique AMD seulement.</p>
   {#if replay.dispo && !replay.dispo.disponible}
-    <div class="plbls-alert plbls-alert--erreur" role="alert">
-      <p class="plbls-alert__titre">Instant replay indisponible sur cet appareil</p>
-      <p class="plbls-alert__corps">{replay.dispo.raison ?? 'Aucun encodeur vidéo matériel n’a été trouvé.'} L’encodage par le processeur n’est pas proposé : il ferait chuter les images par seconde du jeu.</p>
-    </div>
+    <Alerte ton="danger" titre="Instant replay indisponible sur cet appareil">{replay.dispo.raison ?? 'Aucun encodeur vidéo matériel n’a été trouvé.'} L’encodage par le processeur n’est pas proposé : il ferait chuter les images par seconde du jeu.</Alerte>
   {/if}
   <div class="p-carte">
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" checked={r.actif} disabled={!pret && !r.actif} onchange={(e) => regler({ actif: e.currentTarget.checked })} aria-describedby="rp-etat" />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte">Activer l’instant replay</span>
-    </label>
+    <Interrupteur checked={r.actif} disabled={!pret && !r.actif} onchange={(coche) => regler({ actif: coche })} aria-describedby="rp-etat">Activer l’instant replay</Interrupteur>
     <p class="v-note rp-note" id="rp-etat" role="status">{#if !replay.dispo}Lecture du matériel…{:else}{etat}{replay.dispo.encodeur ? ` Encodeur : ${replay.dispo.encodeur}.` : ''}{/if}</p>
     <div class="p-ligne">
       <span class="p-grow">Raccourci de sauvegarde : <kbd class="v-kbd">{raccourciLisible(r.raccourci)}</kbd></span>
       {#if capture}
         <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={capter} onblur={() => (capture = false)} {@attach (n) => n.focus()} />
       {:else}
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capture = true)}>Changer</button>
+        <Bouton variante="contour" compact onclick={() => (capture = true)}>Changer</Bouton>
       {/if}
     </div>
     <p class="v-note rp-note">Le raccourci fonctionne en jeu, seulement quand l’instant replay est activé. Deux appuis rapprochés donnent deux clips.</p>
@@ -91,7 +84,7 @@
 {#if pret}
   <section class="p-section">
     <h3 class="p-sec">Vidéo</h3>
-    <div class="v-alert" class:att={tourne} role="note"><Icon name={tourne ? 'alerte' : 'info'} size={18} /><span>Changer la résolution, les images par seconde, la durée, la qualité, le micro ou le curseur vide le tampon{tourne ? ' en cours' : ''} : ce qui précède le changement est perdu.</span></div>
+    <Alerte ton={tourne ? 'attention' : 'info'}>Changer la résolution, les images par seconde, la durée, la qualité, le micro ou le curseur vide le tampon{tourne ? ' en cours' : ''} : ce qui précède le changement est perdu.</Alerte>
     <div class="p-carte">
       <div class="p-ligne">
         <span class="p-grow" id="rp-res">Résolution</span>
@@ -123,11 +116,7 @@
         <input id="rp-duree" type="range" min={DUREE_MIN_S} max={dureeMax} step="15" value={Math.min(r.dureeS, dureeMax)} onchange={(e) => regler({ dureeS: Number(e.currentTarget.value) })} />
       </div>
       {#if dureeMax < DUREE_MAX_S}<p class="v-note rp-note" role="status" title={o?.raisonDuree ?? undefined}>Durée plafonnée à {dureeTampon(dureeMax)} au lieu de {dureeTampon(DUREE_MAX_S)}{o?.raisonDuree ? ` : ${o.raisonDuree}` : ''}.</p>{/if}
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" checked={r.curseur} onchange={(e) => regler({ curseur: e.currentTarget.checked })} />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">Afficher le curseur dans le clip</span>
-      </label>
+      <Interrupteur checked={r.curseur} onchange={(coche) => regler({ curseur: coche })}>Afficher le curseur dans le clip</Interrupteur>
       {#if o}
         <p class="v-note rp-note" role="status">Codec utilisé : <strong>{CODECS[o.codec]}</strong>, environ {Math.round(o.debitKbps / 100) / 10} Mbit/s ; mémoire du tampon : environ {taille(o.memoireOctets)}.{#if o.codec === 'hevc'} Ce réglage dépasse ce que l’encodeur H.264 sait faire : un clip HEVC est converti en H.264 à l’envoi dans un salon.{/if}</p>
       {:else if replay.erreurOptions}
@@ -139,14 +128,10 @@
   <section class="p-section">
     <h3 class="p-sec">Son</h3>
     <div class="p-carte">
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" checked={r.micro} onchange={(e) => regler({ micro: e.currentTarget.checked })} aria-describedby="rp-micro" />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">Enregistrer mon micro</span>
-      </label>
+      <Interrupteur checked={r.micro} onchange={(coche) => regler({ micro: coche })} aria-describedby="rp-micro">Enregistrer mon micro</Interrupteur>
       <p class="v-note rp-note" id="rp-micro">Une fois allumé, ton micro est capté en continu dès que le tampon tourne, <strong>même quand tu es muet dans Estompe</strong> ou hors d’un salon vocal. Il part sur une piste séparée du son du jeu, avec le micro, la réduction de bruit et le volume choisis dans « Voix et vidéo ». Éteint, le micro n’est jamais ouvert. La voix des autres participants n’est jamais enregistrée.</p>
       {#if r.micro && replay.etat.microParDefaut}
-        <div class="v-alert att" role="status"><Icon name="alerte" size={18} /><span>Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</span></div>
+        <Alerte ton="attention">Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</Alerte>
       {/if}
     </div>
   </section>
@@ -157,12 +142,12 @@
       <p class="v-note rp-note">Le tampon ne tourne que sur un jeu détecté au premier plan. Ajoute un jeu qui n’est pas reconnu, ou exclus-en un pour qu’il n’arme jamais le tampon.</p>
       <div class="p-ligne">
         <strong class="p-grow">Jeux ajoutés à la main</strong>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={ajouter}><Icon name="plus" size={16} />Ajouter un jeu…</button>
+        <Bouton variante="contour" compact onclick={ajouter}><Icon name="plus" size={16} />Ajouter un jeu…</Bouton>
       </div>
       {#each r.jeuxAjoutes as chemin (chemin)}
         <div class="rp-jeu">
-          <span class="p-grow truncate" title={chemin}>{nomExecutable(chemin)}{' '}<span class="v-note">{chemin}</span></span>
-          <button class="v-ib" aria-label="Retirer {nomExecutable(chemin)}" title="Retirer" onclick={() => regler({ jeuxAjoutes: r.jeuxAjoutes.filter((x) => x !== chemin) })}><Icon name="x" size={16} /></button>
+          <span class="p-grow v-ell" title={chemin}>{nomExecutable(chemin)}{' '}<span class="v-note">{chemin}</span></span>
+          <BoutonIcone icone="x" label="Retirer {nomExecutable(chemin)}" titre="Retirer" tailleIcone={16} onclick={() => regler({ jeuxAjoutes: r.jeuxAjoutes.filter((x) => x !== chemin) })} />
         </div>
       {:else}
         <p class="v-note rp-note">Aucun jeu ajouté.</p>
@@ -171,14 +156,14 @@
         <strong class="p-grow">Jeux exclus</strong>
         <form class="row" onsubmit={(e) => { e.preventDefault(); if (exclu.trim()) exclure(exclu) }}>
           <input class="plbls-input rp-champ" placeholder="jeu.exe" aria-label="Nom de l’exécutable à exclure" bind:value={exclu} maxlength="260" />
-          <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!exclu.trim()}>Exclure</button>
-          <button type="button" class="plbls-button plbls-button--compact plbls-button--discret" onclick={exclureFichier}>Parcourir…</button>
+          <Bouton type="submit" variante="contour" compact disabled={!exclu.trim()}>Exclure</Bouton>
+          <Bouton variante="discret" compact onclick={exclureFichier}>Parcourir…</Bouton>
         </form>
       </div>
       {#each r.jeuxExclus as nom (nom)}
         <div class="rp-jeu">
-          <span class="p-grow truncate">{nom}</span>
-          <button class="v-ib" aria-label="Ne plus exclure {nom}" title="Ne plus exclure" onclick={() => regler({ jeuxExclus: r.jeuxExclus.filter((x) => x !== nom) })}><Icon name="x" size={16} /></button>
+          <span class="p-grow v-ell">{nom}</span>
+          <BoutonIcone icone="x" label="Ne plus exclure {nom}" titre="Ne plus exclure" tailleIcone={16} onclick={() => regler({ jeuxExclus: r.jeuxExclus.filter((x) => x !== nom) })} />
         </div>
       {:else}
         <p class="v-note rp-note">Aucun jeu exclu.</p>
@@ -191,10 +176,10 @@
   <h3 class="p-sec">Clips et stockage</h3>
   <div class="p-carte">
     <div class="p-ligne">
-      <span class="p-grow truncate" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={changerDossier}>Changer…</button>
-      {#if r.dossier}<button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => regler({ dossier: null })}>Par défaut</button>{/if}
-      <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</button>
+      <span class="p-grow v-ell" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
+      <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
+      {#if r.dossier}<Bouton variante="discret" compact onclick={() => regler({ dossier: null })}>Par défaut</Bouton>{/if}
+      <Bouton variante="discret" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</Bouton>
     </div>
     <div class="p-ligne">
       <label class="p-grow" for="rp-quota">Quota du dossier (Go)</label>
@@ -206,7 +191,7 @@
         <div class="plbls-progress__entete"><span>Espace utilisé : {replay.clips.length} clip{replay.clips.length > 1 ? 's' : ''}</span><span>{taille(s.utiliseOctets)} sur {taille(s.quotaOctets)}</span></div>
         <div class="plbls-progress__piste" role="progressbar" aria-label="Espace utilisé" aria-valuemin="0" aria-valuemax="100" aria-valuenow={partUtilisee(s)}><div class="plbls-progress__remplissage" style:width="{partUtilisee(s)}%"></div></div>
       </div>
-      {#if s.depasse}<div class="v-alert att" role="status"><Icon name="alerte" size={18} /><span>Quota atteint : plus aucun clip n’est enregistré. Supprime d’anciens clips depuis la galerie (rien n’est supprimé sans ta confirmation) ou augmente le quota.</span></div>{/if}
+      {#if s.depasse}<Alerte ton="attention">Quota atteint : plus aucun clip n’est enregistré. Supprime d’anciens clips depuis la galerie (rien n’est supprimé sans ta confirmation) ou augmente le quota.</Alerte>{/if}
     {/if}
     <p class="v-note rp-note">La galerie des clips est dans la barre des serveurs, dès que l’instant replay est activé ou qu’un clip existe.</p>
   </div>
@@ -218,5 +203,5 @@
   .rp-jeu { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 0; }
   .rp-usage { padding: 12px 0; }
   .v-seg > .gris { opacity: 0.4; cursor: not-allowed; }
-  .v-alert { margin: 8px 0; }
+  .p-section :global(.v-alert) { margin: 8px 0; }
 </style>

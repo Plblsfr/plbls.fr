@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
@@ -53,12 +51,12 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Santé des médias</h2>
     {#if status}<span class="v-tag {count ? 'att' : 'ok'}">{count ? `${count} à traiter` : 'Tout va bien'}</span>{/if}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={loading} onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</button>
+    <Bouton variante="contour" compact disabled={loading} onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
   </div>
 
   {#if !status}
     {#if failed}
-      <div class="v-empty"><Icon name="alerte" size={28} /><p class="v-note">L’état des services n’a pas pu être lu.</p></div>
+      <EtatVide icone="alerte">L’état des services n’a pas pu être lu.</EtatVide>
     {:else}
       <Loader />
     {/if}
@@ -97,8 +95,8 @@
                 {#each b.messages as m (m)}<span class="v-note" class:rg-err={b.level === 'error'} class:rg-warn={b.level === 'warning'}>{m}</span>{/each}
               </span>
               <span class="v-tag {b.level === 'error' ? 'dgr' : 'att'}">{b.level === 'error' ? 'En erreur' : 'Avertissement'}</span>
-              <button class="plbls-button plbls-button--compact" disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, true)}>Autre version</button>
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, false)}>Retirer</button>
+              <Bouton compact disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, true)}>Autre version</Bouton>
+              <Bouton variante="contour" compact danger disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, false)}>Retirer</Bouton>
             </li>
           {/each}
         </ul>
@@ -120,7 +118,7 @@
                 {#if i.enabled && i.failing}<span class="v-note rg-err">{i.last_failure ? `Dernier échec : ${date(i.last_failure)}` : 'En échec'}{i.disabled_until ? ` · suspendu jusqu’au ${date(i.disabled_until)}` : ''}</span>{/if}
               </span>
               <span class="v-tag {etat.tone}">{etat.label}</span>
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === `i${i.id}`} onclick={() => void test(i)}>Tester</button>
+              <Bouton variante="contour" compact disabled={busy === `i${i.id}`} onclick={() => void test(i)}>Tester</Bouton>
             </li>
           {/each}
         </ul>
@@ -136,7 +134,7 @@
           {#each status.disks as d (d.service + d.path)}
             <li class="rg-item">
               <span class="grow rg-body"><strong class="v-mono rg-titre">{d.path}</strong><span class="v-note">{serviceName(d.service)}</span></span>
-              {#if d.accessible}<span class="v-note">{d.free === null ? '' : `${bytes(d.free)} libres`}</span>{:else}<span class="v-tag dgr">Inaccessible</span>{/if}
+              {#if d.accessible}<span class="v-note">{d.free === null ? '' : `${bytes(d.free)} libres`}</span>{:else}<Etiquette ton="danger">Inaccessible</Etiquette>{/if}
             </li>
           {/each}
         </ul>

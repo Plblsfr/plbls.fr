@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { confirmer, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
   import { charger, ecrire, enc, executer, libellesPermissions, quand, typeDe, type Catalogue, type Detenteur } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -17,7 +17,7 @@
 
 <div class="perm-pile">
   {#if obsoletes}
-    <div class="v-alert info"><span class="grow">{obsoletes} permission(s) ne sont plus déclarées par leur application : leurs règles sont gardées mais ignorées.</span><button class="plbls-button plbls-button--lien plbls-button--compact" onclick={purger}>Purger</button></div>
+    <Alerte icone={false}>{obsoletes} permission(s) ne sont plus déclarées par leur application : leurs règles sont gardées mais ignorées.{#snippet action()}<Bouton variante="lien" compact onclick={purger}>Purger</Bouton>{/snippet}</Alerte>
   {/if}
   {#each catalogue.apps as a (a.key)}
     <section class="v-card perm-carte">
@@ -34,7 +34,7 @@
                 <td><button type="button" class="acc-lien" aria-expanded={ouverte === p.name} onclick={() => (ouverte = ouverte === p.name ? null : p.name)}><b>{p.label}</b></button><br /><span class="v-mono v-mute">{p.name}</span><br /><span class="v-note">{p.description}</span></td>
                 <td>{p.category || '—'}</td>
                 <td>{p.resource_type ?? '—'}</td>
-                <td>{#if p.open_default}<span class="v-tag ok">ouverte</span>{:else}<span class="v-tag">fermée</span>{/if}</td>
+                <td>{#if p.open_default}<Etiquette ton="ok">ouverte</Etiquette>{:else}<Etiquette>fermée</Etiquette>{/if}</td>
                 <td>{p.rules_count}</td>
               </tr>
               {#if ouverte === p.name}

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
 
@@ -51,23 +49,19 @@
 
 <div class="film-page">
   <div class="film-filters">
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button>
+    <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>
     <div class="grow adm-body"><span class="v-eyebrow">Recherche interactive · {service}</span><h2 class="v-titre film-filters-title">{target.label}</h2></div>
-    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!items} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</button>
+    <Bouton variante="contour" compact disabled={!items} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</Bouton>
   </div>
 
   {#if !items}
     <div class="v-empty" role="status"><Loader /><p class="v-note">{service} interroge tous ses indexeurs : compter de dix secondes à plus d’une minute.</p></div>
   {:else}
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     {#if items.length}
       <div class="film-filters">
-        <div class="v-seg adm-filtres" role="group" aria-label="Décision">
-          {#each ETATS as [valeur, nom] (valeur)}<button aria-pressed={filtre.approved === valeur} onclick={() => (filtre.approved = valeur)}>{nom}{valeur === 'yes' ? ` · ${acceptees}` : valeur === 'no' ? ` · ${items.length - acceptees}` : ` · ${items.length}`}</button>{/each}
-        </div>
-        <div class="v-seg adm-filtres" role="group" aria-label="Qualité">
-          {#each RESOLUTIONS as [valeur, nom] (valeur)}<button aria-pressed={filtre.resolution === valeur} onclick={() => (filtre.resolution = valeur)}>{nom}</button>{/each}
-        </div>
+        <Segments class="adm-filtres" label="Décision" bind:valeur={filtre.approved} options={ETATS.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'yes' ? acceptees : valeur === 'no' ? (items?.length ?? 0) - acceptees : (items?.length ?? 0) }))} />
+        <Segments class="adm-filtres" label="Qualité" bind:valeur={filtre.resolution} options={RESOLUTIONS.map(([valeur, label]) => ({ valeur, label }))} />
         {#if langues.length > 1}
           <label class="adm-ligne"><span class="v-note">Langue</span>
             <select class="plbls-select" bind:value={filtre.language}><option value="">Toutes</option>{#each langues as l (l)}<option value={l}>{l}</option>{/each}</select>
@@ -79,7 +73,7 @@
       </div>
     {/if}
     {#if !visibles.length}
-      <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">{items.length ? 'Aucune release ne passe ces filtres.' : error ? 'Aucun résultat.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</p></div>
+      <EtatVide icone="cherche">{items.length ? 'Aucune release ne passe ces filtres.' : error ? 'Aucun résultat.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each visibles as r (r.guid)}
@@ -87,10 +81,10 @@
             <span class="grow adm-body rel-nom">
               <span class="adm-mono">{r.title}</span>
               <span class="adm-tags">
-                {#if r.quality}<span class="v-tag encre">{r.quality}</span>{/if}
-                {#each r.languages as l (l)}<span class="v-tag">{l}</span>{/each}
-                {#if r.full_season}<span class="v-tag info">Saison complète</span>{/if}
-                {#each r.formats as f (f)}<span class="v-tag rose">{f}</span>{/each}
+                {#if r.quality}<Etiquette ton="encre">{r.quality}</Etiquette>{/if}
+                {#each r.languages as l (l)}<Etiquette>{l}</Etiquette>{/each}
+                {#if r.full_season}<Etiquette ton="info">Saison complète</Etiquette>{/if}
+                {#each r.formats as f (f)}<Etiquette ton="rose">{f}</Etiquette>{/each}
                 <span class="v-note">{[r.indexer, age(r.age)].filter(Boolean).join(' · ')}</span>
               </span>
               {#if r.rejections.length}<span class="v-note adm-att"><Icon name="alerte" size={14} /> Rejetée par {service} : {r.rejections.join(' ; ')}</span>{/if}

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
@@ -35,8 +34,8 @@
 <section class="film-section">
   <h2 class="v-titre">Ajouter un titre</h2>
   <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void find() }}>
-    <label class="film-search cat-cherche"><Icon name="cherche" size={16} /><span class="v-sr">Film ou série à ajouter</span><input class="plbls-input" type="search" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength="100" bind:value={q} /></label>
-    <button type="submit" class="plbls-button plbls-button--compact" disabled={searching || q.trim().length < 2}>Chercher</button>
+    <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} bind:valeur={q} />
+    <Bouton compact type="submit" disabled={searching || q.trim().length < 2}>Chercher</Bouton>
   </form>
   {#if searching}
     <Loader />
@@ -50,9 +49,9 @@
           <li class="adm-item">
             <span class="grow adm-body"><strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong><span class="v-note">{r.kind === 'movie' ? 'Film' : 'Série'}{deja ? ` · déjà dans ${serviceName(deja.service)}` : r.present ? ' · dans la bibliothèque' : ''}</span></span>
             {#if deja}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${r.title}`} onclick={() => onsheet(deja.service, deja.id)}>Gérer</button>
+              <Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => onsheet(deja.service, deja.id)}>Gérer</Bouton>
             {:else}
-              <button class="plbls-button plbls-button--compact" aria-label={`Ajouter ${r.title}`} onclick={() => (adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title })}><Icon name="plus" size={14} /> Ajouter…</button>
+              <Bouton compact aria-label={`Ajouter ${r.title}`} onclick={() => (adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title })}><Icon name="plus" size={14} /> Ajouter…</Bouton>
             {/if}
           </li>
         {/each}
@@ -64,23 +63,15 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Catalogue géré</h2>
-    <div class="v-seg adm-filtres" role="group" aria-label="Type">
-      <button aria-pressed={filtre.service === ''} onclick={() => (filtre.service = '')}>Tout · {titles?.length ?? 0}</button>
-      <button aria-pressed={filtre.service === 'radarr'} onclick={() => (filtre.service = 'radarr')}>Films · {compte('radarr')}</button>
-      <button aria-pressed={filtre.service === 'sonarr'} onclick={() => (filtre.service = 'sonarr')}>Séries · {compte('sonarr')}</button>
-    </div>
-    <div class="v-seg adm-filtres" role="group" aria-label="État">
-      <button aria-pressed={filtre.state === ''} onclick={() => (filtre.state = '')}>Tous</button>
-      <button aria-pressed={filtre.state === 'missing'} onclick={() => (filtre.state = 'missing')}>Manquants</button>
-      <button aria-pressed={filtre.state === 'unmonitored'} onclick={() => (filtre.state = 'unmonitored')}>Non surveillés</button>
-    </div>
-    <label class="film-search"><Icon name="cherche" size={16} /><span class="v-sr">Filtrer par titre</span><input class="plbls-input" type="search" placeholder="Titre" maxlength="100" bind:value={filtre.text} /></label>
+    <Segments class="adm-filtres" label="Type" bind:valeur={filtre.service} options={[{ valeur: '', label: 'Tout', compte: titles?.length ?? 0 }, { valeur: 'radarr', label: 'Films', compte: compte('radarr') }, { valeur: 'sonarr', label: 'Séries', compte: compte('sonarr') }]} />
+    <Segments class="adm-filtres" label="État" bind:valeur={filtre.state} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
+    <ChampRecherche class="film-search" label="Filtrer par titre" placeholder="Titre" maxlength={100} bind:valeur={filtre.text} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
   {#if !titles}
     <Loader />
   {:else if !visibles.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucun titre.</p></div>
+    <EtatVide icone="film">Aucun titre.</EtatVide>
   {:else}
     <ul class="adm-list">
       {#each visibles.slice(0, limite) as t (`${t.service}:${t.id}`)}
@@ -91,7 +82,7 @@
           </span>
           <span class="v-tag {etat.tone}">{etat.label}</span>
           <span class="adm-mono cat-taille">{bytes(t.size)}</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${t.title}`} onclick={() => onsheet(t.service, t.id)}>Gérer</button>
+          <Bouton variante="contour" compact aria-label={`Gérer ${t.title}`} onclick={() => onsheet(t.service, t.id)}>Gérer</Bouton>
         </li>
       {/each}
     </ul>
@@ -103,7 +94,7 @@
 {#if adding}<ArrAdd kind={adding.kind} tmdbId={adding.tmdbId} title={adding.title} onclose={() => (adding = null)} ondone={() => { results = null; q = ''; onreload() }} />{/if}
 
 <style>
-  .cat-cherche { flex: 1 1 320px; max-width: 560px; }
+  :global(.cat-cherche) { flex: 1 1 320px; max-width: 560px; }
   .cat-taille { flex: 0 0 72px; text-align: right; }
   .cat-plus { align-self: center; }
 </style>

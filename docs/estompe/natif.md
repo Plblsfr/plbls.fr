@@ -103,7 +103,7 @@ Limites :
 ## Interface
 
 - `ui/genere/couleurs.slint` et `ui/genere/icones.slint` sont générés par `scripts/estompe/natif-da.mjs` depuis
-  `web/estompe/src/styles/v3-jetons.css` (thèmes « Papier » et « Fusain ») et `web/estompe/src/components/Icon.svelte`. Après un changement de
+  `packages/ui-svelte/src/styles/jetons.css` (thèmes « Papier » et « Fusain ») et `packages/ui-svelte/src/composants/Icon.svelte`. Après un changement de
   l'un ou de l'autre : `just estompe-natif-generer`. `just estompe-natif-check` échoue si les fichiers versionnés ne correspondent plus (`--check`).
 - `ui/jetons.slint` : typographie, rayons, espacements et durées de [la direction artistique](direction-artistique.md) ; les trois polices
   variables (`polices/`, licence OFL) sont embarquées dans le binaire. Tout texte de l'app utilise l'une d'elles (le code en ligne compris, en
@@ -138,7 +138,7 @@ Limites :
 
 ### Jetons
 
-| CSS (`v3-jetons.css`) | Slint |
+| CSS (`jetons.css`) | Slint |
 |---|---|
 | couleurs `--papier`, `--encre`, `--rose-fonce`, `--av-1-t`… des deux thèmes | `Theme.papier`, `Theme.encre`, `Theme.rose-fonce`, `Theme.av-1-t`… (même nom sans `--`), choisis par `Theme.mode` (`auto` suit le système) |
 | `--calque` | `Theme.calque` |

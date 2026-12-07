@@ -2,7 +2,7 @@
 
 L'app de bureau native (`apps/estompe/natif`, Rust et Slint, sans webview) est écrite par lots à côté de l'app Windows en Tauri. Elle reste
 en bêta tant qu'elle ne couvre pas toutes les fonctions de l'app actuelle. Cette matrice dit ce qui manque : une ligne par composant Svelte de
-`web/estompe/src/`, par bloc, par section et par fonction propre à l'app Windows. Épopée : [#271](https://github.com/Plblsfr/plbls.fr/issues/271).
+`web/estompe/src/` (et des composants de `packages/ui-svelte` qu'elle utilise), par bloc, par section et par fonction propre à l'app Windows. Épopée : [#271](https://github.com/Plblsfr/plbls.fr/issues/271).
 
 ## États
 
@@ -76,12 +76,12 @@ Sinon il affiche le nombre de composants et leur répartition par état.
 
 | Élément | Lot | Issue | État | Note |
 |---|---|---|---|---|
-| `components/Icon.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | jeu d'icônes généré depuis `Icon.svelte` (`scripts/estompe/natif-da.mjs`) |
+| `packages/ui-svelte/src/composants/Icon.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | jeu d'icônes généré depuis `Icon.svelte` (`scripts/estompe/natif-da.mjs`) |
 | `components/Avatar.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | initiales, image (recadrée en carré, coins arrondis dans l'image), halo du locuteur, pastille de présence par formes (#297, `apps/estompe/natif/ui/composants/avatar.slint`) |
-| `components/Loader.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | indicateur de chargement |
-| `components/Modal.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | fermeture par Échap, la croix ou le fond ; le focus reste dans le modal |
-| `components/ConfirmModal.svelte` | 1 | [#318](https://github.com/Plblsfr/plbls.fr/issues/318) | fait | confirmation commune sur le modal natif, action destructive, saisie à recopier exactement ou case à cocher, une demande remplace la précédente (annulée) (`apps/estompe/natif/ui/composants/confirmation.slint`, `apps/estompe/natif/src/confirmation.rs`) |
-| `components/ContextMenu.svelte` | 1 | [#318](https://github.com/Plblsfr/plbls.fr/issues/318) | fait | menu contextuel commun : clic droit, touche Menu, Maj+F10 ou bouton (s'ouvre dessous, se retourne au-dessus en bas de fenêtre), gardé dans la fenêtre, flèches, Origine, Fin, Entrée, Échap (focus rendu à l'élément qui l'a ouvert), séparateurs, entrée dangereuse, coche, raccourci, entrée « bientôt » (`apps/estompe/natif/ui/composants/menu.slint`, `apps/estompe/natif/src/menu.rs`) ; écart : se ferme au clic, à la molette ou à la perte du focus, pas au redimensionnement de la fenêtre |
+| `packages/ui-svelte/src/composants/Loader.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | indicateur de chargement |
+| `packages/ui-svelte/src/composants/Modal.svelte` | 0 | [#288](https://github.com/Plblsfr/plbls.fr/issues/288) | fait | fermeture par Échap, la croix ou le fond ; le focus reste dans le modal |
+| `packages/ui-svelte/src/composants/ConfirmModal.svelte` | 1 | [#318](https://github.com/Plblsfr/plbls.fr/issues/318) | fait | confirmation commune sur le modal natif, action destructive, saisie à recopier exactement ou case à cocher, une demande remplace la précédente (annulée) (`apps/estompe/natif/ui/composants/confirmation.slint`, `apps/estompe/natif/src/confirmation.rs`) |
+| `packages/ui-svelte/src/composants/ContextMenu.svelte` | 1 | [#318](https://github.com/Plblsfr/plbls.fr/issues/318) | fait | menu contextuel commun : clic droit, touche Menu, Maj+F10 ou bouton (s'ouvre dessous, se retourne au-dessus en bas de fenêtre), gardé dans la fenêtre, flèches, Origine, Fin, Entrée, Échap (focus rendu à l'élément qui l'a ouvert), séparateurs, entrée dangereuse, coche, raccourci, entrée « bientôt » (`apps/estompe/natif/ui/composants/menu.slint`, `apps/estompe/natif/src/menu.rs`) ; écart : se ferme au clic, à la molette ou à la perte du focus, pas au redimensionnement de la fenêtre |
 
 ### Coquille, membres, mise à jour forcée
 

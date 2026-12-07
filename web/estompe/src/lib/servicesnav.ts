@@ -1,4 +1,4 @@
-import type { IconName } from '../components/Icon.svelte'
+import type { IconName } from '@plbls/ui-svelte'
 import { app } from './store.svelte'
 import { platform } from './platform'
 import { hrefs, type Route } from './route.svelte'

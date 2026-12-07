@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -47,10 +48,8 @@
   import { searchNav, openSearch } from '../lib/search.svelte'
   import SearchModal from '../components/SearchModal.svelte'
   import Marge from '../components/Marge.svelte'
-  import Icon from '../components/Icon.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { menuFrom } from '../lib/ctxmenu.svelte'
   import { fermableParRetour } from '../lib/retour'
 
   let nav = $state(false)
@@ -249,7 +248,7 @@
 {#if channelCreate.at}<CreateChannelModal {...channelCreate.at} onclose={() => (channelCreate.at = null)} />{/if}
 {#if channelCreate.done}
   <div class="cc-done" role="status">
-    <span class="truncate">Salon « {channelCreate.done.channel.name} » créé</span>
+    <span class="v-ell">Salon « {channelCreate.done.channel.name} » créé</span>
     <button class="v-btn sm sec" onclick={() => { channelCreate.done = null; ouvrir('server') }}>Réglages</button>
   </div>
 {/if}

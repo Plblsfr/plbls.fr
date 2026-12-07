@@ -1,11 +1,10 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, BoutonIcone, duree, octets } from '@plbls/ui-svelte'
   import { telecharger } from '../lib/telechargements.svelte'
   import Lightbox from './Lightbox.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { api, usesBearer } from '../lib/api'
-  import { formatDuration, formatSize } from '../lib/format'
-  import { gameOfName } from '../lib/format'
+    import { gameOfName } from '../lib/format'
   import type { Attachment } from '../lib/types'
 
   let { attachment: a }: { attachment: Attachment } = $props()
@@ -63,13 +62,13 @@
         {#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{/if}
         <span class="ra-play"><Icon name="lecture" size={24} /></span>
         <span class="ra-tag"><Icon name="replay" size={13} />Replay</span>
-        {#if a.duration_ms}<span class="ra-badge">{formatDuration(a.duration_ms / 1000)}</span>{/if}
+        {#if a.duration_ms}<span class="ra-badge">{duree(a.duration_ms / 1000)}</span>{/if}
       </button>
     {/if}
     <div class="ra-meta">
-      <span class="truncate" title={a.name}>{gameOfName(a.name) || a.name}</span>
-      <span class="ra-size">{formatSize(a.size)}</span>
-      <button class="v-ib sm" onclick={() => (open = true)} aria-label="Agrandir la vidéo" title="Agrandir" disabled={!videoSrc}><Icon name="agrandir" size={16} /></button>
+      <span class="v-ell" title={a.name}>{gameOfName(a.name) || a.name}</span>
+      <span class="ra-size">{octets(a.size)}</span>
+      <BoutonIcone icone="agrandir" label="Agrandir la vidéo" titre="Agrandir" taille="sm" tailleIcone={16} onclick={() => (open = true)} disabled={!videoSrc} />
       <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
     </div>
     {#if open}<Lightbox src={videoSrc} name={a.name} video onclose={() => (open = false)} />{/if}
@@ -92,6 +91,6 @@
   {/if}
 {:else}
   <a class="file-chip" href={src || direct} download={a.name} target="_blank" rel="noopener noreferrer" title="Télécharger" onclick={enregistrer}>
-    <Icon name="telecharge" size={15} /> <span class="truncate">{a.name}</span> <span class="file-chip-size">{formatSize(a.size)}</span>
+    <Icon name="telecharge" size={15} /> <span class="v-ell">{a.name}</span> <span class="file-chip-size">{octets(a.size)}</span>
   </a>
 {/if}

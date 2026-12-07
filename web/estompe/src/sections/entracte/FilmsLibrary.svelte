@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { films } from './films.svelte'
   import { episodeLabel, percent, remaining, shortDuration, yearOptions, type FilmItem } from './films'
@@ -110,7 +109,7 @@
               <a class="film-reprise" href={hrefs.films('watch', r.id)}>
                 <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
                 <span class="film-reprise-meta">
-                  <strong class="truncate">{r.series_title ?? r.title}{episodeLabel(r) ? ` · ${episodeLabel(r)}` : ''}</strong>
+                  <strong class="v-ell">{r.series_title ?? r.title}{episodeLabel(r) ? ` · ${episodeLabel(r)}` : ''}</strong>
                   {#if r.progress}<span class="v-mono v-mute">{remaining(r.progress)}</span>{/if}
                   <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
                 </span>
@@ -125,14 +124,14 @@
   <section class="film-section">
     {#if gridHeading}
       <div class="film-section-head"><h2 class="v-titre">{gridHeading}</h2>
-        {#if filtering}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => { genre = ''; year = '' }}>Effacer le filtre</button>
+        {#if filtering}<Bouton variante="contour" compact onclick={() => { genre = ''; year = '' }}>Effacer le filtre</Bouton>
         {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
     {#if loading && !items.length}
       <Loader />
     {:else if !items.length}
-      <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</p></div>
+      <EtatVide icone="film">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</EtatVide>
     {:else}
       <div class="film-grid">
         {#each items as i (i.id)}
@@ -142,14 +141,14 @@
               {#if i.available === false}<span class="film-card-vu film-card-absent">Indisponible</span>
               {:else if i.progress?.seen}<span class="film-card-vu"><Icon name="ok" size={14} /> Vu</span>{/if}
             </span>
-            <strong class="truncate">{i.series_title ?? i.title}</strong>
-            <span class="v-mono v-mute truncate">{episodeLabel(i) || meta(i)}</span>
+            <strong class="v-ell">{i.series_title ?? i.title}</strong>
+            <span class="v-mono v-mute v-ell">{episodeLabel(i) || meta(i)}</span>
             {#if i.progress && !i.progress.seen}<span class="v-mono film-left">{remaining(i.progress)}</span><span class="film-bar"><span style="width:{percent(i.progress)}"></span></span>{/if}
           </a>
         {/each}
       </div>
       {#if !fromList && (!accueil || filtering) && items.length < total}
-        <button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</button>
+        <Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</Bouton>
       {/if}
     {/if}
   </section>

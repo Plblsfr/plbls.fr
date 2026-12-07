@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../../lib/api'
   import type { GifResult } from '../../lib/types'
-  import Icon from '../../components/Icon.svelte'
   import { fermableParRetour } from '../../lib/retour'
 
   let { onpick, onclose }: { onpick: (g: GifResult) => void; onclose: () => void } = $props()
@@ -103,7 +103,7 @@
       {/each}
       {#if busy}{#each Array(results.length ? 3 : 9) as _, i}<span class="gifp-skel" style="height: {70 + ((i * 37) % 60)}px"></span>{/each}{/if}
     </div>
-    {#if msg}<p class="muted small gifp-msg">{msg}</p>{/if}
+    {#if msg}<p class="v-mute small gifp-msg">{msg}</p>{/if}
   </div>
-  <p class="muted gifp-foot">Propulsé par GIPHY · les aperçus sont chargés depuis giphy.com</p>
+  <p class="v-mute gifp-foot">Propulsé par GIPHY · les aperçus sont chargés depuis giphy.com</p>
 </div>

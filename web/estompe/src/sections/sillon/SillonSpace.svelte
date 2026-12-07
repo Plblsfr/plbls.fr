@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import SillonAdd from './SillonAdd.svelte'
   import SillonAdditions from './SillonAdditions.svelte'
@@ -29,7 +29,7 @@
 </script>
 
 <header class="main-head main-head--service film-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1>Sillon</h1>
 </header>
 {#if !ouvert}

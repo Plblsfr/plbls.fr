@@ -9,7 +9,7 @@ Monorepo :
 | `docs/` | documentation, un dossier par projet (`docs/<projet>/`) et les documents transverses |
 | `deploy/` | déploiement et dev local ([`deploy/README.md`](deploy/README.md)) : un compose de dev et un de production pour tout le dépôt, `dev.env`, un `.env.example` par projet, realm Keycloak de dev |
 | `scripts/` | outillage commun à la racine, scripts d'un projet dans `scripts/<projet>/` |
-| `packages/` | bibliothèques partagées (`ui`, `deepmerge`) |
+| `packages/` | bibliothèques partagées (`ui`, `ui-svelte` : composants Svelte et jetons d'Estompe, [catalogue](packages/ui-svelte/COMPOSANTS.md), `deepmerge`) |
 
 Les fichiers transverses d'Estompe sont à la racine : `.version`, `CHANGELOG.md`, `changelog.d/`, `agents/skills/` (lus via `.claude/skills`).
 La CI est dans `.github/workflows/`.
@@ -17,7 +17,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé
 
 ## npm
 
-Un seul workspace npm à la racine (`packages/ui`, `packages/deepmerge`, `web/estompe`), un seul `package-lock.json`
+Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/estompe`), un seul `package-lock.json`
 et une seule version de Node, celle de `.nvmrc` (reprise par les `engines`, la CI et les images Docker ; `node scripts/check-node.mjs` le vérifie).
 
 ```sh

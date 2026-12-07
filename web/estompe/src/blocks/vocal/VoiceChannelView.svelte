@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Loader from '../../components/Loader.svelte'
+  import { Loader, Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { voice } from './voice.svelte'
@@ -7,13 +7,11 @@
   import type { Channel, SessionKind } from '../../lib/types'
   import Avatar from '../../components/Avatar.svelte'
   import { openProfile } from '../../lib/profile.svelte'
-  import Icon from '../../components/Icon.svelte'
   import WatchTogether from '../regarder-ensemble/WatchTogether.svelte'
   import FilmNoAccess from '../../sections/entracte/FilmNoAccess.svelte'
   import Draw2Gether from '../draw2gether/Draw2Gether.svelte'
   import { draw } from '../draw2gether/draw.svelte'
   import NowPlaying from '../../components/NowPlaying.svelte'
-  import Modal from '../../components/Modal.svelte'
   import { api } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import StageTile from './StageTile.svelte'
@@ -98,20 +96,20 @@
 </script>
 
 <header class="main-head vc-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow row"><span class="vc-head-ic"><Icon name={cinema ? 'film' : 'vol'} size={20} /></span> {channel.name}</h1>
   {#if here}
     <span class="v-mono v-mute vc-count">{people.length} / 10</span>
     <span class="vc-acts">
-      {#if watching && listening}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (pick = view === 'music' ? 'watch' : 'music')} aria-label={view === 'music' ? 'Afficher la vidéo' : 'Afficher la musique'} title={view === 'music' ? 'Afficher la vidéo' : 'Afficher la musique'}><Icon name={view === 'music' ? 'tele' : 'note'} size={16} /><span class="vc-txt">{view === 'music' ? 'Vidéo' : 'Musique'}</span></button>{/if}
+      {#if watching && listening}<Bouton variante="contour" compact onclick={() => (pick = view === 'music' ? 'watch' : 'music')} aria-label={view === 'music' ? 'Afficher la vidéo' : 'Afficher la musique'} title={view === 'music' ? 'Afficher la vidéo' : 'Afficher la musique'}><Icon name={view === 'music' ? 'tele' : 'note'} size={16} /><span class="vc-txt">{view === 'music' ? 'Vidéo' : 'Musique'}</span></Bouton>{/if}
       {#if cinema}
         {#if !watching && app.movies}<a class="plbls-button plbls-button--compact plbls-button--contour" href={hrefs.films()} aria-label="Choisir un film" title="Choisir un film dans la bibliothèque"><Icon name="film" size={16} /><span class="vc-txt">Choisir un film</span></a>{/if}
       {:else}
-        {#if !watching}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (startOpen = 'watch')} aria-label="Regarder ensemble" title="Regarder ensemble (vidéo)"><Icon name="tele" size={16} /><span class="vc-txt">Regarder ensemble</span></button>{/if}
-        {#if !listening}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (startOpen = 'music')} aria-label="Écouter ensemble" title="Écouter ensemble (Music2gether)"><Icon name="note" size={16} /><span class="vc-txt">Écouter ensemble</span></button>{/if}
-        {#if app.on('draw2gether') && app.peut('draw2gether.use') && !playing}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void startGame()} aria-label="Draw2Gether" title="Draw2Gether (dessiner et deviner)"><Icon name="pinceau" size={16} /><span class="vc-txt">Draw2Gether</span></button>{/if}
+        {#if !watching}<Bouton variante="contour" compact onclick={() => (startOpen = 'watch')} aria-label="Regarder ensemble" title="Regarder ensemble (vidéo)"><Icon name="tele" size={16} /><span class="vc-txt">Regarder ensemble</span></Bouton>{/if}
+        {#if !listening}<Bouton variante="contour" compact onclick={() => (startOpen = 'music')} aria-label="Écouter ensemble" title="Écouter ensemble (Music2gether)"><Icon name="note" size={16} /><span class="vc-txt">Écouter ensemble</span></Bouton>{/if}
+        {#if app.on('draw2gether') && app.peut('draw2gether.use') && !playing}<Bouton variante="contour" compact onclick={() => void startGame()} aria-label="Draw2Gether" title="Draw2Gether (dessiner et deviner)"><Icon name="pinceau" size={16} /><span class="vc-txt">Draw2Gether</span></Bouton>{/if}
       {/if}
-      <button class="ib" aria-pressed={theater} onclick={() => (theater = !theater)} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
+      <button class="v-ib" aria-pressed={theater} onclick={() => (theater = !theater)} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
     </span>
   {/if}
 </header>
@@ -146,8 +144,8 @@
         <span class="share-banner-ic"><Icon name="ecran" size={16} /></span>
         <strong>Tu partages ton écran</strong>
         <span class="v-mono share-banner-n">{watchers} spectateur{watchers > 1 ? 's' : ''}</span>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void voice.restartScreen()}>Changer de source</button>
-        <button class="plbls-button plbls-button--compact plbls-button--danger" onclick={() => voice.requestScreen()}>Arrêter</button>
+        <Bouton variante="contour" compact onclick={() => void voice.restartScreen()}>Changer de source</Bouton>
+        <Bouton compact danger onclick={() => voice.requestScreen()}>Arrêter</Bouton>
       </div>
     {/if}
     {#if !(theater && watching && view === 'watch' && !playing)}<div class="theater-bar">
@@ -165,13 +163,13 @@
         <h2>{channel.name}</h2>
         <p class="v-mute">{people.length ? `${people.length} / 10 participant${people.length > 1 ? 's' : ''}` : 'Personne pour le moment.'}</p>
       </div>
-      {#if voice.error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{voice.error}</p></div>{/if}
+      {#if voice.error}<Alerte ton="danger">{voice.error}</Alerte>{/if}
       {#if connecting}
         <Loader label="Connexion au vocal" />
       {:else if app.can(serverId, 'connect', channel.id)}
         <button class="plbls-button v-rose join-go" onclick={() => voice.join(channel.id)}><Icon name={cinema ? 'film' : 'vol'} /> Rejoindre le salon</button>
       {:else}
-        <p class="v-alert att join-deny"><Icon name="cadenas" /> Tu n'as pas la permission de rejoindre ce salon vocal.</p>
+        <Alerte ton="attention" icone="cadenas" class="join-deny">Tu n'as pas la permission de rejoindre ce salon vocal.</Alerte>
       {/if}
       <p class="v-note">L'audio passe par le serveur vocal. Le navigateur te demandera l'accès au micro, puis à la caméra ou à l'écran si tu les actives.</p>
     </div>
@@ -194,9 +192,9 @@
           <p class="plbls-field__aide">Chaque participant lit la vidéo avec le lecteur de sa source ; Estompe ne fait que synchroniser la lecture. Les directs et clips Twitch se lancent en même temps, sans pause ni déplacement partagés.</p>
         </div>
       {/if}
-      <div class="vc-start-actions">
-        <button type="button" class="plbls-button plbls-button--contour" onclick={() => (startOpen = null)}>Annuler</button>
-        <button class="plbls-button v-rose" disabled={!startLink.trim()}>Lancer</button>
+      <div class="v-actions">
+        <Bouton variante="contour" onclick={() => (startOpen = null)}>Annuler</Bouton>
+        <Bouton type="submit" variante="rose" disabled={!startLink.trim()}>Lancer</Bouton>
       </div>
     </form>
   </Modal>
@@ -206,15 +204,15 @@
   .vc-head-ic { display: inline-flex; color: var(--gris); }
   .vc-count { flex: none; }
   .vc-acts { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
-  .vc-acts .plbls-button { white-space: nowrap; text-decoration: none; }
-  @media (max-width: 1100px) { .vc-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .vc-acts .plbls-button { padding-inline: 8px; } }
-  @media (pointer: coarse) { .vc-acts .plbls-button { min-height: 44px; min-width: 44px; } }
+  .vc-acts :global(.plbls-button) { white-space: nowrap; text-decoration: none; }
+  @media (max-width: 1100px) { .vc-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .vc-acts :global(.plbls-button) { padding-inline: 8px; } }
+  @media (pointer: coarse) { .vc-acts :global(.plbls-button) { min-height: 44px; min-width: 44px; } }
   .stage-join { place-self: center; width: min(520px, 100%); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
   .join-title { display: grid; gap: 6px; }
   .join-title h2 { margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 6vw, 44px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
   .join-title p { margin: 0; }
-  .stage-join .plbls-alert, .join-deny { width: 100%; text-align: left; margin: 0; }
-  .join-deny { align-items: center; }
+  .stage-join :global(.v-alert) { width: 100%; text-align: left; margin: 0; }
+  :global(.v-alert.join-deny) { align-items: center; }
   .join-go { min-height: 48px; padding-inline: 24px; font-size: 15px; }
   .join-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .join-faces li { display: grid; justify-items: center; }
@@ -222,5 +220,4 @@
   .join-faces .profile-link:focus-visible { outline: none; box-shadow: var(--anneau); }
   .join-name { font-size: 13px; color: var(--encre-2); max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vc-start { display: grid; gap: 16px; min-width: min(420px, 80vw); }
-  .vc-start-actions { display: flex; justify-content: flex-end; gap: 8px; }
 </style>

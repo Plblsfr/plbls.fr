@@ -1,3 +1,4 @@
+import { octets } from '@plbls/ui-svelte'
 import type { NoiseMode, OverlayCorner } from '../../../../web/estompe/src/lib/prefs.svelte'
 
 export type Resolution = '720p' | '1080p' | '1440p' | '4k' | 'native'
@@ -106,12 +107,7 @@ export function dureeClip(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
 }
 
-export function taille(octets: number): string {
-  const virgule = (n: number) => n.toFixed(n < 10 ? 1 : 0).replace('.', ',').replace(/,0$/, '')
-  if (octets >= GO) return `${virgule(octets / GO)} Go`
-  if (octets >= 1024 ** 2) return `${Math.round(octets / 1024 ** 2)} Mo`
-  return `${Math.max(octets ? 1 : 0, Math.round(octets / 1024))} Ko`
-}
+export const taille = (n: number) => octets(n)
 
 export const partUtilisee = (s: Pick<Stockage, 'utiliseOctets' | 'quotaOctets'>) => (s.quotaOctets > 0 ? Math.min(100, Math.round((s.utiliseOctets / s.quotaOctets) * 100)) : 0)
 

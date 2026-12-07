@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Modal from '../../components/Modal.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Icon from '../../components/Icon.svelte'
+  import { Modal, Loader, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf } from '../../lib/ui'
   import { freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'
@@ -46,7 +44,7 @@
 <Modal title="Accepter « {request.title} »" {onclose}>
   <form class="acc" onsubmit={(e) => { e.preventDefault(); void send() }}>
     {#if unavailable}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{unavailable} La demande peut être envoyée avec les réglages habituels de {service}.</p></div>
+      <Alerte ton="danger">{unavailable} La demande peut être envoyée avec les réglages habituels de {service}.</Alerte>
     {:else if !options || !choice}
       <Loader />
     {:else}
@@ -71,10 +69,10 @@
         <p class="v-note">Dans {service}, un indexeur ou un client de téléchargement qui porte des tags ne sert qu’aux titres qui en partagent un.</p>
       {/if}
     {/if}
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
-    <div class="acc-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</button>
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
+    <div class="v-actions">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</Bouton>
     </div>
   </form>
 </Modal>
@@ -86,5 +84,4 @@
   .acc-tags { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: var(--espace-1) var(--espace-3); }
   .acc-tags legend { padding: 0; margin-bottom: var(--espace-1); }
   .acc-tag { display: inline-flex; align-items: center; gap: var(--espace-1); min-height: 32px; }
-  .acc-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

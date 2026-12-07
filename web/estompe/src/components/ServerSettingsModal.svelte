@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { confirmer } from '../lib/confirm.svelte'
-  import Icon from './Icon.svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { fermableParRetour } from '../lib/retour'
@@ -12,12 +12,9 @@
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import { soundboard } from '../blocks/soundboard/soundboard.svelte'
   import SoundboardSettings from '../blocks/soundboard/SoundboardSettings.svelte'
-  import { ctxmenu, menuFrom, type MenuItem } from '../lib/ctxmenu.svelte'
   import IconCrop from './IconCrop.svelte'
   import ServerIcon from './ServerIcon.svelte'
-  import Modal from './Modal.svelte'
   import Avatar from './Avatar.svelte'
-  import type { IconName } from './Icon.svelte'
   import RolesSettings from './RolesSettings.svelte'
   import ChannelPerms from './ChannelPerms.svelte'
   import { openNewChannel } from '../lib/channel-create.svelte'
@@ -52,8 +49,8 @@
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   $effect(() => fermableParRetour(() => onclose()))
   function onkey(e: KeyboardEvent) {
-    if (e.key !== 'Escape' || e.defaultPrevented || cropping || confirmTransfer) return
-    if (document.querySelector('plbls-modal, [role="menu"], [aria-modal="true"]')) return
+    if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
+    if (surcoucheOuverte()) return
     const t = e.target as HTMLElement | null
     if (t?.closest?.('input:not([readonly]), textarea, select')) return
     onclose()
@@ -63,7 +60,6 @@
   let inviteUses = $state(0)
   let inviteExpiry = $state(0)
   let transferTo = $state('')
-  let confirmTransfer = $state(false)
   let audit = $state<AuditEntry[]>([])
   let permsFor = $state<string | null>(null)
   const AUDIT_LABEL: Record<string, string> = {
@@ -81,7 +77,11 @@
   const unban = (uid: string) => run(async () => { await api.unban(sid, uid); await refreshBans() }, 'Bannissement levé')
   const EXPIRY: [string, number][] = [['Sans expiration', 0], ['30 minutes', 1800], ['1 heure', 3600], ['24 heures', 86400], ['7 jours', 604800]]
   const USES: [string, number][] = [['Illimitées', 0], ['1 utilisation', 1], ['5 utilisations', 5], ['10 utilisations', 10], ['100 utilisations', 100]]
-  const transfer = () => run(async () => { await api.transferServer(sid, transferTo); confirmTransfer = false; transferTo = ''; await app.reloadServer(sid) }, 'Serveur transféré')
+  async function transfer() {
+    const pseudo = detail?.members.find((m) => m.id === transferTo)?.pseudo ?? ''
+    if (!(await confirmer({ titre: 'Transférer le serveur ?', message: `« ${detail?.server.name ?? ''} » appartiendra à ${pseudo}. Tu perdras tous tes droits de créateur et seul le nouveau propriétaire pourra te les rendre.`, action: 'Transférer définitivement', destructif: true }))) return
+    await run(async () => { await api.transferServer(sid, transferTo); transferTo = ''; await app.reloadServer(sid) }, 'Serveur transféré')
+  }
   // Valeur initiale volontaire : le champ est ensuite libre jusqu'à l'enregistrement.
   // svelte-ignore state_referenced_locally
   let name = $state(detail.server.name)
@@ -226,7 +226,7 @@
 <div class="ssp" role="region" aria-labelledby="ssp-titre">
   <nav class="ssp-nav" aria-label="Sections du serveur">
     <div class="ssp-nav-h">
-      <button class="v-ib" onclick={onclose} aria-label="Retour au serveur" title="Retour au serveur"><Icon name="gauche" /></button>
+      <BoutonIcone icone="gauche" label="Retour au serveur" onclick={onclose} />
       <b class="grow">{manager ? 'Paramètres du serveur' : 'Serveur'}</b>
     </div>
     <div class="ssp-srv"><ServerIcon server={detail.server} /><b class="v-ell">{detail.server.name}</b></div>
@@ -245,7 +245,7 @@
     <header class="ssp-top">
       <h1 id="ssp-titre" class="v-titre grow">{tabLabel}</h1>
       <span class="v-note ssp-role">{role}</span>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}>Fermer</button>
+      <Bouton variante="contour" compact onclick={onclose}>Fermer</Bouton>
     </header>
 
     {#if tab === 'roles' && canRoles}
@@ -281,7 +281,7 @@
               <span class="v-note">par {b.by} · {new Date(b.at).toLocaleDateString('fr-FR')} · {b.expires_at ? `jusqu'au ${new Date(b.expires_at).toLocaleString('fr-FR')}` : 'définitif'}</span>
               {#if b.reason}<span class="v-note">« {b.reason} »</span>{/if}
             </div>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => unban(b.user_id)}>Lever le ban</button>
+            <Bouton variante="contour" compact onclick={() => unban(b.user_id)}>Lever le ban</Bouton>
           </div>
         {:else}
           <p class="v-note">Aucun membre banni.</p>
@@ -300,8 +300,8 @@
               <span class="v-note">2 à 32 caractères : a-z, 0-9 et _</span>
             </div>
             <div class="ssp-acts">
-              <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (pending = null)}>Annuler</button>
-              <button class="plbls-button plbls-button--compact" disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</button>
+              <Bouton variante="contour" compact onclick={() => (pending = null)}>Annuler</Bouton>
+              <Bouton compact disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</Bouton>
             </div>
           </div>
         {:else if mine.length < MAX_EMOJIS}
@@ -338,7 +338,7 @@
       <SoundboardSettings {detail} />
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><button class="plbls-button plbls-button--compact" onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</button></div>
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
         {#each [['text', 'Salons texte'], ['videos', 'Esquisses'], ['music', 'Esquisses'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
           {@const list = ofKind(kind as ChannelKind)}
           {#if kind === 'text' || kind === 'voice' ? true : kind === 'cinema' ? list.length : kind === 'videos' ? list.length || ofKind('music').length : false}<span class="v-eyebrow ssp-grp">{title}</span>{/if}
@@ -350,10 +350,10 @@
               <Icon name={kind === 'voice' ? 'vol' : kind === 'cinema' ? 'film' : kind === 'videos' ? 'video' : kind === 'music' ? 'casque' : 'hash'} size={18} />
               {#if c.id in renaming}
                 <input class="plbls-input grow" bind:value={renaming[c.id]} maxlength="30" aria-label="Nouveau nom de {c.name}" onkeydown={(e) => { if (e.key === 'Enter') void renameChannel(c.id); if (e.key === 'Escape') delete renaming[c.id] }} />
-                <button class="plbls-button plbls-button--compact" onclick={() => renameChannel(c.id)}>OK</button>
+                <Bouton compact onclick={() => renameChannel(c.id)}>OK</Bouton>
               {:else}
                 <span class="grow v-ell">{c.name}</span>
-                {#if c.locked}<span class="v-tag">verrouillé</span>{/if}
+                {#if c.locked}<Etiquette>verrouillé</Etiquette>{/if}
                 {#if isVoiceKind(c.kind) && c.user_limit}<span class="v-mono v-mute">{c.user_limit} max</span>{/if}
                 <span class="acts"><button class="v-ib" class:on={permsFor === c.id} onclick={(e) => channelMenu(e.currentTarget, c)} aria-haspopup="menu" aria-label="Actions pour {c.name}" title="Actions"><Icon name="plus3" size={18} /></button></span>
               {/if}
@@ -410,7 +410,7 @@
         <div class="ssp-inv-form">
           <div class="plbls-field"><label class="plbls-field__label" for="s-exp">Expiration du lien</label><select id="s-exp" class="plbls-select" bind:value={inviteExpiry}>{#each EXPIRY as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
           <div class="plbls-field"><label class="plbls-field__label" for="s-uses">Nombre d'utilisations</label><select id="s-uses" class="plbls-select" bind:value={inviteUses}>{#each USES as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
-          <button class="plbls-button" onclick={newInvite}>Créer un lien</button>
+          <Bouton onclick={newInvite}>Créer un lien</Bouton>
         </div>
         {#each invites as i (i.code)}
           <div class="v-card ssp-invite">
@@ -432,7 +432,7 @@
         <h2 class="ssp-sec-t">Transférer la propriété</h2>
         <div class="ssp-inv-row">
           <select class="plbls-select grow" bind:value={transferTo} aria-label="Nouveau propriétaire"><option value="">Choisir un membre…</option>{#each detail.members.filter((m) => m.id !== app.meId) as m (m.id)}<option value={m.id}>{m.pseudo}</option>{/each}</select>
-          <button class="plbls-button plbls-button--contour" disabled={!transferTo} onclick={() => (confirmTransfer = true)}>Transférer</button>
+          <Bouton variante="contour" disabled={!transferTo} onclick={transfer}>Transférer</Bouton>
         </div>
         <p class="v-note">Tu deviendras un membre ordinaire du serveur.</p>
       </section>
@@ -442,7 +442,7 @@
           <label class="plbls-field__label" for="s-del">Saisis « {detail.server.name} » pour confirmer la suppression</label>
           <div class="ssp-inv-row">
             <input id="s-del" class="plbls-input grow" bind:value={confirmName} autocomplete="off" />
-            <button class="plbls-button plbls-button--danger" disabled={confirmName !== detail.server.name} onclick={destroy}>Supprimer le serveur</button>
+            <Bouton danger disabled={confirmName !== detail.server.name} onclick={destroy}>Supprimer le serveur</Bouton>
           </div>
         </div>
       </section>
@@ -461,7 +461,7 @@
         <span class="ssp-save-i"><Icon name="alerte" size={18} /></span>
         <span class="grow">Modifications non enregistrées</span>
         <button class="plbls-button plbls-button--compact plbls-button--discret ssp-save-annuler" onclick={cancelChanges}>Annuler</button>
-        <button class="plbls-button plbls-button--compact v-rose" disabled={!name.trim()} onclick={save}>Enregistrer</button>
+        <Bouton variante="rose" compact disabled={!name.trim()} onclick={save}>Enregistrer</Bouton>
       </div>
     {/if}
   </div>
@@ -469,15 +469,6 @@
 
 {#if cropping}<IconCrop file={cropping} onclose={() => (cropping = null)} onconfirm={(img) => { iconFile = img; iconRemoved = false; cropping = null }} />{/if}
 
-{#if confirmTransfer}
-  <Modal title="Transférer le serveur ?" onclose={() => (confirmTransfer = false)}>
-    <p>« {detail.server.name} » appartiendra à <strong>{detail.members.find((m) => m.id === transferTo)?.pseudo}</strong>. Tu perdras tous tes droits de créateur et seul le nouveau propriétaire pourra te les rendre.</p>
-    <div class="ssp-modal-f">
-      <button class="plbls-button plbls-button--contour" onclick={() => (confirmTransfer = false)}>Annuler</button>
-      <button class="plbls-button plbls-button--danger" onclick={transfer}>Transférer définitivement</button>
-    </div>
-  </Modal>
-{/if}
 
 <style>
   .ssp { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); background: var(--papier); }
@@ -545,7 +536,7 @@
   .ssp-emoji code, .ssp-emoji .v-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
   .ssp-emoji .acts { position: absolute; top: 2px; right: 2px; display: none; gap: 2px; padding: 2px; border-radius: var(--r-s); background: var(--surface); box-shadow: var(--o1); }
   .ssp-emoji:hover .acts, .ssp-emoji:focus-within .acts { display: flex; }
-  .v-ib.dgr { color: var(--danger); }
+  :global(.v-ib.dgr) { color: var(--danger); }
   .ssp-grp { padding: 12px 10px 4px; }
   .ssp-chan { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px 0 10px; border-radius: var(--r-s); }
   .ssp-chan:hover { background: var(--papier-2); }
@@ -558,7 +549,6 @@
   .ssp-save-i { display: inline-flex; color: var(--rose); }
   .ssp-save-annuler { color: var(--papier); }
   .ssp-save-annuler:hover:not(:disabled) { background: color-mix(in srgb, var(--papier) 14%, transparent); color: var(--papier); }
-  .ssp-modal-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   @media (hover: none) { .ssp-chan .acts, .ssp-emoji .acts { opacity: 1; display: flex; } }
   @media (max-width: 760px) {
     .ssp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -574,6 +564,6 @@
   }
   @media (pointer: coarse) {
     .ssp-ni { height: 44px; }
-    .ssp-chan .v-ib, .ssp-emoji .v-ib { width: 44px; height: 44px; }
+    .ssp-chan :global(.v-ib), .ssp-emoji :global(.v-ib) { width: 44px; height: 44px; }
   }
 </style>

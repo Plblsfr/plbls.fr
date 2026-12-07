@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
+  import { Modal, Icon, Bouton } from '@plbls/ui-svelte'
   import { cropRect, squareAvatar, type Crop } from '../blocks/avatars/avatars.svelte'
   import { notify } from '../lib/ui'
 
@@ -44,9 +43,9 @@
     <canvas class="ic-c" bind:this={canvas} width={SIDE} height={SIDE} aria-label="Aperçu du recadrage : faire glisser pour déplacer"
       onpointerdown={(e) => { drag = { px: e.clientX, py: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }} onpointermove={move} onpointerup={() => (drag = null)}></canvas>
     <label class="ic-zoom"><span class="v-mute"><Icon name="cherche" size={16} /></span><span class="v-lbl">Zoom</span><input class="grow" type="range" min="1" max="4" step="0.05" bind:value={crop.zoom} aria-label="Zoom" /><span class="v-mono">{crop.zoom.toLocaleString('fr-FR', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}×</span></label>
-    <div class="ic-f">
-      <button class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button class="plbls-button" onclick={ok}>Valider</button>
+    <div class="v-actions ic-f">
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton onclick={ok}>Valider</Bouton>
     </div>
   </div>
 </Modal>
@@ -58,5 +57,5 @@
   .ic-zoom { display: flex; align-items: center; gap: 8px; width: 100%; }
   .ic-zoom input { accent-color: var(--rose-fonce); min-width: 0; }
   .ic-zoom :global(svg) { display: block; }
-  .ic-f { display: flex; gap: 8px; justify-content: flex-end; width: 100%; }
+  .ic-f { width: 100%; }
 </style>

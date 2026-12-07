@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { Loader, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import { episodeLabel, episodesLabel, historyDays, shortDuration, type FilmItem, type HistoryEntry } from './films'
 
@@ -46,7 +45,7 @@
   {#if loading && !items.length}
     <Loader />
   {:else if !days.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Rien pour l’instant.</p></div>
+    <EtatVide icone="film">Rien pour l’instant.</EtatVide>
   {:else}
     {#each days as d (d.key)}
       <section class="film-jour" aria-label={d.label}>
@@ -57,10 +56,10 @@
               <a class="film-vu" href={cible(e)}>
                 <span class="film-vu-art"><FilmPoster id={serie(e) ? e.item.series_id! : e.item.id} title={titre(e)} image={serie(e) || e.item.poster} /></span>
                 <span class="film-vu-texte">
-                  <strong class="truncate">{titre(e)}</strong>
-                  <span class="v-note truncate">{detail(e)}</span>
+                  <strong class="v-ell">{titre(e)}</strong>
+                  <span class="v-note v-ell">{detail(e)}</span>
                 </span>
-                {#if e.episodes.every((x) => x.available === false)}<span class="v-tag">Indisponible</span>{/if}
+                {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
                 <span class="v-mono v-mute film-vu-heure">{heure(e)}</span>
               </a>
             </li>
@@ -69,7 +68,7 @@
       </section>
     {/each}
     {#if items.length < total}
-      <button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</button>
+      <Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</Bouton>
     {/if}
   {/if}
 </div>

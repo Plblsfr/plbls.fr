@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import SablierAdmin from './SablierAdmin.svelte'
@@ -15,7 +15,7 @@
 </script>
 
 <header class="main-head main-head--service film-head">
-  <button class="ib burger sab-ancre" onclick={onmenu} aria-label={nouveau ? 'Menu, nouveau récap' : 'Menu'}><Icon name="menu" />{#if nouveau}<span class="sab-pip sab-pip--coin"></span>{/if}</button>
+  <button class="v-ib burger sab-ancre" onclick={onmenu} aria-label={nouveau ? 'Menu, nouveau récap' : 'Menu'}><Icon name="menu" />{#if nouveau}<span class="sab-pip sab-pip--coin"></span>{/if}</button>
   <h1>Stats</h1>
 </header>
 {#if section === 'recaps'}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import MiniProgress from '../../components/MiniProgress.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -22,9 +22,9 @@
       <a class="lect-pochette" href={hrefs.musique('album', p.album.id)} aria-label={`Album ${p.album.title}`}><SillonCover id={p.album.id} title={p.album.title} image={p.album.cover} size="small" /></a>
       <span class="lect-t"><span class="lect-titre">{p.title}</span><span class="lect-sous">{p.artist.name}{#if marqueDe(lecteur.element)} · {marqueDe(lecteur.element)}{/if}{#if lecteur.attente} · Chargement…{/if}</span></span>
       {#if bande}<span class="lect-like"><SillonLike kind="tracks" id={p.id} titre={p.title} /></span>{/if}
-      {#if !bande}<button class="ib lect-ib" onclick={() => lecteur.precedent()} aria-label="Précédent" title="Précédent"><Icon name="precedent" size={16} /></button>{/if}
-      <button class="ib lect-ib" onclick={() => lecteur.basculer()} aria-label={lecteur.lecture ? 'Pause' : 'Lecture'} title={lecteur.lecture ? 'Pause' : 'Lecture'}><Icon name={lecteur.lecture ? 'pause' : 'play'} size={16} /></button>
-      <button class="ib lect-ib" onclick={() => lecteur.suivant()} disabled={!lecteur.peutSuivre} aria-label="Suivant" title="Suivant"><Icon name="next" size={16} /></button>
+      {#if !bande}<button class="v-ib lect-ib" onclick={() => lecteur.precedent()} aria-label="Précédent" title="Précédent"><Icon name="precedent" size={16} /></button>{/if}
+      <button class="v-ib lect-ib" onclick={() => lecteur.basculer()} aria-label={lecteur.lecture ? 'Pause' : 'Lecture'} title={lecteur.lecture ? 'Pause' : 'Lecture'}><Icon name={lecteur.lecture ? 'pause' : 'play'} size={16} /></button>
+      <button class="v-ib lect-ib" onclick={() => lecteur.suivant()} disabled={!lecteur.peutSuivre} aria-label="Suivant" title="Suivant"><Icon name="next" size={16} /></button>
     </div>
     {#if lecteur.bloque}<button class="v-btn sm rose" onclick={() => lecteur.debloquer()}><Icon name="volmax" size={15} />Activer le son</button>{/if}
     {#if lecteur.erreur}<p class="lect-err" role="alert">{lecteur.erreur}</p>{/if}
@@ -35,12 +35,12 @@
       <span class="v-mono lect-file">{lecteur.suivante ? `À suivre : ${lecteur.suivante.title}` : 'Fin de la file'}</span>
       <div class="lect-l lect-actions">
         <span class="lect-like"><SillonLike kind="tracks" id={p.id} titre={p.title} /></span>
-        <button class="ib lect-ib" class:on={lecteur.aleatoire} aria-pressed={lecteur.aleatoire} onclick={() => void lecteur.basculerAleatoire().catch((e) => notify.error(e, 'La file n’a pas pu être modifiée'))} aria-label="Aléatoire" title="Aléatoire"><Icon name="shuffle" size={16} /></button>
-        <button class="ib lect-ib lect-repete" class:on={lecteur.repetition !== 'off'} aria-pressed={lecteur.repetition !== 'off'} onclick={() => void lecteur.changerRepetition().catch((e) => notify.error(e, 'La file n’a pas pu être modifiée'))} aria-label={`Répétition : ${repetition}`} title={repetition}><Icon name="repeat" size={16} />{#if lecteur.repetition === 'one'}<span class="lect-un" aria-hidden="true">1</span>{/if}</button>
-        <a class="ib lect-ib" href={hrefs.musique('queue')} aria-label="File de lecture" title="File de lecture"><Icon name="list" size={16} /></a>
+        <button class="v-ib lect-ib" class:on={lecteur.aleatoire} aria-pressed={lecteur.aleatoire} onclick={() => void lecteur.basculerAleatoire().catch((e) => notify.error(e, 'La file n’a pas pu être modifiée'))} aria-label="Aléatoire" title="Aléatoire"><Icon name="shuffle" size={16} /></button>
+        <button class="v-ib lect-ib lect-repete" class:on={lecteur.repetition !== 'off'} aria-pressed={lecteur.repetition !== 'off'} onclick={() => void lecteur.changerRepetition().catch((e) => notify.error(e, 'La file n’a pas pu être modifiée'))} aria-label={`Répétition : ${repetition}`} title={repetition}><Icon name="repeat" size={16} />{#if lecteur.repetition === 'one'}<span class="lect-un" aria-hidden="true">1</span>{/if}</button>
+        <a class="v-ib lect-ib" href={hrefs.musique('queue')} aria-label="File de lecture" title="File de lecture"><Icon name="list" size={16} /></a>
         {#if volumeOuvert}<input class="lect-volume" type="range" min="0" max="100" value={Math.round(lecteur.volume * 100)} oninput={(e) => lecteur.regler(Number(e.currentTarget.value) / 100)} aria-label="Volume de Sillon" />{/if}
-        <button class="ib lect-ib" onclick={() => (volumeOuvert = !volumeOuvert)} aria-expanded={volumeOuvert} aria-label="Volume de Sillon" title="Volume"><Icon name="volmax" size={16} /></button>
-        <button class="ib lect-ib" onclick={() => lecteur.arreter()} aria-label="Arrêter la musique" title="Arrêter"><Icon name="x" size={16} /></button>
+        <button class="v-ib lect-ib" onclick={() => (volumeOuvert = !volumeOuvert)} aria-expanded={volumeOuvert} aria-label="Volume de Sillon" title="Volume"><Icon name="volmax" size={16} /></button>
+        <button class="v-ib lect-ib" onclick={() => lecteur.arreter()} aria-label="Arrêter la musique" title="Arrêter"><Icon name="x" size={16} /></button>
       </div>
     {/if}
   </div>

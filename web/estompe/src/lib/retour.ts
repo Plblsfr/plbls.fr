@@ -1,17 +1,9 @@
+import { fermerDerniere } from '@plbls/ui-svelte'
 import { hrefs, router } from './route.svelte'
 
+export { fermableParRetour } from '@plbls/ui-svelte'
+
 export type Issue = 'fermer' | 'precedent' | 'accueil' | 'quitter'
-
-const pile: Array<() => void> = []
-
-export function fermableParRetour(fermer: () => void): () => void {
-  const entree = () => fermer()
-  pile.push(entree)
-  return () => {
-    const i = pile.lastIndexOf(entree)
-    if (i >= 0) pile.splice(i, 1)
-  }
-}
 
 export function issueRetour(o: { ouvert: boolean; peutReculer: boolean; accueil: boolean }): Issue {
   if (o.ouvert) return 'fermer'
@@ -29,10 +21,7 @@ function fermerOuvert(): boolean {
     popover.hidePopover()
     return true
   }
-  const dernier = pile.at(-1)
-  if (!dernier) return false
-  dernier()
-  return true
+  return fermerDerniere()
 }
 
 export function retour(peutReculer: boolean): Issue {

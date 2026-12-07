@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, menuFrom, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -8,7 +8,6 @@
   import { videos } from './videos.svelte'
   import { voice } from '../vocal/voice.svelte'
   import { solo } from './solo.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
   import type { SessionKind, VideoList, VideoPost } from '../../lib/types'
 
   let { post, channelId, serverId, lists, compact = false, onwatch }: {
@@ -65,22 +64,22 @@
   </div>
   <div class="vbody">
     <a class="vtitle" href={post.url} target="_blank" rel="noopener noreferrer" title={videoTitle(post)}>{videoTitle(post)}</a>
-    <div class="v-note truncate">{post.site ? `${post.site} · ` : ''}{post.author.pseudo}</div>
+    <div class="v-note v-ell">{post.site ? `${post.site} · ` : ''}{post.author.pseudo}</div>
     <div class="vbtns row">
-    {#if playable(post)}<button class="plbls-button plbls-button--compact v-rose" onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</button>{/if}
+    {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
     {#if music}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</button>
-      {#if solo.current}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</button>{/if}
+      <Bouton variante="contour" compact onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</Bouton>
+      {#if solo.current}<Bouton variante="contour" compact onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</Bouton>{/if}
     {/if}
     </div>
-    {#if playable(post) && session}<button class="plbls-button plbls-button--compact plbls-button--contour vwatch" onclick={() => void api.watchEnqueue(session, playLink(post), kind).catch(fail)}><Icon name="plus" size={14} /> Ajouter à la file</button>{/if}
+    {#if playable(post) && session}<Bouton variante="contour" compact class="vwatch" onclick={() => void api.watchEnqueue(session, playLink(post), kind).catch(fail)}><Icon name="plus" size={14} /> Ajouter à la file</Bouton>{/if}
     <div class="vacts row">
       <button class="v-ib sm" class:on={post.liked} aria-pressed={post.liked} onclick={() => void like()} aria-label="J’aime" title="J’aime"><span aria-hidden="true">👍</span><span class="v-mono">{post.reactions || ''}</span></button>
       <span class="v-mono v-mute vreplies" title="Réponses dans la discussion"><Icon name="repondre" size={14} /> {post.replies || ''}</span>
       <span class="grow"></span>
-      {#if canList}<button class="v-ib sm" onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" aria-label="Ajouter à une liste" title="Ajouter à une liste"><Icon name="file-attente" size={16} /></button>{/if}
-      {#if canOrganize}<button class="v-ib sm" onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} aria-label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} title={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')}><Icon name="ok" size={16} /></button>{/if}
-      {#if canRemove}<button class="v-ib sm" onclick={(e) => menuFrom(e.currentTarget, [{ label: 'Supprimer', danger: true, run: () => void api.deleteMessage(post.message_id).catch(fail) }])} aria-haspopup="menu" aria-label="Plus d’actions" title="Plus d’actions"><Icon name="plus3" size={16} /></button>{/if}
+      {#if canList}<BoutonIcone icone="file-attente" label="Ajouter à une liste" taille="sm" tailleIcone={16} onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" />{/if}
+      {#if canOrganize}<BoutonIcone icone="ok" label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} taille="sm" tailleIcone={16} onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} />{/if}
+      {#if canRemove}<BoutonIcone icone="plus3" label="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, [{ label: 'Supprimer', danger: true, run: () => void api.deleteMessage(post.message_id).catch(fail) }])} aria-haspopup="menu" />{/if}
     </div>
   </div>
 </article>

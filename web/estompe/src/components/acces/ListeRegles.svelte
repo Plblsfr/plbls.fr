@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { confirmer } from '@plbls/ui-svelte'
   import { ecrire, executer, libellesPermissions, quand, typeDe, type Catalogue, type RegleVue } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -18,7 +18,7 @@
 {:else}
   <div class="perm-defile">
     <table class="perm-tb">
-      <thead><tr><th scope="col">Permission</th><th scope="col">Effet</th><th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Note</th><th scope="col">Par</th><th scope="col"><span class="perm-sr">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Permission</th><th scope="col">Effet</th><th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Note</th><th scope="col">Par</th><th scope="col"><span class="v-sr">Actions</span></th></tr></thead>
       <tbody>
         {#each regles as r (r.id)}
           <tr class:acc-obsolete={r.obsolete}>

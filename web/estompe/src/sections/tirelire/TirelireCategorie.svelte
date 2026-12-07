@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon } from '@plbls/ui-svelte'
   import type { Categorie, CleCategorie, DetailCategorie, Operation, Portee } from './api'
   import { couleur, initiale, parJour, titreDe, titreOperation } from './calculs'
   import { eurosRonds, jourDeSemaine, montant, pourcent } from './formats'

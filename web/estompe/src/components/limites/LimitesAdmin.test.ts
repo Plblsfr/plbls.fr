@@ -1,7 +1,7 @@
+import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
-import { confirmation } from '../../lib/confirm.svelte'
 import type { AdminLimit } from '../../lib/types'
 import LimitesAdmin from './LimitesAdmin.svelte'
 

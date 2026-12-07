@@ -34,8 +34,8 @@
 <span class="film-badge-ligne">
   <span class="film-badge-ligne-art"><FilmPoster id={badge.title_id} title={titre} image={!!fiche?.poster} /></span>
   <span class="film-badge-ligne-texte">
-    <b class="truncate">{titre}</b>
-    <span class="v-note truncate">{etiquetteBadge(badge)} · {dateBadge(badge.obtained_at)}</span>
+    <b class="v-ell">{titre}</b>
+    <span class="v-note v-ell">{etiquetteBadge(badge)} · {dateBadge(badge.obtained_at)}</span>
   </span>
 </span>
 

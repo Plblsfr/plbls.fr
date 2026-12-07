@@ -1,8 +1,7 @@
 <script lang="ts">
+  import { Icon, Loader, EtatVide, Segments } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import FilmPoster from './FilmPoster.svelte'
   import FilmBadgeCarte from './FilmBadgeCarte.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -48,18 +47,14 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Badges</h2>
     {#if items.length}
-      <div class="v-seg" role="group" aria-label="Type de badge">
-        {#each FILTRES as f (f.id)}
-          {#if !f.id || compte(f.id)}<button type="button" aria-pressed={filtre === f.id} onclick={() => (filtre = f.id)}>{f.label} · {compte(f.id)}</button>{/if}
-        {/each}
-      </div>
+      <Segments label="Type de badge" bind:valeur={filtre} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
     {/if}
   </div>
   <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>
   {#if loading && !items.length}
     <Loader />
   {:else if !items.length}
-    <div class="v-empty"><Icon name="medaille" size={28} /><p class="v-note">Aucun badge pour l’instant. Termine un film ou une saison pour gagner le premier.</p></div>
+    <EtatVide icone="medaille">Aucun badge pour l’instant. Termine un film ou une saison pour gagner le premier.</EtatVide>
   {:else}
     <div class="film-grid">
       {#each visibles as b (cleBadge(b))}
@@ -70,9 +65,9 @@
             <span class="film-badge-sceau" aria-hidden="true"><Icon name="ok" size={18} /></span>
           </span>
           <span class="film-badge-etiquette">{etiquetteBadge(b)}</span>
-          <strong class="truncate">{b.title}</strong>
-          <span class="v-mono v-mute truncate">{detailsBadge(b) || ' '}</span>
-          <span class="v-note truncate">le {dateBadge(b.obtained_at)}</span>
+          <strong class="v-ell">{b.title}</strong>
+          <span class="v-mono v-mute v-ell">{detailsBadge(b) || ' '}</span>
+          <span class="v-note v-ell">le {dateBadge(b.obtained_at)}</span>
         </button>
       {/each}
     </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { voice } from '../vocal/voice.svelte'
@@ -6,7 +7,6 @@
   import { notify } from '../../lib/ui'
   import { coverUrl } from '../musique/music'
   import { musicLink } from './videos'
-  import Icon from '../../components/Icon.svelte'
   import MiniProgress from '../../components/MiniProgress.svelte'
 
   const t = $derived(solo.current)
@@ -31,16 +31,16 @@
     <div class="lect-l">
       {#if coverUrl(t)}<img class="lect-pochette" src={coverUrl(t)} alt="" />{:else}<span class="lect-pochette" aria-hidden="true"><Icon name="casque" size={16} /></span>{/if}
       <span class="lect-t"><span class="lect-titre">{t.title}</span><span class="lect-sous">{t.artist || 'Écoute personnelle'}{#if solo.upcoming.length} · À suivre : {solo.upcoming.length} titre{solo.upcoming.length > 1 ? 's' : ''}{/if}</span></span>
-      <button class="ib lect-ib" onclick={() => solo.toggle()} aria-label={solo.playing ? 'Pause' : 'Lecture'}><Icon name={solo.playing ? 'pause' : 'play'} size={16} /></button>
-      <button class="ib lect-ib" onclick={() => solo.next()} aria-label="Suivant" title="Suivant"><Icon name="next" size={16} /></button>
-      <button class="ib lect-ib" onclick={() => solo.stop()} aria-label="Arrêter l'écoute" title="Arrêter"><Icon name="x" size={16} /></button>
+      <button class="v-ib lect-ib" onclick={() => solo.toggle()} aria-label={solo.playing ? 'Pause' : 'Lecture'}><Icon name={solo.playing ? 'pause' : 'play'} size={16} /></button>
+      <button class="v-ib lect-ib" onclick={() => solo.next()} aria-label="Suivant" title="Suivant"><Icon name="next" size={16} /></button>
+      <button class="v-ib lect-ib" onclick={() => solo.stop()} aria-label="Arrêter l'écoute" title="Arrêter"><Icon name="x" size={16} /></button>
     </div>
     {#if solo.blocked}<button class="v-btn sm rose" onclick={() => { solo.blocked = false; solo.playing = true }}>Activer le son</button>{/if}
     <MiniProgress pos={solo.position} total={solo.duration} onseek={(s) => solo.seek(s)} />
     <div class="lect-l">
       {#if inVoice}<button class="v-btn sm rose grow" onclick={() => void share()}><Icon name="gens" size={15} />Partager dans le vocal</button>{:else}<span class="grow"></span>{/if}
       {#if volumeOpen}<input class="lect-volume" type="range" min="0" max="100" bind:value={solo.volume} aria-label="Volume de l'écoute personnelle" />{/if}
-      <button class="ib lect-ib" onclick={() => (volumeOpen = !volumeOpen)} aria-expanded={volumeOpen} aria-label="Volume de l'écoute personnelle" title="Volume"><Icon name="volmax" size={16} /></button>
+      <button class="v-ib lect-ib" onclick={() => (volumeOpen = !volumeOpen)} aria-expanded={volumeOpen} aria-label="Volume de l'écoute personnelle" title="Volume"><Icon name="volmax" size={16} /></button>
     </div>
   </div>
 {/if}

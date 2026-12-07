@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
   import { bytes, eventLabel, eventTone, queueLabel, queueTone, serviceName, since, titleLabel, type ArrBlocked, type ArrError, type ArrHistory, type ArrQueueItem, type ArrService } from './arr'
@@ -56,16 +54,8 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Téléchargements</h2>
-    <div class="v-seg adm-filtres" role="group" aria-label="Vue">
-      <button aria-pressed={vue === 'queue'} onclick={() => (vue = 'queue')}>File{queue?.length ? ` · ${queue.length}` : ''}</button>
-      <button aria-pressed={vue === 'history'} onclick={() => (vue = 'history')}>Historique</button>
-      <button aria-pressed={vue === 'blocklist'} onclick={() => (vue = 'blocklist')}>Liste noire</button>
-    </div>
-    <div class="v-seg adm-filtres" role="group" aria-label="Service">
-      <button aria-pressed={service === ''} onclick={() => (service = '')}>Tout</button>
-      <button aria-pressed={service === 'radarr'} onclick={() => (service = 'radarr')}>Films</button>
-      <button aria-pressed={service === 'sonarr'} onclick={() => (service = 'sonarr')}>Séries</button>
-    </div>
+    <Segments class="adm-filtres" label="Vue" bind:valeur={vue} options={[{ valeur: 'queue', label: 'File', compte: queue?.length || undefined }, { valeur: 'history', label: 'Historique' }, { valeur: 'blocklist', label: 'Liste noire' }]} />
+    <Segments class="adm-filtres" label="Service" bind:valeur={service} options={[{ valeur: '', label: 'Tout' }, { valeur: 'radarr', label: 'Films' }, { valeur: 'sonarr', label: 'Séries' }]} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
 
@@ -73,7 +63,7 @@
     {#if !queue}
       <Loader />
     {:else if !garde(queue).length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement en cours.</p></div>
+      <EtatVide icone="ok">Aucun téléchargement en cours.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each garde(queue) as q (cle(q))}
@@ -82,8 +72,8 @@
               <strong>{titleLabel(q)}{q.episode?.title ? ` · ${q.episode.title}` : ''}</strong>
               <span class="adm-mono v-mute">{q.release}</span>
               <span class="adm-tags">
-                {#if q.quality}<span class="v-tag encre">{q.quality}</span>{/if}
-                <span class="v-tag">{serviceName(q.service)}</span>
+                {#if q.quality}<Etiquette ton="encre">{q.quality}</Etiquette>{/if}
+                <Etiquette>{serviceName(q.service)}</Etiquette>
                 <span class="v-note">{[q.indexer, q.client, bytes(q.size)].filter(Boolean).join(' · ')}</span>
               </span>
               {#each q.messages as m (m)}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {m}</span>{/each}
@@ -94,10 +84,10 @@
               {#if q.eta && q.state === 'downloading'}<span class="v-note">fin {since(q.eta)}</span>{/if}
             </span>
             <span class="adm-actions">
-              {#if q.state === 'blocked' && q.importable}<button class="plbls-button plbls-button--compact" disabled={busy === cle(q)} onclick={() => (importing = q)}>Importer à la main…</button>{/if}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === cle(q)} onclick={() => void remove(q, true)}>Autre version</button>
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === cle(q)} aria-label={`Retirer ${titleLabel(q)}`} onclick={() => void remove(q, false)}>Retirer</button>
-              {#if q.title_id !== null}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${q.title ?? 'ce titre'}`} onclick={() => onsheet(q.service, q.title_id!)}>Gérer</button>{/if}
+              {#if q.state === 'blocked' && q.importable}<Bouton compact disabled={busy === cle(q)} onclick={() => (importing = q)}>Importer à la main…</Bouton>{/if}
+              <Bouton variante="contour" compact disabled={busy === cle(q)} onclick={() => void remove(q, true)}>Autre version</Bouton>
+              <Bouton variante="contour" compact danger disabled={busy === cle(q)} aria-label={`Retirer ${titleLabel(q)}`} onclick={() => void remove(q, false)}>Retirer</Bouton>
+              {#if q.title_id !== null}<Bouton variante="contour" compact aria-label={`Gérer ${q.title ?? 'ce titre'}`} onclick={() => onsheet(q.service, q.title_id!)}>Gérer</Bouton>{/if}
             </span>
           </li>
         {/each}
@@ -107,7 +97,7 @@
     {#if !history}
       <Loader />
     {:else if !garde(history).length}
-      <div class="v-empty"><Icon name="horloge" size={28} /><p class="v-note">Aucun évènement récent.</p></div>
+      <EtatVide icone="horloge">Aucun évènement récent.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each garde(history) as h, i (i)}
@@ -115,7 +105,7 @@
             <span class="v-tag {eventTone(h.event)}">{eventLabel(h.event)}</span>
             <span class="grow adm-body dl-corps"><strong>{titleLabel(h)}</strong>{#if h.release}<span class="adm-mono v-mute">{h.release}</span>{/if}{#if h.reason}<span class="v-note">{h.reason}</span>{/if}</span>
             <span class="v-note">{[h.quality, h.indexer, since(h.date)].filter(Boolean).join(' · ')}</span>
-            {#if h.event === 'failed' && h.title_id !== null}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void search(h)}>Rechercher</button>{/if}
+            {#if h.event === 'failed' && h.title_id !== null}<Bouton variante="contour" compact onclick={() => void search(h)}>Rechercher</Bouton>{/if}
           </li>
         {/each}
       </ul>
@@ -123,7 +113,7 @@
   {:else if !blocked}
     <Loader />
   {:else if !garde(blocked).length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucune release sur la liste noire.</p></div>
+    <EtatVide icone="ok">Aucune release sur la liste noire.</EtatVide>
   {:else}
     <p class="v-note">Une release sur cette liste n’est plus jamais récupérée seule. L’en sortir la rend de nouveau acceptable.</p>
     <ul class="adm-list">
@@ -131,7 +121,7 @@
         <li class="adm-item">
           <span class="grow adm-body dl-corps"><strong>{titleLabel(b)}</strong>{#if b.release}<span class="adm-mono v-mute">{b.release}</span>{/if}{#if b.reason}<span class="v-note">{b.reason}</span>{/if}</span>
           <span class="v-note">{[b.quality, b.indexer, since(b.date)].filter(Boolean).join(' · ')}</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === cle(b)} onclick={() => void unblock(b)}>Sortir de la liste</button>
+          <Bouton variante="contour" compact disabled={busy === cle(b)} onclick={() => void unblock(b)}>Sortir de la liste</Bouton>
         </li>
       {/each}
     </ul>

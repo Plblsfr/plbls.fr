@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '../lib/confirm.svelte'
-  import Icon from './Icon.svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -91,7 +90,7 @@
 
 <div class="roles">
   <div class="role-list">
-    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><button class="plbls-button plbls-button--compact" onclick={create}><Icon name="plus" size={16} />Nouveau rôle</button></div>
+    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><Bouton compact onclick={create}><Icon name="plus" size={16} />Nouveau rôle</Bouton></div>
     {#each list as r, i (r.id)}
       <div
         class="role-row"
@@ -105,12 +104,12 @@
         <button class="role-name" aria-current={r.id === selectedId ? 'true' : undefined} onclick={() => select(r)}>
           <span class="swatch" class:none={!r.color} style:background={r.color || undefined} aria-hidden="true"></span>
           <span class="grow v-ell">{`${r.icon} ${r.name}`.trim()}</span>
-          {#if r.hoist}<span class="v-tag">séparé</span>{/if}
+          {#if r.hoist}<Etiquette>séparé</Etiquette>{/if}
         </button>
         {#if movable(r)}
           <span class="role-move">
-            <button class="v-ib sm" onclick={() => reorder(i, i - 1)} disabled={i === 0 || !movable(list[i - 1])} aria-label="Monter {r.name}"><Icon name="up" size={14} /></button>
-            <button class="v-ib sm" onclick={() => reorder(i, i + 1)} disabled={i === list.length - 1} aria-label="Descendre {r.name}"><Icon name="bas" size={14} /></button>
+            <BoutonIcone icone="up" label="Monter {r.name}" taille="sm" tailleIcone={14} onclick={() => reorder(i, i - 1)} disabled={i === 0 || !movable(list[i - 1])} />
+            <BoutonIcone icone="bas" label="Descendre {r.name}" taille="sm" tailleIcone={14} onclick={() => reorder(i, i + 1)} disabled={i === list.length - 1} />
           </span>
         {/if}
       </div>
@@ -125,7 +124,7 @@
 
   {#if selected && draft}
     <form class="role-edit" onsubmit={(e) => { e.preventDefault(); void save() }}>
-      {#if !editable}<p class="v-alert att role-ro"><Icon name="cadenas" size={16} />Ce rôle est au niveau du vôtre ou au-dessus : lecture seule.</p>{/if}
+      {#if !editable}<Alerte ton="attention" icone="cadenas" class="role-ro">Ce rôle est au niveau du vôtre ou au-dessus : lecture seule.</Alerte>{/if}
       <fieldset class="role-fs" disabled={!editable}>
         {#if !selected.is_default}
           <div class="role-id">
@@ -137,7 +136,7 @@
               <label class="plbls-field__label" for="r-color">Couleur</label>
               <div class="role-colors">
                 <input id="r-color" class="role-color" type="color" value={draft.color || '#99aab5'} oninput={(e) => draft && (draft.color = e.currentTarget.value)} />
-                {#if draft.color}<button type="button" class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => draft && (draft.color = '')}>Aucune</button>{:else}<span class="v-note">Aucune</span>{/if}
+                {#if draft.color}<Bouton variante="discret" compact onclick={() => draft && (draft.color = '')}>Aucune</Bouton>{:else}<span class="v-note">Aucune</span>{/if}
               </div>
             </div>
             <div class="plbls-field">
@@ -145,29 +144,21 @@
               <input id="r-icon" class="plbls-input" bind:value={draft.icon} maxlength="8" placeholder="facultatif" />
             </div>
           </div>
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={draft.hoist} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Afficher séparément dans la liste des membres</span>
-          </label>
+          <Interrupteur bind:checked={draft.hoist}>Afficher séparément dans la liste des membres</Interrupteur>
         {:else}
           <p class="v-note">Appliqué à tous les membres, il ne se supprime pas. Les rôles s'ajoutent à ces permissions.</p>
         {/if}
 
         <div class="perms-h">
           <span class="v-eyebrow grow">Permissions</span>
-          <span class="perm-filter"><Icon name="cherche" size={14} /><input class="plbls-input" type="search" bind:value={permQuery} placeholder="Filtrer" aria-label="Filtrer les permissions" /></span>
+          <ChampRecherche class="perm-filter" label="Filtrer les permissions" placeholder="Filtrer" bind:valeur={permQuery} />
         </div>
         {#each groups as g (g.title)}
           <div class="perm-group">
             <b class="perm-title">{g.title}</b>
             <div class="perm-grid">
               {#each g.perms as p (p.key)}
-                <label class="plbls-toggle perm">
-                  <input class="plbls-toggle__input" type="checkbox" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(e) => toggle(p.key, e.currentTarget.checked)} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">{p.label}<span class="v-note perm-desc">{p.desc}</span></span>
-                </label>
+                <Interrupteur class="perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
               {/each}
             </div>
           </div>
@@ -206,12 +197,12 @@
       {#if editable}
         <div class="actions">
           {#if !selected.is_default}<button type="button" class="plbls-button plbls-button--discret danger" onclick={remove}>Supprimer le rôle</button>{/if}
-          <button class="plbls-button" disabled={!draft.name.trim()}>Enregistrer</button>
+          <Bouton type="submit" disabled={!draft.name.trim()}>Enregistrer</Bouton>
         </div>
       {/if}
     </form>
   {:else}
-    <div class="role-edit"><div class="v-empty"><Icon name="couronne" size={28} /><p class="v-note">Choisis un rôle pour le modifier, ou crées-en un.</p></div></div>
+    <div class="role-edit"><EtatVide icone="couronne">Choisis un rôle pour le modifier, ou crées-en un.</EtatVide></div>
   {/if}
 </div>
 
@@ -233,7 +224,7 @@
   .role-row:hover .role-move, .role-row:focus-within .role-move, .role-row.active .role-move { opacity: 1; }
   .role-help { padding: 10px; font-size: 12px; }
   .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px 0; min-width: 0; }
-  .role-ro { align-items: center; margin: 0; }
+  :global(.v-alert.role-ro) { align-items: center; }
   .role-fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; border: 0; padding: 0; margin: 0; }
   .role-id { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: 12px; align-items: end; }
   .role-colors { display: flex; align-items: center; gap: 6px; height: 42px; }
@@ -243,13 +234,11 @@
   .role-color::-moz-color-swatch { border: 0; border-radius: var(--r-s); }
   .role-color:focus-visible { outline: none; box-shadow: var(--anneau); }
   .perms-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .perm-filter { position: relative; display: inline-flex; align-items: center; width: min(240px, 100%); color: var(--gris-2); }
-  .perm-filter :global(svg) { position: absolute; left: 12px; pointer-events: none; }
-  .perm-filter input { height: 34px; padding-left: 32px; font-size: 13px; }
+  :global(.perm-filter) { width: min(240px, 100%); }
   .perm-group { display: flex; flex-direction: column; gap: 4px; }
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
   .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
-  .perm { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
+  .perm-grid :global(.perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
   .perm-desc { display: block; font-size: 12px; }
   .role-info { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }
@@ -260,7 +249,7 @@
   .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 0 16px; background: var(--surface); box-shadow: 0 -1px 0 var(--trait); }
   .danger { color: var(--danger); }
   @media (hover: none) { .role-move { opacity: 1; } }
-  @media (pointer: coarse) { .role-name { height: 44px; } .role-move .v-ib { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .role-name { height: 44px; } .role-move :global(.v-ib) { width: 44px; height: 44px; } }
   @media (min-width: 760px) {
     .roles { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
     .role-list { min-height: 0; overflow-y: auto; box-shadow: inset -1px 0 0 var(--trait); }

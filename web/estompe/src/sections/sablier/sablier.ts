@@ -1,4 +1,4 @@
-import type { IconName } from '../../components/Icon.svelte'
+import type { IconName } from '@plbls/ui-svelte'
 import { fichierAt, requestAt } from '../../lib/api'
 import type { GenreBadge } from '../entracte/badges'
 import { config } from '../../lib/config'

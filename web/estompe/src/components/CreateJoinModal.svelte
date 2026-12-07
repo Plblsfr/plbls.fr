@@ -1,10 +1,9 @@
 <script lang="ts">
+  import { Modal, Icon, Alerte } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
   import { messageOf, notify } from '../lib/ui'
-  import Modal from './Modal.svelte'
-  import Icon from './Icon.svelte'
   import { initials } from '../lib/format'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -56,7 +55,7 @@
 
 <Modal title="Créer ou rejoindre un serveur" {onclose}>
   <div class="cj">
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="cj-choix">
       {#if app.peut('servers.create')}<form class="cj-bloc" onsubmit={create}>
         <span class="cj-icone rose" aria-hidden="true"><Icon name="plus" size={22} /></span>
@@ -84,7 +83,7 @@
 
 <style>
   .cj { display: flex; flex-direction: column; gap: 16px; }
-  .cj .plbls-alert, .cj .plbls-field { margin: 0; }
+  .cj .plbls-field { margin: 0; }
   .cj-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
   .cj-bloc { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: var(--r); background: var(--papier-2); }
   .cj-bloc > button { margin-top: auto; }

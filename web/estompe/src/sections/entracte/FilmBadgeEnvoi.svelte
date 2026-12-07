@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { ChampRecherche } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
-  import Icon from '../../components/Icon.svelte'
   import { etiquetteBadge, lienBadge, type FilmBadge } from './badges'
 
   let { badge, onsent }: { badge: FilmBadge; onsent?: () => void } = $props()
@@ -42,11 +42,7 @@
 </script>
 
 <div class="film-envoi">
-  <label class="film-envoi-filtre">
-    <Icon name="cherche" size={16} />
-    <span class="v-sr">Chercher une conversation</span>
-    <input class="plbls-input" type="search" placeholder="Une personne, un salon…" maxlength="60" bind:value={filtre} />
-  </label>
+  <ChampRecherche label="Chercher une conversation" placeholder="Une personne, un salon…" maxlength={60} bind:valeur={filtre} />
   {#if !cibles.length}
     <p class="v-note">{filtre ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour l’instant.'}</p>
   {:else}
@@ -54,7 +50,7 @@
       {#each cibles as c (c.cle)}
         <li>
           <button type="button" class="film-envoi-cible" disabled={!!envoi} onclick={() => void envoyer(c)}>
-            <span class="film-envoi-texte"><b class="truncate">{c.nom}</b><span class="v-note truncate">{c.detail}</span></span>
+            <span class="film-envoi-texte"><b class="v-ell">{c.nom}</b><span class="v-note v-ell">{c.detail}</span></span>
             <span class="v-note">{envoi === c.cle ? 'Envoi…' : 'Envoyer'}</span>
           </button>
         </li>
@@ -65,8 +61,6 @@
 
 <style>
   .film-envoi { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .film-envoi-filtre { display: flex; align-items: center; gap: 8px; }
-  .film-envoi-filtre input { flex: 1; min-width: 0; }
   .film-envoi-liste { display: flex; flex-direction: column; gap: 4px; max-height: 260px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
   .film-envoi-cible { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: var(--r-m, 8px); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .film-envoi-cible:hover:not(:disabled) { background: var(--papier-2); }

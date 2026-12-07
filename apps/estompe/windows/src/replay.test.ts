@@ -77,7 +77,7 @@ describe('formatage', () => {
     expect([0, 29.6, 65, 300].map(dureeClip)).toEqual(['0:00', '0:30', '1:05', '5:00'])
   })
   it('taille en Ko, Mo ou Go', () => {
-    expect([0, 500, 300 * 1024, 850 * MO, 1.25 * GO, 20 * GO].map(taille)).toEqual(['0 Ko', '1 Ko', '300 Ko', '850 Mo', '1,3 Go', '20 Go'])
+    expect([0, 500, 300 * 1024, 850 * MO, 1.25 * GO, 20 * GO].map(taille)).toEqual(['0 o', '500 o', '300 Ko', '850 Mo', '1,3 Go', '20 Go'])
     expect(taille(2 * GO)).toBe('2 Go')
   })
   it('part du quota utilisée, plafonnée à 100', () => {

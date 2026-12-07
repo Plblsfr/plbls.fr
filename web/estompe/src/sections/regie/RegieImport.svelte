@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
@@ -49,9 +47,7 @@
 
 <Modal title="Importer « {deposit.name} »" wide {onclose}>
   <div class="rg-import">
-    <div class="v-seg" role="group" aria-label="Bibliothèque">
-      {#each LIBRARIES as l (l.key)}<button aria-pressed={service === l.key} onclick={() => (service = l.key)}>{l.label}</button>{/each}
-    </div>
+    <Segments label="Bibliothèque" bind:valeur={service} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
 
     {#if failed}
       <p class="v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {failed}</p>
@@ -80,7 +76,7 @@
 
       {#if service === 'radarr'}
         <form class="rg-cherche" onsubmit={search}>
-          <span class="film-search grow"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength="80" bind:value={query} /></span>
+          <ChampRecherche class="film-search grow" label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength={80} bind:valeur={query} />
           <button class="plbls-button plbls-button--compact plbls-button--contour">Chercher</button>
           {#if chosen}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (chosen = null)}>Revenir à la proposition</button>{/if}
         </form>
@@ -98,7 +94,7 @@
       {/if}
     {/if}
 
-    <div class="rg-actions">
+    <div class="v-actions">
       <button class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" disabled={busy || !count} onclick={() => void lancer()}>Importer {count || ''} fichier{count > 1 ? 's' : ''}</button>
     </div>
@@ -115,7 +111,6 @@
   .rg-cherche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
   .rg-choix { display: flex; flex-wrap: wrap; gap: var(--espace-1); }
   .rg-choix button { border: 0; cursor: pointer; font: inherit; font-size: 12px; height: 26px; }
-  .rg-actions { display: flex; justify-content: flex-end; gap: var(--espace-2); }
   .rg-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
   .rg-warn { color: var(--attention); }
 </style>

@@ -12,6 +12,7 @@ export const ADMIN_SECTIONS = [
   { id: 'bot', label: 'bot', icon: 'mail', right: 'admin', cap: 'estompe:admin.bot' },
   { id: 'stats', label: 'statistiques', icon: 'chart', right: 'admin', cap: 'estompe:admin.view' },
   { id: 'logs', label: 'logs', icon: 'file', right: 'admin', cap: 'estompe:admin.logs' },
+  { id: 'composants', label: 'composants', icon: 'grid', right: 'admin', cap: 'estompe:admin.components' },
   { id: 'acces', label: 'accès', icon: 'cadenas', right: 'acces' },
 ] as const satisfies readonly { id: string; label: string; icon: string; right: Right; cap?: string }[]
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]['id']

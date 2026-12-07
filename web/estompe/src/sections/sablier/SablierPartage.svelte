@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { Icon, Loader, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -59,7 +58,7 @@
       <section class="sab-sec" aria-label="Stats affichées sur le profil">
         <div class="sab-tete">
           <h2 class="sab-h2">Stats sur mon profil</h2>
-          {#if app.meId}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => openProfile(app.meId)}><Icon name="oeil" size={16} />Voir mon profil</button>{/if}
+          {#if app.meId}<Bouton variante="contour" compact onclick={() => openProfile(app.meId)}><Icon name="oeil" size={16} />Voir mon profil</Bouton>{/if}
         </div>
         <div class="sab-g sab-g2">
           {#each groupes as g (g.domaine)}
@@ -68,11 +67,7 @@
               {#if g.note}<p class="sab-note">{g.note}</p>{/if}
               <div style:padding-top="6px">
                 {#each g.stats as s (s.key)}
-                  <label class="sab-reg plbls-toggle">
-                    <span class="sab-grow plbls-toggle__texte">{s.label}</span>
-                    <input class="plbls-toggle__input" type="checkbox" role="switch" checked={s.shared} disabled={envoi === s.key} onchange={(e) => void regler(s.key, { stats: { [s.key]: e.currentTarget.checked } }, e.currentTarget)} />
-                    <span class="plbls-toggle__piste"></span>
-                  </label>
+                  <Interrupteur class="sab-reg" texteAvant classeTexte="sab-grow" role="switch" checked={s.shared} disabled={envoi === s.key} onchange={(coche, champ) => void regler(s.key, { stats: { [s.key]: coche } }, champ)}>{s.label}</Interrupteur>
                 {/each}
               </div>
             </div>
@@ -89,16 +84,14 @@
         {#if trophees.length}
           <div class="sab-card sab-card--serre">
             {#each visibles as t (t.id)}
-              <label class="sab-reg plbls-toggle">
-                <SablierMedaille icone={t.icon} taille="s" etat={t.shared ? 'acquis' : 'cours'} />
-                <span class="sab-grow plbls-toggle__texte"><b>{t.name}</b></span>
-                <input class="plbls-toggle__input" type="checkbox" role="switch" checked={t.shared} disabled={envoi === `t${t.id}`} onchange={(e) => void regler(`t${t.id}`, { trophies: { [t.id]: e.currentTarget.checked } }, e.currentTarget)} />
-                <span class="plbls-toggle__piste"></span>
-              </label>
+              <Interrupteur class="sab-reg" texteAvant classeTexte="sab-grow" role="switch" checked={t.shared} disabled={envoi === `t${t.id}`} onchange={(coche, champ) => void regler(`t${t.id}`, { trophies: { [t.id]: coche } }, champ)}>
+                {#snippet avant()}<SablierMedaille icone={t.icon} taille="s" etat={t.shared ? 'acquis' : 'cours'} />{/snippet}
+                <b>{t.name}</b>
+              </Interrupteur>
             {/each}
           </div>
           {#if trophees.length > APERCU && !tous}
-            <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (tous = true)}>Les {trophees.length - APERCU} autres</button></div>
+            <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (tous = true)}>Les {trophees.length - APERCU} autres</Bouton></div>
           {/if}
         {/if}
       </section>
@@ -111,15 +104,13 @@
           {#if badges.length}
             <div class="sab-card sab-card--serre">
               {#each badgesVisibles as b (b.key)}
-                <label class="sab-reg plbls-toggle">
-                  <FilmBadgeLigne badge={b} />
-                  <input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Afficher sur mon profil" checked={b.shared} disabled={envoi === b.key} onchange={(e) => void regler(b.key, { badges: { [b.key]: e.currentTarget.checked } }, e.currentTarget)} />
-                  <span class="plbls-toggle__piste"></span>
-                </label>
+                <Interrupteur class="sab-reg" role="switch" aria-label="Afficher sur mon profil" checked={b.shared} disabled={envoi === b.key} onchange={(coche, champ) => void regler(b.key, { badges: { [b.key]: coche } }, champ)}>
+                  {#snippet avant()}<FilmBadgeLigne badge={b} />{/snippet}
+                </Interrupteur>
               {/each}
             </div>
             {#if badges.length > APERCU && !tousBadges}
-              <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (tousBadges = true)}>Les {badges.length - APERCU} autres</button></div>
+              <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (tousBadges = true)}>Les {badges.length - APERCU} autres</Bouton></div>
             {/if}
           {/if}
         </section>

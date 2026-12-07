@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
   import RoleEditeur from './RoleEditeur.svelte'
@@ -47,9 +47,7 @@
   <Attente error={roles.error} retry={roles.reload} />
 {:else}
   <div class="acc-outils">
-    <div class="v-seg" role="group" aria-label="Application">
-      {#each catalogue.apps as a (a.key)}<button aria-pressed={courante?.key === a.key} onclick={() => (app = a.key)}>{a.name}</button>{/each}
-    </div>
+    <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />
     <ul class="acc-legende" aria-label="Légende">
       <li><span class="acc-case" data-e="allow"><Icon name="ok" size={12} /></span>autorise</li>
       <li><span class="acc-case" data-e="deny"><Icon name="x" size={12} /></span>refuse</li>
@@ -94,7 +92,7 @@
     <summary>Nouveau rôle</summary>
     <form class="perm-form" onsubmit={creer}>
       <div class="plbls-field"><label class="plbls-field__label" for="acc-role-nom">Nom</label><input class="plbls-input" id="acc-role-nom" bind:value={nom} maxlength="80" required /></div>
-      <button class="plbls-button">Créer</button>
+      <Bouton type="submit">Créer</Bouton>
     </form>
   </details>
 {/if}

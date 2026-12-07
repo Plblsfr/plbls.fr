@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Progression, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -76,9 +74,7 @@
 
 <div class="film-page">
   <div class="film-filters"><h2 class="v-titre film-filters-title">Administration</h2></div>
-  <nav class="v-tabs sillon-onglets" aria-label="Administration de Sillon">
-    {#each ONGLETS as o (o.id)}<button aria-selected={onglet === o.id} role="tab" onclick={() => (onglet = o.id)}>{o.label}</button>{/each}
-  </nav>
+  <Segments class="sillon-onglets" mode="onglets" apparence="onglets" label="Administration de Sillon" bind:valeur={onglet} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label }))} />
 
   {#if onglet === 'disque'}
     <section class="film-section">
@@ -86,7 +82,7 @@
         <div class="v-card sillon-disque-carte">
           <p class="v-eyebrow">Occupation du dossier de la musique</p>
           <p class="sillon-chiffre">{occupation(disque)}</p>
-          {#if disque.limit}<div class="v-prog rose" role="progressbar" aria-label="Occupation" aria-valuenow={Math.round(part(disque))} aria-valuemin="0" aria-valuemax="100"><i style="width:{part(disque)}%"></i></div>{/if}
+          {#if disque.limit}<Progression ton="rose" valeur={part(disque)} label="Occupation" />{/if}
           <p class="v-note">{octets(disque.used)} présents · {octets(disque.pending)} en cours de téléchargement{disque.free != null ? ` · ${octets(disque.free)} libres` : ''} · {disque.daily_limit} ajouts par personne et par jour{disque.configured ? '' : ' · ajout non configuré'}</p>
         </div>
       {:else}<Loader />{/if}
@@ -101,13 +97,13 @@
       {#if !albums}
         <Loader />
       {:else if !albums.length}
-        <div class="v-empty"><Icon name="note" size={28} /><p class="v-note">Aucun album.</p></div>
+        <EtatVide icone="note">Aucun album.</EtatVide>
       {:else}
         <ul class="sillon-admin-liste">
           {#each albums as a (a.id)}
             <li>
               <span class="sillon-admin-art"><SillonCover id={a.id} title={a.title} image={a.cover} size="small" /></span>
-              <span class="grow sillon-admin-t"><strong class="truncate">{a.title}</strong><span class="v-note truncate">{[a.artist.name, octets(a.size), a.added_by ? `ajouté par ${a.added_by}` : ''].filter(Boolean).join(' · ')}</span></span>
+              <span class="grow sillon-admin-t"><strong class="v-ell">{a.title}</strong><span class="v-note v-ell">{[a.artist.name, octets(a.size), a.added_by ? `ajouté par ${a.added_by}` : ''].filter(Boolean).join(' · ')}</span></span>
               <button class="v-btn sm sec" onclick={() => void supprimer(a, false)} aria-label={`Supprimer l’album ${a.title}`}>Supprimer</button>
               <button class="v-btn sm ghost" onclick={() => void supprimer(a, true)} aria-label={`Supprimer l’artiste ${a.artist.name}`}>Supprimer l’artiste</button>
             </li>
@@ -127,8 +123,8 @@
         <div class="sillon-ligne-actions">
           <span class="v-tag" class:ok={statut.configured.lidarr} class:dgr={!statut.configured.lidarr}>Lidarr {statut.configured.lidarr ? 'configuré' : 'non configuré'}</span>
           <span class="v-tag" class:ok={statut.configured.webhook}>Webhook {statut.configured.webhook ? 'actif' : 'coupé'}</span>
-          {#if statut.running}<span class="v-tag att">Synchronisation en cours</span>{/if}
-          <button class="plbls-button plbls-button--compact" disabled={statut.running} onclick={() => void synchroniser()}><Icon name="actualise" size={14} /> Synchroniser</button>
+          {#if statut.running}<Etiquette ton="attention">Synchronisation en cours</Etiquette>{/if}
+          <Bouton compact disabled={statut.running} onclick={() => void synchroniser()}><Icon name="actualise" size={14} /> Synchroniser</Bouton>
         </div>
         <ul class="sillon-admin-liste">
           {#each statut.sync as s (s.source)}
@@ -147,14 +143,14 @@
           <div class="v-card sillon-tuile"><span class="v-eyebrow">En erreur</span><strong class="sillon-chiffre">{analyse.tasks.failed}</strong></div>
         </div>
         <div class="sillon-ligne-actions">
-          {#if analyse.paused}<span class="v-tag att">En pause pendant un transcodage</span>{/if}
+          {#if analyse.paused}<Etiquette ton="attention">En pause pendant un transcodage</Etiquette>{/if}
           <span class="v-note">Version {analyse.version} · {analyse.parallel} en parallèle · {analyse.loaded} en mémoire</span>
-          <button class="plbls-button plbls-button--compact" disabled={!analyse.tasks.failed} onclick={() => void relancerAnalyse()}><Icon name="actualise" size={14} /> Relancer les erreurs</button>
+          <Bouton compact disabled={!analyse.tasks.failed} onclick={() => void relancerAnalyse()}><Icon name="actualise" size={14} /> Relancer les erreurs</Bouton>
         </div>
         {#if analyse.errors.length}
           <ul class="sillon-admin-liste">
             {#each analyse.errors as e (e.track)}
-              <li><span class="grow sillon-admin-t"><strong class="truncate">{e.title}</strong><span class="v-note">{e.error ?? 'Erreur'} · {e.attempts} essai{e.attempts > 1 ? 's' : ''} · {date(e.at)}</span></span></li>
+              <li><span class="grow sillon-admin-t"><strong class="v-ell">{e.title}</strong><span class="v-note">{e.error ?? 'Erreur'} · {e.attempts} essai{e.attempts > 1 ? 's' : ''} · {date(e.at)}</span></span></li>
             {/each}
           </ul>
         {/if}
@@ -165,11 +161,11 @@
       {#if !ecartes}
         <Loader />
       {:else if !ecartes.length}
-        <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun fichier écarté.</p></div>
+        <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
       {:else}
         <ul class="sillon-admin-liste">
           {#each ecartes as f, i (i)}
-            <li><span class="grow sillon-admin-t"><strong class="truncate">{f.name}</strong><span class="v-note">{RAISONS[f.reason] ?? f.reason} · {date(f.seen_at)}</span></span></li>
+            <li><span class="grow sillon-admin-t"><strong class="v-ell">{f.name}</strong><span class="v-note">{RAISONS[f.reason] ?? f.reason} · {date(f.seen_at)}</span></span></li>
           {/each}
         </ul>
       {/if}
@@ -181,7 +177,7 @@
         <div class="v-card sillon-disque-carte">
           <p class="v-eyebrow">Budget de la découverte</p>
           <p class="sillon-chiffre">{octets(d.budget.used)} sur {octets(d.budget.limit)}</p>
-          {#if d.budget.limit}<div class="v-prog rose" role="progressbar" aria-label="Budget de la découverte" aria-valuenow={Math.round(Math.min(100, (d.budget.used / d.budget.limit) * 100))} aria-valuemin="0" aria-valuemax="100"><i style="width:{Math.min(100, (d.budget.used / d.budget.limit) * 100)}%"></i></div>{/if}
+          {#if d.budget.limit}<Progression ton="rose" valeur={d.budget.used} max={d.budget.limit} label="Budget de la découverte" />{/if}
           <p class="v-note"><span class="v-tag" class:ok={d.enabled} class:att={!d.enabled}>{d.enabled ? 'Active' : 'Inactive'}</span> {d.budget.daily_limit} ajout{d.budget.daily_limit > 1 ? 's' : ''} par personne et par jour · essai de {d.budget.trial_days} jours avant de proposer la suppression</p>
         </div>
         <h2 class="v-titre sillon-sous-titre">À supprimer</h2>
@@ -191,7 +187,7 @@
             {#each d.removal_candidates as c (`${c.addition}-${c.album.id}`)}
               <li>
                 <span class="sillon-admin-art"><SillonCover id={c.album.id} title={c.album.title} image={c.album.cover} size="small" /></span>
-                <span class="grow sillon-admin-t"><strong class="truncate">{c.album.title}</strong><span class="v-note truncate">{[c.album.artist.name, octets(c.size), c.similar_to ? `proche de ${c.similar_to}` : '', `pour ${c.author.name}`].filter(Boolean).join(' · ')}</span><span class="v-note">{[c.skips ? `${c.skips} saut${c.skips > 1 ? 's' : ''}` : 'jamais écouté', c.available_since ? `présent depuis le ${date(c.available_since)}` : ''].filter(Boolean).join(' · ')}</span></span>
+                <span class="grow sillon-admin-t"><strong class="v-ell">{c.album.title}</strong><span class="v-note v-ell">{[c.album.artist.name, octets(c.size), c.similar_to ? `proche de ${c.similar_to}` : '', `pour ${c.author.name}`].filter(Boolean).join(' · ')}</span><span class="v-note">{[c.skips ? `${c.skips} saut${c.skips > 1 ? 's' : ''}` : 'jamais écouté', c.available_since ? `présent depuis le ${date(c.available_since)}` : ''].filter(Boolean).join(' · ')}</span></span>
                 <button class="v-btn sm sec" onclick={() => void supprimer(c.album, false, 'decouverte')} aria-label={`Supprimer l’album ${c.album.title}`}>Supprimer</button>
               </li>
             {/each}
@@ -202,7 +198,7 @@
           <ul class="sillon-admin-liste">
             {#each d.items as a (a.id)}
               <li>
-                <span class="grow sillon-admin-t"><strong class="truncate">{a.title}</strong><span class="v-note truncate">{[a.artist.name, octets(a.size || a.estimated_size), a.similar_to ? `proche de ${a.similar_to}` : '', a.track_title ? `pour « ${a.track_title} »` : '', a.author.name, date(a.created_at)].filter(Boolean).join(' · ')}</span>{#if a.reason}<span class="v-note sillon-erreur">{a.reason}</span>{/if}</span>
+                <span class="grow sillon-admin-t"><strong class="v-ell">{a.title}</strong><span class="v-note v-ell">{[a.artist.name, octets(a.size || a.estimated_size), a.similar_to ? `proche de ${a.similar_to}` : '', a.track_title ? `pour « ${a.track_title} »` : '', a.author.name, date(a.created_at)].filter(Boolean).join(' · ')}</span>{#if a.reason}<span class="v-note sillon-erreur">{a.reason}</span>{/if}</span>
                 <span class="v-tag" class:ok={a.state === 'available'} class:att={a.state === 'downloading' || a.state === 'sent' || a.state === 'partial'} class:dgr={a.state === 'failed'}>{ETATS_AJOUT[a.state]}</span>
               </li>
             {/each}
@@ -214,8 +210,8 @@
 </div>
 
 <style>
-  .sillon-onglets { margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
-  .sillon-onglets > button { flex: none; }
+  :global(.sillon-onglets) { margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+  :global(.sillon-onglets > button) { flex: none; }
   .sillon-disque-carte { display: grid; gap: 10px; max-width: 640px; }
   .sillon-disque-carte p { margin: 0; }
   .sillon-chiffre { font-family: var(--f-titre); font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }

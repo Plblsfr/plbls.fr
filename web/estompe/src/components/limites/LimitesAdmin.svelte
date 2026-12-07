@@ -1,7 +1,6 @@
 <script lang="ts">
-  import Icon from '../Icon.svelte'
+  import { confirmer, Alerte, Progression, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
   import type { AdminLimit } from '../../lib/types'
@@ -62,10 +61,10 @@
     <div class="lim-usage">
       <span class="v-eyebrow">Stockage utilisé</span>
       <b>{sizeLabel(occupe)} <span class="v-mute">sur {sizeLabel(stockage.bytes)}</span></b>
-      {#if usage !== null}<div class="v-prog" class:dgr={usage >= 90} role="progressbar" aria-label="Stockage utilisé" aria-valuenow={Math.round(usage)} aria-valuemin={0} aria-valuemax={100}><i style:width="{usage}%"></i></div>{/if}
+      {#if usage !== null}<Progression valeur={usage} label="Stockage utilisé" seuilDanger={0.9} />{/if}
     </div>
   {/if}
-  {#if info}<div class="v-alert ok" role="status"><Icon name="ok" size={18} /><span>{info}</span></div>{/if}
+  {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
   <ul class="lim-liste">
     {#each limites as l (l.key)}
       {@const err = erreur(l)}
@@ -73,7 +72,7 @@
         <form class="lim-ligne" onsubmit={(e) => { e.preventDefault(); void enregistrer(l) }}>
           <div class="lim-t">
             <label for="lim-{l.key}"><b>{l.label}</b></label>
-            {#if l.custom}<span class="v-tag ok">modifiée</span>{/if}
+            {#if l.custom}<Etiquette ton="ok">modifiée</Etiquette>{/if}
             <span class="v-note">{l.description}</span>
             <span class="v-note v-mono">par défaut {sizeLabel(l.default)}{l.updated_at ? ` · modifiée le ${new Date(l.updated_at).toLocaleString('fr-FR')}` : ''}</span>
           </div>
@@ -86,8 +85,8 @@
             </div>
           {/if}
           <div class="lim-act">
-            {#if l.custom}<button type="button" class="plbls-button plbls-button--compact plbls-button--discret" disabled={!!busy} onclick={() => reinitialiser(l)}>Valeur par défaut</button>{/if}
-            <button class="plbls-button plbls-button--compact" disabled={!!busy || !!err || !modifiee(l)}>Enregistrer</button>
+            {#if l.custom}<Bouton variante="discret" compact disabled={!!busy} onclick={() => reinitialiser(l)}>Valeur par défaut</Bouton>{/if}
+            <Bouton type="submit" compact disabled={!!busy || !!err || !modifiee(l)}>Enregistrer</Bouton>
           </div>
           {#if err}<span id="lim-err-{l.key}" class="lim-err">{err}</span>{/if}
         </form>
@@ -103,7 +102,6 @@
   .lim-usage { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
   .lim-usage b { font-family: var(--f-titre); font-size: 24px; letter-spacing: -0.03em; }
   .lim-usage b .v-mute { font-size: 15px; font-weight: 500; letter-spacing: 0; }
-  .lim-usage .v-prog.dgr i { background: var(--danger); }
   .lim-liste { list-style: none; margin: 0; padding: 0; }
   .lim-liste > li { border-bottom: 1px solid var(--trait); }
   .lim-liste > li:last-child { border-bottom: 0; }

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import { echec } from './sillon.svelte'
@@ -21,20 +20,20 @@
 </script>
 
 <div class="sillon-ajouts-tete">
-  <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={loading} onclick={() => void charger()}><Icon name="actualise" size={14} /> Actualiser</button>
+  <Bouton variante="contour" compact disabled={loading} onclick={() => void charger()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
 </div>
 {#if loading && !ajouts.length}
   <Loader />
 {:else if !ajouts.length}
-  <div class="v-empty"><Icon name="telecharge" size={28} /><p class="v-note">Aucun ajout pour l’instant.</p></div>
+  <EtatVide icone="telecharge">Aucun ajout pour l’instant.</EtatVide>
 {:else}
   <ul class="sillon-ajouts">
     {#each ajouts as a (a.id)}
       <li class="sillon-ajout">
         <span class="sillon-ajout-art" class:sillon-rond={a.kind === 'artist'}><SillonCover id={a.albums[0] ?? a.mbid} title={a.title} image={!!a.albums[0]} ajout={a.image} size="small" /></span>
         <span class="grow sillon-ajout-t">
-          <strong class="truncate">{#if a.albums[0] && a.state === 'available'}<a href={hrefs.musique('album', a.albums[0])}>{a.title}</a>{:else}{a.title}{/if}</strong>
-          <span class="v-note truncate">{[a.kind === 'artist' ? 'Artiste' : a.artist.name, date(a.created_at), a.estimated_size ? `≈ ${octets(a.estimated_size)}` : '', a.origin === 'discovery' ? 'Découverte' : '', a.author?.name].filter(Boolean).join(' · ')}</span>
+          <strong class="v-ell">{#if a.albums[0] && a.state === 'available'}<a href={hrefs.musique('album', a.albums[0])}>{a.title}</a>{:else}{a.title}{/if}</strong>
+          <span class="v-note v-ell">{[a.kind === 'artist' ? 'Artiste' : a.artist.name, date(a.created_at), a.estimated_size ? `≈ ${octets(a.estimated_size)}` : '', a.origin === 'discovery' ? 'Découverte' : '', a.author?.name].filter(Boolean).join(' · ')}</span>
           {#if a.reason}<span class="v-note sillon-raison">{a.reason}</span>{/if}
         </span>
         <span class="v-tag {ton(a)}">{ETATS_AJOUT[a.state]}</span>

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
-  import Icon from '../components/Icon.svelte'
   import { adminSection } from '../lib/admin'
   import { logout } from '../lib/auth'
   import { router, hrefs } from '../lib/route.svelte'
@@ -24,13 +24,13 @@
         <div class="side-title">Sections</div>
         {#each app.adminSections as s (s.id)}
           <a class="nav-item" class:active={actif === s.id} href={hrefs.admin(s.id)} aria-current={actif === s.id ? 'page' : undefined}>
-            <Icon name={s.icon} size={16} /><span class="truncate">{s.label}</span>
+            <Icon name={s.icon} size={16} /><span class="v-ell">{s.label}</span>
           </a>
         {/each}
       </div>
       <div class="adm-seule-pied">
         <p class="v-note">Ton compte n'a pas accès à la messagerie d'Estompe : seule l'administration est ouverte.</p>
-        <button class="plbls-button plbls-button--lien" onclick={() => logout()}>Se déconnecter</button>
+        <Bouton variante="lien" onclick={() => logout()}>Se déconnecter</Bouton>
       </div>
     </aside>
   </div>

@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon, bouclerTab } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Icon from './Icon.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { telecharger } from '../lib/telechargements.svelte'
   import { fermableParRetour } from '../lib/retour'
@@ -21,13 +21,7 @@
   })
 
   function tab(e: KeyboardEvent) {
-    if (e.key !== 'Tab' || !box) return
-    const f = [...box.querySelectorAll<HTMLElement>('a[href], button, input, iframe, video[controls], [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled') && !el.closest('[hidden]'))
-    if (!f.length) return void e.preventDefault()
-    const i = f.indexOf(document.activeElement as HTMLElement)
-    const next = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : i === f.length - 1 ? 0 : i + 1
-    e.preventDefault()
-    f[next].focus()
+    bouclerTab(e, box)
   }
 
   $effect(() => fermableParRetour(() => onclose()))

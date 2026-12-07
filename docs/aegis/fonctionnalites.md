@@ -111,6 +111,7 @@ Une permission dont le bloc est désactivé n'est pas déclarée.
 | `estompe:admin.reports` | Signalements | fermée | — | signalements | `* /admin/reports/**` | — |
 | `estompe:admin.files` | Fichiers signalés | fermée | — | — | contrôle dans le code : fichiers::acces : ouvre un fichier hors conversation quand il est joint à un signalement | — |
 | `estompe:admin.polls` | Sondages | fermée | — | — | contrôle dans le code : sondages::peut_gerer : clore le sondage d'un autre | — |
+| `estompe:admin.components` | Composants | fermée | — | — | contrôle dans le code : interface seule : section « Composants » de l'administration, masquée sans cette permission ; aucune route ni donnée côté API | — |
 
 ## Routes hors permission
 

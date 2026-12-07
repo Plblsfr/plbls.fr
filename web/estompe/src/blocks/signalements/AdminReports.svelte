@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { confirmer } from '../../lib/confirm.svelte'
+  import { Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
   import { telecharger } from '../../lib/telechargements.svelte'
-  import Icon from '../../components/Icon.svelte'
   import type { Report, ReportStatus } from '../../lib/types'
 
   let { fail }: { fail: (e: unknown) => void } = $props()
@@ -62,7 +61,7 @@
     <select class="plbls-select" aria-label="Plateforme" bind:value={filters.platform}><option value="">Toutes plateformes</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
     <input class="plbls-input" type="search" placeholder="Auteur" aria-label="Auteur" bind:value={filters.author} />
     <input class="plbls-input" type="search" placeholder="Rechercher" aria-label="Rechercher" bind:value={filters.q} />
-    <button class="plbls-button plbls-button--compact"><Icon name="filtre" size={16} />Filtrer</button>
+    <Bouton type="submit" compact><Icon name="filtre" size={16} />Filtrer</Bouton>
   </form>
 
   <div class="rp-panes" class:detail={!!open}>
@@ -75,8 +74,8 @@
               <span class="v-mono v-mute">{r.author} · {when(r.created_at)} · {label(REPORT_CATEGORIES, r.category)}</span>
             </span>
             <span class="rp-tags">
-              <span class="v-tag">{label(REPORT_PLATFORMS, r.platform)}</span>
-              {#if !r.seen}<span class="v-tag rose">nouveau</span>{/if}
+              <Etiquette>{label(REPORT_PLATFORMS, r.platform)}</Etiquette>
+              {#if !r.seen}<Etiquette ton="rose">nouveau</Etiquette>{/if}
               <span class="v-tag {TONE[r.status]}">{REPORT_STATUS[r.status]}</span>
             </span>
           </button>
@@ -105,21 +104,19 @@
           <details class="rp-det" open>
             <summary class="v-lbl">Logs</summary>
             <pre class="logs">{open.logs}</pre>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={downloadLogs}><Icon name="telecharge" size={16} />Télécharger les logs</button>
+            <Bouton variante="contour" compact onclick={downloadLogs}><Icon name="telecharge" size={16} />Télécharger les logs</Bouton>
           </details>
         {/if}
         <form class="rp-form" onsubmit={(e) => { e.preventDefault(); void save() }}>
           <h4 class="v-eyebrow">Traitement</h4>
-          <div class="v-seg rp-seg" role="group" aria-label="Statut">
-            {#each Object.entries(REPORT_STATUS) as [id, l] (id)}<button type="button" aria-pressed={status === id} onclick={() => (status = id as ReportStatus)}>{l}</button>{/each}
-          </div>
+          <Segments class="rp-seg" label="Statut" bind:valeur={status} options={(Object.keys(REPORT_STATUS) as ReportStatus[]).map((id) => ({ valeur: id, label: REPORT_STATUS[id] }))} />
           {#if status === 'duplicate'}
             <div class="rp-dup">
               <select class="plbls-select" aria-label="Signalement d'origine" bind:value={duplicateOf} required>
                 <option value="">Signalement d'origine…</option>
                 {#each list.filter((r) => r.id !== open?.id) as r (r.id)}<option value={r.id}>{r.title} ({r.author})</option>{/each}
               </select>
-              {#if open.duplicate_of}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void show(open!.duplicate_of!)}>Voir l'original</button>{/if}
+              {#if open.duplicate_of}<Bouton variante="contour" compact onclick={() => void show(open!.duplicate_of!)}>Voir l'original</Bouton>{/if}
             </div>
           {/if}
           <div class="plbls-field">
@@ -129,12 +126,12 @@
           <div class="rp-f">
             <button type="button" class="plbls-button plbls-button--discret dgr" onclick={drop}>Supprimer</button>
             <span class="grow"></span>
-            <button type="button" class="plbls-button plbls-button--contour" onclick={copy}><Icon name="copie" size={16} />Copier</button>
-            <button class="plbls-button">Enregistrer</button>
+            <Bouton variante="contour" onclick={copy}><Icon name="copie" size={16} />Copier</Bouton>
+            <Bouton type="submit">Enregistrer</Bouton>
           </div>
         </form>
       {:else}
-        <div class="v-empty rp-empty"><Icon name="drapeau" size={28} /><p class="v-note">Choisis un signalement pour le traiter.</p></div>
+        <EtatVide icone="drapeau" class="rp-empty">Choisis un signalement pour le traiter.</EtatVide>
       {/if}
     </div>
   </div>
@@ -172,16 +169,15 @@
   .logs { margin: 0 0 8px; max-height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .rp-form { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--trait); }
   .rp-form h4 { margin: 0; font-weight: 400; }
-  .rp-seg { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r); }
-  .rp-seg > button:focus-visible { outline: none; box-shadow: var(--anneau); }
+  :global(.rp-seg) { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r); }
+  :global(.rp-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
   .rp-dup { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .rp-dup .plbls-select { flex: 1 1 220px; width: auto; }
   textarea { resize: vertical; }
   .rp-f { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .grow { flex: 1; }
   .dgr { color: var(--danger); }
-  .rp-empty { margin: auto 0; }
-  @media (pointer: coarse) { .rp-seg > button { min-height: 44px; } }
+  :global(.v-empty.rp-empty) { margin: auto 0; }
   @media (max-width: 900px) {
     .rp-panes { grid-template-columns: minmax(0, 1fr); }
     .rp-list { border-right: 0; max-height: none; }

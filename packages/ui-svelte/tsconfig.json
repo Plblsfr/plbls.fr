@@ -1,0 +1,9 @@
+{
+  "extends": ["@tsconfig/svelte/tsconfig.json", "../../tsconfig.base.json"],
+  "compilerOptions": {
+    "types": ["svelte", "vite/client", "vitest/globals", "@testing-library/jest-dom"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "doc/**/*.ts", "vitrine/**/*.ts", "vitrine/**/*.svelte"],
+  "exclude": ["vitrine/vite.config.ts"]
+}

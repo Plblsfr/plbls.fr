@@ -1,9 +1,8 @@
 <script lang="ts">
+  import { confirmer, Icon, Alerte } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import Icon from '../Icon.svelte'
   import NoteVersion from './NoteVersion.svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import {
     ETIQUETTES, RUBRIQUES, UNE_MAX, type Brouillon, type LigneEdition, type Rubrique,
     alertesLigne, dateNote, depuisBrouillon, importerNote, ligneVide, nouvelId, parSujet, titreNote, versBrouillon,
@@ -119,7 +118,7 @@
     {/if}
   </header>
 
-  {#if info}<div class="v-alert ok" role="status"><Icon name="ok" size={18} /><span>{info}</span></div>{/if}
+  {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if importOuvert}
     <section class="v-card ed-carte" aria-label="Importer un texte">
@@ -128,7 +127,7 @@
         <textarea id="ed-import" class="plbls-input plbls-textarea v-mono" rows="10" bind:value={aImporter} placeholder={'# Estompe 0.166.0 — Titre\nIntroduction en une ou deux phrases.\nAttention : avertissement éventuel.\n\n## À la une\n- Titre : description\n\n## Nouveautés\n- Entracte : …\n\n## Améliorations\n- …\n\n## Corrections\n- Voyages : …'}></textarea>
       </div>
       <p class="v-note">Le texte proposé par <code>/estompe-release</code>, au format ci-dessus, ou le JSON d'une note. Il remplace le contenu de l'éditeur, rien n'est enregistré avant que vous le demandiez.</p>
-      {#if erreurImport}<div class="v-alert" role="alert"><Icon name="alerte" size={18} /><span>{erreurImport}</span></div>{/if}
+      {#if erreurImport}<Alerte ton="danger">{erreurImport}</Alerte>{/if}
       <div class="ed-actions">
         <span class="grow"></span>
         <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => (importOuvert = false)}>Annuler</button>

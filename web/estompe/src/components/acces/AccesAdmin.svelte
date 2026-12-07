@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Segments } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, type Catalogue } from '../../lib/acces.svelte'
   import CatalogueVue from './CatalogueVue.svelte'
@@ -12,20 +13,10 @@
   let onglet = $state<Onglet>('comptes')
   const ordre = Object.keys(ONGLETS) as Onglet[]
   const catalogue = charger<Catalogue>(() => '/catalog')
-  const clavier = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-    const i = (ordre.indexOf(onglet) + (e.key === 'ArrowRight' ? 1 : ordre.length - 1)) % ordre.length
-    onglet = ordre[i]
-    document.getElementById(`acc-onglet-${onglet}`)?.focus()
-  }
 </script>
 
 <div class="perm acc">
-  <div class="v-seg acc-onglets" role="tablist" aria-label="Gestion des accès" tabindex="-1" onkeydown={clavier}>
-    {#each ordre as o (o)}
-      <button role="tab" id="acc-onglet-{o}" aria-selected={onglet === o} aria-controls="acc-panneau" tabindex={onglet === o ? 0 : -1} onclick={() => (onglet = o)}>{ONGLETS[o]}</button>
-    {/each}
-  </div>
+  <Segments class="acc-onglets" mode="onglets" id="acc-onglet" controle="acc-panneau" label="Gestion des accès" bind:valeur={onglet} options={ordre.map((o) => ({ valeur: o, label: ONGLETS[o] }))} />
   <div id="acc-panneau" role="tabpanel" aria-labelledby="acc-onglet-{onglet}">
     {#if catalogue.data === null}
       <Attente error={catalogue.error} retry={catalogue.reload} />

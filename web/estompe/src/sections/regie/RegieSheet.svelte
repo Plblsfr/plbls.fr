@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -47,15 +46,13 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Fiche technique</h2>
-    <div class="v-seg" role="group" aria-label="Bibliothèque">
-      {#each LIBRARIES as l (l.key)}<button aria-pressed={service === l.key} onclick={() => choose(l.key)}>{l.label}</button>{/each}
-    </div>
+    <Segments label="Bibliothèque" valeur={service} onchange={(v) => choose(v)} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
   <form class="film-filters" onsubmit={search}>
-    <span class="film-search"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Chercher dans la bibliothèque" {placeholder} maxlength="80" bind:value={query} /></span>
-    <button class="plbls-button plbls-button--compact" disabled={searching || !query.trim()}>Chercher</button>
+    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} bind:valeur={query} />
+    <Bouton type="submit" compact disabled={searching || !query.trim()}>Chercher</Bouton>
   </form>
 
   {#if searching || loading}
@@ -64,8 +61,8 @@
     <section class="film-section">
       <div class="film-section-head">
         <h2 class="v-titre rg-wrap">{sheetTitle(sheet)}</h2>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (sheet = null)}>Retour aux résultats</button>
-        <button class="plbls-button plbls-button--compact" onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</button>
+        <Bouton variante="contour" compact onclick={() => (sheet = null)}>Retour aux résultats</Bouton>
+        <Bouton compact onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</Bouton>
       </div>
       {#if groups.length > 1}
         <label class="rg-saison"><span class="v-note">Fichiers</span>
@@ -79,7 +76,7 @@
     </section>
   {:else if found}
     {#if !found.length}
-      <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Aucun titre de ce nom dans la bibliothèque.</p></div>
+      <EtatVide icone="cherche">Aucun titre de ce nom dans la bibliothèque.</EtatVide>
     {:else}
       <ul class="rg-list">
         {#each found as t (t.id)}

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { clock } from '../../blocks/musique/music'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -37,7 +36,7 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Accueil</h2>
-    <button class="plbls-button" disabled={tirage} onclick={() => void toutMelanger()} title="Lance toute la bibliothèque en aléatoire, selon tes goûts, sans fin"><Icon name="shuffle" size={18} /> Tout mélanger</button>
+    <Bouton disabled={tirage} onclick={() => void toutMelanger()} title="Lance toute la bibliothèque en aléatoire, selon tes goûts, sans fin"><Icon name="shuffle" size={18} /> Tout mélanger</Bouton>
   </div>
 
   {#if rp}
@@ -47,7 +46,7 @@
         <button class="film-resume-card sillon-reprise" onclick={() => lecteur.reprendre()} aria-label={`Reprendre ${rp.title}, ${rp.artist.name}`}>
           <span class="film-resume-art"><SillonCover id={rp.album.id} title={rp.album.title} image={rp.album.cover} size="large" /></span>
           <span class="film-resume-play" aria-hidden="true"><Icon name="lecture" size={20} /></span>
-          <span class="film-resume-meta"><strong class="truncate">{rp.title}</strong><span class="v-mono">{rp.artist.name} · {rp.album.title}{lecteur.position ? ` · ${clock(lecteur.position)}` : ''}</span></span>
+          <span class="film-resume-meta"><strong class="v-ell">{rp.title}</strong><span class="v-mono">{rp.artist.name} · {rp.album.title}{lecteur.position ? ` · ${clock(lecteur.position)}` : ''}</span></span>
         </button>
       </div>
     </section>
@@ -58,10 +57,10 @@
     {#if loading && !albums.length}
       <Loader />
     {:else if !albums.length}
-      <div class="v-empty"><Icon name="note" size={28} /><p class="v-note">La bibliothèque est vide pour l’instant.</p></div>
+      <EtatVide icone="note">La bibliothèque est vide pour l’instant.</EtatVide>
     {:else}
       <SillonAlbums {albums} />
-      {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</button>{/if}
+      {#if suite}<Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</Bouton>{/if}
     {/if}
   </section>
 </div>

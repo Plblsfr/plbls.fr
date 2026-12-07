@@ -1,9 +1,7 @@
 <script lang="ts">
+  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import { api } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import { menuFrom, type MenuItem } from '../../lib/ctxmenu.svelte'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -85,10 +83,10 @@
 {#if note}
   <article class="grf-note" aria-label={note.title || 'Sans titre'}>
     {#if note.deleted_at}
-      <div class="plbls-alert plbls-alert--info grf-bandeau" role="status">
-        <p class="plbls-alert__corps">Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.</p>
-        {#if note.role === 'owner'}<button class="plbls-button plbls-button--compact" onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</button>{/if}
-      </div>
+      <Alerte icone="corbeille" class="grf-bandeau">
+        Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.
+        {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
+      </Alerte>
     {/if}
     <header class="grf-note-tete">
       <nav class="grf-fil" aria-label="Emplacement">
@@ -98,9 +96,9 @@
       <div class="grf-note-outils">
         {#if note.role === 'read'}<span class="grf-puce">Lecture seule</span>{:else if note.role === 'write'}<span class="grf-puce">Partagée avec toi</span>{/if}
         {#if dictee.disponible && !lecture}
-          <button class="ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
+          <button class="v-ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
         {/if}
-        <button class="ib" aria-haspopup="menu" aria-label="Options de la note" onclick={(e) => menu(e.currentTarget)}><Icon name="more" size={18} /></button>
+        <BoutonIcone icone="more" label="Options de la note" aria-haspopup="menu" onclick={(e) => menu(e.currentTarget)} />
       </div>
     </header>
     {#if dictee.actif || dictee.erreur}
@@ -144,7 +142,7 @@
     {#if retro.length}
       <section class="grf-retro" aria-label="Notes qui mentionnent celle-ci">
         <h2>Mentionnée dans</h2>
-        <ul>{#each retro as r (r.id)}<li><a href={hrefNote(r.id)}><Icon name="file" size={14} /><span class="truncate">{r.title || 'Sans titre'}</span></a></li>{/each}</ul>
+        <ul>{#each retro as r (r.id)}<li><a href={hrefNote(r.id)}><Icon name="file" size={14} /><span class="v-ell">{r.title || 'Sans titre'}</span></a></li>{/each}</ul>
       </section>
     {/if}
   </article>

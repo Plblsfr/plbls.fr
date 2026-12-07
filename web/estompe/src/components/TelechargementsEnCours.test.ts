@@ -14,7 +14,7 @@ describe('TelechargementsEnCours', () => {
     ]
     render(TelechargementsEnCours)
     expect(screen.getByText('Film.mkv')).toBeInTheDocument()
-    expect(screen.getByText('40.0 Mo sur 100.0 Mo · 10.0 Mo/s · encore 6 s')).toBeInTheDocument()
+    expect(screen.getByText('40 Mo sur 100 Mo · 10 Mo/s · encore 6 s')).toBeInTheDocument()
     expect(screen.queryByText('en-attente.pdf')).toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Annuler le téléchargement de Film.mkv' }))
     expect(annuler).toHaveBeenCalledOnce()

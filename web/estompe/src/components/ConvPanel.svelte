@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown } from '../lib/markdown'
@@ -41,7 +41,7 @@
 <aside class="panel-side" aria-label="Messages épinglés">
   <header>
     <h2 class="grow pins-title">Messages épinglés</h2>
-    <button class="v-ib sm" onclick={onclose} aria-label="Fermer"><Icon name="x" size={16} /></button>
+    <BoutonIcone icone="x" label="Fermer" taille="sm" tailleIcone={16} onclick={onclose} />
   </header>
   <div class="panel-body">
     {#each results as m (m.id)}

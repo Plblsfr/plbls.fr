@@ -1,11 +1,11 @@
 <script lang="ts">
+  import { Icon, Etiquette } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_STATUS, label } from './report'
   import { openReport } from './report.svelte'
   import { notify } from '../../lib/ui'
   import type { Report } from '../../lib/types'
-  import Icon from '../../components/Icon.svelte'
 
   let list = $state<Report[]>([])
   onMount(() => { api.myReports().then((l) => (list = l)).catch((e) => notify.error(e, 'Chargement des signalements impossible')) })
@@ -23,7 +23,7 @@
     {#each list as r (r.id)}
       <li class="p-ligne">
         <strong class="p-grow">{r.title}</strong>
-        <span class="v-tag">{REPORT_STATUS[r.status]}</span>
+        <Etiquette>{REPORT_STATUS[r.status]}</Etiquette>
         <span class="v-note">{new Date(r.created_at).toLocaleDateString('fr-FR')}{r.category ? ` · ${label(REPORT_CATEGORIES, r.category)}` : ''}</span>
       </li>
     {:else}<li class="p-ligne v-note">Aucun signalement envoyé.</li>{/each}

@@ -50,7 +50,7 @@ import { draw } from '../blocks/draw2gether/draw.svelte'
 import { pollWinners } from './poll'
 import { nouveautes } from './nouveautes.svelte'
 import { channelNameError } from './channel-create.svelte'
-import { BOT_ID, formatDuration, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
+import { BOT_ID, formatVoiceTotal, isBot, oldestSince, voiceTimes } from './format'
 import { isVoiceKind, type ChannelKind, type Message } from './types'
 
 const msg = (o: Partial<Message> = {}): Message => ({
@@ -823,7 +823,6 @@ describe('serveurs, membres et présence', () => {
     expect(oldestSince([{}])).toBeNull()
   })
   it('met en forme les durées', () => {
-    expect([5, 65, 3725].map(formatDuration)).toEqual(['5 s', '1:05', '1 h 02'])
     expect([59 * 60, 3725 * 2].map(formatVoiceTotal)).toEqual(['59 min', '2 h 04'])
   })
   it('calcule le temps vocal du profil : cumulé, en cours, sans historique', () => {

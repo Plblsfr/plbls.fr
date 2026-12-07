@@ -13,13 +13,6 @@ export const dayKey = (iso: string) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 }
 
-export function formatSize(n: number): string {
-  if (n < 1024) return `${n} o`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10 * 1024 ? 1 : 0)} Ko`
-  if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} Mo`
-  return `${(n / 1024 ** 3).toFixed(2)} Go`
-}
-
 export const initials = (pseudo: string) => pseudo.slice(0, 2).toUpperCase()
 
 /** Un message prolonge le précédent s'il a le même auteur, le même jour, à moins de 5 minutes. */
@@ -32,15 +25,6 @@ export const STATUS_LABEL = { off: 'Hors ligne', online: 'En ligne', idle: 'Abse
 
 /** Nombre affiché dans une pastille : plafonné à 99+. */
 export const badge = (n: number) => (n > 99 ? '99+' : String(n))
-
-/** Durée en secondes : « 42 s », « 7:05 » (minutes:secondes) ou « 2 h 05 ». */
-export function formatDuration(sec: number): string {
-  const s = Math.max(0, Math.floor(sec))
-  if (s < 60) return `${s} s`
-  const m = Math.floor(s / 60)
-  if (m < 60) return `${m}:${String(s % 60).padStart(2, '0')}`
-  return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`
-}
 
 /** Temps cumulé en vocal, à la minute près (« 3 h 05 », « 12 min »). */
 export function formatVoiceTotal(sec: number): string {

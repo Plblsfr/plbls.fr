@@ -11,12 +11,12 @@
 </script>
 
 <div class="mini-progress row">
-  <span class="small muted mini-time" title={drag !== null ? 'Position visée' : undefined}>{clock(shown) || '0:00'}</span>
+  <span class="small v-mute mini-time" title={drag !== null ? 'Position visée' : undefined}>{clock(shown) || '0:00'}</span>
   <input type="range" class="grow mini-bar" min="0" max={total || 1} step="1" value={shown} style="--p:{total ? (shown / total) * 100 : 0}%"
     disabled={!canSeek || !total} aria-label="Position dans le morceau"
     oninput={(e) => (drag = Number(e.currentTarget.value))}
     onchange={(e) => { onseek(Number(e.currentTarget.value)); drag = null }} />
-  <button class="small muted mini-time" disabled={!total} onclick={() => (remaining = !remaining)} aria-label={remaining ? 'Afficher la durée' : 'Afficher le temps restant'}>{end}</button>
+  <button class="small v-mute mini-time" disabled={!total} onclick={() => (remaining = !remaining)} aria-label={remaining ? 'Afficher la durée' : 'Afficher le temps restant'}>{end}</button>
 </div>
 
 <style>

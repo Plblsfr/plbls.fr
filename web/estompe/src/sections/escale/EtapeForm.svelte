@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { ChampDate, Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import ChampDate from '../../components/ChampDate.svelte'
-  import Icon from '../../components/Icon.svelte'
   import type { Etape, EtapeEntree, TypeEtape } from './api'
   import { insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
   import { enFrance } from './geo'
@@ -84,7 +83,7 @@
   <div class="voy-champ">
     <span>Lieu{type === 'nuit' ? ' (facultatif)' : ''}</span>
     <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? `Point : ${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} · touchez la carte pour le déplacer` : 'ou touchez la carte pour poser un point'} />
-    {#if type === 'nuit' && position}<button type="button" class="plbls-button plbls-button--lien" onclick={() => onlieu(null)}>Placer plutôt d’après l’heure d’arrivée</button>{/if}
+    {#if type === 'nuit' && position}<Bouton variante="lien" onclick={() => onlieu(null)}>Placer plutôt d’après l’heure d’arrivée</Bouton>{/if}
   </div>
   <label class="voy-champ">Nom affiché<input class="plbls-input" maxlength="120" placeholder={TYPES[type]} bind:value={nom} /></label>
   {#if type === 'depart'}
@@ -99,9 +98,9 @@
   {/if}
   {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
   <div class="voy-actions">
-    {#if edition && onsupprimer && edition.type !== 'depart'}<button type="button" class="plbls-button plbls-button--discret plbls-button--danger" onclick={onsupprimer}>Supprimer</button>{/if}
+    {#if edition && onsupprimer && edition.type !== 'depart'}<Bouton variante="discret" danger onclick={onsupprimer}>Supprimer</Bouton>{/if}
     <span class="grow"></span>
-    <button type="button" class="plbls-button plbls-button--contour" onclick={onannuler}>Annuler</button>
-    <button type="submit" class="plbls-button" disabled={enCours}>{edition ? 'Enregistrer' : 'Ajouter l’étape'}</button>
+    <Bouton variante="contour" onclick={onannuler}>Annuler</Bouton>
+    <Bouton type="submit" disabled={enCours}>{edition ? 'Enregistrer' : 'Ajouter l’étape'}</Bouton>
   </div>
 </form>

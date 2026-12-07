@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_LIMITS, checkSize, fitWithin, mergeLimits, sizeLabel, levelOf, recordingType, seekRatio, swapExt, toWaveform } from './files'
-import { continues, formatSize } from './format'
+import { continues } from './format'
 
 describe('fitWithin', () => {
   it('réduit en gardant les proportions', () => {
@@ -45,13 +45,6 @@ describe('limites', () => {
 })
 
 describe('format', () => {
-  it('formate les tailles', () => {
-    expect(formatSize(12)).toBe('12 o')
-    expect(formatSize(1536)).toBe('1.5 Ko')
-    expect(formatSize(50 * 1024)).toBe('50 Ko')
-    expect(formatSize(3.5 * 1024 * 1024)).toBe('3.5 Mo')
-    expect(formatSize(2.5 * 1024 ** 3)).toBe('2.50 Go')
-  })
   it('regroupe les messages proches du même auteur', () => {
     const a = { author: { id: 'u1' }, created_at: '2026-10-13T10:00:00Z' }
     expect(continues(a, { author: { id: 'u1' }, created_at: '2026-10-13T10:04:00Z' })).toBe(true)

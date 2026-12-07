@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { app } from '../../lib/store.svelte'
@@ -23,21 +23,21 @@
   {#each links as l (l.label)}
     <a class="nav-item" class:active={actif(l.id)} href={hrefs.musique(l.id)} aria-current={actif(l.id) ? 'page' : undefined}>
       <Icon name={l.icon} size={18} />
-      <span class="grow truncate">{l.label}</span>
+      <span class="grow v-ell">{l.label}</span>
     </a>
   {/each}
   <div class="sillon-nav-tete">
     <p class="v-note sillon-sub">Playlists</p>
-    <button class="v-ib sm" onclick={creer} aria-label="Nouvelle playlist" title="Nouvelle playlist"><Icon name="plus" size={16} /></button>
+    <BoutonIcone icone="plus" label="Nouvelle playlist" taille="sm" tailleIcone={16} onclick={creer} />
   </div>
   <a class="nav-item" class:active={section === 'likes'} href={hrefs.musique('likes')} aria-current={section === 'likes' ? 'page' : undefined}>
     <span class="sillon-nav-art sillon-nav-likes"><Icon name="coeurplein" size={14} /></span>
-    <span class="grow truncate">Titres likés</span>
+    <span class="grow v-ell">Titres likés</span>
   </a>
   {#each collection.playlists as p (p.id)}
     <a class="nav-item" class:active={playlistActive(p.id)} href={hrefs.musique('playlist', p.id)} aria-current={playlistActive(p.id) ? 'page' : undefined}>
       <span class="sillon-nav-art"><SillonMosaique albums={p.cover_albums} id={p.id} titre={p.name} size="small" /></span>
-      <span class="grow truncate">{p.name}</span>
+      <span class="grow v-ell">{p.name}</span>
     </a>
   {/each}
   <label class="sillon-qualite">

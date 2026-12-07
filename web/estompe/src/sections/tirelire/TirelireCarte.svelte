@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import Icon from '../../components/Icon.svelte'
   import type { Categorie, CleCategorie } from './api'
   import { choixDe, demanderParDefaut, nomDe, raisonDe, type Carte } from './calculs'
   import { jourCourt, montant } from './formats'

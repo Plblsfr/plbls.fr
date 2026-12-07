@@ -1,7 +1,7 @@
+import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
-import { confirmation } from '../../lib/confirm.svelte'
 import EntracteAdmin from './EntracteAdmin.svelte'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
 import type { ArrQueueItem, ArrRelease, ArrTitle } from './arr'

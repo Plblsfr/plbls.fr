@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
-  import { saisir } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
   import ArrCatalog from './ArrCatalog.svelte'
@@ -93,6 +91,14 @@
   async function loadStatus() {
     try { status = await entracteApi.status() } catch (e) { notify.error(e, 'État indisponible') }
   }
+  type Rubrique = typeof tab
+  const rubriques = $derived<OptionSegment<Rubrique>[]>([
+    { valeur: 'requests', label: 'Demandes' },
+    ...(arrOn ? [{ valeur: 'downloads' as const, label: 'Téléchargements', compte: queue?.length || undefined }, { valeur: 'missing' as const, label: 'Manquants' }, { valeur: 'catalog' as const, label: 'Catalogue' }] : []),
+    { valeur: 'rejected', label: 'Fichiers écartés' },
+    { valeur: 'intros', label: 'Intros' },
+    { valeur: 'activity', label: 'Activité' },
+  ])
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
   $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
@@ -126,8 +132,8 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
-    {#if arrOn}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</button>{/if}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</button>
+    {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
+    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
   </div>
 
   <section class="adm-etat" aria-label="État des services">
@@ -151,17 +157,7 @@
     {/if}
   </section>
 
-  <div class="v-seg adm-onglets" role="group" aria-label="Rubrique">
-    <button aria-pressed={tab === 'requests'} onclick={() => (tab = 'requests')}>Demandes</button>
-    {#if arrOn}
-      <button aria-pressed={tab === 'downloads'} onclick={() => (tab = 'downloads')}>Téléchargements{queue?.length ? ` · ${queue.length}` : ''}</button>
-      <button aria-pressed={tab === 'missing'} onclick={() => (tab = 'missing')}>Manquants</button>
-      <button aria-pressed={tab === 'catalog'} onclick={() => (tab = 'catalog')}>Catalogue</button>
-    {/if}
-    <button aria-pressed={tab === 'rejected'} onclick={() => (tab = 'rejected')}>Fichiers écartés</button>
-    <button aria-pressed={tab === 'intros'} onclick={() => (tab = 'intros')}>Intros</button>
-    <button aria-pressed={tab === 'activity'} onclick={() => (tab = 'activity')}>Activité</button>
-  </div>
+  <Segments class="adm-onglets" label="Rubrique" bind:valeur={tab} options={rubriques} />
 
   {#if tab === 'requests'}
     {#if failed.length}
@@ -178,10 +174,10 @@
               {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
             </span>
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</button>
+              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
             {/if}
             {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <button class="plbls-button plbls-button--compact" disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</button>
+              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
             {/if}
           </li>
           {/each}
@@ -191,15 +187,13 @@
     <section class="film-section">
       <div class="film-filters">
         <h2 class="v-titre film-filters-title">Demandes</h2>
-        <div class="v-seg adm-filtres" role="group" aria-label="État">
-          {#each FILTRES as [valeur, nom] (valeur)}<button aria-pressed={filtre === valeur} onclick={() => (filtre = valeur)}>{nom}{valeur === 'en_attente' && films.pending ? ` · ${films.pending}` : ''}</button>{/each}
-        </div>
+        <Segments class="adm-filtres" label="État" bind:valeur={filtre} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
         <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={requester} /></label>
       </div>
       {#if !requests}
         <Loader />
       {:else if !visibles.length}
-        <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucune demande.</p></div>
+        <EtatVide icone="ok">Aucune demande.</EtatVide>
       {:else}
         <ul class="adm-list">
           {#each visibles as r (r.id)}
@@ -222,18 +216,18 @@
             </span>
             {#if suivi.kind === 'none'}<span class="v-tag {stateTone(r.state)}">{stateLabel(r.state)}</span>{:else}<span class="v-tag {SUIVI[suivi.kind][1]}">{SUIVI[suivi.kind][0]}</span>{/if}
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</button>
+              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
             {/if}
             {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <button class="plbls-button plbls-button--compact" disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</button>
+              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
             {/if}
             {#if suivi.kind === 'missing' && titre}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</button>
-              <button class="plbls-button plbls-button--compact" onclick={() => chooseRelease(r, titre)}>Choisir une release…</button>
+              <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
+              <Bouton compact onclick={() => chooseRelease(r, titre)}>Choisir une release…</Bouton>
             {:else if suivi.kind === 'blocked'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (tab = 'downloads')}>Voir la file</button>
+              <Bouton variante="contour" compact onclick={() => (tab = 'downloads')}>Voir la file</Bouton>
             {/if}
-            {#if titre && r.state !== 'refusee'}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</button>{/if}
+            {#if titre && r.state !== 'refusee'}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
           </li>
           {/each}
         </ul>
@@ -249,11 +243,11 @@
     {#if !rejected}
       <Loader />
     {:else if !rejected.length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun fichier écarté.</p></div>
+      <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each rejected as f (f.name + f.reason)}
-          <li class="adm-item"><span class="grow adm-body"><strong class="truncate">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
+          <li class="adm-item"><span class="grow adm-body"><strong class="v-ell">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
         {/each}
       </ul>
     {/if}

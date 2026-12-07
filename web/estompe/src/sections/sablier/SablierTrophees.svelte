@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bouton } from '@plbls/ui-svelte'
   import { pluriel } from './formats'
   import { enCours, enPeriode } from './periodes'
   import type { Periode, TropheeDebloque, Trophees } from './sablier'
@@ -36,7 +37,7 @@
     <div class="sab-tete">
       <h2 class="sab-h2">Trophées</h2>
       {#if partiel}
-        <button class="plbls-button plbls-button--contour plbls-button--compact" type="button" aria-pressed={tout} onclick={() => (tout = !tout)}>Les {vue.debloques} débloqués sur {vue.total}</button>
+        <Bouton variante="contour" compact aria-pressed={tout} onclick={() => (tout = !tout)}>Les {vue.debloques} débloqués sur {vue.total}</Bouton>
       {:else if vue.debloques > 0}
         <p class="sab-note">{vue.debloques} débloqués sur {vue.total}</p>
       {/if}
@@ -62,7 +63,7 @@
         {/each}
       </ul>
       {#if vue.enCours.length > APERCU}
-        <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" aria-pressed={toutEnCours} onclick={() => (toutEnCours = !toutEnCours)}>{toutEnCours ? 'Les plus proches seulement' : `Les ${vue.enCours.length} trophées en cours`}</button></div>
+        <div class="sab-ligne"><Bouton variante="contour" compact aria-pressed={toutEnCours} onclick={() => (toutEnCours = !toutEnCours)}>{toutEnCours ? 'Les plus proches seulement' : `Les ${vue.enCours.length} trophées en cours`}</Bouton></div>
       {/if}
     {/if}
 

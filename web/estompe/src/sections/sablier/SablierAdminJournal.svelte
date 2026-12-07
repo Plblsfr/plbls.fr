@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
-  import Loader from '../../components/Loader.svelte'
   import { filtrerJournal, NOM_ACTION, nomCible } from './admin'
   import { messageDe } from './admin.svelte'
   import { dateHeure } from './formats'
@@ -58,7 +58,7 @@
     {/if}
     {#if erreur}<p class="sab-note sab-erreur" role="alert">{erreur}</p>{/if}
     {#if suite !== null}
-      <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" disabled={attente} onclick={() => void charger(suite)}>{attente ? 'Chargement…' : 'Plus anciens'}</button></div>
+      <div class="sab-ligne"><Bouton variante="contour" compact disabled={attente} onclick={() => void charger(suite)}>{attente ? 'Chargement…' : 'Plus anciens'}</Bouton></div>
     {/if}
   {/if}
 </section>

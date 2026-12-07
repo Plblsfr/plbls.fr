@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { prefs } from '../lib/prefs.svelte'
@@ -8,7 +9,6 @@
   import { badge } from '../lib/format'
   import { openSearch } from '../lib/search.svelte'
   import { adjacent, moveServer, orderServers } from '../lib/serverorder'
-  import Icon from './Icon.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { servicesNav, type ServiceNav } from '../lib/servicesnav'
   import { basculerEpingle, servicesDuRail, type ModeNav } from '../lib/rail'
@@ -83,7 +83,7 @@
 
 {#snippet messages()}
   <a class="rail-item" class:active={homeActive} class:unread={dmUnread > 0 && !homeActive} href={hrefs.home()} title={replie ? 'Messages privés' : undefined} aria-current={homeActive ? 'page' : undefined}>
-    <span class="rail-ico"><Icon name="bulle" size={19} /></span><span class="rail-l grow truncate">Messages privés</span>
+    <span class="rail-ico"><Icon name="bulle" size={19} /></span><span class="rail-l grow v-ell">Messages privés</span>
     {#if dmMentions}<span class="pip rail-badge" aria-label="{dmMentions} mentions">{dmMentions}</span>
     {:else if dmUnread}<span class="pip pip-nb rail-badge" aria-label="{dmUnread} nouveaux messages">{badge(dmUnread)}</span>{/if}
   </a>
@@ -91,7 +91,7 @@
 
 {#snippet service(s: Service)}
   <a class="rail-item" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-    <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow truncate">{s.label}</span>
+    <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}</span>
     {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
   </a>
 {/snippet}
@@ -105,7 +105,7 @@
   <button class="rail-cherche" onclick={openSearch} aria-label="Recherche globale" title="Rechercher (Ctrl+K)"><Icon name="cherche" size={18} /><span class="rail-l grow">Rechercher</span><kbd class="rail-l">Ctrl K</kbd></button>
   <div class="rail-list" bind:this={list}>
     {#if mode === 'lanceur'}
-      <button class="rail-item" bind:this={lanceurBtn} popovertarget="rail-lanceur" title={replie ? 'Applications' : undefined} aria-label="Applications"><span class="rail-ico"><Icon name="grid" size={19} /></span><span class="rail-l grow truncate">Applications</span></button>
+      <button class="rail-item" bind:this={lanceurBtn} popovertarget="rail-lanceur" title={replie ? 'Applications' : undefined} aria-label="Applications"><span class="rail-ico"><Icon name="grid" size={19} /></span><span class="rail-l grow v-ell">Applications</span></button>
       {#each duRail as s (s.id)}{@render service(s)}{/each}
       <p class="rail-titre">Discussions</p>
       {@render messages()}
@@ -117,7 +117,7 @@
       <div class="rail-grille">
         {#each services as s (s.id)}
           <a class="rail-tuile" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-            <Icon name={s.icon} size={19} /><span class="truncate">{s.label}</span>
+            <Icon name={s.icon} size={19} /><span class="v-ell">{s.label}</span>
             {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
           </a>
         {/each}
@@ -140,7 +140,7 @@
       <a class="rail-item rail-srv" class:active class:unread={u > 0 && !active} class:dragging={dragged === s.id} class:over={over === s.id} href={hrefs.channel(s.id)} title={replie ? s.name : grille && active && deplie ? (ouvert ? 'Replier le serveur' : 'Déplier le serveur') : undefined} aria-current={active ? 'page' : undefined} aria-expanded={grille && active && deplie ? ouvert : undefined}
         onclick={(e) => basculerArbre(e, s.id, active)} draggable="true" ondragstart={(e) => { dragged = s.id; e.dataTransfer?.setData('text/plain', s.name) }} ondragend={() => { dragged = ''; over = '' }}
         ondragover={(e) => { if (dragged && dragged !== s.id) { e.preventDefault(); over = s.id } }} ondragleave={() => { if (over === s.id) over = '' }} ondrop={(e) => { e.preventDefault(); drop(s.id) }}>
-        <span class="rail-ico"><ServerIcon server={s} /></span><span class="rail-l grow truncate">{s.name}</span>
+        <span class="rail-ico"><ServerIcon server={s} /></span><span class="rail-l grow v-ell">{s.name}</span>
         {#if grille}<span class="rail-chevron" class:ouvert aria-hidden="true"><Icon name="droite" size={14} /></span>{/if}
         {#if voiceServer === s.id}<span class="rail-voice" role="img" aria-label="Connecté en vocal" title="Connecté en vocal"><Icon name="onde" size={12} /></span>{/if}
         {#if m}<span class="pip rail-badge" aria-label="{m} mentions">{m}</span>
@@ -148,7 +148,7 @@
       </a>
       {#if ouvert && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
     {/each}
-    <button class="rail-item rail-add" onclick={onadd} title={replie ? 'Créer ou rejoindre un serveur' : undefined} aria-label="Créer ou rejoindre un serveur"><span class="rail-ico"><Icon name="plus" size={16} /></span><span class="rail-l truncate">Créer ou rejoindre</span></button>
+    <button class="rail-item rail-add" onclick={onadd} title={replie ? 'Créer ou rejoindre un serveur' : undefined} aria-label="Créer ou rejoindre un serveur"><span class="rail-ico"><Icon name="plus" size={16} /></span><span class="rail-l v-ell">Créer ou rejoindre</span></button>
   </div>
   {#if dock}<div class="rail-dock">{@render dock()}</div>{/if}
 </nav>
@@ -161,8 +161,8 @@
         <li class="lanceur-app" class:active={s.actif}>
           <a href={s.href} onclick={() => lanceur?.hidePopover()} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
             <span class="lanceur-ico"><Icon name={s.icon} size={22} />{#if s.pastille}<span class="sab-pip rail-point"></span>{/if}</span>
-            <strong class="truncate">{s.label}</strong>
-            {#if sousTitre(s)}<span class="lanceur-sous truncate">{sousTitre(s)}</span>{/if}
+            <strong class="v-ell">{s.label}</strong>
+            {#if sousTitre(s)}<span class="lanceur-sous v-ell">{sousTitre(s)}</span>{/if}
           </a>
           <button class="lanceur-epingle" class:on={epingle} onclick={() => epingler(s.id)} aria-pressed={epingle} aria-label={epingle ? `Détacher ${s.label} du menu` : `Épingler ${s.label} dans le menu`} title={epingle ? 'Détacher du menu' : 'Épingler dans le menu'}><Icon name="epingle" size={14} /></button>
         </li>

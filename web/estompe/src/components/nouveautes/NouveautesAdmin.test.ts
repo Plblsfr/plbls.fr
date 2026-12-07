@@ -1,7 +1,7 @@
+import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
-import { confirmation } from '../../lib/confirm.svelte'
 import type { ChangelogEntry, ChangelogInput } from '../../lib/types'
 import NouveautesAdmin from './NouveautesAdmin.svelte'
 

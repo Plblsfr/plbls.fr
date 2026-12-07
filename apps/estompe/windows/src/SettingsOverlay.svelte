@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { checkGlobalPtt } from './ptt-global'
@@ -42,18 +43,14 @@
     </select>
   </div>
   {#if natifDisponible}
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.overlayNatif} onchange={() => prefs.save()} />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte">Overlay natif, sans webview (expérimental)</span>
-    </label>
+    <Interrupteur bind:checked={prefs.overlayNatif} onchange={() => prefs.save()}>Overlay natif, sans webview (expérimental)</Interrupteur>
   {/if}
   <div class="row">
     <span class="small">Masquer / afficher : <kbd>{prefs.overlayKey.replace(/Key/g, '')}</kbd></span>
     {#if capturingOverlay === 'overlayKey'}
       <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
     {:else}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturingOverlay = 'overlayKey')}>Changer</button>
+      <Bouton variante="contour" compact onclick={() => (capturingOverlay = 'overlayKey')}>Changer</Bouton>
     {/if}
   </div>
   <div class="row">
@@ -65,18 +62,14 @@
     <div class="row">
       <label class="small">Durée d'affichage (s) <input class="plbls-input" type="number" min="2" max="60" bind:value={prefs.msgSeconds} onchange={() => { prefs.msgSeconds = Math.min(60, Math.max(2, Math.round(prefs.msgSeconds) || 8)); prefs.save() }} /></label>
     </div>
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.msgHide} onchange={() => prefs.save()} />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte">Masquer le contenu des messages dans l'overlay (expéditeur seulement)</span>
-    </label>
+    <Interrupteur bind:checked={prefs.msgHide} onchange={() => prefs.save()}>Masquer le contenu des messages dans l'overlay (expéditeur seulement)</Interrupteur>
     {#each [['msgReplyKey', 'Répondre au dernier message'], ['msgOpenKey', 'Ouvrir la conversation']] as const as [field, label] (field)}
       <div class="row">
         <span class="small">{label} : <kbd>{prefs[field].replace(/Key/g, '')}</kbd></span>
         {#if capturingOverlay === field}
           <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
         {:else}
-          <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturingOverlay = field)}>Changer</button>
+          <Bouton variante="contour" compact onclick={() => (capturingOverlay = field)}>Changer</Bouton>
         {/if}
       </div>
     {/each}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from '../components/Icon.svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { loginUrl, registerUrl } from '../lib/auth'
   import { app } from '../lib/store.svelte'
   import { platform } from '../lib/platform'
@@ -53,7 +53,7 @@
       <div class="actions">
         {#if auth}
           <button class="plbls-button plbls-button--block" class:is-busy={busy} disabled={busy} onclick={() => signIn(false)}>Se connecter</button>
-          <button class="plbls-button plbls-button--contour plbls-button--block" disabled={busy} onclick={() => signIn(true)}>Créer un compte</button>
+          <Bouton variante="contour" bloc disabled={busy} onclick={() => signIn(true)}>Créer un compte</Bouton>
         {:else}
           <a class="plbls-button plbls-button--block" href={loginUrl()}>Se connecter</a>
           <a class="plbls-button plbls-button--contour plbls-button--block" href={registerUrl()}>Créer un compte</a>

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, EtatVide, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -52,24 +51,20 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
-  <h1 class="grow truncate row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
-  <button class="ib" onclick={openSearch} aria-label="Rechercher" title="Rechercher (Ctrl+K)"><Icon name="search" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <h1 class="grow v-ell row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
+  <BoutonIcone icone="search" label="Rechercher" raccourci="Ctrl+K" onclick={openSearch} />
 </header>
 
 {#if upcoming.length}
   <div class="vnext" role="status">
     {#each upcoming as s (s.id)}
-      <button class="v-chip on vnext-item" onclick={() => (tab = 'sessions')}><Icon name="horloge" size={14} /> <strong class="truncate">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
+      <button class="v-chip on vnext-item" onclick={() => (tab = 'sessions')}><Icon name="horloge" size={14} /> <strong class="v-ell">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
     {/each}
   </div>
 {/if}
 
-<div class="v-tabs vtabs" role="tablist" aria-label="Sections du salon">
-  {#each TABS as [id, text, icon] (id)}
-    <button role="tab" class="vtab" aria-selected={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={16} /> {text}</button>
-  {/each}
-</div>
+<Segments class="vtabs" mode="onglets" apparence="onglets" label="Sections du salon" bind:valeur={tab} options={TABS.map(([valeur, label, icone]) => ({ valeur, label, icone }))} />
 
 {#if tab === 'chat'}
   <MessageList convKey={key} />
@@ -83,7 +78,7 @@
         <form class="vpublish" onsubmit={publish}>
           <span class="vpublish-ic" aria-hidden="true"><Icon name="lien" size={16} /></span>
           <input class="plbls-input grow" bind:value={link} placeholder={isMusic ? 'Coller un lien YouTube Music (morceau, album, playlist)' : 'Coller un lien de vidéo (YouTube, Twitch, Vimeo, Dailymotion, fichier…)'} aria-label={isMusic ? 'Lien du morceau à publier' : 'Lien de la vidéo à publier'} maxlength="2000" />
-          <button class="plbls-button" disabled={!link.trim() || sending}>Publier</button>
+          <Bouton type="submit" disabled={!link.trim() || sending}>Publier</Bouton>
         </form>
       {/if}
       <div class="vfilters">
@@ -108,7 +103,7 @@
         {#each shown as p (p.message_id)}
           <VideoCard post={p} channelId={channel.id} {serverId} lists={board.lists} compact={layout === 'list'} onwatch={(x) => (picker = { links: [playLink(x)], kind: x.provider === 'ytmusic' ? 'music' : 'watch' })} />
         {:else}
-          <p class="v-empty v-note vempty">{posts.length ? (isMusic ? 'Aucun morceau ne correspond aux filtres.' : 'Aucune vidéo ne correspond aux filtres.') : (isMusic ? 'Aucun morceau pour le moment. Colle un lien YouTube Music ci-dessus pour lancer le salon.' : 'Aucune vidéo pour le moment. Colle un lien ci-dessus pour lancer le salon.')}</p>
+          <EtatVide class="vempty">{posts.length ? (isMusic ? 'Aucun morceau ne correspond aux filtres.' : 'Aucune vidéo ne correspond aux filtres.') : (isMusic ? 'Aucun morceau pour le moment. Colle un lien YouTube Music ci-dessus pour lancer le salon.' : 'Aucune vidéo pour le moment. Colle un lien ci-dessus pour lancer le salon.')}</EtatVide>
         {/each}
       </div>
     {:else if tab === 'lists'}

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
+  import { Icon, Loader, confirmer, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
-  import { confirmer } from '../../lib/confirm.svelte'
   import { notify } from '../../lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'
   import { clock } from './films'
@@ -72,7 +70,7 @@
   <Loader />
 {:else}
   <section class="film-section">
-    <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</button></div>
+    <div class="film-section-head"><h2 class="v-titre">Intro et générique de fin</h2><Bouton variante="contour" compact onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton></div>
     <label class="adm-switch">
       <input type="checkbox" role="switch" checked={intros.mode === 'automatique'} disabled={busy === 'mode'} onchange={(e) => void setMode(e.currentTarget.checked)} />
       <span><span class="v-lbl">Détection automatique</span><span class="v-note">Après chaque synchronisation, les saisons jamais analysées sont mises en file : intro et générique de fin sont cherchés ensemble. Désactivée : l’analyse se lance série par série ou saison par saison, ci-dessous.</span></span>
@@ -80,16 +78,16 @@
     {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Chromaprint est indisponible sur le serveur (ni ffmpeg, ni fpcalc) : aucune analyse ne peut aboutir.</p>{/if}
   </section>
   {#if !intros.items.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucune série dans la bibliothèque.</p></div>
+    <EtatVide icone="film">Aucune série dans la bibliothèque.</EtatVide>
   {:else}
     <ul class="adm-list">
       {#each intros.items as s (s.id)}
         <li class="adm-intro">
           <div class="adm-intro-tete">
-            <strong class="grow truncate">{s.title}{s.year ? ` (${s.year})` : ''}</strong>
-            <button class="plbls-button plbls-button--compact" disabled={busy === s.id || introPending(s)} onclick={() => void analyse(s)}>{introAnalysed(s) ? 'Tout réanalyser' : 'Analyser'}</button>
+            <strong class="grow v-ell">{s.title}{s.year ? ` (${s.year})` : ''}</strong>
+            <Bouton compact disabled={busy === s.id || introPending(s)} onclick={() => void analyse(s)}>{introAnalysed(s) ? 'Tout réanalyser' : 'Analyser'}</Bouton>
             {#if introAnalysed(s)}
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === s.id} aria-label={`Effacer les intros de ${s.title}`} onclick={() => void clear(s)}>Effacer</button>
+              <Bouton variante="contour" compact danger disabled={busy === s.id} aria-label={`Effacer les intros de ${s.title}`} onclick={() => void clear(s)}>Effacer</Bouton>
             {/if}
           </div>
           <ul class="adm-saisons">
@@ -114,9 +112,9 @@
                   </span>
                   <span class="adm-saison-actions">
                     {#if x.state === 'trouvee' || x.state === 'rien'}
-                      <button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={open === k} aria-label={`Épisodes de la saison ${x.number} de ${s.title}`} onclick={() => void toggle(s, x)}>Épisodes <Icon name={open === k ? 'bas' : 'droite'} size={14} /></button>
+                      <Bouton variante="contour" compact aria-expanded={open === k} aria-label={`Épisodes de la saison ${x.number} de ${s.title}`} onclick={() => void toggle(s, x)}>Épisodes <Icon name={open === k ? 'bas' : 'droite'} size={14} /></Bouton>
                     {/if}
-                    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === k || busy === s.id || x.state === 'en_file' || x.state === 'en_cours'} aria-label={`Analyser la saison ${x.number} de ${s.title}`} onclick={() => void analyse(s, x)}><Icon name="actualise" size={14} /></button>
+                    <Bouton variante="contour" compact disabled={busy === k || busy === s.id || x.state === 'en_file' || x.state === 'en_cours'} aria-label={`Analyser la saison ${x.number} de ${s.title}`} onclick={() => void analyse(s, x)}><Icon name="actualise" size={14} /></Bouton>
                   </span>
                 </div>
                 {#if x.error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {x.error}</span>{/if}
@@ -131,7 +129,7 @@
                           {@const part = outroShare(e)}
                           <tr>
                             <td class="adm-num">{e.number}</td>
-                            <td class="truncate">{e.title}</td>
+                            <td class="v-ell">{e.title}</td>
                             <td class:adm-manque={!e.intro}>{e.intro ? plage(e.intro.debut, e.intro.fin) : 'Non trouvée'}</td>
                             <td class:adm-manque={!e.outro}>{#if e.outro}{clock(e.outro.debut)}{#if part != null}{' '}<span class="v-note">({part} %)</span>{/if}{:else}Non trouvé{/if}</td>
                             <td class="adm-num">{e.duration ? clock(e.duration) : '—'}</td>

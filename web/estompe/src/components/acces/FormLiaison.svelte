@@ -1,6 +1,6 @@
 <script lang="ts">
   import { charger, ecrire, executer, versIso, type Catalogue, type RoleResume, type Sujet } from '../../lib/acces.svelte'
-  import ChampDate from '../ChampDate.svelte'
+  import { ChampDate, Bouton } from '@plbls/ui-svelte'
   import ChoixRessource from './ChoixRessource.svelte'
 
   let { catalogue, sujet, id, onDone }: { catalogue: Catalogue; sujet: Exclude<Sujet, 'role'>; id: string; onDone: () => void } = $props()
@@ -36,7 +36,7 @@
   {#if portee}
     <div class="plbls-field perm-compte">
       <label class="plbls-field__label" for="{uid}-s">Ressource</label>
-      {#if ressource}<p class="perm-en-ligne"><b>{ressource.name}</b><button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => (ressource = null)}>Changer</button></p>
+      {#if ressource}<p class="perm-en-ligne"><b>{ressource.name}</b><Bouton variante="lien" compact onclick={() => (ressource = null)}>Changer</Bouton></p>
       {:else}<ChoixRessource id="{uid}-s" type={portee} onPick={(r) => (ressource = r)} />{/if}
     </div>
   {/if}
@@ -44,6 +44,6 @@
     <label class="plbls-field__label" for="{uid}-x">Expire le (facultatif)</label>
     <ChampDate id="{uid}-x" type="datetime-local" bind:value={expire} />
   </div>
-  <button class="plbls-button" disabled={!role || (!!portee && !ressource)}>Donner le rôle</button>
+  <Bouton type="submit" disabled={!role || (!!portee && !ressource)}>Donner le rôle</Bouton>
 </form>
 {#if portee}<p class="v-note">Avec une portée, seules les permissions du rôle qui se restreignent à ce type de ressource s'appliquent, et seulement sur cette ressource.</p>{/if}

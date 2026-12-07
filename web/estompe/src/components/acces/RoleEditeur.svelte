@@ -1,7 +1,6 @@
 <script lang="ts">
+  import { confirmer, Icon, Etiquette, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
-  import { confirmer } from '../../lib/confirm.svelte'
-  import Icon from '../Icon.svelte'
   import Attente from './Attente.svelte'
   import {
     charger, ecrire, executer, permissionsModifiees, quand, resumeModifications,
@@ -94,7 +93,7 @@
   {@const groupes = r.bindings.filter((l) => l.subject_kind === 'group')}
   {@const comptes = r.bindings.filter((l) => l.subject_kind !== 'group')}
   <header class="acc-tete">
-    {#if onBack}<button class="plbls-button plbls-button--contour plbls-button--compact" onclick={onBack}><Icon name="gauche" size={14} /> Rôles</button>{/if}
+    {#if onBack}<Bouton variante="contour" compact onclick={onBack}><Icon name="gauche" size={14} /> Rôles</Bouton>{/if}
     <div class="acc-tete-t">
       <h2 class="perm-t acc-role-t">{r.name}</h2>
       <p class="v-note">{r.system === 'tout-le-monde' ? `Rôle système, appliqué d'office · ${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''} dans l'annuaire` : `S'ajoute à « Tout le monde » · ${comptes.length} compte${comptes.length > 1 ? 's' : ''} et ${groupes.length} groupe${groupes.length > 1 ? 's' : ''}`}</p>
@@ -102,9 +101,9 @@
     {#if !r.system}<button class="perm-suppr" onclick={supprimer}>Supprimer le rôle</button>{/if}
   </header>
   {#if r.system === 'tout-le-monde'}
-    <p class="v-alert info"><span class="grow">Ce rôle s'applique à <b>tous les comptes connectés</b>. Retirer une permission ici la ferme pour tous, sauf pour qui la reçoit par un autre rôle, un groupe ou une règle directe.</span></p>
+    <Alerte icone={false}>Ce rôle s'applique à <b>tous les comptes connectés</b>. Retirer une permission ici la ferme pour tous, sauf pour qui la reçoit par un autre rôle, un groupe ou une règle directe.</Alerte>
   {:else if r.system === 'admin'}
-    <p class="v-alert dgr"><span class="grow">Ce rôle donne <b>aegis:admin</b> : l'administration de toutes les permissions.</span></p>
+    <Alerte ton="danger" icone={false}>Ce rôle donne <b>aegis:admin</b> : l'administration de toutes les permissions.</Alerte>
   {/if}
 
   <div class="acc-role-cols">
@@ -115,9 +114,7 @@
         <div class="plbls-field"><label class="plbls-field__label" for="acc-re-f">Filtrer</label><input class="plbls-input" id="acc-re-f" type="search" bind:value={filtre} placeholder="permission, catégorie" /></div>
       </div>
       <div class="acc-outils">
-        <div class="v-seg" role="group" aria-label="Application">
-          {#each catalogue.apps as a (a.key)}<button aria-pressed={courante?.key === a.key} onclick={() => (app = a.key)}>{a.name} · {compteApp(a.key)}</button>{/each}
-        </div>
+        <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name, compte: compteApp(a.key) }))} />
         <label class="plbls-checkbox"><input type="checkbox" bind:checked={seulementDefini} /> Seulement ce que ce rôle définit</label>
       </div>
 
@@ -126,8 +123,8 @@
           <div class="acc-regles-cat">
             <h3 class="acc-sur">{c.nom}</h3>
             <span class="perm-en-ligne">
-              <button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => toutRegler(c.perms, 'allow')}>Tout autoriser</button>
-              <button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => toutRegler(c.perms, '')}>Tout effacer</button>
+              <Bouton variante="lien" compact onclick={() => toutRegler(c.perms, 'allow')}>Tout autoriser</Bouton>
+              <Bouton variante="lien" compact onclick={() => toutRegler(c.perms, '')}>Tout effacer</Bouton>
             </span>
           </div>
           <ul class="acc-regles-l">
@@ -135,7 +132,7 @@
               {@const change = touchees.includes(p.name)}
               <li class="acc-regle" class:change id="acc-perm-{p.name}">
                 <div class="acc-regle-t">
-                  <span class="acc-regle-n"><b>{p.label}</b>{#if change}<span class="v-tag encre">modifié</span>{/if}</span>
+                  <span class="acc-regle-n"><b>{p.label}</b>{#if change}<Etiquette ton="encre">modifié</Etiquette>{/if}</span>
                   <span class="v-note"><span class="v-mono">{p.name}</span> · {p.open_default ? 'ouverte par défaut' : 'fermée par défaut'}{p.description ? ` · ${p.description}` : ''}</span>
                   {#if p.resource_type}
                     <div class="acc-precis">
@@ -169,8 +166,8 @@
       <div class="perm-barre acc-barre" class:active={modifie} role="status">
         <span class="acc-barre-t">{modifie ? resume : `${regles.length} règle${regles.length > 1 ? 's' : ''} · aucune modification`}</span>
         <span class="perm-en-ligne">
-          <button class="plbls-button plbls-button--contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</button>
-          <button class="plbls-button acc-enregistrer" disabled={!modifie} onclick={enregistrer}>Enregistrer</button>
+          <Bouton variante="contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</Bouton>
+          <Bouton class="acc-enregistrer" disabled={!modifie} onclick={enregistrer}>Enregistrer</Bouton>
         </span>
       </div>
     </section>
@@ -184,7 +181,7 @@
           <h4 class="acc-sur">{titre} · {liste.length}</h4>
           <ul class="acc-qui-l">
             {#each liste as l (l.id)}
-              <li><span class="acc-qui-n"><b class="truncate">{l.subject_label ?? l.subject_id}</b><span class="v-note">{#if l.scope_id}sur <NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}{l.expires_at ? ` · jusqu'au ${quand(l.expires_at)}` : ''}</span></span><button class="perm-suppr" onclick={() => retirer(l)}>Retirer</button></li>
+              <li><span class="acc-qui-n"><b class="v-ell">{l.subject_label ?? l.subject_id}</b><span class="v-note">{#if l.scope_id}sur <NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}{l.expires_at ? ` · jusqu'au ${quand(l.expires_at)}` : ''}</span></span><button class="perm-suppr" onclick={() => retirer(l)}>Retirer</button></li>
             {:else}
               <li class="v-note">Aucun.</li>
             {/each}
@@ -194,7 +191,7 @@
           <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à un compte, partout</label><ChoixCompte id="acc-re-donner" onPick={donnerA} /></div>
           <p class="v-note">Pour une portée, une expiration ou un groupe : fiche du compte ou onglet Groupes.</p>
         {:else}
-          <button class="plbls-button plbls-button--compact" onclick={() => (donner = true)}>+ Donner ce rôle</button>
+          <Bouton compact onclick={() => (donner = true)}>+ Donner ce rôle</Bouton>
         {/if}
       {/if}
     </aside>

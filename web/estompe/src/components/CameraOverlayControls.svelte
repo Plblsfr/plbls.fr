@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Interrupteur, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
@@ -9,19 +10,15 @@
   const corner = (x: number, y: number) => { o.x = x; o.y = y; prefs.save() }
 </script>
 
-<h3 class="set-title">Incrustation caméra <span class="v-tag encre">ALPHA</span></h3>
-<label class="plbls-toggle">
-  <input class="plbls-toggle__input" type="checkbox" bind:checked={o.enabled} onchange={changed} />
-  <span class="plbls-toggle__piste"></span>
-  <span class="plbls-toggle__texte">Incruster ma caméra dans mon partage d'écran</span>
-</label>
+<h3 class="set-title">Incrustation caméra <Etiquette ton="encre">ALPHA</Etiquette></h3>
+<Interrupteur bind:checked={o.enabled} onchange={changed}>Incruster ma caméra dans mon partage d'écran</Interrupteur>
 {#if o.enabled}
   <p class="v-note">Calculée sur ton appareil avant l'envoi : les spectateurs la voient sans rien régler. Active quand la caméra et le partage (sélecteur du système) sont en cours.</p>
   {#if apercu}
     {#await import('./CameraOverlayPreview.svelte') then { default: Preview }}<Preview />{/await}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (apercu = false)}>Arrêter l'aperçu</button>
+    <Bouton variante="contour" compact onclick={() => (apercu = false)}>Arrêter l'aperçu</Bouton>
   {:else}
-    <button class="plbls-button plbls-button--compact" onclick={() => (apercu = true)}>Voir l'aperçu avec ma caméra</button>
+    <Bouton compact onclick={() => (apercu = true)}>Voir l'aperçu avec ma caméra</Bouton>
   {/if}
   <div class="plbls-field">
     <span class="plbls-field__label">Position (ou glisser dans l'aperçu)</span>
@@ -51,11 +48,7 @@
   </div>
   <div class="ov-toggles">
     {#each [['border', 'Bordure'], ['shadow', 'Ombre'], ['mirror', 'Miroir']] as const as [k, label] (k)}
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" bind:checked={o[k]} onchange={live} />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">{label}</span>
-      </label>
+      <Interrupteur bind:checked={o[k]} onchange={live}>{label}</Interrupteur>
     {/each}
   </div>
 {/if}

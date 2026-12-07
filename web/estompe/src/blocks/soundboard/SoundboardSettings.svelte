@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { sizeLabel } from '../../lib/files'
   import type { ServerDetail } from '../../lib/types'
-  import Icon from '../../components/Icon.svelte'
   import { soundboard } from './soundboard.svelte'
   import { FORMATS_SON, SON_TAILLE_MAX, SONS_PAR_SERVEUR, nomPropose, nomValide } from './sons'
 
@@ -64,15 +64,15 @@
   <p class="v-note">Joués depuis le bouton Soundboard d'un salon vocal, entendus par tous ses participants. MP3, OGG ou WAV de {sizeLabel(SON_TAILLE_MAX)} au plus.</p>
   {#if pending}
     <div class="v-well sb-pending">
-      <button class="v-ib" onclick={() => listen(pending!.url)} aria-label="Écouter le son" title="Écouter"><Icon name="lecture" size={18} /></button>
+      <BoutonIcone icone="lecture" label="Écouter le son" titre="Écouter" onclick={() => listen(pending!.url)} />
       <div class="plbls-field grow">
         <label class="plbls-field__label" for="sb-name">Nom du son</label>
         <input id="sb-name" class="plbls-input" bind:value={pending.name} maxlength="32" placeholder="Klaxon" autocomplete="off" />
         <span class="v-note">1 à 32 caractères</span>
       </div>
       <div class="sb-acts">
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (pending = null)}>Annuler</button>
-        <button class="plbls-button plbls-button--compact" disabled={!nomValide(pending.name)} onclick={add}>Ajouter</button>
+        <Bouton variante="contour" compact onclick={() => (pending = null)}>Annuler</Bouton>
+        <Bouton compact disabled={!nomValide(pending.name)} onclick={add}>Ajouter</Bouton>
       </div>
     </div>
   {:else if sons.length < SONS_PAR_SERVEUR}
@@ -84,7 +84,7 @@
   {/if}
   {#each sons as s (s.id)}
     <div class="sb-row">
-      <button class="v-ib" onclick={() => preview(s.id)} aria-label="Écouter {s.name}" title="Écouter"><Icon name="lecture" size={18} /></button>
+      <BoutonIcone icone="lecture" label="Écouter {s.name}" titre="Écouter" onclick={() => preview(s.id)} />
       <div class="grow sb-col">
         {#if s.id in renaming}
           <input class="plbls-input" bind:value={renaming[s.id]} maxlength="32" aria-label="Nouveau nom de {s.name}" onkeydown={(ev) => { if (ev.key === 'Enter' && nomValide(renaming[s.id].trim())) void rename(s.id); if (ev.key === 'Escape') delete renaming[s.id] }} />
@@ -95,7 +95,7 @@
       </div>
       {#if canEdit(s)}
         <button class="v-ib sm" onclick={() => (s.id in renaming ? void rename(s.id) : (renaming[s.id] = s.name))} aria-label={s.id in renaming ? 'Valider le nom' : `Renommer ${s.name}`} title={s.id in renaming ? 'Valider' : 'Renommer'}><Icon name={s.id in renaming ? 'ok' : 'crayon'} size={14} /></button>
-        <button class="v-ib sm dgr" onclick={() => remove(s.id)} aria-label="Supprimer {s.name}" title="Supprimer"><Icon name="corbeille" size={14} /></button>
+        <BoutonIcone icone="corbeille" label="Supprimer {s.name}" titre="Supprimer" taille="sm" tailleIcone={14} class="dgr" onclick={() => remove(s.id)} />
       {/if}
     </div>
   {:else}
@@ -115,5 +115,5 @@
   .sb-drop-i { display: inline-flex; color: var(--rose-texte); }
   .sb-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; box-shadow: 0 1px 0 var(--trait); }
   .sb-row:last-child { box-shadow: none; }
-  @media (pointer: coarse) { .sb-row .v-ib { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .sb-row :global(.v-ib) { width: 44px; height: 44px; } }
 </style>

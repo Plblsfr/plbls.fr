@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ctx } from '../../lib/ctxmenu.svelte'
+  import { ctx } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { copierLien, menuContenu } from './sillon.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -15,8 +15,8 @@
         <SillonCover id={a.id} title={a.title} image={a.cover} />
         {#if !a.available}<span class="film-card-vu sillon-absent">Indisponible</span>{/if}
       </span>
-      <strong class="truncate">{a.title}</strong>
-      <span class="v-mono v-mute truncate">{artiste ? a.artist.name : anneeEtType(a)}</span>
+      <strong class="v-ell">{a.title}</strong>
+      <span class="v-mono v-mute v-ell">{artiste ? a.artist.name : anneeEtType(a)}</span>
     </a>
   {/each}
 </div>

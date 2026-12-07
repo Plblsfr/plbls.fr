@@ -1,7 +1,5 @@
 <script lang="ts">
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
-  import Modal from '../../components/Modal.svelte'
+  import { Icon, Loader, Modal, Alerte, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
@@ -77,26 +75,26 @@
 
 <div class="film-page">
   {#if !sheet}
-    <div class="film-filters"><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button></div>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{:else}<Loader />{/if}
+    <div class="film-filters"><Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton></div>
+    {#if error}<Alerte ton="danger">{error}</Alerte>{:else}<Loader />{/if}
   {:else}
     <div class="adm-tete">
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button>
+      <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>
       <div class="adm-tete-corps">
         <span class="v-eyebrow">{service === 'radarr' ? 'Film' : 'Série'} · {nom}</span>
         <h2 class="v-titre">{label}</h2>
         <div class="adm-tags">
           <span class="v-tag {sheet.monitored ? 'info' : ''}">{sheet.monitored ? 'Surveillé' : 'Non surveillé'}</span>
           {#if etat}<span class="v-tag {etat.tone}">{etat.label}</span>{/if}
-          {#if service === 'sonarr'}<span class="v-tag">{sheet.episode_files ?? 0} épisode{(sheet.episode_files ?? 0) > 1 ? 's' : ''} sur {sheet.episodes ?? 0}</span>{/if}
-          {#if sheet.file?.quality}<span class="v-tag encre">{sheet.file.quality}</span>{/if}
+          {#if service === 'sonarr'}<Etiquette>{sheet.episode_files ?? 0} épisode{(sheet.episode_files ?? 0) > 1 ? 's' : ''} sur {sheet.episodes ?? 0}</Etiquette>{/if}
+          {#if sheet.file?.quality}<Etiquette ton="encre">{sheet.file.quality}</Etiquette>{/if}
           <span class="v-note">{[bytes(sheet.size), sheet.folder].filter(Boolean).join(' · ')}</span>
         </div>
         <div class="adm-actions">
-          <button class="plbls-button plbls-button--compact" disabled={busy === 'titre'} onclick={() => void search('titre', { title: id }, label)}><Icon name="cherche" size={14} /> {service === 'radarr' ? 'Recherche automatique' : 'Rechercher toute la série'}</button>
-          {#if service === 'radarr'}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => onreleases({ service: 'radarr', title: id, label })}>Choisir une release…</button>{/if}
-          <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</button>
-          <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" onclick={() => { delError = ''; deleting = true }}>Supprimer…</button>
+          <Bouton compact disabled={busy === 'titre'} onclick={() => void search('titre', { title: id }, label)}><Icon name="cherche" size={14} /> {service === 'radarr' ? 'Recherche automatique' : 'Rechercher toute la série'}</Bouton>
+          {#if service === 'radarr'}<Bouton variante="contour" compact onclick={() => onreleases({ service: 'radarr', title: id, label })}>Choisir une release…</Bouton>{/if}
+          <Bouton variante="contour" compact onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
+          <Bouton variante="contour" compact danger onclick={() => { delError = ''; deleting = true }}>Supprimer…</Bouton>
         </div>
       </div>
     </div>
@@ -128,10 +126,10 @@
                 <strong class="grow">{saisonNom(s)}</strong>
                 <span class="v-tag {s.episode_files >= s.episodes && s.episodes > 0 ? 'ok' : s.monitored && s.episodes > 0 ? 'att' : ''}">{s.episode_files} sur {s.episodes}</span>
                 {#if s.number > 0}
-                  <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === `rs${s.number}`} onclick={() => void search(`rs${s.number}`, { title: id, season: s.number }, `${label}, saison ${s.number}`)}>Rechercher la saison</button>
-                  <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => onreleases({ service: 'sonarr', title: id, season: s.number, label: `${label} · Saison ${s.number}` })}>Choisir un pack…</button>
+                  <Bouton variante="contour" compact disabled={busy === `rs${s.number}`} onclick={() => void search(`rs${s.number}`, { title: id, season: s.number }, `${label}, saison ${s.number}`)}>Rechercher la saison</Bouton>
+                  <Bouton variante="contour" compact onclick={() => onreleases({ service: 'sonarr', title: id, season: s.number, label: `${label} · Saison ${s.number}` })}>Choisir un pack…</Bouton>
                 {/if}
-                <button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={open === s.number} onclick={() => (open = open === s.number ? null : s.number)}>Épisodes <Icon name={open === s.number ? 'bas' : 'droite'} size={14} /></button>
+                <Bouton variante="contour" compact aria-expanded={open === s.number} onclick={() => (open = open === s.number ? null : s.number)}>Épisodes <Icon name={open === s.number ? 'bas' : 'droite'} size={14} /></Bouton>
               </div>
               {#if open === s.number}
                 <ul class="adm-sous">
@@ -144,8 +142,8 @@
                       <span class="grow">{e.title ?? ''}</span>
                       <span class="v-note">{fichier(e)}</span>
                       <span class="v-tag {ton}">{mot}</span>
-                      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === `re${e.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`re${e.id}`, { episodes: [e.id] }, `${label} ${code}`)}>Rechercher</button>
-                      <button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Choisir une release pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: e.id, label: `${label} · ${code}` })}>Choisir…</button>
+                      <Bouton variante="contour" compact disabled={busy === `re${e.id}`} aria-label={`Rechercher ${code}`} onclick={() => void search(`re${e.id}`, { episodes: [e.id] }, `${label} ${code}`)}>Rechercher</Bouton>
+                      <Bouton variante="contour" compact aria-label={`Choisir une release pour ${code}`} onclick={() => onreleases({ service: 'sonarr', episode: e.id, label: `${label} · ${code}` })}>Choisir…</Bouton>
                     </li>
                   {:else}
                     <li><span class="v-note">Aucun épisode connu.</span></li>
@@ -185,10 +183,10 @@
       <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={del.files} /> Supprimer aussi les fichiers{bytes(sheet.size) ? ` (${bytes(sheet.size)})` : ''}</label>
       <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={del.exclude} /> Empêcher une liste d’import de le rajouter</label>
       <label class="adm-champ"><span>Motif envoyé aux demandeurs</span><input class="plbls-input" maxlength="500" placeholder="Titre retiré du catalogue" bind:value={del.reason} /></label>
-      {#if delError}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{delError}</p></div>{/if}
-      <div class="sup-actions">
-        <button type="button" class="plbls-button plbls-button--contour" onclick={() => (deleting = false)}>Annuler</button>
-        <button type="submit" class="plbls-button plbls-button--danger" disabled={busy === 'suppression'}><Icon name="corbeille" size={16} /> Supprimer de {nom}</button>
+      {#if delError}<Alerte ton="danger">{delError}</Alerte>{/if}
+      <div class="v-actions">
+        <Bouton variante="contour" onclick={() => (deleting = false)}>Annuler</Bouton>
+        <Bouton danger type="submit" disabled={busy === 'suppression'}><Icon name="corbeille" size={16} /> Supprimer de {nom}</Bouton>
       </div>
     </form>
   </Modal>
@@ -196,5 +194,4 @@
 
 <style>
   .sup { display: flex; flex-direction: column; gap: var(--espace-3); }
-  .sup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

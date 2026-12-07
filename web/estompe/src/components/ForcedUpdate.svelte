@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Icon from './Icon.svelte'
+  import { Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
   import { updater } from '../lib/updater.svelte'
 
@@ -18,7 +18,7 @@
       {#if updater.error || updater.installing}
         <div class="corps">
           {#if updater.error}
-            <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{updater.error}</p></div>
+            <Alerte ton="danger">{updater.error}</Alerte>
           {/if}
           {#if updater.installing}
             <div class="progression">
@@ -30,7 +30,7 @@
       {/if}
       <div class="pied">
         {#if updater.error}
-          <button class="plbls-button plbls-button--discret" onclick={() => openReport()}><Icon name="bug" size={16} />Signaler un bug</button>
+          <Bouton variante="discret" onclick={() => openReport()}><Icon name="bug" size={16} />Signaler un bug</Bouton>
         {/if}
         <button class="plbls-button" class:is-busy={updater.installing} disabled={updater.installing} onclick={() => updater.install()}>
           {updater.error ? 'Réessayer' : 'Mettre à jour'}
@@ -42,7 +42,7 @@
   <div class="compte v-toast" role="alert">
     <span class="v-mono minuteur" aria-hidden="true">{clock(updater.countdown)}</span>
     <span class="grow">Mise à jour obligatoire dans {clock(updater.countdown)}. Termine ce que tu fais, ton brouillon est conservé.</span>
-    <button class="plbls-button plbls-button--compact v-rose" onclick={() => updater.install()}>Mettre à jour</button>
+    <Bouton variante="rose" compact onclick={() => updater.install()}>Mettre à jour</Bouton>
   </div>
 {/if}
 
@@ -54,7 +54,6 @@
   .tete p { margin: 0; }
   .message { color: var(--encre-2); font-size: 14px; }
   .corps { display: flex; flex-direction: column; gap: 12px; padding: 8px 28px 20px; }
-  .corps .plbls-alert { margin: 0; }
   .progression { display: flex; flex-direction: column; gap: 6px; }
   .ligne { display: flex; align-items: center; }
   progress { width: 100%; height: 6px; border: 0; border-radius: var(--r-p); overflow: hidden; background: var(--papier-3); appearance: none; accent-color: var(--rose-fonce); }
@@ -68,6 +67,6 @@
     .boite { animation: none; }
   }
   @media (pointer: coarse) {
-    .pied .plbls-button, .compte .plbls-button { min-height: 44px; }
+    .pied :global(.plbls-button), .compte :global(.plbls-button) { min-height: 44px; }
   }
 </style>

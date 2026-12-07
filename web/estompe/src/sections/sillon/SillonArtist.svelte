@@ -1,11 +1,9 @@
 <script lang="ts">
+  import { Icon, Loader, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
-  import Icon from '../../components/Icon.svelte'
-  import Loader from '../../components/Loader.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
-  import { menuFrom } from '../../lib/ctxmenu.svelte'
   import SillonLike from './SillonLike.svelte'
   import { copierLien, echec, menuContenu } from './sillon.svelte'
   import { sillonApi, type FicheArtiste } from './sillon'
@@ -39,7 +37,7 @@
           {#if fiche.overview}<p class="film-overview sillon-resume">{fiche.overview}</p>{/if}
           <div class="film-actions">
             <SillonLike kind="artists" id={fiche.id} titre={fiche.name} grand />
-            <button class="v-ib sq" bind:this={plus} aria-label="Plus d’actions sur l’artiste" title="Plus" onclick={() => fiche && plus && menuFrom(plus, [...(presents.length ? menuContenu({ artist: fiche.id }, fiche.name) : []), { label: 'Copier le lien', run: () => fiche && copierLien('artist', fiche.id), sep: !!presents.length }])}><Icon name="plus3" size={18} /></button>
+            <BoutonIcone icone="plus3" label="Plus d’actions sur l’artiste" titre="Plus" class="sq" bind:element={plus} onclick={() => fiche && plus && menuFrom(plus, [...(presents.length ? menuContenu({ artist: fiche.id }, fiche.name) : []), { label: 'Copier le lien', run: () => fiche && copierLien('artist', fiche.id), sep: !!presents.length }])} />
           </div>
         </div>
       </div>

@@ -5,12 +5,13 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 
 ## Feuilles de style
 
-| Fichier (`web/estompe/src/styles/`) | Contenu |
+| Fichier | Contenu |
 |---|---|
-| `v3-jetons.css` | Jetons des thèmes « Papier » (clair) et « Fusain » (sombre), `auto` suit le système ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
-| `v3-kit.css` | Apparence v3 des composants `plbls-*` et utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…) |
-| `gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail et la bande d'onglets des services ont leur style dans `ServerRail` et `ServiceBande` |
-| `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
+| `packages/ui-svelte/src/styles/jetons.css` | Jetons des thèmes « Papier » (clair) et « Fusain » (sombre), `auto` suit le système ; échelle `--z-*` ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
+| `packages/ui-svelte/src/styles/kit.css` | Apparence v3 des composants `plbls-*`, utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…), menu contextuel et confirmation |
+| `web/estompe/src/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
+| `web/estompe/src/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail et la bande d'onglets des services ont leur style dans `ServerRail` et `ServiceBande` |
+| `web/estompe/src/styles/` : `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
 
 `src/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
 
@@ -30,7 +31,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 
 - Bricolage Grotesque (titres), Instrument Sans (texte, 15 px), JetBrains Mono (heures, compteurs, codes, raccourcis) : polices auto-hébergées (`@fontsource-variable`).
 - Rayons 6, 10, 14, 20, 28 et pilule ; avatars et pavés en carrés adoucis. Élévations `--o1` (posé), `--o2` (menu), `--o3` (fenêtre).
-- Icônes : `Icon.svelte`, trait de 1,8 sur une grille de 24, noms français (`epingle`, `repondre`, `micoff`…) ; les anciens noms restent acceptés.
+- Icônes : `Icon` de `@plbls/ui-svelte`, trait de 1,8 sur une grille de 24, noms français (`epingle`, `repondre`, `micoff`…) ; les anciens noms restent acceptés.
 - Mouvement : `--d` (160 ms), `--d-l` (280 ms), `--sortie`, `--ressort` ; uniquement `transform` et `opacity`. Les animations sont coupées par
   `prefers-reduced-motion` ou par le réglage « Réduire les animations » (Apparence, `data-motion="reduit"` sur la racine).
 - Gestes : la ligne « nouveaux messages » se trace, la voix qui parle respire (contour rose), le dernier message reçu monte de 6 px.

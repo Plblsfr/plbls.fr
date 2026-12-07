@@ -1,10 +1,10 @@
 <script lang="ts">
+  import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { debug, filterEntries, formatEntry, type Level } from '../lib/debuglog.svelte'
   import { notify } from '../lib/ui'
   import { telecharger } from '../lib/telechargements.svelte'
   import { platform } from '../lib/platform'
-  import Icon from './Icon.svelte'
 
   const Extra = platform.slots.settingsDebug
 
@@ -38,11 +38,7 @@
 
 <section class="p-section">
   <div class="p-carte p-carte-pleine">
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" checked={debug.enabled} onchange={(e) => debug.setEnabled(e.currentTarget.checked)} aria-describedby="debug-aide" />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte"><strong>Mode debug</strong></span>
-    </label>
+    <Interrupteur checked={debug.enabled} onchange={(coche) => debug.setEnabled(coche)} aria-describedby="debug-aide"><strong>Mode debug</strong></Interrupteur>
     <p class="v-note" id="debug-aide">Enregistre les actions, erreurs et évènements internes (vocal, partage d'écran, réseau). Jamais de jetons, de mots de passe ni de contenu de message. À joindre à un ticket en cas de problème.</p>
 
     {#if Extra && debug.enabled}<div class="debug-extra"><Extra /></div>{/if}
@@ -64,8 +60,8 @@
       {/each}
     </div>
     <div class="debug-bar">
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!debug.entries.length} onclick={copy}><Icon name="copie" size={16} />Copier</button>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!debug.entries.length} onclick={exportLog}><Icon name="telecharge" size={16} />Exporter</button>
+      <Bouton variante="contour" compact disabled={!debug.entries.length} onclick={copy}><Icon name="copie" size={16} />Copier</Bouton>
+      <Bouton variante="contour" compact disabled={!debug.entries.length} onclick={exportLog}><Icon name="telecharge" size={16} />Exporter</Bouton>
       <span class="debug-pousse"></span>
       <button class="plbls-button plbls-button--compact plbls-button--discret debug-vider" disabled={!debug.entries.length} onclick={() => debug.clear()}>Vider</button>
     </div>
