@@ -193,16 +193,22 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .poll-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 
 .composer { position: relative; padding: 4px 24px calc(20px + env(safe-area-inset-bottom)); }
-.composer-box { position: relative; display: flex; flex-direction: column; border-radius: 24px; background: var(--surface); box-shadow: var(--o2); transition: box-shadow var(--d) var(--sortie); }
-.composer-box:focus-within { box-shadow: var(--o2), var(--halo); }
-.composer.dropping .composer-box { background: color-mix(in srgb, var(--rose) 20%, var(--surface)); box-shadow: 0 0 0 2px var(--rose-fonce), var(--o2); }
-.composer-drop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 20px; background: color-mix(in srgb, var(--rose) 60%, var(--surface)); color: var(--encre); font-weight: 700; pointer-events: none; }
+.composer-ligne { display: flex; align-items: flex-end; gap: 10px; }
+.composer-box { position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0; border-radius: 24px; background: var(--surface); box-shadow: var(--o1); transition: box-shadow var(--d) var(--sortie); }
+.composer-box:focus-within { box-shadow: var(--o1), var(--halo); }
+.composer.dropping .composer-box { background: color-mix(in srgb, var(--rose) 20%, var(--surface)); box-shadow: 0 0 0 2px var(--rose-fonce), var(--o1); }
+.composer-drop { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 24px; background: color-mix(in srgb, var(--rose) 60%, var(--surface)); color: var(--encre); font-weight: 700; pointer-events: none; }
 .composer-drop > .icon { color: var(--rose-texte); }
-.composer-in { display: flex; align-items: flex-end; gap: 6px; padding: 10px 10px 10px 10px; }
+.composer-in { display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 4px 18px; }
+.composer-in.voice-note { padding: 10px; }
 .composer textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 220px; padding: 8px 4px; border: 0; outline: none; resize: none; background: transparent; color: var(--encre); font: inherit; font-size: 15px; line-height: 1.4; }
 .composer textarea::placeholder { color: var(--gris-2); }
 .composer-ib:hover:not(:disabled) { color: var(--encre); }
 .composer-ib[aria-expanded='true'] { background: var(--rose); color: var(--encre); }
+.composer-ligne > .plus-anchor .composer-ib { width: 44px; height: 44px; border-radius: var(--r-p); background: var(--papier-3); color: var(--encre); }
+.composer-ligne > .plus-anchor .composer-ib:hover:not(:disabled) { background: var(--rose); }
+.composer-ligne > .plus-anchor .composer-ib[aria-expanded='true'] { background: var(--rose); }
+.composer-ligne > .composer-send { width: 44px; height: 44px; }
 .composer-send { display: grid; place-items: center; width: 36px; height: 36px; flex: none; padding: 0; border: 0; border-radius: var(--r-p); background: var(--encre); color: var(--rose); cursor: pointer; transition: transform var(--d) var(--ressort), opacity var(--d); }
 .composer-send:hover:not(:disabled) { transform: scale(1.05); }
 .composer-send:active:not(:disabled) { transform: scale(0.95); }
@@ -372,9 +378,10 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
   .typing { padding-left: 52px; padding-right: 12px; }
   .composer { padding-inline: 12px; }
   .composer-suggest { --marge: 12px; }
-  .composer-in { flex-wrap: wrap; }
-  .composer textarea { order: -1; flex: 1 0 100%; max-height: 150px; }
-  .composer-in > .composer-send { margin-left: auto; }
+  .composer-ligne { gap: 8px; }
+  .composer-in:not(.voice-note) { padding-left: 14px; }
+  .composer textarea { max-height: 150px; }
+  .voice-note > .composer-send { margin-left: auto; }
   .plus-anchor, .gif-anchor, .emoji-anchor { position: static; }
   .composer-plus { left: 12px; bottom: calc(100% + 6px); }
   .gif-anchor .gifp { right: 0; left: 0; margin: 0 auto; bottom: calc(100% + 6px); }
