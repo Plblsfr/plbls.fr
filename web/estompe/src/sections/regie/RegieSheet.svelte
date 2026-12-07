@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -52,7 +52,7 @@
 
   <form class="film-filters" onsubmit={search}>
     <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} bind:valeur={query} />
-    <button class="plbls-button plbls-button--compact" disabled={searching || !query.trim()}>Chercher</button>
+    <Bouton type="submit" compact disabled={searching || !query.trim()}>Chercher</Bouton>
   </form>
 
   {#if searching || loading}
@@ -61,8 +61,8 @@
     <section class="film-section">
       <div class="film-section-head">
         <h2 class="v-titre rg-wrap">{sheetTitle(sheet)}</h2>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (sheet = null)}>Retour aux résultats</button>
-        <button class="plbls-button plbls-button--compact" onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</button>
+        <Bouton variante="contour" compact onclick={() => (sheet = null)}>Retour aux résultats</Bouton>
+        <Bouton compact onclick={() => void copy()}><Icon name="copie" size={14} /> Copier</Bouton>
       </div>
       {#if groups.length > 1}
         <label class="rg-saison"><span class="v-note">Fichiers</span>

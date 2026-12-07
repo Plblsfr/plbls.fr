@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -90,7 +90,7 @@
 
 <div class="roles">
   <div class="role-list">
-    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><button class="plbls-button plbls-button--compact" onclick={create}><Icon name="plus" size={16} />Nouveau rôle</button></div>
+    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><Bouton compact onclick={create}><Icon name="plus" size={16} />Nouveau rôle</Bouton></div>
     {#each list as r, i (r.id)}
       <div
         class="role-row"
@@ -136,7 +136,7 @@
               <label class="plbls-field__label" for="r-color">Couleur</label>
               <div class="role-colors">
                 <input id="r-color" class="role-color" type="color" value={draft.color || '#99aab5'} oninput={(e) => draft && (draft.color = e.currentTarget.value)} />
-                {#if draft.color}<button type="button" class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => draft && (draft.color = '')}>Aucune</button>{:else}<span class="v-note">Aucune</span>{/if}
+                {#if draft.color}<Bouton variante="discret" compact onclick={() => draft && (draft.color = '')}>Aucune</Bouton>{:else}<span class="v-note">Aucune</span>{/if}
               </div>
             </div>
             <div class="plbls-field">
@@ -197,7 +197,7 @@
       {#if editable}
         <div class="actions">
           {#if !selected.is_default}<button type="button" class="plbls-button plbls-button--discret danger" onclick={remove}>Supprimer le rôle</button>{/if}
-          <button class="plbls-button" disabled={!draft.name.trim()}>Enregistrer</button>
+          <Bouton type="submit" disabled={!draft.name.trim()}>Enregistrer</Bouton>
         </div>
       {/if}
     </form>

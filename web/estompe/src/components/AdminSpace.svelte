@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -91,7 +91,7 @@
         <h2 class="adm-t grow">Utilisateurs</h2>
         <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); void load(loadUsers) }}>
           <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
-          <button class="plbls-button plbls-button--compact">Rechercher</button>
+          <Bouton type="submit" compact>Rechercher</Bouton>
         </form>
       </div>
       <div class="adm-scroll">
@@ -157,7 +157,7 @@
           <label class="plbls-field__label" for="adm-msg">Message</label>
           <textarea id="adm-msg" class="plbls-input plbls-textarea" rows="4" placeholder="Message" bind:value={bot.content} required maxlength="4000"></textarea>
         </div>
-        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><button class="plbls-button"><Icon name="envoi" size={16} />Envoyer</button></div>
+        <div class="adm-f"><span class="v-note grow">Confirmation avant envoi</span><Bouton type="submit"><Icon name="envoi" size={16} />Envoyer</Bouton></div>
       </form>
     </section>
 

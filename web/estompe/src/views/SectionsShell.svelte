@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import FilmsNav from '../sections/entracte/FilmsNav.svelte'
   import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
   import SillonNav from '../sections/sillon/SillonNav.svelte'
@@ -45,7 +45,7 @@
         {#if lecteur.piste}<div class="dock"><SillonMini /></div>{/if}
         <div class="sections-moi">
           <span class="v-note grow truncate">{nom}</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => logout()}><Icon name="sortie" size={14} /> Se déconnecter</button>
+          <Bouton variante="contour" compact onclick={() => logout()}><Icon name="sortie" size={14} /> Se déconnecter</Bouton>
         </div>
       </div>
     </aside>

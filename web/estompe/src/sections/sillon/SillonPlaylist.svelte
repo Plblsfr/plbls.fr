@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -86,11 +86,11 @@
           {#if fiche?.description}<p class="film-overview">{fiche.description}</p>{/if}
           <div class="film-actions">
             {#if ici}
-              <button class="plbls-button" onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</button>
+              <Bouton onclick={() => lecteur.basculer()}><Icon name={lecteur.lecture ? 'pause' : 'lecture'} size={18} /> {lecteur.lecture ? 'Pause' : 'Reprendre'}</Bouton>
             {:else}
-              <button class="plbls-button" disabled={!lisibles} onclick={() => jouer(false)}><Icon name="lecture" size={18} /> Écouter</button>
+              <Bouton disabled={!lisibles} onclick={() => jouer(false)}><Icon name="lecture" size={18} /> Écouter</Bouton>
             {/if}
-            <button class="plbls-button plbls-button--contour" disabled={!lisibles} onclick={() => jouer(true)}><Icon name="shuffle" size={18} /> Aléatoire</button>
+            <Bouton variante="contour" disabled={!lisibles} onclick={() => jouer(true)}><Icon name="shuffle" size={18} /> Aléatoire</Bouton>
             {#if fiche}
               <BoutonIcone icone="crayon" label="Renommer la playlist" titre="Renommer" class="sq" onclick={() => void renommer()} />
               <BoutonIcone icone="lien" label="Copier le lien de la playlist" titre="Copier le lien" class="sq" onclick={() => fiche && copierLien('playlist', fiche.id)} />

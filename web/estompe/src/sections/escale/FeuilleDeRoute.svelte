@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal } from '@plbls/ui-svelte'
+  import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import type { Voyage, VoyagePartage } from './api'
   import Apercu from './Apercu.svelte'
   import ExportGps from './ExportGps.svelte'
@@ -23,7 +23,7 @@
       <h1 class="voy-titre">{f.titre}</h1>
     </div>
     <p class="voy-feuille-meta">{f.periode}{#if f.vehicule}<br />{f.vehicule}{/if}</p>
-    <button type="button" class="plbls-button plbls-button--contour plbls-button--compact voy-ecran" onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</button>
+    <Bouton variante="contour" compact class="voy-ecran" onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>
   </header>
   {#if !jours.length}
     <p class="v-note">Ce voyage n’a pas encore d’itinéraire calculé.</p>
@@ -44,7 +44,7 @@
         </ol>
         <div class="voy-feuille-pied voy-ecran">
           <span>{j.resume}</span><strong>{j.total}{j.hotelASaisir ? ' + hôtel' : ''}</strong>
-          <button type="button" class="plbls-button" onclick={() => { actif = i; gps = true }}>Ouvrir le {jourDeDate(jours[i].date).toLowerCase()} dans mon GPS</button>
+          <Bouton onclick={() => { actif = i; gps = true }}>Ouvrir le {jourDeDate(jours[i].date).toLowerCase()} dans mon GPS</Bouton>
         </div>
       </section>
     {/each}

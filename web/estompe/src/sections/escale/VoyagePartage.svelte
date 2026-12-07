@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal } from '@plbls/ui-svelte'
+  import { Icon, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { VoyagePartage } from './api'
@@ -77,8 +77,8 @@
           <dl class="voy-partage-couts">{#each f.couts as c (c.label)}<div class:voy-partage-total={c.label === 'Total'}><dt>{c.label}</dt><dd>{c.valeur}</dd></div>{/each}</dl>
         {/if}
         <div class="voy-panneau-pied">
-          <button type="button" class="plbls-button" disabled={!jours.length} onclick={() => (gps = true)}>Ouvrir dans mon GPS</button>
-          <button type="button" class="plbls-button plbls-button--contour" onclick={() => (feuille = true)}>Feuille de route</button>
+          <Bouton disabled={!jours.length} onclick={() => (gps = true)}>Ouvrir dans mon GPS</Bouton>
+          <Bouton variante="contour" onclick={() => (feuille = true)}>Feuille de route</Bouton>
         </div>
       {/if}
     </section>

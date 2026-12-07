@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import SillonCover from './SillonCover.svelte'
@@ -47,7 +47,7 @@
     <h2 class="v-titre film-filters-title">Ajouter de la musique</h2>
     <form class="sillon-ajout-form" onsubmit={chercher}>
       <ChampRecherche class="film-search" label="Chercher un artiste ou un album à ajouter" placeholder="Artiste ou album absent…" maxlength={100} bind:valeur={q} />
-      <button class="plbls-button" disabled={!q.trim() || loading}>Chercher</button>
+      <Bouton type="submit" disabled={!q.trim() || loading}>Chercher</Bouton>
     </form>
   </div>
   {#if loading && !res}

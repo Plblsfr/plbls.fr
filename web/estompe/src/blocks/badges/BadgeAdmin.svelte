@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
@@ -122,7 +122,7 @@
   <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={sort}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
-  <button class="plbls-button" onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</button>
+  <Bouton onclick={() => show()}><Icon name="plus" size={16} />Nouveau badge</Bouton>
 </div>
 
 <ul class="grid">
@@ -174,8 +174,8 @@
         <div class="v-actions">
           {#if current}<button type="button" class="plbls-button plbls-button--discret dgr" onclick={remove}>Supprimer</button>{/if}
           <span class="grow"></span>
-          <button type="button" class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
-          <button class="plbls-button" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</button>
+          <Bouton variante="contour" onclick={close}>Annuler</Bouton>
+          <Bouton type="submit" disabled={busy}>{current ? 'Enregistrer' : 'Créer'}</Bouton>
         </div>
       </form>
 
@@ -205,7 +205,7 @@
                 {#each picked as u (u.id)}
                   <span class="v-chip on">{u.pseudo} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.pseudo}"><Icon name="x" size={12} /></button></span>
                 {/each}
-                <button type="button" class="plbls-button plbls-button--compact" onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</button>
+                <Bouton compact onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</Bouton>
               </div>
             {/if}
           </div>

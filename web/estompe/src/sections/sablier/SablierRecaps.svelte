@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { libelleRecap } from './periodes'
@@ -53,7 +53,7 @@
             {/each}
           </ul>
           {#if rangement.mois.length > APERCU && !anciens}
-            <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (anciens = true)}>Mois plus anciens</button></div>
+            <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (anciens = true)}>Mois plus anciens</Bouton></div>
           {/if}
         </section>
       {/if}

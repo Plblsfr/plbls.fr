@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Segments } from '@plbls/ui-svelte'
+  import { Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import { jourLong, jourMoyen, majuscule, nomMois, valeur } from './formats'
   import { sablierApi, type Profil, type ValeurPublique } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
@@ -66,7 +66,7 @@
       </section>
     {/if}
     {#if mien && onregler}
-      <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={onregler}>Régler ce que j’affiche</button></div>
+      <div class="sab-ligne"><Bouton variante="contour" compact onclick={onregler}>Régler ce que j’affiche</Bouton></div>
     {/if}
   </div>
 {/if}

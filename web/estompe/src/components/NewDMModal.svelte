@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Alerte } from '@plbls/ui-svelte'
+  import { Modal, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -95,7 +95,7 @@
       </ul>
     {/if}
     <div class="v-actions ndm-pied">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <button class="plbls-button" class:is-busy={busy} disabled={busy || !pseudo.trim()}>Ouvrir la conversation</button>
     </div>
   </form>
@@ -112,6 +112,6 @@
   .ndm-ou { margin-left: auto; font-size: 12px; }
   .ndm-pied { margin-top: 4px; }
   @media (pointer: coarse) {
-    .ndm-option, .ndm-pied .plbls-button { min-height: 44px; }
+    .ndm-option, .ndm-pied :global(.plbls-button) { min-height: 44px; }
   }
 </style>

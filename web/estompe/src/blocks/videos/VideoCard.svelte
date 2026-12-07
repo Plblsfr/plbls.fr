@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -66,13 +66,13 @@
     <a class="vtitle" href={post.url} target="_blank" rel="noopener noreferrer" title={videoTitle(post)}>{videoTitle(post)}</a>
     <div class="v-note truncate">{post.site ? `${post.site} · ` : ''}{post.author.pseudo}</div>
     <div class="vbtns row">
-    {#if playable(post)}<button class="plbls-button plbls-button--compact v-rose" onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</button>{/if}
+    {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
     {#if music}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</button>
-      {#if solo.current}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</button>{/if}
+      <Bouton variante="contour" compact onclick={() => void solo.play([post]).catch(fail)} title="Écouter seul, sans session"><Icon name="casque" size={14} /> Écouter</Bouton>
+      {#if solo.current}<Bouton variante="contour" compact onclick={() => void solo.play([post], { append: true }).catch(fail)}><Icon name="plus" size={14} /> À ma file</Bouton>{/if}
     {/if}
     </div>
-    {#if playable(post) && session}<button class="plbls-button plbls-button--compact plbls-button--contour vwatch" onclick={() => void api.watchEnqueue(session, playLink(post), kind).catch(fail)}><Icon name="plus" size={14} /> Ajouter à la file</button>{/if}
+    {#if playable(post) && session}<Bouton variante="contour" compact class="vwatch" onclick={() => void api.watchEnqueue(session, playLink(post), kind).catch(fail)}><Icon name="plus" size={14} /> Ajouter à la file</Bouton>{/if}
     <div class="vacts row">
       <button class="v-ib sm" class:on={post.liked} aria-pressed={post.liked} onclick={() => void like()} aria-label="J’aime" title="J’aime"><span aria-hidden="true">👍</span><span class="v-mono">{post.reactions || ''}</span></button>
       <span class="v-mono v-mute vreplies" title="Réponses dans la discussion"><Icon name="repondre" size={14} /> {post.replies || ''}</span>

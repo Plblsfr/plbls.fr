@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Interrupteur } from '@plbls/ui-svelte'
+  import { Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { checkGlobalPtt } from './ptt-global'
@@ -50,7 +50,7 @@
     {#if capturingOverlay === 'overlayKey'}
       <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
     {:else}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturingOverlay = 'overlayKey')}>Changer</button>
+      <Bouton variante="contour" compact onclick={() => (capturingOverlay = 'overlayKey')}>Changer</Bouton>
     {/if}
   </div>
   <div class="row">
@@ -69,7 +69,7 @@
         {#if capturingOverlay === field}
           <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={captureOverlayKey} onblur={() => (capturingOverlay = null)} {@attach (n) => n.focus()} />
         {:else}
-          <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturingOverlay = field)}>Changer</button>
+          <Bouton variante="contour" compact onclick={() => (capturingOverlay = field)}>Changer</Bouton>
         {/if}
       </div>
     {/each}

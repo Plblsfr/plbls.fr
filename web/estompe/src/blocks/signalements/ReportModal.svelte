@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, BoutonIcone, Segments } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -122,8 +122,8 @@
       </label>
 
       <div class="v-actions">
-        <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-        <button class="plbls-button" disabled={busy || !title.trim() || !description.trim()}>{busy ? 'Envoi…' : 'Envoyer'}</button>
+        <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+        <Bouton type="submit" disabled={busy || !title.trim() || !description.trim()}>{busy ? 'Envoi…' : 'Envoyer'}</Bouton>
       </div>
     </form>
   </Modal>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Alerte } from '@plbls/ui-svelte'
+  import { Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { ApiError } from '../../../../web/estompe/src/lib/api'
   import { app } from '../../../../web/estompe/src/lib/store.svelte'
@@ -77,8 +77,8 @@
       {#if occupe}<p class="v-note" role="status">{mode === 'direct' ? 'Envoi en cours…' : 'Conversion puis envoi en cours… Tu peux fermer cette fenêtre : l’envoi continue.'}</p>{/if}
     {/if}
     <div class="v-actions">
-      <button class="plbls-button plbls-button--contour" onclick={onclose}>{mode === 'refus' || occupe ? 'Fermer' : 'Annuler'}</button>
-      {#if mode !== 'refus'}<button class="plbls-button" disabled={!cible || occupe} onclick={envoyer}>{mode === 'leger' ? 'Réencoder et envoyer' : 'Envoyer'}</button>{/if}
+      <Bouton variante="contour" onclick={onclose}>{mode === 'refus' || occupe ? 'Fermer' : 'Annuler'}</Bouton>
+      {#if mode !== 'refus'}<Bouton disabled={!cible || occupe} onclick={envoyer}>{mode === 'leger' ? 'Réencoder et envoyer' : 'Envoyer'}</Bouton>{/if}
     </div>
   </div>
 </Modal>

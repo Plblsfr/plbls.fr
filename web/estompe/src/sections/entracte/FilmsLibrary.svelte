@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -124,7 +124,7 @@
   <section class="film-section">
     {#if gridHeading}
       <div class="film-section-head"><h2 class="v-titre">{gridHeading}</h2>
-        {#if filtering}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => { genre = ''; year = '' }}>Effacer le filtre</button>
+        {#if filtering}<Bouton variante="contour" compact onclick={() => { genre = ''; year = '' }}>Effacer le filtre</Bouton>
         {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
@@ -148,7 +148,7 @@
         {/each}
       </div>
       {#if !fromList && (!accueil || filtering) && items.length < total}
-        <button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</button>
+        <Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</Bouton>
       {/if}
     {/if}
   </section>

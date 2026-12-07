@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom, duree, bouclerTab } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, duree, bouclerTab, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
   import { app } from '../lib/store.svelte'
@@ -148,10 +148,10 @@
             <input class="pc-sw pc-perso" type="color" value={/^#[0-9a-f]{6}$/i.test(draft) ? draft : '#808080'} oninput={(e) => (draft = e.currentTarget.value)} aria-label="Couleur personnalisée" title="Couleur personnalisée" />
           </div>
           <div class="pc-ban-a">
-            <button class="plbls-button plbls-button--compact plbls-button--discret" disabled={saving} onclick={() => void setBanner('')}>Couleur du rôle</button>
+            <Bouton variante="discret" compact disabled={saving} onclick={() => void setBanner('')}>Couleur du rôle</Bouton>
             <span class="grow"></span>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={saving} onclick={() => (draft = null)}>Annuler</button>
-            <button class="plbls-button plbls-button--compact" disabled={saving || !/^#[0-9a-f]{6}$/i.test(draft)} onclick={() => void setBanner(draft!.toLowerCase())}>Enregistrer</button>
+            <Bouton variante="contour" compact disabled={saving} onclick={() => (draft = null)}>Annuler</Bouton>
+            <Bouton compact disabled={saving || !/^#[0-9a-f]{6}$/i.test(draft)} onclick={() => void setBanner(draft!.toLowerCase())}>Enregistrer</Bouton>
           </div>
         </div>
       {/if}
@@ -190,9 +190,9 @@
       {#if statsPubliques}<SablierProfil id={userId} mien={mine} onregler={() => { onclose(); router.go(hrefs.stats('partage')) }} />{/if}
       <div class="pc-actions">
         {#if mine}
-          <button class="plbls-button plbls-button--contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</button>
+          <Bouton variante="contour" onclick={() => { onclose(); openSettings('account') }}><Icon name="crayon" size={16} />Modifier mon profil</Bouton>
         {:else if !isBot(userId)}
-          <button class="plbls-button" onclick={message}><Icon name="bulle" size={16} />Envoyer un message</button>
+          <Bouton onclick={message}><Icon name="bulle" size={16} />Envoyer un message</Bouton>
         {/if}
       </div>
     </div>
@@ -239,9 +239,9 @@
   .pc-perso::-webkit-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
   .pc-perso::-moz-color-swatch { border: 0; border-radius: calc(var(--r-s) - 2px); }
   .pc-ban-a { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .pc-ban-a .plbls-button { min-width: 0; }
+  .pc-ban-a :global(.plbls-button) { min-width: 0; }
   .pc-actions { display: flex; gap: 8px; }
-  .pc-actions .plbls-button { flex: 1; }
+  .pc-actions :global(.plbls-button) { flex: 1; }
   @media (pointer: coarse) { .pc-x { padding: 8px; margin: -6px -8px -6px 0; } .pc-chip, .pc-add { min-height: 36px; } }
   @media (max-width: 640px) { .pc-back.modal { place-items: end center; padding: 0; } .pc-back.modal .pc { width: 100%; border-radius: var(--r-xl) var(--r-xl) 0 0; max-height: 92dvh; } }
 </style>

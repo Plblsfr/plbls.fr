@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
 
   let { message, onretry }: { message: string; onretry: () => void } = $props()
 </script>
@@ -8,5 +8,5 @@
   <Icon name="alerte" size={28} />
   <h2 class="sab-h2">Les stats ne répondent pas</h2>
   <p>{message} Le reste de l’app fonctionne normalement.</p>
-  <button class="plbls-button" onclick={onretry}><Icon name="actualise" size={18} />Réessayer</button>
+  <Bouton onclick={onretry}><Icon name="actualise" size={18} />Réessayer</Bouton>
 </div>

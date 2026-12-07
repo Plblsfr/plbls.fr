@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -30,11 +31,11 @@
   </ol>
   <div class="actions">
     {#if isHost}
-      <button class="plbls-button" onclick={() => void api.drawStart(channelId).catch(fail)}>Rejouer</button>
-      <button class="plbls-button plbls-button--contour" onclick={() => void api.drawStop(channelId).catch(fail)}>Quitter</button>
+      <Bouton onclick={() => void api.drawStart(channelId).catch(fail)}>Rejouer</Bouton>
+      <Bouton variante="contour" onclick={() => void api.drawStop(channelId).catch(fail)}>Quitter</Bouton>
     {:else}
       <p class="v-note">L'hôte peut relancer une partie.</p>
-      <button class="plbls-button plbls-button--contour" onclick={() => (g.hidden = true)}>Quitter</button>
+      <Bouton variante="contour" onclick={() => (g.hidden = true)}>Quitter</Bouton>
     {/if}
   </div>
 </div>

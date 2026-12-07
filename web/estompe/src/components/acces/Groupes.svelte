@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, ChampDate, Etiquette } from '@plbls/ui-svelte'
+  import { confirmer, ChampDate, Etiquette, Bouton } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, enc, executer, nomCompte, quand, versIso, type Catalogue, type GroupeDetail, type GroupeResume } from '../../lib/acces.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
@@ -54,7 +54,7 @@
       <summary>Nouveau groupe</summary>
       <form class="perm-form" onsubmit={creer}>
         <div class="plbls-field"><label class="plbls-field__label" for="acc-g-nom">Nom</label><input class="plbls-input" id="acc-g-nom" bind:value={nom} maxlength="80" required /></div>
-        <button class="plbls-button">Créer</button>
+        <Bouton type="submit">Créer</Bouton>
       </form>
     </details>
   </section>
@@ -68,7 +68,7 @@
     <section class="v-card perm-carte acc-fiche">
       <div class="perm-tete">
         <h2 class="perm-t">{g.name}</h2>
-        <button class="plbls-button plbls-button--secondaire plbls-button--compact" onclick={() => supprimer(g)}>Supprimer</button>
+        <Bouton variante="contour" compact onclick={() => supprimer(g)}>Supprimer</Bouton>
       </div>
       <h3 class="perm-t2">Membres</h3>
       {#if g.members.length === 0}<p class="v-note">Aucun membre.</p>{:else}

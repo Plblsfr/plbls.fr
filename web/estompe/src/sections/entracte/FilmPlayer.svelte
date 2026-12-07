@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { filmsApi, requestAt } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -150,7 +150,7 @@
 {#snippet haut()}
   <a class="lecteur-btn" href={back} aria-label="Fermer le lecteur"><Icon name="x" size={22} /></a>
   <div class="grow film-player-title"><strong class="truncate">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
-  {#if item && app.phase === 'ready' && app.cinemaOn}<button class="plbls-button v-rose film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> Continuer au cinéma à {clock(position)}</button>{/if}
+  {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="rose" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> Continuer au cinéma à {clock(position)}</Bouton>{/if}
 {/snippet}
 {#snippet calques()}
   {#if error}
@@ -160,9 +160,9 @@
     <div class="lecteur-msg film-cast" role="status"><Icon name="diffuser" size={18} /> Diffusion sur un autre appareil</div>
   {/if}
   {#if skippable && !panel}
-    <button class="plbls-button lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</button>
+    <Bouton class="lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</Bouton>
   {:else if nextDue && next && !panel}
-    <button class="plbls-button lecteur-saut" onclick={playNext} title={fullTitle(next)}><Icon name="suivant" size={16} /> Épisode suivant</button>
+    <Bouton class="lecteur-saut" onclick={playNext} title={fullTitle(next)}><Icon name="suivant" size={16} /> Épisode suivant</Bouton>
   {/if}
   {#if panel && tracks}
     <section class="film-tracks-panel" aria-label="Pistes">

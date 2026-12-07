@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'
@@ -39,7 +39,7 @@
     <h2 class="v-titre film-filters-title">Dépôts</h2>
     {#if data}<span class="v-note">{bytes(data.used) || '0 o'} sur {bytes(data.limit)}</span>{/if}
     <input class="v-sr" type="file" accept=".torrent,application/x-bittorrent" aria-label="Fichier .torrent" bind:this={picker} onchange={create} />
-    <button class="plbls-button plbls-button--compact" disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={14} /> Déposer un .torrent</button>
+    <Bouton compact disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={14} /> Déposer un .torrent</Bouton>
   </div>
   <p class="v-note rg-aide">Dépose le .torrent donné par le tracker, puis ses fichiers : ils sont vérifiés, mis en partage dans qBittorrent, et peuvent rejoindre la bibliothèque.</p>
 

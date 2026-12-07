@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { notify } from '../../lib/ui'
   import { PRIORITIES, seedingTime, bytes, limitBytes, limitInput, percent, regieApi, serviceName, torrentLabel, type Torrent, type TorrentDetail } from './regie'
@@ -60,7 +60,7 @@
       <form class="rg-limites" onsubmit={saveLimits}>
         <label class="plbls-field rg-champ"><span>Réception (Ko/s)</span><input class="plbls-input" inputmode="decimal" placeholder="Sans limite" aria-invalid={d === null} bind:value={download} /></label>
         <label class="plbls-field rg-champ"><span>Envoi (Ko/s)</span><input class="plbls-input" inputmode="decimal" placeholder="Sans limite" aria-invalid={u === null} bind:value={upload} /></label>
-        <button class="plbls-button plbls-button--contour" disabled={busy || d === null || u === null}>Limiter</button>
+        <Bouton type="submit" variante="contour" disabled={busy || d === null || u === null}>Limiter</Bouton>
       </form>
     </div>
 

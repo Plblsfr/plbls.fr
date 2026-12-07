@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import { echec } from './sillon.svelte'
@@ -38,7 +38,7 @@
           </a>
         {/each}
       </div>
-      {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</button>{/if}
+      {#if suite}<Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</Bouton>{/if}
     {/if}
   </section>
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { debug, filterEntries, formatEntry, type Level } from '../lib/debuglog.svelte'
   import { notify } from '../lib/ui'
@@ -60,8 +60,8 @@
       {/each}
     </div>
     <div class="debug-bar">
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!debug.entries.length} onclick={copy}><Icon name="copie" size={16} />Copier</button>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!debug.entries.length} onclick={exportLog}><Icon name="telecharge" size={16} />Exporter</button>
+      <Bouton variante="contour" compact disabled={!debug.entries.length} onclick={copy}><Icon name="copie" size={16} />Copier</Bouton>
+      <Bouton variante="contour" compact disabled={!debug.entries.length} onclick={exportLog}><Icon name="telecharge" size={16} />Exporter</Bouton>
       <span class="debug-pousse"></span>
       <button class="plbls-button plbls-button--compact plbls-button--discret debug-vider" disabled={!debug.entries.length} onclick={() => debug.clear()}>Vider</button>
     </div>

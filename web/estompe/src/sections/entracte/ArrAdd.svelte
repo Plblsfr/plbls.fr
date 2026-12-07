@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
@@ -83,8 +83,8 @@
     <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={search} /> Lancer la recherche dès l’ajout</label>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</Bouton>
     </div>
   </form>
 </Modal>

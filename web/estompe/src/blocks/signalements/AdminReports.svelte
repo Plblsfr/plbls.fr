@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, EtatVide, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
@@ -61,7 +61,7 @@
     <select class="plbls-select" aria-label="Plateforme" bind:value={filters.platform}><option value="">Toutes plateformes</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
     <input class="plbls-input" type="search" placeholder="Auteur" aria-label="Auteur" bind:value={filters.author} />
     <input class="plbls-input" type="search" placeholder="Rechercher" aria-label="Rechercher" bind:value={filters.q} />
-    <button class="plbls-button plbls-button--compact"><Icon name="filtre" size={16} />Filtrer</button>
+    <Bouton type="submit" compact><Icon name="filtre" size={16} />Filtrer</Bouton>
   </form>
 
   <div class="rp-panes" class:detail={!!open}>
@@ -104,7 +104,7 @@
           <details class="rp-det" open>
             <summary class="v-lbl">Logs</summary>
             <pre class="logs">{open.logs}</pre>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={downloadLogs}><Icon name="telecharge" size={16} />Télécharger les logs</button>
+            <Bouton variante="contour" compact onclick={downloadLogs}><Icon name="telecharge" size={16} />Télécharger les logs</Bouton>
           </details>
         {/if}
         <form class="rp-form" onsubmit={(e) => { e.preventDefault(); void save() }}>
@@ -116,7 +116,7 @@
                 <option value="">Signalement d'origine…</option>
                 {#each list.filter((r) => r.id !== open?.id) as r (r.id)}<option value={r.id}>{r.title} ({r.author})</option>{/each}
               </select>
-              {#if open.duplicate_of}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void show(open!.duplicate_of!)}>Voir l'original</button>{/if}
+              {#if open.duplicate_of}<Bouton variante="contour" compact onclick={() => void show(open!.duplicate_of!)}>Voir l'original</Bouton>{/if}
             </div>
           {/if}
           <div class="plbls-field">
@@ -126,8 +126,8 @@
           <div class="rp-f">
             <button type="button" class="plbls-button plbls-button--discret dgr" onclick={drop}>Supprimer</button>
             <span class="grow"></span>
-            <button type="button" class="plbls-button plbls-button--contour" onclick={copy}><Icon name="copie" size={16} />Copier</button>
-            <button class="plbls-button">Enregistrer</button>
+            <Bouton variante="contour" onclick={copy}><Icon name="copie" size={16} />Copier</Bouton>
+            <Bouton type="submit">Enregistrer</Bouton>
           </div>
         </form>
       {:else}

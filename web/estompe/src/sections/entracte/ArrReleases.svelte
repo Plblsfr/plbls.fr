@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
@@ -49,9 +49,9 @@
 
 <div class="film-page">
   <div class="film-filters">
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button>
+    <Bouton variante="contour" compact onclick={onclose}><Icon name="gauche" size={14} /> Retour</Bouton>
     <div class="grow adm-body"><span class="v-eyebrow">Recherche interactive · {service}</span><h2 class="v-titre film-filters-title">{target.label}</h2></div>
-    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!items} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</button>
+    <Bouton variante="contour" compact disabled={!items} onclick={() => void load()}><Icon name="actualise" size={14} /> Interroger à nouveau</Bouton>
   </div>
 
   {#if !items}

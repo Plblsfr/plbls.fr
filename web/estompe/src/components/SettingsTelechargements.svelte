@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Interrupteur } from '@plbls/ui-svelte'
+  import { Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { demanderEmplacement, pilote } from '../lib/telechargements.svelte'
 
@@ -40,8 +40,8 @@
     {#if dossier && !demander}
       <div class="p-ligne">
         <span class="p-grow truncate" title={prefs.telechargementDossier ?? undefined}>Dossier : <span class="v-mono">{dossier.libelle(prefs.telechargementDossier)}</span>{prefs.telechargementDossier ? '' : ' (par défaut)'}</span>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={changerDossier}>Changer…</button>
-        {#if prefs.telechargementDossier}<button class="plbls-button plbls-button--compact plbls-button--discret" onclick={dossierParDefaut}>Par défaut</button>{/if}
+        <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
+        {#if prefs.telechargementDossier}<Bouton variante="discret" compact onclick={dossierParDefaut}>Par défaut</Bouton>{/if}
       </div>
     {/if}
   </div>

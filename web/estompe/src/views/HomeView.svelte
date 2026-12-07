@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -123,7 +123,7 @@
           <b>Pour commencer</b>
           <p class="v-note">Tu n'es dans aucun serveur. Crée le tien, ou rejoins celui d'un ami avec son lien ou son code d'invitation.</p>
         </div>
-        <button class="plbls-button" onclick={oncreate}>Créer ou rejoindre un serveur</button>
+        <Bouton onclick={oncreate}>Créer ou rejoindre un serveur</Bouton>
       </div>
     {/if}
 

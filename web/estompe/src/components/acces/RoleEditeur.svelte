@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import Attente from './Attente.svelte'
   import {
@@ -93,7 +93,7 @@
   {@const groupes = r.bindings.filter((l) => l.subject_kind === 'group')}
   {@const comptes = r.bindings.filter((l) => l.subject_kind !== 'group')}
   <header class="acc-tete">
-    {#if onBack}<button class="plbls-button plbls-button--contour plbls-button--compact" onclick={onBack}><Icon name="gauche" size={14} /> Rôles</button>{/if}
+    {#if onBack}<Bouton variante="contour" compact onclick={onBack}><Icon name="gauche" size={14} /> Rôles</Bouton>{/if}
     <div class="acc-tete-t">
       <h2 class="perm-t acc-role-t">{r.name}</h2>
       <p class="v-note">{r.system === 'tout-le-monde' ? `Rôle système, appliqué d'office · ${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''} dans l'annuaire` : `S'ajoute à « Tout le monde » · ${comptes.length} compte${comptes.length > 1 ? 's' : ''} et ${groupes.length} groupe${groupes.length > 1 ? 's' : ''}`}</p>
@@ -123,8 +123,8 @@
           <div class="acc-regles-cat">
             <h3 class="acc-sur">{c.nom}</h3>
             <span class="perm-en-ligne">
-              <button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => toutRegler(c.perms, 'allow')}>Tout autoriser</button>
-              <button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => toutRegler(c.perms, '')}>Tout effacer</button>
+              <Bouton variante="lien" compact onclick={() => toutRegler(c.perms, 'allow')}>Tout autoriser</Bouton>
+              <Bouton variante="lien" compact onclick={() => toutRegler(c.perms, '')}>Tout effacer</Bouton>
             </span>
           </div>
           <ul class="acc-regles-l">
@@ -166,8 +166,8 @@
       <div class="perm-barre acc-barre" class:active={modifie} role="status">
         <span class="acc-barre-t">{modifie ? resume : `${regles.length} règle${regles.length > 1 ? 's' : ''} · aucune modification`}</span>
         <span class="perm-en-ligne">
-          <button class="plbls-button plbls-button--contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</button>
-          <button class="plbls-button acc-enregistrer" disabled={!modifie} onclick={enregistrer}>Enregistrer</button>
+          <Bouton variante="contour" disabled={!modifie} onclick={() => role.reload()}>Annuler</Bouton>
+          <Bouton class="acc-enregistrer" disabled={!modifie} onclick={enregistrer}>Enregistrer</Bouton>
         </span>
       </div>
     </section>
@@ -191,7 +191,7 @@
           <div class="plbls-field"><label class="plbls-field__label" for="acc-re-donner">Donner ce rôle à un compte, partout</label><ChoixCompte id="acc-re-donner" onPick={donnerA} /></div>
           <p class="v-note">Pour une portée, une expiration ou un groupe : fiche du compte ou onglet Groupes.</p>
         {:else}
-          <button class="plbls-button plbls-button--compact" onclick={() => (donner = true)}>+ Donner ce rôle</button>
+          <Bouton compact onclick={() => (donner = true)}>+ Donner ce rôle</Bouton>
         {/if}
       {/if}
     </aside>

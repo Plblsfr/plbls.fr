@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChampRecherche } from '@plbls/ui-svelte'
+  import { ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -70,7 +70,7 @@
         </fieldset>
       {/if}
       <label class="voy-champ">Message<input class="plbls-input" maxlength="500" placeholder="Voilà le plan pour samedi" bind:value={message} /></label>
-      <button class="plbls-button" type="submit" disabled={!choisie || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</button>
+      <Bouton type="submit" disabled={!choisie || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton>
     </form>
     <div class="voy-envoi-apercu">
       <span class="voy-lab">Aperçu</span>

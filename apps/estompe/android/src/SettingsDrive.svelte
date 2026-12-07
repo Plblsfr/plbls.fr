@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Interrupteur } from '@plbls/ui-svelte'
+  import { Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { nativeBridge } from './bridge'
   import { parseChoices, parseDrive, type DriveSettings } from './drive'
@@ -56,7 +56,7 @@
   Raccourci : tuile « Mode conduite » des réglages rapides d'Android.
 </p>
 
-<button class="plbls-button" onclick={toggle}>{active ? 'Arrêter le mode conduite' : 'Démarrer le mode conduite'}</button>
+<Bouton onclick={toggle}>{active ? 'Arrêter le mode conduite' : 'Démarrer le mode conduite'}</Bouton>
 
 <div class="plbls-field">
   <span class="plbls-field__label">Dictée des réponses</span>
@@ -66,7 +66,7 @@
     <p class="v-note">Téléchargement du modèle (~40 Mo)…</p>
   {:else}
     {#if model}<p class="v-note">{model}</p>{/if}
-    <button class="plbls-button plbls-button--compact" onclick={download}>Télécharger le modèle français (~40 Mo)</button>
+    <Bouton compact onclick={download}>Télécharger le modèle français (~40 Mo)</Bouton>
   {/if}
 </div>
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Interrupteur, Segments } from '@plbls/ui-svelte'
+  import { Modal, Icon, Interrupteur, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
@@ -140,8 +140,8 @@
     </details>
 
     <div class="v-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button class="plbls-button" disabled={!valid || busy}>Créer le salon</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={!valid || busy}>Créer le salon</Bouton>
     </div>
   </form>
 </Modal>

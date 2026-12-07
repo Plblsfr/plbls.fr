@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Etiquette } from '@plbls/ui-svelte'
+  import { Etiquette, Bouton } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -35,7 +35,7 @@
             <Avatar pseudo={p.pseudo} userId={p.id} {serverId} size="sm" />
             <span class="name">{p.pseudo}{p.id === app.meId ? ' (toi)' : ''}</span>
             {#if p.id === s.host}<Etiquette ton="rose">Hôte</Etiquette>{:else if !p.connected}<Etiquette>absent</Etiquette>{/if}
-            {#if isHost && p.id !== s.host}<button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => void api.drawVote(channelId, 'kick', p.id).catch(fail)}>Exclure</button>{/if}
+            {#if isHost && p.id !== s.host}<Bouton variante="discret" compact onclick={() => void api.drawVote(channelId, 'kick', p.id).catch(fail)}>Exclure</Bouton>{/if}
           </li>
         {/each}
       </ul>
@@ -67,7 +67,7 @@
       {/if}
       <p class="rules v-note">Règles : pas de lettres, de chiffres ni du mot dans le dessin. Pas d'indices dans le chat. Ne souffle pas la réponse.</p>
       {#if isHost}
-        <button class="plbls-button v-rose" disabled={!enough} onclick={() => void api.drawStart(channelId).catch(fail)}>Lancer la partie</button>
+        <Bouton variante="rose" disabled={!enough} onclick={() => void api.drawStart(channelId).catch(fail)}>Lancer la partie</Bouton>
         {#if !enough}<p class="v-note">Il faut au moins 2 joueurs.</p>{/if}
       {:else}
         <p class="v-note">L'hôte lance la partie.</p>

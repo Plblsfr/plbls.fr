@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, serviceName, titleLabel, type ArrImportFile, type ArrQueueItem } from './arr'
@@ -63,8 +63,8 @@
     {/if}
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || !chosen.length}>Importer {chosen.length || ''}</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || !chosen.length}>Importer {chosen.length || ''}</Bouton>
     </div>
   </form>
 </Modal>

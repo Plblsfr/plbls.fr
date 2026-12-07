@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Alerte, Progression, Etiquette } from '@plbls/ui-svelte'
+  import { confirmer, Alerte, Progression, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
@@ -85,8 +85,8 @@
             </div>
           {/if}
           <div class="lim-act">
-            {#if l.custom}<button type="button" class="plbls-button plbls-button--compact plbls-button--discret" disabled={!!busy} onclick={() => reinitialiser(l)}>Valeur par défaut</button>{/if}
-            <button class="plbls-button plbls-button--compact" disabled={!!busy || !!err || !modifiee(l)}>Enregistrer</button>
+            {#if l.custom}<Bouton variante="discret" compact disabled={!!busy} onclick={() => reinitialiser(l)}>Valeur par défaut</Bouton>{/if}
+            <Bouton type="submit" compact disabled={!!busy || !!err || !modifiee(l)}>Enregistrer</Bouton>
           </div>
           {#if err}<span id="lim-err-{l.key}" class="lim-err">{err}</span>{/if}
         </form>

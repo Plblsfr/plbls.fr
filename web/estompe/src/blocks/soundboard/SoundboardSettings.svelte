@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -71,8 +71,8 @@
         <span class="v-note">1 à 32 caractères</span>
       </div>
       <div class="sb-acts">
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (pending = null)}>Annuler</button>
-        <button class="plbls-button plbls-button--compact" disabled={!nomValide(pending.name)} onclick={add}>Ajouter</button>
+        <Bouton variante="contour" compact onclick={() => (pending = null)}>Annuler</Bouton>
+        <Bouton compact disabled={!nomValide(pending.name)} onclick={add}>Ajouter</Bouton>
       </div>
     </div>
   {:else if sons.length < SONS_PAR_SERVEUR}

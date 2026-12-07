@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments } from '@plbls/ui-svelte'
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -101,7 +101,7 @@
               {#each icones as nom (nom)}
                 <button class="v-ib sab-icone" type="button" aria-label="Icône {nom}" title={nom} aria-pressed={f.icone === nom} onclick={() => { if (f) f.icone = nom }}><Icon name={nom} size={22} /></button>
               {/each}
-              <button class="plbls-button plbls-button--contour plbls-button--compact" type="button" aria-pressed={toutes} onclick={() => (toutes = !toutes)}>{toutes ? 'Moins d’icônes' : 'Toutes les icônes'}</button>
+              <Bouton variante="contour" compact aria-pressed={toutes} onclick={() => (toutes = !toutes)}>{toutes ? 'Moins d’icônes' : 'Toutes les icônes'}</Bouton>
             </div>
             {#if erreurs.icone}<p class="plbls-field__message">{erreurs.icone}</p>{/if}
           </div>
@@ -144,8 +144,8 @@
               </div>
               {#if erreurs.seuils}<p class="plbls-field__message" role="alert">{erreurs.seuils}</p>{/if}
               <div class="sab-ligne">
-                {#if f.seuils.length < MAX_PALIERS}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => f?.seuils.push('')}><Icon name="plus" size={16} />Ajouter un palier</button>{/if}
-                {#if f.seuils.length > 1}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => f?.seuils.pop()}><Icon name="minus" size={16} />Retirer le dernier</button>{/if}
+                {#if f.seuils.length < MAX_PALIERS}<Bouton variante="contour" compact onclick={() => f?.seuils.push('')}><Icon name="plus" size={16} />Ajouter un palier</Bouton>{/if}
+                {#if f.seuils.length > 1}<Bouton variante="contour" compact onclick={() => f?.seuils.pop()}><Icon name="minus" size={16} />Retirer le dernier</Bouton>{/if}
               </div>
             </fieldset>
             {#if original}<div class="sab-alerte" role="note"><Icon name="trophee" size={18} /><p>Un seuil abaissé débloque à l’enregistrement les personnes dont l’historique l’atteint ; un seuil relevé ne retire rien. Un trophée déjà débloqué le reste.</p></div>{/if}
@@ -171,7 +171,7 @@
       {#if refus}<Alerte ton="danger">Le serveur a refusé : {refus}</Alerte>{/if}
       <div class="sab-ligne sab-ligne--fin">
         <a class="plbls-button plbls-button--contour" href={retour}>Annuler</a>
-        <button class="plbls-button" type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
       </div>
     </form>
   {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { openReport } from '../blocks/signalements/report.svelte'
   import { updater } from '../lib/updater.svelte'
 
@@ -30,7 +30,7 @@
       {/if}
       <div class="pied">
         {#if updater.error}
-          <button class="plbls-button plbls-button--discret" onclick={() => openReport()}><Icon name="bug" size={16} />Signaler un bug</button>
+          <Bouton variante="discret" onclick={() => openReport()}><Icon name="bug" size={16} />Signaler un bug</Bouton>
         {/if}
         <button class="plbls-button" class:is-busy={updater.installing} disabled={updater.installing} onclick={() => updater.install()}>
           {updater.error ? 'Réessayer' : 'Mettre à jour'}
@@ -42,7 +42,7 @@
   <div class="compte v-toast" role="alert">
     <span class="v-mono minuteur" aria-hidden="true">{clock(updater.countdown)}</span>
     <span class="grow">Mise à jour obligatoire dans {clock(updater.countdown)}. Termine ce que tu fais, ton brouillon est conservé.</span>
-    <button class="plbls-button plbls-button--compact v-rose" onclick={() => updater.install()}>Mettre à jour</button>
+    <Bouton variante="rose" compact onclick={() => updater.install()}>Mettre à jour</Bouton>
   </div>
 {/if}
 
@@ -67,6 +67,6 @@
     .boite { animation: none; }
   }
   @media (pointer: coarse) {
-    .pied .plbls-button, .compte .plbls-button { min-height: 44px; }
+    .pied :global(.plbls-button), .compte :global(.plbls-button) { min-height: 44px; }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import Attente from './Attente.svelte'
   import {
@@ -111,8 +111,8 @@
         <p class="v-note">{c.display_name && c.email ? `${c.display_name} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
-        <button class="plbls-button plbls-button--contour plbls-button--compact" aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</button>
-        <button class="plbls-button plbls-button--lien plbls-button--compact" aria-pressed={vue === 'historique'} onclick={() => (vue = vue === 'historique' ? 'droits' : 'historique')}>{vue === 'historique' ? 'Revenir aux droits' : 'Historique'}</button>
+        <Bouton variante="contour" compact aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</Bouton>
+        <Bouton variante="lien" compact aria-pressed={vue === 'historique'} onclick={() => (vue = vue === 'historique' ? 'droits' : 'historique')}>{vue === 'historique' ? 'Revenir aux droits' : 'Historique'}</Bouton>
         <BoutonIcone icone="more" label="Autres actions" aria-haspopup="menu" onclick={menu} />
       </div>
     </header>
@@ -122,12 +122,12 @@
         <h3 class="acc-sur">Copier les droits d'un autre compte</h3>
         {#if source}
           <form class="perm-form" onsubmit={(e) => { e.preventDefault(); void copier() }}>
-            <p class="perm-en-ligne">Depuis <b>{nomCompte(source)}</b><button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => (source = null)}>Changer</button></p>
+            <p class="perm-en-ligne">Depuis <b>{nomCompte(source)}</b><Bouton variante="lien" compact onclick={() => (source = null)}>Changer</Bouton></p>
             <div class="plbls-field">
               <label class="plbls-field__label" for="acc-copie-mode">Mode</label>
               <select class="plbls-select" id="acc-copie-mode" bind:value={mode}><option value="ajouter">Ajouter à l'existant</option><option value="remplacer">Remplacer l'existant</option></select>
             </div>
-            <button class="plbls-button">Copier…</button>
+            <Bouton type="submit">Copier…</Bouton>
           </form>
         {:else}
           <ChoixCompte id="acc-copie" onPick={(x) => (source = x.sub === sub ? null : x)} />
@@ -172,7 +172,7 @@
               <form class="perm-form" onsubmit={(e) => { e.preventDefault(); void rejoindre() }}>
                 <div class="plbls-field"><label class="plbls-field__label" for="acc-gr">Groupe</label><select class="plbls-select" id="acc-gr" bind:value={groupeChoisi} required><option value="">Choisir…</option>{#each libres as g (g.id)}<option value={g.id}>{g.name}</option>{/each}</select></div>
                 <div class="plbls-field"><label class="plbls-field__label" for="acc-gr-x">Jusqu'au (facultatif)</label><ChampDate id="acc-gr-x" type="datetime-local" bind:value={groupeExpire} /></div>
-                <button class="plbls-button" disabled={!groupeChoisi}>Ajouter au groupe</button>
+                <Bouton type="submit" disabled={!groupeChoisi}>Ajouter au groupe</Bouton>
               </form>
             {/if}
           {/if}
@@ -221,7 +221,7 @@
                       {#if type}
                         <div class="plbls-field">
                           <label class="plbls-field__label" for="acc-essai-r">Tester sur une ressource</label>
-                          {#if essaiRes}<p class="perm-en-ligne"><b>{essaiRes.name}</b><button type="button" class="plbls-button plbls-button--lien plbls-button--compact" onclick={() => { essaiRes = null; void simuler(e.permission, null) }}>Partout</button></p>
+                          {#if essaiRes}<p class="perm-en-ligne"><b>{essaiRes.name}</b><Bouton variante="lien" compact onclick={() => { essaiRes = null; void simuler(e.permission, null) }}>Partout</Bouton></p>
                           {:else}<ChoixRessource id="acc-essai-r" {type} onPick={(r) => { essaiRes = r; void simuler(e.permission, r.id) }} />{/if}
                         </div>
                       {/if}
@@ -239,7 +239,7 @@
           <p class="v-note">{filtre === 'distingue' ? 'Rien ne distingue ce compte : il a exactement ce que donne « Tout le monde ».' : 'Aucune permission dans ce filtre.'}</p>
         {/each}
         {#if filtre === 'distingue' && heritees > 0}
-          <button class="plbls-button plbls-button--discret plbls-button--compact acc-heritees" onclick={() => (filtre = 'tout')}>Afficher les {heritees} autres permissions (« Tout le monde » ou non définies)</button>
+          <Bouton variante="discret" compact class="acc-heritees" onclick={() => (filtre = 'tout')}>Afficher les {heritees} autres permissions (« Tout le monde » ou non définies)</Bouton>
         {/if}
       {/if}
     {/if}

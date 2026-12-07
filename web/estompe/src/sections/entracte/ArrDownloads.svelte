@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
@@ -84,10 +84,10 @@
               {#if q.eta && q.state === 'downloading'}<span class="v-note">fin {since(q.eta)}</span>{/if}
             </span>
             <span class="adm-actions">
-              {#if q.state === 'blocked' && q.importable}<button class="plbls-button plbls-button--compact" disabled={busy === cle(q)} onclick={() => (importing = q)}>Importer à la main…</button>{/if}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === cle(q)} onclick={() => void remove(q, true)}>Autre version</button>
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === cle(q)} aria-label={`Retirer ${titleLabel(q)}`} onclick={() => void remove(q, false)}>Retirer</button>
-              {#if q.title_id !== null}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${q.title ?? 'ce titre'}`} onclick={() => onsheet(q.service, q.title_id!)}>Gérer</button>{/if}
+              {#if q.state === 'blocked' && q.importable}<Bouton compact disabled={busy === cle(q)} onclick={() => (importing = q)}>Importer à la main…</Bouton>{/if}
+              <Bouton variante="contour" compact disabled={busy === cle(q)} onclick={() => void remove(q, true)}>Autre version</Bouton>
+              <Bouton variante="contour" compact danger disabled={busy === cle(q)} aria-label={`Retirer ${titleLabel(q)}`} onclick={() => void remove(q, false)}>Retirer</Bouton>
+              {#if q.title_id !== null}<Bouton variante="contour" compact aria-label={`Gérer ${q.title ?? 'ce titre'}`} onclick={() => onsheet(q.service, q.title_id!)}>Gérer</Bouton>{/if}
             </span>
           </li>
         {/each}
@@ -105,7 +105,7 @@
             <span class="v-tag {eventTone(h.event)}">{eventLabel(h.event)}</span>
             <span class="grow adm-body dl-corps"><strong>{titleLabel(h)}</strong>{#if h.release}<span class="adm-mono v-mute">{h.release}</span>{/if}{#if h.reason}<span class="v-note">{h.reason}</span>{/if}</span>
             <span class="v-note">{[h.quality, h.indexer, since(h.date)].filter(Boolean).join(' · ')}</span>
-            {#if h.event === 'failed' && h.title_id !== null}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void search(h)}>Rechercher</button>{/if}
+            {#if h.event === 'failed' && h.title_id !== null}<Bouton variante="contour" compact onclick={() => void search(h)}>Rechercher</Bouton>{/if}
           </li>
         {/each}
       </ul>
@@ -121,7 +121,7 @@
         <li class="adm-item">
           <span class="grow adm-body dl-corps"><strong>{titleLabel(b)}</strong>{#if b.release}<span class="adm-mono v-mute">{b.release}</span>{/if}{#if b.reason}<span class="v-note">{b.reason}</span>{/if}</span>
           <span class="v-note">{[b.quality, b.indexer, since(b.date)].filter(Boolean).join(' · ')}</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === cle(b)} onclick={() => void unblock(b)}>Sortir de la liste</button>
+          <Bouton variante="contour" compact disabled={busy === cle(b)} onclick={() => void unblock(b)}>Sortir de la liste</Bouton>
         </li>
       {/each}
     </ul>

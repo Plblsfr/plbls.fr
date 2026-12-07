@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -55,12 +55,12 @@
       <div class="sab-card-tete"><Icon name="telecharge" size={18} />Exporter</div>
       <p class="sab-note">Un fichier JSON avec tout ce que Sablier garde sur toi : évènements encore conservés, totaux par jour, trophées, récaps, réglages de partage et journal des consultations.</p>
       {#if export_ === 'echec'}<p class="sab-note sab-erreur" role="alert">L’export a échoué. {erreurExport}</p>{/if}
-      <div class="sab-ligne"><button class="plbls-button plbls-button--contour" type="button" disabled={export_ === 'cours'} aria-busy={export_ === 'cours'} onclick={exporter}>{export_ === 'cours' ? 'Préparation du fichier…' : export_ === 'echec' ? 'Réessayer l’export' : 'Télécharger mes données'}</button></div>
+      <div class="sab-ligne"><Bouton variante="contour" disabled={export_ === 'cours'} aria-busy={export_ === 'cours'} onclick={exporter}>{export_ === 'cours' ? 'Préparation du fichier…' : export_ === 'echec' ? 'Réessayer l’export' : 'Télécharger mes données'}</Bouton></div>
     </div>
     <div class="sab-card">
       <div class="sab-card-tete"><Icon name="corbeille" size={18} />Tout effacer</div>
       <p class="sab-note">Efface définitivement tes stats, trophées, récaps et réglages de partage. Ton historique Entracte et Sillon et tes messages ne sont pas touchés, et le journal des consultations est conservé. La collecte continue : tes stats repartent de zéro.</p>
-      <div class="sab-ligne"><button class="plbls-button plbls-button--danger" type="button" disabled={effacement} onclick={effacer}>Effacer mes stats…</button></div>
+      <div class="sab-ligne"><Bouton danger disabled={effacement} onclick={effacer}>Effacer mes stats…</Bouton></div>
     </div>
   </div>
 </section>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon } from '@plbls/ui-svelte'
+  import { Modal, Icon, Bouton } from '@plbls/ui-svelte'
   import { griffon } from './griffon.svelte'
 
   let { genre, id, onclose }: { genre: 'note' | 'folder'; id: string; onclose: () => void } = $props()
@@ -60,5 +60,5 @@
     {/each}
   </ul>
   {#if lignes.length <= 1}<p class="v-note">Aucun autre dossier où déplacer cet élément.</p>{/if}
-  <div class="grf-actions"><button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button></div>
+  <div class="grf-actions"><Bouton variante="contour" onclick={onclose}>Annuler</Bouton></div>
 </Modal>

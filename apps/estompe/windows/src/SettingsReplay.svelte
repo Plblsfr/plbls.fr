@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, Alerte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'
@@ -77,7 +77,7 @@
       {#if capture}
         <input class="plbls-input" readonly placeholder="Appuie sur le raccourci…" onkeydown={capter} onblur={() => (capture = false)} {@attach (n) => n.focus()} />
       {:else}
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capture = true)}>Changer</button>
+        <Bouton variante="contour" compact onclick={() => (capture = true)}>Changer</Bouton>
       {/if}
     </div>
     <p class="v-note rp-note">Le raccourci fonctionne en jeu, seulement quand l’instant replay est activé. Deux appuis rapprochés donnent deux clips.</p>
@@ -145,7 +145,7 @@
       <p class="v-note rp-note">Le tampon ne tourne que sur un jeu détecté au premier plan. Ajoute un jeu qui n’est pas reconnu, ou exclus-en un pour qu’il n’arme jamais le tampon.</p>
       <div class="p-ligne">
         <strong class="p-grow">Jeux ajoutés à la main</strong>
-        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={ajouter}><Icon name="plus" size={16} />Ajouter un jeu…</button>
+        <Bouton variante="contour" compact onclick={ajouter}><Icon name="plus" size={16} />Ajouter un jeu…</Bouton>
       </div>
       {#each r.jeuxAjoutes as chemin (chemin)}
         <div class="rp-jeu">
@@ -159,8 +159,8 @@
         <strong class="p-grow">Jeux exclus</strong>
         <form class="row" onsubmit={(e) => { e.preventDefault(); if (exclu.trim()) exclure(exclu) }}>
           <input class="plbls-input rp-champ" placeholder="jeu.exe" aria-label="Nom de l’exécutable à exclure" bind:value={exclu} maxlength="260" />
-          <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!exclu.trim()}>Exclure</button>
-          <button type="button" class="plbls-button plbls-button--compact plbls-button--discret" onclick={exclureFichier}>Parcourir…</button>
+          <Bouton type="submit" variante="contour" compact disabled={!exclu.trim()}>Exclure</Bouton>
+          <Bouton variante="discret" compact onclick={exclureFichier}>Parcourir…</Bouton>
         </form>
       </div>
       {#each r.jeuxExclus as nom (nom)}
@@ -180,9 +180,9 @@
   <div class="p-carte">
     <div class="p-ligne">
       <span class="p-grow truncate" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={changerDossier}>Changer…</button>
-      {#if r.dossier}<button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => regler({ dossier: null })}>Par défaut</button>{/if}
-      <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</button>
+      <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
+      {#if r.dossier}<Bouton variante="discret" compact onclick={() => regler({ dossier: null })}>Par défaut</Bouton>{/if}
+      <Bouton variante="discret" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</Bouton>
     </div>
     <div class="p-ligne">
       <label class="p-grow" for="rp-quota">Quota du dossier (Go)</label>

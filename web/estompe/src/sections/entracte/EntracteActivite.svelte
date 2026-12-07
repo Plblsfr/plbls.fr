@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
@@ -87,7 +87,7 @@
           </span>
           <span class="adm-col"><span class="v-lbl">CPU</span><span class="adm-mono">{cpuLabel(t.cpu)}</span></span>
           <span class="adm-col"><span class="v-lbl">Mémoire</span><span class="adm-mono">{octets(t.memory)}</span></span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</button>
+          <Bouton variante="contour" compact danger disabled={busy === `t${t.id}`} aria-label={`Arrêter le transcodage de ${t.title?.name ?? 'titre inconnu'}`} onclick={() => void stop(t)}>Arrêter</Bouton>
         </li>
       {/each}
       {#each directes as s (s.id)}

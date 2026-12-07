@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import EditeurNote from './EditeurNote.svelte'
   import { api } from '../../lib/api'
   import { RUBRIQUES, dateNote, decouperLigne, titreNote } from '../../lib/nouveautes.svelte'
@@ -27,7 +27,7 @@
   <section class="v-card adm-card">
     <div class="nva-h">
       <h2 class="adm-t grow">Notes de version</h2>
-      <button class="plbls-button plbls-button--compact" onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</button>
+      <Bouton compact onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</Bouton>
     </div>
     <p class="v-note">Publiées, elles apparaissent dans Paramètres › Nouveautés, avec une pastille et un encart chez chaque utilisateur jusqu'à ce qu'il les lise. Un brouillon n'est visible qu'ici.</p>
     <ul class="nva-liste">

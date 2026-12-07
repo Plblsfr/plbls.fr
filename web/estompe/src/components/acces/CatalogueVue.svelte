@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Etiquette } from '@plbls/ui-svelte'
+  import { confirmer, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { charger, ecrire, enc, executer, libellesPermissions, quand, typeDe, type Catalogue, type Detenteur } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -17,7 +17,7 @@
 
 <div class="perm-pile">
   {#if obsoletes}
-    <div class="v-alert info"><span class="grow">{obsoletes} permission(s) ne sont plus déclarées par leur application : leurs règles sont gardées mais ignorées.</span><button class="plbls-button plbls-button--lien plbls-button--compact" onclick={purger}>Purger</button></div>
+    <div class="v-alert info"><span class="grow">{obsoletes} permission(s) ne sont plus déclarées par leur application : leurs règles sont gardées mais ignorées.</span><Bouton variante="lien" compact onclick={purger}>Purger</Bouton></div>
   {/if}
   {#each catalogue.apps as a (a.key)}
     <section class="v-card perm-carte">

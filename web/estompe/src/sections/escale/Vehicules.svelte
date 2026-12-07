@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -84,7 +84,7 @@
             </span>
           </button>
         {/each}
-        <button type="button" class="plbls-button plbls-button--contour" onclick={() => editer(null)}><Icon name="plus" size={16} />Ajouter un véhicule</button>
+        <Bouton variante="contour" onclick={() => editer(null)}><Icon name="plus" size={16} />Ajouter un véhicule</Bouton>
       </div>
       {#if choisi}
         <form class="voy-surface voy-vehicule-form" onsubmit={enregistrer}>
@@ -97,8 +97,8 @@
           <label class="voy-case voy-champ--large"><input type="checkbox" bind:checked={defaut} />Véhicule par défaut des nouveaux voyages</label>
           {#if erreur}<p class="voy-erreur voy-champ--large" role="alert">{erreur}</p>{/if}
           <div class="voy-actions voy-champ--large">
-            {#if choisi !== 'nouveau'}<button type="button" class="plbls-button plbls-button--discret plbls-button--danger" onclick={supprimer}>Supprimer</button>{/if}
-            <button type="submit" class="plbls-button" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
+            {#if choisi !== 'nouveau'}<Bouton variante="discret" danger onclick={supprimer}>Supprimer</Bouton>{/if}
+            <Bouton type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</Bouton>
           </div>
         </form>
       {:else}

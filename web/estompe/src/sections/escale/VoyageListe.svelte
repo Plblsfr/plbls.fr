@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -54,7 +54,7 @@
     <header class="voy-entete">
       <div class="grow"><p class="voy-lab">Estompe · Voyages</p><h1 class="voy-titre voy-titre--grand">Mes voyages</h1></div>
       <a class="plbls-button plbls-button--contour" href={hrefs.voyages('vehicules')}>Mes véhicules</a>
-      <button type="button" class="plbls-button" disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</button>
+      <Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>
     </header>
     <div class="voy-jours" role="group" aria-label="Filtrer les voyages">
       <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => (filtre = 'avenir')}>À venir · {avenir.length}</button>

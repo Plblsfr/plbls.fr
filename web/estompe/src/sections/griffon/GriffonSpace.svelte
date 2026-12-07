@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -178,14 +178,14 @@
 
 {#snippet restaurer(x: Note | Dossier)}
   {#if x.role === 'owner'}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => ('name' in x ? griffon.restaurerDossier(x.id) : griffon.restaurerNote(x.id))}><Icon name="retablis" size={14} />Restaurer</button>
+    <Bouton variante="contour" compact onclick={() => ('name' in x ? griffon.restaurerDossier(x.id) : griffon.restaurerNote(x.id))}><Icon name="retablis" size={14} />Restaurer</Bouton>
   {/if}
 {/snippet}
 
 <div class="grf" data-vue={vue} data-arbre={arbre ? 'ouvert' : 'ferme'}>
   <aside class="grf-cote" aria-label="Dossiers de Griffon">
     <div class="grf-cote-tete">
-      <button class="plbls-button grow" onclick={() => nouvelleNote()}><Icon name="plus" size={16} />Nouvelle note</button>
+      <Bouton class="grow" onclick={() => nouvelleNote()}><Icon name="plus" size={16} />Nouvelle note</Bouton>
       <BoutonIcone icone="dossier" label="Nouveau dossier" onclick={() => void nouveauDossier(null)} />
     </div>
     <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
@@ -223,7 +223,7 @@
           <section class="grf-etat" role="alert">
             <h2>Griffon ne répond pas</h2>
             <p>{griffon.erreur}</p>
-            <button class="plbls-button" onclick={() => void griffon.synchroniser()}><Icon name="actualise" size={16} />Réessayer</button>
+            <Bouton onclick={() => void griffon.synchroniser()}><Icon name="actualise" size={16} />Réessayer</Bouton>
           </section>
         {:else}<div class="grf-etat"><Loader text="Chargement des notes…" /></div>{/if}
       {:else if vue === 'note' && id && griffon.notes[id]}
@@ -240,7 +240,7 @@
             <div class="grf-page-titre">
               <h1 class="truncate">{dossier.name}</h1>
               {#if dossier.role === 'read'}<span class="grf-puce">Lecture seule</span>{/if}
-              {#if dossier.role !== 'read'}<button class="plbls-button plbls-button--compact" onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</button>{/if}
+              {#if dossier.role !== 'read'}<Bouton compact onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</Bouton>{/if}
               {#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
             </div>
           </header>
@@ -288,7 +288,7 @@
           <header class="grf-page-tete">
             <div class="grf-page-titre">
               <h1>Corbeille</h1>
-              {#if griffon.corbeille.notes.length || griffon.corbeille.dossiers.length}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void viderCorbeille()}><Icon name="corbeille" size={14} />Vider</button>{/if}
+              {#if griffon.corbeille.notes.length || griffon.corbeille.dossiers.length}<Bouton variante="contour" compact onclick={() => void viderCorbeille()}><Icon name="corbeille" size={14} />Vider</Bouton>{/if}
             </div>
             <p class="v-note">Les éléments supprimés y restent quelques semaines avant d’être effacés.</p>
           </header>
@@ -298,7 +298,7 @@
         <section class="grf-etat">
           <h2>Aucune note « {id} »</h2>
           <p>Ce lien pointe vers une note qui n’existe pas encore.</p>
-          <button class="plbls-button" onclick={() => nouvelleNote(null, id.slice(0, 300))}><Icon name="plus" size={16} />Créer « {id} »</button>
+          <Bouton onclick={() => nouvelleNote(null, id.slice(0, 300))}><Icon name="plus" size={16} />Créer « {id} »</Bouton>
         </section>
       {:else}
         <section class="grf-page">
@@ -310,7 +310,7 @@
               <span class="grf-rond"><Icon name="griffon" size={26} /></span>
               <h2>Ta première note</h2>
               <p>Écris en Markdown enrichi : tâches, encadrés, liens entre notes avec [[titre]], images et aperçus de liens. Tout reste lisible hors ligne.</p>
-              <button class="plbls-button" onclick={() => nouvelleNote(null)}><Icon name="plus" size={16} />Nouvelle note</button>
+              <Bouton onclick={() => nouvelleNote(null)}><Icon name="plus" size={16} />Nouvelle note</Bouton>
             </div>
           {:else}
             <GriffonListe dossiers={griffon.sousDossiers(null)} notes={lignes(griffon.notesDe(null))} vide="Aucune note à la racine." {menuDossier} {menuNote} />

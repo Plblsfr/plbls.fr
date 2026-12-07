@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -72,7 +72,7 @@
             {@const verb = `${started ? 'Reprendre' : 'Regarder'} seul`}
             <div class="film-actions">
               <a class="plbls-button film-btn-rose" href={hrefs.films('watch', play.id)} aria-label={item.kind === 'series' && play.season != null && play.episode != null ? `${verb}, saison ${play.season} épisode ${play.episode}` : undefined}><Icon name="lecture" size={18} /> {verb}{item.kind === 'series' && short(play) ? ` · ${short(play)}` : ''}</a>
-              {#if cinema}<button class="plbls-button film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</button>{/if}
+              {#if cinema}<Bouton class="film-btn-clair" onclick={() => (picker = true)}><Icon name="film" size={18} /> Regarder au cinéma</Bouton>{/if}
               {#if telecharger && item.kind !== 'series'}<FilmDownload item={play} />{/if}
               {#if prog}
                 <span class="film-progress"><span class="v-mono">{remaining(prog)}</span><span class="film-bar"><span style="width:{percent(prog)}"></span></span></span>

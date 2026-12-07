@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -113,9 +113,9 @@
         {#if isHost}
           <label class="small row"><input type="checkbox" checked={s.host_only} onchange={(e) => void api.watchHostOnly(channelId, e.currentTarget.checked, 'music').catch(fail)} /> Seul l'hôte pilote</label>
         {:else if s.host_only}<span class="small">Seul l'hôte pilote</span>{/if}
-        {#if canDrive}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void api.watchStop(channelId, 'music').catch(fail)}>Arrêter la session</button>{/if}
+        {#if canDrive}<Bouton variante="contour" compact onclick={() => void api.watchStop(channelId, 'music').catch(fail)}>Arrêter la session</Bouton>{/if}
       </div>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={queueOpen} onclick={() => (queueOpen = !queueOpen)}>File d'attente ({s.queue.length})</button>
+      <Bouton variante="contour" compact aria-expanded={queueOpen} onclick={() => (queueOpen = !queueOpen)}>File d'attente ({s.queue.length})</Bouton>
     </div>
 
     <div class="np-rail" style="--dir: {dir}">
@@ -140,7 +140,7 @@
     {#if music.player?.error}
       <Alerte ton="danger">{music.player.error}</Alerte>
     {:else if music.player?.blocked}
-      <button class="plbls-button np-unmute" onclick={() => music.player?.resume()}><Icon name="volume" size={18} /> Activer le son</button>
+      <Bouton class="np-unmute" onclick={() => music.player?.resume()}><Icon name="volume" size={18} /> Activer le son</Bouton>
     {/if}
     <div class="np-info">
       <h2 class="truncate" title={meta.title}>{meta.title}</h2>
@@ -186,7 +186,7 @@
     <div class="np-add">
       <form class="np-pill row" onsubmit={add}>
         <input class="plbls-input grow" bind:value={link} placeholder="https://… ou rechercher un morceau" aria-label="Rechercher un morceau ou coller un lien YouTube Music à ajouter à la file" maxlength="2000" />
-        <button class="plbls-button plbls-button--compact" disabled={!isLink(link.trim())}>Ajouter</button>
+        <Bouton type="submit" compact disabled={!isLink(link.trim())}>Ajouter</Bouton>
       </form>
       {#if searchError}<p class="small np-act" role="alert">{searchError}</p>{/if}
       {#if found.length}

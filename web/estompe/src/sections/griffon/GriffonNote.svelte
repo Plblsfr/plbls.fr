@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -85,7 +85,7 @@
     {#if note.deleted_at}
       <div class="plbls-alert plbls-alert--info grf-bandeau" role="status">
         <p class="plbls-alert__corps">Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.</p>
-        {#if note.role === 'owner'}<button class="plbls-button plbls-button--compact" onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</button>{/if}
+        {#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}
       </div>
     {/if}
     <header class="grf-note-tete">

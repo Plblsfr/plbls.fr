@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Interrupteur, Etiquette } from '@plbls/ui-svelte'
+  import { Interrupteur, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
@@ -16,9 +16,9 @@
   <p class="v-note">Calculée sur ton appareil avant l'envoi : les spectateurs la voient sans rien régler. Active quand la caméra et le partage (sélecteur du système) sont en cours.</p>
   {#if apercu}
     {#await import('./CameraOverlayPreview.svelte') then { default: Preview }}<Preview />{/await}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (apercu = false)}>Arrêter l'aperçu</button>
+    <Bouton variante="contour" compact onclick={() => (apercu = false)}>Arrêter l'aperçu</Bouton>
   {:else}
-    <button class="plbls-button plbls-button--compact" onclick={() => (apercu = true)}>Voir l'aperçu avec ma caméra</button>
+    <Bouton compact onclick={() => (apercu = true)}>Voir l'aperçu avec ma caméra</Bouton>
   {/if}
   <div class="plbls-field">
     <span class="plbls-field__label">Position (ou glisser dans l'aperçu)</span>

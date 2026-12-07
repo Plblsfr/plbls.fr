@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Loader, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
@@ -58,7 +58,7 @@
       <section class="sab-sec" aria-label="Stats affichées sur le profil">
         <div class="sab-tete">
           <h2 class="sab-h2">Stats sur mon profil</h2>
-          {#if app.meId}<button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => openProfile(app.meId)}><Icon name="oeil" size={16} />Voir mon profil</button>{/if}
+          {#if app.meId}<Bouton variante="contour" compact onclick={() => openProfile(app.meId)}><Icon name="oeil" size={16} />Voir mon profil</Bouton>{/if}
         </div>
         <div class="sab-g sab-g2">
           {#each groupes as g (g.domaine)}
@@ -91,7 +91,7 @@
             {/each}
           </div>
           {#if trophees.length > APERCU && !tous}
-            <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (tous = true)}>Les {trophees.length - APERCU} autres</button></div>
+            <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (tous = true)}>Les {trophees.length - APERCU} autres</Bouton></div>
           {/if}
         {/if}
       </section>
@@ -110,7 +110,7 @@
               {/each}
             </div>
             {#if badges.length > APERCU && !tousBadges}
-              <div class="sab-ligne"><button class="plbls-button plbls-button--contour plbls-button--compact" type="button" onclick={() => (tousBadges = true)}>Les {badges.length - APERCU} autres</button></div>
+              <div class="sab-ligne"><Bouton variante="contour" compact onclick={() => (tousBadges = true)}>Les {badges.length - APERCU} autres</Bouton></div>
             {/if}
           {/if}
         </section>

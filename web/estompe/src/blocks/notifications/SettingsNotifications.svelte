@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { isVoiceKind, type NotifyLevel, type NotifySettings } from '../../lib/types'
@@ -162,7 +162,7 @@
               {#each custom as ch (ch.id)}
                 <div class="notif-salon">
                   {@render levels(ch.id, `#${ch.name}`, 'Comme le serveur')}
-                  <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => setLevel(ch.id, '')}>Réinitialiser</button>
+                  <Bouton variante="discret" compact onclick={() => setLevel(ch.id, '')}>Réinitialiser</Bouton>
                 </div>
               {/each}
               {#if channels.length > custom.length}

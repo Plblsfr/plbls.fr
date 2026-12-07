@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, EtatVide, Etiquette } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -68,7 +68,7 @@
       </section>
     {/each}
     {#if items.length < total}
-      <button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</button>
+      <Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void load(items.length)}>Afficher plus</Bouton>
     {/if}
   {/if}
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -243,7 +243,7 @@
     <header class="ssp-top">
       <h1 id="ssp-titre" class="v-titre grow">{tabLabel}</h1>
       <span class="v-note ssp-role">{role}</span>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}>Fermer</button>
+      <Bouton variante="contour" compact onclick={onclose}>Fermer</Bouton>
     </header>
 
     {#if tab === 'roles' && canRoles}
@@ -279,7 +279,7 @@
               <span class="v-note">par {b.by} · {new Date(b.at).toLocaleDateString('fr-FR')} · {b.expires_at ? `jusqu'au ${new Date(b.expires_at).toLocaleString('fr-FR')}` : 'définitif'}</span>
               {#if b.reason}<span class="v-note">« {b.reason} »</span>{/if}
             </div>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => unban(b.user_id)}>Lever le ban</button>
+            <Bouton variante="contour" compact onclick={() => unban(b.user_id)}>Lever le ban</Bouton>
           </div>
         {:else}
           <p class="v-note">Aucun membre banni.</p>
@@ -298,8 +298,8 @@
               <span class="v-note">2 à 32 caractères : a-z, 0-9 et _</span>
             </div>
             <div class="ssp-acts">
-              <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (pending = null)}>Annuler</button>
-              <button class="plbls-button plbls-button--compact" disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</button>
+              <Bouton variante="contour" compact onclick={() => (pending = null)}>Annuler</Bouton>
+              <Bouton compact disabled={!/^[a-z0-9_]{2,32}$/.test(pending.name)} onclick={addEmoji}>Ajouter</Bouton>
             </div>
           </div>
         {:else if mine.length < MAX_EMOJIS}
@@ -336,7 +336,7 @@
       <SoundboardSettings {detail} />
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><button class="plbls-button plbls-button--compact" onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</button></div>
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><Bouton compact onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</Bouton></div>
         {#each [['text', 'Salons texte'], ['videos', 'Esquisses'], ['music', 'Esquisses'], ['voice', 'Salons vocaux'], ['cinema', 'Salons cinéma']] as [kind, title] (kind)}
           {@const list = ofKind(kind as ChannelKind)}
           {#if kind === 'text' || kind === 'voice' ? true : kind === 'cinema' ? list.length : kind === 'videos' ? list.length || ofKind('music').length : false}<span class="v-eyebrow ssp-grp">{title}</span>{/if}
@@ -348,7 +348,7 @@
               <Icon name={kind === 'voice' ? 'vol' : kind === 'cinema' ? 'film' : kind === 'videos' ? 'video' : kind === 'music' ? 'casque' : 'hash'} size={18} />
               {#if c.id in renaming}
                 <input class="plbls-input grow" bind:value={renaming[c.id]} maxlength="30" aria-label="Nouveau nom de {c.name}" onkeydown={(e) => { if (e.key === 'Enter') void renameChannel(c.id); if (e.key === 'Escape') delete renaming[c.id] }} />
-                <button class="plbls-button plbls-button--compact" onclick={() => renameChannel(c.id)}>OK</button>
+                <Bouton compact onclick={() => renameChannel(c.id)}>OK</Bouton>
               {:else}
                 <span class="grow v-ell">{c.name}</span>
                 {#if c.locked}<Etiquette>verrouillé</Etiquette>{/if}
@@ -408,7 +408,7 @@
         <div class="ssp-inv-form">
           <div class="plbls-field"><label class="plbls-field__label" for="s-exp">Expiration du lien</label><select id="s-exp" class="plbls-select" bind:value={inviteExpiry}>{#each EXPIRY as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
           <div class="plbls-field"><label class="plbls-field__label" for="s-uses">Nombre d'utilisations</label><select id="s-uses" class="plbls-select" bind:value={inviteUses}>{#each USES as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
-          <button class="plbls-button" onclick={newInvite}>Créer un lien</button>
+          <Bouton onclick={newInvite}>Créer un lien</Bouton>
         </div>
         {#each invites as i (i.code)}
           <div class="v-card ssp-invite">
@@ -430,7 +430,7 @@
         <h2 class="ssp-sec-t">Transférer la propriété</h2>
         <div class="ssp-inv-row">
           <select class="plbls-select grow" bind:value={transferTo} aria-label="Nouveau propriétaire"><option value="">Choisir un membre…</option>{#each detail.members.filter((m) => m.id !== app.meId) as m (m.id)}<option value={m.id}>{m.pseudo}</option>{/each}</select>
-          <button class="plbls-button plbls-button--contour" disabled={!transferTo} onclick={transfer}>Transférer</button>
+          <Bouton variante="contour" disabled={!transferTo} onclick={transfer}>Transférer</Bouton>
         </div>
         <p class="v-note">Tu deviendras un membre ordinaire du serveur.</p>
       </section>
@@ -440,7 +440,7 @@
           <label class="plbls-field__label" for="s-del">Saisis « {detail.server.name} » pour confirmer la suppression</label>
           <div class="ssp-inv-row">
             <input id="s-del" class="plbls-input grow" bind:value={confirmName} autocomplete="off" />
-            <button class="plbls-button plbls-button--danger" disabled={confirmName !== detail.server.name} onclick={destroy}>Supprimer le serveur</button>
+            <Bouton danger disabled={confirmName !== detail.server.name} onclick={destroy}>Supprimer le serveur</Bouton>
           </div>
         </div>
       </section>
@@ -459,7 +459,7 @@
         <span class="ssp-save-i"><Icon name="alerte" size={18} /></span>
         <span class="grow">Modifications non enregistrées</span>
         <button class="plbls-button plbls-button--compact plbls-button--discret ssp-save-annuler" onclick={cancelChanges}>Annuler</button>
-        <button class="plbls-button plbls-button--compact v-rose" disabled={!name.trim()} onclick={save}>Enregistrer</button>
+        <Bouton variante="rose" compact disabled={!name.trim()} onclick={save}>Enregistrer</Bouton>
       </div>
     {/if}
   </div>

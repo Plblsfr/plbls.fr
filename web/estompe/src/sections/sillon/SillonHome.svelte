@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { clock } from '../../blocks/musique/music'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -36,7 +36,7 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Accueil</h2>
-    <button class="plbls-button" disabled={tirage} onclick={() => void toutMelanger()} title="Lance toute la bibliothèque en aléatoire, selon tes goûts, sans fin"><Icon name="shuffle" size={18} /> Tout mélanger</button>
+    <Bouton disabled={tirage} onclick={() => void toutMelanger()} title="Lance toute la bibliothèque en aléatoire, selon tes goûts, sans fin"><Icon name="shuffle" size={18} /> Tout mélanger</Bouton>
   </div>
 
   {#if rp}
@@ -60,7 +60,7 @@
       <EtatVide icone="note">La bibliothèque est vide pour l’instant.</EtatVide>
     {:else}
       <SillonAlbums {albums} />
-      {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</button>{/if}
+      {#if suite}<Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</Bouton>{/if}
     {/if}
   </section>
 </div>

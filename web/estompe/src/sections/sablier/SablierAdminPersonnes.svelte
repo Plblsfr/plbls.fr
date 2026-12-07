@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -79,7 +79,7 @@
             <li class="sab-reg sab-reg--fixe sab-reg--souple">
               <span class="sab-col sab-grow" style:gap="0"><b>{nomPersonne(p)}</b><span class="sab-note">{p.first_day && p.last_day ? `Stats du ${jourLong(p.first_day)} au ${jourLong(p.last_day)} · dernière activité ${ilYA(p.last_day, aujourdhui)}` : 'Aucune journée d’activité'}</span></span>
               <a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'personnes', p.sub)} aria-label="Voir ses stats, {nomPersonne(p)}">Voir ses stats</a>
-              <button class="plbls-button plbls-button--danger plbls-button--compact" type="button" disabled={enCours === p.sub} onclick={() => void effacer(p)} aria-label="Effacer ses données…, {nomPersonne(p)}">Effacer ses données…</button>
+              <Bouton danger compact disabled={enCours === p.sub} onclick={() => void effacer(p)} aria-label="Effacer ses données…, {nomPersonne(p)}">Effacer ses données…</Bouton>
             </li>
           {/each}
         </ul>

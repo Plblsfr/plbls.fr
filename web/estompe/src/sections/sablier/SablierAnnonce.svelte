@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal } from '@plbls/ui-svelte'
+  import { Modal, Bouton } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { deMois, jourLong, valeur } from './formats'
@@ -53,8 +53,8 @@
         <p>{trophee.description}{trophee.progress ? ` Prochain palier à ${valeur(trophee.progress.next_threshold, trophee.progress.unit)}.` : ''}</p>
         <p class="sab-note">Débloqué le {jourLong(trophee.unlocked_at)}. {trophee.shared ? 'Affiché sur ton profil.' : 'Privé tant que tu ne l’affiches pas sur ton profil.'}</p>
         <div class="sab-annonce-actions">
-          {#if !trophee.shared}<button class="plbls-button plbls-button--contour" type="button" disabled={envoi} onclick={afficher}>L’afficher sur mon profil</button>{/if}
-          <button class="plbls-button" type="button" onclick={suivant}>{sablier.annonces.length > 1 ? 'Suivant' : 'Fermer'}</button>
+          {#if !trophee.shared}<Bouton variante="contour" disabled={envoi} onclick={afficher}>L’afficher sur mon profil</Bouton>{/if}
+          <Bouton onclick={suivant}>{sablier.annonces.length > 1 ? 'Suivant' : 'Fermer'}</Bouton>
         </div>
       </div>
     </Modal>
@@ -73,8 +73,8 @@
       {/if}
       <p class="sab-note">Il reste dans « Récaps », tu peux le regarder plus tard.</p>
       <div class="sab-annonce-actions">
-        <button class="plbls-button plbls-button--contour" type="button" onclick={() => sablier.remettreRecap()}>Plus tard</button>
-        <button class="plbls-button" type="button" onclick={regarder}>Le regarder</button>
+        <Bouton variante="contour" onclick={() => sablier.remettreRecap()}>Plus tard</Bouton>
+        <Bouton onclick={regarder}>Le regarder</Bouton>
       </div>
     </div>
   </Modal>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Segments } from '@plbls/ui-svelte'
+  import { Modal, Segments, Bouton } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -96,7 +96,7 @@
       </div>
     {/if}
     <div class="v-actions mod-f">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
       <button class="plbls-button" class:plbls-button--danger={kind === 'kick' || kind === 'ban'} disabled={busy || !valid}>{kind === 'kick' || kind === 'ban' ? `${TITLE[kind]} ${pseudo}` : 'Confirmer'}</button>
     </div>
   </form>

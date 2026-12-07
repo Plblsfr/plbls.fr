@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, EtatVide, Segments } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import SillonTracks from './SillonTracks.svelte'
@@ -55,7 +55,7 @@
     {:else if onglet === 'recent'}
       {#if ecoutes.length}
         <SillonTracks pistes={ecoutes.map((e) => e.track)} cles={ecoutes.map((e) => e.id)} />
-        {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void plus(suite)}>Afficher plus</button>{/if}
+        {#if suite}<Bouton variante="contour" class="film-more" disabled={loading} onclick={() => void plus(suite)}>Afficher plus</Bouton>{/if}
       {:else}
         <EtatVide icone="horloge">Aucune écoute pour l’instant.</EtatVide>
       {/if}

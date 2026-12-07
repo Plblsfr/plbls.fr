@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import RegieImport from './RegieImport.svelte'
@@ -124,7 +124,7 @@
               </span>
             </span>
             {#if deposit.state === 'mismatch' && f.valid !== null && f.valid < 1}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={sending || busy} onclick={() => { replaced = f.index; replacer?.click() }} aria-label="Remplacer {fileName(f.path)}">Remplacer</button>
+              <Bouton variante="contour" compact disabled={sending || busy} onclick={() => { replaced = f.index; replacer?.click() }} aria-label="Remplacer {fileName(f.path)}">Remplacer</Bouton>
             {/if}
           </li>
         {/each}
@@ -136,22 +136,22 @@
       <div class="rg-actions">
         {#if sending}
           <span class="v-note grow">Envoi en cours : {bytes(total) || '0 o'} sur {bytes(deposit.size)}. Garde cette page ouverte.</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (stop = true)}>Interrompre</button>
+          <Bouton variante="contour" compact onclick={() => (stop = true)}>Interrompre</Bouton>
         {:else}
           {#if deposit.state === 'upload' && !complete}
-            <button class="plbls-button plbls-button--compact" disabled={busy} onclick={() => picker?.click()}><Icon name="envoie" size={14} /> Choisir les fichiers</button>
-            {#if deposit.files.length > 1}<button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy} onclick={() => folder?.click()}>Choisir le dossier</button>{/if}
+            <Bouton compact disabled={busy} onclick={() => picker?.click()}><Icon name="envoie" size={14} /> Choisir les fichiers</Bouton>
+            {#if deposit.files.length > 1}<Bouton variante="contour" compact disabled={busy} onclick={() => folder?.click()}>Choisir le dossier</Bouton>{/if}
           {/if}
           {#if accepts && complete}
-            <button class="plbls-button plbls-button--compact" disabled={busy || (deposit.state === 'mismatch' && invalid.length > 0)} onclick={() => void seed()}>{deposit.state === 'mismatch' ? 'Revérifier' : 'Vérifier et partager'}</button>
+            <Bouton compact disabled={busy || (deposit.state === 'mismatch' && invalid.length > 0)} onclick={() => void seed()}>{deposit.state === 'mismatch' ? 'Revérifier' : 'Vérifier et partager'}</Bouton>
           {/if}
           {#if deposit.state === 'mismatch' && invalid.length}<span class="v-note grow">Remplace les fichiers non conformes, puis relance la vérification.</span>{/if}
           {#if deposit.state === 'checking'}<span class="v-note grow">qBittorrent vérifie les fichiers…</span>{/if}
           {#if deposit.state === 'seeding'}
-            <button class="plbls-button plbls-button--compact" disabled={busy} onclick={() => (importing = true)}>Importer dans la bibliothèque</button>
+            <Bouton compact disabled={busy} onclick={() => (importing = true)}>Importer dans la bibliothèque</Bouton>
           {/if}
           <span class="grow"></span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy} onclick={() => void remove()}>Supprimer</button>
+          <Bouton variante="contour" compact danger disabled={busy} onclick={() => void remove()}>Supprimer</Bouton>
         {/if}
       </div>
     </div>

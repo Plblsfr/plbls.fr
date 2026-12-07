@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -18,7 +19,7 @@
     {#if !joined}
       <div class="join v-alert">
         <span class="grow">Tu ne fais pas partie de la partie.</span>
-        <button class="plbls-button plbls-button--compact v-rose" onclick={() => void api.drawJoin(channelId).catch((e) => notify.error(e, 'Impossible de rejoindre'))}>Rejoindre</button>
+        <Bouton variante="rose" compact onclick={() => void api.drawJoin(channelId).catch((e) => notify.error(e, 'Impossible de rejoindre'))}>Rejoindre</Bouton>
       </div>
     {/if}
     {#if g.state.phase === 'lobby'}<DrawLobby {channelId} {serverId} />

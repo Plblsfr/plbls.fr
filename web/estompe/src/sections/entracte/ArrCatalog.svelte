@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Segments, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
@@ -35,7 +35,7 @@
   <h2 class="v-titre">Ajouter un titre</h2>
   <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void find() }}>
     <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} bind:valeur={q} />
-    <button type="submit" class="plbls-button plbls-button--compact" disabled={searching || q.trim().length < 2}>Chercher</button>
+    <Bouton compact type="submit" disabled={searching || q.trim().length < 2}>Chercher</Bouton>
   </form>
   {#if searching}
     <Loader />
@@ -49,9 +49,9 @@
           <li class="adm-item">
             <span class="grow adm-body"><strong>{r.title}{r.year ? ` (${r.year})` : ''}</strong><span class="v-note">{r.kind === 'movie' ? 'Film' : 'Série'}{deja ? ` · déjà dans ${serviceName(deja.service)}` : r.present ? ' · dans la bibliothèque' : ''}</span></span>
             {#if deja}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${r.title}`} onclick={() => onsheet(deja.service, deja.id)}>Gérer</button>
+              <Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => onsheet(deja.service, deja.id)}>Gérer</Bouton>
             {:else}
-              <button class="plbls-button plbls-button--compact" aria-label={`Ajouter ${r.title}`} onclick={() => (adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title })}><Icon name="plus" size={14} /> Ajouter…</button>
+              <Bouton compact aria-label={`Ajouter ${r.title}`} onclick={() => (adding = { kind: r.kind === 'movie' ? 'movie' : 'series', tmdbId: r.tmdb_id, title: r.title })}><Icon name="plus" size={14} /> Ajouter…</Bouton>
             {/if}
           </li>
         {/each}
@@ -82,7 +82,7 @@
           </span>
           <span class="v-tag {etat.tone}">{etat.label}</span>
           <span class="adm-mono cat-taille">{bytes(t.size)}</span>
-          <button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${t.title}`} onclick={() => onsheet(t.service, t.id)}>Gérer</button>
+          <Bouton variante="contour" compact aria-label={`Gérer ${t.title}`} onclick={() => onsheet(t.service, t.id)}>Gérer</Bouton>
         </li>
       {/each}
     </ul>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import { echec } from './sillon.svelte'
@@ -20,7 +20,7 @@
 </script>
 
 <div class="sillon-ajouts-tete">
-  <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={loading} onclick={() => void charger()}><Icon name="actualise" size={14} /> Actualiser</button>
+  <Bouton variante="contour" compact disabled={loading} onclick={() => void charger()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
 </div>
 {#if loading && !ajouts.length}
   <Loader />

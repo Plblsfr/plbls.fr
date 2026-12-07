@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
   import { adminSection } from '../lib/admin'
   import { logout } from '../lib/auth'
@@ -28,7 +28,7 @@
       </div>
       <div class="adm-seule-pied">
         <p class="v-note">Ton compte n'a pas accès à la messagerie d'Estompe : seule l'administration est ouverte.</p>
-        <button class="plbls-button plbls-button--lien" onclick={() => logout()}>Se déconnecter</button>
+        <Bouton variante="lien" onclick={() => logout()}>Se déconnecter</Bouton>
       </div>
     </aside>
   </div>

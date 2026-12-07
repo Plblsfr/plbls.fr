@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal } from '@plbls/ui-svelte'
+  import { Modal, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { notify } from '../../lib/ui'
   import { limitBytes, limitInput, regieApi, type GlobalTransfer } from './regie'
@@ -29,8 +29,8 @@
     <label class="plbls-field"><span>Envoi (Ko/s)</span><input class="plbls-input" inputmode="decimal" aria-invalid={u === null} bind:value={upload} /></label>
     <label class="rg-case"><input type="checkbox" bind:checked={alternative} /> Mode alternatif (limites réduites réglées dans qBittorrent)</label>
     <div class="v-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button class="plbls-button" disabled={busy || d === null || u === null}>Enregistrer</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || d === null || u === null}>Enregistrer</Bouton>
     </div>
   </form>
 </Modal>

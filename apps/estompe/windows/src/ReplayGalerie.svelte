@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
@@ -62,7 +62,7 @@
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t"><h1 class="truncate">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
   <div class="main-head-actions">
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
+    <Bouton variante="contour" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
     <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)} />
   </div>
 </header>
@@ -77,7 +77,7 @@
       <div class="v-alert att" role="alert">
         <Icon name="alerte" size={18} />
         <span class="grow">Quota du dossier atteint : plus aucun clip n’est enregistré. Rien n’est supprimé sans ta confirmation.</span>
-        {#if s.plusAnciens.length}<button class="plbls-button plbls-button--compact" onclick={liberer}>Supprimer les plus anciens…</button>{/if}
+        {#if s.plusAnciens.length}<Bouton compact onclick={liberer}>Supprimer les plus anciens…</Bouton>{/if}
       </div>
     {/if}
   {/if}
@@ -92,7 +92,7 @@
     <div class="v-alert" role="status">
       <Icon name="envoie" size={18} />
       {#if t.pct === undefined}<span>{t.libelle}…</span>{:else}{@render avancement(t.libelle, t.pct)}{/if}
-      {#if t.annuler}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={t.annuler}>Annuler</button>{/if}
+      {#if t.annuler}<Bouton variante="contour" compact onclick={t.annuler}>Annuler</Bouton>{/if}
     </div>
   {/each}
   {#if editeur.projets.length && !section}
@@ -107,7 +107,7 @@
               <span class="v-note truncate">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
               {#if p.manquants.length}<span class="v-tag att" title={p.manquants.map(sansExtension).join(', ')}><Icon name="alerte" size={12} />{p.manquants.length > 1 ? `${p.manquants.length} clips introuvables` : `Clip introuvable : ${sansExtension(p.manquants[0])}`}</span>{/if}
             </div>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</button>
+            <Bouton variante="contour" compact onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</Bouton>
             <BoutonIcone icone="crayon" label="Renommer le montage {p.nom}" titre="Renommer" onclick={() => void renommerProjet(p)} />
             <BoutonIcone icone="corbeille" label="Supprimer le montage {p.nom}" titre="Supprimer" onclick={() => void supprimerProjet(p)} />
           </li>
@@ -150,7 +150,7 @@
         <span class="v-note">En jeu, appuie sur <kbd class="v-kbd">{raccourciLisible(replay.reglages.raccourci)}</kbd> pour enregistrer les dernières secondes.</span>
       {:else}
         <span class="v-note">L’instant replay est désactivé.</span>
-        <button class="plbls-button plbls-button--compact" onclick={() => openSettings(PAGE_REGLAGES)}>Ouvrir les réglages</button>
+        <Bouton compact onclick={() => openSettings(PAGE_REGLAGES)}>Ouvrir les réglages</Bouton>
       {/if}
     </div>
   {/if}
@@ -172,7 +172,7 @@
           <p class="plbls-alert__titre">Lecture impossible dans Estompe</p>
           <p class="plbls-alert__corps">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</p>
         </div>
-        <button class="plbls-button plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
+        <Bouton variante="contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
       </div>
     {:else}
       {#key lu.chemin}<VideoPlayer src={urlFichier(lu.chemin)} autoplay onerror={() => (illisible = true)} />{/key}

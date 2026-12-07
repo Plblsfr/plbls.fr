@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Loader, Icon, Alerte } from '@plbls/ui-svelte'
+  import { Modal, Loader, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf } from '../../lib/ui'
   import { freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'
@@ -71,8 +71,8 @@
     {/if}
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="v-actions">
-      <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
-      <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</button>
+      <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
+      <Bouton type="submit" disabled={busy || (!choice && !unavailable)}><Icon name="envoi" size={16} /> Accepter et envoyer à {service}</Bouton>
     </div>
   </form>
 </Modal>

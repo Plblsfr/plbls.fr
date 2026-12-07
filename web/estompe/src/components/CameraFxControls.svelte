@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { BACKGROUNDS, FX_LABEL, prepareBackground } from '../lib/camerafx'
@@ -80,7 +80,7 @@
     </div>
     <div class="cfx-up">
       <label class="plbls-button plbls-button--compact plbls-button--contour cfx-file"><Icon name="image" size={14} /> Envoyer une image<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Envoyer une image de fond" onchange={upload} /></label>
-      {#if prefs.customBg}<button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" onclick={removeCustom}>Supprimer mon image</button>{/if}
+      {#if prefs.customBg}<Bouton variante="contour" compact danger onclick={removeCustom}>Supprimer mon image</Bouton>{/if}
     </div>
     {#if error}<p class="v-alert dgr cfx-err" role="alert">{error}</p>{/if}
   </fieldset>

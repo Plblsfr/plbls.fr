@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
@@ -218,9 +218,9 @@
 
   <div class="p-page">
     <header class="p-top">
-      <button class="plbls-button plbls-button--compact plbls-button--discret p-retour" onclick={() => (view = 'list')}>‹ Paramètres</button>
+      <Bouton variante="discret" compact class="p-retour" onclick={() => (view = 'list')}>‹ Paramètres</Bouton>
       <h2 class="p-titre" id="set-h">{page?.label ?? SETTINGS_TABS.find((t) => t.id === tab)?.label}{#if page?.badge} <span class="plbls-badge">{page.badge}</span>{/if}</h2>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="x" size={16} />Fermer</button>
+      <Bouton variante="contour" compact onclick={onclose}><Icon name="x" size={16} />Fermer</Bouton>
     </header>
 
     <div class="p-corps" aria-labelledby="set-h" role="region">
@@ -234,7 +234,7 @@
               <label class="plbls-button plbls-button--compact" class:is-busy={avatarBusy}>
                 <Icon name="envoie" size={16} />Changer l'avatar<input type="file" accept="image/*" hidden onchange={pickAvatar} disabled={avatarBusy} />
               </label>
-              <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={removeAvatar} disabled={avatarBusy}>Supprimer</button>
+              <Bouton variante="discret" compact onclick={removeAvatar} disabled={avatarBusy}>Supprimer</Bouton>
             </div>{/if}
           </div>
         </section>
@@ -251,7 +251,7 @@
                     Changer<input type="file" accept="image/*" hidden onchange={(e) => pickServerAvatar(sv.id, e)} disabled={serverAvatarBusy === sv.id} />
                   </label>
                   {#if avatars.serverVersion(app.meId, sv.id)}
-                    <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</button>
+                    <Bouton variante="discret" compact onclick={() => removeServerAvatar(sv.id)} disabled={serverAvatarBusy === sv.id}>Retirer</Bouton>
                   {/if}
                 </div>
               {/each}
@@ -260,7 +260,7 @@
         {/if}
         <section class="p-ligne p-session">
           <h3 class="p-sec p-grow">Session</h3>
-          <button class="plbls-button plbls-button--contour plbls-button--danger" onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</button>
+          <Bouton variante="contour" danger onclick={() => logout()}><Icon name="sortie" size={16} />Se déconnecter</Bouton>
         </section>
 
       {:else if tab === 'notifications'}
@@ -389,7 +389,7 @@
                     {#if capturing}
                       <input class="plbls-input p-touche" readonly placeholder="Appuie sur une touche…" onkeydown={captureKey} onblur={() => (capturing = false)} {@attach (n) => n.focus()} />
                     {:else}
-                      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (capturing = true)}>Changer</button>
+                      <Bouton variante="contour" compact onclick={() => (capturing = true)}>Changer</Bouton>
                     {/if}
                   </div>
                 {/if}
@@ -401,14 +401,14 @@
               <div class="p-carte p-carte-pleine">
                 <div class="row">
                   {#if micTest.live}
-                    <button class="plbls-button plbls-button--compact" onclick={() => micTest.stop()}>Arrêter l'écoute</button>
+                    <Bouton compact onclick={() => micTest.stop()}>Arrêter l'écoute</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact" disabled={micTest.recording || voice.state !== 'idle'} onclick={() => void micTest.startLive()}><Icon name="casque" size={16} />M'écouter en direct</button>
+                    <Bouton compact disabled={micTest.recording || voice.state !== 'idle'} onclick={() => void micTest.startLive()}><Icon name="casque" size={16} />M'écouter en direct</Bouton>
                   {/if}
                   {#if micTest.recording}
-                    <button class="plbls-button plbls-button--compact" onclick={() => micTest.stopRecording()}>Terminer ({Math.round(micTest.elapsed)} / {MIC_TEST_MAX_S} s)</button>
+                    <Bouton compact onclick={() => micTest.stopRecording()}>Terminer ({Math.round(micTest.elapsed)} / {MIC_TEST_MAX_S} s)</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={voice.state !== 'idle'} onclick={() => void micTest.record()}><span class="p-rec" aria-hidden="true"></span>M'enregistrer</button>
+                    <Bouton variante="contour" compact disabled={voice.state !== 'idle'} onclick={() => void micTest.record()}><span class="p-rec" aria-hidden="true"></span>M'enregistrer</Bouton>
                   {/if}
                 </div>
                 {#if voice.state !== 'idle'}<p class="v-note">Quitte le salon vocal pour tester ton micro.</p>{/if}
@@ -465,7 +465,7 @@
                         <option value="off">Aucun</option>
                       </select>
                       <span class="row">
-                        <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => playTone(k)}><Icon name="lecture" size={14} />Écouter</button>
+                        <Bouton variante="contour" compact onclick={() => playTone(k)}><Icon name="lecture" size={14} />Écouter</Bouton>
                         <label class="plbls-button plbls-button--compact plbls-button--contour">Mon fichier…<input type="file" accept="audio/*" hidden onchange={pickSound(k)} /></label>
                       </span>
                     </div>
@@ -527,9 +527,9 @@
                 {#if !voice.camera}
                   {#if camTest}
                     <div class="p-apercu-cam"><CameraPreview /></div>
-                    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</button>
+                    <Bouton variante="contour" compact onclick={() => (camTest = false)}><Icon name="x" size={16} />Arrêter l'aperçu</Bouton>
                   {:else}
-                    <button class="plbls-button plbls-button--compact" onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</button>
+                    <Bouton compact onclick={() => (camTest = true)}><Icon name="cam" size={16} />Tester ma caméra</Bouton>
                   {/if}
                 {/if}
                 <CameraFxControls />

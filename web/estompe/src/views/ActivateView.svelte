@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte } from '@plbls/ui-svelte'
+  import { Alerte, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { logout } from '../lib/auth'
   import { ApiError } from '../lib/api'
@@ -40,6 +40,6 @@
       <span class="plbls-field__aide" id="pseudo-aide">3 à 20 caractères : lettres, chiffres, _ . -</span>
     </div>
     <button class="plbls-button plbls-button--block" class:is-busy={busy} disabled={busy}>Activer mon compte</button>
-    <button type="button" class="plbls-button plbls-button--lien acces-second" onclick={() => logout()}>Se déconnecter</button>
+    <Bouton variante="lien" class="acces-second" onclick={() => logout()}>Se déconnecter</Bouton>
   </form>
 </div>

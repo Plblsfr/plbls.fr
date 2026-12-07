@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, BoutonIcone, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -78,7 +78,7 @@
         <form class="vpublish" onsubmit={publish}>
           <span class="vpublish-ic" aria-hidden="true"><Icon name="lien" size={16} /></span>
           <input class="plbls-input grow" bind:value={link} placeholder={isMusic ? 'Coller un lien YouTube Music (morceau, album, playlist)' : 'Coller un lien de vidéo (YouTube, Twitch, Vimeo, Dailymotion, fichier…)'} aria-label={isMusic ? 'Lien du morceau à publier' : 'Lien de la vidéo à publier'} maxlength="2000" />
-          <button class="plbls-button" disabled={!link.trim() || sending}>Publier</button>
+          <Bouton type="submit" disabled={!link.trim() || sending}>Publier</Bouton>
         </form>
       {/if}
       <div class="vfilters">

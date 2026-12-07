@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, Alerte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
@@ -389,7 +389,7 @@
   <div class="main-head-actions">
     <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
     <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
-    <button class="plbls-button plbls-button--compact" onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</button>
+    <Bouton compact onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</Bouton>
   </div>
 </header>
 <div class="ed-page" bind:this={racine}>
@@ -399,7 +399,7 @@
         <div class="plbls-progress__entete"><span>{travail.libelle}</span><span>{travail.pct} %</span></div>
         <div class="plbls-progress__piste" role="progressbar" aria-label={travail.libelle} aria-valuemin="0" aria-valuemax="100" aria-valuenow={travail.pct}><div class="plbls-progress__remplissage" style:width="{travail.pct}%"></div></div>
       </div>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={travail.annuler}>Annuler l’export</button>
+      <Bouton variante="contour" compact onclick={travail.annuler}>Annuler l’export</Bouton>
     </div>
   {/if}
   {#if editeur.preparation}
@@ -420,7 +420,7 @@
         <BoutonIcone icone="x" label="Retirer {sansExtension(nom)} du montage" titre="Retirer du montage (le fichier reste dans la galerie)" taille="sm" tailleIcone={14} disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))} />
       </div>
     {/each}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (ajout = true)} disabled={!!editeur.preparation}><Icon name="plus" size={16} />Ajouter un clip</button>
+    <Bouton variante="contour" compact onclick={() => (ajout = true)} disabled={!!editeur.preparation}><Icon name="plus" size={16} />Ajouter un clip</Bouton>
   </div>
   <div class="ed-ecran">
     <div class="ed-cadre" bind:this={ecran} style:width="min(100%, calc(38vh * {recadrage ? format.toile[0] / format.toile[1] : format.largeur / format.hauteur}))" style:aspect-ratio="{recadrage ? format.toile[0] : format.largeur} / {recadrage ? format.toile[1] : format.hauteur}">
@@ -462,12 +462,12 @@
       <span class="ed-temps v-mono" aria-live="off"><b>{formaterTemps(versMontage(vue, u))}</b> / <span title="Durée finale après montage">{formaterTemps(finale)}</span></span>
     </div>
     <div class="ed-groupe">
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={couperIci} disabled={couper(m, sources[seg.source], t, i) === m} title="Poser un point de coupe (C)"><Icon name="ciseaux" size={16} />Couper ici</button>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={basculerSegment} title="Retirer ou restaurer le segment (Suppr)">
+      <Bouton variante="contour" compact onclick={couperIci} disabled={couper(m, sources[seg.source], t, i) === m} title="Poser un point de coupe (C)"><Icon name="ciseaux" size={16} />Couper ici</Bouton>
+      <Bouton variante="contour" compact onclick={basculerSegment} title="Retirer ou restaurer le segment (Suppr)">
         <Icon name={segCible.garde ? 'corbeille' : 'actualise'} size={16} />{segCible.garde ? 'Retirer le segment' : 'Restaurer le segment'}
-      </button>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" aria-pressed={recadrage} onclick={() => { recadrage = !recadrage; cadreGlisse = null }}><Icon name="recadre" size={16} />{recadrage ? 'Terminer le recadrage' : 'Recadrer'}</button>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={nouveauTexte}><Icon name="plus" size={16} />Ajouter un texte</button>
+      </Bouton>
+      <Bouton variante="contour" compact aria-pressed={recadrage} onclick={() => { recadrage = !recadrage; cadreGlisse = null }}><Icon name="recadre" size={16} />{recadrage ? 'Terminer le recadrage' : 'Recadrer'}</Bouton>
+      <Bouton variante="contour" compact onclick={nouveauTexte}><Icon name="plus" size={16} />Ajouter un texte</Bouton>
     </div>
     <div class="ed-groupe ed-saisies">
       <label>Position<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(temps)} onchange={(e) => saisie(e, (x) => aller(versAxe(m, x)), () => temps)} /></label>
@@ -482,7 +482,7 @@
           {#each RAPPORTS as r (r)}<option value={r}>{r === 'libre' ? 'Libre' : r}</option>{/each}
         </select>
       </label>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => modifier(recadrer(m, CADRE_PLEIN, format.toile))}>Image entière</button>
+      <Bouton variante="contour" compact onclick={() => modifier(recadrer(m, CADRE_PLEIN, format.toile))}>Image entière</Bouton>
       <span class="v-note">Sortie : {format.largeur} × {format.hauteur}. Le cadre vaut pour tout le montage ; glisse-le, tire son coin, ou règle-le aux flèches (Maj pour la taille).</span>
     </div>
   {:else if texte}
@@ -499,7 +499,7 @@
       </label>
       <label>Apparaît à<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(texte.debut)} onchange={(e) => saisie(e, (x) => reglerLeTexte({ debut: Math.min(x, texte.fin - 0.1) }), () => m.textes[texteChoisi]?.debut ?? 0)} /></label>
       <label>Disparaît à<input class="plbls-input v-mono" inputmode="decimal" value={formaterTemps(texte.fin)} onchange={(e) => saisie(e, (x) => reglerLeTexte({ fin: x }), () => m.textes[texteChoisi]?.fin ?? 0)} /></label>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={supprimerTexte}><Icon name="corbeille" size={16} />Supprimer le texte</button>
+      <Bouton variante="contour" compact onclick={supprimerTexte}><Icon name="corbeille" size={16} />Supprimer le texte</Bouton>
       <span class="v-note">Glisse le texte dans l’aperçu pour le placer. Accents et émojis sont exportés tels qu’affichés ici.</span>
     </div>
   {:else}
@@ -510,7 +510,7 @@
           {#each VITESSES as v (v)}<option value={v}>{String(v).replace('.', ',')}×</option>{/each}
         </select>
       </label>
-      <button class="plbls-button plbls-button--compact plbls-button--contour" aria-pressed={segCible.muet} onclick={() => modifier(reglerSegment(m, cible, { muet: !segCible.muet }))}><Icon name={segCible.muet ? 'volcoupe' : 'vol'} size={16} />{segCible.muet ? 'Son du segment coupé' : 'Couper le son du segment'}</button>
+      <Bouton variante="contour" compact aria-pressed={segCible.muet} onclick={() => modifier(reglerSegment(m, cible, { muet: !segCible.muet }))}><Icon name={segCible.muet ? 'volcoupe' : 'vol'} size={16} />{segCible.muet ? 'Son du segment coupé' : 'Couper le son du segment'}</Bouton>
       <BoutonIcone icone="gauche" label="Déplacer le segment vers le début" disabled={cible === 0} onclick={() => changer(deplacer(m, cible, cible - 1), cible - 1)} />
       <BoutonIcone icone="droite" label="Déplacer le segment vers la fin" disabled={cible === m.segments.length - 1} onclick={() => changer(deplacer(m, cible, cible + 1), cible + 1)} />
       {#if segCible.garde && saccade(segCible, srcCible, format.ips)}
@@ -620,7 +620,7 @@
         </select>
       </label>
       <p class="v-note">Nouveau fichier H.264 + AAC de {formaterTemps(finale)}, en {format.largeur} × {format.hauteur} à {format.ips} i/s. Les clips d’origine ne sont pas modifiés ; l’export continue si tu fermes l’éditeur.</p>
-      <button class="plbls-button" onclick={lancer}><Icon name="telecharge" size={16} />Lancer l’export</button>
+      <Bouton onclick={lancer}><Icon name="telecharge" size={16} />Lancer l’export</Bouton>
     </div>
   </Modal>
 {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -62,7 +62,7 @@
         {#if sablier.erreur}
           <div class="plbls-alert plbls-alert--erreur" role="alert">
             <p class="plbls-alert__corps">{sablier.erreur}</p>
-            <button class="plbls-button plbls-button--compact plbls-button--contour" type="button" onclick={() => void sablier.chargerStats()}>Réessayer</button>
+            <Bouton variante="contour" compact onclick={() => void sablier.chargerStats()}>Réessayer</Bouton>
           </div>
         {/if}
         <div class="sab-g sab-g2">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment } from '@plbls/ui-svelte'
+  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment, Bouton } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
@@ -132,8 +132,8 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
-    {#if arrOn}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</button>{/if}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</button>
+    {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
+    <Bouton variante="contour" compact onclick={() => void sync()}><Icon name="actualise" size={14} /> Synchroniser maintenant</Bouton>
   </div>
 
   <section class="adm-etat" aria-label="État des services">
@@ -174,10 +174,10 @@
               {#if r.send_error}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Envoi à {r.kind === 'movie' ? 'Radarr' : 'Sonarr'} en échec : {r.send_error}</span>{/if}
             </span>
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</button>
+              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
             {/if}
             {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <button class="plbls-button plbls-button--compact" disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</button>
+              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
             {/if}
           </li>
           {/each}
@@ -216,18 +216,18 @@
             </span>
             {#if suivi.kind === 'none'}<span class="v-tag {stateTone(r.state)}">{stateLabel(r.state)}</span>{:else}<span class="v-tag {SUIVI[suivi.kind][1]}">{SUIVI[suivi.kind][0]}</span>{/if}
             {#if r.state === 'en_attente' || r.state === 'acceptee'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</button>
+              <Bouton variante="contour" compact danger disabled={busy === r.id} onclick={() => void refuse(r)}>Refuser</Bouton>
             {/if}
             {#if r.state === 'en_attente' || (r.state === 'acceptee' && !r.sent)}
-              <button class="plbls-button plbls-button--compact" disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</button>
+              <Bouton compact disabled={busy === r.id} onclick={() => (accepting = r)}>{r.state === 'acceptee' ? 'Renvoyer' : 'Accepter…'}</Bouton>
             {/if}
             {#if suivi.kind === 'missing' && titre}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</button>
-              <button class="plbls-button plbls-button--compact" onclick={() => chooseRelease(r, titre)}>Choisir une release…</button>
+              <Bouton variante="contour" compact disabled={busy === r.id} onclick={() => void searchRequest(r, titre)}>Relancer la recherche</Bouton>
+              <Bouton compact onclick={() => chooseRelease(r, titre)}>Choisir une release…</Bouton>
             {:else if suivi.kind === 'blocked'}
-              <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (tab = 'downloads')}>Voir la file</button>
+              <Bouton variante="contour" compact onclick={() => (tab = 'downloads')}>Voir la file</Bouton>
             {/if}
-            {#if titre && r.state !== 'refusee'}<button class="plbls-button plbls-button--compact plbls-button--contour" aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</button>{/if}
+            {#if titre && r.state !== 'refusee'}<Bouton variante="contour" compact aria-label={`Gérer ${r.title}`} onclick={() => openSheet(titre.service, titre.id)}>Gérer</Bouton>{/if}
           </li>
           {/each}
         </ul>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
@@ -51,7 +51,7 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Santé des médias</h2>
     {#if status}<span class="v-tag {count ? 'att' : 'ok'}">{count ? `${count} à traiter` : 'Tout va bien'}</span>{/if}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={loading} onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</button>
+    <Bouton variante="contour" compact disabled={loading} onclick={() => void load()}><Icon name="actualise" size={14} /> Actualiser</Bouton>
   </div>
 
   {#if !status}
@@ -95,8 +95,8 @@
                 {#each b.messages as m (m)}<span class="v-note" class:rg-err={b.level === 'error'} class:rg-warn={b.level === 'warning'}>{m}</span>{/each}
               </span>
               <span class="v-tag {b.level === 'error' ? 'dgr' : 'att'}">{b.level === 'error' ? 'En erreur' : 'Avertissement'}</span>
-              <button class="plbls-button plbls-button--compact" disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, true)}>Autre version</button>
-              <button class="plbls-button plbls-button--compact plbls-button--contour plbls-button--danger" disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, false)}>Retirer</button>
+              <Bouton compact disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, true)}>Autre version</Bouton>
+              <Bouton variante="contour" compact danger disabled={busy === `q${b.service}${b.id}`} onclick={() => void remove(b, false)}>Retirer</Bouton>
             </li>
           {/each}
         </ul>
@@ -118,7 +118,7 @@
                 {#if i.enabled && i.failing}<span class="v-note rg-err">{i.last_failure ? `Dernier échec : ${date(i.last_failure)}` : 'En échec'}{i.disabled_until ? ` · suspendu jusqu’au ${date(i.disabled_until)}` : ''}</span>{/if}
               </span>
               <span class="v-tag {etat.tone}">{etat.label}</span>
-              <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy === `i${i.id}`} onclick={() => void test(i)}>Tester</button>
+              <Bouton variante="contour" compact disabled={busy === `i${i.id}`} onclick={() => void test(i)}>Tester</Bouton>
             </li>
           {/each}
         </ul>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, BoutonIcone } from '@plbls/ui-svelte'
+  import { Loader, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { ApiError } from '../../lib/api'
@@ -80,8 +80,8 @@
       <p class="sab-story-t">Ce récap ne s’ouvre pas</p>
       <p class="sab-story-p" role="alert">{erreur}</p>
       <div class="sab-ligne sab-story-actions">
-        <button class="plbls-button" type="button" onclick={() => void charger()}>Réessayer</button>
-        <button class="plbls-button plbls-button--contour" type="button" onclick={onclose}>Retour aux récaps</button>
+        <Bouton onclick={() => void charger()}>Réessayer</Bouton>
+        <Bouton variante="contour" onclick={onclose}>Retour aux récaps</Bouton>
       </div>
     </div>
   {:else if !ecran}
@@ -103,8 +103,8 @@
         {/if}
         {#if dernier}
           <div class="sab-ligne sab-story-actions">
-            <button class="plbls-button" type="button" onclick={onclose}>Terminer</button>
-            {#if ecrans.length > 1}<button class="plbls-button plbls-button--contour" type="button" onclick={() => (i = 0)}>Revoir</button>{/if}
+            <Bouton onclick={onclose}>Terminer</Bouton>
+            {#if ecrans.length > 1}<Bouton variante="contour" onclick={() => (i = 0)}>Revoir</Bouton>{/if}
           </div>
         {/if}
       </div>

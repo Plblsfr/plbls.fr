@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
@@ -34,22 +34,22 @@
   {/if}
   <div class="mes-bar">
     {#if mesures.debut === null}
-      <button class="plbls-button plbls-button--compact" disabled={mesures.occupe} onclick={demarrerSession}>Démarrer une session</button>
+      <Bouton compact disabled={mesures.occupe} onclick={demarrerSession}>Démarrer une session</Bouton>
     {:else}
-      <button class="plbls-button plbls-button--compact" disabled={mesures.occupe} onclick={arreterSession}>Arrêter la session</button>
+      <Bouton compact disabled={mesures.occupe} onclick={arreterSession}>Arrêter la session</Bouton>
     {/if}
-    <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!mesures.dernier || mesures.debut !== null} onclick={exporterMesures}><Icon name="telecharge" size={16} />Exporter les mesures</button>
+    <Bouton variante="contour" compact disabled={!mesures.dernier || mesures.debut !== null} onclick={exporterMesures}><Icon name="telecharge" size={16} />Exporter les mesures</Bouton>
   </div>
   {#if mesures.debut !== null}
     {#if enCours}
       <p class="v-note" role="status">En cours : {enCours.titre} ({reste} s). {enCours.aide}</p>
-      <div class="mes-bar"><button class="plbls-button plbls-button--compact plbls-button--discret" onclick={interrompreScenario}>Terminer le scénario</button></div>
+      <div class="mes-bar"><Bouton variante="discret" compact onclick={interrompreScenario}>Terminer le scénario</Bouton></div>
     {:else}
       <p class="v-note">Scénarios guidés : chacun pose un marqueur, les statistiques sont calculées par scénario.</p>
     {/if}
     <div class="mes-scenarios">
       {#each SCENARIOS as s (s.id)}
-        <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={!!mesures.scenario} title={s.aide} onclick={() => lancerScenario(s)}>{#if faits.has(s.id)}<Icon name="check" size={14} />{/if}{s.titre}</button>
+        <Bouton variante="contour" compact disabled={!!mesures.scenario} title={s.aide} onclick={() => lancerScenario(s)}>{#if faits.has(s.id)}<Icon name="check" size={14} />{/if}{s.titre}</Bouton>
       {/each}
     </div>
   {/if}

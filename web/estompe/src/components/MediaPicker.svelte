@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Modal, Interrupteur } from '@plbls/ui-svelte'
+  import { Loader, Modal, Interrupteur, Bouton } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -104,9 +104,9 @@
         </div>
         {#if loadError || voice.error}<p class="picker-err-line small" role="alert">{loadError || voice.error}</p>{/if}
         <div class="row picker-actions">
-          <button class="plbls-button plbls-button--contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Autre méthode</button>
-          <button class="plbls-button plbls-button--contour" onclick={() => void loadSources()}>Actualiser</button>
-          <button class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
+          <Bouton variante="contour" onclick={() => void voice.pickScreen('system')} title="Si la liste ne montre pas ce que tu cherches">Autre méthode</Bouton>
+          <Bouton variante="contour" onclick={() => void loadSources()}>Actualiser</Bouton>
+          <Bouton variante="contour" onclick={close}>Annuler</Bouton>
         </div>
       {:else if kind === 'screen'}
         {#if !live}
@@ -176,9 +176,9 @@
       {#if !sourceStep}
       {#if voice.error}<p class="picker-err-line small" role="alert">{voice.error}</p>{/if}
       <div class="row picker-actions">
-        <button class="plbls-button plbls-button--contour" onclick={close}>Annuler</button>
-        {#if kind === 'screen' && !live}<button class="plbls-button plbls-button--contour" onclick={() => voice.changeSource()}>Changer de source</button>{/if}
-        <button class="plbls-button" onclick={start} disabled={(kind === 'screen' && !live && !voice.preview && !voice.nativeSource)}>{live ? 'Appliquer' : kind === 'screen' ? 'Partager' : 'Activer la caméra'}</button>
+        <Bouton variante="contour" onclick={close}>Annuler</Bouton>
+        {#if kind === 'screen' && !live}<Bouton variante="contour" onclick={() => voice.changeSource()}>Changer de source</Bouton>{/if}
+        <Bouton onclick={start} disabled={(kind === 'screen' && !live && !voice.preview && !voice.nativeSource)}>{live ? 'Appliquer' : kind === 'screen' ? 'Partager' : 'Activer la caméra'}</Bouton>
       </div>
       {/if}
     </div>

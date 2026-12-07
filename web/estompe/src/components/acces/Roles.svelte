@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Segments } from '@plbls/ui-svelte'
+  import { Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
   import RoleEditeur from './RoleEditeur.svelte'
@@ -92,7 +92,7 @@
     <summary>Nouveau rôle</summary>
     <form class="perm-form" onsubmit={creer}>
       <div class="plbls-field"><label class="plbls-field__label" for="acc-role-nom">Nom</label><input class="plbls-input" id="acc-role-nom" bind:value={nom} maxlength="80" required /></div>
-      <button class="plbls-button">Créer</button>
+      <Bouton type="submit">Créer</Bouton>
     </form>
   </details>
 {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChampDate, Icon, confirmer, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { ChampDate, Icon, confirmer, EtatVide, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -50,7 +50,7 @@
 
 <div class="stack vsessions">
   {#if canPlan}
-    <div class="vsess-head"><h2 class="v-eyebrow">Séances</h2><button class="plbls-button plbls-button--compact" onclick={() => (open = !open)} aria-expanded={open}><Icon name="plus" size={14} /> Planifier une séance</button></div>
+    <div class="vsess-head"><h2 class="v-eyebrow">Séances</h2><Bouton compact onclick={() => (open = !open)} aria-expanded={open}><Icon name="plus" size={14} /> Planifier une séance</Bouton></div>
     {#if open}
       <form class="stack vform" onsubmit={create}>
         <strong class="vform-title">Planifier une séance</strong>
@@ -79,7 +79,7 @@
             {:else}<li class="v-note">Aucune vidéo lisible dans le salon.</li>{/each}
           </ul>
         {/if}
-        <div class="vform-actions"><button class="plbls-button" disabled={!ready}>Planifier</button></div>
+        <div class="vform-actions"><Bouton type="submit" disabled={!ready}>Planifier</Bouton></div>
       </form>
     {/if}
   {/if}
@@ -100,7 +100,7 @@
       <div class="vsess-rsvp">
         {#each RSVP as [a, label] (a)}<button class="v-chip" aria-pressed={mine === a} onclick={() => answer(s, a)}>{#if mine === a}<Icon name="ok" size={14} />{/if}{label}{c[a] ? ` (${c[a]})` : ''}</button>{/each}
         <span class="grow"></span>
-        {#if s.started_at || live}<button class="plbls-button plbls-button--compact v-rose" onclick={() => void joinSession(serverId, s.voice_channel_id).catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</button>{/if}
+        {#if s.started_at || live}<Bouton variante="rose" compact onclick={() => void joinSession(serverId, s.voice_channel_id).catch(fail)}><Icon name="lecture" size={14} /> Rejoindre</Bouton>{/if}
       </div>
       {#if Object.keys(s.rsvps).length}
         <div class="v-note">
