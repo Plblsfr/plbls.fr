@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, surcoucheOuverte } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
@@ -58,7 +58,7 @@
     if (e.key !== 'Escape' || e.defaultPrevented) return
     const t = e.target as HTMLElement | null
     if (t instanceof HTMLInputElement && t.type === 'search' && t.value) return
-    if (document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')) return
+    if (surcoucheOuverte()) return
     e.preventDefault()
     onclose()
   }

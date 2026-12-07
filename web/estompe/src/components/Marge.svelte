@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, surcoucheOuverte } from '@plbls/ui-svelte'
   import MembersPanel from './MembersPanel.svelte'
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
@@ -35,7 +35,7 @@
   }
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !marge.large && !e.defaultPrevented && !document.querySelector('plbls-modal, .confirm, .ctxmenu')) marge.fermer() }} />
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !marge.large && !e.defaultPrevented && !surcoucheOuverte()) marge.fermer() }} />
 
 {#if !marge.large}<button class="marge-voile" aria-label="Fermer la marge" tabindex="-1" onclick={() => marge.fermer()}></button>{/if}
 <div class="marge" role="region" aria-label="Marge">

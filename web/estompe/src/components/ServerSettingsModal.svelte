@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem, surcoucheOuverte } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -48,7 +48,7 @@
   const short = (d: string) => new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
   function onkey(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented || cropping) return
-    if (document.querySelector('plbls-modal, [role="menu"], [aria-modal="true"]')) return
+    if (surcoucheOuverte()) return
     const t = e.target as HTMLElement | null
     if (t?.closest?.('input:not([readonly]), textarea, select')) return
     onclose()
