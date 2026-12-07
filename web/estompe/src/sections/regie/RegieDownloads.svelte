@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, menuFrom, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -78,7 +78,7 @@
           <button aria-pressed={group === g.id} onclick={() => (group = g.id)}>{g.label} <span>{counts[g.id]}</span></button>
         {/each}
       </div>
-      <span class="film-search"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength="80" bind:value={query} /></span>
+      <ChampRecherche class="film-search" label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength={80} bind:valeur={query} />
     </div>
 
     {#if !shown.length}

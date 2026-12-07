@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -53,7 +53,7 @@
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 
   <form class="film-filters" onsubmit={search}>
-    <span class="film-search"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Chercher dans la bibliothèque" {placeholder} maxlength="80" bind:value={query} /></span>
+    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} bind:valeur={query} />
     <button class="plbls-button plbls-button--compact" disabled={searching || !query.trim()}>Chercher</button>
   </form>
 

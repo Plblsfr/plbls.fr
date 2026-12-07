@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import SillonCover from './SillonCover.svelte'
@@ -46,7 +46,7 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Ajouter de la musique</h2>
     <form class="sillon-ajout-form" onsubmit={chercher}>
-      <span class="film-search"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Chercher un artiste ou un album à ajouter" placeholder="Artiste ou album absent…" maxlength="100" bind:value={q} /></span>
+      <ChampRecherche class="film-search" label="Chercher un artiste ou un album à ajouter" placeholder="Artiste ou album absent…" maxlength={100} bind:valeur={q} />
       <button class="plbls-button" disabled={!q.trim() || loading}>Chercher</button>
     </form>
   </div>
@@ -100,7 +100,7 @@
 
 <style>
   .sillon-ajout-form { display: flex; flex: 1 1 420px; grid-column: 1 / -1; gap: 8px; min-width: 0; }
-  .sillon-ajout-form .film-search { flex: 1 1 auto; min-width: 0; }
+  .sillon-ajout-form :global(.film-search) { flex: 1 1 auto; min-width: 0; }
   .sillon-absents { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .sillon-absent-l { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 56px; padding: 6px 10px; border-radius: var(--r); }
   .sillon-absent-l:hover { background: var(--papier-2); }

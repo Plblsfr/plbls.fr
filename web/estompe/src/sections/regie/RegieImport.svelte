@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, ChampRecherche } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
@@ -78,7 +78,7 @@
 
       {#if service === 'radarr'}
         <form class="rg-cherche" onsubmit={search}>
-          <span class="film-search grow"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength="80" bind:value={query} /></span>
+          <ChampRecherche class="film-search grow" label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength={80} bind:valeur={query} />
           <button class="plbls-button plbls-button--compact plbls-button--contour">Chercher</button>
           {#if chosen}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (chosen = null)}>Revenir à la proposition</button>{/if}
         </form>

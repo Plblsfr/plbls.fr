@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Segments, ChampRecherche } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
@@ -34,7 +34,7 @@
 <section class="film-section">
   <h2 class="v-titre">Ajouter un titre</h2>
   <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void find() }}>
-    <label class="film-search cat-cherche"><Icon name="cherche" size={16} /><span class="v-sr">Film ou série à ajouter</span><input class="plbls-input" type="search" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength="100" bind:value={q} /></label>
+    <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} bind:valeur={q} />
     <button type="submit" class="plbls-button plbls-button--compact" disabled={searching || q.trim().length < 2}>Chercher</button>
   </form>
   {#if searching}
@@ -65,7 +65,7 @@
     <h2 class="v-titre film-filters-title">Catalogue géré</h2>
     <Segments class="adm-filtres" label="Type" bind:valeur={filtre.service} options={[{ valeur: '', label: 'Tout', compte: titles?.length ?? 0 }, { valeur: 'radarr', label: 'Films', compte: compte('radarr') }, { valeur: 'sonarr', label: 'Séries', compte: compte('sonarr') }]} />
     <Segments class="adm-filtres" label="État" bind:valeur={filtre.state} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
-    <label class="film-search"><Icon name="cherche" size={16} /><span class="v-sr">Filtrer par titre</span><input class="plbls-input" type="search" placeholder="Titre" maxlength="100" bind:value={filtre.text} /></label>
+    <ChampRecherche class="film-search" label="Filtrer par titre" placeholder="Titre" maxlength={100} bind:valeur={filtre.text} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
   {#if !titles}
@@ -94,7 +94,7 @@
 {#if adding}<ArrAdd kind={adding.kind} tmdbId={adding.tmdbId} title={adding.title} onclose={() => (adding = null)} ondone={() => { results = null; q = ''; onreload() }} />{/if}
 
 <style>
-  .cat-cherche { flex: 1 1 320px; max-width: 560px; }
+  :global(.cat-cherche) { flex: 1 1 320px; max-width: 560px; }
   .cat-taille { flex: 0 0 72px; text-align: right; }
   .cat-plus { align-self: center; }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -25,7 +25,7 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Rechercher</h2>
-    <span class="film-search sillon-recherche"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" aria-label="Rechercher dans la musique" placeholder="Artiste, album, titre…" maxlength="100" bind:value={q} /></span>
+    <ChampRecherche class="film-search sillon-recherche" label="Rechercher dans la musique" placeholder="Artiste, album, titre…" maxlength={100} bind:valeur={q} />
   </div>
   {#if loading && !res}
     <Loader />
@@ -57,5 +57,5 @@
 </div>
 
 <style>
-  .sillon-recherche { flex: 1 1 360px; }
+  :global(.sillon-recherche) { flex: 1 1 360px; }
 </style>
