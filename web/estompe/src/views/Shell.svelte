@@ -51,11 +51,11 @@
   import Marge from '../components/Marge.svelte'
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
-  import { fermableParRetour } from '../lib/retour'
+  import { tiroirParRetour } from '../lib/retour'
 
   let nav = $state(false)
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
-  $effect(() => { if (nav) return fermableParRetour(() => (nav = false)) })
+  $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
   $effect(() => { if (settingsNav.request) modal = 'settings' })
   $effect(() => {
