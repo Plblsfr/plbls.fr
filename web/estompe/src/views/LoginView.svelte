@@ -4,6 +4,10 @@
   import { app } from '../lib/store.svelte'
   import { platform } from '../lib/platform'
   import { messageOf, notify } from '../lib/ui'
+  import { evenements } from '../lib/evenement.svelte'
+  import { surtitreDu } from '../lib/evenement'
+  import SceneNoel from '../components/evenements/SceneNoel.svelte'
+  import BouleDecor from '../components/evenements/BouleDecor.svelte'
 
   const auth = platform.auth
   const Downloads = platform.slots.login
@@ -23,6 +27,10 @@
     }
   }
 
+  const noel = $derived(evenements.decor === 'noel')
+  const surtitre = $derived(evenements.decor ? surtitreDu(new Date(`${evenements.jour}T12:00`), evenements.actif) : '')
+  const message = $derived(evenements.decor ? evenements.actif?.message ?? '' : '')
+
   const atouts: { icon: 'bulle' | 'vol' | 'film'; titre: string; texte: string }[] = [
     { icon: 'bulle', titre: 'Salons et MP', texte: 'Sondages, fichiers, messages vocaux' },
     { icon: 'vol', titre: 'Vocal', texte: 'Caméra et partage d\'écran' },
@@ -31,17 +39,20 @@
 </script>
 
 <div class="connexion">
-  <section class="vitrine" aria-labelledby="connexion-titre">
+  <section class="vitrine" class:noel aria-labelledby="connexion-titre">
+    {#if noel}<SceneNoel />{/if}
     <div class="marque"><span class="acces-logo" aria-hidden="true">E</span><span class="nom">Estompe</span></div>
     <div class="accroche">
+      {#if surtitre}<p class="surtitre">{surtitre}</p>{/if}
       <h1 id="connexion-titre">Écrire, parler,<br />regarder <span class="v-surl">ensemble</span>.</h1>
-      <p>Messagerie écrite et vocale pour un petit groupe d'amis.</p>
+      <p>{message || "Messagerie écrite et vocale pour un petit groupe d'amis."}</p>
     </div>
     <ul class="atouts">
       {#each atouts as a (a.titre)}
         <li><span class="atout-icone"><Icon name={a.icon} size={22} /></span><b>{a.titre}</b><span class="v-note">{a.texte}</span></li>
       {/each}
     </ul>
+    <BouleDecor class="vitrine-boule" />
   </section>
 
   <section class="entree" aria-labelledby="entree-titre">
@@ -80,6 +91,18 @@
 <style>
   .connexion { height: 100%; display: flex; flex-wrap: wrap; background: var(--papier); overflow: auto; }
   .vitrine { flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 56px; background: var(--papier-2); border-right: 1px solid var(--trait); }
+  .vitrine { position: relative; isolation: isolate; overflow: hidden; }
+  .marque, .accroche, .atouts { position: relative; z-index: 1; }
+  .vitrine :global(.vitrine-boule) { position: absolute; right: 20px; bottom: 18px; z-index: 2; }
+  .vitrine.noel { background: linear-gradient(180deg, #0b1124 0%, #111a35 50%, #18244a 100%); border-right-color: rgb(255 255 255 / 6%); }
+  .vitrine.noel .nom, .vitrine.noel .accroche h1, .vitrine.noel .atouts li { color: #e9edf5; }
+  .vitrine.noel { padding-bottom: 200px; }
+  .vitrine.noel :global(.scene) { height: 230px; }
+  .vitrine.noel .accroche h1 :global(.v-surl) { color: #16130f; }
+  .vitrine.noel .accroche p, .vitrine.noel .atouts :global(.v-note) { color: #b9c2d6; }
+  .vitrine.noel .atouts li { background: rgb(11 17 36 / 62%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%); backdrop-filter: blur(6px); }
+  .vitrine.noel .atout-icone { color: #f39abb; }
+  .accroche .surtitre { font-family: var(--f-mono); font-size: 13px; letter-spacing: 0.04em; }
   .marque { display: flex; align-items: center; gap: 12px; }
   .nom { font-family: var(--f-titre); font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
   .accroche { display: flex; flex-direction: column; gap: 24px; }
@@ -98,10 +121,17 @@
   .attente .v-wave { height: 18px; padding-top: 2px; }
   .attente-texte { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
   .applis { display: flex; flex-direction: column; gap: 10px; }
+  @media (max-height: 820px) {
+    .vitrine.noel { padding-bottom: 56px; }
+    .vitrine.noel :global(.scene) { height: 38%; }
+  }
   @media (max-width: 900px) {
     .connexion { flex-direction: column; flex-wrap: nowrap; }
     .vitrine { flex: none; padding: 32px 16px 0; border: 0; background: none; }
     .accroche, .atouts { display: none; }
+    .vitrine.noel { min-height: 132px; padding: 28px 16px; }
+    .vitrine.noel :global(.scene) { display: none; }
+    .vitrine :global(.vitrine-boule) { right: 10px; bottom: 8px; }
     .entree { flex: 1 0 auto; padding: 24px 16px 40px; }
   }
   @media (pointer: coarse) {

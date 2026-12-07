@@ -3,6 +3,7 @@
   import { loadDrafts } from './lib/drafts.svelte'
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
+  import { appliquerDecor, evenements } from './lib/evenement.svelte'
   import { hrefs, router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
@@ -18,6 +19,7 @@
   import TelechargementsEnCours from './components/TelechargementsEnCours.svelte'
 
   void app.boot()
+  void evenements.charger()
   void loadDrafts()
   platform.notifications.listenActions?.((conv) => app.readConv(conv))
 
@@ -28,6 +30,11 @@
   })
   $effect(() => {
     document.documentElement.dataset.density = prefs.density
+  })
+  $effect(() => appliquerDecor(evenements.decor))
+  $effect(() => {
+    const t = setInterval(() => evenements.actualiserJour(), 60_000)
+    return () => clearInterval(t)
   })
   // Thème de plbls-ui : « auto » suit le système ; la couleur de la barre du navigateur suit le thème affiché.
   $effect(() => {

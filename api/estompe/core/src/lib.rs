@@ -11,6 +11,7 @@ pub mod db;
 pub mod emoji;
 pub mod escale;
 pub mod etat_lecture;
+pub mod evenements;
 pub mod fichiers;
 pub mod garde;
 pub mod gestion_roles;

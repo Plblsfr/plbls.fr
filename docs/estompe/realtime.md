@@ -81,6 +81,7 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `videos.changed` | membres qui voient le salon | `{server_id, channel_id}` — le contenu d'un salon « Vidéos » ou « Musique » a changé (carte publiée ou enrichie, vue par le groupe, liste, séance planifiée, répondue, annulée ou lancée, EST-149) ; le client qui l'a ouvert recharge `GET /channels/{salon}/videos`. Réactions, réponses et suppressions de messages passent par leurs évènements habituels (le compte de la carte suit `reaction.updated`) |
 | `changelog.published` | tous les comptes connectés | note de version publiée ou modifiée après publication, même forme qu'une entrée de `GET /changelog` ; le client recharge `GET /changelog` (pastille « Nouveautés ») |
 | `limits.updated` | tous les comptes connectés | une limite de taille a changé dans l'administration (`/admin/limits`) : même objet que `limits` de `GET /me` (`file`, `video`, `voice`, `avatar`, `camera_background`, `emoji`, en octets) ; le client contrôle ses envois avec ces valeurs |
+| `events.updated` | tous les comptes connectés | un évènement actif a été créé, modifié, désactivé ou supprimé dans l'administration (`/admin/events`) : `{events}`, même liste que `GET /events` ; le client remplace la sienne et habille l'interface (`data-evenement` sur `<html>`) |
 | `pong` | l'utilisateur | réponse à `ping` |
 | `renewed` | l'utilisateur | réponse à `renew` : le nouveau justificatif est retenu |
 

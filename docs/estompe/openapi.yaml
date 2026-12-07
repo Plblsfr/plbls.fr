@@ -582,6 +582,55 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: forbidden}
         "404": {description: not_found}
+  /events:
+    get:
+      tags: [compte]
+      summary: "Évènements actifs pas encore terminés (fin incluse, à un jour près pour les fuseaux), du plus proche au plus lointain (20 au plus). Sans session : la page de connexion habille l'interface avec. Le client choisit celui qui couvre sa date locale"
+      security: []
+      responses:
+        "200": {description: "ok — {events: [{id, decor, name, starts_on, ends_on, subtitle, message}]}"}
+  /admin/events:
+    get:
+      tags: [administration]
+      summary: "Tous les évènements, actifs ou non, du plus récent au plus ancien. Permission `estompe:admin.events`"
+      responses:
+        "200": {description: "ok — [{id, decor, name, starts_on, ends_on, active, subtitle, message, updated_at}]"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+    post:
+      tags: [administration]
+      summary: "Crée un évènement : décor (`noel`), nom (60 au plus), dates de début et de fin incluses (AAAA-MM-JJ, 92 jours au plus), actif, surtitre (60 au plus, vide : surtitre automatique du décor) et message (160 au plus) facultatifs, sur une ligne. Évènement `events.updated` s'il est actif. Journalisé. Permission `estompe:admin.events`"
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
+      responses:
+        "201": {description: "ok — l'évènement"}
+        "400": {description: bad_request / invalid_decor / invalid_name / invalid_dates / invalid_subtitle / invalid_message}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+  /admin/events/{id}:
+    put:
+      tags: [administration]
+      summary: "Modifie un évènement (mêmes champs et contrôles que la création). Évènement `events.updated` s'il était ou devient actif. Journalisé. Permission `estompe:admin.events`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [decor, name, starts_on, ends_on], properties: {decor: {type: string, enum: [noel]}, name: {type: string, maxLength: 60}, starts_on: {type: string, format: date}, ends_on: {type: string, format: date}, active: {type: boolean}, subtitle: {type: string, maxLength: 60}, message: {type: string, maxLength: 160}}}}}
+      responses:
+        "200": {description: "ok — l'évènement"}
+        "400": {description: bad_request / invalid_decor / invalid_name / invalid_dates / invalid_subtitle / invalid_message}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
+    delete:
+      tags: [administration]
+      summary: "Supprime un évènement (évènement `events.updated` s'il était actif). Journalisé. Permission `estompe:admin.events`"
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "204": {description: ok}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: forbidden}
+        "404": {description: not_found}
   /admin/limits:
     get:
       tags: [administration]
