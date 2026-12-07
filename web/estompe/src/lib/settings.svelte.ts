@@ -5,6 +5,7 @@ export const SETTINGS_TABS = [
   { id: 'account', label: 'Compte' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'voice', label: 'Voix et vidéo' },
+  { id: 'sons', label: 'Sons' },
   { id: 'appearance', label: 'Apparence' },
   { id: 'app', label: 'Application' },
   { id: 'debug', label: 'Débogage' },
@@ -14,7 +15,7 @@ export const SETTINGS_TABS = [
 export type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
 
 export const SETTINGS_ICONS: Record<SettingsTab, IconName> = {
-  account: 'perso', notifications: 'cloche', voice: 'mic', appearance: 'soleil', app: 'telecharge', debug: 'bug', reports: 'drapeau', nouveautes: 'etincelle',
+  account: 'perso', notifications: 'cloche', voice: 'mic', sons: 'vol', appearance: 'soleil', app: 'telecharge', debug: 'bug', reports: 'drapeau', nouveautes: 'etincelle',
 }
 
 export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
@@ -22,8 +23,10 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
   notifications: ['Messages privés et mentions', 'Notification de test', 'Ne pas déranger', 'Types de notifications', 'Messages privés', 'Mentions', 'Messages de salon',
     'Activité vocale', 'Contenu et son', 'Aperçu des notifications', 'Son à la réception', 'Par serveur et par salon', 'Ignorer @everyone et @here', 'Push'],
   voice: ['Micro', 'Sortie audio', 'Caméra', 'Volume du micro', 'Réduction de bruit', 'Activation du micro', 'Détection de voix', 'Push-to-talk', 'Tester mon micro',
-    'Seuil de voix', 'Regarder automatiquement les streams', "Sons d'arrivée et de départ", 'Volume des sons', "Son de l'écran", 'Qualité de la caméra', 'Codec vidéo',
+    'Seuil de voix', 'Regarder automatiquement les streams', "Son de l'écran", 'Qualité de la caméra', 'Codec vidéo',
     'Arrière-plan de la caméra', 'Flou', 'Incrustation caméra', "Afficher ce que j'écoute", "Résolution du partage d'écran", 'Images par seconde'],
+  sons: ['Sons du vocal', 'Volume des sons', 'Micro coupé', 'Micro réactivé', 'Casque coupé', 'Casque réactivé', 'Push-to-talk', "Sons d'arrivée et de départ",
+    "Quelqu'un arrive", "Quelqu'un part", "Partage d'écran", 'Connexion perdue', 'Son des messages', 'Feutré', 'Classique', 'Mon fichier', 'Seulement mes actions', 'Ne pas déranger'],
   appearance: ['Thème', 'Clair', 'Sombre', 'Densité des messages', 'Aperçu des liens', 'Transcrire automatiquement', 'Réduire les animations'],
   app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android', 'Téléchargements', 'Demander où enregistrer', 'Dossier de téléchargement'],
   debug: ['Mode debug', 'Journal', 'Copier', 'Exporter', 'Vider'],

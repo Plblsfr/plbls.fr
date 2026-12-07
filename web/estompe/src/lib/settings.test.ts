@@ -10,7 +10,8 @@ describe('recherche dans les paramètres', () => {
     const r = searchSettings('THEME')
     expect(r.map((t) => t.id)).toEqual(['appearance'])
     expect(r[0].hits).toEqual(['Thème'])
-    expect(searchSettings('ne pas déranger').map((t) => t.id)).toEqual(['notifications'])
+    expect(searchSettings('ne pas déranger').map((t) => t.id)).toEqual(['notifications', 'sons'])
+    expect(searchSettings('casque coupé').map((t) => t.id)).toEqual(['sons'])
   })
   it('liste les onglets de chaque réglage trouvé', () => {
     expect(searchSettings('camera').map((t) => t.id)).toEqual(['voice'])
