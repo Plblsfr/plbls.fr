@@ -34,7 +34,7 @@ import { notify } from './ui'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings } from './types'
 import { sonde } from './sonde'
-import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
+import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
 /** `sections` : la personne n'a qu'Entracte ou Sillon (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
 export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error' | 'offline'
@@ -403,7 +403,7 @@ export class AppStore {
     try {
       const [me] = await Promise.all([api.me().catch(() => null), this.loadAll()])
       if (me) this.applyMe(me)
-      for (const [key, c] of Object.entries(this.convs)) if (c.loaded) await this.fetchFirstPage(key)
+      for (const [key, c] of Object.entries(this.convs)) if (c.loaded) await this.rafraichir(key)
       for (const cid of Object.keys(videos.boards)) void videos.load(cid)
       draw.reloadAll()
     } catch { /* la prochaine reconnexion réessaiera */ }
@@ -693,9 +693,25 @@ export class AppStore {
     return this.convs[key] ?? emptyConv()
   }
 
-  private async fetchFirstPage(key: ConvKey) {
-    const page = key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE)
+  private async fetchFirstPage(key: ConvKey, recue?: MessagePage) {
+    const page = recue ?? (key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE))
     this.convs[key] = { messages: page.messages, hasMore: page.has_more, loading: false, loaded: true }
+    void api.reads(key).then((l) => (this.reads[key] = Object.fromEntries(l.map((r) => [r.user_id, r]))), () => {})
+  }
+
+  private async rafraichir(key: ConvKey) {
+    const page = key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE)
+    const c = this.convs[key]
+    const premier = page.messages[0]?.id
+    const dernier = c?.messages.at(-1)?.id
+    if (!c || !premier || !dernier || (page.has_more && idAfter(premier, dernier))) return this.fetchFirstPage(key, page)
+    const fin = page.messages.at(-1)!.id
+    const connus = new Map(c.messages.map((m) => [m.id, m]))
+    const memes = (m: Message) => {
+      const avant = connus.get(m.id)
+      return avant && JSON.stringify(avant) === JSON.stringify(m) ? avant : m
+    }
+    c.messages = [...(page.has_more ? c.messages.filter((m) => idAfter(premier, m.id)) : []), ...page.messages.map(memes), ...c.messages.filter((m) => idAfter(m.id, fin))]
     void api.reads(key).then((l) => (this.reads[key] = Object.fromEntries(l.map((r) => [r.user_id, r]))), () => {})
   }
 
