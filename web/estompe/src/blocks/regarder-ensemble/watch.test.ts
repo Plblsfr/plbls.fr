@@ -65,7 +65,16 @@ describe('correction', () => {
     expect(correction(-0.5, 50, 1)).toEqual({ rate: 1.25, ms: 2000 })
   })
   it('ralentit quand le lecteur est en avance', () => {
-    expect(correction(0.25, 50, 1)).toEqual({ rate: 0.75, ms: 1000 })
+    expect(correction(0.5, 50, 1)).toEqual({ rate: 0.75, ms: 2000 })
+  })
+  it('tolère un écart plus large quand seul le cran audible de YouTube est possible', () => {
+    expect(correction(-0.3, 50, 1)).toBeNull()
+    expect(correction(0.39, 50, 1)).toBeNull()
+  })
+  it('rattrape par un cran fin et à peine perceptible quand le lecteur le permet', () => {
+    expect(correction(-0.3, 50, 1, 0.05)).toEqual({ rate: 1.05, ms: 6000 })
+    expect(correction(0.2, 50, 1, 0.05)).toEqual({ rate: 0.95, ms: 4000 })
+    expect(correction(0.1, 50, 1, 0.05)).toBeNull()
   })
   it('saute directement à la bonne position au-delà d\'une seconde', () => {
     expect(correction(-1, 50, 1)).toEqual({ seek: 50 })

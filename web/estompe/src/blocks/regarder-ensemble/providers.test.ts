@@ -66,13 +66,33 @@ describe('lecteurs pilotés par postMessage', () => {
     ])
     recu(f, { event: 'infoDelivery', info: { currentTime: 43, duration: 200, playerState: 1 } }, 'https://www.youtube-nocookie.com')
     recu(f, { event: 'infoDelivery', info: { currentTime: 44, playerState: 1 } }, 'https://www.youtube-nocookie.com')
-    expect([a.time(), a.duration?.(), a.state(), etats, erreurs]).toEqual([44, 200, 'playing', ['playing'], []])
+    expect([a.duration?.(), a.state(), etats, erreurs]).toEqual([200, 'playing', ['playing'], []])
+    expect(a.time()).toBeCloseTo(44, 1)
     a.load('aaaaaaaaaaa', 5, false)
     expect(envoyes(post).at(-1)![0]).toMatchObject({ func: 'cueVideoById', args: [{ videoId: 'aaaaaaaaaaa', startSeconds: 5 }] })
     recu(f, { event: 'onError', info: 150 }, 'https://www.youtube-nocookie.com')
     expect(erreurs).toHaveLength(1)
     a.destroy()
     expect(el.querySelector('iframe')).toBeNull()
+  })
+
+  it('YouTube : la position avance entre deux messages du lecteur, sans dépasser la pause', async () => {
+    let now = 1000
+    const horloge = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const { el, a } = await lecteur('youtube')
+    a.load('dQw4w9WgXcQ', 0, true)
+    const f = el.querySelector('iframe')!
+    recu(f, { event: 'infoDelivery', info: { currentTime: 10, playbackRate: 1, playerState: 1 } }, 'https://www.youtube-nocookie.com')
+    now += 400
+    expect(a.time()).toBeCloseTo(10.4, 5)
+    recu(f, { event: 'infoDelivery', info: { currentTime: 10.5, playbackRate: 2 } }, 'https://www.youtube-nocookie.com')
+    now += 250
+    expect(a.time()).toBeCloseTo(11, 5)
+    recu(f, { event: 'infoDelivery', info: { currentTime: 11, playerState: 2 } }, 'https://www.youtube-nocookie.com')
+    now += 1000
+    expect(a.time()).toBe(11)
+    a.destroy()
+    horloge.mockRestore()
   })
 
   it('Vimeo : abonnements et position de départ à « ready », lecture refusée sans erreur', async () => {
