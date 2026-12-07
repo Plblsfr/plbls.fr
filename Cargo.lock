@@ -1083,6 +1083,7 @@ dependencies = [
  "estompe-block-notifications",
  "estompe-block-regarder-ensemble",
  "estompe-block-signalements",
+ "estompe-block-soundboard",
  "estompe-block-transcription",
  "estompe-block-videos",
  "estompe-block-vocal",
@@ -1310,6 +1311,21 @@ dependencies = [
  "tokio",
  "tower",
  "tracing",
+ "utoipa",
+ "utoipa-axum",
+]
+
+[[package]]
+name = "estompe-block-soundboard"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "estompe-block",
+ "estompe-core",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tower",
  "utoipa",
  "utoipa-axum",
 ]

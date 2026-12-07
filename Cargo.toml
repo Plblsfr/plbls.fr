@@ -85,6 +85,7 @@ estompe-block-videos = { path = "api/estompe/blocks/videos" }
 estompe-block-apercu-liens = { path = "api/estompe/blocks/apercu-liens" }
 estompe-block-notifications = { path = "api/estompe/blocks/notifications" }
 estompe-block-emojis = { path = "api/estompe/blocks/emojis" }
+estompe-block-soundboard = { path = "api/estompe/blocks/soundboard" }
 estompe-block-avatars = { path = "api/estompe/blocks/avatars" }
 estompe-block-badges = { path = "api/estompe/blocks/badges" }
 estompe-block-signalements = { path = "api/estompe/blocks/signalements" }

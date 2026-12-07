@@ -7,6 +7,7 @@
   import { openSettings } from '../../lib/settings.svelte'
   import Icon from '../../components/Icon.svelte'
   import Quality from '../../components/Quality.svelte'
+  import { soundboard } from '../soundboard/soundboard.svelte'
 
   // Les mêmes commandes servent dans le panneau latéral (`panel` : qualité dans l'en-tête, options dans un menu « … ») et dans la barre flottante du mode plein cadre.
   let { panel = false }: { panel?: boolean } = $props()
@@ -48,14 +49,26 @@
   const showShare = $derived(!panel || !w || w >= 264)
   const showCam = $derived(!panel || !w || w >= 224)
   const silent = $derived(prefs.vad && !prefs.ptt && !voice.muted && !voice.voiceActive)
+  const canSounds = $derived(!!where && app.on('soundboard') && allowed('speak'))
+  const showSounds = $derived(canSounds && (!panel || !w || w >= 304))
+
+  function sounds(from: Element) {
+    const cid = voice.channelId
+    if (!where || !cid) return
+    const list = soundboard.duServeur(where.server.id)
+    const items: MenuItem[] = list.length ? list.map((s) => ({ label: s.name, run: () => void soundboard.jouer(cid, s.id) })) : [{ label: 'Aucun son : ajoute-en dans les paramètres du serveur', run: () => {} }]
+    menuFrom(from, items, true)
+  }
 
   function more(e: MouseEvent) {
+    const from = e.currentTarget as Element
     const items: MenuItem[] = []
     if (!showCam && allowed('video')) items.push({ label: cam, run: () => voice.requestCamera(), checked: voice.camera })
     if (!showShare && canShare) items.push({ label: scr, run: () => voice.requestScreen(), checked: voice.screen })
+    if (!showSounds && canSounds) items.push({ label: 'Soundboard…', run: () => sounds(from) })
     if (canShare && voice.screen) items.push({ label: 'Qualité du partage', run: () => (voice.picker = 'screen') })
     if (showOverlay) items.push({ label: ov, run: overlay!.toggle, checked: overlay!.hidden() })
-    menuFrom(e.currentTarget as Element, items, true)
+    menuFrom(from, items, true)
   }
 </script>
 
@@ -75,8 +88,9 @@
   {#if canShare && showShare}
     <button class="vbtn" class:on={voice.screen} aria-pressed={voice.screen} onclick={() => voice.requestScreen()} aria-label={scr} title={tip(scr, SHORTCUT.screen)}><Icon name="monitor" size={20} /></button>
   {/if}
+  {#if showSounds}<button class="vbtn" onclick={(e) => sounds(e.currentTarget)} aria-haspopup="menu" aria-label="Soundboard" title="Soundboard"><Icon name="onde" size={20} /></button>{/if}
   {#if panel}
-    {#if canShare && voice.screen || showOverlay || !showShare || !showCam}
+    {#if canShare && voice.screen || showOverlay || !showShare || !showCam || (canSounds && !showSounds)}
       <button class="vbtn" onclick={more} aria-haspopup="menu" aria-label="Plus d'options" title="Plus d'options"><Icon name="more" size={20} /></button>
     {/if}
   {:else}

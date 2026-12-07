@@ -30,6 +30,7 @@ estompe-block-videos.workspace = true
 estompe-block-apercu-liens.workspace = true
 estompe-block-notifications.workspace = true
 estompe-block-emojis.workspace = true
+estompe-block-soundboard.workspace = true
 estompe-block-avatars.workspace = true
 estompe-block-badges.workspace = true
 estompe-block-signalements.workspace = true
