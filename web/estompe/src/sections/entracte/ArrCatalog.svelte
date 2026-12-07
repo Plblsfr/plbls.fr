@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Segments } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
@@ -63,16 +63,8 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Catalogue géré</h2>
-    <div class="v-seg adm-filtres" role="group" aria-label="Type">
-      <button aria-pressed={filtre.service === ''} onclick={() => (filtre.service = '')}>Tout · {titles?.length ?? 0}</button>
-      <button aria-pressed={filtre.service === 'radarr'} onclick={() => (filtre.service = 'radarr')}>Films · {compte('radarr')}</button>
-      <button aria-pressed={filtre.service === 'sonarr'} onclick={() => (filtre.service = 'sonarr')}>Séries · {compte('sonarr')}</button>
-    </div>
-    <div class="v-seg adm-filtres" role="group" aria-label="État">
-      <button aria-pressed={filtre.state === ''} onclick={() => (filtre.state = '')}>Tous</button>
-      <button aria-pressed={filtre.state === 'missing'} onclick={() => (filtre.state = 'missing')}>Manquants</button>
-      <button aria-pressed={filtre.state === 'unmonitored'} onclick={() => (filtre.state = 'unmonitored')}>Non surveillés</button>
-    </div>
+    <Segments class="adm-filtres" label="Type" bind:valeur={filtre.service} options={[{ valeur: '', label: 'Tout', compte: titles?.length ?? 0 }, { valeur: 'radarr', label: 'Films', compte: compte('radarr') }, { valeur: 'sonarr', label: 'Séries', compte: compte('sonarr') }]} />
+    <Segments class="adm-filtres" label="État" bind:valeur={filtre.state} options={[{ valeur: '', label: 'Tous' }, { valeur: 'missing', label: 'Manquants' }, { valeur: 'unmonitored', label: 'Non surveillés' }]} />
     <label class="film-search"><Icon name="cherche" size={16} /><span class="v-sr">Filtrer par titre</span><input class="plbls-input" type="search" placeholder="Titre" maxlength="100" bind:value={filtre.text} /></label>
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}

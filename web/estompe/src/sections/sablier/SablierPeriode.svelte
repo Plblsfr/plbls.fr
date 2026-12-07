@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Segments } from '@plbls/ui-svelte'
   import { libelle, nomFleches, PERIODES, peutAvancer, peutReculer } from './periodes'
   import { sablier, type NavigationPeriode } from './sablier.svelte'
 
@@ -8,11 +8,7 @@
 </script>
 
 <div class="sab-tete">
-  <div class="v-seg sab-onglets" role="group" aria-label="Période">
-    {#each PERIODES as p (p.id)}
-      <button type="button" aria-pressed={etat.periode === p.id} onclick={() => etat.choisir(p.id)}>{p.label}</button>
-    {/each}
-  </div>
+  <Segments class="sab-onglets" label="Période" valeur={etat.periode} onchange={(v) => etat.choisir(v)} options={PERIODES.map((p) => ({ valeur: p.id, label: p.label }))} />
   {#if etat.periode !== 'all'}
     <div class="sab-periode">
       <button class="v-ib" type="button" aria-label={fleches[0]} disabled={!peutReculer(etat.periode, etat.date, etat.premierJour)} onclick={() => etat.reculer()}><Icon name="gauche" size={18} /></button>

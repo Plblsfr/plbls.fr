@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Segments } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
@@ -54,16 +54,8 @@
 <section class="film-section">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Téléchargements</h2>
-    <div class="v-seg adm-filtres" role="group" aria-label="Vue">
-      <button aria-pressed={vue === 'queue'} onclick={() => (vue = 'queue')}>File{queue?.length ? ` · ${queue.length}` : ''}</button>
-      <button aria-pressed={vue === 'history'} onclick={() => (vue = 'history')}>Historique</button>
-      <button aria-pressed={vue === 'blocklist'} onclick={() => (vue = 'blocklist')}>Liste noire</button>
-    </div>
-    <div class="v-seg adm-filtres" role="group" aria-label="Service">
-      <button aria-pressed={service === ''} onclick={() => (service = '')}>Tout</button>
-      <button aria-pressed={service === 'radarr'} onclick={() => (service = 'radarr')}>Films</button>
-      <button aria-pressed={service === 'sonarr'} onclick={() => (service = 'sonarr')}>Séries</button>
-    </div>
+    <Segments class="adm-filtres" label="Vue" bind:valeur={vue} options={[{ valeur: 'queue', label: 'File', compte: queue?.length || undefined }, { valeur: 'history', label: 'Historique' }, { valeur: 'blocklist', label: 'Liste noire' }]} />
+    <Segments class="adm-filtres" label="Service" bind:valeur={service} options={[{ valeur: '', label: 'Tout' }, { valeur: 'radarr', label: 'Films' }, { valeur: 'sonarr', label: 'Séries' }]} />
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
 

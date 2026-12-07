@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Segments } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { episodeCode, serviceName, since, splitMissing, titleLabel, type ArrError, type ArrMissing, type ArrService, type ReleaseTarget } from './arr'
@@ -44,11 +44,7 @@
 <section class="film-section">
   <div class="film-filters">
     <div class="grow adm-body"><h2 class="v-titre film-filters-title">Manquants</h2><span class="v-note">Titres surveillés, déjà sortis, sans fichier.</span></div>
-    <div class="v-seg adm-filtres" role="group" aria-label="Type">
-      <button aria-pressed={type === ''} onclick={() => (type = '')}>Tout · {total('radarr') + total('sonarr')}</button>
-      <button aria-pressed={type === 'radarr'} onclick={() => (type = 'radarr')}>Films · {total('radarr')}</button>
-      <button aria-pressed={type === 'sonarr'} onclick={() => (type = 'sonarr')}>Épisodes · {total('sonarr')}</button>
-    </div>
+    <Segments class="adm-filtres" label="Type" bind:valeur={type} options={[{ valeur: '', label: 'Tout', compte: total('radarr') + total('sonarr') }, { valeur: 'radarr', label: 'Films', compte: total('radarr') }, { valeur: 'sonarr', label: 'Épisodes', compte: total('sonarr') }]} />
     <button class="plbls-button plbls-button--compact" disabled={!!busy || !items?.length} onclick={() => void searchAll()}><Icon name="cherche" size={14} /> Tout rechercher</button>
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}

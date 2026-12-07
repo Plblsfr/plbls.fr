@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal } from '@plbls/ui-svelte'
+  import { Modal, Segments } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -80,10 +80,8 @@
     {/if}
     {#if kind === 'ban'}
       <div class="plbls-field">
-        <span class="plbls-field__label" id="m-purge">Supprimer ses messages récents</span>
-        <div class="v-seg" role="group" aria-labelledby="m-purge">
-          {#each PURGES as [label, v] (v)}<button type="button" aria-pressed={purge === v} onclick={() => (purge = v)}>{label}</button>{/each}
-        </div>
+        <span class="plbls-field__label">Supprimer ses messages récents</span>
+        <Segments class="mod-seg" label="Supprimer ses messages récents" bind:valeur={purge} options={PURGES.map(([label, valeur]) => ({ valeur, label }))} />
       </div>
     {/if}
     {#if kind === 'nickname'}
@@ -110,10 +108,10 @@
   .mod-who p { margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .v-chip.line { border-style: dashed; }
-  .v-seg { flex-wrap: wrap; border-radius: var(--r); }
-  .v-chip:focus-visible, .v-seg > button:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .v-seg > button[aria-pressed='false']:hover { color: var(--encre); }
+  :global(.v-seg.mod-seg) { flex-wrap: wrap; border-radius: var(--r); }
+  .v-chip:focus-visible, :global(.mod-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
+  :global(.mod-seg > button[aria-pressed='false']:hover) { color: var(--encre); }
   textarea { resize: vertical; }
   .mod-f { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding-top: 4px; }
-  @media (pointer: coarse) { .v-chip, .v-seg > button { min-height: 44px; } }
+  @media (pointer: coarse) { .v-chip, :global(.mod-seg > button) { min-height: 44px; } }
 </style>
