@@ -56,7 +56,7 @@ async function seance(page: Page) {
     voice.state = 'connected'
   }, MODULE_VOCAL)
   await expect(page.getByRole('combobox', { name: 'Sous-titres' })).toBeVisible()
-  await expect(page.locator('.watch-time')).toContainText('/ 0:20')
+  await expect(page.locator('.lecteur-temps')).toContainText('/ 0:20')
 }
 
 const pleinEcran = (page: Page) => page.evaluate(() => !!document.fullscreenElement)
@@ -64,15 +64,15 @@ const pleinEcran = (page: Page) => page.evaluate(() => !!document.fullscreenElem
 const mesurer = (page: Page) => page.evaluate(() => {
   const boite = (s: string) => document.querySelector(s)!.getBoundingClientRect()
   const lecteur = boite('.watch-player')
-  const barre = boite('.watch-bar')
+  const barre = boite('.watch-player .lecteur-barre')
   const visibles = (s: string) => [...document.querySelectorAll(s)].map((e) => ({ e, b: e.getBoundingClientRect() })).filter(({ b }) => b.width > 0)
   return {
     vue: { largeur: innerWidth, hauteur: innerHeight },
     lecteur: { largeur: lecteur.width, hauteur: lecteur.height },
     partBarre: barre.height / lecteur.height,
-    horsEcran: visibles('.watch-top > *, .watch-bar > *, .watch-voice .vctl > *').filter(({ b }) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map(({ e }) => e.getAttribute('aria-label') ?? e.className),
-    horsBarre: visibles('.watch-bar > *').filter(({ b }) => b.left < barre.left || b.right > barre.right).map(({ e }) => e.getAttribute('aria-label') ?? e.className),
-    hauteurQuitter: boite('.watch-top button').height,
+    horsEcran: visibles('.watch-player .lecteur-haut > *, .watch-player .lecteur-barre > *, .watch-player .lecteur-fin .vctl > *').filter(({ b }) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map(({ e }) => e.getAttribute('aria-label') ?? e.className),
+    horsBarre: visibles('.watch-player .lecteur-barre > *').filter(({ b }) => b.left < barre.left || b.right > barre.right).map(({ e }) => e.getAttribute('aria-label') ?? e.className),
+    hauteurQuitter: boite('.watch-player .lecteur-haut button').height,
   }
 })
 
