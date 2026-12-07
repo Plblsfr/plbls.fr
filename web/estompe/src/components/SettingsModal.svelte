@@ -7,8 +7,7 @@
   import CameraFxControls from './CameraFxControls.svelte'
   import CameraOverlayControls from './CameraOverlayControls.svelte'
   import type { ModeNav } from '../lib/rail'
-  import { prefs, type Density, type Theme, type NoiseMode, type ScreenRes, type CameraQuality, type VideoCodecPref, type SoundChoice } from '../lib/prefs.svelte'
-  import { playTone, SOUND_PRESETS } from '../blocks/notifications/notify'
+  import { prefs, type Density, type Theme, type NoiseMode, type ScreenRes, type CameraQuality, type VideoCodecPref } from '../lib/prefs.svelte'
   import { avatars, squareAvatar } from '../blocks/avatars/avatars.svelte'
   import { api } from '../lib/api'
   import Avatar from './Avatar.svelte'
@@ -22,6 +21,7 @@
   import { settingsNav, searchSettings, SETTINGS_ICONS, SETTINGS_TABS, type SettingsTab } from '../lib/settings.svelte'
   import SettingsNotifications from '../blocks/notifications/SettingsNotifications.svelte'
   import SettingsDebug from './SettingsDebug.svelte'
+  import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
   import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
@@ -153,24 +153,6 @@
   }
   const restartCamera = () => { prefs.save(); void voice.restartCamera() }
 
-  /** Son personnalisé : fichier audio de 150 Ko au plus, gardé sur cet appareil. */
-  function pickSound(kind: 'join' | 'leave') {
-    return (e: Event) => {
-      const input = e.currentTarget as HTMLInputElement
-      const f = input.files?.[0]
-      input.value = ''
-      if (!f) return
-      if (!f.type.startsWith('audio/') || f.size > 150 << 10) return notify.info('Choisis un fichier audio de 150 Ko au plus.')
-      const r = new FileReader()
-      r.onload = () => {
-        if (kind === 'join') { prefs.customJoin = r.result as string; prefs.joinSound = 'custom' }
-        else { prefs.customLeave = r.result as string; prefs.leaveSound = 'custom' }
-        prefs.save()
-        playTone(kind, 'custom')
-      }
-      r.readAsDataURL(f)
-    }
-  }
   async function captureKey(e: KeyboardEvent) {
     e.preventDefault()
     capturing = false
@@ -458,38 +440,9 @@
 
           <div class="p-col">
             <section class="p-section">
-              <h3 class="p-sec">Sons du vocal</h3>
-              <div class="p-carte">
-                <Interrupteur bind:checked={prefs.voiceSounds} onchange={() => prefs.save()}>Sons d'arrivée et de départ dans le vocal</Interrupteur>
-                {#if prefs.voiceSounds}
-                  {#each [['join', 'Son d\'arrivée'], ['leave', 'Son de départ']] as [kind, title] (kind)}
-                    {@const k = kind as 'join' | 'leave'}
-                    <div class="p-ligne p-ligne-son">
-                      <label class="p-grow" for="snd-{k}">{title}</label>
-                      <select id="snd-{k}" class="plbls-select" value={k === 'join' ? prefs.joinSound : prefs.leaveSound}
-                        onchange={(e) => { const v = e.currentTarget.value as SoundChoice; if (k === 'join') prefs.joinSound = v; else prefs.leaveSound = v; prefs.save(); playTone(k) }}>
-                        {#each Object.entries(SOUND_PRESETS) as [id, s] (id)}<option value={id}>{s.label}</option>{/each}
-                        {#if (k === 'join' ? prefs.customJoin : prefs.customLeave)}<option value="custom">Mon fichier</option>{/if}
-                        <option value="off">Aucun</option>
-                      </select>
-                      <span class="row">
-                        <Bouton variante="contour" compact onclick={() => playTone(k)}><Icon name="lecture" size={14} />Écouter</Bouton>
-                        <label class="plbls-button plbls-button--compact plbls-button--contour">Mon fichier…<input type="file" accept="audio/*" hidden onchange={pickSound(k)} /></label>
-                      </span>
-                    </div>
-                  {/each}
-                  <div class="p-ligne">
-                    <label class="p-grow" for="snd-vol">Volume des sons : <span class="v-mono">{prefs.soundVolume} %</span></label>
-                    <input id="snd-vol" type="range" min="0" max="100" step="5" bind:value={prefs.soundVolume} onchange={() => { prefs.save(); playTone('join') }} />
-                  </div>
-                {/if}
-                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</Interrupteur>
-              </div>
-            </section>
-
-            <section class="p-section">
               <h3 class="p-sec">Caméra et partage d'écran</h3>
               <div class="p-carte">
+                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</Interrupteur>
                 <div class="p-ligne">
                   <label class="p-grow" for="cq">Qualité de la caméra</label>
                   <select id="cq" class="plbls-select" bind:value={prefs.cameraQuality} onchange={restartCamera}>
@@ -550,6 +503,8 @@
       {:else if page}
         <page.page />
 
+      {:else if tab === 'sons'}
+        <SettingsSons />
       {:else if tab === 'app'}
         {#if Update}
           <div class="p-carte p-carte-pleine">

@@ -26,6 +26,7 @@ import { lastViewHref } from './lastview'
 import { DEFAULT_LIMITS, mergeLimits } from './files'
 import { hrefs, parseHash, router } from './route.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
+import { suivreNePasDeranger } from './sons'
 import { blockOn } from '../blocks/registry'
 import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
@@ -1087,3 +1088,4 @@ export class AppStore {
 }
 
 export const app = new AppStore()
+suivreNePasDeranger(() => app.statuses[app.meId] === 'dnd')
