@@ -7,7 +7,7 @@
   import { sizeLabel } from '../lib/files'
   import { api, ApiError } from '../lib/api'
     import { positionCaractere } from '../lib/curseur'
-  import { groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
+  import { ajouterMention, groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import GifPicker from '../blocks/gifs/GifPicker.svelte'
@@ -15,6 +15,7 @@
   import type { GifResult } from '../lib/types'
   import { uploadAttachment } from '../blocks/videos/video'
   import { notify } from '../lib/ui'
+  import Avatar from './Avatar.svelte'
   import { clearDraft, keepSession, markDraft, persistFiles, restoreFiles, sessionFiles, type DraftFile } from '../lib/drafts.svelte'
 
   let { convKey, placeholder }: { convKey: string; placeholder: string } = $props()
@@ -57,6 +58,12 @@
   const mention = $derived(mentionAt(text, caret))
   const options = $derived(mention ? suggest(mention.query, [...app.pseudosOf(convKey), ...app.groupSuggestionsOf(convKey)], app.pseudo) : [])
   const GROUPES: Record<string, string> = { everyone: 'tout le salon', here: 'membres en ligne' }
+  const serveurId = $derived(convKey.startsWith('c:') ? app.channel(convKey.slice(2))?.server.id : undefined)
+  function personne(pseudo: string): { id: string; pseudo: string } | undefined {
+    if (serveurId) return app.details[serveurId]?.members.find((m) => m.pseudo === pseudo)
+    const other = app.dms.find((d) => `d:${d.id}` === convKey)?.other
+    return other?.pseudo === pseudo ? other : undefined
+  }
   const canAttach = $derived(app.canConv(convKey, 'attach_files'))
   const canPoll = $derived(app.canConv(convKey, 'create_polls'))
   let rows = $state<EmojiRow[]>([])
@@ -104,6 +111,16 @@
     caret = ta.selectionStart
     resize()
   }
+
+  $effect(() => {
+    const d = app.mentionDemandee
+    if (!d || d.key !== convKey) return
+    untrack(() => {
+      app.mentionDemandee = null
+      text = ajouterMention(text, d.pseudo)
+      void tick().then(() => { if (!ta) return; ta.focus(); ta.setSelectionRange(text.length, text.length); sync() })
+    })
+  })
 
   // Brouillon conservé par conversation, et signal « écrit… » au plus toutes les 3 s.
   $effect(() => {
@@ -302,7 +319,7 @@
     <div class="v-menu composer-suggest" role="listbox" aria-label="Mentionner">
       <div class="v-mh" aria-hidden="true">Mentionner</div>
       {#each options as o, i}
-        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}><span class="composer-suggest-main">@{o}</span>{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
+        <button class="v-mi" role="option" aria-selected={i === sel} class:on={i === sel} onmousedown={(e) => { e.preventDefault(); pick(o) }}>{#if !GROUPES[o]}{@const p = personne(o)}{#if p}<Avatar pseudo={p.pseudo} userId={p.id} serverId={serveurId} size="sm" />{/if}{/if}<span class="composer-suggest-main">@{o}</span>{#if !GROUPES[o] && personne(o)}<span class="composer-suggest-sub">{app.presenceOf(personne(o)!.id) === 'off' ? 'hors ligne' : 'en ligne'}</span>{/if}{#if GROUPES[o]}<span class="composer-suggest-sub">{GROUPES[o]}{#if app.groupCountOf(convKey, o) !== null} — {app.groupCountOf(convKey, o)}{o === 'here' ? ' en ligne' : ' personnes'}{/if}</span>{/if}</button>
       {/each}
     </div>
   {/if}

@@ -51,7 +51,7 @@
   </div>
   <div class="marge-corps" id="marge-corps" role="tabpanel" aria-labelledby="marge-onglet-{onglet}">
     {#if onglet === 'membres' && detail}
-      <MembersPanel {detail} />
+      <MembersPanel {detail} {convKey} />
     {:else if onglet === 'epingles' && convKey}
       {#key convKey}<ConvPanel {convKey} onclose={() => marge.basculerEpingles()} />{/key}
     {/if}

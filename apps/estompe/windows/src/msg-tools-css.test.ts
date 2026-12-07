@@ -63,10 +63,10 @@ it('badge BOT : sur la ligne du pseudo, hauteur fixe, contraste AA via les jeton
 it('liste des membres : hauteur fixe, pseudo borné, durée sur une ligne', () => {
   const css = readFileSync('src/components/MembersPanel.svelte', 'utf8')
   const rule = (sel: string) => css.split('\n').map((l: string) => l.trim()).find((l: string) => l.startsWith(sel + ' {')) ?? ''
-  expect(rule('.member-row')).toContain('min-height: 44px')
-  expect(rule('.member-pseudo')).toMatch(/min-width: \d+ch/)
-  expect(rule('.member-time')).toContain('white-space: nowrap')
-  expect(rule('.member-body')).toContain('min-width: 0')
+  expect(rule('.membre-id')).toContain('min-height: 52px')
+  expect(rule('.membre-pseudo')).toMatch(/min-width: \d+ch/)
+  expect(rule('.membre-temps')).toContain('white-space: nowrap')
+  expect(rule('.membre-corps')).toContain('min-width: 0')
 })
 
 // EST-93 : la barre d'actions déborde au-dessus du message au lieu d'en cacher le texte.

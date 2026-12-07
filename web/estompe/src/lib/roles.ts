@@ -85,6 +85,26 @@ export function groupMembers(detail: ServerDetail, members: Member[]): MemberGro
   return [...groups.filter((g) => g.members.length), ...(rest.members.length ? [rest] : [])]
 }
 
+export interface GroupeMembres { id: string; titre: string; couleur?: string; horsLigne: boolean; membres: Member[] }
+
+export function groupesMembres(detail: ServerDetail, members: Member[], vocal: { id: string; name: string }[], participants: Record<string, { user_id: string }[] | undefined>, enLigne: (id: string) => boolean): GroupeMembres[] {
+  const places = new Set<string>()
+  const groupes: GroupeMembres[] = []
+  for (const c of vocal) {
+    const ids = new Set((participants[c.id] ?? []).map((p) => p.user_id))
+    const dedans = members.filter((m) => ids.has(m.id) && !places.has(m.id))
+    dedans.forEach((m) => places.add(m.id))
+    if (dedans.length) groupes.push({ id: `vocal-${c.id}`, titre: `Dans ${c.name}`, horsLigne: false, membres: dedans })
+  }
+  const reste = members.filter((m) => !places.has(m.id))
+  for (const g of groupMembers(detail, reste.filter((m) => enLigne(m.id)))) {
+    groupes.push({ id: g.role?.id ?? 'en-ligne', titre: g.role ? `${g.role.icon} ${g.role.name}`.trim() : 'En ligne', couleur: g.role?.color || undefined, horsLigne: false, membres: g.members })
+  }
+  const absents = reste.filter((m) => !enLigne(m.id))
+  if (absents.length) groupes.push({ id: 'hors-ligne', titre: 'Hors ligne', horsLigne: true, membres: absents })
+  return groupes
+}
+
 /** Un membre ne gère que les membres situés sous son rôle le plus élevé ; le créateur gère tout le monde sauf lui-même. */
 export function outranks(detail: ServerDetail | undefined, actorId: string, targetId: string): boolean {
   if (!detail || actorId === targetId || targetId === detail.server.owner_id) return false

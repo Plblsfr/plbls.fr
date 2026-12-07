@@ -49,3 +49,13 @@ export function gameOfName(name: string): string {
   const m = /^(.+)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$/i.exec(name)
   return m ? m[1].replace(/_/g, ' ') : ''
 }
+
+export function phraseVocal(occupes: { nom: string; pseudos: string[] }[]): string {
+  const salons = occupes.filter((o) => o.pseudos.length)
+  if (!salons.length) return ''
+  if (salons.length > 1) return `${salons.reduce((t, o) => t + o.pseudos.length, 0)} personnes en vocal`
+  const { nom, pseudos } = salons[0]
+  if (pseudos.length === 1) return `${pseudos[0]} est dans ${nom}`
+  if (pseudos.length <= 3) return `${pseudos.slice(0, -1).join(', ')} et ${pseudos.at(-1)} sont dans ${nom}`
+  return `${pseudos.length} personnes sont dans ${nom}`
+}

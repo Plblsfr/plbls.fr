@@ -10,6 +10,7 @@
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
   import MessageItem from './MessageItem.svelte'
+  import { prefs } from '../lib/prefs.svelte'
 
   let { convKey }: { convKey: string } = $props()
 
@@ -333,7 +334,7 @@
   {:else}<div class="day" role="separator" aria-label={r.day}><span>{r.day}</span></div>{/if}
 {/snippet}
 
-<div class="messages" style:overflow-anchor={natif ? 'auto' : 'none'} bind:this={el} {onscroll} onmousedowncapture={startSelection} role="log" aria-live="polite" aria-label="Messages">
+<div class="messages" class:bulles={prefs.density !== 'compacte'} style:overflow-anchor={natif ? 'auto' : 'none'} bind:this={el} {onscroll} onmousedowncapture={startSelection} role="log" aria-live="polite" aria-label="Messages">
   {#if conv.loading && conv.messages.length === 0}
     <div class="skel-list" role="status" aria-label="Chargement des messages">
       {#each [60, 85, 40, 70] as w}<div class="skel-msg"><span class="skel-av v-sk"></span><span class="skel-lines"><span class="skel-line v-sk" style:width="{Math.round(w / 3)}%"></span><span class="skel-line v-sk" style:width="{w}%"></span></span></div>{/each}
