@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, Etiquette, Segments } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -98,9 +98,7 @@
         <div class="film-eps-head">
           <h2 class="v-titre">Épisodes</h2>
           {#if seasons.length > 1}
-            <div class="v-seg film-seasons" role="group" aria-label="Saison">
-              {#each seasons as s, i (s.season.id)}<button aria-pressed={i === shown} onclick={() => (shown = i)}>{s.season.title}</button>{/each}
-            </div>
+            <Segments class="film-seasons" label="Saison" bind:valeur={shown} options={seasons.map((s, i) => ({ valeur: i, label: s.season.title }))} />
           {/if}
           <span class="v-mono v-mute film-eps-vus">{vus} vu{vus > 1 ? 's' : ''} sur {episodes.length}</span>
           {#if app.entracteMe?.permissions.request}<button class="film-lien film-eps-demande" onclick={demander}>Il manque une saison ? La demander</button>{/if}

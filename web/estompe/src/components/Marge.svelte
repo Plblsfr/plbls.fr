@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
+  import { surcoucheOuverte, BoutonIcone, Segments } from '@plbls/ui-svelte'
   import MembersPanel from './MembersPanel.svelte'
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
@@ -44,11 +44,7 @@
       onpointerdown={saisir} onpointermove={tirer} onpointerup={lacher} onpointercancel={lacher} onkeydown={clavier}></button>
   {/if}
   <div class="marge-tete">
-    <div class="v-seg grow" role="tablist" aria-label="Contenu de la marge">
-      {#each onglets as o (o.id)}
-        <button role="tab" id="marge-onglet-{o.id}" aria-selected={onglet === o.id} aria-controls="marge-corps" onclick={() => marge.montrer(o.id)}>{o.label}</button>
-      {/each}
-    </div>
+    <Segments class="grow" mode="onglets" id="marge-onglet" controle="marge-corps" label="Contenu de la marge" valeur={onglet} onchange={(v) => marge.montrer(v)} options={onglets.map((o) => ({ valeur: o.id, label: o.label }))} />
     <BoutonIcone icone="x" label="Fermer la marge" raccourci="Ctrl+." onclick={() => marge.fermer()} />
   </div>
   <div class="marge-corps" id="marge-corps" role="tabpanel" aria-labelledby="marge-onglet-{onglet}">
@@ -63,8 +59,8 @@
 <style>
   .marge { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--papier-2); box-shadow: inset 1px 0 0 var(--trait); }
   .marge-tete { display: flex; align-items: center; gap: var(--espace-1); min-height: 60px; padding: 0 var(--espace-2) 0 var(--espace-3); box-shadow: 0 1px 0 var(--trait); padding-top: env(safe-area-inset-top); }
-  .marge-tete .v-seg > button { flex: 1; justify-content: center; }
-  .marge-tete .v-seg > button:focus-visible { outline: none; box-shadow: var(--anneau-in); }
+  .marge-tete :global(.v-seg > button) { flex: 1; justify-content: center; }
+  .marge-tete :global(.v-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau-in); }
   .marge-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--espace-2) var(--espace-2) calc(var(--espace-3) + env(safe-area-inset-bottom)); }
   .marge-poignee { position: absolute; padding: 0; border: 0; background: transparent; z-index: 2; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
   .marge-poignee::after { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background var(--d) var(--sortie); }
@@ -83,9 +79,6 @@
     .marge-tete { padding-top: 0; }
     .marge-tete::before { content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: var(--r-p); background: var(--trait-fort); }
     .marge-voile { display: block; position: fixed; z-index: calc(var(--z-barre) + 1); inset: 0; border: 0; padding: 0; background: rgb(var(--ombre) / 38%); }
-  }
-  @media (pointer: coarse) {
-    .marge-tete .v-seg > button { min-height: 44px; }
   }
   @keyframes marge-entre { from { transform: translateX(24px); opacity: 0; } }
   @keyframes marge-monte { from { transform: translateY(40%); } }

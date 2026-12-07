@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, type MenuItem, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, ctx, type MenuItem, EtatVide, BoutonIcone, Segments } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { clock } from '../../blocks/musique/music'
   import { app } from '../../lib/store.svelte'
@@ -70,10 +70,8 @@
     <button class="v-chip" aria-pressed={lecteur.aleatoire} onclick={() => faire(lecteur.basculerAleatoire())}><Icon name="shuffle" size={16} /> Aléatoire</button>
     <button class="v-chip" aria-pressed={lecteur.repetition !== 'off'} onclick={() => faire(lecteur.changerRepetition())} aria-label={`Répétition : ${repetition}`} title="Changer la répétition"><Icon name="repeat" size={16} /> {repetition}</button>
     <div class="sillon-reglage">
-      <span class="v-lbl" id="sillon-suggestions">Suggestions</span>
-      <div class="v-seg" role="radiogroup" aria-labelledby="sillon-suggestions">
-        {#each SUGGESTIONS as s (s.id)}<button role="radio" aria-checked={lecteur.suggestions === s.id} onclick={() => changerSuggestions(s.id)}>{s.label}</button>{/each}
-      </div>
+      <span class="v-lbl">Suggestions</span>
+      <Segments mode="radios" label="Suggestions" valeur={lecteur.suggestions} onchange={(v) => changerSuggestions(v)} options={SUGGESTIONS.map((s) => ({ valeur: s.id, label: s.label }))} />
     </div>
     <label class="sillon-reglage sillon-interrupteur">
       <input type="checkbox" role="switch" checked={lecteur.sansFin} onchange={(e) => faire(lecteur.reglerSansFin(e.currentTarget.checked))} />

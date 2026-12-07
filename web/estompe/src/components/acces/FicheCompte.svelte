@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
+  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette, Segments } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import Attente from './Attente.svelte'
   import {
@@ -184,11 +184,7 @@
       <div class="acc-barre-f">
         <h3 class="perm-t2">Ce qu'il peut faire</h3>
         {#if effectifs.data}
-          <div class="v-seg acc-filtres" role="group" aria-label="Filtrer les permissions">
-            {#each Object.entries(FILTRES_EFFECTIFS) as [v, f] (v)}
-              <button aria-pressed={filtre === v} onclick={() => (filtre = v as FiltreEffectifs)}>{f.label} · {compteurs[v as FiltreEffectifs]}</button>
-            {/each}
-          </div>
+          <Segments class="acc-filtres" label="Filtrer les permissions" bind:valeur={filtre} options={(Object.keys(FILTRES_EFFECTIFS) as FiltreEffectifs[]).map((v) => ({ valeur: v, label: FILTRES_EFFECTIFS[v].label, compte: compteurs[v] }))} />
         {/if}
       </div>
       {#if effectifs.data === null}

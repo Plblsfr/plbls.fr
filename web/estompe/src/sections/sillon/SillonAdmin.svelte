@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Progression, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Progression, Etiquette, Segments } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -74,9 +74,7 @@
 
 <div class="film-page">
   <div class="film-filters"><h2 class="v-titre film-filters-title">Administration</h2></div>
-  <nav class="v-tabs sillon-onglets" aria-label="Administration de Sillon">
-    {#each ONGLETS as o (o.id)}<button aria-selected={onglet === o.id} role="tab" onclick={() => (onglet = o.id)}>{o.label}</button>{/each}
-  </nav>
+  <Segments class="sillon-onglets" mode="onglets" apparence="onglets" label="Administration de Sillon" bind:valeur={onglet} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label }))} />
 
   {#if onglet === 'disque'}
     <section class="film-section">
@@ -212,8 +210,8 @@
 </div>
 
 <style>
-  .sillon-onglets { margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
-  .sillon-onglets > button { flex: none; }
+  :global(.sillon-onglets) { margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
+  :global(.sillon-onglets > button) { flex: none; }
   .sillon-disque-carte { display: grid; gap: 10px; max-width: 640px; }
   .sillon-disque-carte p { margin: 0; }
   .sillon-chiffre { font-family: var(--f-titre); font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }

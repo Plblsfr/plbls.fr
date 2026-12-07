@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Segments } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { ONGLETS, ongletDe } from './admin'
   import SablierAdminJournal from './SablierAdminJournal.svelte'
@@ -16,9 +17,7 @@
   <div class="sab-page">
     <header class="sab-sec">
       <h1 class="sab-h1"><span class="sab-hl">Administration</span> des stats</h1>
-      <nav class="v-seg sab-onglets sab-onglets--liens" aria-label="Administration">
-        {#each ONGLETS as o (o.id)}<a href={hrefs.stats('admin', o.id)} aria-current={actif === o.id ? 'page' : undefined}>{o.label}</a>{/each}
-      </nav>
+      <Segments class="sab-onglets sab-onglets--liens" mode="liens" label="Administration" valeur={actif} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label, href: hrefs.stats('admin', o.id) }))} />
     </header>
     {#if actif === 'personnes' && detail}
       {#key detail}<SablierPersonne sub={detail} />{/key}

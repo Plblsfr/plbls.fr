@@ -115,6 +115,7 @@ export const FICHES: Fiche[] = [
       { nom: 'mode', type: `'pressions' \\| 'onglets' \\| 'radios' \\| 'liens'`, defaut: `'pressions'`, role: 'Boutons `aria-pressed`, onglets `role=tab` (flèches), radios `role=radio` (flèches), ou liens `aria-current`.' },
       { nom: 'apparence', type: `'segment' \\| 'onglets' \\| 'puces'`, defaut: `'segment'`, role: 'Pilule grise (`v-seg`), soulignés (`v-tabs`) ou puces (`v-chip`).' },
       { nom: 'id', type: 'string', role: 'Préfixe des `id` des boutons (`<id>-<valeur>`), pour `aria-labelledby`.' },
+      { nom: 'controle', type: 'string', role: 'Id du panneau commandé par les onglets (`aria-controls`, mode `onglets`).' },
       { nom: 'onchange', type: '(valeur: T) => void', role: 'Après un changement de choix.' },
     ],
     exemple: `<Segments label="Période" bind:valeur={periode} options={[{ valeur: 'semaine', label: 'Semaine' }, { valeur: 'mois', label: 'Mois' }]} />

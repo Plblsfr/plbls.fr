@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte } from '@plbls/ui-svelte'
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte, Segments } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -111,12 +111,8 @@
         <div class="sab-card">
           {#if !original}
             <div class="plbls-field">
-              <span class="plbls-field__label" id="sab-t-genre">Genre</span>
-              <div class="v-seg sab-onglets" role="group" aria-labelledby="sab-t-genre">
-                {#each [['tiers', 'Paliers'], ['exploit', 'Exploit codé']] as [g, label] (g)}
-                  <button type="button" aria-pressed={f.genre === g} onclick={() => { if (f) f.genre = g as GenreTrophee }}>{label}</button>
-                {/each}
-              </div>
+              <span class="plbls-field__label">Genre</span>
+              <Segments class="sab-onglets" label="Genre" bind:valeur={f.genre} options={[{ valeur: 'tiers' as GenreTrophee, label: 'Paliers' }, { valeur: 'exploit' as GenreTrophee, label: 'Exploit codé' }]} />
             </div>
           {/if}
           {#if f.genre === 'tiers'}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, confirmer, EtatVide, Etiquette, Segments } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
@@ -109,9 +109,7 @@
         {/if}
         <form class="rp-form" onsubmit={(e) => { e.preventDefault(); void save() }}>
           <h4 class="v-eyebrow">Traitement</h4>
-          <div class="v-seg rp-seg" role="group" aria-label="Statut">
-            {#each Object.entries(REPORT_STATUS) as [id, l] (id)}<button type="button" aria-pressed={status === id} onclick={() => (status = id as ReportStatus)}>{l}</button>{/each}
-          </div>
+          <Segments class="rp-seg" label="Statut" bind:valeur={status} options={(Object.keys(REPORT_STATUS) as ReportStatus[]).map((id) => ({ valeur: id, label: REPORT_STATUS[id] }))} />
           {#if status === 'duplicate'}
             <div class="rp-dup">
               <select class="plbls-select" aria-label="Signalement d'origine" bind:value={duplicateOf} required>
@@ -171,8 +169,8 @@
   .logs { margin: 0 0 8px; max-height: 16rem; overflow: auto; padding: 12px; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
   .rp-form { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid var(--trait); }
   .rp-form h4 { margin: 0; font-weight: 400; }
-  .rp-seg { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r); }
-  .rp-seg > button:focus-visible { outline: none; box-shadow: var(--anneau); }
+  :global(.rp-seg) { flex-wrap: wrap; align-self: flex-start; border-radius: var(--r); }
+  :global(.rp-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
   .rp-dup { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .rp-dup .plbls-select { flex: 1 1 220px; width: auto; }
   textarea { resize: vertical; }
@@ -180,7 +178,6 @@
   .grow { flex: 1; }
   .dgr { color: var(--danger); }
   :global(.v-empty.rp-empty) { margin: auto 0; }
-  @media (pointer: coarse) { .rp-seg > button { min-height: 44px; } }
   @media (max-width: 900px) {
     .rp-panes { grid-template-columns: minmax(0, 1fr); }
     .rp-list { border-right: 0; max-height: none; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -46,9 +46,7 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Fiche technique</h2>
-    <div class="v-seg" role="group" aria-label="Bibliothèque">
-      {#each LIBRARIES as l (l.key)}<button aria-pressed={service === l.key} onclick={() => choose(l.key)}>{l.label}</button>{/each}
-    </div>
+    <Segments label="Bibliothèque" valeur={service} onchange={(v) => choose(v)} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
 

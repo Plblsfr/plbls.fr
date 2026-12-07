@@ -196,11 +196,13 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 
 .v-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-p); background: var(--papier-2); }
 .v-seg > * { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border: 0; border-radius: var(--r-p); background: transparent; color: var(--gris); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.v-seg > .on, .v-seg > [aria-pressed='true'], .v-seg > [aria-checked='true'], .v-seg > [aria-selected='true'] { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+.v-seg > .on, .v-seg > [aria-pressed='true'], .v-seg > [aria-checked='true'], .v-seg > [aria-selected='true'], .v-seg > [aria-current='page'] { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
 .v-seg > :focus-visible { outline: none; box-shadow: var(--anneau-in); }
+@media (pointer: coarse) { .v-seg > * { min-height: 44px; } }
 .v-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--trait); }
 .v-tabs > * { position: relative; padding: 10px 12px; border: 0; background: transparent; color: var(--gris); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .v-tabs > .on, .v-tabs > [aria-selected='true'], .v-tabs > [aria-current='page'] { color: var(--encre); }
+.v-tabs > :hover { color: var(--encre); }
 .v-tabs > :focus-visible { outline: none; border-radius: var(--r-s); box-shadow: var(--anneau-in); }
 .v-tabs > .on::after, .v-tabs > [aria-selected='true']::after, .v-tabs > [aria-current='page']::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; border-radius: 3px; background: var(--rose-fonce); }
 

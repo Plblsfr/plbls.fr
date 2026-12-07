@@ -40,7 +40,7 @@
 .sab-kvs dt, .sab-kvs dd { margin: 0; }
 
 .sab-onglets { max-width: 100%; overflow-x: auto; flex: none; align-self: flex-start; }
-.sab-onglets > button { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+.sab-onglets > * { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .sab-periode { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; }
 .sab-periode > span { min-width: 132px; text-align: center; }
 .sab-periode .v-ib { width: 44px; height: 44px; border-radius: 50%; color: var(--encre); }
@@ -160,8 +160,7 @@
 .sab-ligne--fixe { flex-wrap: nowrap; }
 .sab-ligne--fin { justify-content: flex-end; }
 .sab-etiquette--marge { margin-left: 8px; }
-.sab-onglets--liens > a { height: 36px; padding: 0 18px; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; }
-.sab-onglets--liens > a[aria-current='page'] { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+.sab-onglets--liens > a { text-decoration: none; }
 .sab-icone { width: 44px; height: 44px; border-radius: 50%; background: var(--papier-2); color: var(--encre); }
 .sab-fieldset { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .sab-page .plbls-field { min-width: 0; }
@@ -210,7 +209,7 @@
 .sab-profil .sab-tile b { font-size: 22px; }
 
 @media (pointer: coarse) {
-  .sab-onglets > button, .sab-onglets--liens > a { height: 44px; padding: 0 14px; }
+  .sab-onglets > * { height: 44px; padding: 0 14px; }
 }
 
 @container sab (max-width: 760px) {

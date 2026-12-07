@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, BoutonIcone, Segments } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -64,11 +64,7 @@
   </div>
 {/if}
 
-<div class="v-tabs vtabs" role="tablist" aria-label="Sections du salon">
-  {#each TABS as [id, text, icon] (id)}
-    <button role="tab" class="vtab" aria-selected={tab === id} onclick={() => (tab = id)}><Icon name={icon} size={16} /> {text}</button>
-  {/each}
-</div>
+<Segments class="vtabs" mode="onglets" apparence="onglets" label="Sections du salon" bind:valeur={tab} options={TABS.map(([valeur, label, icone]) => ({ valeur, label, icone }))} />
 
 {#if tab === 'chat'}
   <MessageList convKey={key} />

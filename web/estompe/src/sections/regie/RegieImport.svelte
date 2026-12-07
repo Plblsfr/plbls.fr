@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
@@ -47,9 +47,7 @@
 
 <Modal title="Importer « {deposit.name} »" wide {onclose}>
   <div class="rg-import">
-    <div class="v-seg" role="group" aria-label="Bibliothèque">
-      {#each LIBRARIES as l (l.key)}<button aria-pressed={service === l.key} onclick={() => (service = l.key)}>{l.label}</button>{/each}
-    </div>
+    <Segments label="Bibliothèque" bind:valeur={service} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
 
     {#if failed}
       <p class="v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {failed}</p>

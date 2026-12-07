@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon, Etiquette } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Etiquette, Segments } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import Attente from './Attente.svelte'
   import {
@@ -114,9 +114,7 @@
         <div class="plbls-field"><label class="plbls-field__label" for="acc-re-f">Filtrer</label><input class="plbls-input" id="acc-re-f" type="search" bind:value={filtre} placeholder="permission, catégorie" /></div>
       </div>
       <div class="acc-outils">
-        <div class="v-seg" role="group" aria-label="Application">
-          {#each catalogue.apps as a (a.key)}<button aria-pressed={courante?.key === a.key} onclick={() => (app = a.key)}>{a.name} · {compteApp(a.key)}</button>{/each}
-        </div>
+        <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name, compte: compteApp(a.key) }))} />
         <label class="plbls-checkbox"><input type="checkbox" bind:checked={seulementDefini} /> Seulement ce que ce rôle définit</label>
       </div>
 

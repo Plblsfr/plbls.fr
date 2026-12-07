@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, saisir, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, saisir, EtatVide, Segments, type OptionSegment } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
@@ -91,6 +91,14 @@
   async function loadStatus() {
     try { status = await entracteApi.status() } catch (e) { notify.error(e, 'État indisponible') }
   }
+  type Rubrique = typeof tab
+  const rubriques = $derived<OptionSegment<Rubrique>[]>([
+    { valeur: 'requests', label: 'Demandes' },
+    ...(arrOn ? [{ valeur: 'downloads' as const, label: 'Téléchargements', compte: queue?.length || undefined }, { valeur: 'missing' as const, label: 'Manquants' }, { valeur: 'catalog' as const, label: 'Catalogue' }] : []),
+    { valeur: 'rejected', label: 'Fichiers écartés' },
+    { valeur: 'intros', label: 'Intros' },
+    { valeur: 'activity', label: 'Activité' },
+  ])
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
   $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
@@ -149,17 +157,7 @@
     {/if}
   </section>
 
-  <div class="v-seg adm-onglets" role="group" aria-label="Rubrique">
-    <button aria-pressed={tab === 'requests'} onclick={() => (tab = 'requests')}>Demandes</button>
-    {#if arrOn}
-      <button aria-pressed={tab === 'downloads'} onclick={() => (tab = 'downloads')}>Téléchargements{queue?.length ? ` · ${queue.length}` : ''}</button>
-      <button aria-pressed={tab === 'missing'} onclick={() => (tab = 'missing')}>Manquants</button>
-      <button aria-pressed={tab === 'catalog'} onclick={() => (tab = 'catalog')}>Catalogue</button>
-    {/if}
-    <button aria-pressed={tab === 'rejected'} onclick={() => (tab = 'rejected')}>Fichiers écartés</button>
-    <button aria-pressed={tab === 'intros'} onclick={() => (tab = 'intros')}>Intros</button>
-    <button aria-pressed={tab === 'activity'} onclick={() => (tab = 'activity')}>Activité</button>
-  </div>
+  <Segments class="adm-onglets" label="Rubrique" bind:valeur={tab} options={rubriques} />
 
   {#if tab === 'requests'}
     {#if failed.length}
@@ -189,9 +187,7 @@
     <section class="film-section">
       <div class="film-filters">
         <h2 class="v-titre film-filters-title">Demandes</h2>
-        <div class="v-seg adm-filtres" role="group" aria-label="État">
-          {#each FILTRES as [valeur, nom] (valeur)}<button aria-pressed={filtre === valeur} onclick={() => (filtre = valeur)}>{nom}{valeur === 'en_attente' && films.pending ? ` · ${films.pending}` : ''}</button>{/each}
-        </div>
+        <Segments class="adm-filtres" label="État" bind:valeur={filtre} options={FILTRES.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'en_attente' && films.pending ? films.pending : undefined }))} />
         <label class="film-search"><Icon name="perso" size={16} /><span class="v-sr">Demandeur</span><input class="plbls-input" type="search" placeholder="Demandeur" maxlength="60" bind:value={requester} /></label>
       </div>
       {#if !requests}

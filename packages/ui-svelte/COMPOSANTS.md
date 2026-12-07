@@ -147,6 +147,7 @@ Choix d’une valeur parmi quelques options : contrôle segmenté, onglets, puce
 | `mode` | `'pressions' \| 'onglets' \| 'radios' \| 'liens'` | `'pressions'` | Boutons `aria-pressed`, onglets `role=tab` (flèches), radios `role=radio` (flèches), ou liens `aria-current`. |
 | `apparence` | `'segment' \| 'onglets' \| 'puces'` | `'segment'` | Pilule grise (`v-seg`), soulignés (`v-tabs`) ou puces (`v-chip`). |
 | `id` | `string` |  | Préfixe des `id` des boutons (`<id>-<valeur>`), pour `aria-labelledby`. |
+| `controle` | `string` |  | Id du panneau commandé par les onglets (`aria-controls`, mode `onglets`). |
 | `onchange` | `(valeur: T) => void` |  | Après un changement de choix. |
 
 ```svelte

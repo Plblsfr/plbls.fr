@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette, Segments } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
@@ -60,12 +60,8 @@
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     {#if items.length}
       <div class="film-filters">
-        <div class="v-seg adm-filtres" role="group" aria-label="Décision">
-          {#each ETATS as [valeur, nom] (valeur)}<button aria-pressed={filtre.approved === valeur} onclick={() => (filtre.approved = valeur)}>{nom}{valeur === 'yes' ? ` · ${acceptees}` : valeur === 'no' ? ` · ${items.length - acceptees}` : ` · ${items.length}`}</button>{/each}
-        </div>
-        <div class="v-seg adm-filtres" role="group" aria-label="Qualité">
-          {#each RESOLUTIONS as [valeur, nom] (valeur)}<button aria-pressed={filtre.resolution === valeur} onclick={() => (filtre.resolution = valeur)}>{nom}</button>{/each}
-        </div>
+        <Segments class="adm-filtres" label="Décision" bind:valeur={filtre.approved} options={ETATS.map(([valeur, label]) => ({ valeur, label, compte: valeur === 'yes' ? acceptees : valeur === 'no' ? (items?.length ?? 0) - acceptees : (items?.length ?? 0) }))} />
+        <Segments class="adm-filtres" label="Qualité" bind:valeur={filtre.resolution} options={RESOLUTIONS.map(([valeur, label]) => ({ valeur, label }))} />
         {#if langues.length > 1}
           <label class="adm-ligne"><span class="v-note">Langue</span>
             <select class="plbls-select" bind:value={filtre.language}><option value="">Toutes</option>{#each langues as l (l)}<option value={l}>{l}</option>{/each}</select>

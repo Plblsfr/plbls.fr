@@ -113,5 +113,4 @@
   :global(.mod-seg > button[aria-pressed='false']:hover) { color: var(--encre); }
   textarea { resize: vertical; }
   .mod-f { padding-top: 4px; }
-  @media (pointer: coarse) { :global(.mod-seg > button) { min-height: 44px; } }
 </style>

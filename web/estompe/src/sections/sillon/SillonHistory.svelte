@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Segments } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import SillonTracks from './SillonTracks.svelte'
@@ -44,13 +44,9 @@
 <div class="film-page">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Historique</h2>
-    <div class="v-seg" role="tablist" aria-label="Historique">
-      {#each ONGLETS as o (o.id)}<button role="tab" aria-selected={onglet === o.id} onclick={() => (onglet = o.id)}>{o.label}</button>{/each}
-    </div>
+    <Segments mode="onglets" label="Historique" bind:valeur={onglet} options={ONGLETS.map((o) => ({ valeur: o.id, label: o.label }))} />
     {#if onglet !== 'recent'}
-      <div class="v-seg" role="radiogroup" aria-label="Période">
-        {#each PERIODES as p (p.id)}<button role="radio" aria-checked={periode === p.id} onclick={() => (periode = p.id)}>{p.label}</button>{/each}
-      </div>
+      <Segments mode="radios" label="Période" bind:valeur={periode} options={PERIODES.map((p) => ({ valeur: p.id, label: p.label }))} />
     {/if}
   </div>
   <section class="film-section">

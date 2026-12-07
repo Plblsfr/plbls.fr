@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, Segments } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
@@ -47,11 +47,7 @@
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Badges</h2>
     {#if items.length}
-      <div class="v-seg" role="group" aria-label="Type de badge">
-        {#each FILTRES as f (f.id)}
-          {#if !f.id || compte(f.id)}<button type="button" aria-pressed={filtre === f.id} onclick={() => (filtre = f.id)}>{f.label} · {compte(f.id)}</button>{/if}
-        {/each}
-      </div>
+      <Segments label="Type de badge" bind:valeur={filtre} options={FILTRES.filter((f) => !f.id || compte(f.id)).map((f) => ({ valeur: f.id, label: f.label, compte: compte(f.id) }))} />
     {/if}
   </div>
   <p class="v-note film-badges-regle">Un badge se gagne en regardant vraiment : au moins 90 % de la durée lue. L’intro passée avec « Passer l’intro » et la fin passée avec « Épisode suivant » comptent ; avancer à la main, non. Une saison compte quand tous ses épisodes sont regardés, une série quand toutes ses saisons le sont.</p>

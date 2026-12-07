@@ -9,11 +9,12 @@
     mode?: 'pressions' | 'onglets' | 'radios' | 'liens'
     apparence?: 'segment' | 'onglets' | 'puces'
     id?: string
+    controle?: string
     class?: string
     onchange?: (valeur: T) => void
   }
 
-  let { options, valeur = $bindable(), label, mode = 'pressions', apparence = 'segment', id, class: classe = '', onchange }: Props = $props()
+  let { options, valeur = $bindable(), label, mode = 'pressions', apparence = 'segment', id, controle, class: classe = '', onchange }: Props = $props()
 
   let racine = $state<HTMLElement>()
   const role = $derived(mode === 'onglets' ? 'tablist' : mode === 'radios' ? 'radiogroup' : mode === 'liens' ? undefined : 'group')
@@ -47,11 +48,7 @@
   const idDe = (o: Option<T>) => (id ? `${id}-${String(o.valeur)}` : undefined)
 </script>
 
-{#snippet contenu(o: Option<T>)}
-  {#if o.icone}<Icon name={o.icone} size={15} />{/if}
-  <span>{o.label}</span>
-  {#if o.compte !== undefined && o.compte !== ''}<span class="seg-compte">{o.compte}</span>{/if}
-{/snippet}
+{#snippet contenu(o: Option<T>)}{#if o.icone}<Icon name={o.icone} size={15} />{/if}{o.label}{#if o.compte !== undefined && o.compte !== ''}{` · ${o.compte}`}{/if}{/snippet}
 
 {#if mode === 'liens'}
   <nav bind:this={racine} class="{conteneur} {classe}" aria-label={label} {id}>
@@ -66,6 +63,7 @@
       <button type="button" class={elementClasse} data-valeur id={idDe(o)} title={o.titre} disabled={o.desactive}
         role={mode === 'onglets' ? 'tab' : mode === 'radios' ? 'radio' : undefined}
         aria-selected={mode === 'onglets' ? choisi : undefined}
+        aria-controls={mode === 'onglets' ? controle : undefined}
         aria-checked={mode === 'radios' ? choisi : undefined}
         aria-pressed={mode === 'pressions' ? choisi : undefined}
         tabindex={itineraire && !choisi ? -1 : undefined}
@@ -76,6 +74,6 @@
 
 <style>
   .seg-puces { display: flex; flex-wrap: wrap; gap: 6px; }
-  .seg-compte { font-family: var(--f-mono); font-size: 11px; color: var(--gris); }
+  [data-valeur] { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   div[tabindex='-1']:focus { outline: none; }
 </style>
