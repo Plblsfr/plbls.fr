@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { BoutonIcone } from '@plbls/ui-svelte'
   import RegieHealth from './RegieHealth.svelte'
   import RegieDownloads from './RegieDownloads.svelte'
   import RegieDeposits from './RegieDeposits.svelte'

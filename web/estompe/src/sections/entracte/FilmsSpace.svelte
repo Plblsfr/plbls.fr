@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
+  import { BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
   import FilmDetail from './FilmDetail.svelte'
   import FilmPlayer from './FilmPlayer.svelte'
   import FilmHistory from './FilmHistory.svelte'

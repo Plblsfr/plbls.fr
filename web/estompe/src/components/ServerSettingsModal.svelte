@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'

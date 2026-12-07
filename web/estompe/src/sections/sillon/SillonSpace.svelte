@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import SillonAdd from './SillonAdd.svelte'
   import SillonAdditions from './SillonAdditions.svelte'

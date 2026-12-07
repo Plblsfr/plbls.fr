@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -151,7 +151,7 @@
 
         <div class="perms-h">
           <span class="v-eyebrow grow">Permissions</span>
-          <span class="perm-filter"><Icon name="cherche" size={14} /><input class="plbls-input" type="search" bind:value={permQuery} placeholder="Filtrer" aria-label="Filtrer les permissions" /></span>
+          <ChampRecherche class="perm-filter" label="Filtrer les permissions" placeholder="Filtrer" bind:valeur={permQuery} />
         </div>
         {#each groups as g (g.title)}
           <div class="perm-group">
@@ -234,9 +234,7 @@
   .role-color::-moz-color-swatch { border: 0; border-radius: var(--r-s); }
   .role-color:focus-visible { outline: none; box-shadow: var(--anneau); }
   .perms-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
-  .perm-filter { position: relative; display: inline-flex; align-items: center; width: min(240px, 100%); color: var(--gris-2); }
-  .perm-filter :global(svg) { position: absolute; left: 12px; pointer-events: none; }
-  .perm-filter input { height: 34px; padding-left: 32px; font-size: 13px; }
+  :global(.perm-filter) { width: min(240px, 100%); }
   .perm-group { display: flex; flex-direction: column; gap: 4px; }
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
   .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { ChampRecherche } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -54,11 +54,7 @@
   <div class="voy-envoi">
     <form class="voy-envoi-form" onsubmit={envoyer}>
       <p class="v-note">Les destinataires voient le voyage en lecture seule, tel qu’il est au moment où ils l’ouvrent.</p>
-      <label class="voy-envoi-filtre">
-        <Icon name="cherche" size={16} />
-        <span class="v-sr">Chercher une conversation</span>
-        <input class="plbls-input" type="search" placeholder="Une personne, un salon…" maxlength="60" bind:value={filtre} />
-      </label>
+      <ChampRecherche label="Chercher une conversation" placeholder="Une personne, un salon…" maxlength={60} bind:valeur={filtre} />
       {#if !cibles.length}
         <p class="v-note">{filtre ? 'Aucune conversation ne correspond.' : 'Aucune conversation pour l’instant.'}</p>
       {:else}

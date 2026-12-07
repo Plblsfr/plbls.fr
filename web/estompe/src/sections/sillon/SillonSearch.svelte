@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'

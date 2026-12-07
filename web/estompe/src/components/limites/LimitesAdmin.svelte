@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon, Alerte, Progression } from '@plbls/ui-svelte'
+  import { confirmer, Alerte, Progression } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'

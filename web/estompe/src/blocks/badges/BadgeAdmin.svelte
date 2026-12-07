@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer, ChampRecherche } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
   import { api } from '../../lib/api'
@@ -118,7 +118,7 @@
 </script>
 
 <div class="bar">
-  <span class="bar-q"><Icon name="cherche" size={16} /><input class="plbls-input" type="search" placeholder="Rechercher un badge" aria-label="Rechercher un badge" bind:value={query} /></span>
+  <ChampRecherche class="bar-q" label="Rechercher un badge" bind:valeur={query} />
   <select class="plbls-select bar-sort" aria-label="Trier par" bind:value={sort}>
     {#each BADGE_SORTS as [v, label]}<option value={v}>{label}</option>{/each}
   </select>
@@ -217,9 +217,7 @@
 
 <style>
   .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-  .bar-q { position: relative; display: flex; align-items: center; flex: 1 1 14rem; min-width: 0; color: var(--gris-2); }
-  .bar-q :global(svg) { position: absolute; left: 14px; pointer-events: none; }
-  .bar-q input { padding-left: 38px; }
+  :global(.bar-q) { flex: 1 1 14rem; }
   .bar-sort { width: auto; flex: 0 1 220px; }
   .grow { flex: 1 1 auto; min-width: 0; }
   .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 12px; }

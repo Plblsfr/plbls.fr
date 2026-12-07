@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Segments, BoutonIcone } from '@plbls/ui-svelte'
+  import { Segments, BoutonIcone } from '@plbls/ui-svelte'
   import { libelle, nomFleches, PERIODES, peutAvancer, peutReculer } from './periodes'
   import { sablier, type NavigationPeriode } from './sablier.svelte'
 

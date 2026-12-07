@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
+  import { surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
   import MembersPanel from './MembersPanel.svelte'
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
