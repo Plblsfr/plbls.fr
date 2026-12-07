@@ -52,6 +52,16 @@ it('garde le prix du carburant saisi sans véhicule et le propose à la saisie s
   expect((vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)') as HTMLInputElement).value).toBe('1,799')
 })
 
+it('affiche le coût du carburant calculé sans véhicule avec la consommation par défaut', async () => {
+  const sansVehicule = { ...voyageEssai, vehicule_id: null, vehicule: null, prix_litre_manuel_mil: 6000, calcul: { ...voyageEssai.calcul!, vehicule: null, jours: voyageEssai.calcul!.jours.map((j) => ({ ...j, carburant: { litres: 30, prix_litre_mil: 6000, source: 'manuel' as const, stations: 0, montant_cents: 18000, conso_l_100: 6.5, par_defaut: true } })) } }
+  vi.spyOn(voyagesApi, 'lire').mockResolvedValue(sansVehicule)
+  vi.spyOn(voyagesApi, 'vehicules').mockResolvedValue([])
+  vi.spyOn(voyagesApi, 'calculer').mockResolvedValue(sansVehicule.calcul)
+  const vue = render(VoyageEditeur, { id: ID_VOYAGE })
+  expect((await vue.findAllByText(/6,000 €\/L · saisi · 6,5 L\/100 par défaut/)).length).toBeGreaterThan(0)
+  expect(vue.getAllByText('180,00 €').length).toBeGreaterThan(0)
+})
+
 it('affiche tout le voyage sur plusieurs jours puis revient à un jour', async () => {
   vi.spyOn(voyagesApi, 'lire').mockResolvedValue(voyageEssai)
   vi.spyOn(voyagesApi, 'vehicules').mockResolvedValue([])

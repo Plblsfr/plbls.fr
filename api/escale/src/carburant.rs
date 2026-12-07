@@ -5,6 +5,8 @@ use crate::geo::{Point, Trace};
 pub const COULOIR_M: f64 = 3000.0;
 pub const FRAICHEUR_JOURS: i32 = 7;
 pub const CARBURANTS: [&str; 6] = ["gazole", "sp95", "sp98", "e10", "e85", "gplc"];
+pub const CARBURANT_DEFAUT: &str = "e10";
+pub const CONSO_DEFAUT_L_100: f64 = 6.5;
 
 #[derive(Clone, Debug)]
 pub struct Station {
