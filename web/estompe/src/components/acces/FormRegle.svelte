@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ecrire, executer, versIso, type Catalogue, type Effet, type Sujet } from '../../lib/acces.svelte'
+  import ChampDate from '../ChampDate.svelte'
   import ChoixRessource from './ChoixRessource.svelte'
 
   let { catalogue, sujet, id, onDone }: { catalogue: Catalogue; sujet: Exclude<Sujet, 'role'>; id: string; onDone: () => void } = $props()
@@ -49,7 +50,7 @@
   {/if}
   <div class="plbls-field">
     <label class="plbls-field__label" for="{uid}-x">Expire le (facultatif)</label>
-    <input class="plbls-input" id="{uid}-x" type="datetime-local" bind:value={expire} />
+    <ChampDate id="{uid}-x" type="datetime-local" bind:value={expire} />
   </div>
   <div class="plbls-field">
     <label class="plbls-field__label" for="{uid}-n">Note</label>

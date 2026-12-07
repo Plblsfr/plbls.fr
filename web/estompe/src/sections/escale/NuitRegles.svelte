@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChampDate from '../../components/ChampDate.svelte'
   import type { Etape, NuitCalculee, ReglesNuit } from './api'
   import { REGLES } from './etapes'
   import { raisonNuit } from './feuille'
@@ -49,11 +50,11 @@
   </p>
   {#if n.heure_limite || n.conduite_max_min || n.distance_max_km}
     <div class="voy-regles-reglages">
-      {#if n.heure_limite}<label class="voy-mini">Heure<input type="time" value={n.heure_limite} onchange={(e) => e.currentTarget.value && changer({ heure_limite: e.currentTarget.value })} /></label>{/if}
+      {#if n.heure_limite}<label class="voy-mini">Heure<ChampDate type="time" required value={n.heure_limite} onchange={(v) => v && changer({ heure_limite: v })} /></label>{/if}
       {#if n.conduite_max_min}<label class="voy-mini">Route (h)<input type="number" min="0.5" max="15" step="0.5" value={n.conduite_max_min / 60} onchange={(e) => { const h = Number(e.currentTarget.value); if (h >= 0.5 && h <= 15) changer({ conduite_max_min: Math.round(h * 60) }) }} /></label>{/if}
       {#if n.distance_max_km}<label class="voy-mini">Km<input type="number" min="10" max="2000" step="10" value={n.distance_max_km} onchange={(e) => { const d = entier(e.currentTarget.value, 10, 2000); if (d) changer({ distance_max_km: d }) }} /></label>{/if}
     </div>
   {/if}
   <label class="voy-rayon">Rayon<input type="range" min="1" max="50" bind:value={rayon} onchange={() => changer({ rayon_km: rayon })} /><strong>{rayon} km</strong></label>
-  <label class="voy-mini">Reprise le lendemain<input type="time" value={n.reprise} onchange={(e) => e.currentTarget.value && changer({ reprise: e.currentTarget.value })} /></label>
+  <label class="voy-mini">Reprise le lendemain<ChampDate type="time" required value={n.reprise} onchange={(v) => v && changer({ reprise: v })} /></label>
 </fieldset>

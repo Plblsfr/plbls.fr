@@ -1,5 +1,6 @@
 <script lang="ts">
   import { confirmer } from '../../lib/confirm.svelte'
+  import ChampDate from '../ChampDate.svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, enc, executer, nomCompte, quand, versIso, type Catalogue, type GroupeDetail, type GroupeResume } from '../../lib/acces.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
@@ -90,7 +91,7 @@
       {/if}
       <div class="perm-form perm-form--haut">
         <div class="plbls-field perm-compte"><label class="plbls-field__label" for="acc-g-membre">Ajouter un compte</label><ChoixCompte id="acc-g-membre" onPick={(c) => ajouter(c.sub)} /></div>
-        <div class="plbls-field"><label class="plbls-field__label" for="acc-g-exp">Jusqu'au (facultatif)</label><input class="plbls-input" id="acc-g-exp" type="datetime-local" bind:value={expire} /></div>
+        <div class="plbls-field"><label class="plbls-field__label" for="acc-g-exp">Jusqu'au (facultatif)</label><ChampDate id="acc-g-exp" type="datetime-local" bind:value={expire} /></div>
       </div>
       <h3 class="perm-t2">Rôles du groupe</h3>
       <ListeLiaisons liaisons={g.bindings} onChange={recharger} vide="Aucun rôle." />

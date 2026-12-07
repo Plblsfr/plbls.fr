@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import ChampDate from './ChampDate.svelte'
   import Modal from './Modal.svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -57,7 +58,7 @@
         {/each}
       </div>
     </div>
-    {#if hours < 0}<input class="plbls-input" type="datetime-local" bind:value={custom} aria-label="Date de clôture" />{/if}
+    {#if hours < 0}<ChampDate type="datetime-local" bind:value={custom} label="Date de clôture" />{/if}
     <div class="poll-form-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button class="plbls-button" disabled={!ok}>Publier le sondage</button>
