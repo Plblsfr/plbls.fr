@@ -165,7 +165,10 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-lecture .grf-echeance-puce { cursor: default; }
 .grf-echeance-puce.grf-retard { background: var(--danger-fond); color: var(--danger); }
 li[data-checked='true'] .grf-echeance-puce.grf-retard { background: var(--papier-2); color: var(--gris); }
-.grf-echeance-champ { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+.grf-echeance-puce .cdate.grf-echeance-cdate .cdate-champ { width: auto; height: auto; min-height: 0; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: inherit; background: none; box-shadow: none; color: inherit; font: inherit; line-height: inherit; }
+.grf-echeance-puce .cdate.grf-echeance-cdate .cdate-champ:focus-visible { outline: none; box-shadow: var(--anneau); }
+.grf-echeance-puce .cdate.grf-echeance-cdate .cdate-champ .icon { display: none; }
+.grf-echeance-puce .cdate-pop { font-size: 14px; line-height: normal; white-space: normal; cursor: default; }
 
 .grf-callout { margin: 8px 0; padding: 10px 14px; border-radius: var(--r-s); border-left: 4px solid var(--c, var(--info)); background: color-mix(in srgb, var(--c, var(--info)) 9%, var(--surface)); }
 .grf-callout[data-genre='info'] { --c: var(--info); }
