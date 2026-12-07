@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.104.0 / applis 0.178.1 - 2026-12-07
+
+- [x] Lecteur : volume remis à droite de la barre. Le volume (bouton et curseur) se retrouvait au milieu de la barre du lecteur de films et du lecteur partagé, la zone des options s'étirant autant que l'espace libre : il est de nouveau collé aux options et au plein écran, test e2e à l'appui. Non vérifié : rendu dans l'app Windows (Tauri) et sur Android.
+
 ## api 0.104.0 / applis 0.178.0 - 2026-12-07
 
 - [x] Lecteur : volume à sa place et clips de la galerie dans le lecteur commun. Dans le lecteur d'Entracte et en mode cinéma, le volume ne flotte plus au milieu de la barre : les réglages ne prennent plus que la place de leur contenu, le volume se range à côté d'eux. La galerie des clips de l'instant replay (app Windows) lit ses clips avec le lecteur commun (`VideoPlayer`) au lieu des commandes natives de la webview. Non vérifié : rendu dans l'app Windows (galerie des clips) et en mode cinéma réel, contrôlé seulement sur une barre reconstituée dans Chromium.
