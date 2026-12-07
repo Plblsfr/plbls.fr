@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.104.0 / applis 0.178.1 - 2026-12-07
+## api 0.104.0 / applis 0.179.0 - 2026-12-07
 
 - [x] Lecteur : volume remis à droite de la barre. Le volume (bouton et curseur) se retrouvait au milieu de la barre du lecteur de films et du lecteur partagé, la zone des options s'étirant autant que l'espace libre : il est de nouveau collé aux options et au plein écran, test e2e à l'appui. Non vérifié : rendu dans l'app Windows (Tauri) et sur Android.
+- [x] Aperçu du partage d'écran hors du salon vocal. Quand on regarde un partage d'écran puis qu'on quitte la scène du salon (salon texte, MP, autre page), le flux reste visible dans une mini-fenêtre au coin de l'écran d'Estompe, déplaçable d'un coin à l'autre, avec « Revenir au salon vocal », « Fenêtre flottante » et « Arrêter de regarder ». Le bouton « Fenêtre flottante » (Picture-in-Picture du navigateur) est aussi sur la tuile d'un écran partagé dans la scène : l'écran reste visible hors d'Estompe, et les navigateurs qui le permettent l'ouvrent seuls quand on change d'onglet ou de fenêtre. Non fait : la fenêtre flottante se ferme quand on quitte la scène (la mini-fenêtre prend le relais, à rouvrir d'un clic) ; pas de fenêtre flottante sur un webview qui ne la propose pas (bouton masqué). Non vérifié : rendu visuel, vrai partage d'écran, Picture-in-Picture dans WebView2 (Windows) et Android.
 
 ## api 0.104.0 / applis 0.178.0 - 2026-12-07
 

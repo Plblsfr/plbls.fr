@@ -17,6 +17,7 @@
   import SoloDock from '../blocks/videos/SoloDock.svelte'
   import ChatView from '../components/ChatView.svelte'
   import VoiceChannelView from '../blocks/vocal/VoiceChannelView.svelte'
+  import ScreenMini from '../blocks/vocal/ScreenMini.svelte'
   import VideosView from '../blocks/videos/VideosView.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
@@ -231,6 +232,7 @@
       <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
     {/if}
     {#if lecteur.piste}<div class="sillon-bande"><SillonMini bande /></div>{/if}
+    <ScreenMini />
   </main>
   {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} {convKey} {onglet} />{/if}
 

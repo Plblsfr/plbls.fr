@@ -39,3 +39,8 @@ export function collectWatchers(people: { id: string; name: string; watching?: s
   for (const p of people) for (const sid of (p.watching ?? '').split(',').filter(Boolean)) (out[sid] ??= []).push({ id: p.id, name: p.name })
   return out
 }
+
+export function fluxApercu(tiles: VideoTile[], pinned: string | null, meId: string): VideoTile | undefined {
+  const autres = tiles.filter((t) => t.screen && t.track && t.userId !== meId)
+  return autres.find((t) => t.sid === pinned) ?? autres[0]
+}
