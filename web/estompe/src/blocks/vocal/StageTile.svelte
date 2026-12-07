@@ -9,6 +9,7 @@
   import Quality from '../../components/Quality.svelte'
   import Watchers from '../regarder-ensemble/Watchers.svelte'
   import { outranks } from '../../lib/roles'
+  import { attach, basculerPip, pipAuto, pipDispo, suivrePip } from './video'
 
   let { item, self, serverId = '', big = false, onpin }: { item: StageItem; self: boolean; serverId?: string; big?: boolean; onpin: () => void } = $props()
 
@@ -37,19 +38,11 @@
     if (sid && !self) return voice.view(sid)
   })
 
-  function attach(node: HTMLVideoElement, t: NonNullable<StageItem['tile']>) {
-    let cur = t
-    cur.track?.attach(node)
-    return {
-      update(next: typeof t) {
-        if (next.track === cur.track) return
-        cur.track?.detach(node)
-        cur = next
-        cur.track?.attach(node)
-      },
-      destroy() { cur.track?.detach(node) },
-    }
-  }
+  let enPip = $state(false)
+  const pip = $derived(!!tile?.track && tile.screen && !self && pipDispo())
+  $effect(() => { if (video && pip) return suivrePip(video, (a) => (enPip = a)) })
+  $effect(() => { if (video && pip && big) return pipAuto(video) })
+  const flottante = () => { if (video) basculerPip(video).catch(() => {}) }
 
   // Résolution réellement reçue (varie avec la connexion et la taille de la tuile) : utile pour juger la qualité.
   const measure = () => { size = video && video.videoHeight ? `${video.videoHeight}p` : '' }
@@ -100,6 +93,9 @@
     {#if tile?.track}
       {#if tile.screen && !self}
         <button class="stop-watch" onclick={() => voice.watch(item.userId, false)} title="Arrêter de regarder"><Icon name="oeil" size={16} /> Arrêter de regarder</button>
+      {/if}
+      {#if pip}
+        <button onclick={flottante} aria-pressed={enPip} aria-label="Fenêtre flottante" title={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante : garder l\'écran visible hors d\'Estompe'}><Icon name="pip" size={16} /></button>
       {/if}
       <button onclick={onpin} aria-label={big ? 'Détacher' : 'Mettre en grand'} title={big ? 'Détacher : revenir à la grille' : 'Mettre en grand dans la scène'}><Icon name={big ? 'grid' : 'focus'} size={16} /></button>
       <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran de l'écran (double-clic)"><Icon name="agrandir" size={16} /></button>

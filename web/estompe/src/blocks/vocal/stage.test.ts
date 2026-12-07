@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { buildItems, collectWatchers, gridDims, shouldSubscribe } from './stage'
+import { buildItems, collectWatchers, fluxApercu, gridDims, shouldSubscribe } from './stage'
 import type { VideoTile } from './voice.svelte'
 
 const tile = (sid: string, userId: string, screen = false) => ({ sid, userId, name: userId, screen, track: {} as never }) as VideoTile
@@ -80,5 +80,18 @@ describe('réglage watchAuto (EST-81)', () => {
   })
   it('conserve un choix explicite « ne pas regarder »', async () => {
     expect((await charge({ watchAuto: false, watchAutoSet: true })).watchAuto).toBe(false)
+  })
+})
+
+describe('fluxApercu', () => {
+  it('prend le premier partage d\'écran reçu d\'un autre participant', () => {
+    expect(fluxApercu([tile('c', 'b'), tile('e1', 'a', true), tile('e2', 'b', true)], null, 'a')?.sid).toBe('e2')
+  })
+  it('préfère le partage mis en grand', () => {
+    expect(fluxApercu([tile('e1', 'b', true), tile('e2', 'c', true)], 'e2', 'a')?.sid).toBe('e2')
+  })
+  it('ignore un partage pas encore regardé et la caméra épinglée', () => {
+    const attente = { ...tile('e1', 'b', true), track: undefined }
+    expect(fluxApercu([attente, tile('c', 'c')], 'c', 'a')).toBeUndefined()
   })
 })
