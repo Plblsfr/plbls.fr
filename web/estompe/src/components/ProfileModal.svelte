@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom, duree } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, duree, bouclerTab } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import Avatar from './Avatar.svelte'
   import { app } from '../lib/store.svelte'
@@ -119,13 +119,7 @@
       if ((e.target as HTMLElement).closest?.('.pc-ban')) return void (draft = null)
       return void onclose()
     }
-    if (e.key !== 'Tab' || !card) return
-    const f = [...card.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.hasAttribute('disabled') && el.offsetParent)
-    if (!f.length) return
-    const i = f.indexOf(document.activeElement as HTMLElement)
-    const next = e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : i === f.length - 1 ? 0 : i + 1
-    e.preventDefault()
-    f[next].focus()
+    bouclerTab(e, card)
   }
 </script>
 
