@@ -126,3 +126,22 @@ Pour un backend Rust le compose ne change pas ; pour un autre service, ajouter `
 Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom d'application que Dokploy passe à `docker compose -p`) :
 `<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data` (`docker volume ls` pour les noms).
 Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/`.
+
+### Retour arrière
+
+Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les 10 dernières versions numérotées de chaque image
+restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` de l'onglet Environment sur `X.Y.Z` plutôt que
+`latest` : la version qui tournait avant une livraison reste connue.
+
+1. Remettre le `*_TAG` du service fautif sur la version précédente dans l'onglet Environment, puis redéployer la stack. Les autres
+   services ne changent pas.
+2. Base de données : une version plus ancienne démarre sur une base migrée par une plus récente. Les backends ignorent les migrations
+   qu'ils ne connaissent pas (`ignore_missing` de sqlx ; table `schema_migrations` d'Estompe). Cela ne vaut que pour des migrations
+   additives : une colonne ou une table supprimée ou renommée casse l'ancienne version. Une migration destructive se livre donc dans
+   une version qui suit celle qui a cessé d'utiliser ce qu'elle retire.
+3. Données abîmées par la version fautive : restaurer la base depuis la sauvegarde de `postgres-main`
+   (exemple pour Estompe : [`docs/estompe/BACKUP.md`](../docs/estompe/BACKUP.md)).
+
+Les apps Windows et Android ne reviennent pas en arrière : le module de mise à jour de Tauri ne propose jamais une version plus ancienne
+que celle installée. On livre une version corrigée (`estompe-app-vX.Y.Z` suivant), et `api/estompe/core/updates.json` (`minVersion`)
+peut bloquer les clients touchés en attendant.
