@@ -1,4 +1,5 @@
 import { hrefs } from '../../lib/route.svelte'
+import { lienPublic } from '../../lib/config'
 import { shortDuration } from './films'
 
 export type GenreBadge = 'movie' | 'season' | 'series'
@@ -67,7 +68,7 @@ export function couper(texte: string, largeur: number, mesure: (s: string) => nu
   return gardees
 }
 
-export const lienBadge = (b: Pick<BadgeRef, 'kind' | 'title_id' | 'season'>) => `${location.origin}${location.pathname}${hrefs.films('badge', cleBadge(b))}`
+export const lienBadge = (b: Pick<BadgeRef, 'kind' | 'title_id' | 'season'>) => lienPublic(hrefs.films('badge', cleBadge(b)))
 
 export function lireCleBadge(cle: string): Pick<BadgeRef, 'kind' | 'title_id' | 'season'> | null {
   const [genre, id, n, ...reste] = cle.split(':')

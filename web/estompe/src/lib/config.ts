@@ -14,6 +14,8 @@ interface RuntimeConfig {
   griffonUrl?: string
   /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
   escaleUrl?: string
+  /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
+  webUrl?: string
 }
 
 const rc: RuntimeConfig = (typeof window !== 'undefined' && (window as unknown as { __ESTOMPE__?: RuntimeConfig }).__ESTOMPE__) || {}
@@ -30,4 +32,7 @@ export const config = {
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
   griffonUrl: strip(rc.griffonUrl || import.meta.env.VITE_GRIFFON_URL || ''),
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
+  webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
 }
+
+export const lienPublic = (chemin: string, web = config.webUrl) => `${web ? `${web}/` : `${location.origin}${location.pathname}`}${chemin}`

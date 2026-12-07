@@ -7,6 +7,7 @@
   import { sizeLabel } from '../lib/files'
   import { api } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
+  import { lienPublic } from '../lib/config'
   import { notify } from '../lib/ui'
   import { isVoiceKind, type AuditEntry, type Ban, type ChannelKind, type ServerDetail, type ServerInvite } from '../lib/types'
   import { emojis } from '../blocks/emojis/emojis.svelte'
@@ -99,7 +100,7 @@
   let confirmName = $state('')
   let renaming = $state<Record<string, string>>({})
 
-  const link = (code: string) => `${location.origin}${location.pathname}${hrefs.join(code)}`
+  const link = (code: string) => lienPublic(hrefs.join(code))
 
   onMount(() => { if (canInvites) void refresh() })
 
