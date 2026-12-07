@@ -10,7 +10,7 @@
 
 {#if r}
   <article class="voy-card" aria-label="Voyage {r.titre}">
-    <div class="voy-card-apercu"><Apercu trace={voyage.calcul?.apercu} points={pointsApercu(voyage)} label="Aperçu de l’itinéraire {r.titre}" /></div>
+    <div class="voy-card-apercu"><Apercu trace={voyage.calcul?.apercu} points={pointsApercu(voyage)} label="Aperçu de l’itinéraire {r.titre}" hauteur={240} /></div>
     <div class="voy-card-corps">
       <div><p class="voy-lab">Voyage · {r.periode}</p><p class="voy-card-titre">{r.titre}</p></div>
       <dl class="voy-card-chiffres">

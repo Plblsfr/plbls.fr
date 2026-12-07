@@ -231,7 +231,8 @@ système de Chromium doivent être présentes).
   (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `ESCALE_PUBLIC_URL` pour Escale) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
   `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
-  (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Les en-têtes de sécurité
+  (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, musique, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
+  (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
 
 ## Tests de bout en bout

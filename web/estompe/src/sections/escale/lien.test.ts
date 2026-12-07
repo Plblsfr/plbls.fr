@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ID_VOYAGE } from './essais'
-import { contenuPartage, lienPartage, lienVoyage } from './lien'
+import { lienPublic } from '../../lib/config'
+import { contenuPartage, lienPartage, lienVoyage, sansLienVoyage } from './lien'
 
 describe('lien de partage', () => {
   it('reconnaît un lien de voyage dans un message, quel que soit l’hôte', () => {
@@ -15,5 +16,16 @@ describe('lien de partage', () => {
     expect(texte.split('\n')).toEqual(['On part samedi ?', '🚗 Lyon → Biarritz · 2 jours · 812 km', lienPartage(ID_VOYAGE)])
     expect(lienVoyage(texte)).toBe(ID_VOYAGE)
     expect(contenuPartage({ id: ID_VOYAGE, titre: 'Aller', jours: 1, distance_m: 5000 }).split('\n')[0]).toBe('🚗 Aller · 1 jour · 5 km')
+  })
+
+  it('pointe vers le front web public depuis une app native', () => {
+    expect(lienPublic('#/voyages/partage/x', 'https://estompe.plbls.fr')).toBe('https://estompe.plbls.fr/#/voyages/partage/x')
+    expect(lienPublic('#/join/abc', '')).toBe(`${location.origin}${location.pathname}#/join/abc`)
+  })
+
+  it('retire le lien du texte affiché sous la card', () => {
+    const texte = `On part ?\n🚗 Ski · 2 jours · 1 158 km\nhttps://tauri.localhost/#/voyages/partage/${ID_VOYAGE}`
+    expect(sansLienVoyage(texte)).toBe('On part ?\n🚗 Ski · 2 jours · 1 158 km')
+    expect(sansLienVoyage(`Avant https://estompe.plbls.fr/#/voyages/partage/${ID_VOYAGE} après`)).toBe('Avant  après')
   })
 })

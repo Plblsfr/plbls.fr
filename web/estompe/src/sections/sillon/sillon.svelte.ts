@@ -3,6 +3,7 @@ import type { MenuItem } from '@plbls/ui-svelte'
 import { ApiError } from '../../lib/api'
 import { medias } from '../../lib/medias'
 import { hrefs, router } from '../../lib/route.svelte'
+import { lienPublic } from '../../lib/config'
 import { notify } from '../../lib/ui'
 import { debut, dureeExacte, gainLineaire, SILLON_URL, sillonApi, support, type Contenu, type DemandeLecture, type FichePlaylist, type Playlist, titresDe, type EcouteEnvoyee, type ElementFile, type FileServeur, type Lecture, type Piste, type Qualite, REPETITIONS, type Repetition, type Suggestions, type Support, type TypeSource } from './sillon'
 
@@ -737,7 +738,7 @@ export const collection = new Collection()
 
 export const choix = $state<{ contenu: Contenu | null; titre: string }>({ contenu: null, titre: '' })
 
-export const lien = (section: string, id: string) => `${location.origin}${location.pathname}${hrefs.musique(section, id)}`
+export const lien = (section: string, id: string) => lienPublic(hrefs.musique(section, id))
 
 export function copierLien(section: string, id: string) {
   void navigator.clipboard.writeText(lien(section, id)).then(() => notify.ok('Lien copié.'), (e) => notify.error(e, 'Copie impossible'))
