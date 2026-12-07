@@ -1,4 +1,5 @@
 import type { Reseau } from '../../lib/reseau'
+export { bufferedAhead, clock, IDLE_MS, mergeRanges, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../../lib/lecteur'
 export interface FilmProgress { position: number; duration: number; seen: boolean }
 export interface FilmItem {
   id: string; kind: 'movie' | 'series' | 'season' | 'episode' | 'other'; title: string; year: number | null; overview: string | null
@@ -58,8 +59,6 @@ export const castRefusal = (name: string): string | null => CAST_REFUSALS[name] 
 export interface FilmReject { name: string; reason: string; seen_at: string }
 
 export const SAVE_EVERY_MS = 15_000
-/** Sans geste pendant ce temps, une lecture en cours masque ses commandes. */
-export const IDLE_MS = 2500
 
 export function saveDue(savedAt: number, now: number): boolean {
   return now - savedAt >= SAVE_EVERY_MS
@@ -200,18 +199,6 @@ export function pickSubtitle(tracks: FilmTrack[], pref: SubtitlePref, audio?: Fi
   return best(tracks, (t) => (trackFamily(t) !== pref ? 0 : 1 + (isForced(t) ? 0 : 2) + (IMPAIRED.test(t.label ?? '') ? 0 : 1)))?.n ?? null
 }
 
-export type Shortcut = 'toggle' | 'back' | 'forward' | 'louder' | 'quieter' | 'mute' | 'fullscreen' | 'skip'
-export const SEEK_STEP = 10
-export const VOLUME_STEP = 5
-const SHORTCUTS: Record<string, Shortcut> = {
-  ' ': 'toggle', k: 'toggle', ArrowLeft: 'back', j: 'back', ArrowRight: 'forward', l: 'forward', ArrowUp: 'louder', ArrowDown: 'quieter', m: 'mute', f: 'fullscreen', s: 'skip',
-}
-
-export function shortcut(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): Shortcut | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null
-  return SHORTCUTS[e.key.length === 1 ? e.key.toLowerCase() : e.key] ?? null
-}
-
 /** Position dans le titre d'après le temps du lecteur (un flux HLS d'Entracte commence à `offset`). */
 export const absolute = (t: number, offset: number) => t + offset
 
@@ -224,53 +211,6 @@ export function shiftCues(cues: ArrayLike<{ startTime: number; endTime: number }
 /** Faut-il rouvrir le flux pour atteindre `target` ? (HLS : avant le début du flux ou au-delà de ce qui est transcodé) */
 export function needsReopen(target: number, offset: number, ready: number): boolean {
   return target < offset - 0.5 || target > offset + ready + 5
-}
-
-export type Range = [number, number]
-
-const PISTE_LUE = 'var(--rose-fonce)'
-const PISTE_CHARGEE = 'rgb(255 255 255 / 52%)'
-const PISTE_VIDE = 'rgb(255 255 255 / 22%)'
-
-export function mergeRanges(ranges: Range[], gap = 0.5): Range[] {
-  const out: Range[] = []
-  for (const [a, b] of ranges.filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a).sort((x, y) => x[0] - y[0])) {
-    const last = out[out.length - 1]
-    if (last && a <= last[1] + gap) last[1] = Math.max(last[1], b)
-    else out.push([a, b])
-  }
-  return out
-}
-
-export function seekTrack(position: number, duration: number, ranges: Range[]): string {
-  if (!(duration > 0)) return `linear-gradient(to right, ${PISTE_VIDE} 0 100%)`
-  const pct = (s: number) => `${Math.round(Math.min(1, Math.max(0, s / duration)) * 10000) / 100}%`
-  const lu = Math.min(duration, Math.max(0, position))
-  const stops = [`${PISTE_LUE} 0 ${pct(lu)}`]
-  let at = lu
-  for (const [a, b] of mergeRanges(ranges)) {
-    const from = Math.max(a, at)
-    const to = Math.min(b, duration)
-    if (to <= from) continue
-    if (from > at) stops.push(`${PISTE_VIDE} ${pct(at)} ${pct(from)}`)
-    stops.push(`${PISTE_CHARGEE} ${pct(from)} ${pct(to)}`)
-    at = to
-  }
-  if (at < duration) stops.push(`${PISTE_VIDE} ${pct(at)} 100%`)
-  return `linear-gradient(to right, ${stops.join(', ')})`
-}
-
-export function bufferedAhead(position: number, ranges: Range[]): number {
-  const r = mergeRanges(ranges).find(([a, b]) => position >= a - 0.5 && position < b)
-  return r ? Math.max(0, r[1] - position) : 0
-}
-
-export function clock(sec: number): string {
-  const t = Math.max(0, Math.floor(sec))
-  const h = Math.floor(t / 3600)
-  const m = Math.floor(t / 60) % 60
-  const s = String(t % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
 export function shortDuration(sec: number): string {

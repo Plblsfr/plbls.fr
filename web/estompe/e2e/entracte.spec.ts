@@ -181,7 +181,7 @@ test('Lecteur : langue, sous-titres et volume retenus, commandes au clavier', as
   await page.getByRole('button', { name: 'Audio et sous-titres' }).click()
 
   const volume = page.getByRole('slider', { name: 'Volume' })
-  await page.locator('.film-player-video').click({ position: { x: 5, y: 200 } })
+  await page.locator('.film-player .lecteur-media').click({ position: { x: 5, y: 200 } })
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('ArrowDown')
   await expect(volume).toHaveValue('90')
@@ -224,7 +224,7 @@ test.describe('grand écran', () => {
     await expect.poll(() => ecranPlein(page, '.film-player')).toMatchObject(attendu)
     await page.getByRole('button', { name: 'Plein écran' }).click()
     await expect.poll(pleinEcran).toBe(false)
-    await page.locator('.film-player-video').click({ position: { x: 5, y: 200 } })
+    await page.locator('.film-player .lecteur-media').click({ position: { x: 5, y: 200 } })
     await page.keyboard.press('f')
     await expect.poll(pleinEcran).toBe(true)
     await expect.poll(() => ecranPlein(page, '.film-player')).toMatchObject(attendu)

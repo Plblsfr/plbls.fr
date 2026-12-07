@@ -28,7 +28,7 @@
 </script>
 
 {#if compact}
-  <button class="watch-btn film-dl-mini" onclick={ouvrir} aria-label="Télécharger : {fullTitle(item)}" title="Télécharger">
+  <button class="lecteur-btn film-dl-mini" onclick={ouvrir} aria-label="Télécharger : {fullTitle(item)}" title="Télécharger">
     <Icon name="telecharge" size={16} />
   </button>
 {:else}
