@@ -1,1 +1,0 @@
-- [x] Mode cinéma : test du retour du curseur. Un test e2e vérifie que le curseur masqué pendant la lecture en plein écran revient dès que la souris bouge (classe `idle` retirée, curseur différent de `none`). Non fait : correction du curseur figé signalé, non reproduit en Chromium sans écran. Non vérifié : affichage réel du curseur, navigateurs de bureau, apps Windows et Android.
