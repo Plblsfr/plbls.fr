@@ -176,3 +176,28 @@ test.describe('grand écran', () => {
     })
   }
 })
+
+test.describe('curseur en mode cinéma', () => {
+  const ecran = { width: 1600, height: 900 }
+  test.use({ viewport: ecran, screen: ecran })
+
+  const curseur = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => {
+    const e = document.elementFromPoint(x, y)
+    return { cache: !!e?.closest('.lecteur.idle'), curseur: e ? getComputedStyle(e).cursor : null, element: e?.className || e?.tagName }
+  }, [x, y])
+
+  test('le curseur masqué pendant la lecture revient dès que la souris bouge', async ({ page }) => {
+    await seance(page)
+    await page.getByRole('button', { name: 'Mode cinéma' }).click()
+    await expect.poll(() => pleinEcran(page)).toBe(true)
+    await page.evaluate(async () => {
+      const { app } = await import('/src/lib/store.svelte.ts')
+      app.cinema.c1.state = { ...app.cinema.c1.state, playing: true, at: new Date().toISOString() }
+    })
+    await page.mouse.move(800, 400)
+    await expect.poll(() => curseur(page, 800, 400), { timeout: 8000 }).toMatchObject({ cache: true, curseur: 'none' })
+    await page.mouse.move(820, 410, { steps: 4 })
+    await expect.poll(() => curseur(page, 820, 410)).toMatchObject({ cache: false })
+    expect((await curseur(page, 820, 410)).curseur).not.toBe('none')
+  })
+})
