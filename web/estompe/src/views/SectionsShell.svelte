@@ -17,8 +17,10 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
+  import { tiroirParRetour } from '../lib/retour'
 
   let nav = $state(false)
+  $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
   const route = $derived(router.current)
   const films = $derived(route.name === 'films' && app.movies)
   const musique = $derived(route.name === 'musique' && app.musique)
