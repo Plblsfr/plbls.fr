@@ -77,7 +77,7 @@
         {@const c = coverage(t)}
         <li class="adm-item adm-tache">
           <span class="grow adm-body">
-            <strong class="truncate">{t.title?.name ?? 'Titre inconnu'}</strong>
+            <strong class="v-ell">{t.title?.name ?? 'Titre inconnu'}</strong>
             <span class="v-note">Lecture · {transcodeQuality(t)} · {t.viewers.length ? t.viewers.map(personName).join(', ') : 'aucun lecteur'}{t.started_at ? ` · ${ago(t.started_at, now)}` : ''}</span>
             <span class="adm-suivi">
               <span class="adm-jauge" role="progressbar" aria-label={`Transcodage de ${t.title?.name ?? 'titre inconnu'}`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={c ?? undefined}><span style:width="{c ?? 0}%"></span></span>
@@ -92,7 +92,7 @@
       {/each}
       {#each directes as s (s.id)}
         <li class="adm-item adm-tache">
-          <span class="grow adm-body"><strong class="truncate">{s.title.name}</strong><span class="v-note">Lecture directe, sans transcodage · {personName(s.user)}</span></span>
+          <span class="grow adm-body"><strong class="v-ell">{s.title.name}</strong><span class="v-note">Lecture directe, sans transcodage · {personName(s.user)}</span></span>
         </li>
       {/each}
     </ul>
@@ -114,7 +114,7 @@
       <tbody>
         {#each users.items as u (u.sub)}
           <tr>
-            <td class="truncate"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
+            <td class="v-ell"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
             <td class="adm-num">{u.playbacks}</td>
             <td class="adm-num">{u.downloads}</td>
@@ -145,7 +145,7 @@
       {#each history as h (h.id)}
         <li class="adm-item">
           <span class="grow adm-body">
-            <strong class="truncate">{h.title.name}</strong>
+            <strong class="v-ell">{h.title.name}</strong>
             <span class="v-note">{personName(h.user)} · {date(h.requested_at)} · {octets(h.size)}</span>
           </span>
         </li>

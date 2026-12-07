@@ -57,7 +57,7 @@
           <span class="thumb"><AttachmentView attachment={it.att} /></span>
         {:else}
           <span class="file-chip" class:expired={it.failed || it.att?.expired}>
-            <Icon name="trombone" size={15} /> <span class="truncate">{it.name}</span>
+            <Icon name="trombone" size={15} /> <span class="v-ell">{it.name}</span>
             <span class="file-chip-size">{it.failed ? 'échec' : it.att ? octets(it.att.size) : ''}</span>
             {#if !it.att && !it.failed}<Loader size="sm" label="Envoi de {it.name}" />{/if}
           </span>

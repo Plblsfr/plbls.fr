@@ -58,7 +58,7 @@
           <input class="plbls-input grow" bind:value={renaming[l.id]} maxlength="60" aria-label="Nouveau nom de la liste" onkeydown={(e) => { if (e.key === 'Enter') void rename(l); if (e.key === 'Escape') delete renaming[l.id] }} />
           <Bouton compact onclick={() => void rename(l)}>OK</Bouton>
         {:else}
-          <span class="vlist-title"><strong class="truncate">{l.name}</strong><span class="v-note vlist-meta"><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={14} />{l.collaborative ? 'Collaborative' : 'Réservée à son créateur'} · {items.length} élément{items.length > 1 ? 's' : ''}</span></span>
+          <span class="vlist-title"><strong class="v-ell">{l.name}</strong><span class="v-note vlist-meta"><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={14} />{l.collaborative ? 'Collaborative' : 'Réservée à son créateur'} · {items.length} élément{items.length > 1 ? 's' : ''}</span></span>
           {#if canDelete(l)}<button class="v-ib sm" onclick={() => void api.videoListRename(channelId, l.id, l.name, !l.collaborative).catch(fail)} aria-pressed={l.collaborative} aria-label={l.collaborative ? 'Réserver la liste à son créateur' : 'Rendre la liste collaborative'} title={l.collaborative ? 'Collaborative : cliquer pour la réserver à son créateur' : 'Réservée à son créateur : cliquer pour la rendre collaborative'}><Icon name={l.collaborative ? 'gens' : 'cadenas'} size={16} /></button>{/if}
           {#if canEditList(l)}<BoutonIcone icone="crayon" label="Renommer la liste" titre="Renommer" taille="sm" tailleIcone={16} onclick={() => (renaming[l.id] = l.name)} />{/if}
           {#if canDelete(l)}<BoutonIcone icone="corbeille" label="Supprimer la liste" titre="Supprimer" taille="sm" tailleIcone={16} class="vdanger" onclick={() => void remove(l)} />{/if}
@@ -80,7 +80,7 @@
           <li class="vlist-item">
             <span class="v-mono v-mute vlist-n">{i + 1}</span>
             <span class="v-mono v-mute vsrc-tag">{PROVIDER_LABEL[p.provider] ?? 'Lien'}</span>
-            <a class="grow truncate" href={p.url} target="_blank" rel="noopener noreferrer">{p.title || p.url}</a>
+            <a class="grow v-ell" href={p.url} target="_blank" rel="noopener noreferrer">{p.title || p.url}</a>
             {#if canEditList(l)}
               <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => save(l, moved(items.map((x) => x.message_id), i, -1))} />
               <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === items.length - 1} onclick={() => save(l, moved(items.map((x) => x.message_id), i, 1))} />

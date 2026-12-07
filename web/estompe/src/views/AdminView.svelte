@@ -22,7 +22,7 @@
         <div class="side-title">Sections</div>
         {#each app.adminSections as s (s.id)}
           <a class="nav-item" class:active={actif === s.id} href={hrefs.admin(s.id)} aria-current={actif === s.id ? 'page' : undefined}>
-            <Icon name={s.icon} size={16} /><span class="truncate">{s.label}</span>
+            <Icon name={s.icon} size={16} /><span class="v-ell">{s.label}</span>
           </a>
         {/each}
       </div>

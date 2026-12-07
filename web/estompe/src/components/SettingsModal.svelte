@@ -246,7 +246,7 @@
               {#each app.servers as sv (sv.id)}
                 <div class="p-ligne">
                   <Avatar pseudo={app.pseudo} userId={app.meId} serverId={sv.id} size="sm" />
-                  <strong class="p-grow truncate">{sv.name}</strong>
+                  <strong class="p-grow v-ell">{sv.name}</strong>
                   <label class="plbls-button plbls-button--compact plbls-button--contour" class:is-busy={serverAvatarBusy === sv.id}>
                     Changer<input type="file" accept="image/*" hidden onchange={(e) => pickServerAvatar(sv.id, e)} disabled={serverAvatarBusy === sv.id} />
                   </label>

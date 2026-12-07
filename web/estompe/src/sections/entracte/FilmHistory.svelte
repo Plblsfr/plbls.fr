@@ -56,8 +56,8 @@
               <a class="film-vu" href={cible(e)}>
                 <span class="film-vu-art"><FilmPoster id={serie(e) ? e.item.series_id! : e.item.id} title={titre(e)} image={serie(e) || e.item.poster} /></span>
                 <span class="film-vu-texte">
-                  <strong class="truncate">{titre(e)}</strong>
-                  <span class="v-note truncate">{detail(e)}</span>
+                  <strong class="v-ell">{titre(e)}</strong>
+                  <span class="v-note v-ell">{detail(e)}</span>
                 </span>
                 {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
                 <span class="v-mono v-mute film-vu-heure">{heure(e)}</span>

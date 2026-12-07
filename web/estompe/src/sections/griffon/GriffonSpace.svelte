@@ -238,7 +238,7 @@
               {#each griffon.chemin(dossier.parent_id) as c (c.id)}<span aria-hidden="true">/</span><a href={hrefDossier(c.id)}>{c.name}</a>{/each}
             </nav>
             <div class="grf-page-titre">
-              <h1 class="truncate">{dossier.name}</h1>
+              <h1 class="v-ell">{dossier.name}</h1>
               {#if dossier.role === 'read'}<span class="grf-puce">Lecture seule</span>{/if}
               {#if dossier.role !== 'read'}<Bouton compact onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</Bouton>{/if}
               {#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
@@ -253,7 +253,7 @@
         </section>
       {:else if vue === 'recherche'}
         <section class="grf-page">
-          <header class="grf-page-tete"><div class="grf-page-titre"><h1>Recherche</h1>{#if filtre.q}<span class="v-note truncate">« {filtre.q} »</span>{/if}</div></header>
+          <header class="grf-page-tete"><div class="grf-page-titre"><h1>Recherche</h1>{#if filtre.q}<span class="v-note v-ell">« {filtre.q} »</span>{/if}</div></header>
           {#if rechercheLocale}<p class="v-note">Hors ligne : recherche dans les notes de cet appareil.</p>{/if}
           {#if erreurRecherche}<Alerte ton="danger">{erreurRecherche}</Alerte>
           {:else if !filtre.q}<p class="grf-vide">Tape un mot dans la barre de recherche.</p>
@@ -273,7 +273,7 @@
                   <li class="grf-item">
                     <a class="grf-item-lien" href={p.kind === 'note' ? hrefNote(p.target_id) : hrefDossier(p.target_id)}>
                       <span class="grf-item-ico" aria-hidden="true"><Icon name={p.kind === 'note' ? 'file' : 'dossier'} size={18} /></span>
-                      <span class="grf-item-corps"><strong class="truncate">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>{p.email} · {p.role === 'write' ? 'écriture' : 'lecture'}</small></span>
+                      <span class="grf-item-corps"><strong class="v-ell">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>{p.email} · {p.role === 'write' ? 'écriture' : 'lecture'}</small></span>
                     </a>
                     <BoutonIcone icone="reglages" label="Gérer le partage" tailleIcone={16} onclick={() => (fenetre = { type: 'partager', genre: p.kind, id: p.target_id })} />
                   </li>

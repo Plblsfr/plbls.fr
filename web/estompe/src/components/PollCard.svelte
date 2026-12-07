@@ -51,7 +51,7 @@
       <button class="poll-opt" class:me={o.me} class:win={winners.includes(o.id)} aria-pressed={o.me} disabled={closed}
         onclick={() => app.vote(m, o.id).catch((e) => notify.error(e, 'Vote impossible'))}>
         <span class="poll-bar" style="width: {pct}%"></span>
-        <span class="poll-label">{#if o.me}<Icon name="ok" size={15} />{/if}{#if winners.includes(o.id)}<Icon name="trophee" size={15} /><span class="plbls-sr-only">Gagnant :</span>{/if}<span class="poll-label-text">{o.label}</span></span><span class="poll-pct">{pct} % · {o.votes}</span>
+        <span class="poll-label">{#if o.me}<Icon name="ok" size={15} />{/if}{#if winners.includes(o.id)}<Icon name="trophee" size={15} /><span class="v-sr">Gagnant :</span>{/if}<span class="poll-label-text">{o.label}</span></span><span class="poll-pct">{pct} % · {o.votes}</span>
       </button>
       {#if voters?.[o.id]}<span class="poll-voters">{voters[o.id].map((v) => v.pseudo).join(', ')}</span>{/if}
     {/each}

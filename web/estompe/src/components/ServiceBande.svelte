@@ -75,7 +75,7 @@
     <div class="svc-tete">
       <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       <span class="svc-ico" aria-hidden="true"><Icon name={service.icon} size={17} /></span>
-      <p class="svc-titre truncate">{service.titre}</p>
+      <p class="svc-titre v-ell">{service.titre}</p>
       {#if route.name === 'films' && app.entracteMe?.permissions.request && entracte.push === 'off'}
         <BoutonIcone icone="cloche" label="Être prévenu de mes demandes" onclick={() => void notifier()} />
       {/if}

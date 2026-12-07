@@ -65,9 +65,9 @@
             <span class="film-badge-sceau" aria-hidden="true"><Icon name="ok" size={18} /></span>
           </span>
           <span class="film-badge-etiquette">{etiquetteBadge(b)}</span>
-          <strong class="truncate">{b.title}</strong>
-          <span class="v-mono v-mute truncate">{detailsBadge(b) || ' '}</span>
-          <span class="v-note truncate">le {dateBadge(b.obtained_at)}</span>
+          <strong class="v-ell">{b.title}</strong>
+          <span class="v-mono v-mute v-ell">{detailsBadge(b) || ' '}</span>
+          <span class="v-note v-ell">le {dateBadge(b.obtained_at)}</span>
         </button>
       {/each}
     </div>

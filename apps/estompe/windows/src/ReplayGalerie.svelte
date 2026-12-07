@@ -60,7 +60,7 @@
 {:else}
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="truncate">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
+  <div class="main-head-t"><h1 class="v-ell">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
   <div class="main-head-actions">
     <Bouton variante="contour" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
     <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)} />
@@ -102,8 +102,8 @@
           <li class="rg-projet">
             <Icon name="ciseaux" size={18} />
             <div class="rg-projet-infos">
-              <strong class="truncate" title={p.nom}>{p.nom}</strong>
-              <span class="v-note truncate">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
+              <strong class="v-ell" title={p.nom}>{p.nom}</strong>
+              <span class="v-note v-ell">{[`${p.clips.length} clip${p.clips.length > 1 ? 's' : ''}`, dureeClip(p.dureeS), dateClip(p.date)].filter(Boolean).join(' · ')}</span>
               {#if p.manquants.length}<span class="v-tag att" title={p.manquants.map(sansExtension).join(', ')}><Icon name="alerte" size={12} />{p.manquants.length > 1 ? `${p.manquants.length} clips introuvables` : `Clip introuvable : ${sansExtension(p.manquants[0])}`}</span>{/if}
             </div>
             <Bouton variante="contour" compact onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</Bouton>
@@ -124,10 +124,10 @@
             {#if c.dureeS}<span class="rg-duree v-mono">{dureeClip(c.dureeS)}</span>{/if}
           </button>
           <div class="rg-infos">
-            <strong class="truncate" title={c.nom}>{c.nom}</strong>
-            {#if c.origine}<span class="v-note truncate rg-montage" title="Montage d’après {c.origine}"><span class="plbls-badge">Montage</span>d’après {c.origine}</span>{/if}
-            <span class="v-note truncate">{[jeuDe(c), dateClip(c.date)].filter(Boolean).join(' · ')}</span>
-            <span class="v-note truncate">{detailsClip(c)}</span>
+            <strong class="v-ell" title={c.nom}>{c.nom}</strong>
+            {#if c.origine}<span class="v-note v-ell rg-montage" title="Montage d’après {c.origine}"><span class="plbls-badge">Montage</span>d’après {c.origine}</span>{/if}
+            <span class="v-note v-ell">{[jeuDe(c), dateClip(c.date)].filter(Boolean).join(' · ')}</span>
+            <span class="v-note v-ell">{detailsClip(c)}</span>
           </div>
           <div class="rg-actions">
             {#each ACTIONS as a (a.id)}

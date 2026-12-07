@@ -52,7 +52,7 @@
     <ul class="grf-partages" aria-label="Personnes ayant accès">
       {#each donnes as p (p.id)}
         <li class="grf-partage">
-          <span class="grow truncate">{p.email}</span>
+          <span class="grow v-ell">{p.email}</span>
           <select class="plbls-select" aria-label="Droit de {p.email}" value={p.role} onchange={(e) => void changer(p.email, e.currentTarget.value as 'read' | 'write')}>
             <option value="read">Lecture</option>
             <option value="write">Écriture</option>

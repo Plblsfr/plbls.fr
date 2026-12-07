@@ -142,7 +142,7 @@
     {#if retro.length}
       <section class="grf-retro" aria-label="Notes qui mentionnent celle-ci">
         <h2>Mentionnée dans</h2>
-        <ul>{#each retro as r (r.id)}<li><a href={hrefNote(r.id)}><Icon name="file" size={14} /><span class="truncate">{r.title || 'Sans titre'}</span></a></li>{/each}</ul>
+        <ul>{#each retro as r (r.id)}<li><a href={hrefNote(r.id)}><Icon name="file" size={14} /><span class="v-ell">{r.title || 'Sans titre'}</span></a></li>{/each}</ul>
       </section>
     {/if}
   </article>

@@ -1,5 +1,3 @@
-.v-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-
 .app { position: relative; display: grid; grid-template-columns: auto 272px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: var(--vvh, 100dvh); background: var(--papier); }
 @media (min-width: 1200px) {
   .app[data-marge='ouverte'] { grid-template-columns: auto 272px minmax(0, 1fr) var(--marge-l, 320px); }

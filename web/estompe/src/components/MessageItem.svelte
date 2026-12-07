@@ -238,7 +238,7 @@
           <p class="edit-empty">Un message ne peut pas être vide. <button class="v-btn sm sec" onclick={() => { editing = false; proposeDelete = false; void remove() }}>Supprimer le message</button></p>
         {/if}
         <div class="edit-actions">
-          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="plbls-sr-only">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
+          {#if app.canConv(convKey, 'attach_files')}<label class="v-ib sm" title="Joindre un fichier"><Icon name="trombone" size={16} /><span class="v-sr">Joindre un fichier</span><input type="file" multiple hidden onchange={(e) => { void attach?.add([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>{/if}
           <button class="v-btn sm" disabled={uploading} onclick={saveEdit}>Enregistrer</button>
           <button class="v-btn sm sec" onclick={() => (editing = false)}>Annuler</button>
           <span class="edit-hint"><kbd class="v-kbd">Entrée</kbd> pour valider · <kbd class="v-kbd">Échap</kbd> pour annuler</span>

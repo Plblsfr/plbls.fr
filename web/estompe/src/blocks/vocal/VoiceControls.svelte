@@ -107,5 +107,5 @@
 {#if mutedTalking}<p class="small vwarn" role="status">Ton micro est coupé</p>{/if}
 
 {#if panel && prefs.ptt}
-  <p class="small muted vptt">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  <p class="small v-mute vptt">Push-to-talk : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
 {/if}

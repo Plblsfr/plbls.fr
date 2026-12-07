@@ -128,7 +128,7 @@
         {/each}
         {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
       </div>
-      {#if !found.length && !foundCustom.length}<p class="muted small gifp-msg">{rows.length ? 'Aucun smiley trouvé.' : 'Chargement…'}</p>{/if}
+      {#if !found.length && !foundCustom.length}<p class="v-mute small gifp-msg">{rows.length ? 'Aucun smiley trouvé.' : 'Chargement…'}</p>{/if}
     {:else}
       {#if custom.length}
         <section data-sec={0}>
@@ -149,11 +149,11 @@
           </div>
         </section>
       {:else}
-        <p class="muted small gifp-msg">Chargement…</p>
+        <p class="v-mute small gifp-msg">Chargement…</p>
       {/each}
     {/if}
   </div>
   <p class="ep-foot" aria-live="polite">
-    {#if hover}<span class="ep-big">{#if hover.src}<img src={hover.src} alt="" />{:else}{hover.char ?? ''}{/if}</span><strong class="truncate">{hover.name}</strong><span class="muted mono">{hover.code}</span>{:else}<span class="muted">Maj + clic pour en insérer plusieurs</span>{/if}
+    {#if hover}<span class="ep-big">{#if hover.src}<img src={hover.src} alt="" />{:else}{hover.char ?? ''}{/if}</span><strong class="v-ell">{hover.name}</strong><span class="v-mute mono">{hover.code}</span>{:else}<span class="v-mute">Maj + clic pour en insérer plusieurs</span>{/if}
   </p>
 </div>

@@ -54,7 +54,7 @@
             <span class="live-dot" class:wait={voice.state === 'connecting'} aria-hidden="true"></span>
             <a class="voice-where" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)}>
               <strong>{voice.state === 'connecting' ? 'Connexion…' : 'Vocal connecté'}</strong>
-              <span class="truncate">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
+              <span class="v-ell">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
             </a>
             <Quality q={app.meId ? voice.quality[app.meId] : undefined} />
           </div>

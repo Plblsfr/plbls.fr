@@ -116,7 +116,7 @@
   {:else if detail}
     <div class="side-head">
       {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
-      <h2 class="truncate">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
+      <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
       <BoutonIcone icone="gens" label="Membres" raccourci="Ctrl+." onclick={onmembres} actif={marge.visible && marge.onglet === 'membres'} />
       <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
     </div>
@@ -125,7 +125,7 @@
       {#each text as c (c.id)}
         {@const k = channelKey(c.id)}
         <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-          <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="truncate">{c.name}</span>
+          <Icon name={c.locked ? 'lock' : 'hash'} size={16} /><span class="v-ell">{c.name}</span>
           {@render indic(k)}
         </a>
       {/each}
@@ -134,13 +134,13 @@
         {#each vids as c (c.id)}
           {@const k = channelKey(c.id)}
           <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:unread={app.unread[k]} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined}>
-            <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="truncate">{c.name}</span>
+            <Icon name={c.kind === 'music' ? 'headphones' : 'video'} size={16} /><span class="v-ell">{c.name}</span>
             {@render indic(k)}
           </a>
         {/each}
         {#each upcoming as { s, c } (s.id)}
           <a class="nav-item session-item" href={hrefs.channel(detail.server.id, c.id)} title="Séance « {s.title} »">
-            <Icon name="horloge" size={14} /><span class="truncate">{s.title}</span><span class="session-when">{when(s.starts_at)}</span>
+            <Icon name="horloge" size={14} /><span class="v-ell">{s.title}</span><span class="session-when">{when(s.starts_at)}</span>
           </a>
         {/each}
       {/if}
@@ -149,7 +149,7 @@
         <a class="nav-item" use:ctx={() => channelMenu(c)} class:fresh={channelCreate.fresh === c.id} class:active={activeChannel === c.id} class:occupe={app.voice[c.id]?.length} class:drop={!!dragged && dragged.from !== c.id} href={hrefs.channel(detail.server.id, c.id)} aria-current={activeChannel === c.id ? 'page' : undefined} onclick={() => { if (app.can(detail.server.id, 'connect', c.id)) void voice.join(c.id) }}
           ondragover={(e) => { if (dragged && dragged.from !== c.id) e.preventDefault() }}
           ondrop={(e) => { e.preventDefault(); if (dragged && dragged.from !== c.id) void api.voiceMove(dragged.from, dragged.user, c.id).catch(fail); dragged = null }}>
-          <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="truncate">{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
+          <Icon name={c.kind === 'cinema' ? 'film' : 'volume'} size={16} /><span class="v-ell">{c.name}</span>{#if app.cinema[c.id]}<span class="side-live" title="Film en cours : {app.cinema[c.id].state.meta?.title ?? ''}" role="img" aria-label="Film en cours"><Icon name="film" size={13} /></span>{/if}{#if app.watch[c.id]}<span class="side-live" title="Regarde une vidéo ensemble" role="img" aria-label="Regarde une vidéo ensemble"><Icon name="play" size={12} /></span>{/if}{#if app.music[c.id]}<span class="side-live" title="Écoute de la musique ensemble" role="img" aria-label="Écoute de la musique ensemble"><Icon name="note" size={13} /></span>{/if}
           {#if oldestSince(app.voice[c.id]) !== null}<VoiceTimer since={oldestSince(app.voice[c.id])!} />{/if}
         </a>
         {#if app.on('musique') && app.music[c.id] && !(musiqueIci && voice.channelId === c.id)}<div class="side-musique"><MusicMini channelId={c.id} /></div>{/if}
@@ -159,7 +159,7 @@
               <li class="vp" class:parle={!!voice.speaking[p.user_id]} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => [...participantMenu({
                 self: p.user_id === app.meId, muted: !!prefs.mutedVoice[p.user_id], canModerate: outranks(detail, app.meId, p.user_id), canMute: app.can(detail.server.id, 'mute_members', c.id), canDeafen: app.can(detail.server.id, 'deafen_members', c.id), mod: p,
                 setMuted: (m) => voice.setUserMuted(p.user_id, m), moderate: (m) => void voice.moderate(c.id, p.user_id, m),
-              }), ...voiceModItems(c, p.user_id)]}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="truncate grow">{p.pseudo}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<span class="vp-ico vp-rose" role="img" aria-label="Partage son écran" title="Partage son écran"><Icon name="monitor" size={14} /></span>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}</li>
+              }), ...voiceModItems(c, p.user_id)]}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{p.pseudo}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<span class="vp-ico vp-rose" role="img" aria-label="Partage son écran" title="Partage son écran"><Icon name="monitor" size={14} /></span>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}</li>
             {/each}
           </ul>
         {/if}
@@ -171,14 +171,14 @@
       <BoutonIcone icone="plus" label="Nouveau message privé" onclick={onnewdm} />
     </div>
     <div class="side-list">
-      <a class="nav-item" class:active={route.name === 'home'} href={hrefs.home()} aria-current={route.name === 'home' ? 'page' : undefined}><Icon name="maison" size={16} /><span class="truncate">Accueil</span></a>
+      <a class="nav-item" class:active={route.name === 'home'} href={hrefs.home()} aria-current={route.name === 'home' ? 'page' : undefined}><Icon name="maison" size={16} /><span class="v-ell">Accueil</span></a>
       <div class="side-title">Conversations</div>
       {#each app.dms as d (d.id)}
         {@const k = dmKey(d.id)}
         {@const pr = app.presenceOf(d.other.id)}
         <a class="nav-item dm-item" use:ctx={() => copy('Copier le pseudo', d.other.pseudo)} class:active={route.name === 'dm' && route.id === d.id} class:unread={app.unread[k]} href={hrefs.dm(d.id)} aria-current={route.name === 'dm' && route.id === d.id ? 'page' : undefined}>
           <Avatar pseudo={d.other.pseudo} userId={d.other.id} size="sm" status={pr} />
-          <span class="truncate">{d.other.pseudo}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
+          <span class="v-ell">{d.other.pseudo}</span>{#if isBot(d.other.id)}<RoleBadge kind="bot" />{/if}
           {@render indic(k)}
         </a>
       {:else}

@@ -29,8 +29,8 @@
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t">
-    <h1 class="truncate">{isDM ? '@' : '#'} {title}</h1>
-    {#if sujet}<span class="main-head-sujet truncate" title={sujet}>{sujet}</span>{/if}
+    <h1 class="v-ell">{isDM ? '@' : '#'} {title}</h1>
+    {#if sujet}<span class="main-head-sujet v-ell" title={sujet}>{sujet}</span>{/if}
   </div>
   <div class="main-head-actions">
     <BoutonIcone icone="pin" label="Messages épinglés" onclick={() => marge.basculerEpingles()} actif={epingles} />
@@ -45,5 +45,5 @@
 {:else if canSend}
   <Composer {convKey} placeholder={isDM ? `Écrire à ${title}` : `Écrire dans #${title}`} />
 {:else}
-  <p class="muted small" style="padding: 0.75rem 1rem">Tu n'as pas la permission d'écrire dans ce salon.</p>
+  <p class="v-mute small" style="padding: 0.75rem 1rem">Tu n'as pas la permission d'écrire dans ce salon.</p>
 {/if}

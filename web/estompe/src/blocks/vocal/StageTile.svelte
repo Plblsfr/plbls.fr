@@ -64,7 +64,7 @@
   {#if tile && !tile.track}
     <div class="ptile-ask">
       <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>
-      <p class="ptile-ask-txt"><strong class="truncate">{item.name}</strong> <span class="ptile-tag"><Icon name="ecran" size={13} /> Écran</span></p>
+      <p class="ptile-ask-txt"><strong class="v-ell">{item.name}</strong> <span class="ptile-tag"><Icon name="ecran" size={13} /> Écran</span></p>
       {#if part?.sound_off || part?.mic_off}<span class="ptile-mods">{@render mods()}</span>{/if}
       <button class="plbls-button plbls-button--compact v-rose" onclick={() => voice.watch(item.userId)}><Icon name="oeil" size={15} /> Regarder</button>
     </div>
@@ -75,7 +75,7 @@
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
-        <span class="truncate">{item.name}{self ? ' (toi)' : ''} · {tile.screen ? 'écran' : 'caméra'}{size ? ` · ${size}` : ''}</span>
+        <span class="v-ell">{item.name}{self ? ' (toi)' : ''} · {tile.screen ? 'écran' : 'caméra'}{size ? ` · ${size}` : ''}</span>
         {@render states()}
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
@@ -88,7 +88,7 @@
     <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>
     <div class="ptile-meta">
       {#if speaking}{@render wave()}{/if}
-      <span class="truncate">{item.name}{self ? ' (toi)' : ''}</span>
+      <span class="v-ell">{item.name}{self ? ' (toi)' : ''}</span>
       {@render states()}
       <Quality q={voice.quality[item.userId]} />
     </div>

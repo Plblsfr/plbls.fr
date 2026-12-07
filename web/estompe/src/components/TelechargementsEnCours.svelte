@@ -18,7 +18,7 @@
       <div class="tlc-ligne">
         <span class="tlc-ico" aria-hidden="true"><Icon name="telecharge" size={16} /></span>
         <span class="tlc-texte">
-          <strong class="truncate" title={t.nom}>{t.nom}</strong>
+          <strong class="v-ell" title={t.nom}>{t.nom}</strong>
           <span class="tlc-detail">{detail(t)}</span>
         </span>
         <BoutonIcone icone="x" label="Annuler le téléchargement de {t.nom}" titre="Annuler" taille="sm" tailleIcone={16} onclick={t.annuler} />

@@ -134,7 +134,7 @@ a.file-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
 .ra-tag { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--r-xs); background: rgb(0 0 0 / 60%); color: #fff; font-size: 11px; font-weight: 600; }
 .ra-badge { position: absolute; right: 8px; bottom: 8px; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / 60%); color: #fff; font-family: var(--f-mono); font-size: 12px; }
 .ra-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
-.ra-meta .truncate { flex: 1; }
+.ra-meta .v-ell { flex: 1; }
 .ra-size { flex: none; font-family: var(--f-mono); font-size: 11.5px; color: var(--gris); }
 .ra-error { margin: 0; color: var(--attention); font-size: 13px; }
 
@@ -294,7 +294,7 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .ep .ep-grid button:hover, .ep .ep-grid button:focus-visible { background: var(--rose-doux); outline: none; }
 .ep .ep-grid button img { width: 1.4em; height: 1.4em; object-fit: contain; }
 .ep-foot { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; padding-top: 8px; border-top: 1px solid var(--trait); font-size: 13px; }
-.ep-foot .truncate { min-width: 0; }
+.ep-foot .v-ell { min-width: 0; }
 .ep-foot .ep-big { flex-shrink: 0; }
 .ep-foot .mono { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-mono); font-size: 11.5px; }
 .ep-big { font-size: 28px; line-height: 1; }

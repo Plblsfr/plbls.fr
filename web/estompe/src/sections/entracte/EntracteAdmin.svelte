@@ -247,7 +247,7 @@
     {:else}
       <ul class="adm-list">
         {#each rejected as f (f.name + f.reason)}
-          <li class="adm-item"><span class="grow adm-body"><strong class="truncate">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
+          <li class="adm-item"><span class="grow adm-body"><strong class="v-ell">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
         {/each}
       </ul>
     {/if}

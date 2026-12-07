@@ -385,7 +385,7 @@
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <BoutonIcone icone="gauche" label="Retour aux clips" onclick={fermerEditeur} />
-  <div class="main-head-t"><h1 class="truncate" title={m.nom}>{m.nom}</h1><span class="plbls-badge">Montage</span></div>
+  <div class="main-head-t"><h1 class="v-ell" title={m.nom}>{m.nom}</h1><span class="plbls-badge">Montage</span></div>
   <div class="main-head-actions">
     <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
     <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
@@ -414,7 +414,7 @@
   <div class="ed-clips" role="list" aria-label="Clips du montage">
     {#each ordre as nom, k (nom)}
       <div class="ed-clip" class:actif={nom === segCible.source} role="listitem" draggable="true" ondragstart={(e) => saisir(e, 'clip', k)} ondragover={(e) => survoler(e, 'clip')} ondrop={(e) => deposer(e, 'clip', k)}>
-        <Icon name="film" size={16} /><span class="truncate" title={sansExtension(nom)}>{sansExtension(nom)}</span><span class="v-mono v-mute">{dureeClip(sources[nom].dureeS)}</span>
+        <Icon name="film" size={16} /><span class="v-ell" title={sansExtension(nom)}>{sansExtension(nom)}</span><span class="v-mono v-mute">{dureeClip(sources[nom].dureeS)}</span>
         <BoutonIcone icone="gauche" label="Déplacer {sansExtension(nom)} vers le début" titre="Déplacer vers le début" taille="sm" tailleIcone={14} disabled={k === 0} onclick={() => changer(deplacerClip(m, nom, k - 1))} />
         <BoutonIcone icone="droite" label="Déplacer {sansExtension(nom)} vers la fin" titre="Déplacer vers la fin" taille="sm" tailleIcone={14} disabled={k === ordre.length - 1} onclick={() => changer(deplacerClip(m, nom, k + 1))} />
         <BoutonIcone icone="x" label="Retirer {sansExtension(nom)} du montage" titre="Retirer du montage (le fichier reste dans la galerie)" taille="sm" tailleIcone={14} disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))} />
@@ -504,7 +504,7 @@
     </div>
   {:else}
     <div class="ed-panneau" role="group" aria-label="Segment choisi">
-      <span class="ed-quoi truncate" title={sansExtension(segCible.source)}>Segment {cible + 1} · {sansExtension(segCible.source)}</span>
+      <span class="ed-quoi v-ell" title={sansExtension(segCible.source)}>Segment {cible + 1} · {sansExtension(segCible.source)}</span>
       <label>Vitesse
         <select class="plbls-select" value={segCible.vitesse} onchange={(e) => changer(reglerSegment(m, cible, { vitesse: Number(e.currentTarget.value) }), cible)}>
           {#each VITESSES as v (v)}<option value={v}>{String(v).replace('.', ',')}×</option>{/each}
@@ -521,7 +521,7 @@
   <div class="ed-table">
     <div class="ed-noms">
       <div class="ed-nom ed-h-regle v-note">Montage : {formaterTemps(temps)} / {formaterTemps(finale)}</div>
-      <div class="ed-nom ed-h-piste"><Icon name="film" size={16} /><span class="grow truncate">Vidéo</span></div>
+      <div class="ed-nom ed-h-piste"><Icon name="film" size={16} /><span class="grow v-ell">Vidéo</span></div>
       {#each { length: nombrePistes } as _, k (k)}
         {@const p = clipCible.pistes[k]}
         {@const v = volume(k)}
@@ -529,18 +529,18 @@
         <div class="ed-nom ed-h-piste">
           {#if p}
             <button class="v-ib sm" aria-pressed={v.muet} aria-label="Couper la piste {p.nom}" title={v.muet ? 'Rétablir le son de la piste' : 'Couper le son de la piste'} onclick={() => modifier(regler(m, srcCible, k, { muet: !v.muet }))}><Icon name={v.muet ? 'volcoupe' : 'vol'} size={16} /></button>
-            <span class="ed-piste truncate" title="{p.nom} de {sansExtension(segCible.source)}">{p.nom}</span>
+            <span class="ed-piste v-ell" title="{p.nom} de {sansExtension(segCible.source)}">{p.nom}</span>
             <input type="range" min="0" max="200" step="5" value={niveau} disabled={v.muet} aria-label="Volume de la piste {p.nom}" aria-valuetext="{niveau} %"
               oninput={(e) => (ecoute[k] = Number(e.currentTarget.value) / 100)} onchange={(e) => reglerVolume(k, Number(e.currentTarget.value))} />
             <span class="ed-pct v-mono">{v.muet ? 'muet' : `${niveau} %`}</span>
           {:else}
-            <Icon name="volcoupe" size={16} /><span class="v-note truncate">Pas de piste {k === 1 ? 'micro' : k + 1} dans ce clip</span>
+            <Icon name="volcoupe" size={16} /><span class="v-note v-ell">Pas de piste {k === 1 ? 'micro' : k + 1} dans ce clip</span>
           {/if}
         </div>
       {/each}
       {#each textes as x, k (k)}
         <div class="ed-nom ed-h-texte">
-          <button class="ed-nom-texte truncate" aria-pressed={texteChoisi === k} title={x.contenu} onclick={() => choisirTexte(k)}><Icon name="crayon" size={14} /><span class="truncate">{x.contenu}</span></button>
+          <button class="ed-nom-texte v-ell" aria-pressed={texteChoisi === k} title={x.contenu} onclick={() => choisirTexte(k)}><Icon name="crayon" size={14} /><span class="v-ell">{x.contenu}</span></button>
         </div>
       {/each}
     </div>
@@ -568,7 +568,7 @@
             {#if ondes[s.source]?.[k]}
               <svg class:muette={m.volumes[s.source]?.[k]?.muet || s.muet} viewBox="{(s.debut / entier) * POINTS} 0 {((s.fin - s.debut) / entier) * POINTS} 100" preserveAspectRatio="none" aria-hidden="true" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}><path d={ondes[s.source][k]} /></svg>
             {:else if sources[s.source].pistes > k && son[s.source] !== 'pret'}
-              <span class="v-note truncate" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}>{son[s.source] === 'erreur' ? 'Son illisible : aperçu muet, l’export garde le son.' : 'Préparation du son…'}</span>
+              <span class="v-note v-ell" style:left={pc(ligneTemps.debuts[j])} style:width={pc(s.fin - s.debut)}>{son[s.source] === 'erreur' ? 'Son illisible : aperçu muet, l’export garde le son.' : 'Préparation du son…'}</span>
             {/if}
           {/each}
         </div>
@@ -597,7 +597,7 @@
     {#if disponibles.length}
       <ul class="ed-choix">
         {#each disponibles as c (c.chemin)}
-          <li><button class="ed-choix-clip" onclick={() => ajouter(c)}><Icon name="film" size={18} /><span class="grow truncate">{c.nom}</span><span class="v-note">{[c.dureeS && dureeClip(c.dureeS), c.hauteur && `${c.hauteur}p`, c.ips && `${c.ips} i/s`, c.codec === 'hevc' && 'HEVC'].filter(Boolean).join(' · ')}</span></button></li>
+          <li><button class="ed-choix-clip" onclick={() => ajouter(c)}><Icon name="film" size={18} /><span class="grow v-ell">{c.nom}</span><span class="v-note">{[c.dureeS && dureeClip(c.dureeS), c.hauteur && `${c.hauteur}p`, c.ips && `${c.ips} i/s`, c.codec === 'hevc' && 'HEVC'].filter(Boolean).join(' · ')}</span></button></li>
         {/each}
       </ul>
     {:else}

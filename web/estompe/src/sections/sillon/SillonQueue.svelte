@@ -90,7 +90,7 @@
       <h2 class="v-titre">En cours</h2>
       <div class="sillon-file-ligne cur">
         <span class="sillon-file-art"><SillonCover id={courant.track.album.id} title={courant.track.album.title} image={courant.track.album.cover} size="small" /></span>
-        <span class="grow sillon-file-t"><strong class="truncate">{courant.track.title}</strong><span class="v-note truncate">{courant.track.artist.name} · {courant.track.album.title}</span></span>
+        <span class="grow sillon-file-t"><strong class="v-ell">{courant.track.title}</strong><span class="v-note v-ell">{courant.track.artist.name} · {courant.track.album.title}</span></span>
         {#if marqueDe(courant)}<span class="v-tag" class:rose={!courant.discovery} class:info={courant.discovery}>{marqueDe(courant)}</span>{/if}
         <SillonLike kind="tracks" id={courant.track.id} titre={courant.track.title} />
       </div>
@@ -110,7 +110,7 @@
             <span class="sillon-poignee" aria-hidden="true"><Icon name="poignee" size={16} /></span>
             <button class="sillon-file-jouer" onclick={() => lecteur.aller(i)} onkeydown={(ev) => touche(ev, i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-label={`Lire : ${e.track.title}, ${e.track.artist.name}${marque ? ` (${marque.toLowerCase()})` : ''}`}>
               <span class="sillon-file-art"><SillonCover id={e.track.album.id} title={e.track.album.title} image={e.track.album.cover} size="small" /></span>
-              <span class="grow sillon-file-t"><strong class="truncate">{e.track.title}</strong><span class="v-note truncate">{e.track.artist.name} · {e.track.album.title}</span></span>
+              <span class="grow sillon-file-t"><strong class="v-ell">{e.track.title}</strong><span class="v-note v-ell">{e.track.artist.name} · {e.track.album.title}</span></span>
               {#if marque}<span class="v-tag" class:rose={!e.discovery} class:info={e.discovery}>{marque}</span>{/if}
               <span class="v-mono v-mute sillon-file-duree">{clock(e.track.duration ?? 0)}</span>
             </button>

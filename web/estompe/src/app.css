@@ -14,11 +14,9 @@ button { font: inherit; }
   *:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--gris) 45%, transparent); }
 }
 a { color: inherit; }
-.muted { color: var(--gris); }
 .small { font-size: 13px; }
 .row { display: flex; align-items: center; gap: var(--espace-2); }
 .grow { flex: 1; min-width: 0; }
-.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon { flex: none; display: block; }
 /* cause de l'icône au-dessus du texte : .icon est en block et le bouton plbls-ui n'est pas en flex */
 .plbls-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--espace-2); }

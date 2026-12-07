@@ -101,7 +101,7 @@
       {/each}
       {#if busy}{#each Array(results.length ? 3 : 9) as _, i}<span class="gifp-skel" style="height: {70 + ((i * 37) % 60)}px"></span>{/each}{/if}
     </div>
-    {#if msg}<p class="muted small gifp-msg">{msg}</p>{/if}
+    {#if msg}<p class="v-mute small gifp-msg">{msg}</p>{/if}
   </div>
-  <p class="muted gifp-foot">Propulsé par GIPHY · les aperçus sont chargés depuis giphy.com</p>
+  <p class="v-mute gifp-foot">Propulsé par GIPHY · les aperçus sont chargés depuis giphy.com</p>
 </div>

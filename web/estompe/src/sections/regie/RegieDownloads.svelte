@@ -52,7 +52,7 @@
 </script>
 
 <div class="film-page">
-  <h2 class="plbls-sr-only">Téléchargements</h2>
+  <h2 class="v-sr">Téléchargements</h2>
   {#if transfer}
     <dl class="rg-bandeau" aria-label="Session qBittorrent">
       <div><dt>Réception</dt><dd>{speed(transfer.download_speed)} <small>{limite(transfer.download_limit)}</small></dd></div>

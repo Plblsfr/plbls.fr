@@ -67,7 +67,7 @@
               <button class="sillon-top-l" disabled={!t.track.available} onclick={() => lecteur.jouer(pistes.map((x) => x.track), i)} aria-label={`Lire : ${t.track.title}, ${t.track.artist.name}`}>
                 <span class="sillon-top-n v-mono">{i + 1}</span>
                 <span class="sillon-top-art"><SillonCover id={t.track.album.id} title={t.track.album.title} image={t.track.album.cover} size="small" /></span>
-                <span class="grow sillon-top-t"><strong class="truncate">{t.track.title}</strong><span class="v-note truncate">{t.track.artist.name}</span></span>
+                <span class="grow sillon-top-t"><strong class="v-ell">{t.track.title}</strong><span class="v-note v-ell">{t.track.artist.name}</span></span>
                 <span class="v-mono v-mute">{fois(t.plays)}</span>
               </button>
             </li>
@@ -83,7 +83,7 @@
             <a class="sillon-top-l" href={hrefs.musique('artist', a.artist.id)}>
               <span class="sillon-top-n v-mono">{i + 1}</span>
               <span class="sillon-top-art sillon-rond"><SillonCover id={a.artist.id} title={a.artist.name} image={a.artist.image} kind="artiste" size="small" /></span>
-              <strong class="grow truncate">{a.artist.name}</strong>
+              <strong class="grow v-ell">{a.artist.name}</strong>
               <span class="v-mono v-mute">{fois(a.plays)}</span>
             </a>
           </li>

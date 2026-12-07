@@ -146,7 +146,7 @@
       </div>
       {#each r.jeuxAjoutes as chemin (chemin)}
         <div class="rp-jeu">
-          <span class="p-grow truncate" title={chemin}>{nomExecutable(chemin)}{' '}<span class="v-note">{chemin}</span></span>
+          <span class="p-grow v-ell" title={chemin}>{nomExecutable(chemin)}{' '}<span class="v-note">{chemin}</span></span>
           <BoutonIcone icone="x" label="Retirer {nomExecutable(chemin)}" titre="Retirer" tailleIcone={16} onclick={() => regler({ jeuxAjoutes: r.jeuxAjoutes.filter((x) => x !== chemin) })} />
         </div>
       {:else}
@@ -162,7 +162,7 @@
       </div>
       {#each r.jeuxExclus as nom (nom)}
         <div class="rp-jeu">
-          <span class="p-grow truncate">{nom}</span>
+          <span class="p-grow v-ell">{nom}</span>
           <BoutonIcone icone="x" label="Ne plus exclure {nom}" titre="Ne plus exclure" tailleIcone={16} onclick={() => regler({ jeuxExclus: r.jeuxExclus.filter((x) => x !== nom) })} />
         </div>
       {:else}
@@ -176,7 +176,7 @@
   <h3 class="p-sec">Clips et stockage</h3>
   <div class="p-carte">
     <div class="p-ligne">
-      <span class="p-grow truncate" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
+      <span class="p-grow v-ell" title={r.dossier ?? undefined}>Dossier des clips : <span class="v-mono">{r.dossier ?? 'Vidéos/Estompe'}</span>{r.dossier ? '' : ' (par défaut)'}</span>
       <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
       {#if r.dossier}<Bouton variante="discret" compact onclick={() => regler({ dossier: null })}>Par défaut</Bouton>{/if}
       <Bouton variante="discret" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir</Bouton>

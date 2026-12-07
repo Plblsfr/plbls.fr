@@ -74,7 +74,7 @@
       {#if g.members.length === 0}<p class="v-note">Aucun membre.</p>{:else}
         <div class="perm-defile">
           <table class="perm-tb">
-            <thead><tr><th scope="col">Compte</th><th scope="col">Expire</th><th scope="col">Ajouté</th><th scope="col"><span class="perm-sr">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Compte</th><th scope="col">Expire</th><th scope="col">Ajouté</th><th scope="col"><span class="v-sr">Actions</span></th></tr></thead>
             <tbody>
               {#each g.members as m (m.account.sub)}
                 <tr>

@@ -42,9 +42,9 @@
       <button class="wp-room" class:here={r.id === connected} disabled={busy} onclick={() => void go(r)}>
         <Icon name={kind === 'cinema' ? 'film' : 'vol'} size={22} />
         <span class="wp-name">
-          <strong class="truncate">{r.name}</strong>
-          {#if !serverId}<span class="wp-sub truncate">{app.servers.find((x) => x.id === r.sid)?.name}</span>{/if}
-          {#if current(r.id)}<span class="wp-sub truncate">Session en cours : {current(r.id)}</span>{/if}
+          <strong class="v-ell">{r.name}</strong>
+          {#if !serverId}<span class="wp-sub v-ell">{app.servers.find((x) => x.id === r.sid)?.name}</span>{/if}
+          {#if current(r.id)}<span class="wp-sub v-ell">Session en cours : {current(r.id)}</span>{/if}
         </span>
         {#if r.id === connected}<Etiquette ton="rose">Tu y es</Etiquette>{/if}
         {#if here.length}

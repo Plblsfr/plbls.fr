@@ -64,7 +64,7 @@
   </div>
   <div class="vbody">
     <a class="vtitle" href={post.url} target="_blank" rel="noopener noreferrer" title={videoTitle(post)}>{videoTitle(post)}</a>
-    <div class="v-note truncate">{post.site ? `${post.site} · ` : ''}{post.author.pseudo}</div>
+    <div class="v-note v-ell">{post.site ? `${post.site} · ` : ''}{post.author.pseudo}</div>
     <div class="vbtns row">
     {#if playable(post)}<Bouton variante="rose" compact onclick={() => onwatch(post)} title="{verb} maintenant"><Icon name={music ? 'note' : 'tele'} size={14} /> {verb}</Bouton>{/if}
     {#if music}

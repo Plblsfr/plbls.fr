@@ -109,7 +109,7 @@
               <a class="film-reprise" href={hrefs.films('watch', r.id)}>
                 <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
                 <span class="film-reprise-meta">
-                  <strong class="truncate">{r.series_title ?? r.title}{episodeLabel(r) ? ` · ${episodeLabel(r)}` : ''}</strong>
+                  <strong class="v-ell">{r.series_title ?? r.title}{episodeLabel(r) ? ` · ${episodeLabel(r)}` : ''}</strong>
                   {#if r.progress}<span class="v-mono v-mute">{remaining(r.progress)}</span>{/if}
                   <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
                 </span>
@@ -141,8 +141,8 @@
               {#if i.available === false}<span class="film-card-vu film-card-absent">Indisponible</span>
               {:else if i.progress?.seen}<span class="film-card-vu"><Icon name="ok" size={14} /> Vu</span>{/if}
             </span>
-            <strong class="truncate">{i.series_title ?? i.title}</strong>
-            <span class="v-mono v-mute truncate">{episodeLabel(i) || meta(i)}</span>
+            <strong class="v-ell">{i.series_title ?? i.title}</strong>
+            <span class="v-mono v-mute v-ell">{episodeLabel(i) || meta(i)}</span>
             {#if i.progress && !i.progress.seen}<span class="v-mono film-left">{remaining(i.progress)}</span><span class="film-bar"><span style="width:{percent(i.progress)}"></span></span>{/if}
           </a>
         {/each}

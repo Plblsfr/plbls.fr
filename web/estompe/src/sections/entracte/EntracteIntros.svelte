@@ -84,7 +84,7 @@
       {#each intros.items as s (s.id)}
         <li class="adm-intro">
           <div class="adm-intro-tete">
-            <strong class="grow truncate">{s.title}{s.year ? ` (${s.year})` : ''}</strong>
+            <strong class="grow v-ell">{s.title}{s.year ? ` (${s.year})` : ''}</strong>
             <Bouton compact disabled={busy === s.id || introPending(s)} onclick={() => void analyse(s)}>{introAnalysed(s) ? 'Tout réanalyser' : 'Analyser'}</Bouton>
             {#if introAnalysed(s)}
               <Bouton variante="contour" compact danger disabled={busy === s.id} aria-label={`Effacer les intros de ${s.title}`} onclick={() => void clear(s)}>Effacer</Bouton>
@@ -129,7 +129,7 @@
                           {@const part = outroShare(e)}
                           <tr>
                             <td class="adm-num">{e.number}</td>
-                            <td class="truncate">{e.title}</td>
+                            <td class="v-ell">{e.title}</td>
                             <td class:adm-manque={!e.intro}>{e.intro ? plage(e.intro.debut, e.intro.fin) : 'Non trouvée'}</td>
                             <td class:adm-manque={!e.outro}>{#if e.outro}{clock(e.outro.debut)}{#if part != null}{' '}<span class="v-note">({part} %)</span>{/if}{:else}Non trouvé{/if}</td>
                             <td class="adm-num">{e.duration ? clock(e.duration) : '—'}</td>

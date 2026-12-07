@@ -63,7 +63,7 @@
           {#each cibles as c (c.cle)}
             <label class="voy-envoi-cible">
               <span class="voy-initiale" aria-hidden="true">{c.nom.replace('#', '').charAt(0).toUpperCase()}</span>
-              <span class="voy-envoi-texte"><b class="truncate">{c.nom}</b><span class="voy-lab truncate">{c.detail}</span></span>
+              <span class="voy-envoi-texte"><b class="v-ell">{c.nom}</b><span class="voy-lab v-ell">{c.detail}</span></span>
               <input type="radio" name="voy-dest" value={c.cle} bind:group={choisie} />
             </label>
           {/each}

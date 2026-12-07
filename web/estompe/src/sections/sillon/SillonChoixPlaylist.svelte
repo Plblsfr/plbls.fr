@@ -31,7 +31,7 @@
       {#each collection.playlists as p (p.id)}
         <button class="sillon-choix-l" disabled={envoi} onclick={() => void vers(p.id)}>
           <span class="sillon-choix-art"><SillonMosaique albums={p.cover_albums} id={p.id} titre={p.name} size="small" /></span>
-          <span class="grow sillon-choix-t"><strong class="truncate">{p.name}</strong><span class="v-note">{titresDe(p.track_count)}</span></span>
+          <span class="grow sillon-choix-t"><strong class="v-ell">{p.name}</strong><span class="v-note">{titresDe(p.track_count)}</span></span>
         </button>
       {/each}
     </div>

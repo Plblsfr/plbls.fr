@@ -103,7 +103,7 @@
           {#each albums as a (a.id)}
             <li>
               <span class="sillon-admin-art"><SillonCover id={a.id} title={a.title} image={a.cover} size="small" /></span>
-              <span class="grow sillon-admin-t"><strong class="truncate">{a.title}</strong><span class="v-note truncate">{[a.artist.name, octets(a.size), a.added_by ? `ajouté par ${a.added_by}` : ''].filter(Boolean).join(' · ')}</span></span>
+              <span class="grow sillon-admin-t"><strong class="v-ell">{a.title}</strong><span class="v-note v-ell">{[a.artist.name, octets(a.size), a.added_by ? `ajouté par ${a.added_by}` : ''].filter(Boolean).join(' · ')}</span></span>
               <button class="v-btn sm sec" onclick={() => void supprimer(a, false)} aria-label={`Supprimer l’album ${a.title}`}>Supprimer</button>
               <button class="v-btn sm ghost" onclick={() => void supprimer(a, true)} aria-label={`Supprimer l’artiste ${a.artist.name}`}>Supprimer l’artiste</button>
             </li>
@@ -150,7 +150,7 @@
         {#if analyse.errors.length}
           <ul class="sillon-admin-liste">
             {#each analyse.errors as e (e.track)}
-              <li><span class="grow sillon-admin-t"><strong class="truncate">{e.title}</strong><span class="v-note">{e.error ?? 'Erreur'} · {e.attempts} essai{e.attempts > 1 ? 's' : ''} · {date(e.at)}</span></span></li>
+              <li><span class="grow sillon-admin-t"><strong class="v-ell">{e.title}</strong><span class="v-note">{e.error ?? 'Erreur'} · {e.attempts} essai{e.attempts > 1 ? 's' : ''} · {date(e.at)}</span></span></li>
             {/each}
           </ul>
         {/if}
@@ -165,7 +165,7 @@
       {:else}
         <ul class="sillon-admin-liste">
           {#each ecartes as f, i (i)}
-            <li><span class="grow sillon-admin-t"><strong class="truncate">{f.name}</strong><span class="v-note">{RAISONS[f.reason] ?? f.reason} · {date(f.seen_at)}</span></span></li>
+            <li><span class="grow sillon-admin-t"><strong class="v-ell">{f.name}</strong><span class="v-note">{RAISONS[f.reason] ?? f.reason} · {date(f.seen_at)}</span></span></li>
           {/each}
         </ul>
       {/if}
@@ -187,7 +187,7 @@
             {#each d.removal_candidates as c (`${c.addition}-${c.album.id}`)}
               <li>
                 <span class="sillon-admin-art"><SillonCover id={c.album.id} title={c.album.title} image={c.album.cover} size="small" /></span>
-                <span class="grow sillon-admin-t"><strong class="truncate">{c.album.title}</strong><span class="v-note truncate">{[c.album.artist.name, octets(c.size), c.similar_to ? `proche de ${c.similar_to}` : '', `pour ${c.author.name}`].filter(Boolean).join(' · ')}</span><span class="v-note">{[c.skips ? `${c.skips} saut${c.skips > 1 ? 's' : ''}` : 'jamais écouté', c.available_since ? `présent depuis le ${date(c.available_since)}` : ''].filter(Boolean).join(' · ')}</span></span>
+                <span class="grow sillon-admin-t"><strong class="v-ell">{c.album.title}</strong><span class="v-note v-ell">{[c.album.artist.name, octets(c.size), c.similar_to ? `proche de ${c.similar_to}` : '', `pour ${c.author.name}`].filter(Boolean).join(' · ')}</span><span class="v-note">{[c.skips ? `${c.skips} saut${c.skips > 1 ? 's' : ''}` : 'jamais écouté', c.available_since ? `présent depuis le ${date(c.available_since)}` : ''].filter(Boolean).join(' · ')}</span></span>
                 <button class="v-btn sm sec" onclick={() => void supprimer(c.album, false, 'decouverte')} aria-label={`Supprimer l’album ${c.album.title}`}>Supprimer</button>
               </li>
             {/each}
@@ -198,7 +198,7 @@
           <ul class="sillon-admin-liste">
             {#each d.items as a (a.id)}
               <li>
-                <span class="grow sillon-admin-t"><strong class="truncate">{a.title}</strong><span class="v-note truncate">{[a.artist.name, octets(a.size || a.estimated_size), a.similar_to ? `proche de ${a.similar_to}` : '', a.track_title ? `pour « ${a.track_title} »` : '', a.author.name, date(a.created_at)].filter(Boolean).join(' · ')}</span>{#if a.reason}<span class="v-note sillon-erreur">{a.reason}</span>{/if}</span>
+                <span class="grow sillon-admin-t"><strong class="v-ell">{a.title}</strong><span class="v-note v-ell">{[a.artist.name, octets(a.size || a.estimated_size), a.similar_to ? `proche de ${a.similar_to}` : '', a.track_title ? `pour « ${a.track_title} »` : '', a.author.name, date(a.created_at)].filter(Boolean).join(' · ')}</span>{#if a.reason}<span class="v-note sillon-erreur">{a.reason}</span>{/if}</span>
                 <span class="v-tag" class:ok={a.state === 'available'} class:att={a.state === 'downloading' || a.state === 'sent' || a.state === 'partial'} class:dgr={a.state === 'failed'}>{ETATS_AJOUT[a.state]}</span>
               </li>
             {/each}

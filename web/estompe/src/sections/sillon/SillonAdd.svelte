@@ -64,8 +64,8 @@
             <li class="sillon-absent-l">
               <span class="sillon-absent-art"><SillonCover {...vignetteAbsent(a)} title={a.title ?? ''} size="small" /></span>
               <span class="grow sillon-absent-t">
-                <strong class="truncate">{a.title ?? 'Sans titre'}</strong>
-                <span class="v-note truncate">{[a.artist.name, anneeEtType({ year: a.year, type: a.type, secondary_types: a.secondary_types }), a.duration ? dureeTotale(a.duration) : '', a.estimated_size ? `≈ ${octets(a.estimated_size)}` : ''].filter(Boolean).join(' · ')}</span>
+                <strong class="v-ell">{a.title ?? 'Sans titre'}</strong>
+                <span class="v-note v-ell">{[a.artist.name, anneeEtType({ year: a.year, type: a.type, secondary_types: a.secondary_types }), a.duration ? dureeTotale(a.duration) : '', a.estimated_size ? `≈ ${octets(a.estimated_size)}` : ''].filter(Boolean).join(' · ')}</span>
               </span>
               {#if e}<span class="v-tag" class:ok={a.in_library}>{e}</span>{:else}<button class="v-btn sm" disabled={envoi === a.mbid} onclick={() => void ajouter('album', a.mbid, a.title ?? 'Album')} aria-label={`Ajouter l’album ${a.title ?? ''}`}><Icon name="plus" size={14} />Ajouter</button>{/if}
               {#if refus[a.mbid]}<p class="sillon-refus" role="alert">{refus[a.mbid]}</p>{/if}
@@ -83,8 +83,8 @@
             <li class="sillon-absent-l">
               <span class="sillon-absent-art sillon-rond"><SillonCover {...vignetteAbsent(a)} title={a.name ?? ''} kind="artiste" size="small" /></span>
               <span class="grow sillon-absent-t">
-                <strong class="truncate">{a.name ?? 'Sans nom'}</strong>
-                <span class="v-note truncate">{[a.disambiguation, a.type].filter(Boolean).join(' · ') || 'Albums studio'}</span>
+                <strong class="v-ell">{a.name ?? 'Sans nom'}</strong>
+                <span class="v-note v-ell">{[a.disambiguation, a.type].filter(Boolean).join(' · ') || 'Albums studio'}</span>
               </span>
               {#if e}<span class="v-tag" class:ok={a.in_library}>{e}</span>{:else}<button class="v-btn sm" disabled={envoi === a.mbid} onclick={() => void ajouter('artist', a.mbid, a.name ?? 'Artiste')} aria-label={`Ajouter l’artiste ${a.name ?? ''}`}><Icon name="plus" size={14} />Ajouter</button>{/if}
               {#if refus[a.mbid]}<p class="sillon-refus" role="alert">{refus[a.mbid]}</p>{/if}

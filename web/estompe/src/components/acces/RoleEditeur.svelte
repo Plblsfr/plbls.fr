@@ -181,7 +181,7 @@
           <h4 class="acc-sur">{titre} · {liste.length}</h4>
           <ul class="acc-qui-l">
             {#each liste as l (l.id)}
-              <li><span class="acc-qui-n"><b class="truncate">{l.subject_label ?? l.subject_id}</b><span class="v-note">{#if l.scope_id}sur <NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}{l.expires_at ? ` · jusqu'au ${quand(l.expires_at)}` : ''}</span></span><button class="perm-suppr" onclick={() => retirer(l)}>Retirer</button></li>
+              <li><span class="acc-qui-n"><b class="v-ell">{l.subject_label ?? l.subject_id}</b><span class="v-note">{#if l.scope_id}sur <NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}{l.expires_at ? ` · jusqu'au ${quand(l.expires_at)}` : ''}</span></span><button class="perm-suppr" onclick={() => retirer(l)}>Retirer</button></li>
             {:else}
               <li class="v-note">Aucun.</li>
             {/each}

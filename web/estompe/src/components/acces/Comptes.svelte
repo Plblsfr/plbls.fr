@@ -22,7 +22,7 @@
   <section class="acc-annuaire" aria-label="Comptes">
     <label class="acc-cherche">
       <Icon name="cherche" size={16} />
-      <span class="perm-sr">Rechercher un compte</span>
+      <span class="v-sr">Rechercher un compte</span>
       <input id="acc-q" type="search" bind:value={q} placeholder="E-mail, nom ou sub" autocomplete="off" />
     </label>
     {#if page.data === null}
@@ -34,7 +34,7 @@
           <button type="button" class="acc-compte" aria-current={choisi === c.sub} onclick={() => (choisi = c.sub)}>
             <span class="acc-av acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
             <span class="acc-compte-t">
-              <b class="truncate">{nomCompte(c)}</b>
+              <b class="v-ell">{nomCompte(c)}</b>
               <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</span>
             </span>
           </button>

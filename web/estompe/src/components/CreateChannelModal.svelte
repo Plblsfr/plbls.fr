@@ -91,7 +91,7 @@
       <p id="cc-err" class="cc-err" role="alert">{#if touched && error}<Icon name="alerte" size={14} />{error}{/if}</p>
       <span class="cc-apercu v-note">Aperçu :
         <span class="nav-item cc-preview" aria-label="Aperçu dans la barre latérale">
-          <Icon name={priv ? 'lock' : icon} size={16} /><span class="truncate">{name.trim() || 'nom-du-salon'}</span>
+          <Icon name={priv ? 'lock' : icon} size={16} /><span class="v-ell">{name.trim() || 'nom-du-salon'}</span>
         </span>
       </span>
     </div>

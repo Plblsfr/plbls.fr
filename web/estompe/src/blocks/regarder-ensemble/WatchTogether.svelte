@@ -79,7 +79,7 @@
   <span class="watch-chip">File {s?.queue.length ?? 0} / 10</span>
 {/snippet}
 {#snippet titreCinema()}
-  <strong class="truncate">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
+  <strong class="v-ell">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
 {/snippet}
 {#snippet vocal()}<VoiceControls />{/snippet}
 {#snippet calques()}
@@ -172,7 +172,7 @@
       <h3 class="watch-h">Sur scène <span class="watch-count">{people.length}</span></h3>
       <ul class="watch-people" aria-label="Participants">
         {#each people as p (p.user_id)}
-          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow truncate">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : '…'}</span></li>
+          <li class:loading={s.ready[p.user_id] === false}><Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" /><span class="grow v-ell">{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''}</span><span class="v-tag" class:ok={!!s.ready[p.user_id]} class:att={s.ready[p.user_id] === false}>{s.ready[p.user_id] === false ? 'chargement' : s.ready[p.user_id] ? 'prêt' : '…'}</span></li>
         {/each}
       </ul>
       </section>
@@ -189,12 +189,12 @@
       {/if}
       <ol class="watch-queue">
         <li class="row now">
-          <Icon name="lecture" size={14} /><span class="grow truncate small"><strong class="watch-now">En lecture</strong> · {s.meta?.title ?? (s.provider === 'file' ? s.video.replace(/^https?:\/\//, '') : PROVIDER_LABEL[s.provider] ?? 'Vidéo')}</span>
+          <Icon name="lecture" size={14} /><span class="grow v-ell small"><strong class="watch-now">En lecture</strong> · {s.meta?.title ?? (s.provider === 'file' ? s.video.replace(/^https?:\/\//, '') : PROVIDER_LABEL[s.provider] ?? 'Vidéo')}</span>
         </li>
         {#each s.queue as q, i (q.id)}
           <li class="row">
             {#if q.provider === 'youtube'}<img src="https://img.youtube.com/vi/{q.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-            <span class="grow truncate small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
+            <span class="grow v-ell small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
             {#if canDrive}
               <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => move(i, -1)} />
               <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} />

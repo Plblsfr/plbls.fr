@@ -345,7 +345,7 @@
             </span>
           {:else}
             <span class="file-chip" class:expired={f.failed}>
-              <Icon name="trombone" size={15} /> <span class="truncate">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
+              <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
               <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
             </span>
           {/if}

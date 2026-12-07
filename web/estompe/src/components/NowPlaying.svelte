@@ -97,7 +97,7 @@
           {@const st = s.ready[p.user_id]}
           <li title="{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}">
             <span class="np-face"><Avatar pseudo={p.pseudo} userId={p.user_id} {serverId} /><span class="np-state" class:ready={st} class:loading={st === false} aria-hidden="true"></span></span>
-            <span class="plbls-sr-only">{p.pseudo} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}</span>
+            <span class="v-sr">{p.pseudo} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}</span>
           </li>
         {/each}
       </ul>
@@ -125,7 +125,7 @@
             {#if prevItem.meta && coverUrl(prevItem.meta)}<img src={coverUrl(prevItem.meta)} alt="" />{/if}
           </button>
         {:else}<span class="np-side-cover np-empty" aria-hidden="true"></span>{/if}{/key}
-        <span class="np-side-title truncate">{prevItem?.meta?.title ?? ''}</span>
+        <span class="np-side-title v-ell">{prevItem?.meta?.title ?? ''}</span>
         </div>
         <div class="np-slot" bind:this={music.slot} aria-label="Lecteur YouTube : {meta.title}"></div>
         <div class="np-side">
@@ -134,7 +134,7 @@
             {#if nextItem.meta && coverUrl(nextItem.meta)}<img src={coverUrl(nextItem.meta)} alt="" />{/if}
           </button>
         {:else}<span class="np-side-cover np-empty" aria-hidden="true"></span>{/if}{/key}
-        <span class="np-side-title truncate">{nextItem?.meta?.title ?? ''}</span>
+        <span class="np-side-title v-ell">{nextItem?.meta?.title ?? ''}</span>
         </div>
     </div>
     {#if music.player?.error}
@@ -143,8 +143,8 @@
       <Bouton class="np-unmute" onclick={() => music.player?.resume()}><Icon name="volume" size={18} /> Activer le son</Bouton>
     {/if}
     <div class="np-info">
-      <h2 class="truncate" title={meta.title}>{meta.title}</h2>
-      <p class="truncate">{[meta.artist, meta.album].filter(Boolean).join(' · ')}</p>
+      <h2 class="v-ell" title={meta.title}>{meta.title}</h2>
+      <p class="v-ell">{[meta.artist, meta.album].filter(Boolean).join(' · ')}</p>
     </div>
 
     <div class="np-progress row">
@@ -168,7 +168,7 @@
             <li class="row" class:dragging={dragFrom === i} draggable={canDrive} ondragstart={() => (dragFrom = i)} ondragend={() => (dragFrom = null)}
               ondragover={(e) => { if (dragFrom !== null) e.preventDefault() }} ondrop={(e) => { e.preventDefault(); drop(i) }}>
               <span class="np-qc">{#if q.meta}<img src={coverUrl(q.meta)} alt="" loading="lazy" />{/if}</span>
-              <span class="grow np-q"><span class="truncate">{q.meta?.title ?? q.video}</span><span class="small truncate">{q.meta?.artist ?? ''}{q.meta ? ' · ' : ''}{q.by}</span></span>
+              <span class="grow np-q"><span class="v-ell">{q.meta?.title ?? q.video}</span><span class="small v-ell">{q.meta?.artist ?? ''}{q.meta ? ' · ' : ''}{q.by}</span></span>
               {#if q.meta?.duration}<span class="small np-time">{clock(q.meta.duration)}</span>{/if}
               {#if canDrive}
                 <button class="v-ib sm" disabled={i === 0} onclick={() => move(i, -1)} aria-label="Monter"><span class="up"><Icon name="chevron" size={14} /></span></button>
@@ -194,7 +194,7 @@
           {#each found as t (t.id)}
             <li><button class="row np-result" onclick={() => void enqueue(`https://music.youtube.com/watch?v=${t.id}`)} title="Ajouter à la file">
               <span class="np-qc"><img src={coverUrl(t)} alt="" loading="lazy" /></span>
-              <span class="grow np-q"><span class="truncate">{t.title}</span><span class="small truncate">{t.artist}</span></span>
+              <span class="grow np-q"><span class="v-ell">{t.title}</span><span class="small v-ell">{t.artist}</span></span>
               {#if t.duration}<span class="small np-time">{clock(t.duration)}</span>{/if}
               <Icon name="plus" size={14} />
             </button></li>

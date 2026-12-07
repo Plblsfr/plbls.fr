@@ -50,7 +50,7 @@
       {#each cibles as c (c.cle)}
         <li>
           <button type="button" class="film-envoi-cible" disabled={!!envoi} onclick={() => void envoyer(c)}>
-            <span class="film-envoi-texte"><b class="truncate">{c.nom}</b><span class="v-note truncate">{c.detail}</span></span>
+            <span class="film-envoi-texte"><b class="v-ell">{c.nom}</b><span class="v-note v-ell">{c.detail}</span></span>
             <span class="v-note">{envoi === c.cle ? 'Envoi…' : 'Envoyer'}</span>
           </button>
         </li>

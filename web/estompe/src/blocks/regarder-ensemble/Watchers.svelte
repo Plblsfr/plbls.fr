@@ -13,7 +13,7 @@
     </button>
     {#if open}
       <ul class="watchers-list" aria-label="Spectateurs">
-        {#each list as w (w.id)}<li class="row"><Avatar pseudo={w.name} userId={w.id} size="sm" /><span class="truncate">{w.name}</span></li>{/each}
+        {#each list as w (w.id)}<li class="row"><Avatar pseudo={w.name} userId={w.id} size="sm" /><span class="v-ell">{w.name}</span></li>{/each}
       </ul>
     {/if}
   </span>

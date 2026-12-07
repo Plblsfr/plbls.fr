@@ -149,7 +149,7 @@
 
 {#snippet haut()}
   <a class="lecteur-btn" href={back} aria-label="Fermer le lecteur"><Icon name="x" size={22} /></a>
-  <div class="grow film-player-title"><strong class="truncate">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
+  <div class="grow film-player-title"><strong class="v-ell">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
   {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="rose" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> Continuer au cinéma à {clock(position)}</Bouton>{/if}
 {/snippet}
 {#snippet calques()}

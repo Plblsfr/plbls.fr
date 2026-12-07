@@ -47,7 +47,7 @@
 
 <Modal title="Envoyer dans un salon" onclose={onclose}>
   <div class="re">
-    <p class="v-note re-clip"><strong class="truncate">{clip.nom}</strong> · {taille(clip.tailleOctets)}</p>
+    <p class="v-note re-clip"><strong class="v-ell">{clip.nom}</strong> · {taille(clip.tailleOctets)}</p>
     {#if mode === 'refus'}
       <Alerte ton="danger" titre="Clip trop long pour être envoyé">Ce clip dépasse la limite d’envoi ({taille(app.limits.video)}) et, même réencodé, il ne tiendrait pas dedans avec une qualité lisible. Enregistre un clip plus court.</Alerte>
     {:else}
@@ -62,7 +62,7 @@
       </div>
       <div class="re-liste" role="radiogroup" aria-label="Destination">
         {#each destinations as d (d.cle)}
-          <button class="re-dest" role="radio" aria-checked={cible === d.cle} onclick={() => (cible = d.cle)}><span class="truncate">{d.nom}</span><span class="v-note truncate">{d.ou}</span></button>
+          <button class="re-dest" role="radio" aria-checked={cible === d.cle} onclick={() => (cible = d.cle)}><span class="v-ell">{d.nom}</span><span class="v-note v-ell">{d.ou}</span></button>
         {:else}
           <p class="v-note">Aucun salon où tu peux joindre un fichier.</p>
         {/each}

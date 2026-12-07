@@ -23,7 +23,7 @@
   {#each links as l (l.label)}
     <a class="nav-item" class:active={actif(l.id)} href={hrefs.musique(l.id)} aria-current={actif(l.id) ? 'page' : undefined}>
       <Icon name={l.icon} size={18} />
-      <span class="grow truncate">{l.label}</span>
+      <span class="grow v-ell">{l.label}</span>
     </a>
   {/each}
   <div class="sillon-nav-tete">
@@ -32,12 +32,12 @@
   </div>
   <a class="nav-item" class:active={section === 'likes'} href={hrefs.musique('likes')} aria-current={section === 'likes' ? 'page' : undefined}>
     <span class="sillon-nav-art sillon-nav-likes"><Icon name="coeurplein" size={14} /></span>
-    <span class="grow truncate">Titres likés</span>
+    <span class="grow v-ell">Titres likés</span>
   </a>
   {#each collection.playlists as p (p.id)}
     <a class="nav-item" class:active={playlistActive(p.id)} href={hrefs.musique('playlist', p.id)} aria-current={playlistActive(p.id) ? 'page' : undefined}>
       <span class="sillon-nav-art"><SillonMosaique albums={p.cover_albums} id={p.id} titre={p.name} size="small" /></span>
-      <span class="grow truncate">{p.name}</span>
+      <span class="grow v-ell">{p.name}</span>
     </a>
   {/each}
   <label class="sillon-qualite">

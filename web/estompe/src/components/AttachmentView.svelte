@@ -66,7 +66,7 @@
       </button>
     {/if}
     <div class="ra-meta">
-      <span class="truncate" title={a.name}>{gameOfName(a.name) || a.name}</span>
+      <span class="v-ell" title={a.name}>{gameOfName(a.name) || a.name}</span>
       <span class="ra-size">{octets(a.size)}</span>
       <BoutonIcone icone="agrandir" label="Agrandir la vidéo" titre="Agrandir" taille="sm" tailleIcone={16} onclick={() => (open = true)} disabled={!videoSrc} />
       <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
@@ -91,6 +91,6 @@
   {/if}
 {:else}
   <a class="file-chip" href={src || direct} download={a.name} target="_blank" rel="noopener noreferrer" title="Télécharger" onclick={enregistrer}>
-    <Icon name="telecharge" size={15} /> <span class="truncate">{a.name}</span> <span class="file-chip-size">{octets(a.size)}</span>
+    <Icon name="telecharge" size={15} /> <span class="v-ell">{a.name}</span> <span class="file-chip-size">{octets(a.size)}</span>
   </a>
 {/if}

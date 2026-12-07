@@ -25,7 +25,7 @@
     {#if l.id === 'admin'}<hr class="film-nav-sep" />{/if}
     <a class="nav-item" class:active={actif} href={hrefs.films(l.id)} aria-current={actif ? 'page' : undefined}>
       <Icon name={l.icon} size={18} />
-      <span class="grow truncate">{l.label}</span>
+      <span class="grow v-ell">{l.label}</span>
       {#if l.alerte}<span class="film-nav-alerte" aria-label={`${l.count} en attente`}>{l.count}</span>
       {:else if l.count}<span class="v-mono v-mute">{l.count}</span>{/if}
     </a>

@@ -34,17 +34,17 @@
       {#if stats}<SablierNav />{:else if comptes}<TirelireNav />{:else if notes}<GriffonNav />{:else if musique}<SillonNav />{:else}<FilmsNav />{/if}
       {#if Number(app.movies) + Number(app.musique) + Number(app.stats) + Number(app.tirelire) + Number(app.griffon) > 1}
         <nav class="sections-choix" aria-label="Sections">
-          {#if app.movies}<a class="nav-item" class:active={films} href={hrefs.films()} aria-current={films ? 'page' : undefined}><Icon name="clap" size={18} /><span class="grow truncate">Entracte · films et séries</span></a>{/if}
-          {#if app.musique}<a class="nav-item" class:active={musique} href={hrefs.musique()} aria-current={musique ? 'page' : undefined}><Icon name="note" size={18} /><span class="grow truncate">Sillon · musique</span></a>{/if}
-          {#if app.stats}<a class="nav-item" class:active={stats} href={hrefs.stats()} aria-current={stats ? 'page' : undefined}><Icon name="sablier" size={18} /><span class="grow truncate">Stats</span>{#if sablier.pastille}<span class="sab-pip" role="img" aria-label="Du nouveau dans Stats"></span>{/if}</a>{/if}
-          {#if app.tirelire}<a class="nav-item" class:active={comptes} href={hrefs.tirelire()} aria-current={comptes ? 'page' : undefined}><Icon name="tirelire" size={18} /><span class="grow truncate">Tirelire · comptes</span></a>{/if}
-          {#if app.griffon}<a class="nav-item" class:active={notes} href={hrefs.griffon()} aria-current={notes ? 'page' : undefined}><Icon name="griffon" size={18} /><span class="grow truncate">Griffon · notes</span></a>{/if}
+          {#if app.movies}<a class="nav-item" class:active={films} href={hrefs.films()} aria-current={films ? 'page' : undefined}><Icon name="clap" size={18} /><span class="grow v-ell">Entracte · films et séries</span></a>{/if}
+          {#if app.musique}<a class="nav-item" class:active={musique} href={hrefs.musique()} aria-current={musique ? 'page' : undefined}><Icon name="note" size={18} /><span class="grow v-ell">Sillon · musique</span></a>{/if}
+          {#if app.stats}<a class="nav-item" class:active={stats} href={hrefs.stats()} aria-current={stats ? 'page' : undefined}><Icon name="sablier" size={18} /><span class="grow v-ell">Stats</span>{#if sablier.pastille}<span class="sab-pip" role="img" aria-label="Du nouveau dans Stats"></span>{/if}</a>{/if}
+          {#if app.tirelire}<a class="nav-item" class:active={comptes} href={hrefs.tirelire()} aria-current={comptes ? 'page' : undefined}><Icon name="tirelire" size={18} /><span class="grow v-ell">Tirelire · comptes</span></a>{/if}
+          {#if app.griffon}<a class="nav-item" class:active={notes} href={hrefs.griffon()} aria-current={notes ? 'page' : undefined}><Icon name="griffon" size={18} /><span class="grow v-ell">Griffon · notes</span></a>{/if}
         </nav>
       {/if}
       <div class="dock-w">
         {#if lecteur.piste}<div class="dock"><SillonMini /></div>{/if}
         <div class="sections-moi">
-          <span class="v-note grow truncate">{nom}</span>
+          <span class="v-note grow v-ell">{nom}</span>
           <Bouton variante="contour" compact onclick={() => logout()}><Icon name="sortie" size={14} /> Se déconnecter</Bouton>
         </div>
       </div>

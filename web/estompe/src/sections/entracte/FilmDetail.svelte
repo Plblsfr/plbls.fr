@@ -115,7 +115,7 @@
                   <span class="film-episode-play" aria-hidden="true"><Icon name="lecture" size={16} /></span>
                 {/if}
                 <span class="grow film-episode-body">
-                  <strong class="truncate">{e.title}</strong>
+                  <strong class="v-ell">{e.title}</strong>
                   {#if e.available === false}<span class="v-note">Indisponible</span>
                   {:else if e.progress?.seen}<span class="v-note film-seen"><Icon name="ok" size={14} /> Vu</span>
                   {:else if e.progress}<span class="v-mono film-left">{remaining(e.progress)}</span><span class="film-bar"><span style="width:{percent(e.progress)}"></span></span>

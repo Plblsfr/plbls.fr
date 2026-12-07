@@ -46,7 +46,7 @@
         <button class="film-resume-card sillon-reprise" onclick={() => lecteur.reprendre()} aria-label={`Reprendre ${rp.title}, ${rp.artist.name}`}>
           <span class="film-resume-art"><SillonCover id={rp.album.id} title={rp.album.title} image={rp.album.cover} size="large" /></span>
           <span class="film-resume-play" aria-hidden="true"><Icon name="lecture" size={20} /></span>
-          <span class="film-resume-meta"><strong class="truncate">{rp.title}</strong><span class="v-mono">{rp.artist.name} · {rp.album.title}{lecteur.position ? ` · ${clock(lecteur.position)}` : ''}</span></span>
+          <span class="film-resume-meta"><strong class="v-ell">{rp.title}</strong><span class="v-mono">{rp.artist.name} · {rp.album.title}{lecteur.position ? ` · ${clock(lecteur.position)}` : ''}</span></span>
         </button>
       </div>
     </section>

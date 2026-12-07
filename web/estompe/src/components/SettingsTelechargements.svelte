@@ -39,7 +39,7 @@
     </p>
     {#if dossier && !demander}
       <div class="p-ligne">
-        <span class="p-grow truncate" title={prefs.telechargementDossier ?? undefined}>Dossier : <span class="v-mono">{dossier.libelle(prefs.telechargementDossier)}</span>{prefs.telechargementDossier ? '' : ' (par défaut)'}</span>
+        <span class="p-grow v-ell" title={prefs.telechargementDossier ?? undefined}>Dossier : <span class="v-mono">{dossier.libelle(prefs.telechargementDossier)}</span>{prefs.telechargementDossier ? '' : ' (par défaut)'}</span>
         <Bouton variante="contour" compact onclick={changerDossier}>Changer…</Bouton>
         {#if prefs.telechargementDossier}<Bouton variante="discret" compact onclick={dossierParDefaut}>Par défaut</Bouton>{/if}
       </div>

@@ -67,8 +67,8 @@
           <span class="sillon-mini-art"><SillonCover id={p.album.id} title={p.album.title} image={p.album.cover} size="small" /></span>
         {/if}
         <span class="grow sillon-piste-t">
-          <strong class="truncate">{p.title}{#if p.explicit}<span class="v-tag sillon-e" title="Explicite">E</span>{/if}</strong>
-          <span class="v-note truncate">{p.available ? (album ? p.artist.name : `${p.artist.name} · ${p.album.title}`) : 'Indisponible'}</span>
+          <strong class="v-ell">{p.title}{#if p.explicit}<span class="v-tag sillon-e" title="Explicite">E</span>{/if}</strong>
+          <span class="v-note v-ell">{p.available ? (album ? p.artist.name : `${p.artist.name} · ${p.album.title}`) : 'Indisponible'}</span>
         </span>
         <span class="v-mono v-mute">{clock(p.duration ?? 0)}</span>
       </button>

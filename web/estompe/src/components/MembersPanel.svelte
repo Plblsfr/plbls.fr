@@ -68,7 +68,7 @@
         <Avatar pseudo={m.pseudo} userId={m.id} serverId={detail.server.id} size="sm" status={app.presenceOf(m.id)} />
         <span class="member-body">
           <span class="member-name">
-            <span class="member-pseudo truncate" class:off={app.presenceOf(m.id) === 'off'} style:color={nameColor(detail, m)} title={m.nickname ? m.pseudo : undefined}>{shownName(m)}</span>
+            <span class="member-pseudo v-ell" class:off={app.presenceOf(m.id) === 'off'} style:color={nameColor(detail, m)} title={m.nickname ? m.pseudo : undefined}>{shownName(m)}</span>
             {#if isTimedOut(m, now)}<span class="member-ico" role="img" aria-label="Exclu temporairement" title="Exclu temporairement jusqu'à {new Date(m.timeout_until!).toLocaleString('fr-FR')}"><Icon name="lock" size={13} /></span>{/if}
             {#if isBot(m.id)}<RoleBadge kind="bot" />{/if}
             {#if m.id === detail.server.owner_id}<RoleBadge kind="owner" />{/if}
@@ -76,8 +76,8 @@
           </span>
           {#if app.activityOf(m.id) || app.listeningOf(m.id) || app.voiceStats[detail.server.id]?.[m.id] >= 60}
             <span class="member-sub">
-              {#if app.activityOf(m.id)}<span class="truncate" title="Joue à {app.activityOf(m.id)}">🎮 {app.activityOf(m.id)}</span>{/if}
-              {#if app.listeningOf(m.id)}<span class="truncate" title="Écoute {app.listeningOf(m.id)}">🎵 Écoute {app.listeningOf(m.id)}</span>{/if}
+              {#if app.activityOf(m.id)}<span class="v-ell" title="Joue à {app.activityOf(m.id)}">🎮 {app.activityOf(m.id)}</span>{/if}
+              {#if app.listeningOf(m.id)}<span class="v-ell" title="Écoute {app.listeningOf(m.id)}">🎵 Écoute {app.listeningOf(m.id)}</span>{/if}
               {#if app.voiceStats[detail.server.id]?.[m.id] >= 60}<span class="member-time v-mono" title="Temps passé en vocal sur ce serveur">{formatVoiceTotal(app.voiceStats[detail.server.id][m.id])}</span>{/if}
             </span>
           {/if}

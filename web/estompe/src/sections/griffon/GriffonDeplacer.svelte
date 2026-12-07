@@ -54,7 +54,7 @@
     {#each lignes as l (l.id ?? 'racine')}
       <li>
         <button type="button" class="grf-choix-ligne" class:grf-ici={l.id === actuel} style:--niveau={l.niveau} disabled={l.id === actuel} onclick={() => choisir(l.id)}>
-          <Icon name={l.id ? 'dossier' : 'maison'} size={16} /><span class="grow truncate">{l.nom}</span>{#if l.id === actuel}<small>ici</small>{/if}
+          <Icon name={l.id ? 'dossier' : 'maison'} size={16} /><span class="grow v-ell">{l.nom}</span>{#if l.id === actuel}<small>ici</small>{/if}
         </button>
       </li>
     {/each}

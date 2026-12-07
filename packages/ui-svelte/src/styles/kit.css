@@ -131,6 +131,7 @@
 .v-mute { color: var(--gris); }
 .v-mute2 { color: var(--gris-2); }
 .v-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 .v-surl { padding: 0 0.15em; border-radius: 3px; background: linear-gradient(transparent 12%, var(--rose) 12%, var(--rose) 88%, transparent 88%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .v-eyebrow { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gris); }
 .v-titre { font-family: var(--f-titre); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; margin: 0; }

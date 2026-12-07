@@ -33,7 +33,7 @@
         {#each artistes as a (a.id)}
           <a class="film-card sillon-artiste" href={hrefs.musique('artist', a.id)}>
             <span class="film-card-art sillon-rond"><SillonCover id={a.id} title={a.name} image={a.image} kind="artiste" /></span>
-            <strong class="truncate">{a.name}</strong>
+            <strong class="v-ell">{a.name}</strong>
             <span class="v-mono v-mute">{a.album_count} album{a.album_count > 1 ? 's' : ''}</span>
           </a>
         {/each}

@@ -6,7 +6,7 @@
 
 <span class="loader loader-{size}" role="status" aria-label={text || label}>
   <span class="logo"><LogoChargement /></span>
-  {#if text}<span class="loader-text muted">{text}</span>{/if}
+  {#if text}<span class="loader-text v-mute">{text}</span>{/if}
 </span>
 
 <style>

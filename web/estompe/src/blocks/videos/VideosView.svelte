@@ -52,14 +52,14 @@
 
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <h1 class="grow truncate row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
+  <h1 class="grow v-ell row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
   <BoutonIcone icone="search" label="Rechercher" raccourci="Ctrl+K" onclick={openSearch} />
 </header>
 
 {#if upcoming.length}
   <div class="vnext" role="status">
     {#each upcoming as s (s.id)}
-      <button class="v-chip on vnext-item" onclick={() => (tab = 'sessions')}><Icon name="horloge" size={14} /> <strong class="truncate">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
+      <button class="v-chip on vnext-item" onclick={() => (tab = 'sessions')}><Icon name="horloge" size={14} /> <strong class="v-ell">{s.title}</strong> <span class="v-mono">{s.started_at ? 'en cours' : when(s.starts_at)}</span></button>
     {/each}
   </div>
 {/if}

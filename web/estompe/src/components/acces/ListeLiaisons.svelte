@@ -16,7 +16,7 @@
 {:else}
   <div class="perm-defile">
     <table class="perm-tb">
-      <thead><tr>{#if sujet}<th scope="col">Compte ou groupe</th>{:else}<th scope="col">Rôle</th>{/if}<th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Depuis</th>{#if !lecture}<th scope="col"><span class="perm-sr">Actions</span></th>{/if}</tr></thead>
+      <thead><tr>{#if sujet}<th scope="col">Compte ou groupe</th>{:else}<th scope="col">Rôle</th>{/if}<th scope="col">Portée</th><th scope="col">Expire</th><th scope="col">Depuis</th>{#if !lecture}<th scope="col"><span class="v-sr">Actions</span></th>{/if}</tr></thead>
       <tbody>
         {#each liaisons as l (l.id)}
           <tr>
