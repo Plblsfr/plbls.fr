@@ -3,8 +3,8 @@
   import Icon from './Icon.svelte'
   import { arrondirMinute, composer, dansBornes, debutSemaine, decalerJour, decalerMois, grilleMois, heureIso, isoDe, JOURS_COURTS, libelleJourLong, libelleValeur, lireHeure, lireJour, MOIS, minutesProposees, placerSous, type TypeDate } from '../lib/calendrier'
 
-  type Props = { value?: string; type?: TypeDate; id?: string; label?: string; required?: boolean; disabled?: boolean; min?: string; max?: string; pas?: number; placeholder?: string; class?: string; onchange?: (valeur: string) => void }
-  let { value = $bindable(''), type = 'date', id, label, required = false, disabled = false, min, max, pas = 5, placeholder, class: classe = '', onchange }: Props = $props()
+  type Props = { value?: string; type?: TypeDate; id?: string; label?: string; required?: boolean; disabled?: boolean; min?: string; max?: string; pas?: number; placeholder?: string; class?: string; format?: (valeur: string) => string; onchange?: (valeur: string) => void }
+  let { value = $bindable(''), type = 'date', id, label, required = false, disabled = false, min, max, pas = 5, placeholder, class: classe = '', format, onchange }: Props = $props()
 
   const uid = $props.id()
   const HEURES = Array.from({ length: 24 }, (_, h) => h)
@@ -25,7 +25,7 @@
   const vue = $derived(lireJour(curseur) ?? lireJour(aujourdhui)!)
   const grille = $derived(grilleMois(vue.a, vue.m))
   const minutes = $derived(minutesProposees(pas, heureLue?.min))
-  const texte = $derived(libelleValeur(type, value))
+  const texte = $derived(value && format ? format(value) : libelleValeur(type, value))
   const titre = $derived(type === 'time' ? 'Choisir une heure' : type === 'date' ? 'Choisir une date' : 'Choisir une date et une heure')
 
   const deux = (n: number) => String(n).padStart(2, '0')

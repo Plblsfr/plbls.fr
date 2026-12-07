@@ -40,6 +40,16 @@ describe('éditeur de Griffon', () => {
     await waitFor(() => expect(dernier()).toBe('- [x] lait'))
   })
 
+  it('change l’échéance avec le calendrier commun', async () => {
+    const { vue, dernier } = monter('- [ ] lait 📅 2026-01-02')
+    await waitFor(() => expect(vue.container.querySelector('.grf-echeance-puce .cdate-champ')).not.toBeNull())
+    expect(vue.container.querySelector('.grf-echeance-puce input[type="date"]')).toBeNull()
+    await fireEvent.click(vue.container.querySelector('.grf-echeance-puce .cdate-champ')!)
+    await fireEvent.click(vue.container.querySelector('.cdate-jour[data-iso="2026-01-15"]')!)
+    await waitFor(() => expect(dernier()).toBe('- [ ] lait 📅 2026-01-15'))
+    expect(vue.container.querySelector('.grf-echeance-puce')).toHaveTextContent('15 janv.')
+  })
+
   it('la dictée insère le texte et publie le Markdown', async () => {
     const { vue, dernier } = monter('Bonjour')
     await waitFor(() => expect(prose(vue.container)).not.toBeNull())
@@ -56,9 +66,11 @@ describe('éditeur de Griffon', () => {
   })
 
   it('ne propose aucune édition en lecture seule', async () => {
-    const { vue, onchange } = monter('Bonjour\n\n- [ ] tâche', true)
+    const { vue, onchange } = monter('Bonjour\n\n- [ ] tâche 📅 2026-01-02', true)
     await waitFor(() => expect(prose(vue.container)).not.toBeNull())
     expect(prose(vue.container)).toHaveAttribute('contenteditable', 'false')
+    expect(vue.container.querySelector('.grf-echeance-puce')).toHaveTextContent('2 janv.')
+    expect(vue.container.querySelector('.grf-echeance-puce button')).toBeNull()
     await fireEvent.click(vue.getByRole('checkbox'))
     expect(vue.getByRole('checkbox')).not.toBeChecked()
     expect(onchange).not.toHaveBeenCalled()
