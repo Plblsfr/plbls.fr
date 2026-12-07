@@ -74,6 +74,7 @@ describe('tags et liens (mêmes règles que le serveur)', () => {
 describe('aperçu', () => {
   it('aperçu sans syntaxe', () => {
     expect(apercu('# T\n\nVoir [[A|alias]] et **[[B]]**\n\n- [ ] tâche')).toBe('Voir alias et B tâche')
+    expect(apercu('Un ==mot== cité[^1].\n\n[^1]: La source.')).toBe('Un mot cité. La source.')
     expect(apercu('x'.repeat(200), 10)).toBe(`${'x'.repeat(9)}…`)
   })
 })

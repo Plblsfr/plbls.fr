@@ -320,5 +320,29 @@ export function vues(ctx: Contexte, abonnes: Abonnes): Vues {
     }
   }
 
-  return { lienNote, echeance, callout, inclusion, apercuLien, imageGriffon }
+  const appelNote: NodeViewRenderer = (p) => {
+    const sup = el('sup', 'grf-appel-note')
+    sup.contentEditable = 'false'
+    let node = p.node
+    const rendre = () => {
+      const id = String(node.attrs.id ?? '')
+      sup.textContent = id
+      sup.title = `Note ${id}`
+      sup.dataset.appelNote = id
+    }
+    rendre()
+    sup.addEventListener('click', (e) => {
+      e.preventDefault()
+      const id = String(node.attrs.id ?? '')
+      const cible = [...p.editor.view.dom.querySelectorAll<HTMLElement>('.grf-def-note')].find((d) => d.dataset.id === id)
+      cible?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    })
+    return {
+      dom: sup,
+      update: (n: PMNode) => { if (n.type !== node.type) return false; node = n; rendre(); return true },
+      ignoreMutation: () => true,
+    }
+  }
+
+  return { lienNote, echeance, callout, inclusion, apercuLien, imageGriffon, appelNote }
 }
