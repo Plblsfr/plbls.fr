@@ -54,6 +54,7 @@ import kotlin.concurrent.thread
  * Pont vers le front (window.EstompeNative) :
  * - fcmToken() : jeton FCM, vide si Firebase n'est pas configuré (google-services.json absent) ;
  * - cancelConv(conv) : retire la notification de la conversation lue sur ce téléphone ;
+ * - arrierePlan() : met l'app en arrière-plan (geste retour depuis l'accueil, géré par la page via onBackButtonPress) ;
  * - takeOpenUrl() : adresse (« /#/dm/… ») de la notification qui a lancé l'app (lue une seule fois), vide sinon ;
  * - takeAuthUrl() : redirection OAuth « fr.plbls.estompe:/callback?… » reçue du navigateur (lue une seule fois), vide sinon ;
  * - bgAudioUpdate(json) / bgAudioStop() : service de lecture 2Gether en arrière-plan (PlaybackService, option cachée) ; la page est appelée en retour par window.__estompeBg(toggle|next) ;
@@ -77,6 +78,7 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun takeAuthUrl(): String = authUrl.also { authUrl = "" }
   /** Conversation « c:<id> » ou « d:<id> » ouverte dans l'app : retire sa notification. */
   @JavascriptInterface fun cancelConv(conv: String) = dismissRead(activity, conv, null)
+  @JavascriptInterface fun arrierePlan() { activity.runOnUiThread { activity.moveTaskToBack(true) } }
   @JavascriptInterface fun pipState(json: String) { val o = JSONObject(json); activity.runOnUiThread { activity.setPip(o.optBoolean("active"), o.optBoolean("square"), o.optBoolean("playing")) } }
   @JavascriptInterface fun installState(): String = install
   @JavascriptInterface fun dicteeDisponible(langue: String): Boolean = dictee.disponible()

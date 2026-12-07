@@ -3,8 +3,10 @@
   import { onMount } from 'svelte'
   import { EMOJI_GROUPS, loadEmojiRows, loadRecents, pushRecent, searchEmojis, type EmojiRow } from './emoji'
   import { emojis } from './emojis.svelte'
+  import { fermableParRetour } from '../../lib/retour'
 
   let { onpick, onclose }: { onpick: (text: string, keep: boolean) => void; onclose: () => void } = $props()
+  $effect(() => fermableParRetour(() => onclose()))
 
   const COLS = 8
   const CELL = 36 // hauteur d'une ligne, pour réserver la place d'une catégorie pas encore affichée

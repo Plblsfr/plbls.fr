@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { ctxmenu, flipY, placeMenu, type MenuItem } from '../lib/ctxmenu.svelte'
+  import { fermableParRetour } from '../lib/retour'
 
   const kbdOf = (it: MenuItem) => (it as MenuItem & { kbd?: string }).kbd ?? ''
 
@@ -11,6 +12,7 @@
     if (rendreFocus === true && opener?.isConnected) (opener as HTMLElement).focus?.()
     ctxmenu.at = null
   }
+  $effect(() => { if (ctxmenu.at) return fermableParRetour(() => close(true)) })
 
   $effect(() => {
     const at = ctxmenu.at

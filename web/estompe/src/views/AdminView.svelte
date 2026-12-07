@@ -5,8 +5,10 @@
   import { logout } from '../lib/auth'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
+  import { fermableParRetour } from '../lib/retour'
 
   let nav = $state(false)
+  $effect(() => { if (nav) return fermableParRetour(() => (nav = false)) })
   const route = $derived(router.current)
   const section = $derived(route.name === 'admin' ? route.section : undefined)
   const actif = $derived(adminSection(section, app.adminSections))

@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { telecharger } from '../lib/telechargements.svelte'
+  import { fermableParRetour } from '../lib/retour'
 
   let { src, name, video = false, embed = false, onclose }: { src: string; name: string; video?: boolean; embed?: boolean; onclose: () => void } = $props()
 
@@ -23,6 +24,7 @@
     bouclerTab(e, box)
   }
 
+  $effect(() => fermableParRetour(() => onclose()))
   $effect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onclose()
     addEventListener('keydown', key)

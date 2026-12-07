@@ -1,6 +1,6 @@
 # Nettoyage hebdomadaire de ghcr.io/plblsfr/* : on garde par image
 #   - les versions taguées latest / edge / beta / buildcache,
-#   - les 3 dernières versions numérotées (X.Y.Z),
+#   - les 10 dernières versions numérotées (X.Y.Z),
 # et on supprime le reste (anciens :sha de main, vieilles versions).
 # Les versions sans tag ne sont pas touchées : ce sont parfois des enfants (attestations) d'une image conservée.
 # Secret PACKAGES_PAT de l'environnement packages (main seulement, voir docs/estompe/ci.md) : write:packages + delete:packages, aussi utilisé pour publier les images (GITHUB_TOKEN ne gère pas les packages d'un compte personnel).
@@ -23,7 +23,7 @@ jobs:
     environment: packages
     env:
       GH_TOKEN: ${{ secrets.PACKAGES_PAT }}
-      KEEP: 3
+      KEEP: 10
       # shortcut: liste fixe d'images, à compléter à chaque nouveau composant
       PACKAGES: security aegis entracte sillon sablier regie tirelire griffon escale plbls-ui keycloak estompe estompe-web estompe-ci
       DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import CameraOverlayControls from './CameraOverlayControls.svelte'
@@ -53,6 +54,8 @@
     settingsNav.request = ''
     go(t)
   })
+
+  $effect(() => fermableParRetour(() => { if (view === 'page' && matchMedia('(max-width: 700px)').matches) view = 'list'; else onclose() }))
 
   function keydown(e: KeyboardEvent) {
     if (e.key !== 'Escape' || e.defaultPrevented) return

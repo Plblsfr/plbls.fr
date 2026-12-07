@@ -9,6 +9,7 @@
   import { moderationActions } from '../lib/moderation.svelte'
   import { openSettings } from '../lib/settings.svelte'
   import { placeCard } from '../lib/profile.svelte'
+  import { fermableParRetour } from '../lib/retour'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeRow from '../blocks/badges/BadgeRow.svelte'
   import { notify } from '../lib/ui'
@@ -24,6 +25,7 @@
   let menuBtn = $state<HTMLElement>()
   let addBtn = $state<HTMLElement>()
   let draft = $state<string | null>(null)
+  $effect(() => fermableParRetour(() => { if (draft !== null) draft = null; else onclose() }))
   let saving = $state(false)
   let pos = $state<{ left: number; top: number } | null>(null)
   // Mode fixé à l'ouverture : la carte ne change pas de forme si la fenêtre est redimensionnée.

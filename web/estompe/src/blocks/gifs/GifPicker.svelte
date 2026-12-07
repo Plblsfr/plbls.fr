@@ -3,8 +3,10 @@
   import { onMount } from 'svelte'
   import { api, ApiError } from '../../lib/api'
   import type { GifResult } from '../../lib/types'
+  import { fermableParRetour } from '../../lib/retour'
 
   let { onpick, onclose }: { onpick: (g: GifResult) => void; onclose: () => void } = $props()
+  $effect(() => fermableParRetour(() => onclose()))
 
   const IDEAS = ['lol', 'ok', 'merci', 'bravo', 'triste', 'wtf', 'bonjour', 'fête']
 

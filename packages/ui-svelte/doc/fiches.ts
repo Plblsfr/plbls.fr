@@ -295,6 +295,13 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()`,
   },
   {
+    nom: 'fermableParRetour · fermerDerniere',
+    famille: 'Utilitaires',
+    resume: '`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`.',
+    props: [],
+    exemple: `$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })`,
+  },
+  {
     nom: 'octets · duree · pluriel',
     famille: 'Utilitaires',
     resume: '`octets(n, base?)` écrit une taille (« 1,5 Ko », « 250 Go », base 1024 ou 1000 pour les disques, chaîne vide si absente). `duree(s)` écrit une durée de média (« 42 s », « 7:05 », « 2 h 05 »). `pluriel(n, mot, pluriel?)` accorde à partir de deux (« 1 200 chevaux »).',

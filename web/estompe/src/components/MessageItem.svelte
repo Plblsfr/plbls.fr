@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
+  import { fermableParRetour } from '../lib/retour'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { timeOf, isBot } from '../lib/format'
@@ -159,6 +160,7 @@
     node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
   }
 
+  $effect(() => { if (picker) return fermableParRetour(() => { picker = false; pickerFrom?.focus() }) })
   $effect(() => {
     if (!picker) return
     const away = (e: Event) => {

@@ -11,7 +11,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
-- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [octets · duree · pluriel](#octets--duree--pluriel)
+- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere](#fermableparretour--fermerderniere), [octets · duree · pluriel](#octets--duree--pluriel)
 
 ## Actions
 
@@ -379,6 +379,14 @@ menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)
 ```svelte
 <div role="dialog" aria-modal="true" use:pieger>…</div>
 if (e.key === 'Escape' && !surcoucheOuverte()) fermer()
+```
+
+### fermableParRetour · fermerDerniere
+
+`fermableParRetour(fermer)` inscrit une surcouche ouverte sur la pile du geste retour et rend la fonction qui la retire ; `fermerDerniere()` ferme la dernière inscrite et dit s’il y en avait une. `Modal`, `ConfirmModal` et `ContextMenu` s’inscrivent seuls ; l’app branche le bouton retour (Android) sur `fermerDerniere()`.
+
+```svelte
+$effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })
 ```
 
 ### octets · duree · pluriel
