@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { versDoc, versMarkdown } from './schema'
+import { Editor } from '@tiptap/core'
+import { extensionsGriffon, prochainIdNote, versDoc, versMarkdown } from './schema'
 
 const allerRetour = (md: string) => versMarkdown(versDoc(md))
 
@@ -22,6 +23,9 @@ describe('Markdown de Griffon', () => {
     ['lien', '[site](https://exemple.fr) et <mailto:a@b.fr>'],
     ['tableau', '| a | b |\n| --- | --- |\n| 1 | 2 |'],
     ['html', '<div>\nbrut\n</div>'],
+    ['surligné', 'Un ==passage **important**== à retenir'],
+    ['diagramme', '```mermaid\nflowchart LR\n  A --> B\n```'],
+    ['notes de bas de page', 'Une affirmation[^1] et une autre[^src].\n\n[^1]: Première source, **gras**.\n[^src]: Seconde source.'],
   ])('%s', (_, md) => {
     const sortie = allerRetour(md)
     expect(allerRetour(sortie)).toBe(sortie)
@@ -45,5 +49,28 @@ describe('Markdown de Griffon', () => {
     const doc = versDoc('- https://ex.fr\n- ![[Note]]')
     expect(JSON.stringify(doc)).not.toMatch(/apercuLien|inclusion/)
     expect(versMarkdown(doc)).toBe('- https://ex.fr\n- ![[Note]]')
+  })
+
+  it('lit le surlignage et les notes de bas de page', () => {
+    const doc = versDoc('Un ==mot== cité[^2].\n\n[^2]: La source.')
+    expect(doc.content?.map((n) => n.type)).toEqual(['paragraph', 'definitionNote'])
+    expect(doc.content?.[0].content?.find((n) => n.marks?.some((m) => m.type === 'surligne'))?.text).toBe('mot')
+    expect(doc.content?.[0].content?.find((n) => n.type === 'appelNote')?.attrs).toEqual({ id: '2' })
+    expect(doc.content?.[1].attrs).toEqual({ id: '2' })
+    expect(doc.content?.[1].content?.[0].text).toBe('La source.')
+  })
+
+  it('un == écrit dans le texte n’est pas un surlignage', () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a == b et c ==d==' }] }] }
+    const md = versMarkdown(doc)
+    expect(md).toBe('a \\=\\= b et c \\=\\=d\\=\\=')
+    expect(JSON.stringify(versDoc(md))).not.toContain('surligne')
+    expect(versMarkdown(versDoc(md))).toBe(md)
+  })
+
+  it('numérote la note suivante après la plus grande', () => {
+    const e = new Editor({ extensions: extensionsGriffon(), content: versDoc('a[^1] b[^4] c[^x]\n\n[^4]: quatre') })
+    expect(prochainIdNote(e.state.doc)).toBe('5')
+    e.destroy()
   })
 })

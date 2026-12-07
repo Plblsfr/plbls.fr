@@ -1,5 +1,6 @@
 import type { Editor, Range } from '@tiptap/core'
 import type { IconName } from '../../components/Icon.svelte'
+import { MERMAID, prochainIdNote } from './schema'
 
 export interface Commande {
   id: string
@@ -16,6 +17,16 @@ export interface ActionsExternes {
 
 const aujourdhui = () => new Date().toISOString().slice(0, 10)
 
+const EXEMPLE_MERMAID = 'flowchart LR\n  A[Idée] --> B[Note]\n  B --> C[Action]'
+
+export function insererNoteBasPage(e: Editor, r: Range) {
+  const id = prochainIdNote(e.state.doc)
+  e.chain().focus().deleteRange(r).insertContent({ type: 'appelNote', attrs: { id } }).run()
+  const fin = e.state.doc.content.size
+  e.chain().insertContentAt(fin, { type: 'definitionNote', attrs: { id } }).run()
+  e.chain().focus(fin + 1).scrollIntoView().run()
+}
+
 export function commandes(x: ActionsExternes): Commande[] {
   const base = (e: Editor, r: Range) => e.chain().focus().deleteRange(r)
   return [
@@ -30,6 +41,8 @@ export function commandes(x: ActionsExternes): Commande[] {
     { id: 'citation', label: 'Citation', aide: 'Texte cité', icone: 'citation', motsCles: 'citation quote >', executer: (e, r) => base(e, r).toggleBlockquote().run() },
     { id: 'encadre', label: 'Encadré', aide: 'Note, astuce, attention…', icone: 'encadre', motsCles: 'encadre callout note info astuce attention danger important', executer: (e, r) => base(e, r).wrapIn('callout', { genre: 'note', titre: '', repli: '' }).run() },
     { id: 'code', label: 'Code', aide: 'Bloc de code', icone: 'codeligne', motsCles: 'code bloc programme ```', executer: (e, r) => base(e, r).toggleCodeBlock().run() },
+    { id: 'diagramme', label: 'Diagramme', aide: 'Schéma Mermaid', icone: 'diagramme', motsCles: 'diagramme schema mermaid graphe flowchart organigramme sequence', executer: (e, r) => base(e, r).insertContent({ type: 'codeBlock', attrs: { language: MERMAID }, content: [{ type: 'text', text: EXEMPLE_MERMAID }] }).run() },
+    { id: 'note-bas', label: 'Note de bas de page', aide: 'Renvoi [^1] et sa note en fin de page', icone: 'notebas', motsCles: 'note bas page renvoi footnote reference source', executer: insererNoteBasPage },
     { id: 'tableau', label: 'Tableau', aide: '3 × 3 avec en-tête', icone: 'tableau', motsCles: 'tableau table grille', executer: (e, r) => base(e, r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { id: 'separateur', label: 'Séparateur', aide: 'Trait horizontal', icone: 'separateur', motsCles: 'separateur trait ligne hr ---', executer: (e, r) => base(e, r).setHorizontalRule().run() },
     { id: 'lien-note', label: 'Lien vers une note', aide: '[[Titre]]', icone: 'griffon', motsCles: 'lien note page wiki [[', executer: (e, r) => base(e, r).insertContent('[[').run() },

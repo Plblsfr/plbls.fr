@@ -56,6 +56,19 @@ export const RaccourcisGriffon = Extension.create({
         state.tr.replaceWith(range.from, range.to, [type.create({ date: match[1] }), state.schema.text(' ')])
       },
     }), new InputRule({
+      find: /^\[\^([^\]\s^]{1,32})\]:\s$/,
+      handler: ({ state, range, match, chain }) => {
+        if (!state.schema.nodes.definitionNote || state.doc.resolve(range.from).parent.type.name !== 'paragraph') return null
+        chain().deleteRange(range).setNode('definitionNote', { id: match[1] }).run()
+      },
+    }), new InputRule({
+      find: /\[\^([^\]\s^]{1,32})\]$/,
+      handler: ({ state, range, match }) => {
+        const type = state.schema.nodes.appelNote
+        if (!type || range.from === state.doc.resolve(range.from).start()) return null
+        state.tr.replaceWith(range.from, range.to, type.create({ id: match[1] }))
+      },
+    }), new InputRule({
       find: /\[\[([^[\]\n|]+?)(?:\|([^[\]\n]+?))?\]\]$/,
       handler: ({ state, range, match }) => {
         const type = state.schema.nodes.lienNote

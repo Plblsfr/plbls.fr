@@ -1,8 +1,9 @@
-import { Extension, mergeAttributes, Node, type AnyExtension, type JSONContent, type MarkdownToken, type NodeViewRenderer } from '@tiptap/core'
+import { Extension, Mark, markInputRule, markPasteRule, mergeAttributes, Node, type AnyExtension, type JSONContent, type MarkdownToken, type NodeViewRenderer } from '@tiptap/core'
 import { Link } from '@tiptap/extension-link'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { Markdown, MarkdownManager } from '@tiptap/markdown'
+import type { Node as PMNode } from '@tiptap/pm/model'
 import StarterKit from '@tiptap/starter-kit'
 import { ECHEANCE } from './format'
 
@@ -16,6 +17,10 @@ const RE_ENTETE_CALLOUT = /^ {0,3}> ?\[!([A-Za-z][\w-]*)\]([+-]?)[ \t]*(.*)(?:\n
 const RE_INCLUSION = /^!\[\[([^[\]\n]+)\]\][ \t]*(?:\n|$)/
 const RE_IMAGE = /^!\[([^\]\n]*)\]\(([^)\s]+)\)[ \t]*(?:\n|$)/
 const RE_APERCU = /^(https?:\/\/[^\s<>]+)[ \t]*(?:\n|$)/
+const RE_SURLIGNE = /^==(?=[^\s=])((?:\\.|[^\\\n=]|=(?!=))*?[^\s\\])==(?!=)/
+const RE_APPEL_NOTE = /^\[\^([^\]\s^]{1,32})\](?!:)/
+const RE_DEF_NOTE = /^\[\^([^\]\s^]{1,32})\]:[ \t]*([^\n]*)(?:\n|$)/
+export const MERMAID = 'mermaid'
 
 export const titreDuLien = (cible: string) => cible.split('#')[0].trim()
 export const hrefLienNote = (cible: string) => `${LIEN_NOTE}${encodeURIComponent(titreDuLien(cible))}`
@@ -244,6 +249,117 @@ export const ImageBloc = Node.create({
   },
 })
 
+export const Surligne = Mark.create({
+  name: 'surligne',
+  parseHTML() {
+    return [{ tag: 'mark' }]
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ['mark', mergeAttributes(HTMLAttributes, { class: 'grf-surligne' }), 0]
+  },
+  addKeyboardShortcuts() {
+    return { 'Mod-Shift-h': () => this.editor.commands.toggleMark(this.name) }
+  },
+  addInputRules() {
+    return [markInputRule({ find: /(?:^|\s)(==(?!\s)([^=]+?)(?<!\s)==)$/, type: this.type })]
+  },
+  addPasteRules() {
+    return [markPasteRule({ find: /(?:^|\s)(==(?!\s)([^=]+?)(?<!\s)==)/g, type: this.type })]
+  },
+  markdownTokenizer: {
+    name: 'surligne',
+    level: 'inline',
+    start: (src: string) => src.indexOf('=='),
+    tokenize(src: string, _tokens, lexer) {
+      const m = RE_SURLIGNE.exec(src)
+      return m ? { type: 'surligne', raw: m[0], tokens: lexer.inlineTokens(m[1]) } : undefined
+    },
+  },
+  parseMarkdown(token: MarkdownToken, h) {
+    return h.applyMark('surligne', h.parseInline(token.tokens ?? []))
+  },
+  renderMarkdown(node: JSONContent, h) {
+    return `==${h.renderChildren(node)}==`
+  },
+})
+
+export const AppelNote = Node.create({
+  name: 'appelNote',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes() {
+    return { id: { default: '1' } }
+  },
+  parseHTML() {
+    return [{ tag: 'sup[data-appel-note]', getAttrs: (el) => ({ id: (el as HTMLElement).dataset.appelNote ?? '1' }) }]
+  },
+  renderHTML({ node }) {
+    return ['sup', { class: 'grf-appel-note', 'data-appel-note': node.attrs.id }, String(node.attrs.id)]
+  },
+  renderText({ node }) {
+    return `[^${node.attrs.id}]`
+  },
+  markdownTokenizer: {
+    name: 'appelNote',
+    level: 'inline',
+    start: (src: string) => src.indexOf('[^'),
+    tokenize(src: string) {
+      const m = RE_APPEL_NOTE.exec(src)
+      return m ? { type: 'appelNote', raw: m[0], id: m[1] } : undefined
+    },
+  },
+  parseMarkdown(token: MarkdownToken, h) {
+    return h.createNode('appelNote', { id: token.id })
+  },
+  renderMarkdown(node: JSONContent) {
+    return `[^${node.attrs?.id ?? '1'}]`
+  },
+})
+
+export const DefinitionNote = Node.create({
+  name: 'definitionNote',
+  group: 'block',
+  content: 'inline*',
+  defining: true,
+  addAttributes() {
+    return { id: { default: '1' } }
+  },
+  parseHTML() {
+    return [{ tag: 'div[data-definition-note]', getAttrs: (el) => ({ id: (el as HTMLElement).dataset.definitionNote ?? '1' }) }]
+  },
+  renderHTML({ node }) {
+    return ['div', { class: 'grf-def-note', 'data-definition-note': node.attrs.id, 'data-id': node.attrs.id }, 0]
+  },
+  markdownTokenizer: {
+    name: 'definitionNote',
+    level: 'block',
+    start: (src: string) => debutLigne(src, /^\[\^[^\]\s^]+\]:/m),
+    tokenize(src: string, _tokens, lexer) {
+      const m = RE_DEF_NOTE.exec(src)
+      return m ? { type: 'definitionNote', raw: m[0], id: m[1], tokens: lexer.inlineTokens(m[2].trim()) } : undefined
+    },
+  },
+  parseMarkdown(token: MarkdownToken, h) {
+    return h.createNode('definitionNote', { id: token.id }, h.parseInline(token.tokens ?? []))
+  },
+  renderMarkdown(node: JSONContent, h) {
+    return `[^${node.attrs?.id ?? '1'}]: ${h.renderChildren(node.content ?? [])}`.trimEnd()
+  },
+})
+
+export function prochainIdNote(doc: PMNode): string {
+  let max = 0
+  doc.descendants((n) => {
+    if (n.type.name === 'appelNote' || n.type.name === 'definitionNote') {
+      const v = Number(n.attrs.id)
+      if (Number.isInteger(v) && v > max) max = v
+    }
+  })
+  return String(max + 1)
+}
+
 export const Brut = Node.create({
   name: 'brut',
   group: 'block',
@@ -311,6 +427,7 @@ export function echapperTexte(texte: string): string {
     .replace(/<(?=[A-Za-z/!?])/g, '&lt;')
     .replace(/(^|\n)>/g, '$1&gt;')
     .replace(/[\\`*~[\]]/g, '\\$&')
+    .replace(/=(?==)|(?<==)=/g, '\\=')
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
 }
 
@@ -321,7 +438,7 @@ prototype.encodeTextForMarkdown = function (this: Interne, texte, node, parent) 
   return code ? texte : echapperTexte(texte)
 }
 
-export type Vues = Partial<Record<'lienNote' | 'echeance' | 'callout' | 'inclusion' | 'apercuLien' | 'imageGriffon', NodeViewRenderer>>
+export type Vues = Partial<Record<'lienNote' | 'echeance' | 'callout' | 'inclusion' | 'apercuLien' | 'imageGriffon' | 'appelNote', NodeViewRenderer>>
 
 const avecVue = <T extends Node>(n: T, vue?: NodeViewRenderer) => (vue ? n.extend({ addNodeView: () => vue }) : n)
 
@@ -351,6 +468,9 @@ export function extensionsGriffon(vues: Vues = {}, autres: AnyExtension[] = []):
     avecVue(Inclusion, vues.inclusion),
     avecVue(ApercuLien, vues.apercuLien),
     avecVue(ImageBloc, vues.imageGriffon),
+    avecVue(AppelNote, vues.appelNote),
+    DefinitionNote,
+    Surligne,
     ImageEnLigne,
     Brut,
     Markdown.configure({ indentation: { style: 'space', size: 2 } }),
@@ -361,7 +481,7 @@ export function extensionsGriffon(vues: Vues = {}, autres: AnyExtension[] = []):
 let gestionnaire: MarkdownManager | null = null
 const manager = () => (gestionnaire ??= new MarkdownManager({ extensions: extensionsGriffon(), indentation: { style: 'space', size: 2 } }))
 
-const desechapper = (t: string) => t.replace(/\\([\\`*_~[\]!])/g, '$1')
+const desechapper = (t: string) => t.replace(/\\([\\`*_~[\]!=])/g, '$1')
 
 function horsCode(md: string, f: (ligne: string) => string): string {
   let cloture: string | null = null

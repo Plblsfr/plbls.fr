@@ -11,6 +11,7 @@
   import { router } from '../../lib/route.svelte'
   import { TYPES_FICHIER } from './api'
   import { commandes, filtrer, type Commande } from './commandes'
+  import { diagrammes } from './diagrammes'
   import { RaccourcisGriffon, suggestion, TagsGriffon, type EtatMenu, type PiloteMenu, type Proposition } from './extensionsEditeur'
   import { extensionsGriffon, LIEN_TAG, versDoc, versMarkdown } from './schema'
   import { Abonnes, vues, type Apercu, type Inclusion } from './vuesNoeuds'
@@ -166,6 +167,7 @@
         }),
         TagsGriffon,
         RaccourcisGriffon,
+        diagrammes(),
         slash,
         crochets,
         diese,
@@ -467,6 +469,7 @@
     <button type="button" class="grf-bulle-btn" class:on={actif('bold')} aria-pressed={actif('bold')} aria-label="Gras" title="Gras (Ctrl+B)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleBold().run()}><Icon name="gras" size={16} /></button>
     <button type="button" class="grf-bulle-btn" class:on={actif('italic')} aria-pressed={actif('italic')} aria-label="Italique" title="Italique (Ctrl+I)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleItalic().run()}><Icon name="italique" size={16} /></button>
     <button type="button" class="grf-bulle-btn" class:on={actif('strike')} aria-pressed={actif('strike')} aria-label="Barré" title="Barré (Ctrl+Maj+S)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleStrike().run()}><Icon name="barre" size={16} /></button>
+    <button type="button" class="grf-bulle-btn" class:on={actif('surligne')} aria-pressed={actif('surligne')} aria-label="Surligné" title="Surligné (Ctrl+Maj+H)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleMark('surligne').run()}><Icon name="surligne" size={16} /></button>
     <button type="button" class="grf-bulle-btn" class:on={actif('code')} aria-pressed={actif('code')} aria-label="Code" title="Code (Ctrl+E)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleCode().run()}><Icon name="codeligne" size={16} /></button>
     <span class="grf-bulle-sep" aria-hidden="true"></span>
     <button type="button" class="grf-bulle-btn" class:on={actif('link')} aria-pressed={actif('link')} aria-label="Lien" title="Lien" onmousedown={(e) => e.preventDefault()} onclick={basculerLien}><Icon name="lien" size={16} /></button>

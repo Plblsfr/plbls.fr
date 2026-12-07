@@ -203,8 +203,9 @@ système de Chromium doivent être présentes).
     exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
   - `GriffonEditeur` : éditeur riche bâti sur Tiptap (ProseMirror), chargé à part (`import()` dans `GriffonNote`) ; le Markdown reste
     la source. `schema.ts` décrit les nœuds de Griffon (liens `[[…]]`, échéances, encadrés, inclusions, aperçus de liens, images
-    jointes, HTML gardé en bloc brut) et convertit Markdown ↔ document (`versDoc`, `versMarkdown`, testé aller-retour) ;
-    `vuesNoeuds.ts` dessine ces nœuds, `extensionsEditeur.ts` ajoute les tags, les raccourcis de saisie (`[ ]`, `📅 date`, `[[…]]`) et
+    jointes, surlignage `==…==`, notes de bas de page `[^n]`, HTML gardé en bloc brut) et convertit Markdown ↔ document (`versDoc`, `versMarkdown`, testé aller-retour) ;
+    `vuesNoeuds.ts` dessine ces nœuds, `diagrammes.ts` affiche le rendu Mermaid sous chaque bloc ```` ```mermaid ```` (Mermaid chargé
+    par `import()` au premier diagramme), `extensionsEditeur.ts` ajoute les tags, les raccourcis de saisie (`[ ]`, `📅 date`, `[[…]]`, `[^n]`) et
     les suggestions (« / », `[[`, `#`), `commandes.ts` liste les commandes du menu « / ». Poignée de bloc (ajout, glisser-déposer,
     transformer, dupliquer, supprimer), bulle de mise en forme sur la sélection, barre d'outils au-dessus du clavier sur écran tactile.
     `GriffonImage` affiche les fichiers joints ; `rendu.ts` surligne les résultats de recherche.

@@ -13,6 +13,13 @@ fn main() {}
 \`\`\`"
 `;
 
+exports[`Markdown de Griffon > diagramme 1`] = `
+"\`\`\`mermaid
+flowchart LR
+  A --> B
+\`\`\`"
+`;
+
 exports[`Markdown de Griffon > encadré replié 1`] = `
 "> [!astuce]- Titre
 > contenu **gras**
@@ -50,6 +57,16 @@ exports[`Markdown de Griffon > listes imbriquées 1`] = `
     - trois
 - quatre"
 `;
+
+exports[`Markdown de Griffon > notes de bas de page 1`] = `
+"Une affirmation[^1] et une autre[^src].
+
+[^1]: Première source, **gras**.
+
+[^src]: Seconde source."
+`;
+
+exports[`Markdown de Griffon > surligné 1`] = `"Un ==passage **important**== à retenir"`;
 
 exports[`Markdown de Griffon > séparateur 1`] = `
 "avant
