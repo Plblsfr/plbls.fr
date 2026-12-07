@@ -9,6 +9,8 @@
   import { notify } from '../lib/ui'
   import { isVoiceKind, type AuditEntry, type Ban, type ChannelKind, type ServerDetail, type ServerInvite } from '../lib/types'
   import { emojis } from '../blocks/emojis/emojis.svelte'
+  import { soundboard } from '../blocks/soundboard/soundboard.svelte'
+  import SoundboardSettings from '../blocks/soundboard/SoundboardSettings.svelte'
   import { ctxmenu, menuFrom, type MenuItem } from '../lib/ctxmenu.svelte'
   import IconCrop from './IconCrop.svelte'
   import ServerIcon from './ServerIcon.svelte'
@@ -31,11 +33,12 @@
   const canIcon = $derived(canServer || app.isAdmin)
   const canBan = $derived(app.can(sid, 'ban_members'))
   const manager = $derived(canServer || canChannels || canInvites || canRoles || canAudit || canBan || owner)
-  type Tab = 'overview' | 'emojis' | 'channels' | 'roles' | 'audit' | 'bans'
+  type Tab = 'overview' | 'emojis' | 'sounds' | 'channels' | 'roles' | 'audit' | 'bans'
   let tab = $state<Tab>('overview')
   const sections = $derived(([
     ['overview', "Vue d'ensemble", 'info', true],
     ['emojis', 'Emojis', 'sourire', true],
+    ['sounds', 'Soundboard', 'onde', app.on('soundboard')],
     ['channels', 'Salons', 'hash', canChannels],
     ['roles', 'Rôles', 'couronne', canRoles],
     ['bans', 'Bannis', 'interdit', canBan],
@@ -230,6 +233,7 @@
         <button class="ssp-ni" aria-current={tab === id ? 'page' : undefined} onclick={() => (tab = id)}>
           <Icon name={icon} size={18} /><span class="grow v-ell">{label}</span>
           {#if id === 'emojis'}<span class="v-mono v-mute">{mine.length}</span>{/if}
+          {#if id === 'sounds'}<span class="v-mono v-mute">{soundboard.duServeur(sid).length}</span>{/if}
         </button>
       {/each}
     </div>
@@ -328,6 +332,8 @@
           {/each}
         </div>
       </section>
+    {:else if tab === 'sounds'}
+      <SoundboardSettings {detail} />
     {:else if tab === 'channels' && canChannels}
       <section class="v-card ssp-card">
         <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Salons</h2><button class="plbls-button plbls-button--compact" onclick={() => { openNewChannel(detail.server.id); onclose() }}><Icon name="plus" size={16} />Créer un salon</button></div>

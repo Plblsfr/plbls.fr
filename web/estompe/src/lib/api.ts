@@ -10,7 +10,7 @@ import type {
   AdminLimit, AdminLimits, AdminLive, AdminOverview, AdminBadge, Badge, BadgeInput, AdminUser, AdminStats, AdminLogEntry, AdminError, Changelog, ChangelogEntry, ChangelogInput,
   Person,
   Attachment, Channel, DM, LinkPreview, Me, Mention, Message, MessagePage,
-  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, GifResult, Status, NotifySettings,
+  Server, ServerDetail, ServerInvite, Role, RoleInput, Override, AuditEntry, Ban, PermKey, VoiceParticipant, VoiceToken, WatchView, SessionKind, MusicTrack, CustomEmoji, SoundboardSound, GifResult, Status, NotifySettings,
   NewPoll, Read, Report, ReportInput, ReportStatus, ChannelKind, NewChannel, VideosBoard, VideoList, WatchSession, Rsvp,
 } from './types'
 
@@ -269,6 +269,12 @@ export const api = {
   renameEmoji: (serverId: string, id: string, name: string) => send<void>('PATCH', `/servers/${serverId}/emojis/${id}`, { name }),
   deleteEmoji: (serverId: string, id: string) => send<void>('DELETE', `/servers/${serverId}/emojis/${id}`),
   emojiBlobUrl: (id: string) => imageUrl(`/emojis/${id}/image`),
+  sounds: () => get<SoundboardSound[]>('/sounds'),
+  createSound: (serverId: string, name: string, audio: Blob) => send<SoundboardSound>('POST', `/servers/${serverId}/sounds?name=${enc(name)}`, audio),
+  renameSound: (serverId: string, id: string, name: string) => send<void>('PATCH', `/servers/${serverId}/sounds/${id}`, { name }),
+  deleteSound: (serverId: string, id: string) => send<void>('DELETE', `/servers/${serverId}/sounds/${id}`),
+  soundBlobUrl: (id: string) => imageUrl(`/sounds/${id}/audio`),
+  playSound: (cid: string, id: string) => send<void>('POST', `/voice/${cid}/sounds/${id}`),
   gifSearch: (q: string, offset = 0) => get<GifResult[]>(q ? `/gifs/search?q=${enc(q)}&offset=${offset}` : `/gifs/trending?offset=${offset}`),
   gifImport: (url: string) => post<Attachment>('/gifs/import', { url }),
   editMessage: (id: string, content: string, fileIds?: string[]) => send<Message>('PATCH', `/messages/${id}`, { content, file_ids: fileIds }),

@@ -16,6 +16,8 @@ export interface RealtimeEvents {
   'notify_settings.updated': NotifySettings
   notification: ServerNotification
   'emoji.updated': { server_id: string }
+  'sound.updated': { server_id: string }
+  'sound.played': Salon & { server_id: string; sound_id: string; user_id: string }
   'changelog.published': ChangelogEntry
   'limits.updated': Partial<Limites>
   presence: { user_id: string; online: boolean }

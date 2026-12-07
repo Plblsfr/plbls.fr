@@ -91,7 +91,7 @@ pub static CATALOGUE: &[Entree] = &[
             "GET /dms/{id}/reads", "POST /dms/{id}/typing", "PATCH /messages/{id}", "DELETE /messages/{id}",
             "PUT /messages/{id}/pin", "DELETE /messages/{id}/pin", "DELETE /messages/{id}/reactions/{emoji}",
             "GET /messages/{id}/poll/votes", "GET /files/{id}", "POST /files/{id}/link", "GET /files/{id}/thumb",
-            "GET /emojis", "GET /emojis/{eid}/image", "GET /unread", "GET /notifications", "POST /notifications/read",
+            "GET /emojis", "GET /emojis/{eid}/image", "GET /sounds", "GET /sounds/{sid}/audio", "GET /unread", "GET /notifications", "POST /notifications/read",
             "GET /me/notify-settings", "PUT /me/notify-settings", "GET /me/camera-background", "DELETE /me/camera-background",
             "GET /avatars", "GET /users/{id}/avatar", "GET /servers/{id}/avatars", "GET /servers/{id}/users/{uid}/avatar",
             "GET /statuses", "GET /banners", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /reports", "GET /push/key",
@@ -201,6 +201,12 @@ pub static CATALOGUE: &[Entree] = &[
         .serveur()
         .bloc("vocal")
         .plafond(roles::SHARE_SCREEN),
+    e("soundboard.use", "Vocal", "Soundboard", "Jouer les sons de la soundboard dans le salon vocal rejoint")
+        .bloc("soundboard")
+        .routes(&["POST /voice/{cid}/sounds/{sid}"]),
+    e("soundboard.manage", "Vocal", "Gérer la soundboard", "Ajouter, renommer ou supprimer des sons de serveur")
+        .bloc("soundboard")
+        .routes(&["POST /servers/{id}/sounds", "PATCH /servers/{id}/sounds/{sid}", "DELETE /servers/{id}/sounds/{sid}"]),
     e("music.use", "Vocal", "Musique", "Chercher de la musique et piloter la musique d'un salon vocal")
         .bloc("musique")
         .routes(&["GET /music/search", "GET /music/resolve", "GET /music/cover/{id}", "PUT /voice/{cid}/music/**", "POST /voice/{cid}/music/**", "DELETE /voice/{cid}/music/**"]),

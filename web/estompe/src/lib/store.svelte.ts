@@ -17,6 +17,7 @@ import { platform } from './platform'
 import { prefs } from './prefs.svelte'
 import { avatars, serverIcons } from '../blocks/avatars/avatars.svelte'
 import { emojis } from '../blocks/emojis/emojis.svelte'
+import { soundboard } from '../blocks/soundboard/soundboard.svelte'
 import { nouveautes } from './nouveautes.svelte'
 import { showNotification } from '../blocks/notifications/notify'
 import { setupNotifications } from '../blocks/notifications/push'
@@ -288,6 +289,7 @@ export class AppStore {
     this.loadPeople()
     void this.loadNotifySettings()
     void emojis.load()
+    if (this.on('soundboard')) void soundboard.load()
     void nouveautes.load()
     await Promise.all(servers.map((s) => this.loadServer(s.id)))
   }
@@ -442,6 +444,12 @@ export class AppStore {
         break
       case 'emoji.updated':
         void emojis.load()
+        break
+      case 'sound.updated':
+        void soundboard.load()
+        break
+      case 'sound.played':
+        void soundboard.onPlayed(d)
         break
       case 'changelog.published':
         void nouveautes.load()
