@@ -49,16 +49,10 @@
   <div class="re">
     <p class="v-note re-clip"><strong class="truncate">{clip.nom}</strong> · {taille(clip.tailleOctets)}</p>
     {#if mode === 'refus'}
-      <div class="plbls-alert plbls-alert--erreur" role="alert">
-        <p class="plbls-alert__titre">Clip trop long pour être envoyé</p>
-        <p class="plbls-alert__corps">Ce clip dépasse la limite d’envoi ({taille(app.limits.video)}) et, même réencodé, il ne tiendrait pas dedans avec une qualité lisible. Enregistre un clip plus court.</p>
-      </div>
+      <Alerte ton="danger" titre="Clip trop long pour être envoyé">Ce clip dépasse la limite d’envoi ({taille(app.limits.video)}) et, même réencodé, il ne tiendrait pas dedans avec une qualité lisible. Enregistre un clip plus court.</Alerte>
     {:else}
       {#if mode === 'leger'}
-        <div class="plbls-alert" role="status">
-          <p class="plbls-alert__titre">Clip plus gros que la limite d’envoi ({taille(app.limits.video)})</p>
-          <p class="plbls-alert__corps">Il peut être réencodé plus léger, en H.264, pour tenir dans la limite : la qualité de la copie envoyée baisse, le clip d’origine n’est pas modifié.</p>
-        </div>
+        <Alerte titre="Clip plus gros que la limite d’envoi ({taille(app.limits.video)})">Il peut être réencodé plus léger, en H.264, pour tenir dans la limite : la qualité de la copie envoyée baisse, le clip d’origine n’est pas modifié.</Alerte>
       {:else if mode === 'h264'}
         <p class="v-note">{clip.codec === 'h264' ? 'Les pistes du jeu et du micro sont réunies en une seule avant l’envoi.' : 'Le clip est converti en H.264 avant l’envoi, pour être lisible sur le web et sur Android.'} Le clip d’origine n’est pas modifié.</p>
       {/if}
@@ -86,7 +80,7 @@
 <style>
   .re { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .re-clip { display: flex; gap: 6px; margin: 0; }
-  .re .plbls-alert, .re .plbls-field, .re p { margin: 0; }
+  .re :global(.v-alert), .re .plbls-field, .re p { margin: 0; }
   .re-liste { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
   .re-dest { display: flex; align-items: baseline; gap: 10px; min-height: 36px; padding: 4px 10px; border: 0; border-radius: var(--r-s); background: transparent; color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
   .re-dest:hover { background: var(--papier-2); }

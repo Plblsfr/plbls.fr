@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Bouton } from '@plbls/ui-svelte'
+  import { Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { messageDe } from './admin.svelte'
   import { duree, jourCourt, nombre } from './formats'
@@ -47,7 +47,7 @@
   {:else if !totaux}
     <div class="sab-attente"><Loader text="Calcul des totaux…" /></div>
   {:else}
-    {#if erreur}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{erreur}</p><Bouton variante="contour" compact onclick={() => void charger()}>Réessayer</Bouton></div>{/if}
+    {#if erreur}<Alerte ton="danger">{erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void charger()}>Réessayer</Bouton>{/snippet}</Alerte>{/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · tout plbls.fr, sans classement entre personnes</p>
     {#if tuiles.length}
       <div class="sab-g sab-g4">

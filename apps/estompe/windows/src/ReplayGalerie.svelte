@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
@@ -74,11 +74,10 @@
       <div class="plbls-progress__piste" role="progressbar" aria-label="Espace utilisé" aria-valuemin="0" aria-valuemax="100" aria-valuenow={partUtilisee(s)}><div class="plbls-progress__remplissage" style:width="{partUtilisee(s)}%"></div></div>
     </div>
     {#if s.depasse}
-      <div class="v-alert att" role="alert">
-        <Icon name="alerte" size={18} />
-        <span class="grow">Quota du dossier atteint : plus aucun clip n’est enregistré. Rien n’est supprimé sans ta confirmation.</span>
-        {#if s.plusAnciens.length}<Bouton compact onclick={liberer}>Supprimer les plus anciens…</Bouton>{/if}
-      </div>
+      <Alerte ton="attention">
+        Quota du dossier atteint : plus aucun clip n’est enregistré. Rien n’est supprimé sans ta confirmation.
+        {#snippet action()}{#if s.plusAnciens.length}<Bouton compact onclick={liberer}>Supprimer les plus anciens…</Bouton>{/if}{/snippet}
+      </Alerte>
     {/if}
   {/if}
   {#if editeur.preparation}
@@ -168,10 +167,7 @@
   <Modal title={lu.nom} wide onclose={() => (lu = null)}>
     {#if illisible}
       <div class="rg-illisible">
-        <div class="plbls-alert plbls-alert--erreur" role="alert">
-          <p class="plbls-alert__titre">Lecture impossible dans Estompe</p>
-          <p class="plbls-alert__corps">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</p>
-        </div>
+        <Alerte ton="danger" titre="Lecture impossible dans Estompe">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</Alerte>
         <Bouton variante="contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
       </div>
     {:else}
@@ -203,5 +199,5 @@
   .rg-actions { display: flex; align-items: center; gap: 4px; padding: 6px 8px 10px 14px; }
   .rg-grand { margin-right: auto; }
   .rg-illisible { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .rg-illisible .plbls-alert { margin: 0; align-self: stretch; }
+  .rg-illisible :global(.v-alert) { margin: 0; align-self: stretch; }
 </style>

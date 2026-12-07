@@ -64,10 +64,7 @@
   <h3 class="p-sec">Activation <span class="plbls-badge">bêta</span></h3>
   <p class="v-note">Garde en mémoire les dernières secondes de ton jeu et les enregistre en clip sur un raccourci. Rien n’est écrit sur le disque tant que tu ne sauvegardes pas, et aucun clip ne quitte ton PC sans action de ta part. Fonction en bêta : vérifiée sur carte graphique AMD seulement.</p>
   {#if replay.dispo && !replay.dispo.disponible}
-    <div class="plbls-alert plbls-alert--erreur" role="alert">
-      <p class="plbls-alert__titre">Instant replay indisponible sur cet appareil</p>
-      <p class="plbls-alert__corps">{replay.dispo.raison ?? 'Aucun encodeur vidéo matériel n’a été trouvé.'} L’encodage par le processeur n’est pas proposé : il ferait chuter les images par seconde du jeu.</p>
-    </div>
+    <Alerte ton="danger" titre="Instant replay indisponible sur cet appareil">{replay.dispo.raison ?? 'Aucun encodeur vidéo matériel n’a été trouvé.'} L’encodage par le processeur n’est pas proposé : il ferait chuter les images par seconde du jeu.</Alerte>
   {/if}
   <div class="p-carte">
     <Interrupteur checked={r.actif} disabled={!pret && !r.actif} onchange={(coche) => regler({ actif: coche })} aria-describedby="rp-etat">Activer l’instant replay</Interrupteur>
@@ -87,7 +84,7 @@
 {#if pret}
   <section class="p-section">
     <h3 class="p-sec">Vidéo</h3>
-    <div class="v-alert" class:att={tourne} role="note"><Icon name={tourne ? 'alerte' : 'info'} size={18} /><span>Changer la résolution, les images par seconde, la durée, la qualité, le micro ou le curseur vide le tampon{tourne ? ' en cours' : ''} : ce qui précède le changement est perdu.</span></div>
+    <Alerte ton={tourne ? 'attention' : 'info'}>Changer la résolution, les images par seconde, la durée, la qualité, le micro ou le curseur vide le tampon{tourne ? ' en cours' : ''} : ce qui précède le changement est perdu.</Alerte>
     <div class="p-carte">
       <div class="p-ligne">
         <span class="p-grow" id="rp-res">Résolution</span>
@@ -206,5 +203,5 @@
   .rp-jeu { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 2px 0; }
   .rp-usage { padding: 12px 0; }
   .v-seg > .gris { opacity: 0.4; cursor: not-allowed; }
-  .v-alert { margin: 8px 0; }
+  .p-section :global(.v-alert) { margin: 8px 0; }
 </style>

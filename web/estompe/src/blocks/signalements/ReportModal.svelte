@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, BoutonIcone, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -81,7 +81,7 @@
   <Modal title="Signaler un bug" {onclose}>
     <form class="rp" onsubmit={submit} ondragover={(e) => e.preventDefault()} {ondrop}>
       <p class="rp-intro"><span class="rp-ic" aria-hidden="true"><Icon name="bug" size={20} /></span><span class="v-note">Ton brouillon est gardé si tu fermes.</span></p>
-      {#if error}<div class="v-alert dgr" role="alert"><Icon name="alerte" size={18} /><p class="plbls-alert__corps">{error}</p></div>{/if}
+      {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
       <div class="plbls-field">
         <label class="plbls-field__label" for="rp-title">Titre</label>
         <input id="rp-title" class="plbls-input" bind:value={title} maxlength="120" required />

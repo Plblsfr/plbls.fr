@@ -9,7 +9,7 @@
 .thread-start-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--rose); color: var(--encre); }
 .thread-start-title { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; color: var(--encre); }
 .thread-alert { align-items: center; margin: 8px 24px 8px 72px; font-size: 14px; }
-.thread-alert > .icon { color: var(--danger); }
+.thread-alert .alerte-icone { color: var(--danger); }
 .skel-list { display: grid; gap: 18px; padding: 18px 24px 18px 30px; opacity: 0; animation: skel-in 0s linear 300ms forwards; }
 .skel-msg { display: flex; align-items: center; gap: 10px; }
 .skel-av { flex: none; width: 36px; height: 36px; border-radius: 12px; }

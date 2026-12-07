@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -75,7 +75,7 @@
     {/if}
     <SablierPeriode {etat} />
     {#if etat.erreur}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{etat.erreur}</p><Bouton variante="contour" compact onclick={() => void etat.chargerStats()}>Réessayer</Bouton></div>
+      <Alerte ton="danger">{etat.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void etat.chargerStats()}>Réessayer</Bouton>{/snippet}</Alerte>
     {/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · mêmes stats que celles que {nom} voit</p>
     <div class="sab-g sab-g2">

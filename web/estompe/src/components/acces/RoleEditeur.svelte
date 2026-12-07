@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Etiquette, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import Attente from './Attente.svelte'
   import {
@@ -101,9 +101,9 @@
     {#if !r.system}<button class="perm-suppr" onclick={supprimer}>Supprimer le rôle</button>{/if}
   </header>
   {#if r.system === 'tout-le-monde'}
-    <p class="v-alert info"><span class="grow">Ce rôle s'applique à <b>tous les comptes connectés</b>. Retirer une permission ici la ferme pour tous, sauf pour qui la reçoit par un autre rôle, un groupe ou une règle directe.</span></p>
+    <Alerte icone={false}>Ce rôle s'applique à <b>tous les comptes connectés</b>. Retirer une permission ici la ferme pour tous, sauf pour qui la reçoit par un autre rôle, un groupe ou une règle directe.</Alerte>
   {:else if r.system === 'admin'}
-    <p class="v-alert dgr"><span class="grow">Ce rôle donne <b>aegis:admin</b> : l'administration de toutes les permissions.</span></p>
+    <Alerte ton="danger" icone={false}>Ce rôle donne <b>aegis:admin</b> : l'administration de toutes les permissions.</Alerte>
   {/if}
 
   <div class="acc-role-cols">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -124,7 +124,7 @@
 
   {#if selected && draft}
     <form class="role-edit" onsubmit={(e) => { e.preventDefault(); void save() }}>
-      {#if !editable}<p class="v-alert att role-ro"><Icon name="cadenas" size={16} />Ce rôle est au niveau du vôtre ou au-dessus : lecture seule.</p>{/if}
+      {#if !editable}<Alerte ton="attention" icone="cadenas" class="role-ro">Ce rôle est au niveau du vôtre ou au-dessus : lecture seule.</Alerte>{/if}
       <fieldset class="role-fs" disabled={!editable}>
         {#if !selected.is_default}
           <div class="role-id">
@@ -224,7 +224,7 @@
   .role-row:hover .role-move, .role-row:focus-within .role-move, .role-row.active .role-move { opacity: 1; }
   .role-help { padding: 10px; font-size: 12px; }
   .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px 0; min-width: 0; }
-  .role-ro { align-items: center; margin: 0; }
+  :global(.v-alert.role-ro) { align-items: center; }
   .role-fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; border: 0; padding: 0; margin: 0; }
   .role-id { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: 12px; align-items: end; }
   .role-colors { display: flex; align-items: center; gap: 6px; height: 42px; }

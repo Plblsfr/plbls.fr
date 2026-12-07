@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -83,10 +83,10 @@
 {#if note}
   <article class="grf-note" aria-label={note.title || 'Sans titre'}>
     {#if note.deleted_at}
-      <div class="plbls-alert plbls-alert--info grf-bandeau" role="status">
-        <p class="plbls-alert__corps">Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.</p>
-        {#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}
-      </div>
+      <Alerte icone="corbeille" class="grf-bandeau">
+        Cette note est dans la corbeille depuis le {new Date(note.deleted_at).toLocaleDateString('fr-FR')}.
+        {#snippet action()}{#if note.role === 'owner'}<Bouton compact onclick={() => griffon.restaurerNote(id)}><Icon name="retablis" size={14} />Restaurer</Bouton>{/if}{/snippet}
+      </Alerte>
     {/if}
     <header class="grf-note-tete">
       <nav class="grf-fil" aria-label="Emplacement">

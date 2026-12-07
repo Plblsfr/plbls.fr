@@ -167,7 +167,7 @@
       {:else if app.can(serverId, 'connect', channel.id)}
         <button class="plbls-button v-rose join-go" onclick={() => voice.join(channel.id)}><Icon name={cinema ? 'film' : 'vol'} /> Rejoindre le salon</button>
       {:else}
-        <p class="v-alert att join-deny"><Icon name="cadenas" /> Tu n'as pas la permission de rejoindre ce salon vocal.</p>
+        <Alerte ton="attention" icone="cadenas" class="join-deny">Tu n'as pas la permission de rejoindre ce salon vocal.</Alerte>
       {/if}
       <p class="v-note">L'audio passe par le serveur vocal. Le navigateur te demandera l'accès au micro, puis à la caméra ou à l'écran si tu les actives.</p>
     </div>
@@ -209,8 +209,8 @@
   .join-title { display: grid; gap: 6px; }
   .join-title h2 { margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 6vw, 44px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
   .join-title p { margin: 0; }
-  .stage-join :global(.v-alert), .join-deny { width: 100%; text-align: left; margin: 0; }
-  .join-deny { align-items: center; }
+  .stage-join :global(.v-alert) { width: 100%; text-align: left; margin: 0; }
+  :global(.v-alert.join-deny) { align-items: center; }
   .join-go { min-height: 48px; padding-inline: 24px; font-size: 15px; }
   .join-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
   .join-faces li { display: grid; justify-items: center; }

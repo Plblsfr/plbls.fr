@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Alerte } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
@@ -346,7 +346,7 @@
       </div></div>
     {/if}
     {#if failed}
-      <div class="v-alert dgr thread-alert" role="alert"><Icon name="alerte" size={18} /><span class="grow">Impossible de charger l'historique.</span><button class="v-btn sm sec" onclick={older} disabled={conv.loading}>Réessayer</button></div>
+      <Alerte ton="danger" class="thread-alert">Impossible de charger l'historique.{#snippet action()}<button class="v-btn sm sec" onclick={older} disabled={conv.loading}>Réessayer</button>{/snippet}</Alerte>
     {:else if conv.hasMore}
       <div class="thread-more"><button class="v-btn sm ghost" onclick={older} disabled={conv.loading}>Charger les messages précédents</button></div>
     {:else if conv.loaded}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Alerte } from '@plbls/ui-svelte'
   import type { LocalVideoTrack } from 'livekit-client'
   import { applyCameraFx } from '../lib/camerafx'
   import { openCamera, overlayRect, type Composer } from '../lib/camoverlay'
@@ -67,10 +68,9 @@
 
 <canvas bind:this={cv} width="640" height="360" aria-label="Aperçu de l'incrustation : glisser pour déplacer la caméra"
   onpointerdown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); drag(e) }} onpointermove={drag} onpointerup={() => prefs.save()}></canvas>
-{#if error}<p class="v-alert dgr ov-err" role="alert">{error}</p>{/if}
+{#if error}<Alerte ton="danger" icone={false}>{error}</Alerte>{/if}
 
 <style>
   canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--r-l); background: var(--papier-3); box-shadow: var(--o1); touch-action: none; cursor: grab; }
   canvas:active { cursor: grabbing; }
-  .ov-err { margin: 0; }
 </style>
