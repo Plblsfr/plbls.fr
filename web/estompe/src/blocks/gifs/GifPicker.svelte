@@ -56,18 +56,34 @@
   let box: HTMLElement
   let input: HTMLInputElement
   let shift = $state(0) // décalage horizontal pour rester dans la fenêtre (petit écran)
+  let maxH = $state(0)
+
+  function fit() {
+    const top = window.visualViewport?.offsetTop ?? 0
+    maxH = Math.max(0, Math.floor(box.getBoundingClientRect().bottom - top - 8))
+  }
 
   onMount(() => {
     input.focus({ preventScroll: true }) // après le montage : l'attribut autofocus n'était pas fiable dans un popover
     const left = box.getBoundingClientRect().left
     if (left < 8) shift = 8 - left
+    fit()
+    const vv = window.visualViewport
+    vv?.addEventListener('resize', fit)
+    vv?.addEventListener('scroll', fit)
+    window.addEventListener('resize', fit)
+    return () => {
+      vv?.removeEventListener('resize', fit)
+      vv?.removeEventListener('scroll', fit)
+      window.removeEventListener('resize', fit)
+    }
   })
 
   void load()
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={box} class="gifp" style:transform={shift ? `translateX(${shift}px)` : undefined} role="dialog" aria-label="Choisir un GIF" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
+<div bind:this={box} class="gifp" style:transform={shift ? `translateX(${shift}px)` : undefined} style:max-height={maxH ? `${maxH}px` : undefined} role="dialog" aria-label="Choisir un GIF" tabindex="-1" onkeydown={(e) => e.key === 'Escape' && onclose()}>
   <div class="gifp-search">
     <Icon name="cherche" size={16} />
     <input type="search" placeholder="Rechercher un GIF" bind:this={input} bind:value={q} oninput={onInput} maxlength="100" aria-label="Rechercher un GIF" />

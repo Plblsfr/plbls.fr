@@ -1,0 +1,1 @@
+- [x] Sélecteur de GIF coupé sur téléphone. Quand le clavier est ouvert, le panneau ne dépasse plus en haut de l'écran : sa hauteur se règle sur la place visible au-dessus de la zone de saisie (la grille rétrécit, le champ de recherche reste visible). Non vérifié : appareil réel (vérifié dans Chromium en simulant la hauteur réduite par le clavier).
