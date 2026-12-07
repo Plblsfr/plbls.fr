@@ -195,21 +195,33 @@
 
   let dernier = 0
   let geste = -Infinity
+  let barreTenue = false
   const noterGeste = () => (geste = performance.now())
   onMount(() => {
-    const barre = (e: PointerEvent) => { if (e.target === el) noterGeste() }
+    const barre = (e: PointerEvent) => {
+      if (e.target !== el) return
+      barreTenue = true
+      noterGeste()
+    }
+    const lacher = () => {
+      if (barreTenue) noterGeste()
+      barreTenue = false
+    }
     const evs = ['wheel', 'touchmove', 'keydown'] as const
+    const fin = ['pointerup', 'pointercancel', 'mouseup', 'blur'] as const
     for (const t of evs) el.addEventListener(t, noterGeste, { passive: true })
     el.addEventListener('pointerdown', barre, { passive: true })
+    for (const t of fin) window.addEventListener(t, lacher, true)
     return () => {
       for (const t of evs) el.removeEventListener(t, noterGeste)
       el.removeEventListener('pointerdown', barre)
+      for (const t of fin) window.removeEventListener(t, lacher, true)
     }
   })
   function onscroll() {
     if (!stick) tenirAncre()
     const suivait = stick
-    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, performance.now() - geste < 600)
+    stick = suitLeBas(stick, dernier, el.scrollTop, el.scrollHeight - el.scrollTop - el.clientHeight, barreTenue || performance.now() - geste < 600)
     if (suivait && stick) el.scrollTop = el.scrollHeight
     dernier = el.scrollTop
     scrollTop = el.scrollTop
