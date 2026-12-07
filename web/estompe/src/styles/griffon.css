@@ -87,6 +87,7 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-retro a:hover { background: var(--papier-2); }
 
 .grf-editeur { position: relative; font-size: 16px; line-height: 1.65; }
+.grf-editeur:not(.grf-lecture, .grf-tactile)::before { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 56px; }
 .grf-editeur [hidden] { display: none; }
 .grf-hote { min-height: 160px; }
 .grf-tactile .grf-hote { padding-bottom: 72px; }
@@ -186,7 +187,7 @@ li[data-checked='true'] .grf-echeance-puce.grf-retard { background: var(--papier
 .grf-carte-lien small { color: var(--gris); font-size: 12.5px; }
 .grf-absent { color: var(--gris); }
 
-.grf-poignee-bloc { position: absolute; z-index: 2; display: flex; gap: 0; transform: translateX(calc(-100% - 6px)); }
+.grf-poignee-bloc { position: absolute; z-index: 2; display: flex; gap: 0; padding-right: 6px; transform: translateX(-100%); }
 .grf-poignee-btn { display: inline-grid; place-items: center; width: 22px; height: 24px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--gris-2); cursor: pointer; }
 .grf-poignee-btn:hover { background: var(--papier-2); color: var(--encre); }
 .grf-poignee-btn[draggable='true'] { cursor: grab; }
