@@ -32,6 +32,10 @@ Composants et utilitaires :
 </script>
 ```
 
+Formateurs : `octets`, `duree`, `pluriel` (même import). Classes utilitaires du kit, pour ce qui n'a pas besoin d'un composant :
+`.v-actions` (rangée de boutons alignée à droite), `.v-sr` (texte pour lecteur d'écran seulement), `.v-ell` (une ligne, points de
+suspension), `.v-mute` (texte gris), `.v-mono`.
+
 `ConfirmModal` et `ContextMenu` se montent une seule fois, à la racine de l'app : `confirmer()`, `saisir()`, l'action `use:ctx` et `menuFrom()` les pilotent
 depuis n'importe quel composant.
 
