@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Etiquette } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -33,7 +34,7 @@
           <li>
             <Avatar pseudo={p.pseudo} userId={p.id} {serverId} size="sm" />
             <span class="name">{p.pseudo}{p.id === app.meId ? ' (toi)' : ''}</span>
-            {#if p.id === s.host}<span class="v-tag rose">Hôte</span>{:else if !p.connected}<span class="v-tag">absent</span>{/if}
+            {#if p.id === s.host}<Etiquette ton="rose">Hôte</Etiquette>{:else if !p.connected}<Etiquette>absent</Etiquette>{/if}
             {#if isHost && p.id !== s.host}<button class="plbls-button plbls-button--compact plbls-button--discret" onclick={() => void api.drawVote(channelId, 'kick', p.id).catch(fail)}>Exclure</button>{/if}
           </li>
         {/each}

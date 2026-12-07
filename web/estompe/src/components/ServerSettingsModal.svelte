@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -351,7 +351,7 @@
                 <button class="plbls-button plbls-button--compact" onclick={() => renameChannel(c.id)}>OK</button>
               {:else}
                 <span class="grow v-ell">{c.name}</span>
-                {#if c.locked}<span class="v-tag">verrouillé</span>{/if}
+                {#if c.locked}<Etiquette>verrouillé</Etiquette>{/if}
                 {#if isVoiceKind(c.kind) && c.user_limit}<span class="v-mono v-mute">{c.user_limit} max</span>{/if}
                 <span class="acts"><button class="v-ib" class:on={permsFor === c.id} onclick={(e) => channelMenu(e.currentTarget, c)} aria-haspopup="menu" aria-label="Actions pour {c.name}" title="Actions"><Icon name="plus3" size={18} /></button></span>
               {/if}

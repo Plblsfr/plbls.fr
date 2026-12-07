@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import Attente from './Attente.svelte'
   import {
@@ -108,7 +108,7 @@
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
         <h2 class="perm-t">{nomCompte(c)}</h2>
-        <p class="v-note">{c.display_name && c.email ? `${c.display_name} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <span class="v-tag dgr">supprimé de Keycloak</span>{/if}</p>
+        <p class="v-note">{c.display_name && c.email ? `${c.display_name} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
         <button class="plbls-button plbls-button--contour plbls-button--compact" aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</button>

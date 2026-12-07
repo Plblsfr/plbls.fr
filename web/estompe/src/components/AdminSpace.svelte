@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -178,7 +178,7 @@
         {#if live}
           <p class="v-note">{live.online.length} appareil(s) connecté(s)</p>
           <ul class="adm-kv">
-            {#each live.online as o}<li><span class="grow"><b>{o.pseudo}</b></span><span class="v-tag">{o.platform || '?'}</span><span class="v-mono v-mute">{o.version}</span></li>{:else}<li class="v-note">Personne</li>{/each}
+            {#each live.online as o}<li><span class="grow"><b>{o.pseudo}</b></span><Etiquette>{o.platform || '?'}</Etiquette><span class="v-mono v-mute">{o.version}</span></li>{:else}<li class="v-note">Personne</li>{/each}
           </ul>
           <h3 class="adm-t2">Salons vocaux actifs</h3>
           <ul class="adm-kv">

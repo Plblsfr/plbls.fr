@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Alerte, Etiquette } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
@@ -85,10 +85,10 @@
             <span class="grow adm-body rel-nom">
               <span class="adm-mono">{r.title}</span>
               <span class="adm-tags">
-                {#if r.quality}<span class="v-tag encre">{r.quality}</span>{/if}
-                {#each r.languages as l (l)}<span class="v-tag">{l}</span>{/each}
-                {#if r.full_season}<span class="v-tag info">Saison complète</span>{/if}
-                {#each r.formats as f (f)}<span class="v-tag rose">{f}</span>{/each}
+                {#if r.quality}<Etiquette ton="encre">{r.quality}</Etiquette>{/if}
+                {#each r.languages as l (l)}<Etiquette>{l}</Etiquette>{/each}
+                {#if r.full_season}<Etiquette ton="info">Saison complète</Etiquette>{/if}
+                {#each r.formats as f (f)}<Etiquette ton="rose">{f}</Etiquette>{/each}
                 <span class="v-note">{[r.indexer, age(r.age)].filter(Boolean).join(' · ')}</span>
               </span>
               {#if r.rejections.length}<span class="v-note adm-att"><Icon name="alerte" size={14} /> Rejetée par {service} : {r.rejections.join(' ; ')}</span>{/if}

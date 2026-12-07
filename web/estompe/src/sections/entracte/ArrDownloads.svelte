@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Segments } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Segments, Etiquette } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
@@ -72,8 +72,8 @@
               <strong>{titleLabel(q)}{q.episode?.title ? ` · ${q.episode.title}` : ''}</strong>
               <span class="adm-mono v-mute">{q.release}</span>
               <span class="adm-tags">
-                {#if q.quality}<span class="v-tag encre">{q.quality}</span>{/if}
-                <span class="v-tag">{serviceName(q.service)}</span>
+                {#if q.quality}<Etiquette ton="encre">{q.quality}</Etiquette>{/if}
+                <Etiquette>{serviceName(q.service)}</Etiquette>
                 <span class="v-note">{[q.indexer, q.client, bytes(q.size)].filter(Boolean).join(' · ')}</span>
               </span>
               {#each q.messages as m (m)}<span class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {m}</span>{/each}

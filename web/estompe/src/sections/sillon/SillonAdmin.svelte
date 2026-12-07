@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Progression } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Progression, Etiquette } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -125,7 +125,7 @@
         <div class="sillon-ligne-actions">
           <span class="v-tag" class:ok={statut.configured.lidarr} class:dgr={!statut.configured.lidarr}>Lidarr {statut.configured.lidarr ? 'configuré' : 'non configuré'}</span>
           <span class="v-tag" class:ok={statut.configured.webhook}>Webhook {statut.configured.webhook ? 'actif' : 'coupé'}</span>
-          {#if statut.running}<span class="v-tag att">Synchronisation en cours</span>{/if}
+          {#if statut.running}<Etiquette ton="attention">Synchronisation en cours</Etiquette>{/if}
           <button class="plbls-button plbls-button--compact" disabled={statut.running} onclick={() => void synchroniser()}><Icon name="actualise" size={14} /> Synchroniser</button>
         </div>
         <ul class="sillon-admin-liste">
@@ -145,7 +145,7 @@
           <div class="v-card sillon-tuile"><span class="v-eyebrow">En erreur</span><strong class="sillon-chiffre">{analyse.tasks.failed}</strong></div>
         </div>
         <div class="sillon-ligne-actions">
-          {#if analyse.paused}<span class="v-tag att">En pause pendant un transcodage</span>{/if}
+          {#if analyse.paused}<Etiquette ton="attention">En pause pendant un transcodage</Etiquette>{/if}
           <span class="v-note">Version {analyse.version} · {analyse.parallel} en parallèle · {analyse.loaded} en mémoire</span>
           <button class="plbls-button plbls-button--compact" disabled={!analyse.tasks.failed} onclick={() => void relancerAnalyse()}><Icon name="actualise" size={14} /> Relancer les erreurs</button>
         </div>

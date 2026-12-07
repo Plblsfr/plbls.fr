@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Etiquette } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -59,7 +59,7 @@
                   <strong class="truncate">{titre(e)}</strong>
                   <span class="v-note truncate">{detail(e)}</span>
                 </span>
-                {#if e.episodes.every((x) => x.available === false)}<span class="v-tag">Indisponible</span>{/if}
+                {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
                 <span class="v-mono v-mute film-vu-heure">{heure(e)}</span>
               </a>
             </li>

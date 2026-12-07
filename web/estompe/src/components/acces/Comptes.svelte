@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Etiquette } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, enc, initiales, nomCompte, quand, teinte, type Catalogue, type CompteResume, type PageComptes } from '../../lib/acces.svelte'
   import FicheCompte from './FicheCompte.svelte'
@@ -36,7 +36,7 @@
             <span class="acc-av acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
             <span class="acc-compte-t">
               <b class="truncate">{nomCompte(c)}</b>
-              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <span class="v-tag dgr">supprimé de Keycloak</span>{/if}</span>
+              <span class="acc-compte-r">{resume(c)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</span>
             </span>
           </button>
         {:else}

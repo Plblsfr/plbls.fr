@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
@@ -134,7 +134,7 @@
           {#each status.disks as d (d.service + d.path)}
             <li class="rg-item">
               <span class="grow rg-body"><strong class="v-mono rg-titre">{d.path}</strong><span class="v-note">{serviceName(d.service)}</span></span>
-              {#if d.accessible}<span class="v-note">{d.free === null ? '' : `${bytes(d.free)} libres`}</span>{:else}<span class="v-tag dgr">Inaccessible</span>{/if}
+              {#if d.accessible}<span class="v-note">{d.free === null ? '' : `${bytes(d.free)} libres`}</span>{:else}<Etiquette ton="danger">Inaccessible</Etiquette>{/if}
             </li>
           {/each}
         </ul>

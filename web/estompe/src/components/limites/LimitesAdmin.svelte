@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Alerte, Progression } from '@plbls/ui-svelte'
+  import { confirmer, Alerte, Progression, Etiquette } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
@@ -72,7 +72,7 @@
         <form class="lim-ligne" onsubmit={(e) => { e.preventDefault(); void enregistrer(l) }}>
           <div class="lim-t">
             <label for="lim-{l.key}"><b>{l.label}</b></label>
-            {#if l.custom}<span class="v-tag ok">modifiée</span>{/if}
+            {#if l.custom}<Etiquette ton="ok">modifiée</Etiquette>{/if}
             <span class="v-note">{l.description}</span>
             <span class="v-note v-mono">par défaut {sizeLabel(l.default)}{l.updated_at ? ` · modifiée le ${new Date(l.updated_at).toLocaleString('fr-FR')}` : ''}</span>
           </div>

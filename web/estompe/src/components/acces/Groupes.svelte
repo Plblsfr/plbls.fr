@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, ChampDate } from '@plbls/ui-svelte'
+  import { confirmer, ChampDate, Etiquette } from '@plbls/ui-svelte'
   import Attente from './Attente.svelte'
   import { charger, ecrire, enc, executer, nomCompte, quand, versIso, type Catalogue, type GroupeDetail, type GroupeResume } from '../../lib/acces.svelte'
   import ChoixCompte from './ChoixCompte.svelte'
@@ -78,7 +78,7 @@
             <tbody>
               {#each g.members as m (m.account.sub)}
                 <tr>
-                  <td><b>{nomCompte(m.account)}</b>{#if !m.account.in_keycloak} <span class="v-tag dgr">supprimé de Keycloak</span>{/if}</td>
+                  <td><b>{nomCompte(m.account)}</b>{#if !m.account.in_keycloak} <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</td>
                   <td class="v-note">{m.expires_at ? quand(m.expires_at) : 'jamais'}</td>
                   <td class="v-note">{quand(m.added_at)}</td>
                   <td class="perm-act"><button class="perm-suppr" onclick={() => retirer(m.account.sub, nomCompte(m.account))}>Retirer</button></td>

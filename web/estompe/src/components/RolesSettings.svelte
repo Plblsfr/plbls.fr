@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -104,7 +104,7 @@
         <button class="role-name" aria-current={r.id === selectedId ? 'true' : undefined} onclick={() => select(r)}>
           <span class="swatch" class:none={!r.color} style:background={r.color || undefined} aria-hidden="true"></span>
           <span class="grow v-ell">{`${r.icon} ${r.name}`.trim()}</span>
-          {#if r.hoist}<span class="v-tag">séparé</span>{/if}
+          {#if r.hoist}<Etiquette>séparé</Etiquette>{/if}
         </button>
         {#if movable(r)}
           <span class="role-move">

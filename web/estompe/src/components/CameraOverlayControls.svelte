@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Interrupteur } from '@plbls/ui-svelte'
+  import { Interrupteur, Etiquette } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
@@ -10,7 +10,7 @@
   const corner = (x: number, y: number) => { o.x = x; o.y = y; prefs.save() }
 </script>
 
-<h3 class="set-title">Incrustation caméra <span class="v-tag encre">ALPHA</span></h3>
+<h3 class="set-title">Incrustation caméra <Etiquette ton="encre">ALPHA</Etiquette></h3>
 <Interrupteur bind:checked={o.enabled} onchange={changed}>Incruster ma caméra dans mon partage d'écran</Interrupteur>
 {#if o.enabled}
   <p class="v-note">Calculée sur ton appareil avant l'envoi : les spectateurs la voient sans rien régler. Active quand la caméra et le partage (sélecteur du système) sont en cours.</p>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Etiquette } from '@plbls/ui-svelte'
   import { ApiError, filmsApi } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -82,7 +82,7 @@
             </div>
           {/if}
           {#if item.available === false && item.kind !== 'series'}
-            <p class="v-note film-absent"><span class="v-tag">Indisponible</span> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen} Il reste dans ton historique.{/if}</p>
+            <p class="v-note film-absent"><Etiquette>Indisponible</Etiquette> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen} Il reste dans ton historique.{/if}</p>
           {/if}
           {#if item.audio?.length || item.subtitles?.length}
             <dl class="film-tracks v-note">

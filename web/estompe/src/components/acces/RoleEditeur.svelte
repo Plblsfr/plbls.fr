@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Etiquette } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import Attente from './Attente.svelte'
   import {
@@ -134,7 +134,7 @@
               {@const change = touchees.includes(p.name)}
               <li class="acc-regle" class:change id="acc-perm-{p.name}">
                 <div class="acc-regle-t">
-                  <span class="acc-regle-n"><b>{p.label}</b>{#if change}<span class="v-tag encre">modifié</span>{/if}</span>
+                  <span class="acc-regle-n"><b>{p.label}</b>{#if change}<Etiquette ton="encre">modifié</Etiquette>{/if}</span>
                   <span class="v-note"><span class="v-mono">{p.name}</span> · {p.open_default ? 'ouverte par défaut' : 'fermée par défaut'}{p.description ? ` · ${p.description}` : ''}</span>
                   {#if p.resource_type}
                     <div class="acc-precis">

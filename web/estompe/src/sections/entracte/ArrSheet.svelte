@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte, Etiquette } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
@@ -86,8 +86,8 @@
         <div class="adm-tags">
           <span class="v-tag {sheet.monitored ? 'info' : ''}">{sheet.monitored ? 'Surveillé' : 'Non surveillé'}</span>
           {#if etat}<span class="v-tag {etat.tone}">{etat.label}</span>{/if}
-          {#if service === 'sonarr'}<span class="v-tag">{sheet.episode_files ?? 0} épisode{(sheet.episode_files ?? 0) > 1 ? 's' : ''} sur {sheet.episodes ?? 0}</span>{/if}
-          {#if sheet.file?.quality}<span class="v-tag encre">{sheet.file.quality}</span>{/if}
+          {#if service === 'sonarr'}<Etiquette>{sheet.episode_files ?? 0} épisode{(sheet.episode_files ?? 0) > 1 ? 's' : ''} sur {sheet.episodes ?? 0}</Etiquette>{/if}
+          {#if sheet.file?.quality}<Etiquette ton="encre">{sheet.file.quality}</Etiquette>{/if}
           <span class="v-note">{[bytes(sheet.size), sheet.folder].filter(Boolean).join(' · ')}</span>
         </div>
         <div class="adm-actions">

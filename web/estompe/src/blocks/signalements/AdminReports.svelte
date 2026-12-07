@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
@@ -74,8 +74,8 @@
               <span class="v-mono v-mute">{r.author} · {when(r.created_at)} · {label(REPORT_CATEGORIES, r.category)}</span>
             </span>
             <span class="rp-tags">
-              <span class="v-tag">{label(REPORT_PLATFORMS, r.platform)}</span>
-              {#if !r.seen}<span class="v-tag rose">nouveau</span>{/if}
+              <Etiquette>{label(REPORT_PLATFORMS, r.platform)}</Etiquette>
+              {#if !r.seen}<Etiquette ton="rose">nouveau</Etiquette>{/if}
               <span class="v-tag {TONE[r.status]}">{REPORT_STATUS[r.status]}</span>
             </span>
           </button>

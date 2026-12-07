@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, EtatVide } from '@plbls/ui-svelte'
+  import { Modal, Icon, EtatVide, Etiquette } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -46,7 +46,7 @@
           {#if !serverId}<span class="wp-sub truncate">{app.servers.find((x) => x.id === r.sid)?.name}</span>{/if}
           {#if current(r.id)}<span class="wp-sub truncate">Session en cours : {current(r.id)}</span>{/if}
         </span>
-        {#if r.id === connected}<span class="v-tag rose">Tu y es</span>{/if}
+        {#if r.id === connected}<Etiquette ton="rose">Tu y es</Etiquette>{/if}
         {#if here.length}
           <span class="wp-people" title="{here.length} participant{here.length > 1 ? 's' : ''}">
             {#each here.slice(0, 3) as p (p.user_id)}<Avatar pseudo={p.pseudo} userId={p.user_id} serverId={r.sid} size="sm" />{/each}

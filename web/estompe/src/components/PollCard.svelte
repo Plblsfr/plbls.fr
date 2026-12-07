@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, confirmer, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -36,7 +36,7 @@
 
 <section class="poll-card" class:closed aria-label="Sondage">
   <header class="poll-head">
-    <span class="poll-by"><Icon name="sondage" size={15} /> Sondage lancé par <span class="poll-author">{poll.created_by.pseudo}</span>{#if isBot(poll.created_by.id)} <RoleBadge kind="bot" />{/if} · <time datetime={m.created_at}>{timeOf(m.created_at)}</time>{#if closed} <span class="v-tag">Clos</span>{/if}</span>
+    <span class="poll-by"><Icon name="sondage" size={15} /> Sondage lancé par <span class="poll-author">{poll.created_by.pseudo}</span>{#if isBot(poll.created_by.id)} <RoleBadge kind="bot" />{/if} · <time datetime={m.created_at}>{timeOf(m.created_at)}</time>{#if closed} <Etiquette>Clos</Etiquette>{/if}</span>
     {#if canManage}
       <span class="poll-tools">
         {#if !closed}<button class="v-btn sm sec" onclick={() => api.closePoll(m.id).catch((e) => notify.error(e, 'Clôture impossible'))}>Clore</button>{/if}

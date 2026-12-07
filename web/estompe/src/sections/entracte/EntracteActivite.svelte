@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Etiquette } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
@@ -114,7 +114,7 @@
       <tbody>
         {#each users.items as u (u.sub)}
           <tr>
-            <td class="truncate"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<span class="v-tag info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</span>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
+            <td class="truncate"><span class="adm-presence" class:actif={u.active} aria-hidden="true"></span>{u.name || u.sub}{#if u.streams}{' '}<Etiquette ton="info">{u.streams === 1 ? 'regarde' : `${u.streams} lectures`}</Etiquette>{/if}{#if u.active}{' '}<span class="v-sr">(actif)</span>{/if}</td>
             <td title={date(u.last_seen)}>{ago(u.last_seen, now)}</td>
             <td class="adm-num">{u.playbacks}</td>
             <td class="adm-num">{u.downloads}</td>

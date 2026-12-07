@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader, menuFrom, BoutonIcone, Etiquette } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -45,7 +45,7 @@
             <SillonLike kind="albums" id={fiche.id} titre={fiche.title} grand />
             <BoutonIcone icone="plus3" label="Plus d’actions sur l’album" titre="Plus" class="sq" bind:element={plus} onclick={() => fiche && plus && menuFrom(plus, [...(lisibles ? menuContenu({ album: fiche.id }, fiche.title) : []), { label: 'Copier le lien', run: () => fiche && copierLien('album', fiche.id), sep: !!lisibles }])} />
           </div>
-          {#if !fiche.available}<p class="v-note"><span class="v-tag">Indisponible</span> Les fichiers de cet album ne sont plus sur le serveur.</p>{/if}
+          {#if !fiche.available}<p class="v-note"><Etiquette>Indisponible</Etiquette> Les fichiers de cet album ne sont plus sur le serveur.</p>{/if}
         </div>
       </div>
     </div>

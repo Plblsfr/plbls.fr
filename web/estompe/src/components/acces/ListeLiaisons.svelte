@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer } from '@plbls/ui-svelte'
+  import { confirmer, Etiquette } from '@plbls/ui-svelte'
   import { ecrire, executer, quand, type LiaisonVue } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -20,7 +20,7 @@
       <tbody>
         {#each liaisons as l (l.id)}
           <tr>
-            {#if sujet}<td><b>{l.subject_label ?? l.subject_id}</b> <span class="v-tag">{l.subject_kind === 'group' ? 'groupe' : 'compte'}</span></td>{:else}<td><span class="v-tag rose">{l.role}</span></td>{/if}
+            {#if sujet}<td><b>{l.subject_label ?? l.subject_id}</b> <Etiquette>{l.subject_kind === 'group' ? 'groupe' : 'compte'}</Etiquette></td>{:else}<td><Etiquette ton="rose">{l.role}</Etiquette></td>{/if}
             <td>{#if l.scope_id}<NomRessource type={l.scope_type} id={l.scope_id} />{:else}partout{/if}</td>
             <td class="v-note">{l.expires_at ? quand(l.expires_at) : 'jamais'}</td>
             <td class="v-note">{quand(l.created_at)}</td>
