@@ -268,5 +268,5 @@ select option:checked { background: var(--rose); color: var(--noir); }
 html[data-pip] body * { visibility: hidden; }
 html[data-pip="watch"] .watch-player, html[data-pip="music"] .music-dock:not([data-solo]), html[data-pip="solo"] .music-dock[data-solo] { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; aspect-ratio: auto; border-radius: 0; z-index: 9999; }
 html[data-pip="watch"] .watch-player, html[data-pip="watch"] .watch-player *, html[data-pip="music"] .music-dock:not([data-solo]), html[data-pip="music"] .music-dock:not([data-solo]) *, html[data-pip="solo"] .music-dock[data-solo], html[data-pip="solo"] .music-dock[data-solo] * { visibility: visible; }
-html[data-pip] :is(.watch-bar, .watch-top, .watch-big, .watch-msg) { display: none; }
+html[data-pip] :is(.lecteur-barre, .lecteur-haut, .lecteur-grand, .lecteur-msg, .lecteur-saut) { display: none; }
 

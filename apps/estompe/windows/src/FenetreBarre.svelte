@@ -104,7 +104,7 @@
   :global(html[data-cadre='sans-cadre'] .marge-tete .v-seg) { min-width: 0; }
   :global(html[data-cadre='sans-cadre'] .marge-tete .v-seg > button) { min-width: 0; padding: 0 8px; overflow: hidden; white-space: nowrap; }
   :global(html[data-cadre='sans-cadre'] .p-top) { padding-right: calc(16px + var(--cadre-boutons)); }
-  :global(html[data-cadre='sans-cadre'] .film-player-top) { padding-right: calc(14px + var(--cadre-boutons)); }
+  :global(html[data-cadre='sans-cadre'] .film-player .lecteur-haut) { padding-right: calc(14px + var(--cadre-boutons)); }
   :global(html[data-cadre='sans-cadre'] .lightbox-bar) { padding-right: calc(18px + var(--cadre-boutons)); }
   :global(html[data-cadre='sans-cadre'] .sab-story-tete) { padding-right: var(--cadre-boutons); }
   :global(html[data-cadre='sans-cadre'] .ssp-top) { padding-right: calc(16px + var(--cadre-boutons)); }

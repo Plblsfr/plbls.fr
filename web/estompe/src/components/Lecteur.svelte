@@ -1,0 +1,147 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import Icon from './Icon.svelte'
+  import { basculeSon, borne, bufferedAhead, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
+
+  type Centre = 'lecture' | 'chargement' | null
+
+  let {
+    lecture, position, duree, tampon = [], volume = $bindable(100), muet = $bindable(false),
+    ontoggle, onseek, onson, onsaut, sautable = false,
+    pilotable = true, commandes = true, compact = false, sauts = false, avance = false, pleinEcran = true,
+    raccourcis = true, globaux = [], garder = false, centre, label = 'Lecteur vidéo', classe = '',
+    children, haut, calques, titre, options, fin,
+  }: {
+    lecture: boolean
+    position: number
+    duree: number
+    tampon?: Range[]
+    volume?: number
+    muet?: boolean
+    ontoggle: () => void
+    onseek: (s: number) => void
+    onson?: (volume: number, muet: boolean) => void
+    onsaut?: () => void
+    sautable?: boolean
+    pilotable?: boolean
+    commandes?: boolean
+    compact?: boolean
+    sauts?: boolean
+    avance?: boolean
+    pleinEcran?: boolean
+    raccourcis?: boolean
+    globaux?: readonly Shortcut[]
+    garder?: boolean
+    centre?: Centre
+    label?: string
+    classe?: string
+    children: Snippet
+    haut?: Snippet
+    calques?: Snippet
+    titre?: Snippet
+    options?: Snippet
+    fin?: Snippet
+  } = $props()
+
+  let racine = $state<HTMLElement>()
+  let barre = $state<HTMLElement>()
+  let hauteurBarre = $state(0)
+  let drag = $state<number | null>(null)
+  let idle = $state(false)
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+
+  const d = $derived(Number.isFinite(duree) && duree > 0 ? duree : 0)
+  const affiche = $derived(drag ?? position)
+  const enAvance = $derived(avance ? Math.floor(bufferedAhead(position, tampon)) : 0)
+  const milieu = $derived<Centre>(centre !== undefined ? centre : !lecture && pilotable && commandes ? 'lecture' : null)
+  const pct = (v: number, max: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`
+
+  const aller = (s: number) => { if (pilotable) onseek(borne(s, d)) }
+  const regler = (v: { volume: number; muet: boolean }) => { volume = v.volume; muet = v.muet; onson?.(v.volume, v.muet) }
+  const basculerPlein = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void racine?.requestFullscreen?.()?.catch(() => {}) }
+
+  const wake = () => {
+    idle = false
+    clearTimeout(minuterie)
+    minuterie = setTimeout(() => { idle = lecture && !garder && drag === null && !racine?.querySelector(':focus-visible') }, IDLE_MS)
+  }
+  $effect(() => { void lecture; void garder; wake() })
+  $effect(() => () => clearTimeout(minuterie))
+
+  $effect(() => {
+    const b = barre
+    if (!b || typeof ResizeObserver === 'undefined') { hauteurBarre = b?.offsetHeight ?? 0; return }
+    const o = new ResizeObserver(() => { hauteurBarre = b.offsetHeight })
+    o.observe(b)
+    return () => o.disconnect()
+  })
+
+  const ACTIONS: Record<Shortcut, () => void> = {
+    toggle: () => ontoggle(),
+    back: () => aller(position - SEEK_STEP),
+    forward: () => aller(position + SEEK_STEP),
+    louder: () => regler(pas(volume, muet, VOLUME_STEP)),
+    quieter: () => regler(pas(volume, muet, -VOLUME_STEP)),
+    mute: () => regler(basculeSon(volume, muet)),
+    fullscreen: () => basculerPlein(),
+    skip: () => onsaut?.(),
+  }
+  const permise = (a: Shortcut) => {
+    if (a === 'toggle' || a === 'back' || a === 'forward') return pilotable && commandes
+    if (a === 'fullscreen') return pleinEcran
+    if (a === 'skip') return sautable && !!onsaut
+    return true
+  }
+
+  function touche(e: KeyboardEvent) {
+    const action = shortcut(e)
+    if (!action || e.defaultPrevented || !raccourcis || !permise(action)) return
+    const t = e.target instanceof HTMLElement ? e.target : null
+    const dedans = !!t && !!racine?.contains(t)
+    if (!dedans && (!globaux.includes(action) || document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]'))) return
+    if (t?.isContentEditable || t?.matches('textarea, select, input:not([type="range"])')) return
+    if ((e.key === ' ' || e.key.startsWith('Arrow')) && t?.matches('button, a, input') && t.matches(':focus-visible')) return
+    e.preventDefault()
+    if (e.key === ' ' && t?.matches('button, a')) t.blur()
+    ACTIONS[action]()
+    wake()
+  }
+</script>
+
+<svelte:window onkeydown={touche} />
+{#snippet piste()}
+  <input class="lecteur-range lecteur-position" style="--p:{pct(affiche, d)};--piste:{seekTrack(affiche, d, tampon)}" type="range" min="0" max={Math.max(d, 1)} step="any" value={affiche} disabled={!pilotable || !d} aria-label="Position dans la vidéo"
+    oninput={(e) => (drag = Number(e.currentTarget.value))}
+    onchange={(e) => { aller(Number(e.currentTarget.value)); drag = null }} />
+{/snippet}
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="lecteur {classe}" class:idle class:lecteur--compact={compact} style:--lecteur-barre="{commandes ? hauteurBarre : 0}px" bind:this={racine} onpointermove={wake} onpointerdown={wake} onkeydown={wake} onfocusin={wake} role="group" aria-label={label}>
+  {#if haut}<div class="lecteur-haut">{@render haut()}</div>{/if}
+  <div class="lecteur-media">{@render children()}</div>
+  {#if milieu === 'lecture'}
+    <button class="lecteur-grand" onclick={ontoggle} aria-label="Lecture"><Icon name="lecture" size={34} /></button>
+  {:else if milieu === 'chargement'}
+    <span class="plbls-spinner lecteur-attente" role="status" aria-label="Chargement"></span>
+  {/if}
+  {@render calques?.()}
+  {#if commandes}
+    <div class="lecteur-barre" role="group" aria-label="Lecture" bind:this={barre}>
+      {#if !compact}{@render piste()}{/if}
+      <button class="lecteur-btn" disabled={!pilotable} onclick={ontoggle} aria-label={lecture ? 'Pause' : 'Lecture'} title={raccourcis ? 'Espace ou K' : undefined} aria-keyshortcuts={raccourcis ? 'Space K' : undefined}><Icon name={lecture ? 'pause' : 'lecture'} size={22} /></button>
+      {#if sauts}
+        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position - 10)} aria-label="Reculer de 10 secondes" title={raccourcis ? 'Flèche gauche ou J' : undefined} aria-keyshortcuts={raccourcis ? 'ArrowLeft J' : undefined}>−10 s</button>
+        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position + 30)} aria-label="Avancer de 30 secondes">+30 s</button>
+      {/if}
+      <span class="lecteur-temps v-mono">{clock(affiche)}{d ? ` / ${clock(d)}` : ''}</span>
+      {#if compact}{@render piste()}{/if}
+      {#if enAvance > 0}<span class="lecteur-avance v-mono" title="Durée déjà chargée après la position en cours">{clock(enAvance)} en avance</span>{/if}
+      {#if titre}<div class="lecteur-titre">{@render titre()}</div>{:else if !compact}<span class="lecteur-espace"></span>{/if}
+      <button class="lecteur-btn" onclick={() => regler(basculeSon(volume, muet))} aria-label={muet ? 'Rétablir le son' : 'Couper le son'} aria-pressed={muet} title={raccourcis ? 'M' : undefined} aria-keyshortcuts={raccourcis ? 'M' : undefined}><Icon name={muet ? 'volcoupe' : 'volmax'} size={20} /></button>
+      <input class="lecteur-range lecteur-volume" style="--p:{muet ? 0 : volume}%" type="range" min="0" max="100" value={muet ? 0 : volume} aria-label="Volume" title={raccourcis ? 'Flèches haut et bas' : undefined}
+        oninput={(e) => { const v = Number(e.currentTarget.value); regler({ volume: v, muet: v === 0 }) }} />
+      {#if options}<div class="lecteur-options">{@render options()}</div>{/if}
+      {#if pleinEcran}<button class="lecteur-btn" onclick={basculerPlein} aria-label="Plein écran" title={raccourcis ? 'F' : undefined} aria-keyshortcuts={raccourcis ? 'F' : undefined}><Icon name="agrandir" size={20} /></button>{/if}
+      {#if fin}<div class="lecteur-fin">{@render fin()}</div>{/if}
+    </div>
+  {/if}
+</div>

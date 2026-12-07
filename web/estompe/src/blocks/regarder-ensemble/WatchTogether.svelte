@@ -9,8 +9,9 @@
   import VoiceControls from '../vocal/VoiceControls.svelte'
   import Avatar from '../../components/Avatar.svelte'
   import Icon from '../../components/Icon.svelte'
+  import Lecteur from '../../components/Lecteur.svelte'
   import { PROVIDER_LABEL } from './providers'
-  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, seekTrack, shortcut, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
+  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
   import { hrefs } from '../../lib/route.svelte'
   import type { SessionKind } from '../../lib/types'
 
@@ -27,11 +28,6 @@
   let host = $state<HTMLElement>()
   let player = $state<WatchPlayer>()
   let link = $state('')
-  let drag = $state<number | null>(null)
-  let idle = $state(false)
-  let barre = $state(0)
-  let idleTimer: ReturnType<typeof setTimeout> | undefined
-  const wake = () => { idle = false; clearTimeout(idleTimer); idleTimer = setTimeout(() => (idle = !!s?.playing && !host?.closest('.watch-player')?.matches(':focus-within')), 2500) }
   let vol = $state(100)
   let muted = $state(false)
   const lecture = playPrefs((() => { try { return localStorage } catch { return null } })())
@@ -39,19 +35,16 @@
   let wifiOnly = $state(lecture.wifiOnly)
   const reseauConnu = (platform.network?.kind() ?? 'unknown') !== 'unknown'
   const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
-  const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
   onMount(() => {
     const p = new WatchPlayer(host!.appendChild(document.createElement('div')), channelId, kind)
     player = p
     watchView.player = p
     void p.start()
-    wake()
-    return () => { p.destroy(); watchView.player = null; clearTimeout(idleTimer) }
+    return () => { p.destroy(); watchView.player = null }
   })
   $effect(() => { if (s) { s.rev; s.video; player?.apply() } })
   $effect(() => { s?.provider; s?.video; player?.setVolume(muted ? 0 : vol) })
-  const pct = (v: number, max: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`
   const stop = () => {
     if (s?.provider === 'film' && player && atCredits(player.position, player.duration, player.tracks?.outro)) void filmsApi.outroSkipped(s.video).catch(() => {})
     void api.watchAction(channelId, 'ended', { rev: s!.rev }, kind).catch(fail)
@@ -66,15 +59,6 @@
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(titre)}/intro-skipped`).catch(() => {})
   }
   const nextDue = $derived(!!player && !!s && s.provider === 'film' && canDrive && s.queue.length > 0 && !player.error && atCredits(player.position, player.duration, player.tracks?.outro))
-  const key = (e: KeyboardEvent) => {
-    if (shortcut(e) !== 'skip' || e.defaultPrevented || !skippable) return
-    if (document.querySelector('plbls-modal, [aria-modal="true"], [role="menu"]')) return
-    const t = e.target instanceof HTMLElement ? e.target : null
-    if (t?.isContentEditable || t?.matches('textarea, select, input:not([type="range"])')) return
-    e.preventDefault()
-    skip()
-    wake()
-  }
 
   async function add(e: Event) {
     e.preventDefault()
@@ -89,7 +73,70 @@
   }
 </script>
 
-<svelte:window onkeydown={key} />
+{#snippet hautCinema()}
+  <button class="watch-chip" onclick={ontheater}><Icon name="reduire" size={18} /> Quitter le mode cinéma</button>
+  <span class="watch-faces">{#each people as p (p.user_id)}<Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" />{/each}</span>
+  <span class="watch-chip">File {s?.queue.length ?? 0} / 10</span>
+{/snippet}
+{#snippet titreCinema()}
+  <strong class="truncate">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
+{/snippet}
+{#snippet vocal()}<VoiceControls />{/snippet}
+{#snippet calques()}
+  {#if s && player?.error}
+    <div class="lecteur-msg plbls-alert plbls-alert--erreur" role="alert">
+      <p class="plbls-alert__corps">{player.error}</p>
+      <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}>Recharger</button>
+      {#if s.queue.length || canDrive}<button class="plbls-button plbls-button--compact" onclick={stop}>Passer à la suivante</button>{/if}
+    </div>
+  {:else if player?.slow}
+    <div class="lecteur-msg plbls-alert" role="alert">
+      <p class="plbls-alert__corps">La vidéo ne se charge pas.</p>
+      <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}><Icon name="lecture" size={16} /> Recharger</button>
+    </div>
+  {:else if player?.blocked}
+    <button class="lecteur-msg plbls-button v-rose" onclick={() => player?.resume()}><Icon name="lecture" size={18} /> Lancer la lecture</button>
+  {:else if waiting}
+    <div class="lecteur-msg watch-wait plbls-alert" role="status"><span class="plbls-spinner plbls-spinner--sm" aria-hidden="true"></span><p class="plbls-alert__corps">{waiting}{canDrive ? ' Appuyez sur lecture pour reprendre sans attendre.' : ''}</p></div>
+  {/if}
+  {#if skippable}
+    <button class="plbls-button lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</button>
+  {:else if nextDue && s}
+    <button class="plbls-button lecteur-saut" onclick={stop} title={s.queue[0]?.meta?.title}><Icon name="suivant" size={16} /> Épisode suivant</button>
+  {/if}
+{/snippet}
+{#snippet options()}
+  {#if player?.tracks}
+    {@const tracks = player.tracks}
+    {#if tracks.audio.length > 1}
+      <select class="lecteur-choix" value={tracks.audioN} onchange={(e) => player?.setAudio(Number(e.currentTarget.value))} aria-label="Piste audio">
+        {#each tracks.audio as a (a.n)}<option value={a.n}>{trackName(a)}</option>{/each}
+      </select>
+    {/if}
+    {#if tracks.subtitles.length}
+      <select class="lecteur-choix" value={tracks.subN ?? -1} onchange={(e) => { const n = Number(e.currentTarget.value); player?.setSubtitle(n < 0 ? null : n) }} aria-label="Sous-titres">
+        <option value={-1}>Sans sous-titres</option>
+        {#each tracks.subtitles as t (t.n)}<option value={t.n}>{trackName(t)}</option>{/each}
+      </select>
+    {/if}
+    {#if tracks.qualities && tracks.qualities.length > 1}
+      <select class="lecteur-choix" value={tracks.quality} onchange={(e) => player?.setQuality(e.currentTarget.value as Quality)} aria-label="Qualité">
+        {#each tracks.qualities as q (q)}<option value={q}>{QUALITY_LABEL[q]}</option>{/each}
+      </select>
+    {/if}
+    <select class="lecteur-choix" value={buffer} onchange={(e) => { buffer = e.currentTarget.value as BufferPref; player?.setBuffer(buffer) }} aria-label="Préchargement" title="Préchargement sur cet appareil">
+      {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>Préchargement : {nom}</option>{/each}
+    </select>
+    {#if reseauConnu}
+      <label class="lecteur-case" title="Hors Wi-Fi, le préchargement reste au réglage normal"><input type="checkbox" checked={wifiOnly} onchange={(e) => { wifiOnly = e.currentTarget.checked; player?.setWifiOnly(wifiOnly) }} /> Wi-Fi seulement</label>
+    {/if}
+  {/if}
+  {#if s}
+    <select class="lecteur-choix" disabled={!canDrive} value={s.rate} onchange={(e) => player?.command({ action: 'rate', rate: Number(e.currentTarget.value) })} aria-label="Vitesse">
+      {#each RATES as r (r)}<option value={r}>×{r}</option>{/each}
+    </select>
+  {/if}
+{/snippet}
 {#if s}
   {@const live = s.provider === 'twitch_live' || s.provider === 'twitch_clip'}
   {@const queued = s.queue.length}
@@ -105,87 +152,13 @@
         {#if player}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => player?.reload()} title="Recharger la vidéo chez moi seulement">Recharger</button>{/if}
         {#if canDrive}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void api.watchStop(channelId, kind).catch(fail)}>Arrêter</button>{/if}
       </div>
-      <div class="watch-player" class:idle style:--watch-barre="{player && !live ? barre : 0}px" onpointermove={wake} onpointerdown={wake} onfocusin={wake} role="presentation">
-        {#if theater}
-          <div class="watch-top">
-            <button class="watch-chip" onclick={ontheater}><Icon name="reduire" size={18} /> Quitter le mode cinéma</button>
-            <span class="watch-faces">{#each people as p (p.user_id)}<Avatar pseudo={p.pseudo} userId={p.user_id} size="sm" />{/each}</span>
-            <span class="watch-chip">File {queued} / 10</span>
-          </div>
-        {/if}
+      <Lecteur classe="watch-player" label={kind === 'cinema' ? 'Lecteur du cinéma' : 'Lecteur partagé'} lecture={s.playing} position={player?.position ?? 0} duree={player?.duration ?? 0} tampon={player?.buffered ?? []}
+        bind:volume={vol} bind:muet={muted} ontoggle={toggle} onseek={(p) => player?.command({ action: 'seek', position: p })} onsaut={skip} sautable={skippable} globaux={['skip']}
+        pilotable={canDrive} commandes={!!player && !live} pleinEcran={false}
+        centre={!player || player.error || player.slow || player.blocked || live ? null : !s.playing && canDrive ? 'lecture' : player.loading ? 'chargement' : null}
+        haut={theater ? hautCinema : undefined} titre={theater ? titreCinema : undefined} fin={theater ? vocal : undefined} {calques} {options}>
         <div class="watch-video" bind:this={host}></div>
-        {#if player?.error}
-          <div class="watch-msg plbls-alert plbls-alert--erreur" role="alert">
-            <p class="plbls-alert__corps">{player.error}</p>
-            <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}>Recharger</button>
-            {#if queued || canDrive}<button class="plbls-button plbls-button--compact" onclick={stop}>Passer à la suivante</button>{/if}
-          </div>
-        {:else if player?.slow}
-          <div class="watch-msg plbls-alert" role="alert">
-            <p class="plbls-alert__corps">La vidéo ne se charge pas.</p>
-            <button class="plbls-button plbls-button--compact" onclick={() => player?.reload()}><Icon name="lecture" size={16} /> Recharger</button>
-          </div>
-        {:else if player?.blocked}
-          <button class="watch-msg plbls-button v-rose" onclick={() => player?.resume()}><Icon name="lecture" size={18} /> Lancer la lecture</button>
-        {:else}
-          {#if waiting}
-            <div class="watch-msg watch-wait plbls-alert" role="status"><span class="plbls-spinner plbls-spinner--sm" aria-hidden="true"></span><p class="plbls-alert__corps">{waiting}{canDrive ? ' Appuyez sur lecture pour reprendre sans attendre.' : ''}</p></div>
-          {/if}
-          {#if player && !live && !s.playing && canDrive}
-            <button class="watch-big" onclick={toggle} aria-label="Lecture"><Icon name="lecture" size={34} /></button>
-          {:else if player?.loading && !live}
-            <span class="plbls-spinner film-wait" role="status" aria-label="Chargement"></span>
-          {/if}
-        {/if}
-        {#if skippable}
-          <button class="plbls-button watch-skip" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</button>
-        {:else if nextDue}
-          <button class="plbls-button watch-skip" onclick={stop} title={s.queue[0]?.meta?.title}><Icon name="suivant" size={16} /> Épisode suivant</button>
-        {/if}
-        {#if player && !live}
-          <div class="watch-bar" role="group" aria-label="Lecture" bind:offsetHeight={barre}>
-            <button class="watch-btn" disabled={!canDrive} onclick={toggle} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'lecture'} size={22} /></button>
-            <span class="watch-time v-mono">{clock(drag ?? player.position)}{player.duration ? ` / ${clock(player.duration)}` : ''}</span>
-            <input class="watch-range watch-seek grow" style="--p:{pct(drag ?? player.position, player.duration)};--piste:{seekTrack(drag ?? player.position, player.duration, player.buffered)}" type="range" min="0" max={Math.max(player.duration, 1)} step="1" disabled={!canDrive || !player.duration} value={drag ?? player.position} aria-label="Position dans la vidéo"
-              oninput={(e) => (drag = Number(e.currentTarget.value))}
-              onchange={(e) => { player?.command({ action: 'seek', position: Number(e.currentTarget.value) }); drag = null }} />
-            <div class="watch-bar-title grow"><strong class="truncate">{s.meta?.title ?? PROVIDER_LABEL[s.provider] ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s.by}</span></div>
-            <button class="watch-btn" onclick={() => (muted = !muted)} aria-label={muted ? 'Rétablir le son' : 'Couper le son'} aria-pressed={muted}><Icon name={muted ? 'casqueoff' : 'volmax'} size={22} /></button>
-            <input class="watch-range watch-vol" style="--p:{muted ? 0 : vol}%" type="range" min="0" max="100" value={muted ? 0 : vol} aria-label="Volume" oninput={(e) => { vol = Number(e.currentTarget.value); muted = vol === 0 }} />
-            <div class="watch-opts">
-            {#if player.tracks}
-              {@const tracks = player.tracks}
-              {#if tracks.audio.length > 1}
-                <select class="watch-rate" value={tracks.audioN} onchange={(e) => player?.setAudio(Number(e.currentTarget.value))} aria-label="Piste audio">
-                  {#each tracks.audio as a (a.n)}<option value={a.n}>{trackName(a)}</option>{/each}
-                </select>
-              {/if}
-              {#if tracks.subtitles.length}
-                <select class="watch-rate" value={tracks.subN ?? -1} onchange={(e) => { const n = Number(e.currentTarget.value); player?.setSubtitle(n < 0 ? null : n) }} aria-label="Sous-titres">
-                  <option value={-1}>Sans sous-titres</option>
-                  {#each tracks.subtitles as t (t.n)}<option value={t.n}>{trackName(t)}</option>{/each}
-                </select>
-              {/if}
-              {#if tracks.qualities && tracks.qualities.length > 1}
-                <select class="watch-rate" value={tracks.quality} onchange={(e) => player?.setQuality(e.currentTarget.value as Quality)} aria-label="Qualité">
-                  {#each tracks.qualities as q (q)}<option value={q}>{QUALITY_LABEL[q]}</option>{/each}
-                </select>
-              {/if}
-              <select class="watch-rate" value={buffer} onchange={(e) => { buffer = e.currentTarget.value as BufferPref; player?.setBuffer(buffer) }} aria-label="Préchargement" title="Préchargement sur cet appareil">
-                {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>Préchargement : {nom}</option>{/each}
-              </select>
-              {#if reseauConnu}
-                <label class="watch-check" title="Hors Wi-Fi, le préchargement reste au réglage normal"><input type="checkbox" checked={wifiOnly} onchange={(e) => { wifiOnly = e.currentTarget.checked; player?.setWifiOnly(wifiOnly) }} /> Wi-Fi seulement</label>
-              {/if}
-            {/if}
-            <select class="watch-rate" disabled={!canDrive} value={s.rate} onchange={(e) => player?.command({ action: 'rate', rate: Number(e.currentTarget.value) })} aria-label="Vitesse">
-              {#each RATES as r (r)}<option value={r}>×{r}</option>{/each}
-            </select>
-            </div>
-            {#if theater}<div class="watch-voice"><VoiceControls /></div>{/if}
-          </div>
-        {/if}
-      </div>
+      </Lecteur>
       <div class="watch-title row">
         <div class="grow">
           <h2>{s.meta?.title ?? PROVIDER_LABEL[s.provider] ?? 'Vidéo'}</h2>
@@ -210,7 +183,7 @@
       {:else}
       <form class="watch-add" onsubmit={add}>
         <input class="watch-link" bind:value={link} placeholder="Lien ou fichier à ajouter" aria-label="Lien de la vidéo à ajouter à la file" maxlength="2000" />
-        <button class="watch-btn watch-go" disabled={!link.trim()} aria-label="Ajouter"><Icon name="plus" size={18} /></button>
+        <button class="lecteur-btn watch-go" disabled={!link.trim()} aria-label="Ajouter"><Icon name="plus" size={18} /></button>
       </form>
       <p class="v-mono v-mute watch-srcs">YouTube · Twitch · Vimeo · Dailymotion · fichier</p>
       {/if}

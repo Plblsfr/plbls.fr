@@ -92,7 +92,7 @@ describe('salon cinéma : recharger le lecteur', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalled())
     pret.observer!('playing')
     await vi.waitFor(() => expect(vue.getByText('0:45 / 50:00')).toBeTruthy())
-    const bouton = () => vue.container.querySelector('.watch-skip')
+    const bouton = () => vue.container.querySelector('.lecteur-saut')
     expect(bouton()).toBeNull()
     temps.t = 2980
     await vi.waitFor(() => expect(bouton()?.textContent).toContain('Épisode suivant'))
@@ -111,7 +111,7 @@ describe('salon cinéma : recharger le lecteur', () => {
     await vi.waitFor(() => expect(sansFile.load).toHaveBeenCalled())
     sansFile.pret.observer!('playing')
     await vi.waitFor(() => expect(vue.getByText('49:40 / 50:00')).toBeTruthy())
-    expect(vue.container.querySelector('.watch-skip')).toBeNull()
+    expect(vue.container.querySelector('.lecteur-saut')).toBeNull()
     vue.unmount()
     const invite = seance({ queue: suite, host: 'autre', host_only: true })
     invite.temps.t = 2980
@@ -119,7 +119,7 @@ describe('salon cinéma : recharger le lecteur', () => {
     await vi.waitFor(() => expect(invite.load).toHaveBeenCalled())
     invite.pret.observer!('playing')
     await vi.waitFor(() => expect(vue2.getByText('49:40 / 50:00')).toBeTruthy())
-    expect(vue2.container.querySelector('.watch-skip')).toBeNull()
+    expect(vue2.container.querySelector('.lecteur-saut')).toBeNull()
     vue2.unmount()
   })
 })
