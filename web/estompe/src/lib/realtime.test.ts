@@ -58,17 +58,19 @@ describe('Realtime', () => {
   })
 
   it('se reconnecte avec un nouveau ticket et signale la reconnexion', async () => {
-    const onReconnected = vi.fn()
-    const { rt } = make({ onReconnected })
+    const onReconnected = vi.fn(), onOpened = vi.fn()
+    const { rt } = make({ onReconnected, onOpened })
     rt.start(); await flush()
     FakeWS.all[0].open()
     expect(onReconnected).not.toHaveBeenCalled() // première connexion
+    expect(onOpened).toHaveBeenCalledTimes(1)
     FakeWS.all[0].drop()
     await vi.advanceTimersByTimeAsync(0) // premier essai immédiat
     expect(FakeWS.all).toHaveLength(2)
     expect(FakeWS.all[1].url).toContain('ticket=t2')
     FakeWS.all[1].open()
     expect(onReconnected).toHaveBeenCalledTimes(1)
+    expect(onOpened).toHaveBeenCalledTimes(1)
     rt.stop()
   })
 

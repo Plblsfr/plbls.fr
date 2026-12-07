@@ -35,7 +35,8 @@ vi.mock('../sections/griffon/api', async (orig) => ({
   griffonOn: () => griffonMock.on,
   griffonApi: { me: vi.fn(async () => { if (!griffonMock.me) throw new TypeError('Failed to fetch'); return griffonMock.me }) },
 }))
-vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { start() {} stop() {} }, wsUrl: () => '' }))
+const tempsReel = vi.hoisted(() => ({ options: null as null | { onOpened?: () => void } }))
+vi.mock('./realtime', async (original) => ({ ...(await original<typeof import('./realtime')>()), Realtime: class { constructor(o: { onOpened?: () => void }) { tempsReel.options = o } start() {} stop() {} }, wsUrl: () => '' }))
 
 import { AppStore } from './store.svelte'
 import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
@@ -837,6 +838,15 @@ describe('serveurs, membres et présence', () => {
     expect(s.voice.v1).toHaveLength(1)
     ev('voice.state', { channel_id: 'v1', user_id: 'bob', pseudo: 'bob', joined: false })
     expect(s.voice.v1).toHaveLength(0)
+  })
+  it('recharge le vocal à la première ouverture du temps réel : un départ émis pendant le chargement est rattrapé', async () => {
+    ev('voice.state', { server_id: 's1', channel_id: 'v1', user_id: 'me', pseudo: 'moi', joined: true })
+    Object.assign(api, { serverVoice: vi.fn(async () => ({ v1: [] })), serverWatch: vi.fn(async () => ({})) })
+    s.startRealtime()
+    tempsReel.options?.onOpened?.()
+    await vi.waitFor(() => expect(s.voice.v1).toEqual([]))
+    expect(api.serverVoice).toHaveBeenCalledWith('s1')
+    s.stopRealtime()
   })
   it('retient l\'heure d\'arrivée et en déduit la durée de présence du salon', () => {
     expect(oldestSince(s.voice.v1)).toBeNull()
