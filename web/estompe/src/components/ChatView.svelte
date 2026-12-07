@@ -44,7 +44,7 @@
     <h1 class="v-ell" title={sujet || undefined}>{isDM ? '@' : '#'} {title}</h1>
     {#if detail || sujet}
       <span class="main-head-sujet v-ell">
-        {#if detail}<span class="main-head-enligne">{presents.length} en ligne</span>{#if vocal} · {vocal}{/if}{#if sujet} · {/if}{/if}{#if sujet}<span title={sujet}>{sujet}</span>{/if}
+        {#if detail}<span class="main-head-enligne">{presents.length} en ligne</span>{#if vocal}{' · '}{vocal}{/if}{#if sujet}{' · '}{/if}{/if}{#if sujet}<span title={sujet}>{sujet}</span>{/if}
       </span>
     {/if}
   </div>
