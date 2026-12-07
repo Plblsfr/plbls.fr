@@ -19,6 +19,7 @@
   import StageTile from './StageTile.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import VoiceControls from './VoiceControls.svelte'
+  import { fermableParRetour } from '../../lib/retour'
 
   let { channel, onmenu }: { channel: Channel; onmenu: () => void } = $props()
 
@@ -80,6 +81,7 @@
 
   // Mode plein cadre : la barre latérale et l'en-tête disparaissent, les commandes passent en barre flottante.
   let theater = $state(false)
+  $effect(() => { if (theater) return fermableParRetour(() => (theater = false)) })
   $effect(() => {
     document.documentElement.toggleAttribute('data-theater', theater && here)
     if (theater && here) void document.documentElement.requestFullscreen?.().catch(() => {})
