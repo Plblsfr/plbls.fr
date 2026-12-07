@@ -43,6 +43,8 @@ toujours la forme : les puces s'écrivent `-`, les séparateurs `---`. Du HTML r
 | encadré | `> [!genre] Titre` puis des lignes `> …`. Genres affichés : `note`, `info`, `astuce`, `important`, `attention`, `danger`. Un autre genre s'affiche comme `note`. |
 | bloc repliable | encadré suivi de `-` (replié) ou `+` (déplié) : `> [!note]- Titre` |
 | code | clôture ```` ``` ```` ou `~~~`, langue facultative |
+| diagramme | bloc de code de langue `mermaid` : le diagramme s'affiche sous le code (seul, en lecture). Rendu dans l'app avec Mermaid, en mode strict ; une erreur de syntaxe s'affiche à la place. |
+| note de bas de page | `[^1]: texte` en début de ligne, sur une ligne ; l'appel `[^1]` se place dans le texte. La commande « Note de bas de page » numérote la suivante et ajoute sa ligne en fin de note. |
 | séparateur | `---`, `***` ou `___` |
 | tableau | tableau Markdown (cellules séparées par des barres verticales, ligne de tirets sous l'en-tête), modifiable dans l'éditeur |
 | image | `![texte](url)`. L'url est `https:` ou un fichier joint, `griffon:file/<id>`. |
@@ -52,7 +54,9 @@ toujours la forme : les puces s'écrivent `-`, les séparateurs `---`. Du HTML r
 Dans le texte :
 - liens entre notes : `[[Titre]]`, `[[Titre|libellé]]` ou `[[Titre#section]]` ;
 - tags : `#mot`, avec lettres accentuées, chiffres, `-`, `_` et `/` ;
-- mise en forme Markdown habituelle : gras, italique, code, liens `[texte](https://…)`.
+- appels de note de bas de page : `[^1]` (lettres et chiffres, jusqu'à 32 caractères) ;
+- mise en forme Markdown habituelle : gras, italique, ~~barré~~, code, liens `[texte](https://…)` ;
+- surlignage : `==texte==` (Ctrl+Maj+H ou bouton de la bulle).
 
 Le serveur relit le contenu à chaque écriture, hors blocs et portions de code :
 - `tags` : tags en minuscules, utilisés par la recherche par tag ;

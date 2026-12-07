@@ -131,6 +131,21 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-prose pre { margin: 6px 0; padding: 12px 14px; border-radius: var(--r-s); background: var(--papier-2); font-family: var(--f-mono); font-size: 14px; line-height: 1.55; white-space: pre; overflow-x: auto; tab-size: 2; }
 .grf-prose pre code { padding: 0; background: none; font-size: inherit; }
 .grf-prose pre.grf-brut { border: 1px dashed var(--trait-fort); background: transparent; color: var(--encre-2); }
+.grf-prose mark.grf-surligne { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--attention) 32%, transparent); color: inherit; }
+.grf-prose pre.grf-diagramme-source { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.grf-lecture .grf-prose pre.grf-diagramme-source { display: none; }
+.grf-diagramme { display: flex; justify-content: center; margin: 0 0 6px; padding: 12px; border: 1px solid var(--papier-2); border-radius: 0 0 var(--r-s) var(--r-s); overflow-x: auto; color: var(--encre-2); font-size: 14px; user-select: none; }
+.grf-lecture .grf-diagramme { margin-top: 6px; border-radius: var(--r-s); }
+.grf-diagramme svg { max-width: 100%; height: auto; }
+.grf-diagramme .edgeLabel rect.background { fill: var(--papier); opacity: 1; }
+.grf-diagramme.grf-diagramme-erreur { justify-content: flex-start; color: var(--danger); }
+.grf-appel-note { margin: 0 1px; padding: 0 3px; border-radius: 3px; color: var(--info); font-size: 0.72em; font-weight: 600; cursor: pointer; user-select: none; }
+.grf-appel-note::before { content: '['; }
+.grf-appel-note::after { content: ']'; }
+.grf-prose .grf-def-note { position: relative; margin: 2px 0; padding-left: 34px; color: var(--encre-2); font-size: 14px; }
+.grf-prose .grf-def-note::before { content: attr(data-id) '.'; position: absolute; left: 0; width: 28px; text-align: right; color: var(--info); font-weight: 600; user-select: none; }
+.grf-prose :not(.grf-def-note) + .grf-def-note { margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--trait); }
+.grf-prose :not(.grf-def-note) + .grf-def-note::before { top: 10px; }
 .grf-prose table { width: 100%; margin: 8px 0; border-collapse: collapse; table-layout: fixed; overflow: hidden; font-size: 15px; }
 .grf-prose th, .grf-prose td { position: relative; min-width: 60px; padding: 6px 10px; border: 1px solid var(--trait); vertical-align: top; text-align: left; }
 .grf-prose th { background: var(--papier-2); font-weight: 600; }
