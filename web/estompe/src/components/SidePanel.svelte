@@ -31,6 +31,7 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
   import { voice } from '../blocks/vocal/voice.svelte'
+  import { apercuEcran } from '../blocks/vocal/apercu'
   import ServerIcon from './ServerIcon.svelte'
   import Dock from './Dock.svelte'
   import Avatar from './Avatar.svelte'
@@ -156,7 +157,7 @@
         {#if app.voice[c.id]?.length}
           <ul class="sub-list">
             {#each app.voice[c.id] as p (p.user_id)}
-              <li class="vp" class:parle={!!voice.speaking[p.user_id]} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => [...participantMenu({
+              <li class="vp" class:parle={!!voice.speaking[p.user_id]} use:apercuEcran={{ channelId: c.id, userId: p.user_id, pseudo: p.pseudo, actif: !!p.screen }} draggable={canDrag(c, p.user_id)} ondragstart={(e) => { if (!canDrag(c, p.user_id)) return e.preventDefault(); dragged = { from: c.id, user: p.user_id }; e.dataTransfer?.setData('text/plain', p.pseudo) }} ondragend={() => (dragged = null)} use:ctx={() => [...participantMenu({
                 self: p.user_id === app.meId, muted: !!prefs.mutedVoice[p.user_id], canModerate: outranks(detail, app.meId, p.user_id), canMute: app.can(detail.server.id, 'mute_members', c.id), canDeafen: app.can(detail.server.id, 'deafen_members', c.id), mod: p,
                 setMuted: (m) => voice.setUserMuted(p.user_id, m), moderate: (m) => void voice.moderate(c.id, p.user_id, m),
               }), ...voiceModItems(c, p.user_id)]}><Avatar pseudo={p.pseudo} userId={p.user_id} serverId={detail.server.id} size="sm" speaking={!!voice.speaking[p.user_id]} /><span class="v-ell grow">{p.pseudo}</span>{#if voice.channelId === c.id}<Watchers list={voice.watchersOf(p.user_id)} />{/if}{#if p.screen}<span class="vp-ico vp-rose" role="img" aria-label="Partage son écran" title="Partage son écran"><Icon name="monitor" size={14} /></span>{:else if p.camera}<span class="vp-ico vp-rose" role="img" aria-label="Caméra allumée" title="Caméra allumée"><Icon name="camera" size={14} /></span>{/if}{#if voice.channelId === c.id}{#if voice.states[p.user_id]?.deaf}<span class="vp-ico" role="img" aria-label="Sourdine casque" title="Sourdine casque"><Icon name="headphones-off" size={14} /></span>{:else if voice.states[p.user_id]?.muted}<span class="vp-ico" role="img" aria-label="Micro coupé" title="Micro coupé"><Icon name="mic-off" size={14} /></span>{/if}{/if}{#if modere(p)}<span class="vp-ico vp-mod" aria-hidden="true"><Icon name="bouclier" size={13} /></span>{/if}{#if p.sound_off}<span class="vp-ico vp-mod" role="img" aria-label="Son coupé par un modérateur" title="Son coupé par un modérateur"><Icon name="headphones-off" size={14} /></span>{/if}{#if p.mic_off}<span class="vp-ico vp-mod" role="img" aria-label="Micro coupé par un modérateur" title="Micro coupé par un modérateur"><Icon name="mic-off" size={14} /></span>{/if}</li>

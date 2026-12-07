@@ -97,7 +97,8 @@ pub static CATALOGUE: &[Entree] = &[
             "GET /statuses", "GET /banners", "GET /users/{id}/badges", "GET /badges/{id}/icon", "GET /reports", "GET /push/key",
             "DELETE /push/subscription", "DELETE /push/fcm", "DELETE /push/desktop", "GET /servers/{id}/voice",
             "GET /servers/{id}/voice/stats", "GET /servers/{id}/music", "GET /servers/{id}/watch", "GET /voice/{cid}/music",
-            "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /channels/{cid}/videos",
+            "GET /voice/{cid}/watch", "GET /servers/{id}/cinema", "GET /voice/{cid}/cinema", "GET /voice/{cid}/draw", "GET /voice/{cid}/screen-preview/{uid}",
+            "GET /channels/{cid}/videos",
             "GET /channels/{cid}/videos/posts/{mid}/thumb", "GET /ws", "POST /ws-ticket", "GET /changelog", "POST /changelog/seen",
         ]),
     e("servers.create", "Serveurs", "Créer un serveur", "Créer de nouveaux serveurs").routes(&["POST /servers"]),
@@ -200,6 +201,7 @@ pub static CATALOGUE: &[Entree] = &[
     e("vocal.screen", "Vocal", "Partage d'écran", "Partager son écran (plafond du droit de serveur « Partager l'écran »)")
         .serveur()
         .bloc("vocal")
+        .routes(&["PUT /voice/{cid}/screen-preview", "DELETE /voice/{cid}/screen-preview"])
         .plafond(roles::SHARE_SCREEN),
     e("soundboard.use", "Vocal", "Soundboard", "Jouer les sons de la soundboard dans le salon vocal rejoint")
         .bloc("soundboard")

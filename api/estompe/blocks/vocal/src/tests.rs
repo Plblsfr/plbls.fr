@@ -123,6 +123,39 @@ impl Env {
         (s, serde_json::from_slice(&c).unwrap_or(Value::Null))
     }
 
+    async fn brut(
+        &self,
+        nom: &str,
+        methode: &str,
+        chemin: &str,
+        corps: Vec<u8>,
+    ) -> (StatusCode, Vec<u8>, Option<String>) {
+        let rep = self
+            .app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(methode)
+                    .uri(chemin)
+                    .header(header::AUTHORIZATION, format!("Bearer {nom}"))
+                    .body(Body::from(corps))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let s = rep.status();
+        let t = rep
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        (
+            s,
+            to_bytes(rep.into_body(), 1 << 20).await.unwrap().to_vec(),
+            t,
+        )
+    }
+
     async fn webhook(&self, autorisation: &str, corps: &str) -> StatusCode {
         self.app
             .clone()
@@ -1107,4 +1140,86 @@ async fn temps_a_plusieurs_suivi_depuis_les_webhooks() {
         StatusCode::NO_CONTENT
     );
     assert!(suivre(None).await.is_empty());
+}
+
+#[tokio::test]
+async fn apercu_du_partage_d_ecran() {
+    let Some(e) = env().await else { return };
+    let depot = format!("/voice/{}/screen-preview", e.vocal);
+    let lecture = format!("{depot}/{}", e.id("bob"));
+    let jpeg = b"\xFF\xD8\xFF\xE0image".to_vec();
+
+    let (s, _, _) = e.brut("bob", "PUT", &depot, jpeg.clone()).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    e.present(&e.vocal, &e.id("bob"), "bob", json!([]));
+    let (s, c, _) = e.brut("bob", "PUT", &depot, jpeg.clone()).await;
+    assert_eq!(s, StatusCode::CONFLICT, "{}", String::from_utf8_lossy(&c));
+    e.sim.lock().unwrap().presents.clear();
+    e.present(
+        &e.vocal,
+        &e.id("bob"),
+        "bob",
+        json!([{ "source": "SCREEN_SHARE" }]),
+    );
+    assert_eq!(
+        e.brut("bob", "PUT", &depot, b"\x89PNG\r\n\x1a\n".to_vec())
+            .await
+            .0,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        e.brut(
+            "bob",
+            "PUT",
+            &depot,
+            vec![0xFF; super::apercu::APERCU_MAX + 1]
+        )
+        .await
+        .0,
+        StatusCode::PAYLOAD_TOO_LARGE
+    );
+    assert_eq!(
+        e.brut("carol", "GET", &lecture, vec![]).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.brut("bob", "PUT", &depot, jpeg.clone()).await.0,
+        StatusCode::NO_CONTENT
+    );
+    let (s, c, t) = e.brut("carol", "GET", &lecture, vec![]).await;
+    assert_eq!(
+        (s, c, t.as_deref()),
+        (StatusCode::OK, jpeg.clone(), Some("image/jpeg"))
+    );
+    assert_eq!(
+        e.brut("dave", "GET", &lecture, vec![]).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.brut(
+            "carol",
+            "GET",
+            &format!("/voice/{}/screen-preview/{}", e.vocal2, e.id("bob")),
+            vec![]
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.brut("carol", "DELETE", &depot, vec![]).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        e.brut("carol", "GET", &lecture, vec![]).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        e.brut("bob", "DELETE", &depot, vec![]).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        e.brut("carol", "GET", &lecture, vec![]).await.0,
+        StatusCode::NOT_FOUND
+    );
 }

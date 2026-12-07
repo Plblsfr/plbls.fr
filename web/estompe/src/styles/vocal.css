@@ -519,3 +519,8 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   .film-progress { width: 100%; }
   .film-player :is(.lecteur-volume, .lecteur-avance) { display: none; }
 }
+.apercu-ecran { position: fixed; inset: auto; margin: 0; padding: var(--espace-1); border: 0; border-radius: var(--rayon); background: var(--surface); color: var(--encre); box-shadow: var(--o2); width: max-content; max-width: min(320px, calc(100vw - 16px)); display: flex; flex-direction: column; gap: var(--espace-1); pointer-events: none; opacity: 0; transition: opacity .12s ease; z-index: var(--z-infobulle); }
+.apercu-ecran.est-placee { opacity: 1; }
+.apercu-ecran img { display: block; width: 100%; max-height: 240px; object-fit: contain; border-radius: var(--r-xs); background: var(--noir); }
+.apercu-ecran__vide { display: grid; place-items: center; width: 240px; aspect-ratio: 16 / 9; border-radius: var(--r-xs); background: var(--noir); color: var(--creme); font-size: .85em; }
+.apercu-ecran__legende { font-size: .8em; color: var(--gris); padding: 0 var(--espace-1); }

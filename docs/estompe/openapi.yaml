@@ -1655,6 +1655,23 @@ paths:
       tags: [vocal]
       summary: Déconnecter un participant du vocal sans l'expulser du serveur (permission `disconnect_members`, même hiérarchie)
       responses: {"204": {description: ok}, "403": {$ref: "#/components/responses/Forbidden"}, "409": {description: not_in_voice}}
+  /voice/{cid}/screen-preview:
+    parameters: [{name: cid, in: path, required: true, schema: {type: string, format: uuid}}]
+    put:
+      tags: [vocal]
+      summary: Dépose la dernière image de son partage d'écran (JPEG, 256 Kio au plus), gardée 90 s en mémoire
+      requestBody: {required: true, content: {image/jpeg: {schema: {type: string, format: binary}}}}
+      responses: {"204": {description: ok}, "400": {description: bad_image}, "404": {description: not_found}, "409": {description: not_sharing}, "413": {description: too_large}, "502": {description: voice_unavailable}}
+    delete:
+      tags: [vocal]
+      summary: Retire l'aperçu de son partage d'écran
+      responses: {"204": {description: ok}, "404": {description: not_found}}
+  /voice/{cid}/screen-preview/{uid}:
+    parameters: [{name: cid, in: path, required: true, schema: {type: string, format: uuid}}, {name: uid, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [vocal]
+      summary: Dernière image du partage d'écran d'un participant
+      responses: {"200": {description: Image JPEG, content: {image/jpeg: {schema: {type: string, format: binary}}}}, "404": {description: "`not_found` ou `no_preview`"}}
   /servers/{id}/voice:
     parameters: [{$ref: "#/components/parameters/ServerId"}]
     get:
