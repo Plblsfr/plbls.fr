@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon, { type IconName } from '../../../../web/estompe/src/components/Icon.svelte'
   import Modal from '../../../../web/estompe/src/components/Modal.svelte'
+  import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { confirmer, saisir } from '../../../../web/estompe/src/lib/confirm.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
@@ -176,7 +177,7 @@
         <button class="plbls-button plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
       </div>
     {:else}
-      {#key lu.chemin}<!-- svelte-ignore a11y_media_has_caption --><video class="rg-video" controls preload="metadata" src={urlFichier(lu.chemin)} onerror={() => (illisible = true)}></video>{/key}
+      {#key lu.chemin}<VideoPlayer src={urlFichier(lu.chemin)} autoplay onerror={() => (illisible = true)} />{/key}
     {/if}
   </Modal>
 {/if}
@@ -205,5 +206,4 @@
   .rg-grand { margin-right: auto; }
   .rg-illisible { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .rg-illisible .plbls-alert { margin: 0; align-self: stretch; }
-  .rg-video { display: block; width: 100%; max-height: 70vh; border-radius: var(--r); background: #000; }
 </style>
