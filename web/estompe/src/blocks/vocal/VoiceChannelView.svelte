@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, Modal } from '@plbls/ui-svelte'
+  import { Loader, Icon, Modal, Alerte } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { voice } from './voice.svelte'
@@ -161,7 +161,7 @@
         <h2>{channel.name}</h2>
         <p class="v-mute">{people.length ? `${people.length} / 10 participant${people.length > 1 ? 's' : ''}` : 'Personne pour le moment.'}</p>
       </div>
-      {#if voice.error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{voice.error}</p></div>{/if}
+      {#if voice.error}<Alerte ton="danger">{voice.error}</Alerte>{/if}
       {#if connecting}
         <Loader label="Connexion au vocal" />
       {:else if app.can(serverId, 'connect', channel.id)}
@@ -209,7 +209,7 @@
   .join-title { display: grid; gap: 6px; }
   .join-title h2 { margin: 0; font-family: var(--f-titre); font-size: clamp(32px, 6vw, 44px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
   .join-title p { margin: 0; }
-  .stage-join .plbls-alert, .join-deny { width: 100%; text-align: left; margin: 0; }
+  .stage-join :global(.v-alert), .join-deny { width: 100%; text-align: left; margin: 0; }
   .join-deny { align-items: center; }
   .join-go { min-height: 48px; padding-inline: 24px; font-size: 15px; }
   .join-faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 0; padding: 0; list-style: none; }

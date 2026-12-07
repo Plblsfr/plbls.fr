@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal } from '@plbls/ui-svelte'
+  import { Modal, Alerte } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { ApiError } from '../../../../web/estompe/src/lib/api'
   import { app } from '../../../../web/estompe/src/lib/store.svelte'
@@ -73,7 +73,7 @@
           <p class="v-note">Aucun salon où tu peux joindre un fichier.</p>
         {/each}
       </div>
-      {#if erreur}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{erreur}</p></div>{/if}
+      {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
       {#if occupe}<p class="v-note" role="status">{mode === 'direct' ? 'Envoi en cours…' : 'Conversion puis envoi en cours… Tu peux fermer cette fenêtre : l’envoi continue.'}</p>{/if}
     {/if}
     <div class="re-actions">

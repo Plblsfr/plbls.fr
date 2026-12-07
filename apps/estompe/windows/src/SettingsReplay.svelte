@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Alerte } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'
@@ -134,7 +134,7 @@
       <Interrupteur checked={r.micro} onchange={(coche) => regler({ micro: coche })} aria-describedby="rp-micro">Enregistrer mon micro</Interrupteur>
       <p class="v-note rp-note" id="rp-micro">Une fois allumé, ton micro est capté en continu dès que le tampon tourne, <strong>même quand tu es muet dans Estompe</strong> ou hors d’un salon vocal. Il part sur une piste séparée du son du jeu, avec le micro, la réduction de bruit et le volume choisis dans « Voix et vidéo ». Éteint, le micro n’est jamais ouvert. La voix des autres participants n’est jamais enregistrée.</p>
       {#if r.micro && replay.etat.microParDefaut}
-        <div class="v-alert att" role="status"><Icon name="alerte" size={18} /><span>Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</span></div>
+        <Alerte ton="attention">Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</Alerte>
       {/if}
     </div>
   </section>
@@ -194,7 +194,7 @@
         <div class="plbls-progress__entete"><span>Espace utilisé : {replay.clips.length} clip{replay.clips.length > 1 ? 's' : ''}</span><span>{taille(s.utiliseOctets)} sur {taille(s.quotaOctets)}</span></div>
         <div class="plbls-progress__piste" role="progressbar" aria-label="Espace utilisé" aria-valuemin="0" aria-valuemax="100" aria-valuenow={partUtilisee(s)}><div class="plbls-progress__remplissage" style:width="{partUtilisee(s)}%"></div></div>
       </div>
-      {#if s.depasse}<div class="v-alert att" role="status"><Icon name="alerte" size={18} /><span>Quota atteint : plus aucun clip n’est enregistré. Supprime d’anciens clips depuis la galerie (rien n’est supprimé sans ta confirmation) ou augmente le quota.</span></div>{/if}
+      {#if s.depasse}<Alerte ton="attention">Quota atteint : plus aucun clip n’est enregistré. Supprime d’anciens clips depuis la galerie (rien n’est supprimé sans ta confirmation) ou augmente le quota.</Alerte>{/if}
     {/if}
     <p class="v-note rp-note">La galerie des clips est dans la barre des serveurs, dès que l’instant replay est activé ou qu’un clip existe.</p>
   </div>

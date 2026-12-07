@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Loader } from '@plbls/ui-svelte'
+  import { Modal, Icon, Loader, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { griffon } from './griffon.svelte'
 
@@ -45,7 +45,7 @@
       <button class="plbls-button" type="submit" disabled={!valide || occupe}><Icon name="plus" size={16} />Partager</button>
     </div>
   </form>
-  {#if erreur || griffon.erreurPartages}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{erreur || griffon.erreurPartages}</p></div>{/if}
+  {#if erreur || griffon.erreurPartages}<Alerte ton="danger">{erreur || griffon.erreurPartages}</Alerte>{/if}
   {#if !griffon.partages && !griffon.erreurPartages}
     <Loader />
   {:else if donnes.length}

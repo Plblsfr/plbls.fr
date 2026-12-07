@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon } from '@plbls/ui-svelte'
+  import { Loader, Icon, Alerte } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { requestableSeasons, requestBody, stateLabel, type EntracteRequest, type RequestKind, type RequestableSeries } from './entracte'
@@ -65,7 +65,7 @@
     </fieldset>
     {#if !open.length}<p class="v-note">Toutes les saisons sont déjà là ou déjà demandées.</p>{/if}
   {/if}
-  {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+  {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
   <div class="req-actions">
     <button type="submit" class="plbls-button" disabled={busy || (kind === 'series' && !chosen.length)}><Icon name="envoi" size={16} /> Envoyer la demande</button>
     <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>

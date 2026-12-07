@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -138,7 +138,7 @@
         </div>
     </div>
     {#if music.player?.error}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{music.player.error}</p></div>
+      <Alerte ton="danger">{music.player.error}</Alerte>
     {:else if music.player?.blocked}
       <button class="plbls-button np-unmute" onclick={() => music.player?.resume()}><Icon name="volume" size={18} /> Activer le son</button>
     {/if}

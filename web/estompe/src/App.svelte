@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, ContextMenu, ConfirmModal } from '@plbls/ui-svelte'
+  import { Loader, Icon, ContextMenu, ConfirmModal, Alerte } from '@plbls/ui-svelte'
   import { loadDrafts } from './lib/drafts.svelte'
   import { app } from './lib/store.svelte'
   import { prefs } from './lib/prefs.svelte'
@@ -69,7 +69,7 @@
     <div class="acces-carte">
       <span class="acces-pastille dgr" aria-hidden="true"><Icon name="alerte" size={22} /></span>
       <h1>Oups.</h1>
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{app.error || 'Le serveur est injoignable.'}</p></div>
+      <Alerte ton="danger">{app.error || 'Le serveur est injoignable.'}</Alerte>
       <button class="plbls-button plbls-button--block" onclick={() => app.boot()}><Icon name="actualise" size={18} />Réessayer</button>
     </div>
   </div>

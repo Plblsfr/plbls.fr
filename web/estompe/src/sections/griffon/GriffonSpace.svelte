@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -255,7 +255,7 @@
         <section class="grf-page">
           <header class="grf-page-tete"><div class="grf-page-titre"><h1>Recherche</h1>{#if filtre.q}<span class="v-note truncate">« {filtre.q} »</span>{/if}</div></header>
           {#if rechercheLocale}<p class="v-note">Hors ligne : recherche dans les notes de cet appareil.</p>{/if}
-          {#if erreurRecherche}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{erreurRecherche}</p></div>
+          {#if erreurRecherche}<Alerte ton="danger">{erreurRecherche}</Alerte>
           {:else if !filtre.q}<p class="grf-vide">Tape un mot dans la barre de recherche.</p>
           {:else if !resultats}<Loader />
           {:else}<GriffonListe notes={resultats} vide="Aucune note ne correspond." {menuNote} />{/if}

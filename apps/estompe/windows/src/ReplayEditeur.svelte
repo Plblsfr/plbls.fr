@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal } from '@plbls/ui-svelte'
+  import { Icon, Modal, Alerte } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
@@ -403,7 +403,7 @@
     </div>
   {/if}
   {#if editeur.preparation}
-    <div class="v-alert" role="status"><Icon name="ciseaux" size={18} /><span>Préparation de « {editeur.preparation.nom} »{editeur.preparation.pct === null ? '…' : ` : ${editeur.preparation.pct} %`}</span></div>
+    <Alerte ton="info" icone="ciseaux">Préparation de « {editeur.preparation.nom} »{editeur.preparation.pct === null ? '…' : ` : ${editeur.preparation.pct} %`}</Alerte>
   {/if}
   {#if editeur.message}
     <div class="v-alert {editeur.message.genre}" role={editeur.message.genre === 'dgr' ? 'alert' : 'status'}>

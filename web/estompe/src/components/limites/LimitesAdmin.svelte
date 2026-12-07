@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Alerte } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
@@ -64,7 +64,7 @@
       {#if usage !== null}<div class="v-prog" class:dgr={usage >= 90} role="progressbar" aria-label="Stockage utilisé" aria-valuenow={Math.round(usage)} aria-valuemin={0} aria-valuemax={100}><i style:width="{usage}%"></i></div>{/if}
     </div>
   {/if}
-  {#if info}<div class="v-alert ok" role="status"><Icon name="ok" size={18} /><span>{info}</span></div>{/if}
+  {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
   <ul class="lim-liste">
     {#each limites as l (l.key)}
       {@const err = erreur(l)}

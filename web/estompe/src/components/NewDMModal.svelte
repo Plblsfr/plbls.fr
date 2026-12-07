@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon } from '@plbls/ui-svelte'
+  import { Modal, Icon, Alerte } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api, ApiError } from '../lib/api'
   import { router, hrefs } from '../lib/route.svelte'
@@ -75,7 +75,7 @@
 
 <Modal title="Nouveau message privé" {onclose}>
   <form class="ndm" onsubmit={submit}>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="plbls-field">
       <label class="plbls-field__label" for="dm-pseudo">Pseudo</label>
       <div class="ndm-champ">
@@ -103,7 +103,7 @@
 
 <style>
   .ndm { display: flex; flex-direction: column; gap: 12px; }
-  .ndm .plbls-alert, .ndm .plbls-field { margin: 0; }
+  .ndm .plbls-field { margin: 0; }
   .ndm-champ { position: relative; }
   .ndm-champ .plbls-input { width: 100%; padding-left: 36px; }
   .ndm-arobase { position: absolute; left: 12px; top: 50%; display: inline-flex; color: var(--gris); transform: translateY(-50%); pointer-events: none; }

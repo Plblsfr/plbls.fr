@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -172,7 +172,7 @@
           {/if}
         </div>
       </div>
-      {#if refus}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">Le serveur a refusé : {refus}</p></div>{/if}
+      {#if refus}<Alerte ton="danger">Le serveur a refusé : {refus}</Alerte>{/if}
       <div class="sab-ligne sab-ligne--fin">
         <a class="plbls-button plbls-button--contour" href={retour}>Annuler</a>
         <button class="plbls-button" type="submit" disabled={envoi}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>

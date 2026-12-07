@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -38,7 +38,7 @@
     <div class="acces-carte">
       <span class="acces-pastille" aria-hidden="true"><Icon name="lien" size={22} /></span>
       <h1>Invitation</h1>
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>
+      <Alerte ton="danger">{error}</Alerte>
       <p class="v-note">Demande un nouveau lien à la personne qui t'a invité·e, ou colle un lien ou un code ci-dessous.</p>
       <form class="autre" onsubmit={(e) => { e.preventDefault(); if (autre.trim()) void rejoindre(codeDe(autre)) }}>
         <input class="plbls-input v-mono" bind:value={autre} placeholder="ABCDE-23456" autocomplete="off" aria-label="Lien ou code d'invitation" required />

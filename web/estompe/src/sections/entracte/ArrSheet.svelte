@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { bytes, episodeCode, eventLabel, eventTone, serviceName, since, titleLabel, titleState, type ArrEpisode, type ArrHistory, type ArrQueueItem, type ArrSeason, type ArrService, type ArrSheet, type ReleaseTarget } from './arr'
@@ -76,7 +76,7 @@
 <div class="film-page">
   {#if !sheet}
     <div class="film-filters"><button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button></div>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{:else}<Loader />{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{:else}<Loader />{/if}
   {:else}
     <div class="adm-tete">
       <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={onclose}><Icon name="gauche" size={14} /> Retour</button>
@@ -183,7 +183,7 @@
       <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={del.files} /> Supprimer aussi les fichiers{bytes(sheet.size) ? ` (${bytes(sheet.size)})` : ''}</label>
       <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={del.exclude} /> Empêcher une liste d’import de le rajouter</label>
       <label class="adm-champ"><span>Motif envoyé aux demandeurs</span><input class="plbls-input" maxlength="500" placeholder="Titre retiré du catalogue" bind:value={del.reason} /></label>
-      {#if delError}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{delError}</p></div>{/if}
+      {#if delError}<Alerte ton="danger">{delError}</Alerte>{/if}
       <div class="sup-actions">
         <button type="button" class="plbls-button plbls-button--contour" onclick={() => (deleting = false)}>Annuler</button>
         <button type="submit" class="plbls-button plbls-button--danger" disabled={busy === 'suppression'}><Icon name="corbeille" size={16} /> Supprimer de {nom}</button>

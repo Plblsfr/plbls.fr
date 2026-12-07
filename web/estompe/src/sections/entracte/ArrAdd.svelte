@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Modal } from '@plbls/ui-svelte'
+  import { Icon, Loader, Modal, Alerte } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
@@ -58,7 +58,7 @@
 <Modal title="Ajouter « {title} »" {onclose}>
   <form class="aj" onsubmit={(e) => { e.preventDefault(); void send() }}>
     {#if unavailable}
-      <div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{unavailable} Le titre peut être ajouté avec les réglages habituels de {nom}.</p></div>
+      <Alerte ton="danger">{unavailable} Le titre peut être ajouté avec les réglages habituels de {nom}.</Alerte>
     {:else if !options || !choice}
       <Loader />
     {:else}
@@ -81,7 +81,7 @@
       </fieldset>
     {/if}
     <label class="adm-coche"><input class="adm-case" type="checkbox" bind:checked={search} /> Lancer la recherche dès l’ajout</label>
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="aj-actions">
       <button type="button" class="plbls-button plbls-button--contour" onclick={onclose}>Annuler</button>
       <button type="submit" class="plbls-button" disabled={busy || (!choice && !unavailable) || (seasons.length > 0 && !chosen.length)}><Icon name="plus" size={16} /> Ajouter à {nom}</button>

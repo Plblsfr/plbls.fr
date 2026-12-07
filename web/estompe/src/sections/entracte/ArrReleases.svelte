@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Alerte } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
@@ -57,7 +57,7 @@
   {#if !items}
     <div class="v-empty" role="status"><Loader /><p class="v-note">{service} interroge tous ses indexeurs : compter de dix secondes à plus d’une minute.</p></div>
   {:else}
-    {#if error}<div class="plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>{/if}
+    {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     {#if items.length}
       <div class="film-filters">
         <div class="v-seg adm-filtres" role="group" aria-label="Décision">
