@@ -130,8 +130,8 @@ et total, et `ecart_cents` / `ecart_s` = sans péage − avec péage (négatif :
 Profils de véhicules par compte (`/voyages/vehicules`, 50 au plus) : nom, carburant (`gazole`, `sp95`, `sp98`, `e10`, `e85`, `gplc`),
 consommation (L/100 km), autonomie (km), classe de péage. Litres = km × consommation / 100. Prix au litre, par ordre de priorité :
 prix saisi sur le voyage (`prix_litre_manuel_mil`, source `manuel`), moyenne des stations à moins de 3 km du tracé du jour (`trajet`),
-moyenne nationale (`national`), rien (`aucune`, carburant à 0). Seuls les prix de moins de 7 jours comptent. Sans véhicule, pas de coût
-carburant.
+moyenne nationale (`national`), rien (`aucune`, carburant à 0). Seuls les prix de moins de 7 jours comptent. Sans véhicule, le coût
+est calculé avec un profil par défaut (SP95-E10, 6,5 L/100 km ; `par_defaut` et `conso_l_100` dans le carburant du jour), sans pleins suggérés.
 
 Pleins suggérés selon l'autonomie, réservoir plein au départ : station la moins chère du couloir entre 55 % et 80 % de l'autonomie
 depuis le dernier plein, à défaut la dernière avant 80 %, à défaut un plein « sans station ». Ils sont rangés dans le jour de leur km.

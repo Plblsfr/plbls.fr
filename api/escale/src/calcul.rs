@@ -187,10 +187,11 @@ pub async fn calculer(
         duree_s: f64::from(voyage.pause_duree_min) * 60.0,
     };
     let classe = vehicule.as_ref().map_or(1, |x| x.classe_peage);
-    let national = match &vehicule {
-        Some(x) => prix_national(pool, &x.carburant).await?,
-        None => None,
-    };
+    let (carburant_profil, conso) = vehicule.as_ref().map_or(
+        (carburant::CARBURANT_DEFAUT, carburant::CONSO_DEFAUT_L_100),
+        |x| (x.carburant.as_str(), x.conso_l_100),
+    );
+    let national = prix_national(pool, carburant_profil).await?;
     let bornes: Vec<usize> = (0..etapes.len())
         .filter(|&i| i == 0 || i == etapes.len() - 1 || etapes[i].type_ == TypeEtape::Nuit)
         .collect();
@@ -319,55 +320,45 @@ pub async fn calculer(
         }
         .avec_manuel(debut.peage_manuel_cents.map(|x| x.max(0) as u32));
         let trace_jour = Trace::new(simple.clone());
-        let prix = match &vehicule {
-            None => None,
-            Some(x) => Some(match voyage.prix_litre_manuel_mil {
-                Some(m) => Prix {
-                    mil: m.max(0) as u32,
-                    source: "manuel",
-                    stations: 0,
-                },
-                None => {
-                    let candidates =
-                        stations(pool, &x.carburant, trace_jour.bbox(COULOIR_M)).await?;
-                    match carburant::prix_moyen(&candidates, &trace_jour) {
+        let prix = match voyage.prix_litre_manuel_mil {
+            Some(m) => Prix {
+                mil: m.max(0) as u32,
+                source: "manuel",
+                stations: 0,
+            },
+            None => {
+                let candidates =
+                    stations(pool, carburant_profil, trace_jour.bbox(COULOIR_M)).await?;
+                match carburant::prix_moyen(&candidates, &trace_jour) {
+                    Some((mil, n)) => Prix {
+                        mil,
+                        source: "trajet",
+                        stations: n,
+                    },
+                    None => match national {
                         Some((mil, n)) => Prix {
                             mil,
-                            source: "trajet",
+                            source: "national",
                             stations: n,
                         },
-                        None => match national {
-                            Some((mil, n)) => Prix {
-                                mil,
-                                source: "national",
-                                stations: n,
-                            },
-                            None => Prix {
-                                mil: 0,
-                                source: "aucune",
-                                stations: 0,
-                            },
+                        None => Prix {
+                            mil: 0,
+                            source: "aucune",
+                            stations: 0,
                         },
-                    }
+                    },
                 }
-            }),
-        };
-        let cout_carburant = |dist: f64| -> u32 {
-            match (&vehicule, &prix) {
-                (Some(x), Some(p)) => {
-                    carburant::montant_cents(carburant::litres(dist, x.conso_l_100), p.mil)
-                }
-                _ => 0,
             }
         };
-        let carburant_json = match (&vehicule, &prix) {
-            (Some(x), Some(p)) => json!({
-                "litres": arrondi1(carburant::litres(distance_m, x.conso_l_100)),
-                "prix_litre_mil": p.mil, "source": p.source, "stations": p.stations,
-                "montant_cents": cout_carburant(distance_m),
-            }),
-            _ => Value::Null,
+        let cout_carburant = |dist: f64| -> u32 {
+            carburant::montant_cents(carburant::litres(dist, conso), prix.mil)
         };
+        let carburant_json = json!({
+            "litres": arrondi1(carburant::litres(distance_m, conso)),
+            "prix_litre_mil": prix.mil, "source": prix.source, "stations": prix.stations,
+            "montant_cents": cout_carburant(distance_m),
+            "conso_l_100": conso, "par_defaut": vehicule.is_none(),
+        });
         let hotel_cents = if fin.type_ == TypeEtape::Nuit {
             fin.hotel.prix_nuit_cents.unwrap_or(0).max(0) as u32 * fin.hotel.nuits.max(1) as u32
         } else {
