@@ -21,11 +21,11 @@ export async function onVoiceAction(action: VoiceAction) {
   else if (action === 'leave') await voice.leave()
   else if (action === 'pause') {
     debug.log('warn', 'vocal', 'focus audio perdu (appel entrant ou autre application) : micro coupé')
-    if (!voice.muted) { pausedByCall = true; await voice.toggleMute() }
+    if (!voice.muted) { pausedByCall = true; await voice.toggleMute(false) }
   } else if (pausedByCall) {
     pausedByCall = false
     debug.log('info', 'vocal', 'focus audio retrouvé : micro rétabli')
-    if (voice.muted && !voice.deafened) await voice.toggleMute()
+    if (voice.muted && !voice.deafened) await voice.toggleMute(false)
   }
 }
 

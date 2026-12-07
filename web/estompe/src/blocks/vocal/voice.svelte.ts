@@ -1,7 +1,8 @@
 import { api, ApiError } from '../../lib/api'
 import { applyCameraFx } from '../../lib/camerafx'
 import { prefs, type ScreenRes, type ScreenFps, type CameraQuality } from '../../lib/prefs.svelte'
-import { playTone } from '../notifications/notify'
+import { jouerSon } from '../../lib/sons'
+import type { SonVocal } from '../../lib/sons-catalogue'
 import { watchSpeaking } from './speaking'
 import { MicProcessor } from '../../lib/micprocessor'
 import { collectWatchers } from './stage'
@@ -232,15 +233,18 @@ class VoiceController {
           track.detach().forEach((el) => el.remove())
           if (track.kind === Track.Kind.Video) this.syncTiles(track)
         })
-        .on(RoomEvent.TrackPublished, () => this.syncSubs())
+        .on(RoomEvent.TrackPublished, (pub, p) => {
+          this.syncSubs()
+          if (pub.source === Track.Source.ScreenShare && ownerOf(p.identity) !== room.localParticipant.identity) this.son('partage')
+        })
         .on(RoomEvent.TrackUnpublished, (pub, p) => {
           if (pub.source === Track.Source.ScreenShare) delete this.watched[ownerOf(p.identity)]
           this.syncTiles()
           this.applyVolumes()
         })
-        .on(RoomEvent.ParticipantConnected, () => {
+        .on(RoomEvent.ParticipantConnected, (p) => {
           this.syncSubs()
-          if (prefs.voiceSounds) playTone('join')
+          if (!p.identity.endsWith('#screen')) this.son('autreArrive')
           this.syncStates()
           this.applyVolumes()
         })
@@ -248,10 +252,10 @@ class VoiceController {
         .on(RoomEvent.ConnectionQualityChanged, (q, p) => {
           this.quality[p.identity] = q as Quality
         })
-        .on(RoomEvent.ParticipantDisconnected, () => {
+        .on(RoomEvent.ParticipantDisconnected, (p) => {
           this.syncStates()
           this.syncTiles()
-          if (prefs.voiceSounds) playTone('leave')
+          if (!p.identity.endsWith('#screen')) this.son('autrePart')
         })
         .on(RoomEvent.LocalTrackPublished, (pub) => {
           if (pub.source === Track.Source.Microphone && pub.track) this.watchVoice(pub.trackSid, pub.track.mediaStreamTrack, room.localParticipant.identity)
@@ -277,7 +281,10 @@ class VoiceController {
       room
         .on(RoomEvent.ConnectionStateChanged, (st) => debug.log('info', 'vocal', `état de connexion : ${st}`))
         .on(RoomEvent.SignalConnected, () => debug.log('info', 'vocal', 'signalisation établie'))
-        .on(RoomEvent.Reconnecting, () => debug.log('warn', 'vocal', 'reconnexion en cours'))
+        .on(RoomEvent.Reconnecting, () => {
+          debug.log('warn', 'vocal', 'reconnexion en cours')
+          this.son('connexionPerdue')
+        })
         .on(RoomEvent.Reconnected, () => {
           debug.log('info', 'vocal', 'reconnecté')
           this.publishState() // une reconnexion complète perd les attributs : on republie micro et sourdine
@@ -308,7 +315,7 @@ class VoiceController {
       this.state = 'connected'
       this.publishState()
       this.syncStates()
-      if (prefs.voiceSounds) playTone('join')
+      this.son('arrivee')
       if (opts.camera) await this.toggleCamera()
     } catch (e) {
       if (attempt && this.room !== attempt) return // tentative périmée (une autre a pris le relais) : ne pas couper la nouvelle salle
@@ -327,8 +334,8 @@ class VoiceController {
     const { muted, deafened } = this
     await this.join(channelId, { swap: this.state === 'connected' })
     if (this.state !== 'connected') return
-    if (deafened) await this.toggleDeafen()
-    else if (muted) await this.toggleMute()
+    if (deafened) await this.toggleDeafen(false)
+    else if (muted) await this.toggleMute(false)
   }
 
   /** Publie le micro (avec RNNoise en mode renforcé), puis applique muet / push-to-talk. */
@@ -367,18 +374,20 @@ class VoiceController {
     else await t.mute()
   }
 
-  async toggleMute() {
+  async toggleMute(sonore = true) {
     if (!this.room) return
-    if (this.deafened) return void (await this.toggleDeafen()) // réactiver le micro lève aussi la sourdine
+    if (this.deafened) return void (await this.toggleDeafen(sonore)) // réactiver le micro lève aussi la sourdine
     this.muted = !this.muted
+    if (sonore) this.son(this.muted ? 'micCoupe' : 'micActive')
     await this.applyMic()
     this.publishState()
   }
 
   /** Sourdine casque : coupe le son reçu et le micro ; au retour, le micro retrouve son état d'avant. */
-  async toggleDeafen() {
+  async toggleDeafen(sonore = true) {
     if (!this.room) return
     this.deafened = !this.deafened
+    if (sonore) this.son(this.deafened ? 'casqueCoupe' : 'casqueActive')
     if (this.deafened) {
       this.mutedBeforeDeaf = this.muted
       this.muted = true
@@ -388,6 +397,10 @@ class VoiceController {
     this.applyVolumes()
     await this.applyMic()
     this.publishState()
+  }
+
+  private son(s: SonVocal) {
+    jouerSon(s, { casque: this.deafened })
   }
 
   private syncCall() {
@@ -544,6 +557,7 @@ class VoiceController {
     const set = (on: boolean) => {
       if (!prefs.ptt || this.talking === on) return
       this.talking = on
+      if (!this.muted) this.son(on ? 'pttAppui' : 'pttRelache')
       void this.applyMic()
     }
     const down = (e: KeyboardEvent) => {
@@ -993,7 +1007,7 @@ class VoiceController {
     const room = this.room
     this.room = null
     if (room) {
-      if (prefs.voiceSounds && this.state === 'connected') playTone('leave')
+      if (this.state === 'connected') this.son('depart')
       debug.log('info', 'vocal', 'sortie du salon')
       await room.disconnect()
     }

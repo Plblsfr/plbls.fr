@@ -992,10 +992,9 @@ Global `DonneesVocal` (`ui/vocal/donnees.slint`), rempli par `PontVocal` (`src/v
   `GET /servers/{id}/voice` puis `voice.mod`) est passée à `SessionVocale::imposer` ; `voice.disconnected` s'affiche dans la barre.
 - Réglages audio (modal) : micro et sortie, jauge et test du micro hors appel (`EssaiMicro`), bruit, gain, détection de voix et seuil, appuyer pour parler, volume général,
   sons d'arrivée et de départ. Chaque réglage s'applique pendant le glisser et s'enregistre au relâchement.
-- Sons : à soi et aux autres, préférence `sons_vocal` ; choix du son d'arrivée et de départ parmi ceux du front (`SOUND_PRESETS` : Montée 660 puis 880 Hz, Descente,
-  Carillon, Pop, Double bip, Aucun ; notes de 100 ms) et volume des sons de 0 à 100 % (60 % par défaut), préférence `sons` (`ReglagesSons`, `audio/tonalite.rs`, mêmes
-  identifiants que `joinSound`, `leaveSound`) ; « Écouter » et un nouveau choix jouent le son sur la sortie choisie.
-- Son personnalisé (`pickSound` de `SettingsModal.svelte`) : « Mon fichier… » sur chaque son ouvre le sélecteur du système filtré sur les fichiers audio
+- Sons : à soi et aux autres, préférence `sons_vocal` ; choix du son d'arrivée et de départ parmi les anciens bips du front (Montée 660 puis 880 Hz, Descente,
+  Carillon, Pop, Double bip, Aucun ; notes de 100 ms ; le front les a remplacés par l'onglet « Sons », voir `web/estompe/src/lib/sons.ts`) et volume des sons de 0 à 100 % (60 % par défaut), préférence `sons` (`ReglagesSons`, `audio/tonalite.rs`) ; « Écouter » et un nouveau choix jouent le son sur la sortie choisie.
+- Son personnalisé (comme « Mon fichier… » de l'onglet « Sons » du front) : « Mon fichier… » sur chaque son ouvre le sélecteur du système filtré sur les fichiers audio
   (`Fichiers::choisir_fichier` de la crate plateforme, `rfd`, sur un fil à part). Le fichier est refusé au-delà de 150 Ko ou s'il ne se décode pas (« Choisis un fichier
   audio de 150 Ko au plus. », sous les sons) ; sinon il est copié tel quel sur l'appareil (`<données>/sons/arrivee` ou `depart`, `SonsPersonnalises`, au lieu du
   `data:` des préférences du front), devient le son choisi (`custom`, `ChoixSon::Personnalise`) et joue aussitôt en aperçu. « Mon fichier » apparaît alors parmi les sons ;

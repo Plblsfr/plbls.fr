@@ -1,4 +1,5 @@
 import { modeNav, RAIL_DEFAUT, type EtatRail, type ModeNav } from './rail'
+import { lireSons, lireSonsPerso, migrerAnciensSons, type ChoixSon, type SonVocal } from './sons-catalogue'
 /** Réglages de l'overlay de l'app Windows (pastille des participants, messages). */
 export type OverlayCorner = 'tl' | 'ml' | 'bl' | 'tr' | 'mr' | 'br'
 export type OverlayWhen = 'games' | 'always' | 'never'
@@ -17,7 +18,6 @@ export type CameraFx = 'none' | 'blur' | 'cutout' | 'image'
 /** Incrustation de la caméra dans le partage d'écran (EST-150, Alpha) : position (0 à 1 dans l'espace libre), largeur (part de l'image), forme. */
 export interface CamOverlay { enabled: boolean; x: number; y: number; size: number; shape: 'rect' | 'circle' | 'free'; margin: number; border: boolean; shadow: boolean; mirror: boolean }
 export type VideoCodecPref = 'auto' | 'vp9' | 'h264'
-export type SoundChoice = 'off' | 'rise' | 'fall' | 'chime' | 'pop' | 'double' | 'custom'
 
 interface Stored {
   desktopNotifications: boolean; density: Density; showPreviews: boolean; theme: Theme
@@ -37,9 +37,9 @@ interface Stored {
   cameraFx: CameraFx; cameraBlur: number; cameraBg: string; customBg: string
   /** Incrustation de la caméra dans le partage d'écran (EST-150) ; désactivée par défaut. */
   camOverlay: CamOverlay
-  joinSound: SoundChoice; leaveSound: SoundChoice; soundVolume: number
-  /** Sons personnalisés (data: URI, 150 Ko au plus), propres à cet appareil. */
-  customJoin: string; customLeave: string
+  soundVolume: number
+  sons: Partial<Record<SonVocal, ChoixSon>>; sonsPerso: Partial<Record<SonVocal, string>>
+  sonsMiensSeuls: boolean; sonsNePasDeranger: boolean
   /** Volume d'écoute par utilisateur, de 0 à 300 % (100 par défaut). */
   volumes: Record<string, number>
   /** Volume de Music2gether (0 à 100), indépendant du vocal. */
@@ -78,7 +78,7 @@ const DEFAULTS: Stored = { desktopNotifications: true, density: 'confortable', s
   micId: '', speakerId: '', cameraId: '', noise: 'strong', micGain: 100, screenAudio: true, ptt: false, pttKey: 'KeyV', voiceSounds: true, screenRes: '1080p', screenFps: 30, screenAuto: true, screenMotion: true, watchAuto: true, watchAutoSet: false,
   vad: false, vadThreshold: -45, cameraQuality: '720p', videoCodec: 'auto', cameraFx: 'none', cameraBlur: 10, cameraBg: 'aube', customBg: '',
   camOverlay: { enabled: false, x: 1, y: 1, size: 0.22, shape: 'rect', margin: 24, border: false, shadow: true, mirror: false },
-  joinSound: 'rise', leaveSound: 'fall', soundVolume: 60, customJoin: '', customLeave: '', volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, settingsTab: 'account', notifAsked: false,
+  soundVolume: 60, sons: {}, sonsPerso: {}, sonsMiensSeuls: false, sonsNePasDeranger: false, volumes: {}, musicVolume: 80, screenVolumes: {}, mutedVoice: {}, mutedScreen: {}, settingsTab: 'account', notifAsked: false,
   overlayWhen: 'games', overlayKey: 'Control+Shift+KeyO', overlayCorner: 'ml', overlaySize: 'md', overlayMode: 'all', overlayNatif: false, msgOverlay: 'both', msgHide: false, msgSeconds: 8, msgReplyKey: 'Control+Shift+KeyR', msgOpenKey: 'Control+Shift+KeyE', shareActivity: false, shareListening: false, floatingPlayer: true, debug: false, alpha: false, serverOrder: [], railReplie: { ...RAIL_DEFAUT }, navigation: 'classique', servicesEpingles: [],
   telechargementDemander: null, telechargementDossier: null, decorsEteints: [],
 }
@@ -92,12 +92,15 @@ function load(): Stored {
       if (old && !p.screenRes) Object.assign(p, { screenRes: old[1], screenFps: Number(old[2]) })
       if (p.overlay === false && !p.overlayWhen) p.overlayWhen = 'never' // ancien interrupteur de l'overlay
       if (!p.watchAutoSet) delete p.watchAuto
+      const anciens = p.sons === undefined ? migrerAnciensSons(p) : { sons: lireSons(p.sons), sonsPerso: lireSonsPerso(p.sonsPerso) }
+      for (const k of ['joinSound', 'leaveSound', 'customJoin', 'customLeave']) delete p[k]
+      Object.assign(p, anciens)
       return { ...DEFAULTS, ...p, camOverlay: { ...DEFAULTS.camOverlay, ...p.camOverlay }, railReplie: { ...RAIL_DEFAUT, ...p.railReplie }, navigation: modeNav(p.navigation), servicesEpingles: Array.isArray(p.servicesEpingles) ? p.servicesEpingles.filter((e: unknown) => typeof e === 'string') : [],
         telechargementDemander: typeof p.telechargementDemander === 'boolean' ? p.telechargementDemander : null, telechargementDossier: typeof p.telechargementDossier === 'string' && p.telechargementDossier ? p.telechargementDossier : null,
         decorsEteints: Array.isArray(p.decorsEteints) ? p.decorsEteints.filter((e: unknown) => typeof e === 'string').slice(-20) : [] }
     }
   } catch { /* stockage indisponible : valeurs par défaut */ }
-  return { ...DEFAULTS, railReplie: { ...RAIL_DEFAUT }, decorsEteints: [] }
+  return { ...DEFAULTS, railReplie: { ...RAIL_DEFAUT }, decorsEteints: [], sons: {}, sonsPerso: {} }
 }
 
 export function applyMotion(reduce: boolean, root = typeof document === 'undefined' ? undefined : document.documentElement) {
@@ -137,11 +140,11 @@ class Prefs {
   cameraBg = $state(DEFAULTS.cameraBg)
   customBg = $state(DEFAULTS.customBg)
   camOverlay = $state<CamOverlay>({ ...DEFAULTS.camOverlay })
-  joinSound = $state<SoundChoice>(DEFAULTS.joinSound)
-  leaveSound = $state<SoundChoice>(DEFAULTS.leaveSound)
   soundVolume = $state(DEFAULTS.soundVolume)
-  customJoin = $state(DEFAULTS.customJoin)
-  customLeave = $state(DEFAULTS.customLeave)
+  sons = $state<Partial<Record<SonVocal, ChoixSon>>>({})
+  sonsPerso = $state<Partial<Record<SonVocal, string>>>({})
+  sonsMiensSeuls = $state(DEFAULTS.sonsMiensSeuls)
+  sonsNePasDeranger = $state(DEFAULTS.sonsNePasDeranger)
   volumes = $state<Record<string, number>>({})
   musicVolume = $state(DEFAULTS.musicVolume)
   screenVolumes = $state<Record<string, number>>({})
@@ -183,7 +186,7 @@ class Prefs {
       micId: this.micId, speakerId: this.speakerId, cameraId: this.cameraId, noise: this.noise, micGain: this.micGain, screenAudio: this.screenAudio,
       ptt: this.ptt, pttKey: this.pttKey, voiceSounds: this.voiceSounds, screenRes: this.screenRes, screenFps: this.screenFps, screenAuto: this.screenAuto, screenMotion: this.screenMotion, watchAuto: this.watchAuto, watchAutoSet: this.watchAutoSet,
       vad: this.vad, vadThreshold: this.vadThreshold, cameraQuality: this.cameraQuality, videoCodec: this.videoCodec, cameraFx: this.cameraFx, cameraBlur: this.cameraBlur, cameraBg: this.cameraBg, customBg: this.customBg, camOverlay: $state.snapshot(this.camOverlay),
-      joinSound: this.joinSound, leaveSound: this.leaveSound, soundVolume: this.soundVolume, customJoin: this.customJoin, customLeave: this.customLeave, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), settingsTab: this.settingsTab, notifAsked: this.notifAsked,
+      soundVolume: this.soundVolume, sons: $state.snapshot(this.sons), sonsPerso: $state.snapshot(this.sonsPerso), sonsMiensSeuls: this.sonsMiensSeuls, sonsNePasDeranger: this.sonsNePasDeranger, volumes: $state.snapshot(this.volumes), musicVolume: this.musicVolume, screenVolumes: $state.snapshot(this.screenVolumes), mutedVoice: $state.snapshot(this.mutedVoice), mutedScreen: $state.snapshot(this.mutedScreen), settingsTab: this.settingsTab, notifAsked: this.notifAsked,
       overlayWhen: this.overlayWhen, overlayKey: this.overlayKey, overlayCorner: this.overlayCorner, overlaySize: this.overlaySize, overlayMode: this.overlayMode, overlayNatif: this.overlayNatif, msgOverlay: this.msgOverlay, msgHide: this.msgHide, msgSeconds: this.msgSeconds, msgReplyKey: this.msgReplyKey, msgOpenKey: this.msgOpenKey, shareActivity: this.shareActivity, shareListening: this.shareListening, floatingPlayer: this.floatingPlayer, debug: this.debug, alpha: this.alpha, serverOrder: $state.snapshot(this.serverOrder), railReplie: $state.snapshot(this.railReplie), navigation: this.navigation, servicesEpingles: $state.snapshot(this.servicesEpingles),
       telechargementDemander: this.telechargementDemander, telechargementDossier: this.telechargementDossier, decorsEteints: $state.snapshot(this.decorsEteints),
     }
