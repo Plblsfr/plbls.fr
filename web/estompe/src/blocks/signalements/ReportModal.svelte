@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone, Segments } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -91,10 +91,8 @@
         <textarea id="rp-desc" class="plbls-input plbls-textarea" rows="5" bind:value={description} maxlength="4000" required></textarea>
       </div>
       <div class="plbls-field">
-        <span class="plbls-field__label" id="rp-cat">Catégorie (facultatif)</span>
-        <div class="chips" role="group" aria-labelledby="rp-cat">
-          {#each REPORT_CATEGORIES as c (c.id)}<button type="button" class="v-chip" aria-pressed={category === c.id} onclick={() => (category = c.id)}>{c.label}</button>{/each}
-        </div>
+        <span class="plbls-field__label">Catégorie (facultatif)</span>
+        <Segments apparence="puces" label="Catégorie (facultatif)" bind:valeur={category} options={REPORT_CATEGORIES.map((c) => ({ valeur: c.id, label: c.label }))} />
       </div>
 
       <fieldset class="rp-box">
@@ -135,8 +133,6 @@
   .rp { display: flex; flex-direction: column; gap: 14px; }
   .rp-intro { display: flex; align-items: center; gap: 10px; margin: -6px 0 0; }
   .rp-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--rose); color: var(--encre); flex: none; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
   .rp-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
   .rp-box legend { padding: 0; margin-bottom: 8px; }
   .rp-box p { margin: 0; }
@@ -151,5 +147,5 @@
   .rp-det-b { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
   .rp-tech { display: flex; overflow-wrap: anywhere; }
   textarea { resize: vertical; }
-  @media (pointer: coarse) { .v-chip { min-height: 44px; } .rp-shot :global(button) { width: 36px; height: 36px; } }
+  @media (pointer: coarse) { .rp-shot :global(button) { width: 36px; height: 36px; } }
 </style>

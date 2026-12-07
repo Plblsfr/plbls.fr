@@ -150,7 +150,9 @@
 .v-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r-p); background: var(--papier-2); color: var(--encre-2); font: inherit; font-size: 13px; white-space: nowrap; text-decoration: none; }
 button.v-chip, a.v-chip { cursor: pointer; transition: background var(--d) var(--sortie); }
 button.v-chip:hover:not(.on, [aria-pressed='true']), a.v-chip:hover:not(.on) { background: var(--papier-3); }
-.v-chip.on, .v-chip[aria-pressed='true'] { background: var(--rose); color: var(--encre); }
+.v-chip.on, .v-chip[aria-pressed='true'], .v-chip[aria-checked='true'] { background: var(--rose); color: var(--encre); }
+button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
+@media (pointer: coarse) { button.v-chip, a.v-chip { min-height: 44px; } }
 .v-chip.line { background: transparent; border-color: var(--trait-fort); }
 
 .v-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-p); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: 11px; font-weight: 700; flex: none; }

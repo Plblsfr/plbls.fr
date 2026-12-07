@@ -190,7 +190,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .poll-form-check { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
 .poll-durations { display: flex; flex-wrap: wrap; gap: 6px; }
 .poll-durations .v-chip { cursor: pointer; }
-.poll-durations .v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
 .poll-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 
 .composer { position: relative; padding: 4px 24px calc(20px + env(safe-area-inset-bottom)); }

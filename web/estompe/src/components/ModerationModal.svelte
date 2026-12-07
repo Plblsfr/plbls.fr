@@ -109,9 +109,9 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .v-chip.line { border-style: dashed; }
   :global(.v-seg.mod-seg) { flex-wrap: wrap; border-radius: var(--r); }
-  .v-chip:focus-visible, :global(.mod-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
+:global(.mod-seg > button:focus-visible) { outline: none; box-shadow: var(--anneau); }
   :global(.mod-seg > button[aria-pressed='false']:hover) { color: var(--encre); }
   textarea { resize: vertical; }
   .mod-f { padding-top: 4px; }
-  @media (pointer: coarse) { .v-chip, :global(.mod-seg > button) { min-height: 44px; } }
+  @media (pointer: coarse) { :global(.mod-seg > button) { min-height: 44px; } }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Interrupteur } from '@plbls/ui-svelte'
+  import { Modal, Icon, Interrupteur, Segments } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
@@ -127,18 +127,13 @@
         </div>
         {#if kind === 'text'}
           <div class="plbls-field">
-            <span class="plbls-field__label" id="cc-slow">Mode lent</span>
-            <div class="chips" role="group" aria-labelledby="cc-slow">
-              {#each SLOW as [label, v] (v)}<button type="button" class="v-chip" aria-pressed={slowmode === v} onclick={() => (slowmode = v)}>{label}</button>{/each}
-            </div>
+            <span class="plbls-field__label">Mode lent</span>
+            <Segments apparence="puces" label="Mode lent" bind:valeur={slowmode} options={SLOW.map(([label, valeur]) => ({ valeur, label }))} />
           </div>
         {:else if isVoiceKind(kind)}
           <div class="plbls-field">
-            <span class="plbls-field__label" id="cc-limit">Limite de participants</span>
-            <div class="chips" role="group" aria-labelledby="cc-limit">
-              <button type="button" class="v-chip" aria-pressed={userLimit === 0} onclick={() => (userLimit = 0)}>Aucune (10 au plus)</button>
-              {#each [2, 3, 4, 5, 6, 7, 8, 9] as n (n)}<button type="button" class="v-chip" aria-pressed={userLimit === n} onclick={() => (userLimit = n)}>{n} participants</button>{/each}
-            </div>
+            <span class="plbls-field__label">Limite de participants</span>
+            <Segments apparence="puces" label="Limite de participants" bind:valeur={userLimit} options={[{ valeur: 0, label: 'Aucune (10 au plus)' }, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ valeur: n, label: `${n} participants` }))]} />
           </div>
         {/if}
       </div>
@@ -175,12 +170,10 @@
   .cc-pick legend { padding: 0; margin-bottom: 6px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 168px; overflow-y: auto; }
   .chips .v-chip { max-width: 100%; }
-  .v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
   .cc-adv { box-shadow: 0 -1px 0 var(--trait); padding-top: 12px; }
   .cc-adv > summary { cursor: pointer; }
   .cc-adv > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
   .cc-adv-b { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
-  @media (pointer: coarse) { .v-chip { min-height: 44px; } }
   @media (max-width: 720px) {
     .cc-cards { grid-template-columns: minmax(0, 1fr); }
     .cc-pick { padding-left: 0; }
