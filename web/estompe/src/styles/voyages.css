@@ -42,7 +42,8 @@
 .voy-champ .plbls-input, .voy-champ select, .voy-champ input { width: 100%; min-width: 0; min-height: 44px; font-size: 15px; color: var(--noir); }
 .voy-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gris); }
 .voy-mini input, .voy-mini select { min-width: 0; width: 84px; min-height: 40px; padding: 0 10px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface); color: var(--noir); font: inherit; font-size: 14px; }
-.voy-mini input[type='time'] { width: 112px; }
+.voy-mini .cdate { width: 104px; }
+.voy-mini .cdate .cdate-champ { min-height: 40px; padding: 0 10px; font-size: 14px; }
 .voy-mini--large { flex: 1; }
 .voy-mini--large input { width: 100%; }
 .voy-mini--plein { flex-basis: 100%; }
