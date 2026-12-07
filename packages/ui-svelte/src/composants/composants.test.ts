@@ -179,4 +179,12 @@ describe('Etiquette et Progression', () => {
     expect(barre).toHaveClass('prog-danger')
     expect(container.querySelector('i')).toHaveStyle({ width: '95%' })
   })
+
+  it('reste décorative sans label et n\'annonce pas de valeur quand le total est inconnu', () => {
+    const { container } = render(Progression, { indetermine: true })
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(container.querySelector('.v-prog')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.v-prog')).toHaveClass('prog-indetermine')
+    expect(container.querySelector('i')).toHaveStyle({ width: '100%' })
+  })
 })

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, octets } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone, octets, Progression } from '@plbls/ui-svelte'
     import { dureeLisible, telechargements, tempsRestant, type Telechargement } from '../lib/telechargements.svelte'
 
   const visibles = $derived(telechargements.liste.filter((t) => t.debut !== null))
@@ -22,7 +22,7 @@
           <span class="tlc-detail">{detail(t)}</span>
         </span>
         <BoutonIcone icone="x" label="Annuler le téléchargement de {t.nom}" titre="Annuler" taille="sm" tailleIcone={16} onclick={t.annuler} />
-        <span class="v-prog tlc-prog" class:tlc-indefini={!t.total} aria-hidden="true"><i style:width="{t.total ? Math.round(part * 100) : 100}%"></i></span>
+        <Progression class="tlc-prog" valeur={Math.round(part * 100)} indetermine={!t.total} />
       </div>
     {/each}
   </div>
@@ -34,7 +34,6 @@
   .tlc-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-s); background: var(--encre); color: var(--papier); }
   .tlc-texte { display: flex; flex-direction: column; min-width: 0; }
   .tlc-detail { color: var(--encre-2); font-variant-numeric: tabular-nums; }
-  .tlc-prog { grid-column: 1 / -1; height: 4px; }
-  .tlc-indefini > i { opacity: 0.35; }
+  :global(.v-prog.tlc-prog) { grid-column: 1 / -1; height: 4px; }
   @media (pointer: coarse) { .tlc-ligne :global(.v-ib) { min-width: 44px; min-height: 44px; } }
 </style>

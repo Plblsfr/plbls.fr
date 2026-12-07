@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Progression } from '@plbls/ui-svelte'
   import { updater } from '../lib/updater.svelte'
 </script>
 
@@ -13,7 +13,7 @@
       </button>
       {#if !updater.installing}<button class="v-btn sm ghost" onclick={() => (updater.dismissed = updater.available!.version)}>Plus tard</button>{/if}
     </span>
-    {#if updater.installing && updater.progress}<span class="v-prog maj-prog" aria-hidden="true"><i style:width="{Math.round(updater.progress * 100)}%"></i></span>{/if}
+    {#if updater.installing && updater.progress}<Progression class="maj-prog" valeur={Math.round(updater.progress * 100)} />{/if}
   </div>
 {/if}
 
@@ -22,6 +22,6 @@
   .maj-ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-s); background: var(--encre); color: var(--rose); }
   .maj-actions { grid-column: 1 / -1; display: flex; gap: var(--espace-1); }
   .maj-actions .v-btn:first-child { flex: 1; }
-  .maj-prog { grid-column: 1 / -1; height: 4px; background: color-mix(in srgb, var(--encre) 14%, transparent); }
+  :global(.v-prog.maj-prog) { grid-column: 1 / -1; height: 4px; background: color-mix(in srgb, var(--encre) 14%, transparent); }
   @media (pointer: coarse) { .maj-actions .v-btn { min-height: 44px; } }
 </style>

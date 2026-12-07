@@ -224,12 +224,13 @@ Barre de progression (`v-prog`) avec sa sémantique `progressbar`.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|
-| `valeur` | `number` |  | Valeur courante. |
+| `valeur` | `number` | `0` | Valeur courante. |
 | `max` | `number` | `100` | Valeur pleine. |
-| `label` | `string` |  | Nom accessible. |
+| `label` | `string` |  | Nom accessible. Sans lui, la barre est décorative (`aria-hidden`) : le texte voisin dit déjà l’avancement. |
 | `texte` | `string` |  | Valeur lue (`aria-valuetext`), ex. « 3,2 Go sur 10 Go ». |
 | `ton` | `'encre' \| 'rose' \| 'danger'` | `'encre'` | Couleur du remplissage. |
 | `seuilDanger` | `number` |  | Part (0 à 1) à partir de laquelle la barre passe au rouge. |
+| `indetermine` | `boolean` | `false` | Total inconnu : barre pleine estompée, sans valeur annoncée. |
 
 ```svelte
 <Progression label="Stockage utilisé" valeur={utilise} max={quota} seuilDanger={0.9} />
