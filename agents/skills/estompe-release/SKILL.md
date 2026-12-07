@@ -1,6 +1,6 @@
 ---
 name: estompe-release
-description: Prépare et publie une release d'Estompe (branche release/…, CHANGELOG.md, PR, puis tags qui publient les paquets, texte de la note de version à publier dans l'administration, suivi des issues livrées). Aucune release GitHub. À utiliser avec /estompe-release.
+description: Prépare et publie une release d'Estompe (branche release/…, PR, puis tags qui publient les paquets, texte de la note de version à publier dans l'administration, suivi des issues livrées). Aucune release GitHub. À utiliser avec /estompe-release.
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(cargo *), Bash(gh *), Bash(node *), Bash(npx *), Bash(npm *), Bash(test *), Bash(rm -r */.ai/GH-*), Read, Edit, Write, Glob, Grep, mcp__github__issue_read, mcp__github__add_issue_comment
 ---
@@ -19,7 +19,7 @@ Une release ne produit que des paquets : les tags `estompe-api-v*` et `estompe-a
 - Dans le dépôt principal : `git fetch origin`, `git switch main`, `git pull`. L'arbre doit être propre (hors `.claude/`, `.ai/` et `.worktree/`), sinon s'arrêter et le dire.
 - `gh` connecté : `gh pr list --repo Plblsfr/plbls.fr`. Sinon, s'arrêter et le dire.
 - Pour chaque élément livrable, lister les commits depuis son dernier tag : `git log --first-parent --format='%h %s' $(git describe --tags --abbrev=0 --match 'estompe-api-v*')..HEAD`, idem avec `'estompe-app-v*'`. Si aucun, s'arrêter : rien à publier.
-- Lire les fichiers de `changelog.d/` (hors `README.md`) et en extraire les références d'issue `(#<n>)`. Pour chacune, `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et lire le dernier commentaire de `/estompe-pr` : lister les critères encore « non vérifié ». Les présenter à l'utilisateur avant de continuer.
+- Lire les sections de `CHANGELOG.md` ajoutées depuis le dernier tag (une par PR de version fusionnée), et les fichiers de `changelog.d/` encore en attente (hors `README.md`), et en extraire les références d'issue `(#<n>)`. Pour chacune, `gh issue view <n> --repo Plblsfr/plbls.fr --comments` et lire le dernier commentaire de `/estompe-pr` : lister les critères encore « non vérifié ». Les présenter à l'utilisateur avant de continuer.
 
 ## 1 bis. La chaîne de livraison fonctionnera-t-elle ?
 Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte une version et un cycle complet de PR. Avant de préparer la release, vérifier la chaîne, pas seulement les tests :
@@ -59,7 +59,7 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - `cargo test -p estompe-core` doit passer. Si `minVersion` est posé, le rappeler dans la PR : l'API refuse (426) les clients plus anciens dès son déploiement.
 
 ## 5. Fichiers de release
-- `CHANGELOG.md` : insérer `## api A.B.C / applis X.Y.Z - AAAA-MM-JJ` sous `## Non publié`, y déplacer les entrées de « Non publié » et celles des fichiers de `changelog.d/` (hors `README.md`), puis supprimer ces fichiers (voir `changelog.d/README.md`).
+- `CHANGELOG.md` et `changelog.d/` : ne pas y toucher, la PR de version regroupe les entrées (voir `changelog.d/README.md`). La PR de version doit être fusionnée avant la release : s'il reste des fichiers dans `changelog.d/` (hors `README.md`), s'arrêter et le dire.
 - Ne pas toucher à `version` dans `tauri.conf.json`.
 
 ## 6. Commit, push, PR
@@ -70,13 +70,13 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 
 ## 7. Après la fusion (l'utilisateur confirme)
 - `git switch main && git pull`. Vérifier que HEAD est le commit de fusion de la release.
-- Vérifier que les versions de `.version` sur HEAD sont celles écrites dans `CHANGELOG.md`. Sinon, s'arrêter et le dire.
+- Vérifier que les versions de `.version` sur HEAD sont celles de la dernière section de `CHANGELOG.md`. Sinon, s'arrêter et le dire.
 - Demander avec AskUserQuestion ce qu'il faut livrer : **API** (`estompe-api-vX.Y.Z`), **applications** (`estompe-app-vX.Y.Z`) ou **les deux** (même commit). Ne proposer que ce dont la version a augmenté depuis le dernier tag correspondant (`git tag -l 'estompe-api-v*'`, `git tag -l 'estompe-app-v*'`). L'app native ne se livre pas : projet abandonné, sans version ni workflow de livraison.
 - Pour chaque tag : vérifier qu'il n'existe pas, `git tag -a <tag> -m "<tag>"`, puis `git push origin <tag>` (ce tag seul, jamais `--tags`). `estompe-api-v*` déclenche `livraison.yml` (job `estompe-api-image` : image Rust de l'API), `estompe-app-v*` déclenche `estompe-livraison-app.yml` (images web, installeur, APK).
 - Ne pas créer de release GitHub : le tag suffit, les workflows publient les paquets. Suivre les runs (`gh run list --repo Plblsfr/plbls.fr --workflow livraison.yml`, idem `estompe-livraison-app.yml`) et vérifier les paquets publiés (tag `X.Y.Z` des images `ghcr.io/plblsfr/estompe` et `ghcr.io/plblsfr/estompe-web`).
 
 ## 7 bis. Note de version (si la version applis change)
-- Rédiger le texte d'après les entrées de la release dans `CHANGELOG.md`, en ne gardant que ce qui est visible par les utilisateurs, au format d'import de l'éditeur (`docs/estompe/release.md`), dans un bloc de code :
+- Rédiger le texte d'après les sections de `CHANGELOG.md` livrées depuis la note précédente, en ne gardant que ce qui est visible par les utilisateurs, au format d'import de l'éditeur (`docs/estompe/release.md`), dans un bloc de code :
   ```
   # Estompe X.Y.Z — Titre facultatif
   Introduction facultative, une ou deux phrases.

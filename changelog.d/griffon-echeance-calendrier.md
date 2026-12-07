@@ -1,1 +1,0 @@
-- [x] Griffon : calendrier commun pour les échéances. Cliquer sur la puce d'échéance d'une note ouvre le calendrier d'Estompe (`ChampDate`) au lieu de celui du système ; `ChampDate` accepte un `format` pour son libellé. Non vérifié : rendu visuel dans un navigateur, apps Windows et Android.
