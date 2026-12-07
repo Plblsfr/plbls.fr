@@ -5,6 +5,7 @@ import { playTone } from '../notifications/notify'
 import { watchSpeaking } from './speaking'
 import { MicProcessor } from '../../lib/micprocessor'
 import { collectWatchers } from './stage'
+import { diffuserApercu } from './apercu'
 import { gainOf, ownerOf } from '../../lib/volume'
 import { shouldSubscribe } from './stage'
 import { notify } from '../../lib/ui'
@@ -257,7 +258,7 @@ class VoiceController {
         })
         .on(RoomEvent.LocalTrackUnpublished, (pub) => {
           this.meters.get(pub.trackSid)?.()
-          if (pub.source === Track.Source.ScreenShare) { this.stopAdapt(); this.stopNative(); void this.applyOverlay() }
+          if (pub.source === Track.Source.ScreenShare) { this.stopAdapt(); this.stopNative(); this.arreterApercu(); void this.applyOverlay() }
           this.camera = !!room.localParticipant.isCameraEnabled
           this.screen = !!room.localParticipant.isScreenShareEnabled || this.nativeShare
           this.syncTiles()
@@ -729,6 +730,7 @@ class VoiceController {
       if (a) await lp.publishTrack(new LocalAudioTrack(a, undefined, true), { source: Track.Source.ScreenShareAudio })
       this.screen = true
       this.watchScreen({ res, fps })
+      this.demarrerApercu()
       await this.applyOverlay()
     } catch (e) {
       debug.log('error', 'partage', `publication impossible : ${e instanceof Error ? e.message : String(e)}`)
@@ -846,6 +848,18 @@ class VoiceController {
         : 'Partage d\'écran impossible.'
     }
     this.syncTiles()
+  }
+
+  private stopApercu?: () => void
+
+  private demarrerApercu() {
+    this.arreterApercu()
+    if (this.channelId) this.stopApercu = diffuserApercu(this.channelId, () => this.localScreen()?.mediaStreamTrack)
+  }
+
+  private arreterApercu() {
+    this.stopApercu?.()
+    this.stopApercu = undefined
   }
 
   private stopAdapt() {
@@ -977,6 +991,7 @@ class VoiceController {
     if (this.channelId) this.dropped = { id: this.channelId, at: Date.now() }
     this.processor = null
     this.stopNative()
+    this.arreterApercu()
     this.closePicker() // un aperçu d'écran ouvert ne survit pas à la sortie du vocal
     this.stopAdapt()
     this.stopPoll()

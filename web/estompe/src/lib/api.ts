@@ -390,6 +390,9 @@ export const api = {
   voiceToken: (cid: string) => post<VoiceToken>(`/voice/${cid}/token`),
   /** Jeton du participant `<userId>#screen` qui publie le partage d'écran natif (EST-18). */
   voiceScreenToken: (cid: string) => post<{ url: string; token: string; room: string }>(`/voice/${cid}/token?screen=1`),
+  voiceScreenPreview: (cid: string, image: Blob) => putImage(`/voice/${cid}/screen-preview`, image),
+  voiceScreenPreviewClear: (cid: string) => send<void>('DELETE', `/voice/${cid}/screen-preview`),
+  voiceScreenPreviewUrl: (cid: string, uid: string) => imageUrl(`/voice/${cid}/screen-preview/${enc(uid)}`),
   /** Coupe ou rétablit le micro et/ou le son d'un participant pour tout le salon (créateur seulement, EST-102). */
   voiceModerate: (cid: string, uid: string, mod: { mic_off: boolean; sound_off: boolean }) => request<void>('PUT', `/voice/${cid}/participants/${uid}/mod`, mod),
 
