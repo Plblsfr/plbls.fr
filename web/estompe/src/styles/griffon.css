@@ -122,7 +122,6 @@ a.grf-item-lien[href]:hover { background: var(--papier-2); }
 .grf-prose ul[data-type='taskList'] ul[data-type='taskList'] { padding-left: 26px; }
 .grf-prose ul[data-type='taskList'] > li { display: flex; align-items: flex-start; gap: 10px; }
 .grf-prose ul[data-type='taskList'] > li > label { flex: none; display: inline-flex; margin-top: 4px; user-select: none; }
-.grf-prose ul[data-type='taskList'] > li > label input { width: 18px; height: 18px; margin: 0; accent-color: var(--ok); cursor: pointer; }
 .grf-prose ul[data-type='taskList'] > li > div { flex: 1; min-width: 0; }
 .grf-prose li[data-checked='true'] > div > p { color: var(--gris); text-decoration: line-through; }
 .grf-prose blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--trait-fort); color: var(--encre-2); }

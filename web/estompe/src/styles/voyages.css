@@ -42,12 +42,12 @@
 .voy-champ .plbls-input, .voy-champ select, .voy-champ input { width: 100%; min-width: 0; min-height: 44px; font-size: 15px; color: var(--noir); }
 .voy-mini { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gris); }
 .voy-mini input, .voy-mini select { min-width: 0; width: 84px; min-height: 40px; padding: 0 10px; border: 1px solid var(--trait); border-radius: var(--rayon-s); background: var(--surface); color: var(--noir); font: inherit; font-size: 14px; }
+.voy-mini input[type='time'] { width: 112px; }
 .voy-mini--large { flex: 1; }
 .voy-mini--large input { width: 100%; }
 .voy-mini--plein { flex-basis: 100%; }
 .voy-mini--plein input { width: 100%; flex: 1; }
 .voy-case { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
-.voy-case input { width: 20px; height: 20px; accent-color: var(--rose-fonce); }
 .voy-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .voy-actions .plbls-button, .voy-panneau-pied .plbls-button { min-height: 44px; }
 
@@ -214,7 +214,6 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
 .voy-envoi-liste { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; border: 0; padding: 0; margin: 0; }
 .voy-envoi-cible { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border-radius: var(--rayon-s); cursor: pointer; }
 .voy-envoi-cible:hover, .voy-envoi-cible:has(input:checked) { background: var(--creme-creux); }
-.voy-envoi-cible input { width: 20px; height: 20px; accent-color: var(--rose-fonce); }
 .voy-envoi-texte { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .voy-envoi-apercu { display: flex; flex-direction: column; gap: 8px; }
 
