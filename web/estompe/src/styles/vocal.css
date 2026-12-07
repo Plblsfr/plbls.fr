@@ -90,10 +90,13 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   html[data-theater] .watch-player .lecteur-haut { inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) auto max(8px, env(safe-area-inset-left)); flex-wrap: wrap; gap: 8px; }
   html[data-theater] .watch-player .lecteur-barre { inset: auto max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); gap: 4px 8px; padding: 4px 12px 8px; }
   html[data-theater] .watch-player :is(.lecteur-titre, .lecteur-volume) { display: none; }
+  html[data-theater] .watch-player .lecteur-options { flex: 1 1 0; flex-wrap: nowrap; justify-content: flex-start; min-width: 60px; max-width: max-content; overflow-x: auto; scrollbar-width: none; }
+  html[data-theater] .watch-player .lecteur-options::-webkit-scrollbar { display: none; }
+  html[data-theater] .watch-player .lecteur-options > :first-child { margin-left: auto; }
   html[data-theater] .watch-player .lecteur-options .lecteur-choix { max-width: 140px; }
 }
 @media (max-width: 720px) {
-  html[data-theater] .watch-player .lecteur-options { flex-basis: 100%; }
+  html[data-theater] .watch-player .lecteur-options { flex-basis: 100%; max-width: none; }
 }
 
 .lecteur { --lecteur-bas: calc(var(--lecteur-barre, 0px) + 12px); position: relative; overflow: hidden; background: #0e0c0b; color: #f1ece6; }
