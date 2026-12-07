@@ -124,7 +124,7 @@ export function resumeCarte(v: Voyage | VoyagePartage): ResumeCarte | null {
     const quand = (iso: string) => (j.index ? jourCourt(iso) : heure(iso))
     if (!j.index) lignes.push({ quand: heure(j.depart.heure), texte: j.depart.nom })
     for (const p of j.passages) if (p.type === 'arret') lignes.push({ quand: quand(p.arrivee), texte: p.nom })
-    if (j.nuit) lignes.push({ quand: quand(j.nuit.heure), texte: `Nuit · ${[j.nuit.hebergement?.nom, j.arrivee.nom].filter(Boolean).join(', ')}` })
+    if (j.nuit) lignes.push({ quand: quand(j.nuit.heure), texte: `Nuit · ${[...new Set([j.nuit.hebergement?.nom, j.arrivee.nom].filter(Boolean))].join(', ')}` })
     else lignes.push({ quand: quand(j.arrivee.heure), texte: `${j.arrivee.nom}${j.index ? ` · arrivée ${heure(j.arrivee.heure)}` : ''}` })
   }
   const carburant = c.vehicule ? CARBURANTS[c.vehicule.carburant] : 'Carburant'

@@ -33,6 +33,15 @@ describe('feuille de route (C11)', () => {
     expect(resumeCarte({ ...partageEssai, calcul: null })).toBeNull()
   })
 
+  it('ne répète pas l’hébergement quand l’arrivée porte son nom', () => {
+    const calcul = partageEssai.calcul!
+    const [j0, ...reste] = calcul.jours
+    const hebergement = { nom: 'B&B Hôtel Moulins' } as NonNullable<NonNullable<typeof j0.nuit>['hebergement']>
+    const jour = { ...j0, arrivee: { ...j0.arrivee, nom: 'B&B Hôtel Moulins' }, nuit: { ...j0.nuit!, hebergement } }
+    const r = resumeCarte({ ...partageEssai, calcul: { ...calcul, jours: [jour, ...reste] } })
+    expect(r?.lignes.find((l) => l.texte.startsWith('Nuit'))?.texte).toBe('Nuit · B&B Hôtel Moulins')
+  })
+
   it('place départ, nuit et arrivée sur l’aperçu et découpe la frise', () => {
     expect(pointsApercu(voyageEssai).map((p) => p.genre).filter((g) => g !== 'arret')).toEqual(['depart', 'nuit', 'arrivee'])
     const { segments } = frise(calculEssai.jours[1])
