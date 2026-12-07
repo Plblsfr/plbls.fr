@@ -4,8 +4,10 @@
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
   import type { ServerDetail } from '../lib/types'
+  import { fermableParRetour } from '../lib/retour'
 
   let { detail, convKey, onglet }: { detail?: ServerDetail; convKey: string | null; onglet: OngletMarge } = $props()
+  $effect(() => { if (!marge.large) return fermableParRetour(() => marge.fermer()) })
 
   const onglets = $derived([
     ...(detail ? [{ id: 'membres' as const, label: 'Membres' }] : []),

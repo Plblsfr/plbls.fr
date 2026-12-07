@@ -51,9 +51,11 @@
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
   import { menuFrom } from '../lib/ctxmenu.svelte'
+  import { fermableParRetour } from '../lib/retour'
 
   let nav = $state(false)
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
+  $effect(() => { if (nav) return fermableParRetour(() => (nav = false)) })
 
   $effect(() => { if (settingsNav.request) modal = 'settings' })
   $effect(() => {

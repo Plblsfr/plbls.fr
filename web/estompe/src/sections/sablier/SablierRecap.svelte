@@ -9,6 +9,7 @@
   import SablierMedaille from './SablierMedaille.svelte'
   import { sablier, type EtatSablier } from './sablier.svelte'
   import type { NomSalon } from './stats'
+  import { fermableParRetour } from '../../lib/retour'
 
   let { id, onclose, etat = sablier, absent }: { id: number; onclose: () => void; etat?: EtatSablier; absent?: string } = $props()
   const BALAYAGE = 48
@@ -35,6 +36,7 @@
     return () => avant?.focus()
   })
 
+  $effect(() => fermableParRetour(() => onclose()))
   const avancer = () => { if (i < ecrans.length - 1) i++ }
   const reculer = () => { if (i > 0) i-- }
 

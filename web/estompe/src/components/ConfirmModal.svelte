@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import { confirmation, peutValider } from '../lib/confirm.svelte'
+  import { fermableParRetour } from '../lib/retour'
 
   const d = $derived(confirmation.en)
   let valeur = $state('')
@@ -23,6 +24,7 @@
 
   const valide = $derived(d ? peutValider(d, valeur, coche) : false)
   const fermer = (ok: boolean) => d?.resoudre({ ok, valeur })
+  $effect(() => { if (d) return fermableParRetour(() => fermer(false)) })
   const valider = () => valide && fermer(true)
 
   function key(e: KeyboardEvent) {
