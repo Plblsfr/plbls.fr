@@ -35,6 +35,8 @@ use sqlx::PgPool;
 use utoipa::openapi::{HttpMethod, path::Operation};
 use utoipa_axum::router::OpenApiRouter;
 
+mod apercu;
+use apercu::*;
 mod deplacement;
 use deplacement::*;
 mod jeton;
@@ -221,7 +223,12 @@ pub fn routes_avec(presences: Presences) -> OpenApiRouter<AppState> {
         .route(
             "/voice/{cid}/participants/{uid}/disconnect",
             post(deconnecter),
-        );
+        )
+        .route(
+            "/voice/{cid}/screen-preview",
+            put(deposer_apercu).delete(retirer_apercu),
+        )
+        .route("/voice/{cid}/screen-preview/{uid}", get(lire_apercu));
     let documentees = [
         (
             "/voice/{cid}/token",
@@ -320,6 +327,40 @@ pub fn routes_avec(presences: Presences) -> OpenApiRouter<AppState> {
                 "/voice/{cid}/participants/{uid}/disconnect",
             ),
         ),
+        (
+            "/voice/{cid}/screen-preview",
+            HttpMethod::Put,
+            operation(
+                "Dépose la dernière image de son partage d'écran (JPEG, 256 Kio au plus), gardée 90 s en mémoire",
+                &[
+                    ("204", "ok"),
+                    ("400", "bad_image"),
+                    ("404", "not_found"),
+                    ("409", "not_sharing"),
+                    ("413", "too_large"),
+                    ("502", "voice_unavailable"),
+                ],
+                "/voice/{cid}/screen-preview",
+            ),
+        ),
+        (
+            "/voice/{cid}/screen-preview",
+            HttpMethod::Delete,
+            operation(
+                "Retire l'aperçu de son partage d'écran",
+                &[("204", "ok"), ("404", "not_found")],
+                "/voice/{cid}/screen-preview",
+            ),
+        ),
+        (
+            "/voice/{cid}/screen-preview/{uid}",
+            HttpMethod::Get,
+            operation(
+                "Dernière image du partage d'écran d'un participant (JPEG)",
+                &[("200", "ok"), ("404", "`not_found` ou `no_preview`")],
+                "/voice/{cid}/screen-preview/{uid}",
+            ),
+        ),
     ];
     documentees
         .into_iter()
@@ -327,6 +368,7 @@ pub fn routes_avec(presences: Presences) -> OpenApiRouter<AppState> {
             openapi::documenter(r, chemin, methode, op)
         })
         .layer(Extension(presences))
+        .layer(Extension(Apercus::default()))
 }
 
 pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
