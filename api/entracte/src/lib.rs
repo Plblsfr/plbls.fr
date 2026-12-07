@@ -45,7 +45,10 @@ use tokio::net::TcpListener;
 pub use config::Config;
 pub use etat::AppState;
 
-pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate::Migrator {
+    ignore_missing: true,
+    ..sqlx::migrate!("./migrations")
+};
 
 pub async fn serve(
     listener: TcpListener,

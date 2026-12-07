@@ -445,6 +445,12 @@ async fn sante_disponibilite_et_migrations() {
     let attendues: Vec<i64> = crate::MIGRATIONS.iter().map(|m| m.version).collect();
     assert_eq!(versions, attendues);
     assert_eq!(attendues, [1, 2, 3, 4, 5]);
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (99999, 'future', true, '\\x00', 0)",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
     crate::MIGRATIONS.run(e.state.pool()).await.unwrap();
     e.state.pool().close().await;
     let r = e.appel(None, "GET", "/readyz", None).await;

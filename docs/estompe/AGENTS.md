@@ -172,6 +172,7 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
 ## Conventions
 
 - **Migrations** : ajouter `NNN_nom.sql` (numéro suivant) dans `api/estompe/core/migrations/`. Ne jamais modifier une migration déjà fusionnée dans `main` : en ajouter une nouvelle.
+  Migrations additives seulement, pour qu'une version précédente de l'API tourne encore sur la base (retour arrière, `deploy/README.md`) : retirer une colonne ou une table dans une version qui suit celle qui a cessé de l'utiliser.
 - **Temps réel** : une modification d'état visible par d'autres passe par un évènement WebSocket publié par l'API
   (`publishMessage`) et géré dans `store.svelte.ts` (`onEvent`) ; prévoir le test dans `store.test.ts`.
 - **Design** : l'interface suit `plbls-ui` ; pas de refonte visuelle avant la v2 de plbls-ui (bêta ouverte).
