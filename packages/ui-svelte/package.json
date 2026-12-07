@@ -21,6 +21,10 @@
     },
     "./styles/jetons.css": "./src/styles/jetons.css",
     "./styles/kit.css": "./src/styles/kit.css",
+    "./vitrine": {
+      "svelte": "./vitrine/Vitrine.svelte",
+      "default": "./vitrine/Vitrine.svelte"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

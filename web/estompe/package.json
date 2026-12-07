@@ -21,6 +21,7 @@
     "e2e:regie": "playwright test --config playwright.regie.config.ts",
     "e2e:sablier": "playwright test --config playwright.sablier.config.ts",
     "e2e:tirelire": "playwright test --config playwright.tirelire.config.ts",
+    "e2e:composants": "playwright test --config playwright.composants.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {

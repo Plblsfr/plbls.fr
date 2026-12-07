@@ -8,4 +8,4 @@ import '../src/styles/kit.css'
 import { mount } from 'svelte'
 import Vitrine from './Vitrine.svelte'
 
-mount(Vitrine, { target: document.getElementById('vitrine')! })
+mount(Vitrine, { target: document.getElementById('vitrine')!, props: { autonome: true } })

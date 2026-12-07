@@ -6,8 +6,13 @@
   const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
   const THEMES = [{ valeur: 'light', label: 'Papier' }, { valeur: 'sepia', label: 'Sépia' }, { valeur: 'dark', label: 'Fusain' }, { valeur: 'oled', label: 'OLED' }]
 
-  let theme = $state('light')
+  let { autonome = false }: { autonome?: boolean } = $props()
+
+  const depart = typeof document === 'undefined' ? 'light' : (document.documentElement.dataset.theme ?? 'light')
+  let theme = $state(depart)
   $effect(() => { document.documentElement.dataset.theme = theme })
+  $effect(() => () => { if (!autonome) document.documentElement.dataset.theme = depart })
+  const aller = (e: MouseEvent, nom: string) => { e.preventDefault(); document.getElementById(`vitrine-${nom}`)?.scrollIntoView({ block: 'start' }) }
 
   let occupe = $state(false)
   let bascule = $state(false)
@@ -172,25 +177,27 @@
   {/if}
 {/snippet}
 
-<ConfirmModal />
-<ContextMenu />
+{#if autonome}
+  <ConfirmModal />
+  <ContextMenu />
+{/if}
 
-<div class="vitrine">
+<div class="vitrine" class:autonome>
   <nav class="sommaire" aria-label="Composants">
     <p class="v-eyebrow">@plbls/ui-svelte</p>
     {#each FAMILLES as famille (famille)}
       <p class="famille">{famille}</p>
-      {#each FICHES.filter((f) => f.famille === famille) as f (f.nom)}<a href="#{f.nom}">{f.nom}</a>{/each}
+      {#each FICHES.filter((f) => f.famille === famille) as f (f.nom)}<a href="#vitrine-{f.nom}" onclick={(e) => aller(e, f.nom)}>{f.nom}</a>{/each}
     {/each}
   </nav>
   <main>
     <header class="tete">
-      <h1 class="v-titre">Composants</h1>
+      {#if autonome}<h1 class="v-titre">Composants</h1>{:else}<p class="v-note">Catalogue de @plbls/ui-svelte : chaque composant, ses props, un exemple et ses règles d’accessibilité.</p>{/if}
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
       {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
-      <section class="v-card fiche" id={f.nom}>
+      <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>
         {#if f.remplace}<p class="v-note"><b>Remplace</b> : {f.remplace}</p>{/if}
@@ -209,13 +216,16 @@
 </div>
 
 <style>
-  :global(body) { margin: 0; background: var(--papier); color: var(--encre); font-family: var(--f-texte); }
-  .vitrine { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
-  .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }
+  .vitrine { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+  .vitrine.autonome { grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
+  .sommaire { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; max-height: 100dvh; padding: 24px 16px; overflow-y: auto; border-right: 1px solid var(--trait); }
+  .autonome .sommaire { height: 100dvh; }
+  .vitrine:not(.autonome) .sommaire { max-height: calc(100dvh - 120px); padding: 0 16px 0 0; }
   .sommaire a { padding: 4px 8px; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
   .sommaire a:hover { background: var(--papier-2); color: var(--encre); }
   .famille { margin: 14px 0 4px; color: var(--gris); font-size: 12px; font-weight: 700; }
-  main { display: grid; gap: 20px; max-width: 980px; padding: 24px 32px 64px; }
+  main { display: grid; gap: 20px; max-width: 980px; min-width: 0; padding: 24px 32px 64px; }
+  .vitrine:not(.autonome) main { padding: 0 0 32px 24px; }
   .tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   .fiche { display: grid; gap: 12px; scroll-margin-top: 16px; }
   .fiche h2 { margin: 0; font-family: var(--f-titre); }
@@ -233,6 +243,7 @@
   .piege { display: grid; gap: 10px; }
   @media (max-width: 760px) {
     .vitrine { grid-template-columns: 1fr; }
-    .sommaire { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--trait); }
+    .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
+    .vitrine:not(.autonome) main { padding: 16px 0 32px; }
   }
 </style>

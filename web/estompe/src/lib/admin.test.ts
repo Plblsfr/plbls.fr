@@ -32,6 +32,13 @@ describe("sections d'administration", () => {
     expect(adminSections(['admin'], null).length).toBeGreaterThan(5)
   })
 
+  it('ne montre le catalogue des composants qu’avec sa permission', () => {
+    const avec = { 'estompe:admin.components': { allow: ['*'], deny: [] } }
+    expect(adminSections(['admin'], avec).map((s) => s.id)).toEqual(['composants'])
+    expect(adminSections(['admin'], {}).some((s) => s.id === 'composants')).toBe(false)
+    expect(adminSections(['acces'], avec).some((s) => s.id === 'composants')).toBe(false)
+  })
+
   it('applique la règle du refus qui l’emporte', () => {
     const caps = { 'estompe:vocal.screen': { allow: ['*'], deny: ['srv-1'] }, 'estompe:videos.use': { allow: ['lib'], deny: [] } }
     expect(autorise(caps, 'estompe:vocal.screen', 'srv-2')).toBe(true)

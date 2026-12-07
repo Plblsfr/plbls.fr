@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -239,6 +239,9 @@
 
   {:else if current === 'acces'}
     <AccesAdmin />
+
+  {:else if current === 'composants'}
+    {#await import('@plbls/ui-svelte/vitrine')}<Loader />{:then { default: Vitrine }}<Vitrine />{:catch e}<Alerte ton="danger">{String(e)}</Alerte>{/await}
   {/if}
 </div>
 

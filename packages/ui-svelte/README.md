@@ -6,7 +6,9 @@ alertes, états vides, surcouches (modal, confirmation, menu contextuel), icône
 components `plbls-modal`, `toast`), qu'elle ne remplace pas.
 
 - Catalogue de tous les composants, leurs props, un exemple et leurs règles d'accessibilité : [`COMPOSANTS.md`](COMPOSANTS.md) (généré).
-- Vitrine vivante, avec les quatre thèmes : `npm run vitrine --workspace packages/ui-svelte` (port 4310).
+- Vitrine vivante, avec les quatre thèmes : `npm run vitrine --workspace packages/ui-svelte` (port 4310). En production, la même vitrine
+  est la section « Composants » de l'administration d'Estompe (`#/admin/composants`), visible avec la permission aegis
+  `estompe:admin.components` (fermée par défaut) ; elle s'importe à la demande par `@plbls/ui-svelte/vitrine`.
 - Doublons encore présents dans les apps et leur remplacement : [`DOUBLONS.md`](DOUBLONS.md).
 
 Paquet privé du workspace npm, sans étape de build : `exports` pointe vers les sources (`src/index.ts`), compilées par le Vite de l'app.

@@ -275,6 +275,7 @@ pub static CATALOGUE: &[Entree] = &[
         .routes(&["* /admin/reports/**"]),
     e("admin.files", "Administration", "Fichiers signalés", "Lire les fichiers joints aux signalements").ferme(),
     e("admin.polls", "Administration", "Sondages", "Clore n'importe quel sondage").ferme(),
+    e("admin.components", "Administration", "Composants", "Voir le catalogue des composants de l'interface").ferme(),
 ];
 
 pub static CONTROLES_CODE: &[(&str, &str)] = &[
@@ -285,6 +286,10 @@ pub static CONTROLES_CODE: &[(&str, &str)] = &[
     (
         "admin.polls",
         "sondages::peut_gerer : clore le sondage d'un autre",
+    ),
+    (
+        "admin.components",
+        "interface seule : section « Composants » de l'administration, masquée sans cette permission ; aucune route ni donnée côté API",
     ),
 ];
 
