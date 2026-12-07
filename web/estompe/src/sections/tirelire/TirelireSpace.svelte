@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
@@ -82,12 +82,12 @@
     {:else if vue === 'reglages'}
       <TirelireReglages reglage={tirelire.reglage} />
     {:else if !tirelire.releves && tirelire.erreur}
-      <header class="tir-tete"><button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button><h1 class="tir-tete-texte">Tirelire</h1></header>
+      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Tirelire</h1></header>
       {@render erreur('Tirelire ne répond pas', `${tirelire.erreur} Le reste de l’app fonctionne normalement.`, () => void tirelire.chargerReleves())}
     {:else if !tirelire.charge}
       {@render attente('Chargement de Tirelire…')}
     {:else if vide}
-      <header class="tir-tete"><button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button><h1 class="tir-tete-texte">Bienvenue</h1></header>
+      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Bienvenue</h1></header>
       <section class="tir-etat" aria-label="Premier lancement">
         <span class="tir-rond"><Icon name="tirelire" size={26} /></span>
         <h2>Aucune opération pour l’instant</h2>

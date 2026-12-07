@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount, tick } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { ApiError } from '../../lib/api'
@@ -73,7 +73,7 @@
   </div>
   <div class="sab-story-tete">
     <p>{recap ? titreRecap(recap) : 'Récap'}</p>
-    <button class="v-ib" type="button" aria-label="Fermer le récap" onclick={onclose}><Icon name="x" size={26} /></button>
+    <BoutonIcone icone="x" label="Fermer le récap" tailleIcone={26} onclick={onclose} />
   </div>
   {#if erreur}
     <div class="sab-story-corps">

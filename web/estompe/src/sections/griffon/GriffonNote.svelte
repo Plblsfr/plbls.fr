@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, confirmer, menuFrom, type MenuItem, BoutonIcone } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -96,9 +96,9 @@
       <div class="grf-note-outils">
         {#if note.role === 'read'}<span class="grf-puce">Lecture seule</span>{:else if note.role === 'write'}<span class="grf-puce">Partagée avec toi</span>{/if}
         {#if dictee.disponible && !lecture}
-          <button class="ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
+          <button class="v-ib grf-micro" class:grf-enregistre={dictee.actif} aria-pressed={dictee.actif} aria-label={dictee.actif ? 'Arrêter la dictée' : 'Dicter'} title={dictee.actif ? 'Arrêter la dictée' : 'Dicter (sur l’appareil)'} onclick={basculerDictee}><Icon name={dictee.actif ? 'micoff' : 'mic'} size={18} /></button>
         {/if}
-        <button class="ib" aria-haspopup="menu" aria-label="Options de la note" onclick={(e) => menu(e.currentTarget)}><Icon name="more" size={18} /></button>
+        <BoutonIcone icone="more" label="Options de la note" aria-haspopup="menu" onclick={(e) => menu(e.currentTarget)} />
       </div>
     </header>
     {#if dictee.actif || dictee.erreur}

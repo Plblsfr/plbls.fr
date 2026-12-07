@@ -7,7 +7,7 @@ describe('icônes de l\'app', () => {
   it('trace chaque nom écrit en dur dans le code', () => {
     const noms = new Set<string>()
     for (const src of Object.values(sources)) {
-      for (const m of src.matchAll(/<Icon [^>]*?name=(?:"([^"]+)"|\{([^}]+)\})/g)) {
+      for (const m of src.matchAll(/<(?:Icon [^>]*?name|(?:BoutonIcone|Bouton|EtatVide|Alerte|Puce|Etiquette) [^>]*?icone)=(?:"([^"]+)"|\{([^}]+)\})/g)) {
         if (m[1]) noms.add(m[1])
         for (const q of (m[2] ?? '').matchAll(/[?:]\s*'([a-z0-9-]+)'/g)) noms.add(q[1])
       }

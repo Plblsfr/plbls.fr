@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Segments } from '@plbls/ui-svelte'
+  import { Icon, Segments, BoutonIcone } from '@plbls/ui-svelte'
   import { libelle, nomFleches, PERIODES, peutAvancer, peutReculer } from './periodes'
   import { sablier, type NavigationPeriode } from './sablier.svelte'
 
@@ -11,9 +11,9 @@
   <Segments class="sab-onglets" label="Période" valeur={etat.periode} onchange={(v) => etat.choisir(v)} options={PERIODES.map((p) => ({ valeur: p.id, label: p.label }))} />
   {#if etat.periode !== 'all'}
     <div class="sab-periode">
-      <button class="v-ib" type="button" aria-label={fleches[0]} disabled={!peutReculer(etat.periode, etat.date, etat.premierJour)} onclick={() => etat.reculer()}><Icon name="gauche" size={18} /></button>
+      <BoutonIcone icone="gauche" label={fleches[0]} disabled={!peutReculer(etat.periode, etat.date, etat.premierJour)} onclick={() => etat.reculer()} />
       <span aria-live="polite">{libelle(etat.periode, etat.date)}</span>
-      <button class="v-ib" type="button" aria-label={fleches[1]} disabled={!peutAvancer(etat.periode, etat.date, etat.aujourdhui)} onclick={() => etat.avancer()}><Icon name="droite" size={18} /></button>
+      <BoutonIcone icone="droite" label={fleches[1]} disabled={!peutAvancer(etat.periode, etat.date, etat.aujourdhui)} onclick={() => etat.avancer()} />
     </div>
   {/if}
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { onDestroy, onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
@@ -163,7 +163,7 @@
     <button class="v-ib vn-dgr" onclick={() => discard()} aria-label="Annuler l'enregistrement" title="Annuler"><Icon name="corbeille" /></button>
     <span class="rec"><i></i>{clock(rec.elapsed)}</span>
     <span class="wave grow" aria-hidden="true">{#each bars as v, i (i)}<span style="height: {Math.max(8, v)}%"></span>{/each}</span>
-    <button class="v-ib" onclick={() => finish(false)} aria-label="Mettre en pause et écouter" title="Pause"><Icon name="pause" /></button>
+    <BoutonIcone icone="pause" label="Mettre en pause et écouter" titre="Pause" onclick={() => finish(false)} />
     <button class="composer-send" onclick={() => finish(true)} aria-label="Envoyer le message vocal" title="Envoyer"><Icon name="envoi" size={18} /></button>
   {:else if rec.state === 'review'}
     <div class="vn-row">

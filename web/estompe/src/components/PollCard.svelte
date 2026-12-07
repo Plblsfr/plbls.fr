@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -40,7 +40,7 @@
     {#if canManage}
       <span class="poll-tools">
         {#if !closed}<button class="v-btn sm sec" onclick={() => api.closePoll(m.id).catch((e) => notify.error(e, 'Clôture impossible'))}>Clore</button>{/if}
-        <button class="v-ib sm" onclick={remove} aria-label="Supprimer le sondage" title="Supprimer le sondage"><Icon name="corbeille" size={15} /></button>
+        <BoutonIcone icone="corbeille" label="Supprimer le sondage" taille="sm" onclick={remove} />
       </span>
     {/if}
   </header>

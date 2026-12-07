@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -108,8 +108,8 @@
         </button>
         {#if movable(r)}
           <span class="role-move">
-            <button class="v-ib sm" onclick={() => reorder(i, i - 1)} disabled={i === 0 || !movable(list[i - 1])} aria-label="Monter {r.name}"><Icon name="up" size={14} /></button>
-            <button class="v-ib sm" onclick={() => reorder(i, i + 1)} disabled={i === list.length - 1} aria-label="Descendre {r.name}"><Icon name="bas" size={14} /></button>
+            <BoutonIcone icone="up" label="Monter {r.name}" taille="sm" tailleIcone={14} onclick={() => reorder(i, i - 1)} disabled={i === 0 || !movable(list[i - 1])} />
+            <BoutonIcone icone="bas" label="Descendre {r.name}" taille="sm" tailleIcone={14} onclick={() => reorder(i, i + 1)} disabled={i === list.length - 1} />
           </span>
         {/if}
       </div>
@@ -251,7 +251,7 @@
   .actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 0 16px; background: var(--surface); box-shadow: 0 -1px 0 var(--trait); }
   .danger { color: var(--danger); }
   @media (hover: none) { .role-move { opacity: 1; } }
-  @media (pointer: coarse) { .role-name { height: 44px; } .role-move .v-ib { width: 44px; height: 44px; } }
+  @media (pointer: coarse) { .role-name { height: 44px; } .role-move :global(.v-ib) { width: 44px; height: 44px; } }
   @media (min-width: 760px) {
     .roles { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
     .role-list { min-height: 0; overflow-y: auto; box-shadow: inset -1px 0 0 var(--trait); }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { telecharger } from '../lib/telechargements.svelte'
   import Lightbox from './Lightbox.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
@@ -69,7 +69,7 @@
     <div class="ra-meta">
       <span class="truncate" title={a.name}>{gameOfName(a.name) || a.name}</span>
       <span class="ra-size">{formatSize(a.size)}</span>
-      <button class="v-ib sm" onclick={() => (open = true)} aria-label="Agrandir la vidéo" title="Agrandir" disabled={!videoSrc}><Icon name="agrandir" size={16} /></button>
+      <BoutonIcone icone="agrandir" label="Agrandir la vidéo" titre="Agrandir" taille="sm" tailleIcone={16} onclick={() => (open = true)} disabled={!videoSrc} />
       <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
     </div>
     {#if open}<Lightbox src={videoSrc} name={a.name} video onclose={() => (open = false)} />{/if}

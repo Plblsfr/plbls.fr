@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { formatSize } from '../lib/format'
   import { dureeLisible, telechargements, tempsRestant, type Telechargement } from '../lib/telechargements.svelte'
 
@@ -22,7 +22,7 @@
           <strong class="truncate" title={t.nom}>{t.nom}</strong>
           <span class="tlc-detail">{detail(t)}</span>
         </span>
-        <button class="v-ib sm" onclick={t.annuler} aria-label="Annuler le téléchargement de {t.nom}" title="Annuler"><Icon name="x" size={16} /></button>
+        <BoutonIcone icone="x" label="Annuler le téléchargement de {t.nom}" titre="Annuler" taille="sm" tailleIcone={16} onclick={t.annuler} />
         <span class="v-prog tlc-prog" class:tlc-indefini={!t.total} aria-hidden="true"><i style:width="{t.total ? Math.round(part * 100) : 100}%"></i></span>
       </div>
     {/each}
@@ -37,5 +37,5 @@
   .tlc-detail { color: var(--encre-2); font-variant-numeric: tabular-nums; }
   .tlc-prog { grid-column: 1 / -1; height: 4px; }
   .tlc-indefini > i { opacity: 0.35; }
-  @media (pointer: coarse) { .tlc-ligne .v-ib { min-width: 44px; min-height: 44px; } }
+  @media (pointer: coarse) { .tlc-ligne :global(.v-ib) { min-width: 44px; min-height: 44px; } }
 </style>

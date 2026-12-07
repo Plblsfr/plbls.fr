@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Categorie, CleCategorie, Periode, Reglage, Resume } from './api'
   import { abregeDe, couleur, descriptionAnneau, ecartTotal, lignes, moisDe, segmentsDe, titreDe, trier, voisines } from './calculs'
@@ -27,7 +27,7 @@
 </script>
 
 <header class="tir-mois">
-  {#if onmenu}<button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>{/if}
+  {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
   <div class="tir-mois-nav">
   {#if nav.precedente}
     <a class="tir-ib" href={lienVers(nav.precedente)} aria-label="Période précédente : {titreDe(nav.precedente)}"><Icon name="gauche" size={20} /></a>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -77,7 +77,7 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
   {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
 </header>

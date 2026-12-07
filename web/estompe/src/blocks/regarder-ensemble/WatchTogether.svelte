@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, filmsApi, requestAt } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -196,10 +196,10 @@
             {#if q.provider === 'youtube'}<img src="https://img.youtube.com/vi/{q.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
             <span class="grow truncate small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
             {#if canDrive}
-              <button class="v-ib sm" disabled={i === 0} onclick={() => move(i, -1)} aria-label="Monter"><Icon name="envoi" size={14} /></button>
-              <button class="v-ib sm" disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} aria-label="Descendre"><Icon name="bas" size={14} /></button>
+              <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => move(i, -1)} />
+              <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} />
             {/if}
-            {#if canDrive || q.by_id === app.meId}<button class="v-ib sm" onclick={() => void api.watchDequeue(channelId, q.id, kind).catch(fail)} aria-label="Retirer de la file"><Icon name="x" size={14} /></button>{/if}
+            {#if canDrive || q.by_id === app.meId}<BoutonIcone icone="x" label="Retirer de la file" taille="sm" tailleIcone={14} onclick={() => void api.watchDequeue(channelId, q.id, kind).catch(fail)} />{/if}
           </li>
         {/each}
       </ol>

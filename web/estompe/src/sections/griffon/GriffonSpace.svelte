@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, saisir, menuFrom, type MenuItem, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -186,7 +186,7 @@
   <aside class="grf-cote" aria-label="Dossiers de Griffon">
     <div class="grf-cote-tete">
       <button class="plbls-button grow" onclick={() => nouvelleNote()}><Icon name="plus" size={16} />Nouvelle note</button>
-      <button class="ib" aria-label="Nouveau dossier" title="Nouveau dossier" onclick={() => void nouveauDossier(null)}><Icon name="dossier" size={18} /></button>
+      <BoutonIcone icone="dossier" label="Nouveau dossier" onclick={() => void nouveauDossier(null)} />
     </div>
     <nav class="side-list grf-cote-liste" aria-label="Dossiers et tags">
       <p class="grf-cote-titre">Dossiers</p>
@@ -208,8 +208,8 @@
 
   <div class="grf-principal">
     <header class="grf-barre">
-      <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
-      <button class="ib grf-arbre-bouton" aria-label="Dossiers" aria-expanded={arbre} onclick={() => (arbre = !arbre)}><Icon name="dossier" size={18} /></button>
+      <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+      <BoutonIcone icone="dossier" label="Dossiers" class="grf-arbre-bouton" aria-expanded={arbre} onclick={() => (arbre = !arbre)} />
       <form class="grf-recherche" role="search" onsubmit={chercher}>
         <Icon name="cherche" size={16} />
         <input type="search" placeholder="Rechercher dans les notes" aria-label="Rechercher dans les notes" bind:value={recherche} />
@@ -241,7 +241,7 @@
               <h1 class="truncate">{dossier.name}</h1>
               {#if dossier.role === 'read'}<span class="grf-puce">Lecture seule</span>{/if}
               {#if dossier.role !== 'read'}<button class="plbls-button plbls-button--compact" onclick={() => nouvelleNote(dossier.id)}><Icon name="plus" size={14} />Note</button>{/if}
-              {#if menuDossier(dossier).length}<button class="ib" aria-haspopup="menu" aria-label="Options du dossier" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))}><Icon name="more" size={18} /></button>{/if}
+              {#if menuDossier(dossier).length}<BoutonIcone icone="more" label="Options du dossier" aria-haspopup="menu" onclick={(e) => menuFrom(e.currentTarget, menuDossier(dossier))} />{/if}
             </div>
           </header>
           <GriffonListe dossiers={griffon.sousDossiers(dossier.id)} notes={lignes(griffon.notesDe(dossier.id))} vide="Ce dossier est vide." {menuDossier} {menuNote} />
@@ -275,7 +275,7 @@
                       <span class="grf-item-ico" aria-hidden="true"><Icon name={p.kind === 'note' ? 'file' : 'dossier'} size={18} /></span>
                       <span class="grf-item-corps"><strong class="truncate">{'name' in cible ? cible.name : cible.title || 'Sans titre'}</strong><small>{p.email} · {p.role === 'write' ? 'écriture' : 'lecture'}</small></span>
                     </a>
-                    <button class="ib" aria-label="Gérer le partage" onclick={() => (fenetre = { type: 'partager', genre: p.kind, id: p.target_id })}><Icon name="reglages" size={16} /></button>
+                    <BoutonIcone icone="reglages" label="Gérer le partage" tailleIcone={16} onclick={() => (fenetre = { type: 'partager', genre: p.kind, id: p.target_id })} />
                   </li>
                 {/if}
               {/each}

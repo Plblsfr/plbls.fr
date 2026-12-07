@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import type { Categorie, Historique } from './api'
   import { hauteur, milieu, mouvements, moyenneHistorique, titreDe } from './calculs'
   import { ecartRond, eurosRonds, moisSeul, sensDe } from './formats'
@@ -19,7 +19,7 @@
 
 <header class="tir-tete-bloc">
   <div class="tir-tete-ligne">
-    {#if onmenu}<button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>{/if}
+    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
     <h1 class="tir-titre">Évolution</h1>
   </div>
   <p class="tir-note" style:font-size="14px">Dépenses des {points.length} dernières périodes · touche une barre pour la voir</p>

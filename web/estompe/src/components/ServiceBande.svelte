@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, type IconName, menuFrom, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, type IconName, menuFrom, type MenuItem, BoutonIcone } from '@plbls/ui-svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -73,14 +73,14 @@
 {#if service}
   <header class="svc">
     <div class="svc-tete">
-      <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+      <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       <span class="svc-ico" aria-hidden="true"><Icon name={service.icon} size={17} /></span>
       <p class="svc-titre truncate">{service.titre}</p>
       {#if route.name === 'films' && app.entracteMe?.permissions.request && entracte.push === 'off'}
-        <button class="ib" onclick={() => void notifier()} aria-label="Être prévenu de mes demandes" title="Être prévenu de mes demandes"><Icon name="cloche" size={18} /></button>
+        <BoutonIcone icone="cloche" label="Être prévenu de mes demandes" onclick={() => void notifier()} />
       {/if}
       {#if route.name === 'musique' && app.musique}
-        <button class="ib" onclick={(e) => menuFrom(e.currentTarget, menuQualite())} aria-haspopup="menu" aria-label="Qualité de lecture" title="Qualité de lecture"><Icon name="curseurs" size={18} /></button>
+        <BoutonIcone icone="curseurs" label="Qualité de lecture" onclick={(e) => menuFrom(e.currentTarget, menuQualite())} aria-haspopup="menu" />
       {/if}
     </div>
     {#if service.liens.length > 1}

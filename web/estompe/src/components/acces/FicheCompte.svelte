@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, menuFrom, ChampDate, Icon } from '@plbls/ui-svelte'
+  import { confirmer, menuFrom, ChampDate, Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import Attente from './Attente.svelte'
   import {
@@ -104,7 +104,7 @@
     {@const c = detail.data.account}
     {@const d = detail.data}
     <header class="acc-tete">
-      {#if onBack}<button class="ib acc-retour" onclick={onBack} aria-label="Retour aux comptes"><Icon name="gauche" /></button>{/if}
+      {#if onBack}<BoutonIcone icone="gauche" label="Retour aux comptes" class="acc-retour" onclick={onBack} />{/if}
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
         <h2 class="perm-t">{nomCompte(c)}</h2>
@@ -113,7 +113,7 @@
       <div class="acc-tete-a">
         <button class="plbls-button plbls-button--contour plbls-button--compact" aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</button>
         <button class="plbls-button plbls-button--lien plbls-button--compact" aria-pressed={vue === 'historique'} onclick={() => (vue = vue === 'historique' ? 'droits' : 'historique')}>{vue === 'historique' ? 'Revenir aux droits' : 'Historique'}</button>
-        <button class="ib" aria-label="Autres actions" aria-haspopup="menu" onclick={menu}><Icon name="more" /></button>
+        <BoutonIcone icone="more" label="Autres actions" aria-haspopup="menu" onclick={menu} />
       </div>
     </header>
 

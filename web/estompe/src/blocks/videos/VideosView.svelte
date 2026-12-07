@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -51,9 +51,9 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow truncate row"><Icon name={isMusic ? 'headphones' : 'video'} size={20} /> {channel.name}</h1>
-  <button class="ib" onclick={openSearch} aria-label="Rechercher" title="Rechercher (Ctrl+K)"><Icon name="search" /></button>
+  <BoutonIcone icone="search" label="Rechercher" raccourci="Ctrl+K" onclick={openSearch} />
 </header>
 
 {#if upcoming.length}

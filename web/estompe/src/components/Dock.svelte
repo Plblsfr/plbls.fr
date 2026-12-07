@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctxmenu, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, ctxmenu, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import Avatar from './Avatar.svelte'
   import Quality from './Quality.svelte'
   import UpdateNotice from './UpdateNotice.svelte'
@@ -32,14 +32,14 @@
 {#if compact}
   <div class="dock-compact">
     {#if enVocal && voiceChannel}
-      <a class="ib sm" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)} aria-label="Vocal connecté : {voiceChannel.channel.name}" title="{voiceChannel.channel.name} · {voiceChannel.server.name}"><Icon name="onde" size={16} /></a>
-      <button class="ib sm" class:off={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
-      <button class="ib sm" class:off={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={ear} title={ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
+      <a class="v-ib sm" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)} aria-label="Vocal connecté : {voiceChannel.channel.name}" title="{voiceChannel.channel.name} · {voiceChannel.server.name}"><Icon name="onde" size={16} /></a>
+      <button class="v-ib sm" class:off={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
+      <button class="v-ib sm" class:off={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={ear} title={ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
     {/if}
     <button class="dock-moi" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} aria-label={app.pseudo} title={app.pseudo}>
       <Avatar pseudo={app.pseudo} userId={app.meId} size="sm" status={app.presenceOf(app.meId)} speaking={!!voice.speaking[app.meId] && !voice.muted} />
     </button>
-    <button class="ib sm" onclick={onsettings} aria-label="Paramètres" title="Paramètres"><Icon name="reglages" size={18} /></button>
+    <BoutonIcone icone="reglages" label="Paramètres" taille="sm" tailleIcone={18} onclick={onsettings} />
   </div>
 {:else}
 <div class="dock-w">
@@ -76,18 +76,18 @@
       </span>
     </button>
     {#if voice.state === 'idle'}
-    <button class="ib sm" class:off={voice.muted} disabled={voice.state === 'idle'} onclick={() => voice.toggleMute()} aria-label={mic} title={voice.state === 'idle' ? 'Micro (hors vocal)' : mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
-    <button class="ib sm" class:off={voice.deafened} disabled={voice.state === 'idle'} onclick={() => voice.toggleDeafen()} aria-label={ear} title={voice.state === 'idle' ? 'Casque (hors vocal)' : ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
+    <button class="v-ib sm" class:off={voice.muted} disabled={voice.state === 'idle'} onclick={() => voice.toggleMute()} aria-label={mic} title={voice.state === 'idle' ? 'Micro (hors vocal)' : mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
+    <button class="v-ib sm" class:off={voice.deafened} disabled={voice.state === 'idle'} onclick={() => voice.toggleDeafen()} aria-label={ear} title={voice.state === 'idle' ? 'Casque (hors vocal)' : ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
     {/if}
-    <button class="ib sm" onclick={onsettings} aria-label="Paramètres" title="Paramètres"><Icon name="reglages" size={18} /></button>
+    <BoutonIcone icone="reglages" label="Paramètres" taille="sm" tailleIcone={18} onclick={onsettings} />
   </div>
 </div>
 {/if}
 
 <style>
   .dock-compact { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--espace-2) 0 env(safe-area-inset-bottom); color: var(--dock-texte); }
-  .dock-compact .ib { color: inherit; }
-  .dock-compact .ib:hover:not(:disabled) { background: color-mix(in srgb, var(--dock-texte) 12%, transparent); color: inherit; }
+  .dock-compact :global(.v-ib) { color: inherit; }
+  .dock-compact :global(.v-ib):hover:not(:disabled) { background: color-mix(in srgb, var(--dock-texte) 12%, transparent); color: inherit; }
   .dock-moi { display: grid; place-items: center; padding: 3px; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
   .dock-moi:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: 2px; }
 </style>

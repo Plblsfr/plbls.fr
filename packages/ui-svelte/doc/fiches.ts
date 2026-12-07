@@ -39,6 +39,7 @@ export const FICHES: Fiche[] = [
       { nom: 'icone', type: 'IconName', role: 'Icône affichée.' },
       { nom: 'label', type: 'string', role: 'Nom accessible (`aria-label`) et infobulle (`title`).' },
       { nom: 'raccourci', type: 'string', role: 'Ajouté à l’infobulle : « Fermer (Échap) ».' },
+      { nom: 'titre', type: 'string', role: 'Infobulle plus courte que le libellé accessible (« Supprimer » pour « Supprimer la liste »). Par défaut : le libellé.' },
       { nom: 'taille', type: `'sm' \\| 'md' \\| 'lg'`, defaut: `'md'`, role: '30, 36 ou 48 px.' },
       { nom: 'tailleIcone', type: 'number', role: 'Taille de l’icône (15, 18 ou 20 px selon `taille`).' },
       { nom: 'actif', type: 'boolean', role: 'Bouton à bascule : pose `aria-pressed` (fond rose).' },

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { BOT_ID } from '../lib/format'
   import MessageList from './MessageList.svelte'
@@ -27,14 +27,14 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t">
     <h1 class="truncate">{isDM ? '@' : '#'} {title}</h1>
     {#if sujet}<span class="main-head-sujet truncate" title={sujet}>{sujet}</span>{/if}
   </div>
   <div class="main-head-actions">
-    <button class="ib" onclick={() => marge.basculerEpingles()} aria-label="Messages épinglés" aria-pressed={epingles} title="Messages épinglés"><Icon name="pin" /></button>
-    {#if margeDispo}<button class="ib" class:on={marge.visible} onclick={() => marge.basculer()} aria-label={marge.visible ? 'Masquer la marge' : 'Afficher la marge'} title="{marge.visible ? 'Masquer la marge' : 'Afficher la marge'} (Ctrl+.)"><Icon name="panneau" /></button>{/if}
+    <BoutonIcone icone="pin" label="Messages épinglés" onclick={() => marge.basculerEpingles()} actif={epingles} />
+    {#if margeDispo}<button class="v-ib" class:on={marge.visible} onclick={() => marge.basculer()} aria-label={marge.visible ? 'Masquer la marge' : 'Afficher la marge'} title="{marge.visible ? 'Masquer la marge' : 'Afficher la marge'} (Ctrl+.)"><Icon name="panneau" /></button>{/if}
     <button class="main-search" onclick={openSearch} title="Rechercher (Ctrl+K)"><Icon name="search" size={16} /><span class="main-search-l">Rechercher ou aller à…</span><kbd class="v-kbd">Ctrl K</kbd></button>
   </div>
 </header>

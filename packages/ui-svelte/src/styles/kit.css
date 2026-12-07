@@ -176,12 +176,16 @@ button.v-chip:hover:not(.on, [aria-pressed='true']), a.v-chip:hover:not(.on) { b
 .v-ib:hover:not(:disabled) { background: var(--papier-2); color: var(--encre); }
 .v-ib:focus-visible { outline: none; box-shadow: var(--anneau-in); }
 .v-ib:disabled { opacity: 0.4; cursor: not-allowed; }
-.v-ib.on, .v-ib[aria-pressed='true'] { background: var(--rose); color: var(--encre); }
+.v-ib.on, .v-ib[aria-pressed='true'], .v-ib[aria-expanded='true'] { background: var(--rose); color: var(--encre); }
+.v-ib.solid { background: var(--encre); color: var(--papier); }
+.v-ib.solid:hover:not(:disabled) { background: var(--encre-2); color: var(--papier); }
+.v-ib.off:not(.lg):not(:disabled) { background: var(--encre); color: var(--papier); }
 .v-ib.sq { border: 1px solid var(--trait); }
-.v-ib.sm { width: 30px; height: 30px; }
+.v-ib.sm { width: 32px; height: 32px; }
 .v-ib.lg { width: 48px; height: 48px; border-radius: var(--r-p); background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
 .v-ib.lg.act { background: var(--rose); color: var(--encre); }
 .v-ib.lg.off { background: var(--danger); color: var(--sur-danger); }
+@media (pointer: coarse) { .v-ib:not(.lg) { width: 44px; height: 44px; } .v-ib.sm { width: 40px; height: 40px; } }
 
 .v-card { padding: 20px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
 .v-well { padding: 14px; border-radius: var(--r); background: var(--papier-2); }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, Modal, Alerte } from '@plbls/ui-svelte'
+  import { Loader, Icon, Modal, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { app } from '../../lib/store.svelte'
   import { voice } from './voice.svelte'
@@ -94,7 +94,7 @@
 </script>
 
 <header class="main-head vc-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow row"><span class="vc-head-ic"><Icon name={cinema ? 'film' : 'vol'} size={20} /></span> {channel.name}</h1>
   {#if here}
     <span class="v-mono v-mute vc-count">{people.length} / 10</span>
@@ -107,7 +107,7 @@
         {#if !listening}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (startOpen = 'music')} aria-label="Écouter ensemble" title="Écouter ensemble (Music2gether)"><Icon name="note" size={16} /><span class="vc-txt">Écouter ensemble</span></button>{/if}
         {#if app.on('draw2gether') && app.peut('draw2gether.use') && !playing}<button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void startGame()} aria-label="Draw2Gether" title="Draw2Gether (dessiner et deviner)"><Icon name="pinceau" size={16} /><span class="vc-txt">Draw2Gether</span></button>{/if}
       {/if}
-      <button class="ib" aria-pressed={theater} onclick={() => (theater = !theater)} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
+      <button class="v-ib" aria-pressed={theater} onclick={() => (theater = !theater)} aria-label="Mode plein cadre" title="Mode plein cadre"><Icon name={theater ? 'reduire' : 'agrandir'} /></button>
     </span>
   {/if}
 </header>

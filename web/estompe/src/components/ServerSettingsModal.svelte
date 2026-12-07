@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem, surcoucheOuverte } from '@plbls/ui-svelte'
+  import { Icon, confirmer, ctxmenu, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -224,7 +224,7 @@
 <div class="ssp" role="region" aria-labelledby="ssp-titre">
   <nav class="ssp-nav" aria-label="Sections du serveur">
     <div class="ssp-nav-h">
-      <button class="v-ib" onclick={onclose} aria-label="Retour au serveur" title="Retour au serveur"><Icon name="gauche" /></button>
+      <BoutonIcone icone="gauche" label="Retour au serveur" onclick={onclose} />
       <b class="grow">{manager ? 'Paramètres du serveur' : 'Serveur'}</b>
     </div>
     <div class="ssp-srv"><ServerIcon server={detail.server} /><b class="v-ell">{detail.server.name}</b></div>
@@ -534,7 +534,7 @@
   .ssp-emoji code, .ssp-emoji .v-note { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
   .ssp-emoji .acts { position: absolute; top: 2px; right: 2px; display: none; gap: 2px; padding: 2px; border-radius: var(--r-s); background: var(--surface); box-shadow: var(--o1); }
   .ssp-emoji:hover .acts, .ssp-emoji:focus-within .acts { display: flex; }
-  .v-ib.dgr { color: var(--danger); }
+  :global(.v-ib.dgr) { color: var(--danger); }
   .ssp-grp { padding: 12px 10px 4px; }
   .ssp-chan { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px 0 10px; border-radius: var(--r-s); }
   .ssp-chan:hover { background: var(--papier-2); }
@@ -562,6 +562,6 @@
   }
   @media (pointer: coarse) {
     .ssp-ni { height: 44px; }
-    .ssp-chan .v-ib, .ssp-emoji .v-ib { width: 44px; height: 44px; }
+    .ssp-chan :global(.v-ib), .ssp-emoji :global(.v-ib) { width: 44px; height: 44px; }
   }
 </style>

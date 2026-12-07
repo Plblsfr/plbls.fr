@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -102,11 +102,11 @@
         {/each}
       </ul>
       <div class="np-bar row">
-        <button class="ib" class:on={!!s.repeat} aria-pressed={!!s.repeat} disabled={!canDrive} onclick={() => void api.watchRepeat(channelId, cycle[s.repeat], 'music').catch(fail)}
+        <button class="v-ib" class:on={!!s.repeat} aria-pressed={!!s.repeat} disabled={!canDrive} onclick={() => void api.watchRepeat(channelId, cycle[s.repeat], 'music').catch(fail)}
           aria-label={s.repeat === 'one' ? 'Répéter le morceau' : s.repeat === 'all' ? 'Répéter la file' : 'Répétition désactivée'} title="Répétition : {s.repeat === 'one' ? 'le morceau' : s.repeat === 'all' ? 'la file' : 'non'}">
           <Icon name="repeat" size={20} />{#if s.repeat === 'one'}<span class="np-badge">1</span>{/if}
         </button>
-        <button class="ib" disabled={!canDrive || s.queue.length < 2} onclick={() => act('shuffle')} aria-label="Mélanger la file" title="Mélanger la file"><Icon name="shuffle" size={20} /></button>
+        <BoutonIcone icone="shuffle" label="Mélanger la file" tailleIcone={20} disabled={!canDrive || s.queue.length < 2} onclick={() => act('shuffle')} />
         <label class="np-vol row small" title="Volume de la musique (propre à toi)"><Icon name="volume" size={16} />
           <input type="range" min="0" max="100" value={prefs.musicVolume} oninput={(e) => volume(Number(e.currentTarget.value))} aria-label="Volume de la musique (propre à toi)" />
         </label>
@@ -155,9 +155,9 @@
       <span class="small np-time">{clock(total) || '0:00'}</span>
     </div>
     <div class="np-controls row">
-      <button class="ib np-prev" disabled={!canDrive} onclick={() => act('previous')} aria-label="Précédent" title="Précédent"><Icon name="next" size={22} /></button>
-      <button class="ib np-play" disabled={!canDrive} onclick={() => command({ action: s.playing ? 'pause' : 'play', position: pos })} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
-      <button class="ib" disabled={!canDrive || (!s.queue.length && s.repeat !== 'all')} onclick={() => act('ended', { rev: s.rev })} aria-label="Suivant" title="Suivant"><Icon name="next" size={22} /></button>
+      <BoutonIcone icone="next" label="Précédent" tailleIcone={22} class="np-prev" disabled={!canDrive} onclick={() => act('previous')} />
+      <button class="v-ib np-play" disabled={!canDrive} onclick={() => command({ action: s.playing ? 'pause' : 'play', position: pos })} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
+      <BoutonIcone icone="next" label="Suivant" tailleIcone={22} disabled={!canDrive || (!s.queue.length && s.repeat !== 'all')} onclick={() => act('ended', { rev: s.rev })} />
     </div>
     <p class="small np-act" aria-live="polite">{music.player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : lastAction(s)}</p>
 
@@ -171,10 +171,10 @@
               <span class="grow np-q"><span class="truncate">{q.meta?.title ?? q.video}</span><span class="small truncate">{q.meta?.artist ?? ''}{q.meta ? ' · ' : ''}{q.by}</span></span>
               {#if q.meta?.duration}<span class="small np-time">{clock(q.meta.duration)}</span>{/if}
               {#if canDrive}
-                <button class="ib sm" disabled={i === 0} onclick={() => move(i, -1)} aria-label="Monter"><span class="up"><Icon name="chevron" size={14} /></span></button>
-                <button class="ib sm" disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} aria-label="Descendre"><span class="down"><Icon name="chevron" size={14} /></span></button>
+                <button class="v-ib sm" disabled={i === 0} onclick={() => move(i, -1)} aria-label="Monter"><span class="up"><Icon name="chevron" size={14} /></span></button>
+                <button class="v-ib sm" disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} aria-label="Descendre"><span class="down"><Icon name="chevron" size={14} /></span></button>
               {/if}
-              {#if canDrive || q.by_id === app.meId}<button class="ib sm" onclick={() => void api.watchDequeue(channelId, q.id, 'music').catch(fail)} aria-label="Retirer de la file"><Icon name="x" size={14} /></button>{/if}
+              {#if canDrive || q.by_id === app.meId}<BoutonIcone icone="x" label="Retirer de la file" taille="sm" tailleIcone={14} onclick={() => void api.watchDequeue(channelId, q.id, 'music').catch(fail)} />{/if}
             </li>
           {/each}
         </ol>

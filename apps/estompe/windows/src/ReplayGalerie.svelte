@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, type IconName, Modal, confirmer, saisir } from '@plbls/ui-svelte'
+  import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
   import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
@@ -59,11 +59,11 @@
   {#key editeur.id}<ReplayEditeur {onmenu} />{/key}
 {:else}
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t"><h1 class="truncate">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
   <div class="main-head-actions">
     <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</button>
-    <button class="v-ib" aria-label="Réglages de l’instant replay" title="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)}><Icon name="reglages" /></button>
+    <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)} />
   </div>
 </header>
 <div class="rg-page">
@@ -108,8 +108,8 @@
               {#if p.manquants.length}<span class="v-tag att" title={p.manquants.map(sansExtension).join(', ')}><Icon name="alerte" size={12} />{p.manquants.length > 1 ? `${p.manquants.length} clips introuvables` : `Clip introuvable : ${sansExtension(p.manquants[0])}`}</span>{/if}
             </div>
             <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => void ouvrirEditeur({ projet: p.id, nom: p.nom })}>Rouvrir</button>
-            <button class="v-ib" aria-label="Renommer le montage {p.nom}" title="Renommer" onclick={() => void renommerProjet(p)}><Icon name="crayon" size={18} /></button>
-            <button class="v-ib" aria-label="Supprimer le montage {p.nom}" title="Supprimer" onclick={() => void supprimerProjet(p)}><Icon name="corbeille" size={18} /></button>
+            <BoutonIcone icone="crayon" label="Renommer le montage {p.nom}" titre="Renommer" onclick={() => void renommerProjet(p)} />
+            <BoutonIcone icone="corbeille" label="Supprimer le montage {p.nom}" titre="Supprimer" onclick={() => void supprimerProjet(p)} />
           </li>
         {/each}
       </ul>

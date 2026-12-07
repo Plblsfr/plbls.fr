@@ -1,5 +1,5 @@
 <script module lang="ts">
-  import { Icon, ctx, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import type { MenuItem } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -100,7 +100,7 @@
 {#snippet title(label: string, kind: ChannelKind, icon?: 'edit')}
   <div class="side-title side-title--add">
     <span class="row">{#if icon}<Icon name={icon} size={12} />{/if}{label}</span>
-    {#if canCreate}<button class="ib sm side-add" onclick={() => openNewChannel(detail!.server.id, kind)} aria-label="Créer un salon {SECTION[kind]}" title="Créer un salon {SECTION[kind]}"><Icon name="plus" size={14} /></button>{/if}
+    {#if canCreate}<BoutonIcone icone="plus" label="Créer un salon {SECTION[kind]}" taille="sm" tailleIcone={14} class="side-add" onclick={() => openNewChannel(detail!.server.id, kind)} />{/if}
   </div>
 {/snippet}
 
@@ -117,8 +117,8 @@
     <div class="side-head">
       {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
       <h2 class="truncate">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
-      <button class="ib" onclick={onmembres} aria-pressed={marge.visible && marge.onglet === 'membres'} aria-label="Membres" title="Membres (Ctrl+.)"><Icon name="gens" /></button>
-      <button class="ib" onclick={onserver} aria-label="Paramètres du serveur" title="Paramètres du serveur"><Icon name="sliders" /></button>
+      <BoutonIcone icone="gens" label="Membres" raccourci="Ctrl+." onclick={onmembres} actif={marge.visible && marge.onglet === 'membres'} />
+      <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
     </div>
     <div class="side-list" use:ctx={() => createItem('text')}>
       {@render title('Salons texte', 'text')}
@@ -168,7 +168,7 @@
   {:else}
     <div class="side-head">
       <h2>Messages privés</h2>
-      <button class="ib" onclick={onnewdm} aria-label="Nouveau message privé" title="Nouveau message privé"><Icon name="plus" /></button>
+      <BoutonIcone icone="plus" label="Nouveau message privé" onclick={onnewdm} />
     </div>
     <div class="side-list">
       <a class="nav-item" class:active={route.name === 'home'} href={hrefs.home()} aria-current={route.name === 'home' ? 'page' : undefined}><Icon name="maison" size={16} /><span class="truncate">Accueil</span></a>

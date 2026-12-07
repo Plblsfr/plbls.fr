@@ -15,7 +15,7 @@
 </script>
 
 <header class="main-head main-head--service film-head">
-  <button class="ib burger sab-ancre" onclick={onmenu} aria-label={nouveau ? 'Menu, nouveau récap' : 'Menu'}><Icon name="menu" />{#if nouveau}<span class="sab-pip sab-pip--coin"></span>{/if}</button>
+  <button class="v-ib burger sab-ancre" onclick={onmenu} aria-label={nouveau ? 'Menu, nouveau récap' : 'Menu'}><Icon name="menu" />{#if nouveau}<span class="sab-pip sab-pip--coin"></span>{/if}</button>
   <h1>Stats</h1>
 </header>
 {#if section === 'recaps'}

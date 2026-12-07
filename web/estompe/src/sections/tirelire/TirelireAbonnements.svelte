@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import type { Abonnements, Categorie } from './api'
   import { groupesAbonnements } from './calculs'
   import { eurosRonds, pluriel } from './formats'
@@ -12,7 +12,7 @@
 
 <header class="tir-tete-bloc" style:padding-bottom="20px">
   <div class="tir-tete-ligne">
-    {#if onmenu}<button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>{/if}
+    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
     <h1 class="tir-titre">Abonnements</h1>
   </div>
   <p style:display="flex" style:align-items="baseline" style:gap="8px"><span class="tir-gros">{eurosRonds(abonnements.monthly_total)}</span><span class="tir-texte">par mois</span></p>

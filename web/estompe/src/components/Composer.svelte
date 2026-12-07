@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Icon, confirmer } from '@plbls/ui-svelte'
+  import { Loader, Icon, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import PollModal from './PollModal.svelte'
   import VoiceNote from './VoiceNote.svelte'
   import { tick, onMount, onDestroy, untrack } from 'svelte'
@@ -330,7 +330,7 @@
     {#if reply}
       <div class="reply-bar">
         <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{reply.author.pseudo}</span> : {reply.content.slice(0, 80)}</span>
-        <button class="v-ib sm" onclick={() => (app.reply = null)} aria-label="Annuler la réponse"><Icon name="x" size={15} /></button>
+        <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
       </div>
     {/if}
 
@@ -360,7 +360,7 @@
     <div class="composer-in">
       {#if canAttach || canPoll}
         <span class="plus-anchor">
-          <button class="v-ib composer-ib" onclick={() => { plus = !plus; gif = false; emoji = false }} aria-label="Joindre ou créer" aria-haspopup="true" aria-expanded={plus} title="Joindre un fichier ou créer un sondage"><Icon name="plus" /></button>
+          <BoutonIcone icone="plus" label="Joindre ou créer" titre="Joindre un fichier ou créer un sondage" class="composer-ib" onclick={() => { plus = !plus; gif = false; emoji = false }} aria-haspopup="true" aria-expanded={plus} />
           {#if plus}
             <div class="v-menu composer-plus">
               {#if canAttach}<button class="v-mi" onclick={pickFiles} title="Joindre un fichier ({sizeLabel(app.limits.file)} max)"><Icon name="trombone" size={16} />Joindre un fichier<span class="composer-plus-note">{sizeLabel(app.limits.file)} max</span></button>{/if}
@@ -384,11 +384,11 @@
       ></textarea>
       {#if text.length > 3500}<span class="composer-count" class:over={text.length >= 3900}>{text.length} / 4000</span>{/if}
       <span class="gif-anchor">
-        {#if app.on('gifs') && app.peut('gifs.use')}<button class="v-ib composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-label="GIF" aria-expanded={gif} title="GIF"><Icon name="gif" /></button>{/if}
+        {#if app.on('gifs') && app.peut('gifs.use')}<BoutonIcone icone="gif" label="GIF" class="composer-ib" onclick={() => { gif ? closeGif() : (gif = true); emoji = false; plus = false }} aria-expanded={gif} />{/if}
         {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
       </span>
       <span class="emoji-anchor">
-        <button class="v-ib composer-ib" onclick={() => { emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-label="Emojis" aria-expanded={emoji} aria-haspopup="dialog" title="Emojis"><Icon name="sourire" /></button>
+        <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={() => { emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
         {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} />{/if}
       </span>
       {#if text.trim() || files.length}

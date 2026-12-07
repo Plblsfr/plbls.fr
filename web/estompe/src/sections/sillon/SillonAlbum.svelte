@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, Loader, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -43,7 +43,7 @@
               <button class="plbls-button" disabled={!lisibles} onclick={() => fiche && lecteur.jouer(fiche.tracks, 0, contexte)}><Icon name="lecture" size={18} /> Écouter l’album</button>
             {/if}
             <SillonLike kind="albums" id={fiche.id} titre={fiche.title} grand />
-            <button class="v-ib sq" bind:this={plus} aria-label="Plus d’actions sur l’album" title="Plus" onclick={() => fiche && plus && menuFrom(plus, [...(lisibles ? menuContenu({ album: fiche.id }, fiche.title) : []), { label: 'Copier le lien', run: () => fiche && copierLien('album', fiche.id), sep: !!lisibles }])}><Icon name="plus3" size={18} /></button>
+            <BoutonIcone icone="plus3" label="Plus d’actions sur l’album" titre="Plus" class="sq" bind:element={plus} onclick={() => fiche && plus && menuFrom(plus, [...(lisibles ? menuContenu({ album: fiche.id }, fiche.title) : []), { label: 'Copier le lien', run: () => fiche && copierLien('album', fiche.id), sep: !!lisibles }])} />
           </div>
           {#if !fiche.available}<p class="v-note"><span class="v-tag">Indisponible</span> Les fichiers de cet album ne sont plus sur le serveur.</p>{/if}
         </div>

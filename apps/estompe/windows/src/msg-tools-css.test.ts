@@ -39,7 +39,8 @@ it('burger : visible sous 900 px, zone tactile de 44 px', () => {
   const css = readFileSync('src/styles/gabarit.css', 'utf8')
   const mobile = css.slice(css.indexOf('@media (max-width: 900px)'))
   expect(mobile).toContain('.burger { display: inline-grid; }')
-  expect(css.slice(css.indexOf("@media (pointer: coarse)"))).toContain(".ib { width: 44px; height: 44px; }")
+  const kit = readFileSync('../../packages/ui-svelte/src/styles/kit.css', 'utf8')
+  expect(kit.slice(kit.indexOf('@media (pointer: coarse)'))).toContain('.v-ib:not(.lg) { width: 44px; height: 44px; }')
 })
 
 it('paramètres : taille fixe, défilement vertical seulement', () => {

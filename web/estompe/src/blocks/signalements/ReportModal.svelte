@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
@@ -101,7 +101,7 @@
         <legend class="v-lbl">Images · {shots.length}/{MAX_SHOTS}</legend>
         <div class="rp-shots">
           {#each shots as s, i (s.url)}
-            <div class="rp-shot"><img src={s.url} alt={s.name} /><button type="button" class="v-ib sm" aria-label="Retirer {s.name}" onclick={() => remove(i)}><Icon name="x" size={14} /></button></div>
+            <div class="rp-shot"><img src={s.url} alt={s.name} /><BoutonIcone icone="x" label="Retirer {s.name}" taille="sm" tailleIcone={14} onclick={() => remove(i)} /></div>
           {/each}
           {#if platform.screenshot && !platform.screenshot.auto}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour rp-add" onclick={capture}><Icon name="ecran" size={16} />Capturer la fenêtre</button>{/if}
           <label class="plbls-button plbls-button--compact plbls-button--discret rp-add"><Icon name="plus" size={16} />Ajouter des images<input type="file" accept="image/*" multiple hidden onchange={(e) => { addFiles([...(e.currentTarget.files ?? [])]); e.currentTarget.value = '' }} /></label>
@@ -143,7 +143,7 @@
   .rp-shots { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .rp-shot { position: relative; }
   .rp-shot img { display: block; height: 54px; border-radius: var(--r-s); box-shadow: var(--o1); }
-  .rp-shot button { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
+  .rp-shot :global(button) { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
   .rp-add { height: 54px; }
   .rp-det { border-top: 1px solid var(--trait); padding-top: 10px; }
   .rp-det > summary { cursor: pointer; }
@@ -152,5 +152,5 @@
   .rp-tech { display: flex; overflow-wrap: anywhere; }
   textarea { resize: vertical; }
   .rp-f { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-  @media (pointer: coarse) { .v-chip { min-height: 44px; } .rp-shot button { width: 36px; height: 36px; } }
+  @media (pointer: coarse) { .v-chip { min-height: 44px; } .rp-shot :global(button) { width: 36px; height: 36px; } }
 </style>

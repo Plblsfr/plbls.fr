@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, menuFrom, BoutonIcone } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -77,9 +77,9 @@
       <button class="v-ib sm" class:on={post.liked} aria-pressed={post.liked} onclick={() => void like()} aria-label="J’aime" title="J’aime"><span aria-hidden="true">👍</span><span class="v-mono">{post.reactions || ''}</span></button>
       <span class="v-mono v-mute vreplies" title="Réponses dans la discussion"><Icon name="repondre" size={14} /> {post.replies || ''}</span>
       <span class="grow"></span>
-      {#if canList}<button class="v-ib sm" onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" aria-label="Ajouter à une liste" title="Ajouter à une liste"><Icon name="file-attente" size={16} /></button>{/if}
-      {#if canOrganize}<button class="v-ib sm" onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} aria-label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} title={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')}><Icon name="ok" size={16} /></button>{/if}
-      {#if canRemove}<button class="v-ib sm" onclick={(e) => menuFrom(e.currentTarget, [{ label: 'Supprimer', danger: true, run: () => void api.deleteMessage(post.message_id).catch(fail) }])} aria-haspopup="menu" aria-label="Plus d’actions" title="Plus d’actions"><Icon name="plus3" size={16} /></button>{/if}
+      {#if canList}<BoutonIcone icone="file-attente" label="Ajouter à une liste" taille="sm" tailleIcone={16} onclick={(e) => listMenu(e.currentTarget)} aria-haspopup="menu" />{/if}
+      {#if canOrganize}<BoutonIcone icone="ok" label={post.watched_at ? (music ? 'Marquer comme non écouté' : 'Marquer comme non vue') : (music ? 'Marquer comme écouté par le groupe' : 'Marquer comme vue par le groupe')} taille="sm" tailleIcone={16} onclick={() => void api.videoWatched(channelId, post.message_id, !post.watched_at).catch(fail)} />{/if}
+      {#if canRemove}<BoutonIcone icone="plus3" label="Plus d’actions" taille="sm" tailleIcone={16} onclick={(e) => menuFrom(e.currentTarget, [{ label: 'Supprimer', danger: true, run: () => void api.deleteMessage(post.message_id).catch(fail) }])} aria-haspopup="menu" />{/if}
     </div>
   </div>
 </article>

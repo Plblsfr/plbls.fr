@@ -49,6 +49,7 @@ Bouton carré qui ne montre qu’une icône (`v-ib`). Le nom accessible est obli
 | `icone` | `IconName` |  | Icône affichée. |
 | `label` | `string` |  | Nom accessible (`aria-label`) et infobulle (`title`). |
 | `raccourci` | `string` |  | Ajouté à l’infobulle : « Fermer (Échap) ». |
+| `titre` | `string` |  | Infobulle plus courte que le libellé accessible (« Supprimer » pour « Supprimer la liste »). Par défaut : le libellé. |
 | `taille` | `'sm' \| 'md' \| 'lg'` | `'md'` | 30, 36 ou 48 px. |
 | `tailleIcone` | `number` |  | Taille de l’icône (15, 18 ou 20 px selon `taille`). |
 | `actif` | `boolean` |  | Bouton à bascule : pose `aria-pressed` (fond rose). |

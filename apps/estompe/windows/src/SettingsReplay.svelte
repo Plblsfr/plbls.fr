@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'
@@ -150,7 +150,7 @@
       {#each r.jeuxAjoutes as chemin (chemin)}
         <div class="rp-jeu">
           <span class="p-grow truncate" title={chemin}>{nomExecutable(chemin)}{' '}<span class="v-note">{chemin}</span></span>
-          <button class="v-ib" aria-label="Retirer {nomExecutable(chemin)}" title="Retirer" onclick={() => regler({ jeuxAjoutes: r.jeuxAjoutes.filter((x) => x !== chemin) })}><Icon name="x" size={16} /></button>
+          <BoutonIcone icone="x" label="Retirer {nomExecutable(chemin)}" titre="Retirer" tailleIcone={16} onclick={() => regler({ jeuxAjoutes: r.jeuxAjoutes.filter((x) => x !== chemin) })} />
         </div>
       {:else}
         <p class="v-note rp-note">Aucun jeu ajouté.</p>
@@ -166,7 +166,7 @@
       {#each r.jeuxExclus as nom (nom)}
         <div class="rp-jeu">
           <span class="p-grow truncate">{nom}</span>
-          <button class="v-ib" aria-label="Ne plus exclure {nom}" title="Ne plus exclure" onclick={() => regler({ jeuxExclus: r.jeuxExclus.filter((x) => x !== nom) })}><Icon name="x" size={16} /></button>
+          <BoutonIcone icone="x" label="Ne plus exclure {nom}" titre="Ne plus exclure" tailleIcone={16} onclick={() => regler({ jeuxExclus: r.jeuxExclus.filter((x) => x !== nom) })} />
         </div>
       {:else}
         <p class="v-note rp-note">Aucun jeu exclu.</p>

@@ -43,6 +43,11 @@ describe('BoutonIcone', () => {
     expect(onclick).toHaveBeenCalledOnce()
   })
 
+  it('garde le libellé accessible quand l\'infobulle est plus courte', () => {
+    render(BoutonIcone, { icone: 'corbeille', label: 'Supprimer la liste', titre: 'Supprimer' })
+    expect(screen.getByRole('button', { name: 'Supprimer la liste' })).toHaveAttribute('title', 'Supprimer')
+  })
+
   it('marque l\'état enfoncé et la taille', () => {
     render(BoutonIcone, { icone: 'gens', label: 'Membres', actif: true, taille: 'sm' })
     const b = screen.getByRole('button', { name: 'Membres' })

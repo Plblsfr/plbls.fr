@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Modal, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Modal, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
@@ -383,12 +383,12 @@
 <svelte:window onkeydown={clavier} />
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
-  <button class="v-ib" onclick={fermerEditeur} aria-label="Retour aux clips" title="Retour aux clips"><Icon name="gauche" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <BoutonIcone icone="gauche" label="Retour aux clips" onclick={fermerEditeur} />
   <div class="main-head-t"><h1 class="truncate" title={m.nom}>{m.nom}</h1><span class="plbls-badge">Montage</span></div>
   <div class="main-head-actions">
-    <button class="v-ib" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} aria-label="Annuler" title="Annuler (Ctrl + Z)"><Icon name="annule" /></button>
-    <button class="v-ib" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} aria-label="Rétablir" title="Rétablir (Ctrl + Y)"><Icon name="retablis" /></button>
+    <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
+    <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
     <button class="plbls-button plbls-button--compact" onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</button>
   </div>
 </header>
@@ -408,16 +408,16 @@
   {#if editeur.message}
     <div class="v-alert {editeur.message.genre}" role={editeur.message.genre === 'dgr' ? 'alert' : 'status'}>
       <Icon name={editeur.message.genre === 'ok' ? 'ok' : 'alerte'} size={18} /><span class="grow">{editeur.message.texte}</span>
-      <button class="v-ib sm" aria-label="Fermer le message" onclick={() => (editeur.message = null)}><Icon name="x" size={16} /></button>
+      <BoutonIcone icone="x" label="Fermer le message" taille="sm" tailleIcone={16} onclick={() => (editeur.message = null)} />
     </div>
   {/if}
   <div class="ed-clips" role="list" aria-label="Clips du montage">
     {#each ordre as nom, k (nom)}
       <div class="ed-clip" class:actif={nom === segCible.source} role="listitem" draggable="true" ondragstart={(e) => saisir(e, 'clip', k)} ondragover={(e) => survoler(e, 'clip')} ondrop={(e) => deposer(e, 'clip', k)}>
         <Icon name="film" size={16} /><span class="truncate" title={sansExtension(nom)}>{sansExtension(nom)}</span><span class="v-mono v-mute">{dureeClip(sources[nom].dureeS)}</span>
-        <button class="v-ib sm" aria-label="Déplacer {sansExtension(nom)} vers le début" title="Déplacer vers le début" disabled={k === 0} onclick={() => changer(deplacerClip(m, nom, k - 1))}><Icon name="gauche" size={14} /></button>
-        <button class="v-ib sm" aria-label="Déplacer {sansExtension(nom)} vers la fin" title="Déplacer vers la fin" disabled={k === ordre.length - 1} onclick={() => changer(deplacerClip(m, nom, k + 1))}><Icon name="droite" size={14} /></button>
-        <button class="v-ib sm" aria-label="Retirer {sansExtension(nom)} du montage" title="Retirer du montage (le fichier reste dans la galerie)" disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))}><Icon name="x" size={14} /></button>
+        <BoutonIcone icone="gauche" label="Déplacer {sansExtension(nom)} vers le début" titre="Déplacer vers le début" taille="sm" tailleIcone={14} disabled={k === 0} onclick={() => changer(deplacerClip(m, nom, k - 1))} />
+        <BoutonIcone icone="droite" label="Déplacer {sansExtension(nom)} vers la fin" titre="Déplacer vers la fin" taille="sm" tailleIcone={14} disabled={k === ordre.length - 1} onclick={() => changer(deplacerClip(m, nom, k + 1))} />
+        <BoutonIcone icone="x" label="Retirer {sansExtension(nom)} du montage" titre="Retirer du montage (le fichier reste dans la galerie)" taille="sm" tailleIcone={14} disabled={ordre.length === 1} onclick={() => changer(retirerClip(m, nom))} />
       </div>
     {/each}
     <button class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (ajout = true)} disabled={!!editeur.preparation}><Icon name="plus" size={16} />Ajouter un clip</button>
@@ -456,9 +456,9 @@
   </div>
   <div class="ed-barre">
     <div class="ed-groupe">
-      <button class="v-ib" onclick={ACTIONS.precedente} aria-label="Image précédente" title="Image précédente (←)"><Icon name="precedent" /></button>
+      <BoutonIcone icone="precedent" label="Image précédente" raccourci="←" onclick={ACTIONS.precedente} />
       <button class="v-ib lg" onclick={basculerLecture} disabled={illisibles[seg.source] || finale <= 0} aria-label={lecture ? 'Pause' : 'Lecture'} title="{lecture ? 'Pause' : 'Lecture'} (Espace)"><Icon name={lecture ? 'pause' : 'lecture'} size={20} /></button>
-      <button class="v-ib" onclick={ACTIONS.suivante} aria-label="Image suivante" title="Image suivante (→)"><Icon name="suivant" /></button>
+      <BoutonIcone icone="suivant" label="Image suivante" raccourci="→" onclick={ACTIONS.suivante} />
       <span class="ed-temps v-mono" aria-live="off"><b>{formaterTemps(versMontage(vue, u))}</b> / <span title="Durée finale après montage">{formaterTemps(finale)}</span></span>
     </div>
     <div class="ed-groupe">
@@ -511,8 +511,8 @@
         </select>
       </label>
       <button class="plbls-button plbls-button--compact plbls-button--contour" aria-pressed={segCible.muet} onclick={() => modifier(reglerSegment(m, cible, { muet: !segCible.muet }))}><Icon name={segCible.muet ? 'volcoupe' : 'vol'} size={16} />{segCible.muet ? 'Son du segment coupé' : 'Couper le son du segment'}</button>
-      <button class="v-ib" aria-label="Déplacer le segment vers le début" title="Déplacer le segment vers le début" disabled={cible === 0} onclick={() => changer(deplacer(m, cible, cible - 1), cible - 1)}><Icon name="gauche" /></button>
-      <button class="v-ib" aria-label="Déplacer le segment vers la fin" title="Déplacer le segment vers la fin" disabled={cible === m.segments.length - 1} onclick={() => changer(deplacer(m, cible, cible + 1), cible + 1)}><Icon name="droite" /></button>
+      <BoutonIcone icone="gauche" label="Déplacer le segment vers le début" disabled={cible === 0} onclick={() => changer(deplacer(m, cible, cible - 1), cible - 1)} />
+      <BoutonIcone icone="droite" label="Déplacer le segment vers la fin" disabled={cible === m.segments.length - 1} onclick={() => changer(deplacer(m, cible, cible + 1), cible + 1)} />
       {#if segCible.garde && saccade(segCible, srcCible, format.ips)}
         <span class="v-tag att ed-saccade" role="status"><Icon name="alerte" size={14} />Saccades : {srcCible.ips} i/s à {String(segCible.vitesse).replace('.', ',')}× ne donnent que {Math.round(srcCible.ips * segCible.vitesse)} images par seconde pour une sortie à {format.ips} i/s.</span>
       {/if}

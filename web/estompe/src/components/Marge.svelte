@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, surcoucheOuverte } from '@plbls/ui-svelte'
+  import { Icon, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
   import MembersPanel from './MembersPanel.svelte'
   import ConvPanel from './ConvPanel.svelte'
   import { marge, MARGE_MAX, MARGE_MIN, type OngletMarge } from '../lib/marge.svelte'
@@ -49,7 +49,7 @@
         <button role="tab" id="marge-onglet-{o.id}" aria-selected={onglet === o.id} aria-controls="marge-corps" onclick={() => marge.montrer(o.id)}>{o.label}</button>
       {/each}
     </div>
-    <button class="ib" onclick={() => marge.fermer()} aria-label="Fermer la marge" title="Fermer la marge (Ctrl+.)"><Icon name="x" size={18} /></button>
+    <BoutonIcone icone="x" label="Fermer la marge" raccourci="Ctrl+." onclick={() => marge.fermer()} />
   </div>
   <div class="marge-corps" id="marge-corps" role="tabpanel" aria-labelledby="marge-onglet-{onglet}">
     {#if onglet === 'membres' && detail}

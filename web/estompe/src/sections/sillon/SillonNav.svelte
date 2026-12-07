@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { app } from '../../lib/store.svelte'
@@ -28,7 +28,7 @@
   {/each}
   <div class="sillon-nav-tete">
     <p class="v-note sillon-sub">Playlists</p>
-    <button class="v-ib sm" onclick={creer} aria-label="Nouvelle playlist" title="Nouvelle playlist"><Icon name="plus" size={16} /></button>
+    <BoutonIcone icone="plus" label="Nouvelle playlist" taille="sm" tailleIcone={16} onclick={creer} />
   </div>
   <a class="nav-item" class:active={section === 'likes'} href={hrefs.musique('likes')} aria-current={section === 'likes' ? 'page' : undefined}>
     <span class="sillon-nav-art sillon-nav-likes"><Icon name="coeurplein" size={14} /></span>

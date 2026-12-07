@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, type MenuItem, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, ctx, type MenuItem, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { clock } from '../../blocks/musique/music'
   import { app } from '../../lib/store.svelte'
@@ -127,7 +127,7 @@
               </span>
             {/if}
             <SillonLike kind="tracks" id={e.track.id} titre={e.track.title} />
-            <button class="v-ib sm" onclick={() => faire(lecteur.retirer(e.id))} aria-label={`Retirer ${e.track.title} de la file`} title="Retirer de la file"><Icon name="x" size={16} /></button>
+            <BoutonIcone icone="x" label={`Retirer ${e.track.title} de la file`} titre="Retirer de la file" taille="sm" tailleIcone={16} onclick={() => faire(lecteur.retirer(e.id))} />
           </li>
         {/each}
       </ol>

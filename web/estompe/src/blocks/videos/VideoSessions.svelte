@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChampDate, Icon, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { ChampDate, Icon, confirmer, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -94,7 +94,7 @@
         <span class="vsess-title"><strong class="truncate">{s.title}</strong>
       <span class="v-note">{new Date(s.starts_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · {roomName(s.voice_channel_id)} · {s.videos.length} vidéo{s.videos.length > 1 ? 's' : ''}{s.remind_minutes ? ` · rappel ${s.remind_minutes} min avant` : ''}</span></span>
         <span class="v-tag" class:ok={live} class:att={!live}>{#if live}<span class="vsess-dot" aria-hidden="true"></span>{:else}<Icon name="horloge" size={12} />{/if}{live ? (s.started_at ? 'En cours' : 'À l’heure') : when(s.starts_at)}</span>
-        {#if s.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)}<button class="v-ib sm vdanger" onclick={() => cancel(s)} aria-label="Annuler la séance" title="Annuler la séance"><Icon name="corbeille" size={16} /></button>{/if}
+        {#if s.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)}<BoutonIcone icone="corbeille" label="Annuler la séance" taille="sm" tailleIcone={16} class="vdanger" onclick={() => cancel(s)} />{/if}
       </header>
       <ul class="vq">{#each s.videos as id (id)}<li class="truncate">{byId.get(id)?.title || byId.get(id)?.url || 'Vidéo supprimée'}</li>{/each}</ul>
       <div class="vsess-rsvp">

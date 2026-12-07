@@ -28,7 +28,7 @@
     <div class="lect-l">
       {#if coverUrl(s.meta)}<img class="lect-pochette" src={coverUrl(s.meta)} alt="" />{:else}<span class="lect-pochette" aria-hidden="true"><Icon name="note" size={16} /></span>{/if}
       <span class="lect-t"><span class="lect-titre">{s.meta.title}</span><span class="lect-sous">{s.meta.artist}{#if where} · Écoute ensemble · {where}{/if}</span></span>
-      {#if canDrive}<button class="ib lect-ib" onclick={toggle} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={16} /></button>{/if}
+      {#if canDrive}<button class="v-ib lect-ib" onclick={toggle} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={16} /></button>{/if}
     </div>
     <MiniProgress {pos} {total} canSeek={canDrive && !!music.player} onseek={seek} />
   </div>

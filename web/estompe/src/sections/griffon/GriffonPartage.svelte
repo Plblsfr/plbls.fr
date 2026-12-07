@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, Loader, Alerte } from '@plbls/ui-svelte'
+  import { Modal, Icon, Loader, Alerte, BoutonIcone } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { griffon } from './griffon.svelte'
 
@@ -57,7 +57,7 @@
             <option value="read">Lecture</option>
             <option value="write">Écriture</option>
           </select>
-          <button class="ib" type="button" aria-label="Retirer l’accès de {p.email}" title="Retirer l’accès" onclick={() => void retirer(p.id)}><Icon name="x" size={16} /></button>
+          <BoutonIcone icone="x" label="Retirer l’accès de {p.email}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void retirer(p.id)} />
         </li>
       {/each}
     </ul>

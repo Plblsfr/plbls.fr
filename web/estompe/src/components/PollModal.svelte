@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ChampDate, Modal } from '@plbls/ui-svelte'
+  import { Icon, ChampDate, Modal, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
 
@@ -42,7 +42,7 @@
         <div class="poll-form-choice">
           <span class="poll-form-n" aria-hidden="true">{i + 1}</span>
           <input class="plbls-input grow" bind:value={options[i]} maxlength="100" placeholder="Choix {i + 1}" aria-label="Choix {i + 1}" />
-          {#if options.length > 2}<button type="button" class="v-ib sm" onclick={() => options.splice(i, 1)} aria-label="Supprimer le choix {i + 1}"><Icon name="x" size={15} /></button>{/if}
+          {#if options.length > 2}<BoutonIcone icone="x" label="Supprimer le choix {i + 1}" taille="sm" onclick={() => options.splice(i, 1)} />{/if}
         </div>
       {/each}
       {#if options.length < 10}<button type="button" class="v-btn sm ghost poll-form-add" onclick={() => options.push('')}><Icon name="plus" size={15} />Ajouter un choix</button>{/if}

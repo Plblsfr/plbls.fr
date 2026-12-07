@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, BoutonIcone } from '@plbls/ui-svelte'
   import Avatar from '../components/Avatar.svelte'
   import { app } from '../lib/store.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
@@ -97,7 +97,7 @@
 </script>
 
 <header class="main-head">
-  <button class="ib burger" onclick={onmenu} aria-label="Menu"><Icon name="menu" /></button>
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <h1 class="grow">Accueil</h1>
   <button class="v-btn sec sm palette" onclick={openSearch} aria-label="Rechercher ou aller à…" aria-keyshortcuts="Control+K">
     <Icon name="cherche" size={16} /><span class="palette-libelle">Rechercher ou aller à…</span><span class="v-kbd">Ctrl K</span>

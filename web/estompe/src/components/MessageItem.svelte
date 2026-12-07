@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer } from '@plbls/ui-svelte'
+  import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
@@ -307,12 +307,12 @@
         {#each QUICK_REACTIONS.slice(0, 3) as e}<button class="v-ib sm msg-tool" onclick={() => react(e)} aria-label="Réagir avec {e}" title="Réagir avec {e}">{e}</button>{/each}
         <span class="msg-tools-sep" aria-hidden="true"></span>
       {/if}
-      <button class="v-ib sm msg-tool" onclick={() => (app.reply = { key: convKey, message: m })} aria-label="Répondre" title="Répondre"><Icon name="repondre" size={16} /></button>
-      {#if canPin}<button class="v-ib sm msg-tool" onclick={togglePin} aria-label={m.pinned_at ? 'Désépingler' : 'Épingler'} aria-pressed={!!m.pinned_at} title={m.pinned_at ? 'Désépingler' : 'Épingler'}><Icon name="epingle" size={16} /></button>{/if}
-      {#if canReact}<button class="v-ib sm msg-tool" data-picker onclick={togglePicker} aria-label="Plus de réactions" aria-expanded={picker} title="Plus de réactions"><Icon name="sourire" size={16} /></button>{/if}
-      {#if mine}<button class="v-ib sm msg-tool" onclick={startEdit} aria-label="Modifier" title="Modifier"><Icon name="crayon" size={16} /></button>{/if}
-      {#if canRemove}<button class="v-ib sm msg-tool msg-tool-dgr" onclick={remove} aria-label="Supprimer" title="Supprimer"><Icon name="corbeille" size={16} /></button>{/if}
-      {#if !m.system}<button class="v-ib sm msg-tool" onclick={moreActions} aria-label="Plus d'actions" aria-haspopup="menu" title="Plus d'actions"><Icon name="plus3" size={16} /></button>{/if}
+      <BoutonIcone icone="repondre" label="Répondre" taille="sm" tailleIcone={16} class="msg-tool" onclick={() => (app.reply = { key: convKey, message: m })} />
+      {#if canPin}<BoutonIcone icone="epingle" label={m.pinned_at ? 'Désépingler' : 'Épingler'} taille="sm" tailleIcone={16} class="msg-tool" onclick={togglePin} actif={!!m.pinned_at} />{/if}
+      {#if canReact}<BoutonIcone icone="sourire" label="Plus de réactions" taille="sm" tailleIcone={16} class="msg-tool" data-picker onclick={togglePicker} aria-expanded={picker} />{/if}
+      {#if mine}<BoutonIcone icone="crayon" label="Modifier" taille="sm" tailleIcone={16} class="msg-tool" onclick={startEdit} />{/if}
+      {#if canRemove}<BoutonIcone icone="corbeille" label="Supprimer" taille="sm" tailleIcone={16} class="msg-tool msg-tool-dgr" onclick={remove} />{/if}
+      {#if !m.system}<BoutonIcone icone="plus3" label="Plus d'actions" taille="sm" tailleIcone={16} class="msg-tool" onclick={moreActions} aria-haspopup="menu" />{/if}
     </div>
   {/if}
   {#if picker}

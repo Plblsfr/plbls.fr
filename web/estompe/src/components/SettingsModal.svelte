@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Interrupteur, surcoucheOuverte } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
@@ -196,7 +196,7 @@
   <nav class="p-nav" aria-label="Catégories de réglages">
     <div class="p-nav-h">
       <span class="p-nav-titre">Paramètres</span>
-      <button class="v-ib p-nav-fermer" aria-label="Fermer les paramètres" onclick={onclose}><Icon name="x" /></button>
+      <BoutonIcone icone="x" label="Fermer les paramètres" class="p-nav-fermer" onclick={onclose} />
     </div>
     <div class="p-cherche">
       <Icon name="cherche" size={16} />
