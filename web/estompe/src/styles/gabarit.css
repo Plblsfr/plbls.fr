@@ -58,6 +58,10 @@
 .vp .av { width: 22px; height: 22px; margin: 0; border-radius: 7px; font-size: 10px; }
 .vp-ico { display: inline-flex; flex: none; color: var(--gris); }
 .vp-rose { color: var(--rose-texte); }
+.vp-ecran { padding: 2px; margin: -2px; border: 0; border-radius: var(--r-s); background: none; cursor: pointer; }
+.vp-ecran:hover:not(:disabled) { background: color-mix(in srgb, var(--rose-texte) 16%, transparent); }
+.vp-ecran:focus-visible { outline: none; box-shadow: var(--anneau); }
+.vp-ecran:disabled { cursor: default; }
 .vp-mod { color: var(--attention); }
 .vp-mod + .vp-mod { margin-left: -4px; }
 
