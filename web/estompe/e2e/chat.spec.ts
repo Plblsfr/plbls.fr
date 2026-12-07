@@ -199,7 +199,8 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
 
 test('les messages privés et les fichiers', async () => {
   // Alice écrit à Bob depuis la liste des membres
-  await alice.locator('.members .nav-item').filter({ hasText: 'bob' }).click()
+  await alice.getByTitle('Actions pour bob').click()
+  await alice.getByRole('button', { name: 'Profil de bob' }).click()
   await alice.getByRole('dialog', { name: 'Profil de bob' }).getByRole('button', { name: 'Envoyer un message' }).click()
   await expect(alice.getByRole('heading', { name: '@ bob' })).toBeVisible()
   await say(alice, 'Un message privé')
