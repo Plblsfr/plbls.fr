@@ -111,14 +111,14 @@
         <span class="v-eyebrow">Aperçu · page de connexion le {new Date(`${jourApercu}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
         <div class="evt-vitrine" data-decor={edition.saisie.decor}>
           {#if edition.saisie.decor === 'noel'}<SceneNoel flocons={18} />{/if}
-          <span class="evt-logo acces-logo">E</span>
+          <span class="evt-logo">plbls<span>.fr</span></span>
           <div class="evt-texte">
             {#if surtitreApercu}<p class="evt-surtitre">{surtitreApercu}</p>{/if}
-            <p class="evt-titre">Écrire, parler, regarder ensemble.</p>
-            <p class="evt-message">{edition.saisie.message.trim() || "Messagerie écrite et vocale pour un petit groupe d'amis."}</p>
+            <p class="evt-titre">Un coin du web {edition.saisie.decor === 'noel' ? 'illuminé' : 'tenu'} entre <span>amis</span>.</p>
+            <p class="evt-message">{edition.saisie.message.trim() || 'Messages, vocal, films et musique, à quelques-uns.'}</p>
           </div>
         </div>
-        <span class="v-note">Ailleurs, le décor reste discret : bonnet sur le logo d'Estompe.</span>
+        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte, Sillon…), le décor reste discret : bonnet sur le logo, guirlande en haut de l'écran, neige au pied des panneaux, flocon dans les listes vides.</span>
       </aside>
     </div>
   </section>
@@ -170,8 +170,10 @@
   .evt-vitrine { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 280px; padding: 20px; border-radius: var(--r-l); background: var(--papier-2); box-shadow: var(--o1); }
   .evt-vitrine[data-decor='noel'] { background: linear-gradient(180deg, #0b1124 0%, #111a35 50%, #18244a 100%); color: #e9edf5; }
   .evt-logo, .evt-texte { position: relative; z-index: 1; }
-  .evt-logo { width: 32px; height: 32px; font-size: 17px; }
-  .evt-vitrine[data-decor='noel'] .evt-logo::after { content: ''; position: absolute; top: -34%; left: -22%; width: 72%; aspect-ratio: 40 / 32; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M6 24C8 10 18 2 30 6c4 2 5 8 4 12L26 12C22 16 18 22 18 24Z' fill='%23d6283b'/%3E%3Crect x='3' y='22' width='22' height='7' rx='3.5' fill='%23f4f6fb'/%3E%3Ccircle cx='34' cy='20' r='4' fill='%23f4f6fb'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-14deg); }
+  .evt-logo { align-self: flex-start; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .evt-logo > span, .evt-titre span { color: #f39abb; }
+  .evt-vitrine:not([data-decor='noel']) .evt-logo > span, .evt-vitrine:not([data-decor='noel']) .evt-titre span { color: #a3304f; }
+  .evt-vitrine[data-decor='noel'] .evt-logo::after { content: ''; position: absolute; top: -12px; left: -8px; width: 22px; aspect-ratio: 40 / 32; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 32'%3E%3Cpath d='M6 24C8 10 18 2 30 6c4 2 5 8 4 12L26 12C22 16 18 22 18 24Z' fill='%23d6283b'/%3E%3Crect x='3' y='22' width='22' height='7' rx='3.5' fill='%23f4f6fb'/%3E%3Ccircle cx='34' cy='20' r='4' fill='%23f4f6fb'/%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-14deg); }
   .evt-texte { display: flex; flex-direction: column; gap: 6px; margin-bottom: 30%; }
   .evt-texte p { margin: 0; }
   .evt-surtitre { font-family: var(--f-mono); font-size: 11.5px; opacity: 0.75; }
