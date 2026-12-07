@@ -1,1 +1,0 @@
-- [x] Voyages : tracé de l'itinéraire plus visible. Le tracé passe du rose au bleu (plus clair en thème sombre), un peu plus épais, pour ressortir sur les routes orange et rouges du fond IGN. Non vérifié : rendu visuel dans l'app (clair, sombre, fond photo).
