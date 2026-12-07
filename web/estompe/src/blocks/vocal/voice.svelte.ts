@@ -184,6 +184,7 @@ class VoiceController {
   quality = $state<Record<string, Quality>>({})
   /** Tuile affichée en grand. */
   pinned = $state<string | null>(null)
+  private pinScreenOf: string | null = null
 
   private room: Room | null = null
   private audio: HTMLElement[] = []
@@ -958,6 +959,16 @@ class VoiceController {
     this.syncSubs()
   }
 
+  /** Ouvre le partage d'écran d'un participant : rejoint le salon si besoin, s'abonne au flux et l'affiche en grand. */
+  async openScreen(channelId: string, userId: string) {
+    if (this.channelId !== channelId || this.state === 'idle') await this.join(channelId)
+    if (this.channelId !== channelId) return
+    const owner = userId.replace(/#screen$/, '')
+    this.pinScreenOf = owner
+    this.watched[owner] = true
+    this.syncSubs()
+  }
+
   /** Recalcule la liste des pistes vidéo à partir de l'état de la salle. */
   private syncTiles(gone?: LkTrack) {
     const room = this.room
@@ -974,6 +985,8 @@ class VoiceController {
       }
     }
     this.tiles = tiles
+    const wanted = this.pinScreenOf && tiles.find((t) => t.screen && t.userId === this.pinScreenOf)
+    if (wanted) { this.pinned = wanted.sid; this.pinScreenOf = null }
   }
 
   async leave() {
@@ -998,6 +1011,7 @@ class VoiceController {
     this.voiceActive = false
     this.quality = {}
     this.pinned = null
+    this.pinScreenOf = null
     this.offKeys?.()
     this.offKeys = null
     this.talking = false

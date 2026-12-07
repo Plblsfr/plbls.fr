@@ -1,0 +1,1 @@
+- [x] Ouvrir un partage d'écran depuis la barre latérale. Un clic sur l'icône rose d'écran à côté d'un participant vocal ouvre le salon, le rejoint si besoin, s'abonne au partage (même si la lecture automatique est coupée) et l'affiche en grand. Non vérifié : rendu et parcours dans un vrai salon LiveKit (web, Windows, Android).
