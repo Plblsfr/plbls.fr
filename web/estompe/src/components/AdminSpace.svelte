@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
@@ -167,7 +167,7 @@
         <div class="adm-st"><span class="v-eyebrow">Comptes</span><b>{num(stats.users)}</b><span class="v-note">{stats.new_users_7d} cette semaine · {stats.suspended} suspendu(s)</span></div>
         <div class="adm-st"><span class="v-eyebrow">Serveurs · messages</span><b>{num(stats.servers)} · {num(stats.messages)}</b><span class="v-note">+{num(stats.messages_24h)} ces dernières 24 h</span></div>
         <div class="adm-st"><span class="v-eyebrow">Stockage</span><b>{mb(stats.storage_bytes)}</b>
-          {#if usage !== null}<div class="v-prog" role="progressbar" aria-label="Stockage utilisé" aria-valuenow={Math.round(usage)} aria-valuemin={0} aria-valuemax={100}><i style:width="{usage}%"></i></div>{/if}
+          {#if usage !== null}<Progression valeur={usage} label="Stockage utilisé" />{/if}
           <span class="v-note">{#if ov}sur {Math.round(ov.config.settings.max_storage / (1 << 30))} Go · {/if}{num(stats.files)} fichier(s)</span></div>
         <div class="adm-st" class:dgr={stats.errors_24h > 0}><span class="v-eyebrow">Erreurs 24 h</span><b>{stats.errors_24h}</b><a class="v-note" href={hrefs.admin('logs')}>Voir les logs</a></div>
       </div>
@@ -272,7 +272,7 @@
   .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .adm-st { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); min-width: 0; }
   .adm-st b { font-family: var(--f-titre); font-size: 34px; letter-spacing: -0.04em; line-height: 1.1; overflow-wrap: anywhere; }
-  .adm-st .v-prog { margin-top: 6px; }
+  .adm-st :global(.v-prog) { margin-top: 6px; }
   .adm-st.dgr { box-shadow: inset 0 0 0 1.5px var(--danger); }
   .adm-st.dgr .v-eyebrow, .adm-st.dgr b { color: var(--danger); }
   .adm-st a { color: var(--encre); width: fit-content; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Icon, Alerte } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Alerte, Progression } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
@@ -61,7 +61,7 @@
     <div class="lim-usage">
       <span class="v-eyebrow">Stockage utilisé</span>
       <b>{sizeLabel(occupe)} <span class="v-mute">sur {sizeLabel(stockage.bytes)}</span></b>
-      {#if usage !== null}<div class="v-prog" class:dgr={usage >= 90} role="progressbar" aria-label="Stockage utilisé" aria-valuenow={Math.round(usage)} aria-valuemin={0} aria-valuemax={100}><i style:width="{usage}%"></i></div>{/if}
+      {#if usage !== null}<Progression valeur={usage} label="Stockage utilisé" seuilDanger={0.9} />{/if}
     </div>
   {/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
@@ -102,7 +102,6 @@
   .lim-usage { display: flex; flex-direction: column; gap: 4px; max-width: 420px; }
   .lim-usage b { font-family: var(--f-titre); font-size: 24px; letter-spacing: -0.03em; }
   .lim-usage b .v-mute { font-size: 15px; font-weight: 500; letter-spacing: 0; }
-  .lim-usage .v-prog.dgr i { background: var(--danger); }
   .lim-liste { list-style: none; margin: 0; padding: 0; }
   .lim-liste > li { border-bottom: 1px solid var(--trait); }
   .lim-liste > li:last-child { border-bottom: 0; }

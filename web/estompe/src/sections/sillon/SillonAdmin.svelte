@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide, Progression } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -84,7 +84,7 @@
         <div class="v-card sillon-disque-carte">
           <p class="v-eyebrow">Occupation du dossier de la musique</p>
           <p class="sillon-chiffre">{occupation(disque)}</p>
-          {#if disque.limit}<div class="v-prog rose" role="progressbar" aria-label="Occupation" aria-valuenow={Math.round(part(disque))} aria-valuemin="0" aria-valuemax="100"><i style="width:{part(disque)}%"></i></div>{/if}
+          {#if disque.limit}<Progression ton="rose" valeur={part(disque)} label="Occupation" />{/if}
           <p class="v-note">{octets(disque.used)} présents · {octets(disque.pending)} en cours de téléchargement{disque.free != null ? ` · ${octets(disque.free)} libres` : ''} · {disque.daily_limit} ajouts par personne et par jour{disque.configured ? '' : ' · ajout non configuré'}</p>
         </div>
       {:else}<Loader />{/if}
@@ -179,7 +179,7 @@
         <div class="v-card sillon-disque-carte">
           <p class="v-eyebrow">Budget de la découverte</p>
           <p class="sillon-chiffre">{octets(d.budget.used)} sur {octets(d.budget.limit)}</p>
-          {#if d.budget.limit}<div class="v-prog rose" role="progressbar" aria-label="Budget de la découverte" aria-valuenow={Math.round(Math.min(100, (d.budget.used / d.budget.limit) * 100))} aria-valuemin="0" aria-valuemax="100"><i style="width:{Math.min(100, (d.budget.used / d.budget.limit) * 100)}%"></i></div>{/if}
+          {#if d.budget.limit}<Progression ton="rose" valeur={d.budget.used} max={d.budget.limit} label="Budget de la découverte" />{/if}
           <p class="v-note"><span class="v-tag" class:ok={d.enabled} class:att={!d.enabled}>{d.enabled ? 'Active' : 'Inactive'}</span> {d.budget.daily_limit} ajout{d.budget.daily_limit > 1 ? 's' : ''} par personne et par jour · essai de {d.budget.trial_days} jours avant de proposer la suppression</p>
         </div>
         <h2 class="v-titre sillon-sous-titre">À supprimer</h2>
