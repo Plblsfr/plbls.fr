@@ -86,3 +86,27 @@ test('défilement rapide vers le haut : l’historique arrive avant que la liste
   }
   expect(butees).toBe(0)
 })
+
+test('barre de défilement : tirer le curseur vers le haut après l’avoir tenu un moment éloigne du bas sans y revenir', async ({ page }) => {
+  await salon(page, true)
+  const liste = page.locator('.messages')
+  const { x, y, bas } = await liste.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const curseur = Math.max(el.clientHeight * el.clientHeight / el.scrollHeight, 20)
+    return { x: r.left + el.offsetWidth - (el.offsetWidth - el.clientWidth) / 2, y: r.top + el.clientHeight - curseur / 2, bas: el.scrollHeight - el.scrollTop - el.clientHeight }
+  })
+  expect(bas).toBeLessThan(2)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.waitForTimeout(900)
+  for (let i = 1; i <= 20; i++) {
+    await page.mouse.move(x, y - i * 10)
+    await page.waitForTimeout(30)
+  }
+  const pendant = await liste.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  const apres = await liste.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
+  expect(pendant).toBeGreaterThan(1000)
+  expect(apres).toBeGreaterThan(1000)
+})

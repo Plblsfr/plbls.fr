@@ -8,7 +8,7 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:4179', locale: 'fr-FR', serviceWorkers: 'block', trace: 'retain-on-failure',
-    launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
+    launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) },
   },
   webServer: {
     command: 'VITE_API_URL=http://estompe.test VITE_GATEWAY_URL=http://gateway.test npx vite --port 4179 --strictPort',
