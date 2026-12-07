@@ -120,7 +120,6 @@ button.tir-anneau { cursor: pointer; }
 .tir-choix:disabled { opacity: 0.5; cursor: default; }
 .tir-portee { display: flex; flex-wrap: wrap; gap: 8px; }
 .tir-portee label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--trait); border-radius: var(--r-p); background: var(--surface); cursor: pointer; }
-.tir-portee input, .tir-case input { width: 20px; height: 20px; margin: 0; accent-color: var(--rose-texte); }
 
 .tir-questions { display: flex; flex-direction: column; flex: 1; min-height: 100%; }
 .tir-progression { display: flex; gap: 4px; padding: 0 20px 20px; }
@@ -198,7 +197,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-options legend { padding: 0 0 4px; }
 .tir-option { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--surface); cursor: pointer; }
 .tir-option:has(input:checked) { border-color: var(--encre); }
-.tir-option input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--rose-texte); }
+.tir-option input { margin-top: 2px; }
 .tir-option > span { display: flex; flex-direction: column; gap: 2px; }
 .tir-option select { min-height: 44px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--trait-fort); border-radius: 10px; background: var(--surface); color: var(--encre); font: inherit; }
 

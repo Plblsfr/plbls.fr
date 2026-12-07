@@ -190,7 +190,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .poll-form-n { width: 16px; flex: none; font-family: var(--f-mono); font-size: 12px; color: var(--gris); text-align: right; }
 .poll-form-add { justify-self: start; }
 .poll-form-check { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; }
-.poll-form-check input { width: 18px; height: 18px; accent-color: var(--encre); }
 .poll-durations { display: flex; flex-wrap: wrap; gap: 6px; }
 .poll-durations .v-chip { cursor: pointer; }
 .poll-durations .v-chip:focus-visible { outline: none; box-shadow: var(--anneau); }
@@ -319,7 +318,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .confirm p { margin: 0; color: var(--gris); overflow-wrap: anywhere; }
 .confirm-body { display: grid; gap: 12px; padding: 0 28px 20px; }
 .confirm-case { display: inline-flex; align-items: center; gap: 10px; color: var(--encre-2); font-size: 14px; cursor: pointer; }
-.confirm-case input { width: 18px; height: 18px; accent-color: var(--encre); }
 .confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 16px 28px; border-top: 1px solid var(--trait); background: var(--surface-2); }
 
 .lightbox { position: fixed; inset: 0; z-index: var(--z-menu); display: grid; place-items: center; padding: 64px 16px 16px; background: rgb(14 12 11 / 94%); color: #f1ece6; cursor: zoom-out; animation: v-fondu var(--d) var(--sortie); }

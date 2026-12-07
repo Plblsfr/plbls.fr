@@ -2,6 +2,7 @@
   import { confirmer } from '../../lib/confirm.svelte'
   import { menuFrom } from '../../lib/ctxmenu.svelte'
   import { notify } from '../../lib/ui'
+  import ChampDate from '../ChampDate.svelte'
   import Icon from '../Icon.svelte'
   import Attente from './Attente.svelte'
   import {
@@ -173,7 +174,7 @@
             {:else}
               <form class="perm-form" onsubmit={(e) => { e.preventDefault(); void rejoindre() }}>
                 <div class="plbls-field"><label class="plbls-field__label" for="acc-gr">Groupe</label><select class="plbls-select" id="acc-gr" bind:value={groupeChoisi} required><option value="">Choisir…</option>{#each libres as g (g.id)}<option value={g.id}>{g.name}</option>{/each}</select></div>
-                <div class="plbls-field"><label class="plbls-field__label" for="acc-gr-x">Jusqu'au (facultatif)</label><input class="plbls-input" id="acc-gr-x" type="datetime-local" bind:value={groupeExpire} /></div>
+                <div class="plbls-field"><label class="plbls-field__label" for="acc-gr-x">Jusqu'au (facultatif)</label><ChampDate id="acc-gr-x" type="datetime-local" bind:value={groupeExpire} /></div>
                 <button class="plbls-button" disabled={!groupeChoisi}>Ajouter au groupe</button>
               </form>
             {/if}

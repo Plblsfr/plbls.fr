@@ -142,7 +142,6 @@
   .sillon-reglages { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
   .sillon-reglage { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .sillon-interrupteur { max-width: 420px; cursor: pointer; }
-  .sillon-interrupteur input { flex: none; width: 18px; height: 18px; accent-color: var(--rose-fonce); }
   .sillon-interrupteur > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
   .sillon-aide { margin: 0 0 8px 10px; }
   .sillon-file { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import ChampDate from '../../components/ChampDate.svelte'
   import Icon from '../../components/Icon.svelte'
   import type { Etape, EtapeEntree, TypeEtape } from './api'
   import { insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
@@ -87,13 +88,13 @@
   </div>
   <label class="voy-champ">Nom affiché<input class="plbls-input" maxlength="120" placeholder={TYPES[type]} bind:value={nom} /></label>
   {#if type === 'depart'}
-    <label class="voy-champ">Date et heure du départ<input class="plbls-input" type="datetime-local" required bind:value={depart} /></label>
+    <label class="voy-champ">Date et heure du départ<ChampDate type="datetime-local" required bind:value={depart} /></label>
   {:else if type === 'arret'}
     <label class="voy-champ">Durée de l’arrêt<select class="plbls-input" bind:value={dureeMin}>{#each DUREES as d (d)}<option value={d}>{d < 60 ? `${d} min` : `${Math.floor(d / 60)} h${d % 60 ? ` ${d % 60}` : ''}`}</option>{/each}</select></label>
   {:else if type === 'passage'}
     <p class="voy-lab">Un point de passage oriente l’itinéraire sans arrêt.</p>
   {:else if type === 'nuit' && !position}
-    <label class="voy-champ">Arriver à l’hôtel vers<input class="plbls-input" type="time" bind:value={arrivee} /></label>
+    <label class="voy-champ">Arriver à l’hôtel vers<ChampDate type="time" bind:value={arrivee} /></label>
     <p class="voy-lab">La nuit se place là où vous serez à cette heure ; l’app propose ensuite les hôtels autour. Durée de conduite et distance maximales se règlent après l’ajout.</p>
   {/if}
   {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}

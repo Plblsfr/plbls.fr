@@ -25,9 +25,13 @@ it('ajoute une nuit sans lieu réglée sur l’heure d’arrivée à l’hôtel'
   const vue = render(VoyageEditeur, { id: ID_VOYAGE })
   await fireEvent.click(await vue.findByRole('button', { name: 'Ajouter une nuit' }))
   expect(vue.getByRole('button', { name: 'Nuit' }).getAttribute('aria-pressed')).toBe('true')
-  const heure = vue.getByLabelText('Arriver à l’hôtel vers') as HTMLInputElement
-  expect(heure.value).toBe('19:00')
-  await fireEvent.input(heure, { target: { value: '18:30' } })
+  const heure = vue.getByLabelText('Arriver à l’hôtel vers')
+  expect(heure.textContent).toContain('19:00')
+  await fireEvent.click(heure)
+  await fireEvent.click(vue.getByRole('button', { name: '18 h' }))
+  await fireEvent.click(vue.getByRole('button', { name: '30 min' }))
+  await fireEvent.click(vue.getByRole('button', { name: 'OK' }))
+  expect(heure.textContent).toContain('18:30')
   await fireEvent.click(vue.getByRole('button', { name: 'Ajouter l’étape' }))
   expect(remplacer).toHaveBeenCalledTimes(1)
   const etapes = remplacer.mock.calls[0][1]

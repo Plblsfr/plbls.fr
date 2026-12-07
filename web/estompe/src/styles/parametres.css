@@ -79,8 +79,6 @@ legend.p-sec { margin-bottom: 14px; }
 .p-choix-pied { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; }
 .p-choix-pied .p-grow { flex: 1 1 auto; }
 .p-choix-pied .v-note { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.p-choix-pied input { appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--trait-fort); border-radius: 50%; background: var(--surface); cursor: pointer; transition: border-width var(--d) var(--sortie); }
-.p-choix-pied input:checked { border: 6px solid var(--encre); }
 .p-choix-pied input:focus-visible { outline: none; }
 .p-apercu { display: grid; grid-template-columns: 18px 50px 1fr; height: 96px; background: var(--a-fond); }
 .p-apercu i:nth-child(1) { box-shadow: inset -1px 0 0 var(--a-trait); }

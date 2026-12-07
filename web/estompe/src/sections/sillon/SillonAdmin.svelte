@@ -223,7 +223,6 @@
   .sillon-tuile { display: grid; gap: 4px; padding: 14px 16px; }
   .sillon-ligne-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
   .sillon-filtre { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 14px; cursor: pointer; }
-  .sillon-filtre input { width: 18px; height: 18px; accent-color: var(--rose-fonce); }
   .sillon-admin-liste { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
   .sillon-admin-liste > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 52px; padding: 6px 10px; border-radius: var(--r); }
   .sillon-admin-liste > li:hover { background: var(--papier-2); }

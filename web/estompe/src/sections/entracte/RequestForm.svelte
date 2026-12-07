@@ -81,7 +81,6 @@
   .req-puce { display: inline-flex; align-items: center; gap: var(--espace-2); min-height: 44px; padding: 0 var(--espace-4); border-radius: var(--r-p); background: var(--papier-2); cursor: pointer; }
   .req-puce.on { background: var(--rose); font-weight: 600; }
   .req-puce.off { opacity: 0.6; cursor: default; }
-  .req-puce input { width: 18px; height: 18px; accent-color: var(--encre); }
   .req-puce:has(input:focus-visible) { box-shadow: var(--anneau); }
   .req-actions { display: flex; flex-wrap: wrap; gap: var(--espace-2); }
 </style>

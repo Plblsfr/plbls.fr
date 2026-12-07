@@ -1,5 +1,6 @@
 <script lang="ts">
   import { confirmer } from '../../lib/confirm.svelte'
+  import ChampDate from '../../components/ChampDate.svelte'
   import Icon from '../../components/Icon.svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -57,7 +58,7 @@
         <strong class="vform-title">Planifier une séance</strong>
         <label class="plbls-field"><span class="plbls-field__label">Titre</span><input class="plbls-input" bind:value={title} maxlength="60" placeholder="Titre (« Soirée bandes-annonces »)" aria-label="Titre de la séance" /></label>
         <div class="vform-grid">
-          <label class="plbls-field"><span class="plbls-field__label">Date et heure</span><input class="plbls-input v-mono" type="datetime-local" bind:value={at} /></label>
+          <label class="plbls-field"><span class="plbls-field__label">Date et heure</span><ChampDate type="datetime-local" bind:value={at} /></label>
           <label class="plbls-field"><span class="plbls-field__label">Salon vocal</span>
             <select class="plbls-select" bind:value={room}>{#each rooms as r (r.id)}<option value={r.id}>{r.name}</option>{/each}</select>
           </label>
