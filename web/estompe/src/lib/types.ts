@@ -108,6 +108,7 @@ export interface NotifySettings {
 }
 export const defaultNotifySettings = (): NotifySettings => ({ levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
 export interface CustomEmoji { id: string; server_id: string; name: string; created_by: string }
+export interface SoundboardSound { id: string; server_id: string; name: string; created_by: string }
 export interface GifResult { id: string; title: string; preview: string; url: string; width: number; height: number }
 export interface MessagePage { messages: Message[]; has_more: boolean }
 export interface DM { id: string; other: Person; online: boolean }

@@ -41,6 +41,8 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `notify_settings.updated` | l'utilisateur (tous ses appareils) | réglages complets, comme `GET /me/notify-settings` : `{levels, types, preview, sound, ignore_group?, general?, mutes?}` |
 | `notification` | l'utilisateur, s'il a au moins une app connectée (sinon push Web/FCM) | notification déjà décidée par le serveur selon ses réglages : `{title, body, tag, url, conv?, msg?, kind, silent, sender?, room?, text?, attach?}` (`kind` : `dm`, `mention`, `channel`, `voice` ; `sender` auteur, `room` nom du salon (vide en message privé), `text` contenu (500 caractères au plus), `attach` `image` ou `file` : absents quand l'aperçu est masqué) ; le client l'affiche (web, toast Windows, Android) sauf si la conversation `conv` est sous les yeux de l'utilisateur, et joue le bip si `silent` est faux |
 | `emoji.updated` | membres du serveur | `{server_id}` — recharger `GET /emojis` |
+| `sound.updated` | membres du serveur | `{server_id}` — recharger `GET /sounds` (bloc `soundboard`) |
+| `sound.played` | participants du salon vocal | `{server_id, channel_id, sound_id, user_id}` — un participant a joué un son de la soundboard ; chaque client connecté à ce salon le joue chez lui (`GET /sounds/{sid}/audio`), sauf s'il a coupé le son |
 | `presence` | personnes qui partagent un serveur ou une conversation | `{user_id, online}` — premier appareil connecté / dernier déconnecté |
 | `message.created` | participants du salon ou de la conversation | objet `Message` complet |
 | `message.updated` | idem | objet `Message` complet (aussi quand la transcription d'un message vocal est calculée, corrigée ou retirée) |

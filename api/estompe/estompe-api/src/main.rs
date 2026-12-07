@@ -61,6 +61,11 @@ fn block_list() -> Vec<Block<AppState>> {
             mount: estompe_block_emojis::mount,
         },
         Block {
+            name: "soundboard",
+            needs: &["vocal"],
+            mount: estompe_block_soundboard::mount,
+        },
+        Block {
             name: "avatars",
             needs: &[],
             mount: estompe_block_avatars::mount,
@@ -448,6 +453,7 @@ mod tests {
                 "apercu-liens",
                 "notifications",
                 "emojis",
+                "soundboard",
                 "avatars",
                 "badges",
                 "signalements",
@@ -456,7 +462,7 @@ mod tests {
         );
         for b in &blocs {
             let attendu: &[&str] = match b.name {
-                "regarder-ensemble" | "draw2gether" | "transcription" => &["vocal"],
+                "regarder-ensemble" | "draw2gether" | "transcription" | "soundboard" => &["vocal"],
                 _ => &[],
             };
             assert_eq!(b.needs, attendu, "{}", b.name);
@@ -528,6 +534,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn soundboard_desactive_retire_ses_routes() {
+        let appel = |set: Set| async move {
+            app(AppState::new(testutil::config(), vec![]), &set)
+                .oneshot(Request::get("/sounds").body(Body::empty()).unwrap())
+                .await
+                .unwrap()
+                .status()
+        };
+        let sans = select(&block_list(), |k| {
+            (k == "BLOCK_SOUNDBOARD").then(|| "false".to_string())
+        })
+        .unwrap();
+        assert_eq!(appel(sans).await, StatusCode::NOT_FOUND);
+        assert_eq!(appel(Set::all()).await, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
     async fn vocal_desactive_retire_ses_routes() {
         let appel = |set: Set| async move {
             app(AppState::new(testutil::config(), vec![]), &set)
@@ -540,7 +563,8 @@ mod tests {
             (k == "BLOCK_VOCAL"
                 || k == "BLOCK_REGARDER_ENSEMBLE"
                 || k == "BLOCK_DRAW2GETHER"
-                || k == "BLOCK_TRANSCRIPTION")
+                || k == "BLOCK_TRANSCRIPTION"
+                || k == "BLOCK_SOUNDBOARD")
                 .then(|| "false".to_string())
         })
         .unwrap();

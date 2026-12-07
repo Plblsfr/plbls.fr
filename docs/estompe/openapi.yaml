@@ -414,6 +414,65 @@ paths:
       parameters: [{name: eid, in: path, required: true, schema: {type: string}}]
       responses:
         "200": {description: image}
+  /sounds:
+    get:
+      tags: [serveurs]
+      summary: Sons de la soundboard de tous les serveurs de l'utilisateur
+      responses:
+        "200": {description: "ok — [{id, server_id, name, created_by}]"}
+  /servers/{id}/sounds:
+    post:
+      tags: [serveurs]
+      summary: Ajouter un son (corps = MP3, OGG ou WAV de 1 Mo au plus ; ?name=1 à 32 caractères, sans espace au début ni à la fin)
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: name, in: query, required: true, schema: {type: string}}]
+      responses:
+        "201": {description: "ok — {id, server_id, name, created_by} (évènement `sound.updated`)"}
+        "400": {description: invalid_name ou invalid_sound}
+        "404": {description: serveur introuvable}
+        "409": {description: sound_taken ou too_many_sounds (30 par serveur)}
+        "413": {description: too_large}
+  /servers/{id}/sounds/{sid}:
+    patch:
+      tags: [serveurs]
+      summary: Renommer un son (propriétaire du serveur ou auteur du son)
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: sid, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, properties: {name: {type: string, minLength: 1, maxLength: 32}}}}}
+      responses:
+        "204": {description: ok (évènement `sound.updated`)}
+        "400": {description: invalid_name}
+        "404": {description: introuvable ou non modifiable}
+        "409": {description: sound_taken}
+    delete:
+      tags: [serveurs]
+      summary: Supprimer un son (propriétaire du serveur ou auteur du son)
+      parameters: [{name: id, in: path, required: true, schema: {type: string}}, {name: sid, in: path, required: true, schema: {type: string}}]
+      responses:
+        "204": {description: ok (évènement `sound.updated`)}
+        "404": {description: introuvable ou non modifiable}
+  /sounds/{sid}/audio:
+    get:
+      tags: [serveurs]
+      summary: Fichier audio d'un son (membres du serveur)
+      parameters: [{name: sid, in: path, required: true, schema: {type: string}}]
+      responses:
+        "200": {description: audio (audio/mpeg, audio/ogg ou audio/wav)}
+        "404": {description: introuvable}
+  /voice/{cid}/sounds/{sid}:
+    post:
+      tags: [vocal]
+      summary: Jouer un son du serveur dans le salon vocal rejoint
+      description: "Exige d'être présent dans la salle vocale, le droit « Parler » dans le salon et un micro non coupé par la modération. 5 sons par 10 s et par personne (429, en-tête Retry-After). Évènement `sound.played` envoyé aux seuls participants du salon, qui jouent le son chez eux."
+      parameters: [{$ref: "#/components/parameters/ChannelId"}, {name: sid, in: path, required: true, schema: {type: string}}]
+      responses:
+        "204": {description: ok (évènement `sound.played`)}
+        "400": {description: not_voice_channel}
+        "403": {description: "`forbidden` (sans droit de parler), `muted` ou `not_in_voice`"}
+        "404": {description: salon ou son introuvable}
+        "429": {description: rate_limited}
+        "501": {description: no_voice}
+        "502": {description: voice_unavailable}
   /gifs/search:
     get:
       tags: [messages]

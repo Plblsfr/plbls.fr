@@ -12,6 +12,7 @@ export const BLOCKS: BlockDef[] = [
   { name: 'apercu-liens' },
   { name: 'notifications' },
   { name: 'emojis' },
+  { name: 'soundboard', needs: ['vocal'] },
   { name: 'avatars' },
   { name: 'badges' },
   { name: 'signalements' },
