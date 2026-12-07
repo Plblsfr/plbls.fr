@@ -386,6 +386,34 @@ describe('loadFrom', () => {
   })
 })
 
+describe('resynchronisation après une reconnexion', () => {
+  const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id, content: 'frais ' + id })), has_more })
+  beforeEach(() => { Object.assign(api, { me: vi.fn(async () => null) }) })
+  it('garde l\'historique déjà chargé au-dessus de la dernière page et la met à jour', async () => {
+    s.convs['c:c1'] = { messages: ['10', '11', '12', '13', '14'].map((id) => msg({ id })), hasMore: true, loading: false, loaded: true }
+    vi.mocked(api.channelMessages).mockResolvedValueOnce(page(['12', '14', '15'], true))
+    await s.resync()
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['10', '11', '12', '14', '15'])
+    expect(s.convs['c:c1'].messages.map((m) => m.content)).toEqual(['salut', 'salut', 'frais 12', 'frais 14', 'frais 15'])
+    expect(s.convs['c:c1'].hasMore).toBe(true)
+  })
+  it('garde les objets des messages inchangés', async () => {
+    s.convs['c:c1'] = { messages: ['10', '11'].map((id) => msg({ id })), hasMore: false, loading: false, loaded: true }
+    const avant = s.convs['c:c1'].messages[0]
+    vi.mocked(api.channelMessages).mockResolvedValueOnce({ messages: [msg({ id: '10' }), msg({ id: '11', content: 'modifié' })], has_more: false })
+    await s.resync()
+    expect(s.convs['c:c1'].messages[0] === avant).toBe(true)
+    expect(s.convs['c:c1'].messages[1].content).toBe('modifié')
+  })
+  it('repart de la dernière page s\'il manque des messages entre l\'historique et elle', async () => {
+    s.convs['c:c1'] = { messages: ['10', '11'].map((id) => msg({ id })), hasMore: false, loading: false, loaded: true }
+    vi.mocked(api.channelMessages).mockResolvedValueOnce(page(['80', '81'], true))
+    await s.resync()
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['80', '81'])
+    expect(s.convs['c:c1'].hasMore).toBe(true)
+  })
+})
+
 describe('ligne « Nouveaux messages » à l\'ouverture', () => {
   it('se place après le dernier message lu annoncé par /unread', async () => {
     vi.mocked(api.unread).mockResolvedValueOnce({ channels: ['c1'], dms: [], counts: { c1: 3 }, last_read: { c1: '40' } })
