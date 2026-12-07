@@ -86,6 +86,7 @@ async function simuler(page: Page, p: Profil, srv = serveurSillon()) {
         return json(route, p.estompe
           ? { activated: true, allowed: true, admin: false, rights: ['access'], id: 'me', pseudo: 'moi', sub: 'kc-moi', cinema: false, blocks: ['vocal'] }
           : { activated: false, allowed: false, admin: false, rights: [] })
+      case '/events': return json(route, { events: [] })
       case '/unread': return json(route, { channels: [], dms: [], counts: {} })
       case '/me/notify-settings': return json(route, { levels: {}, types: { dm: true, mention: true, channel: true, voice: true }, preview: true, sound: true })
       case '/avatars': case '/statuses': return json(route, {})
@@ -246,7 +247,7 @@ test('Sillon seul : la section s’ouvre directement, sans messagerie', async ({
   await expect(page.locator('.film-card strong', { hasText: 'Premier Pressage' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0)
   await expect(page.getByText('Messages privés')).toHaveCount(0)
-  expect(s.appelsEstompe.filter((c) => c !== '/me')).toEqual([])
+  expect(s.appelsEstompe.filter((c) => c !== '/me' && c !== '/events')).toEqual([])
 })
 
 test('Estompe sans sillon:access : aucune entrée Sillon, écran « pas d’accès » sur un lien', async ({ page }) => {
