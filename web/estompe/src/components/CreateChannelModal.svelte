@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon } from '@plbls/ui-svelte'
+  import { Modal, Icon, Interrupteur } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify, messageOf } from '../lib/ui'
@@ -97,11 +97,7 @@
     </div>
 
     <div class="cc-priv">
-      <label class="plbls-toggle">
-        <input type="checkbox" class="plbls-toggle__input" bind:checked={priv} />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte"><b>Salon privé</b> <span class="v-note">— visible seulement par les rôles et membres choisis</span></span>
-      </label>
+      <Interrupteur bind:checked={priv}><b>Salon privé</b> <span class="v-note">— visible seulement par les rôles et membres choisis</span></Interrupteur>
       {#if priv}
         <fieldset class="cc-pick">
           <legend class="v-lbl">Rôles ayant accès</legend>

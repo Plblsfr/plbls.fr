@@ -4,6 +4,7 @@
 .sab-tete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .sab-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
 .sab-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sab-col.sab-serre { gap: 0; }
 .sab-grow { flex: 1; min-width: 0; }
 .sab-page p, .sab-page h1, .sab-page h2, .sab-page h3, .sab-page ul { margin: 0; }
 .sab-page ul { padding: 0; list-style: none; }

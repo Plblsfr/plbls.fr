@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
@@ -320,21 +320,9 @@
           </div>
         </fieldset>
         <div class="p-carte">
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.showPreviews} onchange={() => prefs.save()} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Aperçu des liens</span>
-          </label>
-          {#if transcriptionOn()}<label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</span>
-          </label>{/if}
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide" />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Réduire les animations</span>
-          </label>
+          <Interrupteur bind:checked={prefs.showPreviews} onchange={() => prefs.save()}>Aperçu des liens</Interrupteur>
+          {#if transcriptionOn()}<Interrupteur bind:checked={prefs.transcribeAuto} onchange={() => prefs.save()}>Transcrire automatiquement mes messages vocaux{#if app.transcription === 'alpha'} <span class="plbls-badge">ALPHA</span>{/if}</Interrupteur>{/if}
+          <Interrupteur bind:checked={prefs.reduceMotion} onchange={() => prefs.save()} aria-describedby="p-motion-aide">Réduire les animations</Interrupteur>
           <p class="v-note p-aide" id="p-motion-aide">{prefs.reduceMotion ? 'Activé : animations réduites dans Estompe, quel que soit le réglage du système.' : 'Désactivé : suit le réglage du système.'}</p>
         </div>
 
@@ -464,11 +452,7 @@
             <section class="p-section">
               <h3 class="p-sec">Sons du vocal</h3>
               <div class="p-carte">
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.voiceSounds} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Sons d'arrivée et de départ dans le vocal</span>
-                </label>
+                <Interrupteur bind:checked={prefs.voiceSounds} onchange={() => prefs.save()}>Sons d'arrivée et de départ dans le vocal</Interrupteur>
                 {#if prefs.voiceSounds}
                   {#each [['join', 'Son d\'arrivée'], ['leave', 'Son de départ']] as [kind, title] (kind)}
                     {@const k = kind as 'join' | 'leave'}
@@ -491,11 +475,7 @@
                     <input id="snd-vol" type="range" min="0" max="100" step="5" bind:value={prefs.soundVolume} onchange={() => { prefs.save(); playTone('join') }} />
                   </div>
                 {/if}
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</span>
-                </label>
+                <Interrupteur bind:checked={prefs.watchAuto} onchange={() => { prefs.watchAutoSet = true; prefs.save() }}>Regarder automatiquement les streams (sinon : bouton « Regarder » sur chaque stream)</Interrupteur>
               </div>
             </section>
 
@@ -535,16 +515,8 @@
                     <option value={120}>120</option>
                   </select>
                 </div>
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.screenAudio} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Partager aussi le son de l'écran (si le navigateur le permet)</span>
-                </label>
-                <label class="plbls-toggle">
-                  <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.shareListening} onchange={() => prefs.save()} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">Afficher ce que j'écoute (« 🎵 Écoute … » dans l'activité ; personne ne le voit sinon)</span>
-                </label>
+                <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>Partager aussi le son de l'écran (si le navigateur le permet)</Interrupteur>
+                <Interrupteur bind:checked={prefs.shareListening} onchange={() => prefs.save()}>Afficher ce que j'écoute (« 🎵 Écoute … » dans l'activité ; personne ne le voit sinon)</Interrupteur>
                 {#if Share}<Share />{/if}
               </div>
             </section>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -44,7 +44,7 @@
   {#if canEdit}
     <form class="vlist-new" onsubmit={create}>
       <input class="plbls-input grow" bind:value={name} maxlength="60" placeholder="Nouvelle liste (« À voir ce week-end »…)" aria-label="Nom de la nouvelle liste" />
-      <label class="plbls-toggle"><input class="plbls-toggle__input" type="checkbox" bind:checked={collaborative} /><span class="plbls-toggle__piste"></span><span class="plbls-toggle__texte">Collaborative</span></label>
+      <Interrupteur bind:checked={collaborative}>Collaborative</Interrupteur>
       <button class="plbls-button" disabled={!name.trim()}>Créer</button>
     </form>
   {/if}

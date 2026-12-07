@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, traceIcone, type IconName, Loader } from '@plbls/ui-svelte'
+  import { Icon, traceIcone, type IconName, Loader, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -59,7 +59,7 @@
               <td>{l.periode}</td>
               <td>{l.seuils}</td>
               <td>{nombre(t.unlocked_by)}</td>
-              <td><label class="plbls-toggle"><input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(e) => void activer(t, e.currentTarget.checked, e.currentTarget)} /><span class="plbls-toggle__piste"></span></label></td>
+              <td><Interrupteur role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(coche, champ) => void activer(t, coche, champ)} /></td>
               <td class="sab-table-action"><a class="plbls-button plbls-button--contour plbls-button--compact" href={hrefs.stats('admin', 'trophees', t.id)} aria-label="Modifier {t.name}">Modifier</a></td>
             </tr>
           {/each}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader } from '@plbls/ui-svelte'
+  import { Icon, NOMS_ICONES, traceIcone, type IconName, Loader, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -105,8 +105,8 @@
             </div>
             {#if erreurs.icone}<p class="plbls-field__message">{erreurs.icone}</p>{/if}
           </div>
-          <label class="sab-reg sab-reg--trait plbls-toggle"><span class="sab-col sab-grow plbls-toggle__texte" style:gap="0"><b>Trophée caché</b><span class="sab-note">Invisible tant qu’il n’est pas débloqué.</span></span><input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Trophée caché" bind:checked={f.cache} /><span class="plbls-toggle__piste"></span></label>
-          <label class="sab-reg sab-reg--trait plbls-toggle"><span class="sab-col sab-grow plbls-toggle__texte" style:gap="0"><b>Actif</b><span class="sab-note">Désactivé, il n’est plus affiché à personne ; il revient s’il est réactivé.</span></span><input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Actif" bind:checked={f.actif} /><span class="plbls-toggle__piste"></span></label>
+          <Interrupteur class="sab-reg sab-reg--trait" texteAvant classeTexte="sab-col sab-grow sab-serre" role="switch" aria-label="Trophée caché" bind:checked={f.cache}><b>Trophée caché</b><span class="sab-note">Invisible tant qu’il n’est pas débloqué.</span></Interrupteur>
+          <Interrupteur class="sab-reg sab-reg--trait" texteAvant classeTexte="sab-col sab-grow sab-serre" role="switch" aria-label="Actif" bind:checked={f.actif}><b>Actif</b><span class="sab-note">Désactivé, il n’est plus affiché à personne ; il revient s’il est réactivé.</span></Interrupteur>
         </div>
         <div class="sab-card">
           {#if !original}

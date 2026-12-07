@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { onDestroy } from 'svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
@@ -29,11 +29,7 @@
   <strong>Mesures de performance</strong>
   <p class="v-note">Mémoire et CPU d'Estompe et de tous ses processus WebView2 (overlays à part), fluidité et latences. Rien n'est envoyé : l'export est un fichier à partager si vous le souhaitez, sans contenu de message ni identifiant.</p>
   {#if sobre !== null}
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" checked={sobre} onchange={(e) => changerOptions(e.currentTarget.checked)} aria-describedby="mes-sobre" />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte">Options d'économie de mémoire de WebView2</span>
-    </label>
+    <Interrupteur checked={sobre} onchange={(coche) => changerOptions(coche)} aria-describedby="mes-sobre">Options d'économie de mémoire de WebView2</Interrupteur>
     <p class="v-note" id="mes-sobre">Un seul processus de rendu, sans processus de réserve ni cache de navigation. Désactiver pour comparer les mesures ; effet au prochain démarrage.</p>
   {/if}
   <div class="mes-bar">

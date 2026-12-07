@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { debug, filterEntries, formatEntry, type Level } from '../lib/debuglog.svelte'
   import { notify } from '../lib/ui'
@@ -38,11 +38,7 @@
 
 <section class="p-section">
   <div class="p-carte p-carte-pleine">
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" checked={debug.enabled} onchange={(e) => debug.setEnabled(e.currentTarget.checked)} aria-describedby="debug-aide" />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte"><strong>Mode debug</strong></span>
-    </label>
+    <Interrupteur checked={debug.enabled} onchange={(coche) => debug.setEnabled(coche)} aria-describedby="debug-aide"><strong>Mode debug</strong></Interrupteur>
     <p class="v-note" id="debug-aide">Enregistre les actions, erreurs et évènements internes (vocal, partage d'écran, réseau). Jamais de jetons, de mots de passe ni de contenu de message. À joindre à un ticket en cas de problème.</p>
 
     {#if Extra && debug.enabled}<div class="debug-extra"><Extra /></div>{/if}

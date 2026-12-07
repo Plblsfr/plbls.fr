@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon, confirmer } from '@plbls/ui-svelte'
+  import { Modal, Icon, confirmer, Interrupteur } from '@plbls/ui-svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -48,11 +48,7 @@
           <select id="c-slow" class="plbls-select cm-sel" bind:value={slowmode} aria-describedby="c-slow-aide">{#each SLOW as [label, v]}<option value={v}>{label}</option>{/each}</select>
         </div>
         <p id="c-slow-aide" class="v-note">Délai minimum entre deux messages d'un même membre, sauf pour ceux qui peuvent gérer les messages.</p>
-        <label class="plbls-toggle">
-          <input class="plbls-toggle__input" type="checkbox" bind:checked={locked} />
-          <span class="plbls-toggle__piste"></span>
-          <span class="plbls-toggle__texte">Verrouiller le salon (lecture seule pour les membres sans « Gérer les messages »)</span>
-        </label>
+        <Interrupteur bind:checked={locked}>Verrouiller le salon (lecture seule pour les membres sans « Gérer les messages »)</Interrupteur>
         <div class="cm-f"><button class="plbls-button plbls-button--compact" disabled={busy}>Enregistrer</button></div>
       </form>
     {/if}

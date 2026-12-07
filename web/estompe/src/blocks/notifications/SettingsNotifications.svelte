@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { isVoiceKind, type NotifyLevel, type NotifySettings } from '../../lib/types'
@@ -30,8 +30,7 @@
       notify.error(e, e instanceof ApiError && e.status === 404 ? 'Aucun abonnement push : réactive l\'interrupteur.' : 'Envoi du test impossible')
     } finally { busy = false }
   }
-  async function toggleNotifications(e: Event) {
-    const box = e.currentTarget as HTMLInputElement
+  async function toggleNotifications(_: boolean, box: HTMLInputElement) {
     busy = true
     try {
       if (box.checked && !(await driver.ask())) {
@@ -84,7 +83,7 @@
     ['dm', 'Messages privés'], ['mention', 'Mentions'], ['channel', 'Messages de salon'], ['voice', 'Activité vocale'],
   ] as const
   const dnd = $derived(app.statuses[app.meId] === 'dnd')
-  const toggleDnd = (e: Event) => app.setStatus((e.currentTarget as HTMLInputElement).checked ? 'dnd' : 'online').catch(() => notify.info('Impossible de changer le statut.'))
+  const toggleDnd = (coche: boolean) => app.setStatus(coche ? 'dnd' : 'online').catch(() => notify.info('Impossible de changer le statut.'))
 </script>
 
 {#snippet state(s: keyof typeof SAY)}
@@ -107,11 +106,7 @@
     <section class="p-section">
       <h3 class="p-sec">Notifications</h3>
       <div class="p-carte p-carte-pleine">
-        <label class="plbls-toggle">
-          <input class="plbls-toggle__input" type="checkbox" checked={desk === 'on'} disabled={busy || desk === 'unsupported'} onchange={toggleNotifications} />
-          <span class="plbls-toggle__piste"></span>
-          <span class="plbls-toggle__texte"><strong>Messages privés et mentions</strong></span>
-        </label>
+        <Interrupteur checked={desk === 'on'} disabled={busy || desk === 'unsupported'} onchange={toggleNotifications}><strong>Messages privés et mentions</strong></Interrupteur>
         {@render state(desk)}
         {#if driver.hint?.()}<p class="v-note">{driver.hint()}</p>{/if}
         {#if desk === 'on' && (push === 'off' || push === 'unavailable')}<p class="v-note">Application fermée : {push === 'unavailable' ? 'non disponible sur ce serveur' : 'inactif sur cet appareil'}.</p>{/if}
@@ -122,11 +117,7 @@
     <section class="p-section">
       <h3 class="p-sec">Ne pas déranger</h3>
       <div class="p-carte">
-        <label class="plbls-toggle">
-          <input class="plbls-toggle__input" type="checkbox" checked={dnd} onchange={toggleDnd} />
-          <span class="plbls-toggle__piste"></span>
-          <span class="plbls-toggle__texte">Couper toutes les notifications (statut « Ne pas déranger »)</span>
-        </label>
+        <Interrupteur checked={dnd} onchange={toggleDnd}>Couper toutes les notifications (statut « Ne pas déranger »)</Interrupteur>
       </div>
     </section>
 
@@ -135,11 +126,7 @@
       <p class="v-note">Réglages enregistrés sur ton compte, identiques sur tous tes appareils.</p>
       <div class="p-carte">
         {#each TYPES as [k, label] (k)}
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" checked={ns.types[k]} onchange={(e) => save({ types: { ...ns.types, [k]: e.currentTarget.checked } })} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">{label}</span>
-          </label>
+          <Interrupteur checked={ns.types[k]} onchange={(coche) => save({ types: { ...ns.types, [k]: coche } })}>{label}</Interrupteur>
         {/each}
       </div>
     </section>
@@ -147,16 +134,8 @@
     <section class="p-section">
       <h3 class="p-sec">Contenu et son</h3>
       <div class="p-carte">
-        <label class="plbls-toggle">
-          <input class="plbls-toggle__input" type="checkbox" checked={ns.preview} onchange={(e) => save({ preview: e.currentTarget.checked })} />
-          <span class="plbls-toggle__piste"></span>
-          <span class="plbls-toggle__texte">Afficher l'aperçu (auteur, salon, début du message) ; sinon « Nouveau message de … »</span>
-        </label>
-        <label class="plbls-toggle">
-          <input class="plbls-toggle__input" type="checkbox" checked={ns.sound} onchange={(e) => save({ sound: e.currentTarget.checked })} />
-          <span class="plbls-toggle__piste"></span>
-          <span class="plbls-toggle__texte">Son à la réception d'une notification</span>
-        </label>
+        <Interrupteur checked={ns.preview} onchange={(coche) => save({ preview: coche })}>Afficher l'aperçu (auteur, salon, début du message) ; sinon « Nouveau message de … »</Interrupteur>
+        <Interrupteur checked={ns.sound} onchange={(coche) => save({ sound: coche })}>Son à la réception d'une notification</Interrupteur>
       </div>
     </section>
   </div>
@@ -176,11 +155,7 @@
             </div>
           {/if}
           {@render levels(srv.id, `Tout le serveur ${srv.name}`, 'Par défaut (mentions seulement)')}
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" checked={(ns.ignore_group ?? []).includes(srv.id)} onchange={(e) => save({ ignore_group: e.currentTarget.checked ? [...new Set([...(ns.ignore_group ?? []), srv.id])] : (ns.ignore_group ?? []).filter((i) => i !== srv.id) })} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Ignorer @everyone et @here sur ce serveur</span>
-          </label>
+          <Interrupteur checked={(ns.ignore_group ?? []).includes(srv.id)} onchange={(coche) => save({ ignore_group: coche ? [...new Set([...(ns.ignore_group ?? []), srv.id])] : (ns.ignore_group ?? []).filter((i) => i !== srv.id) })}>Ignorer @everyone et @here sur ce serveur</Interrupteur>
           <details class="notif-salons" open={custom.length > 0}>
             <summary>Salons{custom.length ? ` (${custom.length} personnalisé${custom.length > 1 ? 's' : ''})` : ''}</summary>
             <div class="notif-liste">

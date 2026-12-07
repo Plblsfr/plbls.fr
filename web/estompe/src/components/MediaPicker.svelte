@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Loader, Modal } from '@plbls/ui-svelte'
+  import { Loader, Modal, Interrupteur } from '@plbls/ui-svelte'
   import CameraPreview from './CameraPreview.svelte'
   import CameraFxControls from './CameraFxControls.svelte'
   import { platform, type CaptureSource } from '../lib/platform'
@@ -112,11 +112,7 @@
         {#if !live}
           {#if voice.nativeSource}
             <p class="small"><strong>{voice.nativeSource.title}</strong> · {voice.nativeSource.width} × {voice.nativeSource.height} · {prefs.screenAudio ? 'avec le son' : 'sans le son'}</p>
-            <label class="plbls-toggle">
-              <input class="plbls-toggle__input" type="checkbox" bind:checked={prefs.screenAudio} onchange={() => prefs.save()} />
-              <span class="plbls-toggle__piste"></span>
-              <span class="plbls-toggle__texte">{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</span>
-            </label>
+            <Interrupteur bind:checked={prefs.screenAudio} onchange={() => prefs.save()}>{voice.nativeSource.kind === 'window' ? 'Partager le son de cette fenêtre' : "Partager le son de l'ordinateur (sans la voix des participants)"}</Interrupteur>
           {:else}
             <div class="picker-preview">
               <video bind:this={shot} autoplay muted playsinline aria-label="Aperçu du partage"></video>

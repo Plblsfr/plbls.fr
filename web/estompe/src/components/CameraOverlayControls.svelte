@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Interrupteur } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
 
@@ -10,11 +11,7 @@
 </script>
 
 <h3 class="set-title">Incrustation caméra <span class="v-tag encre">ALPHA</span></h3>
-<label class="plbls-toggle">
-  <input class="plbls-toggle__input" type="checkbox" bind:checked={o.enabled} onchange={changed} />
-  <span class="plbls-toggle__piste"></span>
-  <span class="plbls-toggle__texte">Incruster ma caméra dans mon partage d'écran</span>
-</label>
+<Interrupteur bind:checked={o.enabled} onchange={changed}>Incruster ma caméra dans mon partage d'écran</Interrupteur>
 {#if o.enabled}
   <p class="v-note">Calculée sur ton appareil avant l'envoi : les spectateurs la voient sans rien régler. Active quand la caméra et le partage (sélecteur du système) sont en cours.</p>
   {#if apercu}
@@ -51,11 +48,7 @@
   </div>
   <div class="ov-toggles">
     {#each [['border', 'Bordure'], ['shadow', 'Ombre'], ['mirror', 'Miroir']] as const as [k, label] (k)}
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" bind:checked={o[k]} onchange={live} />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">{label}</span>
-      </label>
+      <Interrupteur bind:checked={o[k]} onchange={live}>{label}</Interrupteur>
     {/each}
   </div>
 {/if}

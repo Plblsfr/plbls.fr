@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { openProfile } from '../../lib/profile.svelte'
   import { app } from '../../lib/store.svelte'
@@ -67,11 +67,7 @@
               {#if g.note}<p class="sab-note">{g.note}</p>{/if}
               <div style:padding-top="6px">
                 {#each g.stats as s (s.key)}
-                  <label class="sab-reg plbls-toggle">
-                    <span class="sab-grow plbls-toggle__texte">{s.label}</span>
-                    <input class="plbls-toggle__input" type="checkbox" role="switch" checked={s.shared} disabled={envoi === s.key} onchange={(e) => void regler(s.key, { stats: { [s.key]: e.currentTarget.checked } }, e.currentTarget)} />
-                    <span class="plbls-toggle__piste"></span>
-                  </label>
+                  <Interrupteur class="sab-reg" texteAvant classeTexte="sab-grow" role="switch" checked={s.shared} disabled={envoi === s.key} onchange={(coche, champ) => void regler(s.key, { stats: { [s.key]: coche } }, champ)}>{s.label}</Interrupteur>
                 {/each}
               </div>
             </div>
@@ -88,12 +84,10 @@
         {#if trophees.length}
           <div class="sab-card sab-card--serre">
             {#each visibles as t (t.id)}
-              <label class="sab-reg plbls-toggle">
-                <SablierMedaille icone={t.icon} taille="s" etat={t.shared ? 'acquis' : 'cours'} />
-                <span class="sab-grow plbls-toggle__texte"><b>{t.name}</b></span>
-                <input class="plbls-toggle__input" type="checkbox" role="switch" checked={t.shared} disabled={envoi === `t${t.id}`} onchange={(e) => void regler(`t${t.id}`, { trophies: { [t.id]: e.currentTarget.checked } }, e.currentTarget)} />
-                <span class="plbls-toggle__piste"></span>
-              </label>
+              <Interrupteur class="sab-reg" texteAvant classeTexte="sab-grow" role="switch" checked={t.shared} disabled={envoi === `t${t.id}`} onchange={(coche, champ) => void regler(`t${t.id}`, { trophies: { [t.id]: coche } }, champ)}>
+                {#snippet avant()}<SablierMedaille icone={t.icon} taille="s" etat={t.shared ? 'acquis' : 'cours'} />{/snippet}
+                <b>{t.name}</b>
+              </Interrupteur>
             {/each}
           </div>
           {#if trophees.length > APERCU && !tous}
@@ -110,11 +104,9 @@
           {#if badges.length}
             <div class="sab-card sab-card--serre">
               {#each badgesVisibles as b (b.key)}
-                <label class="sab-reg plbls-toggle">
-                  <FilmBadgeLigne badge={b} />
-                  <input class="plbls-toggle__input" type="checkbox" role="switch" aria-label="Afficher sur mon profil" checked={b.shared} disabled={envoi === b.key} onchange={(e) => void regler(b.key, { badges: { [b.key]: e.currentTarget.checked } }, e.currentTarget)} />
-                  <span class="plbls-toggle__piste"></span>
-                </label>
+                <Interrupteur class="sab-reg" role="switch" aria-label="Afficher sur mon profil" checked={b.shared} disabled={envoi === b.key} onchange={(coche, champ) => void regler(b.key, { badges: { [b.key]: coche } }, champ)}>
+                  {#snippet avant()}<FilmBadgeLigne badge={b} />{/snippet}
+                </Interrupteur>
               {/each}
             </div>
             {#if badges.length > APERCU && !tousBadges}

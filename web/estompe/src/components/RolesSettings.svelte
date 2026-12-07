@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -144,11 +144,7 @@
               <input id="r-icon" class="plbls-input" bind:value={draft.icon} maxlength="8" placeholder="facultatif" />
             </div>
           </div>
-          <label class="plbls-toggle">
-            <input class="plbls-toggle__input" type="checkbox" bind:checked={draft.hoist} />
-            <span class="plbls-toggle__piste"></span>
-            <span class="plbls-toggle__texte">Afficher séparément dans la liste des membres</span>
-          </label>
+          <Interrupteur bind:checked={draft.hoist}>Afficher séparément dans la liste des membres</Interrupteur>
         {:else}
           <p class="v-note">Appliqué à tous les membres, il ne se supprime pas. Les rôles s'ajoutent à ces permissions.</p>
         {/if}
@@ -162,11 +158,7 @@
             <b class="perm-title">{g.title}</b>
             <div class="perm-grid">
               {#each g.perms as p (p.key)}
-                <label class="plbls-toggle perm">
-                  <input class="plbls-toggle__input" type="checkbox" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(e) => toggle(p.key, e.currentTarget.checked)} />
-                  <span class="plbls-toggle__piste"></span>
-                  <span class="plbls-toggle__texte">{p.label}<span class="v-note perm-desc">{p.desc}</span></span>
-                </label>
+                <Interrupteur class="perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
               {/each}
             </div>
           </div>
@@ -248,7 +240,7 @@
   .perm-group { display: flex; flex-direction: column; gap: 4px; }
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
   .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
-  .perm { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
+  .perm-grid :global(.perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
   .perm-desc { display: block; font-size: 12px; }
   .role-info { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Icon, Interrupteur } from '@plbls/ui-svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import { overlayAccelerator } from './overlay'
@@ -70,11 +70,7 @@
     </div>
   {/if}
   <div class="p-carte">
-    <label class="plbls-toggle">
-      <input class="plbls-toggle__input" type="checkbox" checked={r.actif} disabled={!pret && !r.actif} onchange={(e) => regler({ actif: e.currentTarget.checked })} aria-describedby="rp-etat" />
-      <span class="plbls-toggle__piste"></span>
-      <span class="plbls-toggle__texte">Activer l’instant replay</span>
-    </label>
+    <Interrupteur checked={r.actif} disabled={!pret && !r.actif} onchange={(coche) => regler({ actif: coche })} aria-describedby="rp-etat">Activer l’instant replay</Interrupteur>
     <p class="v-note rp-note" id="rp-etat" role="status">{#if !replay.dispo}Lecture du matériel…{:else}{etat}{replay.dispo.encodeur ? ` Encodeur : ${replay.dispo.encodeur}.` : ''}{/if}</p>
     <div class="p-ligne">
       <span class="p-grow">Raccourci de sauvegarde : <kbd class="v-kbd">{raccourciLisible(r.raccourci)}</kbd></span>
@@ -123,11 +119,7 @@
         <input id="rp-duree" type="range" min={DUREE_MIN_S} max={dureeMax} step="15" value={Math.min(r.dureeS, dureeMax)} onchange={(e) => regler({ dureeS: Number(e.currentTarget.value) })} />
       </div>
       {#if dureeMax < DUREE_MAX_S}<p class="v-note rp-note" role="status" title={o?.raisonDuree ?? undefined}>Durée plafonnée à {dureeTampon(dureeMax)} au lieu de {dureeTampon(DUREE_MAX_S)}{o?.raisonDuree ? ` : ${o.raisonDuree}` : ''}.</p>{/if}
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" checked={r.curseur} onchange={(e) => regler({ curseur: e.currentTarget.checked })} />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">Afficher le curseur dans le clip</span>
-      </label>
+      <Interrupteur checked={r.curseur} onchange={(coche) => regler({ curseur: coche })}>Afficher le curseur dans le clip</Interrupteur>
       {#if o}
         <p class="v-note rp-note" role="status">Codec utilisé : <strong>{CODECS[o.codec]}</strong>, environ {Math.round(o.debitKbps / 100) / 10} Mbit/s ; mémoire du tampon : environ {taille(o.memoireOctets)}.{#if o.codec === 'hevc'} Ce réglage dépasse ce que l’encodeur H.264 sait faire : un clip HEVC est converti en H.264 à l’envoi dans un salon.{/if}</p>
       {:else if replay.erreurOptions}
@@ -139,11 +131,7 @@
   <section class="p-section">
     <h3 class="p-sec">Son</h3>
     <div class="p-carte">
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" checked={r.micro} onchange={(e) => regler({ micro: e.currentTarget.checked })} aria-describedby="rp-micro" />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">Enregistrer mon micro</span>
-      </label>
+      <Interrupteur checked={r.micro} onchange={(coche) => regler({ micro: coche })} aria-describedby="rp-micro">Enregistrer mon micro</Interrupteur>
       <p class="v-note rp-note" id="rp-micro">Une fois allumé, ton micro est capté en continu dès que le tampon tourne, <strong>même quand tu es muet dans Estompe</strong> ou hors d’un salon vocal. Il part sur une piste séparée du son du jeu, avec le micro, la réduction de bruit et le volume choisis dans « Voix et vidéo ». Éteint, le micro n’est jamais ouvert. La voix des autres participants n’est jamais enregistrée.</p>
       {#if r.micro && replay.etat.microParDefaut}
         <div class="v-alert att" role="status"><Icon name="alerte" size={18} /><span>Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</span></div>

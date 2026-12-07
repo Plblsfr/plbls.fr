@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Interrupteur } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { nativeBridge } from './bridge'
   import { parseChoices, parseDrive, type DriveSettings } from './drive'
@@ -83,23 +84,11 @@
   <input id="drive-rate" type="range" min="0.5" max="2" step="0.1" value={s.rate} onchange={(e) => save({ rate: Number(e.currentTarget.value) })} />
 </div>
 
-<label class="plbls-toggle">
-  <input class="plbls-toggle__input" type="checkbox" checked={s.readContent} onchange={(e) => save({ readContent: e.currentTarget.checked })} />
-  <span class="plbls-toggle__piste"></span>
-  <span class="plbls-toggle__texte">Lire le contenu (sinon seulement l'expéditeur)</span>
-</label>
+<Interrupteur checked={s.readContent} onchange={(coche) => save({ readContent: coche })}>Lire le contenu (sinon seulement l'expéditeur)</Interrupteur>
 
-<label class="plbls-toggle">
-  <input class="plbls-toggle__input" type="checkbox" checked={s.confirm} onchange={(e) => save({ confirm: e.currentTarget.checked })} />
-  <span class="plbls-toggle__piste"></span>
-  <span class="plbls-toggle__texte">Confirmer avant d'envoyer (sinon envoi automatique après quelques secondes)</span>
-</label>
+<Interrupteur checked={s.confirm} onchange={(coche) => save({ confirm: coche })}>Confirmer avant d'envoyer (sinon envoi automatique après quelques secondes)</Interrupteur>
 
-<label class="plbls-toggle">
-  <input class="plbls-toggle__input" type="checkbox" checked={s.autoBluetooth} onchange={(e) => save({ autoBluetooth: e.currentTarget.checked })} />
-  <span class="plbls-toggle__piste"></span>
-  <span class="plbls-toggle__texte">Activer automatiquement à la connexion Bluetooth de la voiture</span>
-</label>
+<Interrupteur checked={s.autoBluetooth} onchange={(coche) => save({ autoBluetooth: coche })}>Activer automatiquement à la connexion Bluetooth de la voiture</Interrupteur>
 {#if s.autoBluetooth}
   <div class="plbls-field">
     <label class="plbls-field__label" for="drive-car">Appareil Bluetooth</label>

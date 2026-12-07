@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Interrupteur } from '@plbls/ui-svelte'
   import { prefs } from '../lib/prefs.svelte'
   import { demanderEmplacement, pilote } from '../lib/telechargements.svelte'
 
@@ -6,8 +7,7 @@
   const dossier = driver.dossier
   const demander = $derived(demanderEmplacement(driver))
 
-  function basculer(e: Event) {
-    const oui = (e.currentTarget as HTMLInputElement).checked
+  function basculer(oui: boolean) {
     prefs.telechargementDemander = oui === !driver.telephone ? null : oui
     prefs.save()
   }
@@ -29,11 +29,7 @@
   <h3 class="p-sec">Téléchargements</h3>
   <div class="p-carte">
     {#if driver.selecteur}
-      <label class="plbls-toggle">
-        <input class="plbls-toggle__input" type="checkbox" checked={demander} onchange={basculer} aria-describedby="p-tlc-aide" />
-        <span class="plbls-toggle__piste"></span>
-        <span class="plbls-toggle__texte">Demander où enregistrer chaque fichier</span>
-      </label>
+      <Interrupteur checked={demander} onchange={basculer} aria-describedby="p-tlc-aide">Demander où enregistrer chaque fichier</Interrupteur>
     {/if}
     <p class="v-note p-aide" id="p-tlc-aide">
       {#if !driver.selecteur}Ce navigateur ne sait pas ouvrir la fenêtre de choix de l’emplacement : il enregistre les fichiers selon ses propres réglages (dossier de téléchargement, ou question à chaque fichier).
