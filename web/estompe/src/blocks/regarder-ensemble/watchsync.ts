@@ -228,7 +228,7 @@ export class SyncEngine {
     if (this.p.canRate && this.p.rate() !== s.rate) { this.p.setRate(s.rate); return }
     const exp = this.expected()
     const drift = pos - exp
-    const fix = correction(drift, exp, s.rate)
+    const fix = correction(drift, exp, s.rate, this.p.rateStep)
     if (!fix) return
     if (!('seek' in fix) && !this.p.canRate) return // pas de réglage de vitesse : seul un grand écart est rattrapé
     if (Math.abs(drift) >= SEEK_TOLERANCE) this.io.log(`écart ${drift.toFixed(2)} s → ${'seek' in fix ? 'saut' : 'vitesse ' + fix.rate}`)

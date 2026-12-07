@@ -21,24 +21,25 @@ export function expectedPosition(s: Pick<WatchState, 'playing' | 'pos' | 'rate' 
 export const stale = (cur: { rev: number } | undefined, next: { rev: number }) => !!cur && next.rev < cur.rev
 
 export const SEEK_ABOVE = 1 // écart (s) au-delà duquel on se place directement à la bonne position
-export const IGNORE_BELOW = 0.15 // écart (s) toléré
-const NUDGE = 0.25 // YouTube n'accepte que les vitesses par pas de 0,25 : on accélère ou ralentit d'un cran, le temps de rattraper
+export const IGNORE_BELOW = 0.15 // écart (s) toléré quand la vitesse se règle finement
+export const IGNORE_COARSE = 0.4
+export const NUDGE = 0.25 // YouTube n'accepte que les vitesses par pas de 0,25
 
 export type Fix = { seek: number } | { rate: number; ms: number } | null
 
 /**
  * Recalage d'un lecteur dont la position dépasse l'attendue de `drift` secondes (négatif : en retard).
- * Petit écart : un cran de vitesse pendant la durée qui comble l'écart ; grand écart : saut direct ; le lecteur au milieu d'un saut
- * ou d'un chargement n'est pas corrigé (appelant).
+ * Petit écart : un cran de vitesse (`step`) pendant la durée qui comble l'écart ; grand écart : saut direct ; le lecteur au milieu d'un saut
+ * ou d'un chargement n'est pas corrigé (appelant). Un cran grossier s'entend : l'écart toléré est alors plus large.
  */
-export function correction(drift: number, expected: number, rate: number): Fix {
+export function correction(drift: number, expected: number, rate: number, step = NUDGE): Fix {
   const d = Math.abs(drift)
   if (d >= SEEK_ABOVE) return { seek: expected }
-  if (d < IGNORE_BELOW) return null
+  if (d < (step < NUDGE ? IGNORE_BELOW : IGNORE_COARSE)) return null
   const faster = drift < 0
-  const target = faster ? rate + NUDGE : rate - NUDGE
+  const target = Math.round((faster ? rate + step : rate - step) * 100) / 100
   if (target < 0.25 || target > 2) return { seek: expected }
-  return { rate: target, ms: Math.round((d / NUDGE) * 1000) }
+  return { rate: target, ms: Math.round((d / step) * 1000) }
 }
 
 /** Message affiché pour un code d'erreur du lecteur YouTube (IFrame API). */

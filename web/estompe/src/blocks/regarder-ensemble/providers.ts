@@ -32,6 +32,7 @@ export interface Adapter {
   readonly sync: 'full' | 'start'
   /** La vitesse de lecture peut être changée (sinon un petit écart n'est pas rattrapé). */
   readonly canRate: boolean
+  readonly rateStep?: number
   /** Volume propre à la personne, de 0 à 100 (absent : le lecteur n'en a pas). */
   setVolume?(v: number): void
   setAudio?(n: number): void
@@ -120,6 +121,7 @@ const youtube: Factory = async (el, h) => {
   const widget = Math.floor(Math.random() * 1e9)
   let st: PState = 'unstarted'
   let t = 0
+  let tAt = performance.now()
   let d = 0
   let r = 1
   let ready = false
@@ -129,7 +131,7 @@ const youtube: Factory = async (el, h) => {
     const i = readYouTube(data)
     if (!i) return
     if (i.ready && !ready) { ready = true; clearInterval(hello); for (const c of waiting) send(c.func, c.args); waiting = [] }
-    if (i.time !== undefined) t = i.time
+    if (i.time !== undefined) { t = i.time; tAt = performance.now() }
     if (i.duration !== undefined) d = i.duration
     if (i.rate !== undefined) r = i.rate
     if (i.state) set(i.state)
@@ -146,6 +148,7 @@ const youtube: Factory = async (el, h) => {
     sync: 'full', canRate: true,
     load: (ref, start, play) => {
       t = start
+      tAt = performance.now()
       if (!frame.f.src) {
         const q = new URLSearchParams({ enablejsapi: '1', origin: location.origin, widgetid: String(widget), playsinline: '1', rel: '0', controls: '0', disablekb: '1', fs: '0', start: String(Math.floor(start)), autoplay: play ? '1' : '0' })
         frame.f.src = `${YT_ORIGIN}/embed/${encodeURIComponent(ref)}?${q}`
@@ -153,8 +156,8 @@ const youtube: Factory = async (el, h) => {
       }
       call(play ? 'loadVideoById' : 'cueVideoById', [{ videoId: ref, startSeconds: start }])
     },
-    play: () => call('playVideo'), pause: () => call('pauseVideo'), seek: (s) => { t = s; call('seekTo', [s, true]) },
-    time: () => t, duration: () => d, rate: () => r, setRate: (x) => call('setPlaybackRate', [x]), setVolume: (v) => call('setVolume', [v]),
+    play: () => call('playVideo'), pause: () => call('pauseVideo'), seek: (s) => { t = s; tAt = performance.now(); call('seekTo', [s, true]) },
+    time: () => (st === 'playing' ? t + ((performance.now() - tAt) / 1000) * r : t), duration: () => d, rate: () => r, setRate: (x) => call('setPlaybackRate', [x]), setVolume: (v) => call('setVolume', [v]),
     state: () => st,
     destroy: () => { clearInterval(hello); frame.remove() },
   }
@@ -195,7 +198,7 @@ function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls:
   const ranges = () => { const r: Range[] = []; for (let i = 0; i < v.buffered.length; i++) r.push([v.buffered.start(i), v.buffered.end(i)]); return r }
   for (const ev of ['timeupdate', 'seeking']) v.addEventListener(ev, () => avance?.wake())
   const adapter: Adapter = {
-    sync: 'full', canRate: true, setVolume: (x) => { v.volume = x / 100; v.muted = x === 0 },
+    sync: 'full', canRate: true, rateStep: 0.05, setVolume: (x) => { v.volume = x / 100; v.muted = x === 0 },
     load: (ref, start, play) => {
       detach()
       buffering = false
