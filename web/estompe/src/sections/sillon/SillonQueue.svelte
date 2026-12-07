@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, ctx, type MenuItem } from '@plbls/ui-svelte'
+  import { Icon, ctx, type MenuItem, EtatVide } from '@plbls/ui-svelte'
   import { tick } from 'svelte'
   import { clock } from '../../blocks/musique/music'
   import { app } from '../../lib/store.svelte'
@@ -132,7 +132,7 @@
         {/each}
       </ol>
     {:else}
-      <div class="v-empty"><Icon name="list" size={28} /><p class="v-note">{lecteur.piste ? 'Rien après ce titre.' : 'La file est vide. Lance un album, une playlist, un titre ou « Tout mélanger » depuis l’accueil.'}</p></div>
+      <EtatVide icone="list">{lecteur.piste ? 'Rien après ce titre.' : 'La file est vide. Lance un album, une playlist, un titre ou « Tout mélanger » depuis l’accueil.'}</EtatVide>
     {/if}
   </section>
 </div>

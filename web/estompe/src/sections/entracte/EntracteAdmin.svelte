@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, saisir } from '@plbls/ui-svelte'
+  import { Icon, Loader, saisir, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi, filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import AcceptModal from './AcceptModal.svelte'
@@ -197,7 +197,7 @@
       {#if !requests}
         <Loader />
       {:else if !visibles.length}
-        <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucune demande.</p></div>
+        <EtatVide icone="ok">Aucune demande.</EtatVide>
       {:else}
         <ul class="adm-list">
           {#each visibles as r (r.id)}
@@ -247,7 +247,7 @@
     {#if !rejected}
       <Loader />
     {:else if !rejected.length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun fichier écarté.</p></div>
+      <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each rejected as f (f.name + f.reason)}

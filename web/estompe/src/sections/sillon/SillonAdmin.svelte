@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import SillonAdditions from './SillonAdditions.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -99,7 +99,7 @@
       {#if !albums}
         <Loader />
       {:else if !albums.length}
-        <div class="v-empty"><Icon name="note" size={28} /><p class="v-note">Aucun album.</p></div>
+        <EtatVide icone="note">Aucun album.</EtatVide>
       {:else}
         <ul class="sillon-admin-liste">
           {#each albums as a (a.id)}
@@ -163,7 +163,7 @@
       {#if !ecartes}
         <Loader />
       {:else if !ecartes.length}
-        <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun fichier écarté.</p></div>
+        <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
       {:else}
         <ul class="sillon-admin-liste">
           {#each ecartes as f, i (i)}

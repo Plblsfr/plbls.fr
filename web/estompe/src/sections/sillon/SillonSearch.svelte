@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -30,7 +30,7 @@
   {#if loading && !res}
     <Loader />
   {:else if vide}
-    <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Aucun résultat pour « {q.trim()} ».</p></div>
+    <EtatVide icone="cherche">Aucun résultat pour « {q.trim()} ».</EtatVide>
   {:else if res}
     {#if res.tracks.length}
       <section class="film-section"><h2 class="v-titre">Titres</h2><SillonTracks pistes={res.tracks} /></section>

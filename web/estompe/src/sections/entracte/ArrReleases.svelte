@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { age, bytes, filterReleases, releaseLanguages, serviceName, type ArrRelease, type ReleaseFilter, type ReleaseTarget } from './arr'
@@ -77,7 +77,7 @@
       </div>
     {/if}
     {#if !visibles.length}
-      <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">{items.length ? 'Aucune release ne passe ces filtres.' : error ? 'Aucun résultat.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</p></div>
+      <EtatVide icone="cherche">{items.length ? 'Aucune release ne passe ces filtres.' : error ? 'Aucun résultat.' : 'Les indexeurs n’ont rien trouvé pour ce titre.'}</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each visibles as r (r.guid)}

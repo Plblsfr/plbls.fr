@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrImport from './ArrImport.svelte'
@@ -71,7 +71,7 @@
     {#if !queue}
       <Loader />
     {:else if !garde(queue).length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement en cours.</p></div>
+      <EtatVide icone="ok">Aucun téléchargement en cours.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each garde(queue) as q (cle(q))}
@@ -105,7 +105,7 @@
     {#if !history}
       <Loader />
     {:else if !garde(history).length}
-      <div class="v-empty"><Icon name="horloge" size={28} /><p class="v-note">Aucun évènement récent.</p></div>
+      <EtatVide icone="horloge">Aucun évènement récent.</EtatVide>
     {:else}
       <ul class="adm-list">
         {#each garde(history) as h, i (i)}
@@ -121,7 +121,7 @@
   {:else if !blocked}
     <Loader />
   {:else if !garde(blocked).length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucune release sur la liste noire.</p></div>
+    <EtatVide icone="ok">Aucune release sur la liste noire.</EtatVide>
   {:else}
     <p class="v-note">Une release sur cette liste n’est plus jamais récupérée seule. L’en sortir la rend de nouveau acceptable.</p>
     <ul class="adm-list">

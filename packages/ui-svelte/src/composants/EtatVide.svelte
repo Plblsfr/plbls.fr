@@ -27,6 +27,6 @@
 {/if}
 
 <style>
-  .etat-vide-titre { margin: 0; font-size: 16px; font-weight: 700; }
+  .etat-vide-titre { margin: 0; font-family: var(--f-texte); font-size: 15px; font-weight: 700; letter-spacing: 0; }
   .etat-vide-discret { margin: 0; }
 </style>

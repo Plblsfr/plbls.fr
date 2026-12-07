@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer } from '@plbls/ui-svelte'
+  import { Icon, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
   import { notify } from '../../lib/ui'
@@ -133,7 +133,7 @@
           </div>
         </form>
       {:else}
-        <div class="v-empty rp-empty"><Icon name="drapeau" size={28} /><p class="v-note">Choisis un signalement pour le traiter.</p></div>
+        <EtatVide icone="drapeau" class="rp-empty">Choisis un signalement pour le traiter.</EtatVide>
       {/if}
     </div>
   </div>
@@ -179,7 +179,7 @@
   .rp-f { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .grow { flex: 1; }
   .dgr { color: var(--danger); }
-  .rp-empty { margin: auto 0; }
+  :global(.v-empty.rp-empty) { margin: auto 0; }
   @media (pointer: coarse) { .rp-seg > button { min-height: 44px; } }
   @media (max-width: 900px) {
     .rp-panes { grid-template-columns: minmax(0, 1fr); }

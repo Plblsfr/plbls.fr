@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import { echec } from './sillon.svelte'
@@ -25,7 +25,7 @@
 {#if loading && !ajouts.length}
   <Loader />
 {:else if !ajouts.length}
-  <div class="v-empty"><Icon name="telecharge" size={28} /><p class="v-note">Aucun ajout pour l’instant.</p></div>
+  <EtatVide icone="telecharge">Aucun ajout pour l’instant.</EtatVide>
 {:else}
   <ul class="sillon-ajouts">
     {#each ajouts as a (a.id)}

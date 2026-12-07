@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { bytes, indexerState, problems, regieApi, serviceName, serviceState, sortIndexers, speed, type Blocked, type Indexer, type RegieStatus } from './regie'
 
@@ -56,7 +56,7 @@
 
   {#if !status}
     {#if failed}
-      <div class="v-empty"><Icon name="alerte" size={28} /><p class="v-note">L’état des services n’a pas pu être lu.</p></div>
+      <EtatVide icone="alerte">L’état des services n’a pas pu être lu.</EtatVide>
     {:else}
       <Loader />
     {/if}

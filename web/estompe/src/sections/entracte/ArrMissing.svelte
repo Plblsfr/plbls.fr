@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { episodeCode, serviceName, since, splitMissing, titleLabel, type ArrError, type ArrMissing, type ArrService, type ReleaseTarget } from './arr'
@@ -56,7 +56,7 @@
   {#if !items}
     <Loader />
   {:else if !items.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Rien ne manque.</p></div>
+    <EtatVide icone="ok">Rien ne manque.</EtatVide>
   {:else}
     {#if type !== 'sonarr' && parts.movies.length}
       <h3 class="v-eyebrow">Films · {total('radarr')}</h3>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { introAnalysed, introCoverage, introLabel, introPending, introTone, outroShare, type IntroAdmin, type IntroDetail, type IntroSeason, type IntroSeries } from './entracte'
@@ -78,7 +78,7 @@
     {#if !intros.available}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> Chromaprint est indisponible sur le serveur (ni ffmpeg, ni fpcalc) : aucune analyse ne peut aboutir.</p>{/if}
   </section>
   {#if !intros.items.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucune série dans la bibliothèque.</p></div>
+    <EtatVide icone="film">Aucune série dans la bibliothèque.</EtatVide>
   {:else}
     <ul class="adm-list">
       {#each intros.items as s (s.id)}

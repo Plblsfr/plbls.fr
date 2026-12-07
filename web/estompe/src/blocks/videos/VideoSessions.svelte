@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChampDate, Icon, confirmer } from '@plbls/ui-svelte'
+  import { ChampDate, Icon, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -112,6 +112,6 @@
       {/if}
     </section>
   {:else}
-    <p class="v-empty v-note">Aucune séance prévue.</p>
+    <EtatVide>Aucune séance prévue.</EtatVide>
   {/each}
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -93,6 +93,6 @@
       </ol>
     </section>
   {:else}
-    <p class="v-empty v-note">Aucune liste. Créez-en une pour rassembler des vidéos et en faire la file d’une séance.</p>
+    <EtatVide>Aucune liste. Créez-en une pour rassembler des vidéos et en faire la file d’une séance.</EtatVide>
   {/each}
 </div>

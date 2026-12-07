@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import ArrAdd from './ArrAdd.svelte'
@@ -79,7 +79,7 @@
   {#if !titles}
     <Loader />
   {:else if !visibles.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucun titre.</p></div>
+    <EtatVide icone="film">Aucun titre.</EtatVide>
   {:else}
     <ul class="adm-list">
       {#each visibles.slice(0, limite) as t (`${t.service}:${t.id}`)}

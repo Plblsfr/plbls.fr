@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { clock } from '../../blocks/musique/music'
   import SillonAlbums from './SillonAlbums.svelte'
   import SillonCover from './SillonCover.svelte'
@@ -57,7 +57,7 @@
     {#if loading && !albums.length}
       <Loader />
     {:else if !albums.length}
-      <div class="v-empty"><Icon name="note" size={28} /><p class="v-note">La bibliothèque est vide pour l’instant.</p></div>
+      <EtatVide icone="note">La bibliothèque est vide pour l’instant.</EtatVide>
     {:else}
       <SillonAlbums {albums} />
       {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void charger(suite)}>Afficher plus</button>{/if}

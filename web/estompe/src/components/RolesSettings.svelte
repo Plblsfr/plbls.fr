@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Interrupteur, EtatVide } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { notify } from '../lib/ui'
@@ -202,7 +202,7 @@
       {/if}
     </form>
   {:else}
-    <div class="role-edit"><div class="v-empty"><Icon name="couronne" size={28} /><p class="v-note">Choisis un rôle pour le modifier, ou crées-en un.</p></div></div>
+    <div class="role-edit"><EtatVide icone="couronne">Choisis un rôle pour le modifier, ou crées-en un.</EtatVide></div>
   {/if}
 </div>
 

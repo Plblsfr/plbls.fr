@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Loader, EtatVide } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import { echec } from './sillon.svelte'
@@ -27,7 +27,7 @@
     {#if loading && !artistes.length}
       <Loader />
     {:else if !artistes.length}
-      <div class="v-empty"><Icon name="perso" size={28} /><p class="v-note">Aucun artiste pour l’instant.</p></div>
+      <EtatVide icone="perso">Aucun artiste pour l’instant.</EtatVide>
     {:else}
       <div class="film-grid sillon-grid">
         {#each artistes as a (a.id)}

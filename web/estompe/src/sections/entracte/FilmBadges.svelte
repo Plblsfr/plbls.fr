@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
@@ -58,7 +58,7 @@
   {#if loading && !items.length}
     <Loader />
   {:else if !items.length}
-    <div class="v-empty"><Icon name="medaille" size={28} /><p class="v-note">Aucun badge pour l’instant. Termine un film ou une saison pour gagner le premier.</p></div>
+    <EtatVide icone="medaille">Aucun badge pour l’instant. Termine un film ou une saison pour gagner le premier.</EtatVide>
   {:else}
     <div class="film-grid">
       {#each visibles as b (cleBadge(b))}

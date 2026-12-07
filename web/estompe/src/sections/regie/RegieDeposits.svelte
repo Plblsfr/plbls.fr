@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
   import { bytes, regieApi, type Deposit, type Deposits } from './regie'
@@ -44,9 +44,9 @@
   <p class="v-note rg-aide">Dépose le .torrent donné par le tracker, puis ses fichiers : ils sont vérifiés, mis en partage dans qBittorrent, et peuvent rejoindre la bibliothèque.</p>
 
   {#if !data}
-    {#if failed}<div class="v-empty"><Icon name="alerte" size={28} /><p class="v-note">Les dépôts n’ont pas pu être lus.</p></div>{:else}<Loader />{/if}
+    {#if failed}<EtatVide icone="alerte">Les dépôts n’ont pas pu être lus.</EtatVide>{:else}<Loader />{/if}
   {:else if !data.items.length}
-    <div class="v-empty"><Icon name="envoie" size={28} /><p class="v-note">Aucun dépôt.</p></div>
+    <EtatVide icone="envoie">Aucun dépôt.</EtatVide>
   {:else}
     <ul class="rg-list">
       {#each data.items as d (d.id)}

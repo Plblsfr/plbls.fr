@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import MessageList from '../../components/MessageList.svelte'
   import Composer from '../../components/Composer.svelte'
   import VideoCard from './VideoCard.svelte'
@@ -107,7 +107,7 @@
         {#each shown as p (p.message_id)}
           <VideoCard post={p} channelId={channel.id} {serverId} lists={board.lists} compact={layout === 'list'} onwatch={(x) => (picker = { links: [playLink(x)], kind: x.provider === 'ytmusic' ? 'music' : 'watch' })} />
         {:else}
-          <p class="v-empty v-note vempty">{posts.length ? (isMusic ? 'Aucun morceau ne correspond aux filtres.' : 'Aucune vidéo ne correspond aux filtres.') : (isMusic ? 'Aucun morceau pour le moment. Colle un lien YouTube Music ci-dessus pour lancer le salon.' : 'Aucune vidéo pour le moment. Colle un lien ci-dessus pour lancer le salon.')}</p>
+          <EtatVide class="vempty">{posts.length ? (isMusic ? 'Aucun morceau ne correspond aux filtres.' : 'Aucune vidéo ne correspond aux filtres.') : (isMusic ? 'Aucun morceau pour le moment. Colle un lien YouTube Music ci-dessus pour lancer le salon.' : 'Aucune vidéo pour le moment. Colle un lien ci-dessus pour lancer le salon.')}</EtatVide>
         {/each}
       </div>
     {:else if tab === 'lists'}

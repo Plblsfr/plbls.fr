@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import FilmPoster from './FilmPoster.svelte'
   import EntractePoster from './EntractePoster.svelte'
   import EntracteRequests from './EntracteRequests.svelte'
@@ -51,11 +51,11 @@
     <div class="dem-resultats">
       {#if tmdbError}<p class="v-note" role="status">La recherche des titres absents est indisponible pour l’instant : seuls les titres du serveur sont affichés.</p>{/if}
       {#if !text}
-        <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Cherche un film ou une série dans le champ en haut de la page{canRequest ? ' : s’il n’est pas sur le serveur, tu pourras le demander.' : '.'}</p></div>
+        <EtatVide icone="cherche">Cherche un film ou une série dans le champ en haut de la page{canRequest ? ' : s’il n’est pas sur le serveur, tu pourras le demander.' : '.'}</EtatVide>
       {:else if loading && !items.length}
         <Loader />
       {:else if !items.length}
-        <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Aucun titre ne correspond à « {text} ».</p></div>
+        <EtatVide icone="film">Aucun titre ne correspond à « {text} ».</EtatVide>
       {/if}
       {#if groups.present.length}
         <section class="film-section">

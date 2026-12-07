@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -131,7 +131,7 @@
     {#if loading && !items.length}
       <Loader />
     {:else if !items.length}
-      <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</p></div>
+      <EtatVide icone="film">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</EtatVide>
     {:else}
       <div class="film-grid">
         {#each items as i (i.id)}

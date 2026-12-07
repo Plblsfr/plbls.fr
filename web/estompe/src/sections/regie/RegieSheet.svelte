@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -78,7 +78,7 @@
     </section>
   {:else if found}
     {#if !found.length}
-      <div class="v-empty"><Icon name="cherche" size={28} /><p class="v-note">Aucun titre de ce nom dans la bibliothèque.</p></div>
+      <EtatVide icone="cherche">Aucun titre de ce nom dans la bibliothèque.</EtatVide>
     {:else}
       <ul class="rg-list">
         {#each found as t (t.id)}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Modal, Icon } from '@plbls/ui-svelte'
+  import { Modal, Icon, EtatVide } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
@@ -56,7 +56,7 @@
       </button>
     {:else}
       {@const room = kind === 'cinema' ? 'salon cinéma' : 'salon vocal'}
-      <p class="v-empty v-note">{serverId ? `Aucun ${room} disponible sur ce serveur.` : `Aucun ${room} disponible.`}</p>
+      <EtatVide>{serverId ? `Aucun ${room} disponible sur ce serveur.` : `Aucun ${room} disponible.`}</EtatVide>
     {/each}
   </div>
 </Modal>

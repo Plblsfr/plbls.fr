@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Loader, EtatVide } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -45,7 +45,7 @@
   {#if loading && !items.length}
     <Loader />
   {:else if !days.length}
-    <div class="v-empty"><Icon name="film" size={28} /><p class="v-note">Rien pour l’instant.</p></div>
+    <EtatVide icone="film">Rien pour l’instant.</EtatVide>
   {:else}
     {#each days as d (d.key)}
       <section class="film-jour" aria-label={d.label}>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Icon, Loader, EtatVide } from '@plbls/ui-svelte'
   import { ApiError } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -106,7 +106,7 @@
         <SillonTracks pistes={vue.pistes} cles={vue.cles} {contexte} deplacer={fiche ? (a, b) => void deplacer(a, b) : undefined}
           extra={fiche ? (_p, i) => [{ label: 'Retirer de la playlist', run: () => void retirer(i), danger: true }] : undefined} />
       {:else}
-        <div class="v-empty"><Icon name={id ? 'note' : 'coeur'} size={28} /><p class="v-note">{id ? 'Cette playlist est vide. Ajoute des titres depuis le menu d’un titre ou d’un album.' : 'Aucun titre liké pour l’instant.'}</p></div>
+        <EtatVide icone={id ? 'note' : 'coeur'}>{id ? 'Cette playlist est vide. Ajoute des titres depuis le menu d’un titre ou d’un album.' : 'Aucun titre liké pour l’instant.'}</EtatVide>
       {/if}
     </section>
   </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader } from '@plbls/ui-svelte'
+  import { Loader, EtatVide } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import SillonCover from './SillonCover.svelte'
   import SillonTracks from './SillonTracks.svelte'
@@ -61,7 +61,7 @@
         <SillonTracks pistes={ecoutes.map((e) => e.track)} cles={ecoutes.map((e) => e.id)} />
         {#if suite}<button class="plbls-button plbls-button--contour film-more" disabled={loading} onclick={() => void plus(suite)}>Afficher plus</button>{/if}
       {:else}
-        <div class="v-empty"><Icon name="horloge" size={28} /><p class="v-note">Aucune écoute pour l’instant.</p></div>
+        <EtatVide icone="horloge">Aucune écoute pour l’instant.</EtatVide>
       {/if}
     {:else if onglet === 'tracks'}
       {#if pistes.length}
@@ -78,7 +78,7 @@
           {/each}
         </ol>
       {:else}
-        <div class="v-empty"><Icon name="trophee" size={28} /><p class="v-note">Aucune écoute comptée sur cette période.</p></div>
+        <EtatVide icone="trophee">Aucune écoute comptée sur cette période.</EtatVide>
       {/if}
     {:else if artistes.length}
       <ol class="sillon-top">
@@ -94,7 +94,7 @@
         {/each}
       </ol>
     {:else}
-      <div class="v-empty"><Icon name="trophee" size={28} /><p class="v-note">Aucune écoute comptée sur cette période.</p></div>
+      <EtatVide icone="trophee">Aucune écoute comptée sur cette période.</EtatVide>
     {/if}
   </section>
 </div>

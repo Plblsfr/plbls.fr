@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, menuFrom, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -82,7 +82,7 @@
     </div>
 
     {#if !shown.length}
-      <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">{all.length ? 'Aucun téléchargement ne correspond.' : 'Aucun téléchargement dans qBittorrent.'}</p></div>
+      <EtatVide icone="ok">{all.length ? 'Aucun téléchargement ne correspond.' : 'Aucun téléchargement dans qBittorrent.'}</EtatVide>
     {:else}
       <ul class="rg-list">
         {#each shown as t (t.hash)}

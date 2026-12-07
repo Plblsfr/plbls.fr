@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer, EtatVide } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
@@ -70,7 +70,7 @@
   {#if !tasks}
     <Loader />
   {:else if !tasks.transcodes.length && !directes.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Rien ne tourne en ce moment.</p></div>
+    <EtatVide icone="ok">Rien ne tourne en ce moment.</EtatVide>
   {:else}
     <ul class="adm-list" aria-label="Tâches en cours">
       {#each tasks.transcodes as t (t.id)}
@@ -107,7 +107,7 @@
   {#if !users}
     <Loader />
   {:else if !users.items.length}
-    <div class="v-empty"><Icon name="perso" size={28} /><p class="v-note">Personne n’est encore passé par Entracte.</p></div>
+    <EtatVide icone="perso">Personne n’est encore passé par Entracte.</EtatVide>
   {:else}
     <table class="adm-episodes adm-utilisateurs">
       <thead><tr><th scope="col">Personne</th><th scope="col">Dernière activité</th><th scope="col">Lectures</th><th scope="col">Téléch.</th><th scope="col">Requêtes</th></tr></thead>
@@ -139,7 +139,7 @@
   {#if !history}
     <Loader />
   {:else if !history.length}
-    <div class="v-empty"><Icon name="ok" size={28} /><p class="v-note">Aucun téléchargement.</p></div>
+    <EtatVide icone="ok">Aucun téléchargement.</EtatVide>
   {:else}
     <ul class="adm-list" aria-label="Historique des téléchargements">
       {#each history as h (h.id)}
