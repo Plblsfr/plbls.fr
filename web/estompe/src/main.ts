@@ -32,6 +32,7 @@ import { updater } from './lib/updater.svelte'
 // Fenêtres annexes de la plateforme (overlays) : page légère, sans session ni mises à jour.
 const aux = platform.windows[location.hash]
 installerInfobulles()
+platform.installer?.()
 if (!aux) {
   startViewport()
   debug.start() // mode debug : rétabli tel que laissé
