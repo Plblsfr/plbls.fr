@@ -1,1 +1,0 @@
-- [x] Vue du salon après un déplacement vocal. Un membre déplacé par la modération qui regardait l'ancien salon vocal voit maintenant le salon de destination au lieu de rester sur l'ancien ; s'il regardait un autre salon, sa vue ne change pas. Non vérifié : rendu dans un vrai navigateur et dans les apps Tauri.
