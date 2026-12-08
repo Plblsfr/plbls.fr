@@ -13,6 +13,7 @@ import Overlay from './Overlay.svelte'
 import { overlayUi, startOverlay, toggleOverlay } from './overlay.svelte'
 import { demarrerMontage } from './montage.svelte'
 import FenetreBarre from './FenetreBarre.svelte'
+import { remplacerMenusNatifs } from './menus'
 import { globalPtt } from './ptt-global'
 import { ESPACE, PAGE_REGLAGES } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
@@ -44,6 +45,7 @@ export const platform: Platform = {
       index: ['Clips', 'Tampon', 'Résolution', 'Images par seconde', 'Durée gardée', 'Qualité', 'Codec', 'Enregistrer mon micro', 'Afficher le curseur', 'Raccourci de sauvegarde', 'Jeux ajoutés', 'Jeux exclus', 'Dossier des clips', 'Quota'],
     }],
   },
+  installer() { remplacerMenusNatifs() },
   start() {
     startOverlay() // overlay des participants du salon vocal
     startMsgOverlay() // messages privés et mentions sur le jeu
