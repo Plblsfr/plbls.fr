@@ -188,6 +188,7 @@ class VoiceController {
   private pinScreenOf: string | null = null
 
   private room: Room | null = null
+  private quittees = new WeakSet<Room>()
   private audio: HTMLElement[] = []
   /** Dernier salon quitté : le retrait par le serveur peut précéder l'évènement de déplacement. */
   dropped: { id: string; at: number } | null = null
@@ -200,7 +201,8 @@ class VoiceController {
     if (this.channelId === channelId && this.state !== 'idle') return
     // déplacement : l'ancienne salle n'est quittée qu'une fois la nouvelle connectée (jamais « déconnecté » entre les deux)
     const old = opts.swap ? this.room : null
-    if (!old) await this.leave()
+    if (old) this.quittees.add(old)
+    else await this.leave()
     this.error = ''
     this.state = 'connecting'
     this.channelId = channelId
@@ -275,7 +277,7 @@ class VoiceController {
           this.syncTiles()
         })
         .on(RoomEvent.TrackUnmuted, () => this.syncTiles())
-        .on(RoomEvent.Disconnected, () => { if (this.room === room) this.reset() }) // une salle quittée (déplacement, nouvelle connexion) ne coupe pas la suivante
+        .on(RoomEvent.Disconnected, () => { if (this.room === room && !this.quittees.has(room)) this.reset() }) // une salle quittée (déplacement, nouvelle connexion) ne coupe pas la suivante
       this.limits = { fps: t.screen_max_fps ?? 60, height: t.screen_max_height ?? 2160 }
       debug.log('info', 'vocal', `connexion au salon ${channelId}`)
       room

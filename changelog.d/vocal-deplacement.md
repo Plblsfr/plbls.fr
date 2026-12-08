@@ -1,0 +1,1 @@
+- [x] Déplacement dans un autre salon vocal par un modérateur. La barre vocale (micro, sourdine, partage d'écran) restait masquée quand l'ancienne salle était coupée pendant la connexion à la nouvelle ; l'app était connectée mais ne savait plus dans quel salon. Non vérifié : sur un vrai serveur LiveKit, ni dans les apps Windows et Android.
