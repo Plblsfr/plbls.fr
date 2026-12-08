@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.183.1 - 2026-12-08
+
+- [x] Déplacement dans un autre salon vocal par un modérateur. La barre vocale (micro, sourdine, partage d'écran) restait masquée quand l'ancienne salle était coupée pendant la connexion à la nouvelle ; l'app était connectée mais ne savait plus dans quel salon. Non vérifié : sur un vrai serveur LiveKit, ni dans les apps Windows et Android.
+
 ## api 0.105.0 / applis 0.183.0 - 2026-12-07
 
 - [x] Lecteur : volume remis à droite de la barre. Le volume (bouton et curseur) se retrouvait au milieu de la barre du lecteur de films et du lecteur partagé, la zone des options s'étirant autant que l'espace libre : il est de nouveau collé aux options et au plein écran, test e2e à l'appui. Non vérifié : rendu dans l'app Windows (Tauri) et sur Android.
