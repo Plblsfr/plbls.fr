@@ -13,6 +13,7 @@ const messages = Array.from({ length: 1500 }, (_, i) => {
     id: String(1000 + i), channel_id: 'c1', author: personnes[(i * 31) % 3 === 0 ? 0 : i % 7 < 4 ? 1 : 2],
     content: Array.from({ length: lignes }, (_, l) => `Message ${i} ligne ${l} — un peu de texte pour remplir la ligne et forcer un retour.`).join('\n'),
     created_at: new Date(debut + i * 9 * 60_000).toISOString(), edited_at: null, attachments: [], reactions: [], mentions: [],
+    ...(i === 1499 ? { reply_to: { id: '2400', author: personnes[1], content: 'Message 1400 ligne 0' } } : {}),
   }
 })
 
@@ -33,6 +34,7 @@ async function salon(page: Page, ancrageNatif: boolean) {
       case '/servers': return json(route, [serveur])
       case '/servers/s1': return json(route, { server: serveur, channels: [{ id: 'c1', name: 'général', kind: 'text', position: 0 }], members: personnes.map((p) => ({ ...p, online: true })), roles: [], permissions: ['view_channel', 'send_messages'] })
       case '/channels/c1/messages': {
+        if (route.request().method() === 'POST') return json(route, { ...messages[0], id: '9000', author: personnes[0], content: route.request().postDataJSON().content, created_at: new Date().toISOString() })
         const limite = Number(url.searchParams.get('limit') ?? 50)
         const avant = url.searchParams.get('before')
         const fin = avant ? messages.findIndex((m) => m.id === avant) : messages.length
@@ -134,3 +136,44 @@ for (const ancrageNatif of [true, false]) {
     expect(Math.abs(meme!.y - lu.y)).toBeLessThanOrEqual(2)
   })
 }
+
+async function remonter(page: Page, crans: number) {
+  for (let i = 0; i < crans; i++) {
+    await page.mouse.wheel(0, -400)
+    await page.waitForFunction(() => !document.querySelector('.thread-more button:disabled'))
+  }
+  await page.waitForFunction(() => !document.querySelector('.messages [data-id="2499"]'))
+}
+
+const auBas = (page: Page) => page.waitForFunction(() => {
+  const el = document.querySelector('.messages')!
+  return el.scrollHeight - el.scrollTop - el.clientHeight < 2 && !!el.querySelector('[data-id="2499"]')
+})
+
+test('long historique : une citation mène au message cité même s’il n’est plus dessiné', async ({ page }) => {
+  await salon(page, true)
+  await remonter(page, 40)
+  await page.locator('.messages').evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await auBas(page)
+  expect(await page.locator('.messages [data-id="2400"]').count()).toBe(0)
+  await page.locator('.messages [data-id="2499"] .reply-ref').click()
+  await expect(page.locator('.messages [data-id="2400"]')).toBeInViewport()
+})
+
+test('long historique : envoyer un message ramène au bas', async ({ page }) => {
+  await salon(page, true)
+  await remonter(page, 40)
+  await page.locator('textarea').fill('Me revoilà')
+  await page.locator('textarea').press('Enter')
+  await expect(page.locator('.messages [data-id="9000"]')).toBeInViewport()
+  expect(await page.locator('.messages').evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2)
+})
+
+test('long historique : un bouton ramène aux derniers messages, puis la liste suit de nouveau le bas', async ({ page }) => {
+  await salon(page, true)
+  await expect(page.getByRole('button', { name: 'Revenir aux derniers messages' })).toHaveCount(0)
+  await remonter(page, 40)
+  await page.getByRole('button', { name: 'Revenir aux derniers messages' }).click()
+  await auBas(page)
+  await expect(page.getByRole('button', { name: 'Revenir aux derniers messages' })).toHaveCount(0)
+})
