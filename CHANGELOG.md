@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.105.0 / applis 0.183.1 - 2026-12-08
+## api 0.105.0 / applis 0.184.0 - 2026-12-08
 
 - [x] Déplacement dans un autre salon vocal par un modérateur. La barre vocale (micro, sourdine, partage d'écran) restait masquée quand l'ancienne salle était coupée pendant la connexion à la nouvelle ; l'app était connectée mais ne savait plus dans quel salon. Non vérifié : sur un vrai serveur LiveKit, ni dans les apps Windows et Android.
+- [x] Menus contextuels personnalisés dans l'app Windows. Le clic droit n'ouvre plus jamais le menu natif de WebView2 (Émoji, Sens de l'écriture, Enregistrer l'image sous, Outils supplémentaires…), dans la fenêtre principale comme dans les overlays. À la place : dans un champ de saisie, Annuler, Couper, Copier, Coller et Tout sélectionner (Couper et Copier seulement avec une sélection, jamais sur un mot de passe) ; sur un lien externe, Ouvrir dans le navigateur et Copier le lien (ou l'adresse) ; sur du texte sélectionné, Copier ; ailleurs (images, zones neutres), rien. Les menus propres à l'app (messages, membres…) restent prioritaires. Non fait : copier ou enregistrer une image. Non vérifié : rendu et comportement sur Windows réel, en particulier « Coller » (lecture du presse-papiers par WebView2) et les commandes Annuler/Couper dans l'éditeur de Griffon.
 
 ## api 0.105.0 / applis 0.183.0 - 2026-12-07
 

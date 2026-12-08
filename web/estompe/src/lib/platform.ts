@@ -153,6 +153,8 @@ export interface Platform {
   }
   /** Barre de fenêtre dessinée par l'app (fenêtre sans décorations système), affichée au-dessus de l'interface. */
   chrome?: Component
+  /** Préparation de chaque fenêtre, annexes comprises, avant le montage de l'interface. */
+  installer?(): void
   /** Démarrage de l'app principale (overlays, liens, activité…). */
   start(): void
   /** Fenêtres annexes (overlays) : `#hash` → composant ; page légère, sans session. */
