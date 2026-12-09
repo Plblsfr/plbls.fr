@@ -24,13 +24,15 @@ export class Recorder {
   private ext = ''
   private t0 = 0
   private timer = 0
+  private max = VOICE_MAX_MS
 
   /** Ouvre le micro choisi dans les Paramètres et commence l'enregistrement. Lève une erreur si le micro est refusé. */
-  async start() {
+  async start({ max = VOICE_MAX_MS, traitement = true }: { max?: number; traitement?: boolean } = {}) {
+    this.max = max
     const fmt = recordingType()
     if (!fmt) throw new Error('Enregistrement vocal indisponible sur ce navigateur.')
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { deviceId: prefs.micId || undefined, channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: { deviceId: prefs.micId || undefined, channelCount: 1, echoCancellation: traitement, noiseSuppression: traitement, autoGainControl: traitement },
     })
     this.stream = stream
     this.ctx = new AudioContext()
@@ -52,7 +54,7 @@ export class Recorder {
       analyser.getFloatTimeDomainData(buf)
       this.levels.push(levelOf(buf))
       this.elapsed = Date.now() - this.t0
-      if (this.elapsed >= VOICE_MAX_MS) void this.stop()
+      if (this.elapsed >= max) void this.stop()
     }, 100)
   }
 
@@ -70,7 +72,7 @@ export class Recorder {
     this.take = {
       blob: new Blob(this.chunks, { type: this.type }),
       name: `message-vocal.${this.ext}`,
-      duration: Math.min(VOICE_MAX_MS, Math.max(1, Date.now() - this.t0)),
+      duration: Math.min(this.max, Math.max(1, Date.now() - this.t0)),
       waveform: toWaveform(this.levels),
     }
     this.state = 'review'
