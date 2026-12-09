@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.184.2 - 2026-12-09
+
+- [x] ffmpeg de l'app Windows et de l'app native : miroir durable. L'autobuild BtbN épinglé (2026-11-24) a été supprimé en amont (HTTP 404), ce qui cassait l'installeur Windows du tag `estompe-app-v0.184.1` ; l'épinglage passe dans `apps/estompe/windows/scripts/ffmpeg.json` (`autobuild-2026-12-09-12-43`, LGPL, somme SHA-256 vérifiée), le job `estompe-ffmpeg-miroir` de `livraison.yml` copie l'archive dans la pré-release `ffmpeg-<tag>` du dépôt à la fusion (`scripts/estompe/ffmpeg-miroir.sh`), et `fetch-ffmpeg.mjs` la télécharge depuis ce miroir, sinon depuis BtbN. Non vérifié : job de miroir sur `main` (première exécution à la fusion), installeurs Windows construits et lancés.
+
 ## api 0.105.0 / applis 0.184.1 - 2026-12-09
 
 - [x] Déplacement dans un autre salon vocal par un modérateur. La barre vocale (micro, sourdine, partage d'écran) restait masquée quand l'ancienne salle était coupée pendant la connexion à la nouvelle ; l'app était connectée mais ne savait plus dans quel salon. Non vérifié : sur un vrai serveur LiveKit, ni dans les apps Windows et Android.
