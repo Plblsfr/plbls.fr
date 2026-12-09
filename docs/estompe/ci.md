@@ -100,6 +100,9 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   Une seule PR de version à la fois : des fusions rapprochées, ou un run annulé par la file d'attente, ne perdent aucune montée.
   Pour mettre à jour `ci/version`, il y fusionne `main` en reprenant tout l'arbre de `main` (`git read-tree --reset`) puis ses fichiers de version : un conflit, même sur un fichier supprimé dans `main`, ne le bloque pas.
   Fusionner cette PR avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
+- `estompe-ffmpeg-miroir` : copie l'archive ffmpeg épinglée dans `apps/estompe/windows/scripts/ffmpeg.json` (autobuild BtbN, purgé en amont au bout d'une
+  quinzaine de jours) dans la pré-release `ffmpeg-<tag>` du dépôt (`scripts/estompe/ffmpeg-miroir.sh`, somme SHA-256 vérifiée), d'où `fetch-ffmpeg.mjs` la
+  télécharge en premier. Ne fait rien si la release a déjà l'archive. Pour changer de ffmpeg, épingler un autobuild encore publié chez BtbN : le miroir est posé à la fusion.
 - `estompe-ci-image` : image de job `ghcr.io/plblsfr/estompe-ci` ; incrémenter `:4` dans `livraison.yml`, `deploy/estompe/ci/Dockerfile` et `estompe-livraison-app.yml`.
 - `cache-rust`, `cache-npm` : écrivent sur `main` les caches lus par les PR (voir plus bas).
 

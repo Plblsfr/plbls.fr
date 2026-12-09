@@ -201,6 +201,7 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           # la release est aussi créée par _image.yml (image-ui) : la première des deux la crée, puis on y joint dist
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || gh release view "$GITHUB_REF_NAME" >/dev/null
@@ -321,6 +322,22 @@ jobs:
             ghcr.io/plblsfr/estompe-ci:4
           cache-from: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache
           cache-to: type=registry,ref=ghcr.io/plblsfr/estompe-ci:buildcache,mode=max
+
+  # Miroir du ffmpeg épinglé (apps/estompe/windows/scripts/ffmpeg.json) en release ffmpeg-<tag> : BtbN purge ses autobuilds en une quinzaine de jours.
+  # S'arrête après la recherche si la release a déjà l'archive.
+  estompe-ffmpeg-miroir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/estompe/ffmpeg-miroir.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
 
   # Caches partagés : une PR ne lit que les caches de sa branche et de main. Ils sont écrits ici, sur main, quand leur clé
   # (Cargo.lock + rust-toolchain.toml, package-lock.json) n'existe pas encore ; sinon le job s'arrête après la recherche.
