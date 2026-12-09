@@ -25,7 +25,7 @@
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
   import { placePopup, popupAt } from '../lib/popup'
 
-  let { message: m, cont, pseudos, convKey, readers = [], fresh = false }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean } = $props()
+  let { message: m, cont, pseudos, convKey, readers = [], fresh = false, aller }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean; aller?: (id: string) => Promise<boolean> } = $props()
 
   const MAX_READERS = 5
   let seen = $state(false)
@@ -63,7 +63,11 @@
     body.classList.toggle('emojis-seuls', cemojis.length > 0 && cemojis.length <= 27 && !reste.replace(/\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}]|\u200d|\ufe0f|\s/gu, '').length)
   })
 
-  function jumpTo(id: string) {
+  async function jumpTo(id: string) {
+    if (aller) {
+      if (!(await aller(id))) notify.info('Ce message est plus haut dans l\'historique.')
+      return
+    }
     const el = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
     if (!el) return notify.info('Ce message est plus haut dans l\'historique.')
     el.scrollIntoView({ block: 'center', behavior: 'smooth' })

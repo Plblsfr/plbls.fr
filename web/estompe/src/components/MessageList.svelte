@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte } from '@plbls/ui-svelte'
+  import { Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { tick, onDestroy, onMount, untrack } from 'svelte'
   import { app, idAfter } from '../lib/store.svelte'
   import { continues, dayKey, dayOf } from '../lib/format'
@@ -55,6 +55,7 @@
     return conv.messages.slice(at).filter((m) => m.author.id !== app.meId).length
   })
   let nonLuAuDessus = $state(false)
+  let loin = $state(false)
   function situerNonLu() {
     if (nonLu && !nonLu.charge) return (nonLuAuDessus = true)
     if (!marque || !el) return (nonLuAuDessus = false)
@@ -226,6 +227,7 @@
     dernier = el.scrollTop
     scrollTop = el.scrollTop
     viewport = el.clientHeight
+    loin = el.scrollHeight - el.scrollTop - el.clientHeight > el.clientHeight
     noterAncre()
     situerNonLu()
     if (el.scrollTop < (stick ? 160 : el.clientHeight * PRECHARGE) && conv.hasMore && !conv.loading && !failed) void older()
@@ -255,6 +257,7 @@
       if (last.author.id === app.meId) {
         newFrom = null
         app.oublierNouveaux(convKey)
+        stick = true
       } else if (!untrack(() => marque) && (!stick || !document.hasFocus())) newFrom = last.id
       fresh = last.id
       clearTimeout(freshTimer)
@@ -311,6 +314,11 @@
     situerNonLu()
   }
 
+  function allerEnBas() {
+    stick = true
+    el.scrollTop = el.scrollHeight
+  }
+
   function marquerLu() {
     newFrom = null
     app.oublierNouveaux(convKey)
@@ -325,13 +333,19 @@
       try { await app.loadFrom(convKey, id) } catch (e) { return notify.error(e, "Impossible de charger l'historique") }
     }
     await tick()
+    if (!(await allerA(id))) notify.info("Ce message n'existe plus ou n'est plus accessible.")
+  }
+
+  async function allerA(id: string) {
     const at = rows.findIndex((r) => r.m?.id === id)
-    if (at < 0) return notify.info("Ce message n'existe plus ou n'est plus accessible.")
+    if (at < 0) return false
+    stick = false
     const t = await amener(at, () => el.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`))
-    if (!t) return
+    if (!t) return true
     t.scrollIntoView({ block: 'center' })
     t.classList.add('flash')
     setTimeout(() => t.classList.remove('flash'), 1500)
+    return true
   }
   $effect(() => {
     const r = router.current
@@ -341,7 +355,7 @@
 </script>
 
 {#snippet item(r: Row)}
-  {#if r.m}<MessageItem message={r.m} cont={r.cont!} {pseudos} {convKey} readers={readers[r.m.id]} fresh={r.m.id === fresh} />
+  {#if r.m}<MessageItem message={r.m} cont={r.cont!} {pseudos} {convKey} readers={readers[r.m.id]} fresh={r.m.id === fresh} aller={allerA} />
   {:else if r.nouveau}<div class="newline" role="separator" aria-label="Nouveaux messages"><span>Nouveaux messages</span></div>
   {:else}<div class="day" role="separator" aria-label={r.day}><span>{r.day}</span></div>{/if}
 {/snippet}
@@ -376,5 +390,6 @@
       {/each}
     </div>
     <div class="cale" style:height="{win.bottom}px"></div>
+    {#if loin}<div class="bas-barre"><Bouton variante="contour" compact icone="bas" onclick={allerEnBas}>Revenir aux derniers messages</Bouton></div>{/if}
   {/if}
 </div>
