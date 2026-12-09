@@ -3,26 +3,35 @@
 // Windows ou si le fichier est déjà là.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Version épinglée : pour la changer, mettre à jour TAG, ARCHIVE et SHA256 (sha256sum de l'archive).
-const TAG = 'autobuild-2026-11-24-12-41'
-const ARCHIVE = 'ffmpeg-N-129267-g9ec5cf1aac-win64-lgpl.zip'
-const SHA256 = '8999af4dc2f4d102ae0df23396b81f02bd5700f25555372abf91cc957f9d1ded'
-const URL = `https://github.com/BtbN/FFmpeg-Builds/releases/download/${TAG}/${ARCHIVE}`
+// Version épinglée dans ffmpeg.json : pour la changer, y mettre un autobuild BtbN encore publié, son archive et sa somme (sha256sum de l'archive).
+const { tag, archive, sha256 } = JSON.parse(readFileSync(join(import.meta.dirname, 'ffmpeg.json'), 'utf8'))
+const SOURCES = [
+  `https://github.com/Plblsfr/plbls.fr/releases/download/ffmpeg-${tag}/${archive}`,
+  `https://github.com/BtbN/FFmpeg-Builds/releases/download/${tag}/${archive}`,
+]
 const dest = join(import.meta.dirname, '..', 'src-tauri', 'binaries', 'ffmpeg.exe')
 
 if (process.env.TAURI_ENV_PLATFORM !== 'windows' || existsSync(dest)) process.exit(0)
 const tmp = mkdtempSync(join(tmpdir(), 'ffmpeg-'))
 try {
   const zip = join(tmp, 'ffmpeg.zip')
-  const res = await fetch(URL)
-  if (!res.ok) throw new Error(`téléchargement de ffmpeg : HTTP ${res.status}`)
-  const data = Buffer.from(await res.arrayBuffer())
+  const echecs = []
+  let data
+  for (const url of SOURCES) {
+    const res = await fetch(url)
+    if (res.ok) {
+      data = Buffer.from(await res.arrayBuffer())
+      break
+    }
+    echecs.push(`${url} : HTTP ${res.status}`)
+  }
+  if (!data) throw new Error(`téléchargement de ffmpeg impossible :\n${echecs.join('\n')}`)
   const sha = createHash('sha256').update(data).digest('hex')
-  if (sha !== SHA256) throw new Error(`somme SHA-256 de ffmpeg inattendue : ${sha} (attendue ${SHA256})`)
+  if (sha !== sha256) throw new Error(`somme SHA-256 de ffmpeg inattendue : ${sha} (attendue ${sha256})`)
   writeFileSync(zip, data)
   if (process.platform === 'win32') {
     const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
