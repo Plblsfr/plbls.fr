@@ -423,6 +423,9 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .bulles .msg.mine .msg-body blockquote { border-left-color: currentColor; color: inherit; opacity: 0.8; }
 .bulles .msg.mine .edited { color: inherit; opacity: 0.7; }
 .bulles .msg.mine .msg-foot { justify-content: flex-end; }
+.bulles .msg.mine .readers { margin-left: 0; }
+.bulles .msg.mine .attachments { justify-content: flex-end; }
+.bulles .msg.mine .att-img img { margin-left: auto; }
 .bulles .msg:not(.system) .msg-body.emojis-seuls, .bulles .msg.mine:not(.system) .msg-body.emojis-seuls { padding: 0; background: none; box-shadow: none; }
 .bulles .day, .bulles .newline { justify-content: center; padding-left: 24px; }
 .bulles .day::after, .bulles .newline::before { display: none; }
