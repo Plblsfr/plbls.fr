@@ -37,6 +37,7 @@ bouton lui-même, ou rendu à vérifier à l'écran avant de changer.
 | Coquille de réglages, menu latéral et panneau (`SettingsModal`, `ServerSettingsModal`) | 2 | `PanneauReglages` |
 | Tiroir de navigation et fond (`scrim`) sur mobile | 3 vues | `Tiroir` |
 | Carte d'annonce (`UpdateNotice`, `NouveautesNotice`) | 2 | `Annonce` |
+| Indicateur d'enregistrement au micro : point, chrono et barres de niveau (`VoiceNote`, `SoundboardSettings`) | 2 | `IndicateurEnregistrement` |
 
 ## Formateurs
 
