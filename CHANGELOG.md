@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.185.0 - 2026-12-10
+
+- [x] Soundboard : enregistrer un son au micro. Dans Paramètres du serveur › Soundboard, « Enregistrer » ouvre le micro choisi dans les Paramètres (sans annulation d'écho, réduction de bruit ni gain automatique), 10 s au plus, avec chrono et niveau ; « Terminer » convertit la prise en WAV mono 24 kHz normalisé, silences du début et de la fin retirés, puis propose de régler le début et la fin avant de l'écouter, la nommer et l'ajouter comme un fichier envoyé (aucun changement d'API : le serveur accepte déjà le WAV). Non fait : enregistrement depuis le bouton Soundboard d'un salon vocal. Non vérifié : micro réel, Firefox et Safari (Ogg et MP4 décodés par le navigateur), apps Windows et Android (permission du micro dans la webview).
+
 ## api 0.105.0 / applis 0.184.2 - 2026-12-09
 
 - [x] ffmpeg de l'app Windows et de l'app native : miroir durable. L'autobuild BtbN épinglé (2026-11-24) a été supprimé en amont (HTTP 404), ce qui cassait l'installeur Windows du tag `estompe-app-v0.184.1` ; l'épinglage passe dans `apps/estompe/windows/scripts/ffmpeg.json` (`autobuild-2026-12-09-12-43`, LGPL, somme SHA-256 vérifiée), le job `estompe-ffmpeg-miroir` de `livraison.yml` copie l'archive dans la pré-release `ffmpeg-<tag>` du dépôt à la fusion (`scripts/estompe/ffmpeg-miroir.sh`), et `fetch-ffmpeg.mjs` la télécharge depuis ce miroir, sinon depuis BtbN. Non vérifié : job de miroir sur `main` (première exécution à la fusion), installeurs Windows construits et lancés.
