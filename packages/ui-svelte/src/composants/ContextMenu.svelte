@@ -8,6 +8,8 @@
   let el = $state<HTMLElement>()
   let pos = $state({ left: 0, top: 0 })
   let opener: Element | null = null
+  let gardeSaisie = $state(false)
+  const SAISIE = 'input, textarea, [contenteditable="true"]'
   const close = (rendreFocus = false) => {
     if (rendreFocus === true && opener?.isConnected) (opener as HTMLElement).focus?.()
     ctxmenu.at = null
@@ -19,7 +21,8 @@
     if (!at || !el) return
     opener = at.opener ?? document.activeElement
     pos = placeMenu(at.x, at.up ? at.y - el.offsetHeight : flipY(at.y, el.offsetHeight, window.innerHeight, at.haut), el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight)
-    el.querySelector<HTMLElement>('button')?.focus()
+    gardeSaisie = !!at.tactile && !!document.activeElement?.matches(SAISIE)
+    if (!gardeSaisie) el.querySelector<HTMLElement>('button')?.focus()
   })
 
   // `scroll` ne remonte pas : on l'écoute en capture pour fermer au défilement de n'importe quel conteneur.
@@ -50,7 +53,7 @@
   <div class="v-menu ctxmenu" role="menu" bind:this={el} style="left: {pos.left}px; top: {pos.top}px">
     {#each ctxmenu.at.items as it (it.label)}
       {#if it.sep}<div class="v-sep" role="separator"></div>{/if}
-      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onclick={() => { close(true); it.run() }}>
+      <button role={it.checked === undefined ? 'menuitem' : 'menuitemradio'} class="v-mi" class:dgr={it.danger} class:on={it.checked} aria-checked={it.checked} onmousedown={(e) => { if (gardeSaisie) e.preventDefault() }} onclick={() => { close(true); it.run() }}>
         <span class="ctxmenu-label">{it.label}</span>
         {#if kbdOf(it)}<kbd class="v-kbd">{kbdOf(it)}</kbd>{/if}
         {#if it.checked}<Icon name="ok" size={15} />{/if}

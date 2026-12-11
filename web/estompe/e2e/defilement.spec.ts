@@ -17,7 +17,7 @@ const messages = Array.from({ length: 1500 }, (_, i) => {
   }
 })
 
-async function salon(page: Page, ancrageNatif: boolean) {
+async function salon(page: Page, ancrageNatif: boolean, telephone = false) {
   if (!ancrageNatif) await page.addInitScript(() => {
     const supporte = CSS.supports.bind(CSS)
     CSS.supports = ((a: string, b?: string) => (a === 'overflow-anchor' ? false : b === undefined ? supporte(a) : supporte(a, b))) as typeof CSS.supports
@@ -44,10 +44,10 @@ async function salon(page: Page, ancrageNatif: boolean) {
       default: return json(route, route.request().method() === 'GET' ? [] : {})
     }
   })
-  await page.setViewportSize({ width: 1280, height: 800 })
+  if (!telephone) await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/#/s/s1/c1')
   await expect(page.getByText('Message 1499 ligne 0')).toBeVisible()
-  await page.locator('.messages').hover()
+  if (!telephone) await page.locator('.messages').hover()
 }
 
 const etat = (page: Page) => page.evaluate(async () => {
@@ -176,4 +176,32 @@ test('long historique : un bouton ramène aux derniers messages, puis la liste s
   await page.getByRole('button', { name: 'Revenir aux derniers messages' }).click()
   await auBas(page)
   await expect(page.getByRole('button', { name: 'Revenir aux derniers messages' })).toHaveCount(0)
+})
+
+test.describe('téléphone', () => {
+  test.use({ viewport: { width: 412, height: 800 }, hasTouch: true, isMobile: true })
+
+  test('répondre depuis la barre du message donne la saisie au champ, pour que le clavier s’ouvre', async ({ page }) => {
+    await salon(page, true, true)
+    await page.locator('.messages [data-id="2498"] .msg-body').tap()
+    await page.locator('.messages [data-id="2498"]').getByRole('button', { name: 'Répondre' }).tap()
+    await expect(page.locator('.reply-bar')).toBeVisible()
+    await expect(page.locator('.composer textarea')).toBeFocused()
+  })
+
+  test('appui long pendant la saisie : le menu ne retire pas la saisie au champ, le clavier reste ouvert', async ({ page }) => {
+    await salon(page, true, true)
+    await page.locator('.composer textarea').tap()
+    await expect(page.locator('.composer textarea')).toBeFocused()
+    await page.locator('.messages [data-id="2498"] .msg-body').evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      el.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, cancelable: true, pointerType: 'touch', clientX: r.left + 20, clientY: r.top + 10 }))
+    })
+    const repondre = page.getByRole('menuitem', { name: 'Répondre' })
+    await expect(repondre).toBeVisible()
+    await expect(page.locator('.composer textarea')).toBeFocused()
+    await repondre.tap()
+    await expect(page.locator('.reply-bar')).toBeVisible()
+    await expect(page.locator('.composer textarea')).toBeFocused()
+  })
 })
