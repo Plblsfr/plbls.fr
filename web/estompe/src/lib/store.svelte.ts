@@ -1,3 +1,4 @@
+import { flushSync } from 'svelte'
 import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler } from './api'
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
@@ -797,6 +798,11 @@ export class AppStore {
     c.messages = [...msgs, ...c.messages.filter((m) => idAfter(m.id, last))]
     c.hasMore = true
     return true
+  }
+
+  repondre(key: ConvKey, message: Message) {
+    this.reply = { key, message }
+    flushSync()
   }
 
   async send(key: ConvKey, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll) {

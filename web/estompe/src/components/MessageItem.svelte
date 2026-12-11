@@ -140,7 +140,7 @@
 
   const copy = (t: string) => void navigator.clipboard.writeText(t).catch((e) => notify.error(e, 'Copie impossible'))
   const menu = (): MenuItem[] => m.system ? [] : [
-    { label: 'Répondre', run: () => (app.reply = { key: convKey, message: m }) },
+    { label: 'Répondre', run: () => app.repondre(convKey, m) },
     ...(m.reactions.length ? [{ label: 'Voir les réactions', run: () => (who = m.reactions[0].emoji) }] : []),
     ...(body && selectionIn(body) ? [{ label: 'Copier la sélection', run: () => copy(selectionIn(body!)) }] : []),
     ...(body ? [{ label: 'Sélectionner le texte', run: () => selectAll(body!) }] : []),
@@ -317,7 +317,7 @@
         {#each QUICK_REACTIONS.slice(0, 3) as e}<button class="v-ib sm msg-tool" onclick={() => react(e)} aria-label="Réagir avec {e}" title="Réagir avec {e}">{e}</button>{/each}
         <span class="msg-tools-sep" aria-hidden="true"></span>
       {/if}
-      <BoutonIcone icone="repondre" label="Répondre" taille="sm" tailleIcone={16} class="msg-tool" onclick={() => (app.reply = { key: convKey, message: m })} />
+      <BoutonIcone icone="repondre" label="Répondre" taille="sm" tailleIcone={16} class="msg-tool" onclick={() => app.repondre(convKey, m)} />
       {#if canPin}<BoutonIcone icone="epingle" label={m.pinned_at ? 'Désépingler' : 'Épingler'} taille="sm" tailleIcone={16} class="msg-tool" onclick={togglePin} actif={!!m.pinned_at} />{/if}
       {#if canReact}<BoutonIcone icone="sourire" label="Plus de réactions" taille="sm" tailleIcone={16} class="msg-tool" data-picker onclick={togglePicker} aria-expanded={picker} />{/if}
       {#if mine}<BoutonIcone icone="crayon" label="Modifier" taille="sm" tailleIcone={16} class="msg-tool" onclick={startEdit} />{/if}

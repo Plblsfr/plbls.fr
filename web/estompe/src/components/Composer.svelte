@@ -36,6 +36,12 @@
   // Le champ est retiré pendant l'enregistrement vocal : sa référence est mise à jour par bind:this.
   // svelte-ignore non_reactive_update
   let ta: HTMLTextAreaElement
+  let reponseVue = app.reply
+  $effect(() => {
+    const r = app.reply
+    if (r && r !== reponseVue && r.key === convKey) ta?.focus()
+    reponseVue = r
+  })
   // svelte-ignore state_referenced_locally
   let files = $state<Pending[]>(sessionFiles(convKey) ?? [])
   // svelte-ignore state_referenced_locally
