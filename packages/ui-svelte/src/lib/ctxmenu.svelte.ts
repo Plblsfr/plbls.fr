@@ -2,7 +2,7 @@
 export type MenuItem = { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean }
 
 /** `up` : le menu s'ouvre vers le haut, son bord bas à `y` (ancré à un élément en bas d'écran). */
-export const ctxmenu = $state<{ at: { x: number; y: number; items: MenuItem[]; up?: boolean; haut?: number; opener?: Element } | null }>({ at: null })
+export const ctxmenu = $state<{ at: { x: number; y: number; items: MenuItem[]; up?: boolean; haut?: number; opener?: Element; tactile?: boolean } | null }>({ at: null })
 
 /** Ouvre un menu ancré sous l'élément (au-dessus avec `up`). */
 export function menuFrom(el: Element, items: MenuItem[], up = false) {
@@ -45,7 +45,7 @@ export function ctx(node: HTMLElement, items: () => MenuItem[]) {
     if ((t && t !== node) || !list.length) return
     e.preventDefault()
     e.stopPropagation()
-    ctxmenu.at = { x: e.clientX, y: e.clientY, items: list }
+    ctxmenu.at = { x: e.clientX, y: e.clientY, items: list, tactile: (e as PointerEvent).pointerType === 'touch' }
   }
   node.addEventListener('contextmenu', open)
   return { destroy: () => node.removeEventListener('contextmenu', open) }

@@ -19,7 +19,13 @@ describe('ctx', () => {
     const div = document.createElement('div')
     ctx(div, () => [item])
     expect(right(div).defaultPrevented).toBe(true)
-    expect(ctxmenu.at).toEqual({ x: 5, y: 6, items: [item] })
+    expect(ctxmenu.at).toEqual({ x: 5, y: 6, items: [item], tactile: false })
+  })
+  it('signale un appui long tactile', () => {
+    const div = document.createElement('div')
+    ctx(div, () => [item])
+    div.dispatchEvent(Object.assign(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }), { pointerType: 'touch' }))
+    expect(ctxmenu.at?.tactile).toBe(true)
   })
   it('garde le menu natif sur un champ de saisie ou un lien', () => {
     const div = document.createElement('div')
