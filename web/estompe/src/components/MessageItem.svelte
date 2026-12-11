@@ -175,11 +175,13 @@
     }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); picker = false; pickerFrom?.focus() } }
     window.addEventListener('pointerdown', away, true)
-    window.addEventListener('scroll', away, true)
+    window.addEventListener('touchmove', away, { capture: true, passive: true })
+    window.addEventListener('wheel', away, { capture: true, passive: true })
     window.addEventListener('keydown', key, true)
     return () => {
       window.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('scroll', away, true)
+      window.removeEventListener('touchmove', away, true)
+      window.removeEventListener('wheel', away, true)
       window.removeEventListener('keydown', key, true)
     }
   })

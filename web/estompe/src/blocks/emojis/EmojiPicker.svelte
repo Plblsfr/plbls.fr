@@ -5,7 +5,7 @@
   import { emojis } from './emojis.svelte'
   import { fermableParRetour } from '../../lib/retour'
 
-  let { onpick, onclose }: { onpick: (text: string, keep: boolean) => void; onclose: () => void } = $props()
+  let { onpick, onclose, recherche = true }: { onpick: (text: string, keep: boolean) => void; onclose: () => void; recherche?: boolean } = $props()
   $effect(() => fermableParRetour(() => onclose()))
 
   const COLS = 8
@@ -101,7 +101,8 @@
   }
 
   onMount(() => {
-    input.focus({ preventScroll: true })
+    if (recherche) input.focus({ preventScroll: true })
+    else box.focus({ preventScroll: true })
     const left = box.getBoundingClientRect().left
     if (left < 8) shift = 8 - left
     void loadEmojiRows().then((r) => { rows = r })
