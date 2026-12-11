@@ -11,6 +11,11 @@ beforeEach(() => {
 })
 
 describe('EmojiPicker', () => {
+  it('ouvert au doigt, garde le focus sur le sélecteur sans ouvrir le clavier de la recherche', () => {
+    const { getByRole } = render(EmojiPicker, { onpick: () => {}, onclose: () => {}, recherche: false })
+    expect(document.activeElement).toBe(getByRole('dialog', { name: 'Choisir un smiley' }))
+  })
+
   it("donne le focus à la recherche à l'ouverture et affiche les catégories", async () => {
     const { getByLabelText, getByRole, findByText } = render(EmojiPicker, { onpick: () => {}, onclose: () => {} })
     expect(document.activeElement).toBe(getByLabelText('Rechercher un smiley'))

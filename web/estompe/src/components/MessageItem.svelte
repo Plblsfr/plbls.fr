@@ -141,6 +141,7 @@
   const copy = (t: string) => void navigator.clipboard.writeText(t).catch((e) => notify.error(e, 'Copie impossible'))
   const menu = (): MenuItem[] => m.system ? [] : [
     { label: 'Répondre', run: () => app.repondre(convKey, m) },
+    ...(m.reactions.length ? [{ label: 'Voir les réactions', run: () => (who = m.reactions[0].emoji) }] : []),
     ...(body && selectionIn(body) ? [{ label: 'Copier la sélection', run: () => copy(selectionIn(body!)) }] : []),
     ...(body ? [{ label: 'Sélectionner le texte', run: () => selectAll(body!) }] : []),
     ...(m.content ? [{ label: 'Copier le message', run: () => copy(m.content) }] : []),
@@ -174,11 +175,13 @@
     }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); picker = false; pickerFrom?.focus() } }
     window.addEventListener('pointerdown', away, true)
-    window.addEventListener('scroll', away, true)
+    window.addEventListener('touchmove', away, { capture: true, passive: true })
+    window.addEventListener('wheel', away, { capture: true, passive: true })
     window.addEventListener('keydown', key, true)
     return () => {
       window.removeEventListener('pointerdown', away, true)
-      window.removeEventListener('scroll', away, true)
+      window.removeEventListener('touchmove', away, true)
+      window.removeEventListener('wheel', away, true)
       window.removeEventListener('keydown', key, true)
     }
   })

@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/svelte'
 import { createRawSnippet } from 'svelte'
 import { describe, expect, it, vi } from 'vitest'
+import { ctxmenu } from '../lib/ctxmenu.svelte'
 import Alerte from './Alerte.svelte'
 import Bouton from './Bouton.svelte'
 import BoutonIcone from './BoutonIcone.svelte'
 import ChampRecherche from './ChampRecherche.svelte'
+import ContextMenu from './ContextMenu.svelte'
 import EtatVide from './EtatVide.svelte'
 import Etiquette from './Etiquette.svelte'
 import Interrupteur from './Interrupteur.svelte'
@@ -186,5 +188,40 @@ describe('Etiquette et Progression', () => {
     expect(container.querySelector('.v-prog')).toHaveAttribute('aria-hidden', 'true')
     expect(container.querySelector('.v-prog')).toHaveClass('prog-indetermine')
     expect(container.querySelector('i')).toHaveStyle({ width: '100%' })
+  })
+})
+
+describe('ContextMenu', () => {
+  const ouvrir = async () => {
+    render(ContextMenu)
+    ctxmenu.at = { x: 0, y: 0, items: [{ label: 'Répondre', run: () => {} }] }
+    expect(await screen.findByRole('menuitem', { name: 'Répondre' })).toBeInTheDocument()
+  }
+  const redimensionner = async (largeur: number, hauteur: number) => {
+    Object.assign(window, { innerWidth: largeur, innerHeight: hauteur })
+    await fireEvent(window, new Event('resize'))
+  }
+
+  it('reste ouvert quand seule la hauteur change (clavier virtuel replié)', async () => {
+    await redimensionner(400, 500)
+    await ouvrir()
+    await redimensionner(400, 800)
+    expect(screen.getByRole('menuitem', { name: 'Répondre' })).toBeInTheDocument()
+    ctxmenu.at = null
+  })
+
+  it('reste ouvert quand la page défile sans geste (liste recollée en bas), se ferme au glissé du doigt', async () => {
+    await ouvrir()
+    await fireEvent.scroll(document.body)
+    expect(screen.getByRole('menuitem', { name: 'Répondre' })).toBeInTheDocument()
+    await fireEvent(document.body, new Event('touchmove', { bubbles: true }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('se ferme quand la largeur change', async () => {
+    await redimensionner(400, 800)
+    await ouvrir()
+    await redimensionner(800, 400)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })
