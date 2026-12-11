@@ -8,6 +8,7 @@
   let el = $state<HTMLElement>()
   let pos = $state({ left: 0, top: 0 })
   let opener: Element | null = null
+  let largeur = 0
   let gardeSaisie = $state(false)
   const SAISIE = 'input, textarea, [contenteditable="true"]'
   const close = (rendreFocus = false) => {
@@ -20,16 +21,16 @@
     const at = ctxmenu.at
     if (!at || !el) return
     opener = at.opener ?? document.activeElement
+    largeur = window.innerWidth
     pos = placeMenu(at.x, at.up ? at.y - el.offsetHeight : flipY(at.y, el.offsetHeight, window.innerHeight, at.haut), el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight)
     gardeSaisie = !!at.tactile && !!document.activeElement?.matches(SAISIE)
     if (!gardeSaisie) el.querySelector<HTMLElement>('button')?.focus()
   })
 
-  // `scroll` ne remonte pas : on l'écoute en capture pour fermer au défilement de n'importe quel conteneur.
   $effect(() => {
-    const onScroll = (e: Event) => { if (!el?.contains(e.target as Node)) close(true) }
-    window.addEventListener('scroll', onScroll, true)
-    return () => window.removeEventListener('scroll', onScroll, true)
+    const onGlisse = (e: Event) => { if (ctxmenu.at && !el?.contains(e.target as Node)) close(true) }
+    window.addEventListener('touchmove', onGlisse, { capture: true, passive: true })
+    return () => window.removeEventListener('touchmove', onGlisse, { capture: true })
   })
 
   function key(e: KeyboardEvent) {
@@ -47,7 +48,7 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={key} onpointerdown={(e) => { if (ctxmenu.at && !el?.contains(e.target as Node)) close() }} onblur={() => close()} onresize={() => close()} onwheel={() => close()} />
+<svelte:window onkeydowncapture={key} onpointerdown={(e) => { if (ctxmenu.at && !el?.contains(e.target as Node)) close() }} onblur={() => close()} onresize={() => { if (window.innerWidth !== largeur) close() }} onwheel={() => close()} />
 
 {#if ctxmenu.at}
   <div class="v-menu ctxmenu" role="menu" bind:this={el} style="left: {pos.left}px; top: {pos.top}px">

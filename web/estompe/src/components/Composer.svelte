@@ -51,6 +51,7 @@
   let sending = $state(false)
   let dragging = $state(false)
   let emoji = $state(false)
+  let emojiAuDoigt = $state(false)
   let caret = $state(0)
   let sel = $state(0)
   // svelte-ignore state_referenced_locally
@@ -413,8 +414,8 @@
           {#if gif}<GifPicker onpick={sendGif} onclose={closeGif} />{/if}
         </span>
         <span class="emoji-anchor">
-          <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={() => { emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
-          {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} />{/if}
+          <BoutonIcone icone="sourire" label="Emojis" class="composer-ib" onclick={(e) => { emojiAuDoigt = 'pointerType' in e && e.pointerType === 'touch'; emoji ? closeEmoji() : (emoji = true); gif = false; plus = false }} aria-expanded={emoji} aria-haspopup="dialog" />
+          {#if emoji}<EmojiPicker onpick={addEmoji} onclose={closeEmoji} recherche={!emojiAuDoigt} />{/if}
         </span>
       </div>
       {/if}
