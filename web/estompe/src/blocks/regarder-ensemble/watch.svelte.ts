@@ -7,10 +7,12 @@ import { providers, type Adapter } from './providers'
 import { playerError } from './watch'
 import { SyncEngine, type Cmd } from './watchsync'
 import type { SessionKind } from '../../lib/types'
-import type { BufferPref, FilmTracks, Quality, Range } from '../../sections/entracte/films'
+import { playPrefs, savePlayPrefs, type BufferPref, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
 
 // Chaque client lit la vidéo lui-même avec le lecteur de sa source (lib/providers.ts) : le serveur ne synchronise que l'état.
 // Ce fichier branche le moteur (lib/watchsync.ts) sur le lecteur, l'état du serveur et l'API.
+
+const store = () => { try { return localStorage } catch { return null } }
 
 export const watchView = $state<{ player: WatchPlayer | null }>({ player: null })
 
@@ -25,6 +27,8 @@ export class WatchPlayer {
   position = $state(0)
   duration = $state(0)
   tracks = $state<FilmTracks | null>(null)
+  /** Sous-titres du lecteur intégré affichés ou non ; null : la source n'en propose pas. */
+  captions = $state<boolean | null>(null)
   buffered = $state.raw<Range[]>([])
   private p: Adapter | null = null
   private engine: SyncEngine | null = null
@@ -34,6 +38,7 @@ export class WatchPlayer {
   private timer: ReturnType<typeof setInterval> | undefined
   private gone = false
   private gen = 0
+  private volume: number | null = null
 
   constructor(private el: HTMLElement, private cid: string, private kind: SessionKind = 'watch') {}
 
@@ -52,6 +57,7 @@ export class WatchPlayer {
     this.slow = false
     this.loading = false
     this.tracks = null
+    this.captions = null
     this.buffered = []
     this.engine?.destroy()
     this.engine = null
@@ -73,7 +79,9 @@ export class WatchPlayer {
       if (this.gone || gen !== this.gen) { a.destroy(); return }
       if (a.sync === 'full') this.slot.appendChild(document.createElement('div')).style.cssText = 'position:absolute;inset:0' // les clics dans la vidéo ne commandent rien : tout passe par les contrôles d'Estompe
       this.p = a
-      if (this.kind === 'music') a.setVolume?.(prefs.musicVolume)
+      const volume = this.kind === 'music' ? prefs.musicVolume : this.volume
+      if (volume !== null) a.setVolume?.(volume)
+      if (a.setCaptions) { this.captions = playPrefs(store()).captions; a.setCaptions(this.captions) }
       this.engine = new SyncEngine(a, {
         server: () => this.cur,
         send: (action, b) => api.watchAction(this.cid, action, b, this.kind),
@@ -134,9 +142,10 @@ export class WatchPlayer {
   }
 
   /** Volume de la personne (0 à 100), indépendant du vocal. */
-  setVolume(v: number) { this.p?.setVolume?.(v) }
+  setVolume(v: number) { this.volume = v; this.p?.setVolume?.(v) }
 
   setAudio(n: number) { this.p?.setAudio?.(n) }
+  setCaptions(on: boolean) { savePlayPrefs(store(), { captions: on }); this.captions = on; this.p?.setCaptions?.(on) }
   setSubtitle(n: number | null) { this.p?.setSubtitle?.(n); if (this.tracks) this.tracks = { ...this.tracks, subN: n } }
   /** Palier propre à ce participant (Entracte) : seule la position de la séance est partagée. */
   setQuality(q: Quality) { this.p?.setQuality?.(q) }

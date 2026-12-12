@@ -122,4 +122,61 @@ describe('salon cinéma : recharger le lecteur', () => {
     expect(vue2.container.querySelector('.lecteur-saut')).toBeNull()
     vue2.unmount()
   })
+
+  it('le volume réglé est repris par le lecteur de la séance suivante', async () => {
+    vi.spyOn(api, 'watchReady').mockResolvedValue(undefined as never)
+    localStorage.removeItem('entracte.lecture')
+    seance()
+    const volumes: ReturnType<typeof vi.fn>[] = []
+    vi.spyOn(providers, 'film').mockImplementation(async () => {
+      const setVolume = vi.fn()
+      volumes.push(setVolume)
+      return { sync: 'full', canRate: true, setVolume, load: vi.fn(), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), time: () => 0, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn() } satisfies Adapter
+    })
+    const vue = render(WatchTogether, { channelId: 'c1', people: [], kind: 'cinema' })
+    await vi.waitFor(() => expect(volumes[0]).toHaveBeenCalledWith(100))
+    await fireEvent.input(vue.getByRole('slider', { name: 'Volume' }), { target: { value: '30' } })
+    await vi.waitFor(() => expect(volumes[0]).toHaveBeenLastCalledWith(30))
+    vue.unmount()
+    const suivante = render(WatchTogether, { channelId: 'c1', people: [], kind: 'cinema' })
+    await vi.waitFor(() => expect(volumes[1]).toHaveBeenLastCalledWith(30))
+    expect((suivante.getByRole('slider', { name: 'Volume' }) as HTMLInputElement).value).toBe('30')
+    await fireEvent.click(suivante.getByRole('button', { name: 'Couper le son' }))
+    await vi.waitFor(() => expect(volumes[1]).toHaveBeenLastCalledWith(0))
+    suivante.unmount()
+    const muette = render(WatchTogether, { channelId: 'c1', people: [], kind: 'cinema' })
+    await vi.waitFor(() => expect(volumes[2]).toHaveBeenLastCalledWith(0))
+    expect(muette.getByRole('button', { name: 'Rétablir le son' })).toBeTruthy()
+    muette.unmount()
+    localStorage.removeItem('entracte.lecture')
+  })
+
+  it('YouTube : les sous-titres s’enlèvent et se remettent, et le choix est repris à la vidéo suivante', async () => {
+    vi.spyOn(api, 'watchReady').mockResolvedValue(undefined as never)
+    localStorage.removeItem('entracte.lecture')
+    app.watch.c1 = { state: { rev: 1, provider: 'youtube', video: 'dQw4w9WgXcQ', playing: false, pos: 0, rate: 1, at: new Date().toISOString(), host: 'u', host_only: false, by_id: 'u', by: 'u', act: 'pause', queue: [], ready: {}, repeat: '', history: [] }, offset: 0 }
+    const choix: ReturnType<typeof vi.fn>[] = []
+    vi.spyOn(providers, 'youtube').mockImplementation(async () => {
+      const setCaptions = vi.fn()
+      choix.push(setCaptions)
+      return { sync: 'full', canRate: true, setCaptions, load: vi.fn(), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), time: () => 0, duration: () => 60, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn() } satisfies Adapter
+    })
+    const vue = render(WatchTogether, { channelId: 'c1', people: [], kind: 'watch' })
+    const menu = () => vue.getByRole('combobox', { name: 'Sous-titres' }) as HTMLSelectElement
+    await vi.waitFor(() => expect(menu().value).toBe('off'))
+    expect(choix[0].mock.calls).toEqual([[false]])
+    await fireEvent.change(menu(), { target: { value: 'on' } })
+    expect(choix[0].mock.calls).toEqual([[false], [true]])
+    await vi.waitFor(() => expect(menu().value).toBe('on'))
+    await fireEvent.change(menu(), { target: { value: 'off' } })
+    expect(choix[0].mock.calls.at(-1)).toEqual([false])
+    await fireEvent.change(menu(), { target: { value: 'on' } })
+    vue.unmount()
+    const suivante = render(WatchTogether, { channelId: 'c1', people: [], kind: 'watch' })
+    await vi.waitFor(() => expect(choix[1]?.mock.calls).toEqual([[true]]))
+    expect((suivante.getByRole('combobox', { name: 'Sous-titres' }) as HTMLSelectElement).value).toBe('on')
+    suivante.unmount()
+    delete app.watch.c1
+    localStorage.removeItem('entracte.lecture')
+  })
 })

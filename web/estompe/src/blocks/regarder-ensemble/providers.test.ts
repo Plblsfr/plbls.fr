@@ -76,6 +76,31 @@ describe('lecteurs pilotés par postMessage', () => {
     expect(el.querySelector('iframe')).toBeNull()
   })
 
+  it('YouTube : les sous-titres choisis sont imposés au lecteur, à chaque reprise de la lecture', async () => {
+    const { el, a } = await lecteur('youtube')
+    const yt = 'https://www.youtube-nocookie.com'
+    a.setCaptions!(true)
+    a.load('dQw4w9WgXcQ', 0, true)
+    const f = el.querySelector('iframe')!
+    expect(new URL(f.src).searchParams.get('cc_load_policy')).toBe('1')
+    const post = vi.spyOn(f.contentWindow!, 'postMessage').mockImplementation(() => {})
+    recu(f, { event: 'onReady' }, yt)
+    const modules = () => envoyes(post).map(([m]) => m).filter((m) => m.func?.endsWith('Module')).map((m) => `${m.func}:${m.args[0]}`)
+    expect(modules()).toEqual(['loadModule:captions'])
+    a.setCaptions!(false)
+    expect(modules()).toEqual(['loadModule:captions', 'unloadModule:captions'])
+    recu(f, { event: 'onStateChange', info: 1 }, yt)
+    recu(f, { event: 'onStateChange', info: 2 }, yt)
+    recu(f, { event: 'onStateChange', info: 1 }, yt)
+    expect(modules()).toEqual(['loadModule:captions', 'unloadModule:captions', 'unloadModule:captions', 'unloadModule:captions'])
+    a.destroy()
+    const sans = await lecteur('youtube')
+    sans.a.setCaptions!(false)
+    sans.a.load('dQw4w9WgXcQ', 0, true)
+    expect(new URL(sans.el.querySelector('iframe')!.src).searchParams.has('cc_load_policy')).toBe(false)
+    sans.a.destroy()
+  })
+
   it('YouTube : la position avance entre deux messages du lecteur, sans dépasser la pause', async () => {
     let now = 1000
     const horloge = vi.spyOn(performance, 'now').mockImplementation(() => now)
