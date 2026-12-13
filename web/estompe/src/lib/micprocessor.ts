@@ -1,4 +1,5 @@
 import type { AudioProcessorOptions, Track, TrackProcessor } from 'livekit-client'
+import { debug } from './debuglog.svelte'
 
 /** Niveau efficace d'un bloc d'échantillons (de -1 à 1) en dBFS ; -100 pour le silence. */
 export function rmsDb(samples: ArrayLike<number>): number {
@@ -17,20 +18,64 @@ export function forceMono<T extends AudioNode>(n: T): T {
   return n
 }
 
-/** Traitement du micro : suppression de bruit RNNoise (WASM, local, atténue notamment les clics de clavier) puis gain réglable. Chargé à la demande. */
+export type MoteurBruit = 'deepfilternet' | 'rnnoise'
+
+let deepFilterCompile: Promise<WebAssembly.Module> | undefined
+
+function compilerDeepFilter(url: string) {
+  deepFilterCompile ??= fetch(url)
+    .then((r) => {
+      if (!r.ok) throw new Error(`DeepFilterNet indisponible (${r.status})`)
+      return r.arrayBuffer()
+    })
+    .then((b) => WebAssembly.compile(b))
+    .catch((e) => {
+      deepFilterCompile = undefined
+      throw e
+    })
+  return deepFilterCompile
+}
+
+async function noeudDeepFilter(ctx: AudioContext): Promise<AudioWorkletNode> {
+  if (ctx.sampleRate !== 48000) throw new Error(`DeepFilterNet demande 48 kHz, contexte à ${ctx.sampleRate} Hz`)
+  const [worklet, wasm] = await Promise.all([import('./deepfilter.worklet?worker&url'), import('@lofcz/deepfilternet-web/df_bg.wasm?url')])
+  const [wasmModule] = await Promise.all([compilerDeepFilter(wasm.default), ctx.audioWorklet.addModule(worklet.default)])
+  return new AudioWorkletNode(ctx, 'deepfilternet-processor', {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    channelCount: 1,
+    channelCountMode: 'explicit',
+    processorOptions: { wasmModule, attenuationLimit: 100 },
+  })
+}
+
+async function noeudRnnoise(ctx: AudioContext) {
+  const [lib, worklet, wasm, simd] = await Promise.all([
+    import('@sapphi-red/web-noise-suppressor'),
+    import('@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url'),
+    import('@sapphi-red/web-noise-suppressor/rnnoise.wasm?url'),
+    import('@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url'),
+  ])
+  await ctx.audioWorklet.addModule(worklet.default)
+  const wasmBinary = await lib.loadRnnoise({ url: wasm.default, simdUrl: simd.default })
+  return new lib.RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary })
+}
+
+/** Traitement du micro : suppression de bruit DeepFilterNet3 (WASM, local : bruit de fond, musique, clavier), RNNoise s'il ne peut pas tourner, puis gain réglable. Chargé à la demande. */
 export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProcessorOptions> {
   name = 'estompe-mic'
   processedTrack?: MediaStreamTrack
   private nodes: AudioNode[] = []
   private rn?: { destroy(): void }
+  moteur?: MoteurBruit
   private gain?: GainNode
   private gate?: GainNode
   private gateOpen = true
   private analyser?: AnalyserNode
   private buf?: Float32Array<ArrayBuffer>
 
-  /** @param rnnoise active la suppression de bruit renforcée ; @param gain multiplicateur du volume (1 = inchangé, jusqu'à 3). */
-  constructor(private rnnoise: boolean, private gainLevel = 1) {}
+  /** @param renforce active la suppression de bruit renforcée ; @param gain multiplicateur du volume (1 = inchangé, jusqu'à 3). */
+  constructor(private renforce: boolean, private gainLevel = 1) {}
 
   setGain(v: number) {
     this.gainLevel = v
@@ -62,20 +107,11 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     this.gain = gain
     this.nodes = [source, gain, dest]
     let last: AudioNode = source
-    if (this.rnnoise) {
-      const [lib, worklet, wasm, simd] = await Promise.all([
-        import('@sapphi-red/web-noise-suppressor'),
-        import('@sapphi-red/web-noise-suppressor/rnnoiseWorklet.js?url'),
-        import('@sapphi-red/web-noise-suppressor/rnnoise.wasm?url'),
-        import('@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url'),
-      ])
-      await ctx.audioWorklet.addModule(worklet.default)
-      const wasmBinary = await lib.loadRnnoise({ url: wasm.default, simdUrl: simd.default })
-      const node = forceMono(new lib.RnnoiseWorkletNode(ctx, { maxChannels: 1, wasmBinary }))
+    if (this.renforce) {
+      const node = forceMono(await this.noeudBruit(ctx))
       last.connect(node)
       last = node
       this.nodes.push(node)
-      this.rn = node
     }
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 1024
@@ -91,6 +127,20 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     this.processedTrack = dest.stream.getAudioTracks()[0]
   }
 
+  private async noeudBruit(ctx: AudioContext): Promise<AudioNode> {
+    try {
+      const node = await noeudDeepFilter(ctx)
+      this.moteur = 'deepfilternet'
+      return node
+    } catch (e) {
+      debug.log('warn', 'vocal', `DeepFilterNet indisponible, RNNoise à la place : ${e instanceof Error ? e.message : String(e)}`)
+    }
+    const node = await noeudRnnoise(ctx)
+    this.rn = node
+    this.moteur = 'rnnoise'
+    return node
+  }
+
   async restart(opts: AudioProcessorOptions) {
     await this.destroy()
     await this.init(opts)
@@ -101,6 +151,7 @@ export class MicProcessor implements TrackProcessor<Track.Kind.Audio, AudioProce
     this.nodes.forEach((n) => n.disconnect())
     this.nodes = []
     this.rn = undefined
+    this.moteur = undefined
     this.gain = undefined
     this.gate = undefined
     this.analyser = undefined

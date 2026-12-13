@@ -29,4 +29,11 @@ declare module '@sapphi-red/web-noise-suppressor/*?url' {
   export default url
 }
 
+declare module '@lofcz/deepfilternet-web/*?url' {
+  const url: string
+  export default url
+}
+
+declare module '@lofcz/deepfilternet-web/worklet'
+
 declare const __APP_VERSION__: string
