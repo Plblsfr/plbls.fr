@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.187.1 - 2026-12-13
+
+- [x] Changement de micro pendant un appel. Choisir un autre micro (ou un autre mode de réduction du bruit) dans les Paramètres en étant en vocal recrée la piste du micro au lieu de rallumer l'ancienne : le nouveau périphérique est bien celui qu'entendent les autres. Non vérifié : appel réel sur navigateur, Windows et Android.
+
 ## api 0.105.0 / applis 0.187.0 - 2026-12-13
 
 - [x] Regarder ensemble : volume retenu et sous-titres YouTube réglables. Le volume et la coupure du son du lecteur partagé sont retenus sur l'appareil (même réglage que le lecteur Films) et appliqués dès la création du lecteur, alors qu'ils repartaient de 100 % à chaque séance. Un menu « Sous-titres » (sans ou avec) pilote ceux du lecteur YouTube, dont le bouton CC est masqué ; le choix est retenu sur l'appareil et réimposé à chaque reprise de la lecture. Non fait : choix de la langue des sous-titres YouTube, sous-titres de Vimeo, Dailymotion et des fichiers. Non vérifié : effet réel des commandes de sous-titres sur le lecteur YouTube (navigateur, app Windows, Android).
