@@ -21,6 +21,7 @@
   let decalage = $state<{ x: number; y: number } | null>(null)
   let depart = { x: 0, y: 0 }
   let enPip = $state(false)
+  let grand = $state(false)
 
   $effect(() => { const sid = tile?.sid; if (sid) return voice.view(sid) })
   $effect(() => { if (video && pip) return suivrePip(video, (a) => (enPip = a)) })
@@ -46,13 +47,17 @@
     coin = `${bas ? 'bas' : 'haut'}-${droite ? 'droite' : 'gauche'}`
     ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
   }
+  function basculerTaille(e: MouseEvent) {
+    if ((e.target as HTMLElement).closest('button, a')) return
+    grand = !grand
+  }
 </script>
 
 {#if tile}
-  <div class="scr-mini {coin}" class:tire={!!decalage} bind:this={fenetre} style:translate={decalage ? `${decalage.x}px ${decalage.y}px` : undefined}
-    role="region" aria-label="Aperçu de l'écran de {tile.name}" onpointerdown={saisir} onpointermove={tirer} onpointerup={lacher} onpointercancel={lacher}>
+  <div class="scr-mini {coin}" class:tire={!!decalage} class:grand bind:this={fenetre} style:translate={decalage ? `${decalage.x}px ${decalage.y}px` : undefined}
+    role="region" aria-label="Aperçu de l'écran de {tile.name}" onpointerdown={saisir} onpointermove={tirer} onpointerup={lacher} onpointercancel={lacher} ondblclick={basculerTaille}>
     <!-- svelte-ignore a11y_media_has_caption -->
-    <video bind:this={video} use:attach={tile} autoplay playsinline muted ondblclick={() => lien && router.go(lien)}></video>
+    <video bind:this={video} use:attach={tile} autoplay playsinline muted></video>
     <div class="scr-mini-barre">
       <span class="scr-mini-nom v-ell"><Icon name="ecran" size={14} /> {tile.name}</span>
       {#if lien}<BoutonIcone icone="agrandir" label="Revenir au salon vocal" onclick={() => router.go(lien)} />{/if}
@@ -63,7 +68,8 @@
 {/if}
 
 <style>
-  .scr-mini { position: absolute; z-index: var(--z-barre); width: clamp(220px, 28vw, 380px); aspect-ratio: 16 / 9; border-radius: var(--r-l); overflow: hidden; background: #0e0c0b; box-shadow: var(--o2); cursor: grab; touch-action: none; user-select: none; transition: inset var(--d) var(--sortie); }
+  .scr-mini { position: absolute; z-index: var(--z-barre); width: clamp(220px, 28vw, 380px); aspect-ratio: 16 / 9; border-radius: var(--r-l); overflow: hidden; background: #0e0c0b; box-shadow: var(--o2); cursor: grab; touch-action: none; user-select: none; transition: inset var(--d) var(--sortie), width var(--d) var(--sortie); }
+  .scr-mini.grand { width: min(calc(100% - 32px), 72vw, calc((100dvh - 160px) * 16 / 9)); }
   .scr-mini.tire { cursor: grabbing; transition: none; }
   .scr-mini.bas-droite { right: 16px; bottom: 16px; }
   .scr-mini.bas-gauche { left: 16px; bottom: 16px; }
