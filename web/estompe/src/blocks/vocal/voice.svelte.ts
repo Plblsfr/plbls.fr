@@ -500,10 +500,13 @@ class VoiceController {
     else await this.reconfigureMic()
   }
 
-  /** Change de mode de bruit ou de micro pendant un appel : le micro est republié. */
+  /** Change de mode de bruit ou de micro pendant un appel : la piste est dépubliée puis recréée, LiveKit réutiliserait sinon l’ancienne sans ses nouvelles contraintes. */
   async reconfigureMic() {
-    if (!this.room) return
-    await this.room.localParticipant.setMicrophoneEnabled(false)
+    const lp = this.room?.localParticipant
+    if (!lp) return
+    const { Track } = await import('livekit-client')
+    const t = lp.getTrackPublication(Track.Source.Microphone)?.track
+    if (t) await lp.unpublishTrack(t)
     await this.enableMic()
   }
 
