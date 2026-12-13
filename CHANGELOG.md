@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.185.4 - 2026-12-13
+
+- [x] Regarder ensemble : volume retenu et sous-titres YouTube réglables. Le volume et la coupure du son du lecteur partagé sont retenus sur l'appareil (même réglage que le lecteur Films) et appliqués dès la création du lecteur, alors qu'ils repartaient de 100 % à chaque séance. Un menu « Sous-titres » (sans ou avec) pilote ceux du lecteur YouTube, dont le bouton CC est masqué ; le choix est retenu sur l'appareil et réimposé à chaque reprise de la lecture. Non fait : choix de la langue des sous-titres YouTube, sous-titres de Vimeo, Dailymotion et des fichiers. Non vérifié : effet réel des commandes de sous-titres sur le lecteur YouTube (navigateur, app Windows, Android).
+
 ## api 0.105.0 / applis 0.185.3 - 2026-12-11
 
 - [x] Soundboard : enregistrer un son au micro. Dans Paramètres du serveur › Soundboard, « Enregistrer » ouvre le micro choisi dans les Paramètres (sans annulation d'écho, réduction de bruit ni gain automatique), 10 s au plus, avec chrono et niveau ; « Terminer » convertit la prise en WAV mono 24 kHz normalisé, silences du début et de la fin retirés, puis propose de régler le début et la fin avant de l'écouter, la nommer et l'ajouter comme un fichier envoyé (aucun changement d'API : le serveur accepte déjà le WAV). Non fait : enregistrement depuis le bouton Soundboard d'un salon vocal. Non vérifié : micro réel, Firefox et Safari (Ogg et MP4 décodés par le navigateur), apps Windows et Android (permission du micro dans la webview).
