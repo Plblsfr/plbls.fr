@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.105.0 / applis 0.185.4 - 2026-12-13
+## api 0.105.0 / applis 0.186.0 - 2026-12-13
 
 - [x] Regarder ensemble : volume retenu et sous-titres YouTube réglables. Le volume et la coupure du son du lecteur partagé sont retenus sur l'appareil (même réglage que le lecteur Films) et appliqués dès la création du lecteur, alors qu'ils repartaient de 100 % à chaque séance. Un menu « Sous-titres » (sans ou avec) pilote ceux du lecteur YouTube, dont le bouton CC est masqué ; le choix est retenu sur l'appareil et réimposé à chaque reprise de la lecture. Non fait : choix de la langue des sous-titres YouTube, sous-titres de Vimeo, Dailymotion et des fichiers. Non vérifié : effet réel des commandes de sous-titres sur le lecteur YouTube (navigateur, app Windows, Android).
+- [x] Partage d'écran : double-clic pour agrandir la mini-fenêtre. Un double-clic sur la fenêtre flottante d'un partage d'écran (affichée hors du salon vocal) l'agrandit jusqu'à 72 % de la largeur de la fenêtre, sans dépasser la hauteur disponible ; un second double-clic la remet à sa taille. L'ancien double-clic sur la vidéo, censé ramener au salon, ne se déclenchait jamais (la capture du pointeur pour le déplacement le détournait vers la fenêtre) ; le bouton « Revenir au salon vocal » reste. Non fait : agrandissement sur la tuile de la scène (le double-clic y passe déjà en plein écran). Non vérifié : rendu visuel, app Windows, Android (double-tap).
 
 ## api 0.105.0 / applis 0.185.3 - 2026-12-11
 
