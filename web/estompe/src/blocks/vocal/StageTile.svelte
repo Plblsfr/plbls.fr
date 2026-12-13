@@ -11,6 +11,8 @@
   import { outranks } from '../../lib/roles'
   import { attach, basculerPip, pipAuto, pipDispo, suivrePip } from './video'
 
+  const DELAI_DOUBLE_CLIC = 250
+
   let { item, self, serverId = '', big = false, onpin }: { item: StageItem; self: boolean; serverId?: string; big?: boolean; onpin: () => void } = $props()
 
   const tile = $derived(item.tile)
@@ -51,9 +53,19 @@
     if (document.fullscreenElement) void document.exitFullscreen()
     else void el?.requestFullscreen?.()
   }
+
+  let clic = 0
+  $effect(() => () => clearTimeout(clic))
+  function cliquer(e: MouseEvent) {
+    clearTimeout(clic)
+    if (!tile?.track || e.detail > 1 || document.fullscreenElement) return
+    if ((e.target as HTMLElement).closest('button, a, input, label, .tile-vol')) return
+    clic = window.setTimeout(onpin, DELAI_DOUBLE_CLIC)
+  }
 </script>
 
-<li class="ptile" class:speaking class:screen={tile?.screen} class:big class:has-video={!!tile?.track} bind:this={el} ondblclick={fullscreen} use:ctx={menu}>
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<li class="ptile" class:speaking class:screen={tile?.screen} class:big class:has-video={!!tile?.track} bind:this={el} onclick={cliquer} ondblclick={fullscreen} use:ctx={menu}>
   {#if tile && !tile.track}
     <div class="ptile-ask">
       <div class="ptile-avatar"><Avatar pseudo={item.name} userId={item.userId} {serverId} /></div>
@@ -136,7 +148,7 @@
 
 <style>
   .ptile { position: relative; min-width: 0; min-height: 0; border-radius: var(--r-l); background: var(--papier-3); color: var(--encre); overflow: hidden; display: grid; place-items: center; container-type: size; transition: box-shadow var(--d) var(--sortie); }
-  .ptile.has-video { background: #0e0c0b; }
+  .ptile.has-video { background: #0e0c0b; cursor: pointer; }
   .ptile.speaking { box-shadow: none; }
   .ptile.speaking::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--rose-fonce); pointer-events: none; animation: ptile-respire 1.4s ease-in-out infinite; }
   @keyframes ptile-respire { 0%, 100% { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--rose-fonce) 60%, transparent); } 50% { box-shadow: inset 0 0 0 4px var(--rose-fonce); } }
