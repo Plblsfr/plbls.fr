@@ -241,3 +241,29 @@ describe('autres médias', () => {
     expect(voice.state).toBe('idle')
   })
 })
+
+describe('changement de micro pendant un appel', () => {
+  afterEach(() => {
+    ;(voice as unknown as { room: unknown }).room = undefined
+    prefs.micId = ''
+  })
+
+  it('republie le micro sur le périphérique choisi', async () => {
+    let pub: { track: { deviceId: string; stop: () => void; mute: () => Promise<void>; unmute: () => Promise<void> }; audioTrack?: unknown } | undefined
+    const lp = {
+      identity: 'moi',
+      getTrackPublication: () => pub,
+      setMicrophoneEnabled: vi.fn(async (on: boolean, opts?: { deviceId?: string }) => {
+        if (pub) return
+        if (on) pub = { track: { deviceId: opts?.deviceId ?? '', stop() {}, mute: async () => {}, unmute: async () => {} } }
+      }),
+      unpublishTrack: vi.fn(async () => { pub = undefined }),
+    }
+    ;(voice as unknown as { room: unknown }).room = { localParticipant: lp }
+    prefs.micId = 'ancien'
+    await voice.reconfigureMic()
+    prefs.micId = 'nouveau'
+    await voice.switchDevice('audioinput')
+    expect(pub?.track.deviceId).toBe('nouveau')
+  })
+})

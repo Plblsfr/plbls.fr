@@ -1,0 +1,1 @@
+- [x] Changement de micro pendant un appel. Choisir un autre micro (ou un autre mode de réduction du bruit) dans les Paramètres en étant en vocal recrée la piste du micro au lieu de rallumer l'ancienne : le nouveau périphérique est bien celui qu'entendent les autres. Non vérifié : appel réel sur navigateur, Windows et Android.
