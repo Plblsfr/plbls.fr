@@ -11,7 +11,7 @@
   import Avatar from '../../components/Avatar.svelte'
   import Lecteur from '../../components/Lecteur.svelte'
   import { PROVIDER_LABEL } from './providers'
-  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
+  import { atCredits, BUFFER_PREFS, inIntro, playPrefs, savePlayPrefs, QUALITY_LABEL, trackName, type BufferPref, type Quality } from '../../sections/entracte/films'
   import { hrefs } from '../../lib/route.svelte'
   import type { SessionKind } from '../../lib/types'
 
@@ -28,9 +28,10 @@
   let host = $state<HTMLElement>()
   let player = $state<WatchPlayer>()
   let link = $state('')
-  let vol = $state(100)
-  let muted = $state(false)
-  const lecture = playPrefs((() => { try { return localStorage } catch { return null } })())
+  const store = () => { try { return localStorage } catch { return null } }
+  const lecture = playPrefs(store())
+  let vol = $state(lecture.volume)
+  let muted = $state(lecture.muted)
   let buffer = $state<BufferPref>(lecture.buffer)
   let wifiOnly = $state(lecture.wifiOnly)
   const reseauConnu = (platform.network?.kind() ?? 'unknown') !== 'unknown'
@@ -131,6 +132,12 @@
       <label class="lecteur-case" title="Hors Wi-Fi, le préchargement reste au réglage normal"><input type="checkbox" checked={wifiOnly} onchange={(e) => { wifiOnly = e.currentTarget.checked; player?.setWifiOnly(wifiOnly) }} /> Wi-Fi seulement</label>
     {/if}
   {/if}
+  {#if player && player.captions !== null}
+    <select class="lecteur-choix" value={player.captions ? 'on' : 'off'} onchange={(e) => player?.setCaptions(e.currentTarget.value === 'on')} aria-label="Sous-titres" title="Sous-titres sur cet appareil">
+      <option value="off">Sans sous-titres</option>
+      <option value="on">Avec sous-titres</option>
+    </select>
+  {/if}
   {#if s}
     <select class="lecteur-choix" disabled={!canDrive} value={s.rate} onchange={(e) => player?.command({ action: 'rate', rate: Number(e.currentTarget.value) })} aria-label="Vitesse">
       {#each RATES as r (r)}<option value={r}>×{r}</option>{/each}
@@ -153,7 +160,7 @@
         {#if canDrive}<Bouton variante="contour" compact onclick={() => void api.watchStop(channelId, kind).catch(fail)}>Arrêter</Bouton>{/if}
       </div>
       <Lecteur classe="watch-player" label={kind === 'cinema' ? 'Lecteur du cinéma' : 'Lecteur partagé'} lecture={s.playing} position={player?.position ?? 0} duree={player?.duration ?? 0} tampon={player?.buffered ?? []}
-        bind:volume={vol} bind:muet={muted} ontoggle={toggle} onseek={(p) => player?.command({ action: 'seek', position: p })} onsaut={skip} sautable={skippable} globaux={['skip']}
+        bind:volume={vol} bind:muet={muted} onson={(v, m) => savePlayPrefs(store(), { volume: v, muted: m })} ontoggle={toggle} onseek={(p) => player?.command({ action: 'seek', position: p })} onsaut={skip} sautable={skippable} globaux={['skip']}
         pilotable={canDrive} commandes={!!player && !live} pleinEcran={false}
         centre={!player || player.error || player.slow || player.blocked || live ? null : !s.playing && canDrive ? 'lecture' : player.loading ? 'chargement' : null}
         haut={theater ? hautCinema : undefined} titre={theater ? titreCinema : undefined} fin={theater ? vocal : undefined} {calques} {options}>

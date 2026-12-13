@@ -37,6 +37,8 @@ export interface Adapter {
   setVolume?(v: number): void
   setAudio?(n: number): void
   setSubtitle?(n: number | null): void
+  /** Sous-titres du lecteur intégré, affichés ou non (absent : la source n'en propose pas). */
+  setCaptions?(on: boolean): void
   /** Palier de qualité (Entracte) : rouvre le flux à la même position. */
   setQuality?(q: Quality): void
   setBuffer?(b: BufferPref): void
@@ -126,7 +128,9 @@ const youtube: Factory = async (el, h) => {
   let r = 1
   let ready = false
   let waiting: { func: string; args: unknown[] }[] = []
-  const set = (s: PState) => { if (s !== st) { st = s; h.onState(s) } }
+  let cc: boolean | null = null
+  const captions = () => { if (cc !== null) call(cc ? 'loadModule' : 'unloadModule', ['captions']) }
+  const set = (s: PState) => { if (s !== st) { st = s; if (s === 'playing') captions(); h.onState(s) } }
   const frame = playerFrame(el, YT_ORIGIN, (data) => {
     const i = readYouTube(data)
     if (!i) return
@@ -151,6 +155,7 @@ const youtube: Factory = async (el, h) => {
       tAt = performance.now()
       if (!frame.f.src) {
         const q = new URLSearchParams({ enablejsapi: '1', origin: location.origin, widgetid: String(widget), playsinline: '1', rel: '0', controls: '0', disablekb: '1', fs: '0', start: String(Math.floor(start)), autoplay: play ? '1' : '0' })
+        if (cc) q.set('cc_load_policy', '1')
         frame.f.src = `${YT_ORIGIN}/embed/${encodeURIComponent(ref)}?${q}`
         return
       }
@@ -158,6 +163,7 @@ const youtube: Factory = async (el, h) => {
     },
     play: () => call('playVideo'), pause: () => call('pauseVideo'), seek: (s) => { t = s; tAt = performance.now(); call('seekTo', [s, true]) },
     time: () => (st === 'playing' ? t + ((performance.now() - tAt) / 1000) * r : t), duration: () => d, rate: () => r, setRate: (x) => call('setPlaybackRate', [x]), setVolume: (v) => call('setVolume', [v]),
+    setCaptions: (on) => { cc = on; captions() },
     state: () => st,
     destroy: () => { clearInterval(hello); frame.remove() },
   }
