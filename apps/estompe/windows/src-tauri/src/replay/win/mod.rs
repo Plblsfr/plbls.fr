@@ -2,6 +2,8 @@ mod amf;
 pub use amf::essai_encodeur;
 mod capture;
 pub mod dialogue;
+#[cfg_attr(not(feature = "livekit-native"), allow(dead_code))]
+pub mod diffusion;
 mod encodeur;
 mod gpu;
 mod materiel;
@@ -27,7 +29,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use self::capture::Capture;
-use self::encodeur::{Encodeur, Envoi, Parametres};
+use self::encodeur::{Destination, Encodeur, Envoi, Parametres};
 use self::gpu::{Appareil, Convertisseur};
 use self::materiel::Gpu;
 use super::automate::{Automate, Etat, Jeu};
@@ -536,9 +538,9 @@ impl Controleur {
         let appareil = Appareil::creer(&gpu.adaptateur).map_err(|e| ("gpu", e))?;
         let blanc = materiel::blanc_hdr(jeu.fenetre);
         let change = signaler(&self.tx);
-        let capture = Capture::demarrer(&appareil, &element, r.curseur, blanc.is_some(), move || change(IMAGE_CHANGEE, String::new()));
+        let capture = Capture::demarrer(&appareil, &element, r.curseur, blanc.is_some(), move || change(IMAGE_CHANGEE, String::new()), || {});
         let capture = capture.map_err(|e| ("capture-refusee", e))?;
-        let parametres = Parametres { codec, largeur: dimensions.0, hauteur: dimensions.1, ips, debit_kbps: debit, base };
+        let parametres = Parametres { codec, largeur: dimensions.0, hauteur: dimensions.1, ips, debit_kbps: debit, base, temps_reel: false };
         let amf_essaye = match codec {
             Codec::H264 => gpu.amf.h264.is_some(),
             Codec::Hevc => gpu.amf.hevc.is_some(),
@@ -552,7 +554,7 @@ impl Controleur {
             if self.entree == Entree::Amf {
                 self.garde.debut();
             }
-            match encodeur::demarrer(&appareil, &gpu.adaptateur, parametres, self.tampon.clone(), arret.clone(), self.entree, move |e| arret_encodeur("gpu-sature", e)) {
+            match encodeur::demarrer(&appareil, &gpu.adaptateur, parametres, Destination::Tampon(self.tampon.clone()), arret.clone(), self.entree, move |e| arret_encodeur("gpu-sature", e)) {
                 Ok((encodeur, termine)) => break (convertisseur, encodeur, termine),
                 Err(e) if self.entree == Entree::Amf => {
                     debuglog::log("info", SOURCE, &format!("AMF indisponible ({e}) : encodeur Media Foundation"));

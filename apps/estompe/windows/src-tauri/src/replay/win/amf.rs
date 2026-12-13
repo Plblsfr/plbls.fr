@@ -5,7 +5,7 @@ use std::os::windows::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use windows::core::{Interface, GUID};
@@ -14,15 +14,13 @@ use windows::Win32::Graphics::Dxgi::IDXGIAdapter1;
 use windows::Win32::Media::MediaFoundation::{IMFDXGIBuffer, IMFSample};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 
-use super::encodeur::{Depot, Encodeur, Envoi, Parametres};
+use super::encodeur::{periode_cle, Commande, Depot, Destination, Encodeur, Envoi, Parametres};
 use super::gpu::{texture_nv12, Appareil};
 use super::materiel::{adaptateur_de, initialiser, texte};
 use super::SOURCE;
 use crate::debuglog;
 use crate::replay::garde::{ligne_essai, lire_essai, Essai, FIN_ESSAI};
 use crate::replay::mp4::en_longueurs;
-use crate::replay::reglages::GOP_S;
-use crate::replay::tampon::Tampon;
 use crate::replay::types::Codec;
 
 const AMF_OK: i32 = 0;
@@ -30,6 +28,8 @@ const AMF_REPEAT: i32 = 24;
 const AMF_INPUT_FULL: i32 = 25;
 const SURFACE_NV12: i32 = 1;
 const DX11_0: i32 = 110;
+const PROFIL_HAUT: i64 = 100;
+const PROFIL_BASE_CONTRAINT: i64 = 256;
 
 const RELEASE: usize = 1;
 const QUERY_INTERFACE: usize = 2;
@@ -144,7 +144,7 @@ impl Amf {
         if contexte.is_null() {
             return Err("AMF : contexte nul".into());
         }
-        let periode_cle = (p.ips * GOP_S).max(1) as u64;
+        let periode_cle = periode_cle(p).max(1) as u64;
         match Self::composant(fabrique, contexte, appareil, p, periode_cle as i64) {
             Ok(composant) => Ok(Self { codec: p.codec, contexte, composant, periode_cle, soumises: 0, refusees: 0, duree: 10_000_000 / p.ips.max(1) as i64 }),
             Err(e) => {
@@ -171,7 +171,7 @@ impl Amf {
         let reglages: Vec<(&str, Variante)> = match p.codec {
             Codec::H264 => vec![
                 ("Usage", Variante::entier(2)),
-                ("Profile", Variante::entier(100)),
+                ("Profile", Variante::entier(if p.temps_reel { PROFIL_BASE_CONTRAINT } else { PROFIL_HAUT })),
                 ("QualityPreset", Variante::entier(0)),
                 ("FrameSize", Variante::taille(p.largeur, p.hauteur)),
                 ("FrameRate", Variante::cadence(p.ips, 1)),
@@ -243,15 +243,26 @@ impl Amf {
         }
     }
 
-    unsafe fn soumettre(&mut self, echantillon: &IMFSample, recevoir: Recevoir) -> Result<(), String> {
+    unsafe fn soumettre(&mut self, echantillon: &IMFSample, forcer: bool, recevoir: Recevoir) -> Result<(), String> {
         let pts = echantillon.GetSampleTime().map_err(texte)?;
         let tampon = echantillon.GetBufferByIndex(0).and_then(|t| t.cast::<IMFDXGIBuffer>()).map_err(texte)?;
         let mut brute = std::ptr::null_mut();
         tampon.GetResource(&ID3D11Texture2D::IID, &mut brute).map_err(texte)?;
-        self.soumettre_texture(&ID3D11Texture2D::from_raw(brute), pts, recevoir)
+        self.soumettre_texture(&ID3D11Texture2D::from_raw(brute), pts, forcer, recevoir)
     }
 
-    unsafe fn soumettre_texture(&mut self, texture: &ID3D11Texture2D, pts: i64, recevoir: Recevoir) -> Result<(), String> {
+    unsafe fn regler_debit(&self, kbps: u32) {
+        let bits = Variante::entier(kbps as i64 * 1000);
+        let noms: [&str; 2] = match self.codec {
+            Codec::H264 => ["TargetBitrate", "PeakBitrate"],
+            Codec::Hevc => ["HevcTargetBitrate", "HevcPeakBitrate"],
+        };
+        for nom in noms {
+            regler(self.composant, nom, bits);
+        }
+    }
+
+    unsafe fn soumettre_texture(&mut self, texture: &ID3D11Texture2D, pts: i64, forcer: bool, recevoir: Recevoir) -> Result<(), String> {
         let mut surface: Objet = std::ptr::null_mut();
         let creation = methode::<unsafe extern "system" fn(Objet, Objet, *mut Objet, Objet) -> i32>(self.contexte, CTX_SURFACE_FROM_DX11)(self.contexte, texture.as_raw(), &mut surface, std::ptr::null_mut());
         verifier(creation, "CreateSurfaceFromDX11Native")?;
@@ -259,7 +270,7 @@ impl Amf {
             return Err("AMF : surface nulle".into());
         }
         methode::<unsafe extern "system" fn(Objet, i64)>(surface, DATA_SET_PTS)(surface, pts);
-        if self.soumises % self.periode_cle == 0 {
+        if forcer || self.soumises % self.periode_cle == 0 {
             match self.codec {
                 Codec::H264 => {
                     regler(surface, "ForcePictureType", Variante::entier(2));
@@ -296,11 +307,17 @@ impl Amf {
 
     unsafe fn tourner(&mut self, rx: &Receiver<Envoi<IMFSample>>, depot: &mut Depot) -> Result<(), String> {
         let duree = self.duree;
+        let commande = depot.commande.clone();
         let mut recevoir = |octets: &[u8], pts: i64, cle: bool| depot.deposer(octets, pts, duree, cle);
         loop {
             self.vider(&mut recevoir)?;
             match rx.recv_timeout(ATTENTE) {
-                Ok(echantillon) => self.soumettre(&echantillon.prendre(), &mut recevoir)?,
+                Ok(echantillon) => {
+                    if let Some(kbps) = commande.prendre_debit() {
+                        self.regler_debit(kbps);
+                    }
+                    self.soumettre(&echantillon.prendre(), commande.prendre_cle(), &mut recevoir)?
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
@@ -329,13 +346,13 @@ pub const ARGUMENT_ESSAI: &str = "--essai-amf";
 
 fn sonder(appareil: &ID3D11Device, codec: Codec) -> Option<(u32, u32)> {
     TAILLES_SONDEES.into_iter().find(|&(largeur, hauteur)| {
-        let essai = Parametres { codec, largeur, hauteur, ips: 60, debit_kbps: 10_000, base: 0 };
+        let essai = Parametres { codec, largeur, hauteur, ips: 60, debit_kbps: 10_000, base: 0, temps_reel: false };
         unsafe { Amf::ouvrir(appareil, &essai) }.is_ok()
     })
 }
 
 unsafe fn encoder_une_image(appareil: &Appareil, codec: Codec) -> Result<(), String> {
-    let p = Parametres { codec, largeur: TAILLE_ESSAI.0, hauteur: TAILLE_ESSAI.1, ips: 60, debit_kbps: 8000, base: 0 };
+    let p = Parametres { codec, largeur: TAILLE_ESSAI.0, hauteur: TAILLE_ESSAI.1, ips: 60, debit_kbps: 8000, base: 0, temps_reel: false };
     let mut amf = Amf::ouvrir(&appareil.d3d, &p)?;
     let texture = texture_nv12(appareil, TAILLE_ESSAI, false).map_err(texte)?;
     let (images, correcte) = (Cell::new(0u32), Cell::new(true));
@@ -350,7 +367,7 @@ unsafe fn encoder_une_image(appareil: &Appareil, codec: Codec) -> Result<(), Str
     let mut soumises = 0i64;
     while images.get() == 0 && Instant::now() < limite {
         if soumises < IMAGES_ESSAI {
-            amf.soumettre_texture(&texture, soumises * amf.duree, &mut recevoir)?;
+            amf.soumettre_texture(&texture, soumises * amf.duree, false, &mut recevoir)?;
             soumises += 1;
         }
         amf.vider(&mut recevoir)?;
@@ -424,7 +441,7 @@ pub fn essai_hors_processus(adaptateur: &IDXGIAdapter1) -> Result<Essai, String>
 pub fn demarrer(
     a: &Appareil,
     parametres: Parametres,
-    tampon: Arc<Mutex<Tampon>>,
+    destination: Destination,
     arret: Arc<AtomicBool>,
     echec: impl FnOnce(String) + Send + 'static,
 ) -> Result<(Encodeur, Receiver<()>), String> {
@@ -432,7 +449,8 @@ pub fn demarrer(
     let (fini, termine) = sync_channel::<()>(0);
     let (pret, attente) = channel::<Result<(), String>>();
     let encodees = Arc::new(AtomicU64::new(0));
-    let mut depot = Depot { parametres, entete: Vec::new(), tampon, arret, encodees: encodees.clone() };
+    let commande = Arc::new(Commande::default());
+    let mut depot = Depot { parametres, entete: Vec::new(), destination, arret, encodees: encodees.clone(), commande: commande.clone() };
     let appareil = Envoi(a.d3d.clone());
     std::thread::spawn(move || {
         let _fini = fini;
@@ -462,5 +480,5 @@ pub fn demarrer(
         Codec::H264 => "AMD AMF H.264",
         Codec::Hevc => "AMD AMF HEVC",
     };
-    Ok((Encodeur::nouveau(tx, nom.into(), encodees), termine))
+    Ok((Encodeur::nouveau(tx, nom.into(), encodees, commande), termine))
 }

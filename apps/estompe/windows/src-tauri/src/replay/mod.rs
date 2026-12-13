@@ -10,6 +10,9 @@ mod avec;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod cadence;
 #[cfg(feature = "instant-replay")]
+#[cfg_attr(not(all(windows, feature = "livekit-native")), allow(dead_code))]
+mod direct;
+#[cfg(feature = "instant-replay")]
 #[cfg_attr(not(windows), allow(dead_code))]
 mod ecriture;
 #[cfg(feature = "instant-replay")]
@@ -39,6 +42,9 @@ mod win;
 
 #[cfg(all(feature = "instant-replay", windows))]
 pub use win::essai_encodeur;
+#[cfg(all(feature = "instant-replay", windows))]
+#[cfg_attr(not(feature = "livekit-native"), allow(unused_imports))]
+pub use win::diffusion;
 
 #[cfg(feature = "instant-replay")]
 pub use avec::*;

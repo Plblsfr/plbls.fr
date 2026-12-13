@@ -1,5 +1,5 @@
 use std::mem::ManuallyDrop;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
 
@@ -8,7 +8,7 @@ use windows::Win32::Foundation::{E_UNEXPECTED, VARIANT_BOOL};
 use windows::Win32::Graphics::Dxgi::IDXGIAdapter1;
 use windows::Win32::System::Variant::{VARIANT, VT_BOOL, VT_UI4};
 use windows::Win32::Media::MediaFoundation::{
-    eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_High, eAVEncH265VProfile_Main_420_8, ICodecAPI, IMFActivate, IMFMediaEventGenerator, IMFMediaType, IMFSample, IMFShutdown, IMFTransform,
+    eAVEncCommonRateControlMode_CBR, eAVEncH264VProfile_ConstrainedBase, eAVEncH264VProfile_High, eAVEncH265VProfile_Main_420_8, ICodecAPI, IMFActivate, IMFMediaEventGenerator, IMFMediaType, IMFSample, IMFShutdown, IMFTransform,
     METransformHaveOutput, METransformNeedInput, MFCreateMediaType, MFCreateMemoryBuffer, MFCreateSample, MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES, MFT_OUTPUT_STREAM_PROVIDES_SAMPLES, MFMediaType_Video, MFSampleExtension_CleanPoint, MFSampleExtension_Discontinuity, MFVideoFormat_H264, MFVideoFormat_HEVC, MFVideoFormat_NV12, MFVideoInterlace_Progressive, CODECAPI_AVEncCommonMeanBitRate,
     CODECAPI_AVEncCommonRateControlMode, CODECAPI_AVEncVideoForceKeyFrame, CODECAPI_AVEncMPVDefaultBPictureCount, CODECAPI_AVEncMPVGOPSize, CODECAPI_AVLowLatencyMode, MEDIA_EVENT_GENERATOR_GET_EVENT_FLAGS,
     MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, MFT_MESSAGE_NOTIFY_END_STREAMING, MFT_MESSAGE_NOTIFY_START_OF_STREAM, MFT_MESSAGE_SET_D3D_MANAGER, MFT_OUTPUT_DATA_BUFFER, MF_E_TRANSFORM_NEED_MORE_INPUT,
@@ -21,7 +21,7 @@ use super::materiel::{activations, initialiser, nom_activation, texte};
 use super::SOURCE;
 use crate::debuglog;
 use crate::replay::cadence::Entree;
-use crate::replay::mp4::{avec_parametres, en_longueurs};
+use crate::replay::mp4::{avec_parametres, en_codes_de_debut, en_longueurs};
 use crate::replay::reglages::GOP_S;
 use crate::replay::tampon::{Piste, Tampon, Unite};
 use crate::replay::types::Codec;
@@ -44,20 +44,64 @@ pub struct Parametres {
     pub ips: u32,
     pub debit_kbps: u32,
     pub base: i64,
+    pub temps_reel: bool,
+}
+
+pub const GOP_DIRECT_S: u32 = 5;
+
+pub fn periode_cle(p: &Parametres) -> u32 {
+    p.ips.max(1) * if p.temps_reel { GOP_DIRECT_S } else { GOP_S }
+}
+
+pub type Flux = Box<dyn FnMut(&[u8], i64, bool) -> bool + Send>;
+
+pub enum Destination {
+    Tampon(Arc<Mutex<Tampon>>),
+    Flux(Flux),
+}
+
+#[derive(Default)]
+pub struct Commande {
+    cle: AtomicBool,
+    debit_kbps: AtomicU32,
+}
+
+impl Commande {
+    pub fn demander_cle(&self) {
+        self.cle.store(true, Ordering::Relaxed);
+    }
+
+    pub fn cle_demandee(&self) -> bool {
+        self.cle.load(Ordering::Relaxed)
+    }
+
+    pub fn regler_debit(&self, kbps: u32) {
+        self.debit_kbps.store(kbps.max(1), Ordering::Relaxed);
+    }
+
+    pub fn prendre_cle(&self) -> bool {
+        self.cle.swap(false, Ordering::Relaxed)
+    }
+
+    pub fn prendre_debit(&self) -> Option<u32> {
+        Some(self.debit_kbps.swap(0, Ordering::Relaxed)).filter(|d| *d > 0)
+    }
 }
 
 pub struct Encodeur {
     tx: SyncSender<Envoi<IMFSample>>,
     pub nom: String,
     pub encodees: Arc<AtomicU64>,
+    pub commande: Arc<Commande>,
 }
 
 pub struct Depot {
     pub parametres: Parametres,
     pub entete: Vec<u8>,
-    pub tampon: Arc<Mutex<Tampon>>,
+    pub destination: Destination,
     pub arret: Arc<AtomicBool>,
     pub encodees: Arc<AtomicU64>,
+    pub commande: Arc<Commande>,
 }
 
 impl Depot {
@@ -73,9 +117,17 @@ impl Depot {
         if self.encodees.fetch_add(1, Ordering::Relaxed) == 0 {
             debuglog::log("info", SOURCE, &format!("encodeur : première image encodée ({} octets, image clé : {cle})", donnees.len()));
         }
-        if !self.arret.load(Ordering::Relaxed) {
-            if let Ok(mut t) = self.tampon.lock() {
-                t.pousser(Piste::Video, Unite { pts: self.parametres.base + pts, duree, cle, donnees: donnees.into() });
+        if self.arret.load(Ordering::Relaxed) {
+            return true;
+        }
+        match &mut self.destination {
+            Destination::Tampon(tampon) => {
+                if let Ok(mut t) = tampon.lock() {
+                    t.pousser(Piste::Video, Unite { pts: self.parametres.base + pts, duree, cle, donnees: donnees.into() });
+                }
+            }
+            Destination::Flux(envoyer) => {
+                envoyer(&en_codes_de_debut(&donnees), pts, cle);
             }
         }
         true
@@ -83,8 +135,8 @@ impl Depot {
 }
 
 impl Encodeur {
-    pub fn nouveau(tx: SyncSender<Envoi<IMFSample>>, nom: String, encodees: Arc<AtomicU64>) -> Self {
-        Self { tx, nom, encodees }
+    pub fn nouveau(tx: SyncSender<Envoi<IMFSample>>, nom: String, encodees: Arc<AtomicU64>, commande: Arc<Commande>) -> Self {
+        Self { tx, nom, encodees, commande }
     }
 
     pub fn envoyer(&self, echantillon: IMFSample) -> Result<bool, ()> {
@@ -144,11 +196,12 @@ unsafe fn configurer(activation: &IMFActivate, a: &Appareil, p: &Parametres, ent
     if let Ok(api) = transformation.cast::<ICodecAPI>() {
         regler(&api, &CODECAPI_AVEncCommonMeanBitRate, Some(p.debit_kbps * 1000));
         regler(&api, &CODECAPI_AVEncCommonRateControlMode, Some(eAVEncCommonRateControlMode_CBR.0 as u32));
-        regler(&api, &CODECAPI_AVEncMPVGOPSize, Some(p.ips * GOP_S));
+        regler(&api, &CODECAPI_AVEncMPVGOPSize, Some(periode_cle(p)));
         regler(&api, &CODECAPI_AVEncMPVDefaultBPictureCount, Some(0));
         regler(&api, &CODECAPI_AVLowLatencyMode, None);
     }
     let (format, profil) = match p.codec {
+        Codec::H264 if p.temps_reel => (MFVideoFormat_H264, eAVEncH264VProfile_ConstrainedBase.0),
         Codec::H264 => (MFVideoFormat_H264, eAVEncH264VProfile_High.0),
         Codec::Hevc => (MFVideoFormat_HEVC, eAVEncH265VProfile_Main_420_8.0),
     };
@@ -248,8 +301,14 @@ unsafe fn boucle(evenements: &IMFMediaEventGenerator, sortie: &mut Sortie, rx: &
             let Ok(echantillon) = rx.recv().map(Envoi::prendre) else { return Ok(()) };
             if entrees == 0 {
                 echantillon.SetUINT32(&MFSampleExtension_Discontinuity, 1)?;
-                if let Ok(api) = sortie.transformation.cast::<ICodecAPI>() {
+            }
+            let (cle, debit) = (sortie.depot.commande.prendre_cle() || entrees == 0, sortie.depot.commande.prendre_debit());
+            if let Ok(api) = sortie.transformation.cast::<ICodecAPI>() {
+                if cle {
                     regler(&api, &CODECAPI_AVEncVideoForceKeyFrame, Some(1));
+                }
+                if let Some(kbps) = debit {
+                    regler(&api, &CODECAPI_AVEncCommonMeanBitRate, Some(kbps * 1000));
                 }
             }
             sortie.transformation.ProcessInput(0, &echantillon, 0)?;
@@ -270,14 +329,15 @@ pub fn demarrer(
     a: &Appareil,
     adaptateur: &IDXGIAdapter1,
     parametres: Parametres,
-    tampon: Arc<Mutex<Tampon>>,
+    destination: Destination,
     arret: Arc<AtomicBool>,
     entree: Entree,
     echec: impl FnOnce(String) + Send + 'static,
 ) -> Result<(Encodeur, Receiver<()>), String> {
     if entree == Entree::Amf {
-        return super::amf::demarrer(a, parametres, tampon, arret, echec);
+        return super::amf::demarrer(a, parametres, destination, arret, echec);
     }
+    let mut destination = Some(destination);
     let mut derniere = "aucun encodeur matériel pour ce format".to_string();
     for activation in activations(parametres.codec, adaptateur) {
         match unsafe { configurer(&activation, a, &parametres, entree) } {
@@ -286,13 +346,15 @@ pub fn demarrer(
                 let (tx, rx) = sync_channel::<Envoi<IMFSample>>(2);
                 let (fini, termine) = sync_channel::<()>(0);
                 let encodees = Arc::new(AtomicU64::new(0));
-                let compteur = encodees.clone();
+                let commande = Arc::new(Commande::default());
+                let (compteur, ordres) = (encodees.clone(), commande.clone());
+                let Some(destination) = destination.take() else { break };
                 let fil = Envoi((transformation, evenements, activation));
                 std::thread::spawn(move || {
                     let (transformation, evenements, activation) = fil.prendre();
                     let _fini = fini;
                     let _ = initialiser();
-                    let depot = Depot { parametres, entete: unsafe { entete(&transformation) }, tampon, arret, encodees: compteur };
+                    let depot = Depot { parametres, entete: unsafe { entete(&transformation) }, destination, arret, encodees: compteur, commande: ordres };
                     let mut sortie = Sortie { transformation, depot };
                     let resultat = unsafe { boucle(&evenements, &mut sortie, &rx) };
                     unsafe {
@@ -308,7 +370,7 @@ pub fn demarrer(
                         }
                     }
                 });
-                return Ok((Encodeur { tx, nom, encodees }, termine));
+                return Ok((Encodeur { tx, nom, encodees, commande }, termine));
             }
             Err(e) => {
                 derniere = format!("{} : {}", nom_activation(&activation), texte(e));

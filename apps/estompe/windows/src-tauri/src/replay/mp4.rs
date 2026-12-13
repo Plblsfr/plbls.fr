@@ -52,6 +52,15 @@ pub fn en_longueurs(donnees: &[u8]) -> Vec<u8> {
     sortie
 }
 
+pub fn en_codes_de_debut(donnees: &[u8]) -> Vec<u8> {
+    let mut sortie = Vec::with_capacity(donnees.len());
+    for n in prefixes(donnees).into_iter().filter(|n| !n.is_empty()) {
+        sortie.extend([0, 0, 0, 1]);
+        sortie.extend(n);
+    }
+    sortie
+}
+
 fn type_nal(codec: Codec, n: &[u8]) -> u8 {
     match codec {
         Codec::H264 => n[0] & 0x1F,
@@ -561,6 +570,16 @@ pub(crate) mod tests {
         assert_eq!(l, [0, 0, 0, 3, 0x67, 1, 2, 0, 0, 0, 2, 0x68, 3, 0, 0, 0, 3, 0x65, 9, 9]);
         assert_eq!(prefixes(&l).len(), 3);
         assert!(nal(&[1, 2, 3]).is_empty());
+    }
+
+    #[test]
+    fn repasse_les_longueurs_en_codes_de_debut() {
+        let image = image_h264(true, 3);
+        let flux = en_codes_de_debut(&image);
+        assert_eq!(&flux[..5], [0, 0, 0, 1, 0x67]);
+        assert_eq!(en_longueurs(&flux), image);
+        assert_eq!(nal(&flux).len(), 3);
+        assert!(en_codes_de_debut(&[]).is_empty());
     }
 
     #[test]

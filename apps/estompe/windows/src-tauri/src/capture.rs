@@ -204,6 +204,13 @@ mod imp {
         let monitor_id = id.strip_prefix("m:").and_then(|n| n.parse::<u32>().ok()); // HMONITOR n'est pas Send : l'écran est retrouvé ici
         let interval = || Duration::from_micros(1_000_000 / fps.load(Ordering::Relaxed).max(1) as u64);
         let mut last = Instant::now() - Duration::from_secs(1);
+        #[cfg(feature = "capture-fenetre")]
+        if let Some(n) = monitor_id {
+            match crate::capture_fenetre::capturer(crate::capture_fenetre::Element::Ecran(n as i32 as isize), fps.load(Ordering::Relaxed), stop_flag, &mut send) {
+                Ok(()) => return,
+                Err(e) => crate::debuglog::log("warn", "natif/partage", &format!("capture continue de l'écran interrompue, repli sur xcap : {e}")),
+            }
+        }
         if let Some(m) = monitor_id.and_then(|n| Monitor::all().ok()?.into_iter().find(|m| m.id().ok() == Some(n))) {
             let origin = (m.x().unwrap_or(0), m.y().unwrap_or(0));
             // Écran : flux continu de Windows Graphics Capture ; on ne garde que les images au rythme demandé.
@@ -213,7 +220,7 @@ mod imp {
             }
             while !stop_flag.load(Ordering::Relaxed) {
                 let Ok(f) = rx.recv_timeout(Duration::from_millis(500)) else { continue };
-                if last.elapsed() < interval() {
+                if last.elapsed() + interval() / 4 < interval() {
                     continue;
                 }
                 last = Instant::now();
@@ -228,7 +235,7 @@ mod imp {
         } else {
             #[cfg(feature = "capture-fenetre")]
             if let Some(n) = id.strip_prefix("w:").and_then(|n| n.parse::<u32>().ok()) {
-                match crate::capture_fenetre::capturer(n as i32 as isize, fps.load(Ordering::Relaxed), stop_flag, &mut send) {
+                match crate::capture_fenetre::capturer(crate::capture_fenetre::Element::Fenetre(n as i32 as isize), fps.load(Ordering::Relaxed), stop_flag, &mut send) {
                     Ok(()) => return,
                     Err(e) => crate::debuglog::log("warn", "natif/partage", &format!("capture continue de la fenêtre interrompue, repli image par image : {e}")),
                 }

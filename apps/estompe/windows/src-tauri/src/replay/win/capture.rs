@@ -6,6 +6,7 @@ use windows::Foundation::TypedEventHandler;
 use windows::Graphics::Capture::{Direct3D11CaptureFrame, Direct3D11CaptureFramePool, GraphicsCaptureItem, GraphicsCaptureSession};
 use windows::Graphics::DirectX::DirectXPixelFormat;
 use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::Graphics::Direct3D11::ID3D11Texture2D;
 use windows::Win32::System::WinRT::Direct3D11::IDirect3DDxgiInterfaceAccess;
 use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
@@ -38,12 +39,20 @@ pub fn element(fenetre: isize) -> Result<GraphicsCaptureItem, String> {
     unsafe { interop.CreateForWindow::<GraphicsCaptureItem>(HWND(fenetre as *mut _)) }.map_err(|e| format!("{REFUS} : {}", texte(e)))
 }
 
+pub fn element_ecran(ecran: HMONITOR) -> Result<GraphicsCaptureItem, String> {
+    if !GraphicsCaptureSession::IsSupported().unwrap_or(false) {
+        return Err("capture d'écran indisponible sur cette version de Windows".into());
+    }
+    let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>().map_err(texte)?;
+    unsafe { interop.CreateForMonitor::<GraphicsCaptureItem>(ecran) }.map_err(|e| format!("capture de l'écran refusée par Windows : {}", texte(e)))
+}
+
 impl Capture {
-    pub fn demarrer(a: &Appareil, element: &GraphicsCaptureItem, curseur: bool, hdr: bool, change: impl Fn() + Send + 'static) -> Result<Self, String> {
-        Self::demarrer_brut(a, element, curseur, hdr, change).map_err(|e| format!("{REFUS} : {}", texte(e)))
+    pub fn demarrer(a: &Appareil, element: &GraphicsCaptureItem, curseur: bool, hdr: bool, change: impl Fn() + Send + 'static, arrivee: impl Fn() + Send + 'static) -> Result<Self, String> {
+        Self::demarrer_brut(a, element, curseur, hdr, change, arrivee).map_err(|e| format!("{REFUS} : {}", texte(e)))
     }
 
-    fn demarrer_brut(a: &Appareil, element: &GraphicsCaptureItem, curseur: bool, hdr: bool, change: impl Fn() + Send + 'static) -> windows::core::Result<Self> {
+    fn demarrer_brut(a: &Appareil, element: &GraphicsCaptureItem, curseur: bool, hdr: bool, change: impl Fn() + Send + 'static, arrivee: impl Fn() + Send + 'static) -> windows::core::Result<Self> {
         let taille = element.Size()?;
         let format = if hdr { DirectXPixelFormat::R16G16B16A16Float } else { DirectXPixelFormat::B8G8R8A8UIntNormalized };
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&a.winrt, format, 3, taille)?;
@@ -63,6 +72,7 @@ impl Capture {
             if let Ok(mut d) = partage.lock() {
                 *d = Some(Image { texture, _cadre: cadre });
             }
+            arrivee();
             Ok(())
         }))?;
         let session = pool.CreateCaptureSession(element)?;

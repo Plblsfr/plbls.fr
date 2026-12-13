@@ -1,6 +1,6 @@
-//! Partage d'écran natif (prototype EST-18) : la source choisie dans la liste Estompe est capturée ici (Windows Graphics
-//! Capture via `capture::run`), convertie en I420 puis publiée par un second participant LiveKit `<userId>#screen`,
-//! sans repasser par le webview. Windows, cible MSVC et feature `livekit-native` uniquement ; ailleurs, les commandes
+//! Partage d'écran natif (prototype EST-18) : la source choisie dans la liste Estompe est capturée ici, encodée en H.264
+//! sur la carte graphique (`replay::diffusion`) ou, en repli, convertie en I420 par le processeur (`capture::run`), puis
+//! publiée par un second participant LiveKit `<userId>#screen`, sans repasser par le webview. Windows, cible MSVC et feature `livekit-native` uniquement ; ailleurs, les commandes
 //! renvoient une erreur et l'interface garde le partage du webview.
 
 use std::sync::atomic::AtomicBool;
@@ -73,14 +73,73 @@ mod imp {
         );
     }
 
-    /// Renvoie les encodeurs vidéo disponibles (pour savoir si l'encodage matériel existe).
+    type Materiel = (NativeVideoSource, Box<dyn Send>, String);
+
+    #[cfg(feature = "instant-replay")]
+    fn materiel(app: &tauri::AppHandle, id: &str, fps: u32, height: u32, bitrate: u64, stop: &Arc<AtomicBool>) -> Result<Materiel, String> {
+        use crate::replay::diffusion::{self, Cible, Reglage};
+        use livekit::webrtc::video_frame::{EncodedFrameType, EncodedVideoCodec, EncodedVideoFrame};
+        use std::time::{SystemTime, UNIX_EPOCH};
+        use tauri::Manager;
+        let (genre, n) = id.split_once(':').ok_or("source inconnue")?;
+        let n: u32 = n.parse().map_err(|_| "source inconnue")?;
+        let cible = match genre {
+            "w" => Cible::Fenetre(n as i32 as isize),
+            "m" => Cible::Ecran(n as i32 as isize),
+            _ => return Err("source inconnue".into()),
+        };
+        let source = NativeVideoSource::new_encoded(VideoResolution { width: 1920, height: 1080 });
+        let base = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_micros() as i64);
+        let (envoi, demande, drapeau) = (source.clone(), source.clone(), stop.clone());
+        let reglage = Reglage {
+            cible,
+            ips: fps,
+            hauteur_max: height,
+            debit_kbps: (bitrate / 1000).min(u32::MAX as u64) as u32,
+            journaux: app.path().app_log_dir().ok(),
+            version: app.package_info().version.to_string(),
+        };
+        let d = diffusion::demarrer(
+            reglage,
+            Box::new(move |donnees, pts, cle, (width, height)| {
+                envoi.capture_encoded_frame(&EncodedVideoFrame {
+                    codec: EncodedVideoCodec::H264,
+                    payload: donnees,
+                    timestamp_us: base + pts / 10,
+                    frame_type: if cle { EncodedFrameType::Key } else { EncodedFrameType::Delta },
+                    resolution: VideoResolution { width, height },
+                    frame_metadata: None,
+                })
+            }),
+            Box::new(move || (demande.take_keyframe_request(), demande.take_rate_control_request().map(|r| (r.target_bitrate_bps / 1000).min(u32::MAX as u64) as u32))),
+            Box::new(move |_| drapeau.store(true, Ordering::Relaxed)),
+        )?;
+        let description = d.description.clone();
+        Ok((source, Box::new(d), description))
+    }
+
+    #[cfg(not(feature = "instant-replay"))]
+    fn materiel(_: &tauri::AppHandle, _: &str, _: u32, _: u32, _: u64, _: &Arc<AtomicBool>) -> Result<Materiel, String> {
+        Err("chaîne matérielle absente de ce build (feature instant-replay)".into())
+    }
+
     #[allow(clippy::too_many_arguments)]
-    pub async fn start(state: &ScreenNative, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool, voix: Option<u32>) -> Result<String, String> {
+    pub async fn start(state: &ScreenNative, app: tauri::AppHandle, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool, voix: Option<u32>) -> Result<String, String> {
         stop(state);
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let (materiel_id, drapeau) = (id.clone(), stop_flag.clone());
+        let ouvert = tauri::async_runtime::spawn_blocking(move || materiel(&app, &materiel_id, fps, height, bitrate, &drapeau)).await.map_err(|e| e.to_string())?;
+        let (source, chaine, mode) = match ouvert {
+            Ok((source, chaine, description)) => (source, Some(chaine), format!("encodage matériel : {description}")),
+            Err(e) => {
+                crate::debuglog::log("warn", "natif/partage", &format!("chaîne matérielle indisponible, repli sur l'encodage logiciel : {e}"));
+                let encodeurs = VideoEncoderBackend::list_available().into_iter().collect::<Vec<_>>();
+                (NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, !motion), None, format!("encodage logiciel ({e}), encodeurs {encodeurs:?}"))
+            }
+        };
         let mut options = RoomOptions::default();
         options.auto_subscribe = false;
         let (room, _events) = Room::connect(&url, &token, options).await.map_err(|e| e.to_string())?;
-        let source = NativeVideoSource::new(VideoResolution { width: 1920, height: 1080 }, !motion);
         let track = LocalVideoTrack::create_video_track("écran", RtcVideoSource::Native(source.clone()));
         room.local_participant()
             .publish_track(LocalTrack::Video(track), TrackPublishOptions {
@@ -88,13 +147,12 @@ mod imp {
                     video_codec: VideoCodec::H264,
                     simulcast: false,
                     video_encoding: Some(VideoEncoding { max_bitrate: bitrate, max_framerate: fps as f64 }),
-                    video_encoder: VideoEncoderBackend::Hardware, // retombe sur le logiciel si aucun encodeur matériel n'est disponible
+                    video_encoder: if chaine.is_some() { VideoEncoderBackend::PreEncoded } else { VideoEncoderBackend::Hardware },
                     ..Default::default()
                 })
             .await
             .map_err(|e| e.to_string())?;
 
-        let stop_flag = Arc::new(AtomicBool::new(false));
         if audio {
             let (pid, include) = crate::capture::window_pid(&id).map_or((voix.unwrap_or_else(std::process::id), false), |p| (p, true));
             let source = NativeAudioSource::new(AudioSourceOptions::default(), RATE, CHANNELS, 0); // sans traitement : c'est du son d'application
@@ -117,16 +175,27 @@ mod imp {
                 })?;
         }
         *state.0.lock().map_err(|e| e.to_string())? = Some(stop_flag.clone());
+        if let Some(chaine) = chaine {
+            tauri::async_runtime::spawn(async move {
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    while !stop_flag.load(Ordering::Relaxed) {
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                    drop(chaine);
+                })
+                .await;
+                let _ = room.close().await;
+            });
+            return Ok(mode);
+        }
         tauri::async_runtime::spawn(async move {
             let flag = stop_flag.clone();
             let _ = tauri::async_runtime::spawn_blocking(move || {
-                // `run` ne limite pas la cadence (120 : son seuil ferait tomber une image sur deux avec un écran à 60 Hz, soit ~20 images/s
-                // irrégulières) ; elle est tenue ici sur une échéance qui avance de 1/fps à chaque image envoyée.
                 let interval = Duration::from_micros(1_000_000 / fps.clamp(1, 120) as u64);
                 let mut next = Instant::now();
                 // Mesures pour le mode debug (EST-50) : images reçues de la capture, publiées, et durée moyenne / max de conversion + envoi.
                 let (mut t0, mut got, mut sent, mut sum, mut max) = (Instant::now(), 0u32, 0u32, Duration::ZERO, Duration::ZERO);
-                crate::capture::run(&id, &flag, &AtomicU32::new(if id.starts_with("w:") { fps.clamp(1, 120) } else { 120 }), |img| {
+                crate::capture::run(&id, &flag, &AtomicU32::new(fps.clamp(1, 120)), |img| {
                     let now = Instant::now();
                     got += 1;
                     if now.duration_since(t0) >= Duration::from_secs(2) {
@@ -151,7 +220,7 @@ mod imp {
             .await;
             let _ = room.close().await;
         });
-        Ok(format!("{:?}", VideoEncoderBackend::list_available().into_iter().collect::<Vec<_>>()))
+        Ok(mode)
     }
 
     /// Processus navigateur de WebView2 : c'est lui (et ses processus audio) qui joue le son de l'appel.
@@ -178,7 +247,7 @@ mod imp {
 mod imp {
     use super::*;
     #[allow(clippy::too_many_arguments)]
-    pub async fn start(_: &ScreenNative, _: String, _: String, _: String, _: u32, _: u32, _: u64, _: bool, _: bool, _: Option<u32>) -> Result<String, String> {
+    pub async fn start(_: &ScreenNative, _: tauri::AppHandle, _: String, _: String, _: String, _: u32, _: u32, _: u64, _: bool, _: bool, _: Option<u32>) -> Result<String, String> {
         Err("partage d'écran natif indisponible : installeur compilé sans la feature livekit-native (variable de dépôt NATIVE_ALPHA=1 absente)".into())
     }
     pub async fn processus_voix(_: &tauri::WebviewWindow) -> Option<u32> {
@@ -191,14 +260,15 @@ mod imp {
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 pub async fn screen_native_start(state: tauri::State<'_, ScreenNative>, fenetre: tauri::WebviewWindow, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool) -> Result<String, String> {
+    use tauri::Manager;
     crate::debuglog::log("info", "natif/partage", &format!("démarrage : source {id}, {fps} i/s, {height} px, {bitrate} bit/s, son {audio}, fluidité {motion}"));
     let voix = if audio { imp::processus_voix(&fenetre).await } else { None };
     if audio {
         crate::debuglog::log("info", "natif/partage", &format!("son : processus exclu {}, Estompe {}", voix.map_or("inconnu".into(), |p| p.to_string()), std::process::id()));
     }
-    let r = imp::start(&state, url, token, id, fps, height, bitrate, audio, motion, voix).await;
+    let r = imp::start(&state, fenetre.app_handle().clone(), url, token, id, fps, height, bitrate, audio, motion, voix).await;
     match &r {
-        Ok(enc) => crate::debuglog::log("info", "natif/partage", &format!("publié, encodeurs {enc}")),
+        Ok(mode) => crate::debuglog::log("info", "natif/partage", &format!("publié, {mode}")),
         Err(e) => crate::debuglog::log("error", "natif/partage", &format!("échec : {e}")),
     }
     r
