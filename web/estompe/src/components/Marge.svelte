@@ -75,6 +75,7 @@
 
   @media (min-width: 900.02px) and (max-width: 1199.98px) {
     .marge { position: absolute; z-index: var(--z-barre); top: 0; right: 0; bottom: 0; width: min(var(--marge-l, 320px), 92vw); box-shadow: var(--o3); border-radius: var(--r-xl) 0 0 var(--r-xl); overflow: hidden; animation: marge-entre var(--d-l) var(--sortie); }
+    :global(.app[data-espaces]) .marge { top: 52px; }
   }
   @media (max-width: 900px) {
     .marge { position: fixed; z-index: calc(var(--z-barre) + 2); left: 0; right: 0; bottom: 0; height: min(78dvh, calc(var(--vvh, 100dvh) - 48px)); border-radius: var(--r-xl) var(--r-xl) 0 0; box-shadow: var(--o3); overflow: hidden; animation: marge-monte var(--d-l) var(--sortie); }

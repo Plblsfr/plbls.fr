@@ -126,7 +126,6 @@
     {#if term}
       <div class="ep-grid">
         {#each foundCustom as e (e.id)}
-          {@const _ = emojis.ensure(e.id)}
           <button tabindex="-1" data-i="-1" data-n={e.name} data-c=":{e.name}:" aria-label=":{e.name}:">{#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{:else}:{/if}</button>
         {/each}
         {#each found as r}<button tabindex="-1" data-i={idx.get(r)} aria-label={r[4]}>{r[0]}</button>{/each}
@@ -138,7 +137,6 @@
           <h3>Smileys des serveurs</h3>
           <div class="ep-grid">
             {#each custom as e (e.id)}
-              {@const _ = emojis.ensure(e.id)}
               <button tabindex="-1" data-i="-1" data-n={e.name} data-c=":{e.name}:" aria-label=":{e.name}:">{#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{:else}:{/if}</button>
             {/each}
           </div>

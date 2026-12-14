@@ -224,9 +224,7 @@ test('C6 : rien de public par défaut ; une stat partagée paraît sur le profil
 
   await page.goto(`/#/s/${SERVEUR}/${SALONS.general}`)
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
-  const membres = page.getByRole('button', { name: 'Membres', exact: true }).first()
-  await expect(membres).toBeVisible()
-  if (!(await page.getByTitle('Actions pour Camille').isVisible())) await membres.click()
+  if (!(await page.getByTitle('Actions pour Camille').isVisible())) await page.getByRole('button', { name: 'Afficher le panneau' }).click()
   await page.getByTitle('Actions pour Camille').click()
   await page.getByRole('button', { name: 'Profil de Camille' }).click()
   const camille = page.getByRole('dialog', { name: 'Profil de Camille' })

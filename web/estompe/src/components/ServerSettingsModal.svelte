@@ -314,7 +314,6 @@
         {/if}
         <div class="ssp-emojis">
           {#each mine as e (e.id)}
-            {@const _ = emojis.ensure(e.id)}
             <div class="ssp-emoji">
               {#if emojis.src(e.id)}<img src={emojis.src(e.id)} alt="" />{/if}
               {#if e.id in emojiRename}

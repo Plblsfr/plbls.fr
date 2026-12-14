@@ -27,3 +27,10 @@ describe('boîtes natives interdites', () => {
     expect(trouves).toEqual([])
   })
 })
+
+describe('effets dans le gabarit', () => {
+  it('aucun {@const} jetable : sans lecture, Svelte ne l\'évalue pas en production', () => {
+    const trouves = Object.entries(sources).filter(([, t]) => /\{@const _\w* =/.test(t)).map(([f]) => f)
+    expect(trouves).toEqual([])
+  })
+})

@@ -48,7 +48,6 @@
     body?.querySelectorAll<HTMLElement>('.cemoji').forEach((el) => {
       const e = emojis.resolve(el.textContent?.replaceAll(':', '') ?? '', serverId)
       if (!e) return
-      emojis.ensure(e.id)
       const src = emojis.src(e.id)
       if (!src) return
       el.style.backgroundImage = `url("${src}")`
