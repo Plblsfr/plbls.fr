@@ -10,6 +10,13 @@ it('barre d’actions tactile : placée dans la dernière colonne explicite (bul
   expect(rule).not.toMatch(/grid-column: 2\b/)
 })
 
+it('barre d’actions à la souris : au survol ou au clavier, pas après un clic', () => {
+  const css = readFileSync('src/styles/messagerie.css', 'utf8')
+  const rule = css.split('\n').find((l: string) => l.startsWith('.msg:hover .msg-tools')) ?? ''
+  expect(rule).toContain(':focus-visible')
+  expect(rule).not.toContain('focus-within')
+})
+
 // Sans overflow-x, `overflow-y: auto` rend la liste défilable à l'horizontale dès qu'un élément déborde (EST-16).
 it('liste des messages : pas de défilement horizontal', () => {
   const css = readFileSync('src/styles/messagerie.css', 'utf8')
