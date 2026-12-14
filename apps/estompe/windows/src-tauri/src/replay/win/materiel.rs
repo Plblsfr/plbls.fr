@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use windows::core::{Interface, PWSTR};
 use windows::Win32::Devices::Display::{
@@ -125,20 +125,30 @@ fn encodeur_amf(codec: Codec, taille: Option<(u32, u32)>) -> Option<Encodeur> {
     Some(Encodeur { nom: nom.into(), mb_par_seconde, largeur_max, hauteur_max })
 }
 
+fn essai_amf(adaptateur: &IDXGIAdapter1) -> Essai {
+    static ESSAIS: Mutex<Vec<((i32, u32), Essai)>> = Mutex::new(Vec::new());
+    let cle = luid(adaptateur).map(|l| (l.HighPart, l.LowPart));
+    let connu = cle.and_then(|c| ESSAIS.lock().ok()?.iter().find(|(k, _)| *k == c).map(|(_, e)| *e));
+    if let Some(essai) = connu {
+        return essai;
+    }
+    let essai = super::amf::essai_hors_processus(adaptateur).unwrap_or_else(|e| {
+        crate::debuglog::log("warn", super::SOURCE, &format!("AMF écarté : {e}"));
+        Essai::default()
+    });
+    if let (Some(c), Ok(mut essais)) = (cle, ESSAIS.lock()) {
+        essais.push((c, essai));
+    }
+    essai
+}
+
 pub fn gpu(amf_permis: bool) -> Result<Gpu, String> {
     initialiser()?;
     for adaptateur in adaptateurs() {
         let (h264, hevc) = (encodeur(Codec::H264, &adaptateur), encodeur(Codec::Hevc, &adaptateur));
         if h264.is_some() || hevc.is_some() {
             let nom = unsafe { adaptateur.GetDesc1().map(|d| String::from_utf16_lossy(&d.Description).trim_end_matches('\0').to_string()).unwrap_or_default() };
-            let amf = if amf_permis {
-                super::amf::essai_hors_processus(&adaptateur).unwrap_or_else(|e| {
-                    crate::debuglog::log("warn", super::SOURCE, &format!("AMF écarté : {e}"));
-                    Essai::default()
-                })
-            } else {
-                Essai::default()
-            };
+            let amf = if amf_permis { essai_amf(&adaptateur) } else { Essai::default() };
             let (h264, hevc) = (encodeur_amf(Codec::H264, amf.h264).or(h264), encodeur_amf(Codec::Hevc, amf.hevc).or(hevc));
             return Ok(Gpu { adaptateur, nom, h264, hevc, amf });
         }
@@ -237,8 +247,11 @@ fn blanc_sdr(nom: &[u16; 32]) -> Option<f32> {
 }
 
 pub fn blanc_hdr(fenetre: isize) -> Option<f32> {
+    blanc_hdr_ecran(ecran(Some(fenetre)))
+}
+
+pub fn blanc_hdr_ecran(ecran: HMONITOR) -> Option<f32> {
     unsafe {
-        let ecran = ecran(Some(fenetre));
         let fabrique = CreateDXGIFactory1::<IDXGIFactory1>().ok()?;
         let adaptateurs = (0..16).map_while(|i| fabrique.EnumAdapters1(i).ok());
         let sorties = adaptateurs.flat_map(|a| (0..16).map_while(move |i| a.EnumOutputs(i).ok()));

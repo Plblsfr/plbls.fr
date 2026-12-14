@@ -60,6 +60,7 @@ mod imp {
     use windows::Graphics::DirectX::DirectXPixelFormat;
     use windows::Graphics::SizeInt32;
     use windows::Win32::Foundation::{HMODULE, HWND};
+    use windows::Win32::Graphics::Gdi::HMONITOR;
     use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
     use windows::Win32::Graphics::Direct3D11::{
         D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
@@ -83,8 +84,14 @@ mod imp {
         reveil: Receiver<()>,
     }
 
+    #[derive(Clone, Copy)]
+    pub enum Element {
+        Fenetre(isize),
+        Ecran(isize),
+    }
+
     impl Fenetre {
-        fn ouvrir(fenetre: isize) -> windows::core::Result<Self> {
+        fn ouvrir(cible: Element) -> windows::core::Result<Self> {
             if !GraphicsCaptureSession::IsSupported()? {
                 return Err(Error::empty());
             }
@@ -95,7 +102,10 @@ mod imp {
             let (d3d, contexte): (ID3D11Device, ID3D11DeviceContext) = (d3d.ok_or_else(Error::empty)?, contexte.ok_or_else(Error::empty)?);
             let winrt = unsafe { CreateDirect3D11DeviceFromDXGIDevice(&d3d.cast::<IDXGIDevice>()?)? }.cast::<IDirect3DDevice>()?;
             let interop = factory::<GraphicsCaptureItem, IGraphicsCaptureItemInterop>()?;
-            let element = unsafe { interop.CreateForWindow::<GraphicsCaptureItem>(HWND(fenetre as *mut _)) }?;
+            let element = match cible {
+                Element::Fenetre(f) => unsafe { interop.CreateForWindow::<GraphicsCaptureItem>(HWND(f as *mut _)) }?,
+                Element::Ecran(e) => unsafe { interop.CreateForMonitor::<GraphicsCaptureItem>(HMONITOR(e as *mut _)) }?,
+            };
             let taille = element.Size()?;
             let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(&winrt, FORMAT, TAMPONS, taille)?;
             let (signal, reveil) = sync_channel(1);
@@ -169,8 +179,8 @@ mod imp {
         }
     }
 
-    pub fn capturer(fenetre: isize, ips: u32, arret: &AtomicBool, mut envoyer: impl FnMut(RgbaImage) -> bool) -> Result<(), String> {
-        let mut source = Fenetre::ouvrir(fenetre).map_err(|e| e.to_string())?;
+    pub fn capturer(cible: Element, ips: u32, arret: &AtomicBool, mut envoyer: impl FnMut(RgbaImage) -> bool) -> Result<(), String> {
+        let mut source = Fenetre::ouvrir(cible).map_err(|e| e.to_string())?;
         let mut cadence = Cadence::nouvelle(ips, Instant::now());
         let mut en_attente: Option<Direct3D11CaptureFrame> = None;
         while !arret.load(Ordering::Relaxed) {
@@ -198,7 +208,7 @@ mod imp {
 }
 
 #[cfg(all(windows, feature = "capture-fenetre"))]
-pub use imp::capturer;
+pub use imp::{capturer, Element};
 
 #[cfg(test)]
 mod tests {

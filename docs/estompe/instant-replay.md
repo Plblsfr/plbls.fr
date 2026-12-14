@@ -63,6 +63,24 @@ Aucune image ne passe par le processeur. Fichiers dans `apps/estompe/windows/src
 
 Le partage d'écran natif (`screen_native.rs`) et le moteur partagent la boucle de capture WASAPI de `son_wasapi.rs`.
 
+### Partage d'écran natif
+
+Avec `livekit-native` et `instant-replay`, le partage d'écran natif passe par la même chaîne (`win/diffusion.rs`, logique testable dans `direct.rs`) :
+Windows Graphics Capture de la fenêtre ou de l'écran (curseur compris), conversion NV12 et mise à l'échelle sur la carte graphique, encodeur matériel H.264
+(AMF puis Media Foundation, mêmes entrées essayées dans l'ordre, même garde-fou AMF), puis publication des unités déjà encodées
+(`VideoEncoderBackend::PreEncoded`, `capture_encoded_frame` de LiveKit). Aucune image ne passe par le processeur. libwebrtc n'ayant aucun encodeur matériel
+sous Windows, l'ancienne chaîne (relecture de chaque image, conversion I420 et encodage H.264 logiciel par libwebrtc) n'est plus qu'un repli quand la chaîne
+matérielle ne s'ouvre pas ; la notification de démarrage dit laquelle est retenue.
+
+- **Flux temps réel** (`Parametres::temps_reel`) : profil H.264 Constrained Baseline (celui que le SDP de LiveKit annonce), une image clé toutes les
+  `GOP_DIRECT_S` secondes, plus celles que LiveKit demande (`take_keyframe_request` : nouveau spectateur, perte), forcées par `Commande`. Le débit cible
+  de l'estimation de bande passante (`take_rate_control_request`) est appliqué à l'encodeur, plafonné au débit choisi.
+- **Cadence** (`direct::Rythme`) : une image est encodée quand le jeu en fournit une nouvelle, au plus à la cadence choisie, horodatée à sa capture. Un écran
+  figé renvoie sa dernière image toutes les 500 ms ; une image clé demandée part à la prochaine échéance même sans image neuve.
+- **Taille** (`direct::dimensions`) : celle de la source, ramenée à la hauteur choisie et au côté maximal de l'encodeur, paire. Un changement de taille de la
+  source (fenêtre redimensionnée) rouvre la chaîne, avec une image clé. La fermeture de la fenêtre partagée arrête le partage.
+- **L'essai AMF hors processus** est fait une fois par lancement de l'app et par carte, pour le moteur comme pour le partage.
+
 ### États
 
 | État | Sens |
