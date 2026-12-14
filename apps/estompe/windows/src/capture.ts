@@ -4,7 +4,7 @@ import type { CaptureDriver } from '../../../../web/estompe/src/lib/platform'
 import { invoke } from '../../crates/core/ts/tauri'
 
 /** Partage natif (EST-18) : Rust capture la source et la publie lui-même dans le salon (participant `#screen`), sans repasser par le webview.
- *  `start` renvoie les encodeurs vidéo disponibles côté Rust. `audio` (EST-52) : publie aussi le son (de la fenêtre, ou du système sans Estompe). */
+ *  `start` renvoie la chaîne d'encodage retenue (matérielle, ou logicielle en repli). `audio` (EST-52) : publie aussi le son (de la fenêtre, ou du système sans Estompe). */
 export const capture: CaptureDriver = {
   listSources: () => invoke('capture_sources'),
   async thumbUrl(id) {

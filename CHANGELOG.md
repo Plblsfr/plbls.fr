@@ -4,10 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.105.0 / applis 0.188.0 - 2026-12-14
+## api 0.105.0 / applis 0.188.1 - 2026-12-14
 
 - [x] Changement de micro pendant un appel. Choisir un autre micro (ou un autre mode de réduction du bruit) dans les Paramètres en étant en vocal recrée la piste du micro au lieu de rallumer l'ancienne : le nouveau périphérique est bien celui qu'entendent les autres. Non vérifié : appel réel sur navigateur, Windows et Android.
 - [x] Réduction de bruit DeepFilterNet3. En mode « Renforcée » (par défaut), le micro passe par DeepFilterNet3 au lieu de RNNoise : la musique de fond et les frappes de clavier sont bien mieux retirées. Le modèle (34 Mo, 12,8 Mo compressé) est servi par Estompe, téléchargé au premier appel puis gardé en cache ; RNNoise reste utilisé si DeepFilterNet3 ne peut pas tourner (AudioContext hors 48 kHz, WASM indisponible). Non fait : l'instant replay de Windows garde RNNoise en Rust. Non vérifié : qualité sur une vraie voix et une vraie musique, charge processeur sur Android et dans WebView2, taille des installeurs Windows et Android.
+- [x] Partage d'écran natif encodé par la carte graphique. Dans l'app Windows, le partage d'écran natif reprend la chaîne de l'instant replay : capture Windows Graphics Capture, conversion et mise à l'échelle sur la carte graphique, encodage H.264 matériel (AMF, NVENC ou QuickSync par Media Foundation), images déjà encodées publiées telles quelles dans LiveKit. libwebrtc n'a aucun encodeur matériel sous Windows : l'encodage se faisait en logiciel sur le processeur, d'où la perte d'images par seconde en jeu et les saccades. Le flux suit les demandes d'image clé et le débit cible de LiveKit, n'envoie que les images neuves (au plus à la cadence choisie) et rouvre la chaîne quand la fenêtre partagée change de taille. L'ancienne chaîne reste en repli ; pour un écran, elle ne relit plus chaque image du rafraîchissement de l'écran (xcap) mais seulement celles envoyées, et le curseur vient de la capture. Non fait : réglage « fluidité / netteté » sans effet sur la chaîne matérielle, partage de la webview (sélecteur du système) inchangé. Non vérifié : aucun essai sur Windows (partage réel, cartes AMD, NVIDIA et Intel, décodage par les spectateurs, gain d'images par seconde en jeu) ; le code LiveKit de `screen_native.rs` n'a pas été compilé (libwebrtc n'existe que pour MSVC).
 
 ## api 0.105.0 / applis 0.187.0 - 2026-12-13
 
