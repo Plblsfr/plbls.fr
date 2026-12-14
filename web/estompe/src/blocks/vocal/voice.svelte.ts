@@ -340,7 +340,7 @@ class VoiceController {
     else if (muted) await this.toggleMute(false)
   }
 
-  /** Publie le micro (avec RNNoise en mode renforcé), puis applique muet / push-to-talk. */
+  /** Publie le micro (avec DeepFilterNet3, ou RNNoise à défaut, en mode renforcé), puis applique muet / push-to-talk. */
   private async enableMic() {
     const lp = this.room?.localParticipant
     if (!lp) return
@@ -353,6 +353,7 @@ class VoiceController {
         const pub = lp.getTrackPublication(Track.Source.Microphone)
         await pub?.audioTrack?.setProcessor(p)
         this.processor = p
+        if (p.moteur) debug.log('info', 'vocal', `réduction de bruit : ${p.moteur}`)
         // la piste émise est maintenant la piste traitée : c'est elle qu'il faut mesurer
         if (pub?.audioTrack) this.watchVoice(pub.trackSid, pub.audioTrack.mediaStreamTrack, lp.identity)
       } catch (e) {

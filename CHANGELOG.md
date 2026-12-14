@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.105.0 / applis 0.187.1 - 2026-12-13
+## api 0.105.0 / applis 0.188.0 - 2026-12-14
 
 - [x] Changement de micro pendant un appel. Choisir un autre micro (ou un autre mode de réduction du bruit) dans les Paramètres en étant en vocal recrée la piste du micro au lieu de rallumer l'ancienne : le nouveau périphérique est bien celui qu'entendent les autres. Non vérifié : appel réel sur navigateur, Windows et Android.
+- [x] Réduction de bruit DeepFilterNet3. En mode « Renforcée » (par défaut), le micro passe par DeepFilterNet3 au lieu de RNNoise : la musique de fond et les frappes de clavier sont bien mieux retirées. Le modèle (34 Mo, 12,8 Mo compressé) est servi par Estompe, téléchargé au premier appel puis gardé en cache ; RNNoise reste utilisé si DeepFilterNet3 ne peut pas tourner (AudioContext hors 48 kHz, WASM indisponible). Non fait : l'instant replay de Windows garde RNNoise en Rust. Non vérifié : qualité sur une vraie voix et une vraie musique, charge processeur sur Android et dans WebView2, taille des installeurs Windows et Android.
 
 ## api 0.105.0 / applis 0.187.0 - 2026-12-13
 
