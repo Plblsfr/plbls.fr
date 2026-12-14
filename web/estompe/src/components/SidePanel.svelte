@@ -12,7 +12,7 @@
   export const menuMoi = (serverId: string, extra: MenuItem[] = []): MenuItem[] => [
     ...STATUSES.map(([st, label]) => ({ label, checked: (app.statuses[app.meId] ?? 'online') === st, run: () => void app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible')) })),
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
-    { label: 'Modifier mon profil', run: () => openSettings('account') },
+    { label: 'Paramètres du compte', run: () => openSettings('account') },
     { label: 'Signaler un bug', run: () => void openReport() },
     ...extra,
   ]
@@ -22,7 +22,6 @@
   import { draftKeys } from '../lib/drafts.svelte'
   import Watchers from '../blocks/regarder-ensemble/Watchers.svelte'
   import MusicMini from '../blocks/musique/MusicMini.svelte'
-  import { marge } from '../lib/marge.svelte'
   import { participantMenu } from '../lib/volume'
   import { prefs } from '../lib/prefs.svelte'
   import VoiceTimer from './VoiceTimer.svelte'
@@ -44,13 +43,12 @@
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
 
-  let { serverId, activeChannel, onnewdm, onsettings, onserver, onmembres, integre = false }: {
+  let { serverId, activeChannel, onnewdm, onsettings, onserver, integre = false }: {
     serverId: string
     activeChannel?: string
     onnewdm: () => void
     onsettings: () => void
     onserver: () => void
-    onmembres: () => void
     integre?: boolean
   } = $props()
 
@@ -88,7 +86,7 @@
   const createItem = (kind: ChannelKind, after?: string): MenuItem[] => (detail && canCreate ? [{ label: 'Créer un salon', run: () => openNewChannel(detail.server.id, kind, after) }] : [])
   const SECTION: Record<ChannelKind, string> = { text: 'texte', voice: 'vocal', videos: 'vidéos ou musique', music: 'musique', cinema: 'cinéma' }
   let srvBtn = $state<HTMLElement>()
-  const serverMenu = (): MenuItem[] => [...createItem('text'), { label: 'Paramètres du serveur', run: onserver }]
+  const serverMenu = (): MenuItem[] => createItem('text')
   const channelMenu = (c: Channel): MenuItem[] => [
     ...copy('Copier le nom du salon', c.name),
     ...createItem(c.kind, c.id),
@@ -122,7 +120,6 @@
     <div class="side-head">
       {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}
       <h2 class="v-ell">{#if canCreate}<button class="side-name" bind:this={srvBtn} onclick={() => menuFrom(srvBtn!, serverMenu())} aria-haspopup="menu">{detail.server.name}<Icon name="bas" size={14} /></button>{:else}{detail.server.name}{/if}</h2>
-      <BoutonIcone icone="gens" label="Membres" raccourci="Ctrl+." onclick={onmembres} actif={marge.visible && marge.onglet === 'membres'} />
       <BoutonIcone icone="sliders" label="Paramètres du serveur" onclick={onserver} />
     </div>
     <div class="side-list" use:ctx={() => createItem('text')}>

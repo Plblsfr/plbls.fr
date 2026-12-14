@@ -76,7 +76,7 @@
 .msg-tools { position: absolute; bottom: 100%; right: 24px; margin-bottom: -8px; z-index: 2; display: none; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-s); background: var(--surface); box-shadow: var(--o2); animation: v-fondu var(--d) var(--sortie); user-select: none; -webkit-user-select: none; }
 .msg-tools.below { bottom: auto; top: 100%; }
 .msg-tools.below { margin: -8px 0 0; }
-.msg:hover .msg-tools, .msg:focus-within .msg-tools { display: flex; }
+.msg:hover .msg-tools, .msg:is(:focus-visible, :has(:focus-visible)) .msg-tools { display: flex; }
 .msg-tool { font-size: 16px; line-height: 1; }
 .msg-tool:hover:not(:disabled) { background: var(--rose-doux); color: var(--encre); }
 .msg-tool[aria-pressed='true'], .msg-tool[aria-expanded='true'] { background: var(--rose); color: var(--encre); }

@@ -167,7 +167,6 @@
     onnewdm={() => (modal = 'dm')}
     onsettings={() => ouvrir('settings')}
     onserver={() => ouvrir('server')}
-    onmembres={() => { if (marge.visible && onglet === 'membres') marge.fermer(); else marge.montrer('membres') }}
   />
 {/snippet}
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}

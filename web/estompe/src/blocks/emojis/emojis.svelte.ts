@@ -24,6 +24,7 @@ class Emojis {
   }
 
   src(id: string): string {
+    this.ensure(id)
     return this.urls[id] ?? ''
   }
 
