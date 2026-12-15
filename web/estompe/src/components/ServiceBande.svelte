@@ -13,6 +13,7 @@
   import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
   import { LIENS_REGIE } from '../sections/regie/regie'
   import { ONGLETS, ongletActif, vueDe } from '../sections/tirelire/vues'
+  import { platform } from '../lib/platform'
   import { LIENS as LIENS_GRIFFON, lienActif as lienGriffonActif, vueDe as vueGriffon } from '../sections/griffon/vues'
 
   let { onmenu }: { onmenu: () => void } = $props()
@@ -51,6 +52,10 @@
     if (r.name === 'admin') {
       const ici = adminSection(r.section, app.adminSections)
       return { titre: 'Administration', icon: 'bouclier', liens: app.adminSections.map((s) => ({ href: hrefs.admin(s.id), label: s.label.charAt(0).toUpperCase() + s.label.slice(1), actif: ici === s.id })) }
+    }
+    if (r.name === 'space') {
+      const espace = platform.spaces.find((s) => s.id === r.space)
+      if (espace?.onglets && espace.visible()) return { titre: espace.title, icon: espace.icon, liens: espace.onglets() }
     }
     return undefined
   })

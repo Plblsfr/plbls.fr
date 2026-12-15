@@ -103,7 +103,8 @@
     untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
   })
   const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
-  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
+  const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
+  const contexte = $derived(space?.onglets && space.visible() ? 'service' : contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -139,7 +140,6 @@
   $effect(() => { if (route.name === 'griffon' && !app.griffon) router.go('#/') })
   $effect(() => { if (route.name === 'voyages' && !voyagesActifs()) router.go('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
-  const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
 
   // Serveur inconnu (supprimé, quitté) : retour à l'accueil.

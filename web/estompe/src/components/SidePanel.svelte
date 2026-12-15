@@ -115,7 +115,7 @@
 
 <svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={integre}>
   {#if space?.visible()}
-    <space.nav />
+    {#if space.nav}<space.nav />{/if}
   {:else if detail}
     <div class="side-head">
       {#if !integre}<ServerIcon server={detail.server} size="lg" />{/if}

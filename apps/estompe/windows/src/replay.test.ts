@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { overlayAccelerator } from './overlay'
 import {
   ajouterJeu, ajouterMessage, coinOverlay, dateClip, decisionEnvoi, detailsClip, DEFAUTS, dureeClip, dureeTampon, ecrireReglages, ETAT_INITIAL, etatOverlay, GO, jeuxDe, libelleMicro, lireReglages,
-  messageClip, messageErreur, messageEtat, nomExecutable, partUtilisee, raccourciLisible, reglagesMoteur, taille, tailleOverlay, TAILLE_OVERLAY, trierClips, type Clip, type Etat, type MessageOverlay,
+  messageClip, messageErreur, messageEtat, nomExecutable, ongletsClips, partUtilisee, raccourciLisible, reglagesMoteur, taille, tailleOverlay, TAILLE_OVERLAY, trierClips, type Clip, type Etat, type MessageOverlay,
 } from './replay'
 
 const MO = 1024 ** 2
@@ -105,6 +105,18 @@ describe('galerie', () => {
     expect(trierClips(clips, 'Jeu').map((c) => c.nom)).toEqual(['milieu', 'vieux'])
     expect(trierClips(clips, 'Autres').map((c) => c.nom)).toEqual(['depose'])
     expect(jeuxDe(clips)).toEqual([{ jeu: 'Autre jeu', nombre: 1 }, { jeu: 'Jeu', nombre: 2 }, { jeu: 'Autres', nombre: 1 }])
+  })
+})
+
+describe('onglets de l’espace Clips', () => {
+  const lien = (jeu?: string) => (jeu ? `#/clips/${jeu}` : '#/clips')
+  it('n’ajoute un onglet par jeu qu’à partir de deux jeux', () => {
+    expect(ongletsClips([clip({}), clip({})], undefined, lien)).toEqual([{ href: '#/clips', label: 'Tous les clips', actif: true, compte: 2 }])
+    expect(ongletsClips([clip({ jeu: 'B' }), clip({ jeu: 'A' })], 'B', lien)).toEqual([
+      { href: '#/clips', label: 'Tous les clips', actif: false, compte: 2 },
+      { href: '#/clips/A', label: 'A', actif: false, compte: 1 },
+      { href: '#/clips/B', label: 'B', actif: true, compte: 1 },
+    ])
   })
 })
 

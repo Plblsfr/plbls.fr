@@ -215,7 +215,7 @@ et l'espace sont masqués et aucune autre commande `replay_*` n'est appelée.
 | `replay.ts` | types du contrat et logique pure : défauts, lecture des réglages enregistrés, réglages envoyés au moteur, décision d'envoi, tri de la galerie, messages de l'overlay |
 | `replay.svelte.ts` | état (`replay`), enregistrement des réglages, `replay_configurer`, écoute des évènements, raccourci global, signal de partage d'écran, actions de la galerie, envoi |
 | `SettingsReplay.svelte` | Paramètres › Instant replay |
-| `ReplayNav.svelte`, `ReplayGalerie.svelte`, `ReplayEnvoi.svelte` | espace « Clips » : menu latéral, galerie, envoi dans un salon |
+| `ReplayGalerie.svelte`, `ReplayEnvoi.svelte` | espace « Clips » : galerie, envoi dans un salon (onglets par jeu : `ongletsClips` de `replay.ts`) |
 | `montage.ts`, `montage.svelte.ts`, `ReplayEditeur.svelte` | éditeur de clips ([`editeur-clips.md`](editeur-clips.md)) |
 | `replay-overlay.svelte.ts`, `ReplayOverlay.svelte` | fenêtre d'overlay `replay-overlay` (capacité `src-tauri/capabilities/replay-overlay.json`) |
 
@@ -229,7 +229,7 @@ et l'espace sont masqués et aucune autre commande `replay_*` n'est appelée.
   (`replay_disponible`), la page affiche la raison et l'interrupteur d'activation est bloqué.
 - **Raccourci** : `Alt+F10` par défaut, modifiable dans la page (vérifié comme les autres raccourcis globaux). Il n'est enregistré auprès de Windows que si
   la fonction est activée, et appelle `replay_sauvegarder`.
-- **Galerie** : espace « Clips » de la barre des serveurs, visible dès que la fonction est activée ou qu'un clip existe ; un filtre par jeu dans le menu latéral.
+- **Galerie** : espace « Clips » de la barre des serveurs, visible dès que la fonction est activée ou qu'un clip existe ; un onglet par jeu dans la bande du haut, comme les onglets des services.
   Lire (lecteur intégré, message si la webview ne lit pas le fichier, HEVC notamment), renommer, supprimer et « supprimer les plus anciens » quand le quota est
   atteint (toujours avec confirmation), ouvrir le dossier, espace utilisé. Elle se recharge sur `replay://clip`. Les actions d'un clip sont la liste `ACTIONS`
   de `ReplayGalerie.svelte`, les travaux en cours la liste `replay.travaux` (envois, et exports de l'éditeur avec leur progression et leur annulation).

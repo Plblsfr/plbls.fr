@@ -76,13 +76,16 @@ export interface DebugStore {
   clear(): Promise<void>
 }
 
-/** Espace dédié d'une plateforme (ex. une bibliothèque de l'app) : entrée dans la barre des serveurs, menu latéral et page. */
+export type OngletEspace = { href: string; label: string; actif: boolean; compte?: number }
+
+/** Espace dédié d'une plateforme (ex. une bibliothèque de l'app) : entrée dans la barre des serveurs, onglets en haut comme les services (ou menu latéral) et page. */
 export interface Space {
   id: string
   title: string
   icon: IconName
   visible(): boolean
-  nav: Component
+  nav?: Component
+  onglets?: () => OngletEspace[]
   page: Component<{ section?: string; onmenu: () => void }>
 }
 

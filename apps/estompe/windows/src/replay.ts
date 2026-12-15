@@ -134,6 +134,14 @@ export function jeuxDe(clips: Pick<Clip, 'jeu'>[]): { jeu: string; nombre: numbe
   return [...n].map(([jeu, nombre]) => ({ jeu, nombre })).sort((a, b) => Number(a.jeu === SANS_JEU) - Number(b.jeu === SANS_JEU) || a.jeu.localeCompare(b.jeu, 'fr', { sensitivity: 'base' }))
 }
 
+export function ongletsClips(clips: Pick<Clip, 'jeu'>[], section: string | undefined, lien: (jeu?: string) => string) {
+  const jeux = jeuxDe(clips)
+  return [
+    { href: lien(), label: 'Tous les clips', actif: !section, compte: clips.length || undefined },
+    ...(jeux.length > 1 ? jeux.map((j) => ({ href: lien(j.jeu), label: j.jeu, actif: section === j.jeu, compte: j.nombre })) : []),
+  ]
+}
+
 export type Envoi = 'direct' | 'h264' | 'leger' | 'refus'
 const DEBIT_MIN_KBPS = 300
 const AUDIO_KBPS = 128

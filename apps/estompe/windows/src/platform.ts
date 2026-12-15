@@ -1,6 +1,7 @@
 /** App Windows (Tauri) : connexion par serveur loopback, toasts, mise à jour par le plugin updater, partage natif, overlays. */
 import type { Platform } from '../../../../web/estompe/src/lib/platform'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
 import { iaTauri } from '../../crates/core/ts/ia'
 import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
@@ -19,11 +20,10 @@ import { demarrerMontage } from './montage.svelte'
 import FenetreBarre from './FenetreBarre.svelte'
 import { remplacerMenusNatifs } from './menus'
 import { globalPtt } from './ptt-global'
-import { ESPACE, PAGE_REGLAGES } from './replay'
+import { ESPACE, ongletsClips, PAGE_REGLAGES } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
 import { demarrerReplay, replay } from './replay.svelte'
 import ReplayGalerie from './ReplayGalerie.svelte'
-import ReplayNav from './ReplayNav.svelte'
 import ReplayOverlay from './ReplayOverlay.svelte'
 import SettingsMesures from './SettingsMesures.svelte'
 import SettingsOverlay from './SettingsOverlay.svelte'
@@ -42,7 +42,8 @@ export const platform: Platform = {
   chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
-  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
+  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), page: ReplayGalerie,
+    onglets: () => ongletsClips(replay.clips, router.current.name === 'space' ? router.current.section : undefined, (jeu) => hrefs.space(ESPACE, jeu && encodeURIComponent(jeu))) },
     { id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(true),
   slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures,
