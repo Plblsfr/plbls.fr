@@ -211,6 +211,8 @@
   .rail-tuile:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
   .rail-tuile.active { background: var(--rose); color: var(--encre); font-weight: 600; }
+  .rail { --logo-corps: var(--logo-clair); }
+  .rail-item.active, .rail-tuile.active { --logo-corps: var(--logo-encre); }
   .rail-tuile .rail-point { position: absolute; top: 6px; right: 6px; }
   .rail-chevron { display: grid; place-items: center; flex: none; opacity: 0.6; transition: transform var(--d) var(--sortie); }
   .rail-chevron.ouvert { transform: rotate(90deg); }

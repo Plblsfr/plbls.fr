@@ -1,0 +1,1 @@
+- [x] Logos des services lisibles sur fond sombre. Sur le rail et la barre des espaces, toujours sombres, et dans les thèmes sombres, le corps des logos passe du bleu nuit au lavande (`--logo-clair`, #9d8fd1) ; sur une entrée active au fond rose clair, il reste bleu nuit. Non vérifié : apps Windows et Android, lanceur en thème sombre.

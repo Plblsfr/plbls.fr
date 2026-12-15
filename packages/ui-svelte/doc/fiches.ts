@@ -216,7 +216,7 @@ export const FICHES: Fiche[] = [
   {
     nom: 'Icon',
     famille: 'Affichage',
-    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe` et `ia` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même et de l’IA locale, dans leurs propres couleurs.',
+    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration`, `estompe` et `ia` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe, d’Estompe lui-même et de l’IA locale, dans leurs propres couleurs ; leur corps bleu nuit suit `--logo-corps` (sinon `--logo-encre`, lavande dans les thèmes sombres).',
     props: [
       { nom: 'name', type: 'IconName', role: 'Nom de l’icône (`NOMS_ICONES` les liste).' },
       { nom: 'size', type: 'number', defaut: '18', role: 'Côté en px.' },

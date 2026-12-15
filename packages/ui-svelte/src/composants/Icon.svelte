@@ -209,3 +209,8 @@
 <svg class="icon" width={size} height={size} viewBox="0 0 24 24" fill={plein ? 'currentColor' : 'none'} stroke={plein ? 'none' : 'currentColor'} stroke-width={epais.has(cle) ? 2 : 1.8} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
   {@html traceIcone(name)}
 </svg>
+
+<style>
+  .icon :global([fill='#3a3550']) { fill: var(--logo-corps, var(--logo-encre, #3a3550)); }
+  .icon :global([stroke='#3a3550']:not([fill='none'])) { stroke: var(--logo-corps, var(--logo-encre, #3a3550)); }
+</style>

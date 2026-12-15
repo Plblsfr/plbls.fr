@@ -42,7 +42,8 @@
   .espace { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: var(--r-s); color: var(--doux); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .espace:hover { background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--dock-texte); }
   .espace:focus-visible, .espaces-cherche:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
-  .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; }
+  .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; --logo-corps: var(--logo-encre); }
+  .espaces-barre { --logo-corps: var(--logo-clair); }
   .espace .pip { background: var(--rose-fonce); color: var(--dock-fond); }
   .espaces-point { position: absolute; top: 6px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); }
   .espaces-cherche { display: flex; align-items: center; gap: 8px; flex: none; width: 220px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
