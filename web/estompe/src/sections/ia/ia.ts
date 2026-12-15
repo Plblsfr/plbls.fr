@@ -3,10 +3,11 @@ export const VERROUILLAGE_MS = 10 * 60_000
 export const TAILLE_MAX_FICHIER = 20 * 1024 * 1024
 export const COTE_MAX_IMAGE = 1536
 
-export type Genre = 'texte' | 'images'
+export type Genre = 'texte' | 'images' | 'loras'
 
 export interface Piece { nom: string; genre: 'image' | 'texte'; contenu: string }
-export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string }
+export interface ImageMessage { nom: string; invite: string }
+export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; outil?: string; image?: boolean; vitesse?: number }
 export interface Conversation {
   id: string
   titre: string
@@ -17,19 +18,20 @@ export interface Conversation {
   contexte: number | null
   messages: Message[]
   maj: number
+  outils?: boolean
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
-export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; modele: string; modeleImages: string }
+export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; modele: string; modeleImages: string; modeleRetouche: string }
 export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean }
 export interface Depot { id: string; telechargements: number; aimes: number }
 export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean }
 export interface EtatMoteur { disponible: boolean; installe: boolean }
 export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur }
-export interface Morceau { genre: 'texte' | 'reflexion' | 'stats'; texte: string }
+export interface Morceau { genre: 'texte' | 'reflexion' | 'stats' | 'outil' | 'outil_nom'; texte: string }
 export interface Stats { utilise: number; contexte: number | null; vitesse: number }
 
-export const INDEX_VIDE: Index = { conversations: [], images: [], modele: '', modeleImages: '' }
+export const INDEX_VIDE: Index = { conversations: [], images: [], modele: '', modeleImages: '', modeleRetouche: '' }
 export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
@@ -37,6 +39,23 @@ export const FORMATS: readonly { label: string; largeur: number; hauteur: number
   { label: 'Carré 1024', largeur: 1024, hauteur: 1024 },
   { label: 'Portrait 832 × 1216', largeur: 832, hauteur: 1216 },
   { label: 'Paysage 1216 × 832', largeur: 1216, hauteur: 832 },
+]
+export const ECHANTILLONNEURS: readonly { valeur: string; label: string }[] = [
+  { valeur: '', label: 'Automatique' },
+  { valeur: 'euler', label: 'Euler' },
+  { valeur: 'euler a', label: 'Euler a' },
+  { valeur: 'heun', label: 'Heun' },
+  { valeur: 'dpm++ 2m', label: 'DPM++ 2M' },
+  { valeur: 'dpm++ 2m sde', label: 'DPM++ 2M SDE' },
+  { valeur: 'res multistep', label: 'Res multistep' },
+]
+export const PLANIFICATEURS: readonly { valeur: string; label: string }[] = [
+  { valeur: '', label: 'Automatique' },
+  { valeur: 'karras', label: 'Karras' },
+  { valeur: 'exponential', label: 'Exponentiel' },
+  { valeur: 'simple', label: 'Simple' },
+  { valeur: 'sgm_uniform', label: 'SGM uniforme' },
+  { valeur: 'discrete', label: 'Discret' },
 ]
 
 const EXTENSIONS_TEXTE = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'jsonl', 'xml', 'yaml', 'yml', 'toml', 'ini', 'log', 'html', 'htm', 'css', 'scss', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'svelte', 'vue', 'py', 'rs', 'go', 'java', 'kt', 'c', 'h', 'cpp', 'hpp', 'cs', 'php', 'rb', 'swift', 'sh', 'bash', 'ps1', 'bat', 'sql', 'tex', 'srt', 'vtt'])
@@ -70,16 +89,39 @@ function texteAvecFichiers(m: Message): string {
   return [m.texte, ...fichiers].filter(Boolean).join('\n\n')
 }
 
-export function messagesOpenAi(c: Conversation): unknown[] {
-  const sortie: unknown[] = c.systeme.trim() ? [{ role: 'system', content: c.systeme.trim() }] : []
-  for (const m of c.messages) {
-    if (m.erreur && !m.texte) continue
+export const CONSIGNE_OUTIL = 'Tu peux créer ou modifier des images avec l’outil creer_image. Pour toute demande d’image ou de retouche, appelle cet outil : ne décris jamais l’image en texte à sa place.'
+
+export function messagesOpenAi(c: Conversation, outils = false): unknown[] {
+  const systeme = [c.systeme.trim(), outils ? CONSIGNE_OUTIL : ''].filter(Boolean).join('\n\n')
+  const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
+  c.messages.forEach((m, n) => {
+    if (m.erreur && !m.texte && !m.images?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
-    const texte = texteAvecFichiers(m)
+    const creees = m.images ?? []
+    if (outils && creees.length) {
+      const appels = creees.map((img, k) => ({ id: `appel-${n}-${k}`, type: 'function', function: { name: 'creer_image', arguments: JSON.stringify({ invite: img.invite }) } }))
+      sortie.push({ role: 'assistant', content: texteAvecFichiers(m), tool_calls: appels })
+      for (const a of appels) sortie.push({ role: 'tool', tool_call_id: a.id, content: 'Image créée et affichée à l’utilisateur.' })
+      return
+    }
+    const texte = [texteAvecFichiers(m), ...creees.map((i) => `[Image créée : ${i.invite}]`)].filter(Boolean).join('\n\n')
     if (m.role === 'user' && images.length) sortie.push({ role: 'user', content: [{ type: 'text', text: texte }, ...images.map((p) => ({ type: 'image_url', image_url: { url: p.contenu } }))] })
     else sortie.push({ role: m.role, content: texte })
-  }
+  })
   return sortie
+}
+
+export const estModeleSvg = (fichier: string) => /unlimited[-_ ]?svg/i.test(fichier)
+
+export function extraireSvg(texte: string): string | null {
+  const debut = texte.indexOf('<svg')
+  const fin = texte.lastIndexOf('</svg>')
+  return debut >= 0 && fin > debut ? texte.slice(debut, fin + 6) : null
+}
+
+export function messagesSvg(c: Conversation): unknown[] {
+  const images = (c.messages.findLast((m) => m.role === 'user')?.pieces ?? []).filter((p) => p.genre === 'image')
+  return [{ role: 'user', content: [...images.map((p) => ({ type: 'image_url', image_url: { url: p.contenu } })), { type: 'text', text: 'SVG:' }] }]
 }
 
 export const contientImages = (c: Conversation) => c.messages.some((m) => m.pieces?.some((p) => p.genre === 'image'))
@@ -99,6 +141,8 @@ export function nomLisible(fichier: string): string {
 export function quantification(fichier: string): string | null {
   return /(?:^|[-_.])(I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?=[-.]|$)/i.exec(fichier.replace(/\.gguf$/i, ''))?.[1].toUpperCase() ?? null
 }
+
+export const tempsParJeton = (vitesse: number) => (vitesse > 0 ? 1000 / vitesse : null)
 
 export function taille(octets: number | null | undefined): string {
   if (octets == null) return '—'
@@ -157,4 +201,170 @@ export async function fichierZip(octets: Uint8Array, chemin: string): Promise<Ui
     return flux ? new Uint8Array(await new Response(flux).arrayBuffer()) : null
   }
   return null
+}
+
+export type Composant = 'vae' | 'encodeur' | 'vision'
+export type RoleImage = 'modele' | Composant
+export type Action = 'creation' | 'retouche'
+
+export const LIBELLES_ACTION: Record<Action, string> = { creation: 'Création de l’image', retouche: 'Retouche de l’image' }
+
+export function roleImage(fichier: string): RoleImage {
+  const nom = (fichier.includes('--') ? fichier.slice(fichier.indexOf('--') + 2) : fichier).toLowerCase().replace(/\.(gguf|safetensors|ckpt)$/, '')
+  if (nom.includes('mmproj')) return 'vision'
+  if (/(^|[-_.])v?ae([-_.]|$)/.test(nom)) return 'vae'
+  if (/qwen[-_]?\d|t5xxl|clip_[lg]|text[-_]?encoder/.test(nom)) return 'encodeur'
+  return 'modele'
+}
+
+export interface Telechargement { libelle: string; depot: string; fichier: FichierHf }
+export interface Famille { nom: string; motif: RegExp; retouche: boolean; reglages: { etapes: number; guidage: number }; composants: { role: Composant; motif: RegExp; telechargement: Telechargement }[] }
+
+const fichierHf = (chemin: string, taille: number): FichierHf => ({ chemin, taille, projecteur: false })
+
+export const FAMILLES: readonly Famille[] = [
+  {
+    nom: 'Qwen-Image-Edit',
+    motif: /qwen[-_ ]?image[-_ ]?edit/i,
+    retouche: true,
+    reglages: { etapes: 20, guidage: 2.5 },
+    composants: [
+      { role: 'vae', motif: /qwen[-_]?image[-_]?vae/i, telechargement: { libelle: 'VAE de Qwen-Image', depot: 'Comfy-Org/Qwen-Image_ComfyUI', fichier: fichierHf('split_files/vae/qwen_image_vae.safetensors', 253_806_246) } },
+      { role: 'encodeur', motif: /qwen2\.?5[-_ ]?vl/i, telechargement: { libelle: 'Encodeur Qwen2.5-VL-7B', depot: 'unsloth/Qwen2.5-VL-7B-Instruct-GGUF', fichier: fichierHf('Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf', 4_683_072_384) } },
+      { role: 'vision', motif: /qwen2\.?5[-_ ]?vl/i, telechargement: { libelle: 'Vision de Qwen2.5-VL (mmproj)', depot: 'unsloth/Qwen2.5-VL-7B-Instruct-GGUF', fichier: fichierHf('mmproj-F16.gguf', 1_354_163_040) } },
+    ],
+  },
+  {
+    nom: 'Z-Image',
+    motif: /z[-_ ]?image/i,
+    retouche: false,
+    reglages: { etapes: 8, guidage: 1 },
+    composants: [
+      { role: 'vae', motif: /z[-_ ]?image|--ae\.|flux/i, telechargement: { libelle: 'VAE (ae)', depot: 'Comfy-Org/Z-Image-Turbo', fichier: fichierHf('split_files/vae/ae.safetensors', 335_304_388) } },
+      { role: 'encodeur', motif: /qwen3/i, telechargement: { libelle: 'Encodeur Qwen3-4B', depot: 'unsloth/Qwen3-4B-Instruct-2507-GGUF', fichier: fichierHf('Qwen3-4B-Instruct-2507-Q4_K_M.gguf', 2_497_281_120) } },
+    ],
+  },
+]
+
+export const FAMILLE_SIMPLE: Famille = { nom: 'Stable Diffusion (SD 1.5, SDXL)', motif: /$^/, retouche: false, reglages: { etapes: 20, guidage: 7 }, composants: [] }
+
+export const familleImage = (fichier: string) => FAMILLES.find((f) => f.motif.test(fichier)) ?? FAMILLE_SIMPLE
+
+export const reglagesImage = (fichier: string) => familleImage(fichier).reglages
+
+export const ROLES: Record<Composant, string> = { vae: 'VAE', encodeur: 'encodeur de texte', vision: 'vision (mmproj)' }
+
+const BASES: readonly [RegExp, string][] = [
+  [/z[-_ ]?image/i, 'Z-Image'],
+  [/qwen[-_ ]?image/i, 'Qwen-Image'],
+  [/flux/i, 'Flux'],
+  [/sdxl|sd[-_ ]?xl|[-_ ]xl[-_ .]|pony|illustrious|noob/i, 'SDXL'],
+  [/sd[-_ ]?1\.?5|sd15|v1[-_]5/i, 'SD 1.5'],
+]
+
+export const baseImage = (fichier: string) => BASES.find(([motif]) => motif.test(fichier))?.[1] ?? null
+
+export function loraCompatible(lora: string, modele: string): boolean | null {
+  const a = baseImage(lora)
+  const b = baseImage(modele)
+  return a && b ? a === b : null
+}
+
+export function usageModele(genre: Genre, fichier: string): string {
+  if (genre === 'loras') {
+    const base = baseImage(fichier)
+    if (base === 'Flux') return 'LoRA pour Flux : aucun modèle Flux n’est pris en charge ici'
+    return base ? `LoRA pour ${base} : ne marche qu’avec un modèle ${base}` : 'LoRA : modèle de base non reconnu, vérifie-le sur la page du dépôt'
+  }
+  if (genre === 'texte') {
+    if (estModeleSvg(fichier) && !fichier.toLowerCase().includes('mmproj')) return 'Vectorisation : redessine une image jointe en SVG (pas une discussion) · demande son fichier mmproj'
+    if (fichier.toLowerCase().includes('mmproj')) return 'Projecteur : permet au modèle de texte du même dépôt de lire les images'
+    return /[-_.]vl[-_.]|vision|gemma[-_ ]?[34]|llava|pixtral|mistral[-_ ]?small[-_ ]?3/i.test(fichier) ? 'Discussion · lit les images avec son fichier mmproj' : 'Discussion'
+  }
+  const role = roleImage(fichier)
+  if (role !== 'modele') {
+    const pour = FAMILLES.filter((f) => f.composants.some((c) => c.role === role && c.motif.test(fichier))).map((f) => f.nom)
+    return `Composant : ${ROLES[role]}${pour.length ? ` pour ${pour.join(', ')}` : ', ne sert pas seul'}`
+  }
+  const f = familleImage(fichier)
+  const usage = f.retouche ? 'Retouche d’images (édition par consigne)' : 'Création d’images · retouche approximative'
+  return `${usage} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
+}
+
+export const OUTIL_IMAGE = {
+  type: 'function',
+  function: {
+    name: 'creer_image',
+    description: 'Crée une image avec le modèle d’images de cet appareil, ou modifie la dernière image de la discussion. À utiliser quand on demande une image, un dessin, une photo ou une retouche.',
+    parameters: {
+      type: 'object',
+      properties: {
+        invite: { type: 'string', description: 'En anglais. Nouvelle image : description détaillée, comme un prompt Stable Diffusion. Retouche : consigne courte qui dit seulement ce qui change et ce qu’il faut garder, par exemple « Replace their jackets with French army jackets. Keep their faces, pose and background unchanged. »' },
+        negatif: { type: 'string', description: 'Ce qu’il faut éviter dans l’image (facultatif)' },
+        modifier: { type: 'boolean', description: 'true pour retoucher la dernière image de la discussion (jointe ou créée) au lieu d’en créer une nouvelle ; une image jointe au dernier message est toujours retouchée' },
+      },
+      required: ['invite'],
+    },
+  },
+}
+
+export interface AppelImage { invite: string; negatif: string; modifier: boolean }
+
+export function lireAppel(texte: string): AppelImage | null {
+  try {
+    const v = JSON.parse(texte) as Record<string, unknown>
+    const invite = typeof v.invite === 'string' ? v.invite.trim() : ''
+    return invite ? { invite, negatif: typeof v.negatif === 'string' ? v.negatif.trim() : '', modifier: v.modifier === true } : null
+  } catch {
+    return null
+  }
+}
+
+export function dimensionsSource(largeur: number, hauteur: number, cote = 1024): { largeur: number; hauteur: number } {
+  const echelle = cote / Math.max(largeur, hauteur, 1)
+  const arrondi = (n: number) => Math.max(64, Math.round((n * echelle) / 64) * 64)
+  return { largeur: arrondi(largeur), hauteur: arrondi(hauteur) }
+}
+
+const imagesJointes = (m: Message | undefined) => (m?.pieces ?? []).filter((p) => p.genre === 'image').map((p) => p.contenu)
+
+export function sourcesConversation(c: Conversation, modifier: boolean): { pieces: string[]; noms: string[] } {
+  const pieces = imagesJointes(c.messages.findLast((m) => m.role === 'user'))
+  if (pieces.length || !modifier) return { pieces, noms: [] }
+  for (const m of [...c.messages].reverse()) {
+    const creee = m.images?.at(-1)
+    if (creee) return { pieces: [], noms: [creee.nom] }
+    if (imagesJointes(m).length) return { pieces: imagesJointes(m), noms: [] }
+  }
+  return { pieces: [], noms: [] }
+}
+
+function chercherCles(v: unknown, sortie: Record<string, unknown>) {
+  if (typeof v === 'string' && v.trim().startsWith('{')) {
+    try {
+      chercherCles(JSON.parse(v), sortie)
+    } catch {}
+  } else if (v && typeof v === 'object') {
+    for (const [cle, valeur] of Object.entries(v)) {
+      if (['invite', 'negatif', 'modifier'].includes(cle) && !(cle in sortie) && typeof valeur !== 'object') sortie[cle] = valeur
+      else chercherCles(valeur, sortie)
+    }
+  }
+}
+
+export function appelDansTexte(texte: string): { appel: string; reste: string } | null {
+  const debut = texte.indexOf('{')
+  const fin = texte.lastIndexOf('}')
+  if (!texte.includes('creer_image') || debut < 0 || fin < debut) return null
+  const bloc = texte.slice(debut, fin + 1)
+  const cles: Record<string, unknown> = {}
+  try {
+    chercherCles(JSON.parse(bloc), cles)
+  } catch {
+    const invite = /invite\\?"\s*:\s*\\?"(.+?)\\?"\s*[,}]/s.exec(bloc)?.[1]
+    if (invite) cles.invite = invite.replace(/\\"/g, '"')
+  }
+  if (typeof cles.invite !== 'string' || !cles.invite.trim()) return null
+  const reste = (texte.slice(0, debut) + texte.slice(fin + 1)).replace(/```(?:json)?\s*```/g, '').trim()
+  return { appel: JSON.stringify(cles), reste }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -102,5 +102,131 @@ describe('IA locale', () => {
     }
     expect(await fichierZip(new Uint8Array([1, 2, 3]), 'word/document.xml')).toBeNull()
     expect(await fichierZip(await zip({ 'a.txt': 'x' }, false), 'word/document.xml')).toBeNull()
+  })
+})
+
+describe('composants des modèles d’images', () => {
+  it('reconnaît le VAE, l’encodeur et le modèle', () => {
+    expect(roleImage('Comfy-Org__Z-Image-Turbo--ae.safetensors')).toBe('vae')
+    expect(roleImage('import--sdxl_vae.safetensors')).toBe('vae')
+    expect(roleImage('unsloth__Qwen3-4B-Instruct-2507-GGUF--Qwen3-4B-Instruct-2507-Q4_K_M.gguf')).toBe('encodeur')
+    expect(roleImage('unsloth__Z-Image-Turbo-GGUF--z-image-turbo-Q8_0.gguf')).toBe('modele')
+    expect(roleImage('import--qwen-image-Q4_K_M.gguf')).toBe('modele')
+    expect(roleImage('import--aesthetic-v1.safetensors')).toBe('modele')
+  })
+
+  it('range chaque modèle dans sa famille', () => {
+    expect(familleImage('lesliemore__z-image-turbo-nsfw-v2-GGUF--z_image_nsfw_v2-Q8_0.gguf').nom).toBe('Z-Image')
+    expect(familleImage('QuantStack__Qwen-Image-Edit-2509-GGUF--Qwen-Image-Edit-2509-Q4_K_M.gguf')).toMatchObject({ nom: 'Qwen-Image-Edit', retouche: true })
+    expect(familleImage('import--sd_xl_base_1.0.safetensors').composants).toEqual([])
+    expect(roleImage('unsloth__Qwen2.5-VL-7B-Instruct-GGUF--mmproj-F16.gguf')).toBe('vision')
+    expect(roleImage('Comfy-Org__Qwen-Image_ComfyUI--qwen_image_vae.safetensors')).toBe('vae')
+  })
+
+  it('dit à quoi sert un fichier avant de le télécharger', () => {
+    expect(usageModele('images', 'QuantStack__Qwen-Image-Edit-2509-GGUF--Qwen-Image-Edit-2509-Q4_K_M.gguf')).toMatch(/^Retouche d’images .* demande aussi : VAE de Qwen-Image, Encodeur Qwen2.5-VL-7B, Vision/)
+    expect(usageModele('images', 'unsloth__Z-Image-Turbo-GGUF--z-image-turbo-Q8_0.gguf')).toMatch(/^Création d’images/)
+    expect(usageModele('images', 'Comfy-Org__Z-Image-Turbo--ae.safetensors')).toBe('Composant : VAE pour Z-Image')
+    expect(usageModele('images', 'Comfy-Org__Qwen-Image_ComfyUI--qwen_image_vae.safetensors')).toBe('Composant : VAE pour Qwen-Image-Edit')
+    expect(usageModele('images', 'unsloth__Qwen2.5-VL-7B-Instruct-GGUF--mmproj-F16.gguf')).toBe('Composant : vision (mmproj) pour Qwen-Image-Edit')
+    expect(usageModele('images', 'import--random_vae.safetensors')).toBe('Composant : VAE, ne sert pas seul')
+    expect(usageModele('texte', 'unsloth__gemma-3-12b-it-GGUF--mmproj-F16.gguf')).toMatch(/^Projecteur/)
+  })
+})
+
+describe('images dans la discussion', () => {
+  it('lit les arguments de l’outil creer_image', () => {
+    expect(lireAppel('{"invite":" a cat ","modifier":true}')).toEqual({ invite: 'a cat', negatif: '', modifier: true })
+    expect(lireAppel('{"invite":""}')).toBeNull()
+    expect(lireAppel('{"invite":"a ca')).toBeNull()
+  })
+
+  it('ramène une image source à 1024 px de côté, multiple de 64', () => {
+    expect(dimensionsSource(1536, 1024)).toEqual({ largeur: 1024, hauteur: 704 })
+    expect(dimensionsSource(500, 500)).toEqual({ largeur: 1024, hauteur: 1024 })
+    expect(dimensionsSource(4000, 100)).toEqual({ largeur: 1024, hauteur: 64 })
+  })
+
+  it('prend les images jointes, sinon la dernière image pour une retouche', () => {
+    const c = nouvelleConversation('m')
+    const img = { nom: 'a.png', genre: 'image' as const, contenu: 'data:a' }
+    c.messages = [{ role: 'user', texte: 'x', pieces: [img] }, { role: 'assistant', texte: '', images: [{ nom: 'image-1', invite: 'chat' }] }, { role: 'user', texte: 'plus rouge' }]
+    expect(sourcesConversation(c, false)).toEqual({ pieces: [], noms: [] })
+    expect(sourcesConversation(c, true)).toEqual({ pieces: [], noms: ['image-1'] })
+    c.messages.push({ role: 'assistant', texte: '' }, { role: 'user', texte: 'celle-ci', pieces: [img] })
+    expect(sourcesConversation(c, false)).toEqual({ pieces: ['data:a'], noms: [] })
+    c.messages = [{ role: 'user', texte: 'x', pieces: [img] }, { role: 'user', texte: 'retouche' }]
+    expect(sourcesConversation(c, true)).toEqual({ pieces: ['data:a'], noms: [] })
+  })
+
+  it('signale au modèle les images créées', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'assistant', texte: '', images: [{ nom: 'n', invite: 'a cat' }] }]
+    expect(messagesOpenAi(c)).toEqual([{ role: 'assistant', content: '[Image créée : a cat]' }])
+  })
+})
+
+describe('appel d’outil écrit en texte', () => {
+  it('reconnaît les formats inventés par les modèles sans outils natifs', () => {
+    const texte = 'Voici :\n```json\n{\n"action": "creer_image",\n"action_input": "{ \\"invite\\": \\"A wolf in the snow.\\" }",\n"thought": "ok"\n}\n```'
+    expect(appelDansTexte(texte)).toEqual({ appel: '{"invite":"A wolf in the snow."}', reste: 'Voici :' })
+    expect(lireAppel(appelDansTexte('{"name":"creer_image","arguments":{"invite":"a cat","modifier":true}}')?.appel ?? '')).toEqual({ invite: 'a cat', negatif: '', modifier: true })
+  })
+
+  it('se rabat sur une lecture tolérante d’un JSON mal formé', () => {
+    expect(appelDansTexte('{ "action": "creer_image", "action_input": "{ "invite": "A wolf, ravens." }" }')?.appel).toBe('{"invite":"A wolf, ravens."}')
+  })
+
+  it('ignore une réponse sans appel', () => {
+    expect(appelDansTexte('Voici du code : {"a": 1}')).toBeNull()
+    expect(appelDansTexte('creer_image ne sert pas ici')).toBeNull()
+  })
+})
+
+describe('temps par jeton', () => {
+  it('se déduit de la vitesse', () => {
+    expect(tempsParJeton(40)).toBe(25)
+    expect(tempsParJeton(0)).toBeNull()
+  })
+})
+
+describe('historique avec outils', () => {
+  it('présente les images créées comme des appels d’outil, avec la consigne', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'user', texte: 'un chat' }, { role: 'assistant', texte: '', images: [{ nom: 'n', invite: 'a cat' }] }]
+    expect(messagesOpenAi(c, true)).toEqual([
+      { role: 'system', content: CONSIGNE_OUTIL },
+      { role: 'user', content: 'un chat' },
+      { role: 'assistant', content: '', tool_calls: [{ id: 'appel-1-0', type: 'function', function: { name: 'creer_image', arguments: '{"invite":"a cat"}' } }] },
+      { role: 'tool', tool_call_id: 'appel-1-0', content: 'Image créée et affichée à l’utilisateur.' },
+    ])
+  })
+})
+
+describe('LoRAs', () => {
+  it('reconnaît la base d’un LoRA et sa compatibilité', () => {
+    expect(baseImage('o__Z-Image-Turbo-LoRA--detail.safetensors')).toBe('Z-Image')
+    expect(baseImage('o__pony-style--x.safetensors')).toBe('SDXL')
+    expect(loraCompatible('o__sdxl-lora--a.safetensors', 'import--sd_xl_base_1.0.safetensors')).toBe(true)
+    expect(loraCompatible('o__sdxl-lora--a.safetensors', 'unsloth__Z-Image-Turbo-GGUF--z.gguf')).toBe(false)
+    expect(loraCompatible('import--mystere.safetensors', 'unsloth__Z-Image-Turbo-GGUF--z.gguf')).toBeNull()
+    expect(usageModele('loras', 'import--mystere.safetensors')).toMatch(/non reconnu/)
+  })
+})
+
+describe('vectorisation SVG', () => {
+  it('reconnaît les modèles SVG et ne garde que l’image du dernier message', () => {
+    expect(estModeleSvg('markldn__Unlimited-SVG-GGUF--Unlimited-SVG-Q8_0.gguf')).toBe(true)
+    expect(usageModele('texte', 'markldn__Unlimited-SVG-GGUF--Unlimited-SVG-Q8_0.gguf')).toMatch(/^Vectorisation/)
+    const c = nouvelleConversation('m')
+    c.systeme = 'ignoré'
+    c.messages = [{ role: 'user', texte: 'a', pieces: [{ nom: 'a', genre: 'image', contenu: 'data:a' }] }, { role: 'assistant', texte: '<svg/>' }, { role: 'user', texte: 'celle-ci', pieces: [{ nom: 'b', genre: 'image', contenu: 'data:b' }] }]
+    expect(messagesSvg(c)).toEqual([{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:b' } }, { type: 'text', text: 'SVG:' }] }])
+  })
+
+  it('extrait un SVG complet d’une réponse', () => {
+    expect(extraireSvg('Voici :\n<svg width="1"><path d="M0 0"/></svg>\nfin')).toBe('<svg width="1"><path d="M0 0"/></svg>')
+    expect(extraireSvg('<svg width="1"><path')).toBeNull()
+    expect(extraireSvg('pas de dessin')).toBeNull()
   })
 })

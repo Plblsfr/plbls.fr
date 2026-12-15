@@ -19,6 +19,7 @@ pub fn dossier(racine: &Path, genre: Genre) -> PathBuf {
     racine.join("modeles").join(match genre {
         Genre::Texte => "texte",
         Genre::Images => "images",
+        Genre::Loras => "loras",
     })
 }
 
@@ -27,6 +28,7 @@ pub fn extension_acceptee(genre: Genre, nom: &str) -> bool {
     match genre {
         Genre::Texte => nom.ends_with(".gguf"),
         Genre::Images => [".gguf", ".safetensors", ".ckpt"].iter().any(|e| nom.ends_with(e)),
+        Genre::Loras => [".safetensors", ".ckpt"].iter().any(|e| nom.ends_with(e)),
     }
 }
 
@@ -35,7 +37,7 @@ pub fn est_projecteur(nom: &str) -> bool {
 }
 
 pub fn fichier_valide(genre: Genre, nom: &str) -> Result<(), String> {
-    let ok = !nom.is_empty() && nom.len() <= 255 && !nom.contains(['/', '\\', ':']) && !nom.starts_with('.') && extension_acceptee(genre, nom);
+    let ok = !nom.is_empty() && nom.len() <= 255 && !nom.contains(['/', '\\', ':', '<', '>']) && !nom.starts_with('.') && extension_acceptee(genre, nom);
     if ok {
         Ok(())
     } else {
@@ -55,7 +57,7 @@ pub fn nom_local(depot: &str, chemin: &str) -> String {
 
 pub fn lister(racine: &Path) -> Vec<Modele> {
     let mut sortie = Vec::new();
-    for genre in [Genre::Texte, Genre::Images] {
+    for genre in [Genre::Texte, Genre::Images, Genre::Loras] {
         let Ok(entrees) = fs::read_dir(dossier(racine, genre)) else { continue };
         for e in entrees.flatten() {
             let Ok(fichier) = e.file_name().into_string() else { continue };
@@ -107,13 +109,22 @@ pub struct FichierHf {
     pub projecteur: bool,
 }
 
-pub fn url_recherche(genre: Genre, texte: &str) -> String {
-    let filtre = match genre {
-        Genre::Texte => "filter=gguf",
-        Genre::Images => "pipeline_tag=text-to-image",
+pub fn urls_recherche(genre: Genre, texte: &str) -> Vec<String> {
+    let filtres: &[&str] = match genre {
+        Genre::Texte => &["filter=gguf"],
+        Genre::Images => &["pipeline_tag=text-to-image", "pipeline_tag=image-to-image"],
+        Genre::Loras => &["filter=lora"],
     };
     let texte: String = texte.bytes().map(|o| if o.is_ascii_alphanumeric() || b"-_.".contains(&o) { (o as char).to_string() } else { format!("%{o:02X}") }).collect();
-    format!("{HF}/api/models?search={texte}&{filtre}&sort=downloads&limit=30")
+    filtres.iter().map(|f| format!("{HF}/api/models?search={texte}&{f}&sort=downloads&limit=30")).collect()
+}
+
+pub fn fusionner_depots(listes: Vec<Vec<Depot>>) -> Vec<Depot> {
+    let mut tous: Vec<Depot> = listes.into_iter().flatten().collect();
+    tous.sort_by(|a, b| b.telechargements.cmp(&a.telechargements).then(a.id.cmp(&b.id)));
+    tous.dedup_by(|a, b| a.id == b.id);
+    tous.truncate(30);
+    tous
 }
 
 pub fn lire_depots(json: &serde_json::Value) -> Vec<Depot> {
@@ -165,6 +176,9 @@ mod tests {
         assert!(fichier_valide(Genre::Texte, "org__depot--modele-Q4_K_M.gguf").is_ok());
         assert!(fichier_valide(Genre::Texte, "modele.safetensors").is_err());
         assert!(fichier_valide(Genre::Images, "sdxl.safetensors").is_ok());
+        assert!(fichier_valide(Genre::Loras, "o__d--style.safetensors").is_ok());
+        assert!(fichier_valide(Genre::Loras, "style.gguf").is_err());
+        assert!(fichier_valide(Genre::Loras, "a>b.safetensors").is_err());
         assert!(fichier_valide(Genre::Texte, "../x.gguf").is_err());
         assert!(fichier_valide(Genre::Texte, "c:x.gguf").is_err());
         assert_eq!(nom_local("org/depot", "sous/modele.gguf"), "org__depot--modele.gguf");
@@ -176,7 +190,10 @@ mod tests {
         assert!(depot_valide("../x").is_err());
         assert!(depot_valide("a/b/c").is_err());
         assert!(depot_valide("seul").is_err());
-        assert_eq!(url_recherche(Genre::Texte, "qwen 3"), "https://huggingface.co/api/models?search=qwen%203&filter=gguf&sort=downloads&limit=30");
+        assert_eq!(urls_recherche(Genre::Texte, "qwen 3"), ["https://huggingface.co/api/models?search=qwen%203&filter=gguf&sort=downloads&limit=30"]);
+        assert_eq!(urls_recherche(Genre::Images, "edit").len(), 2);
+        let d = |id: &str, n| Depot { id: id.into(), telechargements: n, aimes: 0 };
+        assert_eq!(fusionner_depots(vec![vec![d("a", 5), d("b", 9)], vec![d("b", 9), d("c", 7)]]), vec![d("b", 9), d("c", 7), d("a", 5)]);
         assert_eq!(url_fichier("o/d", "dir/f 1.gguf"), "https://huggingface.co/o/d/resolve/main/dir/f%201.gguf");
         let json = serde_json::json!([{ "id": "o/d", "downloads": 12, "likes": 3 }, { "pas_d_id": true }]);
         assert_eq!(lire_depots(&json), vec![Depot { id: "o/d".into(), telechargements: 12, aimes: 3 }]);

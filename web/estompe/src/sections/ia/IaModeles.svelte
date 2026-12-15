@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
-  import { nomLisible, taille, type Depot, type FichierHf, type Genre, type Modele } from './ia'
+  import { nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
 
@@ -15,7 +15,7 @@
   let cherche = $state(false)
 
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
-  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }] : [])])
+  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }] : [])])
 
   async function tenter(f: () => Promise<unknown>) {
     erreur = ''
@@ -72,19 +72,19 @@
         {#each locaux as m (m.fichier)}
           <li>
             <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : 'image'} size={18} />
-            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)}{m.projecteur ? ' · projecteur pour lire les images' : ''}</span></div>
+            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span></div>
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
       </ul>
     {:else}
-      <EtatVide discret>{genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. Les fichiers uniques (SD 1.5, SDXL) en safetensors ou GGUF sont pris en charge.'}</EtatVide>
+      <EtatVide discret>{genre === 'loras' ? 'Aucun LoRA. Un LoRA (safetensors) ajuste un modèle d’images de la même base (SDXL, Z-Image…) : choisis-le ensuite dans la page Images.' : genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. SD 1.5 et SDXL en un fichier (safetensors ou GGUF), Z-Image (création) ou Qwen-Image-Edit (retouche), avec leurs composants téléchargeables depuis la page Images.'}</EtatVide>
     {/if}
   </section>
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : 'Par exemple : sdxl, stable diffusion 1.5'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
+    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
     {#if cherche}<Loader />{/if}
     {#if depot}
       <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
@@ -97,12 +97,14 @@
           {#each fichiers as f (f.chemin)}
             <li>
               <Icon name={f.projecteur ? 'oeil' : 'file'} size={18} />
-              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{f.projecteur ? ' · projecteur pour lire les images' : ''}</span></div>
+              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)} · {usageModele(genre, `${depot}--${f.chemin}`)}</span></div>
               {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle === f.chemin.split('/').pop())} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
             </li>
           {/each}
         </ul>
-        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>{/if}
+        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
+        {:else if genre === 'loras'}<p class="v-note">Le nom du fichier ou du dépôt indique d’habitude le modèle de base. S’il n’est pas reconnu, vérifie-le sur la page du dépôt : un LoRA ne marche qu’avec un modèle de la même base.</p>
+        {:else}<p class="v-note">Les modèles de création servent à créer des images ; seuls les modèles de retouche (Qwen-Image-Edit) modifient une image sans la redessiner entièrement. Les composants demandés se téléchargent ensuite depuis la page Images.</p>{/if}
       {/if}
     {:else if depots}
       {#if depots.length}

@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 pub enum Genre {
     Texte,
     Images,
+    Loras,
 }
 
 pub struct Paquet {
@@ -37,10 +38,11 @@ pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
         sha256: "e7eb629d08ba95cb8352e4262e6c11f9151db61631c83619287dc916ca7cb59e",
         executable: "sd-server.exe",
     };
-    Some(match genre {
-        Genre::Texte => &TEXTE,
-        Genre::Images => &IMAGES,
-    })
+    match genre {
+        Genre::Texte => Some(&TEXTE),
+        Genre::Images => Some(&IMAGES),
+        Genre::Loras => None,
+    }
 }
 
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
@@ -156,6 +158,10 @@ pub struct Config {
     pub modele: PathBuf,
     pub projecteur: Option<PathBuf>,
     pub contexte: Option<u32>,
+    pub vae: Option<PathBuf>,
+    pub encodeur: Option<PathBuf>,
+    pub vision: Option<PathBuf>,
+    pub loras: Option<PathBuf>,
 }
 
 pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
@@ -171,8 +177,14 @@ pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
                 a.extend(["-c".into(), n.to_string()]);
             }
         }
-        Genre::Images => {
-            a.extend(["--model".into(), c.modele.to_string_lossy().into_owned(), "--listen-ip".into(), "127.0.0.1".into(), "--listen-port".into(), port.to_string()]);
+        Genre::Images | Genre::Loras => {
+            let seul = c.vae.is_none() && c.encodeur.is_none() && c.vision.is_none();
+            a.extend([if seul { "--model" } else { "--diffusion-model" }.into(), c.modele.to_string_lossy().into_owned(), "--listen-ip".into(), "127.0.0.1".into(), "--listen-port".into(), port.to_string()]);
+            for (option, chemin) in [("--vae", &c.vae), ("--llm", &c.encodeur), ("--llm_vision", &c.vision), ("--lora-model-dir", &c.loras)] {
+                if let Some(p) = chemin {
+                    a.extend([option.into(), p.to_string_lossy().into_owned()]);
+                }
+            }
             a.extend(["--api-key".into(), cle.into(), "--no-media-view".into(), "--weight-residency-ttl".into(), "600".into(), "--log-level".into(), "warn".into()]);
         }
     }
@@ -262,6 +274,13 @@ pub fn lire_evenements(tampon: &mut String, nouveau: &str) -> Vec<Morceau> {
             sortie.push(Morceau { genre: "stats", texte: stats.to_string() });
         }
         let delta = &v["choices"][0]["delta"];
+        for appel in delta["tool_calls"].as_array().into_iter().flatten() {
+            for (cle, genre) in [("name", "outil_nom"), ("arguments", "outil")] {
+                if let Some(t) = appel["function"][cle].as_str().filter(|t| !t.is_empty()) {
+                    sortie.push(Morceau { genre, texte: t.into() });
+                }
+            }
+        }
         for (cle, genre) in [("reasoning_content", "reflexion"), ("content", "texte")] {
             if let Some(t) = delta[cle].as_str().filter(|t| !t.is_empty()) {
                 sortie.push(Morceau { genre, texte: t.into() });
@@ -339,11 +358,15 @@ mod tests {
 
     #[test]
     fn arguments_du_serveur_de_texte() {
-        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192) };
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), vae: None, encodeur: None, vision: None, loras: None };
         let a = arguments(&c, 4000, "k").join(" ");
         assert_eq!(a, "-m m.gguf --host 127.0.0.1 --port 4000 --api-key k --offline --no-mmproj-auto --sleep-idle-seconds 600 -lv 2 --mmproj p.gguf -c 8192");
-        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), projecteur: None, contexte: None };
+        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None };
         assert!(arguments(&i, 4001, "k").join(" ").starts_with("--model sd.safetensors --listen-ip 127.0.0.1 --listen-port 4001 --api-key k"));
+        let z = Config { vae: Some("ae.safetensors".into()), encodeur: Some("qwen.gguf".into()), modele: "z.gguf".into(), ..i };
+        assert!(arguments(&z, 4001, "k").join(" ").starts_with("--diffusion-model z.gguf --listen-ip 127.0.0.1 --listen-port 4001 --vae ae.safetensors --llm qwen.gguf --api-key k"));
+        let q = Config { vision: Some("mmproj.gguf".into()), loras: Some("loras".into()), ..z };
+        assert!(arguments(&q, 4001, "k").join(" ").contains("--llm qwen.gguf --llm_vision mmproj.gguf --lora-model-dir loras --api-key k"));
     }
 
     #[test]
@@ -354,6 +377,8 @@ mod tests {
         assert_eq!(m, vec![Morceau { genre: "texte", texte: "Bonjour".into() }, Morceau { genre: "reflexion", texte: "je pense".into() }]);
         let s = lire_evenements(&mut t, "data: {\"choices\":[{\"delta\":{}}],\"timings\":{\"cache_n\":10,\"prompt_n\":5,\"predicted_n\":7,\"predicted_per_second\":31.5}}\n");
         assert_eq!(s, vec![Morceau { genre: "stats", texte: r#"{"utilise":22,"vitesse":31.5}"#.into() }]);
+        let o = lire_evenements(&mut t, "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"name\":\"creer_image\",\"arguments\":\"{\\\"invite\"}}]}}]}\n");
+        assert_eq!(o, vec![Morceau { genre: "outil_nom", texte: "creer_image".into() }, Morceau { genre: "outil", texte: "{\"invite".into() }]);
         let e = lire_evenements(&mut t, "data: {\"error\":{\"message\":\"contexte plein\"}}\n");
         assert_eq!(e, vec![Morceau { genre: "erreur", texte: "contexte plein".into() }]);
     }

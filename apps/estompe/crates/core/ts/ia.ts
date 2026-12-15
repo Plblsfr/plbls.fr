@@ -10,6 +10,6 @@ export function iaTauri(importer: boolean): IaDriver {
       c.onmessage = recevoir
       return c
     },
-    ...(importer ? { importer: (genre: 'texte' | 'images') => invoke<string | null>('ia_importer', { genre }) } : {}),
+    ...(importer ? { importer: (genre: 'texte' | 'images' | 'loras') => invoke<string | null>('ia_importer', { genre }) } : {}),
   }
 }

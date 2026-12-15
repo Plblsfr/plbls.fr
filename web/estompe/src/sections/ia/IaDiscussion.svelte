@@ -1,13 +1,16 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Progression, confirmer } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CONTEXTES, ESPACE_IA, contientImages, nomLisible, nouvelId, nouvelleConversation, projecteurPar, quantification, taille, titreDepuis, type Conversation, type Message, type Piece, type Stats } from './ia'
+  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
+  import IaImageCoffre from './IaImageCoffre.svelte'
+  import IaReglagesAction from './IaReglagesAction.svelte'
+  import IaSvg from './IaSvg.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
 
@@ -15,17 +18,18 @@
   let saisie = $state('')
   let pieces = $state<Piece[]>([])
   let erreur = $state('')
-  let requete = $state<string | null>(null)
   let panneau = $state(false)
-  let stats = $state<{ modele: string; valeurs: Stats } | null>(null)
   let lecture = $state(false)
+  let modeImage = $state(false)
   let fil = $state<HTMLElement>()
   let champ = $state<HTMLTextAreaElement>()
 
   const modeles = $derived(ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur))
   const projecteurs = $derived(ia.modeles.filter((m) => m.projecteur))
   const actuel = $derived(modeles.find((m) => m.fichier === conv?.modele))
-  const charge = $derived(stats && stats.modele === conv?.modele ? stats.valeurs : null)
+  const requete = $derived(conv ? (ia.enCours[conv.id]?.requete ?? null) : null)
+  const svgMode = $derived(!!conv && estModeleSvg(conv.modele))
+  const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
   const materiel = platform.id() === 'android' ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
 
   const modeleParDefaut = () => (modeles.some((m) => m.fichier === ia.index.modele) ? ia.index.modele : (modeles[0]?.fichier ?? ''))
@@ -37,15 +41,27 @@
       conv = nouvelleConversation(modeleParDefaut())
       return
     }
+    if (ia.enCours[cible]) {
+      conv = ia.enCours[cible].conv
+      void enBas(true)
+      return
+    }
     conv = null
     void ia.lireConversation(cible).then((c) => {
-      if (id === cible) conv = c ?? nouvelleConversation(modeleParDefaut())
+      if (id === cible) conv = ia.enCours[cible]?.conv ?? c ?? nouvelleConversation(modeleParDefaut())
+      void enBas(true)
     })
   }
 
   $effect(() => {
     const cible = id
     untrack(() => charger(cible))
+  })
+
+  $effect(() => {
+    const dernier = conv?.messages.at(-1)
+    void (dernier?.texte, dernier?.reflexion)
+    void enBas()
   })
 
   $effect(() => {
@@ -79,39 +95,25 @@
     if (!conv || requete || lecture) return
     const texte = saisie.trim()
     if (!texte && !pieces.length) return
-    if (!conv.modele) return void (erreur = 'Choisis d’abord un modèle de texte.')
-    const message: Message = { role: 'user', texte, ...(pieces.length ? { pieces } : {}) }
+    const direct = modeImage && ia.imagesPretes && !svgMode
+    if (svgMode && !pieces.some((p) => p.genre === 'image')) return void (erreur = 'Joins l’image à vectoriser (trombone, glisser-déposer ou Ctrl+V).')
+    if (direct && !texte) return void (erreur = 'Décris l’image à créer ou la retouche à faire.')
+    if (!direct && !conv.modele) return void (erreur = 'Choisis d’abord un modèle de texte.')
+    const message: Message = { role: 'user', texte, ...(pieces.length ? { pieces } : {}), ...(direct ? { image: true } : {}) }
     const proj = projecteur(conv)
-    if (!proj && contientImages({ ...conv, messages: [...conv.messages, message] })) return void (erreur = 'Ce modèle ne lit pas les images : télécharge ou choisis son projecteur (fichier mmproj) dans les réglages de la discussion.')
+    if (!direct && !proj && contientImages({ ...conv, messages: [...conv.messages, message] })) return void (erreur = 'Ce modèle ne lit pas les images : télécharge ou choisis son projecteur (fichier mmproj) dans les réglages de la discussion.')
     erreur = ''
     if (!conv.messages.length) conv.titre = titreDepuis(texte || pieces[0].nom)
-    const avant = $state.snapshot(conv) as Conversation
-    avant.messages.push(message)
-    conv.messages.push(message, { role: 'assistant', texte: '' })
-    const reponse = conv.messages[conv.messages.length - 1]
+    conv.messages.push(message)
     saisie = ''
     pieces = []
-    requete = nouvelId()
-    ia.activite()
     void enBas(true)
     if (!id) router.remplacer(hrefs.space(ESPACE_IA, `c-${conv.id}`))
-    try {
-      const modele = avant.modele
-      await ia.discuter(avant, requete, proj, (m) => {
-        if (m.genre === 'stats') return void (stats = { modele, valeurs: JSON.parse(m.texte) as Stats })
-        if (m.genre === 'texte') reponse.texte += m.texte
-        else reponse.reflexion = (reponse.reflexion ?? '') + m.texte
-        ia.activite()
-        void enBas()
-      })
-    } catch (e) {
-      reponse.erreur = texteErreur(e)
-    } finally {
-      requete = null
-      conv.maj = Date.now()
-      await ia.enregistrerConversation($state.snapshot(conv) as Conversation).catch((e) => (erreur = texteErreur(e)))
-      champ?.focus()
-    }
+    const envoi = ia.envoyer(conv, proj, direct)
+    await tick()
+    void enBas(true)
+    await envoi.catch((e) => (erreur = texteErreur(e)))
+    champ?.focus()
   }
 
   async function relancer() {
@@ -122,7 +124,18 @@
     conv.messages.splice(i)
     saisie = dernier.texte
     pieces = dernier.pieces ?? []
+    modeImage = !!dernier.image
     await envoyer()
+  }
+
+  async function retoucher(nom: string) {
+    erreur = ''
+    try {
+      pieces = [...pieces, { nom: `${nom}.png`, genre: 'image', contenu: await ia.dataUrlImage(nom) }]
+      champ?.focus()
+    } catch (e) {
+      erreur = texteErreur(e)
+    }
   }
 
   function clavier(e: KeyboardEvent) {
@@ -130,13 +143,6 @@
       e.preventDefault()
       void envoyer()
     }
-  }
-
-  async function supprimer() {
-    if (!conv) return
-    if (!(await confirmer({ titre: 'Supprimer la discussion', message: `Supprimer définitivement « ${conv.titre} » ?`, action: 'Supprimer', destructif: true }))) return
-    await ia.supprimerConversation(conv.id).catch((e) => (erreur = texteErreur(e)))
-    router.go(hrefs.space(ESPACE_IA))
   }
 
   async function enregistrerReglages() {
@@ -158,7 +164,6 @@
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
   <div class="main-head-actions">
-    {#if conv?.messages.length}<BoutonIcone icone="corbeille" label="Supprimer la discussion" onclick={supprimer} />{/if}
     <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
   </div>
 </header>
@@ -176,7 +181,11 @@
   <div class="ia-fil" bind:this={fil}>
     <div class="ia-colonne">
       {#if !conv.messages.length}
-        <EtatVide icone="etincelle" titre="Nouvelle discussion" texte="Pose une question ou joins des fichiers (images, PDF, Word, texte, code). Tout reste sur cet appareil." />
+        {#if svgMode}
+          <EtatVide icone="image" titre="Vectorisation en SVG" texte="Joins une image : le modèle la redessine en SVG, un dessin vectoriel modifiable. Une image complexe peut demander plusieurs minutes. Tout reste sur cet appareil." />
+        {:else}
+          <EtatVide icone="etincelle" titre="Nouvelle discussion" texte="Pose une question ou joins des fichiers (images, PDF, Word, texte, code). Tout reste sur cet appareil." />
+        {/if}
       {/if}
       {#each conv.messages as m, i (i)}
         <article class="ia-msg {m.role}">
@@ -194,15 +203,34 @@
               <details class="ia-reflexion"><summary>Réflexion</summary><p>{m.reflexion}</p></details>
             {/if}
             {#if m.role === 'assistant'}
-              {#if m.texte}<div class="ia-texte">{@html renderMarkdown(m.texte)}</div>{:else if requete && i === conv.messages.length - 1 && !m.erreur}<span class="v-note">Réflexion en cours…</span>{/if}
+              {#if m.texte.includes('<svg')}
+                {@const svg = extraireSvg(m.texte)}
+                {#if svg}<IaSvg {svg} oncopier={copier} />
+                {:else if requete && i === conv.messages.length - 1}<span class="v-note">Vectorisation en cours : {Math.round(m.texte.length / 1024)} Ko de SVG…</span>
+                {:else}<span class="v-note">SVG incomplet : la réponse s’est arrêtée avant la fin. Augmente la taille du contexte et régénère.</span>{/if}
+              {:else if m.texte}<div class="ia-texte">{@html renderMarkdown(m.texte)}</div>{/if}
+              {#if m.images?.length}
+                <div class="ia-images-msg">
+                  {#each m.images as img (img.nom)}
+                    <div class="ia-image-msg"><IaImageCoffre nom={img.nom} alt={img.invite} /><span class="v-note v-ell ia-legende" title={img.invite}>{img.invite}</span><Bouton variante="discret" compact icone="crayon" onclick={() => retoucher(img.nom)}>Modifier</Bouton></div>
+                  {/each}
+                </div>
+              {/if}
+              {#if requete && i === conv.messages.length - 1 && !m.erreur}
+                {#if ia.generation?.conv === conv.id}
+                  <div class="ia-creation"><span class="v-note">{LIBELLES_ACTION[ia.generation.action]}{ia.generation.part ? ` : ${Math.round(ia.generation.part * 100)} %` : '…'}</span><Progression label={LIBELLES_ACTION[ia.generation.action]} valeur={ia.generation.part} max={1} indetermine={!ia.generation.part} /></div>
+                {:else if m.outil !== undefined}<span class="v-note">Préparation de l’image…</span>
+                {:else if !m.texte}<span class="v-note">Réflexion en cours…</span>{/if}
+              {/if}
             {:else}
-              <p class="ia-texte">{m.texte}</p>
+              <p class="ia-texte">{#if m.image}<Icon name="image" size={14} /> {/if}{m.texte}</p>
             {/if}
             {#if m.erreur}<Alerte ton="danger">{m.erreur}</Alerte>{/if}
             {#if m.role === 'assistant' && !(requete && i === conv.messages.length - 1)}
               <div class="ia-actions">
                 {#if m.texte}<Bouton variante="discret" compact icone="copie" onclick={() => copier(m.texte)}>Copier</Bouton>{/if}
                 {#if i === conv.messages.length - 1}<Bouton variante="discret" compact icone="actualise" onclick={relancer}>Régénérer</Bouton>{/if}
+                {#if m.vitesse}<span class="v-note ia-vitesse" title="Vitesse de génération de cette réponse">{nombre(m.vitesse)} jetons/s · {nombre(tempsParJeton(m.vitesse) ?? 0)} ms/jeton</span>{/if}
               </div>
             {/if}
           </div>
@@ -226,9 +254,10 @@
           <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des fichiers</span>
           <input type="file" multiple hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
         </label>
-        <textarea class="grow" rows="1" placeholder="Écris ton message (Maj+Entrée : nouvelle ligne)" aria-label="Message" bind:value={saisie} bind:this={champ} onkeydown={clavier}></textarea>
+        {#if ia.imagesPretes && !svgMode}<BoutonIcone icone="image" label={modeImage ? 'Revenir à la discussion' : 'Créer une image sans passer par le modèle de texte'} actif={modeImage} onclick={() => (modeImage = !modeImage)} />{/if}
+        <textarea class="grow" rows="1" placeholder={svgMode ? 'Joins l’image à vectoriser (trombone ou Ctrl+V), puis Entrée' : modeImage && ia.imagesPretes ? 'Décris l’image à créer, ou la retouche des images jointes' : 'Écris ton message (Maj+Entrée : nouvelle ligne)'} aria-label="Message" bind:value={saisie} bind:this={champ} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void ajouter(f) } }}></textarea>
         {#if requete}
-          <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => requete && ia.annuler(requete)} />
+          <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => conv && ia.arreterConversation(conv.id)} />
         {:else}
           <BoutonIcone type="submit" icone="envoi" label="Envoyer" class="ia-envoi" disabled={lecture || (!saisie.trim() && !pieces.length)} />
         {/if}
@@ -248,6 +277,7 @@
       </select>
       {#if actuel}
         <p class="ia-detail">{[quantification(actuel.fichier), taille(actuel.taille), projecteur(conv) ? 'lit les images' : null].filter(Boolean).join(' · ')}</p>
+        {#if svgMode}<p class="ia-detail">Vectorisation en SVG. Température : 0 à 0,3 pour les schémas et le texte, 0,5 à 0,8 pour les photos. Contexte conseillé : 32 768 jetons.{projecteur(conv) ? '' : ' Télécharge aussi son fichier mmproj.'}</p>{/if}
       {/if}
       <p class="ia-etat"><span class="ia-point" class:pret={!!charge}></span>{charge ? `Chargé ${materiel}` : requete ? 'Chargement…' : 'Se charge au premier message'}</p>
     </section>
@@ -259,7 +289,22 @@
           <Progression label="Contexte utilisé" valeur={charge.utilise} max={charge.contexte} seuilDanger={0.9} />
         {/if}
         <div class="ia-ligne"><span>Vitesse</span><span>{nombre(charge.vitesse)} jetons/s</span></div>
+        {#if tempsParJeton(charge.vitesse)}<div class="ia-ligne"><span>Temps par jeton</span><span>{nombre(tempsParJeton(charge.vitesse) ?? 0)} ms</span></div>{/if}
       </section>
+    {/if}
+    {#if ia.etat?.images.disponible}
+    <section>
+      <h2>Images</h2>
+      {#if ia.imagesPretes}
+        <Interrupteur checked={conv.outils !== false} onchange={(coche) => { if (conv) conv.outils = coche; void enregistrerReglages() }}>Le modèle peut créer et modifier des images</Interrupteur>
+        <IaReglagesAction action="creation" complet={false} onerreur={(m) => (erreur = m)} />
+        <IaReglagesAction action="retouche" complet={false} onerreur={(m) => (erreur = m)} />
+        <span class="v-note">Le modèle de texte doit savoir appeler des outils (Qwen3, Gemma 3, Mistral…). Le bouton image de la zone de saisie crée l’image directement.</span>
+      {:else}
+        <span class="v-note">Installe le moteur d’images et un modèle pour créer des images ici.</span>
+      {/if}
+      <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'images'))}>Réglages et galerie d’images</Bouton>
+    </section>
     {/if}
     <section>
       <h2>Réglages de la discussion</h2>
@@ -296,8 +341,6 @@
 </div>
 
 <style>
-  .ia-atelier { flex: 1; min-height: 0; display: flex; position: relative; }
-  .ia-centre { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
   .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }
@@ -311,33 +354,10 @@
   .ia-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 13.5px; }
   .ia-reflexion summary { cursor: pointer; }
   .ia-reflexion p { white-space: pre-wrap; margin: 6px 0 0; }
+  .ia-images-msg { display: flex; flex-wrap: wrap; gap: 12px; }
+  .ia-image-msg { margin: 0; display: flex; flex-direction: column; gap: 4px; width: min(320px, 100%); align-items: flex-start; }
+  .ia-legende { max-width: 100%; }
+  .ia-creation { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+  .ia-vitesse { align-self: center; margin-left: 8px; }
   .ia-actions { display: flex; gap: 4px; margin-left: -8px; color: var(--gris); }
-  .ia-pieces { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .ia-pieces li { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; }
-  .ia-pieces img { width: 28px; height: 28px; object-fit: cover; border-radius: var(--r-xs); }
-  .ia-saisie { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: calc(720px + 2 * var(--espace-4)); margin: 0 auto; box-sizing: border-box; padding: 0 var(--espace-4) var(--espace-4); }
-  .ia-boite { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
-  .ia-boite:focus-within { border-color: var(--trait-fort); }
-  .ia-saisie-ligne { display: flex; gap: 8px; align-items: flex-end; }
-  .ia-saisie textarea { min-height: 40px; max-height: 40vh; field-sizing: content; resize: none; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; padding: 9px 4px; box-sizing: border-box; }
-  .ia-joindre { cursor: pointer; width: 40px; height: 40px; border-radius: 999px; }
-  .ia-saisie :global(.ia-envoi) { width: 40px; height: 40px; border-radius: 999px; background: var(--rose-fonce); color: var(--papier); }
-  .ia-saisie :global(.ia-envoi:disabled) { background: var(--papier-3); color: var(--gris); }
-  .ia-panneau { flex: none; width: 300px; box-sizing: border-box; overflow-y: auto; padding: var(--espace-4) var(--espace-4) var(--espace-6); display: flex; flex-direction: column; gap: var(--espace-6); border-left: 1px solid var(--trait); background: var(--surface); font-size: 13.5px; }
-  .ia-panneau section { display: flex; flex-direction: column; gap: 10px; }
-  .ia-panneau h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--gris); }
-  .ia-panneau input[type='range'] { width: 100%; accent-color: var(--rose-fonce); }
-  .ia-detail { margin: 0; color: var(--gris); }
-  .ia-etat { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--gris); }
-  .ia-point { width: 8px; height: 8px; border-radius: 999px; background: var(--trait-fort); }
-  .ia-point.pret { background: var(--rose-fonce); }
-  .ia-ligne { display: flex; justify-content: space-between; gap: 8px; }
-  .ia-ligne span + span { color: var(--gris); }
-  .ia-panneau .ia-ligne { align-items: center; }
-  .main-head-actions :global(.ia-bascule), .ia-panneau :global(.ia-fermer) { display: none; }
-  @media (max-width: 1180px) {
-    .main-head-actions :global(.ia-bascule), .ia-panneau :global(.ia-fermer) { display: inline-flex; }
-    .ia-panneau { display: none; position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(320px, 100%); box-shadow: var(--o3); }
-    .ia-panneau.ouvert { display: flex; }
-  }
 </style>

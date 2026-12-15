@@ -128,7 +128,7 @@ export interface EnregistrementDriver {
 export interface IaDriver {
   invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>
   canal<T>(recevoir: (message: T) => void): Promise<unknown>
-  importer?(genre: 'texte' | 'images'): Promise<string | null>
+  importer?(genre: 'texte' | 'images' | 'loras'): Promise<string | null>
 }
 
 export interface Platform {

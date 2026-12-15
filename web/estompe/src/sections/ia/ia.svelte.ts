@@ -1,7 +1,18 @@
 import { platform } from '../../lib/platform'
-import { INDEX_VIDE, VERROUILLAGE_MS, messagesOpenAi, nouvelId, resumer, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type Index, type Modele } from './ia'
+import { FORMATS, INDEX_VIDE, OUTIL_IMAGE, appelDansTexte, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
+export interface LoraActive { fichier: string; poids: number }
+export interface ReglagesAction { modele: string; etapes: number; guidage: number; loras: LoraActive[] }
+export interface ReglagesImage { creation: ReglagesAction; retouche: ReglagesAction; negatif: string; format: number; graine: number; echantillonneur: string; planificateur: string; force: number }
+interface DemandeImage { edition: boolean; loras: LoraActive[]; modele: string; vae: string; encodeur: string; vision: string; invite: string; negatif: string; largeur: number; hauteur: number; etapes: number; guidage: number; graine: number; echantillonneur: string; planificateur: string; sources: string[]; force: number }
+
+const tailleImage = async (url: string) => {
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  return dimensionsSource(img.naturalWidth, img.naturalHeight)
+}
 
 const pilote = () => {
   const d = platform.ia
@@ -19,6 +30,11 @@ class EspaceIa {
   modeles = $state<Modele[]>([])
   travaux = $state<Travail[]>([])
   erreur = $state('')
+  enCours = $state<Record<string, { conv: Conversation; requete: string }>>({})
+  stats = $state<{ modele: string; valeurs: Stats } | null>(null)
+  generation = $state<{ id: string; invite: string; part: number; action: Action; conv?: string } | null>(null)
+  reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
+  private annulees = new Set<string>()
   private minuterie: ReturnType<typeof setTimeout> | undefined
 
   get ouvert() { return !!this.etat?.deverrouille }
@@ -32,7 +48,66 @@ class EspaceIa {
     const brut = await pilote().invoke<ArrayBuffer>('ia_lire', { nom: 'index' })
     this.index = brut.byteLength ? { ...INDEX_VIDE, ...JSON.parse(new TextDecoder().decode(brut)) } : { ...INDEX_VIDE }
     await this.chargerModeles()
+    if (!this.reglages.creation.modele) this.choisirModeleImage('creation', this.index.modeleImages)
+    if (!this.reglages.retouche.modele) this.choisirModeleImage('retouche', this.index.modeleRetouche)
     this.activite()
+  }
+
+  modelesImages(role: RoleImage) {
+    return this.modeles.filter((m) => m.genre === 'images' && roleImage(m.fichier) === role)
+  }
+
+  get imagesPretes() {
+    return !!this.etat?.images.installe && this.modelesImages('modele').length > 0
+  }
+
+  modelesPour(action: Action) {
+    const liste = this.modelesImages('modele')
+    return action === 'creation' ? liste.filter((m) => !familleImage(m.fichier).retouche) : [...liste].sort((a, b) => Number(familleImage(b.fichier).retouche) - Number(familleImage(a.fichier).retouche))
+  }
+
+  modeleActif(action: Action) {
+    const liste = this.modelesPour(action)
+    return liste.find((m) => m.fichier === this.reglages[action].modele)?.fichier ?? liste[0]?.fichier ?? ''
+  }
+
+  choisirModeleImage(action: Action, fichier: string) {
+    Object.assign(this.reglages[action], { modele: fichier, ...familleImage(fichier).reglages })
+  }
+
+  composants(fichier: string) {
+    return familleImage(fichier).composants.map((c) => ({ ...c, fichier: this.modelesImages(c.role).find((m) => c.motif.test(m.fichier))?.fichier ?? '' }))
+  }
+
+  private demandeImage(action: Action, invite: string, negatif: string, sources: string[], dimensions: { largeur: number; hauteur: number }): DemandeImage {
+    const r = this.reglages
+    const modele = this.modeleActif(action)
+    if (!modele) throw new Error(action === 'creation' ? 'Aucun modèle de création d’images : ajoute-en un depuis la page Modèles.' : 'Aucun modèle d’images pour la retouche : ajoute-en un depuis la page Modèles.')
+    const composants = this.composants(modele)
+    const manquants = composants.filter((c) => !c.fichier)
+    if (manquants.length) throw new Error(`${familleImage(modele).nom} a besoin de : ${manquants.map((c) => c.telechargement.libelle).join(', ')}. Télécharge-les depuis la page Images.`)
+    const fichier = (role: Composant) => composants.find((c) => c.role === role)?.fichier ?? ''
+    const reglage = modele === r[action].modele ? r[action] : { ...r[action], ...familleImage(modele).reglages }
+    const force = familleImage(modele).retouche ? 1 : r.force
+    const loras = r[action].loras.filter((l) => this.modeles.some((m) => m.genre === 'loras' && m.fichier === l.fichier))
+    return { edition: familleImage(modele).retouche, loras, modele, vae: fichier('vae'), encodeur: fichier('encodeur'), vision: fichier('vision'), invite, negatif: negatif || r.negatif, ...dimensions, etapes: reglage.etapes, guidage: reglage.guidage, graine: r.graine, echantillonneur: r.echantillonneur, planificateur: r.planificateur, sources, force }
+  }
+
+  async creerImage(invite: string, sources: string[] = [], negatif = '', conv?: string): Promise<ImageMessage> {
+    const dimensions = sources.length ? await tailleImage(sources[0]) : FORMATS[this.reglages.format]
+    const action: Action = sources.length ? 'retouche' : 'creation'
+    const nom = await this.generer(action, this.demandeImage(action, invite, negatif, sources, dimensions), conv)
+    return { nom, invite }
+  }
+
+  async dataUrlImage(nom: string): Promise<string> {
+    const brut = await pilote().invoke<ArrayBuffer>('ia_lire', { nom })
+    return new Promise((ok, ko) => {
+      const lecteur = new FileReader()
+      lecteur.onload = () => ok(String(lecteur.result))
+      lecteur.onerror = () => ko(lecteur.error)
+      lecteur.readAsDataURL(new Blob([brut], { type: 'image/png' }))
+    })
   }
 
   async chargerModeles() {
@@ -79,6 +154,8 @@ class EspaceIa {
   }
 
   async supprimerConversation(id: string) {
+    this.arreterConversation(id)
+    delete this.enCours[id]
     await appeler('ia_supprimer', { nom: `conv-${id}` })
     await this.enregistrerIndex({ ...this.index, conversations: this.index.conversations.filter((c) => c.id !== id) })
   }
@@ -106,7 +183,14 @@ class EspaceIa {
   }
 
   annuler(id: string) {
+    this.annulees.add(id)
     void appeler('ia_annuler', { id })
+  }
+
+  arreterConversation(id: string) {
+    const vive = this.enCours[id]
+    if (vive) this.annuler(vive.requete)
+    if (this.generation?.conv === id) this.annuler(this.generation.id)
   }
 
   async installerMoteur(genre: Genre) {
@@ -131,16 +215,89 @@ class EspaceIa {
     await this.chargerModeles()
   }
 
-  async discuter(c: Conversation, id: string, projecteur: string | null, recevoir: (m: Morceau) => void) {
-    const canal = await pilote().canal<Morceau>(recevoir)
-    await appeler('ia_discuter', { requete: { id, modele: c.modele, projecteur, contexte: c.contexte, corps: { messages: messagesOpenAi(c), temperature: c.temperature } }, canal })
+  async envoyer(c: Conversation, projecteur: string | null, direct = false) {
+    const requete = nouvelId()
+    this.enCours[c.id] = { conv: c, requete }
+    const vive = this.enCours[c.id].conv
+    vive.maj = Date.now()
+    const avant = $state.snapshot(vive) as Conversation
+    vive.messages.push({ role: 'assistant', texte: '' })
+    const reponse = vive.messages[vive.messages.length - 1]
+    this.activite()
+    try {
+      await this.enregistrerConversation(avant)
+      if (direct) reponse.outil = JSON.stringify({ invite: avant.messages.at(-1)?.texte ?? '' })
+      else await this.discuter(avant, requete, projecteur, reponse)
+      if (reponse.outil !== undefined && !this.annulees.has(requete)) await this.imageDansConversation(vive, reponse)
+    } catch (e) {
+      const t = texteErreur(e)
+      reponse.erreur = t === 'annulé' ? 'Arrêté.' : t
+    } finally {
+      delete reponse.outil
+      this.annulees.delete(requete)
+      const garder = this.enCours[c.id]?.requete === requete
+      if (garder) delete this.enCours[c.id]
+      vive.maj = Date.now()
+      if (garder && this.ouvert) await this.enregistrerConversation($state.snapshot(vive) as Conversation)
+    }
   }
 
-  async generer(p: { modele: string; invite: string; negatif: string; largeur: number; hauteur: number; etapes: number; guidage: number; graine: number }, progression: (part: number) => void, id = nouvelId()) {
-    const canal = await pilote().canal<{ part: number }>((m) => progression(m.part))
-    const nom = await appeler<string>('ia_generer', { requete: { id, ...p }, canal })
-    await this.enregistrerIndex({ ...this.index, modeleImages: p.modele, images: [{ nom, invite: p.invite, modele: p.modele, largeur: p.largeur, hauteur: p.hauteur, date: Date.now() }, ...this.index.images] })
-    return nom
+  private async discuter(c: Conversation, requete: string, projecteur: string | null, reponse: Message) {
+    const envoyer = async (outils: boolean) => {
+      const canal = await pilote().canal<Morceau>((m) => {
+        if (m.genre === 'stats') {
+          this.stats = { modele: c.modele, valeurs: JSON.parse(m.texte) as Stats }
+          if (this.stats.valeurs.vitesse > 0) reponse.vitesse = this.stats.valeurs.vitesse
+        }
+        else if (m.genre === 'texte') reponse.texte += m.texte
+        else if (m.genre === 'reflexion') reponse.reflexion = (reponse.reflexion ?? '') + m.texte
+        else reponse.outil = (reponse.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
+        this.activite()
+      })
+      const corps = { messages: estModeleSvg(c.modele) ? messagesSvg(c) : messagesOpenAi(c, outils), temperature: c.temperature, ...(outils ? { tools: [OUTIL_IMAGE] } : {}) }
+      await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, corps }, canal })
+    }
+    const outils = c.outils !== false && this.imagesPretes && !estModeleSvg(c.modele)
+    try {
+      await envoyer(outils)
+    } catch (e) {
+      if (!outils || !/tool|jinja/i.test(texteErreur(e))) throw e
+      await envoyer(false)
+    }
+    const ecrit = outils && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
+    if (ecrit) {
+      reponse.outil = ecrit.appel
+      reponse.texte = ecrit.reste
+    }
+  }
+
+  private async imageDansConversation(vive: Conversation, reponse: Message) {
+    const appel = lireAppel(reponse.outil ?? '')
+    delete reponse.outil
+    if (!appel) throw new Error('Décris l’image à créer.')
+    const { pieces, noms } = sourcesConversation(vive, appel.modifier)
+    const sources = [...pieces, ...(await Promise.all(noms.map((n) => this.dataUrlImage(n))))]
+    const image = await this.creerImage(appel.invite, sources, appel.negatif, vive.id)
+    reponse.images = [...(reponse.images ?? []), image]
+  }
+
+  private async generer(action: Action, p: DemandeImage, conv?: string): Promise<string> {
+    if (this.generation) throw new Error('Une image est déjà en cours de création.')
+    const id = nouvelId()
+    this.generation = { id, invite: p.invite, part: 0, action, conv }
+    this.activite()
+    try {
+      const canal = await pilote().canal<{ part: number }>((m) => {
+        if (this.generation?.id === id) this.generation.part = m.part
+        this.activite()
+      })
+      const nom = await appeler<string>('ia_generer', { requete: { id, ...p, vae: p.vae || null, encodeur: p.encodeur || null, vision: p.vision || null, echantillonneur: p.echantillonneur || null, planificateur: p.planificateur || null }, canal })
+      await this.enregistrerIndex({ ...this.index, [action === 'creation' ? 'modeleImages' : 'modeleRetouche']: p.modele, images: [{ nom, invite: p.invite, modele: p.modele, largeur: p.largeur, hauteur: p.hauteur, date: Date.now() }, ...this.index.images] })
+      return nom
+    } finally {
+      this.annulees.delete(id)
+      this.generation = null
+    }
   }
 }
 

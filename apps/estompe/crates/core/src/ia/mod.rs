@@ -38,7 +38,7 @@ impl Ia {
     fn serveur(&self, genre: Genre) -> &tokio::sync::Mutex<Option<Serveur>> {
         match genre {
             Genre::Texte => &self.texte,
-            Genre::Images => &self.images,
+            Genre::Images | Genre::Loras => &self.images,
         }
     }
 
@@ -254,7 +254,11 @@ async fn json(url: &str) -> Result<serde_json::Value, String> {
 #[tauri::command]
 pub async fn ia_hf_chercher(ia: State<'_, Ia>, genre: Genre, texte: String) -> Result<Vec<modeles::Depot>, String> {
     ia.cle()?;
-    Ok(modeles::lire_depots(&json(&modeles::url_recherche(genre, texte.trim())).await?))
+    let mut listes = Vec::new();
+    for url in modeles::urls_recherche(genre, texte.trim()) {
+        listes.push(modeles::lire_depots(&json(&url).await?));
+    }
+    Ok(modeles::fusionner_depots(listes))
 }
 
 #[tauri::command]
@@ -318,6 +322,10 @@ async fn demarrer(app: &AppHandle, ia: &Ia, config: Config) -> Result<(String, S
         }
     }
     *verrou = None;
+    let autre = if genre == Genre::Texte { Genre::Images } else { Genre::Texte };
+    if let Ok(mut s) = ia.serveur(autre).try_lock() {
+        *s = None;
+    }
     let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
     let exe = moteur::executable(&r, p);
     if !exe.is_file() {
@@ -351,7 +359,7 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     let resultat = discuter_local(&r, &ia, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
     #[cfg(not(target_os = "android"))]
     let resultat = async {
-        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte }).await?;
+        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, vae: None, encodeur: None, vision: None, loras: None }).await?;
         let mut corps = requete.corps;
         corps.insert("stream".into(), true.into());
         let mut reponse = client()?
@@ -446,7 +454,72 @@ pub struct Generation {
     etapes: u32,
     guidage: f32,
     graine: i64,
+    vae: Option<String>,
+    encodeur: Option<String>,
+    vision: Option<String>,
+    echantillonneur: Option<String>,
+    planificateur: Option<String>,
+    #[serde(default)]
+    sources: Vec<String>,
+    force: Option<f32>,
+    #[serde(default)]
+    loras: Vec<LoraDemande>,
+    #[serde(default)]
+    edition: bool,
 }
+
+#[derive(Deserialize)]
+pub struct LoraDemande {
+    fichier: String,
+    poids: f32,
+}
+
+const LORAS_MAX: usize = 8;
+
+fn avec_loras(r: &Path, invite: &str, loras: &[LoraDemande]) -> Result<String, String> {
+    if loras.len() > LORAS_MAX {
+        return Err(format!("{LORAS_MAX} LoRAs au plus"));
+    }
+    let mut sortie = invite.to_string();
+    for l in loras {
+        if !modeles::chemin(r, Genre::Loras, &l.fichier)?.is_file() || !(-4.0..=4.0).contains(&l.poids) {
+            return Err(format!("LoRA introuvable ou poids hors limites : {}", l.fichier));
+        }
+        let nom = Path::new(&l.fichier).file_stem().and_then(|n| n.to_str()).ok_or("nom de LoRA illisible")?;
+        sortie.push_str(&format!(" <lora:{nom}:{}>", l.poids));
+    }
+    Ok(sortie)
+}
+
+const SOURCES_MAX: usize = 4;
+
+fn corps_sources(corps: &mut serde_json::Value, sources: &[&str], edition: bool, force: Option<f32>) -> &'static str {
+    match sources.split_first() {
+        None => "txt2img",
+        Some(_) if edition => {
+            corps["extra_images"] = serde_json::json!(sources);
+            "txt2img"
+        }
+        Some((premiere, autres)) => {
+            corps["init_images"] = serde_json::json!([premiere]);
+            corps["extra_images"] = serde_json::json!(autres);
+            corps["denoising_strength"] = force.unwrap_or(0.6).into();
+            "img2img"
+        }
+    }
+}
+const TAILLE_MAX_SOURCE: usize = 32 * 1024 * 1024;
+
+fn base64_source(source: &str) -> Result<&str, String> {
+    let donnees = source.split_once(";base64,").map_or(source, |(_, d)| d);
+    if donnees.len() > TAILLE_MAX_SOURCE || STANDARD.decode(donnees).is_err() {
+        return Err("image source illisible ou trop grande".into());
+    }
+    Ok(donnees)
+}
+
+const ECHANTILLONNEURS: [&str; 6] = ["euler", "euler a", "heun", "dpm++ 2m", "dpm++ 2m sde", "res multistep"];
+const PLANIFICATEURS: [&str; 5] = ["karras", "exponential", "simple", "sgm_uniform", "discrete"];
 
 #[derive(Serialize, Clone)]
 pub struct Progression {
@@ -460,16 +533,35 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
     if !(64..=2048).contains(&requete.largeur) || !(64..=2048).contains(&requete.hauteur) || !(1..=150).contains(&requete.etapes) {
         return Err("dimensions ou nombre d’étapes hors limites".into());
     }
+    if requete.echantillonneur.as_deref().is_some_and(|e| !ECHANTILLONNEURS.contains(&e)) || requete.planificateur.as_deref().is_some_and(|p| !PLANIFICATEURS.contains(&p)) {
+        return Err("échantillonneur ou planificateur inconnu".into());
+    }
+    if requete.sources.len() > SOURCES_MAX || requete.force.is_some_and(|f| !(0.0..=1.0).contains(&f)) {
+        return Err(format!("{SOURCES_MAX} images sources au plus, force entre 0 et 1"));
+    }
+    let sources = requete.sources.iter().map(|s| base64_source(s)).collect::<Result<Vec<_>, _>>()?;
+    let invite = avec_loras(&r, &requete.invite, &requete.loras)?;
+    let dossier_loras = modeles::dossier(&r, Genre::Loras);
+    fs::create_dir_all(&dossier_loras).map_err(|e| e.to_string())?;
     let modele = modeles::chemin(&r, Genre::Images, &requete.modele)?;
+    let composant = |f: &Option<String>| f.as_deref().filter(|f| !f.is_empty()).map(|f| modeles::chemin(&r, Genre::Images, f)).transpose();
+    let (vae, encodeur, vision) = (composant(&requete.vae)?, composant(&requete.encodeur)?, composant(&requete.vision)?);
     let annule = ia.annulation(&requete.id);
     let resultat = async {
-        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None }).await?;
+        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None, vae, encodeur, vision, loras: Some(dossier_loras) }).await?;
         let client = client()?;
-        let corps = serde_json::json!({
-            "prompt": requete.invite, "negative_prompt": requete.negatif, "width": requete.largeur, "height": requete.hauteur,
+        let mut corps = serde_json::json!({
+            "prompt": invite, "negative_prompt": requete.negatif, "width": requete.largeur, "height": requete.hauteur,
             "steps": requete.etapes, "cfg_scale": requete.guidage, "seed": requete.graine, "batch_size": 1, "id_task": requete.id,
         });
-        let envoi = client.post(format!("{url}/sdapi/v1/txt2img")).bearer_auth(&jeton).header("content-type", "application/json").body(corps.to_string()).send();
+        if let Some(e) = &requete.echantillonneur {
+            corps["sampler_name"] = e.as_str().into();
+        }
+        if let Some(p) = &requete.planificateur {
+            corps["scheduler"] = p.as_str().into();
+        }
+        let chemin = corps_sources(&mut corps, &sources, requete.edition, requete.force);
+        let envoi = client.post(format!("{url}/sdapi/v1/{chemin}")).bearer_auth(&jeton).header("content-type", "application/json").body(corps.to_string()).send();
         tokio::pin!(envoi);
         let reponse = loop {
             tokio::select! {
@@ -500,4 +592,33 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
     .await;
     ia.terminer(&requete.id);
     resultat
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn modele_d_edition_recoit_les_images_en_reference() {
+        let mut c = serde_json::json!({});
+        assert_eq!(corps_sources(&mut c, &["a", "b"], true, None), "txt2img");
+        assert_eq!(c, serde_json::json!({ "extra_images": ["a", "b"] }));
+        let mut c = serde_json::json!({});
+        assert_eq!(corps_sources(&mut c, &["a", "b"], false, Some(0.4)), "img2img");
+        assert_eq!(c, serde_json::json!({ "init_images": ["a"], "extra_images": ["b"], "denoising_strength": 0.4f32 }));
+        assert_eq!(corps_sources(&mut serde_json::json!({}), &[], true, None), "txt2img");
+    }
+
+    #[test]
+    fn loras_ajoutees_a_la_description() {
+        let r = std::env::temp_dir().join(format!("estompe-loras-{}", std::process::id()));
+        fs::create_dir_all(modeles::dossier(&r, Genre::Loras)).unwrap();
+        fs::write(modeles::dossier(&r, Genre::Loras).join("o__d--style.safetensors"), b"l").unwrap();
+        let l = |fichier: &str, poids| LoraDemande { fichier: fichier.into(), poids };
+        assert_eq!(avec_loras(&r, "un loup", &[l("o__d--style.safetensors", 0.8)]).unwrap(), "un loup <lora:o__d--style:0.8>");
+        assert!(avec_loras(&r, "x", &[l("absent.safetensors", 1.0)]).is_err());
+        assert!(avec_loras(&r, "x", &[l("o__d--style.safetensors", 9.0)]).is_err());
+        assert!(avec_loras(&r, "x", &[l("../o__d--style.safetensors", 1.0)]).is_err());
+        fs::remove_dir_all(&r).unwrap();
+    }
 }
