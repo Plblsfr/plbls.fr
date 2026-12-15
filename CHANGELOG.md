@@ -4,9 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 0.105.0 / applis 0.188.3 - 2026-12-15
+## api 0.105.0 / applis 0.188.4 - 2026-12-15
 
 - [x] Curseur figé ou invisible en plein écran vidéo. Dans l'app Windows, le lecteur ne cache plus le curseur pendant la lecture en plein écran (WebView2 ne le réaffichait pas avant Échap ou la fin de la vidéo) ; les commandes se masquent toujours. Sur une vidéo YouTube, Vimeo, Dailymotion ou Twitch, l'iframe ne capte plus la souris quand les commandes sont masquées : un mouvement les fait réapparaître. Non vérifié : app Windows réelle, vrai lecteur YouTube.
+- [x] Garder l'app collée à la zone visible quand le clavier du téléphone est ouvert. Le défilement du viewport visuel (clavier ouvert, glissement du doigt) ne laisse plus remonter l'app au-dessus d'un vide : sa position suit le haut de la zone visible et le rebond de défilement de la page est coupé. Non vérifié : rendu sur un appareil réel (iPhone Safari, PWA, Android), comportement en zoom au pincement.
 
 ## api 0.105.0 / applis 0.188.2 - 2026-12-14
 
