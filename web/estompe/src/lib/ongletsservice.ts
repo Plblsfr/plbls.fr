@@ -27,7 +27,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
   }
   if (r.name === 'tirelire') {
     const actif = ongletActif(vueDe(r.section, r.id))
-    return { titre: 'Tirelire', icon: 'tirelire', liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
+    return { titre: 'Tirelire', icon: 'comptes', liens: ONGLETS.map((o) => ({ href: o.href, label: o.label, actif: actif === o.id })) }
   }
   if (r.name === 'griffon') {
     const actif = lienGriffonActif(vueGriffon(r.section, r.id))
