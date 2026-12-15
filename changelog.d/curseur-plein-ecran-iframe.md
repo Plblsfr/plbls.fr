@@ -1,0 +1,1 @@
+- [x] Curseur invisible en plein écran sur une vidéo YouTube, Vimeo, Dailymotion ou Twitch. Quand les commandes du lecteur sont masquées, l'iframe du site ne capte plus la souris : un mouvement fait réapparaître le curseur et les commandes. Non vérifié : rendu dans l'app Windows et sur un vrai lecteur YouTube.
