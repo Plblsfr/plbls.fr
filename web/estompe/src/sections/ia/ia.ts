@@ -7,7 +7,9 @@ export type Genre = 'texte' | 'images' | 'loras'
 
 export interface Piece { nom: string; genre: 'image' | 'texte'; contenu: string }
 export interface ImageMessage { nom: string; invite: string }
-export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; outil?: string; image?: boolean; vitesse?: number }
+export interface ResultatWeb { titre: string; url: string; extrait: string; contenu?: string }
+export interface RechercheWeb { requete: string; resultats: ResultatWeb[]; echec?: string }
+export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; recherches?: RechercheWeb[]; outil?: string; outilNom?: string; image?: boolean; vitesse?: number }
 export interface Conversation {
   id: string
   titre: string
@@ -19,6 +21,7 @@ export interface Conversation {
   messages: Message[]
   maj: number
   outils?: boolean
+  web?: boolean
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
@@ -27,7 +30,7 @@ export interface Modele { genre: Genre; fichier: string; taille: number; project
 export interface Depot { id: string; telechargements: number; aimes: number }
 export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean }
 export interface EtatMoteur { disponible: boolean; installe: boolean }
-export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur }
+export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; outils: boolean }
 export interface Morceau { genre: 'texte' | 'reflexion' | 'stats' | 'outil' | 'outil_nom'; texte: string }
 export interface Stats { utilise: number; contexte: number | null; vitesse: number }
 
@@ -90,21 +93,42 @@ function texteAvecFichiers(m: Message): string {
 }
 
 export const CONSIGNE_OUTIL = 'Tu peux créer ou modifier des images avec l’outil creer_image. Pour toute demande d’image ou de retouche, appelle cet outil : ne décris jamais l’image en texte à sa place.'
+export const CONSIGNE_WEB = 'Tu peux chercher sur internet avec l’outil rechercher_web quand la question porte sur l’actualité, des faits récents ou précis que tu ne connais pas avec certitude. Les résultats sont numérotés et les pages sont tronquées. Quand tu utilises un résultat, cite-le juste après l’information concernée par son numéro en lien Markdown, par exemple [2](https://exemple.fr/page), puis termine ta réponse par une section « Sources » qui liste chaque page citée : [numéro] [titre](adresse). N’invente jamais de source ni d’adresse ; si les résultats ne répondent pas, dis-le.'
+export const RECHERCHES_MAX = 3
 
-export function messagesOpenAi(c: Conversation, outils = false): unknown[] {
-  const systeme = [c.systeme.trim(), outils ? CONSIGNE_OUTIL : ''].filter(Boolean).join('\n\n')
+export interface Outils { images?: boolean; web?: boolean }
+
+export function texteRecherche(r: RechercheWeb, premier = 1): string {
+  if (r.echec) return r.echec
+  if (!r.resultats.length) return `Aucun résultat pour « ${r.requete} ».`
+  return [`Résultats pour « ${r.requete} » :`, ...r.resultats.map((x, i) => [`[${premier + i}] ${x.titre}`, x.url, x.contenu ? `Extrait de la page : ${x.contenu}` : x.extrait].filter(Boolean).join('\n'))].join('\n\n')
+}
+
+export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))
+
+export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] {
+  const systeme = [c.systeme.trim(), outils.images ? CONSIGNE_OUTIL : '', outils.web ? CONSIGNE_WEB : ''].filter(Boolean).join('\n\n')
   const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
+  const avecOutils = !!(outils.images || outils.web)
   c.messages.forEach((m, n) => {
-    if (m.erreur && !m.texte && !m.images?.length) return
+    if (m.erreur && !m.texte && !m.images?.length && !m.recherches?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
     const creees = m.images ?? []
-    if (outils && creees.length) {
+    const recherches = m.recherches ?? []
+    if (avecOutils && recherches.length) {
+      const appels = recherches.map((r, k) => ({ id: `web-${n}-${k}`, type: 'function', function: { name: 'rechercher_web', arguments: JSON.stringify({ requete: r.requete }) } }))
+      sortie.push({ role: 'assistant', content: '', tool_calls: appels })
+      const premiers = numeros(recherches)
+      recherches.forEach((r, k) => sortie.push({ role: 'tool', tool_call_id: appels[k].id, content: texteRecherche(r, premiers[k]) }))
+      if (!m.texte && !creees.length) return
+    }
+    if (avecOutils && creees.length) {
       const appels = creees.map((img, k) => ({ id: `appel-${n}-${k}`, type: 'function', function: { name: 'creer_image', arguments: JSON.stringify({ invite: img.invite }) } }))
       sortie.push({ role: 'assistant', content: texteAvecFichiers(m), tool_calls: appels })
       for (const a of appels) sortie.push({ role: 'tool', tool_call_id: a.id, content: 'Image créée et affichée à l’utilisateur.' })
       return
     }
-    const texte = [texteAvecFichiers(m), ...creees.map((i) => `[Image créée : ${i.invite}]`)].filter(Boolean).join('\n\n')
+    const texte = [avecOutils ? '' : recherches.map((r, k) => texteRecherche(r, numeros(recherches)[k])).join('\n\n'), texteAvecFichiers(m), ...creees.map((i) => `[Image créée : ${i.invite}]`)].filter(Boolean).join('\n\n')
     if (m.role === 'user' && images.length) sortie.push({ role: 'user', content: [{ type: 'text', text: texte }, ...images.map((p) => ({ type: 'image_url', image_url: { url: p.contenu } }))] })
     else sortie.push({ role: m.role, content: texte })
   })
@@ -306,6 +330,28 @@ export const OUTIL_IMAGE = {
       required: ['invite'],
     },
   },
+}
+
+export const OUTIL_WEB = {
+  type: 'function',
+  function: {
+    name: 'rechercher_web',
+    description: 'Cherche sur internet (DuckDuckGo) et renvoie les premiers résultats numérotés : titre, adresse, et le début du texte des premières pages (tronqué). L’utilisateur doit l’autoriser : il peut refuser.',
+    parameters: {
+      type: 'object',
+      properties: { requete: { type: 'string', description: 'Mots-clés de la recherche, courts et précis, dans la langue la plus utile pour trouver la réponse' } },
+      required: ['requete'],
+    },
+  },
+}
+
+export function lireRequeteWeb(texte: string): string | null {
+  try {
+    const v = JSON.parse(texte) as Record<string, unknown>
+    return typeof v.requete === 'string' && v.requete.trim() ? v.requete.trim().slice(0, 400) : null
+  } catch {
+    return null
+  }
 }
 
 export interface AppelImage { invite: string; negatif: string; modifier: boolean }

@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
+  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, numeros, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -203,6 +203,12 @@
               <details class="ia-reflexion"><summary>Réflexion</summary><p>{m.reflexion}</p></details>
             {/if}
             {#if m.role === 'assistant'}
+              {#each m.recherches ?? [] as r, k (k)}
+                {@const premier = numeros(m.recherches ?? [])[k]}
+                <details class="ia-reflexion"><summary>Recherche sur internet : « {r.requete} » · {r.echec ? 'sans résultat' : `${r.resultats.length} résultat${r.resultats.length > 1 ? 's' : ''}`}</summary>
+                  {#if r.echec}<p>{r.echec}</p>{:else}<div class="ia-texte">{@html renderMarkdown(r.resultats.map((x, i) => `${premier + i}. [${x.titre.replace(/[[\]]/g, '')}](<${x.url}>)`).join('\n'))}</div>{/if}
+                </details>
+              {/each}
               {#if m.texte.includes('<svg')}
                 {@const svg = extraireSvg(m.texte)}
                 {#if svg}<IaSvg {svg} oncopier={copier} />
@@ -219,6 +225,7 @@
               {#if requete && i === conv.messages.length - 1 && !m.erreur}
                 {#if ia.generation?.conv === conv.id}
                   <div class="ia-creation"><span class="v-note">{LIBELLES_ACTION[ia.generation.action]}{ia.generation.part ? ` : ${Math.round(ia.generation.part * 100)} %` : '…'}</span><Progression label={LIBELLES_ACTION[ia.generation.action]} valeur={ia.generation.part} max={1} indetermine={!ia.generation.part} /></div>
+                {:else if m.outilNom === 'rechercher_web'}<span class="v-note">Recherche sur internet…</span>
                 {:else if m.outil !== undefined}<span class="v-note">Préparation de l’image…</span>
                 {:else if !m.texte}<span class="v-note">Réflexion en cours…</span>{/if}
               {/if}
@@ -291,6 +298,13 @@
         <div class="ia-ligne"><span>Vitesse</span><span>{nombre(charge.vitesse)} jetons/s</span></div>
         {#if tempsParJeton(charge.vitesse)}<div class="ia-ligne"><span>Temps par jeton</span><span>{nombre(tempsParJeton(charge.vitesse) ?? 0)} ms</span></div>{/if}
       </section>
+    {/if}
+    {#if ia.etat?.outils && !svgMode}
+    <section>
+      <h2>Internet</h2>
+      <Interrupteur checked={conv.web !== false} onchange={(coche) => { if (conv) conv.web = coche; void enregistrerReglages() }}>Le modèle peut chercher sur internet</Interrupteur>
+      <span class="v-note">Recherche DuckDuckGo, demandée à la première recherche puis permise jusqu’au verrouillage. Le modèle doit savoir appeler des outils.</span>
+    </section>
     {/if}
     {#if ia.etat?.images.disponible}
     <section>
