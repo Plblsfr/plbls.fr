@@ -2,6 +2,7 @@
 
 Espace « IA locale » des apps Tauri : discussion avec un modèle de langage, fichiers joints et génération d'images (Windows seulement), entièrement sur l'appareil.
 Aucun appel au serveur d'Estompe, aucun bouton de partage, et le temps passé n'est pas compté par Sablier. Accessible sans compte (lien sur l'écran de connexion et hors ligne).
+Seule sortie vers internet hors téléchargements : la recherche web, si la personne l'autorise (voir plus bas).
 
 ## Moteurs
 
@@ -45,6 +46,19 @@ est chiffrée en XChaCha20-Poly1305 avec son nom en données associées, dans `i
 ## Fichiers joints
 
 Images (réduites à 1 536 px, envoyées au modèle s'il a un projecteur), PDF (texte extrait par pdf.js, pas d'OCR), Word `.docx`, texte et code. Le texte des fichiers est ajouté au message.
+
+## Recherche sur internet
+
+Outil `rechercher_web` proposé au modèle de texte (Windows : `llama-server` gère les appels d'outils ; pas sur Android, dont le moteur en bibliothèque ne les gère pas),
+désactivable par discussion. À la première recherche, une confirmation demande l'accord ; il vaut jusqu'au verrouillage de l'espace IA ou la fermeture d'Estompe (`webAutorise` de `ia.svelte.ts`).
+Un refus est renvoyé au modèle comme résultat de l'outil. Trois recherches au plus par réponse.
+
+Commande `ia_web_chercher` (`crates/core/src/ia/web.rs`) : page HTML de DuckDuckGo (`html.duckduckgo.com`, sans clé ni compte), 8 résultats au plus sans publicités.
+Les 3 premières pages sont téléchargées (2 Mo et 10 s au plus, HTML ou texte), réduites à leur texte principal (`<article>`, sinon `<main>`, sans menus, scripts ni pieds de page)
+et tronquées à 1 500 caractères ; les extraits des autres résultats à 300. Adresses locales ou privées refusées, redirections comprises (un nom de domaine qui pointe vers le réseau local n'est pas vérifié).
+Les résultats sont numérotés à la suite sur toute la réponse ; la consigne demande au modèle de citer chaque information par son numéro entre crochets (`[2]`), sans écrire d'adresse ni de liste.
+L'app (`citer` de `ia.ts`) change ces renvois en pastilles qui ouvrent la page, retire une section « Sources » écrite malgré tout par le modèle, et affiche sous la réponse les sources citées (numéro, titre, site).
+Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyés au modèle comme appels d'outil.
 
 ## Code
 

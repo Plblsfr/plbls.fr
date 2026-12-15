@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
+  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -160,6 +160,14 @@
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 </script>
 
+{#snippet listeSources(liste: Source[])}
+  <ol class="ia-liens">
+    {#each liste as x (x.numero)}
+      <li><a href={x.url} target="_blank" rel="noopener noreferrer"><span class="ia-cite">{x.numero}</span><span class="v-ell ia-lien-titre">{x.titre}</span><span class="v-note">{x.site}</span></a></li>
+    {/each}
+  </ol>
+{/snippet}
+
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
@@ -203,12 +211,21 @@
               <details class="ia-reflexion"><summary>Réflexion</summary><p>{m.reflexion}</p></details>
             {/if}
             {#if m.role === 'assistant'}
+              {@const sources = sourcesRecherches(m.recherches ?? [])}
+              {@const cite = citer(m.texte, m.recherches ?? [])}
+              {#each m.recherches ?? [] as r, k (k)}
+                {@const premier = numeros(m.recherches ?? [])[k]}
+                <details class="ia-reflexion"><summary>Recherche sur internet : « {r.requete} » · {r.echec ? 'sans résultat' : `${r.resultats.length} résultat${r.resultats.length > 1 ? 's' : ''}`}</summary>
+                  {#if r.echec}<p>{r.echec}</p>{:else}{@render listeSources(sources.slice(premier - 1, premier - 1 + r.resultats.length))}{/if}
+                </details>
+              {/each}
               {#if m.texte.includes('<svg')}
                 {@const svg = extraireSvg(m.texte)}
                 {#if svg}<IaSvg {svg} oncopier={copier} />
                 {:else if requete && i === conv.messages.length - 1}<span class="v-note">Vectorisation en cours : {Math.round(m.texte.length / 1024)} Ko de SVG…</span>
                 {:else}<span class="v-note">SVG incomplet : la réponse s’est arrêtée avant la fin. Augmente la taille du contexte et régénère.</span>{/if}
-              {:else if m.texte}<div class="ia-texte">{@html renderMarkdown(m.texte)}</div>{/if}
+              {:else if m.texte}<div class="ia-texte">{@html renderMarkdown(cite.texte)}</div>{/if}
+              {#if cite.citees.length}<div class="ia-sources"><span class="v-note">Sources</span>{@render listeSources(cite.citees)}</div>{/if}
               {#if m.images?.length}
                 <div class="ia-images-msg">
                   {#each m.images as img (img.nom)}
@@ -219,6 +236,7 @@
               {#if requete && i === conv.messages.length - 1 && !m.erreur}
                 {#if ia.generation?.conv === conv.id}
                   <div class="ia-creation"><span class="v-note">{LIBELLES_ACTION[ia.generation.action]}{ia.generation.part ? ` : ${Math.round(ia.generation.part * 100)} %` : '…'}</span><Progression label={LIBELLES_ACTION[ia.generation.action]} valeur={ia.generation.part} max={1} indetermine={!ia.generation.part} /></div>
+                {:else if m.outilNom === 'rechercher_web'}<span class="v-note">Recherche sur internet…</span>
                 {:else if m.outil !== undefined}<span class="v-note">Préparation de l’image…</span>
                 {:else if !m.texte}<span class="v-note">Réflexion en cours…</span>{/if}
               {/if}
@@ -292,6 +310,13 @@
         {#if tempsParJeton(charge.vitesse)}<div class="ia-ligne"><span>Temps par jeton</span><span>{nombre(tempsParJeton(charge.vitesse) ?? 0)} ms</span></div>{/if}
       </section>
     {/if}
+    {#if ia.etat?.outils && !svgMode}
+    <section>
+      <h2>Internet</h2>
+      <Interrupteur checked={conv.web !== false} onchange={(coche) => { if (conv) conv.web = coche; void enregistrerReglages() }}>Le modèle peut chercher sur internet</Interrupteur>
+      <span class="v-note">Recherche DuckDuckGo, demandée à la première recherche puis permise jusqu’au verrouillage. Le modèle doit savoir appeler des outils.</span>
+    </section>
+    {/if}
     {#if ia.etat?.images.disponible}
     <section>
       <h2>Images</h2>
@@ -353,6 +378,14 @@
   .ia-msg.assistant .ia-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
   .ia-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 13.5px; }
   .ia-reflexion summary { cursor: pointer; }
+  .ia-sources { display: flex; flex-direction: column; gap: 4px; }
+  .ia-liens { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ia-liens a { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 6px; border-radius: var(--r-s); color: inherit; text-decoration: none; }
+  .ia-liens a:hover { background: var(--papier-2); }
+  .ia-lien-titre { min-width: 0; flex: 0 1 auto; }
+  .ia-liens .v-note { flex: none; }
+  .ia-msg :global(.ia-cite), .ia-cite { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--papier-3); color: var(--encre-2); font-size: 11px; font-weight: 600; line-height: 1; text-decoration: none; vertical-align: 2px; }
+  .ia-msg :global(a.ia-cite:hover) { background: var(--trait-fort); }
   .ia-reflexion p { white-space: pre-wrap; margin: 6px 0 0; }
   .ia-images-msg { display: flex; flex-wrap: wrap; gap: 12px; }
   .ia-image-msg { margin: 0; display: flex; flex-direction: column; gap: 4px; width: min(320px, 100%); align-items: flex-start; }

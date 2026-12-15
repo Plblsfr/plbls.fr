@@ -1,5 +1,6 @@
+import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, INDEX_VIDE, OUTIL_IMAGE, appelDansTexte, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type RoleImage, type Stats } from './ia'
+import { FORMATS, INDEX_VIDE, OUTIL_IMAGE, OUTIL_WEB, RECHERCHES_MAX, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -35,6 +36,7 @@ class EspaceIa {
   generation = $state<{ id: string; invite: string; part: number; action: Action; conv?: string } | null>(null)
   reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
   private annulees = new Set<string>()
+  private webAutorise = false
   private minuterie: ReturnType<typeof setTimeout> | undefined
 
   get ouvert() { return !!this.etat?.deverrouille }
@@ -121,6 +123,7 @@ class EspaceIa {
 
   async verrouiller() {
     clearTimeout(this.minuterie)
+    this.webAutorise = false
     this.index = { ...INDEX_VIDE }
     this.modeles = []
     await appeler('ia_verrouiller')
@@ -234,6 +237,7 @@ class EspaceIa {
       reponse.erreur = t === 'annulé' ? 'Arrêté.' : t
     } finally {
       delete reponse.outil
+      delete reponse.outilNom
       this.annulees.delete(requete)
       const garder = this.enCours[c.id]?.requete === requete
       if (garder) delete this.enCours[c.id]
@@ -243,7 +247,8 @@ class EspaceIa {
   }
 
   private async discuter(c: Conversation, requete: string, projecteur: string | null, reponse: Message) {
-    const envoyer = async (outils: boolean) => {
+    const svg = estModeleSvg(c.modele)
+    const envoyer = async (outils: Outils) => {
       const canal = await pilote().canal<Morceau>((m) => {
         if (m.genre === 'stats') {
           this.stats = { modele: c.modele, valeurs: JSON.parse(m.texte) as Stats }
@@ -251,23 +256,61 @@ class EspaceIa {
         }
         else if (m.genre === 'texte') reponse.texte += m.texte
         else if (m.genre === 'reflexion') reponse.reflexion = (reponse.reflexion ?? '') + m.texte
-        else reponse.outil = (reponse.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
+        else {
+          reponse.outil = (reponse.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
+          if (m.genre === 'outil_nom') reponse.outilNom = (reponse.outilNom ?? '') + m.texte
+        }
         this.activite()
       })
-      const corps = { messages: estModeleSvg(c.modele) ? messagesSvg(c) : messagesOpenAi(c, outils), temperature: c.temperature, ...(outils ? { tools: [OUTIL_IMAGE] } : {}) }
+      const suite = reponse.recherches?.length ? { ...c, messages: [...c.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : c
+      const tools = [outils.images && OUTIL_IMAGE, outils.web && OUTIL_WEB].filter(Boolean)
+      const corps = { messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
       await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, corps }, canal })
     }
-    const outils = c.outils !== false && this.imagesPretes && !estModeleSvg(c.modele)
-    try {
-      await envoyer(outils)
-    } catch (e) {
-      if (!outils || !/tool|jinja/i.test(texteErreur(e))) throw e
-      await envoyer(false)
+    let outils: Outils = { images: c.outils !== false && this.imagesPretes && !svg, web: c.web !== false && !!this.etat?.outils && !svg }
+    const refus = { fait: false }
+    for (let tour = 0; tour <= RECHERCHES_MAX + 1; tour++) {
+      try {
+        await envoyer(outils)
+      } catch (e) {
+        if (!(outils.images || outils.web) || !/tool|jinja/i.test(texteErreur(e))) throw e
+        outils = {}
+        await envoyer(outils)
+      }
+      if (reponse.outilNom !== 'rechercher_web' || this.annulees.has(requete)) break
+      const recherche = await this.rechercher(lireRequeteWeb(reponse.outil ?? ''), reponse.recherches?.length ?? 0, refus)
+      delete reponse.outil
+      delete reponse.outilNom
+      reponse.recherches = [...(reponse.recherches ?? []), recherche]
+      if (this.annulees.has(requete)) break
+      if (reponse.texte && !reponse.texte.endsWith('\n')) reponse.texte += '\n\n'
     }
-    const ecrit = outils && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
+    if (reponse.outilNom === 'rechercher_web') delete reponse.outil
+    delete reponse.outilNom
+    const ecrit = outils.images && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
     if (ecrit) {
       reponse.outil = ecrit.appel
       reponse.texte = ecrit.reste
+    }
+  }
+
+  private async rechercher(requete: string | null, faites: number, refus: { fait: boolean }): Promise<RechercheWeb> {
+    const echec = (texte: string): RechercheWeb => ({ requete: requete ?? '', resultats: [], echec: texte })
+    if (!requete) return echec('Recherche vide : donne des mots-clés.')
+    if (faites >= RECHERCHES_MAX) return echec(`Limite de ${RECHERCHES_MAX} recherches atteinte : réponds avec les résultats déjà obtenus.`)
+    if (!this.webAutorise) {
+      if (refus.fait || !(await confirmer({ titre: 'Autoriser la recherche sur internet ?', message: `Le modèle veut chercher « ${requete} » sur DuckDuckGo. Si tu acceptes, ses recherches quittent l’appareil sans autre question jusqu’au verrouillage de l’espace IA ou la fermeture d’Estompe.`, action: 'Autoriser' }))) {
+        refus.fait = true
+        return echec('L’utilisateur a refusé la recherche sur internet : réponds sans, et précise que tu n’as pas pu vérifier en ligne.')
+      }
+      if (!this.ouvert) return echec('Espace IA verrouillé.')
+      this.webAutorise = true
+    }
+    this.activite()
+    try {
+      return { requete, resultats: await appeler<ResultatWeb[]>('ia_web_chercher', { texte: requete }) }
+    } catch (e) {
+      return echec(`La recherche a échoué : ${texteErreur(e)}`)
     }
   }
 

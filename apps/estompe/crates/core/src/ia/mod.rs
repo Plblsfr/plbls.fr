@@ -3,6 +3,7 @@ pub mod bibliotheque;
 pub mod coffre;
 pub mod modeles;
 pub mod moteur;
+pub mod web;
 
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -80,6 +81,7 @@ pub struct Etat {
     deverrouille: bool,
     texte: Moteur,
     images: Moteur,
+    outils: bool,
 }
 
 #[derive(Serialize)]
@@ -100,6 +102,7 @@ pub fn ia_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<Etat, String> {
         deverrouille: ia.cle.lock().unwrap_or_else(|e| e.into_inner()).is_some(),
         texte: moteur_etat(&r, Genre::Texte),
         images: moteur_etat(&r, Genre::Images),
+        outils: cfg!(not(target_os = "android")),
     })
 }
 
@@ -259,6 +262,47 @@ pub async fn ia_hf_chercher(ia: State<'_, Ia>, genre: Genre, texte: String) -> R
         listes.push(modeles::lire_depots(&json(&url).await?));
     }
     Ok(modeles::fusionner_depots(listes))
+}
+
+#[tauri::command]
+pub async fn ia_web_chercher(ia: State<'_, Ia>, texte: String) -> Result<Vec<web::Resultat>, String> {
+    ia.cle()?;
+    let r = client()?.get(web::url_recherche(&texte)?).header("user-agent", "Estompe").send().await.map_err(|e| format!("DuckDuckGo injoignable : {e}"))?;
+    if r.status() != reqwest::StatusCode::OK {
+        return Err(format!("DuckDuckGo refuse la recherche (HTTP {}), réessaie plus tard", r.status().as_u16()));
+    }
+    let mut resultats = web::lire_resultats(&r.text().await.map_err(|e| e.to_string())?);
+    let pages = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(10))
+        .user_agent("Mozilla/5.0 (compatible; Estompe)")
+        .redirect(reqwest::redirect::Policy::custom(|a| if a.previous().len() >= 5 || !web::adresse_publique(a.url()) { a.stop() } else { a.follow() }))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let lectures: Vec<_> = resultats.iter().take(web::PAGES_LUES).map(|r| tauri::async_runtime::spawn(lire_page(pages.clone(), r.url.clone()))).collect();
+    for (r, lecture) in resultats.iter_mut().zip(lectures) {
+        r.contenu = lecture.await.ok().flatten().unwrap_or_default();
+    }
+    Ok(resultats)
+}
+
+async fn lire_page(client: reqwest::Client, url: String) -> Option<String> {
+    let url = reqwest::Url::parse(&url).ok().filter(web::adresse_publique)?;
+    let mut r = client.get(url).send().await.ok().filter(|r| r.status().is_success() && web::adresse_publique(r.url()))?;
+    let genre = r.headers().get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_ascii_lowercase();
+    let html = genre.contains("html");
+    if !html && !genre.starts_with("text/plain") {
+        return None;
+    }
+    let mut octets = Vec::new();
+    while let Some(morceau) = r.chunk().await.ok()? {
+        octets.extend_from_slice(&morceau);
+        if octets.len() >= web::OCTETS_PAGE_MAX {
+            break;
+        }
+    }
+    let texte = String::from_utf8_lossy(&octets);
+    Some(if html { web::texte_page(&texte, web::TAILLE_PAGE) } else { web::tronquer(&texte.split_whitespace().collect::<Vec<_>>().join(" "), web::TAILLE_PAGE) })
 }
 
 #[tauri::command]

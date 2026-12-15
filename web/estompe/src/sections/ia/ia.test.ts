@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -194,12 +194,56 @@ describe('historique avec outils', () => {
   it('présente les images créées comme des appels d’outil, avec la consigne', () => {
     const c = nouvelleConversation('m')
     c.messages = [{ role: 'user', texte: 'un chat' }, { role: 'assistant', texte: '', images: [{ nom: 'n', invite: 'a cat' }] }]
-    expect(messagesOpenAi(c, true)).toEqual([
+    expect(messagesOpenAi(c, { images: true })).toEqual([
       { role: 'system', content: CONSIGNE_OUTIL },
       { role: 'user', content: 'un chat' },
       { role: 'assistant', content: '', tool_calls: [{ id: 'appel-1-0', type: 'function', function: { name: 'creer_image', arguments: '{"invite":"a cat"}' } }] },
       { role: 'tool', tool_call_id: 'appel-1-0', content: 'Image créée et affichée à l’utilisateur.' },
     ])
+  })
+})
+
+describe('recherche sur internet', () => {
+  const recherche = { requete: 'météo paris', resultats: [{ titre: 'Météo', url: 'https://meteo.example/paris', extrait: 'Soleil' }] }
+  const lue = { requete: 'pluie', resultats: [{ titre: 'A', url: 'https://a.example', extrait: 'court', contenu: 'Texte de la page' }, { titre: 'B', url: 'https://b.example', extrait: 'b' }] }
+
+  it('rejoue les recherches comme des appels d’outil avant la réponse', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'user', texte: 'il fait beau ?' }, { role: 'assistant', texte: 'Oui.', recherches: [recherche, lue, { requete: 'x', resultats: [], echec: 'refusé' }] }]
+    expect(messagesOpenAi(c, { web: true })).toEqual([
+      { role: 'system', content: CONSIGNE_WEB },
+      { role: 'user', content: 'il fait beau ?' },
+      { role: 'assistant', content: '', tool_calls: [
+        { id: 'web-1-0', type: 'function', function: { name: 'rechercher_web', arguments: '{"requete":"météo paris"}' } },
+        { id: 'web-1-1', type: 'function', function: { name: 'rechercher_web', arguments: '{"requete":"pluie"}' } },
+        { id: 'web-1-2', type: 'function', function: { name: 'rechercher_web', arguments: '{"requete":"x"}' } },
+      ] },
+      { role: 'tool', tool_call_id: 'web-1-0', content: 'Résultats pour « météo paris » :\n\n[1] Météo\nhttps://meteo.example/paris\nSoleil' },
+      { role: 'tool', tool_call_id: 'web-1-1', content: 'Résultats pour « pluie » :\n\n[2] A\nhttps://a.example\nExtrait de la page : Texte de la page\n\n[3] B\nhttps://b.example\nb' },
+      { role: 'tool', tool_call_id: 'web-1-2', content: 'refusé' },
+      { role: 'assistant', content: 'Oui.' },
+    ])
+  })
+
+  it('n’envoie pas de message vide pendant la recherche, et passe en texte sans outils', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'user', texte: 'q' }, { role: 'assistant', texte: '', recherches: [recherche] }]
+    expect(messagesOpenAi(c, { web: true }).at(-1)).toMatchObject({ role: 'tool' })
+    expect(messagesOpenAi(c).at(-1)).toEqual({ role: 'assistant', content: texteRecherche(recherche) })
+  })
+
+  it('lie les citations aux sources et retire la liste écrite par le modèle', () => {
+    const r = citer('Il pleut [2], beau [1](https://x)[9] et [1, 3].\n\n**Sources :**\n[1](https://meteo.example/paris)\n2', [recherche, lue])
+    expect(r.texte).toBe('Il pleut <a class="ia-cite" href="https://a.example">2</a>, beau <a class="ia-cite" href="https://meteo.example/paris">1</a>[9] et <a class="ia-cite" href="https://meteo.example/paris">1</a><a class="ia-cite" href="https://b.example">3</a>.')
+    expect(r.citees.map((x) => [x.numero, x.titre, x.site])).toEqual([[1, 'Météo', 'meteo.example'], [2, 'A', 'a.example'], [3, 'B', 'b.example']])
+    expect(citer('Sans recherche [1]', [])).toEqual({ texte: 'Sans recherche [1]', citees: [] })
+  })
+
+  it('lit la requête de l’outil', () => {
+    expect(lireRequeteWeb('{"requete":"  prix  "}')).toBe('prix')
+    expect(lireRequeteWeb('{"requete":""}')).toBeNull()
+    expect(lireRequeteWeb('{"req')).toBeNull()
+    expect(texteRecherche({ requete: 'z', resultats: [] })).toBe('Aucun résultat pour « z ».')
   })
 })
 
