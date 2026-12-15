@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { parseHash } from './route.svelte'
+import { servicesNav } from './servicesnav'
 import { animerRail, basculerEpingle, basculerRail, modeNav, RAIL_DEFAUT, railReplie, servicesDuRail, type DocTransition } from './rail'
 
 describe('basculerRail', () => {
@@ -93,5 +95,12 @@ describe('servicesDuRail', () => {
   })
   it('ignore une épingle vers un service indisponible', () => {
     expect(servicesDuRail(services, ['regie']).map((s) => s.id)).toEqual(['stats'])
+  })
+})
+
+describe('servicesNav', () => {
+  it('place Estompe en premier, active dans la messagerie seulement', () => {
+    for (const hash of ['', '#/dm/a', '#/s/b/c']) expect(servicesNav(parseHash(hash))[0]).toMatchObject({ id: 'estompe', icon: 'estompe', href: '#/', actif: true })
+    expect(servicesNav(parseHash('#/admin'))[0].actif).toBe(false)
   })
 })

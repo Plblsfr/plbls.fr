@@ -279,7 +279,7 @@ Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable 
 
 ### Icon
 
-Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips` et `administration` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows) et de l’administration d’Estompe, dans leurs propres couleurs.
+Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes`, `voyages`, `regie`, `clips`, `administration` et `estompe` sont les logos des services Entracte, Sablier, Tirelire, Griffon, Escale, Régie, de Clips (app Windows), de l’administration d’Estompe et d’Estompe lui-même, dans leurs propres couleurs.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|

@@ -7,7 +7,7 @@
   import { servicesNav } from '../lib/servicesnav'
 
   const route = $derived(router.current)
-  const services = $derived(servicesNav(route))
+  const services = $derived(servicesNav(route).filter((s) => s.id !== 'estompe'))
   const messagerie = $derived(!services.some((s) => s.actif))
   const mentions = $derived(app.mentions.length)
 
@@ -22,7 +22,7 @@
   <span class="espaces-logo" aria-hidden="true">E<Accessoire /></span>
   <nav class="espaces-liste" aria-label="Espaces" bind:this={liste}>
     <a class="espace" class:active={messagerie} href={hrefs.home()} aria-current={messagerie ? 'page' : undefined}>
-      <Icon name="bulle" size={17} /><span>Discussions</span>
+      <Icon name="estompe" size={17} /><span>Estompe</span>
       {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
     </a>
     {#each services as s (s.id)}
