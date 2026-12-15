@@ -13,6 +13,8 @@
   import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
   import SectionsShell from './views/SectionsShell.svelte'
+  import IaHorsSession from './sections/ia/IaHorsSession.svelte'
+  import { ESPACE_IA } from './sections/ia/ia'
   import OfflineView from './views/OfflineView.svelte'
   import ForcedUpdate from './components/ForcedUpdate.svelte'
   import MediaPicker from './components/MediaPicker.svelte'
@@ -25,8 +27,9 @@
 
   const Barre = platform.chrome
   const connecte = $derived(sessionOuverte(app.phase))
+  const dansIa = $derived(!!platform.ia && router.current.name === 'space' && router.current.space === ESPACE_IA)
   $effect(() => {
-    if (connecte) return suivreUtilisation(() => sectionOuverte(app.phase, router.current.name))
+    if (connecte && !dansIa) return suivreUtilisation(() => sectionOuverte(app.phase, router.current.name))
   })
   $effect(() => {
     document.documentElement.dataset.density = prefs.density
@@ -59,6 +62,8 @@
       <Loader size="lg" text="Ouverture d'Estompe…" />
     </div>
   </div>
+{:else if dansIa && !connecte}
+  <IaHorsSession />
 {:else if app.phase === 'login'}
   <LoginView />
 {:else if app.phase === 'denied'}

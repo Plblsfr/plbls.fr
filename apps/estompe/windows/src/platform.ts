@@ -2,6 +2,10 @@
 import type { Platform } from '../../../../web/estompe/src/lib/platform'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
 import { debugStore, invoke } from '../../crates/core/ts/tauri'
+import { iaTauri } from '../../crates/core/ts/ia'
+import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
+import IaNav from '../../../../web/estompe/src/sections/ia/IaNav.svelte'
+import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
 import { auth } from './auth'
 import { dicteeWindows } from './dictee'
 import { enregistrementWindows } from './enregistrement'
@@ -38,7 +42,9 @@ export const platform: Platform = {
   chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
-  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie }],
+  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
+    { id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
+  ia: iaTauri(true),
   slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures,
     settingsPages: [{
       id: PAGE_REGLAGES, label: 'Instant replay', icon: 'replay', badge: 'bêta', visible: () => replay.present, page: SettingsReplay,

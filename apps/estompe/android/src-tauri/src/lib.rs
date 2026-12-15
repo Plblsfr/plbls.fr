@@ -4,6 +4,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .manage(estompe_core::commands::OAuth::default())
+        .manage(estompe_core::ia::Ia::default())
         .setup(|app| {
             use tauri::Manager as _;
             if let Ok(dir) = app.path().app_log_dir() {
@@ -13,7 +14,11 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             estompe_core::commands::oauth_start, estompe_core::commands::oauth_wait, estompe_core::commands::native_fetch,
-            estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear])
+            estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear,
+            estompe_core::ia::ia_etat, estompe_core::ia::ia_creer, estompe_core::ia::ia_deverrouiller, estompe_core::ia::ia_verrouiller, estompe_core::ia::ia_effacer,
+            estompe_core::ia::ia_lire, estompe_core::ia::ia_ecrire, estompe_core::ia::ia_supprimer, estompe_core::ia::ia_lister,
+            estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer,
+            estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_discuter])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Estompe");
 }
