@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.0 / applis 0.188.3 - 2026-12-15
+
+- [x] Curseur figé ou invisible en plein écran vidéo. Dans l'app Windows, le lecteur ne cache plus le curseur pendant la lecture en plein écran (WebView2 ne le réaffichait pas avant Échap ou la fin de la vidéo) ; les commandes se masquent toujours. Sur une vidéo YouTube, Vimeo, Dailymotion ou Twitch, l'iframe ne capte plus la souris quand les commandes sont masquées : un mouvement les fait réapparaître. Non vérifié : app Windows réelle, vrai lecteur YouTube.
+
 ## api 0.105.0 / applis 0.188.2 - 2026-12-14
 
 - [x] Changement de micro pendant un appel. Choisir un autre micro (ou un autre mode de réduction du bruit) dans les Paramètres en étant en vocal recrée la piste du micro au lieu de rallumer l'ancienne : le nouveau périphérique est bien celui qu'entendent les autres. Non vérifié : appel réel sur navigateur, Windows et Android.
