@@ -27,4 +27,14 @@ describe('startViewport', () => {
     vv.dispatchEvent(new Event('resize'))
     expect(document.documentElement.style.getPropertyValue('--vvh')).toBe('700px')
   })
+
+  it('colle l’app à la zone visible quand le viewport visuel défile', () => {
+    const vv = Object.assign(new EventTarget(), { height: 400, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    startViewport()
+    expect(document.documentElement.style.getPropertyValue('--vvt')).toBe('0px')
+    vv.offsetTop = 260
+    vv.dispatchEvent(new Event('scroll'))
+    expect(document.documentElement.style.getPropertyValue('--vvt')).toBe('260px')
+  })
 })

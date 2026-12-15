@@ -1,6 +1,6 @@
 /* Styles propres à l'app ; jetons, kit et composants génériques viennent de @plbls/ui-svelte (packages/ui-svelte). */
 *, *::before, *::after { box-sizing: border-box; }
-html, body, #app { height: 100%; margin: 0; }
+html, body, #app { height: 100%; margin: 0; overscroll-behavior: none; }
 body { background: var(--papier); color: var(--encre); font-family: var(--f-texte); font-size: 15px; line-height: 1.45; overflow: hidden; -webkit-font-smoothing: antialiased; }
 button { font: inherit; }
 :focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
