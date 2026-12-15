@@ -8,7 +8,7 @@ import { voyagesActifs } from '../sections/escale/voyages.svelte'
 export type ServiceNav = { id: string; href: string; label: string; titre: string; nom: string; icon: IconName; actif: boolean; pastille?: string }
 
 export const servicesNav = (route: Route): ServiceNav[] => [
-  ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'clap' as IconName, actif: route.name === 'films' }] : []),
+  ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'entracte' as IconName, actif: route.name === 'films' }] : []),
   ...(app.musique ? [{ id: 'musique', href: hrefs.musique(), label: 'Sillon', titre: 'Sillon · musique', nom: 'Sillon, musique', icon: 'note' as IconName, actif: route.name === 'musique' }] : []),
   ...(app.stats ? [{ id: 'stats', href: hrefs.stats(), label: 'Stats', titre: 'Stats', nom: 'Stats', icon: 'sablier' as IconName, actif: route.name === 'stats', pastille: sablier.pastille ? 'Du nouveau dans Stats' : '' }] : []),
   ...(app.tirelire ? [{ id: 'tirelire', href: hrefs.tirelire(), label: 'Tirelire', titre: 'Tirelire · comptes', nom: 'Tirelire, comptes', icon: 'tirelire' as IconName, actif: route.name === 'tirelire' }] : []),

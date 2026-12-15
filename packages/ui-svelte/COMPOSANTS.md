@@ -279,7 +279,7 @@ Pastille arrondie (`v-chip`) : simple, à bascule (avec `onclick`) ou retirable 
 
 ### Icon
 
-Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3.
+Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exception : `entracte` est le logo du service, dans ses propres couleurs.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|

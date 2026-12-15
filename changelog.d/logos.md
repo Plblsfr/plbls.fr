@@ -1,0 +1,1 @@
+- [x] Logo d'Entracte. Le pop-corn au loup remplace le clap comme icône d'Entracte (rail, onglets du panneau, navigation sans messagerie, recherche globale), dans ses couleurs ; les logos de plbls et d'Entracte sont rangés en SVG, PNG et WebP dans `docs/plbls/logo` et `docs/entracte/logo`. Non vérifié : rendu sur les thèmes sombres, apps Windows et Android.
