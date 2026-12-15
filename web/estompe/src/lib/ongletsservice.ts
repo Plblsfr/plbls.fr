@@ -37,7 +37,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
     return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
   }
   if (r.name === 'regie') {
-    return { titre: 'Régie', icon: 'curseurs', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
+    return { titre: 'Régie', icon: 'regie', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
   }
   if (r.name === 'admin') {
     const ici = adminSection(r.section, app.adminSections)
