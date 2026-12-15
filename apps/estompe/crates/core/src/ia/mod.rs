@@ -356,7 +356,7 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
         corps.insert("stream".into(), true.into());
         let mut reponse = client()?
             .post(format!("{url}/v1/chat/completions"))
-            .bearer_auth(cle)
+            .bearer_auth(&cle)
             .header("content-type", "application/json")
             .body(serde_json::to_vec(&corps).map_err(|e| e.to_string())?)
             .send()
@@ -372,9 +372,12 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
             if moteur::arrete(&annule) {
                 break;
             }
-            for m in moteur::lire_evenements(&mut tampon, &String::from_utf8_lossy(&octets)) {
+            for mut m in moteur::lire_evenements(&mut tampon, &String::from_utf8_lossy(&octets)) {
                 if m.genre == "erreur" {
                     return Err(m.texte);
+                }
+                if m.genre == "stats" {
+                    m.texte = avec_contexte(&m.texte, contexte_serveur(&url, &cle).await);
                 }
                 canal.send(m).map_err(|e| e.to_string())?;
             }
@@ -417,6 +420,19 @@ async fn discuter_local(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(not(target_os = "android"))]
+async fn contexte_serveur(url: &str, cle: &str) -> Option<u64> {
+    let props: serde_json::Value = client().ok()?.get(format!("{url}/props")).bearer_auth(cle).send().await.ok()?.bytes().await.ok().and_then(|b| serde_json::from_slice(&b).ok())?;
+    props["default_generation_settings"]["n_ctx"].as_u64()
+}
+
+#[cfg(not(target_os = "android"))]
+fn avec_contexte(stats: &str, contexte: Option<u64>) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(stats).unwrap_or_default();
+    v["contexte"] = contexte.into();
+    v.to_string()
 }
 
 #[derive(Deserialize)]

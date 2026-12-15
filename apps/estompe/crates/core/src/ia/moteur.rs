@@ -256,6 +256,11 @@ pub fn lire_evenements(tampon: &mut String, nouveau: &str) -> Vec<Morceau> {
         if let Some(message) = v.get("error").and_then(|e| e.get("message")).and_then(|m| m.as_str()) {
             sortie.push(Morceau { genre: "erreur", texte: message.into() });
         }
+        if let Some(t) = v.get("timings").filter(|t| t.is_object()) {
+            let n = |c: &str| t[c].as_u64().unwrap_or(0);
+            let stats = serde_json::json!({ "utilise": n("cache_n") + n("prompt_n") + n("predicted_n"), "vitesse": t["predicted_per_second"].as_f64().unwrap_or(0.0) });
+            sortie.push(Morceau { genre: "stats", texte: stats.to_string() });
+        }
         let delta = &v["choices"][0]["delta"];
         for (cle, genre) in [("reasoning_content", "reflexion"), ("content", "texte")] {
             if let Some(t) = delta[cle].as_str().filter(|t| !t.is_empty()) {
@@ -347,6 +352,8 @@ mod tests {
         assert!(lire_evenements(&mut t, "data: {\"choices\":[{\"delta\":{\"content\":\"Bon").is_empty());
         let m = lire_evenements(&mut t, "jour\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"reasoning_content\":\"je pense\"}}]}\ndata: [DONE]\n");
         assert_eq!(m, vec![Morceau { genre: "texte", texte: "Bonjour".into() }, Morceau { genre: "reflexion", texte: "je pense".into() }]);
+        let s = lire_evenements(&mut t, "data: {\"choices\":[{\"delta\":{}}],\"timings\":{\"cache_n\":10,\"prompt_n\":5,\"predicted_n\":7,\"predicted_per_second\":31.5}}\n");
+        assert_eq!(s, vec![Morceau { genre: "stats", texte: r#"{"utilise":22,"vitesse":31.5}"#.into() }]);
         let e = lire_evenements(&mut t, "data: {\"error\":{\"message\":\"contexte plein\"}}\n");
         assert_eq!(e, vec![Morceau { genre: "erreur", texte: "contexte plein".into() }]);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, resumer, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { fichierZip, messagesOpenAi, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -70,6 +70,13 @@ describe('IA locale', () => {
     expect(projecteurPar('o__d--m-Q4.gguf', modeles)).toBe('o__d--mmproj-F16.gguf')
     expect(projecteurPar('import--x.gguf', modeles)).toBeNull()
     expect(projecteurPar('autre__d--x.gguf', modeles)).toBeNull()
+  })
+
+  it('lit la quantification dans le nom du fichier', () => {
+    expect(quantification('unsloth__gemma-3-12b-it-GGUF--gemma-3-12b-it-Q5_K_M.gguf')).toBe('Q5_K_M')
+    expect(quantification('org__d--Qwen3-8B-UD-IQ4_XS.gguf')).toBe('IQ4_XS')
+    expect(quantification('import--modele-f16.gguf')).toBe('F16')
+    expect(quantification('import--mon-modele.gguf')).toBeNull()
   })
 
   it('noms, titres, tailles et index', () => {

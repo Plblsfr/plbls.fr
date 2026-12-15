@@ -572,6 +572,8 @@ impl Moteur {
         let vocab = (self.api.model_get_vocab)(self.modele);
         let mut decoupe = Decoupe::default();
         let mut piece = vec![0u8; 256];
+        let debut = std::time::Instant::now();
+        let mut produits = 0u32;
         while self.cache.len() < n_ctx && !arrete(annule) {
             let jeton = (self.api.sampler_sample)(chaine, self.contexte, -1);
             if (self.api.vocab_is_eog)(vocab, jeton) {
@@ -582,11 +584,13 @@ impl Moteur {
                 emettre(m)?;
             }
             self.decoder(&mut [jeton])?;
+            produits += 1;
         }
         for m in decoupe.finir() {
             emettre(m)?;
         }
-        Ok(())
+        let vitesse = f64::from(produits) / debut.elapsed().as_secs_f64().max(1e-3);
+        emettre(Morceau { genre: "stats", texte: serde_json::json!({ "utilise": self.cache.len(), "contexte": n_ctx, "vitesse": vitesse }).to_string() })
     }
 }
 

@@ -26,7 +26,8 @@ export interface Depot { id: string; telechargements: number; aimes: number }
 export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean }
 export interface EtatMoteur { disponible: boolean; installe: boolean }
 export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur }
-export interface Morceau { genre: 'texte' | 'reflexion'; texte: string }
+export interface Morceau { genre: 'texte' | 'reflexion' | 'stats'; texte: string }
+export interface Stats { utilise: number; contexte: number | null; vitesse: number }
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], modele: '', modeleImages: '' }
 export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
@@ -93,6 +94,10 @@ export function nomLisible(fichier: string): string {
   const [depot, nom] = fichier.includes('--') ? [fichier.slice(0, fichier.indexOf('--')), fichier.slice(fichier.indexOf('--') + 2)] : ['', fichier]
   const court = nom.replace(/\.(gguf|safetensors|ckpt)$/i, '')
   return depot && depot !== 'import' ? `${court} (${depot.replace('__', '/')})` : court
+}
+
+export function quantification(fichier: string): string | null {
+  return /(?:^|[-_.])(I?Q\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?=[-.]|$)/i.exec(fichier.replace(/\.gguf$/i, ''))?.[1].toUpperCase() ?? null
 }
 
 export function taille(octets: number | null | undefined): string {
