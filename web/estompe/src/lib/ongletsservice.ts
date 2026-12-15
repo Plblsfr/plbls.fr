@@ -41,7 +41,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
   }
   if (r.name === 'admin') {
     const ici = adminSection(r.section, app.adminSections)
-    return { titre: 'Administration', icon: 'bouclier', liens: app.adminSections.map((s) => ({ href: hrefs.admin(s.id), label: s.label.charAt(0).toUpperCase() + s.label.slice(1), actif: ici === s.id })) }
+    return { titre: 'Administration', icon: 'administration', liens: app.adminSections.map((s) => ({ href: hrefs.admin(s.id), label: s.label.charAt(0).toUpperCase() + s.label.slice(1), actif: ici === s.id })) }
   }
   return undefined
 }
