@@ -42,7 +42,7 @@ export const platform: Platform = {
   chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
-  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clap', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
+  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
     { id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(true),
   slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures,

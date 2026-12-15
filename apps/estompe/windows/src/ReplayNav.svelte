@@ -12,7 +12,7 @@
 <div class="side-head"><h2>Clips</h2><span class="plbls-badge">bêta</span></div>
 <div class="side-list">
   <a class="nav-item" class:active={!section} href={hrefs.space(ESPACE)} aria-current={!section ? 'page' : undefined}>
-    <Icon name="clap" size={18} /><span class="grow v-ell">Tous les clips</span>{#if replay.clips.length}<span class="v-mono v-mute">{replay.clips.length}</span>{/if}
+    <Icon name="clips" size={18} /><span class="grow v-ell">Tous les clips</span>{#if replay.clips.length}<span class="v-mono v-mute">{replay.clips.length}</span>{/if}
   </a>
   {#if jeux.length > 1}
     <div class="side-title">Jeux</div>
