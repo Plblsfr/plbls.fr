@@ -13,7 +13,7 @@ describe('icônes de l\'app', () => {
       }
     }
     expect(noms.size).toBeGreaterThan(30)
-    for (const n of noms) expect(traceIcone(n as IconName), n).toMatch(/^<(path|circle|rect)/)
+    for (const n of noms) expect(traceIcone(n as IconName), n).toMatch(/^<(path|circle|rect|g)/)
   })
 })
 
