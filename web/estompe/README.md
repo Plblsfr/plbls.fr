@@ -39,17 +39,17 @@ système de Chromium doivent être présentes).
 - Micro du vocal (`src/lib/micprocessor.ts`) : en réduction de bruit « Renforcée » (par défaut), DeepFilterNet3 (paquet npm `@lofcz/deepfilternet-web`, MIT ou Apache-2.0, modèle intégré au WASM de 34 Mo, 12,8 Mo en gzip), chargé à la demande depuis le site lui-même, jamais depuis un CDN, et compilé une fois par session. Son worklet (`deepfilter.worklet.ts`) ajoute un `TextDecoder` minimal, absent du contexte d'un AudioWorklet. Il exige un `AudioContext` à 48 kHz : à une autre fréquence, ou si le WASM ne se charge pas, RNNoise (`@sapphi-red/web-noise-suppressor`) le remplace, ce que le journal de débogage indique (`vocal`). Le WASM n'est pas précaché par le service worker.
 - `src/fonts/twemoji.woff2` : police couleur des emojis (famille `Estompe Emoji`, `src/styles/emoji.css`), placée après la police de texte et avant celle du système, pour que tous les appareils affichent les mêmes emojis, y compris ceux que la police du système n'a pas (drapeaux, emojis récents sous Windows). C'est Twemoji 15.0.3 au format COLR (paquet npm `twemoji-colr-font`, OFL-1.1 ; dessins de Twitter sous CC-BY 4.0), où chaque ligature qui contient `U+FE0F` a une copie sans ce caractère : Chromium retire `U+FE0F` avant de composer le texte, sans quoi les touches (1️⃣) et les séquences genrées ou de drapeaux s'affichent en morceaux. Pour une nouvelle version, refaire cette copie avec fontTools (`GSUB`, sous-tables de ligatures), puis vérifier dans Chromium que chaque emoji de `emoji-data.json` s'affiche en un seul glyphe.
 - Navigation de la messagerie (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Sillon, Stats, Tirelire, Régie,
-  espaces de plateforme, administration) puis les serveurs. Dans un service (`contexteNav` de `lib/rail.ts` : `service`), il est déplié, le panneau latéral
-  disparaît, le Dock (`Dock`) passe en bas du rail et la navigation du service devient une bande d'onglets en haut du contenu (`ServiceBande`, liens
-  communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSillon`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`). Dans la messagerie (messages privés,
-  serveurs, espaces de plateforme), il est replié en icônes à côté du panneau (`SidePanel`). Le bouton du rail inverse ce choix pour le contexte courant,
-  mémorisé dans `prefs.railReplie`, avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
-  de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau dans la messagerie, le rail déplié seul dans un service.
+  espaces de plateforme, administration) puis les serveurs. Il est replié en icônes à côté du panneau (`SidePanel`), qui montre partout la navigation
+  de ce qui est ouvert : salons d'un serveur, messages privés, onglets d'un service (`ServiceNav`, liens de `ongletsService` de `lib/ongletsservice.ts`,
+  communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSillon`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme.
+  Dans un service, une bande en haut du contenu (`ServiceBande`) garde le titre, le bouton du menu et les actions du service. Le bouton du rail le déplie,
+  mémorisé dans `prefs.railReplie` (clé `messagerie`), avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
+  de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau.
   Paramètres › Apparence › Navigation (`prefs.navigation`, `ModeNav` de `lib/rail.ts`) choisit la présentation du rail : `classique` (ci-dessus) ;
   `lanceur`, où les services quittent la liste pour un menu « Applications » (popover natif) dont chaque service s'épingle dans le rail
   (`prefs.servicesEpingles`, `servicesDuRail` : épinglés et service ouvert) ; `espaces`, où les services deviennent des onglets d'une barre en haut
   (`EspacesBarre`, onglet « Discussions » pour la messagerie, `data-espaces` sur `.app`) et le rail ne garde que messages privés et serveurs ; `arbre`, où le rail déplié montre les services en grille et intègre le panneau
-  (`SidePanel` avec `integre`, rendu sous le serveur actif, les messages privés ou l'espace ouvert, couleurs du rail par ses jetons) : plus de panneau à côté,
+  (`SidePanel` avec `integre`, rendu sous le serveur actif, les messages privés ou, sous la grille, le service ou l’espace ouvert, couleurs du rail par ses jetons) : plus de panneau à côté,
   le Dock passe en bas du rail (`data-arbre` sur `.app`). Le bouton du rail le replie en icônes avec le panneau à côté, comme la présentation classique ; sous 900 px, le tiroir montre l'arbre déplié (`railReplie` reçoit le mode). La liste des services du rail, du lanceur et de la barre vient de `servicesNav` (`lib/servicesnav.ts`).
   Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Sillon, Stats, Régie) est masqué à l'écran mais garde son titre pour
   les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
@@ -111,7 +111,7 @@ système de Chromium doivent être présentes).
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
-  rail (`ServerRail`) et dans `SectionsShell`, onglets dans `ServiceBande` (`SablierNav` dans `SectionsShell`), coque `SablierSpace` :
+  rail (`ServerRail`) et dans `SectionsShell`, onglets dans `ServiceNav` (`SablierNav` dans `SectionsShell`), coque `SablierSpace` :
   - `#/stats` : `SablierJeu`, jeu et trophées, de haut en bas : `SablierSerieJours` (série en cours, record, calendrier des quatre
     dernières semaines), `SablierActivite` (grille des douze derniers mois, une case par jour, teinte selon le temps actif),
     `SablierVitrine` (« Presque là » : les trois trophées les plus proches ; « Collection » : une carte par trophée, médaille à la matière
@@ -160,7 +160,7 @@ système de Chromium doivent être présentes).
   `tirelireUrl` : `TIRELIRE_PUBLIC_URL` de l'image, `VITE_TIRELIRE_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
   (`ServerRail`) et dans `SectionsShell` ; comme Stats, elle ne suffit pas à ouvrir la phase `sections`.
   - Navigation : quatre onglets (Mois, Évolution, Abonnements, Importer, `vues.ts`). Jusqu'à 720 px de large, barre basse de la section
-    (`TirelireBarre`) et onglets de `ServiceBande` masqués ; au-delà, onglets de `ServiceBande` (ou panneau latéral `TirelireNav` dans `SectionsShell`).
+    (`TirelireBarre`) ; partout, onglets dans le panneau (`ServiceNav`, ou `TirelireNav` dans `SectionsShell`).
     Les questions et le détail d'une catégorie s'ouvrent sans barre. Cibles tactiles de 44 px au moins, thèmes clair et sombre.
   - `#/tirelire` (période la plus récente) et `#/tirelire/mois/<id>` : `TirelireAccueil` (`GET /summary`, et celui de la période précédente pour
     l'écart par catégorie, que le service ne donne pas). Navigation ‹ période › (`GET /periods`), anneau `TirelireAnneau` (SVG, un segment par
@@ -196,9 +196,9 @@ système de Chromium doivent être présentes).
 - `src/sections/griffon` : section Griffon (notes en Markdown étendu, API à part : service `griffon`, permission `griffon:access`,
   [`docs/griffon`](../../docs/griffon/README.md)), `#/griffon[/<vue>[/<id>]]`, route `griffon`. Affichée selon `GET /me` de Griffon ;
   `griffonUrl` : `GRIFFON_PUBLIC_URL` de l'image, `VITE_GRIFFON_URL` au build des apps ; sans elle, pas de section. Entrée dans le rail
-  (`ServerRail`), onglets de `ServiceBande` et panneau `GriffonNav` dans `SectionsShell`.
+  (`ServerRail`), onglets dans `ServiceNav` et panneau `GriffonNav` dans `SectionsShell`.
   - `GriffonSpace` : arbre des dossiers (`GriffonArbre`), partagés avec moi, tags, recherche (les vues Notes, Partagées et
-    Corbeille sont dans `ServiceBande` ou `GriffonNav`, pas dans ce panneau) ; vues accueil, dossier, note, tag,
+    Corbeille sont dans `ServiceNav` ou `GriffonNav`, pas dans ce panneau) ; vues accueil, dossier, note, tag,
     recherche, partages, corbeille et lien `[[Titre]]` (`vues.ts`). Sous 760 px, le panneau devient un tiroir.
   - `GriffonNote` : fil d'Ariane, titre, tags, éditeur, rétroliens, menu (déplacer : `GriffonDeplacer`, partager : `GriffonPartage`,
     exporter en Markdown, corbeille) et bouton de dictée quand la plateforme en a une.
@@ -217,7 +217,7 @@ système de Chromium doivent être présentes).
   [`docs/escale`](../../docs/escale/README.md)). Affichée selon `GET /me` d'Escale (`app.escale`, `loadEscale`) ; `escaleUrl` : `ESCALE_PUBLIC_URL` de l'image,
   `VITE_ESCALE_URL` au build des apps ; sans elle, pas de section. Routes `#/voyages` (liste), `#/voyages/v/<id>` (éditeur : carte et panneau d'étapes),
   `#/voyages/v/<id>/feuille` (feuille de route), `#/voyages/vehicules` et `#/voyages/partage/<id>?m=<message>` (lecture seule) ; entrée « Voyages » du rail
-  et onglets de `ServiceBande`. `api.ts` : types du contrat et client sur l'API d'Escale.
+  et onglets dans `ServiceNav`. `api.ts` : types du contrat et client sur l'API d'Escale.
   - Carte : MapLibre GL JS chargé par `import()` (jsdom n'a pas de WebGL), worker du build CSP (`setWorkerUrl`). Fond Plan IGN servi par la Géoplateforme
     (`https://data.geopf.fr/`), style hébergé dans `public/voyages/plan-ign.json` ; `style-ign.ts` en tire la variante sombre selon le thème (changement suivi sur `data-theme`
     et `prefers-color-scheme`). Recherche d'adresse : géocodage de la Géoplateforme (`geocodage.ts`). La logique testée vit dans des modules purs (polyline, géométrie,

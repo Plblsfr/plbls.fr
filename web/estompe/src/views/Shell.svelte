@@ -12,7 +12,7 @@
   import ServiceBande from '../components/ServiceBande.svelte'
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { prefs } from '../lib/prefs.svelte'
-  import { animerRail, basculerRail, contexteNav, railReplie } from '../lib/rail'
+  import { animerRail, basculerRail, railReplie } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
   import SoloDock from '../blocks/videos/SoloDock.svelte'
   import ChatView from '../components/ChatView.svelte'
@@ -103,7 +103,6 @@
     untrack(() => { nav = false; if (modal === 'settings' || modal === 'server') modal = '' })
   })
   const page = $derived(modal === 'settings' || (modal === 'server' && !!detail))
-  const contexte = $derived(contexteNav(route.name, { films: !!app.movies, musique: !!app.sillonMe, regie: !!app.regie, stats: !!app.stats, tirelire: !!app.tirelire, griffon: !!app.griffon, voyages: voyagesActifs(), admin: app.adminSections.length > 0 }))
   let etroit = $state(false)
   $effect(() => {
     if (typeof matchMedia !== 'function') return
@@ -113,10 +112,10 @@
     mq.addEventListener('change', suivre)
     return () => mq.removeEventListener('change', suivre)
   })
-  const replie = $derived(railReplie(prefs.railReplie, contexte, etroit, prefs.navigation))
-  const arbre = $derived(prefs.navigation === 'arbre' && !replie && contexte === 'messagerie')
+  const replie = $derived(railReplie(prefs.railReplie, 'messagerie', etroit, prefs.navigation))
+  const arbre = $derived(prefs.navigation === 'arbre' && !replie)
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, contexte); prefs.save(); await tick() })
+  const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, 'messagerie'); prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convKey))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
@@ -170,11 +169,11 @@
   />
 {/snippet}
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
-<div class="app" data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-contexte={contexte} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
-  {#if prefs.navigation === 'espaces'}<EspacesBarre messagerie={contexte === 'messagerie'} />{/if}
+<div class="app" data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
+  {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={contexte === 'service' || arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
-    {#if contexte !== 'service' && !arbre}{@render panneau(false)}{/if}
+    <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
+    {#if !arbre}{@render panneau(false)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}
   <SoloDock />
@@ -185,7 +184,7 @@
     {#if app.coupure}
       <div class="conn-banner" role="status">Reconnexion en cours…</div>
     {/if}
-    {#if contexte === 'service' && !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
+    {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
     {#if modal === 'settings'}
       <SettingsModal onclose={() => (modal = '')} />
     {:else if modal === 'server' && detail}
