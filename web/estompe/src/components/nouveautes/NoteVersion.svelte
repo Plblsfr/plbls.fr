@@ -7,8 +7,8 @@
   let { note, nouvelle = false, vedette = true }: { note: Note; nouvelle?: boolean; vedette?: boolean } = $props()
 
   const ICONES: Record<string, IconName> = {
-    général: 'etincelle', messagerie: 'bulle', messages: 'bulle', entracte: 'tele', voyages: 'globe', profil: 'perso', vocal: 'mic',
-    sondages: 'sondage', sillon: 'note', tirelire: 'tirelire', sablier: 'sablier', griffon: 'griffon', notifications: 'cloche',
+    général: 'etincelle', messagerie: 'bulle', messages: 'bulle', entracte: 'entracte', voyages: 'globe', profil: 'perso', vocal: 'mic',
+    sondages: 'sondage', sillon: 'note', tirelire: 'tirelire', sablier: 'stats', griffon: 'griffon', notifications: 'cloche',
     apparence: 'pinceau', emojis: 'sourire', administration: 'bouclier', android: 'mobile', windows: 'ecran',
   }
   const teinte = (sujet: string) => (sujet === 'Général' ? 1 : ([...sujet.toLowerCase()].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 5) + 2)

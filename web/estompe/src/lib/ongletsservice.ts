@@ -23,7 +23,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
   }
   if (r.name === 'stats') {
     const liens = liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin)
-    return { titre: 'Stats', icon: 'sablier', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
+    return { titre: 'Stats', icon: 'stats', liens: liens.map((l) => ({ href: hrefs.stats(l.id), label: l.label, actif: lienSablierActif(l.id, r.section, liens), nouveau: l.nouveau })) }
   }
   if (r.name === 'tirelire') {
     const actif = ongletActif(vueDe(r.section, r.id))
