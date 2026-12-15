@@ -6,10 +6,9 @@
   import { openSearch } from '../lib/search.svelte'
   import { servicesNav } from '../lib/servicesnav'
 
-  let { messagerie }: { messagerie: boolean } = $props()
-
   const route = $derived(router.current)
   const services = $derived(servicesNav(route))
+  const messagerie = $derived(!services.some((s) => s.actif))
   const mentions = $derived(app.mentions.length)
 
   let liste: HTMLElement

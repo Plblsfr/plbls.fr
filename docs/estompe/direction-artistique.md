@@ -10,7 +10,7 @@ un Dock unique et une palette de commandes. Les styles sont posés au-dessus de 
 | `packages/ui-svelte/src/styles/jetons.css` | Jetons des thèmes « Papier » (clair) et « Fusain » (sombre), `auto` suit le système ; échelle `--z-*` ; alias des anciens jetons v2 (`--creme`, `--noir`, `--rayon*`…) |
 | `packages/ui-svelte/src/styles/kit.css` | Apparence v3 des composants `plbls-*`, utilitaires préfixés `v-` (`.v-btn`, `.v-ib`, `.v-tag`, `.v-chip`, `.v-menu`, `.v-av`, `.v-parle`…), menu contextuel et confirmation |
 | `web/estompe/src/styles/emoji.css` | Police couleur des emojis (`Estompe Emoji`) |
-| `web/estompe/src/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail et la bande d'onglets des services ont leur style dans `ServerRail` et `ServiceBande` |
+| `web/estompe/src/styles/gabarit.css` | Grille (rail, panneau, contenu, marge), panneau de navigation, Dock, tiroir et barre d'onglets mobiles ; le rail, la bande des services et leurs onglets dans le panneau ont leur style dans `ServerRail`, `ServiceBande` et `ServiceNav` |
 | `web/estompe/src/styles/` : `messagerie.css`, `vocal.css`, `acces.css`, `parametres.css` | Styles partagés de chaque zone ; le reste est dans le `<style>` des composants |
 
 `src/app.css` ne garde que la base (z-index, `body`, focus, barres de défilement, présence) et quelques classes communes.
