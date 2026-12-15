@@ -147,6 +147,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .lecteur:not(.idle) .lecteur-saut { bottom: var(--lecteur-bas); }
 .lecteur-haut, .lecteur-barre, .lecteur-grand { transition: opacity 0.3s ease; }
 .lecteur.idle { cursor: none; }
+.lecteur.idle iframe { pointer-events: none; }
 .lecteur.idle :is(.lecteur-haut, .lecteur-barre, .lecteur-grand) { opacity: 0; pointer-events: none; }
 .lecteur video::-webkit-media-text-track-container { transition: transform 0.3s ease; }
 .lecteur:not(.idle) video::-webkit-media-text-track-container { transform: translateY(calc(-1 * var(--lecteur-bas))); }
