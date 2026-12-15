@@ -1,0 +1,443 @@
+pub mod coffre;
+pub mod modeles;
+pub mod moteur;
+
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use tauri::ipc::{Channel, Response};
+use tauri::{AppHandle, Manager, State};
+
+use coffre::Cle;
+use moteur::{Config, Genre, Morceau, Serveur};
+
+const MEMOIRE_ARGON2: u32 = 64 * 1024;
+const PASSES_ARGON2: u32 = 3;
+
+#[derive(Default)]
+pub struct Ia {
+    cle: Mutex<Option<Cle>>,
+    texte: tokio::sync::Mutex<Option<Serveur>>,
+    images: tokio::sync::Mutex<Option<Serveur>>,
+    annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
+}
+
+impl Ia {
+    fn serveur(&self, genre: Genre) -> &tokio::sync::Mutex<Option<Serveur>> {
+        match genre {
+            Genre::Texte => &self.texte,
+            Genre::Images => &self.images,
+        }
+    }
+
+    fn cle(&self) -> Result<Cle, String> {
+        self.cle.lock().unwrap_or_else(|e| e.into_inner()).clone().ok_or_else(|| "espace IA verrouillé".to_string())
+    }
+
+    fn annulation(&self, id: &str) -> Arc<AtomicBool> {
+        let drapeau = Arc::new(AtomicBool::new(false));
+        self.annulations.lock().unwrap_or_else(|e| e.into_inner()).insert(id.into(), drapeau.clone());
+        drapeau
+    }
+
+    fn terminer(&self, id: &str) {
+        self.annulations.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
+    }
+
+    pub async fn arreter_moteurs(&self) {
+        *self.texte.lock().await = None;
+        *self.images.lock().await = None;
+    }
+}
+
+fn racine(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("ia"))
+}
+
+fn client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder().connect_timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct Etat {
+    configure: bool,
+    deverrouille: bool,
+    texte: Moteur,
+    images: Moteur,
+}
+
+#[derive(Serialize)]
+pub struct Moteur {
+    disponible: bool,
+    installe: bool,
+}
+
+fn moteur_etat(racine: &Path, genre: Genre) -> Moteur {
+    Moteur { disponible: moteur::paquet(genre).is_some(), installe: moteur::installe(racine, genre) }
+}
+
+#[tauri::command]
+pub fn ia_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<Etat, String> {
+    let r = racine(&app)?;
+    Ok(Etat {
+        configure: coffre::configure(&r),
+        deverrouille: ia.cle.lock().unwrap_or_else(|e| e.into_inner()).is_some(),
+        texte: moteur_etat(&r, Genre::Texte),
+        images: moteur_etat(&r, Genre::Images),
+    })
+}
+
+#[tauri::command]
+pub async fn ia_creer(app: AppHandle, ia: State<'_, Ia>, pin: String) -> Result<(), String> {
+    let r = racine(&app)?;
+    let cle = tauri::async_runtime::spawn_blocking(move || coffre::creer(&r, &pin, MEMOIRE_ARGON2, PASSES_ARGON2)).await.map_err(|e| e.to_string())??;
+    *ia.cle.lock().unwrap_or_else(|e| e.into_inner()) = Some(cle);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ia_deverrouiller(app: AppHandle, ia: State<'_, Ia>, pin: String) -> Result<(), String> {
+    let r = racine(&app)?;
+    let debut = Instant::now();
+    let resultat = tauri::async_runtime::spawn_blocking(move || coffre::ouvrir(&r, &pin)).await.map_err(|e| e.to_string())?;
+    match resultat {
+        Ok(cle) => {
+            *ia.cle.lock().unwrap_or_else(|e| e.into_inner()) = Some(cle);
+            Ok(())
+        }
+        Err(e) => {
+            tokio::time::sleep(Duration::from_secs(1).saturating_sub(debut.elapsed())).await;
+            Err(e)
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn ia_verrouiller(ia: State<'_, Ia>) -> Result<(), String> {
+    ia.cle.lock().unwrap_or_else(|e| e.into_inner()).take();
+    for drapeau in ia.annulations.lock().unwrap_or_else(|e| e.into_inner()).values() {
+        drapeau.store(true, Ordering::Release);
+    }
+    ia.arreter_moteurs().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ia_effacer(app: AppHandle, ia: State<'_, Ia>) -> Result<(), String> {
+    ia_verrouiller(ia).await?;
+    coffre::effacer(&racine(&app)?)
+}
+
+#[tauri::command]
+pub fn ia_lire(app: AppHandle, ia: State<'_, Ia>, nom: String) -> Result<Response, String> {
+    let cle = ia.cle()?;
+    Ok(Response::new(coffre::lire(&racine(&app)?, &cle, &nom)?.unwrap_or_default()))
+}
+
+#[tauri::command]
+pub fn ia_ecrire(app: AppHandle, ia: State<'_, Ia>, nom: String, texte: String) -> Result<(), String> {
+    let cle = ia.cle()?;
+    coffre::ecrire(&racine(&app)?, &cle, &nom, texte.as_bytes())
+}
+
+#[tauri::command]
+pub fn ia_supprimer(app: AppHandle, ia: State<'_, Ia>, nom: String) -> Result<(), String> {
+    ia.cle()?;
+    coffre::supprimer(&racine(&app)?, &nom)
+}
+
+#[tauri::command]
+pub fn ia_lister(app: AppHandle, ia: State<'_, Ia>, prefixe: String) -> Result<Vec<String>, String> {
+    ia.cle()?;
+    coffre::lister(&racine(&app)?, &prefixe)
+}
+
+#[derive(Serialize, Clone)]
+pub struct Avancement {
+    recu: u64,
+    total: Option<u64>,
+}
+
+async fn telecharger(url: &str, mut ecrire: impl FnMut(&[u8]) -> Result<(), String>, annule: &AtomicBool, canal: &Channel<Avancement>) -> Result<(), String> {
+    let mut reponse = client()?.get(url).send().await.map_err(|e| e.to_string())?;
+    if !reponse.status().is_success() {
+        return Err(format!("téléchargement refusé : HTTP {}", reponse.status()));
+    }
+    let total = reponse.content_length();
+    let (mut recu, mut dernier) = (0u64, Instant::now());
+    while let Some(morceau) = reponse.chunk().await.map_err(|e| e.to_string())? {
+        if annule.load(Ordering::Acquire) {
+            return Err(crate::telechargements::ANNULE.into());
+        }
+        ecrire(&morceau)?;
+        recu += morceau.len() as u64;
+        if dernier.elapsed() > Duration::from_millis(250) {
+            dernier = Instant::now();
+            let _ = canal.send(Avancement { recu, total });
+        }
+    }
+    let _ = canal.send(Avancement { recu, total: Some(recu) });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ia_moteur_installer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, canal: Channel<Avancement>) -> Result<(), String> {
+    ia.cle()?;
+    let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
+    let id = format!("moteur-{}", p.dossier);
+    let annule = ia.annulation(&id);
+    let mut archive = Vec::new();
+    let resultat = telecharger(
+        p.url,
+        |m| {
+            archive.extend_from_slice(m);
+            Ok(())
+        },
+        &annule,
+        &canal,
+    )
+    .await;
+    ia.terminer(&id);
+    resultat?;
+    let r = racine(&app)?;
+    tauri::async_runtime::spawn_blocking(move || moteur::installer_archive(&r, p, &archive)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn ia_annuler(ia: State<'_, Ia>, id: String) {
+    if let Some(d) = ia.annulations.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
+        d.store(true, Ordering::Release);
+    }
+}
+
+#[tauri::command]
+pub fn ia_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<modeles::Modele>, String> {
+    ia.cle()?;
+    Ok(modeles::lister(&racine(&app)?))
+}
+
+#[tauri::command]
+pub fn ia_modele_supprimer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, fichier: String) -> Result<(), String> {
+    ia.cle()?;
+    fs::remove_file(modeles::chemin(&racine(&app)?, genre, &fichier)?).map_err(|e| e.to_string())
+}
+
+pub fn importer(app: &AppHandle, ia: &Ia, genre: Genre, source: &Path) -> Result<String, String> {
+    ia.cle()?;
+    modeles::importer(&racine(app)?, genre, source)
+}
+
+async fn json(url: &str) -> Result<serde_json::Value, String> {
+    let r = client()?.get(url).send().await.map_err(|e| format!("Hugging Face injoignable : {e}"))?;
+    if !r.status().is_success() {
+        return Err(format!("Hugging Face répond HTTP {}", r.status()));
+    }
+    serde_json::from_slice(&r.bytes().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn ia_hf_chercher(ia: State<'_, Ia>, genre: Genre, texte: String) -> Result<Vec<modeles::Depot>, String> {
+    ia.cle()?;
+    Ok(modeles::lire_depots(&json(&modeles::url_recherche(genre, texte.trim())).await?))
+}
+
+#[tauri::command]
+pub async fn ia_hf_fichiers(ia: State<'_, Ia>, genre: Genre, depot: String) -> Result<Vec<modeles::FichierHf>, String> {
+    ia.cle()?;
+    modeles::depot_valide(&depot)?;
+    Ok(modeles::lire_fichiers(genre, &json(&format!("{}/api/models/{depot}?blobs=true", modeles::HF)).await?))
+}
+
+#[tauri::command]
+pub async fn ia_hf_telecharger(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String, chemin: String, canal: Channel<Avancement>) -> Result<String, String> {
+    ia.cle()?;
+    modeles::depot_valide(&depot)?;
+    let fichier = modeles::nom_local(&depot, &chemin);
+    let cible = modeles::chemin(&racine(&app)?, genre, &fichier)?;
+    if cible.exists() {
+        return Ok(fichier);
+    }
+    fs::create_dir_all(cible.parent().ok_or("dossier des modèles introuvable")?).map_err(|e| e.to_string())?;
+    let partiel = cible.with_extension("partiel");
+    let mut sortie = std::io::BufWriter::new(File::create(&partiel).map_err(|e| e.to_string())?);
+    let id = format!("hf-{fichier}");
+    let annule = ia.annulation(&id);
+    let resultat = telecharger(&modeles::url_fichier(&depot, &chemin), |m| sortie.write_all(m).map_err(|e| e.to_string()), &annule, &canal).await;
+    ia.terminer(&id);
+    let resultat = resultat.and_then(|_| sortie.flush().map_err(|e| e.to_string()));
+    drop(sortie);
+    match resultat {
+        Ok(()) => fs::rename(&partiel, &cible).map_err(|e| e.to_string()).map(|_| fichier),
+        Err(e) => {
+            let _ = fs::remove_file(&partiel);
+            Err(e)
+        }
+    }
+}
+
+async fn attendre(serveur: &mut Serveur, chemin: &str) -> Result<(), String> {
+    let client = client()?;
+    let debut = Instant::now();
+    loop {
+        serveur.vivant()?;
+        if let Ok(r) = client.get(serveur.url(chemin)).bearer_auth(&serveur.cle).send().await {
+            if r.status().is_success() {
+                return Ok(());
+            }
+        }
+        if moteur::delai_depasse(debut) {
+            return Err("le moteur ne répond pas".into());
+        }
+        tokio::time::sleep(Duration::from_millis(400)).await;
+    }
+}
+
+async fn demarrer(app: &AppHandle, ia: &Ia, config: Config) -> Result<(String, String), String> {
+    let r = racine(app)?;
+    let genre = config.genre;
+    let mut verrou = ia.serveur(genre).lock().await;
+    if let Some(s) = verrou.as_mut() {
+        if s.config == config && s.vivant().is_ok() {
+            return Ok((s.url(""), s.cle.clone()));
+        }
+    }
+    *verrou = None;
+    let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
+    let exe = moteur::executable(&r, p);
+    if !exe.is_file() {
+        return Err("moteur non installé".into());
+    }
+    let journal = r.join("moteurs").join(format!("{genre:?}.log").to_lowercase());
+    let mut s = Serveur::lancer(&exe, config, journal)?;
+    attendre(&mut s, if genre == Genre::Texte { "/health" } else { "/v1/models" }).await?;
+    let acces = (s.url(""), s.cle.clone());
+    *verrou = Some(s);
+    Ok(acces)
+}
+
+#[derive(Deserialize)]
+pub struct Discussion {
+    id: String,
+    modele: String,
+    projecteur: Option<String>,
+    contexte: Option<u32>,
+    corps: serde_json::Map<String, serde_json::Value>,
+}
+
+#[tauri::command]
+pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion, canal: Channel<Morceau>) -> Result<(), String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    let modele = modeles::chemin(&r, Genre::Texte, &requete.modele)?;
+    let projecteur = requete.projecteur.as_deref().map(|p| modeles::chemin(&r, Genre::Texte, p)).transpose()?;
+    let annule = ia.annulation(&requete.id);
+    let resultat = async {
+        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte }).await?;
+        let mut corps = requete.corps;
+        corps.insert("stream".into(), true.into());
+        let mut reponse = client()?
+            .post(format!("{url}/v1/chat/completions"))
+            .bearer_auth(cle)
+            .header("content-type", "application/json")
+            .body(serde_json::to_vec(&corps).map_err(|e| e.to_string())?)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        if !reponse.status().is_success() {
+            let texte = reponse.text().await.unwrap_or_default();
+            let message = serde_json::from_str::<serde_json::Value>(&texte).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned)).unwrap_or(texte);
+            return Err(format!("le moteur refuse la demande : {message}"));
+        }
+        let mut tampon = String::new();
+        while let Some(octets) = reponse.chunk().await.map_err(|e| e.to_string())? {
+            if moteur::arrete(&annule) {
+                break;
+            }
+            for m in moteur::lire_evenements(&mut tampon, &String::from_utf8_lossy(&octets)) {
+                if m.genre == "erreur" {
+                    return Err(m.texte);
+                }
+                canal.send(m).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+    .await;
+    ia.terminer(&requete.id);
+    resultat
+}
+
+#[derive(Deserialize)]
+pub struct Generation {
+    id: String,
+    modele: String,
+    invite: String,
+    negatif: String,
+    largeur: u32,
+    hauteur: u32,
+    etapes: u32,
+    guidage: f32,
+    graine: i64,
+}
+
+#[derive(Serialize, Clone)]
+pub struct Progression {
+    part: f64,
+}
+
+#[tauri::command]
+pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, canal: Channel<Progression>) -> Result<String, String> {
+    let cle = ia.cle()?;
+    let r = racine(&app)?;
+    if !(64..=2048).contains(&requete.largeur) || !(64..=2048).contains(&requete.hauteur) || !(1..=150).contains(&requete.etapes) {
+        return Err("dimensions ou nombre d’étapes hors limites".into());
+    }
+    let modele = modeles::chemin(&r, Genre::Images, &requete.modele)?;
+    let annule = ia.annulation(&requete.id);
+    let resultat = async {
+        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None }).await?;
+        let client = client()?;
+        let corps = serde_json::json!({
+            "prompt": requete.invite, "negative_prompt": requete.negatif, "width": requete.largeur, "height": requete.hauteur,
+            "steps": requete.etapes, "cfg_scale": requete.guidage, "seed": requete.graine, "batch_size": 1, "id_task": requete.id,
+        });
+        let envoi = client.post(format!("{url}/sdapi/v1/txt2img")).bearer_auth(&jeton).header("content-type", "application/json").body(corps.to_string()).send();
+        tokio::pin!(envoi);
+        let reponse = loop {
+            tokio::select! {
+                r = &mut envoi => break r.map_err(|e| e.to_string())?,
+                _ = tokio::time::sleep(Duration::from_millis(800)) => {
+                    if moteur::arrete(&annule) {
+                        return Err(crate::telechargements::ANNULE.to_string());
+                    }
+                    let suivi = client.get(format!("{url}/sdapi/v1/progress?skip_current_image=true&id_task={}", requete.id)).bearer_auth(&jeton).send().await;
+                    if let Ok(s) = suivi {
+                        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&s.bytes().await.unwrap_or_default()) {
+                            let _ = canal.send(Progression { part: v["progress"].as_f64().unwrap_or(0.0) });
+                        }
+                    }
+                }
+            }
+        };
+        let statut = reponse.status();
+        let v: serde_json::Value = serde_json::from_slice(&reponse.bytes().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        if !statut.is_success() {
+            return Err(format!("le moteur refuse la demande : {}", v["error"].as_str().or(v["message"].as_str()).unwrap_or(statut.as_str())));
+        }
+        let png = STANDARD.decode(v["images"][0].as_str().ok_or("aucune image produite")?).map_err(|e| e.to_string())?;
+        let nom = format!("image-{}", moteur::jeton()?.get(..16).unwrap_or_default());
+        coffre::ecrire(&r, &cle, &nom, &png)?;
+        Ok(nom)
+    }
+    .await;
+    ia.terminer(&requete.id);
+    resultat
+}

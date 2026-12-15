@@ -125,6 +125,12 @@ export interface EnregistrementDriver {
   enregistrer(source: SourceEnregistrement, o: OptionsEnregistrement): Promise<FinEnregistrement>
 }
 
+export interface IaDriver {
+  invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T>
+  canal<T>(recevoir: (message: T) => void): Promise<unknown>
+  importer?(genre: 'texte' | 'images'): Promise<string | null>
+}
+
 export interface Platform {
   /** Plateforme déclarée au serveur (tableau de bord d'administration). */
   id(): string
@@ -186,6 +192,7 @@ export interface Platform {
   dictee?: DicteeDriver
   enregistrement?: EnregistrementDriver
   cast?: CastDriver
+  ia?: IaDriver
 }
 
 let current: Platform | null = null

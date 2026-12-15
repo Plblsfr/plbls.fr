@@ -1,0 +1,134 @@
+<script lang="ts">
+  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
+  import { nomLisible, taille, type Depot, type FichierHf, type Genre, type Modele } from './ia'
+  import { appeler, ia, texteErreur } from './ia.svelte'
+  import IaTravaux from './IaTravaux.svelte'
+
+  let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
+
+  let genre = $state<Genre>('texte')
+  let recherche = $state('')
+  let depots = $state<Depot[] | null>(null)
+  let depot = $state<string | null>(null)
+  let fichiers = $state<FichierHf[] | null>(null)
+  let erreur = $state('')
+  let cherche = $state(false)
+
+  const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
+  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }] : [])])
+
+  async function tenter(f: () => Promise<unknown>) {
+    erreur = ''
+    try {
+      await f()
+    } catch (e) {
+      erreur = texteErreur(e)
+    }
+  }
+
+  function changerGenre() {
+    depots = null
+    depot = null
+    fichiers = null
+    if (recherche.trim()) void chercher(recherche)
+  }
+
+  async function chercher(texte: string) {
+    depot = null
+    fichiers = null
+    if (!texte.trim()) return void (depots = null)
+    cherche = true
+    await tenter(async () => (depots = await appeler<Depot[]>('ia_hf_chercher', { genre, texte })))
+    cherche = false
+  }
+
+  async function ouvrir(id: string) {
+    depot = id
+    fichiers = null
+    await tenter(async () => (fichiers = await appeler<FichierHf[]>('ia_hf_fichiers', { genre, depot: id })))
+  }
+
+  async function supprimer(m: Modele) {
+    if (await confirmer({ titre: 'Supprimer le modèle', message: `Supprimer « ${nomLisible(m.fichier)} » (${taille(m.taille)}) de cet appareil ?`, action: 'Supprimer', destructif: true })) await tenter(() => ia.supprimerModele(m))
+  }
+
+  const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}`)
+</script>
+
+<header class="main-head">
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <div class="main-head-t"><h1 class="v-ell">Modèles</h1></div>
+</header>
+
+<div class="ia-page">
+  {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
+  {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+  <IaTravaux prefixe="hf-" />
+
+  <section>
+    <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>
+    {#if locaux.length}
+      <ul class="ia-liste">
+        {#each locaux as m (m.fichier)}
+          <li>
+            <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : 'image'} size={18} />
+            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)}{m.projecteur ? ' · projecteur pour lire les images' : ''}</span></div>
+            <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <EtatVide discret>{genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. Les fichiers uniques (SD 1.5, SDXL) en safetensors ou GGUF sont pris en charge.'}</EtatVide>
+    {/if}
+  </section>
+
+  <section>
+    <h2 class="side-title">Hugging Face</h2>
+    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : 'Par exemple : sdxl, stable diffusion 1.5'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
+    {#if cherche}<Loader />{/if}
+    {#if depot}
+      <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
+      {#if !fichiers}
+        <Loader />
+      {:else if !fichiers.length}
+        <EtatVide discret>Aucun fichier compatible dans ce dépôt.</EtatVide>
+      {:else}
+        <ul class="ia-liste">
+          {#each fichiers as f (f.chemin)}
+            <li>
+              <Icon name={f.projecteur ? 'oeil' : 'file'} size={18} />
+              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{f.projecteur ? ' · projecteur pour lire les images' : ''}</span></div>
+              {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle === f.chemin.split('/').pop())} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
+            </li>
+          {/each}
+        </ul>
+        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>{/if}
+      {/if}
+    {:else if depots}
+      {#if depots.length}
+        <ul class="ia-liste">
+          {#each depots as d (d.id)}
+            <li>
+              <button class="ia-depot grow" onclick={() => ouvrir(d.id)}><strong class="v-ell">{d.id}</strong><span class="v-note">{d.telechargements.toLocaleString('fr-FR')} téléchargements · {d.aimes.toLocaleString('fr-FR')} j’aime</span></button>
+              <Icon name="droite" size={16} />
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <EtatVide discret>Aucun dépôt trouvé.</EtatVide>
+      {/if}
+    {:else}
+      <p class="v-note">La recherche interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
+    {/if}
+  </section>
+</div>
+
+<style>
+  .ia-page { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espace-4); padding: var(--espace-4); max-width: 860px; width: 100%; box-sizing: border-box; margin: 0 auto; }
+  .ia-page section { display: flex; flex-direction: column; gap: var(--espace-2); }
+  .ia-titre { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
+  .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .ia-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
+  .ia-infos, .ia-depot { display: flex; flex-direction: column; min-width: 0; }
+  .ia-depot { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+</style>

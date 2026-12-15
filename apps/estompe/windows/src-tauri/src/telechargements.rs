@@ -48,6 +48,14 @@ mod dialogue {
         montrer(&dialogue.into(), fenetre)
     }
 
+    unsafe fn ouvrir(libelle: &str, motifs: &str, fenetre: isize) -> windows::core::Result<Option<PathBuf>> {
+        let dialogue: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        dialogue.SetOptions(dialogue.GetOptions()? | FOS_FORCEFILESYSTEM)?;
+        let (libelle, motifs) = (HSTRING::from(libelle), HSTRING::from(motifs));
+        dialogue.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(libelle.as_ptr()), pszSpec: PCWSTR(motifs.as_ptr()) }])?;
+        montrer(&dialogue.into(), fenetre)
+    }
+
     fn sur_un_fil(f: impl FnOnce() -> windows::core::Result<Option<PathBuf>> + Send + 'static) -> Result<Option<PathBuf>, String> {
         let fil = std::thread::spawn(move || unsafe {
             let initialise = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
@@ -67,6 +75,10 @@ mod dialogue {
     pub fn dossier(fenetre: isize) -> Result<Option<PathBuf>, String> {
         sur_un_fil(move || unsafe { choisir_dossier(fenetre) })
     }
+
+    pub fn ouvrir_fichier(libelle: &'static str, motifs: &'static str, fenetre: isize) -> Result<Option<PathBuf>, String> {
+        sur_un_fil(move || unsafe { ouvrir(libelle, motifs, fenetre) })
+    }
 }
 
 #[cfg(not(all(windows, feature = "telechargements")))]
@@ -79,6 +91,10 @@ mod dialogue {
 
     pub fn dossier(_fenetre: isize) -> Result<Option<PathBuf>, String> {
         Err("fenêtre de choix du dossier indisponible sur ce système".into())
+    }
+
+    pub fn ouvrir_fichier(_libelle: &'static str, _motifs: &'static str, _fenetre: isize) -> Result<Option<PathBuf>, String> {
+        Err("fenêtre de choix du fichier indisponible sur ce système".into())
     }
 }
 
@@ -122,6 +138,19 @@ pub fn telechargement_destination(app: AppHandle, state: State<'_, Telechargemen
 #[tauri::command(async)]
 pub fn telechargement_choisir_dossier(app: AppHandle) -> Result<Option<String>, String> {
     Ok(dialogue::dossier(fenetre(&app))?.map(|d| d.to_string_lossy().into_owned()))
+}
+
+#[tauri::command(async)]
+pub fn ia_importer(app: AppHandle, ia: State<'_, estompe_core::ia::Ia>, genre: estompe_core::ia::moteur::Genre) -> Result<Option<String>, String> {
+    use estompe_core::ia::moteur::Genre;
+    let (libelle, motifs) = match genre {
+        Genre::Texte => ("Modèle GGUF", "*.gguf"),
+        Genre::Images => ("Modèle d’images", "*.safetensors;*.gguf;*.ckpt"),
+    };
+    match dialogue::ouvrir_fichier(libelle, motifs, fenetre(&app))? {
+        Some(source) => estompe_core::ia::importer(&app, &ia, genre, &source).map(Some),
+        None => Ok(None),
+    }
 }
 
 #[cfg(test)]

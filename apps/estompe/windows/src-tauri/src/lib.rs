@@ -64,6 +64,7 @@ pub fn run() {
         .manage(mesures::Mesures::default())
         .manage(replay::Replay::default())
         .manage(dictee::Dictee::default())
+        .manage(estompe_core::ia::Ia::default())
         .setup(|#[allow(unused_variables)] app| {
             {
                 use tauri::Manager as _;
@@ -115,6 +116,11 @@ pub fn run() {
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
             overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,
             dictee::dictee_disponible, dictee::dictee_demarrer, dictee::dictee_arreter,
+            estompe_core::ia::ia_etat, estompe_core::ia::ia_creer, estompe_core::ia::ia_deverrouiller, estompe_core::ia::ia_verrouiller, estompe_core::ia::ia_effacer,
+            estompe_core::ia::ia_lire, estompe_core::ia::ia_ecrire, estompe_core::ia::ia_supprimer, estompe_core::ia::ia_lister,
+            estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer,
+            estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_discuter, estompe_core::ia::ia_generer,
+            telechargements::ia_importer,
             estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear]);
     // La fenêtre se masque au lieu de se fermer (bureau uniquement : sur mobile, c'est le système qui gère l'app).
     let builder = builder.on_window_event(|w, e| match e {
@@ -128,6 +134,12 @@ pub fn run() {
         _ => {}
     });
     builder
-        .run(tauri::generate_context!())
-        .expect("erreur au lancement d'Estompe");
+        .build(tauri::generate_context!())
+        .expect("erreur au lancement d'Estompe")
+        .run(|app, e| {
+            if let tauri::RunEvent::Exit = e {
+                use tauri::Manager as _;
+                tauri::async_runtime::block_on(app.state::<estompe_core::ia::Ia>().arreter_moteurs());
+            }
+        });
 }
