@@ -33,6 +33,8 @@
   import { apercuEcran } from '../blocks/vocal/apercu'
   import ServerIcon from './ServerIcon.svelte'
   import Dock from './Dock.svelte'
+  import ServiceNav from './ServiceNav.svelte'
+  import { ongletsService } from '../lib/ongletsservice'
   import Avatar from './Avatar.svelte'
   import { platform } from '../lib/platform'
   import { outranks } from '../lib/roles'
@@ -53,6 +55,7 @@
   } = $props()
 
   const route = $derived(router.current)
+  const service = $derived(ongletsService(route))
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   const detail = $derived(serverId ? app.details[serverId] : undefined)
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)
@@ -114,7 +117,9 @@
 {/snippet}
 
 <svelte:element this={integre ? 'div' : 'aside'} class="side" class:side--integre={integre}>
-  {#if space?.visible()}
+  {#if service}
+    <ServiceNav {service} />
+  {:else if space?.visible()}
     <space.nav />
   {:else if detail}
     <div class="side-head">

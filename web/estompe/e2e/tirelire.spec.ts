@@ -202,7 +202,7 @@ const pret = async (page: Page, attente: string) => {
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
 }
 
-test('téléphone de 390 px : rien ne déborde, barre basse ; grand écran : onglets en haut', async ({ page }) => {
+test('téléphone de 390 px : rien ne déborde, barre basse ; grand écran : onglets dans le panneau', async ({ page }) => {
   await simulerTirelire(page, {}, serveurTirelire(true))
   await telephone(page)
   for (const [nom, chemin, attente] of ECRANS) {

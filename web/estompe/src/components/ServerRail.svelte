@@ -123,7 +123,7 @@
           </a>
         {/each}
       </div>
-      {#if route.name === 'space' && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
+      {#if services.some((s) => s.actif) && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
       <p class="rail-titre">Discussions</p>
       {@render messages()}
       {#if homeActive && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
