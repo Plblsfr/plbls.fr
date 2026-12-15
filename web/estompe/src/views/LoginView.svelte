@@ -45,7 +45,7 @@
           <a class="plbls-button plbls-button--contour plbls-button--block" href={registerUrl()}>Créer un compte</a>
         {/if}
       </div>
-      {#if platform.ia}<Bouton variante="discret" bloc icone="etincelle" onclick={() => router.go(hrefs.space(ESPACE_IA))}>IA locale, sans compte</Bouton>{/if}
+      {#if platform.ia}<Bouton variante="discret" bloc icone="ia" onclick={() => router.go(hrefs.space(ESPACE_IA))}>IA locale, sans compte</Bouton>{/if}
       {#if busy}
         <div class="v-well attente" role="status">
           <span class="v-wave" aria-hidden="true"><i style="height: 8px"></i><i style="height: 16px"></i><i style="height: 11px"></i></span>

@@ -35,7 +35,7 @@ export const platform: Platform = {
       return b64 ? new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }) : null
     },
   },
-  spaces: [{ id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
+  spaces: [{ id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(false),
   slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined } },
   voiceCall,

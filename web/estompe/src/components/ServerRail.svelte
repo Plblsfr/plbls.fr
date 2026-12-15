@@ -123,14 +123,14 @@
           </a>
         {/each}
       </div>
-      {#if services.some((s) => s.actif) && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
+      {#if services.some((s) => s.actif && s.id !== 'estompe') && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
       <p class="rail-titre">Discussions</p>
       {@render messages()}
       {#if homeActive && deplie}<div class="rail-deplie">{@render deplie()}</div>{/if}
     {:else}
       <p class="rail-titre">Services</p>
       {@render messages()}
-      {#each services as s (s.id)}{@render service(s)}{/each}
+      {#each services.filter((s) => s.id !== 'estompe') as s (s.id)}{@render service(s)}{/each}
       <p class="rail-titre">Serveurs</p>
     {/if}
     {#each servers as s (s.id)}

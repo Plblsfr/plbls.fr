@@ -12,7 +12,7 @@ describe('Icon', () => {
   })
 
   it('trace chaque nom du jeu', () => {
-    for (const n of NOMS_ICONES) expect(traceIcone(n), n).toMatch(/^<(path|circle|rect)/)
+    for (const n of NOMS_ICONES) expect(traceIcone(n), n).toMatch(/^<(path|circle|rect|g)/)
   })
 
   it('renvoie les anciens noms vers le jeu v3', () => {
