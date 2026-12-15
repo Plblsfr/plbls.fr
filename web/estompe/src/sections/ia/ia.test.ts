@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, CONSIGNE_WEB, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -230,6 +230,13 @@ describe('recherche sur internet', () => {
     c.messages = [{ role: 'user', texte: 'q' }, { role: 'assistant', texte: '', recherches: [recherche] }]
     expect(messagesOpenAi(c, { web: true }).at(-1)).toMatchObject({ role: 'tool' })
     expect(messagesOpenAi(c).at(-1)).toEqual({ role: 'assistant', content: texteRecherche(recherche) })
+  })
+
+  it('lie les citations aux sources et retire la liste écrite par le modèle', () => {
+    const r = citer('Il pleut [2], beau [1](https://x)[9] et [1, 3].\n\n**Sources :**\n[1](https://meteo.example/paris)\n2', [recherche, lue])
+    expect(r.texte).toBe('Il pleut <a class="ia-cite" href="https://a.example">2</a>, beau <a class="ia-cite" href="https://meteo.example/paris">1</a>[9] et <a class="ia-cite" href="https://meteo.example/paris">1</a><a class="ia-cite" href="https://b.example">3</a>.')
+    expect(r.citees.map((x) => [x.numero, x.titre, x.site])).toEqual([[1, 'Météo', 'meteo.example'], [2, 'A', 'a.example'], [3, 'B', 'b.example']])
+    expect(citer('Sans recherche [1]', [])).toEqual({ texte: 'Sans recherche [1]', citees: [] })
   })
 
   it('lit la requête de l’outil', () => {

@@ -93,7 +93,7 @@ function texteAvecFichiers(m: Message): string {
 }
 
 export const CONSIGNE_OUTIL = 'Tu peux créer ou modifier des images avec l’outil creer_image. Pour toute demande d’image ou de retouche, appelle cet outil : ne décris jamais l’image en texte à sa place.'
-export const CONSIGNE_WEB = 'Tu peux chercher sur internet avec l’outil rechercher_web quand la question porte sur l’actualité, des faits récents ou précis que tu ne connais pas avec certitude. Les résultats sont numérotés et les pages sont tronquées. Quand tu utilises un résultat, cite-le juste après l’information concernée par son numéro en lien Markdown, par exemple [2](https://exemple.fr/page), puis termine ta réponse par une section « Sources » qui liste chaque page citée : [numéro] [titre](adresse). N’invente jamais de source ni d’adresse ; si les résultats ne répondent pas, dis-le.'
+export const CONSIGNE_WEB = 'Tu peux chercher sur internet avec l’outil rechercher_web quand la question porte sur l’actualité, des faits récents ou précis que tu ne connais pas avec certitude. Les résultats sont numérotés et les pages sont tronquées. Quand tu utilises un résultat, cite-le juste après l’information concernée par son numéro entre crochets, par exemple [2] ou [1][3]. N’écris ni adresse ni liste des sources : l’application les affiche sous ta réponse. N’invente jamais de source ; si les résultats ne répondent pas, dis-le.'
 export const RECHERCHES_MAX = 3
 
 export interface Outils { images?: boolean; web?: boolean }
@@ -102,6 +102,37 @@ export function texteRecherche(r: RechercheWeb, premier = 1): string {
   if (r.echec) return r.echec
   if (!r.resultats.length) return `Aucun résultat pour « ${r.requete} ».`
   return [`Résultats pour « ${r.requete} » :`, ...r.resultats.map((x, i) => [`[${premier + i}] ${x.titre}`, x.url, x.contenu ? `Extrait de la page : ${x.contenu}` : x.extrait].filter(Boolean).join('\n'))].join('\n\n')
+}
+
+export interface Source { numero: number; titre: string; url: string; site: string }
+
+export function sourcesRecherches(recherches: RechercheWeb[]): Source[] {
+  return recherches.flatMap((r) => r.resultats).map((x, i) => {
+    let site = ''
+    try {
+      site = new URL(x.url).hostname.replace(/^www\./, '')
+    } catch {}
+    return { numero: i + 1, titre: x.titre, url: x.url, site }
+  })
+}
+
+const attribut = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+
+export function citer(texte: string, recherches: RechercheWeb[]): { texte: string; citees: Source[] } {
+  const sources = sourcesRecherches(recherches)
+  if (!sources.length) return { texte, citees: [] }
+  const titre = [...texte.matchAll(/^[ \t]*(?:#{1,6}[ \t]*)?[*_]*Sources?[*_]*[ \t]*:?[ \t]*[*_]*[ \t]*$/gim)].at(-1)
+  const corps = titre?.index !== undefined ? texte.slice(0, titre.index).trimEnd() : texte
+  const citees = new Map<number, Source>()
+  const lie = corps.replace(/\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\](?:\(<?[^)\s>]*>?\))?/g, (tout, liste: string) => {
+    const trouvees = liste.split(',').map((n) => sources[Number(n.trim()) - 1])
+    if (trouvees.some((x) => !x)) return tout
+    return trouvees.map((x) => {
+      citees.set(x.numero, x)
+      return `<a class="ia-cite" href="${attribut(x.url)}">${x.numero}</a>`
+    }).join('')
+  })
+  return { texte: lie, citees: [...citees.values()].sort((a, b) => a.numero - b.numero) }
 }
 
 export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))

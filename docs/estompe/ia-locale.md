@@ -56,7 +56,8 @@ Un refus est renvoyé au modèle comme résultat de l'outil. Trois recherches au
 Commande `ia_web_chercher` (`crates/core/src/ia/web.rs`) : page HTML de DuckDuckGo (`html.duckduckgo.com`, sans clé ni compte), 8 résultats au plus sans publicités.
 Les 3 premières pages sont téléchargées (2 Mo et 10 s au plus, HTML ou texte), réduites à leur texte principal (`<article>`, sinon `<main>`, sans menus, scripts ni pieds de page)
 et tronquées à 1 500 caractères ; les extraits des autres résultats à 300. Adresses locales ou privées refusées, redirections comprises (un nom de domaine qui pointe vers le réseau local n'est pas vérifié).
-Les résultats sont numérotés à la suite sur toute la réponse ; la consigne demande au modèle de citer chaque information par son numéro en lien et de finir par une section « Sources ».
+Les résultats sont numérotés à la suite sur toute la réponse ; la consigne demande au modèle de citer chaque information par son numéro entre crochets (`[2]`), sans écrire d'adresse ni de liste.
+L'app (`citer` de `ia.ts`) change ces renvois en pastilles qui ouvrent la page, retire une section « Sources » écrite malgré tout par le modèle, et affiche sous la réponse les sources citées (numéro, titre, site).
 Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyés au modèle comme appels d'outil.
 
 ## Code
