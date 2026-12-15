@@ -22,12 +22,12 @@
   <span class="espaces-logo" aria-hidden="true">E<Accessoire /></span>
   <nav class="espaces-liste" aria-label="Espaces" bind:this={liste}>
     <a class="espace" class:active={messagerie} href={hrefs.home()} aria-current={messagerie ? 'page' : undefined}>
-      <Icon name="estompe" size={17} /><span>Estompe</span>
+      <span class="app-pastille"><Icon name="estompe" size={22} /></span><span>Estompe</span>
       {#if mentions && !messagerie}<span class="pip" aria-label="{mentions} mentions">{mentions}</span>{/if}
     </a>
     {#each services as s (s.id)}
       <a class="espace" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-        <Icon name={s.icon} size={17} /><span>{s.label}</span>
+        <span class="app-pastille"><Icon name={s.icon} size={22} /></span><span>{s.label}</span>
         {#if s.pastille}<span class="sab-pip espaces-point"></span>{/if}
       </a>
     {/each}
@@ -42,8 +42,9 @@
   .espace { position: relative; flex: none; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: var(--r-s); color: var(--doux); font-size: 14px; text-decoration: none; white-space: nowrap; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .espace:hover { background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--dock-texte); }
   .espace:focus-visible, .espaces-cherche:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
-  .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; --logo-corps: var(--logo-encre); }
-  .espaces-barre { --logo-corps: var(--logo-clair); }
+  .espace.active { background: var(--rose); color: var(--encre); font-weight: 600; }
+  .app-pastille { --logo-corps: #3a3550; display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-left: -4px; border-radius: 7px; background: #fde8ef; color: #3a3550; }
+  .espace.active .app-pastille { background: #fff; }
   .espace .pip { background: var(--rose-fonce); color: var(--dock-fond); }
   .espaces-point { position: absolute; top: 6px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--rose-fonce); }
   .espaces-cherche { display: flex; align-items: center; gap: 8px; flex: none; width: 220px; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 9%, transparent); color: var(--doux); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }

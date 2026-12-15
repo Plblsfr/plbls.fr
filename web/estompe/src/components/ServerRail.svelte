@@ -91,7 +91,7 @@
 {/snippet}
 
 {#snippet service(s: Service)}
-  <a class="rail-item" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
+  <a class="rail-item rail-app" class:active={s.actif} href={s.href} title={replie ? s.titre : undefined} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
     <span class="rail-ico"><Icon name={s.icon} size={19} /></span><span class="rail-l grow v-ell">{s.label}</span>
     {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
   </a>
@@ -118,7 +118,7 @@
       <div class="rail-grille">
         {#each services as s (s.id)}
           <a class="rail-tuile" class:active={s.actif} href={s.href} title={s.titre} aria-label={s.pastille ? `${s.nom}, du nouveau` : s.nom} aria-current={s.actif ? 'page' : undefined}>
-            <Icon name={s.icon} size={19} /><span class="v-ell">{s.label}</span>
+            <span class="app-pastille"><Icon name={s.icon} size={30} /></span><span class="v-ell">{s.label}</span>
             {#if s.pastille}<span class="sab-pip rail-point"></span>{/if}
           </a>
         {/each}
@@ -211,8 +211,10 @@
   .rail-tuile:hover { background: var(--rail-survol); color: var(--dock-texte); }
   .rail-tuile:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
   .rail-tuile.active { background: var(--rose); color: var(--encre); font-weight: 600; }
-  .rail { --logo-corps: var(--logo-clair); }
-  .rail-item.active, .rail-tuile.active { --logo-corps: var(--logo-encre); }
+  .app-pastille { --logo-corps: #3a3550; display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 11px; background: #fde8ef; color: #3a3550; }
+  .rail-tuile.active .app-pastille, .rail-app.active .rail-ico, .lanceur-app.active .lanceur-ico { background: #fff; }
+  .rail-app .rail-ico { --logo-corps: #3a3550; width: 28px; height: 28px; margin-left: -4px; border-radius: 8px; background: #fde8ef; color: #3a3550; }
+  .rail-app .rail-ico :global(svg) { width: 24px; height: 24px; }
   .rail-tuile .rail-point { position: absolute; top: 6px; right: 6px; }
   .rail-chevron { display: grid; place-items: center; flex: none; opacity: 0.6; transition: transform var(--d) var(--sortie); }
   .rail-chevron.ouvert { transform: rotate(90deg); }
@@ -226,8 +228,8 @@
   .lanceur-app > a:hover { background: var(--papier-2); }
   .lanceur-app > a:focus-visible { outline: 2px solid var(--rose-fonce); outline-offset: -2px; }
   .lanceur-app.active > a { background: var(--rose-doux); }
-  .lanceur-ico { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-s); background: var(--papier-2); }
-  .lanceur-app.active .lanceur-ico { background: var(--rose); }
+  .lanceur-ico { --logo-corps: #3a3550; position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-s); background: #fde8ef; color: #3a3550; }
+  .lanceur-ico :global(svg) { width: 36px; height: 36px; }
   .lanceur-ico .rail-point { position: absolute; top: -2px; right: -2px; }
   .lanceur-app strong { font-size: 13.5px; }
   .lanceur-sous { margin-top: -4px; font-size: 11.5px; color: var(--gris); }
@@ -246,7 +248,9 @@
   .replie .rail-titre { width: 24px; height: 1px; margin: 8px 0; overflow: hidden; background: color-mix(in srgb, var(--dock-texte) 22%, transparent); color: transparent; }
   .replie .rail-item { justify-content: center; width: 44px; padding: 0; }
   .replie .rail-srv { height: 44px; }
-  .replie .rail-srv .rail-ico, .replie .rail-add .rail-ico { width: 40px; height: 40px; margin: 0; }
+  .replie .rail-srv .rail-ico, .replie .rail-add .rail-ico, .replie .rail-app .rail-ico { width: 40px; height: 40px; margin: 0; }
+  .replie .rail-app .rail-ico { border-radius: var(--r-s); }
+  .replie .rail-app .rail-ico :global(svg) { width: 34px; height: 34px; }
   .replie .rail-ico :global(.sv-icon) { border-radius: var(--r-s); font-size: 13px; }
   .replie .rail-srv.active { background: transparent; }
   .replie .rail-srv.active .rail-ico { border-radius: var(--r-s); box-shadow: 0 0 0 2px var(--dock-fond), 0 0 0 4px var(--rose); }
