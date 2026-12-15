@@ -43,7 +43,7 @@ export const platform: Platform = {
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
   spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
-    { id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
+    { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(true),
   slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures,
     settingsPages: [{
