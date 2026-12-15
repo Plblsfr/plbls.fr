@@ -1,0 +1,52 @@
+# IA locale
+
+Espace « IA locale » des apps Tauri : discussion avec un modèle de langage, fichiers joints et génération d'images (Windows seulement), entièrement sur l'appareil.
+Aucun appel au serveur d'Estompe, aucun bouton de partage, et le temps passé n'est pas compté par Sablier. Accessible sans compte (lien sur l'écran de connexion et hors ligne).
+
+## Moteurs
+
+Moteurs officiels, épinglés par version et somme SHA-256 dans `apps/estompe/crates/core/src/ia/moteur.rs` (`paquet`), téléchargés à la première utilisation dans `%LOCALAPPDATA%\fr.plbls.estompe\ia\moteurs\` :
+
+| Usage | Projet | Archive |
+|---|---|---|
+| Texte, lecture d'images | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` | `llama-b13304-bin-win-vulkan-x64.zip` |
+| Génération d'images | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) `sd-server` | `sd-master-bb5af6a-bin-win-vulkan-x64.zip` (release `master-1247-bb5af6a`) |
+
+Builds Vulkan : carte graphique NVIDIA, AMD ou Intel, repli sur le processeur. Chaque moteur tourne comme un processus enfant sans console,
+lié à `127.0.0.1` sur un port libre avec une clé d'API tirée au hasard, journaux réduits aux avertissements (`ia/moteurs/<genre>.log`, sans les messages).
+Il est relancé quand le modèle, le projecteur ou la taille du contexte changent, arrêté au verrouillage et à la fermeture d'Estompe.
+llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la mémoire (`--fit`, défaut) et libère le modèle après 10 minutes sans demande.
+
+### Android
+
+Android interdit d'exécuter un binaire téléchargé : le moteur de texte y est chargé comme bibliothèque dans le processus d'Estompe
+(`crates/core/src/ia/bibliotheque.rs`, appels C de `llama.h` et `mtmd.h`). Archive officielle `llama-b13304-bin-android-arm64.tar.gz`
+(environ 90 Mo) ; seules `libggml-base.so`, `libggml.so`, `libggml-cpu-android_*.so`, `libllama.so` et `libmtmd.so` sont gardées, en lecture seule.
+Calcul sur le processeur (8 fils au plus), échantillonnage min-p puis température, cache du début de la discussion réutilisé d'un message à l'autre,
+balises `<think>` séparées en réflexion. Pas de génération d'images ni d'import de fichier local : les modèles viennent de Hugging Face.
+Les structures C sont recopiées de la version épinglée : un test vérifie leurs tailles et décalages. Changer de version oblige à les comparer aux en-têtes.
+Test réel sur Linux (`generation_reelle`, ignoré par défaut) : `IA_TEST_LIBS=<dossier des .so de l'archive ubuntu-x64> IA_TEST_MODELE=<fichier.gguf> cargo test -- --ignored`.
+
+Mettre à jour un moteur : changer l'URL, le dossier et la somme (`sha256sum` de l'archive) dans `paquet`.
+
+## Modèles
+
+Dossier `ia/modeles/texte` (GGUF) et `ia/modeles/images` (fichier unique SD 1.5 ou SDXL en safetensors, GGUF ou ckpt). Les modèles ne sont pas chiffrés.
+- Hugging Face : recherche (`/api/models`, filtre `gguf` pour le texte, `text-to-image` pour les images), liste des fichiers, téléchargement en `.partiel` puis renommage. Fichier nommé `<org>__<dépôt>--<fichier>`.
+- Import : fenêtre de choix de Windows, lien dur sinon copie, nommé `import--<fichier>`.
+- Lecture des images : un fichier `mmproj` du même dépôt est utilisé comme projecteur ; sinon il se choisit dans les réglages de la discussion.
+
+## Données et code PIN
+
+Le code PIN (6 à 12 chiffres) est choisi au premier accès. Clé dérivée par Argon2id (64 Mio, 3 passes) ; chaque donnée (index, discussions, images générées)
+est chiffrée en XChaCha20-Poly1305 avec son nom en données associées, dans `ia/donnees/<nom>.bin`. La clé n'existe qu'en mémoire, effacée au verrouillage
+(bouton, ou 10 minutes sans activité). Code oublié : « Tout effacer » supprime les données chiffrées et garde les modèles.
+
+## Fichiers joints
+
+Images (réduites à 1 536 px, envoyées au modèle s'il a un projecteur), PDF (texte extrait par pdf.js, pas d'OCR), Word `.docx`, texte et code. Le texte des fichiers est ajouté au message.
+
+## Code
+
+- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, commandes `ia_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
+- Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

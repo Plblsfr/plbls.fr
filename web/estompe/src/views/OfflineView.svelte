@@ -2,6 +2,8 @@
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { hrefs, router } from '../lib/route.svelte'
+  import { platform } from '../lib/platform'
+  import { ESPACE_IA } from '../sections/ia/ia'
   import FeuilleDeRoute from '../sections/escale/FeuilleDeRoute.svelte'
   import { depotPour, lireIndex, type VoyageGarde } from '../sections/escale/depot'
 
@@ -29,6 +31,7 @@
       <h1>Hors ligne</h1>
       <span class="grow"></span>
       <Bouton variante="contour" compact onclick={() => app.boot()}><Icon name="actualise" size={16} /> Se reconnecter</Bouton>
+      {#if platform.ia}<Bouton variante="discret" compact icone="etincelle" onclick={() => router.go(hrefs.space(ESPACE_IA))}>IA locale</Bouton>{/if}
     </header>
     <p class="v-note hors-ligne-note">Estompe n’arrive pas à joindre le serveur.{feuilles.length ? ' Tes feuilles de route restent consultables.' : ''}</p>
     {#if feuilleId && introuvable}<p class="v-note hors-ligne-note" role="status">Ce voyage n’est pas enregistré sur cet appareil.</p>{/if}

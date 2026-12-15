@@ -1,0 +1,363 @@
+<script lang="ts">
+  import { tick, untrack } from 'svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression } from '@plbls/ui-svelte'
+  import { renderMarkdown } from '../../lib/markdown'
+  import { platform } from '../../lib/platform'
+  import { hrefs, router } from '../../lib/route.svelte'
+  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
+  import { ia, texteErreur } from './ia.svelte'
+  import { lirePiece } from './fichiers'
+  import IaMoteur from './IaMoteur.svelte'
+  import IaImageCoffre from './IaImageCoffre.svelte'
+  import IaReglagesAction from './IaReglagesAction.svelte'
+  import IaSvg from './IaSvg.svelte'
+
+  let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
+
+  let conv = $state<Conversation | null>(null)
+  let saisie = $state('')
+  let pieces = $state<Piece[]>([])
+  let erreur = $state('')
+  let panneau = $state(false)
+  let lecture = $state(false)
+  let modeImage = $state(false)
+  let fil = $state<HTMLElement>()
+  let champ = $state<HTMLTextAreaElement>()
+
+  const modeles = $derived(ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur))
+  const projecteurs = $derived(ia.modeles.filter((m) => m.projecteur))
+  const actuel = $derived(modeles.find((m) => m.fichier === conv?.modele))
+  const requete = $derived(conv ? (ia.enCours[conv.id]?.requete ?? null) : null)
+  const svgMode = $derived(!!conv && estModeleSvg(conv.modele))
+  const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
+  const materiel = platform.id() === 'android' ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
+
+  const modeleParDefaut = () => (modeles.some((m) => m.fichier === ia.index.modele) ? ia.index.modele : (modeles[0]?.fichier ?? ''))
+
+  function charger(cible: string | undefined) {
+    if (conv && conv.id === cible) return
+    erreur = ''
+    if (!cible) {
+      conv = nouvelleConversation(modeleParDefaut())
+      return
+    }
+    if (ia.enCours[cible]) {
+      conv = ia.enCours[cible].conv
+      void enBas(true)
+      return
+    }
+    conv = null
+    void ia.lireConversation(cible).then((c) => {
+      if (id === cible) conv = ia.enCours[cible]?.conv ?? c ?? nouvelleConversation(modeleParDefaut())
+      void enBas(true)
+    })
+  }
+
+  $effect(() => {
+    const cible = id
+    untrack(() => charger(cible))
+  })
+
+  $effect(() => {
+    const dernier = conv?.messages.at(-1)
+    void (dernier?.texte, dernier?.reflexion)
+    void enBas()
+  })
+
+  $effect(() => {
+    if (conv && !conv.modele && modeles.length) conv.modele = modeleParDefaut()
+  })
+
+  function projecteur(c: Conversation): string | null {
+    if (c.projecteur === 'aucun') return null
+    if (c.projecteur && projecteurs.some((p) => p.fichier === c.projecteur)) return c.projecteur
+    return projecteurPar(c.modele, ia.modeles)
+  }
+
+  async function enBas(force = false) {
+    await tick()
+    if (fil && (force || fil.scrollHeight - fil.scrollTop - fil.clientHeight < 160)) fil.scrollTop = fil.scrollHeight
+  }
+
+  async function ajouter(fichiers: FileList | File[] | null | undefined) {
+    erreur = ''
+    lecture = true
+    try {
+      for (const f of fichiers ?? []) pieces = [...pieces, await lirePiece(f)]
+    } catch (e) {
+      erreur = texteErreur(e)
+    } finally {
+      lecture = false
+    }
+  }
+
+  async function envoyer() {
+    if (!conv || requete || lecture) return
+    const texte = saisie.trim()
+    if (!texte && !pieces.length) return
+    const direct = modeImage && ia.imagesPretes && !svgMode
+    if (svgMode && !pieces.some((p) => p.genre === 'image')) return void (erreur = 'Joins l’image à vectoriser (trombone, glisser-déposer ou Ctrl+V).')
+    if (direct && !texte) return void (erreur = 'Décris l’image à créer ou la retouche à faire.')
+    if (!direct && !conv.modele) return void (erreur = 'Choisis d’abord un modèle de texte.')
+    const message: Message = { role: 'user', texte, ...(pieces.length ? { pieces } : {}), ...(direct ? { image: true } : {}) }
+    const proj = projecteur(conv)
+    if (!direct && !proj && contientImages({ ...conv, messages: [...conv.messages, message] })) return void (erreur = 'Ce modèle ne lit pas les images : télécharge ou choisis son projecteur (fichier mmproj) dans les réglages de la discussion.')
+    erreur = ''
+    if (!conv.messages.length) conv.titre = titreDepuis(texte || pieces[0].nom)
+    conv.messages.push(message)
+    saisie = ''
+    pieces = []
+    void enBas(true)
+    if (!id) router.remplacer(hrefs.space(ESPACE_IA, `c-${conv.id}`))
+    const envoi = ia.envoyer(conv, proj, direct)
+    await tick()
+    void enBas(true)
+    await envoi.catch((e) => (erreur = texteErreur(e)))
+    champ?.focus()
+  }
+
+  async function relancer() {
+    if (!conv || requete) return
+    const i = conv.messages.findLastIndex((m) => m.role === 'user')
+    if (i < 0) return
+    const dernier = conv.messages[i]
+    conv.messages.splice(i)
+    saisie = dernier.texte
+    pieces = dernier.pieces ?? []
+    modeImage = !!dernier.image
+    await envoyer()
+  }
+
+  async function retoucher(nom: string) {
+    erreur = ''
+    try {
+      pieces = [...pieces, { nom: `${nom}.png`, genre: 'image', contenu: await ia.dataUrlImage(nom) }]
+      champ?.focus()
+    } catch (e) {
+      erreur = texteErreur(e)
+    }
+  }
+
+  function clavier(e: KeyboardEvent) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      void envoyer()
+    }
+  }
+
+  async function enregistrerReglages() {
+    if (conv?.messages.length) await ia.enregistrerConversation($state.snapshot(conv) as Conversation).catch((e) => (erreur = texteErreur(e)))
+  }
+
+  function choisirModele(fichier: string) {
+    if (!conv) return
+    conv.modele = fichier
+    void ia.enregistrerIndex({ ...ia.index, modele: fichier })
+    void enregistrerReglages()
+  }
+
+  const copier = (texte: string) => navigator.clipboard.writeText(texte).catch((e) => (erreur = texteErreur(e)))
+  const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+</script>
+
+<header class="main-head">
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
+  <div class="main-head-actions">
+    <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
+  </div>
+</header>
+
+<div class="ia-atelier">
+<section class="ia-centre">
+{#if !ia.etat?.texte.installe}
+  <IaMoteur genre="texte" />
+{:else if !modeles.length}
+  <EtatVide icone="etincelle" titre="Aucun modèle de texte">
+    Télécharge un modèle GGUF depuis Hugging Face{platform.ia?.importer ? ' ou importe un fichier déjà présent sur cet appareil' : ''}.
+    {#snippet action()}<Bouton onclick={() => router.go(hrefs.space(ESPACE_IA, 'modeles'))}>Ajouter un modèle</Bouton>{/snippet}
+  </EtatVide>
+{:else if conv}
+  <div class="ia-fil" bind:this={fil}>
+    <div class="ia-colonne">
+      {#if !conv.messages.length}
+        {#if svgMode}
+          <EtatVide icone="image" titre="Vectorisation en SVG" texte="Joins une image : le modèle la redessine en SVG, un dessin vectoriel modifiable. Une image complexe peut demander plusieurs minutes. Tout reste sur cet appareil." />
+        {:else}
+          <EtatVide icone="etincelle" titre="Nouvelle discussion" texte="Pose une question ou joins des fichiers (images, PDF, Word, texte, code). Tout reste sur cet appareil." />
+        {/if}
+      {/if}
+      {#each conv.messages as m, i (i)}
+        <article class="ia-msg {m.role}">
+          <span class="ia-avatar" aria-hidden="true"><Icon name={m.role === 'user' ? 'perso' : 'etincelle'} size={14} /></span>
+          <div class="ia-corps">
+            <span class="plbls-sr-only">{m.role === 'user' ? 'Toi' : 'Modèle'}</span>
+            {#if m.pieces?.length}
+              <ul class="ia-pieces">
+                {#each m.pieces as p (p.nom)}
+                  <li class="v-chip">{#if p.genre === 'image'}<img src={p.contenu} alt="" />{:else}<Icon name="file" size={14} />{/if}<span class="v-ell">{p.nom}</span></li>
+                {/each}
+              </ul>
+            {/if}
+            {#if m.reflexion}
+              <details class="ia-reflexion"><summary>Réflexion</summary><p>{m.reflexion}</p></details>
+            {/if}
+            {#if m.role === 'assistant'}
+              {#if m.texte.includes('<svg')}
+                {@const svg = extraireSvg(m.texte)}
+                {#if svg}<IaSvg {svg} oncopier={copier} />
+                {:else if requete && i === conv.messages.length - 1}<span class="v-note">Vectorisation en cours : {Math.round(m.texte.length / 1024)} Ko de SVG…</span>
+                {:else}<span class="v-note">SVG incomplet : la réponse s’est arrêtée avant la fin. Augmente la taille du contexte et régénère.</span>{/if}
+              {:else if m.texte}<div class="ia-texte">{@html renderMarkdown(m.texte)}</div>{/if}
+              {#if m.images?.length}
+                <div class="ia-images-msg">
+                  {#each m.images as img (img.nom)}
+                    <div class="ia-image-msg"><IaImageCoffre nom={img.nom} alt={img.invite} /><span class="v-note v-ell ia-legende" title={img.invite}>{img.invite}</span><Bouton variante="discret" compact icone="crayon" onclick={() => retoucher(img.nom)}>Modifier</Bouton></div>
+                  {/each}
+                </div>
+              {/if}
+              {#if requete && i === conv.messages.length - 1 && !m.erreur}
+                {#if ia.generation?.conv === conv.id}
+                  <div class="ia-creation"><span class="v-note">{LIBELLES_ACTION[ia.generation.action]}{ia.generation.part ? ` : ${Math.round(ia.generation.part * 100)} %` : '…'}</span><Progression label={LIBELLES_ACTION[ia.generation.action]} valeur={ia.generation.part} max={1} indetermine={!ia.generation.part} /></div>
+                {:else if m.outil !== undefined}<span class="v-note">Préparation de l’image…</span>
+                {:else if !m.texte}<span class="v-note">Réflexion en cours…</span>{/if}
+              {/if}
+            {:else}
+              <p class="ia-texte">{#if m.image}<Icon name="image" size={14} /> {/if}{m.texte}</p>
+            {/if}
+            {#if m.erreur}<Alerte ton="danger">{m.erreur}</Alerte>{/if}
+            {#if m.role === 'assistant' && !(requete && i === conv.messages.length - 1)}
+              <div class="ia-actions">
+                {#if m.texte}<Bouton variante="discret" compact icone="copie" onclick={() => copier(m.texte)}>Copier</Bouton>{/if}
+                {#if i === conv.messages.length - 1}<Bouton variante="discret" compact icone="actualise" onclick={relancer}>Régénérer</Bouton>{/if}
+                {#if m.vitesse}<span class="v-note ia-vitesse" title="Vitesse de génération de cette réponse">{nombre(m.vitesse)} jetons/s · {nombre(tempsParJeton(m.vitesse) ?? 0)} ms/jeton</span>{/if}
+              </div>
+            {/if}
+          </div>
+        </article>
+      {/each}
+    </div>
+  </div>
+
+  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
+    {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+    <div class="ia-boite">
+      {#if pieces.length}
+        <ul class="ia-pieces">
+          {#each pieces as p, i (i)}
+            <li class="v-chip">{#if p.genre === 'image'}<img src={p.contenu} alt="" />{:else}<Icon name="file" size={14} />{/if}<span class="v-ell">{p.nom}</span><BoutonIcone icone="x" taille="sm" label="Retirer {p.nom}" onclick={() => (pieces = pieces.filter((_, j) => j !== i))} /></li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="ia-saisie-ligne">
+        <label class="v-ib ia-joindre" title="Joindre des fichiers">
+          <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des fichiers</span>
+          <input type="file" multiple hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
+        </label>
+        {#if ia.imagesPretes && !svgMode}<BoutonIcone icone="image" label={modeImage ? 'Revenir à la discussion' : 'Créer une image sans passer par le modèle de texte'} actif={modeImage} onclick={() => (modeImage = !modeImage)} />{/if}
+        <textarea class="grow" rows="1" placeholder={svgMode ? 'Joins l’image à vectoriser (trombone ou Ctrl+V), puis Entrée' : modeImage && ia.imagesPretes ? 'Décris l’image à créer, ou la retouche des images jointes' : 'Écris ton message (Maj+Entrée : nouvelle ligne)'} aria-label="Message" bind:value={saisie} bind:this={champ} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void ajouter(f) } }}></textarea>
+        {#if requete}
+          <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => conv && ia.arreterConversation(conv.id)} />
+        {:else}
+          <BoutonIcone type="submit" icone="envoi" label="Envoyer" class="ia-envoi" disabled={lecture || (!saisie.trim() && !pieces.length)} />
+        {/if}
+      </div>
+    </div>
+  </form>
+{/if}
+</section>
+
+{#if conv && modeles.length && ia.etat?.texte.installe}
+  <aside class="ia-panneau" class:ouvert={panneau} aria-label="Modèle et réglages">
+    <section>
+      <div class="ia-ligne"><h2>Modèle</h2><BoutonIcone icone="x" taille="sm" label="Fermer le panneau" class="ia-fermer" onclick={() => (panneau = false)} /></div>
+      <select class="plbls-input plbls-select" aria-label="Modèle" value={conv.modele} onchange={(e) => choisirModele(e.currentTarget.value)} disabled={!!requete}>
+        {#if !actuel}<option value="">Choisir un modèle</option>{/if}
+        {#each modeles as m (m.fichier)}<option value={m.fichier}>{nomLisible(m.fichier)}</option>{/each}
+      </select>
+      {#if actuel}
+        <p class="ia-detail">{[quantification(actuel.fichier), taille(actuel.taille), projecteur(conv) ? 'lit les images' : null].filter(Boolean).join(' · ')}</p>
+        {#if svgMode}<p class="ia-detail">Vectorisation en SVG. Température : 0 à 0,3 pour les schémas et le texte, 0,5 à 0,8 pour les photos. Contexte conseillé : 32 768 jetons.{projecteur(conv) ? '' : ' Télécharge aussi son fichier mmproj.'}</p>{/if}
+      {/if}
+      <p class="ia-etat"><span class="ia-point" class:pret={!!charge}></span>{charge ? `Chargé ${materiel}` : requete ? 'Chargement…' : 'Se charge au premier message'}</p>
+    </section>
+    {#if charge}
+      <section>
+        <h2>Ressources</h2>
+        {#if charge.contexte}
+          <div class="ia-ligne"><span>Contexte</span><span>{nombre(charge.utilise)} / {nombre(charge.contexte)}</span></div>
+          <Progression label="Contexte utilisé" valeur={charge.utilise} max={charge.contexte} seuilDanger={0.9} />
+        {/if}
+        <div class="ia-ligne"><span>Vitesse</span><span>{nombre(charge.vitesse)} jetons/s</span></div>
+        {#if tempsParJeton(charge.vitesse)}<div class="ia-ligne"><span>Temps par jeton</span><span>{nombre(tempsParJeton(charge.vitesse) ?? 0)} ms</span></div>{/if}
+      </section>
+    {/if}
+    {#if ia.etat?.images.disponible}
+    <section>
+      <h2>Images</h2>
+      {#if ia.imagesPretes}
+        <Interrupteur checked={conv.outils !== false} onchange={(coche) => { if (conv) conv.outils = coche; void enregistrerReglages() }}>Le modèle peut créer et modifier des images</Interrupteur>
+        <IaReglagesAction action="creation" complet={false} onerreur={(m) => (erreur = m)} />
+        <IaReglagesAction action="retouche" complet={false} onerreur={(m) => (erreur = m)} />
+        <span class="v-note">Le modèle de texte doit savoir appeler des outils (Qwen3, Gemma 3, Mistral…). Le bouton image de la zone de saisie crée l’image directement.</span>
+      {:else}
+        <span class="v-note">Installe le moteur d’images et un modèle pour créer des images ici.</span>
+      {/if}
+      <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'images'))}>Réglages et galerie d’images</Bouton>
+    </section>
+    {/if}
+    <section>
+      <h2>Réglages de la discussion</h2>
+      <div class="plbls-field">
+        <label class="plbls-field__label" for="ia-titre">Titre</label>
+        <input id="ia-titre" class="plbls-input" bind:value={conv.titre} maxlength="120" onchange={enregistrerReglages} />
+      </div>
+      <div class="plbls-field">
+        <label class="plbls-field__label ia-ligne" for="ia-temp"><span>Température</span><span>{nombre(conv.temperature)}</span></label>
+        <input id="ia-temp" type="range" min="0" max="2" step="0.1" bind:value={conv.temperature} onchange={enregistrerReglages} />
+        <span class="v-note">Basse : stable et factuelle. Haute : plus créative.</span>
+      </div>
+      <div class="plbls-field">
+        <label class="plbls-field__label" for="ia-systeme">Prompt système</label>
+        <textarea id="ia-systeme" class="plbls-input plbls-textarea" rows="4" bind:value={conv.systeme} onchange={enregistrerReglages} placeholder="Par exemple : réponds en français, de façon concise."></textarea>
+      </div>
+      <div class="plbls-field">
+        <label class="plbls-field__label" for="ia-ctx">Taille du contexte</label>
+        <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
+          {#each CONTEXTES as c (c)}<option value={c}>{c === null ? 'Automatique' : `${c.toLocaleString('fr-FR')} jetons`}</option>{/each}
+        </select>
+      </div>
+      <div class="plbls-field">
+        <label class="plbls-field__label" for="ia-proj">Lecture des images (projecteur)</label>
+        <select id="ia-proj" class="plbls-input plbls-select" bind:value={conv.projecteur} onchange={enregistrerReglages}>
+          <option value={null}>Automatique{projecteurPar(conv.modele, ia.modeles) ? ` : ${nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '')}` : ' : aucun trouvé'}</option>
+          <option value="aucun">Aucun</option>
+          {#each projecteurs as p (p.fichier)}<option value={p.fichier}>{nomLisible(p.fichier)}</option>{/each}
+        </select>
+      </div>
+    </section>
+  </aside>
+{/if}
+</div>
+
+<style>
+  .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
+  .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
+  .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }
+  .ia-msg { display: flex; gap: 14px; }
+  .ia-avatar { flex: none; width: 28px; height: 28px; border-radius: var(--r-s); display: grid; place-items: center; background: var(--papier-3); color: var(--encre-2); }
+  .ia-msg.assistant .ia-avatar { background: var(--rose); color: var(--rose-texte); }
+  .ia-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding-top: 3px; }
+  .ia-texte { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .ia-msg.assistant .ia-texte { white-space: normal; }
+  .ia-msg.assistant .ia-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
+  .ia-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 13.5px; }
+  .ia-reflexion summary { cursor: pointer; }
+  .ia-reflexion p { white-space: pre-wrap; margin: 6px 0 0; }
+  .ia-images-msg { display: flex; flex-wrap: wrap; gap: 12px; }
+  .ia-image-msg { margin: 0; display: flex; flex-direction: column; gap: 4px; width: min(320px, 100%); align-items: flex-start; }
+  .ia-legende { max-width: 100%; }
+  .ia-creation { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+  .ia-vitesse { align-self: center; margin-left: 8px; }
+  .ia-actions { display: flex; gap: 4px; margin-left: -8px; color: var(--gris); }
+</style>

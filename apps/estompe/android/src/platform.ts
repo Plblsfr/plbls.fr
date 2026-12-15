@@ -2,6 +2,10 @@
 import type { Platform } from '../../../../web/estompe/src/lib/platform'
 import { reseauDuNavigateur } from '../../../../web/estompe/src/lib/reseau'
 import { debugStore } from '../../crates/core/ts/tauri'
+import { iaTauri } from '../../crates/core/ts/ia'
+import { ESPACE_IA } from '../../../../web/estompe/src/sections/ia/ia'
+import IaNav from '../../../../web/estompe/src/sections/ia/IaNav.svelte'
+import IaPage from '../../../../web/estompe/src/sections/ia/IaPage.svelte'
 import { auth } from './auth'
 import { nativeBridge, nativeSession } from './bridge'
 import { dicteeAndroid, type PontDictee } from './dictee'
@@ -31,7 +35,8 @@ export const platform: Platform = {
       return b64 ? new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }) : null
     },
   },
-  spaces: [],
+  spaces: [{ id: ESPACE_IA, title: 'IA locale', icon: 'etincelle', visible: () => true, nav: IaNav, page: IaPage }],
+  ia: iaTauri(false),
   slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined } },
   voiceCall,
   enregistrement,
