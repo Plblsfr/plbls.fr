@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Alerte, Bouton, EtatVide } from '@plbls/ui-svelte'
+  import { platform } from '../../lib/platform'
   import type { Genre } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
 
   let { genre }: { genre: Genre } = $props()
   let erreur = $state('')
+  const android = platform.id() === 'android'
   const enCours = $derived(ia.travaux.some((t) => t.id === `moteur-${genre}`))
 
   async function installer() {
@@ -20,8 +22,8 @@
 
 <div class="ia-moteur">
   <EtatVide icone="etincelle" titre={genre === 'texte' ? 'Installer le moteur de texte' : 'Installer le moteur d’images'}>
-    {genre === 'texte' ? 'llama.cpp' : 'stable-diffusion.cpp'} tourne sur cet appareil, avec la carte graphique (Vulkan) quand elle est disponible.
-    Le moteur officiel est téléchargé une seule fois depuis GitHub (environ 30 Mo) puis vérifié.
+    {genre === 'texte' ? 'llama.cpp' : 'stable-diffusion.cpp'} tourne sur cet appareil, {android ? 'sur le processeur' : 'avec la carte graphique (Vulkan) quand elle est disponible'}.
+    Le moteur officiel est téléchargé une seule fois depuis GitHub (environ {android ? 90 : 30} Mo) puis vérifié.
     {#snippet action()}
       {#if !enCours}<Bouton onclick={installer}>Installer</Bouton>{/if}
     {/snippet}

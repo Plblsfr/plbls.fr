@@ -18,6 +18,8 @@ zeroize = "1"
 sha2 = "0.10"
 base64 = "0.22"
 tokio = { version = "1", features = ["time", "sync", "macros"] }
+libloading = "0.9"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 # Coffre de l'OS : Credential Manager sous Windows (le refresh token y est stocké, jamais sur disque en clair) ; inutile sur Android
@@ -26,6 +28,10 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs = "1"
+flate2 = "1"
+tar = "0.4"
 
 [dev-dependencies]
 webpki-root-certs = "1"
+flate2 = "1"
+tar = "0.4"

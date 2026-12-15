@@ -43,7 +43,18 @@ pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     })
 }
 
-#[cfg(not(all(windows, target_arch = "x86_64")))]
+#[cfg(all(target_os = "android", target_arch = "aarch64"))]
+pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
+    const TEXTE: Paquet = Paquet {
+        dossier: "llama-b13304-android",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-android-arm64.tar.gz",
+        sha256: "b2b442fdee57872a9d1cce542f3aeb481a4562a2051e3399eea1879359e46723",
+        executable: "libllama.so",
+    };
+    (genre == Genre::Texte).then_some(&TEXTE)
+}
+
+#[cfg(not(any(all(windows, target_arch = "x86_64"), all(target_os = "android", target_arch = "aarch64"))))]
 pub fn paquet(_genre: Genre) -> Option<&'static Paquet> {
     None
 }
@@ -87,8 +98,30 @@ pub fn extraire(archive: &[u8], dossier: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "android")]
-pub fn extraire(_archive: &[u8], _dossier: &Path) -> Result<(), String> {
-    Err("installation du moteur indisponible sur Android".into())
+pub fn extraire(archive: &[u8], dossier: &Path) -> Result<(), String> {
+    extraire_bibliotheques(archive, dossier)
+}
+
+#[cfg(any(target_os = "android", test))]
+pub fn extraire_bibliotheques(archive: &[u8], dossier: &Path) -> Result<(), String> {
+    let utile = |n: &str| n == "libllama.so" || n == "libmtmd.so" || n == "libggml.so" || n == "libggml-base.so" || n.starts_with("libggml-cpu-");
+    let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive));
+    for entree in tar.entries().map_err(|e| e.to_string())? {
+        let mut entree = entree.map_err(|e| e.to_string())?;
+        if !entree.header().entry_type().is_file() {
+            continue;
+        }
+        let chemin = entree.path().map_err(|e| e.to_string())?.into_owned();
+        let Some(nom) = chemin.file_name().and_then(|n| n.to_str()).filter(|n| utile(n)).map(str::to_owned) else { continue };
+        let cible = dossier.join(&nom);
+        let mut contenu = Vec::new();
+        entree.read_to_end(&mut contenu).map_err(|e| e.to_string())?;
+        File::create(&cible).and_then(|mut f| f.write_all(&contenu)).map_err(|e| e.to_string())?;
+        let mut droits = fs::metadata(&cible).map_err(|e| e.to_string())?.permissions();
+        droits.set_readonly(true);
+        fs::set_permissions(&cible, droits).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 pub fn installer_archive(racine: &Path, p: &Paquet, archive: &[u8]) -> Result<(), String> {
@@ -240,6 +273,27 @@ pub fn arrete(drapeau: &AtomicBool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bibliotheques_android_seules_extraites_a_plat() {
+        let mut b = tar::Builder::new(flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+        for nom in ["llama-b1/libllama.so", "llama-b1/libggml-cpu-android_armv8.0_1.so", "llama-b1/libllama-server-impl.so", "llama-b1/llama-cli"] {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(3);
+            h.set_mode(0o755);
+            h.set_cksum();
+            b.append_data(&mut h, nom, &b"elf"[..]).unwrap();
+        }
+        let archive = b.into_inner().unwrap().finish().unwrap();
+        let dossier = std::env::temp_dir().join(format!("estompe-tar-{}", std::process::id()));
+        fs::create_dir_all(&dossier).unwrap();
+        extraire_bibliotheques(&archive, &dossier).unwrap();
+        let mut noms: Vec<String> = fs::read_dir(&dossier).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        noms.sort();
+        assert_eq!(noms, ["libggml-cpu-android_armv8.0_1.so", "libllama.so"]);
+        assert!(fs::metadata(dossier.join("libllama.so")).unwrap().permissions().readonly());
+        fs::remove_dir_all(&dossier).unwrap();
+    }
 
     #[test]
     fn somme_verifiee() {

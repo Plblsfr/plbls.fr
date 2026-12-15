@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "android", test))]
+pub mod bibliotheque;
 pub mod coffre;
 pub mod modeles;
 pub mod moteur;
@@ -28,6 +30,8 @@ pub struct Ia {
     texte: tokio::sync::Mutex<Option<Serveur>>,
     images: tokio::sync::Mutex<Option<Serveur>>,
     annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    #[cfg(target_os = "android")]
+    local: Arc<Mutex<Option<bibliotheque::Moteur>>>,
 }
 
 impl Ia {
@@ -55,6 +59,10 @@ impl Ia {
     pub async fn arreter_moteurs(&self) {
         *self.texte.lock().await = None;
         *self.images.lock().await = None;
+        #[cfg(target_os = "android")]
+        {
+            *self.local.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        }
     }
 }
 
@@ -339,6 +347,9 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     let modele = modeles::chemin(&r, Genre::Texte, &requete.modele)?;
     let projecteur = requete.projecteur.as_deref().map(|p| modeles::chemin(&r, Genre::Texte, p)).transpose()?;
     let annule = ia.annulation(&requete.id);
+    #[cfg(target_os = "android")]
+    let resultat = discuter_local(&r, &ia, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
+    #[cfg(not(target_os = "android"))]
     let resultat = async {
         let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte }).await?;
         let mut corps = requete.corps;
@@ -373,6 +384,39 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     .await;
     ia.terminer(&requete.id);
     resultat
+}
+
+#[cfg(target_os = "android")]
+#[allow(clippy::too_many_arguments)]
+async fn discuter_local(
+    r: &Path,
+    ia: &Ia,
+    modele: PathBuf,
+    projecteur: Option<PathBuf>,
+    contexte: Option<u32>,
+    corps: serde_json::Map<String, serde_json::Value>,
+    annule: Arc<AtomicBool>,
+    canal: Channel<Morceau>,
+) -> Result<(), String> {
+    let p = moteur::paquet(Genre::Texte).ok_or("moteur indisponible sur cette plateforme")?;
+    if !moteur::installe(r, Genre::Texte) {
+        return Err("moteur non installé".into());
+    }
+    let dossier = moteur::executable(r, p).parent().map(Path::to_path_buf).ok_or("moteur introuvable")?;
+    let config = bibliotheque::Config { modele, projecteur, contexte: contexte.unwrap_or(4096) };
+    let corps = serde_json::Value::Object(corps);
+    let local = ia.local.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut verrou = local.lock().unwrap_or_else(|e| e.into_inner());
+        if verrou.as_ref().map_or(true, |m| m.config != config) {
+            *verrou = None;
+            *verrou = Some(bibliotheque::Moteur::charger(&dossier, config)?);
+        }
+        let m = verrou.as_mut().ok_or("moteur absent")?;
+        m.generer(&corps, &annule, |x| canal.send(x).map_err(|e| e.to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Deserialize)]
