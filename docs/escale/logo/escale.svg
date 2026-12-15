@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>escale</title>
+<path fill="#3a3550" stroke="#3a3550" stroke-width="0.8" stroke-linejoin="round" d="M66 72L74 16L114 46ZM142 46L182 16L190 72Z"/><path fill="#3a3550" d="M128 244C100 206 40 150 40 108A88 88 0 0 1 216 108C216 150 156 206 128 244Z"/><circle cx="128" cy="108" r="58" fill="#fde8ef"/><circle cx="108.2" cy="96" r="9" fill="#101010"/><circle cx="147.8" cy="96" r="9" fill="#101010"/><circle cx="110.9" cy="92.85" r="2.88" fill="#fff"/><circle cx="150.5" cy="92.85" r="2.88" fill="#fff"/><path fill="#101010" stroke="#101010" stroke-width="0.8" stroke-linejoin="round" d="M120.3 113.6L128 111.4L135.7 113.6L128 123.5Z"/><path d="M128 123.5Q122.5 133.4 111.5 129.0M128 123.5Q133.5 133.4 144.5 129.0" fill="none" stroke="#3a3550" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

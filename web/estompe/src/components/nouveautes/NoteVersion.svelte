@@ -7,7 +7,7 @@
   let { note, nouvelle = false, vedette = true }: { note: Note; nouvelle?: boolean; vedette?: boolean } = $props()
 
   const ICONES: Record<string, IconName> = {
-    général: 'etincelle', messagerie: 'bulle', messages: 'bulle', entracte: 'entracte', voyages: 'globe', profil: 'perso', vocal: 'mic',
+    général: 'etincelle', messagerie: 'bulle', messages: 'bulle', entracte: 'entracte', voyages: 'voyages', profil: 'perso', vocal: 'mic',
     sondages: 'sondage', sillon: 'note', tirelire: 'comptes', sablier: 'stats', griffon: 'notes', notifications: 'cloche',
     apparence: 'pinceau', emojis: 'sourire', administration: 'bouclier', android: 'mobile', windows: 'ecran',
   }

@@ -216,7 +216,7 @@ export const FICHES: Fiche[] = [
   {
     nom: 'Icon',
     famille: 'Affichage',
-    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes` et `notes` sont les logos des services Entracte, Sablier, Tirelire et Griffon, dans leurs propres couleurs.',
+    resume: 'Icône du jeu v3 (SVG en ligne, `currentColor`). Les anciens noms (`search`, `pin`…) renvoient vers le jeu v3. Exceptions : `entracte`, `stats`, `comptes`, `notes` et `voyages` sont les logos des services Entracte, Sablier, Tirelire, Griffon et Escale, dans leurs propres couleurs.',
     props: [
       { nom: 'name', type: 'IconName', role: 'Nom de l’icône (`NOMS_ICONES` les liste).' },
       { nom: 'size', type: 'number', defaut: '18', role: 'Côté en px.' },
