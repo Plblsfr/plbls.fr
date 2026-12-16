@@ -53,9 +53,6 @@ function session(o: { refresh?: string; loginStatus?: number; renewStatus?: numb
         const status = refresh ? o.renewStatus ?? 200 : 401
         if (status === 400 || status === 401) refresh = ''
         reply = status === 200 ? { status, access_token: 'A2', expires_in: 300 } : { status }
-      } else if (r.op === 'adopt') {
-        if (!refresh) refresh = r.refresh
-        reply = { status: 200 }
       } else if (r.op === 'logout') {
         refresh = ''
         reply = { status: 200 }
@@ -145,19 +142,6 @@ describe('connexion Android', () => {
     const auth = await freshAuth()
     auth.setup()
     await expect(h.provider!()).rejects.toThrow('HTTP 503')
-  })
-
-  it('confie au natif le refresh token d\'une ancienne version gardé par le front, puis l\'efface', async () => {
-    localStorage.setItem('refresh-token', 'ANCIEN')
-    const s = session()
-    vi.stubGlobal('EstompeSession', s.channel)
-    vi.stubGlobal('EstompeNative', bridge())
-    const auth = await freshAuth()
-    auth.setup()
-    expect(await h.provider!()).toBe('A2')
-    expect(s.requests.map((r) => r.op)).toEqual(['adopt', 'renew'])
-    expect(s.refresh).toBe('ANCIEN')
-    expect(localStorage.getItem('refresh-token')).toBeNull()
   })
 
   it('déconnexion : le natif oublie et révoque la session', async () => {
