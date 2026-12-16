@@ -4,12 +4,11 @@ Un client par type d'application, tous dans le même realm, et un scope commun q
 
 | Client | Type | Redirect URIs | Notes |
 | --- | --- | --- | --- |
-| `plbls-gateway` | Confidentiel | `https://security.plbls.fr/auth/callback` | Standard flow, PKCE S256, post-logout `https://plbls.fr/*` et `https://*.plbls.fr/*` |
+| `plbls-gateway` | Confidentiel | `https://api.plbls.fr/security/auth/callback` | Standard flow, PKCE S256, post-logout `https://plbls.fr/*` et `https://*.plbls.fr/*` |
 | `plbls-mobile` | Public | `fr.plbls.app:/oauth2redirect` | PKCE S256 obligatoire |
 | `plbls-desktop` | Public | `http://127.0.0.1/*` | Loopback, port dynamique (RFC 8252) |
 | `plbls-extension` | Public | `https://<extension-id>.chromiumapp.org/` | PKCE S256, une entrée par navigateur |
 
-> Le document d'origine indiquait `api.plbls.fr` ; le domaine retenu pour le gateway est `security.plbls.fr`.
 
 ## À faire
 

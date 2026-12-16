@@ -99,8 +99,15 @@ Variables communes, de même nom et de même sens partout :
 - **Noms** : une variable appartient à un seul projet, sauf les communes ci-dessus ; un jeton partagé par deux services n'a qu'un nom.
 - **Valeurs** : pas de `$` dans un secret (Compose l'interpréterait dans `.env`) ; `openssl rand -hex 32` convient.
 
-Domaines Dokploy : `auth-gateway` 8080 (security.plbls.fr), `aegis` 8080, `entracte-api` 8080, `sillon-api` 8080, `sablier-api` 8080 (sablier-api.plbls.fr), `tirelire-api` 8080 (tirelire-api.plbls.fr), `griffon-api` 8080 (griffon-api.plbls.fr), `escale-api` 8080 (escale-api.plbls.fr), `regie-api` 8080, `estompe-web` 8080,
-`estompe-api` 8080, `livekit` 7880, `cdn` 8080 ; aucun pour `valhalla`, interne à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+Domaines : deux hôtes, `plbls.fr` pour le web (`estompe-web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
+par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/sillon`, `/regie`,
+`/sablier`, `/tirelire`, `/griffon`, `/escale` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+aucun pour `aegis` (joint par le gateway) ni `valhalla`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+Changer un domaine : les variables de `plbls.env` (ou de l'onglet Environment pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
+URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
+`node scripts/estompe/tauri-adresses.mjs --apply` (un test du front échoue tant qu'elles ne suivent pas `plbls.env`).
+Les anciens domaines (`estompe.plbls.fr`, `chat.plbls.fr`, `security.plbls.fr`, `<service>-api.plbls.fr`) restent des alias des mêmes services tant que des apps
+d'avant ce changement peuvent tourner : elles les ont dans leur binaire, et y cherchent leur mise à jour (`estompe.plbls.fr/updates/`).
 Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine Dokploy)
 termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut dans le compose) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 

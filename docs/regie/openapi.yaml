@@ -11,7 +11,7 @@ info:
     Requêtes modifiantes avec cookie : `Origin` dans `REGIE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Aucune réponse ne contient d'URL ni de clé d'un service.
 servers:
-  - url: https://regie-api.plbls.fr
+  - url: https://api.plbls.fr/regie
 components:
   securitySchemes:
     session:

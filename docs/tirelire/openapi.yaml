@@ -18,7 +18,7 @@ info:
 
     Catégories : liste fixe (`GET /categories`), désignée par sa clé. Une opération sans catégorie est « à confirmer ».
 servers:
-  - url: https://tirelire-api.plbls.fr
+  - url: https://api.plbls.fr/tirelire
 components:
   securitySchemes:
     session:

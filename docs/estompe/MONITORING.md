@@ -14,9 +14,9 @@ Renseigner `METRICS_TOKEN` (une chaîne aléatoire) : l'API expose alors `GET /m
 scrape_configs:
   - job_name: estompe
     scheme: https
-    metrics_path: /metrics
+    metrics_path: /estompe/metrics
     authorization: { credentials: "<METRICS_TOKEN>" }
-    static_configs: [{ targets: ["chat.plbls.fr"] }]
+    static_configs: [{ targets: ["api.plbls.fr"] }]
 ```
 
 | Métrique | Sens |

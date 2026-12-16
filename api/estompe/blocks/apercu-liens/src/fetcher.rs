@@ -17,7 +17,7 @@ use reqwest::{
 };
 use serde::{Deserialize, Serialize};
 
-const AGENT: &str = "Mozilla/5.0 (compatible; EstompeLinkPreview/1.1; +https://estompe.plbls.fr)";
+const AGENT: &str = "Mozilla/5.0 (compatible; EstompeLinkPreview/1.1; +https://plbls.fr)";
 const CORPS_MAX: usize = 512 << 10;
 const IMAGE_MAX: usize = 400 << 10;
 const CACHE_TTL: Duration = Duration::from_secs(10 * 60);

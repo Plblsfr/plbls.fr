@@ -31,9 +31,9 @@ impl Section {
 
     pub fn adresse_de_production(self) -> Option<&'static str> {
         match self {
-            Self::Entracte => Some("https://entracte-api.plbls.fr"),
-            Self::Sillon => Some("https://sillon-api.plbls.fr"),
-            Self::Sablier => Some("https://sablier-api.plbls.fr"),
+            Self::Entracte => Some("https://api.plbls.fr/entracte"),
+            Self::Sillon => Some("https://api.plbls.fr/sillon"),
+            Self::Sablier => Some("https://api.plbls.fr/sablier"),
             Self::Regie => None,
         }
     }
@@ -115,7 +115,7 @@ mod tests {
             [
                 (
                     Section::Entracte,
-                    "https://entracte-api.plbls.fr".to_string()
+                    "https://api.plbls.fr/entracte".to_string()
                 ),
                 (Section::Sillon, "http://localhost:4010".to_string()),
             ]

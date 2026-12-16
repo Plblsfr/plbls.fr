@@ -464,7 +464,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
    `sablier:access` aux comptes voulus.
 5. Profil public : `SABLIER_ESTOMPE_URL` (adresse interne de l'API d'Estompe) et `SABLIER_ESTOMPE_TOKEN` (secret partagé avec Estompe,
    qui l'attend sur `GET /internal/profile-visible`).
-6. Reverse proxy : domaine Dokploy `sablier-api.plbls.fr` vers `sablier-api` port 8080 (`SABLIER_PUBLIC_URL`).
+6. Reverse proxy : domaine Dokploy `api.plbls.fr/sablier` vers `sablier-api` port 8080 (`SABLIER_PUBLIC_URL`).
 
 ## Développement
 

@@ -107,7 +107,9 @@ impl Config {
             listen_addr: env("LISTEN_ADDR", ":8080"),
             database_url,
             gateway_url: match get("GATEWAY_INTERNE_URL") {
-                interne if interne.is_empty() => env("GATEWAY_URL", "https://security.plbls.fr"),
+                interne if interne.is_empty() => {
+                    env("GATEWAY_URL", "https://api.plbls.fr/security")
+                }
                 interne => interne,
             },
             allowed_origins: get("ALLOWED_ORIGINS")
@@ -229,7 +231,7 @@ mod tests {
         let c = charge(&[]).unwrap();
         assert_eq!(c.listen_addr, ":8080");
         assert_eq!(c.database_url, "postgres://x/estompe");
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.allowed_origins.is_empty());
         assert_eq!(c.aegis.url, "http://aegis:8080");
         assert_eq!(c.aegis.token, "tok");

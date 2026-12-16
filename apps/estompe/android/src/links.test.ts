@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { config } from '../../../../web/estompe/src/lib/config'
 import { linkAction, openFromNotification } from './links'
 
 describe('openFromNotification', () => {
@@ -28,7 +29,10 @@ describe('linkAction', () => {
     expect(linkAction('tel:+33123456789')).toEqual({ open: 'tel:+33123456789' })
   })
   it('route un lien interne vers la vue de l\'app', () => {
-    expect(linkAction('https://estompe.plbls.fr/#/dm/42')).toEqual({ hash: '#/dm/42' })
+    config.webUrl = 'https://plbls.fr'
+    expect(linkAction('https://plbls.fr/#/dm/42')).toEqual({ hash: '#/dm/42' })
+    expect(linkAction('https://autre.plbls.fr/#/dm/42')).toEqual({ open: 'https://autre.plbls.fr/#/dm/42' })
+    config.webUrl = ''
   })
   it('route les liens de l\'interface (origine de la webview, ex. tauri.localhost) sans les ouvrir dehors', () => {
     expect(linkAction(`${location.origin}/#/s/1/c/2`)).toEqual({ hash: '#/s/1/c/2' })

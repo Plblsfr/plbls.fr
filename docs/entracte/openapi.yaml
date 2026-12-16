@@ -13,7 +13,7 @@ info:
     Les flux signés (`/stream/…`) acceptent toute origine en lecture (`Access-Control-Allow-Origin: *`, sans cookie) : une télé les lit depuis sa propre origine.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
-  - url: https://entracte-api.plbls.fr
+  - url: https://api.plbls.fr/entracte
 components:
   securitySchemes:
     session:

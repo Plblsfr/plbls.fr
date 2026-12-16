@@ -20,7 +20,7 @@ expiration et portée sur une ressource. Le refus l'emporte toujours. Les applic
 (`PUT /v1/manifest`) et lisent les droits calculés (`POST /v1/effective`), mis en cache dans Redis et invalidés par pub/sub \
 (`aegis:invalidation`). Les routes `admin` exigent le rôle Keycloak `server.admin_role` (défaut `aegis-admin`) ou la permission `aegis:admin`."
     ),
-    servers((url = "https://security.plbls.fr/api/aegis", description = "Via la passerelle (utilisateurs, administration)")),
+    servers((url = "https://api.plbls.fr/security/api/aegis", description = "Via la passerelle (utilisateurs, administration)")),
     tags(
         (name = "service", description = "Applications (jeton de service, réseau interne)"),
         (name = "utilisateur", description = "Compte connecté (identité signée par la passerelle)"),

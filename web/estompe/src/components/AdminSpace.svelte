@@ -8,6 +8,7 @@
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
+  import { adresseMisesAJour } from '../lib/config'
   import { adminSection } from '../lib/admin'
   import { app } from '../lib/store.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
@@ -19,7 +20,7 @@
   const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
   const title = $derived(label.charAt(0).toUpperCase() + label.slice(1))
 
-  const UPDATES = 'https://estompe.plbls.fr/updates'
+  const UPDATES = adresseMisesAJour()
   let error = $state('')
   let info = $state('')
   let query = $state('')

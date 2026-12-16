@@ -282,12 +282,12 @@ Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entrac
 ## Actions manuelles
 
 - `plbls.fr-infra` : base `entracte` sur `postgres-main` (`CREATE DATABASE entracte OWNER plbls;`, propriétaire : l'utilisateur commun `DATABASE_USER`), sous-domaine
-  `entracte-api.plbls.fr` et sa route, Radarr et Sonarr joignables depuis la stack (réseau `MEDIAS_NETWORK`), dossier des médias monté en
+  `api.plbls.fr/entracte` et sa route, Radarr et Sonarr joignables depuis la stack (réseau `MEDIAS_NETWORK`), dossier des médias monté en
   lecture seule (`ENTRACTE_MEDIAS`, mêmes chemins que Radarr/Sonarr ou `ENTRACTE_CHEMINS`), périphérique de transcodage ([transcodage.md](transcodage.md)).
 - Vault, `secret/entracte` : `AEGIS_TOKEN_ENTRACTE`, `ENTRACTE_STREAM_SECRET`, `ENTRACTE_SERVICE_TOKEN`,
   `ENTRACTE_RADARR_API_KEY`, `ENTRACTE_SONARR_API_KEY`, `ENTRACTE_TMDB_API_KEY`.
 - aegis : rien à déclarer (il lit `AEGIS_TOKEN_ENTRACTE` comme application `entracte`), puis les permissions aux comptes.
-- Radarr et Sonarr : webhook vers `https://entracte-api.plbls.fr/webhooks/radarr` (ou `/webhooks/sonarr`), jeton en mot de passe (facultatif).
+- Radarr et Sonarr : webhook vers `https://api.plbls.fr/entracte/webhooks/radarr` (ou `/webhooks/sonarr`), jeton en mot de passe (facultatif).
 - Front : `ENTRACTE_PUBLIC_URL` de `plbls.env`, lu au démarrage d'`estompe-web` et au build des apps natives (une variable de Dokploy l'emporte pour le web, `VITE_ENTRACTE_URL` pour les apps).
 
 ## Version

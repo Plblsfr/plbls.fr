@@ -276,7 +276,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "entracte")?;
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let gateway_url = sans_slash(env("GATEWAY_INTERNE_URL").unwrap_or(gateway_public));
         let secret_flux = match env("ENTRACTE_STREAM_SECRET") {
             Some(s) if s.len() < 32 => {
@@ -418,7 +418,7 @@ mod tests {
         assert!(charge(&[]).unwrap_err().contains("DATABASE_URL"));
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none() && c.radarr.is_none() && c.sonarr.is_none());
         assert_eq!(c.secret_flux.len(), 64);
         assert_eq!(c.mode_materiel, ModeMateriel::Cpu);

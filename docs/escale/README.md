@@ -242,7 +242,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 ## Actions manuelles
 
 - Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
-  `escale-api.plbls.fr` dans Dokploy, puis donner `escale:access` aux personnes concernées.
+  `api.plbls.fr/escale` dans Dokploy, puis donner `escale:access` aux personnes concernées.
 
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).

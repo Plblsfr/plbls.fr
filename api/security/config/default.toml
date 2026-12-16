@@ -1,6 +1,6 @@
 [server]
 bind = "0.0.0.0:8080"
-public_url = "https://security.plbls.fr"
+public_url = "https://api.plbls.fr/security"
 default_redirect = "https://plbls.fr/"
 allowed_origin_suffix = "plbls.fr"
 # Extensions : "chrome-extension://<id>", "https://<id>.chromiumapp.org"

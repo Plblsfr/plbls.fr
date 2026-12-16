@@ -34,7 +34,7 @@ const [v, exe, notes, policy, out] = process.argv.slice(1)
 const fs = require("fs")
 fs.writeFileSync(out + "/latest.json", JSON.stringify({
   version: v, notes, ...JSON.parse(policy), pub_date: new Date().toISOString(),
-  platforms: { "windows-x86_64": { signature: fs.readFileSync(out + "/" + exe + ".sig", "utf8").trim(), url: "https://estompe.plbls.fr/updates/" + exe } },
+  platforms: { "windows-x86_64": { signature: fs.readFileSync(out + "/" + exe + ".sig", "utf8").trim(), url: "https://plbls.fr/updates/" + exe } },
 }, null, 2))' "$VERSION" "$EXE" "${1:-}" "$(node ../../../scripts/estompe/update-policy.mjs windows)" "$OUT"
 # web.json : version servie et politique du web/PWA, relus par l'interface pour proposer ou imposer le rechargement
 node -e 'console.log(JSON.stringify({ version: process.argv[1], ...JSON.parse(process.argv[2]) }))' "$VERSION" "$(node ../../../scripts/estompe/update-policy.mjs web)" > $OUT/web.json

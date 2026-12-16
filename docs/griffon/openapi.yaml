@@ -31,7 +31,7 @@ info:
     Markdown étendu (`docs/griffon/README.md`, « Format ») : tags `#mot` et liens `[[Titre]]`, `[[Titre|alias]]`, `![[Titre]]`
     hors code ; fichiers joints `griffon:file/<id>`.
 servers:
-  - url: https://griffon-api.plbls.fr
+  - url: https://api.plbls.fr/griffon
 components:
   securitySchemes:
     session:

@@ -110,7 +110,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "sillon")?;
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let minutes: u64 = nombre("SILLON_SYNC_MINUTES", env("SILLON_SYNC_MINUTES"), 15)?;
         let secret_flux = match env("SILLON_STREAM_SECRET") {
             Some(s) if s.len() < 32 => {
@@ -201,7 +201,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/sillon");
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.lidarr.is_none() && c.jeton_webhook.is_empty() && c.chemins.is_empty());

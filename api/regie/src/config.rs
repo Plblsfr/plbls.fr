@@ -55,7 +55,7 @@ impl Config {
                 })
         };
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let port = match env("REGIE_PORT") {
             None => 8080,
             Some(v) => v
@@ -139,7 +139,7 @@ mod tests {
     fn valeurs_par_defaut() {
         let c = charge(&[]).unwrap();
         assert_eq!(c.port, 8080);
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none() && c.origines.is_empty());
         assert!(c.radarr.is_none() && c.sonarr.is_none() && c.lidarr.is_none());
         assert!(c.prowlarr.is_none() && c.qbittorrent.is_none());

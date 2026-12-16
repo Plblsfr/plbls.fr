@@ -126,7 +126,7 @@ Le code est dans `enablebanking.rs` (client) et `banque.rs` (routes, conversion,
 ### Application et authentification
 
 L'application est enregistrée dans le Control Panel d'Enable Banking (environnement Production), avec pour seule adresse de retour
-`https://tirelire-api.plbls.fr/bank/callback` et pour pages légales `https://tirelire-api.plbls.fr/privacy` et `/terms` (servies par
+`https://api.plbls.fr/tirelire/bank/callback` et pour pages légales `https://api.plbls.fr/tirelire/privacy` et `/terms` (servies par
 `pages.rs`, contact `TIRELIRE_CONTACT`). Tant qu'aucun contrat n'est signé, elle est activée en mode restreint en y liant ses propres
 comptes : seuls ces comptes sont rendus par l'API, les autres sont retirés de la session (une liaison sans compte répond `sans_compte`).
 
@@ -446,8 +446,8 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 | `TIRELIRE_CHIFFREMENT_CLE` | clé de 32 octets en base64 qui chiffre les IBAN (secret, obligatoire) ; la perdre rend les IBAN illisibles |
 | `TIRELIRE_ENABLEBANKING_APP_ID`, `TIRELIRE_ENABLEBANKING_KEY` | identifiant de l'application Enable Banking et sa clé privée RSA, en PEM (retours à la ligne écrits `\n`) ou en PEM encodé en base64 (secrets) ; sans les deux, pas de liaison bancaire |
 | `TIRELIRE_ENABLEBANKING_URL` | API d'Enable Banking (`https://api.enablebanking.com` si absente) |
-| `TIRELIRE_ENABLEBANKING_REDIRECT_URL` | adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking (`https://tirelire-api.plbls.fr/bank/callback` si absente) |
-| `TIRELIRE_APP_URL` | page de l'app où revient le navigateur après la banque (`https://estompe.plbls.fr/#/tirelire/import` si absente) |
+| `TIRELIRE_ENABLEBANKING_REDIRECT_URL` | adresse de retour de la banque, déclarée à l'identique dans l'application Enable Banking (`https://api.plbls.fr/tirelire/bank/callback` si absente) |
+| `TIRELIRE_APP_URL` | page de l'app où revient le navigateur après la banque (`https://plbls.fr/#/tirelire/import` si absente) |
 | `TIRELIRE_CONTACT` | adresse de contact des pages `/privacy` et `/terms` (vide : « l'administrateur de plbls.fr ») |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes, voir [`deploy/README.md`](../../deploy/README.md) |
 

@@ -11,7 +11,7 @@ info:
     Requêtes modifiantes avec cookie : `Origin` dans `ESCALE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Un voyage d'une autre personne répond 404.
 servers:
-  - url: https://escale-api.plbls.fr
+  - url: https://api.plbls.fr/escale
 components:
   securitySchemes:
     session:

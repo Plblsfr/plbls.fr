@@ -23,7 +23,7 @@ const strip = (s: string) => s.replace(/\/$/, '')
 
 export const config = {
   apiUrl: strip(rc.apiUrl || import.meta.env.VITE_API_URL || ''),
-  gatewayUrl: strip(rc.gatewayUrl || import.meta.env.VITE_GATEWAY_URL || 'https://security.plbls.fr'),
+  gatewayUrl: strip(rc.gatewayUrl || import.meta.env.VITE_GATEWAY_URL || 'https://api.plbls.fr/security'),
   keycloakIssuer: strip(rc.keycloakIssuer || import.meta.env.VITE_KEYCLOAK_ISSUER || ''),
   entracteUrl: strip(rc.entracteUrl || import.meta.env.VITE_ENTRACTE_URL || ''),
   sillonUrl: strip(rc.sillonUrl || import.meta.env.VITE_SILLON_URL || ''),
@@ -34,5 +34,7 @@ export const config = {
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
 }
+
+export const adresseMisesAJour = (web = config.webUrl) => `${web || location.origin}/updates`
 
 export const lienPublic = (chemin: string, web = config.webUrl) => `${web ? `${web}/` : `${location.origin}${location.pathname}`}${chemin}`

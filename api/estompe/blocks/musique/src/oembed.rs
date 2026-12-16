@@ -4,7 +4,7 @@ use serde::Deserialize;
 use crate::youtube::lire_limite;
 
 pub const BASE: &str = "https://www.youtube.com/oembed";
-const AGENT: &str = "Mozilla/5.0 (compatible; EstompeLinkPreview/1.1; +https://estompe.plbls.fr)";
+const AGENT: &str = "Mozilla/5.0 (compatible; EstompeLinkPreview/1.1; +https://plbls.fr)";
 const CORPS_MAX: usize = 64 << 10;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
