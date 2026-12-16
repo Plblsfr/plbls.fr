@@ -1,0 +1,1 @@
+- [x] Logos des applications à la bonne taille dans le menu. Les pastilles du menu replié (30 px au lieu de 40), de la grille (30 px au lieu de 38), de la liste et du lanceur sont réduites pour s'aligner sur les autres icônes. Non vérifié : apps Windows et Android, rendu avec tous les services réels.
