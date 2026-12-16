@@ -1,14 +1,14 @@
 {
   "api": "1.0.0",
   "app": "1.0.0",
-  "security": "0.3.1",
-  "aegis": "0.5.3",
-  "entracte": "0.16.2",
-  "sillon": "0.5.2",
-  "sablier": "0.3.2",
-  "regie": "0.5.1",
+  "security": "1.0.0",
+  "aegis": "1.0.0",
+  "entracte": "1.0.0",
+  "sillon": "1.0.0",
+  "sablier": "1.0.0",
+  "regie": "1.0.0",
   "ui": "2.0.2",
-  "tirelire": "0.11.2",
-  "griffon": "0.2.2",
-  "escale": "0.2.3"
+  "tirelire": "1.0.0",
+  "griffon": "1.0.0",
+  "escale": "1.0.0"
 }
