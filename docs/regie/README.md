@@ -1,6 +1,6 @@
 # Régie
 
-Administration des médias de plbls.fr, à part d'Entracte et de Sillon : un seul endroit pour suivre Radarr, Sonarr, Lidarr, Prowlarr et
+Administration des médias de plbls.fr, à part d'Entracte : un seul endroit pour suivre Radarr, Sonarr, Lidarr, Prowlarr et
 qBittorrent, sans ouvrir leurs interfaces. Ce document décrit ce qui existe aujourd'hui : le socle du service, l'écran de santé, les téléchargements, les dépôts et la fiche technique.
 
 | Où | Quoi |

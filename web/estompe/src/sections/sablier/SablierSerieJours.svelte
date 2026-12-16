@@ -5,7 +5,7 @@
   import { cartesSeries, quatreSemaines } from './stats'
 
   let { series, activite, aujourdhui }: { series: Series; activite: JourDuree[] | null; aujourdhui: string } = $props()
-  const REGLE = 'Une journée compte dès une lecture, une écoute, un message ou un passage en vocal.'
+  const REGLE = 'Une journée compte dès une lecture, un message ou un passage en vocal.'
   const liste = $derived(cartesSeries(series))
   const globale = $derived(liste.find((s) => s.cle === 'global'))
   const autres = $derived(liste.filter((s) => s.cle !== 'global' && s.etat === 'en-cours'))

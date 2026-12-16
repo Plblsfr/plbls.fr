@@ -2,7 +2,6 @@ import type { Page, Route } from '@playwright/test'
 
 export const ESTOMPE = 'http://estompe.test'
 export const ENTRACTE = 'http://entracte.test'
-export const SILLON = 'http://sillon.test'
 export const SABLIER = 'http://sablier.test'
 export const AUJOURDHUI = '2026-11-18'
 export const PREMIER_JOUR = '2026-09-03'
@@ -14,7 +13,6 @@ export interface Profil {
   acces?: boolean
   admin?: boolean
   entracte?: boolean
-  sillon?: boolean
   arrete?: boolean
   aucuneActivite?: boolean
   sectionEntracte?: boolean
@@ -36,25 +34,22 @@ function plage(periode: string, date: string): [string, string] {
 const NOVEMBRE = [40, 22, 55, 0, 30, 48, 70, 100, 35, 0, 28, 44, 61, 82, 38, 52, 47, 20]
 const usageVide = (periode: string, from: string, to: string, premier: string | null) => ({ period: periode, from, to, seconds: 0, by_day: [], by_section: [], by_platform: [], longest_day: null, active_days: 0, first_day: premier })
 const entracteVide = (periode: string, from: string, to: string) => ({ access: true, period: periode, from, to, seconds: 0, movies_watched: 0, episodes_watched: 0, series_completed: 0, longest_session: 0, biggest_day: null, most_episodes_in_a_row: 0, abandoned: 0, intros_skipped: 0, cinema_seconds: 0, cinema_sessions: 0 })
-const sillonVide = (periode: string, from: string, to: string) => ({ access: true, period: periode, from, to, seconds: 0, tracks_played: 0, distinct_tracks: 0 })
 const messagerieVide = (periode: string, from: string, to: string) => ({ period: periode, from, to, total: 0, private: 0, by_channel: [], top_channel: null, busiest_day: null, reactions_given: 0, reactions_received: 0, top_emoji: null, files: 0, voice_seconds: 0, private_voice_seconds: 0, longest_call: 0, top_voice_channel: null, screen_share_seconds: 0 })
 const salon = (channel: string, messages: number) => ({ server: SERVEUR, channel, messages })
 
 function jeu(cle: string, periode: string, from: string, to: string) {
   const u = usageVide(periode, from, to, PREMIER_JOUR)
   const e = entracteVide(periode, from, to)
-  const s = sillonVide(periode, from, to)
   const m = messagerieVide(periode, from, to)
   if (cle === 'month:2026-11') {
     const total = NOVEMBRE.reduce((a, b) => a + b, 0)
     Object.assign(u, {
       seconds: 31 * H + 20 * 60, active_days: 16, longest_day: { day: '2026-11-08', seconds: 4 * H + 600 },
       by_day: NOVEMBRE.map((n, i) => ({ day: jourPlus(from, i), seconds: Math.round((n / total) * (31 * H + 1200)) })).filter((j) => j.seconds > 0),
-      by_section: [{ section: 'entracte', seconds: 51_888 }, { section: 'messagerie', seconds: 34_968 }, { section: 'sillon', seconds: 25_944 }],
+      by_section: [{ section: 'entracte', seconds: 51_888 }, { section: 'messagerie', seconds: 34_968 }, { section: 'regie', seconds: 25_944 }],
       by_platform: [{ platform: 'windows', seconds: 65_424 }, { platform: 'android', seconds: 38_352 }, { platform: 'web', seconds: 9024 }],
     })
     Object.assign(e, { seconds: 22 * H + 300, movies_watched: 4, episodes_watched: 23, series_completed: 1, longest_session: 3 * H + 2400, biggest_day: { day: '2026-11-08', seconds: 5 * H + 900 }, most_episodes_in_a_row: 5, abandoned: 2, intros_skipped: 0, cinema_seconds: 6 * H + 1800, cinema_sessions: 3 })
-    Object.assign(s, { seconds: 18 * H + 2700, tracks_played: 312, distinct_tracks: 148 })
     Object.assign(m, {
       total: 642, private: 118, by_channel: [salon(SALONS.general, 281), salon(SALONS.cinema, 139), salon(SALONS.disparu, 64), salon('c-autre', 40)], top_channel: salon(SALONS.general, 281),
       busiest_day: { day: '2026-11-14', messages: 96 }, reactions_given: 87, reactions_received: 112, top_emoji: { emoji: '🎉', count: 41 }, files: 28,
@@ -74,10 +69,9 @@ function jeu(cle: string, periode: string, from: string, to: string) {
   } else if (cle === 'year:2026' || cle === 'all') {
     Object.assign(u, { seconds: 412 * H, active_days: 68, longest_day: { day: '2026-10-17', seconds: 5 * H + 300 }, by_day: [{ day: '2026-09-20', seconds: 3 * H }, { day: '2026-10-17', seconds: 5 * H + 300 }, { day: '2026-11-08', seconds: 4 * H + 600 }], by_section: [{ section: 'entracte', seconds: 200 * H }, { section: 'messagerie', seconds: 212 * H }], by_platform: [{ platform: 'windows', seconds: 300 * H }, { platform: 'android', seconds: 112 * H }] })
     Object.assign(e, { seconds: 298 * H, movies_watched: 38, episodes_watched: 284, series_completed: 11, longest_session: 4 * H, biggest_day: { day: '2026-10-04', seconds: 6 * H }, most_episodes_in_a_row: 7, abandoned: 5, intros_skipped: 19, cinema_seconds: 60 * H, cinema_sessions: 41 })
-    Object.assign(s, { seconds: 213 * H, tracks_played: 4870, distinct_tracks: 1320 })
     Object.assign(m, { total: 8640, private: 900, by_channel: [salon(SALONS.general, 5000), salon(SALONS.cinema, 2740)], top_channel: salon(SALONS.general, 5000), busiest_day: { day: '2026-10-31', messages: 142 }, reactions_given: 1180, reactions_received: 1420, top_emoji: { emoji: '🎉', count: 512 }, files: 310, voice_seconds: 156 * H, longest_call: 3 * H + 600, top_voice_channel: { server: SERVEUR, channel: SALONS.canape, seconds: 90 * H }, screen_share_seconds: 12 * H })
   }
-  return { usage: u, entracte: e, sillon: s, messaging: m }
+  return { usage: u, entracte: e, messaging: m }
 }
 
 const TROPHEES = [
@@ -89,7 +83,7 @@ const TROPHEES = [
 ]
 const EN_COURS = [
   { id: 1, key: 'cinephile', name: 'Cinéphile', description: 'Des films vus jusqu’au bout.', icon: 'film', tier: 1, tiers: 4, value: 38, next_threshold: 50, unit: 'count' },
-  { id: 6, key: 'platine', name: 'Platine', description: 'Du temps passé à écouter.', icon: 'casque', tier: 2, tiers: 4, value: 412 * H, next_threshold: 500 * H, unit: 'seconds' },
+  { id: 6, key: 'platine', name: 'Platine', description: 'Du temps actif dans l’app.', icon: 'casque', tier: 2, tiers: 4, value: 412 * H, next_threshold: 500 * H, unit: 'seconds' },
   { id: 9, key: 'pipelette', name: 'Pipelette', description: 'Des messages envoyés.', icon: 'bulle', tier: 2, tiers: 4, value: 8640, next_threshold: 10_000, unit: 'count' },
   { id: 15, key: 'habitue', name: 'Habitué', description: 'Des jours actifs dans un même mois.', icon: 'calendar', tier: 1, tiers: 3, value: 16, next_threshold: 20, unit: 'days' },
   { id: 2, key: 'encore_un_episode', name: 'Encore un épisode', description: 'Des épisodes vus, un par un.', icon: 'tele', tier: 2, tiers: 4, value: 284, next_threshold: 1000, unit: 'count' },
@@ -102,7 +96,6 @@ export const CATALOGUE = {
     { key: 'usage.first_day', label: 'premier jour d’activité', domain: 'usage', unit: 'date', shareable: true, tiers: false },
     { key: 'entracte.movies_watched', label: 'films vus', domain: 'entracte', unit: 'count', shareable: true, tiers: true },
     { key: 'entracte.episodes_watched', label: 'épisodes vus', domain: 'entracte', unit: 'count', shareable: true, tiers: true },
-    { key: 'sillon.seconds', label: 'temps d’écoute', domain: 'sillon', unit: 'seconds', shareable: true, tiers: true },
     { key: 'messaging.messages', label: 'messages envoyés', domain: 'messaging', unit: 'count', shareable: true, tiers: true },
     { key: 'streak.global', label: 'série de jours, toutes activités', domain: 'usage', unit: 'days', shareable: true, tiers: true },
   ],
@@ -120,7 +113,6 @@ const STATS_PARTAGEABLES = [
   { key: 'messaging.messages', label: 'Messages envoyés', domain: 'messaging', unit: 'count', mois: 642, total: 8640 },
   { key: 'messaging.voice_seconds', label: 'Temps en vocal', domain: 'messaging', unit: 'seconds', mois: 9 * H + 1200, total: 213 * H },
   { key: 'entracte.movies_watched', label: 'Films vus', domain: 'entracte', unit: 'count', mois: 4, total: 38 },
-  { key: 'sillon.seconds', label: 'Temps d’écoute', domain: 'sillon', unit: 'seconds', mois: 18 * H + 2700, total: 213 * H },
 ]
 
 export function serveurSablier() {
@@ -148,7 +140,7 @@ export function serveurSablier() {
     journal: Array.from({ length: 58 }, (_, i) => ({ id: 58 - i, date: new Date(Date.parse('2026-11-18T15:40:00Z') - i * 26 * 3_600_000).toISOString(), action: i === 3 ? 'effacement' : 'consultation', admin_sub: i % 5 === 4 ? 'kc-ines' : 'kc-sacha', admin_name: i % 5 === 4 ? 'Inès' : 'Sacha', target_sub: i % 7 === 6 ? '7f3a9d2e-0000-4000-8000-0000000000c2' : i % 2 ? 'kc-noe' : 'kc-camille', target_name: i % 7 === 6 ? null : i % 2 ? 'Noé' : 'Camille' })),
     tropheesAdmin: [
       { id: 1, key: 'cinephile', name: 'Cinéphile', description: 'Des films vus jusqu’au bout.', icon: 'film', hidden: false, active: true, kind: 'tiers', stat: 'entracte.movies_watched', period: 'all', thresholds: [10, 50, 150, 400], exploit: null, parameter: null, order: 1, unlocked_by: 6 },
-      { id: 6, key: 'platine', name: 'Platine', description: 'Du temps passé à écouter.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'sillon.seconds', period: 'all', thresholds: [86_400, 360_000, 1_800_000, 7_200_000], exploit: null, parameter: null, order: 6, unlocked_by: 4 },
+      { id: 6, key: 'platine', name: 'Platine', description: 'Du temps actif dans l’app.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'usage.active_seconds', period: 'all', thresholds: [86_400, 360_000, 1_800_000, 7_200_000], exploit: null, parameter: null, order: 6, unlocked_by: 4 },
       { id: 15, key: 'habitue', name: 'Habitué', description: 'Des jours actifs dans un même mois.', icon: 'calendar', hidden: false, active: true, kind: 'tiers', stat: 'usage.active_days', period: 'month', thresholds: [10, 20, 28], exploit: null, parameter: null, order: 15, unlocked_by: 9 },
       { id: 17, key: 'sur_la_lancee', name: 'Sur la lancée', description: 'Des jours d’affilée, toutes activités confondues.', icon: 'etincelle', hidden: false, active: true, kind: 'tiers', stat: 'streak.global', period: 'all', thresholds: [3, 7, 30, 100, 365], exploit: null, parameter: null, order: 17, unlocked_by: 11 },
       { id: 22, key: 'marathon', name: 'Marathon', description: 'Cinq épisodes d’affilée.', icon: 'suivant', hidden: false, active: true, kind: 'exploit', stat: null, period: null, thresholds: [], exploit: 'episodes_enchaines', parameter: 5, order: 22, unlocked_by: 3 },
@@ -187,11 +179,10 @@ function recap(id: number, srv: Sablier, p: Profil) {
   if (m.top_emoji) highlights.push({ kind: 'top_emoji', value: (m.top_emoji as { count: number }).count, emoji: (m.top_emoji as { emoji: string }).emoji })
   if (m.longest_call) highlights.push({ kind: 'longest_call', value: m.longest_call })
   const { access: _e, ...entracte } = j.entracte
-  const { access: _s, ...sillon } = j.sillon
   return {
     id, kind: r.kind, period: r.period, from, to, usage: j.usage, messaging: m, highlights,
-    ...(p.entracte !== false ? { entracte } : {}), ...(p.sillon !== false ? { sillon } : {}),
-    trophies: r.period === '2026-10' || annee ? [{ name: 'Signature', description: 'Le même emoji, encore et encore.', icon: 'sourire', tier: 1, unlocked_at: '2026-10-02' }, { name: 'Platine', description: 'Du temps passé à écouter.', icon: 'casque', tier: 2, unlocked_at: '2026-10-11' }, { name: 'Pipelette', description: 'Des messages envoyés.', icon: 'bulle', tier: 2, unlocked_at: '2026-10-20' }] : [],
+    ...(p.entracte !== false ? { entracte } : {}),
+    trophies: r.period === '2026-10' || annee ? [{ name: 'Signature', description: 'Le même emoji, encore et encore.', icon: 'sourire', tier: 1, unlocked_at: '2026-10-02' }, { name: 'Platine', description: 'Du temps actif dans l’app.', icon: 'casque', tier: 2, unlocked_at: '2026-10-11' }, { name: 'Pipelette', description: 'Des messages envoyés.', icon: 'bulle', tier: 2, unlocked_at: '2026-10-20' }] : [],
     streak: { global: r.period === '2026-09' ? 1 : 41, messaging: 41 },
   }
 }
@@ -236,10 +227,6 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
     if (url.pathname === '/genres') return json(route, { genres: [] })
     return json(route, { items: [], total: 0, last_id: 0 })
   })
-  await page.route(`${SILLON}/**`, (route) => {
-    if (route.request().method() === 'OPTIONS') return preflight(route)
-    return json(route, { error: 'unauthorized', message: 'connexion requise' }, 401)
-  })
   await page.route(`${SABLIER}/**`, (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -248,7 +235,7 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
     const m = req.method()
     const corps = (m === 'GET' ? {} : (req.postDataJSON() ?? {})) as Corps
     srv.appels.push({ methode: m, chemin: url.pathname, corps })
-    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: acces, admin: !!p.admin, entracte: p.entracte !== false, sillon: p.sillon !== false }, sections: acces ? ['stats', ...(p.admin ? ['admin'] : [])] : [], heartbeat_seconds: 30 })
+    if (url.pathname === '/me') return json(route, { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: acces, admin: !!p.admin, entracte: p.entracte !== false }, sections: acces ? ['stats', ...(p.admin ? ['admin'] : [])] : [], heartbeat_seconds: 30 })
     if (url.pathname === '/heartbeat') return vide(route)
     if (!acces) return json(route, { error: 'forbidden', message: 'permission sablier:access requise' }, 403)
     const admin = url.pathname.startsWith('/admin/')
@@ -266,7 +253,6 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
     if (cible && cible !== 'kc-moi' && !(srv.journal[0]?.target_sub === cible && srv.journal[0]?.admin_sub === 'kc-moi')) srv.journal.unshift({ id: srv.journal.length + 1, date: '2026-11-18T09:00:00Z', action: 'consultation', admin_sub: 'kc-moi', admin_name: 'moi', target_sub: cible, target_name: srv.personnes.find((x) => x.sub === cible)?.name ?? null })
     const rien = cible ? srv.effaces.has(cible) : !!p.aucuneActivite || srv.efface
     const entracteOuvert = !!cible || p.entracte !== false
-    const sillonOuvert = !!cible || p.sillon !== false
     const periode = url.searchParams.get('period') ?? 'month'
     const date = url.searchParams.get('date') ?? AUJOURDHUI
     const [from, to] = plage(periode, date)
@@ -283,7 +269,7 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
       }
     }
     const reglages = () => ({
-      stats: STATS_PARTAGEABLES.filter((s) => (s.domain !== 'entracte' || p.entracte !== false) && (s.domain !== 'sillon' || p.sillon !== false)).map((s) => ({ key: s.key, label: s.label, domain: s.domain, shared: srv.partages.has(s.key) })),
+      stats: STATS_PARTAGEABLES.filter((s) => (s.domain !== 'entracte' || p.entracte !== false)).map((s) => ({ key: s.key, label: s.label, domain: s.domain, shared: srv.partages.has(s.key) })),
       trophies: debloques.map((t) => ({ id: t.id, name: t.name, icon: t.icon, shared: t.shared })),
     })
     const unRecap = /^\/recaps\/(\d+)$/.exec(chemin)
@@ -304,10 +290,9 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
     switch (chemin) {
       case '/usage': return json(route, rien ? usageVide(periode, from, to, null) : j.usage)
       case '/entracte': return json(route, !entracteOuvert ? { access: false } : j.entracte)
-      case '/sillon': return json(route, !sillonOuvert ? { access: false } : j.sillon)
       case '/messaging': return json(route, j.messaging)
-      case '/trophies': return json(route, { unlocked: debloques, in_progress: rien ? EN_COURS.filter((t) => t.tier === 0) : EN_COURS.filter((t) => sillonOuvert || t.key !== 'platine'), hidden_remaining: 4 })
-      case '/streaks': return json(route, rien ? { global: { current: 0, best: 0 }, entracte: null, sillon: null, messaging: { current: 0, best: 0 } } : { global: { current: 12, best: 41 }, entracte: !entracteOuvert ? null : { current: 0, best: 9 }, sillon: !sillonOuvert ? null : { current: 12, best: 28 }, messaging: { current: 5, best: 41 } })
+      case '/trophies': return json(route, { unlocked: debloques, in_progress: rien ? EN_COURS.filter((t) => t.tier === 0) : EN_COURS, hidden_remaining: 4 })
+      case '/streaks': return json(route, rien ? { global: { current: 0, best: 0 }, entracte: null, messaging: { current: 0, best: 0 } } : { global: { current: 12, best: 41 }, entracte: !entracteOuvert ? null : { current: 0, best: 9 }, messaging: { current: 5, best: 41 } })
       case '/unseen': return json(route, { trophies: debloques.filter((t) => !t.seen).length, recaps: rien ? 0 : srv.recaps.filter((r) => !r.seen).length })
       case '/seen': {
         const marquer = <T extends { id: number; seen: boolean }>(liste: T[], ids: unknown) => { for (const x of liste) if (ids === 'all' || (Array.isArray(ids) && ids.includes(x.id))) x.seen = true }

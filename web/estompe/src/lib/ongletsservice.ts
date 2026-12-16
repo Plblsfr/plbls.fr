@@ -4,7 +4,6 @@ import { app } from './store.svelte'
 import { adminSection } from './admin'
 import { films } from '../sections/entracte/films.svelte'
 import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
-import { lienSillonActif, liensSillon } from '../sections/sillon/sillon'
 import { sablier } from '../sections/sablier/sablier.svelte'
 import { lienSablierActif, liensSablier } from '../sections/sablier/sablier'
 import { LIENS_REGIE } from '../sections/regie/regie'
@@ -17,9 +16,6 @@ export type OngletsService = { titre: string; icon: IconName; liens: LienService
 export function ongletsService(r: Route): OngletsService | undefined {
   if (r.name === 'films') {
     return { titre: 'Entracte', icon: 'entracte', liens: rubriques(app.entracteMe?.permissions, films).map((l) => ({ href: hrefs.films(l.id), label: l.label, actif: rubriqueActive(l.id, r.section), compte: l.count, alerte: l.alerte })) }
-  }
-  if (r.name === 'musique') {
-    return { titre: 'Sillon', icon: 'note', liens: app.musique ? liensSillon(app.sillonMe?.permissions).map((l) => ({ href: hrefs.musique(l.id), label: l.label, actif: lienSillonActif(l.id, r.section) })) : [] }
   }
   if (r.name === 'stats') {
     const liens = liensSablier(sablier.nonVus, !!app.sablierMe?.permissions.admin)

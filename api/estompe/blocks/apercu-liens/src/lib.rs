@@ -1,6 +1,5 @@
 pub mod badge;
 mod fetcher;
-pub mod sillon;
 
 use std::{sync::Arc, time::Duration};
 
@@ -49,10 +48,6 @@ pub fn mount(router: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     router.merge(routes(Arc::new(Fetcher::new(false))))
 }
 
-pub fn brancher(state: &AppState) {
-    sillon::brancher(state);
-}
-
 async fn link_preview(
     State(state): State<AppState>,
     Extension(fetcher): Extension<Arc<Fetcher>>,
@@ -79,19 +74,6 @@ async fn link_preview(
             .find(|(k, _)| k == nom)
             .map_or("", |(_, v)| v.as_str())
     };
-    if let Some(musiques) = state.musiques()
-        && let Some(cible) = sillon::lien(param("url"), &state.config().allowed_origins)
-    {
-        return sillon::carte(
-            &state,
-            &*musiques,
-            &user,
-            cible,
-            param("message"),
-            param("url"),
-        )
-        .await;
-    }
     if let Some(cle) = badge::lien(param("url"), &state.config().allowed_origins) {
         return badge::carte(&state, &user, cle, param("message"), param("url")).await;
     }
@@ -138,21 +120,17 @@ mod tests {
     use estompe_core::testutil::BasePostgres;
     use estompe_core::{
         db::migrate_embarquees,
-        state::{AppState, MusiqueResolue, Musiques, RefusMusique},
+        state::AppState,
         testutil::{self, Faux, faux, faux_aegis},
     };
     use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
     use serde_json::{Value, json};
-    use std::{
-        pin::Pin,
-        sync::{Arc, Mutex},
-    };
+    use std::sync::Arc;
     use tokio::net::TcpListener;
     use tower::ServiceExt;
 
     struct Env {
         app: Router,
-        state: AppState,
         pool: sqlx::PgPool,
         _faux: (Faux, Faux),
         _pg: BasePostgres,
@@ -206,11 +184,9 @@ mod tests {
             vec![],
         );
         state.set_pool(pool.clone());
-        let app =
-            Router::from(routes(Arc::new(Fetcher::new(non_filtre)))).with_state(state.clone());
+        let app = Router::from(routes(Arc::new(Fetcher::new(non_filtre)))).with_state(state);
         Some(Env {
             app,
-            state,
             pool,
             _faux: (gateway, permission),
             _pg: pg,
@@ -331,34 +307,6 @@ mod tests {
     }
 
     const ALBUM: &str = "11111111-2222-3333-4444-555555555555";
-    const LISTE: &str = "11111111-2222-3333-4444-666666666666";
-
-    struct FauxMusiques(Mutex<Vec<String>>);
-
-    impl Musiques for FauxMusiques {
-        fn apercu<'a>(
-            &'a self,
-            sub: &'a str,
-            genre: &'a str,
-            id: &'a str,
-        ) -> Pin<Box<dyn Future<Output = Result<MusiqueResolue, RefusMusique>> + Send + 'a>>
-        {
-            self.0.lock().unwrap().push(format!("{sub} {genre} {id}"));
-            Box::pin(async move {
-                if sub != "sub-alice" {
-                    return Err(RefusMusique::Permission);
-                }
-                Ok(MusiqueResolue {
-                    genre: genre.into(),
-                    id: id.into(),
-                    titre: "Lemonade".into(),
-                    artiste: "Beyoncé".into(),
-                    album: Some(id.into()),
-                    image: Some(("album".into(), id.into())),
-                })
-            })
-        }
-    }
 
     async fn utilisateur(pool: &sqlx::PgPool, nom: &str) -> String {
         sqlx::query_scalar("SELECT id::text FROM users WHERE pseudo = $1")
@@ -385,92 +333,6 @@ mod tests {
             "?url={}&message={message}",
             utf8_percent_encode(url, NON_ALPHANUMERIC)
         )
-    }
-
-    #[tokio::test]
-    async fn lien_sillon_donne_une_carte_selon_l_acces_de_l_auteur() {
-        let ecoute = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let origine = format!("http://{}", ecoute.local_addr().unwrap());
-        let site = Router::new().fallback(|| async {
-            (
-                [(header::CONTENT_TYPE, "text/html")],
-                "<html><head><title>Estompe</title></head></html>",
-            )
-        });
-        tokio::spawn(async move { axum::serve(ecoute, site).await.ok() });
-        let Some(e) = env_avec(true, &format!("{origine}/")).await else {
-            return;
-        };
-        let (a, b) = (
-            utilisateur(&e.pool, "alice").await,
-            utilisateur(&e.pool, "bob").await,
-        );
-        let (ua, ub) = if a < b { (a, b) } else { (b, a) };
-        let dm: String = sqlx::query_scalar(
-            "INSERT INTO dm_conversations (user_a, user_b) VALUES ($1::uuid, $2::uuid) RETURNING id::text",
-        )
-        .bind(ua)
-        .bind(ub)
-        .fetch_one(&e.pool)
-        .await
-        .unwrap();
-        let album = format!("{origine}/#/musique/album/{ALBUM}");
-        let liste = format!("{origine}/#/musique/playlist/{LISTE}");
-        let de_alice = message(&e.pool, &dm, "alice", &format!("écoute {album} !")).await;
-        let de_bob = message(&e.pool, &dm, "bob", &format!("et {album}")).await;
-        let playlist = message(&e.pool, &dm, "alice", &liste).await;
-
-        let (s, _, p) = appel(&e.app, Some("alice"), &q(&album, de_alice)).await;
-        assert_eq!(s, StatusCode::OK);
-        assert_eq!(
-            p["title"], "Estompe",
-            "sans Sillon : aperçu de page ordinaire"
-        );
-        assert!(p.get("sillon").is_none());
-
-        let faux = Arc::new(FauxMusiques(Mutex::default()));
-        e.state.definir_musiques(faux.clone());
-        let (s, h, p) = appel(&e.app, Some("alice"), &q(&album, de_alice)).await;
-        assert_eq!(s, StatusCode::OK);
-        assert_eq!(h[header::CACHE_CONTROL], "private, max-age=600");
-        assert_eq!(
-            p,
-            json!({
-                "url": album, "title": "Lemonade", "description": "Beyoncé", "site_name": "Sillon",
-                "sillon": {"type": "album", "id": ALBUM, "title": "Lemonade", "artist": "Beyoncé",
-                           "album": ALBUM, "cover": {"kind": "album", "id": ALBUM}, "listen": true}
-            })
-        );
-        let (s, _, p) = appel(&e.app, Some("bob"), &q(&album, de_alice)).await;
-        assert_eq!(s, StatusCode::OK);
-        assert_eq!(p["sillon"]["title"], "Lemonade");
-        assert_eq!(p["sillon"]["listen"], false);
-
-        for (qui, requete) in [
-            ("alice", q(&album, de_bob)),
-            ("bob", q(&album, de_bob)),
-            ("carole", q(&album, de_alice)),
-            (
-                "alice",
-                q(&format!("{origine}/#/musique/album/{LISTE}"), de_alice),
-            ),
-            (
-                "alice",
-                format!("?url={}", utf8_percent_encode(&album, NON_ALPHANUMERIC)),
-            ),
-            ("alice", q(&liste, playlist)),
-        ] {
-            let (s, _, c) = appel(&e.app, Some(qui), &requete).await;
-            assert_eq!(
-                (s, c["error"].as_str()),
-                (StatusCode::NOT_FOUND, Some("no_preview")),
-                "{qui} {requete}"
-            );
-            assert!(c.get("title").is_none());
-        }
-        let appels = faux.0.lock().unwrap().clone();
-        assert!(appels.iter().all(|a| !a.contains("playlist")), "{appels:?}");
-        assert!(appels.iter().all(|a| !a.contains(LISTE)), "{appels:?}");
     }
 
     #[tokio::test]

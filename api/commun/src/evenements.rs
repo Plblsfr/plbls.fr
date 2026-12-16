@@ -8,7 +8,6 @@ pub const ID_MAX: usize = 200;
 #[serde(rename_all = "lowercase")]
 pub enum Source {
     Entracte,
-    Sillon,
     Estompe,
 }
 
@@ -16,7 +15,6 @@ impl Source {
     pub fn nom(self) -> &'static str {
         match self {
             Source::Entracte => "entracte",
-            Source::Sillon => "sillon",
             Source::Estompe => "estompe",
         }
     }
@@ -91,12 +89,6 @@ pub enum Donnees {
         titre: String,
         saison: Option<u32>,
     },
-    #[serde(rename = "sillon.ecoute")]
-    SillonEcoute {
-        piste: String,
-        secondes: u32,
-        comptee: bool,
-    },
     #[serde(rename = "estompe.message")]
     EstompeMessage {
         serveur: Option<String>,
@@ -141,7 +133,6 @@ impl Donnees {
             Donnees::EntracteAbandon { .. } => "entracte.abandon",
             Donnees::EntracteIntroPassee { .. } => "entracte.intro_passee",
             Donnees::EntracteBadge { .. } => "entracte.badge",
-            Donnees::SillonEcoute { .. } => "sillon.ecoute",
             Donnees::EstompeMessage { .. } => "estompe.message",
             Donnees::EstompeFichier { .. } => "estompe.fichier",
             Donnees::EstompeReaction { .. } => "estompe.reaction",
@@ -161,7 +152,6 @@ impl Donnees {
             | Donnees::EntracteAbandon { .. }
             | Donnees::EntracteIntroPassee { .. }
             | Donnees::EntracteBadge { .. } => Source::Entracte,
-            Donnees::SillonEcoute { .. } => Source::Sillon,
             Donnees::EstompeMessage { .. }
             | Donnees::EstompeFichier { .. }
             | Donnees::EstompeReaction { .. }
@@ -285,16 +275,6 @@ mod tests {
         );
         e.id = "e1".into();
         e.importe = false;
-        e.donnees = Donnees::SillonEcoute {
-            piste: "p1".into(),
-            secondes: 187,
-            comptee: true,
-        };
-        e.source = Source::Sillon;
-        fige(
-            &e,
-            r#"{"id":"e1","sub":"sub-alice","source":"sillon","date":"2026-03-29T01:30:00Z","importe":false,"type":"sillon.ecoute","donnees":{"piste":"p1","secondes":187,"comptee":true}}"#,
-        );
         e.donnees = Donnees::EstompeMessage {
             serveur: None,
             salon: Some("c1".into()),
@@ -336,11 +316,6 @@ mod tests {
                 genre: GenreBadge::Saison,
                 titre: t(),
                 saison: Some(2),
-            },
-            Donnees::SillonEcoute {
-                piste: t(),
-                secondes: 2,
-                comptee: false,
             },
             Donnees::EstompeMessage {
                 serveur: Some(t()),
@@ -385,7 +360,6 @@ mod tests {
                 "entracte.abandon",
                 "entracte.intro_passee",
                 "entracte.badge",
-                "sillon.ecoute",
                 "estompe.message",
                 "estompe.fichier",
                 "estompe.reaction",
@@ -459,15 +433,15 @@ mod tests {
 
     #[test]
     fn evenements_refuses() {
-        let base = json!({"id": "e1", "sub": "s", "source": "sillon", "date": "2026-03-29T01:30:00Z",
-            "type": "sillon.ecoute", "donnees": {"piste": "p", "secondes": 1, "comptee": true}});
+        let base = json!({"id": "e1", "sub": "s", "source": "estompe", "date": "2026-03-29T01:30:00Z",
+            "type": "estompe.partage_ecran", "donnees": {"secondes": 1}});
         assert!(Evenement::lire(&base.to_string()).is_ok());
         let avec = |cle: &str, v: Value| {
             let mut b = base.clone();
             b[cle] = v;
             Evenement::lire(&b.to_string())
         };
-        assert!(avec("type", json!("sillon.inconnu")).is_err());
+        assert!(avec("type", json!("estompe.inconnu")).is_err());
         assert!(
             avec("source", json!("entracte"))
                 .unwrap_err()
@@ -479,14 +453,8 @@ mod tests {
         assert!(avec("id", json!("x".repeat(ID_MAX + 1))).is_err());
         assert!(avec("sub", json!(" ")).is_err());
         assert!(avec("date", json!("hier")).is_err());
-        assert!(
-            avec(
-                "donnees",
-                json!({"piste": "p", "secondes": -1, "comptee": true})
-            )
-            .is_err()
-        );
-        assert!(avec("donnees", json!({"piste": "p"})).is_err());
+        assert!(avec("donnees", json!({"secondes": -1})).is_err());
+        assert!(avec("donnees", json!({"autre": 1})).is_err());
         assert!(Evenement::lire("pas du json").is_err());
         assert!(Evenement::lire("[]").is_err());
     }

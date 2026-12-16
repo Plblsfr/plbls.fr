@@ -34,7 +34,6 @@
     { label: totaux.active_people >= 2 ? 'Personnes actives' : 'Personne active', n: totaux.active_people, valeur: nombre(totaux.active_people) },
     { label: 'Temps actif', n: totaux.usage_seconds, valeur: duree(totaux.usage_seconds) },
     { label: 'Temps regardé', n: totaux.watched_seconds, valeur: duree(totaux.watched_seconds) },
-    { label: 'Temps d’écoute', n: totaux.listened_seconds, valeur: duree(totaux.listened_seconds) },
     { label: totaux.messages >= 2 ? 'Messages envoyés' : 'Message envoyé', n: totaux.messages, valeur: nombre(totaux.messages) },
   ].filter((t) => t.n > 0) : [])
   const barres = $derived(totaux ? barresParJour({ period: totaux.period, from: totaux.from, to: totaux.to, by_day: totaux.by_day.map((j) => ({ day: j.day, seconds: j.usage_seconds })) }, etat.aujourdhui) : [])

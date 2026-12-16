@@ -79,8 +79,8 @@ mod tests {
         let pool = e.state.pool();
         for (sub, j, cle, n) in [
             ("sub-alice", "2026-03-02", "web|messagerie", 600),
-            ("sub-alice", "2026-03-02", "android|sillon", 300),
-            ("sub-alice", "2026-03-04", "web|sillon", 1200),
+            ("sub-alice", "2026-03-02", "android|regie", 300),
+            ("sub-alice", "2026-03-04", "web|regie", 1200),
             ("sub-alice", "2026-03-09", "windows|entracte", 60),
             ("sub-alice", "2025-12-31", "web|messagerie", 30),
             ("sub-admin", "2026-03-02", "web|messagerie", 9999),
@@ -106,7 +106,7 @@ mod tests {
                     {"day": "2026-03-04", "seconds": 1200},
                 ],
                 "by_section": [
-                    {"section": "sillon", "seconds": 1500},
+                    {"section": "regie", "seconds": 1500},
                     {"section": "messagerie", "seconds": 600},
                 ],
                 "by_platform": [

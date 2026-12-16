@@ -12,7 +12,6 @@ const MESSAGERIE: Route['name'][] = ['home', 'dm', 'channel', 'join']
 export const servicesNav = (route: Route): ServiceNav[] => [
   { id: 'estompe', href: hrefs.home(), label: 'Estompe', titre: 'Estompe · discussions', nom: 'Estompe, discussions', icon: 'estompe', actif: MESSAGERIE.includes(route.name) },
   ...(app.movies ? [{ id: 'films', href: hrefs.films(), label: 'Entracte', titre: 'Entracte · films et séries', nom: 'Entracte, films et séries', icon: 'entracte' as IconName, actif: route.name === 'films' }] : []),
-  ...(app.musique ? [{ id: 'musique', href: hrefs.musique(), label: 'Sillon', titre: 'Sillon · musique', nom: 'Sillon, musique', icon: 'note' as IconName, actif: route.name === 'musique' }] : []),
   ...(app.stats ? [{ id: 'stats', href: hrefs.stats(), label: 'Stats', titre: 'Stats', nom: 'Stats', icon: 'stats' as IconName, actif: route.name === 'stats', pastille: sablier.pastille ? 'Du nouveau dans Stats' : '' }] : []),
   ...(app.tirelire ? [{ id: 'tirelire', href: hrefs.tirelire(), label: 'Tirelire', titre: 'Tirelire · comptes', nom: 'Tirelire, comptes', icon: 'comptes' as IconName, actif: route.name === 'tirelire' }] : []),
   ...(app.griffon ? [{ id: 'griffon', href: hrefs.griffon(), label: 'Griffon', titre: 'Griffon · notes', nom: 'Griffon, notes', icon: 'notes' as IconName, actif: route.name === 'griffon' }] : []),

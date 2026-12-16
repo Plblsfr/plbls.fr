@@ -123,7 +123,7 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
             "sub": "sub-personne",
             "name": "personne",
             "email": "personne@x.fr",
-            "permissions": {"access": false, "admin": false, "entracte": false, "sillon": false},
+            "permissions": {"access": false, "admin": false, "entracte": false},
             "sections": [],
             "heartbeat_seconds": 30,
         })
@@ -131,14 +131,9 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
     let r = e.get("alice", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": true, "admin": false, "entracte": false, "sillon": false})
+        json!({"access": true, "admin": false, "entracte": false})
     );
     assert_eq!(r["sections"], json!(["stats"]));
-    let r = e.get("bruno", "/me").await.json();
-    assert_eq!(
-        r["permissions"],
-        json!({"access": true, "admin": false, "entracte": false, "sillon": true})
-    );
     assert_eq!(
         e.get("admin", "/me").await.json()["sections"],
         json!(["stats", "admin"])
@@ -162,13 +157,8 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
 }
 
 #[tokio::test]
-async fn stats_entracte_et_sillon_reservees_a_qui_a_l_acces_au_service() {
+async fn stats_entracte_reservees_a_qui_a_l_acces_au_service() {
     let Some(e) = env().await else { return };
-    let ecoute = Donnees::SillonEcoute {
-        piste: "p1".into(),
-        secondes: 120,
-        comptee: true,
-    };
     let lecture = Donnees::EntracteLecture {
         titre: "f1".into(),
         genre: Genre::Film,
@@ -177,7 +167,7 @@ async fn stats_entracte_et_sillon_reservees_a_qui_a_l_acces_au_service() {
     };
     let cinema = Donnees::EstompeCinemaTemps { secondes: 900 };
     for sub in ["sub-alice", "sub-bruno", "sub-diane"] {
-        for (i, donnees) in [&ecoute, &lecture, &cinema].into_iter().enumerate() {
+        for (i, donnees) in [&lecture, &cinema].into_iter().enumerate() {
             e.recevoir(
                 &format!("{sub}-{i}"),
                 sub,
@@ -190,12 +180,7 @@ async fn stats_entracte_et_sillon_reservees_a_qui_a_l_acces_au_service() {
     }
     let requete = "period=day&date=2026-03-10";
     let sans_acces = json!({"access": false});
-    for (qui, entracte, sillon) in [
-        ("alice", false, false),
-        ("bruno", false, true),
-        ("diane", true, false),
-        ("admin", false, false),
-    ] {
+    for (qui, entracte) in [("alice", false), ("diane", true), ("admin", false)] {
         let r = e.get(qui, &format!("/entracte?{requete}")).await;
         assert_eq!(r.statut, StatusCode::OK, "{qui}");
         if entracte {
@@ -211,19 +196,8 @@ async fn stats_entracte_et_sillon_reservees_a_qui_a_l_acces_au_service() {
         } else {
             assert_eq!(r.json(), sans_acces, "{qui}");
         }
-        let r = e.get(qui, &format!("/sillon?{requete}")).await;
-        assert_eq!(r.statut, StatusCode::OK, "{qui}");
-        if sillon {
-            assert_eq!(
-                (r.json()["access"].clone(), r.json()["seconds"].clone()),
-                (json!(true), json!(120)),
-                "{qui}"
-            );
-        } else {
-            assert_eq!(r.json(), sans_acces, "{qui}");
-        }
     }
-    for chemin in ["/entracte", "/sillon", "/messaging"] {
+    for chemin in ["/entracte", "/messaging"] {
         let r = e.get("personne", chemin).await;
         assert_eq!(r.statut, StatusCode::FORBIDDEN, "{chemin}");
         assert_eq!(r.json()["error"], "forbidden", "{chemin}");
@@ -242,11 +216,11 @@ async fn permissions_des_autres_applications_lues_dans_effective_ou_demandees() 
     e.droits
         .lock()
         .unwrap()
-        .insert("sub-chloe".into(), vec!["entracte:access", "sillon:admin"]);
+        .insert("sub-chloe".into(), vec!["entracte:access", "regie:admin"]);
     let r = e.get("chloe", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": false, "admin": false, "entracte": true, "sillon": false})
+        json!({"access": false, "admin": false, "entracte": true})
     );
     let demandes: Vec<String> = e
         .aegis
@@ -259,9 +233,7 @@ async fn permissions_des_autres_applications_lues_dans_effective_ou_demandees() 
             r.json()["permission"].as_str().unwrap().to_string()
         })
         .collect();
-    assert_eq!(demandes.len(), 2);
-    assert!(demandes.contains(&"entracte:access".to_string()));
-    assert!(demandes.contains(&"sillon:access".to_string()));
+    assert_eq!(demandes, ["entracte:access"]);
     let avant = e.aegis.appels();
     e.get("chloe", "/me").await;
     assert_eq!(e.aegis.appels(), avant);
@@ -277,7 +249,7 @@ async fn aegis_injoignable_me_repond_et_les_permissions_sont_refusees() {
     assert_eq!(r.statut, StatusCode::OK);
     assert_eq!(
         r.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false, "sillon": false})
+        json!({"access": false, "admin": false, "entracte": false})
     );
     assert_eq!(r.json()["sections"], json!([]));
     let (app, _) = avec_sondes(&e);
@@ -302,7 +274,7 @@ async fn sans_aegis_configure_tout_est_ferme() {
     };
     assert_eq!(
         e.get("admin", "/me").await.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false, "sillon": false})
+        json!({"access": false, "admin": false, "entracte": false})
     );
     let (app, _) = avec_sondes(&e);
     let r = appel_sur(&app, Some("admin"), "GET", "/sondes/admin", None, &[]).await;
@@ -444,7 +416,7 @@ async fn sante_disponibilite_et_migrations() {
             .unwrap();
     let attendues: Vec<i64> = crate::MIGRATIONS.iter().map(|m| m.version).collect();
     assert_eq!(versions, attendues);
-    assert_eq!(attendues, [1, 2, 3, 4, 5]);
+    assert_eq!(attendues, [1, 2, 3, 4, 5, 6]);
     sqlx::query(
         "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time) VALUES (99999, 'future', true, '\\x00', 0)",
     )

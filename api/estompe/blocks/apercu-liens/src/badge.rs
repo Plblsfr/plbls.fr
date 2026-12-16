@@ -6,14 +6,13 @@ use axum::{
 };
 use estompe_core::{
     http::{write_err, write_json},
+    messages::{conv_du_message, id_message},
     servers::uuid_valide,
     state::AppState,
     users::User,
 };
 use reqwest::Url;
 use serde_json::{Value, json};
-
-use crate::sillon::auteur;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cle {
@@ -200,6 +199,19 @@ pub async fn carte(
         HeaderValue::from_static("private, max-age=600"),
     );
     r
+}
+
+async fn auteur(state: &AppState, message: &str, lecteur: &User, url: &str) -> Option<String> {
+    let id = id_message(message).ok()?;
+    conv_du_message(state, id, &lecteur.id).await.ok()?;
+    let (contenu, sub) = sqlx::query_as::<_, (String, String)>(
+        "SELECT m.content, u.keycloak_sub FROM messages m JOIN users u ON u.id = m.author_id WHERE m.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(state.pool().ok()?)
+    .await
+    .ok()??;
+    contenu.contains(url.trim()).then_some(sub)
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@
 
 ## Brancher une application
 
-1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_SILLON`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`),
+1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`),
    déclarée dans le `.env.example` de l'application et lue aussi par aegis, qui en tire le nom de l'application (suffixe en minuscules,
    `_` devenant `-`) ; un jeton par application, comparé en temps constant, révocable séparément. Le jeton ne lit que les droits de son application (plus `aegis:admin`) et ne déclare que son application.
 2. **Manifeste** au démarrage puis toutes les 10 minutes :
@@ -83,12 +83,6 @@ avec le justificatif de l'appelant : aegis reste seul juge. Détail : [fonctionn
 (`entracte:access`, `entracte:request`, `entracte:admin`, fermées par défaut) et lit les droits par `POST /v1/effective` (cache borné par
 `valid_until`, 30 s au plus). Sans aegis, toutes ses permissions sont refusées. Voir [docs/entracte](../entracte/README.md).
 
-## Sillon
-
-`AEGIS_URL` et `AEGIS_TOKEN_SILLON` (application `sillon` chez aegis) : Sillon envoie son manifeste (`sillon:access`, `sillon:add`,
-`sillon:admin`, fermées par défaut) et lit les droits comme Entracte. Sans aegis, toutes ses permissions sont refusées.
-Voir [docs/sillon](../sillon/README.md).
-
 ## Régie
 
 `AEGIS_URL` et `AEGIS_TOKEN_REGIE` (application `regie` chez aegis) : Régie envoie son manifeste (`regie:admin`, fermée par défaut)
@@ -98,7 +92,7 @@ et lit les droits comme Entracte. Sans aegis, sa permission est refusée. Voir [
 
 `AEGIS_URL` et `AEGIS_TOKEN_SABLIER` (application `sablier` chez aegis) : Sablier envoie son manifeste (`sablier:access`,
 `sablier:admin`, fermées par défaut) et lit les droits comme Entracte. Il demande aussi par `POST /v1/check` si le compte a
-`entracte:access` et `sillon:access` (statistiques de ces services à proposer), que `POST /v1/effective` ne rend pas à un autre jeton
+`entracte:access` (statistiques d'Entracte à proposer), que `POST /v1/effective` ne rend pas à un autre jeton
 que celui de leur application. Pour son administration, il lit par `POST /v1/accounts/lookup` le nom des
 personnes et celles qui n'ont plus de compte. Sans aegis, toutes ses permissions sont refusées. Voir [docs/sablier](../sablier/README.md).
 
@@ -121,7 +115,7 @@ sa permission est refusée. Voir [docs/escale](../escale/README.md).
 
 ## Mise en service
 
-1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Sillon, de Régie, de Sablier, de Tirelire, de Griffon et d'Escale.
+1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon et d'Escale.
 2. Donner le rôle Keycloak `aegis-admin` (et `user`) aux administrateurs.
 3. Démarrer Estompe pour qu'il envoie son manifeste, puis configurer dans Administration › accès : un rôle `Membre` avec
-   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sillon:access`, `sablier:access`, `tirelire:access`, `griffon:access` et `escale:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.
+   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `griffon:access` et `escale:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.

@@ -204,7 +204,6 @@ describe('valeurs du battement', () => {
     expect(sectionDe('channel')).toBe('messagerie')
     expect(sectionDe('dm')).toBe('messagerie')
     expect(sectionDe('films')).toBe('entracte')
-    expect(sectionDe('musique')).toBe('sillon')
     expect(sectionDe('regie')).toBe('regie')
     expect(sectionDe('admin')).toBe('admin')
     expect(sectionDe('stats')).toBe('sablier')
@@ -214,7 +213,7 @@ describe('valeurs du battement', () => {
   })
 
   it('tient compte de l\'écran affiché hors de la messagerie', () => {
-    expect(sectionOuverte('ready', 'musique')).toBe('sillon')
+    expect(sectionOuverte('ready', 'regie')).toBe('regie')
     expect(sectionOuverte('sections', 'films')).toBe('entracte')
     expect(sectionOuverte('admin', 'home')).toBe('admin')
     expect(sectionOuverte('activate', 'home')).toBe('autre')

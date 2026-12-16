@@ -178,7 +178,7 @@ mod tests {
         assert!(accorde(json!(["*"]), json!([])));
         assert!(!accorde(json!(["*"]), json!(["*"])));
         assert!(!accorde(json!([]), json!([])));
-        let ailleurs = json!({"permissions": {"sillon:admin": {"allow": ["*"], "deny": []}}});
+        let ailleurs = json!({"permissions": {"entracte:admin": {"allow": ["*"], "deny": []}}});
         assert_eq!(lire_effectifs(&ailleurs), Droits::default());
         assert_eq!(lire_effectifs(&json!({})), Droits::default());
     }

@@ -7,7 +7,7 @@ import SablierRecap from './SablierRecap.svelte'
 import { sablierApi } from './sablier'
 import { sablier } from './sablier.svelte'
 
-const CLES = ['ouverture', 'usage', 'entracte', 'sillon', 'messaging', 'trophees']
+const CLES = ['ouverture', 'usage', 'entracte', 'messaging', 'trophees']
 
 beforeEach(() => {
   sablier.reinitialiser()
@@ -32,14 +32,14 @@ describe('SablierRecap', () => {
     const { vue, boite, ecran, onclose, vu } = await ouvrir()
     expect(vu).toHaveBeenCalledWith({ recaps: [12] })
     await waitFor(() => expect(boite).toHaveFocus())
-    expect(vue.getByRole('img', { name: 'Écran 1 sur 6' })).toBeInTheDocument()
+    expect(vue.getByRole('img', { name: 'Écran 1 sur 5' })).toBeInTheDocument()
     for (const cle of CLES.slice(1)) {
       await fireEvent.keyDown(boite, { key: 'ArrowRight' })
       expect(ecran()).toBe(cle)
     }
     await fireEvent.keyDown(boite, { key: 'ArrowRight' })
     expect(ecran()).toBe('trophees')
-    expect(vue.getByRole('img', { name: 'Écran 6 sur 6' })).toBeInTheDocument()
+    expect(vue.getByRole('img', { name: 'Écran 5 sur 5' })).toBeInTheDocument()
     expect(vue.getByRole('button', { name: 'Terminer' })).toBeInTheDocument()
     await fireEvent.keyDown(boite, { key: 'ArrowLeft' })
     expect(ecran()).toBe('messaging')

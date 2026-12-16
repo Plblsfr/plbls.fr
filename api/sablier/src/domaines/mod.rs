@@ -1,6 +1,5 @@
 pub mod entracte;
 pub mod messagerie;
-pub mod sillon;
 
 use axum::response::Response;
 use chrono::NaiveDate;
@@ -18,7 +17,6 @@ pub async fn appliquer(
     match (&e.donnees, e.donnees.source()) {
         (Donnees::EstompeCinemaTemps { .. } | Donnees::EstompeCinemaSeance {}, _)
         | (_, Source::Entracte) => entracte::appliquer(tx, e, jour).await,
-        (_, Source::Sillon) => sillon::appliquer(tx, e, jour).await,
         (_, Source::Estompe) => messagerie::appliquer(tx, e, jour).await,
     }
 }

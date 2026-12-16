@@ -45,18 +45,17 @@ impl Plateforme {
 pub enum Section {
     Messagerie,
     Entracte,
-    Sillon,
     Regie,
     Sablier,
     Admin,
+    #[serde(alias = "sillon")]
     Autre,
 }
 
 impl Section {
-    pub const TOUTES: [Section; 7] = [
+    pub const TOUTES: [Section; 6] = [
         Section::Messagerie,
         Section::Entracte,
-        Section::Sillon,
         Section::Regie,
         Section::Sablier,
         Section::Admin,
@@ -67,7 +66,6 @@ impl Section {
         match self {
             Section::Messagerie => "messagerie",
             Section::Entracte => "entracte",
-            Section::Sillon => "sillon",
             Section::Regie => "regie",
             Section::Sablier => "sablier",
             Section::Admin => "admin",
@@ -158,7 +156,7 @@ pub async fn battre(
 ) -> Result<Response, Response> {
     let battement: Battement = serde_json::from_slice(&corps).map_err(|_| {
         invalide(
-            "platform : web, pwa, windows ou android ; section : messagerie, entracte, sillon, regie, sablier, admin ou autre",
+            "platform : web, pwa, windows ou android ; section : messagerie, entracte, regie, sablier, admin ou autre",
         )
     })?;
     let c = state.config();
@@ -195,7 +193,7 @@ mod tests {
     };
     const ANDROID: Battement = Battement {
         platform: Plateforme::Android,
-        section: Section::Sillon,
+        section: Section::Regie,
     };
 
     async fn bat(e: &Env, sub: &str, b: Battement, quand: DateTime<Utc>) -> i64 {
@@ -307,10 +305,10 @@ mod tests {
                 .unwrap(),
             [
                 ("web|messagerie".to_string(), 30),
-                ("android|sillon".to_string(), 20)
+                ("android|regie".to_string(), 20)
             ]
         );
-        assert_eq!(decouper("android|sillon"), ("android", "sillon"));
+        assert_eq!(decouper("android|regie"), ("android", "regie"));
         assert_eq!(decouper("seul"), ("seul", ""));
     }
 

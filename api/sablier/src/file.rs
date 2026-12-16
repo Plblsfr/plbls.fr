@@ -204,7 +204,10 @@ pub async fn consommer(pool: PgPool, fuseau: String, r: Reglages) {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use commun::{emission::Emetteur, evenements::Donnees};
+    use commun::{
+        emission::Emetteur,
+        evenements::{Donnees, Genre},
+    };
     use tokio::task::JoinHandle;
 
     use super::*;
@@ -212,15 +215,17 @@ mod tests {
 
     const FUSEAU: &str = "Europe/Paris";
 
+    fn lecture() -> Donnees {
+        Donnees::EntracteLecture {
+            titre: "t1".into(),
+            genre: Genre::Film,
+            serie: None,
+            secondes: 180,
+        }
+    }
+
     fn ecoute(sub: &str) -> Evenement {
-        Evenement::nouveau(
-            sub,
-            Donnees::SillonEcoute {
-                piste: "p1".into(),
-                secondes: 180,
-                comptee: true,
-            },
-        )
+        Evenement::nouveau(sub, lecture())
     }
 
     async fn ids(pool: &PgPool) -> Vec<String> {
@@ -241,14 +246,10 @@ mod tests {
         let Some(e) = env().await else { return };
         let pool = e.state.pool();
         let evenement = Evenement::importe(
-            "import:sillon:ecoute:7",
+            "import:entracte:lecture:7",
             "sub-alice",
             crate::testutil::instant("2026-03-28T23:30:00Z"),
-            Donnees::SillonEcoute {
-                piste: "p1".into(),
-                secondes: 180,
-                comptee: true,
-            },
+            lecture(),
         );
         assert_eq!(
             traiter(pool, FUSEAU, &evenement.json()).await.unwrap(),
@@ -268,12 +269,12 @@ mod tests {
         assert_eq!(
             lignes,
             [(
-                "import:sillon:ecoute:7".to_string(),
+                "import:entracte:lecture:7".to_string(),
                 "sub-alice".to_string(),
-                "sillon".to_string(),
-                "sillon.ecoute".to_string(),
+                "entracte".to_string(),
+                "entracte.lecture".to_string(),
                 true,
-                serde_json::json!({"piste": "p1", "secondes": 180, "comptee": true}),
+                serde_json::json!({"titre": "t1", "genre": "film", "serie": null, "secondes": 180}),
             )]
         );
         let mut simultanes = Vec::new();
@@ -301,10 +302,10 @@ mod tests {
         let Some(e) = env().await else { return };
         let pool = e.state.pool();
         let bon = ecoute("sub-alice");
-        let inconnu = bon.json().replace("sillon.ecoute", "sillon.inconnu");
+        let inconnu = bon.json().replace("entracte.lecture", "entracte.inconnu");
         let incoherent = bon
             .json()
-            .replace("\"source\":\"sillon\"", "\"source\":\"estompe\"");
+            .replace("\"source\":\"entracte\"", "\"source\":\"estompe\"");
         for mauvais in [
             "",
             "pas du json",
@@ -477,7 +478,7 @@ mod tests {
         let (e1, e2) = (ecoute("a"), ecoute("b"));
         b.publier(&[&e1, &e1]).await;
         b.brut("pas du json").await;
-        b.brut(&e2.json().replace("sillon.ecoute", "sillon.inconnu"))
+        b.brut(&e2.json().replace("entracte.lecture", "entracte.inconnu"))
             .await;
         let _: String = redis::cmd("XADD")
             .arg(&b.r.flux)

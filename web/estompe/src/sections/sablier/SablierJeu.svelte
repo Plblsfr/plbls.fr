@@ -37,11 +37,10 @@
       <div class="sab-vide">
         <Icon name="sablier" size={44} />
         <h2 class="sab-h2">Rien à raconter pour l’instant</h2>
-        <p>Tes stats se remplissent dès que tu regardes un titre, écoutes un morceau, envoies un message ou passes en vocal. Elles restent privées tant que tu n’en décides pas autrement.</p>
-        {#if app.movies || app.musique}
+        <p>Tes stats se remplissent dès que tu regardes un titre, envoies un message ou passes en vocal. Elles restent privées tant que tu n’en décides pas autrement.</p>
+        {#if app.movies}
           <div class="sab-ligne" style:justify-content="center">
             {#if app.movies}<a class="plbls-button" href={hrefs.films()}>Ouvrir Entracte</a>{/if}
-            {#if app.musique}<a class="plbls-button plbls-button--contour" href={hrefs.musique()}>Ouvrir Sillon</a>{/if}
           </div>
         {/if}
       </div>

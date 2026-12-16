@@ -6,7 +6,7 @@ import { estVide, PLUS_LARGE } from './stats'
 
 export interface Ailleurs { periode: Periode; date: string }
 
-const DOMAINES: Domaine[] = ['usage', 'entracte', 'sillon', 'messaging']
+const DOMAINES: Domaine[] = ['usage', 'entracte', 'messaging']
 
 export class NavigationPeriode {
   periode = $state<Periode>('month')
@@ -103,8 +103,8 @@ export class EtatSablier extends NavigationPeriode {
   }
 
   private lireStats = async (periode: Periode, date: string): Promise<Stats> => {
-    const [usage, entracte, sillon, messaging] = await Promise.all([this.api.usage(periode, date), this.api.entracte(periode, date), this.api.sillon(periode, date), this.api.messagerie(periode, date)])
-    return { usage, entracte, sillon, messaging }
+    const [usage, entracte, messaging] = await Promise.all([this.api.usage(periode, date), this.api.entracte(periode, date), this.api.messagerie(periode, date)])
+    return { usage, entracte, messaging }
   }
 
   private async chercherAilleurs(tour: number, stats: Stats, periode: Periode, date: string) {

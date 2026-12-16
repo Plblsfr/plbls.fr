@@ -2,11 +2,9 @@
   import { Icon } from '@plbls/ui-svelte'
   import { Lru } from '../../lib/lru'
   import { hrefs } from '../../lib/route.svelte'
-  import type { LinkPreview, SillonCard } from '../../lib/types'
+  import type { LinkPreview } from '../../lib/types'
 
   const cache = new Lru<string, Promise<LinkPreview | null>>(200)
-  const GENRES: Record<SillonCard['type'], string> = { album: 'Album', track: 'Titre', artist: 'Artiste' }
-  const ecouter = (s: SillonCard) => (s.type === 'artist' ? hrefs.musique('artist', s.id) : hrefs.musique('album', s.album ?? s.id))
 </script>
 
 <script lang="ts">
@@ -14,7 +12,6 @@
   import { app } from '../../lib/store.svelte'
   import Lightbox from '../../components/Lightbox.svelte'
   import { youtubeVideo } from '../regarder-ensemble/youtube'
-  import SillonCover from '../../sections/sillon/SillonCover.svelte'
   import FilmBadgeAnimee from '../../sections/entracte/FilmBadgeAnimee.svelte'
 
   let { url, message, onintegre }: { url: string; message?: string; onintegre?: (integre: boolean) => void } = $props()
@@ -27,7 +24,7 @@
   const embedUrl = $derived(yt && `https://www.youtube-nocookie.com/embed/${yt.id}?autoplay=1&start=${yt.start}`)
 
   // Un aperçu ne se demande qu'une fois par lien et par message parmi les 200 derniers affichés (le serveur met aussi en cache) :
-  // une carte Sillon dépend de l'auteur du message.
+  // une carte de badge dépend de l'auteur du message.
   const preview = $derived(cache.getOrSet(`${message ?? ''} ${url}`, () => api.linkPreview(url, message).catch(() => null)))
 
   $effect(() => {
@@ -71,17 +68,6 @@
     <div class="lien-badge">
       <FilmBadgeAnimee badge={b} />
       {#if app.entracteMe}<a class="v-note lien-badge-fiche" href={hrefs.films('item', b.title_id)}>Voir la fiche dans Entracte</a>{/if}
-    </div>
-  {:else if p?.sillon}
-    {@const s = p.sillon}
-    <div class="lien-apercu sillon-carte">
-      <span class="sillon-carte-pochette"><SillonCover id={s.cover?.id ?? s.id} title={s.title} image={!!s.cover} kind={s.cover?.kind === 'artist' ? 'artiste' : 'album'} size="small" /></span>
-      <span>
-        <span class="lien-site">Sillon · {GENRES[s.type]}</span>
-        <strong>{s.title}</strong>
-        {#if s.type !== 'artist'}<span class="lien-desc">{s.artist}</span>{/if}
-        {#if s.listen}<a class="plbls-button plbls-button--compact sillon-carte-ecouter" href={ecouter(s)}><Icon name="lecture" size={14} /> Écouter</a>{/if}
-      </span>
     </div>
   {:else if p}
     <a class="lien-apercu" class:avec-image={!!p.image} href={p.url} target="_blank" rel="noopener noreferrer nofollow">

@@ -27,7 +27,7 @@ mod tests {
     async fn brut(pool: &PgPool, id: &str, date: &str, recu_le: &str) {
         sqlx::query(
             "INSERT INTO evenements (id, sub, source, type, date, importe, donnees, recu_le)
-            VALUES ($1, 'sub-alice', 'sillon', 'sillon.ecoute', $2, false, '{}'::jsonb, $3)",
+            VALUES ($1, 'sub-alice', 'entracte', 'entracte.lecture', $2, false, '{}'::jsonb, $3)",
         )
         .bind(id)
         .bind(instant(date))
@@ -90,7 +90,7 @@ mod tests {
             "sub-alice",
             vieux_jour,
             agregats::UTILISATION,
-            "web|sillon",
+            "web|entracte",
             600,
         )
         .await

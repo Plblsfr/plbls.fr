@@ -59,7 +59,7 @@
     </div>
     <div class="sab-card">
       <div class="sab-card-tete"><Icon name="corbeille" size={18} />Tout effacer</div>
-      <p class="sab-note">Efface définitivement tes stats, trophées, récaps et réglages de partage. Ton historique Entracte et Sillon et tes messages ne sont pas touchés, et le journal des consultations est conservé. La collecte continue : tes stats repartent de zéro.</p>
+      <p class="sab-note">Efface définitivement tes stats, trophées, récaps et réglages de partage. Ton historique Entracte et tes messages ne sont pas touchés, et le journal des consultations est conservé. La collecte continue : tes stats repartent de zéro.</p>
       <div class="sab-ligne"><Bouton danger disabled={effacement} onclick={effacer}>Effacer mes stats…</Bouton></div>
     </div>
   </div>

@@ -10,20 +10,20 @@ export const sablierOn = () => !!SABLIER_URL
 export const PLATEFORMES = ['web', 'pwa', 'windows', 'android'] as const
 export type Plateforme = (typeof PLATEFORMES)[number]
 
-export const SECTIONS = ['messagerie', 'entracte', 'sillon', 'regie', 'sablier', 'admin', 'autre'] as const
+export const SECTIONS = ['messagerie', 'entracte', 'regie', 'sablier', 'admin', 'autre'] as const
 export type Section = (typeof SECTIONS)[number]
 
 export interface SablierMe {
   sub: string
   name: string
   email: string
-  permissions: { access: boolean; admin: boolean; entracte?: boolean; sillon?: boolean }
+  permissions: { access: boolean; admin: boolean; entracte?: boolean }
   sections: string[]
   heartbeat_seconds?: number
 }
 
 export type Periode = 'week' | 'month' | 'year' | 'all'
-export type Domaine = 'usage' | 'entracte' | 'sillon' | 'messaging'
+export type Domaine = 'usage' | 'entracte' | 'messaging'
 export type Unite = 'count' | 'seconds' | 'days' | 'date'
 
 export interface JourDuree { day: string; seconds: number }
@@ -56,13 +56,6 @@ export interface Entracte extends Plage {
   cinema_sessions: number
 }
 
-export interface Sillon extends Plage {
-  access: true
-  seconds: number
-  tracks_played: number
-  distinct_tracks: number
-}
-
 export interface Salon { server: string; channel: string }
 
 export interface Messagerie extends Plage {
@@ -85,7 +78,6 @@ export interface Messagerie extends Plage {
 export interface Stats {
   usage: Usage
   entracte: Entracte | SansAcces
-  sillon: Sillon | SansAcces
   messaging: Messagerie
 }
 
@@ -119,7 +111,7 @@ export interface TropheeEnCours extends Progres {
 export interface Trophees { unlocked: TropheeDebloque[]; in_progress: TropheeEnCours[]; hidden_remaining: number }
 
 export interface Serie { current: number; best: number }
-export interface Series { global: Serie; entracte: Serie | null; sillon: Serie | null; messaging: Serie }
+export interface Series { global: Serie; entracte: Serie | null; messaging: Serie }
 
 export interface NonVus { trophies: number; recaps: number }
 export interface Vus { trophies?: number[] | 'all'; recaps?: number[] | 'all' }
@@ -137,11 +129,10 @@ export interface Recap {
   to: string
   usage: Usage
   entracte?: Omit<Entracte, 'access'>
-  sillon?: Omit<Sillon, 'access'>
   messaging: Messagerie
   highlights: Fait[]
   trophies: TropheePublic[]
-  streak: { global?: number; entracte?: number; sillon?: number; messaging?: number }
+  streak: { global?: number; entracte?: number; messaging?: number }
 }
 
 export interface StatPartagee { key: string; label: string; domain: Domaine; shared: boolean }
@@ -160,8 +151,8 @@ export type Annuaire = 'aegis' | 'local'
 export interface Personne { sub: string; name: string | null; known: boolean; last_seen: string | null; first_day: string | null; last_day: string | null; active_seconds_total: number }
 export interface Personnes { directory: Annuaire; people: Personne[] }
 
-export interface TotauxJour { day: string; active_people: number; usage_seconds: number; watched_seconds: number; listened_seconds: number; messages: number }
-export interface Totaux extends Plage { active_people: number; usage_seconds: number; watched_seconds: number; listened_seconds: number; messages: number; by_day: TotauxJour[] }
+export interface TotauxJour { day: string; active_people: number; usage_seconds: number; watched_seconds: number; messages: number }
+export interface Totaux extends Plage { active_people: number; usage_seconds: number; watched_seconds: number; messages: number; by_day: TotauxJour[] }
 
 export interface EntreeJournal { id: number; date: string; action: 'consultation' | 'effacement'; admin_sub: string; admin_name: string; target_sub: string; target_name: string | null }
 export interface Journal { directory: Annuaire; entries: EntreeJournal[]; next_before: number | null }
@@ -213,7 +204,6 @@ const lire = <T>(chemin: string, periode: Periode, date: string) => appel<T>('GE
 const lectures = (prefixe: string) => ({
   usage: (periode: Periode, date: string) => lire<Usage>(`${prefixe}/usage`, periode, date),
   entracte: (periode: Periode, date: string) => lire<Entracte | SansAcces>(`${prefixe}/entracte`, periode, date),
-  sillon: (periode: Periode, date: string) => lire<Sillon | SansAcces>(`${prefixe}/sillon`, periode, date),
   messagerie: (periode: Periode, date: string) => lire<Messagerie>(`${prefixe}/messaging`, periode, date),
   trophees: () => appel<Trophees>('GET', `${prefixe}/trophies`),
   series: () => appel<Series>('GET', `${prefixe}/streaks`),

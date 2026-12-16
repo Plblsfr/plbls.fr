@@ -1,6 +1,6 @@
 import { ajouterJours, avancement, duree, jourCourt, jourLong, joursEntre, MOIS_COURTS, nombre, part, pluriel, versDate } from './formats'
 import { contient, debutDe } from './periodes'
-import type { Domaine, Entracte, JourDuree, Messagerie, Periode, Salon, SansAcces, Serie, Series, Sillon, Stats, TropheeDebloque, TropheeEnCours, Trophees, Usage } from './sablier'
+import type { Domaine, Entracte, JourDuree, Messagerie, Periode, Salon, SansAcces, Serie, Series, Stats, TropheeDebloque, TropheeEnCours, Trophees, Usage } from './sablier'
 
 export type NomSalon = (serveur: string, salon: string) => string | null
 
@@ -15,10 +15,10 @@ export const salonVocal = (s: Salon, nom: NomSalon, absent = SALON_SUPPRIME): st
   return n ? `salon « ${n} »` : absent
 }
 
-export const NOM_DOMAINE: Record<Domaine, string> = { usage: 'Utilisation', entracte: 'Entracte', sillon: 'Sillon', messaging: 'Messagerie et vocal' }
-export const ICONE_DOMAINE = { usage: 'horloge', entracte: 'film', sillon: 'note', messaging: 'bulle' } as const
+export const NOM_DOMAINE: Record<Domaine, string> = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie et vocal' }
+export const ICONE_DOMAINE = { usage: 'horloge', entracte: 'film', messaging: 'bulle' } as const
 
-const NOM_SECTION: Record<string, string> = { messagerie: 'Messagerie', entracte: 'Entracte', sillon: 'Sillon', regie: 'Régie', sablier: 'Stats', admin: 'Administration', autre: 'Autre' }
+const NOM_SECTION: Record<string, string> = { messagerie: 'Messagerie', entracte: 'Entracte', regie: 'Régie', sablier: 'Stats', admin: 'Administration', autre: 'Autre' }
 const NOM_PLATEFORME: Record<string, string> = { web: 'Web', pwa: 'App web', windows: 'Windows', android: 'Android' }
 
 export interface Tuile { label: string; valeur: string }
@@ -97,18 +97,6 @@ export function carteEntracte(e: Entracte | SansAcces): Carte {
   return c
 }
 
-export function carteSillon(s: Sillon | SansAcces): Carte {
-  if (!s.access) return carte('sillon', 'sans-acces')
-  if (s.seconds <= 0 && s.tracks_played <= 0) return carte('sillon', 'vide')
-  const c = carte('sillon', 'pleine')
-  if (s.seconds > 0) c.chiffre = { valeur: duree(s.seconds), unite: 'd’écoute' }
-  c.tuiles = garder([
-    { label: s.tracks_played >= 2 ? 'Titres écoutés' : 'Titre écouté', n: s.tracks_played },
-    { label: s.distinct_tracks >= 2 ? 'Titres différents' : 'Titre différent', n: s.distinct_tracks === s.tracks_played ? 0 : s.distinct_tracks },
-  ]).map((t) => ({ label: t.label, valeur: nombre(t.n) }))
-  return c
-}
-
 const SALONS_DETAILLES = 3
 
 export function partsMessages(m: Messagerie, nom: NomSalon, absent = SALON_SUPPRIME): Part[] {
@@ -148,7 +136,7 @@ export function carteMessagerie(m: Messagerie, nom: NomSalon, absent = SALON_SUP
 }
 
 export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent = SALON_SUPPRIME): Carte[] {
-  const liste = [carteUsage(stats.usage, aujourdhui), carteEntracte(stats.entracte), carteSillon(stats.sillon), carteMessagerie(stats.messaging, nom, absent)]
+  const liste = [carteUsage(stats.usage, aujourdhui), carteEntracte(stats.entracte), carteMessagerie(stats.messaging, nom, absent)]
   const rang = { pleine: 0, vide: 1, 'sans-acces': 2 }
   return liste.map((c, i) => ({ c, i })).sort((a, b) => rang[a.c.etat] - rang[b.c.etat] || a.i - b.i).map((x) => x.c)
 }
@@ -156,29 +144,25 @@ export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent =
 export const estVide = (stats: Stats, domaine: Domaine): boolean => {
   if (domaine === 'usage') return carteUsage(stats.usage, stats.usage.to).etat === 'vide'
   if (domaine === 'entracte') return carteEntracte(stats.entracte).etat === 'vide'
-  if (domaine === 'sillon') return carteSillon(stats.sillon).etat === 'vide'
   return carteMessagerie(stats.messaging, () => null).etat === 'vide'
 }
 
 export const TEXTE_VIDE: Record<Domaine, { rien: string; jamais: string }> = {
   usage: { rien: 'Pas de temps actif', jamais: 'Pas encore de temps actif' },
   entracte: { rien: 'Rien regardé', jamais: 'Rien regardé pour l’instant' },
-  sillon: { rien: 'Rien écouté', jamais: 'Rien écouté pour l’instant' },
   messaging: { rien: 'Ni message ni vocal', jamais: 'Ni message ni vocal pour l’instant' },
 }
 
 export const SANS_ACCES: Partial<Record<Domaine, { titre: string; texte: string }>> = {
   entracte: { titre: 'Pas d’accès à Entracte', texte: 'Ton compte n’a pas encore accès aux films et aux séries. Demande la permission « Entracte » à un administrateur de plbls.fr.' },
-  sillon: { titre: 'Pas d’accès à Sillon', texte: 'Ton compte n’a pas encore accès à la musique. Demande la permission « Sillon » à un administrateur de plbls.fr.' },
 }
 
-export interface CarteSerie { cle: 'global' | 'entracte' | 'sillon' | 'messaging'; titre: string; icone: 'flamme' | 'film' | 'note' | 'bulle'; etat: 'en-cours' | 'arretee'; nombre: string; unite: string; record: string }
+export interface CarteSerie { cle: 'global' | 'entracte' | 'messaging'; titre: string; icone: 'flamme' | 'film' | 'bulle'; etat: 'en-cours' | 'arretee'; nombre: string; unite: string; record: string }
 
 export function cartesSeries(s: Series): CarteSerie[] {
   const sources: { cle: CarteSerie['cle']; titre: string; icone: CarteSerie['icone']; serie: Serie | null }[] = [
     { cle: 'global', titre: 'Toutes activités', icone: 'flamme', serie: s.global },
     { cle: 'entracte', titre: 'Entracte', icone: 'film', serie: s.entracte },
-    { cle: 'sillon', titre: 'Sillon', icone: 'note', serie: s.sillon },
     { cle: 'messaging', titre: 'Messagerie', icone: 'bulle', serie: s.messaging },
   ]
   const liste: CarteSerie[] = []
