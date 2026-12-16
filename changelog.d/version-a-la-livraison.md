@@ -1,0 +1,1 @@
+- [x] Version montée à la livraison. La PR de version monte chaque élément une seule fois, minor si au moins une fusion feat/ l'a touché depuis la précédente, sinon patch, quel que soit le nombre de fusions ; elle se fusionne au moment de livrer. Non fait : rien. Non vérifié : le job estompe-version sur GitHub (calcul testé en local).

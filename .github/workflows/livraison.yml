@@ -245,8 +245,8 @@ jobs:
           cache-from: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.ESTOMPE_IMAGE }}:buildcache,mode=max
 
-  # .version d'Estompe : recalculé à chaque fusion d'après toutes les fusions pas encore comptées (nom de la branche lu dans le message du
-  # commit de fusion, dossiers modifiés), poussé sur la branche unique ci/version avec une seule PR « chore(version) » (main est protégée).
+  # .version d'Estompe : recalculé à chaque fusion d'après toutes les fusions pas encore comptées (une montée par élément : minor s'il y a une feat/,
+  # sinon patch), poussé sur la branche unique ci/version avec une seule PR « chore(version) » (main est protégée), à fusionner au moment de livrer.
   # La même PR regroupe changelog.d/ dans une section de CHANGELOG.md : une section par PR de version fusionnée.
   estompe-version:
     if: github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip ci]')
@@ -289,7 +289,7 @@ jobs:
           git add -A -- "${fichiers[@]}" "${journal[@]}"
           git commit -m "$title"
           git push origin "$b"
-          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, escale, ui). Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
+          body="Versions calculées par livraison.yml (job estompe-version) d'après toutes les fusions dans main depuis la dernière PR de version, jusqu'à $sha : éléments d'Estompe et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, escale, ui). Chaque élément ne monte qu'une fois par PR de version : minor si au moins une fusion feat/ l'a touché, sinon patch, quel que soit le nombre de fusions. Chaque nouvelle fusion met à jour cette PR au lieu d'en ouvrir une autre : ne la fusionner qu'au moment de livrer. La fusion de cette PR ne change aucune version : elle ne modifie que .version et les manifestes des services ($(echo "${fichiers[@]:1}" | sed 's/ /, /g')), et regroupe les entrées de changelog.d/ dans une section de CHANGELOG.md à ces versions (fichiers supprimés). Les notes de version visibles par les utilisateurs se rédigent dans l'administration d'Estompe (Nouveautés), pas dans le dépôt."
           pr="$(gh pr list --head "$b" --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$pr" ]; then gh pr edit "$pr" --title "$title" --body "$body"; else gh pr create --base main --head "$b" --title "$title" --body "$body"; fi
 

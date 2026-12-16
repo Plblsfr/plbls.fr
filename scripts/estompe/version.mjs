@@ -1,9 +1,9 @@
-// Versions de chaque élément, stockées dans .version à la racine et mises à jour par la CI à chaque fusion dans main :
+// Versions de chaque élément, stockées dans .version à la racine et montées une fois par livraison (fusion de la PR de version) :
 //  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, escale, ui) ;
 //  - les éléments concernés sont ceux dont un dossier a changé dans la fusion (ELEMENTS) ; pour un service, un fichier .md ne compte pas ;
-//  - fusion d'une branche feat/… = minor +1 (patch remis à 0), tout autre = patch +1, sauf release/… (notes de version) qui ne change rien.
+//  - fusions en attente (depuis le dernier commit de main qui a modifié .version) comptées ensemble : minor +1 (patch remis à 0) si au moins une
+//    branche feat/… a touché l'élément, sinon patch +1, quel que soit le nombre de fusions ; release/… (notes de version) ne compte pas.
 // Le nom de la branche est lu dans le sujet du commit de fusion de GitHub (« Merge pull request #1 from <compte>/feat/x »).
-// Les fusions en attente (depuis le dernier commit de main qui a modifié .version) sont recalculées ensemble à chaque fusion.
 // Pour une version majeure (ou pour repartir d'un autre numéro), il suffit de modifier la valeur dans .version à la main.
 // Un élément absent de .version part de 0.0.0 : sa première fusion feat/ lui donne 0.1.0.
 
@@ -33,21 +33,33 @@ export function concerned(files) {
   return [...out]
 }
 
-/** @param {string} v @param {string} subject sujet du commit de fusion */
-export function bump(v, subject) {
-  if (/\bfrom (?:[\w.-]+\/)?release\//.test(subject)) return v
-  const [major, minor, patch] = v.split('.').map(Number)
-  return /\bfrom (?:[\w.-]+\/)?feat\//.test(subject) ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`
+/** @param {string} subject sujet du commit de fusion @returns {'minor' | 'patch' | null} */
+function niveau(subject) {
+  if (/\bfrom (?:[\w.-]+\/)?release\//.test(subject)) return null
+  return /\bfrom (?:[\w.-]+\/)?feat\//.test(subject) ? 'minor' : 'patch'
 }
 
-/** @param {Record<string, string>} versions contenu de .version @param {string} subject @param {string[]} files */
-export function nextVersions(versions, subject, files) {
+/** @param {string} v @param {'minor' | 'patch' | null} n */
+function monter(v, n) {
+  if (!n) return v
+  const [major, minor, patch] = v.split('.').map(Number)
+  return n === 'minor' ? `${major}.${minor + 1}.0` : `${major}.${minor}.${patch + 1}`
+}
+
+/** @param {string} v @param {string} subject sujet du commit de fusion */
+export const bump = (v, subject) => monter(v, niveau(subject))
+
+/** @param {Record<string, string>} versions contenu de .version sur main @param {{ subject: string, files: string[] }[]} fusions en attente */
+export function pendingVersions(versions, fusions) {
+  const niveaux = {}
+  for (const { subject, files } of fusions) {
+    const n = niveau(subject)
+    if (n) for (const e of concerned(files)) niveaux[e] = niveaux[e] === 'minor' ? 'minor' : n
+  }
   const next = { ...versions }
-  for (const e of concerned(files)) next[e] = bump(versions[e] ?? '0.0.0', subject)
+  for (const [e, n] of Object.entries(niveaux)) next[e] = monter(versions[e] ?? '0.0.0', n)
   return next
 }
 
-/** @param {Record<string, string>} versions contenu de .version sur main @param {{ subject: string, files: string[] }[]} fusions de la plus ancienne à la plus récente */
-export function pendingVersions(versions, fusions) {
-  return fusions.reduce((v, { subject, files }) => nextVersions(v, subject, files), versions)
-}
+/** @param {Record<string, string>} versions contenu de .version @param {string} subject @param {string[]} files */
+export const nextVersions = (versions, subject, files) => pendingVersions(versions, [{ subject, files }])
