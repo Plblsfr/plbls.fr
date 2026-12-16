@@ -35,4 +35,6 @@ export const config = {
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
 }
 
+export const adresseMisesAJour = (web = config.webUrl) => `${web || location.origin}/updates`
+
 export const lienPublic = (chemin: string, web = config.webUrl) => `${web ? `${web}/` : `${location.origin}${location.pathname}`}${chemin}`

@@ -1,8 +1,9 @@
 import type { UpdateDriver } from '../../../../web/estompe/src/lib/platform'
+import { adresseMisesAJour } from '../../../../web/estompe/src/lib/config'
 import { nativeFetch } from '../../crates/core/ts/tauri'
 import { nativeBridge } from './bridge'
 
-const UPDATES = 'https://plbls.fr/updates'
+const UPDATES = adresseMisesAJour()
 
 /** Pas de mise à jour intégrée : android.json donne la dernière version, l'APK est téléchargé, sa somme vérifiée, puis l'installeur du système s'ouvre (l'app est remplacée une fois l'installation validée). */
 export const updates: UpdateDriver = {

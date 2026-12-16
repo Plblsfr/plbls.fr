@@ -1,12 +1,11 @@
+import { config } from '../../../../web/estompe/src/lib/config'
 import { nativeBridge } from './bridge'
-
-const APP_ORIGINS = ['https://plbls.fr', 'https://estompe.plbls.fr']
 
 /** Lien d'un message dans l'app : `hash` (vue de l'app), `open` (navigateur ou application système), null (refusé). */
 export function linkAction(href: string): { hash: string } | { open: string } | null {
   let u: URL
   try { u = new URL(href) } catch { return null }
-  if ((APP_ORIGINS.includes(u.origin) || u.origin === location.origin) && u.hash.startsWith('#/')) return { hash: u.hash }
+  if (((config.webUrl && u.origin === new URL(config.webUrl).origin) || u.origin === location.origin) && u.hash.startsWith('#/')) return { hash: u.hash }
   return ['https:', 'mailto:', 'tel:'].includes(u.protocol) ? { open: u.href } : null
 }
 
