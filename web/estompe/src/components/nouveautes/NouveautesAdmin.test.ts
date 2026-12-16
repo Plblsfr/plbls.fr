@@ -7,6 +7,7 @@ import NouveautesAdmin from './NouveautesAdmin.svelte'
 
 const publiee: ChangelogEntry = {
   id: 'n1', version: '0.150.0', title: '', intro: '', warning: '', highlights: [], new: ['Ancienne'], improvements: [], fixes: [],
+  style: 'standard', big_number: '', illustration: '', welcome: [],
   published_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
 }
 
@@ -55,7 +56,7 @@ describe('administration des notes de version', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
     await screen.findByText('Brouillon enregistré')
-    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.160.0', title: '', intro: '', warning: '', highlights: [], new: ['Une', 'Deux'], improvements: [], fixes: ['Voyages : la carte'], published: false })
+    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.160.0', title: '', intro: '', warning: '', highlights: [], new: ['Une', 'Deux'], improvements: [], fixes: ['Voyages : la carte'], style: 'standard', big_number: '', illustration: '', welcome: [], published: false })
 
     await fireEvent.click(screen.getByRole('button', { name: /Publier/ }))
     await waitFor(() => expect(confirmation.en?.titre).toBe('Publier la note'))
@@ -102,6 +103,26 @@ describe('administration des notes de version', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
     await screen.findByText('Brouillon enregistré')
-    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.170.0', title: '', intro: '', warning: "relancez l'app.", highlights: ['Télé : diffusez'], new: [], improvements: [], fixes: ['Vocal : le son revient'], published: false })
+    expect(api.createChangelog).toHaveBeenCalledWith({ version: '0.170.0', title: '', intro: '', warning: "relancez l'app.", highlights: ['Télé : diffusez'], new: [], improvements: [], fixes: ['Vocal : le son revient'], style: 'standard', big_number: '', illustration: '', welcome: [], published: false })
+  })
+
+  it('présentation majeure : grand chiffre, illustration vérifiée, écran de bienvenue en aperçu puis enregistré', async () => {
+    await nouvelle()
+    await fireEvent.input(screen.getByLabelText('Version'), { target: { value: '1.0.0' } })
+    await fireEvent.input(texte(1), { target: { value: 'Une' } })
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Style de la note' })).getByRole('radio', { name: 'Majeure' }))
+    await fireEvent.input(screen.getByLabelText('Grand chiffre'), { target: { value: '1.0' } })
+    const apercu = screen.getByRole('complementary', { name: 'Aperçu' })
+    expect(apercu.querySelector('.nv-chiffre')?.textContent).toBe('1.0')
+    await fireEvent.input(screen.getByLabelText(/Illustration de l'en-tête/), { target: { value: '<svg><script>x</script></svg>' } })
+    expect(screen.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeDisabled()
+    await fireEvent.click(screen.getByRole('button', { name: 'Rétablir loup et montagne' }))
+    await fireEvent.click(screen.getByLabelText(/Écran de bienvenue/))
+    await fireEvent.input(screen.getByLabelText("Titre de l'étape 1"), { target: { value: 'Bienvenue sur Plbls 1.0' } })
+    await fireEvent.click(within(apercu).getByRole('tab', { name: 'Écran de bienvenue' }))
+    expect(within(apercu).getByRole('heading', { name: 'Bienvenue sur Plbls 1.0' })).toBeTruthy()
+    await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
+    await screen.findByText('Brouillon enregistré')
+    expect(api.createChangelog).toHaveBeenCalledWith(expect.objectContaining({ style: 'majeure', big_number: '1.0', illustration: '', welcome: [{ title: 'Bienvenue sur Plbls 1.0', text: '' }] }))
   })
 })
