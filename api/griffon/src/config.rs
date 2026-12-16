@@ -32,7 +32,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "griffon")?;
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let corbeille_jours = nombre(
             "GRIFFON_CORBEILLE_JOURS",
             env("GRIFFON_CORBEILLE_JOURS"),
@@ -113,7 +113,7 @@ mod tests {
         .unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/griffon");
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.fichiers, PathBuf::from("/data/fichiers"));

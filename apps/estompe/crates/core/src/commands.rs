@@ -45,13 +45,13 @@ pub struct NativeResponse {
     pub body: String,
 }
 
-/// Hôtes joignables par native_fetch : Keycloak, le gateway et le serveur de mises à jour. Rien d'autre.
-const NATIVE_HOSTS: [&str; 3] = ["auth.plbls.fr", "security.plbls.fr", "estompe.plbls.fr"];
+/// Adresses joignables par native_fetch (hôte, début du chemin) : Keycloak, le gateway et le serveur de mises à jour. Rien d'autre.
+const NATIVE_HOSTS: [(&str, &str); 3] = [("auth.plbls.fr", "/"), ("api.plbls.fr", "/security/"), ("plbls.fr", "/updates/")];
 /// En-têtes que la webview peut poser (jamais Origin, Cookie ni Host : ils contourneraient les protections CSRF).
 const NATIVE_HEADERS: [&str; 3] = ["authorization", "content-type", "accept"];
 
 fn check_native(method: &str, u: &reqwest::Url, headers: &[(String, String)]) -> Result<(), &'static str> {
-    if u.scheme() != "https" || !u.host_str().is_some_and(|h| NATIVE_HOSTS.contains(&h)) || u.port().is_some() {
+    if u.scheme() != "https" || !u.host_str().is_some_and(|h| NATIVE_HOSTS.iter().any(|(hote, chemin)| h == *hote && u.path().starts_with(chemin))) || u.port().is_some() {
         return Err("adresse non autorisée");
     }
     if !matches!(method, "GET" | "POST") {
@@ -159,9 +159,9 @@ mod tests {
     #[test]
     fn native_fetch_liste_blanche() {
         assert!(check("POST", "https://auth.plbls.fr/realms/default/protocol/openid-connect/token", &[("Content-Type", "x")]).is_ok());
-        assert!(check("GET", "https://security.plbls.fr/auth/me", &[("Authorization", "Bearer x")]).is_ok());
-        assert!(check("GET", "https://estompe.plbls.fr/updates/android.json", &[]).is_ok());
-        for url in ["https://evil.plbls.fr/", "https://chat.plbls.fr/", "https://plbls.fr/", "http://auth.plbls.fr/", "https://auth.plbls.fr:8443/", "https://auth.plbls.fr.evil.com/"] {
+        assert!(check("GET", "https://api.plbls.fr/security/auth/me", &[("Authorization", "Bearer x")]).is_ok());
+        assert!(check("GET", "https://plbls.fr/updates/android.json", &[]).is_ok());
+        for url in ["https://evil.plbls.fr/", "https://chat.plbls.fr/", "https://plbls.fr/", "https://api.plbls.fr/entracte/titles", "https://api.plbls.fr/security/../entracte/x", "https://api.plbls.fr/security%2f..%2fentracte", "https://plbls.fr/updates/%2e%2e/x", "http://auth.plbls.fr/", "https://auth.plbls.fr:8443/", "https://auth.plbls.fr.evil.com/"] {
             assert!(check("GET", url, &[]).is_err(), "{url}");
         }
         assert!(check("DELETE", "https://auth.plbls.fr/", &[]).is_err());

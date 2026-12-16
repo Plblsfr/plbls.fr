@@ -29,6 +29,7 @@ describe('linkAction', () => {
   })
   it('route un lien interne vers la vue de l\'app', () => {
     expect(linkAction('https://estompe.plbls.fr/#/dm/42')).toEqual({ hash: '#/dm/42' })
+    expect(linkAction('https://plbls.fr/#/dm/42')).toEqual({ hash: '#/dm/42' })
   })
   it('route les liens de l\'interface (origine de la webview, ex. tauri.localhost) sans les ouvrir dehors', () => {
     expect(linkAction(`${location.origin}/#/s/1/c/2`)).toEqual({ hash: '#/s/1/c/2' })

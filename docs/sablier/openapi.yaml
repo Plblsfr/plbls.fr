@@ -13,7 +13,7 @@ info:
     fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `SABLIER_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
-  - url: https://sablier-api.plbls.fr
+  - url: https://api.plbls.fr/sablier
 components:
   securitySchemes:
     session:

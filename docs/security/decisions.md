@@ -1,6 +1,6 @@
 # Décisions
 
-- Nom de domaine du gateway : `security.plbls.fr`.
+- Nom de domaine du gateway : `api.plbls.fr/security`.
 - Hébergement : Docker Compose.
 - Rôles par client (`resource_access`) en plus des rôles realm : oui.
 - Pas de route vers le monolithe dans le gateway : un front qui l'appelle encore le fait en direct.

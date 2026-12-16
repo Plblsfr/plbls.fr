@@ -114,7 +114,7 @@ titre et affiche sa fiche à copier.
 
 ## Actions manuelles
 
-- `plbls.fr-infra` : sous-domaine `regie-api.plbls.fr` et sa route ; Radarr, Sonarr, Lidarr, Prowlarr et qBittorrent joignables depuis
+- `plbls.fr-infra` : sous-domaine `api.plbls.fr/regie` et sa route ; Radarr, Sonarr, Lidarr, Prowlarr et qBittorrent joignables depuis
   la stack (réseau `MEDIAS_NETWORK`), aux adresses de `plbls.env` (`REGIE_*_URL`).
 - Vault, `secret/regie` : `AEGIS_TOKEN_REGIE`, `REGIE_RADARR_CLE`, `REGIE_SONARR_CLE`, `REGIE_LIDARR_CLE`, `REGIE_PROWLARR_CLE`,
   `REGIE_QBITTORRENT_CLE`.

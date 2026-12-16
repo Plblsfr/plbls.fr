@@ -24,8 +24,8 @@ pub struct ConfigBanque {
 
 const CLE_DE_TEST: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
 
-pub const RETOUR_PUBLIC: &str = "https://tirelire-api.plbls.fr/bank/callback";
-pub const APP_PUBLIQUE: &str = "https://estompe.plbls.fr/#/tirelire/import";
+pub const RETOUR_PUBLIC: &str = "https://api.plbls.fr/tirelire/bank/callback";
+pub const APP_PUBLIQUE: &str = "https://plbls.fr/#/tirelire/import";
 
 fn nombre<T: std::str::FromStr>(nom: &str, valeur: Option<String>, defaut: T) -> Result<T, String> {
     match valeur {
@@ -43,7 +43,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "tirelire")?;
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         Ok(Self {
             port: nombre("TIRELIRE_PORT", env("TIRELIRE_PORT"), 8080)?,
             database_url,
@@ -116,7 +116,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/tirelire");
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.banque.is_none());
@@ -193,8 +193,8 @@ mod tests {
                 url: "https://api.enablebanking.com".into(),
                 app: "app".into(),
                 cle: "cle".into(),
-                retour: "https://tirelire-api.plbls.fr/bank/callback".into(),
-                app_url: "https://estompe.plbls.fr/#/tirelire/import".into(),
+                retour: "https://api.plbls.fr/tirelire/bank/callback".into(),
+                app_url: "https://plbls.fr/#/tirelire/import".into(),
             })
         );
         let c = charge(&[

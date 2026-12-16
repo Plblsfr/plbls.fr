@@ -26,7 +26,7 @@ info:
     ou un fichier reçoit 404 (on ne révèle pas leur existence). Les identifiants de message sont des entiers
     sérialisés en chaînes ; les autres sont des UUID.
 servers:
-  - url: https://chat.plbls.fr
+  - url: https://api.plbls.fr/estompe
 security:
   - bearer: []
   - session: []

@@ -2,7 +2,7 @@
 
 `auth-gateway` est le point d'entrée unique de l'authentification pour plbls.fr et ses sous-domaines : il fait le lien entre les clients, Keycloak et les micro-services backend. Keycloak reste le fournisseur d'identité et garde la page de connexion.
 
-Domaine du gateway : **security.plbls.fr**. Hébergement : **Docker Compose**.
+Domaine du gateway : **api.plbls.fr/security**. Hébergement : **Docker Compose**.
 
 | Document | Contenu |
 | --- | --- |

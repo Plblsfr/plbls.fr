@@ -296,7 +296,7 @@ Paramètres Windows ; supprimer `%LOCALAPPDATA%\fr.plbls.estompe.test` pour repa
 ### Mises à jour automatiques
 
 L'app vérifie les mises à jour 15 s après le démarrage puis toutes les 6 h, et propose de les installer (installation passive,
-sans assistant). La clé publique et l'adresse (`https://estompe.plbls.fr/updates/latest.json`) sont dans `tauri.conf.json` ; la clé
+sans assistant). La clé publique et l'adresse (`https://plbls.fr/updates/latest.json`) sont dans `tauri.conf.json` ; la clé
 privée est dans `~/.tauri/estompe.key` (hors dépôt, **à sauvegarder** : perdue, plus aucune installation ne peut être mise à jour).
 
 Publier une version : fusionner dans `main`, puis lancer à la main le workflow `estompe-livraison-app` sur `main` (onglet Actions de GitHub, « Run workflow ») ou pousser un tag `estompe-app-vX.Y.Z` (l'API a le sien, `estompe-api-vX.Y.Z` : voir `docs/estompe/AGENTS.md`) ; la fusion seule ne construit plus rien. La CI

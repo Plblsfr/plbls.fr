@@ -40,7 +40,7 @@ impl Config {
         let env = |k: &str| brut(k).map(|v| nettoie(&v)).filter(|v| !v.is_empty());
         let database_url = commun::env::url_base(&brut, "sablier")?;
         let gateway_public =
-            env("GATEWAY_URL").unwrap_or_else(|| "https://security.plbls.fr".into());
+            env("GATEWAY_URL").unwrap_or_else(|| "https://api.plbls.fr/security".into());
         let conservation_mois: u32 = nombre(
             "SABLIER_CONSERVATION_MOIS",
             env("SABLIER_CONSERVATION_MOIS"),
@@ -125,7 +125,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/sablier");
-        assert_eq!(c.gateway_url, "https://security.plbls.fr");
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert!(c.redis_url.is_none());

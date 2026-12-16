@@ -384,7 +384,7 @@ glisser, ou au clavier (Alt + ↑ / ↓, ou « Monter » / « Descendre » dans 
 
 ## Carte de lien dans Estompe
 
-Seul lien entre Sillon et Estompe : un lien vers la section Sillon de l'app (`https://estompe.plbls.fr/#/musique/<album|artist|track>/<id>`,
+Seul lien entre Sillon et Estompe : un lien vers la section Sillon de l'app (`https://plbls.fr/#/musique/<album|artist|track>/<id>`,
 une origine de `ALLOWED_ORIGINS` d'Estompe) collé dans un message devient une carte. Estompe appelle `GET /internal/preview?type=&id=&sub=`
 (jeton `SILLON_SERVICE_TOKEN`, lu par les deux ; côté Estompe, Sillon est joint par `SILLON_INTERNE_URL`) avec le `sub` de l'auteur du
 message : titre, artiste, type, album et image à afficher, seulement si l'auteur a `sillon:access` (sinon 403, avant toute lecture du
@@ -432,18 +432,18 @@ Pochette : Estompe ne la télécharge ni ne la relaie. La carte ne porte que l'i
 | `SILLON_DECOUVERTE_GO` | `plbls.env` (20) | budget de la découverte en Gio ; 0 = aucune découverte |
 | `SILLON_DECOUVERTE_PAR_JOUR` | `plbls.env` (2) | albums découverts par personne sur 24 heures glissantes |
 | `SILLON_DECOUVERTE_ESSAI_JOURS` | `plbls.env` (30) | délai sans écoute complète avant de proposer une découverte à la suppression |
-| `SILLON_PUBLIC_URL` | `plbls.env` (`https://sillon-api.plbls.fr`) | URL publique de l'API pour le front (`estompe-web` au démarrage : `config.js` et CSP ; apps au build, `VITE_SILLON_URL` l'emporte) ; vide = pas de section |
+| `SILLON_PUBLIC_URL` | `plbls.env` (`https://api.plbls.fr/sillon`) | URL publique de l'API pour le front (`estompe-web` au démarrage : `config.js` et CSP ; apps au build, `VITE_SILLON_URL` l'emporte) ; vide = pas de section |
 | `SABLIER_REDIS_URL`, `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | communes ([`deploy/README.md`](../../deploy/README.md)) | file d'évènements de Sablier (écoutes) ; sans adresse, aucun évènement émis |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes ([`deploy/README.md`](../../deploy/README.md)) | base `sillon` sur le serveur commun, gateway, aegis |
 
 ## Actions manuelles
 
-- `plbls.fr-infra` : base `sillon` sur `postgres-main` (`CREATE DATABASE sillon OWNER plbls;`), sous-domaine `sillon-api.plbls.fr` et sa route.
+- `plbls.fr-infra` : base `sillon` sur `postgres-main` (`CREATE DATABASE sillon OWNER plbls;`), sous-domaine `api.plbls.fr/sillon` et sa route.
 - Vault, `secret/sillon` : `AEGIS_TOKEN_SILLON`, `SILLON_LIDARR_CLE`, `SILLON_WEBHOOK_TOKEN`, `SILLON_STREAM_SECRET`, `SILLON_SERVICE_TOKEN` (`openssl rand -hex 32`).
 - `plbls.fr-infra` : dossier de la musique monté en lecture seule (`SILLON_MEDIAS`, mêmes chemins que Lidarr ou `SILLON_CHEMINS`),
   Lidarr joignable depuis la stack (réseau `MEDIAS_NETWORK`). La migration crée l'extension `unaccent` (extension de confiance : le
   propriétaire de la base suffit).
-- Lidarr : connexion « Webhook » vers `https://sillon-api.plbls.fr/webhooks/lidarr`, évènements import, renommage et suppression, jeton en mot de passe.
+- Lidarr : connexion « Webhook » vers `https://api.plbls.fr/sillon/webhooks/lidarr`, évènements import, renommage et suppression, jeton en mot de passe.
 - Lidarr : un dossier racine dont les profils par défaut sont le profil de qualité voulu et un profil de métadonnées « albums studio »
   (Sillon les lit, rien à recopier dans `SILLON_LIDARR_*`) ; connexion « Webhook » avec aussi les évènements grab et échecs (téléchargement, import) pour le suivi des ajouts.
 - Réseau : sortie HTTP(S) directe (sans proxy, ports 80 et 443) de `sillon-api` vers les hôtes des images que donne Lidarr dans ses

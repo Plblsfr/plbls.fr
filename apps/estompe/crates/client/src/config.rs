@@ -2,13 +2,13 @@ use std::fmt;
 
 use reqwest::Url;
 
-pub const ADRESSE_PRODUCTION: &str = "https://chat.plbls.fr";
+pub const ADRESSE_PRODUCTION: &str = "https://api.plbls.fr/estompe";
 pub const VARIABLE_ADRESSE: &str = "ESTOMPE_API_URL";
 pub const EMETTEUR_KEYCLOAK: &str = "https://auth.plbls.fr/realms/default";
 pub const VARIABLE_EMETTEUR: &str = "ESTOMPE_KEYCLOAK_ISSUER";
 pub const CLIENT_KEYCLOAK: &str = "plbls-desktop";
 pub const PORTEES_OIDC: &str = "openid";
-pub const PASSERELLE_PRODUCTION: &str = "https://security.plbls.fr";
+pub const PASSERELLE_PRODUCTION: &str = "https://api.plbls.fr/security";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origine {
@@ -119,7 +119,7 @@ mod tests {
     #[test]
     fn production_par_defaut() {
         let adresse = choisir_adresse(None, None);
-        assert_eq!(adresse.url, "https://chat.plbls.fr");
+        assert_eq!(adresse.url, "https://api.plbls.fr/estompe");
         assert_eq!(adresse.origine, Origine::Production);
         assert!(adresse.rejets.is_empty());
         assert_eq!(

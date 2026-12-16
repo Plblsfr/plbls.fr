@@ -134,7 +134,7 @@ async fn start_login(state: AppState, q: LoginQuery, register: bool) -> Response
 }
 
 /// Lie le login au navigateur qui l'a démarré (anti login-CSRF) : le callback exige ce cookie.
-/// Cookie propre à l'hôte du gateway, limité à `/auth`, `Lax` pour survivre à la redirection depuis Keycloak.
+/// Cookie propre à l'hôte du gateway, limité à `/auth` sous le chemin de `public_url`, `Lax` pour survivre à la redirection depuis Keycloak.
 fn login_cookie_name(state: &AppState) -> String {
     format!("{}_login", state.settings.session.cookie_name)
 }
@@ -146,10 +146,18 @@ fn login_cookie(state: &AppState, value: &str, max_age: u64) -> HeaderValue {
         ""
     };
     HeaderValue::from_str(&format!(
-        "{}={value}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}",
-        login_cookie_name(state)
+        "{}={value}; Path={}; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure}",
+        login_cookie_name(state),
+        chemin_auth(&state.settings.server.public_url)
     ))
     .expect("cookie valide")
+}
+
+fn chemin_auth(public_url: &str) -> String {
+    let prefixe = url::Url::parse(public_url)
+        .map(|u| u.path().trim_end_matches('/').to_string())
+        .unwrap_or_default();
+    format!("{prefixe}/auth")
 }
 
 #[derive(Deserialize)]
@@ -348,6 +356,19 @@ mod tests {
 
     use crate::session;
     use crate::testutil::{COOKIE, appeler, etat, session_de_test};
+
+    #[test]
+    fn cookie_de_login_sous_le_chemin_public() {
+        assert_eq!(super::chemin_auth("https://security.plbls.fr"), "/auth");
+        assert_eq!(
+            super::chemin_auth("https://api.plbls.fr/security"),
+            "/security/auth"
+        );
+        assert_eq!(
+            super::chemin_auth("https://api.plbls.fr/security/"),
+            "/security/auth"
+        );
+    }
 
     fn get(uri: &str, cookie: Option<&str>) -> Request<Body> {
         let mut r = Request::get(uri);

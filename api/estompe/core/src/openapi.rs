@@ -17,7 +17,7 @@ use utoipa_axum::router::OpenApiRouter;
         version = "0.1.0",
         description = "API du service de chat Estompe. Voir `docs/realtime.md` pour les évènements WebSocket.\n\nErreurs : `{\"error\": \"<code>\", \"message\": \"<texte>\"}`."
     ),
-    servers((url = "https://chat.plbls.fr")),
+    servers((url = "https://api.plbls.fr/estompe")),
     security(("bearer" = []), ("session" = [])),
     tags((name = "compte"), (name = "temps réel"), (name = "supervision")),
     components(schemas(Error, Person)),

@@ -196,7 +196,7 @@ si l'utilisateur écrit.
 - Installation disponible (Windows, `Machine::avec_installation`) : « Installer la mise à jour » (`Evenement::Telecharger` → `Effet::Installer`)
   télécharge, vérifie et lance l'installeur depuis l'écran (progression, puis redémarrage) ; en cas d'échec, l'erreur s'affiche avec « Réessayer » et
   « Ouvrir la page de téléchargement » (`Evenement::OuvrirPageTelechargement`).
-- Sinon (Linux) : le bouton ouvre dans le navigateur la page du serveur (`ESTOMPE_API_URL` ou `https://chat.plbls.fr`).
+- Sinon (Linux) : le bouton ouvre dans le navigateur la page du serveur (`ESTOMPE_API_URL` ou `https://api.plbls.fr/estompe`).
 
 ## Coquille
 
@@ -451,7 +451,7 @@ des réponses dans `estompe_client::admin` (équivalents des cas de `admin.test.
   `Etat::Administration` au lieu de « accès refusé » : page `Page::Administration` avec la même page sans « Fermer », la liste « Sections », la note « Ton compte n'a pas
   accès à la messagerie d'Estompe : seule l'administration est ouverte. » et « Se déconnecter » ; le `PontAdmin` est alors créé par la coquille sur le client de la
   fabrique (`Fabrique::client`), sans store ni temps réel.
-- Écarts : les versions de l'installeur Windows et de l'application Android (lues par le front sur `estompe.plbls.fr/updates`) ne sont pas reprises, la ligne
+- Écarts : les versions de l'installeur Windows et de l'application Android (lues par le front sur `plbls.fr/updates`) ne sont pas reprises, la ligne
   « Front » devient « App native » ; les tableaux sont des listes de lignes.
 
 ### Administration des accès
@@ -1608,7 +1608,7 @@ Identifiant `fr.plbls.estompe.natif`, distinct de `fr.plbls.estompe` et `fr.plbl
 - `ESTOMPE_NATIF_DOSSIER=<dossier>` place tout sous `<dossier>/{donnees,cache,journaux}` : une seconde instance, ou un essai sans toucher au profil.
 - Préférences : thème, densité, réduction des animations, notifications, aperçus, journal de débogage, fonctions alpha débloquées, dernière catégorie des paramètres, ordre des serveurs, géométrie de la
   fenêtre (retenue à la demande de fermeture et en quittant, tant que la fenêtre est visible et pas réduite : une fois masquée, sa position n'est plus connue ; une position hors de ±16 384 px, comme celle d'une fenêtre réduite sous Windows, n'est pas réappliquée), adresse du serveur, dernière vue (compte et adresse `#/s/…` ou `#/dm/…`), panneau replié, marge ouverte, micro et sortie audio choisis (`micro`, `sortie_audio` : identifiant `cpal`, absent = périphérique par défaut), chaîne du micro (`traitement_micro`), écoute du vocal (`ecoute`), appuyer pour parler (`ptt` : actif, touche, délai) et sons du vocal (`sons_vocal`, `sons` : son d'arrivée, son de départ, volume ; les fichiers personnalisés sont à part, dans `<données>/sons/`), bornés à la lecture, smileys récents (`emoji_recents`), dernières recherches (`recherches_recentes`), messages vocaux écoutés (`vocaux_ecoutes`, 500 au plus). Écriture atomique ; un fichier illisible est mis de côté (`preferences.json.corrompu`) et recréé avec les valeurs par défaut.
-- Adresse du serveur : `https://chat.plbls.fr` par défaut. Pour un serveur de test, la variable `ESTOMPE_API_URL`, sinon la préférence
+- Adresse du serveur : `https://api.plbls.fr/estompe` par défaut. Pour un serveur de test, la variable `ESTOMPE_API_URL`, sinon la préférence
   `adresse_serveur` ; une adresse invalide est écartée et notée dans le journal.
 - Journal de débogage : écrit seulement si la préférence `journal_debogage` est activée, tournant à 512 Ko, exportable. Jetons, `Bearer` et
   paramètres secrets y sont masqués avant écriture. Il se consulte, s'exporte et se vide dans la catégorie « Débogage » des [paramètres](#paramètres).

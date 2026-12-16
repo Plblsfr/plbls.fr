@@ -1,4 +1,4 @@
-# auth-gateway (security.plbls.fr)
+# auth-gateway (api.plbls.fr/security)
 
 BFF et reverse proxy d'authentification pour plbls.fr, devant Keycloak. Rust + Axum + Redis.
 Architecture et décisions : [docs/security/](../../docs/security/README.md). Déploiement : [`deploy/`](../../deploy/README.md) (compose de production et de dev, `dev.env`, `security/.env.example`, realm Keycloak de dev dans `security/keycloak`) ; scripts de dev et de test : `scripts/security/`.
@@ -29,7 +29,7 @@ Les routes des micro-services sont dans `config/routes.toml` (modèle : `config/
 
 L'image est testée en PR (`.github/workflows/ci.yml`) et publiée par `.github/workflows/livraison.yml` : `edge` à chaque push sur `main`, puis `X.Y.Z`, `latest` et le SHA du commit sur un tag `security-vX.Y.Z` (la version du tag doit égaler celle de `Cargo.toml`). Pour figer une version : `GATEWAY_TAG=X.Y.Z` dans le `.env` du compose. Aucun secret à ajouter : la CI utilise `GITHUB_TOKEN` (secret optionnel `DOKPLOY_WEBHOOK_URL`).
 
-Le conteneur écoute sur le port `8080` (domaine Dokploy `security.plbls.fr`) : le TLS est terminé par le reverse proxy, qui doit ajouter l'IP cliente en dernière entrée de `X-Forwarded-For` (le gateway limite `/auth/login|register|callback` par IP, `rate_limit.auth_per_minute`) et limiter aussi le débit de Keycloak (`auth.plbls.fr`).
+Le conteneur écoute sur le port `8080` (domaine Dokploy `api.plbls.fr/security`) : le TLS est terminé par le reverse proxy, qui doit ajouter l'IP cliente en dernière entrée de `X-Forwarded-For` (le gateway limite `/auth/login|register|callback` par IP, `rate_limit.auth_per_minute`) et limiter aussi le débit de Keycloak (`auth.plbls.fr`).
 
 ## Configuration
 

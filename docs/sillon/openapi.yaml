@@ -11,7 +11,7 @@ info:
     fermées par défaut. Requêtes modifiantes avec cookie : `Origin` dans `SILLON_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`.
 servers:
-  - url: https://sillon-api.plbls.fr
+  - url: https://api.plbls.fr/sillon
 components:
   securitySchemes:
     session:

@@ -90,7 +90,7 @@ it('barre d’actions : ancrée au-dessus du message, dessous si pas de place', 
 it('CSP : media-src autorise l’API (web et app Windows)', () => {
   const media = (csp: string) => csp.split(';').map((d: string) => d.trim()).find((d: string) => d.startsWith('media-src'))
   const tauri = JSON.parse(readFileSync('../../apps/estompe/windows/src-tauri/tauri.conf.json', 'utf8')).app.security.csp
-  expect(media(tauri)).toContain('https://chat.plbls.fr')
+  expect(media(tauri)).toContain('https://api.plbls.fr')
   expect(media(readFileSync('plateforme/docker/40-estompe-config.sh', 'utf8').match(/CSP="([^"]*)"/)![1])).toContain('$API_URL')
 })
 
@@ -106,21 +106,21 @@ it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Wi
     for (const d of ['media-src', 'connect-src']) expect(dir(csp, d).split(' ').filter((h: string) => /^(https?|wss?):$|\*/.test(h))).toEqual([])
   }
   expect(dir(web, 'connect-src')).toContain('$GATEWAY_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://estompe.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://plbls.fr')
   for (const d of ['media-src', 'connect-src']) {
     expect(dir(web, d)).toContain('$SILLON_PUBLIC_URL')
-    for (const csp of [tauri, android]) expect(dir(csp, d)).toContain('https://sillon-api.plbls.fr')
+    for (const csp of [tauri, android]) expect(dir(csp, d)).toContain('https://api.plbls.fr')
   }
   expect(dir(web, 'connect-src')).toContain('$REGIE_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://regie-api.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
   expect(dir(web, 'connect-src')).toContain('$SABLIER_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://sablier-api.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
   expect(dir(web, 'connect-src')).toContain('$TIRELIRE_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://tirelire-api.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
   expect(dir(web, 'connect-src')).toContain('$GRIFFON_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://griffon-api.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
   expect(dir(web, 'connect-src')).toContain('$ESCALE_PUBLIC_URL')
-  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://escale-api.plbls.fr')
+  for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://api.plbls.fr')
 })
 
 it('apps : le navigateur système n’ouvre que des liens https, mailto et tel', () => {

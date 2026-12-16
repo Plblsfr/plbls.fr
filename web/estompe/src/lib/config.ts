@@ -23,7 +23,7 @@ const strip = (s: string) => s.replace(/\/$/, '')
 
 export const config = {
   apiUrl: strip(rc.apiUrl || import.meta.env.VITE_API_URL || ''),
-  gatewayUrl: strip(rc.gatewayUrl || import.meta.env.VITE_GATEWAY_URL || 'https://security.plbls.fr'),
+  gatewayUrl: strip(rc.gatewayUrl || import.meta.env.VITE_GATEWAY_URL || 'https://api.plbls.fr/security'),
   keycloakIssuer: strip(rc.keycloakIssuer || import.meta.env.VITE_KEYCLOAK_ISSUER || ''),
   entracteUrl: strip(rc.entracteUrl || import.meta.env.VITE_ENTRACTE_URL || ''),
   sillonUrl: strip(rc.sillonUrl || import.meta.env.VITE_SILLON_URL || ''),

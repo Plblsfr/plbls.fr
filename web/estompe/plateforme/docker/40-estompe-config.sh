@@ -1,17 +1,17 @@
 #!/bin/sh
 # Génère au démarrage la configuration d'exécution (config.js) et la politique de sécurité (CSP) d'après l'environnement,
 # complété par /etc/plbls.env (plbls.env de la racine du dépôt, copié au build) pour chaque variable absente ou vide.
-#   API_URL           URL publique de l'API Estompe, ex. https://chat.plbls.fr
-#   GATEWAY_URL       URL d'auth-gateway, ex. https://security.plbls.fr
+#   API_URL           URL publique de l'API Estompe, ex. https://api.plbls.fr/estompe
+#   GATEWAY_URL       URL d'auth-gateway, ex. https://api.plbls.fr/security
 #   VOICE_URL         URL publique de LiveKit (wss://...), ex. wss://voice.plbls.fr
 #   KEYCLOAK_ISSUER   (facultatif) émetteur Keycloak, utile seulement à l'app Windows
-#   ENTRACTE_PUBLIC_URL (facultatif) URL publique de l'API d'Entracte, ex. https://entracte-api.plbls.fr ; vide = pas de section Entracte
-#   SILLON_PUBLIC_URL (facultatif) URL publique de l'API de Sillon, ex. https://sillon-api.plbls.fr ; vide = pas de section Sillon
-#   REGIE_PUBLIC_URL (facultatif) URL publique de l'API de Régie, ex. https://regie-api.plbls.fr ; vide = pas de section Régie
-#   SABLIER_PUBLIC_URL (facultatif) URL publique de l'API de Sablier, ex. https://sablier-api.plbls.fr ; vide = pas de battement de temps d'utilisation
-#   TIRELIRE_PUBLIC_URL (facultatif) URL publique de l'API de Tirelire, ex. https://tirelire-api.plbls.fr ; vide = pas de section Tirelire
-#   GRIFFON_PUBLIC_URL (facultatif) URL publique de l'API de Griffon, ex. https://griffon-api.plbls.fr ; vide = pas de section Griffon
-#   ESCALE_PUBLIC_URL (facultatif) URL publique de l'API d'Escale, ex. https://escale-api.plbls.fr ; vide = pas de section Voyages
+#   ENTRACTE_PUBLIC_URL (facultatif) URL publique de l'API d'Entracte, ex. https://api.plbls.fr/entracte ; vide = pas de section Entracte
+#   SILLON_PUBLIC_URL (facultatif) URL publique de l'API de Sillon, ex. https://api.plbls.fr/sillon ; vide = pas de section Sillon
+#   REGIE_PUBLIC_URL (facultatif) URL publique de l'API de Régie, ex. https://api.plbls.fr/regie ; vide = pas de section Régie
+#   SABLIER_PUBLIC_URL (facultatif) URL publique de l'API de Sablier, ex. https://api.plbls.fr/sablier ; vide = pas de battement de temps d'utilisation
+#   TIRELIRE_PUBLIC_URL (facultatif) URL publique de l'API de Tirelire, ex. https://api.plbls.fr/tirelire ; vide = pas de section Tirelire
+#   GRIFFON_PUBLIC_URL (facultatif) URL publique de l'API de Griffon, ex. https://api.plbls.fr/griffon ; vide = pas de section Griffon
+#   ESCALE_PUBLIC_URL (facultatif) URL publique de l'API d'Escale, ex. https://api.plbls.fr/escale ; vide = pas de section Voyages
 set -eu
 
 if [ -r /etc/plbls.env ]; then
@@ -24,7 +24,7 @@ if [ -r /etc/plbls.env ]; then
 fi
 
 : "${API_URL:?API_URL est obligatoire}"
-GATEWAY_URL="${GATEWAY_URL:-https://security.plbls.fr}"
+GATEWAY_URL="${GATEWAY_URL:-https://api.plbls.fr/security}"
 VOICE_URL="${VOICE_URL:-}"
 KEYCLOAK_ISSUER="${KEYCLOAK_ISSUER:-}"
 ENTRACTE_PUBLIC_URL="${ENTRACTE_PUBLIC_URL:-}"
@@ -42,14 +42,25 @@ for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PU
   esac
 done
 
-API_WS=$(printf '%s' "$API_URL" | sed 's#^http#ws#')
-# LiveKit : signalisation en wss, repli de validation en https
-VOICE_HTTP=$(printf '%s' "$VOICE_URL" | sed 's#^ws#http#')
-
 cat > /usr/share/nginx/html/config.js <<JS
 globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", sillonUrl: "$SILLON_PUBLIC_URL", regieUrl: "$REGIE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL" }
 JS
 
+# Une source CSP avec un chemin sans / final ne vaut que ce chemin exact : la CSP ne garde que l'origine de chaque URL.
+origine() { printf '%s' "$1" | sed -E 's#^([a-z]+://[^/]+).*#\1#'; }
+API_URL=$(origine "$API_URL")
+GATEWAY_URL=$(origine "$GATEWAY_URL")
+VOICE_URL=$(origine "$VOICE_URL")
+ENTRACTE_PUBLIC_URL=$(origine "$ENTRACTE_PUBLIC_URL")
+SILLON_PUBLIC_URL=$(origine "$SILLON_PUBLIC_URL")
+REGIE_PUBLIC_URL=$(origine "$REGIE_PUBLIC_URL")
+SABLIER_PUBLIC_URL=$(origine "$SABLIER_PUBLIC_URL")
+TIRELIRE_PUBLIC_URL=$(origine "$TIRELIRE_PUBLIC_URL")
+GRIFFON_PUBLIC_URL=$(origine "$GRIFFON_PUBLIC_URL")
+ESCALE_PUBLIC_URL=$(origine "$ESCALE_PUBLIC_URL")
+API_WS=$(printf '%s' "$API_URL" | sed 's#^http#ws#')
+# LiveKit : signalisation en wss, repli de validation en https
+VOICE_HTTP=$(printf '%s' "$VOICE_URL" | sed 's#^ws#http#')
 CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $SILLON_PUBLIC_URL https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $SILLON_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $SILLON_PUBLIC_URL $REGIE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $ESCALE_PUBLIC_URL $GATEWAY_URL https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
 
 cat > /etc/nginx/estompe-headers.inc <<HDR

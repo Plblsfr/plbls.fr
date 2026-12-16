@@ -19,7 +19,7 @@
   const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
   const title = $derived(label.charAt(0).toUpperCase() + label.slice(1))
 
-  const UPDATES = 'https://estompe.plbls.fr/updates'
+  const UPDATES = 'https://plbls.fr/updates'
   let error = $state('')
   let info = $state('')
   let query = $state('')
