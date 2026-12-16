@@ -50,7 +50,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 
 - `version-seule` : seul job de la PR de version (branche `ci/version`, `changements` et donc tous les autres jobs sont ignorés) ; échoue si un
   autre fichier que `.version`, les manifestes des services (`bump-version.mjs --fichiers`) et `CHANGELOG.md` change (hors suppression d'entrées de `changelog.d/`, regroupées par `scripts/estompe/changelog.mjs`), si `CHANGELOG.md` perd une ligne, si `.version` n'a pas les éléments `api` et `app`,
-  `security`, `aegis`, `entracte`, `sillon`, `sablier`, `regie`, `tirelire`, `ui` (plus `griffon`, facultatif tant qu'aucune fusion ne l'a encore versionné, et `natif` et `quai`, facultatifs : anciennes clés de l'app native et de Quai, que `bump-version.mjs` ne calcule plus et retire) au format `x.y.z`,
+  `security`, `aegis`, `entracte`, `sillon`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `ui` (et aucun autre) au format `x.y.z`,
   ou si un manifeste ne reprend pas la version de `.version` (`bump-version.mjs --manifestes` ne doit rien changer).
 - `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/`, `release/` et Dependabot.
 - `front` : job générique des projets npm (un seul `npm ci` du `package-lock.json` racine) : version de Node, copies de `@plbls/ui`,
@@ -83,8 +83,6 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 - `image-aegis`, `image-security`, `image-ui` : `_image.yml` sans publication (étape `test` du Dockerfile d'aegis
   et de security, `build` de ui).
 - `ci` : toujours créé ; échoue si un job a échoué ou a été annulé (un job ignoré compte comme réussi).
-- Transition : le job `anciens-controles` recopie le résultat de `ci` sous les anciens noms (`npm`, `estompe-backend-rs`, `estompe-frontend`,
-  `pli-ci`, `permission-ci`, `security-ci`, `ui-ci`) tant que le ruleset les exige ; il disparaît une fois `scripts/configurer-github.sh` relancé.
 
 ## `livraison.yml` (main et tags)
 
