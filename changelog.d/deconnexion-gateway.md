@@ -1,0 +1,1 @@
+- [x] Déconnexion sans session. POST /auth/logout du gateway sans cookie de session (session déjà finie, cookie absent) ne répond plus 401 (page d'erreur du navigateur) mais redirige vers l'adresse demandée, toujours filtrée contre les redirections ouvertes, sans déconnexion Keycloak. Non vérifié : en production derrière api.plbls.fr/security.

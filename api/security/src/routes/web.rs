@@ -299,7 +299,7 @@ async fn logout(
 ) -> Response {
     let redirect = safe_redirect(&state.settings.server, q.redirect.as_deref());
     let Some(sid) = auth::cookie_value(&headers, &state.settings.session.cookie_name) else {
-        return StatusCode::UNAUTHORIZED.into_response();
+        return Redirect::to(&redirect).into_response();
     };
     if !auth::csrf_ok(&state, &headers, &method, true) {
         return StatusCode::FORBIDDEN.into_response();
@@ -485,7 +485,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn logout_exige_le_cookie_et_une_origine_autorisee() {
+    async fn logout_sans_cookie_renvoie_a_l_adresse_demandee_et_exige_une_origine_autorisee() {
         let Some((state, kc)) = etat().await else {
             return;
         };
@@ -507,12 +507,9 @@ mod tests {
         };
         let cookie = format!("{COOKIE}={sid}");
 
-        assert_eq!(
-            appeler(&state, post(None, Some("https://app.plbls.fr")))
-                .await
-                .statut,
-            StatusCode::UNAUTHORIZED
-        );
+        let r = appeler(&state, post(None, Some("https://evil.example"))).await;
+        assert_eq!(r.statut, StatusCode::SEE_OTHER);
+        assert_eq!(r.entete("location"), "https://app.plbls.fr/bye");
         assert_eq!(
             appeler(&state, post(Some(cookie.clone()), None))
                 .await

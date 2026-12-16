@@ -16,5 +16,8 @@ script:pre-request {
 }
 
 tests {
-  test("401", function () { expect(res.status).to.equal(401); });
+  test("303 vers l'adresse par défaut, sans déconnexion Keycloak", function () {
+    expect(res.status).to.equal(303);
+    expect(res.headers.location).to.not.contain("/protocol/openid-connect/logout");
+  });
 }
