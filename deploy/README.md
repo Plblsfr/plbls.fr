@@ -8,7 +8,7 @@ Deux compose pour tout le monorepo, une configuration non secrète commune et un
 | [`dev.env`](dev.env) | variables des backends en dev (valeurs factices) |
 | [`docker-compose.yml`](docker-compose.yml) | production de tous les services |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
-| [`.env.example`](.env.example) | début de l'onglet Environment de Dokploy : tags d'images, réseau de la stack média, secrets communs |
+| [`.env.example`](.env.example) | début des variables d'environnement de la stack : tags d'images, réseau de la stack média, secrets communs |
 | `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`sillon`](sillon/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`griffon`](griffon/.env.example) |
 
 Keycloak, le PostgreSQL partagé, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
@@ -33,12 +33,12 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 
 ## Production
 
-Une seule stack Dokploy (type Compose) avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
+Une seule stack Compose avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
 `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
 Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api` et `estompe-api` rejoignent
-aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau de Dokploy (Keycloak),
+aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api`, `sillon-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
-`dokploy-network`). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
+le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
 seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `sillon-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
 Il porte aussi la file d'évènements des statistiques (Redis Stream `sablier:evenements`), sous un second utilisateur, `sablier`, créé par la
 ligne de commande du service (`--user`, mot de passe `SABLIER_REDIS_PASSWORD`) : son ACL ne lui laisse que les clés `sablier:*` et les
@@ -66,8 +66,8 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    (`/etc/plbls.env`, autre chemin par `PLBLS_ENV`). Format `CLE=valeur`, sans guillemets ni interpolation. Changer une valeur = une PR,
    puis les images reconstruites par la CI. `web` en lit `API_URL`, `GATEWAY_URL`, `VOICE_URL`, `KEYCLOAK_ISSUER`,
    `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `ESCALE_PUBLIC_URL` au démarrage.
-3. **Environnement du conteneur** : l'onglet Environment de la stack, qui contient [`.env.example`](.env.example) puis le `.env.example`
-   de chaque projet, mis bout à bout. Dokploy l'écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
+3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
+   de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
    (`auth-gateway`, `aegis`, `entracte-api`, `sillon-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
@@ -91,8 +91,8 @@ Variables communes, de même nom et de même sens partout :
 | `ESCALE_ESTOMPE_URL`, `ESCALE_ESTOMPE_TOKEN` | `plbls.env` / Vault `secret/escale` | Escale (appel) et Estompe (jeton attendu par `GET /internal/escale/partages/{message}`) : un voyage partagé dans un message est-il lisible par ce lecteur |
 | `VAPID_*`, `FCM_SERVICE_ACCOUNT` | `plbls.env` / Vault `secret/commun` | notifications push d'Estompe et d'Entracte |
 
-- **Secrets** : les exemples ne contiennent que des références `${{vault.plbls.<secret>:<CLE>}}`. Dokploy les résout au déploiement
-  dans Vault (`plbls.fr-infra`, `infra/vault`) : fournisseur nommé `plbls` dans Settings › Secrets, moteur KV v2 `secret`, un secret
+- **Secrets** : les exemples ne contiennent que des références `${{vault.plbls.<secret>:<CLE>}}`. L'outil de déploiement les résout au déploiement
+  dans Vault (`plbls.fr-infra`, `infra/vault`) : fournisseur nommé `plbls` dans l’outil de déploiement, moteur KV v2 `secret`, un secret
   `secret/commun` pour les secrets communs et un `secret/<projet>` par projet ; le champ porte le nom de la variable. Une référence vers
   un champ absent fait échouer le déploiement : un secret facultatif inutilisé reste vide dans l'onglet.
 - **Changer un secret** : le modifier dans Vault puis redéployer la stack ; les conteneurs ne relisent pas leur environnement.
@@ -103,12 +103,12 @@ Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/upd
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/sillon`, `/regie`,
 `/sablier`, `/tirelire`, `/griffon`, `/escale` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
-Changer un domaine : les variables de `plbls.env` (ou de l'onglet Environment pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
+Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
 `node scripts/estompe/tauri-adresses.mjs --apply` (un test du front échoue tant qu'elles ne suivent pas `plbls.env`).
 Les anciens domaines (`estompe.plbls.fr`, `chat.plbls.fr`, `security.plbls.fr`, `<service>-api.plbls.fr`) restent des alias des mêmes services tant que des apps
 d'avant ce changement peuvent tourner : elles les ont dans leur binaire, et y cherchent leur mise à jour (`estompe.plbls.fr/updates/`).
-Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine Dokploy)
+Relais TURN de LiveKit sur 443 pour les réseaux qui ne laissent passer que le web : un routeur TCP Traefik (étiquettes du service `livekit`, pas un domaine du reverse proxy)
 termine le TLS de `turn.plbls.fr` (`LIVEKIT_TURN_DOMAIN`, facultative, défaut dans le compose) et transmet à `livekit:5349` (`turn.external_tls`) ; il faut un enregistrement DNS de ce domaine vers le VPS, aucun port de plus.
 
 Durcissement : images tierces épinglées par `tag@sha256` (Dependabot met les digests à jour). `web` et `cdn` sont construits
@@ -124,23 +124,23 @@ pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api`, `sillon-ap
 
 La lire dans le code sous un nom qu'aucun autre projet n'utilise (ou un nom commun s'il en existe un). Valeur non secrète : l'écrire
 dans [`plbls.env`](../plbls.env), sous la section du projet ; l'image la porte au prochain build. Secret : une référence Vault dans
-`<projet>/.env.example` (valeur dans `secret/<projet>`, champ du nom de la variable), puis dans l'onglet Environment de la stack.
+`<projet>/.env.example` (valeur dans `secret/<projet>`, champ du nom de la variable), puis dans les variables de la stack.
 Pour un backend Rust le compose ne change pas ; pour un autre service, ajouter `NOM: ${NOM}` (ou `${NOM:-défaut}`, `${NOM:?message}`)
 à sa section `environment`.
 
 ### Volumes
 
-Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom d'application que Dokploy passe à `docker compose -p`) :
+Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom que l'outil de déploiement passe à `docker compose -p`) :
 `<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data` (`docker volume ls` pour les noms).
 Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/`.
 
 ### Retour arrière
 
 Chaque tag `<composant>-vX.Y.Z` publie l'image `:X.Y.Z` en plus de `:latest` ; les 10 dernières versions numérotées de chaque image
-restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` de l'onglet Environment sur `X.Y.Z` plutôt que
+restent sur `ghcr.io` (`packages-cleanup.yml`). En production, fixer chaque `*_TAG` des variables de la stack sur `X.Y.Z` plutôt que
 `latest` : la version qui tournait avant une livraison reste connue.
 
-1. Remettre le `*_TAG` du service fautif sur la version précédente dans l'onglet Environment, puis redéployer la stack. Les autres
+1. Remettre le `*_TAG` du service fautif sur la version précédente dans les variables de la stack, puis redéployer la stack. Les autres
    services ne changent pas.
 2. Base de données : une version plus ancienne démarre sur une base migrée par une plus récente. Les backends ignorent les migrations
    qu'ils ne connaissent pas (`ignore_missing` de sqlx ; table `schema_migrations` d'Estompe). Cela ne vaut que pour des migrations
