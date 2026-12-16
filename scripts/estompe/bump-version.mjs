@@ -1,4 +1,4 @@
-// Sans argument (CI, à chaque fusion dans main) : met à jour .version d'après les fusions de main pas encore comptées (nom de la branche, dossiers modifiés),
+// Sans argument (CI, à chaque fusion dans main) : met à jour .version d'après les fusions de main pas encore comptées, une seule montée par élément (minor s'il y a une feat/, sinon patch),
 // recopie la version des services dans leurs manifestes (--manifestes) et affiche .version.
 // Fusions pas encore comptées : celles qui suivent, sur la première lignée de main, le dernier commit qui a modifié .version (fusion de la PR de version ou modification à la main).
 // Un service absent de .version part de la version de son manifeste.

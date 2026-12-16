@@ -288,9 +288,9 @@ Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entrac
   `ENTRACTE_RADARR_API_KEY`, `ENTRACTE_SONARR_API_KEY`, `ENTRACTE_TMDB_API_KEY`.
 - aegis : rien à déclarer (il lit `AEGIS_TOKEN_ENTRACTE` comme application `entracte`), puis les permissions aux comptes.
 - Radarr et Sonarr : webhook vers `https://api.plbls.fr/entracte/webhooks/radarr` (ou `/webhooks/sonarr`), jeton en mot de passe (facultatif).
-- Front : `ENTRACTE_PUBLIC_URL` de `plbls.env`, lu au démarrage de `web` et au build des apps natives (une variable de Dokploy l'emporte pour le web, `VITE_ENTRACTE_URL` pour les apps).
+- Front : `ENTRACTE_PUBLIC_URL` de `plbls.env`, lu au démarrage de `web` et au build des apps natives (une variable de la stack l'emporte pour le web, `VITE_ENTRACTE_URL` pour les apps).
 
 ## Version
 
-Composant `entracte` : version calculée à chaque fusion (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`, `:edge` sur `main`).
+Composant `entracte` : version montée à chaque livraison (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`, `:edge` sur `main`).
 La section de l'app suit les versions de l'app (`estompe-app-v*`).

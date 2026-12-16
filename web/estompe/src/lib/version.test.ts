@@ -47,10 +47,13 @@ describe('version', () => {
     expect(nextVersions(v, merge('fix/a'), ['packages/ui/src/a.css'])).toEqual({ ...v, ui: '2.0.3' })
     expect(nextVersions(v, merge('release/x'), ['api/sillon/src/x.rs'])).toEqual(v)
   })
-  it('les fusions en attente se cumulent dans l\'ordre', () => {
+  it('les fusions en attente montent chaque élément une seule fois : minor s\'il y a une feat/, sinon patch', () => {
     const v = { api: '0.1.0', app: '0.3.0' }
     const api = ['api/estompe/core/src/x.rs']
-    expect(pendingVersions(v, [{ subject: merge('feat/a'), files: api }, { subject: merge('feat/b'), files: api }, { subject: merge('fix/c'), files: api }])).toEqual({ ...v, api: '0.3.1' })
+    expect(pendingVersions(v, [{ subject: merge('feat/a'), files: api }, { subject: merge('feat/b'), files: api }, { subject: merge('fix/c'), files: api }])).toEqual({ ...v, api: '0.2.0' })
+    expect(pendingVersions(v, [{ subject: merge('fix/c'), files: api }, { subject: merge('feat/a'), files: api }])).toEqual({ ...v, api: '0.2.0' })
+    expect(pendingVersions(v, Array.from({ length: 20 }, () => ({ subject: merge('fix/x'), files: api })))).toEqual({ ...v, api: '0.1.1' })
+    expect(pendingVersions(v, [{ subject: merge('release/x'), files: api }])).toEqual(v)
     expect(pendingVersions(v, [{ subject: merge('fix/a'), files: api }, { subject: merge('ci/version'), files: ['.version'] }, { subject: merge('feat/b'), files: ['web/estompe/src/a.ts'] }])).toEqual({ api: '0.1.1', app: '0.4.0' })
     expect(pendingVersions(v, [])).toEqual(v)
   })

@@ -1,5 +1,5 @@
-# Production de tous les services, une seule stack Dokploy (type Compose). Valeurs non secrètes : plbls.env (racine du dépôt), copié
-# dans chaque image au build. Secrets : onglet Environment, que Dokploy écrit dans .env à côté de ce fichier en résolvant les références
+# Production de tous les services, une seule stack Compose. Valeurs non secrètes : plbls.env (racine du dépôt), copié
+# dans chaque image au build. Secrets : variables d'environnement de la stack, que l'outil de déploiement écrit dans .env à côté de ce fichier en résolvant les références
 # Vault (vault.plbls.<secret>:<CLE>) ; les backends Rust le chargent en entier (env_file), les autres services ne reçoivent que leurs
 # variables, interpolées dans environment ou command. Contenu de l'onglet : deploy/.env.example puis deploy/<projet>/.env.example.
 name: plbls
@@ -21,7 +21,7 @@ services:
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]
-    networks: [default, dokploy-network, redis]
+    networks: [default, proxy, redis]
 
   redis:
     image: redis:8-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
@@ -210,10 +210,10 @@ services:
     ports:
       - "7881:7881"
       - "50000-50100:50000-50100/udp"
-    networks: [default, dokploy-network]
+    networks: [default, proxy]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=dokploy-network
+      - traefik.docker.network=${PROXY_NETWORK}
       - traefik.tcp.routers.livekit-turn.rule=HostSNI(`${LIVEKIT_TURN_DOMAIN:-turn.plbls.fr}`)
       - traefik.tcp.routers.livekit-turn.entrypoints=websecure
       - traefik.tcp.routers.livekit-turn.tls=true
@@ -260,11 +260,12 @@ configs:
 networks:
   postgres-net:
     external: true
-  dokploy-network:
+  proxy:
     external: true
+    name: ${PROXY_NETWORK:?PROXY_NETWORK est obligatoire (réseau du reverse proxy, où est aussi Keycloak)}
   medias:
     external: true
-    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais dokploy-network)}
+    name: ${MEDIAS_NETWORK:?MEDIAS_NETWORK est obligatoire (réseau de la stack média, jamais celui du reverse proxy)}
   redis:
     internal: true
 

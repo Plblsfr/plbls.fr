@@ -452,7 +452,7 @@ son dernier relevé ; les commerçants restent (`operations.commercant_id` : `ON
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes, voir [`deploy/README.md`](../../deploy/README.md) |
 
 Mise en service : créer la base `tirelire` sur `postgres-main` et le secret `secret/tirelire` de Vault (`AEGIS_TOKEN_TIRELIRE`, lu aussi
-par aegis), ajouter [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example) à l'onglet Environment de la stack, donner au
+par aegis), ajouter [`deploy/tirelire/.env.example`](../../deploy/tirelire/.env.example) à les variables de la stack, donner au
 service `tirelire-api` son domaine (port 8080), puis accorder `tirelire:access` dans Administration › accès.
 Chiffrement de l'IBAN : générer la clé avec `openssl rand -base64 32`, la mettre dans `secret/tirelire` (`TIRELIRE_CHIFFREMENT_CLE`) avant le déploiement, et en garder une copie hors de Vault. Sans elle, le service refuse de démarrer. Au démarrage, `chiffrement::migrer` chiffre les IBAN déjà en base, puis supprime la colonne `iban` ; l'opération est idempotente.
 

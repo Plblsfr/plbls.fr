@@ -31,7 +31,8 @@ Un tag ne se rejoue pas (jamais d'écrasement) : un échec de livraison coûte u
 - Après le tag : suivre les workflows jusqu'au bout et rendre compte (réussite, échec, ce qui a été réellement livré).
 
 ## 2. Versions
-- Elles sont calculées par la CI, pas choisies : chaque fusion `feat/…` fait +1 minor, tout le reste +1 patch, à partir du dernier tag ; une branche `release/` n'ajoute rien.
+- Elles sont calculées par la CI, pas choisies, et montent une seule fois par livraison : la PR de version (`ci/version`) monte chaque élément touché depuis la précédente de minor +1 si au moins une fusion `feat/…` l'a touché, sinon de patch +1, quel que soit le nombre de fusions ; une branche `release/` ne compte pas.
+- Fusionner la PR de version fait partie de la livraison : la faire fusionner par l'utilisateur (« merge ») au début de la release, pas avant.
 - Les prévoir : `node scripts/estompe/bump-version.mjs` (depuis la racine du worktree ; historique complet requis), lire les versions affichées, puis `git checkout -- .version` car le script réécrit `.version`.
 - Relever la version API (`api` de `.version`) et la version applis (`web`/`windows`/`android`).
 - Le nom de la branche est `release/api-vA.B.C-app-vX.Y.Z` (versions `api` et applis attendues de `.version`), voir `docs/estompe/release.md`. Si le calcul est ambigu, demander avec AskUserQuestion. Ne pas choisir seul.

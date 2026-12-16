@@ -452,19 +452,19 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 
 ## Mise en service
 
-À faire hors de ce dépôt (`plbls.fr-infra`, Vault, Dokploy) avant le premier déploiement :
+À faire hors de ce dépôt (`plbls.fr-infra`, Vault, outil de déploiement) avant le premier déploiement :
 
 1. Base `sablier` sur `postgres-main`, accessible à `DATABASE_USER`.
 2. Vault : `AEGIS_TOKEN_SABLIER` dans `secret/sablier` et `SABLIER_REDIS_PASSWORD` dans `secret/commun` (sans `$`), puis les lignes de
    [`deploy/.env.example`](../../deploy/.env.example) et de [`deploy/sablier/.env.example`](../../deploy/sablier/.env.example) dans
-   l'onglet Environment de la stack. Sans `SABLIER_REDIS_PASSWORD`, la stack ne se déploie pas.
+   les variables de la stack. Sans `SABLIER_REDIS_PASSWORD`, la stack ne se déploie pas.
 3. Utilisateur Redis `sablier` : créé par la commande du service `redis` du compose (ACL : clés `sablier:*`, commandes `XADD`,
    `XREADGROUP`, `XACK`, `XGROUP CREATE` et de connexion) ; rien à faire à la main, le redéploiement de la stack le crée.
 4. aegis : `AEGIS_TOKEN_SABLIER` dans son environnement (même onglet) ; l'application `sablier` y apparaît au premier manifeste. Donner
    `sablier:access` aux comptes voulus.
 5. Profil public : `SABLIER_ESTOMPE_URL` (adresse interne de l'API d'Estompe) et `SABLIER_ESTOMPE_TOKEN` (secret partagé avec Estompe,
    qui l'attend sur `GET /internal/profile-visible`).
-6. Reverse proxy : domaine Dokploy `api.plbls.fr/sablier` vers `sablier-api` port 8080 (`SABLIER_PUBLIC_URL`).
+6. Reverse proxy : `api.plbls.fr/sablier` vers `sablier-api` port 8080 (`SABLIER_PUBLIC_URL`).
 
 ## Développement
 
