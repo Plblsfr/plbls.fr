@@ -19,7 +19,7 @@ import { demarrerMontage } from './montage.svelte'
 import FenetreBarre from './FenetreBarre.svelte'
 import { remplacerMenusNatifs } from './menus'
 import { globalPtt } from './ptt-global'
-import { ESPACE, PAGE_REGLAGES } from './replay'
+import { ESPACE } from './replay'
 import { startReplayOverlay } from './replay-overlay.svelte'
 import { demarrerReplay, replay } from './replay.svelte'
 import ReplayGalerie from './ReplayGalerie.svelte'
@@ -27,7 +27,6 @@ import ReplayNav from './ReplayNav.svelte'
 import ReplayOverlay from './ReplayOverlay.svelte'
 import SettingsMesures from './SettingsMesures.svelte'
 import SettingsOverlay from './SettingsOverlay.svelte'
-import SettingsReplay from './SettingsReplay.svelte'
 import SettingsShare from './SettingsShare.svelte'
 import UpdateSettings from './UpdateSettings.svelte'
 import { updates } from './updates'
@@ -42,15 +41,10 @@ export const platform: Platform = {
   chrome: FenetreBarre,
   debugStore,
   screenshot: { auto: true, capture: captureSelf },
-  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present && (replay.reglages.actif || replay.clips.length > 0), nav: ReplayNav, page: ReplayGalerie },
+  spaces: [{ id: ESPACE, title: 'Clips', icon: 'clips', visible: () => replay.present, nav: ReplayNav, page: ReplayGalerie },
     { id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(true),
-  slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures,
-    settingsPages: [{
-      id: PAGE_REGLAGES, label: 'Instant replay', icon: 'replay', badge: 'bêta', visible: () => replay.present, page: SettingsReplay,
-      index: ['Clips', 'Tampon', 'Résolution', 'Images par seconde', 'Durée gardée', 'Qualité', 'Codec', 'Enregistrer mon micro', 'Afficher le curseur', 'Raccourci de sauvegarde', 'Jeux ajoutés', 'Jeux exclus', 'Dossier des clips', 'Quota'],
-    }],
-  },
+  slots: { settingsUpdate: UpdateSettings, settingsPtt: SettingsOverlay, settingsShare: SettingsShare, settingsDebug: SettingsMesures },
   installer() { remplacerMenusNatifs() },
   start() {
     startOverlay() // overlay des participants du salon vocal

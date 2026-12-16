@@ -11,24 +11,20 @@ const etat = (p: Partial<Etat>): Etat => ({ ...ETAT_INITIAL, ...p })
 
 describe('réglages de l’instant replay', () => {
   it('part des défauts de l’issue, fonction désactivée', () => {
-    expect(lireReglages(null, '1.0.0')).toEqual(DEFAUTS)
+    expect(lireReglages(null)).toEqual(DEFAUTS)
     expect(DEFAUTS).toMatchObject({ actif: false, resolution: '1080p', ips: 60, dureeS: 30, qualite: 'haute', micro: false, curseur: false, raccourci: 'Alt+F10', dossier: null, quotaGo: 20, jeuxAjoutes: [], jeuxExclus: [] })
   })
-  it('garde les réglages et l’activation tant que la version de l’app ne change pas', () => {
+  it('garde les réglages et l’activation d’un lancement à l’autre, même après une mise à jour', () => {
     const r = { ...DEFAUTS, actif: true, resolution: '1440p' as const, ips: 144, dureeS: 120, micro: true, jeuxExclus: ['a.exe'] }
-    expect(lireReglages(ecrireReglages(r, '1.2.0'), '1.2.0')).toEqual(r)
-  })
-  it('désactive la fonction après une mise à jour, sans toucher aux autres réglages', () => {
-    const r = { ...DEFAUTS, actif: true, ips: 120, raccourci: 'Control+F9', dossier: 'D:\\Clips', quotaGo: 50 }
-    expect(lireReglages(ecrireReglages(r, '1.2.0'), '1.3.0')).toEqual({ ...r, actif: false })
-    expect(lireReglages(JSON.stringify({ ...r }), '1.3.0').actif).toBe(false)
+    expect(lireReglages(ecrireReglages(r))).toEqual(r)
+    expect(lireReglages(JSON.stringify({ ...r, version: '1.2.0' }))).toEqual(r)
   })
   it('ramène une valeur illisible ou hors bornes à une valeur admise', () => {
-    expect(lireReglages('{', '1')).toEqual(DEFAUTS)
-    expect(lireReglages('null', '1')).toEqual(DEFAUTS)
-    const r = lireReglages(JSON.stringify({ resolution: '8k', ips: 75, dureeS: 900, qualite: 'ultra', quotaGo: 0, raccourci: '', dossier: ' ', jeuxAjoutes: 'x', jeuxExclus: ['a.exe', 3, ' a.exe ', ''] }), '1')
+    expect(lireReglages('{')).toEqual(DEFAUTS)
+    expect(lireReglages('null')).toEqual(DEFAUTS)
+    const r = lireReglages(JSON.stringify({ resolution: '8k', ips: 75, dureeS: 900, qualite: 'ultra', quotaGo: 0, raccourci: '', dossier: ' ', jeuxAjoutes: 'x', jeuxExclus: ['a.exe', 3, ' a.exe ', ''] }))
     expect(r).toEqual({ ...DEFAUTS, dureeS: 300, quotaGo: 1, jeuxExclus: ['a.exe'] })
-    expect(lireReglages(JSON.stringify({ dureeS: 2 }), '1').dureeS).toBe(15)
+    expect(lireReglages(JSON.stringify({ dureeS: 2 })).dureeS).toBe(15)
   })
   it('construit les réglages du moteur avec le micro des paramètres vocaux', () => {
     const r = { ...DEFAUTS, actif: true, micro: true, quotaGo: 5, jeuxAjoutes: ['C:\\Jeux\\a.exe'] }

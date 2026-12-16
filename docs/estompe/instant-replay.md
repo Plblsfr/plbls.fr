@@ -1,7 +1,7 @@
 # Instant replay (app Windows)
 
 L'app Windows garde en mémoire les dernières secondes ou minutes d'un jeu et les enregistre en clip MP4 sur un raccourci clavier (issue #158).
-La fonction est en **bêta**, désactivée par défaut, et n'existe que sous Windows. Aucun changement côté serveur.
+La fonction est désactivée par défaut et n'existe que sous Windows. Aucun changement côté serveur.
 
 Ce document décrit le moteur natif (Rust) et son contrat avec le front. Tout ce qui touche le matériel (carte graphique, Windows Graphics Capture,
 Media Foundation, WASAPI) est **non vérifié** : le code compile pour Windows mais n'a jamais tourné sur un appareil. Voir « Vérification ».
@@ -206,21 +206,21 @@ par le front à partir de ces évènements.
 
 ## Interface
 
-Tout le front de la fonction est dans `apps/estompe/windows/src/` ; le frontend commun ne la connaît que par `Platform` (un onglet de `slots.settingsPages`,
-un espace de `spaces`, une fenêtre de `windows`). Sur un build sans la feature (`replay_etat` répond la raison « instant replay absent de ce build »), l'onglet
-et l'espace sont masqués et aucune autre commande `replay_*` n'est appelée.
+Tout le front de la fonction est dans `apps/estompe/windows/src/` ; le frontend commun ne la connaît que par `Platform` (un espace de `spaces`,
+une fenêtre de `windows`). Sur un build sans la feature (`replay_etat` répond la raison « instant replay absent de ce build »),
+l'espace est masqué et aucune autre commande `replay_*` n'est appelée.
 
 | Fichier | Rôle |
 |---|---|
 | `replay.ts` | types du contrat et logique pure : défauts, lecture des réglages enregistrés, réglages envoyés au moteur, décision d'envoi, tri de la galerie, messages de l'overlay |
 | `replay.svelte.ts` | état (`replay`), enregistrement des réglages, `replay_configurer`, écoute des évènements, raccourci global, signal de partage d'écran, actions de la galerie, envoi |
-| `SettingsReplay.svelte` | Paramètres › Instant replay |
+| `SettingsReplay.svelte` | réglages, affichés dans l'espace « Clips » (section `:reglages`) |
 | `ReplayNav.svelte`, `ReplayGalerie.svelte`, `ReplayEnvoi.svelte` | espace « Clips » : menu latéral, galerie, envoi dans un salon |
 | `montage.ts`, `montage.svelte.ts`, `ReplayEditeur.svelte` | éditeur de clips ([`editeur-clips.md`](editeur-clips.md)) |
 | `replay-overlay.svelte.ts`, `ReplayOverlay.svelte` | fenêtre d'overlay `replay-overlay` (capacité `src-tauri/capabilities/replay-overlay.json`) |
 
-- **Réglages** : Paramètres › Instant replay (mention « bêta » dans l'onglet et dans la page). Ils sont enregistrés sur l'appareil (`localStorage`, clé
-  `estompe.replay`) avec la version de l'app : au lancement, si la version a changé, la fonction repart désactivée et les autres réglages sont gardés.
+- **Réglages** : espace « Clips » › Réglages de l'instant replay (pas dans les paramètres du compte). Ils sont enregistrés sur l'appareil (`localStorage`,
+  clé `estompe.replay`) et relus au lancement, activation comprise : activée, la fonction le reste d'un lancement et d'une mise à jour à l'autre.
   Le micro, la réduction de bruit et le volume viennent de Paramètres › Voix et vidéo (`prefs.micId`, `prefs.noise`, `prefs.micGain`) et ne sont lus que si
   « Enregistrer mon micro » est allumé ; le libellé du micro est celui de `enumerateDevices()`. Chaque changement renvoie `replay_configurer` (un envoi
   identique au précédent est ignoré).
@@ -229,7 +229,7 @@ et l'espace sont masqués et aucune autre commande `replay_*` n'est appelée.
   (`replay_disponible`), la page affiche la raison et l'interrupteur d'activation est bloqué.
 - **Raccourci** : `Alt+F10` par défaut, modifiable dans la page (vérifié comme les autres raccourcis globaux). Il n'est enregistré auprès de Windows que si
   la fonction est activée, et appelle `replay_sauvegarder`.
-- **Galerie** : espace « Clips » de la barre des serveurs, visible dès que la fonction est activée ou qu'un clip existe ; un filtre par jeu dans le menu latéral.
+- **Galerie** : espace « Clips » de la barre des serveurs, toujours visible sur un build qui a la fonction ; un filtre par jeu dans le menu latéral.
   Lire (lecteur intégré, message si la webview ne lit pas le fichier, HEVC notamment), renommer, supprimer et « supprimer les plus anciens » quand le quota est
   atteint (toujours avec confirmation), ouvrir le dossier, espace utilisé. Elle se recharge sur `replay://clip`. Les actions d'un clip sont la liste `ACTIONS`
   de `ReplayGalerie.svelte`, les travaux en cours la liste `replay.travaux` (envois, et exports de l'éditeur avec leur progression et leur annulation).
@@ -277,7 +277,7 @@ compilé pour Windows, jamais exécuté.
 | C15 partage d'écran prioritaire | automate : test. Refus réel d'une seconde session : non vérifié |
 | C16 deux appuis, deux clips | file d'écriture : test. Effet sur les i/s : non vérifié |
 | C17 quota et disque plein | test (aucune suppression, codes d'erreur). Avertissement et suppression confirmée dans la galerie : rendu contrôlé avec des commandes simulées |
-| C18 désactivé par défaut, mention « bêta » | défauts et désactivation après une mise à jour : test (Rust et `replay.test.ts`). Mention « bêta » : dans l'onglet et la page des réglages |
+| C18 désactivé par défaut, activation gardée d'un lancement à l'autre | défauts et relecture des réglages : test (Rust et `replay.test.ts`) |
 | C19 logique sans GPU testée en CI | test |
 
 Points d'attention pour le premier essai sur appareil :

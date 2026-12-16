@@ -1,14 +1,15 @@
 <script lang="ts">
   import { Icon, type IconName, Modal, confirmer, saisir, BoutonIcone, Bouton, Alerte } from '@plbls/ui-svelte'
   import VideoPlayer from '../../../../web/estompe/src/blocks/videos/VideoPlayer.svelte'
-  import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
+  import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
   import { notify } from '../../../../web/estompe/src/lib/ui'
   import { invoke } from '../../crates/core/ts/tauri'
   import type { Projet } from './montage'
   import { chargerProjets, editeur, ouvrirEditeur } from './montage.svelte'
   import ReplayEditeur from './ReplayEditeur.svelte'
   import ReplayEnvoi from './ReplayEnvoi.svelte'
-  import { dateClip, detailsClip, dureeClip, jeuDe, PAGE_REGLAGES, partUtilisee, raccourciLisible, taille, trierClips, type Clip } from './replay'
+  import SettingsReplay from './SettingsReplay.svelte'
+  import { dateClip, detailsClip, dureeClip, ESPACE, jeuDe, PAGE_REGLAGES, partUtilisee, raccourciLisible, taille, trierClips, type Clip } from './replay'
   import { chargerClips, ouvrirDossier, renommerClip, replay, supprimerClips, texteErreur, urlFichier } from './replay.svelte'
 
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
@@ -52,18 +53,25 @@
   async function supprimerProjet(p: Projet) {
     if (await confirmer({ titre: 'Supprimer le montage', message: `Supprimer le montage « ${p.nom} » ? Les clips qu’il utilise et les fichiers déjà exportés restent dans la galerie.`, action: 'Supprimer', destructif: true })) await tenter(() => invoke('montage_supprimer', { projet: p.id }).then(chargerProjets))
   }
+  const ouvrirReglages = () => router.go(hrefs.space(ESPACE, PAGE_REGLAGES))
   const sansExtension = (nom: string) => nom.replace(/\.mp4$/i, '')
 </script>
 
 {#if editeur.id}
   {#key editeur.id}<ReplayEditeur {onmenu} />{/key}
+{:else if section === PAGE_REGLAGES}
+<header class="main-head">
+  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
+  <div class="main-head-t"><h1 class="v-ell">Réglages de l’instant replay</h1></div>
+</header>
+<div class="p-corps"><SettingsReplay /></div>
 {:else}
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">{section ?? 'Clips'}</h1><span class="plbls-badge">bêta</span></div>
+  <div class="main-head-t"><h1 class="v-ell">{section ?? 'Clips'}</h1></div>
   <div class="main-head-actions">
     <Bouton variante="contour" compact onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
-    <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={() => openSettings(PAGE_REGLAGES)} />
+    <BoutonIcone icone="reglages" label="Réglages de l’instant replay" onclick={ouvrirReglages} />
   </div>
 </header>
 <div class="rg-page">
@@ -149,7 +157,7 @@
         <span class="v-note">En jeu, appuie sur <kbd class="v-kbd">{raccourciLisible(replay.reglages.raccourci)}</kbd> pour enregistrer les dernières secondes.</span>
       {:else}
         <span class="v-note">L’instant replay est désactivé.</span>
-        <Bouton compact onclick={() => openSettings(PAGE_REGLAGES)}>Ouvrir les réglages</Bouton>
+        <Bouton compact onclick={ouvrirReglages}>Ouvrir les réglages</Bouton>
       {/if}
     </div>
   {/if}
