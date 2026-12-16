@@ -20,7 +20,7 @@ describe('nouveautés', () => {
 
   it('titre : le titre, sinon la version, sinon un libellé générique', () => {
     expect(titreNote(note('a', '1.2.0', 'Grande mise à jour'))).toBe('Grande mise à jour')
-    expect(titreNote(note('a', '1.2.0'))).toBe('Estompe 1.2.0')
+    expect(titreNote(note('a', '1.2.0'))).toBe('Plbls 1.2.0')
     expect(titreNote(note('a'))).toBe('Mise à jour')
   })
 

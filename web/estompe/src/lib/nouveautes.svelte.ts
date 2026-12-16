@@ -8,7 +8,7 @@ export const RUBRIQUES = [
 ] as const satisfies readonly { cle: keyof Pick<ChangelogInput, 'new' | 'improvements' | 'fixes'>; titre: string }[]
 
 export const titreNote = (n: Pick<ChangelogEntry, 'version' | 'title'>): string =>
-  n.title || (n.version ? `Estompe ${n.version}` : 'Mise à jour')
+  n.title || (n.version ? `Plbls ${n.version}` : 'Mise à jour')
 
 export const dateNote = (iso: string): string =>
   new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })

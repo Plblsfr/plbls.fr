@@ -8,7 +8,7 @@
 
 <p class="v-mute small" role="presentation" onclick={onversion}>Version installée : {updater.version || '…'}</p>
 {#if updater.available}
-  <p class="small">Estompe <strong>{updater.available.version}</strong> est disponible.{updater.available.notes ? ` ${updater.available.notes}` : ''}</p>
+  <p class="small">Plbls <strong>{updater.available.version}</strong> est disponible.{updater.available.notes ? ` ${updater.available.notes}` : ''}</p>
   <button class="plbls-button plbls-button--compact" class:is-busy={updater.installing} disabled={updater.installing} onclick={() => updater.install()}>
     {updater.installing ? (updater.progress ? `Téléchargement ${Math.round(updater.progress * 100)} %` : 'Installation…') : platform.updates.installLabel}
   </button>

@@ -34,7 +34,7 @@ const tuiles = () => [...screen.getByRole('complementary', { name: 'Aperçu' }).
 
 async function nouvelle() {
   render(NouveautesAdmin, { fail: (e: unknown) => { throw e } })
-  await screen.findByText('Estompe 0.150.0')
+  await screen.findByText('Plbls 0.150.0')
   await fireEvent.click(screen.getByRole('button', { name: /Nouvelle note/ }))
 }
 
@@ -51,7 +51,7 @@ describe('administration des notes de version', () => {
     await fireEvent.input(screen.getByLabelText('Sujet de la ligne 3'), { target: { value: 'Voyages' } })
     await fireEvent.input(texte(3), { target: { value: 'la carte' } })
 
-    expect(screen.getByRole('complementary', { name: 'Aperçu' }).textContent).toContain('Estompe 0.160.0')
+    expect(screen.getByRole('complementary', { name: 'Aperçu' }).textContent).toContain('Plbls 0.160.0')
     expect(tuiles()).toEqual([['Général', ['NouveauUne', 'NouveauDeux']], ['Voyages', ['CorrigéLa carte']]])
 
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }))
