@@ -87,6 +87,8 @@ const DEAD_AFTER = 25_000
 const MAX_WAIT = 5_000
 const RENEW_EVERY = 60_000
 const BANDEAU_APRES = 3_000
+const OPEN_TIMEOUT = 10_000
+const RATE_LIMITED_WAIT = 30_000
 
 /** Client WebSocket : ticket, reconnexion (immédiate au premier essai, puis attente croissante plafonnée), reprise sur évènement réseau, ping applicatif, détection de connexion morte, renouvellement de la session sans fermer la connexion. */
 export class Realtime {
@@ -166,7 +168,7 @@ export class Realtime {
     } catch (e: any) {
       if (e?.status === 401) { this.o.onSessionExpired?.(); this.stop(); return }
       if (!this.lostAt) this.lostAt = Date.now()
-      return this.retry()
+      return this.retry(e?.status === 429 ? RATE_LIMITED_WAIT : 0)
     } finally {
       this.pending = false
     }
@@ -174,6 +176,7 @@ export class Realtime {
     const WS = this.o.WebSocketImpl ?? WebSocket
     const ws = new WS(`${this.o.url}${this.o.url.includes('?') ? '&' : '?'}ticket=${encodeURIComponent(ticket)}`)
     this.ws = ws
+    this.timers.push(setTimeout(() => { if (ws.readyState === 0) ws.close() }, OPEN_TIMEOUT))
     ws.onopen = () => {
       debug.log('info', 'temps réel', `WebSocket ouvert${this.lostAt ? ` (${Date.now() - this.lostAt} ms après la coupure)` : ''}`)
       this.lostAt = 0
@@ -211,10 +214,10 @@ export class Realtime {
     ws.onerror = () => { /* onclose suit toujours */ }
   }
 
-  private retry() {
+  private retry(min = 0) {
     if (this.stopped) return
     const base = this.attempt++ === 0 ? 0 : Math.min(MAX_WAIT, 1000 * 2 ** (this.attempt - 2))
-    const delay = base / 2 + Math.random() * (base / 2)
+    const delay = Math.max(min, base / 2 + Math.random() * (base / 2))
     this.timers.push(setTimeout(() => void this.connect(), delay))
   }
 }
