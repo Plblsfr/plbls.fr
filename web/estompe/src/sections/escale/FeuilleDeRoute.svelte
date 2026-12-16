@@ -19,7 +19,7 @@
     {#if retour}<a class="voy-retour voy-ecran" href={retour}><Icon name="gauche" size={18} />Retour</a>{/if}
     {#if gardeAt}<span class="voy-badge voy-ecran">Hors ligne · enregistré le {new Date(gardeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long' })} à {new Date(gardeAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>{/if}
     <div class="voy-feuille-titres">
-      <p class="voy-lab">Feuille de route · Estompe</p>
+      <p class="voy-lab">Feuille de route · Plbls</p>
       <h1 class="voy-titre">{f.titre}</h1>
     </div>
     <p class="voy-feuille-meta">{f.periode}{#if f.vehicule}<br />{f.vehicule}{/if}</p>

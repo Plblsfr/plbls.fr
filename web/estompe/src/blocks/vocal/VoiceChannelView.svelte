@@ -183,13 +183,13 @@
         <div class="plbls-field">
           <label class="plbls-field__label" for="vc-lien">Lien de la musique</label>
           <input id="vc-lien" class="plbls-input" bind:value={startLink} maxlength="2000" placeholder="YouTube Music : morceau, album ou playlist" aria-label="Lien de la musique" />
-          <p class="plbls-field__aide">Chaque participant joue la musique avec le lecteur officiel de YouTube ; Estompe ne fait que synchroniser la lecture. Cette session est indépendante de « Regarder ensemble ».</p>
+          <p class="plbls-field__aide">Chaque participant joue la musique avec le lecteur officiel de YouTube ; Plbls ne fait que synchroniser la lecture. Cette session est indépendante de « Regarder ensemble ».</p>
         </div>
       {:else}
         <div class="plbls-field">
           <label class="plbls-field__label" for="vc-lien">Lien de la vidéo</label>
           <input id="vc-lien" class="plbls-input" bind:value={startLink} maxlength="2000" placeholder="YouTube, Twitch, Vimeo, Dailymotion ou fichier" aria-label="Lien de la vidéo" />
-          <p class="plbls-field__aide">Chaque participant lit la vidéo avec le lecteur de sa source ; Estompe ne fait que synchroniser la lecture. Les directs et clips Twitch se lancent en même temps, sans pause ni déplacement partagés.</p>
+          <p class="plbls-field__aide">Chaque participant lit la vidéo avec le lecteur de sa source ; Plbls ne fait que synchroniser la lecture. Les directs et clips Twitch se lancent en même temps, sans pause ni déplacement partagés.</p>
         </div>
       {/if}
       <div class="v-actions">

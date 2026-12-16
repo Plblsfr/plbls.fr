@@ -60,7 +60,7 @@
 {#if app.phase === 'loading'}
   <div class="acces">
     <div class="acces-attente">
-      <Loader size="lg" text="Ouverture d'Estompe…" />
+      <Loader size="lg" text="Ouverture de Plbls…" />
     </div>
   </div>
 {:else if dansIa && !connecte}

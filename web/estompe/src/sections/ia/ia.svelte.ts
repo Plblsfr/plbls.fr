@@ -299,7 +299,7 @@ class EspaceIa {
     if (!requete) return echec('Recherche vide : donne des mots-clés.')
     if (faites >= RECHERCHES_MAX) return echec(`Limite de ${RECHERCHES_MAX} recherches atteinte : réponds avec les résultats déjà obtenus.`)
     if (!this.webAutorise) {
-      if (refus.fait || !(await confirmer({ titre: 'Autoriser la recherche sur internet ?', message: `Le modèle veut chercher « ${requete} » sur DuckDuckGo. Si tu acceptes, ses recherches quittent l’appareil sans autre question jusqu’au verrouillage de l’espace IA ou la fermeture d’Estompe.`, action: 'Autoriser' }))) {
+      if (refus.fait || !(await confirmer({ titre: 'Autoriser la recherche sur internet ?', message: `Le modèle veut chercher « ${requete} » sur DuckDuckGo. Si tu acceptes, ses recherches quittent l’appareil sans autre question jusqu’au verrouillage de l’espace IA ou la fermeture de Plbls.`, action: 'Autoriser' }))) {
         refus.fait = true
         return echec('L’utilisateur a refusé la recherche sur internet : réponds sans, et précise que tu n’as pas pu vérifier en ligne.')
       }

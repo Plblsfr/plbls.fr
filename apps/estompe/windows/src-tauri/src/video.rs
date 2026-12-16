@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 use tauri::{AppHandle, Manager};
 
 fn embedded_ffmpeg(resources: Option<PathBuf>) -> Result<PathBuf, String> {
-    resources.map(|d| d.join("ffmpeg.exe")).filter(|exe| exe.is_file()).ok_or_else(|| "ffmpeg embarqué introuvable : réinstaller Estompe".to_string())
+    resources.map(|d| d.join("ffmpeg.exe")).filter(|exe| exe.is_file()).ok_or_else(|| "ffmpeg embarqué introuvable : réinstaller Plbls".to_string())
 }
 
 pub(crate) fn command(app: &AppHandle) -> Result<Command, String> {

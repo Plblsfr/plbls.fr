@@ -840,7 +840,7 @@ pub fn ouvrir(ffmpeg: Ffmpeg, encodeurs: &[&str], dossier: &Path, cible: &Cible,
         }
     }
     if clips.is_empty() {
-        return Err("Tous les clips de ce projet sont introuvables : ils ont été déplacés ou supprimés hors d'Estompe.".into());
+        return Err("Tous les clips de ce projet sont introuvables : ils ont été déplacés ou supprimés hors de Plbls.".into());
     }
     Ok(Ouverture { id, projet, clips, manquants })
 }
@@ -1031,7 +1031,7 @@ fn encodeurs(app: &AppHandle) -> Vec<&'static str> {
 fn clip(app: &AppHandle, etat: &Replay, chemin: &str) -> Result<(PathBuf, PathBuf), String> {
     let dossier = dossier(app, etat)?;
     if !Path::new(chemin).exists() {
-        return Err("Le fichier de ce clip est introuvable : il a été déplacé ou supprimé hors d'Estompe.".into());
+        return Err("Le fichier de ce clip est introuvable : il a été déplacé ou supprimé hors de Plbls.".into());
     }
     let source = galerie::dans_dossier(&dossier, chemin)?;
     Ok((dossier, source))

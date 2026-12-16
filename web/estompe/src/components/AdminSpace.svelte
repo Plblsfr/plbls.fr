@@ -51,7 +51,7 @@
   const loadLog = async () => { log = await api.adminLog(); errors = await api.adminErrors() }
 
   const suspend = async (u: AdminUser) =>
-    (u.suspended || (await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${u.pseudo} ? Il ne pourra plus utiliser Estompe.`, action: 'Suspendre', destructif: true }))) && act(() => api.suspendUser(u.id, !u.suspended), loadUsers)
+    (u.suspended || (await confirmer({ titre: 'Suspendre le compte', message: `Suspendre ${u.pseudo} ? Il ne pourra plus utiliser Plbls.`, action: 'Suspendre', destructif: true }))) && act(() => api.suspendUser(u.id, !u.suspended), loadUsers)
   const dropServer = async (id: string, name: string) =>
     (await confirmer({ titre: 'Supprimer le serveur', message: `Supprimer définitivement le serveur « ${name} » et tous ses messages ?`, action: 'Supprimer le serveur', destructif: true, saisie: { label: 'Saisissez le nom du serveur pour confirmer', exiger: name } })) && act(() => api.adminDeleteServer(id), loadServers)
   const sendBot = async () => {

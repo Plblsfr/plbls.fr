@@ -33,7 +33,7 @@
   <form class="acces-carte" onsubmit={submit}>
     <span class="acces-logo" aria-hidden="true">E<Accessoire /></span>
     <h1><span class="v-surl">Bienvenue</span>.</h1>
-    <p class="acces-texte">Tu es connecté. Pour activer ton compte Estompe, choisis un pseudo.</p>
+    <p class="acces-texte">Tu es connecté. Pour activer ton compte Plbls, choisis un pseudo.</p>
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
     <div class="plbls-field">
       <label class="plbls-field__label" for="pseudo">Pseudo</label>
