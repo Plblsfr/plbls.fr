@@ -24,7 +24,7 @@ Seuls les titres déjà présents dans le catalogue d'Entracte reçoivent l'hist
 
 ## Variables
 
-Les variables propres à l'import sont passées à la commande seulement, jamais dans l'onglet Environment de Dokploy :
+Les variables propres à l'import sont passées à la commande seulement, jamais dans les variables de la stack :
 
 | Variable | Rôle |
 |---|---|

@@ -120,7 +120,7 @@ titre et affiche sa fiche à copier.
   `REGIE_QBITTORRENT_CLE`.
 - Dépôts : un dossier `REGIE_DEPOTS` sur le même système de fichiers que les bibliothèques, monté en écriture dans `regie-api` et visible
   de qBittorrent et de Radarr, Sonarr, Lidarr (`REGIE_DEPOTS_QBITTORRENT`, `REGIE_DEPOTS_ARR` s'ils le montent sous un autre chemin).
-  `REGIE_GID` (onglet Environment) : groupe commun à ces services. Régie écrit sous ce groupe et ouvre ses fichiers au groupe (664, dossiers
+  `REGIE_GID` (variable de la stack) : groupe commun à ces services. Régie écrit sous ce groupe et ouvre ses fichiers au groupe (664, dossiers
   775) : sans cela, Linux refuse le lien physique d'un fichier que le service ne peut pas écrire, et l'import se rabat sur une copie.
 - qBittorrent 5.2 ou plus récent : générer la clé dans Préférences > WebUI > API Key. Version plus ancienne : laisser la clé vide et
   donner `REGIE_QBITTORRENT_UTILISATEUR` et `REGIE_QBITTORRENT_MOT_DE_PASSE`.
