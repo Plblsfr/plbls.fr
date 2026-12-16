@@ -42,6 +42,6 @@
       <li><a class="voy-gps-lien" href={lienWaze(points)} target="_blank" rel="noopener noreferrer"><span><b>Waze</b><span class="voy-lab">Destination du jour seulement : Waze ne prend pas d’étapes</span></span></a></li>
       <li><button type="button" class="voy-gps-lien" onclick={telecharger}><span><b>Fichier GPX</b><span class="voy-lab">Pour un GPS ou une autre appli</span></span></button></li>
     </ul>
-    <p class="voy-lab">L’appli peut proposer un autre trajet que celui calculé ici : les heures et les coûts restent ceux d’Estompe.</p>
+    <p class="voy-lab">L’appli peut proposer un autre trajet que celui calculé ici : les heures et les coûts restent ceux de Plbls.</p>
   </div>
 {/if}

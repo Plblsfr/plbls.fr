@@ -52,7 +52,7 @@
 <div class="voy-page">
   <div class="voy-page-col voy-page-col--large">
     <header class="voy-entete">
-      <div class="grow"><p class="voy-lab">Estompe · Voyages</p><h1 class="voy-titre voy-titre--grand">Mes voyages</h1></div>
+      <div class="grow"><p class="voy-lab">Plbls · Voyages</p><h1 class="voy-titre voy-titre--grand">Mes voyages</h1></div>
       <a class="plbls-button plbls-button--contour" href={hrefs.voyages('vehicules')}>Mes véhicules</a>
       <Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>
     </header>

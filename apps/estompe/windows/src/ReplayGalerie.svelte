@@ -167,7 +167,7 @@
   <Modal title={lu.nom} wide onclose={() => (lu = null)}>
     {#if illisible}
       <div class="rg-illisible">
-        <Alerte ton="danger" titre="Lecture impossible dans Estompe">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</Alerte>
+        <Alerte ton="danger" titre="Lecture impossible dans Plbls">{lu.codec === 'hevc' ? 'Ce clip est en HEVC (H.265), que le lecteur intégré ne sait pas lire sur cet appareil. Ouvre le dossier pour le lire avec un autre lecteur ; « Envoyer dans un salon » le convertit en H.264.' : 'Le lecteur intégré ne sait pas lire ce fichier. Ouvre le dossier pour le lire avec un autre lecteur.'}</Alerte>
         <Bouton variante="contour" onclick={ouvrirDossier}><Icon name="external" size={16} />Ouvrir le dossier</Bouton>
       </div>
     {:else}
