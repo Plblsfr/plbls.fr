@@ -13,15 +13,15 @@ export function isNewer(a: string, b: string): boolean {
   return false
 }
 
-/** Contenu publié (latest.json, android.json, web.json) : `mandatory` impose cette release, `minVersion` oblige tout client plus ancien. `force` : ancien nom de `mandatory`. */
-export interface Remote { version: string; notes?: string; mandatory?: boolean; force?: boolean; minVersion?: string; message?: string; sha256?: string }
+/** Contenu publié (latest.json, android.json, web.json) : `mandatory` impose cette release, `minVersion` oblige tout client plus ancien. */
+export interface Remote { version: string; notes?: string; mandatory?: boolean; minVersion?: string; message?: string; sha256?: string }
 
 export interface Available { version: string; notes: string; message: string; force: boolean; sha256: string }
 
 /** Ce que doit proposer l'app : rien, une mise à jour qu'on peut reporter, ou une mise à jour imposée (release « mandatory » plus récente, ou version installée sous `minVersion`). */
 export function availability(installed: string, r: Remote): Available | null {
   if (!installed || !r.version || !isNewer(r.version, installed)) return null
-  const force = r.mandatory === true || r.force === true || (!!r.minVersion && isNewer(r.minVersion, installed))
+  const force = r.mandatory === true || (!!r.minVersion && isNewer(r.minVersion, installed))
   return { version: r.version, notes: r.notes ?? '', message: r.message ?? '', force, sha256: r.sha256 ?? '' }
 }
 

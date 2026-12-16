@@ -59,14 +59,6 @@ export class NativeTokens implements Tokens {
   }
 }
 
-async function adoptLegacy(call: SessionCall) {
-  const old = localSecretStore(SECRET_KEY)
-  const legacy = await old.load()
-  if (!legacy) return
-  await call({ op: 'adopt', refresh: legacy })
-  await old.clear()
-}
-
 const queryOf = (url: string) => url.split('?')[1] ?? ''
 
 /** Attend que le navigateur rouvre l'app avec la redirection ; renvoie sa query string. */
@@ -114,7 +106,7 @@ export const auth: AuthDriver = {
     const call = nativeSession()
     const m = call ? new NativeTokens(call) : new TokenManager({ issuer: config.keycloakIssuer, clientId: 'plbls-android', store: localSecretStore(SECRET_KEY), fetch: nativeFetch })
     manager = m
-    resumed = (call ? adoptLegacy(call) : Promise.resolve()).then(() => resumeLogin(m))
+    resumed = resumeLogin(m)
     setTokenProvider(async () => { await resumed; return manager!.getAccessToken() })
   },
   async login(register) {

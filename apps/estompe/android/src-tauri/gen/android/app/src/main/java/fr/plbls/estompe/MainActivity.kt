@@ -98,7 +98,6 @@ class EstompeNative(private val activity: MainActivity) {
         "login" -> session.connecter(m.getString("code"), m.getString("verifier"), m.getString("redirectUri"))
         "renew" -> session.renouveler()
         "logout" -> { session.deconnecter(); JSONObject().put("status", 200) }
-        "adopt" -> { session.adopter(m.getString("refresh")); JSONObject().put("status", 200) }
         "screenshot" -> JSONObject().put("status", 200).put("image", screenshot())
         else -> JSONObject().put("status", 400).put("error", "opération inconnue")
       }
