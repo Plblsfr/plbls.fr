@@ -1,1 +1,0 @@
-- [x] Les fichiers de mise à jour (`latest.json`, `android.json`, `web.json`) n'écrivent plus l'ancien champ `force`, que plus aucune app ne lit depuis la 1.0.0 (`mandatory` et `minVersion` suffisent). Non vérifié : publication des fichiers à la prochaine livraison des apps.
