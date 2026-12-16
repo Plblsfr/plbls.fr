@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 // @ts-expect-error pas de @types/node dans le projet : le test tourne sous Node via vitest
 import { readFileSync } from 'node:fs'
-import { bump, concerned, nextVersions, pendingVersions, ANCIENNES_CLES, SERVICES } from '../../../../scripts/estompe/version.mjs'
+import { bump, concerned, nextVersions, pendingVersions, SERVICES } from '../../../../scripts/estompe/version.mjs'
 import { policy } from '../../../../scripts/estompe/update-policy.mjs'
 
 const merge = (b: string) => `Merge pull request #1 from Plblsfr/${b}`
@@ -16,12 +16,6 @@ describe('éléments concernés', () => {
     expect(concerned(['web/estompe/src/a.ts'])).toEqual(['app'])
     expect(concerned(['apps/estompe/crates/core/src/lib.rs'])).toEqual(['app'])
     expect(concerned(['apps/estompe/android/src-tauri/a.rs'])).toEqual(['app'])
-  })
-  it('app native : natif/, crates/client et crates/plateforme → aucun', () => {
-    expect(concerned(['apps/estompe/natif/src/main.rs'])).toEqual([])
-    expect(concerned(['apps/estompe/crates/client/src/lib.rs'])).toEqual([])
-    expect(concerned(['apps/estompe/crates/plateforme/src/lib.rs'])).toEqual([])
-    expect(concerned(['apps/estompe/natif/installeur/estompe-natif.nsi', 'apps/estompe/crates/core/src/lib.rs'])).toEqual(['app'])
   })
   it('docs, CI, autres projets et .version : aucun', () => expect(concerned(['docs/estompe/a.md', '.github/workflows/x.yml', '.version', 'web/autre/src/a.ts', 'api/autre/src/main.rs', 'Cargo.lock', 'docs/sillon/openapi.yaml'])).toEqual([]))
   it('services : leur dossier, api/commun/ pour chaque service Rust', () => {
@@ -47,12 +41,6 @@ describe('version', () => {
     expect(nextVersions(v, merge('fix/a'), ['web/estompe/src/a.ts'])).toEqual({ ...v, app: '0.3.1' })
     expect(nextVersions(v, merge('fix/a'), ['docs/estompe/a.md'])).toEqual(v)
   })
-  it('app native : aucune version, la clé natif est retirée de .version', () => {
-    const v = { api: '0.1.0', app: '0.3.0' }
-    expect(nextVersions(v, merge('feat/natif-bureau'), ['apps/estompe/natif/src/main.rs'])).toEqual(v)
-    expect(nextVersions({ ...v, natif: '0.1.0' }, merge('fix/natif'), ['apps/estompe/crates/client/src/lib.rs'])).toEqual(v)
-    expect(nextVersions({ ...v, natif: '0.1.0' }, merge('fix/a'), ['docs/estompe/a.md'])).toEqual(v)
-  })
   it('services : même règle que les éléments d\'Estompe', () => {
     const v = { api: '0.1.0', sillon: '0.3.0', ui: '2.0.2' }
     expect(nextVersions(v, merge('feat/a'), ['api/sillon/src/x.rs'])).toEqual({ ...v, sillon: '0.4.0' })
@@ -71,13 +59,13 @@ describe('version', () => {
 describe('fichier .version', () => {
   const versions = JSON.parse(readFileSync('../../.version', 'utf8'))
   it('liste la version de chaque élément d\'Estompe', () => expect(['api', 'app'].every((k) => k in versions)).toBe(true))
-  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', ...ANCIENNES_CLES, ...SERVICES]).toContain(k) })
+  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', ...SERVICES]).toContain(k) })
   it('au format x.y.z', () => { for (const v of Object.values(versions)) expect(v).toMatch(/^\d+\.\d+\.\d+$/) })
 })
 
 describe('politique de mise à jour', () => {
-  it('politique de mise à jour de natif', () => {
-    expect(policy('natif', { mandatory: false, minVersion: '', message: '', platforms: { natif: { mandatory: true, minVersion: '0.3.0' } } })).toEqual({ mandatory: true, minVersion: '0.3.0', message: '', force: true })
-    expect(policy('natif', { mandatory: false, platforms: { windows: { mandatory: true } } }).mandatory).toBe(false)
+  it('politique de mise à jour propre à une plateforme', () => {
+    expect(policy('windows', { mandatory: false, minVersion: '', message: '', platforms: { windows: { mandatory: true, minVersion: '0.3.0' } } })).toEqual({ mandatory: true, minVersion: '0.3.0', message: '', force: true })
+    expect(policy('windows', { mandatory: false, platforms: { android: { mandatory: true } } }).mandatory).toBe(false)
   })
 })
