@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 0.105.1 / applis 0.190.2 - 2026-12-16
+
+- [x] Deux domaines : le web sur plbls.fr, les API sur api.plbls.fr/<service>. Adresses de production remplacées dans plbls.env (API d'Estompe sur /estompe, gateway sur /security, services sur /entracte, /sillon, /regie, /sablier, /tirelire, /griffon, /escale), les défauts des backends, la CSP du web (origine seule) et des apps Tauri, l'adresse des mises à jour (plbls.fr/updates), la liste blanche native_fetch (hôte et début de chemin) et les constantes de l'app native. Les apps ne gardent plus d'adresse en dur : liste blanche native_fetch lue dans plbls.env au build (build.rs), CSP et adresse de mise à jour des tauri.conf.json générées depuis plbls.env (scripts/estompe/tauri-adresses.mjs, vérifié par un test), adresse des mises à jour et liens internes Android depuis WEB_PUBLIC_URL. Le cookie de connexion du gateway prend le chemin de public_url (/security/auth). Les anciennes origines restent acceptées (CORS, aperçus) ; dans l'app Android, un ancien lien estompe.plbls.fr s'ouvre dans le navigateur. Mise à jour forcée des apps sous 0.190.2. Non fait : DNS, domaines du reverse proxy, adresses de retour Keycloak et Enable Banking ; LiveKit, TURN, Keycloak et le CDN gardent leur domaine. Non vérifié : déploiement réel derrière le reverse proxy avec retrait du préfixe, builds Tauri Windows et Android, appareil réel.
+
 ## api 0.105.0 / applis 0.190.1 - 2026-12-15
 
 - [x] Curseur figé ou invisible en plein écran vidéo. Dans l'app Windows, le lecteur ne cache plus le curseur pendant la lecture en plein écran (WebView2 ne le réaffichait pas avant Échap ou la fin de la vidéo) ; les commandes se masquent toujours. Sur une vidéo YouTube, Vimeo, Dailymotion ou Twitch, l'iframe ne capte plus la souris quand les commandes sont masquées : un mouvement les fait réapparaître. Non vérifié : app Windows réelle, vrai lecteur YouTube.
