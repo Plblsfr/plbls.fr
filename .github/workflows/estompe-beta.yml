@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/plblsfr/estompe-web
+  IMAGE: ghcr.io/plblsfr/web
 
 permissions:
   contents: read

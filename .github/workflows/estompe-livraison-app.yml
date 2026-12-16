@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       beta:
-        description: "Publier seulement le front en image estompe-web:beta (voir estompe-beta.yml)"
+        description: "Publier seulement le front en image web:beta (voir estompe-beta.yml)"
         type: boolean
         default: false
       pr:
@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/plblsfr/estompe-web
+  IMAGE: ghcr.io/plblsfr/web
 
 permissions:
   contents: read
