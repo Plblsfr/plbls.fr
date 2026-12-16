@@ -39,7 +39,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `regie_server` | `api/regie/**`, `api/commun/**`, `docs/regie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Régie, services simulés ; commun) |
 | `tirelire_server` | `api/tirelire/**`, `api/commun/**`, `docs/tirelire/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Tirelire, avec PostgreSQL ; commun) |
 | `griffon_server` | `api/griffon/**`, `api/commun/**`, `docs/griffon/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Griffon, avec PostgreSQL ; commun) |
-| `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`), sans l'app native (`natif`, `crates/{client,plateforme}`), qui n'est plus construite ni testée par la CI ([natif.md](natif.md)) | `estompe-tauri` |
+| `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`) | `estompe-tauri` |
 | `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
 | `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**` | `front` (`just lint`, dont les liens Markdown internes) |
 | `npm`, `front_*` | fichiers npm racine, `scripts/*` ; chaque projet npm (`web/estompe` compte aussi le TS des apps natives et `scripts/estompe/*.mjs`) | `front` : check, test, build des projets touchés (tous si les fichiers npm racine changent) |

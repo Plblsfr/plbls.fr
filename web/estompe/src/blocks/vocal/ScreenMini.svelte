@@ -61,7 +61,7 @@
     <div class="scr-mini-barre">
       <span class="scr-mini-nom v-ell"><Icon name="ecran" size={14} /> {tile.name}</span>
       {#if lien}<BoutonIcone icone="agrandir" label="Revenir au salon vocal" onclick={() => router.go(lien)} />{/if}
-      {#if pip}<BoutonIcone icone="pip" label={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante hors d\'Estompe'} actif={enPip} onclick={() => { if (video) basculerPip(video).catch(() => {}) }} />{/if}
+      {#if pip}<BoutonIcone icone="pip" label={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante hors de Plbls'} actif={enPip} onclick={() => { if (video) basculerPip(video).catch(() => {}) }} />{/if}
       <BoutonIcone icone="x" label="Arrêter de regarder" onclick={() => voice.watch(tile.userId, false)} />
     </div>
   </div>

@@ -265,7 +265,7 @@ class DriveService : Service() {
     val m = last
     if (busy) return
     if (m == null || !m.replyable) return say("Aucun message à répondre.")
-    if (!VoskModel.ready(this)) return say("Modèle de reconnaissance absent. Ouvre Estompe pour le télécharger.")
+    if (!VoskModel.ready(this)) return say("Modèle de reconnaissance absent. Ouvre Plbls pour le télécharger.")
     busy = true
     foreground(true) // le micro exige le type « microphone », accordé ici car l'utilisateur vient d'agir
     dictate(m)

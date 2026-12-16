@@ -36,6 +36,7 @@ android {
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
         buildConfigField("String", "KEYCLOAK_ISSUER", "\"${urlFront("VITE_KEYCLOAK_ISSUER", "KEYCLOAK_ISSUER")}\"")
         buildConfigField("String", "API_URL", "\"${urlFront("VITE_API_URL", "API_URL")}\"")
+        buildConfigField("String", "WEB_URL", "\"${urlFront("VITE_WEB_URL", "WEB_PUBLIC_URL")}\"")
     }
     buildTypes {
         getByName("debug") {

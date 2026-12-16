@@ -70,9 +70,8 @@ par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version
 
 Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
-  `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces ;
-  `crates/client` et `crates/plateforme` qui, comme `apps/estompe/natif/` (app native abandonnée), ne montent aucune version. Un élément absent de `.version`
-  part de 0.0.0 (un service, de la version de son manifeste). Le calcul retire de `.version` les anciennes clés `natif` et `quai`, que `version-seule` accepte encore.
+  `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
+  Un élément absent de `.version` part de 0.0.0 (un service, de la version de son manifeste).
 - Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
@@ -157,8 +156,6 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
 - Une plateforme = un dossier : `web/estompe/plateforme/` (image nginx, `docker/`), `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri : `src/platform.ts`,
   `src-tauri/`, `scripts/`). `apps/estompe/crates/core/` : code Rust et TS commun aux deux apps Tauri. Le frontend ne teste jamais la plateforme
   (`isDesktop`, agent) : il appelle `platform` ; un comportement propre à une plateforme s'ajoute dans son dossier (voir `web/estompe/README.md`).
-- `apps/estompe/natif/` : app de bureau native en Slint, sans webview, en beta à côté de l'app Tauri ; `apps/estompe/crates/client/` (logique sans
-  interface) et `apps/estompe/crates/plateforme/` (seul endroit où du code propre à un OS est permis). Workspace Cargo à part. Voir `docs/estompe/natif.md`.
 - `.version` (racine du dépôt) : version de chaque élément (api, app).
 - `docs/estompe/` : `openapi.yaml` (REST) et `realtime.md` (évènements WebSocket). **Toute nouvelle route ou nouvel évènement est documenté ici.**
 - Permissions : toute nouvelle route est rattachée à une permission de `api/estompe/core/src/catalogue.rs` (ou, avec un motif, à `HORS_PERMISSION`), et tout nouveau droit de serveur est plafonné par une permission ; les tests `estompe-api` et `estompe-core` l'imposent. Après un changement du catalogue : `AEGIS_DOC=1 cargo test -p estompe-core catalogue::tests::documentation_a_jour` régénère `docs/aegis/fonctionnalites.md`.
@@ -167,7 +164,7 @@ Pendant le développement, du plus rapide au plus complet : `cargo check $(scrip
   `estompe-api-image` (build et démarrage de l'image), `front` (audit, types, tests, build), `estompe-tauri` (tests Rust des apps) et `changelog`
   (entrée `changelog.d/` exigée), chacun seulement si la PR touche ses chemins. Après fusion, `livraison.yml` calcule `.version` (`estompe-version`),
   publie l'image `:edge` de l'API si `api/estompe/` a changé et l'image de job de `deploy/estompe/ci/` ; tag `estompe-api-v*` : image versionnée de l'API.
-  `estompe-livraison-app.yml` (tag `estompe-app-v*` ou lancement manuel) : web, installeur Windows, APK. L'app native (`apps/estompe/natif/`) n'est ni construite, ni testée, ni livrée par la CI.
+  `estompe-livraison-app.yml` (tag `estompe-app-v*` ou lancement manuel) : web, installeur Windows, APK.
 
 ## Conventions
 
@@ -234,16 +231,6 @@ Quand un ticket révèle un piège, la PR l'ajoute ici.
   Dans la vue, seule la vidéo du segment lu est « active » : les évènements des autres vidéos (pause au changement de clip) sont ignorés.
 - **Mode cinéma sur un petit écran** : sous 720 px de large ou 520 px de haut, la barre du mode cinéma (`html[data-theater] .watch-player .lecteur-barre`) ne doit pas s'enrouler sur toute la hauteur : les réglages (`.lecteur-options`) défilent sur une ligne, le lecteur va bord à bord avec les zones sûres (`env(safe-area-inset-*)`). Messages, « Passer l'intro » et sous-titres se placent au-dessus de la barre d'après sa hauteur mesurée (`--lecteur-barre`, d'où `--lecteur-bas`), jamais d'après une hauteur supposée. Une grille de `.stage` définie dans une requête média (`grid-template-rows`) s'applique aussi au mode cinéma : la remettre à une ligne. Contrôle : `npm run e2e:cinema`.
 - **Plein écran dans l'app Android** : le `WebChromeClient` de wry (`RustWebChromeClient`) annule tout passage en plein écran (`onShowCustomView` rend la main aussitôt) et wry l'installe après `onWebViewCreate`. `FullscreenChrome` (`Fullscreen.kt`) l'enveloppe au tour suivant de la boucle principale : il affiche la vue plein écran, masque les barres système et délègue au client de wry les méthodes que celui-ci redéfinit. À chaque montée de wry, vérifier que cette liste de méthodes déléguées est toujours complète.
-- **App native** (`docs/estompe/natif.md`) : `ui/genere/*.slint` et `crates/client/src/genere/types.rs` sont générés (`just estompe-natif-generer`), ne pas
-  les modifier à la main. Un changement visuel voulu régénère les captures de référence (`just estompe-natif-captures`). Le backend de test de Slint
-  ne s'installe qu'une fois par processus : les tests d'intégration forment un seul binaire (`tests/natif/main.rs`, un module par fichier) lancé par `cargo nextest run`, un processus par test ; `cargo test` sur ce binaire les ferait tourner dans le même processus et échouerait. cargo-nextest s'installe avec `scripts/estompe/installer-nextest.sh` (version et sommes SHA-256 épinglées dans le script).
-  Une tabulation qui arrive sur un champ sélectionne tout son texte. Lancer l'app sous Linux demande `libxkbcommon-x11-0`.
-  Slint ne virtualise un `for` que dans un composant nommé `ListView` (`ui/composants/liste-virtuelle.slint`, exporté en `ListeVirtuelle`) ; avec le temps simulé du backend de test,
-  les gestionnaires `changed` ne tournent que si le test appelle `slint::platform::update_timers_and_animations()`.
-  Un rappel `init` d'une ligne répétée ne doit jamais modifier le modèle de son répéteur (panique dans `repeater.rs`) : la messagerie planifie son rafraîchissement par un `slint::Timer` de durée nulle.
-  Ni `Text` ni `StyledText` ne sélectionnent du texte en Slint 1.18 : la copie d'un message passe par `texte_brut` et un `TextInput` caché.
-  Toute compilation de l'app passe par le verrou de `scripts/estompe/natif-verrou.sh` (`natif-check.sh`, recettes `estompe-natif-…`) : deux builds en même temps saturent la mémoire.
-  Une fenêtre n'a qu'un gestionnaire `on_winit_window_event` (focus et dépôt de fichiers passent par `suivre_la_fenetre` de `lib.rs`) ; winit ne signale aucun dépôt de fichier sous Wayland.
 - **Voyages** (section Escale, [`docs/escale`](../escale/README.md)) : MapLibre crée son worker en `blob:`, refusé par la CSP (`worker-src 'self'` sur le web, `default-src 'self'` dans Tauri) ; toujours
   le build CSP (`maplibre-gl/dist/maplibre-gl-csp-worker.js?url` passé à `maplibregl.setWorkerUrl`), et MapLibre seulement par `import()` dynamique (jsdom n'a pas de WebGL : la logique testée
   vit dans des modules purs). `https://data.geopf.fr` doit figurer dans `connect-src` et `img-src` à trois endroits : `web/estompe/plateforme/docker/40-estompe-config.sh` et les deux

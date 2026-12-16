@@ -6,7 +6,7 @@
 {#if updater.available && !updater.available.force && updater.dismissed !== updater.available.version}
   <div class="maj" role="status">
     <span class="maj-ico" aria-hidden="true"><Icon name="telecharge" size={16} /></span>
-    <span class="maj-t">Nouvelle version disponible : Estompe <strong>{updater.available.version}</strong></span>
+    <span class="maj-t">Nouvelle version disponible : Plbls <strong>{updater.available.version}</strong></span>
     <span class="maj-actions">
       <button class="v-btn sm" class:is-busy={updater.installing} disabled={updater.installing} onclick={() => updater.install()}>
         {updater.installing ? (updater.progress ? `${Math.round(updater.progress * 100)} %` : 'Installation…') : 'Mettre à jour'}

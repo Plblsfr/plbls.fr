@@ -43,7 +43,7 @@ const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export function gpx(nom: string, points: PointGps[]): string {
   const rtept = points.map((p) => `    <rtept lat="${p.lat.toFixed(6)}" lon="${p.lon.toFixed(6)}"><name>${xml(p.nom)}</name></rtept>`).join('\n')
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Estompe" xmlns="http://www.topografix.com/GPX/1/1">\n  <rte>\n    <name>${xml(nom)}</name>\n${rtept}\n  </rte>\n</gpx>\n`
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Plbls" xmlns="http://www.topografix.com/GPX/1/1">\n  <rte>\n    <name>${xml(nom)}</name>\n${rtept}\n  </rte>\n</gpx>\n`
 }
 
 export const nomFichier = (titre: string, jour: number) => `${titre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'voyage'}-jour-${jour + 1}.gpx`

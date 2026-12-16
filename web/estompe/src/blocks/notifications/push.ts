@@ -24,7 +24,7 @@ async function askAndSubscribe() {
   if (prefs.notifAsked || !prefs.desktopNotifications) return
   prefs.notifAsked = true
   prefs.save()
-  notify.info('Estompe va te demander l\'autorisation d\'afficher les notifications, pour ne pas manquer tes messages.')
+  notify.info('Plbls va te demander l\'autorisation d\'afficher les notifications, pour ne pas manquer tes messages.')
   if (!(await platform.notifications.ask().catch(() => false))) {
     prefs.desktopNotifications = false
     prefs.save()

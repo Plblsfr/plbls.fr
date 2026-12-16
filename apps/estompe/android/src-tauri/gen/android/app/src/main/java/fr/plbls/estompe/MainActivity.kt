@@ -98,7 +98,6 @@ class EstompeNative(private val activity: MainActivity) {
         "login" -> session.connecter(m.getString("code"), m.getString("verifier"), m.getString("redirectUri"))
         "renew" -> session.renouveler()
         "logout" -> { session.deconnecter(); JSONObject().put("status", 200) }
-        "adopt" -> { session.adopter(m.getString("refresh")); JSONObject().put("status", 200) }
         "screenshot" -> JSONObject().put("status", 200).put("image", screenshot())
         else -> JSONObject().put("status", 400).put("error", "opération inconnue")
       }
@@ -173,9 +172,9 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun installApk(url: String, sha256: String) {
     if (install == "busy") return
     // seule l'adresse des mises à jour est acceptée ; Android refuse de toute façon un APK signé avec une autre clé
-    if (!url.startsWith("https://estompe.plbls.fr/updates/")) { install = "adresse de mise à jour refusée"; return }
+    if (BuildConfig.WEB_URL.isEmpty() || !url.startsWith("${BuildConfig.WEB_URL}/updates/")) { install = "adresse de mise à jour refusée"; return }
     if (!activity.packageManager.canRequestPackageInstalls()) {
-      install = "Autorise Estompe à installer des applications dans les réglages qui viennent de s'ouvrir, puis réessaie."
+      install = "Autorise Plbls à installer des applications dans les réglages qui viennent de s'ouvrir, puis réessaie."
       activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       return
     }

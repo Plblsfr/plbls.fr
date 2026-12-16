@@ -1,5 +1,5 @@
 // Télécharge ffmpeg (build LGPL de BtbN, sans libx264 : l'export réencode avec les encodeurs matériels) dans windows/src-tauri/binaries/,
-// d'où tauri.windows.conf.json et l'installeur de l'app native (natif/installeur/estompe-natif.nsi) l'embarquent. Sans effet hors build
+// d'où tauri.windows.conf.json l'embarque. Sans effet hors build
 // Windows ou si le fichier est déjà là.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
