@@ -226,7 +226,7 @@ class Nouveautes {
   async load() {
     try {
       const c = await api.changelog()
-      this.entries = c.entries
+      this.entries = Array.isArray(c.entries) ? c.entries : []
       this.unread = c.unread
       this.chargees = true
     } catch { /* la liste reste celle d'avant */ }
