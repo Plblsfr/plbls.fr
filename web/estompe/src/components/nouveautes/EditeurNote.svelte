@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { confirmer, Icon, Alerte } from '@plbls/ui-svelte'
+  import { confirmer, Icon, Alerte, Interrupteur, Segments } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import NoteVersion from './NoteVersion.svelte'
+  import Bienvenue from './Bienvenue.svelte'
   import { api } from '../../lib/api'
   import {
-    ETIQUETTES, RUBRIQUES, UNE_MAX, type Brouillon, type LigneEdition, type Rubrique,
+    ETAPES_MAX, ETIQUETTES, ILLUSTRATION_DEFAUT, RUBRIQUES, UNE_MAX, etapeVide, illustrationValide, type Brouillon, type LigneEdition, type Rubrique,
     alertesLigne, dateNote, depuisBrouillon, importerNote, ligneVide, nouvelId, parSujet, titreNote, versBrouillon,
   } from '../../lib/nouveautes.svelte'
   import type { ChangelogEntry } from '../../lib/types'
@@ -23,11 +24,14 @@
   let aImporter = $state('')
   let erreurImport = $state('')
   let format = $state<'telephone' | 'bureau'>('telephone')
+  let vue = $state<'note' | 'bienvenue'>('note')
 
   const contenu = $derived(depuisBrouillon(b))
   const apercu = $derived({ ...contenu, published_at: publiee })
   const nbLignes = $derived(contenu.new.length + contenu.improvements.length + contenu.fixes.length)
-  const complete = $derived(!!(contenu.version || contenu.title) && !!(contenu.intro || contenu.highlights.length || nbLignes))
+  const illustrationOk = $derived(illustrationValide(b.illustration))
+  const complete = $derived(!!(contenu.version || contenu.title) && !!(contenu.intro || contenu.highlights.length || nbLignes) && illustrationOk)
+  const avecBienvenue = $derived(contenu.welcome.length > 0)
   const alertes = $derived(new Map(b.lignes.map((l) => [l.id, alertesLigne(l.texte)])))
   const nbAlertes = $derived([...alertes.values()].filter((a) => a.length).length)
   const nbTuiles = $derived(parSujet(contenu).length)
@@ -194,6 +198,46 @@
         </div>
       </section>
 
+      <section class="v-card ed-carte" aria-labelledby="ed-pres-t">
+        <h3 class="ed-t" id="ed-pres-t">Présentation</h3>
+        <div class="plbls-field">
+          <span class="plbls-field__label">Style de la note</span>
+          <Segments label="Style de la note" mode="radios" bind:valeur={b.style} options={[{ valeur: 'standard', label: 'Standard' }, { valeur: 'majeure', label: 'Majeure' }]} />
+          <span class="v-note">Majeure : en-tête bleu nuit, grand chiffre, illustration et éléments à la une numérotés. Pour les versions majeures.</span>
+        </div>
+        {#if b.style === 'majeure'}
+          <div class="plbls-field ed-version"><label class="plbls-field__label" for="ed-chiffre">Grand chiffre</label><input id="ed-chiffre" class="plbls-input" bind:value={b.big_number} maxlength="12" placeholder="1.0" /></div>
+          <div class="plbls-field">
+            <div class="ed-ligne-champs ed-illu-t">
+              <label class="plbls-field__label grow" for="ed-illu">Illustration de l'en-tête (SVG) <span class="v-note">· vide : loup et montagne</span></label>
+              <button class="plbls-button plbls-button--compact plbls-button--discret" disabled={!b.illustration.trim()} onclick={() => (b.illustration = '')}>Rétablir loup et montagne</button>
+              <button class="plbls-button plbls-button--compact plbls-button--discret" disabled={!!b.illustration.trim()} onclick={() => (b.illustration = ILLUSTRATION_DEFAUT)}>Partir du dessin par défaut</button>
+            </div>
+            <textarea id="ed-illu" class="plbls-input plbls-textarea v-mono ed-code" class:alerte={!illustrationOk} rows="8" spellcheck="false" bind:value={b.illustration} placeholder={'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 230">…</svg>'}></textarea>
+            <span class="v-note" class:ed-erreur={!illustrationOk}>{illustrationOk ? "Affichée comme une image : aucun script ni lien externe n'est exécuté. Reprise sur l'écran de bienvenue." : 'Un SVG est attendu (commence par <svg), sans <script> ni <foreignObject>, 60 000 caractères au plus.'}</span>
+          </div>
+        {/if}
+        <Interrupteur bind:checked={b.bienvenue} onchange={(c) => { if (c && !b.etapes.length) b.etapes.push(etapeVide()) }}>Écran de bienvenue <span class="v-note">· montré une fois à chacun, à l'ouverture de l'app tant que la note n'est pas lue</span></Interrupteur>
+        {#if b.bienvenue}
+          <ol class="ed-etapes">
+            {#each b.etapes as e, i (e.id)}
+              <li class="ed-etape">
+                <span class="v-mono ed-etape-n">{i + 1}</span>
+                <div class="ed-etape-c">
+                  <input class="plbls-input" aria-label="Titre de l'étape {i + 1}" bind:value={e.titre} maxlength="80" placeholder="Bienvenue sur Plbls 1.0" />
+                  <textarea class="plbls-input plbls-textarea" aria-label="Texte de l'étape {i + 1}" rows="2" bind:value={e.texte} maxlength="300"></textarea>
+                </div>
+                <button class="ed-ib" aria-label="Supprimer l'étape {i + 1}" onclick={() => b.etapes.splice(i, 1)}><Icon name="x" size={16} /></button>
+              </li>
+            {/each}
+          </ol>
+          <div class="ed-actions">
+            <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={b.etapes.length >= ETAPES_MAX} onclick={() => b.etapes.push(etapeVide())}><Icon name="plus" size={16} />Ajouter une étape</button>
+            <span class="v-note">{b.etapes.length} / {ETAPES_MAX} · la dernière mène à la note</span>
+          </div>
+        {/if}
+      </section>
+
       {#if id}
         <div class="ed-actions"><button class="plbls-button plbls-button--compact plbls-button--discret ed-dgr" disabled={busy} onclick={supprimer}>Supprimer la note</button></div>
       {/if}
@@ -207,11 +251,19 @@
           <button type="button" role="radio" aria-checked={format === 'bureau'} onclick={() => (format = 'bureau')}>Bureau</button>
         </div>
       </div>
-      <div class="ed-ecran" class:telephone={format === 'telephone'}><NoteVersion note={apercu} /></div>
+      {#if avecBienvenue}<Segments label="Aperçu affiché" mode="onglets" apparence="onglets" bind:valeur={vue} options={[{ valeur: 'note', label: 'Note' }, { valeur: 'bienvenue', label: 'Écran de bienvenue' }]} />{/if}
+      <div class="ed-ecran" class:telephone={format === 'telephone'}>
+        {#if avecBienvenue && vue === 'bienvenue'}
+          <Bienvenue apercu note={contenu} onfermer={() => (vue = 'note')} onnote={() => (vue = 'note')} />
+        {:else}
+          <NoteVersion note={apercu} />
+        {/if}
+      </div>
       <section class="ed-verif" aria-label="Avant de publier">
         <b>Avant de publier</b>
         <span class:ok={!!(contenu.version || contenu.title)}>{contenu.version || contenu.title ? '✓' : '•'} Une version ou un titre</span>
         <span class:ok={!!(contenu.intro || contenu.highlights.length || nbLignes)}>{contenu.intro || contenu.highlights.length || nbLignes ? '✓' : '•'} Une introduction ou au moins une ligne</span>
+        {#if !illustrationOk}<span>• Illustration à corriger</span>{/if}
         <span class:ok={nbAlertes === 0}>{nbAlertes === 0 ? '✓ Aucune ligne à reformuler' : `• ${nbAlertes} ligne${nbAlertes > 1 ? 's' : ''} à reformuler`}</span>
       </section>
     </aside>
@@ -232,6 +284,15 @@
   .ed-avert.rempli { background: var(--attention-fond); border-color: var(--attention); }
   .ed-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ed-dgr { color: var(--danger); }
+  .ed-illu-t { align-items: center; }
+  .ed-code { font-size: 12px; line-height: 1.5; white-space: pre; }
+  .ed-code.alerte { border-color: var(--danger); }
+  .ed-erreur { color: var(--danger); }
+  .ed-etapes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ed-etape { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 10px; border-radius: var(--r); background: var(--papier-2); }
+  .ed-etape-n { padding-top: 10px; color: var(--gris); text-align: center; }
+  .ed-etape-c { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ed-etape-c input { font-weight: 700; }
   textarea { resize: vertical; }
 
   .ed-une { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 10px; }

@@ -550,7 +550,7 @@ paths:
         "403": {description: forbidden}
     post:
       tags: [administration]
-      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Permission `estompe:admin.changelog`"
+      summary: "Crée une note de version : version (32 au plus) ou titre (120 au plus), introduction (1000 au plus) ou au moins une ligne dans `new`, `improvements`, `fixes` (30 lignes de 500 caractères au plus par rubrique, lignes vides ignorées). Présentation facultative : `style` (`standard` ou `majeure`), `big_number` (12 au plus), `illustration` (SVG de 60 000 caractères au plus, sans `<script>` ni `<foreignObject>`, affiché comme une image), `welcome` (écran de bienvenue, 4 étapes `{title, text}` au plus). Brouillon, ou publiée si `published` (évènement `changelog.published`). Journalisé. Permission `estompe:admin.changelog`"
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, properties: {version: {type: string, maxLength: 32}, title: {type: string, maxLength: 120}, intro: {type: string, maxLength: 1000}, new: {type: array, items: {type: string}}, improvements: {type: array, items: {type: string}}, fixes: {type: array, items: {type: string}}, published: {type: boolean}}}}}

@@ -1,5 +1,5 @@
 import { api } from './api'
-import type { ChangelogEntry, ChangelogInput } from './types'
+import type { ChangelogEntry, ChangelogInput, EtapeBienvenue } from './types'
 
 export const RUBRIQUES = [
   { cle: 'new', titre: 'Nouveautés' },
@@ -53,12 +53,40 @@ export const lignes = (texte: string): string[] => texte.split('\n').map((l) => 
 type Contenu = Omit<ChangelogInput, 'published'>
 export type LigneEdition = { id: number; rubrique: Rubrique; sujet: string; texte: string }
 export type UneEdition = { id: number; titre: string; texte: string }
-export type Brouillon = { version: string; title: string; intro: string; warning: string; une: UneEdition[]; lignes: LigneEdition[] }
+export type EtapeEdition = { id: number; titre: string; texte: string }
+export type Brouillon = {
+  version: string; title: string; intro: string; warning: string; une: UneEdition[]; lignes: LigneEdition[]
+  style: ChangelogInput['style']; big_number: string; illustration: string; bienvenue: boolean; etapes: EtapeEdition[]
+}
 
 let compteur = 0
 export const nouvelId = (): number => ++compteur
 export const ligneVide = (rubrique: Rubrique = 'new', sujet = ''): LigneEdition => ({ id: nouvelId(), rubrique, sujet, texte: '' })
 export const UNE_MAX = 3
+export const ETAPES_MAX = 4
+export const ILLUSTRATION_MAX = 60_000
+export const etapeVide = (): EtapeEdition => ({ id: nouvelId(), titre: '', texte: '' })
+
+export const ILLUSTRATION_DEFAUT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 230">
+  <g fill="#fde8ef" opacity=".55"><circle cx="30" cy="20" r="1.6"/><circle cx="96" cy="44" r="1.2"/><circle cx="330" cy="30" r="1.8"/><circle cx="386" cy="70" r="1.4"/><circle cx="56" cy="100" r="1.3"/><circle cx="300" cy="110" r="1.5"/></g>
+  <path d="M0 230L0 180L70 130L120 165L190 90L250 145L300 115L420 190L420 230Z" fill="#3a3550"/>
+  <path d="M190 90L172 108L184 112L196 104L208 112L216 106ZM70 130L56 140L66 144L76 138L86 142ZM300 115L286 125L298 128L310 124Z" fill="#fbf3ea"/>
+  <path d="M0 230L0 210L90 185L170 200L260 178L340 196L420 210L420 230Z" fill="#fbf3ea" opacity=".92"/>
+  <g transform="translate(162 0) scale(.375)">
+    <path fill="#3a3550" stroke="#fde8ef" stroke-width="4" stroke-linejoin="round" d="M52 26L100 70L60 98ZM196 98L156 70L204 26ZM58 44L90 72L64 90ZM192 90L166 72L198 44ZM104 118L80 126L60 98L100 70ZM156 70L196 98L176 126L152 118ZM80 126L58 160L26 152L60 98ZM196 98L230 152L198 160L176 126ZM90 198L38 194L58 160L80 126ZM176 126L198 160L218 194L166 198ZM96 150L80 126L104 118ZM152 118L176 126L160 150ZM80 126L96 150L112 176L110 214L90 198ZM166 198L146 214L144 176L160 150L176 126ZM38 194L90 198L110 214L80 212ZM176 212L146 214L166 198L218 194Z"/>
+    <path fill="#fde8ef" d="M128 112L104 118L100 70L128 60ZM128 60L156 70L152 118L128 112ZM104 118L128 112L128 176L112 176ZM144 176L128 176L128 112L152 118ZM104 118L112 176L96 150ZM160 150L144 176L152 118ZM112 176L128 176L128 234L110 214ZM146 214L128 234L128 176L144 176Z"/>
+    <path fill="#101010" d="M110 168L128 164L128 190ZM128 190L128 164L146 168Z"/>
+    <circle cx="96" cy="130" r="10" fill="#101010"/><circle cx="160" cy="130" r="10" fill="#101010"/><circle cx="99" cy="126" r="3.5" fill="#fff"/><circle cx="157" cy="126" r="3.5" fill="#fff"/>
+    <path d="M128 190Q120 204 104 198M128 190Q136 204 152 198" fill="none" stroke="#3a3550" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>`
+
+export const imageIllustration = (svg: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.trim() || ILLUSTRATION_DEFAUT)}`
+
+export const illustrationValide = (svg: string): boolean => {
+  const s = svg.trim().toLowerCase()
+  return !s || (s.startsWith('<svg') && !s.includes('<script') && !s.includes('<foreignobject') && s.length <= ILLUSTRATION_MAX)
+}
 export const LIGNE_CONSEILLEE = 140
 
 export const versBrouillon = (n: Partial<Contenu>): Brouillon => {
@@ -67,6 +95,8 @@ export const versBrouillon = (n: Partial<Contenu>): Brouillon => {
     version: n.version ?? '', title: n.title ?? '', intro: n.intro ?? '', warning: n.warning ?? '',
     une: (n.highlights ?? []).map((l) => { const d = decouperLigne(l, 80); return { id: nouvelId(), titre: d.sujet || l, texte: d.sujet ? d.texte : '' } }),
     lignes: lignes.length ? lignes : [ligneVide()],
+    style: n.style ?? 'standard', big_number: n.big_number ?? '', illustration: n.illustration ?? '',
+    bienvenue: !!n.welcome?.length, etapes: (n.welcome ?? []).map((e) => ({ id: nouvelId(), titre: e.title, texte: e.text })),
   }
 }
 
@@ -77,6 +107,8 @@ export const depuisBrouillon = (b: Brouillon): Contenu => {
     version: b.version.trim(), title: b.title.trim(), intro: b.intro.trim(), warning: b.warning.trim(),
     highlights: b.une.filter((u) => u.titre.trim()).map((u) => (u.texte.trim() ? `${u.titre.trim()} : ${u.texte.trim()}` : u.titre.trim())),
     new: rubrique('new'), improvements: rubrique('improvements'), fixes: rubrique('fixes'),
+    style: b.style, big_number: b.style === 'majeure' ? b.big_number.trim() : '', illustration: b.style === 'majeure' ? b.illustration.trim() : '',
+    welcome: b.bienvenue ? b.etapes.map((e) => ({ title: e.titre.trim(), text: e.texte.trim() })).filter((e) => e.title || e.text) : [],
   }
 }
 
@@ -102,6 +134,16 @@ const chaine = (v: unknown, nom: string): string => {
   return v
 }
 
+const etapesImportees = (v: unknown): EtapeBienvenue[] => {
+  if (v === undefined || v === null) return []
+  if (!Array.isArray(v)) throw new Error('« welcome » doit être une liste d\'étapes')
+  return v.map((e, i) => {
+    if (!e || typeof e !== 'object') throw new Error(`« welcome » : l'étape ${i + 1} doit avoir un titre et un texte`)
+    const o = e as Record<string, unknown>
+    return { title: chaine(o.title, 'welcome.title'), text: chaine(o.text, 'welcome.text') }
+  })
+}
+
 const SECTIONS: [RegExp, 'une' | 'warning' | Rubrique][] = [
   [/une/, 'une'], [/attention|avertissement/, 'warning'], [/nouveaut/, 'new'], [/am[ée]lioration|mieux/, 'improvements'], [/correct|corrig/, 'fixes'],
 ]
@@ -115,9 +157,11 @@ export const importerNote = (texte: string): Brouillon => {
     return versBrouillon({
       version: chaine(o.version, 'version'), title: chaine(o.title, 'title'), intro: chaine(o.intro, 'intro'), warning: chaine(o.warning, 'warning'),
       highlights: chaines(o.highlights, 'highlights'), new: chaines(o.new, 'new'), improvements: chaines(o.improvements, 'improvements'), fixes: chaines(o.fixes, 'fixes'),
+      style: o.style === 'majeure' ? 'majeure' : 'standard', big_number: chaine(o.big_number, 'big_number'), illustration: chaine(o.illustration, 'illustration'),
+      welcome: etapesImportees(o.welcome),
     })
   }
-  const n: Contenu = { version: '', title: '', intro: '', warning: '', highlights: [], new: [], improvements: [], fixes: [] }
+  const n: Contenu = { version: '', title: '', intro: '', warning: '', highlights: [], new: [], improvements: [], fixes: [], style: 'standard', big_number: '', illustration: '', welcome: [] }
   const intro: string[] = []
   let section: 'intro' | 'une' | 'warning' | Rubrique = 'intro'
   for (const brute of t.split('\n')) {
@@ -149,6 +193,14 @@ export const importerNote = (texte: string): Brouillon => {
   return versBrouillon(n)
 }
 
+const CLE_ACCUEIL = 'plbls.bienvenue.vues'
+const lireAccueillies = (): string[] => {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(CLE_ACCUEIL) ?? '[]')
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch { return [] }
+}
+
 class Nouveautes {
   entries = $state.raw<ChangelogEntry[]>([])
   unread = $state(0)
@@ -156,14 +208,25 @@ class Nouveautes {
   ecartee = $state(false)
   private surlignees = $state(0)
 
+  private accueillies = $state<string[]>(lireAccueillies())
+
   get derniere(): ChangelogEntry | undefined {
     return this.unread ? this.entries[0] : undefined
+  }
+
+  get bienvenue(): ChangelogEntry | undefined {
+    return this.entries.slice(0, this.unread).find((n) => n.welcome?.length && !this.accueillies.includes(n.id))
+  }
+
+  accueillir(id: string) {
+    this.accueillies = [...this.accueillies, id].slice(-20)
+    try { localStorage.setItem(CLE_ACCUEIL, JSON.stringify(this.accueillies)) } catch { /* montré de nouveau au prochain lancement */ }
   }
 
   async load() {
     try {
       const c = await api.changelog()
-      this.entries = c.entries
+      this.entries = Array.isArray(c.entries) ? c.entries : []
       this.unread = c.unread
       this.chargees = true
     } catch { /* la liste reste celle d'avant */ }

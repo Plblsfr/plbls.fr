@@ -34,8 +34,10 @@
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
+  import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
+  import { nouveautes } from '../lib/nouveautes.svelte'
   import { saveLastView } from '../lib/lastview'
-  import { settingsNav } from '../lib/settings.svelte'
+  import { openSettings, settingsNav } from '../lib/settings.svelte'
   import ProfileModal from '../components/ProfileModal.svelte'
   import { profileNav } from '../lib/profile.svelte'
   import { channelMod, moderation } from '../lib/moderation.svelte'
@@ -256,4 +258,5 @@
 {/if}
 {#if channelMod.at}<ChannelModModal {...channelMod.at} onclose={() => (channelMod.at = null)} />{/if}
 {#if moderation.at}<ModerationModal {...moderation.at} onclose={() => (moderation.at = null)} />{/if}
+{#if nouveautes.bienvenue}{@const n = nouveautes.bienvenue}<Bienvenue note={n} onfermer={() => nouveautes.accueillir(n.id)} onnote={() => { nouveautes.accueillir(n.id); openSettings('nouveautes') }} />{/if}
 

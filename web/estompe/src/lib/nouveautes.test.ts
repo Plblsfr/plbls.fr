@@ -4,10 +4,12 @@ import type { ChangelogEntry } from './types'
 const { api } = vi.hoisted(() => ({ api: { changelog: vi.fn(), changelogSeen: vi.fn() } }))
 vi.mock('./api', () => ({ api }))
 
-const { alertesLigne, decouperLigne, depuisBrouillon, importerNote, lignes, nouveautes, parSujet, resumeNote, titreNote, versBrouillon } = await import('./nouveautes.svelte')
+const { alertesLigne, decouperLigne, depuisBrouillon, illustrationValide, imageIllustration, importerNote, lignes, nouveautes, parSujet, resumeNote, titreNote, versBrouillon } = await import('./nouveautes.svelte')
+
+const PRESENTATION = { style: 'standard', big_number: '', illustration: '', welcome: [] } as const
 
 const note = (id: string, version = '', title = ''): ChangelogEntry =>
-  ({ id, version, title, intro: '', warning: '', highlights: [], new: ['x'], improvements: [], fixes: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
+  ({ id, version, title, intro: '', warning: '', highlights: [], new: ['x'], improvements: [], fixes: [], ...PRESENTATION, welcome: [], published_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
 
 describe('nouveautés', () => {
   beforeEach(() => {
@@ -54,7 +56,7 @@ describe('nouveautés', () => {
   })
 
   it('éditeur : une note devient un brouillon ligne par ligne, et revient à l\'identique', () => {
-    const n = { version: '1.0.0', title: 'T', intro: 'I', warning: 'W', highlights: ['Télé : diffusez', 'Seul'], new: ['Voyages : une nuit', 'Sans sujet'], improvements: [], fixes: ['Entracte : vu'] }
+    const n = { version: '1.0.0', title: 'T', intro: 'I', warning: 'W', highlights: ['Télé : diffusez', 'Seul'], new: ['Voyages : une nuit', 'Sans sujet'], improvements: [], fixes: ['Entracte : vu'], ...PRESENTATION, welcome: [] }
     const b = versBrouillon(n)
     expect(b.une.map(({ titre, texte }) => [titre, texte])).toEqual([['Télé', 'diffusez'], ['Seul', '']])
     expect(b.lignes.map(({ rubrique, sujet, texte }) => [rubrique, sujet, texte])).toEqual([['new', 'Voyages', 'une nuit'], ['new', '', 'Sans sujet'], ['fixes', 'Entracte', 'vu']])
@@ -96,7 +98,7 @@ Attention : les voyages repartent de zéro.
     expect(depuisBrouillon(b)).toEqual({
       version: '0.165.0', title: 'Quoi de neuf', intro: 'Une nouvelle navigation au choix, et Entracte sur la télé.', warning: 'les voyages repartent de zéro.',
       highlights: ['Une navigation à votre goût : Classique, Lanceur, Espaces ou Arbre.'], new: ['Voyages : ajoutez une nuit.', 'Profil : couleur de bannière.'],
-      improvements: ['Smileys en tête du sélecteur.'], fixes: ['Voyages : la carte s\'affiche de nouveau.'],
+      improvements: ['Smileys en tête du sélecteur.'], fixes: ['Voyages : la carte s\'affiche de nouveau.'], ...PRESENTATION, welcome: [],
     })
   })
 
@@ -106,6 +108,38 @@ Attention : les voyages repartent de zéro.
     expect(() => importerNote('{nope')).toThrow('JSON illisible')
     expect(() => importerNote('## Divers\n- x')).toThrow('Rubrique inconnue : « Divers »')
     expect(() => importerNote('   ')).toThrow('Rien à importer')
+    expect(() => importerNote('{"title":"T","welcome":"x"}')).toThrow("« welcome » doit être une liste d'étapes")
+  })
+
+  it('présentation majeure : grand chiffre, illustration et étapes de bienvenue aller-retour', () => {
+    const n = { version: '1.0.0', title: 'T', intro: 'I', warning: '', highlights: [], new: ['Un'], improvements: [], fixes: [], style: 'majeure' as const, big_number: '1.0', illustration: '<svg/>', welcome: [{ title: 'Bienvenue', text: 'Texte' }] }
+    const b = versBrouillon(n)
+    expect([b.bienvenue, b.etapes.map((e) => e.titre)]).toEqual([true, ['Bienvenue']])
+    expect(depuisBrouillon(b)).toEqual(n)
+    b.etapes.push({ id: 99, titre: ' ', texte: '' })
+    expect(depuisBrouillon(b).welcome).toEqual([{ title: 'Bienvenue', text: 'Texte' }])
+    b.bienvenue = false
+    b.style = 'standard'
+    expect(depuisBrouillon(b)).toMatchObject({ style: 'standard', big_number: '', illustration: '', welcome: [] })
+    expect(depuisBrouillon(importerNote('{"title":"T","new":["x"],"style":"majeure","big_number":"2.0","welcome":[{"title":"A","text":"B"}]}'))).toMatchObject({ style: 'majeure', big_number: '2.0', welcome: [{ title: 'A', text: 'B' }] })
+  })
+
+  it('illustration : SVG sans script, affichée comme image, dessin par défaut si vide', () => {
+    expect(['', '<svg viewBox="0 0 1 1"/>'].map(illustrationValide)).toEqual([true, true])
+    expect(['<img src=x>', '<svg><script>x</script></svg>', '<svg><foreignObject/></svg>'].map(illustrationValide)).toEqual([false, false, false])
+    expect(imageIllustration('<svg/>')).toBe('data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E')
+    expect(decodeURIComponent(imageIllustration(''))).toContain('viewBox="0 0 420 230"')
+  })
+
+  it('écran de bienvenue : la note non lue la plus récente qui en a un, une seule fois', async () => {
+    localStorage.clear()
+    const etapes = [{ title: 'Bienvenue', text: '' }]
+    api.changelog.mockResolvedValue({ entries: [note('c'), { ...note('b'), welcome: etapes }, { ...note('a'), welcome: etapes }], unread: 2, seen_at: null })
+    await nouveautes.load()
+    expect(nouveautes.bienvenue?.id).toBe('b')
+    nouveautes.accueillir('b')
+    expect(nouveautes.bienvenue).toBeUndefined()
+    expect(JSON.parse(localStorage.getItem('plbls.bienvenue.vues') ?? '[]')).toEqual(['b'])
   })
 
   it('charge les notes, signale les non lues puis les marque vues en gardant leur surlignage', async () => {

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Icon, type IconName } from '@plbls/ui-svelte'
-  import { ETIQUETTES, RUBRIQUES, dateNote, decouperLigne, majuscule, parSujet, resumeNote, titreNote } from '../../lib/nouveautes.svelte'
+  import { ETIQUETTES, RUBRIQUES, dateNote, decouperLigne, imageIllustration, majuscule, parSujet, resumeNote, titreNote } from '../../lib/nouveautes.svelte'
   import type { ChangelogEntry } from '../../lib/types'
 
-  type Note = Pick<ChangelogEntry, 'version' | 'title' | 'intro' | 'warning' | 'highlights' | 'new' | 'improvements' | 'fixes' | 'published_at'>
+  type Note = Pick<ChangelogEntry, 'version' | 'title' | 'intro' | 'warning' | 'highlights' | 'new' | 'improvements' | 'fixes' | 'published_at'> & Partial<Pick<ChangelogEntry, 'style' | 'big_number' | 'illustration'>>
   let { note, nouvelle = false, vedette = true }: { note: Note; nouvelle?: boolean; vedette?: boolean } = $props()
 
   const ICONES: Record<string, IconName> = {
@@ -16,6 +16,7 @@
   const rubriques = $derived(RUBRIQUES.filter((r) => note[r.cle].length))
   const groupes = $derived(parSujet(note))
   const une = $derived(note.highlights.map((l) => { const d = decouperLigne(l, 80); return d.sujet ? { titre: d.sujet, texte: majuscule(d.texte) } : { titre: l, texte: '' } }))
+  const majeure = $derived(note.style === 'majeure')
   const date = $derived(note.published_at ? dateNote(note.published_at) : 'Brouillon')
   const entete = $derived([titreNote(note) !== `Estompe ${note.version}` && note.version ? `Estompe ${note.version}` : '', date].filter(Boolean).join(' · '))
 </script>
@@ -37,10 +38,9 @@
       <h4 class="v-eyebrow">À la une</h4>
       <div class="nv-une">
         {#each une as u, i (i)}
-          <article class="nv-carte" style="--t: var(--av-{[1, 5, 3][i % 3]}); --t-encre: var(--av-{[1, 5, 3][i % 3]}-t)">
-            <Icon name="etincelle" size={26} />
-            <h5>{u.titre}</h5>
-            {#if u.texte}<p>{u.texte}</p>{/if}
+          <article class="nv-carte" class:nv-numerotee={majeure} style="--t: var(--av-{[1, 5, 3][i % 3]}); --t-encre: var(--av-{[1, 5, 3][i % 3]}-t)">
+            {#if majeure}<span class="nv-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>{:else}<Icon name="etincelle" size={26} />{/if}
+            <div class="nv-carte-c"><h5>{u.titre}</h5>{#if u.texte}<p>{u.texte}</p>{/if}</div>
           </article>
         {/each}
       </div>
@@ -66,14 +66,15 @@
 
 {#if vedette}
   <article class="nv nv-vedette" class:nouvelle data-note>
-    <header class="nv-hero">
+    <header class="nv-hero" class:nv-majeure={majeure}>
       <div class="nv-sur">
         <span class="v-eyebrow">{entete}</span>
-        {#if nouvelle}<span class="nv-neuf">Nouveau</span>{/if}
+        {#if majeure}<span class="nv-neuf">Version majeure</span>{:else if nouvelle}<span class="nv-neuf">Nouveau</span>{/if}
       </div>
+      {#if majeure && note.big_number}<p class="nv-chiffre" aria-hidden="true">{note.big_number}</p>{/if}
       <h3 class="nv-titre">{titreNote(note)}</h3>
       {#if note.intro}<p class="nv-intro">{note.intro}</p>{/if}
-      {@render compteurs()}
+      {#if majeure}<img class="nv-illu" src={imageIllustration(note.illustration ?? '')} alt="" />{:else}{@render compteurs()}{/if}
     </header>
     {@render corps()}
   </article>
@@ -101,6 +102,14 @@
 
   .nv-hero { display: flex; flex-direction: column; gap: 10px; padding: 28px; border-radius: var(--r-xl); background: var(--dock-fond); color: var(--dock-texte); box-shadow: 0 0 0 1px var(--dock-trait); }
   .nouvelle .nv-hero { box-shadow: 0 0 0 1px var(--dock-trait), 0 0 0 4px var(--rose); }
+  .nv-majeure { --dock-fond: #2b2740; --dock-texte: #fbf3ea; --dock-trait: #3a3550; padding-bottom: 0; overflow: hidden; }
+  .nv-majeure .nv-neuf { background: #f6c6d6; color: #2b2740; }
+  .nv-chiffre { margin: 6px 0 0; font-family: var(--f-titre); font-size: clamp(96px, 34cqi, 176px); line-height: 0.82; font-weight: 800; letter-spacing: -0.06em; color: #f6c6d6; overflow-wrap: anywhere; }
+  .nv-illu { display: block; width: calc(100% + 56px); max-width: none; height: auto; margin: 4px -28px 0; }
+  .nv-numerotee { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .nv-carte-c { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .nv-une:has(.nv-numerotee) { grid-template-columns: minmax(0, 1fr); }
+  .nv-num { flex: none; font-family: var(--f-titre); font-size: 40px; font-weight: 800; line-height: 1; }
   .nv-sur { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .nv-hero .v-eyebrow { color: color-mix(in srgb, var(--dock-texte) 72%, transparent); }
   .nv-neuf { display: inline-flex; align-items: center; height: 20px; padding: 0 9px; border-radius: var(--r-p); background: var(--rose); color: var(--encre); font-size: 11px; font-weight: 700; white-space: nowrap; }
@@ -146,6 +155,8 @@
 
   @container (max-width: 480px) {
     .nv-hero { padding: 20px; border-radius: var(--r-l); }
+    .nv-majeure { padding-bottom: 0; }
+    .nv-illu { width: calc(100% + 40px); margin: 4px -20px 0; }
     .nv-resume { grid-template-columns: auto minmax(0, 1fr) auto; }
     .nv-resume-d { display: none; }
   }
