@@ -130,6 +130,30 @@ describe('Realtime', () => {
     rt.stop()
   })
 
+  it('attend 30 s avant de redemander un ticket refusé en 429', async () => {
+    let n = 0
+    const { rt } = make({ getTicket: async () => { if (n++ === 0) throw Object.assign(new Error('limite'), { status: 429 }); return 'ok' } })
+    rt.start(); await flush()
+    await vi.advanceTimersByTimeAsync(29_999)
+    expect(FakeWS.all).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(FakeWS.all[0].url).toContain('ticket=ok')
+    rt.stop()
+  })
+
+  it("abandonne une ouverture sans réponse au bout de 10 s et retente", async () => {
+    const { rt } = make()
+    rt.start(); await flush()
+    expect(FakeWS.all).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(FakeWS.all).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(FakeWS.all[0].readyState).toBe(3)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(FakeWS.all).toHaveLength(2)
+    rt.stop()
+  })
+
   it('envoie un ping régulier et coupe une connexion silencieuse', async () => {
     const { rt } = make()
     rt.start(); await flush()
