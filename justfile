@@ -56,53 +56,6 @@ test-ui:
 test-estompe-api:
     cargo test --locked $(scripts/estompe/paquets-cargo.sh)
 
-# Estompe : chaque composant de web/estompe/src, bloc et section a sa ligne dans docs/estompe/natif-parite.md
-estompe-natif-parite:
-    node scripts/estompe/natif-parite.mjs
-
-# Estompe natif (apps/estompe/natif, workspace Cargo à part, toolchain stable) : voir docs/estompe/natif.md
-estompe-natif-run *ARGS:
-    cd apps/estompe/natif && {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo build --locked && cargo run --locked -- {{ARGS}}
-
-estompe-natif-build PROFIL="release":
-    cd apps/estompe/natif && {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo build --locked --profile {{PROFIL}}
-
-estompe-natif-test:
-    cd apps/estompe/natif && {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo nextest run --workspace --locked
-
-# Tous les contrôles de l'app native : portabilité, fichiers générés, fmt, clippy, cargo deny, tests (qui construisent aussi le binaire)
-estompe-natif-check:
-    scripts/estompe/natif-check.sh
-
-# Aperçu en direct : un .slint enregistré recharge l'interface sans recompiler, sans le vocal (voir docs/estompe/natif.md, « Aperçu en direct »)
-estompe-natif-apercu *ARGS:
-    cd apps/estompe/natif && SLINT_LIVE_PREVIEW=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/apercu" {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo build --locked --no-default-features --features apercu && SLINT_LIVE_PREVIEW=1 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/apercu" cargo run --locked --no-default-features --features apercu -- {{ARGS}}
-
-# Régénère les jetons de couleur et les icônes Slint (depuis le CSS et Icon.svelte) et les types de l'API (depuis openapi.yaml)
-estompe-natif-generer:
-    node scripts/estompe/natif-da.mjs
-    node scripts/estompe/gen-types-client.mjs
-
-# Régénère le paquet d'emoji Twemoji embarqué (apps/estompe/natif/emoji/twemoji.bin) ; DOSSIER garde les SVG téléchargés
-estompe-natif-emoji DOSSIER="":
-    node scripts/estompe/natif-emoji.mjs {{ if DOSSIER != "" { "--cache " + DOSSIER } else { "" } }}
-
-# Parcours long du test de volume de la messagerie (50 000 messages, 2 minutes simulées)
-estompe-natif-volume:
-    cd apps/estompe/natif && ESTOMPE_VOLUME=long {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo nextest run --locked --test natif messagerie_volume:: --no-capture
-
-# Test d'intégration du vocal contre le LiveKit de dev-up (docker compose -f deploy/docker-compose.dev.yml up -d --wait livekit)
-estompe-natif-vocal:
-    cd apps/estompe/natif && ESTOMPE_LIVEKIT_URL=ws://127.0.0.1:7880 {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo test --locked -p estompe-client --features livekit --test livekit -- --nocapture
-
-# Mesure mémoire et CPU de l'app native (export au format de l'app Tauri) : voir docs/estompe/natif-mesures.md
-estompe-natif-mesures *ARGS:
-    scripts/estompe/natif-mesures.sh {{ARGS}}
-
-# Réécrit les images de référence des captures de rendu (apps/estompe/natif/tests/references)
-estompe-natif-captures:
-    cd apps/estompe/natif && ESTOMPE_CAPTURES=regenerer {{justfile_directory()}}/scripts/estompe/natif-verrou.sh cargo nextest run --locked --test natif captures:: overlay::
-
 # Demande aussi ffmpeg et ffprobe dans le PATH
 test-entracte:
     cargo test --locked -p entracte

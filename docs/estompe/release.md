@@ -14,7 +14,7 @@
     Format accepté (ou le JSON d'une note) : `# Estompe X.Y.Z — Titre`, l'introduction, `Attention : …`, puis des rubriques `## À la une`, `## Nouveautés`, `## Améliorations`, `## Corrections` d'éléments `- Sujet : texte`.
   - Version majeure : dans la section « Présentation » de l'éditeur, style **Majeure** (en-tête bleu nuit, grand chiffre, illustration SVG modifiable, vide = loup et montagne, éléments à la une numérotés) et, au besoin, un **écran de bienvenue** (1 à 4 étapes). L'app le montre une fois par appareil, à l'ouverture, tant que la note n'est pas lue ; la dernière étape ouvre les nouveautés. Le JSON importé accepte `style`, `big_number`, `illustration` et `welcome`.
 - `CHANGELOG.md` : les entrées de `changelog.d/` y sont regroupées par chaque PR de version, en une section à ses versions (voir `changelog.d/README.md`) ; la release n'y touche pas.
-- Mise à jour forcée : `api/estompe/core/updates.json` (`mandatory`, `minVersion`, `message`, surcharge par `platforms.web|android|windows|natif`).
+- Mise à jour forcée : `api/estompe/core/updates.json` (`mandatory`, `minVersion`, `message`, surcharge par `platforms.web|android|windows`).
   L'API refuse (426) les clients sous `minVersion` dès son déploiement. Sans forçage, le fichier revient à `mandatory: false`, `minVersion: ""`, `message: ""`.
 
 Avant toute release, l'agent vérifie la chaîne de livraison (workflows, Dockerfile, caches, contenu produit) et pas seulement les tests : un tag ne se rejoue pas.
@@ -30,5 +30,3 @@ Un tag annoté, créé sur `main` après la fusion de la PR `release/…`, livre
 
 Livrer l'un, l'autre ou les deux = poser le ou les tags voulus (les deux sur le même commit pour tout livrer). Il n'y a plus de tag `v*`.
 Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.
-
-L'app native (`apps/estompe/natif/`, projet abandonné) n'a pas de tag de livraison : la CI ne la construit ni ne la livre.

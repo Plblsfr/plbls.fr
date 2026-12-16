@@ -95,8 +95,7 @@ jobs:
           c estompe_api 'api/estompe/**' '!**/*.md' deploy/estompe/.env.example docs/estompe/openapi.yaml \
             scripts/estompe/paquets-cargo.sh "${cargo[@]}" .dockerignore plbls.env
           c catalogue_permissions api/estompe/core/src/catalogue.rs docs/aegis/fonctionnalites.md
-          natif=('apps/estompe/natif/**' 'apps/estompe/crates/client/**' 'apps/estompe/crates/plateforme/**')
-          c estompe_tauri 'apps/estompe/**' '!**/*.md' plbls.env "${natif[@]/#/!}"
+          c estompe_tauri 'apps/estompe/**' '!**/*.md' plbls.env
           c estompe_ci_image 'deploy/estompe/ci/**'
           c aegis_server 'api/aegis/**' 'api/commun/**' "${cargo[@]}"
           c security_server 'api/security/**' 'api/commun/**' '!**/*.md' "${cargo[@]}"
