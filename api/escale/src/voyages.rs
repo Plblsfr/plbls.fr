@@ -1443,9 +1443,13 @@ mod tests {
         );
     }
 
+    fn maj_recente() -> chrono::DateTime<chrono::Utc> {
+        chrono::Utc::now() - chrono::Duration::days(2)
+    }
+
     async fn serveur_de_donnees() -> Faux {
         let carburants = json!([
-            {"id": 1, "geom": {"lat": nord(111.0), "lon": 3.0}, "gazole_prix": 1.8, "gazole_maj": "2026-12-04T08:00:00Z"},
+            {"id": 1, "geom": {"lat": nord(111.0), "lon": 3.0}, "gazole_prix": 1.8, "gazole_maj": maj_recente().to_rfc3339()},
             {"id": 2, "latitude": format!("{}", (nord(333.0) * 100_000.0).round()), "longitude": "300000", "gazole_prix": "1,9"},
             {"id": 3, "geom": {"lat": nord(111.0), "lon": 4.0}, "gazole_prix": 1.0},
             {"id": 4, "geom": {"lat": 40.0, "lon": -3.7}, "gazole_prix": 1.0}
@@ -1530,7 +1534,14 @@ mod tests {
                 .fetch_all(&e.pool)
                 .await
                 .unwrap();
-        assert_eq!(prix[0], (1, Some(1800), Some("2026-12-04".into())));
+        assert_eq!(
+            prix[0],
+            (
+                1,
+                Some(1800),
+                Some(maj_recente().format("%Y-%m-%d").to_string())
+            )
+        );
         assert_eq!(prix[1].1, Some(1900));
         let appels = donnees.appels();
         importer(&e, &donnees).await;
