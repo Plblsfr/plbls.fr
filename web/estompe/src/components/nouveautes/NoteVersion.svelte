@@ -18,7 +18,7 @@
   const une = $derived(note.highlights.map((l) => { const d = decouperLigne(l, 80); return d.sujet ? { titre: d.sujet, texte: majuscule(d.texte) } : { titre: l, texte: '' } }))
   const majeure = $derived(note.style === 'majeure')
   const date = $derived(note.published_at ? dateNote(note.published_at) : 'Brouillon')
-  const entete = $derived([titreNote(note) !== `Estompe ${note.version}` && note.version ? `Estompe ${note.version}` : '', date].filter(Boolean).join(' · '))
+  const entete = $derived([titreNote(note) !== `Plbls ${note.version}` && note.version ? `Plbls ${note.version}` : '', date].filter(Boolean).join(' · '))
 </script>
 
 {#snippet compteurs()}

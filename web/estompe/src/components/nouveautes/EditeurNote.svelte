@@ -128,7 +128,7 @@
     <section class="v-card ed-carte" aria-label="Importer un texte">
       <div class="plbls-field">
         <label class="plbls-field__label" for="ed-import">Texte à importer</label>
-        <textarea id="ed-import" class="plbls-input plbls-textarea v-mono" rows="10" bind:value={aImporter} placeholder={'# Estompe 0.166.0 — Titre\nIntroduction en une ou deux phrases.\nAttention : avertissement éventuel.\n\n## À la une\n- Titre : description\n\n## Nouveautés\n- Entracte : …\n\n## Améliorations\n- …\n\n## Corrections\n- Voyages : …'}></textarea>
+        <textarea id="ed-import" class="plbls-input plbls-textarea v-mono" rows="10" bind:value={aImporter} placeholder={'# Plbls 1.1.0 — Titre\nIntroduction en une ou deux phrases.\nAttention : avertissement éventuel.\n\n## À la une\n- Titre : description\n\n## Nouveautés\n- Entracte : …\n\n## Améliorations\n- …\n\n## Corrections\n- Voyages : …'}></textarea>
       </div>
       <p class="v-note">Le texte proposé par <code>/estompe-release</code>, au format ci-dessus, ou le JSON d'une note. Il remplace le contenu de l'éditeur, rien n'est enregistré avant que vous le demandiez.</p>
       {#if erreurImport}<Alerte ton="danger">{erreurImport}</Alerte>{/if}
@@ -145,7 +145,7 @@
       <section class="v-card ed-carte" aria-label="En-tête">
         <div class="ed-ligne-champs">
           <div class="plbls-field ed-version"><label class="plbls-field__label" for="ed-version">Version</label><input id="ed-version" class="plbls-input v-mono" bind:value={b.version} maxlength="32" placeholder="0.166.0" /></div>
-          <div class="plbls-field grow"><label class="plbls-field__label" for="ed-titre">Titre (facultatif)</label><input id="ed-titre" class="plbls-input" bind:value={b.title} maxlength="120" placeholder="Estompe {b.version || '…'}" /></div>
+          <div class="plbls-field grow"><label class="plbls-field__label" for="ed-titre">Titre (facultatif)</label><input id="ed-titre" class="plbls-input" bind:value={b.title} maxlength="120" placeholder="Plbls {b.version || '…'}" /></div>
         </div>
         <div class="plbls-field"><label class="plbls-field__label" for="ed-intro">Introduction <span class="v-note">· {b.intro.length} / 1000</span></label><textarea id="ed-intro" class="plbls-input plbls-textarea" rows="2" bind:value={b.intro} maxlength="1000"></textarea></div>
         <div class="plbls-field"><label class="plbls-field__label" for="ed-avert">Avertissement (facultatif)</label><input id="ed-avert" class="plbls-input ed-avert" class:rempli={!!b.warning.trim()} bind:value={b.warning} maxlength="300" placeholder="Ce que l'utilisateur doit savoir avant tout, par exemple une donnée perdue." /></div>

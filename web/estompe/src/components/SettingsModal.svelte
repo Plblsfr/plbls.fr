@@ -199,7 +199,7 @@
         <p class="v-note p-vide">Aucun réglage ne correspond.</p>
       {/each}
     </div>
-    {#if updater.version}<span class="p-version v-mono">Estompe {updater.version}</span>{/if}
+    {#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}
   </nav>
 
   <div class="p-page">
