@@ -116,7 +116,6 @@ describe('recettes de thème', () => {
     expect(DECORS.map((d) => d.label)).toEqual(['Noël', 'Saint-Valentin', 'Pâques', 'Halloween'])
     for (const { valeur } of DECORS) {
       const t = THEMES[valeur]
-      expect(t.mot).not.toBe('')
       expect(t.particules.couleurs.length).toBeGreaterThan(0)
       expect(t.particules.taille[0]).toBeLessThanOrEqual(t.particules.taille[1])
     }

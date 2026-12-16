@@ -45,8 +45,8 @@
 
   <div class="accroche">
     <p class="surtitre">{surtitre}</p>
-    <h1 id="connexion-titre">Un coin du web {theme?.mot ?? 'tenu'} entre <span>amis</span>.</h1>
-    <p class="atouts">{message || 'Messages, vocal, films et musique, à quelques-uns.'}</p>
+    <h1 id="connexion-titre">Plbls, sur <span>invitation</span> seulement.</h1>
+    {#if message}<p class="atouts">{message}</p>{/if}
   </div>
 
   <p class="pied">Accès accordé par l'administrateur</p>

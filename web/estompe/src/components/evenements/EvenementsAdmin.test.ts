@@ -72,7 +72,7 @@ describe('administration des évènements', () => {
     expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('Halloween 2027')
     const apercu = screen.getByRole('complementary', { name: 'Aperçu' })
     expect(apercu.textContent).toContain('31 octobre · Halloween')
-    expect(apercu.textContent).toContain('Un coin du web ensorcelé entre amis.')
+    expect(apercu.textContent).toContain('Plbls, sur invitation seulement.')
     expect(apercu.textContent).toContain('chute légère de feuilles mortes')
     expect(apercu.querySelector('.accessoire.halloween')).not.toBeNull()
     await fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
