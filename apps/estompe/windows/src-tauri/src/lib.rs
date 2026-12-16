@@ -83,11 +83,11 @@ pub fn run() {
             {
                 // Icône dans la zone de notification : la fenêtre se masque au lieu de se fermer (vocal et notifications restent
                 // actifs) et WebView2 cesse de dessiner tant qu'elle est cachée, donc aucun coût dans un jeu.
-                let ouvrir = MenuItem::with_id(app, "ouvrir", "Ouvrir Estompe", true, None::<&str>)?;
+                let ouvrir = MenuItem::with_id(app, "ouvrir", "Ouvrir Plbls", true, None::<&str>)?;
                 let quitter = MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?;
                 TrayIconBuilder::new()
                     .icon(app.default_window_icon().cloned().ok_or("icône absente")?)
-                    .tooltip("Estompe")
+                    .tooltip("Plbls")
                     .menu(&Menu::with_items(app, &[&ouvrir, &quitter])?)
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, e| match e.id.as_ref() {
@@ -135,7 +135,7 @@ pub fn run() {
     });
     builder
         .build(tauri::generate_context!())
-        .expect("erreur au lancement d'Estompe")
+        .expect("erreur au lancement de Plbls")
         .run(|app, e| {
             if let tauri::RunEvent::Exit = e {
                 use tauri::Manager as _;

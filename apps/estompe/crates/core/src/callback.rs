@@ -14,7 +14,7 @@ pub fn accept(listener: TcpListener) -> Result<String, String> {
         match listener.accept() {
             Ok((mut stream, _)) => {
                 if let Some(query) = read(&mut stream) {
-                    respond(&mut stream, "200 OK", "Connexion réussie. Tu peux fermer cet onglet et revenir à Estompe.");
+                    respond(&mut stream, "200 OK", "Connexion réussie. Tu peux fermer cet onglet et revenir à Plbls.");
                     return Ok(query);
                 }
                 // Autre requête (favicon, sonde…) : on l'ignore et on continue d'attendre.
@@ -60,7 +60,7 @@ fn parse(source: &mut impl Read) -> Option<String> {
 
 fn respond(stream: &mut TcpStream, status: &str, text: &str) {
     let body = format!(
-        "<!doctype html><meta charset=utf-8><title>Estompe</title><body style=\"font-family:system-ui;margin:3rem\">{text}<script>window.close()</script></body>"
+        "<!doctype html><meta charset=utf-8><title>Plbls</title><body style=\"font-family:system-ui;margin:3rem\">{text}<script>window.close()</script></body>"
     );
     let _ = write!(
         stream,

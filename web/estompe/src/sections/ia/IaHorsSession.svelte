@@ -10,7 +10,7 @@
 
 <div class="ia-seul" data-menu={menu ? 'ouvert' : 'ferme'}>
   <aside class="ia-seul-nav" onclick={() => (menu = false)} role="presentation">
-    <a class="nav-item" href={hrefs.home()}><Icon name="gauche" size={18} /><span class="grow v-ell">Retour à Estompe</span></a>
+    <a class="nav-item" href={hrefs.home()}><Icon name="gauche" size={18} /><span class="grow v-ell">Retour à Plbls</span></a>
     <IaNav />
   </aside>
   <main class="ia-seul-page"><IaPage {section} onmenu={() => (menu = !menu)} /></main>

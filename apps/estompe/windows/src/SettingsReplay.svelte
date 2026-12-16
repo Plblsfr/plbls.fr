@@ -129,7 +129,7 @@
     <h3 class="p-sec">Son</h3>
     <div class="p-carte">
       <Interrupteur checked={r.micro} onchange={(coche) => regler({ micro: coche })} aria-describedby="rp-micro">Enregistrer mon micro</Interrupteur>
-      <p class="v-note rp-note" id="rp-micro">Une fois allumé, ton micro est capté en continu dès que le tampon tourne, <strong>même quand tu es muet dans Estompe</strong> ou hors d’un salon vocal. Il part sur une piste séparée du son du jeu, avec le micro, la réduction de bruit et le volume choisis dans « Voix et vidéo ». Éteint, le micro n’est jamais ouvert. La voix des autres participants n’est jamais enregistrée.</p>
+      <p class="v-note rp-note" id="rp-micro">Une fois allumé, ton micro est capté en continu dès que le tampon tourne, <strong>même quand tu es muet dans Plbls</strong> ou hors d’un salon vocal. Il part sur une piste séparée du son du jeu, avec le micro, la réduction de bruit et le volume choisis dans « Voix et vidéo ». Éteint, le micro n’est jamais ouvert. La voix des autres participants n’est jamais enregistrée.</p>
       {#if r.micro && replay.etat.microParDefaut}
         <Alerte ton="attention">Le micro choisi dans « Voix et vidéo » n’a pas été retrouvé par Windows : c’est le micro par défaut du système qui est enregistré.</Alerte>
       {/if}

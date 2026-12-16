@@ -122,7 +122,7 @@ object Telechargements {
       activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
       envoyer(activity, JSONObject().put("id", id).put("etat", "dossier").put("dossier", uri.toString()))
     } catch (e: SecurityException) {
-      envoyer(activity, JSONObject().put("id", id).put("etat", "erreur").put("message", "Estompe n’a pas obtenu l’accès à ce dossier."))
+      envoyer(activity, JSONObject().put("id", id).put("etat", "erreur").put("message", "Plbls n’a pas obtenu l’accès à ce dossier."))
     }
   }
 

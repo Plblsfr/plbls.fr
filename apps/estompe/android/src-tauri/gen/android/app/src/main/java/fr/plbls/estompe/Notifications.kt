@@ -61,7 +61,7 @@ class EstompeMessagingService : FirebaseMessagingService() {
       .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     val b = NotificationCompat.Builder(this, m.kind.takeIf { it in setOf("dm", "mention", "channel", "voice") } ?: "channel")
       .setSmallIcon(R.drawable.ic_notification).setColor(getColor(R.color.notification_accent))
-      .setContentTitle(d["title"] ?: "Estompe")
+      .setContentTitle(d["title"] ?: "Plbls")
       .setContentText(d["body"])
       .setStyle(NotificationCompat.BigTextStyle().bigText(d["body"]))
       .setAutoCancel(true)
@@ -99,7 +99,7 @@ fun messagingStyle(nm: NotificationManagerCompat, tag: String, m: Incoming, body
       it.isGroupConversation = m.room.isNotEmpty()
       if (m.room.isNotEmpty()) it.conversationTitle = m.room
     }
-  val who = Person.Builder().setName(m.sender.ifEmpty { "Estompe" }).setKey(m.sender.ifEmpty { "estompe" }).build()
+  val who = Person.Builder().setName(m.sender.ifEmpty { "Plbls" }).setKey(m.sender.ifEmpty { "estompe" }).build()
   // l'identifiant du message permet de ne garder que les non lus quand la conversation est lue ailleurs
   style.addMessage(NotificationCompat.MessagingStyle.Message(if (m.hidden) m.title else m.text.ifEmpty { body }, System.currentTimeMillis(), who)
     .also { it.extras.putString("msg", m.msg) })
@@ -162,7 +162,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
       } else if (code in 200..299) nm.cancel(tag, 0)
       else if (code != -1) { // échec : la notification reste, avec la raison (l'indicateur de saisie ne doit pas tourner indéfiniment)
         val failed = NotificationCompat.Builder(context, "dm").setSmallIcon(R.drawable.ic_notification).setColor(context.getColor(R.color.notification_accent))
-          .setContentTitle("Estompe").setContentText(if (code == 0) "Action impossible : ouvre l'application." else "Action refusée ($code).")
+          .setContentTitle("Plbls").setContentText(if (code == 0) "Action impossible : ouvre l'application." else "Action refusée ($code).")
           .setAutoCancel(true).build()
         try { nm.notify(tag, 0, failed) } catch (e: SecurityException) { /* permission retirée */ }
       }

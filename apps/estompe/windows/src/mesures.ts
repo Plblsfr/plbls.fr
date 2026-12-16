@@ -16,7 +16,7 @@ export interface Marqueur { nom: string; debut: number; fin: number }
 
 export interface Scenario { id: string; titre: string; duree: number; images: boolean; auto?: 'defilement' | 'reduire'; aide: string }
 export const SCENARIOS: Scenario[] = [
-  { id: 'repos', titre: 'Repos 5 min', duree: 300_000, images: false, aide: 'Ne touchez à rien pendant 5 minutes, Estompe ouverte sur un salon texte.' },
+  { id: 'repos', titre: 'Repos 5 min', duree: 300_000, images: false, aide: 'Ne touchez à rien pendant 5 minutes, Plbls ouvert sur un salon texte.' },
   { id: 'gros-salon', titre: "Ouverture d'un gros salon", duree: 30_000, images: true, aide: 'Dans les 30 secondes, ouvrez un salon au long historique et remontez-y.' },
   { id: 'defilement', titre: 'Défilement automatique 10 s', duree: 10_000, images: true, auto: 'defilement', aide: 'Fermez les paramètres : après 3 secondes, le salon ouvert défile seul pendant 10 secondes.' },
   { id: 'flux', titre: 'Flux de messages', duree: 60_000, images: true, aide: 'Pendant 1 minute, laissez arriver des messages dans le salon ouvert.' },

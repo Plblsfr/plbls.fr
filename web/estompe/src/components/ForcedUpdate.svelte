@@ -12,7 +12,7 @@
       <div class="tete">
         <span class="v-tag att"><Icon name="alerte" size={12} />Obligatoire</span>
         <h2 id="forced-title" class="v-titre">Mise à jour requise</h2>
-        <p id="forced-desc" class="v-note">Cette version d'Estompe ne peut plus être utilisée.{#if updater.available} Installée : <span class="v-mono">{updater.version}</span>, nouvelle : <span class="v-mono">{updater.available.version}</span>.{:else} Installée : <span class="v-mono">{updater.version}</span>.{/if}</p>
+        <p id="forced-desc" class="v-note">Cette version de Plbls ne peut plus être utilisée.{#if updater.available} Installée : <span class="v-mono">{updater.version}</span>, nouvelle : <span class="v-mono">{updater.available.version}</span>.{:else} Installée : <span class="v-mono">{updater.version}</span>.{/if}</p>
         {#if updater.available?.message || updater.refused}<p class="message">{updater.available?.message || updater.refused}</p>{/if}
       </div>
       {#if updater.error || updater.installing}

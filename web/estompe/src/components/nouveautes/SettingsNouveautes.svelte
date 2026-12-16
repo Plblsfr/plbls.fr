@@ -12,7 +12,7 @@
 </script>
 
 <div class="nvs">
-  <p class="v-note">Ce qui change dans Estompe, de la mise à jour la plus récente à la plus ancienne.</p>
+  <p class="v-note">Ce qui change dans Plbls, de la mise à jour la plus récente à la plus ancienne.</p>
   {#each nouveautes.entries as n, i (n.id)}
     {#if i === 1}<h3 class="v-eyebrow nvs-prec">Versions précédentes</h3>{/if}
     <NoteVersion note={n} nouvelle={nouveautes.estNouvelle(i)} vedette={i === 0} />

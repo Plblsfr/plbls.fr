@@ -61,7 +61,7 @@
     denied: ['Permission refusée', 'bad'], unavailable: ['Non disponible sur ce serveur', 'bad'],
   } as const
   const FIX = {
-    denied: 'Autorise les notifications pour Estompe dans les réglages du navigateur ou du téléphone, puis réactive l\'interrupteur.',
+    denied: 'Autorise les notifications pour Plbls dans les réglages du navigateur ou du téléphone, puis réactive l\'interrupteur.',
     unavailable: 'Le serveur n\'a pas de configuration pour les notifications push : l\'administrateur doit la renseigner.',
     unsupported: 'Cet appareil ou ce navigateur ne prend pas en charge cette notification.',
   } as const
