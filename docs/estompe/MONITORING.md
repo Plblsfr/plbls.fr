@@ -49,7 +49,7 @@ groups:
         for: 10m
 ```
 
-Disque du VPS, mémoire et processeur : `node_exporter` ou les graphes de Dokploy. Pour le vocal, les métriques de LiveKit
+Disque du VPS, mémoire et processeur : `node_exporter` ou les graphes de l'outil de déploiement. Pour le vocal, les métriques de LiveKit
 (`prometheus_port` dans sa configuration) donnent le nombre de salles et de participants.
 
 ## Runner CI (act_runner)

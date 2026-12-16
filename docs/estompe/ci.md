@@ -87,7 +87,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 ## `livraison.yml` (main et tags)
 
 - `image-<projet>` (`_image.yml`) : après une fusion qui touche le projet, image `:edge` + `:<sha>` ; sur le tag `<composant>-vX.Y.Z`, image
-  `:X.Y.Z` + `:latest`, release GitHub et webhook Dokploy (environnement `livraison`). L'étape de test du Dockerfile n'est pas rejouée.
+  `:X.Y.Z` + `:latest`, release GitHub et webhook de déploiement (environnement `livraison`). L'étape de test du Dockerfile n'est pas rejouée.
 - `ui-dist` : tag `ui-v*` : archives de `packages/ui/dist` jointes à la release.
 - `estompe-api-image` : image `ghcr.io/plblsfr/estompe` (`edge` sur `main`, `X.Y.Z`, `latest`, `sha-…` sur le
   tag `estompe-api-vX.Y.Z`), cache d'image `:buildcache` alimenté ici.
@@ -122,7 +122,7 @@ Un tag ne déclenche que son composant. Lancé à la main sur `main`, tout est r
 |---|---|---|---|
 | `packages` | `main`, tags `*-v*` | `build` de `_image.yml` hors PR, `estompe-api-image` et `estompe-ci-image` de `livraison.yml`, `image` d'`estompe-livraison-app.yml`, `packages-cleanup.yml` | `write:packages` et `delete:packages` |
 | `beta` | toutes, chaque lancement approuvé par le propriétaire | `image` d'`estompe-beta.yml` | jeton distinct, `write:packages` seulement |
-| `livraison` | `main`, tags `*-v*` | `windows` d'`estompe-livraison-app.yml` (image de job `estompe-ci`), `deploiement` de `_image.yml`, `android` | `read:packages` (avec les secrets de signature et `DOKPLOY_WEBHOOK_URL`) |
+| `livraison` | `main`, tags `*-v*` | `windows` d'`estompe-livraison-app.yml` (image de job `estompe-ci`), `deploiement` de `_image.yml`, `android` | `read:packages` (avec les secrets de signature et `DEPLOY_WEBHOOK_URL`) |
 
 `scripts/configurer-github.sh` crée les trois environnements et leurs règles de branche (et le relecteur de `beta`). Reste à la main
 (Settings › Environments) : y créer les secrets `PACKAGES_PAT`, puis supprimer le secret `PACKAGES_PAT` du dépôt (Settings › Secrets and
@@ -161,7 +161,7 @@ lancement manuel que des workflows présents sur la branche par défaut). Le wor
 puis publie `ghcr.io/plblsfr/web:beta` (dernière beta), `beta-pr<n>` et `beta-<sha>`. Il ne touche ni `latest`, ni les tags,
 ni les releases, ni les apps Windows et Android. `packages-cleanup.yml` garde `beta` et supprime les autres tags beta chaque semaine.
 
-Côté infra (Dokploy) : un service à côté de `web`, avec l'image `ghcr.io/plblsfr/web:beta` et les mêmes variables
+Côté infra : un service à côté de `web`, avec l'image `ghcr.io/plblsfr/web:beta` et les mêmes variables
 (`API_URL`, `GATEWAY_URL`, `VOICE_URL`), port 8080, sur un sous-domaine de `plbls.fr` (le cookie de session est posé sur `.plbls.fr`), par
 exemple `beta.estompe.plbls.fr`. Ajouter cette origine à `ALLOWED_ORIGINS` de l'API, et à la liste des adresses de retour du gateway
 si elle est restreinte. Redémarrer le service après chaque publication pour qu'il prenne la nouvelle image. La beta travaille sur les
