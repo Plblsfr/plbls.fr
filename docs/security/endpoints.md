@@ -7,7 +7,7 @@ Neuf endpoints propres au service, plus le proxy `/api/*` défini par la config.
 | GET | `/auth/login?redirect=` | — | Démarre le flow BFF, redirige vers Keycloak |
 | GET | `/auth/register?redirect=` | — | Idem sur la page d'inscription Keycloak ; même callback, session ouverte après inscription |
 | GET | `/auth/callback` | — | Retour Keycloak, crée la session et pose le cookie |
-| POST | `/auth/logout?redirect=` | Cookie + `Origin` autorisé | Révoque le refresh token, supprime la session, déconnexion Keycloak (RP-initiated) |
+| POST | `/auth/logout?redirect=` | Cookie + `Origin` autorisé | Révoque le refresh token, supprime la session, déconnexion Keycloak (RP-initiated) ; sans cookie (session déjà finie), redirige simplement vers `redirect` |
 | GET | `/auth/me` | Cookie ou Bearer | Identité courante en JSON (id, nom, email, rôles, client) |
 | GET | `/auth/session` | Cookie ou Bearer | `204` si connecté, `401` sinon (sondage léger pour les fronts) |
 | GET | `/healthz` | — | Liveness |
