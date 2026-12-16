@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CONTEXTES, ESPACE_IA, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -23,6 +23,7 @@
   let modeImage = $state(false)
   let fil = $state<HTMLElement>()
   let champ = $state<HTMLTextAreaElement>()
+  let boutonOutils = $state<HTMLButtonElement>()
 
   const modeles = $derived(ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur))
   const projecteurs = $derived(ia.modeles.filter((m) => m.projecteur))
@@ -30,6 +31,8 @@
   const requete = $derived(conv ? (ia.enCours[conv.id]?.requete ?? null) : null)
   const svgMode = $derived(!!conv && estModeleSvg(conv.modele))
   const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
+  const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : ia.imagesPretes)) : [])
+  const outilActif = (cle: ChoixOutil['cle']) => conv?.[cle] !== false && (cle !== 'pages' || conv?.web !== false)
   const materiel = platform.id() === 'android' ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
 
   const modeleParDefaut = () => (modeles.some((m) => m.fichier === ia.index.modele) ? ia.index.modele : (modeles[0]?.fichier ?? ''))
@@ -147,6 +150,16 @@
 
   async function enregistrerReglages() {
     if (conv?.messages.length) await ia.enregistrerConversation($state.snapshot(conv) as Conversation).catch((e) => (erreur = texteErreur(e)))
+  }
+
+  function basculerOutil(cle: ChoixOutil['cle'], coche: boolean) {
+    if (!conv) return
+    conv[cle] = coche
+    void enregistrerReglages()
+  }
+
+  function menuOutils() {
+    if (boutonOutils) menuFrom(boutonOutils, choixOutils.filter((o) => o.cle !== 'pages' || outilActif('web')).map((o) => ({ label: o.label, checked: outilActif(o.cle), run: () => basculerOutil(o.cle, !outilActif(o.cle)) })), true)
   }
 
   function choisirModele(fichier: string) {
@@ -272,6 +285,7 @@
           <Icon name="trombone" size={18} /><span class="plbls-sr-only">Joindre des fichiers</span>
           <input type="file" multiple hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
         </label>
+        {#if choixOutils.length}<BoutonIcone icone="curseurs" label="Outils du modèle : {choixOutils.filter((o) => outilActif(o.cle)).length} sur {choixOutils.length}" bind:element={boutonOutils} onclick={menuOutils} />{/if}
         {#if ia.imagesPretes && !svgMode}<BoutonIcone icone="image" label={modeImage ? 'Revenir à la discussion' : 'Créer une image sans passer par le modèle de texte'} actif={modeImage} onclick={() => (modeImage = !modeImage)} />{/if}
         <textarea class="grow" rows="1" placeholder={svgMode ? 'Joins l’image à vectoriser (trombone ou Ctrl+V), puis Entrée' : modeImage && ia.imagesPretes ? 'Décris l’image à créer, ou la retouche des images jointes' : 'Écris ton message (Maj+Entrée : nouvelle ligne)'} aria-label="Message" bind:value={saisie} bind:this={champ} onkeydown={clavier} onpaste={(e) => { const f = [...(e.clipboardData?.files ?? [])]; if (f.length) { e.preventDefault(); void ajouter(f) } }}></textarea>
         {#if requete}
@@ -313,15 +327,17 @@
     {#if ia.etat?.outils && !svgMode}
     <section>
       <h2>Internet</h2>
-      <Interrupteur checked={conv.web !== false} onchange={(coche) => { if (conv) conv.web = coche; void enregistrerReglages() }}>Le modèle peut chercher sur internet</Interrupteur>
-      <span class="v-note">Recherche DuckDuckGo, demandée à la première recherche puis permise jusqu’au verrouillage. Le modèle doit savoir appeler des outils.</span>
+      <Interrupteur checked={outilActif('web')} onchange={(coche) => basculerOutil('web', coche)}>Le modèle peut chercher sur internet</Interrupteur>
+      <Interrupteur checked={outilActif('pages')} disabled={!outilActif('web')} onchange={(coche) => basculerOutil('pages', coche)}>Il lit le début des premières pages trouvées</Interrupteur>
+      <span class="v-note">Recherche DuckDuckGo, demandée à la première recherche puis permise jusqu’au verrouillage. Sans lecture des pages, il n’a que les extraits. Le modèle doit savoir appeler des outils.</span>
     </section>
     {/if}
     {#if ia.etat?.images.disponible}
     <section>
       <h2>Images</h2>
       {#if ia.imagesPretes}
-        <Interrupteur checked={conv.outils !== false} onchange={(coche) => { if (conv) conv.outils = coche; void enregistrerReglages() }}>Le modèle peut créer et modifier des images</Interrupteur>
+        <Interrupteur checked={outilActif('outils')} onchange={(coche) => basculerOutil('outils', coche)}>Le modèle peut créer des images</Interrupteur>
+        <Interrupteur checked={outilActif('retouche')} onchange={(coche) => basculerOutil('retouche', coche)}>Le modèle peut retoucher des images</Interrupteur>
         <IaReglagesAction action="creation" complet={false} onerreur={(m) => (erreur = m)} />
         <IaReglagesAction action="retouche" complet={false} onerreur={(m) => (erreur = m)} />
         <span class="v-note">Le modèle de texte doit savoir appeler des outils (Qwen3, Gemma 3, Mistral…). Le bouton image de la zone de saisie crée l’image directement.</span>

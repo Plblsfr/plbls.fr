@@ -265,13 +265,16 @@ pub async fn ia_hf_chercher(ia: State<'_, Ia>, genre: Genre, texte: String) -> R
 }
 
 #[tauri::command]
-pub async fn ia_web_chercher(ia: State<'_, Ia>, texte: String) -> Result<Vec<web::Resultat>, String> {
+pub async fn ia_web_chercher(ia: State<'_, Ia>, texte: String, pages: Option<bool>) -> Result<Vec<web::Resultat>, String> {
     ia.cle()?;
     let r = client()?.get(web::url_recherche(&texte)?).header("user-agent", "Estompe").send().await.map_err(|e| format!("DuckDuckGo injoignable : {e}"))?;
     if r.status() != reqwest::StatusCode::OK {
         return Err(format!("DuckDuckGo refuse la recherche (HTTP {}), réessaie plus tard", r.status().as_u16()));
     }
     let mut resultats = web::lire_resultats(&r.text().await.map_err(|e| e.to_string())?);
+    if pages == Some(false) {
+        return Ok(resultats);
+    }
     let pages = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(10))

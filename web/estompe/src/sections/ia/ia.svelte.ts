@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, INDEX_VIDE, OUTIL_IMAGE, OUTIL_WEB, RECHERCHES_MAX, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
+import { FORMATS, INDEX_VIDE, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -229,9 +229,10 @@ class EspaceIa {
     this.activite()
     try {
       await this.enregistrerConversation(avant)
+      let permis: Outils = { creation: true, retouche: true }
       if (direct) reponse.outil = JSON.stringify({ invite: avant.messages.at(-1)?.texte ?? '' })
-      else await this.discuter(avant, requete, projecteur, reponse)
-      if (reponse.outil !== undefined && !this.annulees.has(requete)) await this.imageDansConversation(vive, reponse)
+      else permis = await this.discuter(avant, requete, projecteur, reponse)
+      if (reponse.outil !== undefined && !this.annulees.has(requete)) await this.imageDansConversation(vive, reponse, permis)
     } catch (e) {
       const t = texteErreur(e)
       reponse.erreur = t === 'annulé' ? 'Arrêté.' : t
@@ -246,7 +247,7 @@ class EspaceIa {
     }
   }
 
-  private async discuter(c: Conversation, requete: string, projecteur: string | null, reponse: Message) {
+  private async discuter(c: Conversation, requete: string, projecteur: string | null, reponse: Message): Promise<Outils> {
     const svg = estModeleSvg(c.modele)
     const envoyer = async (outils: Outils) => {
       const canal = await pilote().canal<Morceau>((m) => {
@@ -263,22 +264,22 @@ class EspaceIa {
         this.activite()
       })
       const suite = reponse.recherches?.length ? { ...c, messages: [...c.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : c
-      const tools = [outils.images && OUTIL_IMAGE, outils.web && OUTIL_WEB].filter(Boolean)
+      const tools = [avecImages(outils) && outilImage(outils), outils.web && outilWeb(outils)].filter(Boolean)
       const corps = { messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
       await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, corps }, canal })
     }
-    let outils: Outils = { images: c.outils !== false && this.imagesPretes && !svg, web: c.web !== false && !!this.etat?.outils && !svg }
+    let outils = this.outilsActifs(c)
     const refus = { fait: false }
     for (let tour = 0; tour <= RECHERCHES_MAX + 1; tour++) {
       try {
         await envoyer(outils)
       } catch (e) {
-        if (!(outils.images || outils.web) || !/tool|jinja/i.test(texteErreur(e))) throw e
+        if (!(avecImages(outils) || outils.web) || !/tool|jinja/i.test(texteErreur(e))) throw e
         outils = {}
         await envoyer(outils)
       }
       if (reponse.outilNom !== 'rechercher_web' || this.annulees.has(requete)) break
-      const recherche = await this.rechercher(lireRequeteWeb(reponse.outil ?? ''), reponse.recherches?.length ?? 0, refus)
+      const recherche = await this.rechercher(lireRequeteWeb(reponse.outil ?? ''), reponse.recherches?.length ?? 0, refus, outils.pages !== false)
       delete reponse.outil
       delete reponse.outilNom
       reponse.recherches = [...(reponse.recherches ?? []), recherche]
@@ -287,14 +288,22 @@ class EspaceIa {
     }
     if (reponse.outilNom === 'rechercher_web') delete reponse.outil
     delete reponse.outilNom
-    const ecrit = outils.images && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
+    const ecrit = avecImages(outils) && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
     if (ecrit) {
       reponse.outil = ecrit.appel
       reponse.texte = ecrit.reste
     }
+    return outils
   }
 
-  private async rechercher(requete: string | null, faites: number, refus: { fait: boolean }): Promise<RechercheWeb> {
+  outilsActifs(c: Conversation): Outils {
+    const svg = estModeleSvg(c.modele)
+    const images = this.imagesPretes && !svg
+    const web = !!this.etat?.outils && !svg && c.web !== false
+    return { creation: images && c.outils !== false, retouche: images && c.retouche !== false, web, pages: web && c.pages !== false }
+  }
+
+  private async rechercher(requete: string | null, faites: number, refus: { fait: boolean }, pages: boolean): Promise<RechercheWeb> {
     const echec = (texte: string): RechercheWeb => ({ requete: requete ?? '', resultats: [], echec: texte })
     if (!requete) return echec('Recherche vide : donne des mots-clés.')
     if (faites >= RECHERCHES_MAX) return echec(`Limite de ${RECHERCHES_MAX} recherches atteinte : réponds avec les résultats déjà obtenus.`)
@@ -308,17 +317,18 @@ class EspaceIa {
     }
     this.activite()
     try {
-      return { requete, resultats: await appeler<ResultatWeb[]>('ia_web_chercher', { texte: requete }) }
+      return { requete, resultats: await appeler<ResultatWeb[]>('ia_web_chercher', { texte: requete, pages }) }
     } catch (e) {
       return echec(`La recherche a échoué : ${texteErreur(e)}`)
     }
   }
 
-  private async imageDansConversation(vive: Conversation, reponse: Message) {
+  private async imageDansConversation(vive: Conversation, reponse: Message, permis: Outils) {
     const appel = lireAppel(reponse.outil ?? '')
     delete reponse.outil
     if (!appel) throw new Error('Décris l’image à créer.')
-    const { pieces, noms } = sourcesConversation(vive, appel.modifier)
+    const { pieces, noms } = permis.retouche ? sourcesConversation(vive, appel.modifier || !permis.creation) : { pieces: [], noms: [] }
+    if (!permis.creation && !pieces.length && !noms.length) throw new Error('Aucune image à retoucher dans la discussion.')
     const sources = [...pieces, ...(await Promise.all(noms.map((n) => this.dataUrlImage(n))))]
     const image = await this.creerImage(appel.invite, sources, appel.negatif, vive.id)
     reponse.images = [...(reponse.images ?? []), image]
