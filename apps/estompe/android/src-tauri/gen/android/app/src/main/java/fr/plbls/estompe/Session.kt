@@ -124,10 +124,6 @@ class Session(context: Context) {
     }
   }
 
-  fun adopter(rt: String) {
-    synchronized(LOCK) { if (refreshToken == null && rt.isNotEmpty()) ecrire(rt) }
-  }
-
   fun deconnecter() {
     val rt = synchronized(LOCK) { refreshToken.also { refreshToken = null } } ?: return
     if (BuildConfig.KEYCLOAK_ISSUER.isEmpty()) return

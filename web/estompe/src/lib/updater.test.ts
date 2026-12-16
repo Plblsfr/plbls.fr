@@ -28,9 +28,8 @@ describe('mise à jour', () => {
     expect(availability('1.1.0', { version: '1.2.0', notes: 'n' })).toMatchObject({ version: '1.2.0', force: false, notes: 'n' })
   })
 
-  it('impose la mise à jour si la release est obligatoire, y compris par l\'ancien champ force', () => {
+  it('impose la mise à jour si la release est obligatoire', () => {
     expect(availability('1.1.0', { version: '1.2.0', mandatory: true, message: 'faille' })).toMatchObject({ force: true, message: 'faille' })
-    expect(availability('1.1.0', { version: '1.2.0', force: true })?.force).toBe(true)
   })
 
   it('impose la mise à jour sous la version minimale, même après plusieurs releases sautées', () => {
