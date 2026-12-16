@@ -292,5 +292,5 @@ Code et tests : `api/entracte/src/activite.rs`, `web/estompe/src/sections/entrac
 
 ## Version
 
-Composant `entracte` : version calculée à chaque fusion (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`, `:edge` sur `main`).
+Composant `entracte` : version montée à chaque livraison (`entracte` dans `.version`, recopiée dans le `Cargo.toml` d'`api/entracte` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `entracte-vX.Y.Z` (image `ghcr.io/plblsfr/entracte`, `:edge` sur `main`).
 La section de l'app suit les versions de l'app (`estompe-app-v*`).

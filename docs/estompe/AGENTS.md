@@ -55,18 +55,21 @@ Règles du cycle :
 - Un bug se reproduit (test qui échoue) avant d'être corrigé. Sans reproduction possible, le dire sans affirmer de cause.
 - Rester agnostique du système : aucune hypothèse sur un OS ou un appareil particulier.
 
-## Nom de la branche = numéro de version
+## Version montée à la livraison
 
-Le préfixe de la branche pilote la version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`,
-`sillon`, `sablier`, `regie`, `tirelire`, `griffon`, `ui` pour les services), stockée dans `.version` et mise à jour
-par la CI à la fusion (`scripts/estompe/bump-version.mjs`, job `estompe-version` de `livraison.yml`) :
+La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sillon`, `sablier`, `regie`, `tirelire`,
+`griffon`, `escale`, `ui` pour les services), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
+(`ci/version`, tenue à jour par le job `estompe-version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
+par les fusions en attente depuis la précédente PR de version :
 
-| Branche | Effet à la fusion dans `main` |
+| Fusions en attente qui touchent l'élément | Effet à la livraison |
 |---|---|
-| `feat/…` | version **minor** +1 des éléments concernés (0.2.3 → 0.3.0) |
-| `fix/…`, `chore/…`, `docs/…`, `ci/…`, tout autre | version **patch** +1 des éléments concernés (0.2.3 → 0.2.4) |
-| `release/…` | **aucun effet** : réservé à la PR qui prépare une release |
+| au moins une branche `feat/…` | version **minor** +1 (0.2.3 → 0.3.0), même avec 20 `fix/…` à côté |
+| seulement `fix/…`, `chore/…`, `docs/…`, `ci/…`, autres | version **patch** +1 (0.2.3 → 0.2.4), quel que soit leur nombre |
+| `release/…` | **ne compte pas** : réservé à la PR qui prépare une release |
 | majeure | **à la main** : modifier la valeur dans `.version` |
+
+Une journée de 20 correctifs et 3 fonctionnalités donne donc 1.0.0 → 1.1.0. Le nombre dépend du moment où l'on livre, plus de celui des fusions.
 
 Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
@@ -79,12 +82,12 @@ Détails :
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
   unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services, et regroupe les entrées de `changelog.d/` dans une section de `CHANGELOG.md` à ses versions (une section par PR de version fusionnée ; les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :
-  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Fusionner cette PR (« merge ») avant de poser un tag de livraison.
+  dans `ci.yml`, seul le job `version-seule` tourne et vérifie qu'aucun autre fichier ne change. Ne la fusionner (« merge ») qu'au moment de livrer, juste avant la PR `release/…` et les tags : chaque fusion de cette PR est une montée de version.
   Ne pas modifier `.version` dans une autre PR, sauf pour une version majeure (les fusions pas encore comptées repartent alors de cette valeur).
   Au build, `bump-version.mjs --apply` recopie la version `app` dans `tauri.conf.json`, `Cargo.toml` et `Cargo.lock` de `windows` et `android`
   (l'espace de travail seulement) ; l'app ne propose la mise à jour que si la version publiée a augmenté.
 - Le nom de la branche est lu dans le message du commit de fusion de GitHub (« … from feat/x into main »). **Fusionner en
-  « merge » classique** : en squash ou rebase, le nom est perdu et la version monte en patch.
+  « merge » classique** : en squash ou rebase, le nom est perdu et la fusion compte comme un patch.
 - Choisir le préfixe selon l'effet voulu : une fonctionnalité visible par les utilisateurs → `feat/`.
 
 ## Release et livraison

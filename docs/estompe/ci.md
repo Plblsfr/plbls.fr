@@ -92,12 +92,12 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 - `estompe-api-image` : image `ghcr.io/plblsfr/estompe` (`edge` sur `main`, `X.Y.Z`, `latest`, `sha-…` sur le
   tag `estompe-api-vX.Y.Z`), cache d'image `:buildcache` alimenté ici.
 - `estompe-version` : à chaque fusion dans `main`, recalcule `.version` (éléments d'Estompe et services) d'après toutes les fusions depuis le dernier commit de `main` qui a
-  modifié `.version` (nom de branche lu dans le message du commit de fusion, voir `docs/estompe/AGENTS.md`), recopie la version des services
+  modifié `.version` (une montée par élément : minor si une fusion `feat/` l'a touché, sinon patch ; nom de branche lu dans le message du commit de fusion, voir `docs/estompe/AGENTS.md`), recopie la version des services
   dans leurs manifestes (`api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json`, `package-lock.json`), pousse le tout sur la branche unique
   `ci/version` et ouvre ou met à jour la PR « chore(version) » (secret `CI_PAT` : avec `GITHUB_TOKEN`, la PR ne déclencherait aucune CI).
   Une seule PR de version à la fois : des fusions rapprochées, ou un run annulé par la file d'attente, ne perdent aucune montée.
   Pour mettre à jour `ci/version`, il y fusionne `main` en reprenant tout l'arbre de `main` (`git read-tree --reset`) puis ses fichiers de version : un conflit, même sur un fichier supprimé dans `main`, ne le bloque pas.
-  Fusionner cette PR avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
+  Ne fusionner cette PR qu'au moment de livrer, avant de poser un tag de livraison (`estompe-api-v*`, `estompe-app-v*`, `<service>-v*`). Relancé, il ne fait rien de plus. Ignoré si le message du commit contient `[skip ci]`.
 - `estompe-ffmpeg-miroir` : copie l'archive ffmpeg épinglée dans `apps/estompe/windows/scripts/ffmpeg.json` (autobuild BtbN, purgé en amont au bout d'une
   quinzaine de jours) dans la pré-release `ffmpeg-<tag>` du dépôt (`scripts/estompe/ffmpeg-miroir.sh`, somme SHA-256 vérifiée), d'où `fetch-ffmpeg.mjs` la
   télécharge en premier. Ne fait rien si la release a déjà l'archive. Pour changer de ffmpeg, épingler un autobuild encore publié chez BtbN : le miroir est posé à la fusion.

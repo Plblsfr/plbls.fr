@@ -455,4 +455,4 @@ Pochette : Estompe ne la télécharge ni ne la relaie. La carte ne porte que l'i
 
 ## Version
 
-Composant `sillon` : version calculée à chaque fusion (`sillon` dans `.version`, recopiée dans le `Cargo.toml` d'`api/sillon` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `sillon-vX.Y.Z` (image `ghcr.io/plblsfr/sillon`, `:edge` sur `main`).
+Composant `sillon` : version montée à chaque livraison (`sillon` dans `.version`, recopiée dans le `Cargo.toml` d'`api/sillon` par la PR de version, voir `docs/estompe/AGENTS.md`), tag `sillon-vX.Y.Z` (image `ghcr.io/plblsfr/sillon`, `:edge` sur `main`).
