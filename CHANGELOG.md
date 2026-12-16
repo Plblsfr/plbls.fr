@@ -4,10 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.1.0 / applis 1.1.0 - 2026-12-16
+## api 1.1.0 / applis 1.1.1 - 2026-12-16
 
 - [x] Passage en v1, mise à jour forcée et image web renommée. `.version` passe `api`, `app` et tous les services (security, aegis, entracte, sillon, sablier, regie, tirelire, griffon, escale) à 1.0.0, recopié dans leurs `Cargo.toml` et `Cargo.lock` ; `ui` reste en 2.0.2. `api/estompe/core/updates.json` impose la mise à jour (`minVersion` 1.0.0) : l'API refuse les clients plus anciens dès son déploiement. L'image du front devient `ghcr.io/plblsfr/web` (au lieu de `estompe-web`), le service du compose `web` et sa variable `WEB_TAG` (au lieu de `ESTOMPE_WEB_TAG`) ; workflows de livraison, beta, nettoyage des paquets et documentation à jour. Non fait : l'ancien paquet `estompe-web` reste sur GHCR, le domaine plbls.fr est à rattacher au service `web` dans le déploiement. Non vérifié : publication de l'image sous le nouveau nom, déploiement.
 - [x] Notes de version des versions majeures et écran de bienvenue, réglables dans l'administration. Section « Présentation » de l'éditeur des nouveautés : style Standard ou Majeure (en-tête bleu nuit, grand chiffre, illustration SVG modifiable dans un champ de code, loup et montagne par défaut, éléments à la une numérotés) et écran de bienvenue facultatif de 1 à 4 étapes, avec aperçu. L'app montre l'écran une fois par appareil, à l'ouverture, tant que la note est non lue ; « Voir les nouveautés » ouvre la note. API : champs `style`, `big_number`, `illustration` (SVG refusé s'il contient `<script>` ou `<foreignObject>`, affiché comme une image donc sans script ni chargement externe) et `welcome` (migration 049). Non fait : écran de bienvenue dans l'app native abandonnée. Non vérifié : rendu sur un vrai téléphone et dans les apps Windows et Android, migration sur la base de production.
+- [x] Android : mise à jour de nouveau possible. L'app native n'acceptait que les APK servis par `estompe.plbls.fr/updates/` alors que l'app les cherche sur `plbls.fr/updates/` depuis le changement de domaines : elle accepte maintenant l'adresse `WEB_PUBLIC_URL` (la même que le front), passée au build comme `BuildConfig.WEB_URL`. Non fait : les téléphones déjà installés (1.0.0 et versions récentes) doivent installer cette version à la main une fois, depuis `plbls.fr/updates/Estompe.apk`. Non vérifié : build Android, installation sur un appareil réel.
 
 ## api 0.105.1 / applis 0.190.3 - 2026-12-16
 
