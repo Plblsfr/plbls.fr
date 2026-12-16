@@ -21,7 +21,9 @@ export interface Conversation {
   messages: Message[]
   maj: number
   outils?: boolean
+  retouche?: boolean
   web?: boolean
+  pages?: boolean
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
@@ -96,7 +98,26 @@ export const CONSIGNE_OUTIL = 'Tu peux créer ou modifier des images avec l’ou
 export const CONSIGNE_WEB = 'Tu peux chercher sur internet avec l’outil rechercher_web quand la question porte sur l’actualité, des faits récents ou précis que tu ne connais pas avec certitude. Les résultats sont numérotés et les pages sont tronquées. Quand tu utilises un résultat, cite-le juste après l’information concernée par son numéro entre crochets, par exemple [2] ou [1][3]. N’écris ni adresse ni liste des sources : l’application les affiche sous ta réponse. N’invente jamais de source ; si les résultats ne répondent pas, dis-le.'
 export const RECHERCHES_MAX = 3
 
-export interface Outils { images?: boolean; web?: boolean }
+export interface Outils { creation?: boolean; retouche?: boolean; web?: boolean; pages?: boolean }
+
+export const avecImages = (o: Outils) => !!(o.creation || o.retouche)
+
+export function consigneImage(o: Outils): string {
+  if (o.creation && o.retouche) return CONSIGNE_OUTIL
+  if (o.creation) return 'Tu peux créer des images avec l’outil creer_image. Pour toute demande d’image, appelle cet outil : ne décris jamais l’image en texte à sa place. Tu ne peux pas retoucher une image existante : dis-le si on te le demande.'
+  if (o.retouche) return 'Tu peux modifier la dernière image de la discussion avec l’outil creer_image. Pour toute demande de retouche, appelle cet outil. Tu ne peux pas créer de nouvelle image : dis-le si on te le demande.'
+  return ''
+}
+
+export const consigneWeb = (o: Outils) => !o.web ? '' : o.pages === false ? CONSIGNE_WEB.replace('les pages sont tronquées', 'ne donnent que des extraits') : CONSIGNE_WEB
+
+export interface ChoixOutil { cle: 'outils' | 'retouche' | 'web' | 'pages'; label: string; detail: string }
+export const CHOIX_OUTILS: readonly ChoixOutil[] = [
+  { cle: 'web', label: 'Recherche sur internet', detail: 'Le modèle cherche sur DuckDuckGo.' },
+  { cle: 'pages', label: 'Lecture des pages trouvées', detail: 'Il lit le début des premières pages, pas seulement les extraits.' },
+  { cle: 'outils', label: 'Création d’images', detail: 'Il crée une nouvelle image.' },
+  { cle: 'retouche', label: 'Retouche d’images', detail: 'Il modifie la dernière image jointe ou créée.' },
+]
 
 export function texteRecherche(r: RechercheWeb, premier = 1): string {
   if (r.echec) return r.echec
@@ -138,9 +159,9 @@ export function citer(texte: string, recherches: RechercheWeb[]): { texte: strin
 export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))
 
 export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] {
-  const systeme = [c.systeme.trim(), outils.images ? CONSIGNE_OUTIL : '', outils.web ? CONSIGNE_WEB : ''].filter(Boolean).join('\n\n')
+  const systeme = [c.systeme.trim(), consigneImage(outils), consigneWeb(outils)].filter(Boolean).join('\n\n')
   const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
-  const avecOutils = !!(outils.images || outils.web)
+  const avecOutils = avecImages(outils) || !!outils.web
   c.messages.forEach((m, n) => {
     if (m.erreur && !m.texte && !m.images?.length && !m.recherches?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
@@ -346,35 +367,46 @@ export function usageModele(genre: Genre, fichier: string): string {
   return `${usage} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
 }
 
-export const OUTIL_IMAGE = {
-  type: 'function',
-  function: {
-    name: 'creer_image',
-    description: 'Crée une image avec le modèle d’images de cet appareil, ou modifie la dernière image de la discussion. À utiliser quand on demande une image, un dessin, une photo ou une retouche.',
-    parameters: {
-      type: 'object',
-      properties: {
-        invite: { type: 'string', description: 'En anglais. Nouvelle image : description détaillée, comme un prompt Stable Diffusion. Retouche : consigne courte qui dit seulement ce qui change et ce qu’il faut garder, par exemple « Replace their jackets with French army jackets. Keep their faces, pose and background unchanged. »' },
-        negatif: { type: 'string', description: 'Ce qu’il faut éviter dans l’image (facultatif)' },
-        modifier: { type: 'boolean', description: 'true pour retoucher la dernière image de la discussion (jointe ou créée) au lieu d’en créer une nouvelle ; une image jointe au dernier message est toujours retouchée' },
+const RETOUCHE_EXEMPLE = 'consigne courte qui dit seulement ce qui change et ce qu’il faut garder, par exemple « Replace their jackets with French army jackets. Keep their faces, pose and background unchanged. »'
+
+export function outilImage(o: Outils) {
+  const description = o.creation && o.retouche
+    ? 'Crée une image avec le modèle d’images de cet appareil, ou modifie la dernière image de la discussion. À utiliser quand on demande une image, un dessin, une photo ou une retouche.'
+    : o.creation ? 'Crée une nouvelle image avec le modèle d’images de cet appareil. À utiliser quand on demande une image, un dessin ou une photo.'
+    : 'Modifie la dernière image de la discussion (jointe ou créée) avec le modèle d’images de cet appareil. À utiliser quand on demande une retouche.'
+  const invite = o.creation && o.retouche
+    ? `En anglais. Nouvelle image : description détaillée, comme un prompt Stable Diffusion. Retouche : ${RETOUCHE_EXEMPLE}`
+    : o.creation ? 'En anglais. Description détaillée, comme un prompt Stable Diffusion.' : `En anglais. ${RETOUCHE_EXEMPLE}`
+  return {
+    type: 'function',
+    function: {
+      name: 'creer_image',
+      description,
+      parameters: {
+        type: 'object',
+        properties: {
+          invite: { type: 'string', description: invite },
+          negatif: { type: 'string', description: 'Ce qu’il faut éviter dans l’image (facultatif)' },
+          ...(o.creation && o.retouche ? { modifier: { type: 'boolean', description: 'true pour retoucher la dernière image de la discussion (jointe ou créée) au lieu d’en créer une nouvelle ; une image jointe au dernier message est toujours retouchée' } } : {}),
+        },
+        required: ['invite'],
       },
-      required: ['invite'],
     },
-  },
+  }
 }
 
-export const OUTIL_WEB = {
+export const outilWeb = (o: Outils) => ({
   type: 'function',
   function: {
     name: 'rechercher_web',
-    description: 'Cherche sur internet (DuckDuckGo) et renvoie les premiers résultats numérotés : titre, adresse, et le début du texte des premières pages (tronqué). L’utilisateur doit l’autoriser : il peut refuser.',
+    description: `Cherche sur internet (DuckDuckGo) et renvoie les premiers résultats numérotés : titre, adresse, ${o.pages === false ? 'et un court extrait' : 'et le début du texte des premières pages (tronqué)'}. L’utilisateur doit l’autoriser : il peut refuser.`,
     parameters: {
       type: 'object',
       properties: { requete: { type: 'string', description: 'Mots-clés de la recherche, courts et précis, dans la langue la plus utile pour trouver la réponse' } },
       required: ['requete'],
     },
   },
-}
+})
 
 export function lireRequeteWeb(texte: string): string | null {
   try {

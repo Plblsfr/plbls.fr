@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -194,7 +194,7 @@ describe('historique avec outils', () => {
   it('présente les images créées comme des appels d’outil, avec la consigne', () => {
     const c = nouvelleConversation('m')
     c.messages = [{ role: 'user', texte: 'un chat' }, { role: 'assistant', texte: '', images: [{ nom: 'n', invite: 'a cat' }] }]
-    expect(messagesOpenAi(c, { images: true })).toEqual([
+    expect(messagesOpenAi(c, { creation: true, retouche: true })).toEqual([
       { role: 'system', content: CONSIGNE_OUTIL },
       { role: 'user', content: 'un chat' },
       { role: 'assistant', content: '', tool_calls: [{ id: 'appel-1-0', type: 'function', function: { name: 'creer_image', arguments: '{"invite":"a cat"}' } }] },
@@ -272,5 +272,21 @@ describe('vectorisation SVG', () => {
     expect(extraireSvg('Voici :\n<svg width="1"><path d="M0 0"/></svg>\nfin')).toBe('<svg width="1"><path d="M0 0"/></svg>')
     expect(extraireSvg('<svg width="1"><path')).toBeNull()
     expect(extraireSvg('pas de dessin')).toBeNull()
+  })
+})
+
+describe('outils choisis un par un', () => {
+  const proprietes = (o: Parameters<typeof outilImage>[0]) => Object.keys(outilImage(o).function.parameters.properties)
+  it('ne propose le choix création ou retouche que si les deux sont permis', () => {
+    expect(proprietes({ creation: true, retouche: true })).toContain('modifier')
+    expect(proprietes({ creation: true })).not.toContain('modifier')
+    expect(outilImage({ retouche: true }).function.description).toMatch(/^Modifie/)
+  })
+  it('adapte la consigne et l’outil web à la lecture des pages', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'user', texte: 'salut' }]
+    expect(messagesOpenAi(c, { web: true, pages: false })[0]).toEqual({ role: 'system', content: CONSIGNE_WEB.replace('les pages sont tronquées', 'ne donnent que des extraits') })
+    expect(outilWeb({ web: true, pages: false }).function.description).toContain('court extrait')
+    expect(messagesOpenAi(c, { retouche: true })[0]).toMatchObject({ role: 'system', content: expect.stringContaining('ne peux pas créer') })
   })
 })
