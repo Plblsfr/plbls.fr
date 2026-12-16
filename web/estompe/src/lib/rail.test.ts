@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { parseHash } from './route.svelte'
-import { servicesNav } from './servicesnav'
+import { servicesNav, titrePage } from './servicesnav'
 import { animerRail, basculerEpingle, basculerRail, modeNav, RAIL_DEFAUT, railReplie, servicesDuRail, type DocTransition } from './rail'
 
 describe('basculerRail', () => {
@@ -102,5 +102,13 @@ describe('servicesNav', () => {
   it('place Estompe en premier, active dans la messagerie seulement', () => {
     for (const hash of ['', '#/dm/a', '#/s/b/c']) expect(servicesNav(parseHash(hash))[0]).toMatchObject({ id: 'estompe', icon: 'estompe', href: '#/', actif: true })
     expect(servicesNav(parseHash('#/admin'))[0].actif).toBe(false)
+  })
+})
+
+describe('titrePage', () => {
+  it('nomme l’application ouverte, avec les mentions', () => {
+    expect(titrePage(parseHash(''))).toBe('Estompe · Plbls')
+    expect(titrePage(parseHash('#/dm/a'), 3)).toBe('(3) Estompe · Plbls')
+    expect(titrePage(parseHash('#/inconnu/x'))).toBe('Estompe · Plbls')
   })
 })

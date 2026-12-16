@@ -21,3 +21,8 @@ export const servicesNav = (route: Route): ServiceNav[] => [
   ...platform.spaces.filter((s) => s.visible()).map((s) => ({ id: `space-${s.id}`, href: hrefs.space(s.id), label: s.title, titre: s.title, nom: s.title, icon: s.icon, actif: route.name === 'space' && route.space === s.id })),
   ...(app.adminSections.length ? [{ id: 'admin', href: hrefs.admin(), label: 'Administration', titre: 'Administration d’Estompe', nom: 'Administration d\'Estompe', icon: 'administration' as IconName, actif: route.name === 'admin' }] : []),
 ]
+
+export const titrePage = (route: Route, mentions = 0) => {
+  const actif = servicesNav(route).find((s) => s.actif)
+  return (mentions ? `(${mentions}) ` : '') + (actif ? `${actif.label} · Plbls` : 'Plbls')
+}
