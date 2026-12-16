@@ -9,9 +9,8 @@
 
 export const SERVICES_RUST = ['security', 'aegis', 'entracte', 'sillon', 'sablier', 'regie', 'tirelire', 'griffon', 'escale']
 export const SERVICES = [...SERVICES_RUST, 'ui']
-export const ANCIENNES_CLES = ['natif', 'quai']
 
-/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front, sa bibliothèque de composants (packages/ui-svelte) et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust ; l'app native (abandonnée) ne monte aucune version. */
+/** Éléments embarquant chaque dossier (chemins depuis la racine du dépôt, le premier qui correspond l'emporte) : le front, sa bibliothèque de composants (packages/ui-svelte) et les apps Tauri forment l'élément app, api/commun est dans chaque service Rust . */
 const ELEMENTS = [
   ['api/commun/', SERVICES_RUST],
   ...SERVICES_RUST.map((s) => [`api/${s}/`, [s]]),
@@ -19,9 +18,6 @@ const ELEMENTS = [
   ['packages/ui-svelte/', ['app']],
   ['api/estompe/', ['api']],
   ['web/estompe/', ['app']],
-  ['apps/estompe/natif/', []],
-  ['apps/estompe/crates/client/', []],
-  ['apps/estompe/crates/plateforme/', []],
   ['apps/estompe/crates/', ['app']],
   ['apps/estompe/windows/', ['app']],
   ['apps/estompe/android/', ['app']],
@@ -46,7 +42,7 @@ export function bump(v, subject) {
 
 /** @param {Record<string, string>} versions contenu de .version @param {string} subject @param {string[]} files */
 export function nextVersions(versions, subject, files) {
-  const next = Object.fromEntries(Object.entries(versions).filter(([e]) => !ANCIENNES_CLES.includes(e)))
+  const next = { ...versions }
   for (const e of concerned(files)) next[e] = bump(versions[e] ?? '0.0.0', subject)
   return next
 }

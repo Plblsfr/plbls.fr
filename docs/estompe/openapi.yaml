@@ -18,7 +18,7 @@ info:
     tant que l'utilisateur n'a pas choisi son pseudo (`POST /activate`).
 
     **Version du client** : les apps envoient `X-Estompe-Version` (x.y.z) et `X-Estompe-Platform` (`web`, `pwa`, `windows`,
-    `android`, `natif` pour l'app native) ; à l'ouverture du WebSocket, les paramètres `v` et `platform`. Si la version est inférieure au minimum de la
+    `android`) ; à l'ouverture du WebSocket, les paramètres `v` et `platform`. Si la version est inférieure au minimum de la
     plateforme (`api/estompe/core/updates.json`), toute route répond 426 `upgrade_required`
     (`{error, message, min_version}`) et l'app affiche l'écran « Mise à jour requise ». Sans en-tête, la requête passe.
 

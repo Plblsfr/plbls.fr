@@ -32,7 +32,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans le dépôt privé
 - Versions et features communes dans `[workspace.dependencies]` ; un membre écrit `dep.workspace = true` (features en plus si besoin) et `[lints] workspace = true`.
 - Nouveau backend : `api/<nom>`, ajouté à `members`. `.dockerignore` racine et le `Dockerfile.dockerignore` d'aegis envoient déjà tout `api/` ; le groupe `rust` de `.github/workflows/_changements.yml`
   couvre `api/**`, lui ajouter ses groupes d'image et de tests.
-- Exception : les apps Tauri d'Estompe (`apps/estompe/{crates/core,windows,android}`) et son app native (`apps/estompe/natif` avec `apps/estompe/crates/{client,plateforme}`, un workspace à part) restent hors du workspace, avec leur `Cargo.lock` et la toolchain stable.
+- Exception : les apps Tauri d'Estompe (`apps/estompe/{crates/core,windows,android}`) restent hors du workspace, avec leur `Cargo.lock` et la toolchain stable.
 - Contrôles : `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo deny check`.
 
 Chaque projet peut avoir son propre `AGENTS.md` dans `docs/<projet>/` (par exemple `docs/estompe/AGENTS.md`) : il complète celui-ci pour tous les dossiers du projet.
