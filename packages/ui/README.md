@@ -173,7 +173,7 @@ démarrage, l'image copie `dist/` dans le volume `/srv` : une version déjà pub
 (un avertissement s'affiche dans les logs si son contenu diffère), seuls `latest` et la majeure bougent.
 Une pré-version (`2.1.0-beta.1`) ne touche pas aux alias.
 
-**Réglages du dépôt GitHub** : secret `DEPLOY_WEBHOOK_URL` (optionnel). Le registre ghcr.io s'authentifie avec `GITHUB_TOKEN`.
+**Réglages du dépôt GitHub** : aucun secret. Le registre ghcr.io s'authentifie avec `GITHUB_TOKEN`.
 
 **Côté déploiement** : service `cdn` de la stack [`deploy/docker-compose.yml`](../../deploy/docker-compose.yml), image
 `ghcr.io/plblsfr/plbls-ui` (tag `CDN_TAG`), **volume sur `/srv`** (sans lui, les anciennes versions disparaissent à chaque

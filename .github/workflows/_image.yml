@@ -13,7 +13,6 @@ on:
       dir: { type: string, default: '' }            # dossier du projet (version, CHANGELOG.md) ; vide = context
       test_target: { type: string, default: '' }    # étape Dockerfile construite comme test ; vide = pas de test
     secrets:
-      DEPLOY_WEBHOOK_URL: { required: false }
       PACKAGES_PAT: { required: false }
 
 permissions:
@@ -83,17 +82,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ inputs.name }}
           cache-to: type=gha,scope=${{ inputs.name }},mode=max
-
-  deploiement:
-    needs: build
-    if: needs.build.outputs.version != ''
-    runs-on: ubuntu-latest
-    environment: livraison
-    permissions: {}
-    steps:
-      - env:
-          URL: ${{ secrets.DEPLOY_WEBHOOK_URL }}
-        run: '[ -z "$URL" ] || curl -fsS -X POST "$URL" >/dev/null'
 
   release:
     needs: build
