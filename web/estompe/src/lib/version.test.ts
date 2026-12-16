@@ -68,7 +68,7 @@ describe('fichier .version', () => {
 
 describe('politique de mise à jour', () => {
   it('politique de mise à jour propre à une plateforme', () => {
-    expect(policy('windows', { mandatory: false, minVersion: '', message: '', platforms: { windows: { mandatory: true, minVersion: '0.3.0' } } })).toEqual({ mandatory: true, minVersion: '0.3.0', message: '', force: true })
+    expect(policy('windows', { mandatory: false, minVersion: '', message: '', platforms: { windows: { mandatory: true, minVersion: '0.3.0' } } })).toEqual({ mandatory: true, minVersion: '0.3.0', message: '' })
     expect(policy('windows', { mandatory: false, platforms: { android: { mandatory: true } } }).mandatory).toBe(false)
   })
 })
