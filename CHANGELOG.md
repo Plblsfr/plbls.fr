@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.1.1 - 2026-12-16
+
+- [x] Temps réel : sortir de la boucle « Reconnexion en cours… ». Le client attend 30 s quand le ticket du WebSocket est refusé (429, 20 tickets par minute et par utilisateur tous appareils confondus) au lieu de retenter toutes les 5 s, et abandonne puis retente une ouverture restée sans réponse au bout de 10 s. Non fait : limite des tickets côté serveur inchangée. Non vérifié : en production, appli Windows et Android.
+- [x] Mise à jour : la mise à jour vers la 1.0 n'est plus imposée. `updates.json` revient à `mandatory: false`, `minVersion: ""`, `message: ""` : plus d'écran « Mise à jour requise » ni de refus 426 des clients antérieurs à 1.0.0. Non fait : les fichiers déjà publiés (`latest.json`, `android.json`, `web.json`) gardent le forçage jusqu'à la prochaine livraison. Non vérifié : en production, appli Windows et Android.
+
 ## api 1.1.0 / applis 1.1.1 - 2026-12-16
 
 - [x] IA locale : choix précis des outils de chaque discussion. Un bouton « Outils » dans la zone de saisie (et le panneau de la discussion) coche un par un la recherche sur internet, la lecture des pages trouvées, la création d'images et la retouche d'images ; seuls les outils cochés sont proposés au modèle, avec une consigne adaptée (création seule : jamais de retouche ; retouche seule : toujours sur la dernière image ; sans lecture des pages : extraits DuckDuckGo seulement). Tous restent actifs par défaut, les discussions existantes gardent leurs réglages. Non fait : choix par défaut pour les nouvelles discussions. Non vérifié : rendu visuel du menu, essai avec un vrai modèle (Windows), build Tauri.
