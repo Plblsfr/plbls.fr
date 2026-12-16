@@ -15,10 +15,10 @@ import {
 export interface Travail { id: string; libelle: string; pct?: number; source?: string; annuler?: () => void }
 
 export const replay = $state<{
-  present: boolean; version: string; reglages: ReglagesReplay; dispo: Disponibilite | null; options: Options | null; erreurOptions: string; etat: Etat
+  present: boolean; reglages: ReglagesReplay; dispo: Disponibilite | null; options: Options | null; erreurOptions: string; etat: Etat
   clips: Clip[]; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
 }>({
-  present: false, version: '', reglages: { ...DEFAUTS }, dispo: null, options: null, erreurOptions: '', etat: ETAT_INITIAL,
+  present: false, reglages: { ...DEFAUTS }, dispo: null, options: null, erreurOptions: '', etat: ETAT_INITIAL,
   clips: [], stockage: null, microLibelle: null, messages: [], travaux: [],
 })
 
@@ -29,7 +29,7 @@ export const urlFichier = (chemin: string) => convertir(chemin)
 const moteur = () => reglagesMoteur($state.snapshot(replay.reglages), { libelle: replay.microLibelle, reduction: prefs.noise, gain: prefs.micGain / 100 })
 
 function enregistrer() {
-  try { localStorage.setItem(CLE, ecrireReglages($state.snapshot(replay.reglages), replay.version)) } catch { return }
+  try { localStorage.setItem(CLE, ecrireReglages($state.snapshot(replay.reglages))) } catch { return }
 }
 
 export function regler(patch: Partial<ReglagesReplay>) {
@@ -116,7 +116,6 @@ export async function envoyerClip(clip: Clip, conv: ConvKey, mode: 'direct' | 'h
 
 export async function demarrerReplay() {
   try {
-    replay.version = await (await import('@tauri-apps/api/app')).getVersion()
     convertir = (await import('@tauri-apps/api/core')).convertFileSrc
     const etat = await invoke<Etat>('replay_etat')
     if (etat.raison === ABSENT) return
@@ -124,7 +123,7 @@ export async function demarrerReplay() {
   } catch { return }
   let brut: string | null = null
   try { brut = localStorage.getItem(CLE) } catch { brut = null }
-  replay.reglages = lireReglages(brut, replay.version)
+  replay.reglages = lireReglages(brut)
   enregistrer()
   replay.present = true
   const { listen } = await import('@tauri-apps/api/event')

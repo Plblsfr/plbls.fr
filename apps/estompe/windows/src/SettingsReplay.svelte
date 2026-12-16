@@ -61,8 +61,8 @@
 </script>
 
 <section class="p-section">
-  <h3 class="p-sec">Activation <span class="plbls-badge">bêta</span></h3>
-  <p class="v-note">Garde en mémoire les dernières secondes de ton jeu et les enregistre en clip sur un raccourci. Rien n’est écrit sur le disque tant que tu ne sauvegardes pas, et aucun clip ne quitte ton PC sans action de ta part. Fonction en bêta : vérifiée sur carte graphique AMD seulement.</p>
+  <h3 class="p-sec">Activation</h3>
+  <p class="v-note">Garde en mémoire les dernières secondes de ton jeu et les enregistre en clip sur un raccourci. Rien n’est écrit sur le disque tant que tu ne sauvegardes pas, et aucun clip ne quitte ton PC sans action de ta part.</p>
   {#if replay.dispo && !replay.dispo.disponible}
     <Alerte ton="danger" titre="Instant replay indisponible sur cet appareil">{replay.dispo.raison ?? 'Aucun encodeur vidéo matériel n’a été trouvé.'} L’encodage par le processeur n’est pas proposé : il ferait chuter les images par seconde du jeu.</Alerte>
   {/if}
@@ -193,7 +193,6 @@
       </div>
       {#if s.depasse}<Alerte ton="attention">Quota atteint : plus aucun clip n’est enregistré. Supprime d’anciens clips depuis la galerie (rien n’est supprimé sans ta confirmation) ou augmente le quota.</Alerte>{/if}
     {/if}
-    <p class="v-note rp-note">La galerie des clips est dans la barre des serveurs, dès que l’instant replay est activé ou qu’un clip existe.</p>
   </div>
 </section>
 

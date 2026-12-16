@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Icon } from '@plbls/ui-svelte'
   import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
-  import { openSettings } from '../../../../web/estompe/src/lib/settings.svelte'
   import { ESPACE, jeuxDe, PAGE_REGLAGES, partUtilisee, taille } from './replay'
   import { ouvrirDossier, replay } from './replay.svelte'
 
@@ -9,7 +8,7 @@
   const jeux = $derived(jeuxDe(replay.clips))
 </script>
 
-<div class="side-head"><h2>Clips</h2><span class="plbls-badge">bêta</span></div>
+<div class="side-head"><h2>Clips</h2></div>
 <div class="side-list">
   <a class="nav-item" class:active={!section} href={hrefs.space(ESPACE)} aria-current={!section ? 'page' : undefined}>
     <Icon name="clips" size={18} /><span class="grow v-ell">Tous les clips</span>{#if replay.clips.length}<span class="v-mono v-mute">{replay.clips.length}</span>{/if}
@@ -30,11 +29,10 @@
     </div>
   {/if}
   <button class="nav-item" onclick={ouvrirDossier}><Icon name="external" size={18} /><span class="grow v-ell">Ouvrir le dossier</span></button>
-  <button class="nav-item" onclick={() => openSettings(PAGE_REGLAGES)}><Icon name="reglages" size={18} /><span class="grow v-ell">Réglages de l’instant replay</span></button>
+  <a class="nav-item" class:active={section === PAGE_REGLAGES} href={hrefs.space(ESPACE, PAGE_REGLAGES)} aria-current={section === PAGE_REGLAGES ? 'page' : undefined}><Icon name="reglages" size={18} /><span class="grow v-ell">Réglages de l’instant replay</span></a>
 </div>
 
 <style>
-  .side-head { gap: 8px; }
   .rn-usage { margin: var(--espace-4) var(--espace-2) var(--espace-2); }
   button.nav-item { text-align: left; cursor: pointer; }
 </style>

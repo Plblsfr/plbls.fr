@@ -32,7 +32,7 @@ export interface EtatOverlay { indicateur: boolean; messages: MessageOverlay[] }
 
 export const CLE = 'estompe.replay'
 export const ESPACE = 'clips'
-export const PAGE_REGLAGES = 'replay'
+export const PAGE_REGLAGES = ':reglages'
 export const ABSENT = 'instant replay absent de ce build'
 export const GO = 1024 ** 3
 export const DUREE_MIN_S = 15
@@ -52,12 +52,12 @@ export const DEFAUTS: ReglagesReplay = {
 const borner = (n: unknown, min: number, max: number, defaut: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : defaut)
 const textes = (l: unknown) => (Array.isArray(l) ? [...new Set(l.filter((x): x is string => typeof x === 'string' && !!x.trim()).map((x) => x.trim()))].slice(0, 200) : [])
 
-export function lireReglages(brut: string | null, version: string): ReglagesReplay {
-  let p: Partial<ReglagesReplay> & { version?: string } = {}
+export function lireReglages(brut: string | null): ReglagesReplay {
+  let p: Partial<ReglagesReplay> = {}
   try { p = JSON.parse(brut ?? '{}') ?? {} } catch { p = {} }
   if (typeof p !== 'object') p = {}
   return {
-    actif: p.actif === true && p.version === version,
+    actif: p.actif === true,
     resolution: RESOLUTIONS.some(([id]) => id === p.resolution) ? p.resolution! : DEFAUTS.resolution,
     ips: CADENCES.includes(p.ips!) ? p.ips! : DEFAUTS.ips,
     dureeS: borner(p.dureeS, DUREE_MIN_S, DUREE_MAX_S, DEFAUTS.dureeS),
@@ -72,7 +72,7 @@ export function lireReglages(brut: string | null, version: string): ReglagesRepl
   }
 }
 
-export const ecrireReglages = (r: ReglagesReplay, version: string) => JSON.stringify({ ...r, version })
+export const ecrireReglages = (r: ReglagesReplay) => JSON.stringify(r)
 
 export function reglagesMoteur(r: ReglagesReplay, voix: Voix): ReglagesMoteur {
   const v = r.micro ? voix : VOIX_NEUTRE
