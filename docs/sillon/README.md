@@ -432,7 +432,7 @@ Pochette : Estompe ne la télécharge ni ne la relaie. La carte ne porte que l'i
 | `SILLON_DECOUVERTE_GO` | `plbls.env` (20) | budget de la découverte en Gio ; 0 = aucune découverte |
 | `SILLON_DECOUVERTE_PAR_JOUR` | `plbls.env` (2) | albums découverts par personne sur 24 heures glissantes |
 | `SILLON_DECOUVERTE_ESSAI_JOURS` | `plbls.env` (30) | délai sans écoute complète avant de proposer une découverte à la suppression |
-| `SILLON_PUBLIC_URL` | `plbls.env` (`https://api.plbls.fr/sillon`) | URL publique de l'API pour le front (`estompe-web` au démarrage : `config.js` et CSP ; apps au build, `VITE_SILLON_URL` l'emporte) ; vide = pas de section |
+| `SILLON_PUBLIC_URL` | `plbls.env` (`https://api.plbls.fr/sillon`) | URL publique de l'API pour le front (`web` au démarrage : `config.js` et CSP ; apps au build, `VITE_SILLON_URL` l'emporte) ; vide = pas de section |
 | `SABLIER_REDIS_URL`, `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | communes ([`deploy/README.md`](../../deploy/README.md)) | file d'évènements de Sablier (écoutes) ; sans adresse, aucun évènement émis |
 | `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`, `GATEWAY_URL`, `GATEWAY_INTERNE_URL`, `AEGIS_URL` | communes ([`deploy/README.md`](../../deploy/README.md)) | base `sillon` sur le serveur commun, gateway, aegis |
 

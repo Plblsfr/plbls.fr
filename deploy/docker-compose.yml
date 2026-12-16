@@ -131,8 +131,8 @@ services:
     expose: ["8080"]
     networks: [default, medias]
 
-  estompe-web:
-    image: ghcr.io/plblsfr/estompe-web:${ESTOMPE_WEB_TAG:-latest}
+  web:
+    image: ghcr.io/plblsfr/web:${WEB_TAG:-latest}
     restart: unless-stopped
     <<: *durci
     environment:

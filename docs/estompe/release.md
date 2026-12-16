@@ -25,7 +25,7 @@ Un tag annoté, créé sur `main` après la fusion de la PR `release/…`, livre
 | Tag | Livre | Version lue dans `.version` |
 |---|---|---|
 | `estompe-api-vX.Y.Z` | image Docker de l'API (`ghcr.io/plblsfr/estompe`, `latest` + `X.Y.Z`) | `api` |
-| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/estompe-web`), installeur Windows, APK Android | `app` |
+| `estompe-app-vX.Y.Z` | web (image `ghcr.io/plblsfr/web`), installeur Windows, APK Android | `app` |
 
 Livrer l'un, l'autre ou les deux = poser le ou les tags voulus (les deux sur le même commit pour tout livrer). Il n'y a plus de tag `v*`.
 Ne jamais écraser ni supprimer un tag existant ; pousser un tag seul (`push origin <tag>`), jamais `--tags`.

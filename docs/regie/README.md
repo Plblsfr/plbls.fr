@@ -125,7 +125,7 @@ titre et affiche sa fiche à copier.
 - qBittorrent 5.2 ou plus récent : générer la clé dans Préférences > WebUI > API Key. Version plus ancienne : laisser la clé vide et
   donner `REGIE_QBITTORRENT_UTILISATEUR` et `REGIE_QBITTORRENT_MOT_DE_PASSE`.
 - aegis : rien à déclarer (il lit `AEGIS_TOKEN_REGIE` comme application `regie`), puis `regie:admin` aux comptes administrateurs.
-- Front : `REGIE_PUBLIC_URL` de `plbls.env`, lu au démarrage d'`estompe-web` et au build des apps natives (`VITE_REGIE_URL` pour les apps).
+- Front : `REGIE_PUBLIC_URL` de `plbls.env`, lu au démarrage de `web` et au build des apps natives (`VITE_REGIE_URL` pour les apps).
 
 ## Version
 

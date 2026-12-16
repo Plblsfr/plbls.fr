@@ -1,7 +1,7 @@
 {
   "mandatory": true,
-  "minVersion": "0.190.2",
-  "message": "Estompe change d'adresse : cette mise à jour est nécessaire pour continuer à l'utiliser.",
+  "minVersion": "1.0.0",
+  "message": "Nouvelle version 1.0 : cette mise à jour est nécessaire pour continuer à utiliser l'application.",
   "platforms": {
     "web": {},
     "android": {},

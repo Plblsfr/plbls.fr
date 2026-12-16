@@ -8,8 +8,8 @@ compromise ne peut pas s'exécuter dans le stack.
 LiveKit, Redis et speaches (`transcribe`) sont épinglés par tag **et** digest (`image:tag@sha256:…`). Pour changer de version :
 choisir le tag, lire son digest (`docker manifest inspect <image>:<tag>` ou l'en-tête `Docker-Content-Digest` du
 registre), remplacer tag et digest ensemble, redéployer et vérifier le vocal, les sessions et la transcription. Les images Estompe
-(`estompe`, `estompe-web`) sont construites par la CI ; en production, fixer `ESTOMPE_TAG`
-et `ESTOMPE_WEB_TAG` (`.env` du compose) sur un tag de version plutôt que sur `latest`.
+(`estompe`, `web`) sont construites par la CI ; en production, fixer `ESTOMPE_TAG`
+et `WEB_TAG` (`.env` du compose) sur un tag de version plutôt que sur `latest`.
 
 ## PostgreSQL
 
