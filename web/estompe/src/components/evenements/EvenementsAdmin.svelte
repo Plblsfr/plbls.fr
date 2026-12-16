@@ -102,7 +102,7 @@
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="evt-message">Message</label>
-          <input id="evt-message" class="plbls-input" maxlength={MESSAGE_MAX} placeholder="Facultatif : remplace la phrase sous le titre" bind:value={edition.saisie.message} />
+          <input id="evt-message" class="plbls-input" maxlength={MESSAGE_MAX} placeholder="Facultatif : phrase sous le titre" bind:value={edition.saisie.message} />
         </div>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
         <div class="evt-actions">
@@ -119,8 +119,8 @@
           <span class="evt-logo">plbls<span>.fr</span><Accessoire decor={edition.saisie.decor} /></span>
           <div class="evt-texte">
             {#if surtitreApercu}<p class="evt-surtitre">{surtitreApercu}</p>{/if}
-            <p class="evt-titre">Un coin du web {themeApercu?.mot} entre <span>amis</span>.</p>
-            <p class="evt-message">{edition.saisie.message.trim() || 'Messages, vocal, films et musique, à quelques-uns.'}</p>
+            <p class="evt-titre">Plbls, sur <span>invitation</span> seulement.</p>
+            {#if edition.saisie.message.trim()}<p class="evt-message">{edition.saisie.message.trim()}</p>{/if}
           </div>
         </div>
         <span class="v-note">Partout ailleurs (salons, messages privés, Entracte, Sillon…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo d'Estompe.</span>

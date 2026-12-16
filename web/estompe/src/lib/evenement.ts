@@ -3,7 +3,6 @@ export type Forme = 'rond' | 'coeur' | 'fleur' | 'feuille'
 
 export interface Theme {
   nom: string
-  mot: string
   surtitre: string
   accessoire: string
   particules: { nom: string; forme: Forme; couleurs: readonly string[]; taille: readonly [number, number]; nombre: number }
@@ -12,25 +11,25 @@ export interface Theme {
 
 export const THEMES: Readonly<Record<Decor, Theme>> = {
   noel: {
-    nom: 'Noël', mot: 'illuminé', surtitre: '',
+    nom: 'Noël', surtitre: '',
     accessoire: 'bonnet',
     particules: { nom: 'flocons', forme: 'rond', couleurs: ['rgb(150 175 210 / 55%)'], taille: [1.6, 3.4], nombre: 26 },
     ciel: { fond: 'linear-gradient(180deg, #0b1124 0%, #111a35 50%, #18244a 100%)', encre: '#e9edf5', gris: '#a3adc2', accent: '#f39abb', pied: '#5c6a88', points: 'rgb(255 255 255 / 7%)', boule: '#d8283f' },
   },
   valentin: {
-    nom: 'Saint-Valentin', mot: 'partagé', surtitre: '14 février · Saint-Valentin',
+    nom: 'Saint-Valentin', surtitre: '14 février · Saint-Valentin',
     accessoire: 'cœur',
     particules: { nom: 'cœurs', forme: 'coeur', couleurs: ['rgb(232 54 93 / 45%)', 'rgb(246 150 180 / 55%)'], taille: [10, 16], nombre: 14 },
     ciel: { fond: 'linear-gradient(180deg, #2a0f2e 0%, #5a1c45 55%, #8a3a58 100%)', encre: '#fbe9f0', gris: '#e2b6c8', accent: '#ffb3c9', pied: '#c99bb0', points: 'rgb(255 255 255 / 7%)', boule: '#e8365d' },
   },
   paques: {
-    nom: 'Pâques', mot: 'fleuri', surtitre: 'Joyeuses Pâques',
+    nom: 'Pâques', surtitre: 'Joyeuses Pâques',
     accessoire: 'oreilles de lapin',
     particules: { nom: 'fleurs', forme: 'fleur', couleurs: ['rgb(247 186 205 / 70%)', 'rgb(190 220 250 / 70%)', 'rgb(214 236 190 / 75%)'], taille: [11, 17], nombre: 14 },
     ciel: { fond: 'linear-gradient(180deg, #d9efff 0%, #eef7ff 55%, #fdf3e1 100%)', encre: '#1f2a1c', gris: '#5a6655', accent: '#c2416b', pied: '#2f4a28', points: 'rgb(31 42 28 / 8%)', boule: '#c2416b' },
   },
   halloween: {
-    nom: 'Halloween', mot: 'ensorcelé', surtitre: '31 octobre · Halloween',
+    nom: 'Halloween', surtitre: '31 octobre · Halloween',
     accessoire: 'chapeau de sorcière',
     particules: { nom: 'feuilles mortes', forme: 'feuille', couleurs: ['rgb(230 120 30 / 55%)', 'rgb(190 70 30 / 50%)', 'rgb(240 170 40 / 55%)'], taille: [12, 18], nombre: 14 },
     ciel: { fond: 'linear-gradient(180deg, #120a1f 0%, #24123a 55%, #3a1a3f 100%)', encre: '#f3e9ff', gris: '#b9a6cf', accent: '#ff9d3c', pied: '#8f7aa8', points: 'rgb(255 255 255 / 7%)', boule: '#ff8a1f' },
