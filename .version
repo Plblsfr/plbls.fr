@@ -1,14 +1,14 @@
 {
-  "api": "0.105.0",
-  "app": "0.190.1",
-  "security": "0.3.0",
-  "aegis": "0.5.2",
-  "entracte": "0.16.1",
-  "sillon": "0.5.1",
-  "sablier": "0.3.1",
-  "regie": "0.5.0",
+  "api": "0.105.1",
+  "app": "0.190.2",
+  "security": "0.3.1",
+  "aegis": "0.5.3",
+  "entracte": "0.16.2",
+  "sillon": "0.5.2",
+  "sablier": "0.3.2",
+  "regie": "0.5.1",
   "ui": "2.0.2",
-  "tirelire": "0.11.1",
-  "griffon": "0.2.1",
-  "escale": "0.2.2"
+  "tirelire": "0.11.2",
+  "griffon": "0.2.2",
+  "escale": "0.2.3"
 }
