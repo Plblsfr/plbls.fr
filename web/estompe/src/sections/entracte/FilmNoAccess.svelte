@@ -35,7 +35,7 @@
   <div class="film-noaccess-body">
     <p>{watching}, mais tu n'as pas encore accès aux films et séries d’Entracte.</p>
     {#if sent}
-      <p class="film-noaccess-sent v-alert ok" role="status"><Icon name="ok" size={16} /> Demande envoyée aux administrateurs d'Estompe.</p>
+      <p class="film-noaccess-sent v-alert ok" role="status"><Icon name="ok" size={16} /> Demande envoyée aux administrateurs de Plbls.</p>
     {:else if app.on('signalements')}
       <Bouton variante="rose" disabled={busy} onclick={() => void ask()}>Demander l'accès</Bouton>
     {/if}

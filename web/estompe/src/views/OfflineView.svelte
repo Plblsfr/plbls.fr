@@ -33,7 +33,7 @@
       <Bouton variante="contour" compact onclick={() => app.boot()}><Icon name="actualise" size={16} /> Se reconnecter</Bouton>
       {#if platform.ia}<Bouton variante="discret" compact icone="ia" onclick={() => router.go(hrefs.space(ESPACE_IA))}>IA locale</Bouton>{/if}
     </header>
-    <p class="v-note hors-ligne-note">Estompe n’arrive pas à joindre le serveur.{feuilles.length ? ' Tes feuilles de route restent consultables.' : ''}</p>
+    <p class="v-note hors-ligne-note">Plbls n’arrive pas à joindre le serveur.{feuilles.length ? ' Tes feuilles de route restent consultables.' : ''}</p>
     {#if feuilleId && introuvable}<p class="v-note hors-ligne-note" role="status">Ce voyage n’est pas enregistré sur cet appareil.</p>{/if}
     {#if feuilles.length}
       <section class="hors-ligne-feuilles" aria-labelledby="hors-ligne-feuilles">

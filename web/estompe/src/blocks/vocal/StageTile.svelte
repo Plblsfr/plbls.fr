@@ -107,7 +107,7 @@
         <button class="stop-watch" onclick={() => voice.watch(item.userId, false)} title="Arrêter de regarder"><Icon name="oeil" size={16} /> Arrêter de regarder</button>
       {/if}
       {#if pip}
-        <button onclick={flottante} aria-pressed={enPip} aria-label="Fenêtre flottante" title={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante : garder l\'écran visible hors d\'Estompe'}><Icon name="pip" size={16} /></button>
+        <button onclick={flottante} aria-pressed={enPip} aria-label="Fenêtre flottante" title={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante : garder l\'écran visible hors de Plbls'}><Icon name="pip" size={16} /></button>
       {/if}
       <button onclick={onpin} aria-label={big ? 'Détacher' : 'Mettre en grand'} title={big ? 'Détacher : revenir à la grille' : 'Mettre en grand dans la scène'}><Icon name={big ? 'grid' : 'focus'} size={16} /></button>
       <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran de l'écran (double-clic)"><Icon name="agrandir" size={16} /></button>
