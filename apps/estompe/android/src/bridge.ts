@@ -15,7 +15,7 @@ export interface Bridge {
 
 export const nativeBridge = () => (window as unknown as { EstompeNative?: Bridge }).EstompeNative
 
-export type SessionRequest = { op: 'login'; code: string; verifier: string; redirectUri: string } | { op: 'renew' } | { op: 'logout' } | { op: 'adopt'; refresh: string } | { op: 'screenshot' }
+export type SessionRequest = { op: 'login'; code: string; verifier: string; redirectUri: string } | { op: 'renew' } | { op: 'logout' } | { op: 'screenshot' }
 export interface SessionReply { status: number; access_token?: string; expires_in?: number; error?: string; image?: string }
 export type SessionCall = (r: SessionRequest) => Promise<SessionReply>
 interface SessionChannel { postMessage(m: string): void; onmessage: ((e: { data: string }) => void) | null }
