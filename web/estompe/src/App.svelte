@@ -7,6 +7,7 @@
   import { hrefs, router } from './lib/route.svelte'
   import { sectionOuverte, sessionOuverte, suivreUtilisation } from './lib/battement'
   import { platform } from './lib/platform'
+  import { titrePage } from './lib/servicesnav'
   import LoginView from './views/LoginView.svelte'
   import ActivateView from './views/ActivateView.svelte'
   import DeniedView from './views/DeniedView.svelte'
@@ -47,7 +48,7 @@
   })
   $effect(() => {
     const n = app.totalMentions
-    document.title = (n ? `(${n}) ` : '') + 'Estompe'
+    document.title = titrePage(router.current, n)
     // Badge de l'icône (PWA installée, app de bureau) ; absent de certains navigateurs.
     void (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {})
     void platform.notifications.setBadge?.(n)

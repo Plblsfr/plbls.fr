@@ -99,8 +99,8 @@
 
 <nav class="rail" class:replie class:arbre={grille} class:espaces={mode === 'espaces'} aria-label="Navigation principale">
   <div class="rail-tete">
-    <span class="rail-logo" aria-hidden="true">E<Accessoire /></span>
-    <span class="rail-nom rail-l">Estompe</span>
+    <span class="rail-logo" aria-hidden="true"><Icon name="plbls" size={28} /><Accessoire /></span>
+    <span class="rail-nom rail-l">Plbls</span>
     <button class="rail-bascule" onclick={onbascule} aria-expanded={!replie} aria-label={replie ? 'Déplier le menu' : 'Replier le menu'} title={replie ? 'Déplier le menu' : 'Replier le menu'}><Icon name="panneau" size={18} /></button>
   </div>
   <button class="rail-cherche" onclick={openSearch} aria-label="Recherche globale" title="Rechercher (Ctrl+K)"><Icon name="cherche" size={18} /><span class="rail-l grow">Rechercher</span><kbd class="rail-l">Ctrl K</kbd></button>
@@ -176,6 +176,7 @@
   .rail { --rail-doux: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); --rail-survol: color-mix(in srgb, var(--dock-texte) 9%, transparent); flex: none; width: var(--rail-l, 248px); display: flex; flex-direction: column; gap: 2px; min-height: 0; padding: 14px 10px var(--espace-2); box-sizing: border-box; background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset -1px 0 0 var(--dock-trait); }
   .rail-tete { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-left: 4px; }
   .rail-logo { position: relative; display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: var(--r-s); background: var(--rose); color: var(--encre); font-family: var(--f-titre); font-weight: 800; font-size: 18px; line-height: 1; }
+  .rail-logo { --logo-corps: #3a3550; background: #f6c6d6; }
   .rail-nom { flex: 1; min-width: 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
   .rail-bascule { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--r-s); background: transparent; color: var(--rail-doux); cursor: pointer; }
   .rail-cherche { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 8px 0 4px; padding: 0 10px; border: 0; border-radius: var(--r-s); background: var(--rail-survol); color: var(--rail-doux); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }

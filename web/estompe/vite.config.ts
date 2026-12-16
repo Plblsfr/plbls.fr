@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => ({
       injectRegister: mode === 'windows' || mode === 'android' ? false : 'auto',
       selfDestroying: mode === 'windows' || mode === 'android',
       manifest: {
-        name: 'Estompe',
-        short_name: 'Estompe',
+        name: 'Plbls',
+        short_name: 'Plbls',
         description: 'Messagerie écrite et vocale',
         lang: 'fr',
         start_url: '/',
