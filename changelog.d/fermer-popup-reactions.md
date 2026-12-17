@@ -1,0 +1,1 @@
+- [x] Messages : la bulle « qui a réagi » (et la bulle « Vu par ») se ferme quand on touche en dehors, quand on fait défiler la conversation, à Échap et au retour Android, plus seulement avec son bouton « Fermer ». Non vérifié : sur un vrai téléphone (Android, iOS) et dans l'app Windows.

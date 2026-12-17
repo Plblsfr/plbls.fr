@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placePopup } from './popup'
+import { fermeDehors, placePopup } from './popup'
 
 const vw = 800, vh = 600
 describe('placePopup', () => {
@@ -16,5 +16,33 @@ describe('placePopup', () => {
   it('reste dans la fenêtre en bas', () => {
     const p = placePopup({ left: 100, top: 40, right: 160, bottom: 590 }, 200, 100, vw, vh)
     expect(p.top + 100).toBeLessThanOrEqual(vh - 8)
+  })
+})
+
+describe('fermeDehors', () => {
+  const monter = (garder?: string) => {
+    document.body.innerHTML = '<div id="liste"><button class="ouvre"></button><div id="bulle"><button id="dedans"></button></div></div>'
+    let fermee = 0
+    const action = fermeDehors(document.getElementById('bulle')!, { fermer: () => fermee++, garder })
+    return { action, fermee: () => fermee }
+  }
+  it('se ferme au toucher dehors, pas dedans ni sur le bouton gardé', () => {
+    const b = monter('.ouvre')
+    document.getElementById('dedans')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    document.querySelector('.ouvre')!.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(b.fermee()).toBe(0)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(b.fermee()).toBe(1)
+    b.action.destroy()
+  })
+  it('se ferme quand la liste défile, pas quand la bulle défile', () => {
+    const b = monter()
+    document.getElementById('bulle')!.dispatchEvent(new Event('scroll'))
+    expect(b.fermee()).toBe(0)
+    document.getElementById('liste')!.dispatchEvent(new Event('scroll'))
+    expect(b.fermee()).toBe(1)
+    b.action.destroy()
+    document.getElementById('liste')!.dispatchEvent(new Event('scroll'))
+    expect(b.fermee()).toBe(1)
   })
 })
