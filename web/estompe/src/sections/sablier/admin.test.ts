@@ -22,10 +22,10 @@ describe('conversions d’unités des seuils', () => {
 })
 
 describe('formulaire de trophée', () => {
-  const tiers = (over: Partial<Formulaire> = {}): Formulaire => ({ ...formulaireVide(c), cle: 'melomane', nom: 'Mélomane', description: 'Du temps passé à écouter.', icone: 'casque', stat: 'sillon.seconds', periode: 'all', seuils: ['10', '100'], ...over })
+  const tiers = (over: Partial<Formulaire> = {}): Formulaire => ({ ...formulaireVide(c), cle: 'melomane', nom: 'Mélomane', description: 'Du temps passé à écouter.', icone: 'casque', stat: 'usage.active_seconds', periode: 'all', seuils: ['10', '100'], ...over })
 
   it('C7 : crée un trophée à paliers avec la requête attendue par le serveur', () => {
-    expect(versRequete(tiers(), c, ICONES)).toEqual({ ok: true, corps: { key: 'melomane', name: 'Mélomane', description: 'Du temps passé à écouter.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'sillon.seconds', period: 'all', thresholds: [36_000, 360_000] } })
+    expect(versRequete(tiers(), c, ICONES)).toEqual({ ok: true, corps: { key: 'melomane', name: 'Mélomane', description: 'Du temps passé à écouter.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'usage.active_seconds', period: 'all', thresholds: [36_000, 360_000] } })
   })
 
   it('C7 : crée un exploit codé avec son paramètre, sans champs des paliers ; sans paramètre s’il n’en prend pas', () => {
@@ -93,7 +93,7 @@ describe('listes de l’administration', () => {
 
   it('décrit une ligne de trophée : type, stat, période et seuils dans leur unité', () => {
     const liste = tropheesAdmin()
-    expect(ligneTrophee(liste[0], c)).toEqual({ type: 'Paliers', code: false, stat: 'Temps d’écoute', periode: 'Tout', seuils: '24 h · 100 h · 500 h · 2 000 h' })
+    expect(ligneTrophee(liste[0], c)).toEqual({ type: 'Paliers', code: false, stat: 'Temps actif', periode: 'Tout', seuils: '24 h · 100 h · 500 h · 2 000 h' })
     expect(ligneTrophee(liste[1], c)).toEqual({ type: 'Exploit', code: true, stat: 'Long appel', periode: '—', seuils: '3 h' })
     expect(ligneTrophee(liste[2], c)).toMatchObject({ type: 'Série de jours', periode: '—', seuils: '3 · 7' })
     expect(resumeTrophees(liste)).toBe('3 trophées, 2 actifs.')

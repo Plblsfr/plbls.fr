@@ -16,7 +16,6 @@ const SECTION_DE_ROUTE = new Map<string, Section>([
   ['channel', 'messagerie'],
   ['dm', 'messagerie'],
   ['films', 'entracte'],
-  ['musique', 'sillon'],
   ['regie', 'regie'],
   ['admin', 'admin'],
   ['stats', 'sablier'],

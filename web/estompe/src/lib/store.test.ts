@@ -11,12 +11,6 @@ vi.mock('./api', () => ({
   entracteOn: () => entracteMock.on,
   entracteApi: { me: vi.fn(async () => { if (!entracteMock.me) throw new Error('sans session'); return entracteMock.me }), fcmSubscribe: vi.fn(async () => {}), pushSubscribe: vi.fn(async () => {}), notifications: vi.fn(async () => ({ items: [], last_id: 0 })) },
 }))
-const sillonMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; add: boolean; admin: boolean }; sections: string[] } }))
-vi.mock('../sections/sillon/sillon', async (orig) => ({
-  ...(await orig<typeof import('../sections/sillon/sillon')>()),
-  sillonOn: () => sillonMock.on,
-  sillonApi: { me: vi.fn(async () => { if (!sillonMock.me) throw new Error('sans session'); return sillonMock.me }), preferences: vi.fn(async () => ({ quality: 'haute', qualities: [] })) },
-}))
 const sablierMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; admin: boolean }; sections: string[] }, nonVus: 0 }))
 vi.mock('../sections/sablier/sablier', async (orig) => ({
   ...(await orig<typeof import('../sections/sablier/sablier')>()),
@@ -211,7 +205,7 @@ describe('section Tirelire selon les permissions', () => {
     history.replaceState(null, '', hash)
     await s.boot().catch(() => {})
   }
-  afterEach(() => { tirelireMock.on = false; tirelireMock.me = null; sillonMock.on = false; sillonMock.me = null; history.replaceState(null, '', '#/') })
+  afterEach(() => { tirelireMock.on = false; tirelireMock.me = null; entracteMock.on = false; entracteMock.me = null; history.replaceState(null, '', '#/') })
 
   it('avec tirelire:access la section est annoncée, sans elle non', async () => {
     await boot(tirelireMe(true))
@@ -237,8 +231,8 @@ describe('section Tirelire selon les permissions', () => {
   it('sans messagerie, Tirelire seul n’ouvre pas l’app ; avec une autre section, son adresse est gardée', async () => {
     await boot(tirelireMe(true), true, refus)
     expect(s.phase).not.toBe('sections')
-    sillonMock.on = true
-    sillonMock.me = { sub: 'kc-me', name: 'moi', email: '', permissions: { access: true, add: false, admin: false }, sections: ['library'] }
+    entracteMock.on = true
+    entracteMock.me = { sub: 'kc-me', name: 'moi', email: '', permissions: { access: true, request: false, admin: false }, push: { web: false, fcm: false } }
     await boot(tirelireMe(true), true, refus, '#/tirelire/operations')
     expect(s.phase).toBe('sections')
     expect(s.tirelire).toBe(true)
@@ -272,51 +266,6 @@ describe('section Griffon selon les permissions', () => {
     await boot(griffonMe(true), false)
     expect(s.phase).toBe('ready')
     expect(s.griffon).toBe(false)
-  })
-})
-
-describe('sections selon les permissions (Sillon)', () => {
-  const sillon = (access: boolean) => ({ sub: 'kc-me', name: 'moi', email: '', permissions: { access, add: false, admin: false }, sections: access ? ['library'] : [] })
-  const boot = async (me: Record<string, unknown>, s1: ReturnType<typeof sillon> | null, films: boolean | null = null) => {
-    sillonMock.on = true
-    sillonMock.me = s1
-    entracteMock.on = films !== null
-    entracteMock.me = films === null ? null : { sub: 'kc-me', name: 'moi', email: '', permissions: { access: films, request: false, admin: false }, push: { web: false, fcm: false } }
-    Object.assign(api, { me: vi.fn(async () => me) })
-    vi.mocked(api.servers).mockClear()
-    history.replaceState(null, '', '#/')
-    await s.boot().catch(() => {})
-  }
-  const refus = { activated: false, allowed: false, admin: false, rights: [] }
-  afterEach(() => { sillonMock.on = false; sillonMock.me = null; entracteMock.on = false; entracteMock.me = null })
-
-  it('Sillon seul : la section Sillon s’ouvre directement, sans messagerie', async () => {
-    await boot(refus, sillon(true))
-    expect(s.phase).toBe('sections')
-    expect(s.musique).toBe(true)
-    expect(s.movies).toBe(false)
-    expect(location.hash).toBe('#/musique')
-    expect(api.servers).not.toHaveBeenCalled()
-  })
-  it('Sillon et Entracte sans messagerie : les deux sections, Entracte d’abord', async () => {
-    await boot(refus, sillon(true), true)
-    expect(s.phase).toBe('sections')
-    expect(s.musique && s.movies).toBe(true)
-    expect(location.hash).toBe('#/films')
-  })
-  it('Estompe et Sillon : messagerie avec la section Sillon ; sans sillon:access, pas de section', async () => {
-    const estompe = { activated: true, allowed: true, id: 'me', pseudo: 'moi', blocks: [] }
-    await boot(estompe, sillon(true))
-    expect(s.phase).toBe('ready')
-    expect(s.musique).toBe(true)
-    await boot(estompe, sillon(false))
-    expect(s.phase).toBe('ready')
-    expect(s.musique).toBe(false)
-    expect(s.sillonMe?.permissions.access).toBe(false)
-  })
-  it('Sillon sans sillon:access et sans messagerie : page « aucun accès »', async () => {
-    await boot(refus, sillon(false))
-    expect(s.phase).toBe('denied')
   })
 })
 

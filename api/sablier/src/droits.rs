@@ -11,7 +11,6 @@ use crate::identite::Identite;
 
 pub const APPLICATION: &str = "sablier";
 pub const ENTRACTE: &str = "entracte:access";
-pub const SILLON: &str = "sillon:access";
 const TTL_MAX: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 2000;
 pub const COMPTES_MAX: usize = 500;
@@ -68,7 +67,6 @@ pub struct Droits {
     pub access: bool,
     pub admin: bool,
     pub entracte: bool,
-    pub sillon: bool,
 }
 
 impl Droits {
@@ -123,7 +121,6 @@ pub fn lire_effectifs(v: &Value) -> Droits {
         access: oui(&Droit::Acces.nom()),
         admin: oui(&Droit::Admin.nom()),
         entracte: oui(ENTRACTE),
-        sillon: oui(SILLON),
     }
 }
 
@@ -173,11 +170,9 @@ impl Aegis {
     }
 
     pub async fn acces_services(&self, sub: &str) -> Result<Droits, Injoignable> {
-        let (entracte, sillon) =
-            tokio::try_join!(self.demander(sub, ENTRACTE), self.demander(sub, SILLON))?;
+        let entracte = self.demander(sub, ENTRACTE).await?;
         Ok(Droits {
             entracte,
-            sillon,
             ..Droits::default()
         })
     }
@@ -243,7 +238,7 @@ impl Aegis {
                 }
             }
         };
-        (d.entracte, d.sillon) = tokio::join!(ailleurs(ENTRACTE), ailleurs(SILLON));
+        d.entracte = ailleurs(ENTRACTE).await;
         let ttl = v["valid_until"]
             .as_str()
             .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
@@ -287,8 +282,7 @@ mod tests {
             "sablier:admin": {"allow": ["*"], "deny": ["*"]},
             "entracte:access": {"allow": ["*"], "deny": []},
             "entracte:admin": {"allow": ["*"], "deny": []},
-            "sillon:access": {"allow": [], "deny": []},
-            "sillon:admin": {"allow": ["*"], "deny": []}
+            "regie:access": {"allow": [], "deny": []}
         }});
         assert_eq!(
             lire_effectifs(&v),
@@ -296,11 +290,10 @@ mod tests {
                 access: true,
                 admin: false,
                 entracte: true,
-                sillon: false
             }
         );
-        assert_eq!(accordee(&v, SILLON), Some(false));
-        assert_eq!(accordee(&v, "regie:access"), None);
+        assert_eq!(accordee(&v, "regie:access"), Some(false));
+        assert_eq!(accordee(&v, "griffon:access"), None);
         assert_eq!(lire_effectifs(&json!({})), Droits::default());
     }
 
@@ -310,7 +303,6 @@ mod tests {
         let d = Droits {
             access: true,
             entracte: true,
-            sillon: true,
             ..Droits::default()
         };
         assert_eq!(d.sections(), ["stats"]);

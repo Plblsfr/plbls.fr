@@ -194,14 +194,7 @@ mod tests {
     const PORT_FERME: &str = "redis://127.0.0.1:1";
 
     fn evenement() -> Evenement {
-        Evenement::nouveau(
-            "sub-alice",
-            Donnees::SillonEcoute {
-                piste: "p1".into(),
-                secondes: 30,
-                comptee: true,
-            },
-        )
+        Evenement::nouveau("sub-alice", Donnees::EstompePartageEcran { secondes: 30 })
     }
 
     fn mille_appels(e: &Emetteur) -> Duration {

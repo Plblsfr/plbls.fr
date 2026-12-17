@@ -7,10 +7,8 @@
   import MusicMini from '../blocks/musique/MusicMini.svelte'
   import SoloMini from '../blocks/videos/SoloMini.svelte'
   import VoiceControls from '../blocks/vocal/VoiceControls.svelte'
-  import SillonMini from '../sections/sillon/SillonMini.svelte'
   import { solo } from '../blocks/videos/solo.svelte'
   import { voice } from '../blocks/vocal/voice.svelte'
-  import { lecteur } from '../sections/sillon/sillon.svelte'
   import { app } from '../lib/store.svelte'
   import { hrefs } from '../lib/route.svelte'
   import { STATUS_LABEL } from '../lib/format'
@@ -25,7 +23,7 @@
   const openMeMenu = () => menuFrom(meBtn!, menuMoi(serverId), true)
   const enVocal = $derived(voice.state !== 'idle' && !!voiceChannel)
   const musiqueIci = $derived(enVocal && app.on('musique') && !!voice.channelId && !!app.music[voice.channelId]?.state?.meta)
-  const joue = $derived(enVocal || musiqueIci || !!solo.current || !!lecteur.piste)
+  const joue = $derived(enVocal || musiqueIci || !!solo.current)
   const sousTitre = $derived(app.activityOf(app.meId) ? `🎮 ${app.activityOf(app.meId)}` : app.listeningOf(app.meId) ? `🎵 Écoute ${app.listeningOf(app.meId)}` : STATUS_LABEL[app.presenceOf(app.meId)])
 </script>
 
@@ -47,7 +45,6 @@
     <div class="dock">
       {#if musiqueIci && voice.channelId}<MusicMini channelId={voice.channelId} salon />{/if}
       <SoloMini />
-      <SillonMini />
       {#if enVocal && voiceChannel}
         <div class="voice-bar" role="region" aria-label="Vocal">
           <div class="voice-head">

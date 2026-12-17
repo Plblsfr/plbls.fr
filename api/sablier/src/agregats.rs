@@ -171,25 +171,6 @@ pub async fn plus_grande(
     .await
 }
 
-pub async fn cles_distinctes(
-    pool: &PgPool,
-    sub: &str,
-    stat: &str,
-    du: NaiveDate,
-    au: NaiveDate,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT COUNT(DISTINCT cle) FROM agregats_jour
-        WHERE sub = $1 AND stat = $2 AND jour BETWEEN $3 AND $4 AND valeur > 0",
-    )
-    .bind(sub)
-    .bind(stat)
-    .bind(du)
-    .bind(au)
-    .fetch_one(pool)
-    .await
-}
-
 pub async fn jours_actifs(
     pool: &PgPool,
     sub: &str,
@@ -206,26 +187,6 @@ pub async fn jours_actifs(
     .bind(du)
     .bind(au)
     .fetch_one(pool)
-    .await
-}
-
-pub async fn cles_par_jour(
-    pool: &PgPool,
-    sub: &str,
-    stat: &str,
-    du: NaiveDate,
-    au: NaiveDate,
-) -> Result<Vec<(NaiveDate, String)>, sqlx::Error> {
-    sqlx::query_as(
-        "SELECT jour, cle FROM agregats_jour
-        WHERE sub = $1 AND stat = $2 AND jour BETWEEN $3 AND $4 AND valeur > 0
-        ORDER BY jour, cle",
-    )
-    .bind(sub)
-    .bind(stat)
-    .bind(du)
-    .bind(au)
-    .fetch_all(pool)
     .await
 }
 
@@ -266,9 +227,6 @@ mod tests {
         assert_eq!(plus_grande(pool, "a", "m", j1, j3).await.unwrap(), 9);
         assert_eq!(plus_grande(pool, "a", "m", j3, j3).await.unwrap(), 7);
         assert_eq!(plus_grande(pool, "a", "m", j1, j1).await.unwrap(), 0);
-        assert_eq!(cles_distinctes(pool, "a", "s", j1, j3).await.unwrap(), 2);
-        assert_eq!(cles_distinctes(pool, "a", "s", j3, j3).await.unwrap(), 1);
-        assert_eq!(cles_distinctes(pool, "c", "s", j1, j3).await.unwrap(), 0);
         assert_eq!(somme(pool, "c", "s", j1, j3).await.unwrap(), 0);
         assert_eq!(
             par_cle(pool, "a", "s", j1, j3).await.unwrap(),

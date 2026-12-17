@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::{
     agregats::UTILISATION,
-    domaines::{entracte, messagerie, sillon},
+    domaines::{entracte, messagerie},
     droits::Droits,
     effacement,
     etat::AppState,
@@ -25,7 +25,6 @@ pub const TOUT: Droits = Droits {
     access: true,
     admin: false,
     entracte: true,
-    sillon: true,
 };
 
 async fn consulter(state: &AppState, admin: &Personne, cible: &str) -> Result<(), Response> {
@@ -57,19 +56,6 @@ pub async fn voir_entracte(
     let plage = demande.plage(&state).await?;
     consulter(&state, &admin, &sub).await?;
     Ok(ok(&entracte::lire(state.pool(), &sub, &plage)
-        .await
-        .map_err(bd)?))
-}
-
-pub async fn voir_sillon(
-    State(state): State<AppState>,
-    admin: Personne,
-    Path(sub): Path<String>,
-    Query(demande): Query<Demande>,
-) -> Result<Response, Response> {
-    let plage = demande.plage(&state).await?;
-    consulter(&state, &admin, &sub).await?;
-    Ok(ok(&sillon::lire(state.pool(), &sub, &plage)
         .await
         .map_err(bd)?))
 }
@@ -198,14 +184,13 @@ pub async fn voir_personnes(
     Ok(ok(&json!({ "directory": source, "people": fiches })))
 }
 
-type Totaux = (Option<NaiveDate>, i64, i64, i64, i64, i64);
+type Totaux = (Option<NaiveDate>, i64, i64, i64, i64);
 
-fn totaux_en_json((_, personnes, utilisation, regarde, ecoute, messages): &Totaux) -> Value {
+fn totaux_en_json((_, personnes, utilisation, regarde, messages): &Totaux) -> Value {
     json!({
         "active_people": personnes,
         "usage_seconds": utilisation,
         "watched_seconds": regarde,
-        "listened_seconds": ecoute,
         "messages": messages,
     })
 }
@@ -217,11 +202,10 @@ pub async fn totaux(pool: &PgPool, plage: &Plage) -> Result<Value, sqlx::Error> 
             .await?;
     let intervalle = plage.intervalle(premier);
     let lignes: Vec<Totaux> = sqlx::query_as(
-        "SELECT jour, COUNT(DISTINCT sub) FILTER (WHERE valeur > 0 AND stat <> $7),
+        "SELECT jour, COUNT(DISTINCT sub) FILTER (WHERE valeur > 0 AND stat <> $6),
             COALESCE(SUM(valeur) FILTER (WHERE stat = $3), 0)::bigint,
             COALESCE(SUM(valeur) FILTER (WHERE stat = $4), 0)::bigint,
-            COALESCE(SUM(valeur) FILTER (WHERE stat = $5), 0)::bigint,
-            COALESCE(SUM(valeur) FILTER (WHERE stat = $6), 0)::bigint
+            COALESCE(SUM(valeur) FILTER (WHERE stat = $5), 0)::bigint
         FROM agregats_jour WHERE jour BETWEEN $1 AND $2
         GROUP BY GROUPING SETS ((jour), ()) ORDER BY jour NULLS FIRST",
     )
@@ -229,7 +213,6 @@ pub async fn totaux(pool: &PgPool, plage: &Plage) -> Result<Value, sqlx::Error> 
     .bind(intervalle.to)
     .bind(UTILISATION)
     .bind(entracte::SECONDES)
-    .bind(sillon::SECONDES)
     .bind(messagerie::MESSAGES)
     .bind(messagerie::REACTIONS_RECUES)
     .fetch_all(pool)
@@ -324,7 +307,7 @@ mod tests {
                 assert!(r.texte().contains("sablier:admin"), "{m} {chemin}");
             }
         }
-        assert_eq!(vues, 16);
+        assert_eq!(vues, 15);
         assert_eq!(e.lignes_de("sub-bruno").await, avant);
         let journal: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM consultations")
             .fetch_one(e.state.pool())
@@ -377,13 +360,8 @@ mod tests {
             (entracte["access"].clone(), entracte["seconds"].clone()),
             (json!(true), json!(600))
         );
-        let sillon = vue(format!("/sillon?{requete}")).await;
-        assert_eq!(
-            (sillon["access"].clone(), sillon["seconds"].clone()),
-            (json!(true), json!(120))
-        );
         let series = vue("/streaks".into()).await;
-        assert!(series["entracte"].is_object() && series["sillon"].is_object());
+        assert!(series["entracte"].is_object());
         let trophees = vue("/trophies".into()).await;
         assert_eq!(trophees["unlocked"][0]["key"], "premier_jour");
         assert!(trophees["hidden_remaining"].as_i64().unwrap() > 0);
@@ -441,13 +419,19 @@ mod tests {
             vide.json(),
             json!({
                 "period": "all", "from": "2026-03-31", "to": "2026-03-31", "active_people": 0,
-                "usage_seconds": 0, "watched_seconds": 0, "listened_seconds": 0, "messages": 0, "by_day": [],
+                "usage_seconds": 0, "watched_seconds": 0, "messages": 0, "by_day": [],
             })
         );
         for (sub, j, stat, cle, n) in [
             ("sub-alice", "2026-03-02", UTILISATION, "web|sablier", 600),
             ("sub-alice", "2026-03-02", messagerie::MESSAGES, "prive", 4),
-            ("sub-bruno", "2026-03-02", sillon::SECONDES, "", 300),
+            (
+                "sub-bruno",
+                "2026-03-02",
+                messagerie::VOCAL_SECONDES,
+                "prive",
+                300,
+            ),
             ("sub-bruno", "2026-03-03", entracte::SECONDES, "", 900),
             ("sub-bruno", "2026-03-03", UTILISATION, "web|entracte", 100),
             (
@@ -469,21 +453,21 @@ mod tests {
             .get("admin", "/admin/totals?period=month&date=2026-03-15")
             .await;
         assert_eq!(r.statut, StatusCode::OK);
-        let jour_de = |day: &str, personnes: i64, valeurs: [i64; 4]| {
+        let jour_de = |day: &str, personnes: i64, valeurs: [i64; 3]| {
             json!({
                 "day": day, "active_people": personnes, "usage_seconds": valeurs[0],
-                "watched_seconds": valeurs[1], "listened_seconds": valeurs[2], "messages": valeurs[3],
+                "watched_seconds": valeurs[1], "messages": valeurs[2],
             })
         };
         assert_eq!(
             r.json(),
             json!({
                 "period": "month", "from": "2026-03-01", "to": "2026-03-31", "active_people": 2,
-                "usage_seconds": 700, "watched_seconds": 900, "listened_seconds": 300, "messages": 4,
+                "usage_seconds": 700, "watched_seconds": 900, "messages": 4,
                 "by_day": [
-                    jour_de("2026-03-02", 2, [600, 0, 300, 4]),
-                    jour_de("2026-03-03", 1, [100, 900, 0, 0]),
-                    jour_de("2026-03-04", 0, [0, 0, 0, 0]),
+                    jour_de("2026-03-02", 2, [600, 0, 4]),
+                    jour_de("2026-03-03", 1, [100, 900, 0]),
+                    jour_de("2026-03-04", 0, [0, 0, 0]),
                 ],
             })
         );

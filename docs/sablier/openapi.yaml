@@ -3,7 +3,7 @@ info:
   title: Sablier
   version: 0.1.0
   description: |
-    Service de statistiques de plbls.fr : temps d'utilisation de l'app, statistiques d'Entracte, de Sillon et de la messagerie,
+    Service de statistiques de plbls.fr : temps d'utilisation de l'app, statistiques d'Entracte et de la messagerie,
     trophées, séries de jours, récaps, partage sur le profil, export et effacement de ses données, administration
     (vue par personne, totaux, journal des consultations).
     Ce document suit le code : chaque route de `api/sablier/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
@@ -71,12 +71,12 @@ paths:
       summary: "Identité, permissions, sections à afficher et intervalle de battement (aucune permission Sablier exigée)"
       description: |
         `sections` liste ce que la personne peut ouvrir, dans cet ordre : `stats` (`sablier:access`), `admin` (`sablier:admin`) ;
-        vide sans aucune permission Sablier : la section n'est pas à afficher. `permissions.entracte` et `permissions.sillon` disent
-        si la personne a `entracte:access` et `sillon:access` (statistiques de ces services à proposer).
+        vide sans aucune permission Sablier : la section n'est pas à afficher. `permissions.entracte` dit
+        si la personne a `entracte:access` (statistiques d'Entracte à proposer).
         `heartbeat_seconds` : intervalle auquel envoyer `POST /heartbeat`.
         aegis injoignable : permissions toutes fausses, sections vides.
       responses:
-        "200": { description: "`{sub, name, email, permissions: {access, admin, entracte, sillon}, sections: [string], heartbeat_seconds}`" }
+        "200": { description: "`{sub, name, email, permissions: {access, admin, entracte}, sections: [string], heartbeat_seconds}`" }
         "401": { $ref: "#/components/responses/401" }
         "502": { $ref: "#/components/responses/502" }
   /heartbeat:
@@ -96,7 +96,7 @@ paths:
               required: [platform, section]
               properties:
                 platform: { type: string, enum: [web, pwa, windows, android] }
-                section: { type: string, enum: [messagerie, entracte, sillon, regie, sablier, admin, autre] }
+                section: { type: string, enum: [messagerie, entracte, regie, sablier, admin, autre] }
       responses:
         "204": { description: "battement compté" }
         "400": { description: "`invalid` : plateforme ou section hors liste, corps illisible" }
@@ -143,23 +143,6 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
-  /sillon:
-    get:
-      summary: "Ses statistiques Sillon sur une période (`sablier:access`, et `sillon:access` pour avoir des valeurs)"
-      description: |
-        Sans `sillon:access`, la réponse est `200 {"access": false}` et ne porte aucune statistique. Avec l'accès : `seconds`, temps
-        d'écoute (toutes les secondes écoutées) ; `tracks_played`, écoutes comptées par Sillon (30 s ou la moitié de la piste) ;
-        `distinct_tracks`, pistes différentes parmi les écoutes comptées de la période. Pour `all`, `from` et `to` comme `GET /usage`.
-      parameters:
-        - { $ref: "#/components/parameters/period" }
-        - { $ref: "#/components/parameters/date" }
-      responses:
-        "200": { description: "`{access: false}` ou `{access: true, period, from, to, seconds, tracks_played, distinct_tracks}`" }
-        "400": { description: "`invalid` : période ou date illisible" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
   /messaging:
     get:
       summary: "Ses statistiques de messagerie et de vocal sur une période (`sablier:access`)"
@@ -187,7 +170,7 @@ paths:
       summary: "Ses trophées débloqués, en cours, et le nombre de trophées cachés restants (`sablier:access`)"
       description: |
         Seuls les trophées actifs sont servis, et seulement ceux dont le domaine est accessible (un trophée sur une stat d'Entracte
-        demande `entracte:access`, de Sillon `sillon:access`). `unlocked` : palier atteint (`tier` sur `tiers`), date du dernier palier
+        demande `entracte:access`). `unlocked` : palier atteint (`tier` sur `tiers`), date du dernier palier
         (`unlocked_at`, jour où le seuil a été atteint d'après les agrégats), `seen`, `shared`, et `progress` s'il reste un palier.
         `in_progress` : progression vers le palier suivant (`tier` : palier déjà atteint, 0 si aucun) ; un trophée à plusieurs paliers
         partiellement atteint figure dans les deux listes. `value` porte sur la période du trophée (cumul, mois en cours…) ; pour une
@@ -203,12 +186,12 @@ paths:
     get:
       summary: "Ses séries de jours, en cours et record, globale et par domaine (`sablier:access`)"
       description: |
-        Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a une action réelle : lecture Entracte, écoute Sillon comptée, message ou
+        Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a une action réelle : lecture Entracte, message ou
         vocal ; le temps d'utilisation seul ne compte pas. `current` : jours d'affilée jusqu'à aujourd'hui ou hier (la série n'est pas
-        cassée tant que la journée en cours n'est pas finie) ; `best` : record. `entracte` et `sillon` valent `null` sans
-        `entracte:access` ou `sillon:access`.
+        cassée tant que la journée en cours n'est pas finie) ; `best` : record. `entracte` vaut `null` sans
+        `entracte:access`.
       responses:
-        "200": { description: "`{global: {current, best}, entracte: {current, best}|null, sillon: {current, best}|null, messaging: {current, best}}`" }
+        "200": { description: "`{global: {current, best}, entracte: {current, best}|null, messaging: {current, best}}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -261,8 +244,8 @@ paths:
     get:
       summary: "Contenu figé d'un de ses récaps (`sablier:access`)"
       description: |
-        Le contenu est celui enregistré à la création : il ne change plus. `usage`, `entracte`, `sillon` et `messaging` ont la forme de
-        `GET /usage`, `GET /entracte`, `GET /sillon` et `GET /messaging` sur la période ; `entracte` et `sillon` sont absents si la
+        Le contenu est celui enregistré à la création : il ne change plus. `usage`, `entracte` et `messaging` ont la forme de
+        `GET /usage`, `GET /entracte` et `GET /messaging` sur la période ; `entracte` est absent si la
         personne n'avait pas l'accès au service à la création. `highlights` : records non nuls, sans texte, `kind` parmi `longest_day`,
         `biggest_day`, `longest_session`, `episodes_in_a_row`, `busiest_day`, `top_channel`, `top_emoji`, `longest_call`,
         `top_voice_channel`, avec `value` et selon le cas `day`, `server` et `channel`, ou `emoji`. `trophies` : paliers débloqués
@@ -270,7 +253,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, sillon?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, sillon?, messaging}}`" }
+        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, messaging}}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { description: "`not_found` : récap inconnu ou d'une autre personne" }
@@ -314,8 +297,8 @@ paths:
       description: |
         Seule route `sablier:access` qui vise une autre personne ; elle ne sert que ce que cette personne a partagé. `month` : mois en
         cours ; `total` : depuis le premier jour ; les stats de valeur nulle sont omises. `first_day` : seulement si
-        `usage.first_day` est partagée. Une stat ou un trophée d'Entracte ou de Sillon n'est servi que si le lecteur a
-        `entracte:access` ou `sillon:access`. Avant de répondre, Sablier demande à Estompe, de serveur à serveur, si le lecteur peut
+        `usage.first_day` est partagée. Une stat ou un trophée d'Entracte n'est servi que si le lecteur a
+        `entracte:access`. Avant de répondre, Sablier demande à Estompe, de serveur à serveur, si le lecteur peut
         ouvrir le profil de la cible ; sans réponse positive (refus, Estompe injoignable ou non configuré), la réponse est celle d'un
         profil sans rien de public. C'est Estompe qui résout l'identifiant, y compris pour son propre profil ; le `sub` de la
         cible n'est jamais servi.
@@ -370,7 +353,7 @@ paths:
       description: |
         Supprime en une transaction les évènements bruts, les agrégats, les trophées débloqués, les récaps, les réglages de partage et
         l'état de la collecte de la personne. Irréversible ; la collecte reprend à zéro. Le journal des consultations est conservé.
-        L'historique d'Entracte, de Sillon et les messages ne sont pas touchés.
+        L'historique d'Entracte et les messages ne sont pas touchés.
       requestBody:
         required: true
         content:
@@ -461,7 +444,7 @@ paths:
       summary: "Stats, exploits codés et périodes utilisables par un trophée (`sablier:admin`)"
       description: |
         `stats` : catalogue fermé ; `tiers` dit si la stat peut porter un trophée à paliers, `shareable` si elle peut paraître sur un
-        profil ; `domain` : `usage`, `entracte`, `sillon`, `messaging` ; `unit` : `count`, `seconds`, `days`, `date`.
+        profil ; `domain` : `usage`, `entracte`, `messaging` ; `unit` : `count`, `seconds`, `days`, `date`.
         `exploits` : registre fermé des conditions codées, avec leur paramètre par défaut (`null` : pas de paramètre).
       responses:
         "200": { description: "`{stats: [{key, label, domain, unit, shareable, tiers}], exploits: [{key, label, condition, domain, unit, default_parameter}], periods: [day, week, month, all]}`" }
@@ -520,21 +503,6 @@ paths:
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
         "503": { $ref: "#/components/responses/503" }
-  /admin/people/{sub}/sillon:
-    get:
-      summary: "Statistiques Sillon d'une personne (`sablier:admin`)"
-      description: "Réponse de `GET /sillon` pour la personne visée, sans filtre par `sillon:access`. Consultation journalisée."
-      parameters:
-        - { $ref: "#/components/parameters/sub" }
-        - { $ref: "#/components/parameters/period" }
-        - { $ref: "#/components/parameters/date" }
-      responses:
-        "200": { description: "même forme que `GET /sillon`, toujours avec `access: true`" }
-        "400": { description: "`invalid` : période ou date illisible" }
-        "401": { $ref: "#/components/responses/401" }
-        "403": { $ref: "#/components/responses/403" }
-        "502": { $ref: "#/components/responses/502" }
-        "503": { $ref: "#/components/responses/503" }
   /admin/people/{sub}/messaging:
     get:
       summary: "Statistiques de messagerie et de vocal d'une personne (`sablier:admin`)"
@@ -569,7 +537,7 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/sub" }
       responses:
-        "200": { description: "même forme que `GET /streaks`, `entracte` et `sillon` toujours présents" }
+        "200": { description: "même forme que `GET /streaks`, `entracte` toujours présent" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "502": { $ref: "#/components/responses/502" }
@@ -631,15 +599,15 @@ paths:
       summary: "Totaux de tout le monde sur une période (`sablier:admin`)"
       description: |
         `active_people` : personnes distinctes avec du temps d'utilisation ou une action sur la période (les réactions reçues ne
-        comptent pas) ; `usage_seconds` : temps d'utilisation ; `watched_seconds` : temps regardé dans Entracte ; `listened_seconds` :
-        temps d'écoute dans Sillon ; `messages` : messages envoyés. `by_day` : les mêmes totaux pour chaque jour de la période qui a
+        comptent pas) ; `usage_seconds` : temps d'utilisation ; `watched_seconds` : temps regardé dans Entracte ;
+        `messages` : messages envoyés. `by_day` : les mêmes totaux pour chaque jour de la période qui a
         des agrégats. Pour `all`, `from` est le premier jour d'activité connu, toutes personnes confondues. Aucune personne n'est
         visée : lecture non journalisée.
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
       responses:
-        "200": { description: "`{period, from, to, active_people, usage_seconds, watched_seconds, listened_seconds, messages, by_day: [{day, active_people, usage_seconds, watched_seconds, listened_seconds, messages}]}`" }
+        "200": { description: "`{period, from, to, active_people, usage_seconds, watched_seconds, messages, by_day: [{day, active_people, usage_seconds, watched_seconds, messages}]}`" }
         "400": { description: "`invalid` : période ou date illisible" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }

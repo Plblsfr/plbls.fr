@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
-    domaines::{entracte, messagerie, sillon},
+    domaines::{entracte, messagerie},
     droits::Droits,
     etat::AppState,
     garde::Personne,
@@ -146,7 +146,6 @@ pub async fn contenu(
     for (nom, serie, inclus) in [
         ("global", Serie::Globale, true),
         ("entracte", Serie::Entracte, droits.entracte),
-        ("sillon", Serie::Sillon, droits.sillon),
         ("messaging", Serie::Messagerie, true),
     ] {
         if inclus {
@@ -156,9 +155,6 @@ pub async fn contenu(
     }
     if let Some(e) = entracte {
         c["entracte"] = json!(e);
-    }
-    if droits.sillon {
-        c["sillon"] = json!(sillon::lire(pool, sub, &plage).await?);
     }
     Ok(c)
 }
@@ -335,8 +331,6 @@ mod tests {
             ("2026-10-06", messagerie::MESSAGES, "srv/b", 30),
             ("2026-10-06", entracte::SECONDES, "", 5000),
             ("2026-10-06", entracte::SESSION_MAX, "", 4000),
-            ("2026-10-07", sillon::ECOUTES, "", 3),
-            ("2026-10-07", sillon::SECONDES, "", 600),
             ("2026-10-07", messagerie::REACTIONS_DONNEES, "👍", 4),
             ("2026-10-07", messagerie::APPEL_MAX, "", 900),
             ("2026-10-07", messagerie::VOCAL_SECONDES, "srv/v", 1200),
@@ -438,7 +432,6 @@ mod tests {
                 json!(1200)
             )
         );
-        assert!(fige.get("sillon").is_none());
         assert_eq!(
             fige["highlights"],
             json!([
@@ -565,9 +558,7 @@ mod tests {
             ajouter(&e, ALICE, &j, agregats::UTILISATION, "web|autre", 3600).await;
         }
         ajouter(&e, ALICE, "2026-10-03", messagerie::MESSAGES, "srv/a", 500).await;
-        ajouter(&e, ALICE, "2026-10-04", sillon::ECOUTES, "", 50).await;
         ajouter(&e, ALICE, "2026-10-04", messagerie::MESSAGES, "prive", 50).await;
-        ajouter(&e, ALICE, "2026-10-05", sillon::SECONDES, "", 9000).await;
         octobre(&e, "sub-bruno").await;
         assert_eq!(passe(&e, NOVEMBRE).await, 1);
         assert_eq!(e.get("alice", "/recaps").await.json(), json!([]));
@@ -578,11 +569,7 @@ mod tests {
             .await
             .json();
         assert!(detail.get("entracte").is_none());
-        assert_eq!(detail["sillon"]["tracks_played"], 3);
-        assert_eq!(
-            detail["streak"],
-            json!({"global": 3, "sillon": 1, "messaging": 3})
-        );
+        assert_eq!(detail["streak"], json!({"global": 3, "messaging": 3}));
         assert_eq!(passe(&e, NOVEMBRE).await, 0);
         ajouter(
             &e,

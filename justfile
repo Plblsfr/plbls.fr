@@ -60,10 +60,6 @@ test-estompe-api:
 test-entracte:
     cargo test --locked -p entracte
 
-# Sillon : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers)
-test-sillon:
-    cargo test --locked -p sillon
-
 # Sablier : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers) ; la file d'évènements demande TEST_REDIS_URL
 test-sablier:
     cargo test --locked -p sablier
@@ -139,13 +135,6 @@ entracte-dev-run:
 
 entracte-image:
     docker build -f api/entracte/Dockerfile -t entracte:local .
-
-# Sillon : backend sur 127.0.0.1:8093, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
-sillon-dev-run:
-    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p sillon
-
-sillon-image:
-    docker build -f api/sillon/Dockerfile -t sillon:local .
 
 # Sablier : backend sur 127.0.0.1:8095, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091)
 sablier-dev-run:

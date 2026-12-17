@@ -16,7 +16,6 @@
     { domaine: 'usage', titre: 'Utilisation et séries', note: '' },
     { domaine: 'messaging', titre: 'Messagerie et vocal', note: '' },
     { domaine: 'entracte', titre: 'Entracte', note: 'Vu seulement par qui a aussi accès à Entracte.' },
-    { domaine: 'sillon', titre: 'Sillon', note: 'Vu seulement par qui a aussi accès à Sillon.' },
   ]
   let tous = $state(false)
   let envoi = $state('')

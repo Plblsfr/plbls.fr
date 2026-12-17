@@ -3,7 +3,6 @@ import { api, ApiError, API_URL, entracteApi, entracteOn, setUnauthorizedHandler
 import type { EntracteMe } from '../sections/entracte/entracte'
 import { entracte } from '../sections/entracte/entracte.svelte'
 import { feuillesHorsLigne } from '../sections/escale/depot'
-import { sillonApi, sillonOn, type SillonMe } from '../sections/sillon/sillon'
 import { sablierApi, sablierOn, type SablierMe } from '../sections/sablier/sablier'
 import { sablier } from '../sections/sablier/sablier.svelte'
 import { tirelireApi, tirelireOn, type TirelireMe } from '../sections/tirelire/api'
@@ -11,7 +10,6 @@ import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
-import { aimes, lecteur } from '../sections/sillon/sillon.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
@@ -38,7 +36,7 @@ import { convKeyOf, channelKey, dmKey, defaultNotifySettings } from './types'
 import { sonde } from './sonde'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
-/** `sections` : la personne n'a qu'Entracte ou Sillon (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
+/** `sections` : la personne n'a qu'Entracte (sans messagerie) ; ni WebSocket ni appel aux routes de la messagerie. */
 export type Phase = 'loading' | 'login' | 'denied' | 'admin' | 'activate' | 'ready' | 'sections' | 'error' | 'offline'
 
 export interface Conv {
@@ -77,8 +75,6 @@ export class AppStore {
   cinemaOn = $state(false)
   /** Identité et permissions annoncées par Entracte (`null` : Entracte absent, injoignable ou sans session). */
   entracteMe = $state.raw<EntracteMe | null>(null)
-  sillonMe = $state.raw<SillonMe | null>(null)
-  musique = $state(false)
   sablierMe = $state.raw<SablierMe | null>(null)
   stats = $state(false)
   tirelireMe = $state.raw<TirelireMe | null>(null)
@@ -151,14 +147,6 @@ export class AppStore {
     return !!this.entracteMe?.permissions.access
   }
 
-  private async loadSillon(): Promise<boolean> {
-    if (!sillonOn()) { this.sillonMe = null; return false }
-    try { this.sillonMe = await sillonApi.me() } catch { this.sillonMe = null }
-    this.musique = !!this.sillonMe?.permissions.access
-    if (this.musique) { void lecteur.chargerPreferences(); void lecteur.chargerFile(); void aimes.charger() }
-    return this.musique
-  }
-
   private async loadSablier() {
     if (!sablierOn()) { this.sablierMe = null; this.stats = false; return }
     try { this.sablierMe = await sablierApi.me() } catch { this.sablierMe = null }
@@ -192,16 +180,16 @@ export class AppStore {
   }
 
   private async loadSections(): Promise<boolean> {
-    const [films, musique] = await Promise.all([this.loadEntracte(), this.loadSillon(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadEscale()])
-    return films || musique
+    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadEscale()])
+    return films
   }
 
   private openSectionsOnly() {
     this.movies = !!this.entracteMe?.permissions.access
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.musique && location.hash.startsWith('#/musique')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.escale && location.hash.startsWith('#/voyages'))
+    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.escale && location.hash.startsWith('#/voyages'))
     if (!ici) {
-      const cible = this.movies ? hrefs.films() : hrefs.musique()
+      const cible = hrefs.films()
       history.replaceState(null, '', cible)
       router.current = parseHash(cible)
     }
@@ -390,7 +378,6 @@ export class AppStore {
   private sessionLost() {
     this.phase = 'login'
     entracte.stop()
-    lecteur.arreter()
     void voice.leave()
   }
 

@@ -60,17 +60,11 @@ describe('SablierJeu', () => {
 
   it('C2 : une stat nulle n’est pas rendue, un domaine sans accès n’a que sa carte courte', async () => {
     const s = statsPleines()
-    brancher({ trophees: async () => sansAnnonce(), sillon: async () => ({ access: false }), entracte: async () => s.entracte })
+    brancher({ trophees: async () => sansAnnonce(), entracte: async () => s.entracte })
     const vue = render(SablierJeu)
     const domaines = within(await vue.findByRole('region', { name: 'Stats par domaine' }))
     expect(domaines.getByText('Plus longue session')).toBeInTheDocument()
     expect(domaines.queryByText('Intros passées')).toBeNull()
-    const refus = vue.container.querySelector('[data-domaine="sillon"]')!
-    expect(refus.getAttribute('data-etat')).toBe('sans-acces')
-    expect(refus.textContent).toContain('Pas d’accès à Sillon')
-    expect(refus.textContent).toContain('Ton compte n’a pas encore accès à la musique. Demande la permission « Sillon » à un administrateur de plbls.fr.')
-    expect(refus.textContent).not.toContain('d’écoute')
-    expect(domaines.queryByText('Titres écoutés')).toBeNull()
     expect(domaines.getByText('salon supprimé')).toBeInTheDocument()
     expect(domaines.getByText('# général')).toBeInTheDocument()
   })
@@ -93,22 +87,21 @@ describe('SablierJeu', () => {
     await waitFor(() => expect(vue.container.querySelector('[data-domaine="entracte"][data-etat="pleine"]')).not.toBeNull())
   })
 
-  it('C3 : changer de période et naviguer rechargent les quatre domaines', async () => {
+  it('C3 : changer de période et naviguer rechargent les trois domaines', async () => {
     const lus: string[] = []
     const s = statsPleines()
     brancher({
       trophees: async () => sansAnnonce(),
       usage: async (p, d) => { lus.push(`usage ${p} ${d}`); return s.usage },
       entracte: async (p, d) => { lus.push(`entracte ${p} ${d}`); return s.entracte },
-      sillon: async (p, d) => { lus.push(`sillon ${p} ${d}`); return s.sillon },
       messagerie: async (p, d) => { lus.push(`messaging ${p} ${d}`); return s.messaging },
     })
     const vue = render(SablierJeu)
     await vue.findByRole('region', { name: 'Stats par domaine' })
     lus.length = 0
     await fireEvent.click(vue.getByRole('button', { name: 'Année' }))
-    await waitFor(() => expect(lus).toHaveLength(4))
-    expect(lus.map((l) => l.split(' ')[0]).sort()).toEqual(['entracte', 'messaging', 'sillon', 'usage'])
+    await waitFor(() => expect(lus).toHaveLength(3))
+    expect(lus.map((l) => l.split(' ')[0]).sort()).toEqual(['entracte', 'messaging', 'usage'])
     expect(new Set(lus.map((l) => l.slice(l.indexOf(' ') + 1)))).toEqual(new Set(['year 2026-11-18']))
     expect(await vue.findByRole('heading', { level: 2, name: 'Ton année 2026, domaine par domaine' })).toBeInTheDocument()
     expect(vue.getByRole('button', { name: 'Année précédente' })).toBeDisabled()
@@ -125,7 +118,7 @@ describe('SablierJeu', () => {
 
   it('personne sans activité : un état vide, aucune carte à zéro', async () => {
     const v = statsVides(null)
-    brancher({ usage: async () => v.usage, entracte: async () => v.entracte, sillon: async () => v.sillon, messagerie: async () => v.messaging, trophees: async () => ({ unlocked: [], in_progress: [{ id: 21, key: 'premier_jour', name: 'Premier jour', description: '', icon: 'etoile', tier: 0, tiers: 1, value: 0, next_threshold: 1, unit: 'count' }], hidden_remaining: 2 }), series: async () => ({ global: { current: 0, best: 0 }, entracte: null, sillon: null, messaging: { current: 0, best: 0 } }) })
+    brancher({ usage: async () => v.usage, entracte: async () => v.entracte, messagerie: async () => v.messaging, trophees: async () => ({ unlocked: [], in_progress: [{ id: 21, key: 'premier_jour', name: 'Premier jour', description: '', icon: 'etoile', tier: 0, tiers: 1, value: 0, next_threshold: 1, unit: 'count' }], hidden_remaining: 2 }), series: async () => ({ global: { current: 0, best: 0 }, entracte: null, messaging: { current: 0, best: 0 } }) })
     const vue = render(SablierJeu)
     expect(await vue.findByText('Rien à raconter pour l’instant')).toBeInTheDocument()
     expect(vue.getByText('3 trophées à débloquer')).toBeInTheDocument()
@@ -133,7 +126,7 @@ describe('SablierJeu', () => {
   })
 
   it('série arrêtée et activité illisible : le record seul, ni calendrier ni grille', async () => {
-    brancher({ trophees: async () => sansAnnonce(), series: async () => ({ global: { current: 0, best: 9 }, entracte: null, sillon: null, messaging: { current: 0, best: 9 } }), usage: async (p) => { if (p === 'year') throw new TypeError('Failed to fetch'); return statsPleines().usage } })
+    brancher({ trophees: async () => sansAnnonce(), series: async () => ({ global: { current: 0, best: 9 }, entracte: null, messaging: { current: 0, best: 9 } }), usage: async (p) => { if (p === 'year') throw new TypeError('Failed to fetch'); return statsPleines().usage } })
     const vue = render(SablierJeu)
     const serie = within(await vue.findByRole('region', { name: 'Série de jours' }))
     expect(serie.getByText('Pas de série en cours')).toBeInTheDocument()
@@ -186,7 +179,7 @@ describe('SablierJeu', () => {
   })
 
   it('utilisation seule, sans message : pas de ligne de messagerie à zéro', async () => {
-    brancher({ trophees: async () => sansAnnonce(), usage: async () => usage({ seconds: 600, active_days: 1, by_day: [{ day: AUJOURDHUI, seconds: 600 }] }), entracte: async () => entracte(), sillon: async () => ({ access: false }), messagerie: async () => messagerie() })
+    brancher({ trophees: async () => sansAnnonce(), usage: async () => usage({ seconds: 600, active_days: 1, by_day: [{ day: AUJOURDHUI, seconds: 600 }] }), entracte: async () => entracte(), messagerie: async () => messagerie() })
     const vue = render(SablierJeu)
     await vue.findByRole('region', { name: 'Stats par domaine' })
     expect(vue.container.querySelector('[data-domaine="messaging"]')?.getAttribute('data-etat')).toBe('vide')

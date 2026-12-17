@@ -219,7 +219,7 @@ pub fn droits_par_defaut() -> DroitsFaux {
     Arc::new(Mutex::new(HashMap::from([
         ("sub-personne".to_string(), vec![]),
         ("sub-alice".to_string(), vec!["access"]),
-        ("sub-bruno".to_string(), vec!["access", "sillon:access"]),
+        ("sub-bruno".to_string(), vec!["access"]),
         ("sub-diane".to_string(), vec!["access", "entracte:access"]),
         ("sub-admin".to_string(), vec!["access", "admin"]),
     ])))
@@ -491,11 +491,6 @@ impl Env {
                 serveur: Some(format!("serveur-{sub}")),
                 salon: Some(format!("salon-{sub}")),
                 prive: false,
-            },
-            Donnees::SillonEcoute {
-                piste: format!("piste-{sub}"),
-                secondes: 120,
-                comptee: true,
             },
             Donnees::EntracteLecture {
                 titre: format!("titre-{sub}"),

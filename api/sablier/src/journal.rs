@@ -222,7 +222,7 @@ mod tests {
             .filter(|(r, _)| r.chemin.starts_with("/admin/people/{sub}/") && r.methode == "GET")
             .map(|(r, _)| r.chemin)
             .collect();
-        assert_eq!(consultations.len(), 8);
+        assert_eq!(consultations.len(), 7);
         for (i, chemin) in consultations.iter().enumerate() {
             let cible = format!("sub-cible-{i}");
             let chemin = chemin.replace("{sub}", &cible).replace("{id}", "1");
@@ -318,15 +318,14 @@ mod tests {
     async fn ecran_qui_charge_toutes_les_routes_d_un_coup_une_seule_ligne() {
         let Some(e) = env().await else { return };
         let appel = |chemin: &'static str| e.get("admin", chemin);
-        let (a, b, c, d, f, g) = tokio::join!(
+        let (a, b, d, f, g) = tokio::join!(
             appel("/admin/people/sub-alice/usage"),
             appel("/admin/people/sub-alice/entracte"),
-            appel("/admin/people/sub-alice/sillon"),
             appel("/admin/people/sub-alice/messaging"),
             appel("/admin/people/sub-alice/trophies"),
             appel("/admin/people/sub-alice/streaks"),
         );
-        for r in [a, b, c, d, f, g] {
+        for r in [a, b, d, f, g] {
             assert_eq!(r.statut, StatusCode::OK);
         }
         assert_eq!(lignes(&e).await, [ligne("sub-alice", "consultation")]);

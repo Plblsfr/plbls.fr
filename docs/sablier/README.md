@@ -1,9 +1,9 @@
 # Sablier
 
-Service de statistiques de plbls.fr, à part d'Estompe, d'Entracte et de Sillon : il reçoit leurs évènements par une file, compte le temps
+Service de statistiques de plbls.fr, à part d'Estompe et d'Entracte : il reçoit leurs évènements par une file, compte le temps
 d'utilisation de l'app et garde des agrégats par jour. Les statistiques viennent par lots ; ce document décrit ce qui existe aujourd'hui :
 le socle du service, la file d'évènements (format, émission, consommation, stockage, purge), le temps d'utilisation, les statistiques
-d'Entracte, de Sillon et de la messagerie, les trophées, les séries de jours, les récaps, le partage sur le profil, l'administration
+d'Entracte et de la messagerie, les trophées, les séries de jours, les récaps, le partage sur le profil, l'administration
 (vue par personne, totaux, journal des consultations), l'export et l'effacement.
 
 | Où | Quoi |
@@ -19,7 +19,7 @@ Déclarées à aegis par manifeste (application `sablier`, renvoyé toutes les 1
 
 | Permission | Ouvre |
 |---|---|
-| `sablier:access` | ses statistiques (temps d'utilisation, Entracte, Sillon, messagerie), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
+| `sablier:access` | ses statistiques (temps d'utilisation, Entracte, messagerie), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
 | `sablier:admin` | configuration des trophées (`/admin/trophies`, `/admin/catalogue`), statistiques, trophées et récaps de n'importe qui (`/admin/people/{sub}/…`), totaux globaux (`/admin/totals`), journal des consultations (`/admin/audit`), effacement des données d'une personne |
 
 La personne visée n'est un paramètre que sur les routes `sablier:admin` (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
@@ -33,8 +33,8 @@ tout est refusé.
 
 `GET /me` répond à toute personne connectée, sans permission Sablier : identité, permissions, `sections` (ce qu'elle peut ouvrir :
 `stats` avec `sablier:access`, `admin` avec `sablier:admin` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
-battements. `permissions.entracte` et `permissions.sillon` disent si la personne a `entracte:access` et `sillon:access` : aegis ne rend
-à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier demande donc ces deux-là par
+battements. `permissions.entracte` dit si la personne a `entracte:access` : aegis ne rend
+à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier la demande donc par
 `POST /v1/check` (même cache, 30 s au plus). aegis injoignable : `GET /me` répond quand même, permissions toutes fausses.
 
 Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer`, vérifié par `GET /auth/me` du gateway
@@ -47,9 +47,9 @@ Un évènement (`commun::evenements::Evenement`) est un objet JSON :
 
 | Champ | Contenu |
 |---|---|
-| `id` | identifiant unique, 1 à 200 caractères : unique et stable par fait : déterministe dès qu'une ligne d'origine existe (ex. `import:sillon:ecoute:<id>`, le même pour l'évènement réel et pour l'import de cette ligne), UUID v4 seulement sans ligne d'origine |
+| `id` | identifiant unique, 1 à 200 caractères : unique et stable par fait : déterministe dès qu'une ligne d'origine existe (ex. `import:entracte:lecture:<id>`, le même pour l'évènement réel et pour l'import de cette ligne), UUID v4 seulement sans ligne d'origine |
 | `sub` | la personne |
-| `source` | `entracte`, `sillon` ou `estompe` ; doit correspondre au type |
+| `source` | `entracte` ou `estompe` ; doit correspondre au type |
 | `date` | date de l'évènement (RFC 3339) |
 | `importe` | vrai pour un évènement repris d'un historique (faux par défaut) |
 | `type`, `donnees` | type et données propres au type |
@@ -64,7 +64,6 @@ Les identifiants des données sont des identifiants publics opaques (chaînes), 
 | `entracte.abandon` | `titre`, `genre` |
 | `entracte.intro_passee` | `titre` |
 | `entracte.badge` | `genre` (`film`, `saison`, `serie`), `titre` (film ou série), `saison` (ou `null`) : badge de visionnage obtenu |
-| `sillon.ecoute` | `piste`, `secondes`, `comptee` |
 | `estompe.message` | `serveur`, `salon` (ou `null`), `prive` |
 | `estompe.fichier` | `serveur`, `salon`, `prive`, `nombre` |
 | `estompe.reaction` | `sens` (`donnee`, `recue`), `emoji` |
@@ -136,9 +135,6 @@ de `domaines/`). Une statistique est une somme du jour, sauf « maximum » : plu
 | `entracte.enchaines_max` | | maximum : épisodes vus dans une même session commencée ce jour |
 | `entracte.abandons`, `entracte.intros_passees` | | titres abandonnés, intros passées (hors import) |
 | `entracte.cinema_secondes`, `entracte.cinema_seances` | | temps en salon cinéma à plusieurs, séances à plusieurs (`estompe.cinema.*`) |
-| `sillon.secondes` | | secondes écoutées, écoutes comptées ou non |
-| `sillon.ecoutes` | | écoutes comptées |
-| `sillon.pistes` | piste | écoutes comptées de la piste |
 | `messagerie.messages` | `<serveur>/<salon>` ou `prive` | messages envoyés |
 | `messagerie.reactions_donnees` | emoji | réactions données |
 | `messagerie.reactions_recues` | | réactions reçues |
@@ -149,7 +145,7 @@ de `domaines/`). Une statistique est une somme du jour, sauf « maximum » : plu
 
 ## Temps d'utilisation
 
-L'app envoie `POST /heartbeat` (`platform` : `web`, `pwa`, `windows`, `android` ; `section` : `messagerie`, `entracte`, `sillon`,
+L'app envoie `POST /heartbeat` (`platform` : `web`, `pwa`, `windows`, `android` ; `section` : `messagerie`, `entracte`,
 `regie`, `sablier`, `admin`, `autre`) toutes les `heartbeat_seconds` secondes tant qu'elle est au premier plan, et à chaque retour au
 premier plan. La route n'exige que la session : le temps est collecté pour tout le monde, avec ou sans `sablier:access`.
 
@@ -164,17 +160,17 @@ nombre de jours actifs et premier jour d'activité.
 
 ## Statistiques par domaine
 
-`GET /entracte`, `GET /sillon` et `GET /messaging` (`sablier:access`) prennent les mêmes `period` et `date` que `GET /usage` et rendent
+`GET /entracte` et `GET /messaging` (`sablier:access`) prennent les mêmes `period` et `date` que `GET /usage` et rendent
 toutes les statistiques du domaine pour la personne connectée, à 0 ou `null` sans activité : le front choisit ce qu'il affiche. La
 personne lue est toujours celle de la session.
 
-**Accès par domaine.** Les statistiques d'Entracte ne sont servies qu'avec `entracte:access`, celles de Sillon qu'avec `sillon:access`
-(les mêmes droits que `permissions.entracte` et `permissions.sillon` de `GET /me`). Sans ce droit, la route répond `200` avec
+**Accès par domaine.** Les statistiques d'Entracte ne sont servies qu'avec `entracte:access`
+(le même droit que `permissions.entracte` de `GET /me`). Sans ce droit, la route répond `200` avec
 `{"access": false}` et rien d'autre : ce n'est pas une erreur, le front affiche une carte « pas d'accès ». Avec le droit, la réponse
-porte `"access": true`. Les évènements sont comptés pour tout le monde, avec ou sans ces droits.
+porte `"access": true`. Les évènements sont comptés pour tout le monde, avec ou sans ce droit.
 
 **Import.** Un évènement importé (`importe = true`) est daté de l'historique et compte pour le temps regardé, les films et épisodes vus,
-les séries terminées, les écoutes et la messagerie. Son identifiant est déterministe : rejoué, ou déjà reçu en réel sous le même identifiant, il est ignoré, les
+les séries terminées et la messagerie. Son identifiant est déterministe : rejoué, ou déjà reçu en réel sous le même identifiant, il est ignoré, les
 totaux ne changent pas. Il ne compte jamais pour les façons de regarder (sessions, épisodes enchaînés, abandons, intros passées).
 
 ### Entracte
@@ -191,12 +187,6 @@ et séances à plusieurs. Le temps en salon cinéma (`estompe.cinema.temps`) n'e
   une période, « plus longue session » et « épisodes enchaînés » sont les maximums des jours.
 - Seule la session en cours de chaque personne est gardée (`sessions_entracte`). Un évènement en retard qui tombe dans la session en
   cours s'y ajoute ; un `entracte.lecture` plus ancien que la session en cours compte comme une session à lui seul, sans la modifier.
-
-### Sillon
-
-Temps d'écoute (toutes les `secondes` des `sillon.ecoute`), titres écoutés (écoutes `comptee`, selon la règle de Sillon : 30 s ou la
-moitié de la piste) et titres différents (pistes distinctes parmi les écoutes comptées de la période). Une même piste écoutée trois
-fois compte trois titres écoutés et un titre différent.
 
 ### Messagerie et vocal
 
@@ -242,11 +232,9 @@ paraître sur le profil ; les records datés, les titres abandonnés et les intr
 | `entracte.episodes_in_a_row` | épisodes enchaînés | maximum | oui |
 | `entracte.abandoned`, `entracte.intros_skipped` | titres abandonnés, intros passées | sommes | non |
 | `entracte.cinema_seconds`, `entracte.cinema_sessions` | temps en salon cinéma, séances à plusieurs | sommes | oui |
-| `sillon.seconds`, `sillon.tracks_played` | temps d'écoute, titres écoutés | sommes | oui |
-| `sillon.distinct_tracks` | titres différents | pistes distinctes | oui |
 | `messaging.messages`, `messaging.reactions_given`, `messaging.reactions_received`, `messaging.files`, `messaging.voice_seconds`, `messaging.screen_share_seconds` | messages envoyés, réactions données et reçues, fichiers envoyés, temps en vocal, temps en partage d'écran | sommes | oui |
 | `messaging.busiest_day`, `messaging.longest_call` | journée la plus bavarde, plus long appel | maximum | non |
-| `streak.global`, `streak.entracte`, `streak.sillon`, `streak.messaging` | séries de jours | plus longue suite de jours d'affilée | oui |
+| `streak.global`, `streak.entracte`, `streak.messaging` | séries de jours | plus longue suite de jours d'affilée | oui |
 
 **Exploits codés** (clé : condition, paramètre par défaut) : `premier_jour` (le premier jour d'activité existe ; daté de ce jour),
 `episodes_enchaines` (épisodes vus dans une même session, 5), `longue_session` (secondes d'une session Entracte, 14 400),
@@ -276,7 +264,7 @@ L'évaluation ne ralentit pas la consommation : chaque évènement traité et ch
 
 **Lecture.** `GET /trophies` rend les trophées débloqués (palier, date du dernier palier, vu, partagé), les trophées en cours
 (progression vers le palier suivant ; pour une série, la série en cours) et le nombre de trophées cachés restants. Un trophée dont la
-stat ou l'exploit relève d'Entracte ou de Sillon n'est servi (et compté) qu'avec `entracte:access` ou `sillon:access`, comme les
+stat ou l'exploit relève d'Entracte n'est servi (et compté) qu'avec `entracte:access`, comme les
 statistiques du domaine. `GET /unseen` donne le nombre de trophées et de récaps pas encore vus, `POST /seen` les marque vus.
 
 **Icônes.** `icon` est un nom d'icône du front d'Estompe (`Icon` de `packages/ui-svelte/src/composants/Icon.svelte`) ; le serveur n'en vérifie que la
@@ -284,13 +272,12 @@ forme (`[a-z0-9-]{1,40}`).
 
 ## Séries de jours
 
-Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `sillon.ecoutes`
-(écoutes comptées) pour Sillon, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
-journée dès qu'un des trois domaines la compte. Le temps d'utilisation seul ne compte jamais.
+Une journée (fuseau `SABLIER_FUSEAU`) compte s'il y a au moins une action réelle : `entracte.secondes` pour Entracte, `messagerie.messages` ou `messagerie.vocal_secondes` pour la messagerie ; la série globale compte une
+journée dès qu'un des deux domaines la compte. Le temps d'utilisation seul ne compte jamais.
 
 `GET /streaks` rend pour la série globale et pour chaque domaine la série en cours et le record. La série en cours est le nombre de
 jours d'affilée jusqu'à aujourd'hui, ou jusqu'à hier : elle n'est cassée que lorsqu'une journée entière s'est écoulée sans action.
-`entracte` et `sillon` valent `null` sans l'accès au service.
+`entracte` vaut `null` sans l'accès au service.
 
 ## Récaps
 
@@ -304,10 +291,10 @@ l'année le 1er janvier. Au premier lancement, seuls le mois précédent et l'an
   `SABLIER_RECAP_JOURS_MIN_ANNEE` sur l'année (10). Une seule requête par passe cherche les personnes à servir : une période sous le
   seuil ne coûte rien de plus. Tant que le mois suivant (ou l'année suivante) n'est pas fini, une personne qui passe le seuil grâce à
   des évènements arrivés en retard reçoit son récap à la passe suivante.
-- **Domaines.** Le récap contient les totaux d'utilisation et de messagerie, et ceux d'Entracte et de Sillon seulement si la personne
-  a `entracte:access` et `sillon:access` au moment de la création (demandés à aegis par `POST /v1/check` avec son seul `sub`). aegis
+- **Domaines.** Le récap contient les totaux d'utilisation et de messagerie, et ceux d'Entracte seulement si la personne
+  a `entracte:access` au moment de la création (demandés à aegis par `POST /v1/check` avec son seul `sub`). aegis
   injoignable ou non configuré : la création est reportée à la passe suivante plutôt que de figer un récap amputé.
-- **Contenu.** Totaux (formes de `GET /usage`, `/entracte`, `/sillon`, `/messaging` sur la période), faits marquants (`highlights` :
+- **Contenu.** Totaux (formes de `GET /usage`, `/entracte`, `/messaging` sur la période), faits marquants (`highlights` :
   records non nuls sous forme `{kind, value, …}`, sans texte, le front rédige), trophées débloqués pendant la période et plus longue
   série de jours de la période.
 
@@ -327,7 +314,7 @@ ses stats sur le mois en cours et au total (valeurs nulles omises), son premier 
 partagés et ses badges partagés (`badges`, sans `shared` ; Sablier ne connaît que les identifiants, le front lit les titres dans Entracte). Trois contrôles s'appliquent :
 
 1. une stat ou un trophée non partagé n'est jamais servi ;
-2. une stat ou un trophée d'Entracte ou de Sillon n'est servi que si le **lecteur** a `entracte:access` ou `sillon:access` ;
+2. une stat ou un trophée d'Entracte n'est servi que si le **lecteur** a `entracte:access` ;
 3. le lecteur doit pouvoir ouvrir le profil de la cible dans Estompe : Sablier le demande de serveur à serveur par
    `GET {SABLIER_ESTOMPE_URL}/internal/profile-visible?viewer=<sub du lecteur>&target_user=<user>` avec
    `Authorization: Bearer <SABLIER_ESTOMPE_TOKEN>`, réponse attendue `200 {"visible": true, "sub": "<sub de la cible>"}` (3 secondes
@@ -341,12 +328,12 @@ Lire son propre profil passe par le même appel et rend ce que les autres verrai
 
 Routes `sablier:admin`. La configuration des trophées est décrite plus haut ; le reste :
 
-**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/sillon`, `/messaging` (mêmes `period` et `date`), `/trophies`,
+**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging` (mêmes `period` et `date`), `/trophies`,
 `/streaks`, `/recaps` et `/recaps/{id}` rendent pour n'importe quel `sub` ce que la personne lit elle-même par les routes du même nom,
 par les mêmes fonctions de lecture. Trois différences :
 
-- l'admin voit tout : les statistiques, les trophées et les séries d'Entracte et de Sillon sont toujours servis, sans regarder
-  `entracte:access` ni `sillon:access` (ceux de l'admin comme ceux de la personne) ;
+- l'admin voit tout : les statistiques, les trophées et les séries d'Entracte sont toujours servis, sans regarder
+  `entracte:access` (ceux de l'admin comme ceux de la personne) ;
 - ces routes ne modifient rien d'autre que le journal : rien n'est marqué vu, et les déblocages ne sont pas recalculés avant la
   réponse (la tâche de fond s'en charge, 10 secondes au plus) ;
 - un trophée caché non débloqué reste seulement compté (`hidden_remaining`) ; le catalogue complet est dans `GET /admin/trophies`.
@@ -373,8 +360,8 @@ Les autres routes de service d'aegis ne conviennent pas (`/v1/effective` répond
 de la table locale. L'effacement est le même pour toutes les personnes listées.
 
 **Totaux.** `GET /admin/totals?period=&date=` rend pour la période les personnes actives (personnes distinctes avec du temps
-d'utilisation ou une action ; les réactions reçues ne comptent pas), le temps d'utilisation, le temps regardé (`entracte.secondes`),
-le temps d'écoute (`sillon.secondes`) et les messages, au total et par jour. Aucune personne n'est visée : pas de ligne au journal.
+d'utilisation ou une action ; les réactions reçues ne comptent pas), le temps d'utilisation, le temps regardé (`entracte.secondes`)
+et les messages, au total et par jour. Aucune personne n'est visée : pas de ligne au journal.
 
 **Effacement.** `DELETE /admin/people/{sub}/data` a le même effet que l'effacement fait par la personne (voir plus bas), pour
 n'importe quel `sub`, avec ou sans compte.
@@ -425,10 +412,10 @@ personne.
 - Après l'effacement, toutes les routes de lecture répondent comme pour une personne sans activité, et le profil ne montre plus rien.
 - La collecte reprend à zéro : le battement suivant ne compte rien (il sert de point de départ), un évènement arrivé ensuite est
   compté normalement, le premier jour d'activité est celui de la reprise.
-- L'historique d'Entracte, de Sillon et les messages ne sont pas touchés. Le journal des consultations est conservé.
+- L'historique d'Entracte et les messages ne sont pas touchés. Le journal des consultations est conservé.
 - **Import après effacement.** La déduplication repose sur les évènements bruts, qui sont supprimés : un import d'historique rejoué
   après l'effacement est compté de nouveau pour cette personne et lui rend ses anciennes statistiques. Ne pas relancer d'import
-  d'Entracte, de Sillon ou d'Estompe après un effacement sans le vouloir.
+  d'Entracte ou d'Estompe après un effacement sans le vouloir.
 - Un évènement ou une évaluation des trophées en cours de traitement au moment exact de l'effacement peut laisser une ligne ; un
   second effacement la supprime.
 

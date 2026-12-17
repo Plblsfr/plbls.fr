@@ -1,20 +1,18 @@
-import type { Catalogue, ClientSablier, Entracte, Journal, Personnes, TropheeAdmin, Messagerie, Partage, Profil, Recap, RecapResume, Series, Sillon, Stats, Trophees, Usage } from './sablier'
+import type { Catalogue, ClientSablier, Entracte, Journal, Personnes, TropheeAdmin, Messagerie, Partage, Profil, Recap, RecapResume, Series, Stats, Trophees, Usage } from './sablier'
 
 export const AUJOURDHUI = '2026-11-18'
 export const SERVEUR = 's1'
 
 export const usage = (over: Partial<Usage> = {}): Usage => ({ period: 'month', from: '2026-11-01', to: '2026-11-30', seconds: 0, by_day: [], by_section: [], by_platform: [], longest_day: null, active_days: 0, first_day: '2026-09-03', ...over })
 export const entracte = (over: Partial<Entracte> = {}): Entracte => ({ access: true, period: 'month', from: '2026-11-01', to: '2026-11-30', seconds: 0, movies_watched: 0, episodes_watched: 0, series_completed: 0, longest_session: 0, biggest_day: null, most_episodes_in_a_row: 0, abandoned: 0, intros_skipped: 0, cinema_seconds: 0, cinema_sessions: 0, ...over })
-export const sillon = (over: Partial<Sillon> = {}): Sillon => ({ access: true, period: 'month', from: '2026-11-01', to: '2026-11-30', seconds: 0, tracks_played: 0, distinct_tracks: 0, ...over })
 export const messagerie = (over: Partial<Messagerie> = {}): Messagerie => ({ period: 'month', from: '2026-11-01', to: '2026-11-30', total: 0, private: 0, by_channel: [], top_channel: null, busiest_day: null, reactions_given: 0, reactions_received: 0, top_emoji: null, files: 0, voice_seconds: 0, private_voice_seconds: 0, longest_call: 0, top_voice_channel: null, screen_share_seconds: 0, ...over })
 
 export const statsPleines = (): Stats => ({
   usage: usage({ seconds: 112_800, active_days: 16, longest_day: { day: '2026-11-08', seconds: 15_000 }, by_day: [{ day: '2026-11-01', seconds: 3600 }, { day: '2026-11-08', seconds: 15_000 }], by_section: [{ section: 'entracte', seconds: 60_000 }, { section: 'messagerie', seconds: 52_800 }], by_platform: [{ platform: 'windows', seconds: 100_000 }, { platform: 'android', seconds: 12_800 }] }),
   entracte: entracte({ seconds: 79_500, movies_watched: 4, episodes_watched: 23, series_completed: 1, longest_session: 13_200, biggest_day: { day: '2026-11-08', seconds: 18_900 }, most_episodes_in_a_row: 5, abandoned: 2, intros_skipped: 0, cinema_seconds: 23_400, cinema_sessions: 3 }),
-  sillon: sillon({ seconds: 67_500, tracks_played: 312, distinct_tracks: 148 }),
   messaging: messagerie({ total: 642, private: 118, by_channel: [{ server: SERVEUR, channel: 'c1', messages: 281 }, { server: SERVEUR, channel: 'disparu', messages: 139 }], top_channel: { server: SERVEUR, channel: 'c1', messages: 281 }, busiest_day: { day: '2026-11-14', messages: 96 }, reactions_given: 87, reactions_received: 112, top_emoji: { emoji: '🎉', count: 41 }, files: 28, voice_seconds: 33_600, longest_call: 9300, top_voice_channel: { server: SERVEUR, channel: 'v1', seconds: 20_000 }, screen_share_seconds: 6600 }),
 })
-export const statsVides = (premier: string | null = '2026-09-03'): Stats => ({ usage: usage({ first_day: premier }), entracte: entracte(), sillon: sillon(), messaging: messagerie() })
+export const statsVides = (premier: string | null = '2026-09-03'): Stats => ({ usage: usage({ first_day: premier }), entracte: entracte(), messaging: messagerie() })
 
 export const trophees = (): Trophees => ({
   unlocked: [
@@ -28,7 +26,7 @@ export const trophees = (): Trophees => ({
   ],
   hidden_remaining: 4,
 })
-export const series = (): Series => ({ global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, sillon: null, messaging: { current: 5, best: 41 } })
+export const series = (): Series => ({ global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, messaging: { current: 5, best: 41 } })
 export const recaps = (): RecapResume[] => [
   { id: 12, kind: 'month', period: '2026-10', created_at: '2026-11-01T03:00:00Z', seen: false },
   { id: 9, kind: 'month', period: '2026-08', created_at: '2026-09-01T03:00:00Z', seen: true },
@@ -37,9 +35,8 @@ export const recaps = (): RecapResume[] => [
 export const recap = (over: Partial<Recap> = {}): Recap => {
   const s = statsPleines()
   const { access: _e, ...e } = s.entracte as Entracte
-  const { access: _s, ...si } = s.sillon as Sillon
   return {
-    id: 12, kind: 'month', period: '2026-10', from: '2026-10-01', to: '2026-10-31', usage: s.usage, entracte: e, sillon: si, messaging: s.messaging,
+    id: 12, kind: 'month', period: '2026-10', from: '2026-10-01', to: '2026-10-31', usage: s.usage, entracte: e, messaging: s.messaging,
     highlights: [{ kind: 'longest_day', value: 15_000, day: '2026-10-17' }, { kind: 'biggest_day', value: 18_900, day: '2026-10-04' }, { kind: 'episodes_in_a_row', value: 5 }, { kind: 'busiest_day', value: 96, day: '2026-10-31' }, { kind: 'top_channel', value: 281, server: SERVEUR, channel: 'c1' }, { kind: 'top_emoji', value: 41, emoji: '🎉' }],
     trophies: [{ name: 'Signature', description: 'Le même emoji.', icon: 'sourire', tier: 1, unlocked_at: '2026-10-02' }],
     streak: { global: 41, messaging: 41 },
@@ -58,7 +55,6 @@ export function fauxClient(over: Partial<ClientSablier> = {}): ClientSablier {
     battre: async () => {},
     usage: async () => statsPleines().usage,
     entracte: async () => statsPleines().entracte,
-    sillon: async () => statsPleines().sillon,
     messagerie: async () => statsPleines().messaging,
     trophees: async () => trophees(),
     series: async () => series(),
@@ -97,7 +93,6 @@ export const catalogue = (): Catalogue => ({
   stats: [
     { key: 'usage.active_seconds', label: 'temps actif', domain: 'usage', unit: 'seconds', shareable: true, tiers: true },
     { key: 'usage.first_day', label: 'premier jour d’activité', domain: 'usage', unit: 'date', shareable: true, tiers: false },
-    { key: 'sillon.seconds', label: 'temps d’écoute', domain: 'sillon', unit: 'seconds', shareable: true, tiers: true },
     { key: 'messaging.messages', label: 'messages envoyés', domain: 'messaging', unit: 'count', shareable: true, tiers: true },
     { key: 'streak.global', label: 'série de jours', domain: 'usage', unit: 'days', shareable: true, tiers: true },
   ],
@@ -108,7 +103,7 @@ export const catalogue = (): Catalogue => ({
   periods: ['day', 'week', 'month', 'all'],
 })
 export const tropheesAdmin = (): TropheeAdmin[] => [
-  { id: 6, key: 'platine', name: 'Platine', description: 'Du temps passé à écouter.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'sillon.seconds', period: 'all', thresholds: [86_400, 360_000, 1_800_000, 7_200_000], exploit: null, parameter: null, order: 6, unlocked_by: 4 },
+  { id: 6, key: 'platine', name: 'Platine', description: 'Du temps passé dans l’app.', icon: 'casque', hidden: false, active: true, kind: 'tiers', stat: 'usage.active_seconds', period: 'all', thresholds: [86_400, 360_000, 1_800_000, 7_200_000], exploit: null, parameter: null, order: 6, unlocked_by: 4 },
   { id: 26, key: 'appel_fleuve', name: 'Appel fleuve', description: 'Un appel de trois heures.', icon: 'mic', hidden: true, active: false, kind: 'exploit', stat: null, period: null, thresholds: [], exploit: 'long_appel', parameter: 10_800, order: 26, unlocked_by: 0 },
   { id: 17, key: 'sur_la_lancee', name: 'Sur la lancée', description: 'Des jours d’affilée.', icon: 'etincelle', hidden: false, active: true, kind: 'tiers', stat: 'streak.global', period: 'all', thresholds: [3, 7], exploit: null, parameter: null, order: 17, unlocked_by: 11 },
 ]

@@ -5,7 +5,7 @@ import { salonTexte, salonVocal, type NomSalon } from './stats'
 
 export interface Morceau { texte: string; fort?: boolean }
 export interface Ecran {
-  cle: 'ouverture' | 'usage' | 'entracte' | 'sillon' | 'messaging' | 'trophees'
+  cle: 'ouverture' | 'usage' | 'entracte' | 'messaging' | 'trophees'
   surtitre: string
   grand: Morceau[]
   titre: Morceau[]
@@ -72,18 +72,6 @@ function entracte(r: Recap): Ecran | null {
   ])
 }
 
-function sillon(r: Recap): Ecran | null {
-  const s = r.sillon
-  if (!s || (s.seconds < 60 && s.tracks_played <= 0)) return null
-  if (s.seconds < 60) return ecran('sillon', 'Sillon', [{ texte: pluriel(s.tracks_played, 'titre', 'titres') }], [{ texte: s.tracks_played >= 2 ? 'écoutés dans ' : 'écouté dans ' }, { texte: 'Sillon', fort: true }, { texte: '.' }], [])
-  const titre: Morceau[] = s.distinct_tracks > 0
-    ? [{ texte: 'd’écoute, pour ' }, { texte: pluriel(s.distinct_tracks, 'titre différent', 'titres différents'), fort: true }, { texte: '.' }]
-    : [{ texte: 'd’' }, { texte: 'écoute', fort: true }, { texte: '.' }]
-  return ecran('sillon', 'Sillon', [{ texte: dureeRonde(s.seconds) }], titre, [
-    s.tracks_played > s.distinct_tracks ? `${pluriel(s.tracks_played, 'titre écouté', 'titres écoutés')} en tout${r.kind === 'year' ? ' sur l’année' : ''}.` : '',
-  ])
-}
-
 function messagerie(r: Recap, nom: NomSalon): Ecran | null {
   const m = r.messaging
   if (m.total <= 0 && m.voice_seconds < 60) return null
@@ -133,7 +121,7 @@ export function titreRecap(r: Pick<Recap, 'kind' | 'period' | 'from'>): string {
 }
 
 export function ecransDuRecap(r: Recap, nom: NomSalon): Ecran[] {
-  const suite = [usage(r), entracte(r), sillon(r), messagerie(r, nom), trophees(r)].filter((e): e is Ecran => e !== null)
+  const suite = [usage(r), entracte(r), messagerie(r, nom), trophees(r)].filter((e): e is Ecran => e !== null)
   const total = suite.length + 1
   const de = deMois(r.from)
   const coupe = de.startsWith('d’') ? 2 : 3

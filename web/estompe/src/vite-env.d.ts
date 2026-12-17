@@ -10,7 +10,6 @@ interface ImportMetaEnv {
   readonly VITE_KEYCLOAK_ISSUER?: string
   /** URL de l'API d'Entracte (ex. https://api.plbls.fr/entracte) ; vide = pas de section Entracte. */
   readonly VITE_ENTRACTE_URL?: string
-  readonly VITE_SILLON_URL?: string
   /** URL de l'API de Régie (ex. https://api.plbls.fr/regie) ; vide = pas de section Régie. */
   readonly VITE_REGIE_URL?: string
   readonly VITE_SABLIER_URL?: string

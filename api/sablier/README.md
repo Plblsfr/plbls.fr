@@ -7,12 +7,12 @@ routes dans [`openapi.yaml`](../../docs/sablier/openapi.yaml).
 |---|---|
 | `config.rs` | variables `SABLIER_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/sablier/.env.example`](../../deploy/sablier/.env.example)) |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
-| `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`, `/v1/check` pour `entracte:access` et `sillon:access`), sections de `GET /me`, CORS et CSRF |
+| `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`, `/v1/check` pour `entracte:access`), sections de `GET /me`, CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, client HTTP, aegis) et tâches de fond (manifeste, purge quotidienne, évaluation des trophées, création des récaps, consommation de la file) |
 | `interne.rs` | santé, disponibilité, `GET /me` |
 | `http.rs` | réponses JSON et erreurs `{error, message}` |
 | `file.rs` | consommation du Redis Stream (`consommer` : groupe, reprise des entrées non accusées, accusé après écriture) et traitement d'un évènement (`traiter`) |
-| `domaines/` | un fichier par domaine (`entracte.rs`, `sillon.rs`, `messagerie.rs`) : noms des statistiques, agrégats par type d'évènement (`appliquer`), lecture (`lire`) et route (`voir`) ; `mod.rs` aiguille les évènements (`estompe.cinema.*` vers Entracte) |
+| `domaines/` | un fichier par domaine (`entracte.rs`, `messagerie.rs`) : noms des statistiques, agrégats par type d'évènement (`appliquer`), lecture (`lire`) et route (`voir`) ; `mod.rs` aiguille les évènements (`estompe.cinema.*` vers Entracte) |
 | `agregats.rs` | table `agregats_jour` : écritures (`ajouter`, `maximum`), lectures génériques, jour d'un instant dans le fuseau |
 | `periode.rs` | périodes de lecture (`day`, `week`, `month`, `year`, `all`), paramètres `period` et `date`, bornes, intervalle rendu (`period`, `from`, `to`) |
 | `battement.rs` | `POST /heartbeat` : plateformes et sections acceptées, temps crédité (`enregistrer`, horloge en paramètre) |
@@ -49,13 +49,13 @@ Le format des évènements et leur émission sont dans [`api/commun`](../commun/
   y faire un `match` sur `e.donnees` et écrire par `agregats`.
 - `domaines::<domaine>::lire(pool, sub, &Plage) -> Stats` (sérialisable : le corps de la réponse) : toutes les statistiques du domaine
   pour une personne, sans contrôle d'accès. Le gestionnaire `voir` prend le `sub` de la session et vérifie l'accès au domaine
-  (`Droits.entracte`, `Droits.sillon` ; sinon `domaines::sans_acces()`, `200 {"access": false}`).
-- Noms des statistiques : constantes de chaque module de domaine (`entracte::SECONDES`, `sillon::PISTES`, `messagerie::MESSAGES`…),
+  (`Droits.entracte` ; sinon `domaines::sans_acces()`, `200 {"access": false}`).
+- Noms des statistiques : constantes de chaque module de domaine (`entracte::SECONDES`, `messagerie::MESSAGES`…),
   listées dans [`docs/sablier`](../../docs/sablier/README.md).
 - `file::traiter(pool, fuseau, json) -> Issue` (`Applique`, `Doublon`, `Ecarte(motif)`) : chemin complet d'un évènement, sans Redis.
 - `utilisation::lire(pool, sub, &Plage) -> Value` : le corps de `GET /usage` pour une personne.
 - `AppState::aujourd_hui()` : le jour courant dans le fuseau. Les fonctions de lecture ci-dessous le prennent en paramètre (injecté
-  dans les tests) et ne contrôlent pas l'accès : l'appelant choisit le `sub` et les `Droits` qui filtrent Entracte et Sillon.
+  dans les tests) et ne contrôlent pas l'accès : l'appelant choisit le `sub` et les `Droits` qui filtrent Entracte.
 - `trophees::lire(pool, sub, &Droits, aujourd_hui) -> Trophees` (corps de `GET /trophies`), `trophees::etats(pool, sub, &Droits)`
   (un `Etat` par trophée actif et accessible : paliers débloqués, dates, vu, partagé), `trophees::evaluer(pool, sub, aujourd_hui)`
   (insère les déblocages manquants, idempotent), `trophees::marquer(exécuteur, sub)` (à réévaluer), `trophees::charger(pool, actifs)`.
@@ -96,7 +96,7 @@ Image : `docker build -f api/sablier/Dockerfile .` (contexte : racine du dépôt
 (`TEST_DATABASE_URL` se termine par le nom d'une base existante, `/postgres` : les bases de test sont créées à côté) : une
 base jetable par test, migrations appliquées, faux gateway et faux aegis (`Env::annuaire` : `None`, le faux aegis répond 404 à
 `/v1/accounts/lookup` et Sablier se replie sur `personnes` ; `Some(comptes)` : il sert ces comptes) (`testutil.rs` : `env()`, `env_avec()`, personnes `personne`,
-`alice`, `bruno` (avec `sillon:access`), `diane` (avec `entracte:access`), `admin` ; `Env::recevoir` : un évènement par `file::traiter` ;
+`alice`, `bruno`, `diane` (avec `entracte:access`), `admin` ; `Env::recevoir` : un évènement par `file::traiter` ;
 `Env::remplir` : des lignes dans chaque table personnelle pour une personne, `Env::lignes_de` : leur nombre par table, `Env::lectures` :
 la réponse de chaque route de lecture `sablier:access` ;
 `attendre` : attente d'une condition). Sans `TEST_DATABASE_URL`, les tests passent par testcontainers
