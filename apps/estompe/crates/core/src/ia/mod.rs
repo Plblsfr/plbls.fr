@@ -72,7 +72,7 @@ fn racine(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder().connect_timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())
+    crate::commands::builder().connect_timeout(Duration::from_secs(20)).build().map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -275,7 +275,7 @@ pub async fn ia_web_chercher(ia: State<'_, Ia>, texte: String, pages: Option<boo
     if pages == Some(false) {
         return Ok(resultats);
     }
-    let pages = reqwest::Client::builder()
+    let pages = crate::commands::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(10))
         .user_agent("Mozilla/5.0 (compatible; Estompe)")
