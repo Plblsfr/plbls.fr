@@ -56,7 +56,7 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   define: { __APP_VERSION__: JSON.stringify(appVersion), ...nativeEnv(mode) },
-  build: { target: 'es2022', sourcemap: false },
+  build: { target: 'es2022', sourcemap: false, assetsInlineLimit: (fichier) => (fichier.endsWith('.woff2') ? false : undefined) },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
