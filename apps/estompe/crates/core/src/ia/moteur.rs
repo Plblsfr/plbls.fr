@@ -18,6 +18,7 @@ pub enum Genre {
 }
 
 pub struct Paquet {
+    pub version: &'static str,
     pub dossier: &'static str,
     pub url: &'static str,
     pub sha256: &'static str,
@@ -27,12 +28,14 @@ pub struct Paquet {
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     const TEXTE: Paquet = Paquet {
+        version: "b13304",
         dossier: "llama-b13304-vulkan",
         url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-vulkan-x64.zip",
         sha256: "d1921e88a33f0d43b6a81cfd2703cecb46fa418c3a126834a6bcf7314f21f1ef",
         executable: "llama-server.exe",
     };
     const IMAGES: Paquet = Paquet {
+        version: "master-1247-bb5af6a",
         dossier: "sd-master-1247-bb5af6a-vulkan",
         url: "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1247-bb5af6a/sd-master-bb5af6a-bin-win-vulkan-x64.zip",
         sha256: "e7eb629d08ba95cb8352e4262e6c11f9151db61631c83619287dc916ca7cb59e",
@@ -48,6 +51,7 @@ pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
 pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     const TEXTE: Paquet = Paquet {
+        version: "b13304",
         dossier: "llama-b13304-android",
         url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-android-arm64.tar.gz",
         sha256: "b2b442fdee57872a9d1cce542f3aeb481a4562a2051e3399eea1879359e46723",
@@ -66,7 +70,87 @@ pub fn executable(racine: &Path, p: &Paquet) -> PathBuf {
 }
 
 pub fn installe(racine: &Path, genre: Genre) -> bool {
-    paquet(genre).is_some_and(|p| executable(racine, p).is_file())
+    executable_actif(racine, genre).is_some_and(|e| e.is_file())
+}
+
+pub const PUBLICATION_LLAMA: &str = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest";
+const TELECHARGEMENTS_LLAMA: &str = "https://github.com/ggml-org/llama.cpp/releases/download/";
+
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub const ARCHIVE_MAJ: Option<&str> = Some("win-vulkan-x64.zip");
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+pub const ARCHIVE_MAJ: Option<&str> = None;
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Publication {
+    pub version: String,
+    pub url: String,
+    pub sha256: String,
+    pub taille: Option<u64>,
+}
+
+fn version_valide(v: &str) -> bool {
+    v.len() > 1 && v.len() <= 12 && v.starts_with('b') && v[1..].bytes().all(|o| o.is_ascii_digit())
+}
+
+pub fn lire_publication(json: &serde_json::Value, archive: &str) -> Result<Publication, String> {
+    let version = json["tag_name"].as_str().filter(|v| version_valide(v)).ok_or("version de llama.cpp illisible")?;
+    let nom = format!("llama-{version}-bin-{archive}");
+    let fichier = json["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str() == Some(&nom)).ok_or_else(|| format!("{nom} absent de la publication"))?;
+    let url = fichier["browser_download_url"].as_str().filter(|u| *u == format!("{TELECHARGEMENTS_LLAMA}{version}/{nom}")).ok_or("adresse de téléchargement inattendue")?;
+    let sha256 = fichier["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).filter(|s| s.len() == 64 && s.bytes().all(|o| o.is_ascii_hexdigit())).ok_or("somme SHA-256 absente de la publication")?;
+    Ok(Publication { version: version.into(), url: url.into(), sha256: sha256.to_ascii_lowercase(), taille: fichier["size"].as_u64() })
+}
+
+fn fichier_version(racine: &Path) -> PathBuf {
+    racine.join("moteurs").join("texte.version")
+}
+
+fn dossier_maj(version: &str) -> String {
+    format!("llama-{version}-maj")
+}
+
+pub fn version_maj(racine: &Path) -> Option<String> {
+    ARCHIVE_MAJ?;
+    let v = fs::read_to_string(fichier_version(racine)).ok()?.trim().to_string();
+    (version_valide(&v) && racine.join("moteurs").join(dossier_maj(&v)).join(paquet(Genre::Texte)?.executable).is_file()).then_some(v)
+}
+
+pub fn version_active(racine: &Path, genre: Genre) -> Option<String> {
+    let p = paquet(genre)?;
+    Some(if genre == Genre::Texte { version_maj(racine) } else { None }.unwrap_or_else(|| p.version.into()))
+}
+
+pub fn executable_actif(racine: &Path, genre: Genre) -> Option<PathBuf> {
+    let p = paquet(genre)?;
+    Some(match (genre, version_maj(racine)) {
+        (Genre::Texte, Some(v)) => racine.join("moteurs").join(dossier_maj(&v)).join(p.executable),
+        _ => executable(racine, p),
+    })
+}
+
+pub fn installer_publication(racine: &Path, publication: &Publication, archive: &[u8]) -> Result<(), String> {
+    let p = paquet(Genre::Texte).ok_or("moteur indisponible sur cette plateforme")?;
+    if !version_valide(&publication.version) {
+        return Err("version de llama.cpp invalide".into());
+    }
+    let ancienne = version_maj(racine);
+    installer(racine, &dossier_maj(&publication.version), p.executable, &publication.sha256, archive)?;
+    fs::write(fichier_version(racine), &publication.version).map_err(|e| e.to_string())?;
+    if let Some(a) = ancienne.filter(|a| *a != publication.version) {
+        let _ = fs::remove_dir_all(racine.join("moteurs").join(dossier_maj(&a)));
+    }
+    Ok(())
+}
+
+pub fn revenir_version_d_origine(racine: &Path) -> Result<(), String> {
+    if let Some(v) = version_maj(racine) {
+        fs::remove_dir_all(racine.join("moteurs").join(dossier_maj(&v))).map_err(|e| e.to_string())?;
+    }
+    match fs::remove_file(fichier_version(racine)) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
 }
 
 pub fn verifier(donnees: &[u8], sha256: &str) -> Result<(), String> {
@@ -127,16 +211,20 @@ pub fn extraire_bibliotheques(archive: &[u8], dossier: &Path) -> Result<(), Stri
 }
 
 pub fn installer_archive(racine: &Path, p: &Paquet, archive: &[u8]) -> Result<(), String> {
-    verifier(archive, p.sha256)?;
+    installer(racine, p.dossier, p.executable, p.sha256, archive)
+}
+
+fn installer(racine: &Path, dossier: &str, executable: &str, sha256: &str, archive: &[u8]) -> Result<(), String> {
+    verifier(archive, sha256)?;
     let moteurs = racine.join("moteurs");
-    let partiel = moteurs.join(format!("{}.partiel", p.dossier));
+    let partiel = moteurs.join(format!("{dossier}.partiel"));
     let _ = fs::remove_dir_all(&partiel);
     fs::create_dir_all(&partiel).map_err(|e| e.to_string())?;
     extraire(archive, &partiel)?;
-    if !partiel.join(p.executable).is_file() {
-        return Err(format!("{} absent de l’archive", p.executable));
+    if !partiel.join(executable).is_file() {
+        return Err(format!("{executable} absent de l’archive"));
     }
-    let final_ = moteurs.join(p.dossier);
+    let final_ = moteurs.join(dossier);
     let _ = fs::remove_dir_all(&final_);
     fs::rename(&partiel, &final_).map_err(|e| e.to_string())
 }
@@ -162,6 +250,81 @@ pub struct Config {
     pub encodeur: Option<PathBuf>,
     pub vision: Option<PathBuf>,
     pub loras: Option<PathBuf>,
+    pub options: OptionsTexte,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct OptionsTexte {
+    pub couches_gpu: Option<u32>,
+    pub experts_cpu: Option<u32>,
+    pub tous_experts_cpu: bool,
+    pub tenseurs: Vec<String>,
+    pub fils: Option<u32>,
+    pub lot: Option<u32>,
+    pub micro_lot: Option<u32>,
+    pub flash: Option<String>,
+    pub cache_k: Option<String>,
+    pub cache_v: Option<String>,
+    pub sans_mmap: bool,
+    pub mlock: bool,
+    pub supplementaires: String,
+}
+
+const TYPES_CACHE: [&str; 9] = ["f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"];
+const OPTIONS_INTERDITES: [&str; 33] = [
+    "-m", "--model", "-mu", "--model-url", "-hf", "-hfr", "--hf-repo", "-hff", "--hf-file", "-hfv", "-hfrv", "--hf-repo-v", "-hffv", "--hf-file-v", "-hft", "--hf-token", "-dr", "--docker-repo", "--host",
+    "--port", "--api-key", "--api-key-file", "--ssl-key-file", "--ssl-cert-file", "--path", "--api-prefix", "--mmproj", "--mmproj-url", "--offline", "--log-file", "--models-dir", "--models-preset", "--slot-save-path",
+];
+
+impl OptionsTexte {
+    pub fn valider(&self) -> Result<(), String> {
+        let plafond = |v: Option<u32>, max: u32, nom: &str| if v.is_some_and(|v| v > max) { Err(format!("{nom} : {max} au plus")) } else { Ok(()) };
+        plafond(self.couches_gpu, 999, "couches sur la carte graphique")?;
+        plafond(self.experts_cpu, 999, "couches d’experts sur le processeur")?;
+        plafond(self.fils, 256, "fils de calcul")?;
+        plafond(self.lot, 65536, "taille de lot")?;
+        plafond(self.micro_lot, 65536, "taille de micro-lot")?;
+        if self.flash.as_deref().is_some_and(|f| !["on", "off", "auto"].contains(&f)) {
+            return Err("attention flash : on, off ou auto".into());
+        }
+        if [&self.cache_k, &self.cache_v].iter().any(|c| c.as_deref().is_some_and(|c| !TYPES_CACHE.contains(&c))) {
+            return Err(format!("type de cache inconnu (accepté : {})", TYPES_CACHE.join(", ")));
+        }
+        if self.tenseurs.len() > 16 || self.tenseurs.iter().any(|t| t.is_empty() || t.len() > 200 || !t.contains('=') || t.contains(char::is_whitespace)) {
+            return Err("règle de placement de tenseurs invalide (forme motif=CPU, 16 au plus)".into());
+        }
+        if self.supplementaires.len() > 2000 {
+            return Err("options supplémentaires trop longues".into());
+        }
+        if let Some(o) = self.supplementaires.split_whitespace().find(|o| OPTIONS_INTERDITES.contains(&o.split('=').next().unwrap_or(o))) {
+            return Err(format!("option réservée à Estompe : {o}"));
+        }
+        Ok(())
+    }
+
+    fn arguments(&self, a: &mut Vec<String>) {
+        let mut ajouter = |option: &str, valeur: String| a.extend([option.to_string(), valeur]);
+        for (option, valeur) in [("-ngl", self.couches_gpu), ("--n-cpu-moe", self.experts_cpu), ("-t", self.fils), ("-b", self.lot), ("-ub", self.micro_lot)] {
+            if let Some(v) = valeur {
+                ajouter(option, v.to_string());
+            }
+        }
+        for (option, valeur) in [("-fa", &self.flash), ("-ctk", &self.cache_k), ("-ctv", &self.cache_v)] {
+            if let Some(v) = valeur {
+                ajouter(option, v.clone());
+            }
+        }
+        for t in &self.tenseurs {
+            ajouter("-ot", t.clone());
+        }
+        for (option, actif) in [("--cpu-moe", self.tous_experts_cpu), ("--no-mmap", self.sans_mmap), ("--mlock", self.mlock)] {
+            if actif {
+                a.push(option.into());
+            }
+        }
+        a.extend(self.supplementaires.split_whitespace().map(str::to_owned));
+    }
 }
 
 pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
@@ -176,6 +339,7 @@ pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
             if let Some(n) = c.contexte {
                 a.extend(["-c".into(), n.to_string()]);
             }
+            c.options.arguments(&mut a);
         }
         Genre::Images | Genre::Loras => {
             let seul = c.vae.is_none() && c.encodeur.is_none() && c.vision.is_none();
@@ -335,11 +499,11 @@ mod tests {
         let archive = zip.finish().unwrap().into_inner();
         let somme: String = Sha256::digest(&archive).iter().map(|o| format!("{o:02x}")).collect();
         let somme: &'static str = Box::leak(somme.into_boxed_str());
-        let p = Paquet { dossier: "test", url: "", sha256: somme, executable: "serveur.exe" };
+        let p = Paquet { version: "b1", dossier: "test", url: "", sha256: somme, executable: "serveur.exe" };
         let faux = Paquet { sha256: "00", ..p };
         assert!(installer_archive(&racine, &faux, &archive).is_err());
         assert!(!executable(&racine, &faux).exists());
-        let p = Paquet { dossier: "test", url: "", sha256: somme, executable: "serveur.exe" };
+        let p = Paquet { version: "b1", dossier: "test", url: "", sha256: somme, executable: "serveur.exe" };
         installer_archive(&racine, &p, &archive).unwrap();
         assert_eq!(fs::read(executable(&racine, &p)).unwrap(), b"binaire");
         fs::remove_dir_all(&racine).unwrap();
@@ -358,15 +522,57 @@ mod tests {
 
     #[test]
     fn arguments_du_serveur_de_texte() {
-        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), vae: None, encodeur: None, vision: None, loras: None };
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), vae: None, encodeur: None, vision: None, loras: None, options: OptionsTexte::default() };
         let a = arguments(&c, 4000, "k").join(" ");
         assert_eq!(a, "-m m.gguf --host 127.0.0.1 --port 4000 --api-key k --offline --no-mmproj-auto --sleep-idle-seconds 600 -lv 2 --mmproj p.gguf -c 8192");
-        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None };
+        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None, options: OptionsTexte::default() };
         assert!(arguments(&i, 4001, "k").join(" ").starts_with("--model sd.safetensors --listen-ip 127.0.0.1 --listen-port 4001 --api-key k"));
         let z = Config { vae: Some("ae.safetensors".into()), encodeur: Some("qwen.gguf".into()), modele: "z.gguf".into(), ..i };
         assert!(arguments(&z, 4001, "k").join(" ").starts_with("--diffusion-model z.gguf --listen-ip 127.0.0.1 --listen-port 4001 --vae ae.safetensors --llm qwen.gguf --api-key k"));
         let q = Config { vision: Some("mmproj.gguf".into()), loras: Some("loras".into()), ..z };
         assert!(arguments(&q, 4001, "k").join(" ").contains("--llm qwen.gguf --llm_vision mmproj.gguf --lora-model-dir loras --api-key k"));
+    }
+
+    #[test]
+    fn options_du_moteur_de_texte() {
+        let o = OptionsTexte {
+            couches_gpu: Some(99),
+            experts_cpu: Some(20),
+            tenseurs: vec!["per_layer_token_embd=CPU".into()],
+            flash: Some("on".into()),
+            cache_k: Some("q8_0".into()),
+            sans_mmap: true,
+            supplementaires: " --spec-type draft-mtp  --spec-draft-n-max 2 ".into(),
+            ..OptionsTexte::default()
+        };
+        assert!(o.valider().is_ok());
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None, options: o.clone() };
+        assert!(arguments(&c, 4000, "k").join(" ").ends_with("-lv 2 -ngl 99 --n-cpu-moe 20 -fa on -ctk q8_0 -ot per_layer_token_embd=CPU --no-mmap --spec-type draft-mtp --spec-draft-n-max 2"));
+        for refus in ["--host 0.0.0.0", "--port=80", "--api-key x", "-m autre.gguf", "--path C:\\"] {
+            assert!(OptionsTexte { supplementaires: refus.into(), ..o.clone() }.valider().is_err(), "{refus}");
+        }
+        assert!(OptionsTexte { cache_v: Some("q3".into()), ..o.clone() }.valider().is_err());
+        assert!(OptionsTexte { flash: Some("oui".into()), ..o.clone() }.valider().is_err());
+        assert!(OptionsTexte { tenseurs: vec!["sans egal".into()], ..o.clone() }.valider().is_err());
+        assert!(OptionsTexte { fils: Some(1000), ..o }.valider().is_err());
+    }
+
+    #[test]
+    fn publication_de_llama_cpp() {
+        let somme = "a".repeat(64);
+        let json = |nom: &str, url: &str, digest: &str| {
+            serde_json::json!({ "tag_name": "b14000", "assets": [
+                { "name": "llama-b14000-bin-win-cpu-x64.zip", "browser_download_url": "x" },
+                { "name": nom, "browser_download_url": url, "digest": digest, "size": 42 },
+            ] })
+        };
+        let bonne = "https://github.com/ggml-org/llama.cpp/releases/download/b14000/llama-b14000-bin-win-vulkan-x64.zip";
+        let p = lire_publication(&json("llama-b14000-bin-win-vulkan-x64.zip", bonne, &format!("sha256:{somme}")), "win-vulkan-x64.zip").unwrap();
+        assert_eq!(p, Publication { version: "b14000".into(), url: bonne.into(), sha256: somme.clone(), taille: Some(42) });
+        assert!(lire_publication(&json("llama-b14000-bin-win-vulkan-x64.zip", "https://ailleurs.example/x.zip", &format!("sha256:{somme}")), "win-vulkan-x64.zip").is_err());
+        assert!(lire_publication(&json("llama-b14000-bin-win-vulkan-x64.zip", bonne, ""), "win-vulkan-x64.zip").is_err());
+        assert!(lire_publication(&json("autre.zip", bonne, &format!("sha256:{somme}")), "win-vulkan-x64.zip").is_err());
+        assert!(lire_publication(&serde_json::json!({ "tag_name": "../b1", "assets": [] }), "win-vulkan-x64.zip").is_err());
     }
 
     #[test]

@@ -88,10 +88,19 @@ pub struct Etat {
 pub struct Moteur {
     disponible: bool,
     installe: bool,
+    version: Option<String>,
+    origine: Option<&'static str>,
+    maj: bool,
 }
 
 fn moteur_etat(racine: &Path, genre: Genre) -> Moteur {
-    Moteur { disponible: moteur::paquet(genre).is_some(), installe: moteur::installe(racine, genre) }
+    Moteur {
+        disponible: moteur::paquet(genre).is_some(),
+        installe: moteur::installe(racine, genre),
+        version: moteur::version_active(racine, genre),
+        origine: moteur::paquet(genre).map(|p| p.version),
+        maj: genre == Genre::Texte && moteur::ARCHIVE_MAJ.is_some(),
+    }
 }
 
 #[tauri::command]
@@ -222,6 +231,61 @@ pub async fn ia_moteur_installer(app: AppHandle, ia: State<'_, Ia>, genre: Genre
     tauri::async_runtime::spawn_blocking(move || moteur::installer_archive(&r, p, &archive)).await.map_err(|e| e.to_string())?
 }
 
+async fn publication() -> Result<moteur::Publication, String> {
+    let archive = moteur::ARCHIVE_MAJ.ok_or("mise à jour du moteur indisponible sur cette plateforme")?;
+    let r = client()?
+        .get(moteur::PUBLICATION_LLAMA)
+        .header("user-agent", "Estompe")
+        .header("accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| format!("GitHub injoignable : {e}"))?;
+    if !r.status().is_success() {
+        return Err(format!("GitHub répond HTTP {}", r.status()));
+    }
+    let json: serde_json::Value = serde_json::from_slice(&r.bytes().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    moteur::lire_publication(&json, archive)
+}
+
+#[tauri::command]
+pub async fn ia_moteur_verifier(ia: State<'_, Ia>) -> Result<moteur::Publication, String> {
+    ia.cle()?;
+    publication().await
+}
+
+#[tauri::command]
+pub async fn ia_moteur_mettre_a_jour(app: AppHandle, ia: State<'_, Ia>, canal: Channel<Avancement>) -> Result<String, String> {
+    ia.cle()?;
+    let p = publication().await?;
+    let id = "moteur-texte-maj";
+    let annule = ia.annulation(id);
+    let mut archive = Vec::new();
+    let resultat = telecharger(
+        &p.url,
+        |m| {
+            archive.extend_from_slice(m);
+            Ok(())
+        },
+        &annule,
+        &canal,
+    )
+    .await;
+    ia.terminer(id);
+    resultat?;
+    *ia.texte.lock().await = None;
+    let r = racine(&app)?;
+    let version = p.version.clone();
+    tauri::async_runtime::spawn_blocking(move || moteur::installer_publication(&r, &p, &archive)).await.map_err(|e| e.to_string())??;
+    Ok(version)
+}
+
+#[tauri::command]
+pub async fn ia_moteur_revenir(app: AppHandle, ia: State<'_, Ia>) -> Result<(), String> {
+    ia.cle()?;
+    *ia.texte.lock().await = None;
+    moteur::revenir_version_d_origine(&racine(&app)?)
+}
+
 #[tauri::command]
 pub fn ia_annuler(ia: State<'_, Ia>, id: String) {
     if let Some(d) = ia.annulations.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
@@ -238,7 +302,14 @@ pub fn ia_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<modeles::Mode
 #[tauri::command]
 pub fn ia_modele_supprimer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, fichier: String) -> Result<(), String> {
     ia.cle()?;
-    fs::remove_file(modeles::chemin(&racine(&app)?, genre, &fichier)?).map_err(|e| e.to_string())
+    let r = racine(&app)?;
+    for f in modeles::parties(&fichier) {
+        match fs::remove_file(modeles::chemin(&r, genre, &f)?) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+            _ => {}
+        }
+    }
+    Ok(())
 }
 
 pub fn importer(app: &AppHandle, ia: &Ia, genre: Genre, source: &Path) -> Result<String, String> {
@@ -373,8 +444,7 @@ async fn demarrer(app: &AppHandle, ia: &Ia, config: Config) -> Result<(String, S
     if let Ok(mut s) = ia.serveur(autre).try_lock() {
         *s = None;
     }
-    let p = moteur::paquet(genre).ok_or("moteur indisponible sur cette plateforme")?;
-    let exe = moteur::executable(&r, p);
+    let exe = moteur::executable_actif(&r, genre).ok_or("moteur indisponible sur cette plateforme")?;
     if !exe.is_file() {
         return Err("moteur non installé".into());
     }
@@ -392,12 +462,15 @@ pub struct Discussion {
     modele: String,
     projecteur: Option<String>,
     contexte: Option<u32>,
+    #[serde(default)]
+    options: moteur::OptionsTexte,
     corps: serde_json::Map<String, serde_json::Value>,
 }
 
 #[tauri::command]
 pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion, canal: Channel<Morceau>) -> Result<(), String> {
     ia.cle()?;
+    requete.options.valider()?;
     let r = racine(&app)?;
     let modele = modeles::chemin(&r, Genre::Texte, &requete.modele)?;
     let projecteur = requete.projecteur.as_deref().map(|p| modeles::chemin(&r, Genre::Texte, p)).transpose()?;
@@ -406,7 +479,7 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     let resultat = discuter_local(&r, &ia, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
     #[cfg(not(target_os = "android"))]
     let resultat = async {
-        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, vae: None, encodeur: None, vision: None, loras: None }).await?;
+        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, vae: None, encodeur: None, vision: None, loras: None, options: requete.options }).await?;
         let mut corps = requete.corps;
         corps.insert("stream".into(), true.into());
         let mut reponse = client()?
@@ -595,7 +668,7 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
     let (vae, encodeur, vision) = (composant(&requete.vae)?, composant(&requete.encodeur)?, composant(&requete.vision)?);
     let annule = ia.annulation(&requete.id);
     let resultat = async {
-        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None, vae, encodeur, vision, loras: Some(dossier_loras) }).await?;
+        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None, vae, encodeur, vision, loras: Some(dossier_loras), options: moteur::OptionsTexte::default() }).await?;
         let client = client()?;
         let mut corps = serde_json::json!({
             "prompt": invite, "negative_prompt": requete.negatif, "width": requete.largeur, "height": requete.hauteur,

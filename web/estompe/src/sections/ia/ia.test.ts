@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -288,5 +288,29 @@ describe('outils choisis un par un', () => {
     expect(messagesOpenAi(c, { web: true, pages: false })[0]).toEqual({ role: 'system', content: CONSIGNE_WEB.replace('les pages sont tronquées', 'ne donnent que des extraits') })
     expect(outilWeb({ web: true, pages: false }).function.description).toContain('court extrait')
     expect(messagesOpenAi(c, { retouche: true })[0]).toMatchObject({ role: 'system', content: expect.stringContaining('ne peux pas créer') })
+  })
+
+  it('liste toutes les parties d’un modèle découpé', () => {
+    expect(cheminsParties('Q4/m-Q4-00001-of-00003.gguf', 3)).toEqual(['Q4/m-Q4-00001-of-00003.gguf', 'Q4/m-Q4-00002-of-00003.gguf', 'Q4/m-Q4-00003-of-00003.gguf'])
+    expect(cheminsParties('m-Q4_K_M.gguf')).toEqual(['m-Q4_K_M.gguf'])
+    expect(cheminsParties('m-00001-of-00002.gguf', 1)).toEqual(['m-00001-of-00002.gguf'])
+  })
+
+  it('n’envoie que l’échantillonnage choisi', () => {
+    expect(corpsEchantillonnage(ECHANTILLONNAGE_VIDE)).toEqual({})
+    expect(corpsEchantillonnage({ ...ECHANTILLONNAGE_VIDE, top_k: 20, min_p: 0, reflexion: false })).toEqual({ top_k: 20, min_p: 0, chat_template_kwargs: { enable_thinking: false } })
+  })
+
+  it('complète les réglages enregistrés d’un modèle', () => {
+    const index = { ...INDEX_VIDE, reglagesModeles: { 'm.gguf': { moteur: { tenseurs: ['a=CPU'] }, echantillonnage: {} } as never } }
+    const r = reglagesModele(index, 'm.gguf')
+    expect(r.moteur.tenseurs).toEqual(['a=CPU'])
+    expect(r.moteur.couches_gpu).toBeNull()
+    expect(reglagesModele(INDEX_VIDE, 'autre.gguf').echantillonnage).toEqual(ECHANTILLONNAGE_VIDE)
+  })
+
+  it('conseille des réglages pour Qwen4 MoE', () => {
+    expect(conseilPour('unsloth__Qwen4-35B-A3B-GGUF--Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf')?.reglages.moteur?.tenseurs).toEqual(['per_layer_token_embd=CPU'])
+    expect(conseilPour('o__d--gemma-3-4b-it-Q4_K_M.gguf')).toBeNull()
   })
 })

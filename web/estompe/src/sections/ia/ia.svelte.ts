@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, INDEX_VIDE, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
+import { FORMATS, INDEX_VIDE, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -202,9 +202,41 @@ class EspaceIa {
   }
 
   async telecharger(genre: Genre, depot: string, f: FichierHf) {
-    const fichier = `${depot.replace('/', '__')}--${f.chemin.split('/').pop()}`
-    await this.suivre(`hf-${fichier}`, f.chemin.split('/').pop() ?? f.chemin, 'ia_hf_telecharger', { genre, depot, chemin: f.chemin })
-    await this.chargerModeles()
+    const chemins = cheminsParties(f.chemin, f.parties)
+    try {
+      for (const [i, chemin] of chemins.entries()) {
+        const nom = chemin.split('/').pop() ?? chemin
+        const libelle = chemins.length > 1 ? `${f.chemin.split('/').pop()} (partie ${i + 1}/${chemins.length})` : nom
+        await this.suivre(`hf-${depot.replace('/', '__')}--${nom}`, libelle, 'ia_hf_telecharger', { genre, depot, chemin })
+      }
+    } finally {
+      await this.chargerModeles()
+    }
+  }
+
+  async verifierMoteur() {
+    return appeler<Publication>('ia_moteur_verifier')
+  }
+
+  async mettreAJourMoteur() {
+    await this.suivre('moteur-texte-maj', 'Mise à jour de llama.cpp', 'ia_moteur_mettre_a_jour', {})
+    await this.actualiser()
+  }
+
+  async revenirMoteur() {
+    await appeler('ia_moteur_revenir')
+    await this.actualiser()
+  }
+
+  reglagesModele(fichier: string): ReglagesModele {
+    return reglagesModele(this.index, fichier)
+  }
+
+  async enregistrerReglagesModele(fichier: string, r: ReglagesModele | null) {
+    const tous = { ...this.index.reglagesModeles }
+    if (r) tous[fichier] = r
+    else delete tous[fichier]
+    await this.enregistrerIndex({ ...this.index, reglagesModeles: tous })
   }
 
   async importer(genre: Genre) {
@@ -265,8 +297,9 @@ class EspaceIa {
       })
       const suite = reponse.recherches?.length ? { ...c, messages: [...c.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : c
       const tools = [avecImages(outils) && outilImage(outils), outils.web && outilWeb(outils)].filter(Boolean)
-      const corps = { messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
-      await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, corps }, canal })
+      const reglages = reglagesModele(this.index, c.modele)
+      const corps = { ...corpsEchantillonnage(reglages.echantillonnage), messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
+      await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
     }
     let outils = this.outilsActifs(c)
     const refus = { fait: false }
