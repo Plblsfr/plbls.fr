@@ -61,7 +61,6 @@ function jeu(cle: string, periode: string, from: string, to: string) {
   } else if (cle === 'month:2026-10') {
     Object.assign(u, { seconds: 47 * H, active_days: 27, longest_day: { day: '2026-10-17', seconds: 5 * H + 300 }, by_day: [{ day: '2026-10-17', seconds: 5 * H + 300 }, { day: '2026-10-18', seconds: 2 * H }], by_section: [{ section: 'entracte', seconds: 30 * H }, { section: 'messagerie', seconds: 17 * H }], by_platform: [{ platform: 'windows', seconds: 31 * H }, { platform: 'android', seconds: 16 * H }] })
     Object.assign(e, { seconds: 30 * H, movies_watched: 6, episodes_watched: 31, series_completed: 2, longest_session: 4 * H, biggest_day: { day: '2026-10-04', seconds: 6 * H }, most_episodes_in_a_row: 7, cinema_seconds: 8 * H, cinema_sessions: 4 })
-    Object.assign(s, { seconds: 26 * H, tracks_played: 421, distinct_tracks: 203 })
     Object.assign(m, { total: 1108, private: 200, by_channel: [salon(SALONS.general, 700), salon(SALONS.cinema, 208)], top_channel: salon(SALONS.general, 700), busiest_day: { day: '2026-10-31', messages: 142 }, reactions_given: 120, reactions_received: 140, top_emoji: { emoji: '🎉', count: 60 }, files: 30, voice_seconds: 14 * H, longest_call: 3 * H + 600, top_voice_channel: { server: SERVEUR, channel: SALONS.canape, seconds: 9 * H } })
   } else if (cle === 'month:2026-09') {
     Object.assign(u, { seconds: 12 * H, active_days: 9, longest_day: { day: '2026-09-20', seconds: 3 * H }, by_day: [{ day: '2026-09-03', seconds: H }, { day: '2026-09-20', seconds: 3 * H }], by_section: [{ section: 'messagerie', seconds: 12 * H }], by_platform: [{ platform: 'web', seconds: 12 * H }] })
@@ -317,9 +316,9 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
         return vide(route)
       case '/admin/people': return json(route, { directory: p.annuaireLocal ? 'local' : 'aegis', people: srv.personnes })
       case '/admin/totals': {
-        const total = { active_people: 14, usage_seconds: 388 * H, watched_seconds: 211 * H, listened_seconds: 164 * H, messages: 6420 }
-        const jours = periode === 'month' || periode === 'week' ? j.usage.by_day.map((d: { day: string; seconds: number }) => ({ day: d.day, active_people: 5, usage_seconds: d.seconds * 12, watched_seconds: d.seconds * 6, listened_seconds: d.seconds * 5, messages: 300 })) : []
-        return json(route, { period: periode, from, to, ...(cle === 'month:2026-11' || periode === 'all' || periode === 'year' ? total : { active_people: 0, usage_seconds: 0, watched_seconds: 0, listened_seconds: 0, messages: 0 }), by_day: jours })
+        const total = { active_people: 14, usage_seconds: 388 * H, watched_seconds: 211 * H, messages: 6420 }
+        const jours = periode === 'month' || periode === 'week' ? j.usage.by_day.map((d: { day: string; seconds: number }) => ({ day: d.day, active_people: 5, usage_seconds: d.seconds * 12, watched_seconds: d.seconds * 6, messages: 300 })) : []
+        return json(route, { period: periode, from, to, ...(cle === 'month:2026-11' || periode === 'all' || periode === 'year' ? total : { active_people: 0, usage_seconds: 0, watched_seconds: 0, messages: 0 }), by_day: jours })
       }
       case '/admin/audit': {
         const avant = Number(url.searchParams.get('before')) || Infinity
