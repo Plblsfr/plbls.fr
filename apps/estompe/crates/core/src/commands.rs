@@ -91,19 +91,23 @@ pub async fn native_fetch(method: String, url: String, headers: Vec<(String, Str
 }
 
 #[cfg(any(target_os = "android", test))]
-fn embedded_roots_client() -> Result<reqwest::Client, String> {
+fn embedded_roots_builder() -> reqwest::ClientBuilder {
     let roots = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().filter_map(|c| reqwest::Certificate::from_der(c).ok());
-    reqwest::Client::builder().tls_certs_only(roots).build().map_err(|e| e.to_string())
+    reqwest::Client::builder().tls_certs_only(roots)
 }
 
 #[cfg(target_os = "android")]
-pub(crate) fn client() -> Result<reqwest::Client, String> {
-    embedded_roots_client()
+pub(crate) fn builder() -> reqwest::ClientBuilder {
+    embedded_roots_builder()
 }
 
 #[cfg(not(target_os = "android"))]
+pub(crate) fn builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+}
+
 pub(crate) fn client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder().build().map_err(|e| e.to_string())
+    builder().build().map_err(|e| e.to_string())
 }
 
 // Service = identifiant de l'app : le build de test (autre identifiant) a son propre coffre.
@@ -162,7 +166,20 @@ mod tests {
     fn client_racines_embarquees() {
         assert!(webpki_root_certs::TLS_SERVER_ROOT_CERTS.len() > 100);
         assert!(webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter().all(|c| reqwest::Certificate::from_der(c).is_ok()));
-        assert!(embedded_roots_client().is_ok());
+        assert!(embedded_roots_builder().build().is_ok());
+    }
+
+    #[test]
+    fn clients_http_par_builder() {
+        let mut fichiers = vec![std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/src"))];
+        while let Some(f) = fichiers.pop() {
+            if f.is_dir() {
+                fichiers.extend(std::fs::read_dir(&f).unwrap().map(|e| e.unwrap().path()));
+            } else if f.extension().is_some_and(|e| e == "rs") && !f.ends_with("commands.rs") {
+                let code = std::fs::read_to_string(&f).unwrap();
+                assert!(!code.contains("Client::builder("), "{} : passer par commands::builder (racines embarquées sur Android)", f.display());
+            }
+        }
     }
 
     #[test]
