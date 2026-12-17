@@ -1,0 +1,1 @@
+- [x] Paramètres : au téléphone, « Paramètres du compte » (menu du profil dans la liste des salons) et les autres ouvertures des paramètres referment la liste des salons, qui ne reste plus par-dessus la fenêtre des paramètres. Non vérifié : appareil Android réel.

@@ -57,7 +57,7 @@
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (settingsNav.request) modal = 'settings' })
+  $effect(() => { if (settingsNav.request) ouvrir('settings') })
   $effect(() => {
     if (!channelCreate.done) return
     const t = setTimeout(() => (channelCreate.done = null), 8000)
