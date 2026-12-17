@@ -148,7 +148,7 @@ mod tests {
             ("GATEWAY_INTERNE_URL", "http://auth-gateway:8080/"),
             ("AEGIS_URL", "http://aegis:8080/"),
             ("AEGIS_TOKEN_TIRELIRE", "\"tok\""),
-            ("AEGIS_TOKEN_SILLON", "autre"),
+            ("AEGIS_TOKEN_REGIE", "autre"),
             ("TIRELIRE_PORT", "9000"),
             (
                 "TIRELIRE_ALLOWED_ORIGINS",

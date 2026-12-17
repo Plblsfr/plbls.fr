@@ -1,12 +1,10 @@
-use std::collections::HashSet;
-
 use chrono::NaiveDate;
 use serde::Serialize;
 use sqlx::PgPool;
 
 use crate::{
     agregats::{self, UTILISATION},
-    domaines::{entracte, messagerie, sillon},
+    domaines::{entracte, messagerie},
     droits::Droits,
     periode::{Periode, debut_des_temps},
     series::{self, Serie},
@@ -18,8 +16,6 @@ pub enum Domaine {
     Utilisation,
     #[serde(rename = "entracte")]
     Entracte,
-    #[serde(rename = "sillon")]
-    Sillon,
     #[serde(rename = "messaging")]
     Messagerie,
 }
@@ -28,7 +24,6 @@ impl Domaine {
     pub fn accessible(self, droits: &Droits) -> bool {
         match self {
             Domaine::Entracte => droits.entracte,
-            Domaine::Sillon => droits.sillon,
             Domaine::Utilisation | Domaine::Messagerie => true,
         }
     }
@@ -51,7 +46,6 @@ pub enum Calcul {
     Somme(&'static str),
     MaxJour(&'static str),
     PlusGrande(&'static str),
-    ClesDistinctes(&'static str),
     JoursActifs(&'static str),
     Serie(Serie),
     PremierJour,
@@ -99,9 +93,9 @@ const fn stat(
 
 pub const PREMIER_JOUR: &str = "usage.first_day";
 
-pub const STATS: [Stat; 30] = {
-    use Calcul::{ClesDistinctes, JoursActifs, MaxJour, PlusGrande, PremierJour, Somme};
-    use Domaine::{Entracte, Messagerie, Sillon, Utilisation};
+pub const STATS: [Stat; 26] = {
+    use Calcul::{JoursActifs, MaxJour, PlusGrande, PremierJour, Somme};
+    use Domaine::{Entracte, Messagerie, Utilisation};
     use Unite::{Date, Jours, Nombre, Secondes};
     [
         stat(
@@ -225,30 +219,6 @@ pub const STATS: [Stat; 30] = {
             true,
         ),
         stat(
-            "sillon.seconds",
-            "Temps d'écoute",
-            Sillon,
-            Secondes,
-            Somme(sillon::SECONDES),
-            true,
-        ),
-        stat(
-            "sillon.tracks_played",
-            "Titres écoutés",
-            Sillon,
-            Nombre,
-            Somme(sillon::ECOUTES),
-            true,
-        ),
-        stat(
-            "sillon.distinct_tracks",
-            "Titres différents",
-            Sillon,
-            Nombre,
-            ClesDistinctes(sillon::PISTES),
-            true,
-        ),
-        stat(
             "messaging.messages",
             "Messages envoyés",
             Messagerie,
@@ -329,14 +299,6 @@ pub const STATS: [Stat; 30] = {
             true,
         ),
         stat(
-            "streak.sillon",
-            "Jours d'affilée avec une écoute",
-            Sillon,
-            Jours,
-            Calcul::Serie(Serie::Sillon),
-            true,
-        ),
-        stat(
             "streak.messaging",
             "Jours d'affilée avec un message ou du vocal",
             Messagerie,
@@ -364,7 +326,6 @@ pub async fn valeur(
             .await?
             .map_or(0, |(_, n)| n)),
         Calcul::PlusGrande(s) => agregats::plus_grande(pool, sub, s, du, au).await,
-        Calcul::ClesDistinctes(s) => agregats::cles_distinctes(pool, sub, s, du, au).await,
         Calcul::JoursActifs(s) => agregats::jours_actifs(pool, sub, s, du, au).await,
         Calcul::Serie(s) => {
             Ok(series::calculer(&series::jours(pool, sub, s, du, au).await?, au).best)
@@ -384,23 +345,6 @@ enum Forme {
 pub struct Progression {
     pub valeur: i64,
     pub atteints: Vec<Option<NaiveDate>>,
-}
-
-fn nouvelles_cles(lignes: Vec<(NaiveDate, String)>, grain: Periode) -> Vec<(NaiveDate, i64)> {
-    let mut vues = HashSet::new();
-    let mut periode = None;
-    let mut points = Vec::new();
-    for (jour, cle) in lignes {
-        let bornes = grain.bornes(jour);
-        if periode != Some(bornes) {
-            vues.clear();
-            periode = Some(bornes);
-        }
-        if vues.insert(cle) {
-            points.push((jour, 1));
-        }
-    }
-    points
 }
 
 fn parcourir(
@@ -463,13 +407,6 @@ pub async fn progression(
                 .collect(),
             Forme::Cumul,
         ),
-        Calcul::ClesDistinctes(s) => (
-            nouvelles_cles(
-                agregats::cles_par_jour(pool, sub, s, du, aujourd_hui).await?,
-                grain,
-            ),
-            Forme::Cumul,
-        ),
         Calcul::Serie(s) => (
             series::jours(pool, sub, s, du, aujourd_hui)
                 .await?
@@ -485,6 +422,8 @@ pub async fn progression(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use crate::testutil::{env, jour};
 
@@ -505,7 +444,7 @@ mod tests {
             assert!(!s.libelle.is_empty());
             let prefixe = s.cle.split('.').next().unwrap();
             assert!(
-                ["usage", "entracte", "sillon", "messaging", "streak"].contains(&prefixe),
+                ["usage", "entracte", "messaging", "streak"].contains(&prefixe),
                 "{}",
                 s.cle
             );
@@ -529,7 +468,7 @@ mod tests {
             ]
         );
         assert!(!trouver(PREMIER_JOUR).unwrap().pour_paliers());
-        assert_eq!(STATS.iter().filter(|s| s.pour_paliers()).count(), 29);
+        assert_eq!(STATS.iter().filter(|s| s.pour_paliers()).count(), 25);
     }
 
     #[test]
@@ -629,50 +568,17 @@ mod tests {
         assert_eq!(r.atteints, dates(&[Some("2026-01-31"), None]));
     }
 
-    #[test]
-    fn cles_nouvelles_dans_la_periode() {
-        let l = |lignes: &[(&str, &str)]| {
-            lignes
-                .iter()
-                .map(|(j, c)| (jour(j), c.to_string()))
-                .collect::<Vec<_>>()
-        };
-        let lignes = l(&[
-            ("2026-01-10", "a"),
-            ("2026-01-10", "b"),
-            ("2026-01-11", "a"),
-            ("2026-02-01", "a"),
-            ("2026-02-01", "c"),
-        ]);
-        assert_eq!(
-            nouvelles_cles(lignes.clone(), Periode::Tout),
-            p(&[("2026-01-10", 1), ("2026-01-10", 1), ("2026-02-01", 1)])
-        );
-        assert_eq!(
-            nouvelles_cles(lignes, Periode::Mois),
-            p(&[
-                ("2026-01-10", 1),
-                ("2026-01-10", 1),
-                ("2026-02-01", 1),
-                ("2026-02-01", 1)
-            ])
-        );
-    }
-
     #[tokio::test]
     async fn valeur_et_progression_de_chaque_calcul() {
         let Some(e) = env().await else { return };
         let pool = e.state.pool();
         let sub = "sub-alice";
         for (j, stat, cle, n) in [
-            ("2026-03-01", UTILISATION, "web|sillon", 100),
-            ("2026-03-01", UTILISATION, "pwa|sillon", 50),
-            ("2026-03-02", UTILISATION, "web|sillon", 120),
-            ("2026-03-01", sillon::PISTES, "p1", 2),
-            ("2026-03-02", sillon::PISTES, "p1", 1),
-            ("2026-03-02", sillon::PISTES, "p2", 1),
-            ("2026-03-01", sillon::ECOUTES, "", 2),
-            ("2026-03-02", sillon::ECOUTES, "", 2),
+            ("2026-03-01", UTILISATION, "web|entracte", 100),
+            ("2026-03-01", UTILISATION, "pwa|entracte", 50),
+            ("2026-03-02", UTILISATION, "web|entracte", 120),
+            ("2026-03-01", entracte::SECONDES, "", 2),
+            ("2026-03-02", entracte::SECONDES, "", 2),
             ("2026-03-02", entracte::SESSION_MAX, "", 700),
         ] {
             agregats::ajouter(pool, sub, jour(j), stat, cle, n)
@@ -685,9 +591,7 @@ mod tests {
             "usage.active_seconds",
             "usage.longest_day",
             "usage.active_days",
-            "sillon.distinct_tracks",
             "entracte.longest_session",
-            "streak.sillon",
             "streak.entracte",
             PREMIER_JOUR,
         ] {
@@ -705,10 +609,8 @@ mod tests {
                 ("usage.active_seconds", 270, 270, le("2026-03-01")),
                 ("usage.longest_day", 150, 150, le("2026-03-01")),
                 ("usage.active_days", 2, 2, le("2026-03-02")),
-                ("sillon.distinct_tracks", 2, 2, le("2026-03-02")),
                 ("entracte.longest_session", 700, 700, le("2026-03-02")),
-                ("streak.sillon", 2, 2, le("2026-03-02")),
-                ("streak.entracte", 0, 0, None),
+                ("streak.entracte", 2, 2, le("2026-03-02")),
                 (PREMIER_JOUR, 0, 0, None),
             ]
         );

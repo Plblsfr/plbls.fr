@@ -4,10 +4,15 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.1.1 / applis 1.1.1 - 2026-12-16
+## api 1.1.0 / applis 1.1.2 - 2026-12-17
 
 - [x] Temps réel : sortir de la boucle « Reconnexion en cours… ». Le client attend 30 s quand le ticket du WebSocket est refusé (429, 20 tickets par minute et par utilisateur tous appareils confondus) au lieu de retenter toutes les 5 s, et abandonne puis retente une ouverture restée sans réponse au bout de 10 s. Non fait : limite des tickets côté serveur inchangée. Non vérifié : en production, appli Windows et Android.
 - [x] Mise à jour : la mise à jour vers la 1.0 n'est plus imposée. `updates.json` revient à `mandatory: false`, `minVersion: ""`, `message: ""` : plus d'écran « Mise à jour requise » ni de refus 426 des clients antérieurs à 1.0.0. Non fait : les fichiers déjà publiés (`latest.json`, `android.json`, `web.json`) gardent le forçage jusqu'à la prochaine livraison. Non vérifié : en production, appli Windows et Android.
+- [x] Sillon : le service de musique est supprimé du dépôt (API, section du front, cartes de liens d'Estompe, statistiques et trophées de Sablier, CI, déploiement, docs). La migration 0006 de Sablier retire les 4 trophées musique et leurs déblocages et partages ; les évènements et agrégats Sillon déjà reçus restent en base. Une section « sillon » envoyée par une ancienne app est comptée en « autre ». Plus d'appel à `api.plbls.fr/sillon/me`, donc plus d'erreur CORS dans la console. Non fait : nettoyage de production (ressource sillon-api, route /sillon, base sillon, permissions sillon:* dans aegis, secrets Vault, image GHCR). Non vérifié : rendu visuel, builds Tauri, production.
+- [x] Web : la police JetBrains Mono n'est plus bloquée par la CSP (`font-src 'self'`). Vite n'intègre plus les `.woff2` en `data:` dans le CSS, ils sont servis comme fichiers. Non fait : le script inline et le beacon `static.cloudflareinsights.com` sont injectés par Cloudflare (JavaScript detections, Web Analytics), à désactiver côté Cloudflare. Non vérifié : en production.
+- [x] Chargement : le logo animé de l'écran « Ouverture de Plbls… » et de tous les chargements (web, Windows, Android) est désormais le loup de Plbls, qui se balance et cligne des yeux (fondu seul si les animations sont réduites), à la place de l'ancien disque d'Estompe. Non fait : l'icône de notification Android garde l'ancien tracé. Non vérifié : rendu sur appareil Android et app Windows.
+- [x] Paramètres : au téléphone, « Paramètres du compte » (menu du profil dans la liste des salons) et les autres ouvertures des paramètres referment la liste des salons, qui ne reste plus par-dessus la fenêtre des paramètres. Non vérifié : appareil Android réel.
+- [x] Messages : la bulle « qui a réagi » (et la bulle « Vu par ») se ferme quand on touche en dehors, quand on fait défiler la conversation, à Échap et au retour Android, plus seulement avec son bouton « Fermer ». Non vérifié : sur un vrai téléphone (Android, iOS) et dans l'app Windows.
 
 ## api 1.1.0 / applis 1.1.1 - 2026-12-16
 

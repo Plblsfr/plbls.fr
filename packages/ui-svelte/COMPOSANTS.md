@@ -221,7 +221,7 @@ Indicateur de chargement (logo animé) qui n’apparaît qu’après 300 ms, pou
 
 Barre de progression (`v-prog`) avec sa sémantique `progressbar`.
 
-**Remplace** : `.v-prog > i[style:width]`, `.adm-jauge`, `.rg-barre`, `.sab-prog`, `.film-bar`, `.sillon-barre`.
+**Remplace** : `.v-prog > i[style:width]`, `.adm-jauge`, `.rg-barre`, `.sab-prog`, `.film-bar`.
 
 | Prop | Type | Défaut | Rôle |
 |---|---|---|---|
@@ -393,7 +393,7 @@ $effect(() => { if (ouvert) return fermableParRetour(() => (ouvert = false)) })
 
 `octets(n, base?)` écrit une taille (« 1,5 Ko », « 250 Go », base 1024 ou 1000 pour les disques, chaîne vide si absente). `duree(s)` écrit une durée de média (« 42 s », « 7:05 », « 2 h 05 »). `pluriel(n, mot, pluriel?)` accorde à partir de deux (« 1 200 chevaux »).
 
-**Remplace** : `formatSize` et `formatDuration` de la messagerie, `bytes` d’Entracte et de Régie, `octets` de Sillon, `taille` du replay Windows, les `pluriel` écrits dans les composants.
+**Remplace** : `formatSize` et `formatDuration` de la messagerie, `bytes` d’Entracte et de Régie, `taille` du replay Windows, les `pluriel` écrits dans les composants.
 
 ```svelte
 <span class="v-mono">{octets(fichier.size)} · {duree(video.duree)}</span>

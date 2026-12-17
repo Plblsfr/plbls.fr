@@ -14,12 +14,12 @@ afterEach(() => { vi.unstubAllGlobals(); setUnauthorizedHandler(null) })
 describe('client de Sablier', () => {
   it('envoie le battement avec la session, la plateforme et la section', async () => {
     fetchMock.mockResolvedValue(json(204))
-    await sablierApi.battre('pwa', 'sillon')
+    await sablierApi.battre('pwa', 'regie')
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/heartbeat')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('include')
-    expect(JSON.parse(init.body)).toEqual({ platform: 'pwa', section: 'sillon' })
+    expect(JSON.parse(init.body)).toEqual({ platform: 'pwa', section: 'regie' })
   })
 
   it('lit la période annoncée par /me', async () => {
@@ -44,7 +44,6 @@ describe('routes lues par la section', () => {
     fetchMock.mockImplementation(async () => json(200, {}))
     await sablierApi.usage('week', '2026-11-18')
     await sablierApi.entracte('month', '2026-11-18')
-    await sablierApi.sillon('year', '2026-11-18')
     await sablierApi.messagerie('all', '2026-11-18')
     await sablierApi.trophees()
     await sablierApi.series()
@@ -54,7 +53,7 @@ describe('routes lues par la section', () => {
     await sablierApi.partage()
     await sablierApi.profil('u/autre')
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
-      '/usage?period=week&date=2026-11-18', '/entracte?period=month&date=2026-11-18', '/sillon?period=year&date=2026-11-18', '/messaging?period=all&date=2026-11-18',
+      '/usage?period=week&date=2026-11-18', '/entracte?period=month&date=2026-11-18', '/messaging?period=all&date=2026-11-18',
       '/trophies', '/streaks', '/unseen', '/recaps', '/recaps/12', '/sharing', '/profiles/u%2Fautre',
     ])
   })
@@ -132,7 +131,7 @@ describe('état de la section', () => {
     const lus: string[] = []
     const noter = <T>(nom: string, rendre: (p: Periode, d: string) => T) => async (p: Periode, d: string) => { lus.push(`${nom} ${p} ${d}`); return rendre(p, d) }
     const s = statsPleines()
-    const client = fauxClient({ usage: noter('usage', () => s.usage), entracte: noter('entracte', () => s.entracte), sillon: noter('sillon', () => s.sillon), messagerie: noter('messaging', () => s.messaging) })
+    const client = fauxClient({ usage: noter('usage', () => s.usage), entracte: noter('entracte', () => s.entracte), messagerie: noter('messaging', () => s.messaging) })
     return { lus, client }
   }
 
@@ -140,11 +139,11 @@ describe('état de la section', () => {
     const { lus, client } = appels()
     const etat = new EtatSablier(client, () => AUJOURDHUI)
     await etat.ouvrir()
-    expect(lus).toEqual(['usage year 2026-11-18', 'usage month 2026-11-18', 'entracte month 2026-11-18', 'sillon month 2026-11-18', 'messaging month 2026-11-18'])
+    expect(lus).toEqual(['usage year 2026-11-18', 'usage month 2026-11-18', 'entracte month 2026-11-18', 'messaging month 2026-11-18'])
     lus.length = 0
     etat.choisir('week')
-    await vi.waitFor(() => expect(lus).toHaveLength(4))
-    expect(lus).toEqual(['usage week 2026-11-18', 'entracte week 2026-11-18', 'sillon week 2026-11-18', 'messaging week 2026-11-18'])
+    await vi.waitFor(() => expect(lus).toHaveLength(3))
+    expect(lus).toEqual(['usage week 2026-11-18', 'entracte week 2026-11-18', 'messaging week 2026-11-18'])
     lus.length = 0
     etat.choisir('week')
     expect(lus).toEqual([])
@@ -190,8 +189,8 @@ describe('état de la section', () => {
     expect(etat.date).toBe('2026-09-30')
     etat.reculer()
     expect(etat.date).toBe('2026-09-30')
-    await vi.waitFor(() => expect(lus).toHaveLength(8))
-    expect(lus[4]).toBe('usage month 2026-09-30')
+    await vi.waitFor(() => expect(lus).toHaveLength(6))
+    expect(lus[3]).toBe('usage month 2026-09-30')
     etat.avancer()
     etat.avancer()
     etat.avancer()
@@ -204,13 +203,11 @@ describe('état de la section', () => {
     const etat = new EtatSablier(fauxClient({
       usage: async () => pleines.usage,
       entracte: async (p) => (p === 'year' ? pleines.entracte : vides.entracte),
-      sillon: async () => vides.sillon,
       messagerie: async () => pleines.messaging,
     }), () => AUJOURDHUI)
     etat.periode = 'week'
     await etat.ouvrir()
     await vi.waitFor(() => expect(etat.ailleurs.entracte).toEqual({ periode: 'year', date: AUJOURDHUI }))
-    expect(etat.ailleurs.sillon).toBeNull()
     expect(etat.ailleurs.usage).toBeUndefined()
   })
 

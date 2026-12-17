@@ -4,7 +4,7 @@ use serde::Serialize;
 use sqlx::PgPool;
 
 use crate::{
-    domaines::{entracte, messagerie, sillon},
+    domaines::{entracte, messagerie},
     droits::Droits,
     etat::AppState,
     garde::Personne,
@@ -16,7 +16,6 @@ use crate::{
 pub enum Serie {
     Globale,
     Entracte,
-    Sillon,
     Messagerie,
 }
 
@@ -25,12 +24,10 @@ impl Serie {
         match self {
             Serie::Globale => &[
                 entracte::SECONDES,
-                sillon::ECOUTES,
                 messagerie::MESSAGES,
                 messagerie::VOCAL_SECONDES,
             ],
             Serie::Entracte => &[entracte::SECONDES],
-            Serie::Sillon => &[sillon::ECOUTES],
             Serie::Messagerie => &[messagerie::MESSAGES, messagerie::VOCAL_SECONDES],
         }
     }
@@ -46,7 +43,6 @@ pub struct Etat {
 pub struct Series {
     pub global: Etat,
     pub entracte: Option<Etat>,
-    pub sillon: Option<Etat>,
     pub messaging: Etat,
 }
 
@@ -108,11 +104,6 @@ pub async fn lire(
         global: etat(pool, sub, Serie::Globale, aujourd_hui).await?,
         entracte: if droits.entracte {
             Some(etat(pool, sub, Serie::Entracte, aujourd_hui).await?)
-        } else {
-            None
-        },
-        sillon: if droits.sillon {
-            Some(etat(pool, sub, Serie::Sillon, aujourd_hui).await?)
         } else {
             None
         },
@@ -292,12 +283,6 @@ mod tests {
             agregats::ajouter(pool, sub, aujourd_hui, entracte::SECONDES, "", 60)
                 .await
                 .unwrap();
-            agregats::ajouter(pool, sub, aujourd_hui, sillon::ECOUTES, "", 1)
-                .await
-                .unwrap();
-            agregats::ajouter(pool, sub, aujourd_hui, sillon::SECONDES, "", 500)
-                .await
-                .unwrap();
             agregats::ajouter(pool, sub, hier, messagerie::VOCAL_SECONDES, "prive", 30)
                 .await
                 .unwrap();
@@ -309,20 +294,11 @@ mod tests {
             json!({
                 "global": {"current": 2, "best": 2},
                 "entracte": null,
-                "sillon": null,
                 "messaging": {"current": 1, "best": 1},
             })
         );
-        let r = e.get("bruno", "/streaks").await.json();
-        assert_eq!(
-            (r["entracte"].clone(), r["sillon"].clone()),
-            (json!(null), json!({"current": 1, "best": 1}))
-        );
         let r = e.get("diane", "/streaks").await.json();
-        assert_eq!(
-            (r["entracte"].clone(), r["sillon"].clone()),
-            (json!({"current": 2, "best": 2}), json!(null))
-        );
+        assert_eq!(r["entracte"], json!({"current": 2, "best": 2}));
         e.recevoir(
             "lecture",
             "sub-admin",

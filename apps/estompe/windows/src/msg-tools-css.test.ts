@@ -108,7 +108,7 @@ it('CSP : lecteurs en iframe seulement, médias et requêtes sans joker (web, Wi
   expect(dir(web, 'connect-src')).toContain('$GATEWAY_URL')
   for (const csp of [tauri, android]) expect(dir(csp, 'connect-src')).toContain('https://plbls.fr')
   for (const d of ['media-src', 'connect-src']) {
-    expect(dir(web, d)).toContain('$SILLON_PUBLIC_URL')
+    expect(dir(web, d)).toContain('$ENTRACTE_PUBLIC_URL')
     for (const csp of [tauri, android]) expect(dir(csp, d)).toContain('https://api.plbls.fr')
   }
   expect(dir(web, 'connect-src')).toContain('$REGIE_PUBLIC_URL')

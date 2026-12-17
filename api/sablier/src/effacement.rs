@@ -102,7 +102,7 @@ mod tests {
     async fn c4_apres_effacement_la_personne_est_comme_sans_activite_et_les_autres_intactes() {
         let Some(e) = env().await else { return };
         let vierge = e.lectures("alice").await;
-        assert!(vierge.len() >= 12, "{vierge:?}");
+        assert!(vierge.len() >= 11, "{vierge:?}");
         e.remplir("alice").await;
         e.remplir("bruno").await;
         e.get("admin", "/admin/people/sub-alice/usage").await;
@@ -111,7 +111,7 @@ mod tests {
         }
         let remplie = e.lectures("alice").await;
         for ((chemin, _, avant), (_, _, apres)) in vierge.iter().zip(&remplie) {
-            let inchangees = ["/sillon", "/entracte"];
+            let inchangees = ["/entracte"];
             assert!(
                 avant != apres || inchangees.contains(&chemin.as_str()),
                 "{chemin} ne montre pas les données d'alice"

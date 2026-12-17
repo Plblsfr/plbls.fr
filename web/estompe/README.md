@@ -15,7 +15,6 @@ npm test             # tests unitaires (vitest) : markdown/XSS, API, WebSocket, 
 npm run build
 npm run e2e          # bout en bout : vrai navigateur + vrai backend (Docker et Rust requis)
 npm run e2e:entracte # sections selon les permissions (Entracte seul, Estompe seul, les deux) : API simulées, sans Docker
-npm run e2e:sillon   # section Sillon : permissions, lecture, playlists, file, reprise, ajout, administration, URL à froid : API simulées
 npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphone (portrait et paysage) : API simulées, serveur de dev
 npm run e2e:defilement # défilement rapide d'une longue conversation (historique, liste fenêtrée, avec et sans ancrage du navigateur) : API simulée, serveur de dev
 npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
@@ -38,10 +37,10 @@ système de Chromium doivent être présentes).
 - `src/components`, `src/views` : interface du cœur.
 - Micro du vocal (`src/lib/micprocessor.ts`) : en réduction de bruit « Renforcée » (par défaut), DeepFilterNet3 (paquet npm `@lofcz/deepfilternet-web`, MIT ou Apache-2.0, modèle intégré au WASM de 34 Mo, 12,8 Mo en gzip), chargé à la demande depuis le site lui-même, jamais depuis un CDN, et compilé une fois par session. Son worklet (`deepfilter.worklet.ts`) ajoute un `TextDecoder` minimal, absent du contexte d'un AudioWorklet. Il exige un `AudioContext` à 48 kHz : à une autre fréquence, ou si le WASM ne se charge pas, RNNoise (`@sapphi-red/web-noise-suppressor`) le remplace, ce que le journal de débogage indique (`vocal`). Le WASM n'est pas précaché par le service worker.
 - `src/fonts/twemoji.woff2` : police couleur des emojis (famille `Estompe Emoji`, `src/styles/emoji.css`), placée après la police de texte et avant celle du système, pour que tous les appareils affichent les mêmes emojis, y compris ceux que la police du système n'a pas (drapeaux, emojis récents sous Windows). C'est Twemoji 15.0.3 au format COLR (paquet npm `twemoji-colr-font`, OFL-1.1 ; dessins de Twitter sous CC-BY 4.0), où chaque ligature qui contient `U+FE0F` a une copie sans ce caractère : Chromium retire `U+FE0F` avant de composer le texte, sans quoi les touches (1️⃣) et les séquences genrées ou de drapeaux s'affichent en morceaux. Pour une nouvelle version, refaire cette copie avec fontTools (`GSUB`, sous-tables de ligatures), puis vérifier dans Chromium que chaque emoji de `emoji-data.json` s'affiche en un seul glyphe.
-- Navigation de la messagerie (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Sillon, Stats, Tirelire, Régie,
+- Navigation de la messagerie (`views/Shell.svelte`) : le rail (`ServerRail`) liste, avec leurs noms, les services (messages privés, Entracte, Stats, Tirelire, Régie,
   espaces de plateforme, administration) puis les serveurs. Il est replié en icônes à côté du panneau (`SidePanel`), qui montre partout la navigation
   de ce qui est ouvert : salons d'un serveur, messages privés, onglets d'un service (`ServiceNav`, liens de `ongletsService` de `lib/ongletsservice.ts`,
-  communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSillon`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme.
+  communs avec les panneaux de `SectionsShell` : `rubriques`, `liensSablier`, `LIENS_REGIE`, `ONGLETS`) ou menu d'un espace de plateforme.
   Dans un service, une bande en haut du contenu (`ServiceBande`) garde le titre, le bouton du menu et les actions du service. Le bouton du rail le déplie,
   mémorisé dans `prefs.railReplie` (clé `messagerie`), avec une transition de vue (`animerRail` : le rail, le panneau et le contenu sont nommés le temps
   de l'animation par `data-rail-anim`, sans animation si l'API manque ou si le mouvement est réduit) ; sous 900 px, le tiroir montre le rail replié et le panneau.
@@ -51,7 +50,7 @@ système de Chromium doivent être présentes).
   (`EspacesBarre`, onglet « Discussions » pour la messagerie, `data-espaces` sur `.app`) et le rail ne garde que messages privés et serveurs ; `arbre`, où le rail déplié montre les services en grille et intègre le panneau
   (`SidePanel` avec `integre`, rendu sous le serveur actif, les messages privés ou, sous la grille, le service ou l’espace ouvert, couleurs du rail par ses jetons) : plus de panneau à côté,
   le Dock passe en bas du rail (`data-arbre` sur `.app`). Le bouton du rail le replie en icônes avec le panneau à côté, comme la présentation classique ; sous 900 px, le tiroir montre l'arbre déplié (`railReplie` reçoit le mode). La liste des services du rail, du lanceur et de la barre vient de `servicesNav` (`lib/servicesnav.ts`).
-  Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Sillon, Stats, Régie) est masqué à l'écran mais garde son titre pour
+  Sous la bande, l'en-tête d'un service qui ne fait que le nommer (`main-head--service` : Stats, Régie) est masqué à l'écran mais garde son titre pour
   les lecteurs d'écran, et les boutons de menu des services cèdent la place à celui de la bande.
 - `src/components/acces` (avec `src/lib/acces.svelte.ts`) : administration d'aegis, section « accès » de l'espace d'administration, ouverte au droit `acces` de `GET /me` ; les appels passent par le relais `/admin/acces` du backend.
 - `src/sections/entracte` : section Entracte (films et séries, API à part, [`docs/entracte`](../../docs/entracte/README.md)). L'app est
@@ -73,33 +72,13 @@ système de Chromium doivent être présentes).
   « Épisode suivant » (lecteur et salon cinéma) paraît dès le début du générique de fin détecté par Entracte (`outro`, `atCredits`),
   à défaut dans les deux dernières minutes (`NEXT_BEFORE_END` ; toujours ainsi pour les titres téléchargés) et envoie
   `POST /titles/{id}/outro-skipped`, comme « Passer l'intro » envoie `intro-skipped`.
-  Sans messagerie, la phase `sections` (`views/SectionsShell.svelte`) affiche Entracte, Sillon ou les deux, sans WebSocket ; la section Stats s'y ajoute
+  Sans messagerie, la phase `sections` (`views/SectionsShell.svelte`) affiche Entracte, sans WebSocket ; la section Stats s'y ajoute
   avec `sablier:access`, mais ne suffit pas à ouvrir cette phase.
 - `src/sections/regie` : section Régie (administration des médias, API à part, [`docs/regie`](../../docs/regie/README.md)), affichée dans la
   messagerie seulement, selon `GET /me` de Régie (`regie:admin`) ; `regieUrl` : `REGIE_PUBLIC_URL` de l'image, `VITE_REGIE_URL` au build des
   apps ; sans elle, pas de section. `regie.ts` : client de l'API et calculs purs (état d'un service, tri des indexeurs, tailles et débits, états et filtre des torrents) ;
   `regie.svelte.ts` : `Suivi`, qui enchaîne les lectures de `GET /admin/downloads?since=` tant que la page des téléchargements est affichée, et `envoyerFichier`, l'envoi d'un fichier de dépôt par morceaux avec reprise ;
   `matchFiles` (`regie.ts`) associe les fichiers choisis sur l'appareil à ceux du torrent, `sheetText` rédige la fiche technique à copier.
-- `src/sections/sillon` : section Sillon (musique, API à part, [`docs/sillon`](../../docs/sillon/README.md)), affichée selon `GET /me` de
-  Sillon (`sillon:access`) comme Entracte ; `sillonUrl` : `SILLON_PUBLIC_URL` de l'image, `VITE_SILLON_URL` au build des apps ; sans elle,
-  pas de section. `sillon.ts` : client de l'API et calculs purs (formats annoncés d'après `canPlayType`, gain, délai de l'encodeur) ;
-  `SillonCover` affiche toute image de Sillon (pochette, portrait, ou image d'un résultat d'ajout par sa référence `ajout`, choisie par
-  `vignetteAbsent`), toujours demandée à Sillon avec la session puis rendue en URL `blob:`, vignette de repli sans image ou en échec ;
-  `sillon.svelte.ts` : moteur de lecture unique (`Lecteur`, singleton `lecteur`), testable sans DOM (fabrique d'éléments audio, contexte
-  Web Audio, Media Session et stockage injectés). Deux éléments `<audio crossorigin="anonymous">` : la piste suivante est demandée et chargée
-  dès que la piste en cours joue, puis lancée sur `ended` ; gain de normalisation (piste, ou album quand on écoute un album, plafonné par le
-  pic) par un `GainNode` si le contexte audio tourne, sinon par le volume de l'élément (atténuation seule) : un contexte suspendu faute de
-  geste ne coupe jamais le son. La file est celle du serveur (`/queue`, injectée par `serveur`) : `lecteur.jouer(pistes, index, contexte)`
-  la remplace, `lecteur.elements` donne ses éléments (`suggested`, `discovery`, marque par `marqueDe`), chaque écriture porte la révision
-  et un 409 recharge l'état puis rejoue ; chaque changement de piste envoie l'`index` (le serveur y ajoute les suggestions suivantes,
-  reçues et préchargées), la position seule part toutes les 15 s de lecture, à la pause et en quittant la page, la répétition
-  (`lecteur.repetition`, `changerRepetition`) décide de la suite en fin de titre et de file, et chaque écoute part à l'historique.
-  `lecteur.similaires(piste)` joue les titres proches, `lecteur.nePlusProposer(element)` refuse puis retire de la file.
-  Au démarrage (`chargerFile`), la file du serveur est proposée à la reprise (`aReprendre`). Seul le volume reste dans le navigateur.
-  `aimes` (likes), `collection` (playlists) et `menuPiste` / `menuContenu` (menu contextuel commun : lire ensuite, file, playlist, lien) sont
-  dans `sillon.svelte.ts`. Le mini-lecteur (`SillonMini`) est dans le dock de la barre latérale et, sous 900 px,
-  en bande au bas de la vue : la lecture continue dans la messagerie et dans Entracte. `lib/medias.ts` : un film d'Entracte qui démarre
-  (`FilmPlayer`) ou un salon vocal rejoint (`voice.join`) l'annonce, et Sillon se met en pause.
 - `src/sections/sablier` et `src/lib/battement.ts` : temps d'utilisation (Sablier, service de stats à part, [`docs/sablier`](../../docs/sablier/README.md)).
   `sablier.ts` : client de l'API (`me`, `battre`) ; `sablierUrl` : `SABLIER_PUBLIC_URL` de l'image, `VITE_SABLIER_URL` au build des apps ; sans elle,
   aucun battement. Dès qu'une session est ouverte (`sessionOuverte`, quelle que soit la phase : messagerie, sections seules, administration,
@@ -107,7 +86,7 @@ système de Chromium doivent être présentes).
   `heartbeat_seconds` de `GET /me` de Sablier (30 s par défaut), seulement tant que la page est visible (`visibilityState`) **et** a le focus
   (`document.hasFocus()`). Masquage, perte du focus, `pagehide` ou `freeze` retirent le minuteur aussitôt ; le retour envoie un battement puis
   reprend le cycle. Le battement porte la plateforme (`platform.id()` : `web`, `pwa`, `windows`, `android`) et la section déduite de la route
-  (`sectionDe` : `messagerie`, `entracte`, `sillon`, `regie`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
+  (`sectionDe` : `messagerie`, `entracte`, `regie`, `sablier`, `admin`, `autre`). Un échec (réseau, 401, 5xx) est ignoré : ces appels
   passent l'option `discret` de `requestAt`, sans seconde tentative ni perte de session, et le battement suivant part à son heure.
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
@@ -229,10 +208,10 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/voyages.css` (classes `voy-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `SILLON_PUBLIC_URL` pour Sillon, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `ESCALE_PUBLIC_URL` pour Escale) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
-  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Sillon, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `ESCALE_PUBLIC_URL` pour Escale) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
-  (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, musique, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
+  (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
   (`config.webUrl`, `lienPublic`) et non vers leur origine `tauri.localhost` ; le front web garde son origine. Les en-têtes de sécurité
   (`estompe-headers.inc`) s'appliquent aussi à `/updates/` et `/healthz` ; HSTS relève du proxy TLS, cette image ne le pose pas.
 
@@ -244,8 +223,7 @@ navigateur dans Docker : `docker run --network host -v ~/.cache/ms-playwright:/m
 puis `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3111/ npm run e2e`.
 
 `npm run e2e:entracte` (`playwright.entracte.config.ts`, `e2e/entracte.spec.ts`) construit le front avec des API fictives et les simule
-dans la page : il vérifie les trois profils (Entracte seul, Estompe seul, les deux). `npm run e2e:sillon` (`playwright.sillon.config.ts`,
-`e2e/sillon.spec.ts`) fait de même pour Sillon, avec des pistes WAV générées dans le test (le Chromium de Playwright ne lit ni AAC ni MP3 de façon fiable).
+dans la page : il vérifie les trois profils (Entracte seul, Estompe seul, les deux).
 `npm run e2e:regie` (`playwright.regie.config.ts`, `e2e/regie.spec.ts`) vérifie la section Régie avec et sans `regie:admin`. `npm run e2e:sablier`
 (`playwright.sablier.config.ts`, `e2e/sablier.spec.ts`, faux Sablier et fausse API d'Estompe dans `e2e/faux-sablier.ts`, horloge du navigateur
 fixée) vérifie la section Stats : permissions, périodes, récap au clavier et au toucher, pastille, partage et profil, export (fichier
@@ -263,8 +241,8 @@ marque le salon comme rejoint en important le module `voice.svelte.ts` dans la p
 ## Application Windows
 
 Nécessite Rust et, sous Windows, WebView2 (présent sur Windows 11). Configuration figée à la compilation
-(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `SILLON_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
-(vide = pas de section Entracte, Sillon, Régie, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_SILLON_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
+(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
+(vide = pas de section Entracte, Régie, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
 
 ```sh
 cd ../../apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build   # installeur NSIS dans apps/estompe/windows/src-tauri/target/release/bundle/nsis (le CLI Tauri est installé par `npm ci` à la racine du dépôt)

@@ -123,7 +123,7 @@
             {#if edition.saisie.message.trim()}<p class="evt-message">{edition.saisie.message.trim()}</p>{/if}
           </div>
         </div>
-        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte, Sillon…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo d'Estompe.</span>
+        <span class="v-note">Partout ailleurs (salons, messages privés, Entracte…) : chute légère de {themeApercu?.particules.nom} sur la zone principale et {themeApercu?.accessoire} sur le logo d'Estompe.</span>
       </aside>
     </div>
   </section>

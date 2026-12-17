@@ -1,20 +1,16 @@
 <script lang="ts">
-  import { Icon, menuFrom, type MenuItem, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, BoutonIcone } from '@plbls/ui-svelte'
   import { router } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
   import { ongletsService } from '../lib/ongletsservice'
   import { entracte } from '../sections/entracte/entracte.svelte'
-  import { lecteur } from '../sections/sillon/sillon.svelte'
-  import { QUALITES, type Qualite } from '../sections/sillon/sillon'
 
   let { onmenu }: { onmenu: () => void } = $props()
 
   const route = $derived(router.current)
   const service = $derived(route.name === 'films' && route.section === 'watch' && route.id ? undefined : ongletsService(route))
 
-  const changerQualite = (q: Qualite) => void lecteur.changerQualite(q).then(() => notify.ok('Qualité de lecture enregistrée.')).catch((e) => notify.error(e, 'La qualité n’a pas pu être changée'))
-  const menuQualite = (): MenuItem[] => QUALITES.map((q) => ({ label: q.label, checked: (lecteur.qualite ?? 'originale') === q.id, run: () => changerQualite(q.id) }))
   const notifier = async () => {
     if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée de tes demandes.')
     else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')
@@ -29,9 +25,6 @@
       <p class="svc-titre v-ell">{service.titre}</p>
       {#if route.name === 'films' && app.entracteMe?.permissions.request && entracte.push === 'off'}
         <BoutonIcone icone="cloche" label="Être prévenu de mes demandes" onclick={() => void notifier()} />
-      {/if}
-      {#if route.name === 'musique' && app.musique}
-        <BoutonIcone icone="curseurs" label="Qualité de lecture" onclick={(e) => menuFrom(e.currentTarget, menuQualite())} aria-haspopup="menu" />
       {/if}
     </div>
   </header>

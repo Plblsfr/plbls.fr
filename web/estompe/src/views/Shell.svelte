@@ -23,14 +23,11 @@
   import JoinView from './JoinView.svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
   import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
-  import SillonSpace from '../sections/sillon/SillonSpace.svelte'
   import RegieSpace from '../sections/regie/RegieSpace.svelte'
   import SablierSpace from '../sections/sablier/SablierSpace.svelte'
   import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
   import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
   import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
-  import SillonMini from '../sections/sillon/SillonMini.svelte'
-  import { lecteur } from '../sections/sillon/sillon.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
@@ -60,7 +57,7 @@
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (settingsNav.request) modal = 'settings' })
+  $effect(() => { if (settingsNav.request) ouvrir('settings') })
   $effect(() => {
     if (!channelCreate.done) return
     const t = setTimeout(() => (channelCreate.done = null), 8000)
@@ -133,7 +130,6 @@
   // Espace réservé aux admins : retour à l'accueil sinon (le serveur refuse de toute façon).
   $effect(() => { if (route.name === 'admin' && !app.adminSections.length) router.go('#/') })
   $effect(() => { if (route.name === 'films' && !app.movies) router.go('#/') })
-  $effect(() => { if (route.name === 'musique' && !app.sillonMe) router.go('#/') })
   $effect(() => { if (route.name === 'regie' && !app.regie) router.go('#/') })
   $effect(() => { if (route.name === 'stats' && !app.stats) router.go('#/') })
   $effect(() => { if (route.name === 'tirelire' && !app.tirelire) router.go('#/') })
@@ -195,8 +191,6 @@
       <AdminSpace section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'films' && app.movies}
       <FilmsSpace section={route.section} id={route.id} onmenu={() => (nav = true)} />
-    {:else if route.name === 'musique' && app.sillonMe}
-      <SillonSpace section={route.section} id={route.id} acces={app.musique} onmenu={() => (nav = true)} />
     {:else if route.name === 'regie' && app.regie}
       <RegieSpace section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'stats' && app.stats}
@@ -231,7 +225,6 @@
     {:else}
       <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
     {/if}
-    {#if lecteur.piste}<div class="sillon-bande"><SillonMini bande /></div>{/if}
     <ScreenMini />
   </main>
   {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} {convKey} {onglet} />{/if}

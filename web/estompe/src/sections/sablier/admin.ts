@@ -34,7 +34,7 @@ export function filtrerJournal(entrees: EntreeJournal[], recherche: string): Ent
 export const NOM_ACTION = { consultation: 'Consultation', effacement: 'Effacement des données' } as const
 export const NOM_GRAIN: Record<GrainTrophee, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', all: 'Tout (cumul depuis le début)' }
 const GRAIN_COURT: Record<GrainTrophee, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', all: 'Tout' }
-export const NOM_DOMAINE_COURT = { usage: 'Utilisation', entracte: 'Entracte', sillon: 'Sillon', messaging: 'Messagerie' } as const
+export const NOM_DOMAINE_COURT = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie' } as const
 export const UNITE_SAISIE: Record<Unite, string> = { count: '', seconds: 'en heures', days: 'en jours', date: '' }
 
 const HEURE = 3600

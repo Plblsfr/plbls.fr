@@ -274,7 +274,6 @@ mod tests {
         assert_eq!(lignes.len(), tables_personnelles().len());
         for present in [
             "titre-sub-alice",
-            "piste-sub-alice",
             "salon-sub-alice",
             "recap-sub-alice",
             "sub-alice-evt-0",

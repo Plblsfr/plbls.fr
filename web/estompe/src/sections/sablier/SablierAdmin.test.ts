@@ -31,7 +31,7 @@ beforeEach(() => {
     appels.push(`${init.method} ${url}`)
     const chemin = url.replace(/\?.*$/, '')
     const s = statsPleines()
-    const corps = chemin.endsWith('/usage') ? s.usage : chemin.endsWith('/entracte') ? s.entracte : chemin.endsWith('/sillon') ? s.sillon : chemin.endsWith('/messaging') ? s.messaging : chemin.endsWith('/trophies') ? trophees() : chemin.endsWith('/streaks') ? { global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, sillon: { current: 3, best: 3 }, messaging: { current: 5, best: 41 } } : []
+    const corps = chemin.endsWith('/usage') ? s.usage : chemin.endsWith('/entracte') ? s.entracte : chemin.endsWith('/messaging') ? s.messaging : chemin.endsWith('/trophies') ? trophees() : chemin.endsWith('/streaks') ? { global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, messaging: { current: 5, best: 41 } } : []
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })
@@ -101,7 +101,7 @@ describe('administration des stats', () => {
     expect(page.getByText('salon supprimé ou inaccessible')).toBeInTheDocument()
     expect(page.getByRole('button', { name: 'Effacer ses données…' })).toBeInTheDocument()
     const lus = appels.map((a) => a.replace(/\?.*$/, ''))
-    for (const route of ['usage', 'entracte', 'sillon', 'messaging', 'trophies', 'streaks', 'recaps']) expect(lus).toContain(`GET /admin/people/kc-camille/${route}`)
+    for (const route of ['usage', 'entracte', 'messaging', 'trophies', 'streaks', 'recaps']) expect(lus).toContain(`GET /admin/people/kc-camille/${route}`)
     expect(appels.every((a) => a.startsWith('GET /admin/people/kc-camille/'))).toBe(true)
     expect(sablierApi.marquerVus).not.toHaveBeenCalled()
     expect(sablierApi.nonVus).not.toHaveBeenCalled()
@@ -166,7 +166,7 @@ describe('administration des stats', () => {
     expect((page.getByLabelText('Clé') as HTMLInputElement).value).toBe('melomane')
     await fireEvent.input(page.getByLabelText('Description'), { target: { value: 'Du temps passé à écouter.' } })
     await fireEvent.click(page.getByRole('button', { name: 'Icône casque' }))
-    await fireEvent.change(page.getByLabelText('Stat du catalogue'), { target: { value: 'sillon.seconds' } })
+    await fireEvent.change(page.getByLabelText('Stat du catalogue'), { target: { value: 'usage.active_seconds' } })
     await fireEvent.change(page.getByLabelText('Période'), { target: { value: 'month' } })
     expect(page.getByText('Seuils par palier, en heures')).toBeInTheDocument()
     await fireEvent.input(page.getByLabelText('Palier 1'), { target: { value: '10' } })
@@ -178,7 +178,7 @@ describe('administration des stats', () => {
     await fireEvent.click(page.getByRole('switch', { name: 'Trophée caché' }))
     await fireEvent.click(page.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(creer).toHaveBeenCalledTimes(1))
-    expect(creer).toHaveBeenCalledWith({ key: 'melomane', name: 'Mélomane', description: 'Du temps passé à écouter.', icon: 'casque', hidden: true, active: true, kind: 'tiers', stat: 'sillon.seconds', period: 'month', thresholds: [36_000, 181_800] })
+    expect(creer).toHaveBeenCalledWith({ key: 'melomane', name: 'Mélomane', description: 'Du temps passé à écouter.', icon: 'casque', hidden: true, active: true, kind: 'tiers', stat: 'usage.active_seconds', period: 'month', thresholds: [36_000, 181_800] })
     await waitFor(() => expect(router.current).toMatchObject({ name: 'stats', section: 'admin', id: 'trophees', detail: undefined }))
   })
 

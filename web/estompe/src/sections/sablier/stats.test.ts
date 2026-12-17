@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AUJOURDHUI, entracte, messagerie, series, sillon, statsPleines, statsVides, trophees, usage } from './essais'
-import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteSillon, carteUsage, cartes, cartesSeries, collection, estVide, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
+import { AUJOURDHUI, entracte, messagerie, series, statsPleines, statsVides, trophees, usage } from './essais'
+import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteUsage, cartes, cartesSeries, collection, estVide, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
 
 const nom: NomSalon = (_s, salon) => ({ c1: 'général', v1: 'Canapé' })[salon] ?? null
 const labels = (c: { lignes: { label: string }[] }) => c.lignes.map((l) => l.label)
@@ -20,13 +20,11 @@ describe('choix des stats à afficher', () => {
 
   it('C2 : un domaine sans accès donne la carte courte, un domaine sans donnée une carte vide', () => {
     expect(carteEntracte({ access: false })).toMatchObject({ etat: 'sans-acces', tuiles: [], lignes: [] })
-    expect(carteSillon({ access: false }).etat).toBe('sans-acces')
     expect(carteEntracte(entracte()).etat).toBe('vide')
-    expect(carteSillon(sillon()).etat).toBe('vide')
     expect(carteMessagerie(messagerie(), nom).etat).toBe('vide')
     expect(carteUsage(usage(), AUJOURDHUI).etat).toBe('vide')
-    const ordre = cartes({ ...statsPleines(), entracte: entracte(), sillon: { access: false } }, nom, AUJOURDHUI).map((c) => `${c.domaine}:${c.etat}`)
-    expect(ordre).toEqual(['usage:pleine', 'messaging:pleine', 'entracte:vide', 'sillon:sans-acces'])
+    const ordre = cartes({ ...statsPleines(), entracte: { access: false } }, nom, AUJOURDHUI).map((c) => `${c.domaine}:${c.etat}`)
+    expect(ordre).toEqual(['usage:pleine', 'messaging:pleine', 'entracte:sans-acces'])
     expect(estVide(statsVides(), 'messaging')).toBe(true)
     expect(estVide(statsPleines(), 'messaging')).toBe(false)
   })
@@ -73,7 +71,7 @@ describe('choix des stats à afficher', () => {
     const liste = cartesSeries(series())
     expect(liste.map((s) => `${s.cle}:${s.etat}`)).toEqual(['global:en-cours', 'messaging:en-cours', 'entracte:arretee'])
     expect(liste[0]).toMatchObject({ nombre: '12', unite: 'jours d’affilée', record: 'Record : 41 jours' })
-    expect(cartesSeries({ global: { current: 0, best: 0 }, entracte: null, sillon: null, messaging: { current: 0, best: 0 } })).toEqual([])
+    expect(cartesSeries({ global: { current: 0, best: 0 }, entracte: null, messaging: { current: 0, best: 0 } })).toEqual([])
   })
 
   it('trophées : récents de la période, en cours par avancement, cachés comptés', () => {

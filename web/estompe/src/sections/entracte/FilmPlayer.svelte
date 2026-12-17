@@ -6,7 +6,6 @@
   import { app } from '../../lib/store.svelte'
   import { platform } from '../../lib/platform'
   import { notify } from '../../lib/ui'
-  import { medias } from '../../lib/medias'
   import Lecteur from '../../components/Lecteur.svelte'
   import { RACCOURCIS } from '../../lib/lecteur'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
@@ -109,7 +108,7 @@
     let poll: ReturnType<typeof setInterval> | undefined
     void (async () => {
       const a = await providers.film(host!, {
-        onState: (s) => { if (s === 'playing' && st !== 'playing' && st !== 'buffering') medias.demarre('film'); st = s; if (s === 'playing') error = '' },
+        onState: (s) => { st = s; if (s === 'playing') error = '' },
         onError: (m) => { error = m },
         onTracks: (t) => { tracks = t; audioVoulu = null },
         onCast: (s) => { cast = s },

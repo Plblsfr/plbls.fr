@@ -876,14 +876,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn jeu_de_depart_de_trente_deux_trophees_valides() {
+    async fn jeu_de_depart_de_vingt_huit_trophees_valides() {
         let Some(e) = env().await else { return };
         let tous = charger(e.state.pool(), false).await.unwrap();
-        assert_eq!(tous.len(), 32);
+        assert_eq!(tous.len(), 28);
         assert_eq!(tous.iter().filter(|t| t.cache).count(), 5);
         assert_eq!(tous.iter().filter(|t| t.genre == EXPLOIT).count(), 10);
         let ordres: Vec<i32> = tous.iter().map(|t| t.ordre).collect();
-        assert_eq!(ordres, (1..=32).collect::<Vec<_>>());
+        assert_eq!(ordres, (1..=28).collect::<Vec<_>>());
         for t in &tous {
             assert!(t.actif && t.regle().is_some(), "{}", t.cle);
             assert_eq!(valider(t.clone()).as_ref(), Ok(t), "{}", t.cle);
@@ -892,7 +892,7 @@ mod tests {
             .iter()
             .filter(|t| t.stat.as_deref().is_some_and(|s| s.starts_with("streak.")))
             .count();
-        assert_eq!(series, 4);
+        assert_eq!(series, 3);
         let pellicule = tous
             .iter()
             .find(|t| t.cle == "heures_de_pellicule")
@@ -1081,7 +1081,7 @@ mod tests {
         assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
         assert_eq!(
             (r.json()["order"].clone(), r.json()["active"].clone()),
-            (json!(33), json!(true))
+            (json!(29), json!(true))
         );
         assert_eq!(
             deblocages(&e, ALICE, "grande_bavarde").await,
@@ -1292,7 +1292,7 @@ mod tests {
             StatusCode::FORBIDDEN
         );
         let r = e.get("admin", "/admin/trophies").await;
-        assert_eq!(r.json().as_array().unwrap().len(), 32);
+        assert_eq!(r.json().as_array().unwrap().len(), 28);
         assert!(interdits[..20].iter().all(|i| r.texte().contains(i)));
         ajouter(&e, DIANE, "2026-03-04", entracte::INTROS_PASSEES, "", 1).await;
         evaluer(pool, DIANE, aujourd_hui).await.unwrap();
@@ -1399,7 +1399,7 @@ mod tests {
             "description": "Un trophée de plus.",
             "icon": "etoile",
             "kind": "tiers",
-            "stat": "sillon.seconds",
+            "stat": "entracte.seconds",
             "period": "week",
             "thresholds": [10, 20],
         });
@@ -1446,7 +1446,7 @@ mod tests {
             (sans("kind"), "kind"),
             (avec("kind", json!("paliers")), "kind"),
             (sans("stat"), "stat"),
-            (avec("stat", json!("sillon.genres")), "stat"),
+            (avec("stat", json!("entracte.genres")), "stat"),
             (avec("stat", json!("usage.first_day")), "stat"),
             (sans("period"), "period"),
             (avec("period", json!("year")), "period"),
@@ -1489,12 +1489,12 @@ mod tests {
                 "hidden": false,
                 "active": true,
                 "kind": "tiers",
-                "stat": "sillon.seconds",
+                "stat": "entracte.seconds",
                 "period": "week",
                 "thresholds": [1, 2, 3, 4, 5, 6],
                 "exploit": null,
                 "parameter": null,
-                "order": 33,
+                "order": 29,
                 "unlocked_by": 0,
             })
         );
@@ -1553,7 +1553,7 @@ mod tests {
         assert_eq!(r.statut, StatusCode::OK);
         let c = r.json();
         assert_eq!(c["periods"], json!(["day", "week", "month", "all"]));
-        assert_eq!(c["stats"].as_array().unwrap().len(), 30);
+        assert_eq!(c["stats"].as_array().unwrap().len(), 26);
         assert_eq!(
             c["stats"][0],
             json!({

@@ -23,7 +23,7 @@
   import VoyageCard from '../sections/escale/VoyageCard.svelte'
   import { lienVoyage, sansLienVoyage } from '../sections/escale/lien'
   import { voyagesActifs } from '../sections/escale/voyages.svelte'
-  import { placePopup, popupAt } from '../lib/popup'
+  import { fermeDehors, placePopup, popupAt } from '../lib/popup'
 
   let { message: m, cont, pseudos, convKey, readers = [], fresh = false, aller }: { message: Message; cont: boolean; pseudos: string[]; convKey: string; readers?: Read[]; fresh?: boolean; aller?: (id: string) => Promise<boolean> } = $props()
 
@@ -279,7 +279,7 @@
             {/each}
             {#if canReact}<button class="react-add" data-picker onclick={togglePicker} aria-label="Ajouter une réaction" aria-expanded={picker} title="Ajouter une réaction"><Icon name="sourire" size={15} /></button>{/if}
             {#if whoReaction}
-              <div class="v-menu msg-pop" use:popupAt>
+              <div class="v-menu msg-pop" use:popupAt use:fermeDehors={{ fermer: () => (who = null) }}>
                 <div class="v-seg msg-pop-tabs">
                   {#each m.reactions as r (r.emoji)}<button class:on={r.emoji === who} aria-pressed={r.emoji === who} onclick={() => (who = r.emoji)}>{r.emoji} {r.count}</button>{/each}
                 </div>
@@ -297,7 +297,7 @@
               {#if readers.length > MAX_READERS}<span class="readers-more">+{readers.length - MAX_READERS}</span>{/if}
             </button>
             {#if seen}
-              <div class="v-menu msg-pop" use:popupAt>
+              <div class="v-menu msg-pop" use:popupAt use:fermeDehors={{ fermer: () => (seen = false), garder: '.readers-btn' }}>
                 <div class="v-mh">Vu par</div>
                 {#each readers as r (r.user_id)}<div class="v-mi msg-pop-who"><Avatar pseudo={r.pseudo} userId={r.user_id} {serverId} size="sm" /><span class="grow">{r.pseudo}</span><span class="v-mono v-mute2">{timeOf(r.read_at)}</span></div>{/each}
                 <div class="v-sep"></div>

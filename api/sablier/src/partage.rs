@@ -560,14 +560,7 @@ mod tests {
             json!({"key": "usage.active_seconds", "label": "Temps actif", "domain": "usage", "shared": false})
         );
         assert!(lus(&r, "stats", "key").iter().all(|(_, partage)| !partage));
-        for privee in [
-            "longest",
-            "biggest",
-            "busiest",
-            "abandoned",
-            "intros",
-            "sillon",
-        ] {
+        for privee in ["longest", "biggest", "busiest", "abandoned", "intros"] {
             assert!(!r["stats"].to_string().contains(privee), "{privee}");
         }
         let noms: Vec<&str> = r["trophies"]
