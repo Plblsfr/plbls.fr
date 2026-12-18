@@ -99,7 +99,23 @@ Les résultats sont numérotés à la suite sur toute la réponse ; la consigne 
 L'app (`citer` de `ia.ts`) change ces renvois en pastilles qui ouvrent la page, retire une section « Sources » écrite malgré tout par le modèle, et affiche sous la réponse les sources citées (numéro, titre, site).
 Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyés au modèle comme appels d'outil.
 
+## Atelier (Windows)
+
+Sessions d'agent de code ou de rapport, ouvertes sur un dossier de projet, avec deux moteurs au choix à la création :
+
+- **Pi** (`@earendil-works/pi-coding-agent`, version épinglée `PI_VERSION`) : Estompe télécharge Node.js (archive officielle, SHA-256 vérifié) dans `moteurs/`
+  puis installe Pi avec son npm dans `atelier/pi-<version>/` (`--ignore-scripts`). Pi tourne en mode RPC (JSONL sur stdin/stdout) dans le dossier du projet,
+  avec la configuration de l'utilisateur (`~/.pi/agent` ou `PI_CODING_AGENT_DIR` : connexions, skills, extensions). Un modèle local choisi à la création est servi
+  par le llama-server de l'IA locale et déclaré à Pi comme fournisseur `estompe` dans `models.json` (seule cette entrée est réécrite ; la clé du serveur passe
+  par la variable `ESTOMPE_IA_CLE`, jamais sur disque). Les autres modèles de Pi restent au choix pendant la session. Pi exécute ce qu'il veut dans le dossier, sans demander.
+- **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
+  en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
+
+Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque session (messages, appels d'outils et résultats) est chiffré dans le coffre
+(`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).
+Le verrouillage arrête les sessions. Un modèle local partage le llama-server de la discussion : en changer depuis la discussion coupe la session Pi.
+
 ## Code
 
-- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, commandes `ia_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
+- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, `atelier`, commandes `ia_*` et `atelier_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
 - Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

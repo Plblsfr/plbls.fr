@@ -1,3 +1,5 @@
+#[cfg(not(target_os = "android"))]
+pub mod atelier;
 #[cfg(any(target_os = "android", test))]
 pub mod bibliotheque;
 pub mod coffre;
@@ -31,6 +33,8 @@ pub struct Ia {
     texte: tokio::sync::Mutex<Option<Serveur>>,
     images: tokio::sync::Mutex<Option<Serveur>>,
     annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    #[cfg(not(target_os = "android"))]
+    atelier: atelier::Sessions,
     #[cfg(target_os = "android")]
     local: Arc<Mutex<Option<bibliotheque::Moteur>>>,
 }
@@ -146,6 +150,8 @@ pub async fn ia_verrouiller(ia: State<'_, Ia>) -> Result<(), String> {
     for drapeau in ia.annulations.lock().unwrap_or_else(|e| e.into_inner()).values() {
         drapeau.store(true, Ordering::Release);
     }
+    #[cfg(not(target_os = "android"))]
+    atelier::fermer_tout(&ia);
     ia.arreter_moteurs().await;
     Ok(())
 }
