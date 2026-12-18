@@ -30,10 +30,10 @@ pub struct Paquet {
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     const TEXTE: Paquet = Paquet {
-        version: "b13304",
-        dossier: "llama-b13304-vulkan",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-vulkan-x64.zip",
-        sha256: "d1921e88a33f0d43b6a81cfd2703cecb46fa418c3a126834a6bcf7314f21f1ef",
+        version: "b13435",
+        dossier: "llama-b13435-vulkan",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-win-vulkan-x64.zip",
+        sha256: "3944d9c22ea564b768eff65086dd701686912b9d4c4f88306dff6fe9c35fffc4",
         executable: "llama-server.exe",
     };
     const IMAGES: Paquet = Paquet {
@@ -53,10 +53,10 @@ pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
 #[cfg(all(target_os = "android", target_arch = "aarch64"))]
 pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     const TEXTE: Paquet = Paquet {
-        version: "b13304",
-        dossier: "llama-b13304-android",
-        url: "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-android-arm64.tar.gz",
-        sha256: "b2b442fdee57872a9d1cce542f3aeb481a4562a2051e3399eea1879359e46723",
+        version: "b13435",
+        dossier: "llama-b13435-android",
+        url: "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-android-arm64.tar.gz",
+        sha256: "90f4261a49060503b2873fdfef890f29c425c4cb8721104fe1f66ae84dd49c67",
         executable: "libllama.so",
     };
     (genre == Genre::Texte).then_some(&TEXTE)
@@ -104,6 +104,11 @@ pub fn lire_publication(json: &serde_json::Value, archive: &str) -> Result<Publi
     Ok(Publication { version: version.into(), url: url.into(), sha256: sha256.to_ascii_lowercase(), taille: fichier["size"].as_u64() })
 }
 
+pub fn plus_recente(v: &str, reference: &str) -> bool {
+    let n = |v: &str| v.strip_prefix('b').and_then(|n| n.parse::<u64>().ok());
+    matches!((n(v), n(reference)), (Some(a), Some(b)) if a > b)
+}
+
 fn fichier_version(racine: &Path) -> PathBuf {
     racine.join("moteurs").join("texte.version")
 }
@@ -115,7 +120,8 @@ fn dossier_maj(version: &str) -> String {
 pub fn version_maj(racine: &Path) -> Option<String> {
     ARCHIVE_MAJ?;
     let v = fs::read_to_string(fichier_version(racine)).ok()?.trim().to_string();
-    (version_valide(&v) && racine.join("moteurs").join(dossier_maj(&v)).join(paquet(Genre::Texte)?.executable).is_file()).then_some(v)
+    let p = paquet(Genre::Texte)?;
+    (version_valide(&v) && plus_recente(&v, p.version) && racine.join("moteurs").join(dossier_maj(&v)).join(p.executable).is_file()).then_some(v)
 }
 
 pub fn version_active(racine: &Path, genre: Genre) -> Option<String> {
@@ -146,7 +152,7 @@ pub fn installer_publication(racine: &Path, publication: &Publication, archive: 
 }
 
 pub fn revenir_version_d_origine(racine: &Path) -> Result<(), String> {
-    if let Some(v) = version_maj(racine) {
+    if let Some(v) = fs::read_to_string(fichier_version(racine)).ok().map(|v| v.trim().to_string()).filter(|v| version_valide(v)) {
         fs::remove_dir_all(racine.join("moteurs").join(dossier_maj(&v))).map_err(|e| e.to_string())?;
     }
     match fs::remove_file(fichier_version(racine)) {
@@ -213,7 +219,20 @@ pub fn extraire_bibliotheques(archive: &[u8], dossier: &Path) -> Result<(), Stri
 }
 
 pub fn installer_archive(racine: &Path, p: &Paquet, archive: &[u8]) -> Result<(), String> {
-    installer(racine, p.dossier, p.executable, p.sha256, archive)
+    installer(racine, p.dossier, p.executable, p.sha256, archive)?;
+    retirer_anciennes_versions(racine, p);
+    Ok(())
+}
+
+fn retirer_anciennes_versions(racine: &Path, p: &Paquet) {
+    let Some((debut, fin)) = p.dossier.split_once(p.version) else { return };
+    let Ok(entrees) = fs::read_dir(racine.join("moteurs")) else { return };
+    for e in entrees.flatten() {
+        let Ok(nom) = e.file_name().into_string() else { continue };
+        if nom != p.dossier && nom.strip_prefix(debut).and_then(|n| n.strip_suffix(fin)).is_some_and(|v| !v.is_empty() && !v.contains(['/', '\\'])) && e.path().is_dir() {
+            let _ = fs::remove_dir_all(e.path());
+        }
+    }
 }
 
 fn installer(racine: &Path, dossier: &str, executable: &str, sha256: &str, archive: &[u8]) -> Result<(), String> {
@@ -510,9 +529,15 @@ mod tests {
         let faux = Paquet { sha256: "00", ..p };
         assert!(installer_archive(&racine, &faux, &archive).is_err());
         assert!(!executable(&racine, &faux).exists());
-        let p = Paquet { version: "b1", dossier: "test", url: "", sha256: somme, executable: "serveur.exe" };
+        let p = Paquet { version: "b1", dossier: "llama-b1-vulkan", url: "", sha256: somme, executable: "serveur.exe" };
+        for ancien in ["llama-b0-vulkan", "llama-b0-maj", "sd-b0-vulkan"] {
+            fs::create_dir_all(racine.join("moteurs").join(ancien)).unwrap();
+        }
         installer_archive(&racine, &p, &archive).unwrap();
         assert_eq!(fs::read(executable(&racine, &p)).unwrap(), b"binaire");
+        assert!(!racine.join("moteurs/llama-b0-vulkan").exists());
+        assert!(racine.join("moteurs/llama-b0-maj").exists() && racine.join("moteurs/sd-b0-vulkan").exists());
+        assert!(plus_recente("b13500", "b13435") && !plus_recente("b13304", "b13435") && !plus_recente("b13435", "b13435") && !plus_recente("x", "b1"));
         fs::remove_dir_all(&racine).unwrap();
     }
 
