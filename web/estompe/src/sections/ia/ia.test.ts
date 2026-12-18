@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -354,5 +354,26 @@ describe('vidéos', () => {
     expect(usageModele('videos', ti2v)).toMatch(/^Texte ou image vers vidéo · Wan 2\.2 TI2V 5B/)
     expect(usageModele('videos', haut)).toBe('Composant : modèle « bruit fort » pour Wan 2.2 T2V A14B')
     expect(INDEX_VIDE.videos).toEqual([])
+  })
+})
+
+describe('outil vidéo', () => {
+  it('présente les vidéos créées comme des appels d’outil, avec sa consigne', () => {
+    const c = nouvelleConversation('m')
+    c.messages = [{ role: 'user', texte: 'un loup' }, { role: 'assistant', texte: '', videos: [{ nom: 'v', invite: 'a wolf running', format: 'video/webm' }] }]
+    expect(messagesOpenAi(c, { video: true })).toEqual([
+      { role: 'system', content: CONSIGNE_VIDEO },
+      { role: 'user', content: 'un loup' },
+      { role: 'assistant', content: '', tool_calls: [{ id: 'appel-1-0', type: 'function', function: { name: 'creer_video', arguments: '{"invite":"a wolf running"}' } }] },
+      { role: 'tool', tool_call_id: 'appel-1-0', content: 'Vidéo créée et affichée à l’utilisateur.' },
+    ])
+    expect(messagesOpenAi(c)).toEqual([{ role: 'user', content: 'un loup' }, { role: 'assistant', content: '[Vidéo créée : a wolf running]' }])
+  })
+
+  it('propose d’animer une image seulement si le modèle le permet', () => {
+    expect(Object.keys(outilVideo('aucune').function.parameters.properties)).toEqual(['invite', 'negatif'])
+    expect(Object.keys(outilVideo('option').function.parameters.properties)).toEqual(['invite', 'negatif', 'modifier'])
+    expect(outilVideo('requise').function.description).toMatch(/^Anime la dernière image/)
+    expect(CHOIX_OUTILS.map((o) => o.cle)).toContain('video')
   })
 })

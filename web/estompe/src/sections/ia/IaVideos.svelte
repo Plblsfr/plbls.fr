@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onDestroy } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Modal, Progression, confirmer, ctx } from '@plbls/ui-svelte'
-  import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, quantification, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
+  import { FAMILLES_VIDEO, FORMATS_VIDEO, familleVideo, imagesVideo, nomLisible, taille, tailleFamille, type FamilleVideo, type Piece, type Telechargement, type VideoGeneree } from './ia'
   import { lirePiece } from './fichiers'
   import { ia, texteErreur } from './ia.svelte'
   import IaMoteur from './IaMoteur.svelte'
   import IaTravaux from './IaTravaux.svelte'
+  import IaReglagesVideo from './IaReglagesVideo.svelte'
 
   let { onmenu }: { onmenu: () => void } = $props()
 
@@ -15,7 +16,6 @@
   const modeles = $derived(ia.modelesVideo('modele'))
   const actif = $derived(ia.modeleVideoActif)
   const famille = $derived(familleVideo(actif))
-  const local = $derived(modeles.find((m) => m.fichier === actif))
   const composants = $derived(ia.composantsVideo(actif))
   const manquants = $derived(composants.filter((c) => !c.fichier))
   const video = $derived(ia.video)
@@ -164,19 +164,7 @@
 
     <aside class="ia-panneau" class:ouvert={panneau} aria-label="Modèle et réglages">
       <div class="ia-ligne"><h2 class="ia-sous-titre">Réglages</h2><BoutonIcone icone="x" taille="sm" label="Fermer le panneau" class="ia-fermer" onclick={() => (panneau = false)} /></div>
-      <section>
-        <h2>Modèle</h2>
-        <select class="plbls-input plbls-select" aria-label="Modèle de vidéos" value={actif} onchange={(e) => ia.choisirModeleVideo(e.currentTarget.value)} disabled={!!video}>
-          {#each modeles as m (m.fichier)}<option value={m.fichier}>{nomLisible(m.fichier)}</option>{/each}
-        </select>
-        <p class="ia-detail">{[famille?.nom ?? 'Non reconnu', quantification(actif), local ? taille(local.taille) : null].filter(Boolean).join(' · ')}</p>
-        {#each composants as c (c.role)}
-          <div class="ia-ligne ia-composant">
-            <span><Icon name={c.fichier ? 'check' : 'x'} size={14} /> {c.telechargement.libelle}</span>
-            {#if !c.fichier}<Bouton variante="contour" compact icone="telecharge" disabled={enCours(c.telechargement)} onclick={() => ia.telecharger('videos', c.telechargement.depot, c.telechargement.fichier).catch((e) => (erreur = texteErreur(e)))}>{taille(c.telechargement.fichier.taille)}</Bouton>{/if}
-          </div>
-        {/each}
-      </section>
+      <IaReglagesVideo onerreur={(m) => (erreur = m)} />
       <IaTravaux prefixe="hf-" />
       <section>
         <h2>Vidéo</h2>
@@ -246,7 +234,6 @@
   .ia-familles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ia-familles li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
   .ia-infos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .ia-composant span { display: inline-flex; align-items: center; gap: 6px; color: inherit; }
   .ia-galerie-zone { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-4); }
   .ia-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .ia-vignette { position: relative; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-s); overflow: hidden; background: var(--papier-2); cursor: pointer; }

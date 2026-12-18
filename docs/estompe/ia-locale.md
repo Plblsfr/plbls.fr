@@ -20,7 +20,7 @@ llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la m�
 
 ### Mise à jour de llama.cpp (Windows)
 
-Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit la dernière publication de `ggml-org/llama.cpp` (`api.github.com/…/releases/latest`, appelé par le Rust de l'app),
+Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit les publications de `ggml-org/llama.cpp` (`api.github.com/…/releases`, appelé par le Rust de l'app) et prend la plus récente au nom `bNNNN`, ni brouillon ni préversion (les versions `vX.Y.Z` n'ont pas de binaires),
 garde l'archive `llama-<bNNNN>-bin-win-vulkan-x64.zip` seulement si son adresse est celle des publications de `ggml-org/llama.cpp`, et la vérifie avec la somme `digest` (SHA-256) que GitHub publie.
 Elle est installée dans `ia/moteurs/llama-<bNNNN>-maj/`, la version active est écrite dans `ia/moteurs/texte.version` (la précédente mise à jour est supprimée).
 « Revenir à … » supprime ces deux éléments : la version épinglée dans `paquet` reprend.
@@ -96,10 +96,12 @@ Images (réduites à 1 536 px, envoyées au modèle s'il a un projecteur), PDF (
 ## Outils de la discussion
 
 Chaque discussion choisit ses outils un par un, depuis le bouton « Outils » de la zone de saisie ou la section « Outils » du panneau :
-recherche sur internet, lecture des pages trouvées, création d'images, retouche d'images. Tous sont actifs par défaut. Seuls les outils cochés sont proposés au modèle,
+recherche sur internet, lecture des pages trouvées, création d'images, retouche d'images, création de vidéos. Tous sont actifs par défaut. Seuls les outils cochés sont proposés au modèle,
 avec la consigne et la description qui leur correspondent (`outilsActifs` de `ia.svelte.ts`, `outilImage`, `outilWeb` et `consigneImage` de `ia.ts`) ;
 un appel hors de ce choix est ramené à ce qui est permis (création seule : aucune image source ; retouche seule : toujours sur la dernière image).
 Le bouton image de la zone de saisie, qui crée l'image sans le modèle de texte, n'en dépend pas.
+L'outil `creer_video` (`outilVideo` de `ia.ts`) n'est proposé que si un modèle de vidéos reconnu et ses composants sont présents ; il utilise le modèle choisi dans le panneau (le même que la page Vidéos) et ses réglages de format, durée et étapes.
+Avec Wan 2.2 TI2V 5B, le modèle de texte choisit d'animer la dernière image (`modifier`) ; avec I2V A14B, la dernière image est toujours animée. Une image jointe au dernier message est toujours animée.
 
 ## Recherche sur internet
 

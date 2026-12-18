@@ -1,13 +1,13 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
+import { FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
 export interface ReglagesAction { modele: string; etapes: number; guidage: number; loras: LoraActive[] }
 export interface ReglagesImage { creation: ReglagesAction; retouche: ReglagesAction; negatif: string; format: number; graine: number; echantillonneur: string; planificateur: string; force: number }
 export interface ReglagesVideoActifs { modele: string; format: number; duree: number; ips: number; etapes: number; guidage: number; decalage: number; graine: number; negatif: string }
-export interface VideoEnCours { id: string; invite: string; part: number; etape: string }
+export interface VideoEnCours { id: string; invite: string; part: number; etape: string; conv?: string }
 interface DemandeImage { edition: boolean; loras: LoraActive[]; modele: string; vae: string; encodeur: string; vision: string; invite: string; negatif: string; largeur: number; hauteur: number; etapes: number; guidage: number; graine: number; echantillonneur: string; planificateur: string; sources: string[]; force: number }
 
 const tailleImage = async (url: string) => {
@@ -63,6 +63,11 @@ class EspaceIa {
 
   modelesImages(role: RoleImage) {
     return this.modeles.filter((m) => m.genre === 'images' && roleImage(m.fichier) === role)
+  }
+
+  get videosPretes() {
+    const f = familleVideo(this.modeleVideoActif)
+    return !!this.etat?.images.installe && !!f && this.composantsVideo(this.modeleVideoActif).every((c) => c.fichier)
   }
 
   get imagesPretes() {
@@ -271,7 +276,7 @@ class EspaceIa {
       let permis: Outils = { creation: true, retouche: true }
       if (direct) reponse.outil = JSON.stringify({ invite: avant.messages.at(-1)?.texte ?? '' })
       else permis = await this.discuter(avant, requete, projecteur, reponse)
-      if (reponse.outil !== undefined && !this.annulees.has(requete)) await this.imageDansConversation(vive, reponse, permis)
+      if (reponse.outil !== undefined && !this.annulees.has(requete)) await (reponse.outilNom === 'creer_video' ? this.videoDansConversation(vive, reponse) : this.imageDansConversation(vive, reponse, permis))
     } catch (e) {
       const t = texteErreur(e)
       reponse.erreur = t === 'annulé' ? 'Arrêté.' : t
@@ -303,7 +308,8 @@ class EspaceIa {
         this.activite()
       })
       const suite = reponse.recherches?.length ? { ...c, messages: [...c.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : c
-      const tools = [avecImages(outils) && outilImage(outils), outils.web && outilWeb(outils)].filter(Boolean)
+      const depart = familleVideo(this.modeleVideoActif)?.depart ?? 'aucune'
+      const tools = [avecImages(outils) && outilImage(outils), outils.video && outilVideo(depart), outils.web && outilWeb(outils)].filter(Boolean)
       const reglages = reglagesModele(this.index, c.modele)
       const corps = { ...corpsEchantillonnage(reglages.echantillonnage), messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
       await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
@@ -314,7 +320,7 @@ class EspaceIa {
       try {
         await envoyer(outils)
       } catch (e) {
-        if (!(avecImages(outils) || outils.web) || !/tool|jinja/i.test(texteErreur(e))) throw e
+        if (!(avecImages(outils) || outils.web || outils.video) || !/tool|jinja/i.test(texteErreur(e))) throw e
         outils = {}
         await envoyer(outils)
       }
@@ -327,7 +333,7 @@ class EspaceIa {
       if (reponse.texte && !reponse.texte.endsWith('\n')) reponse.texte += '\n\n'
     }
     if (reponse.outilNom === 'rechercher_web') delete reponse.outil
-    delete reponse.outilNom
+    if (reponse.outilNom !== 'creer_video' || !outils.video) delete reponse.outilNom
     const ecrit = avecImages(outils) && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
     if (ecrit) {
       reponse.outil = ecrit.appel
@@ -340,7 +346,7 @@ class EspaceIa {
     const svg = estModeleSvg(c.modele)
     const images = this.imagesPretes && !svg
     const web = !!this.etat?.outils && !svg && c.web !== false
-    return { creation: images && c.outils !== false, retouche: images && c.retouche !== false, web, pages: web && c.pages !== false }
+    return { creation: images && c.outils !== false, retouche: images && c.retouche !== false, web, pages: web && c.pages !== false, video: this.videosPretes && !svg && c.video !== false }
   }
 
   private async rechercher(requete: string | null, faites: number, refus: { fait: boolean }, pages: boolean): Promise<RechercheWeb> {
@@ -361,6 +367,17 @@ class EspaceIa {
     } catch (e) {
       return echec(`La recherche a échoué : ${texteErreur(e)}`)
     }
+  }
+
+  private async videoDansConversation(vive: Conversation, reponse: Message) {
+    const appel = lireAppel(reponse.outil ?? '')
+    delete reponse.outil
+    if (!appel) throw new Error('Décris la vidéo à créer.')
+    const depart = familleVideo(this.modeleVideoActif)?.depart ?? 'aucune'
+    const { pieces, noms } = depart === 'aucune' ? { pieces: [], noms: [] } : sourcesConversation(vive, appel.modifier || depart === 'requise')
+    const source = pieces[0] ?? (noms[0] ? await this.dataUrlImage(noms[0]) : null)
+    const video = await this.creerVideo(appel.invite, source, appel.negatif, vive.id)
+    reponse.videos = [...(reponse.videos ?? []), video]
   }
 
   private async imageDansConversation(vive: Conversation, reponse: Message, permis: Outils) {
@@ -406,7 +423,7 @@ class EspaceIa {
     return URL.createObjectURL(new Blob([brut], { type }))
   }
 
-  async creerVideo(invite: string, source: string | null) {
+  async creerVideo(invite: string, source: string | null, negatif = '', conv?: string): Promise<VideoMessage> {
     if (this.generation || this.video) throw new Error('Une génération est déjà en cours.')
     const r = this.reglagesVideo
     const modele = this.modeleVideoActif
@@ -419,16 +436,17 @@ class EspaceIa {
     const fichier = (role: RoleVideo) => composants.find((c) => c.role === role)?.fichier ?? ''
     const { largeur, hauteur } = FORMATS_VIDEO[r.format] ?? FORMATS_VIDEO[0]
     const id = nouvelId()
-    this.video = { id, invite, part: 0, etape: 'preparation' }
+    this.video = { id, invite, part: 0, etape: 'preparation', conv }
     this.activite()
     try {
       const canal = await pilote().canal<{ part: number; etape?: string }>((m) => {
         if (this.video?.id === id) Object.assign(this.video, { part: m.part, etape: m.etape ?? this.video.etape })
         this.activite()
       })
-      const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source, ...(famille.rapide && r.etapes === famille.rapide.sigmas.length - 1 ? famille.rapide : {}) }
+      const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: negatif || r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source, ...(famille.rapide && r.etapes === famille.rapide.sigmas.length - 1 ? famille.rapide : {}) }
       const v = await appeler<{ nom: string; format: string; images: number; ips: number }>('ia_video', { requete, canal })
       await this.enregistrerIndex({ ...this.index, modeleVideos: modele, videos: [{ ...v, invite, modele, largeur, hauteur, date: Date.now() }, ...this.index.videos] })
+      return { nom: v.nom, invite, format: v.format }
     } finally {
       this.annulees.delete(id)
       this.video = null

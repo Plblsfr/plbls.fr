@@ -9,6 +9,8 @@
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
   import IaImageCoffre from './IaImageCoffre.svelte'
+  import IaVideoCoffre from './IaVideoCoffre.svelte'
+  import IaReglagesVideo from './IaReglagesVideo.svelte'
   import IaReglagesAction from './IaReglagesAction.svelte'
   import IaReglagesModele from './IaReglagesModele.svelte'
   import IaSvg from './IaSvg.svelte'
@@ -32,7 +34,7 @@
   const requete = $derived(conv ? (ia.enCours[conv.id]?.requete ?? null) : null)
   const svgMode = $derived(!!conv && estModeleSvg(conv.modele))
   const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
-  const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : ia.imagesPretes)) : [])
+  const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : o.cle === 'video' ? ia.videosPretes : ia.imagesPretes)) : [])
   const outilActif = (cle: ChoixOutil['cle']) => conv?.[cle] !== false && (cle !== 'pages' || conv?.web !== false)
   const android = platform.id() === 'android'
   const materiel = android ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
@@ -248,11 +250,20 @@
                   {/each}
                 </div>
               {/if}
+              {#if m.videos?.length}
+                <div class="ia-images-msg">
+                  {#each m.videos as v (v.nom)}
+                    <div class="ia-image-msg"><IaVideoCoffre nom={v.nom} format={v.format} /><span class="v-note v-ell ia-legende" title={v.invite}>{v.invite}</span></div>
+                  {/each}
+                </div>
+              {/if}
               {#if requete && i === conv.messages.length - 1 && !m.erreur}
-                {#if ia.generation?.conv === conv.id}
+                {#if ia.video?.conv === conv.id}
+                  <div class="ia-creation"><span class="v-note">Création de la vidéo{ia.video.etape === 'generation' && ia.video.part ? ` : ${Math.round(ia.video.part * 100)} %` : '…'}</span><Progression label="Création de la vidéo" valeur={ia.video.part} max={1} indetermine={ia.video.etape !== 'generation' || !ia.video.part} /></div>
+                {:else if ia.generation?.conv === conv.id}
                   <div class="ia-creation"><span class="v-note">{LIBELLES_ACTION[ia.generation.action]}{ia.generation.part ? ` : ${Math.round(ia.generation.part * 100)} %` : '…'}</span><Progression label={LIBELLES_ACTION[ia.generation.action]} valeur={ia.generation.part} max={1} indetermine={!ia.generation.part} /></div>
                 {:else if m.outilNom === 'rechercher_web'}<span class="v-note">Recherche sur internet…</span>
-                {:else if m.outil !== undefined}<span class="v-note">Préparation de l’image…</span>
+                {:else if m.outil !== undefined}<span class="v-note">{m.outilNom === 'creer_video' ? 'Préparation de la vidéo…' : 'Préparation de l’image…'}</span>
                 {:else if !m.texte}<span class="v-note">Réflexion en cours…</span>{/if}
               {/if}
             {:else}
@@ -347,6 +358,17 @@
         <span class="v-note">Installe le moteur d’images et un modèle pour créer des images ici.</span>
       {/if}
       <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'images'))}>Réglages et galerie d’images</Bouton>
+    </section>
+    <section>
+      <h2>Vidéos</h2>
+      {#if ia.videosPretes}
+        <Interrupteur checked={outilActif('video')} onchange={(coche) => basculerOutil('video', coche)}>Le modèle peut créer des vidéos</Interrupteur>
+      {:else}
+        <span class="v-note">Télécharge un modèle de vidéos et ses composants depuis la page Vidéos pour en créer ici.</span>
+      {/if}
+      {#if ia.modelesVideo('modele').length}<IaReglagesVideo titre="Création" onerreur={(m) => (erreur = m)} />{/if}
+      <span class="v-note">Quelques secondes par vidéo, plusieurs minutes de calcul. Format, durée et étapes se règlent dans la page Vidéos.</span>
+      <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'videos'))}>Réglages et galerie de vidéos</Bouton>
     </section>
     {/if}
     <section>

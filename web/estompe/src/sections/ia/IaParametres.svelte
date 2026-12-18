@@ -4,12 +4,14 @@
   import { hrefs } from '../../lib/route.svelte'
   import { ESPACE_IA, taille, type EtatMoteur, type Genre } from './ia'
   import { ia, texteErreur } from './ia.svelte'
+  import { atelier } from './atelier.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaVersionMoteur from './IaVersionMoteur.svelte'
 
   let { onmenu }: { onmenu: () => void } = $props()
   let erreur = $state('')
   const android = platform.id() === 'android'
+  if (ia.etat?.outils) void atelier.charger().catch((e) => (erreur = texteErreur(e)))
   const occupe = $derived(ia.modeles.reduce((s, m) => s + m.taille, 0))
   const moteurs = $derived([
     { genre: 'texte' as Genre, nom: 'llama.cpp', role: 'Discussions et lecture des images jointes', etat: ia.etat?.texte },
@@ -59,6 +61,23 @@
     <p class="v-note">Sur cet appareil, llama.cpp suit les mises à jour de Plbls : chaque version de l’app apporte la version du moteur avec laquelle elle a été vérifiée.</p>
   {/if}
 
+  {#if ia.etat?.outils}
+    <section>
+      <div class="ia-titre"><h2 class="side-title">Atelier</h2><a class="v-note" href={hrefs.space(ESPACE_IA, 'atelier')}>Ouvrir l’Atelier</a></div>
+      <ul class="ia-liste">
+        <li>
+          <div class="grow ia-infos"><strong>Pi</strong><span class="v-note">Agent de code avec les modèles locaux ou en ligne{atelier.etat?.pi_version ? ` · version ${atelier.etat.pi_version}` : ''}</span></div>
+          {#if atelier.etat?.pi}<Etiquette ton="ok">Installé</Etiquette>{:else if atelier.installation}<span class="v-note">Installation…</span>{:else if atelier.etat}<Bouton variante="contour" compact icone="telecharge" onclick={() => tenter(() => atelier.installer())}>Installer</Bouton>{/if}
+        </li>
+        <li>
+          <div class="grow ia-infos"><strong>Claude Code</strong><span class="v-note">La commande claude de cet ordinateur, connectée à ton abonnement</span></div>
+          {#if atelier.etat}<Etiquette ton={atelier.etat.claude ? 'ok' : 'neutre'}>{atelier.etat.claude ? 'Trouvé' : 'Introuvable'}</Etiquette>{/if}
+        </li>
+      </ul>
+      <p class="v-note">Node.js et Pi sont téléchargés dans les dossiers de Plbls. Clés des fournisseurs, contexte des modèles locaux et projets : bouton Réglages en haut de l’Atelier.</p>
+    </section>
+  {/if}
+
   <section>
     <div class="ia-titre"><h2 class="side-title">Modèles</h2><a class="v-note" href={hrefs.space(ESPACE_IA, 'modeles')}>Gérer les modèles</a></div>
     <p class="v-note">{ia.modeles.length} fichier{ia.modeles.length > 1 ? 's' : ''} sur cet appareil, {taille(occupe)} au total. Les modèles ne sont pas chiffrés et restent quand on efface l’espace.</p>
@@ -80,7 +99,8 @@
       <li>Lire les fichiers joints : texte, code, PDF, documents Word, et images avec un modèle de vision (fichier mmproj).</li>
       {#if ia.etat?.images.disponible}<li>Créer et retoucher des images, générer des vidéos (Wan 2.2), sur la carte graphique.</li>{/if}
       <li>Chercher sur internet (DuckDuckGo) seulement si tu l’autorises dans la discussion : seule la recherche quitte l’appareil.</li>
-      <li>Rechercher et télécharger des modèles sur Hugging Face{android ? '' : ', ou importer un fichier de l’ordinateur'}.</li>
+      <li>Rechercher et télécharger des modèles sur Hugging Face{android ? '' : ', ou importer un fichier de l’ordinateur'}, avec une étiquette qui dit si l’appareil peut les faire tourner.</li>
+      {#if ia.etat?.outils}<li>Atelier : sessions d’agent de code (Pi ou Claude Code) sur un dossier de projet, avec les modèles locaux ou en ligne.</li>{/if}
       <li>Rien n’est envoyé au serveur de Plbls et rien de ce que produit l’IA ne se partage.</li>
     </ul>
   </section>
