@@ -1,1 +1,0 @@
-- [x] Web : la police JetBrains Mono n'est plus bloquée par la CSP (`font-src 'self'`). Vite n'intègre plus les `.woff2` en `data:` dans le CSS, ils sont servis comme fichiers. Non fait : le script inline et le beacon `static.cloudflareinsights.com` sont injectés par Cloudflare (JavaScript detections, Web Analytics), à désactiver côté Cloudflare. Non vérifié : en production.
