@@ -34,7 +34,7 @@
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
   const libelleModele = $derived(harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
-  const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé : ouvre les réglages de l’Atelier pour l’installer.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
+  const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
 
   void atelier.charger().then(() => {
     dossier ||= atelier.index.projets[0] ?? ''
@@ -198,7 +198,7 @@
           <div class="at-accueil">
             <h2>Que fait-on ?</h2>
             <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal.</p>
-            {#if manque}<Alerte ton="info">{manque}</Alerte>{/if}
+            {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{/if}{/snippet}</Alerte>{/if}
           </div>
         {/if}
       </div>

@@ -20,7 +20,7 @@ llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la m�
 
 ### Mise à jour de llama.cpp (Windows)
 
-Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit la dernière publication de `ggml-org/llama.cpp` (`api.github.com/…/releases/latest`, appelé par le Rust de l'app),
+Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit les publications de `ggml-org/llama.cpp` (`api.github.com/…/releases`, appelé par le Rust de l'app) et prend la plus récente au nom `bNNNN`, ni brouillon ni préversion (les versions `vX.Y.Z` n'ont pas de binaires),
 garde l'archive `llama-<bNNNN>-bin-win-vulkan-x64.zip` seulement si son adresse est celle des publications de `ggml-org/llama.cpp`, et la vérifie avec la somme `digest` (SHA-256) que GitHub publie.
 Elle est installée dans `ia/moteurs/llama-<bNNNN>-maj/`, la version active est écrite dans `ia/moteurs/texte.version` (la précédente mise à jour est supprimée).
 « Revenir à … » supprime ces deux éléments : la version épinglée dans `paquet` reprend.
