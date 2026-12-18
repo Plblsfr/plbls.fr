@@ -7,9 +7,10 @@ export type Genre = 'texte' | 'images' | 'loras' | 'videos'
 
 export interface Piece { nom: string; genre: 'image' | 'texte'; contenu: string }
 export interface ImageMessage { nom: string; invite: string }
+export interface VideoMessage { nom: string; invite: string; format: string }
 export interface ResultatWeb { titre: string; url: string; extrait: string; contenu?: string }
 export interface RechercheWeb { requete: string; resultats: ResultatWeb[]; echec?: string }
-export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; recherches?: RechercheWeb[]; outil?: string; outilNom?: string; image?: boolean; vitesse?: number }
+export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; videos?: VideoMessage[]; recherches?: RechercheWeb[]; outil?: string; outilNom?: string; image?: boolean; vitesse?: number }
 export interface Conversation {
   id: string
   titre: string
@@ -24,6 +25,7 @@ export interface Conversation {
   retouche?: boolean
   web?: boolean
   pages?: boolean
+  video?: boolean
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
@@ -138,7 +140,7 @@ export const CONSIGNE_OUTIL = 'Tu peux créer ou modifier des images avec l’ou
 export const CONSIGNE_WEB = 'Tu peux chercher sur internet avec l’outil rechercher_web quand la question porte sur l’actualité, des faits récents ou précis que tu ne connais pas avec certitude. Les résultats sont numérotés et les pages sont tronquées. Quand tu utilises un résultat, cite-le juste après l’information concernée par son numéro entre crochets, par exemple [2] ou [1][3]. N’écris ni adresse ni liste des sources : l’application les affiche sous ta réponse. N’invente jamais de source ; si les résultats ne répondent pas, dis-le.'
 export const RECHERCHES_MAX = 3
 
-export interface Outils { creation?: boolean; retouche?: boolean; web?: boolean; pages?: boolean }
+export interface Outils { creation?: boolean; retouche?: boolean; web?: boolean; pages?: boolean; video?: boolean }
 
 export const avecImages = (o: Outils) => !!(o.creation || o.retouche)
 
@@ -149,14 +151,17 @@ export function consigneImage(o: Outils): string {
   return ''
 }
 
+export const CONSIGNE_VIDEO = 'Tu peux créer une courte vidéo (quelques secondes) avec l’outil creer_video. Pour toute demande de vidéo ou d’animation, appelle cet outil : ne décris jamais la vidéo en texte à sa place.'
+
 export const consigneWeb = (o: Outils) => !o.web ? '' : o.pages === false ? CONSIGNE_WEB.replace('les pages sont tronquées', 'ne donnent que des extraits') : CONSIGNE_WEB
 
-export interface ChoixOutil { cle: 'outils' | 'retouche' | 'web' | 'pages'; label: string; detail: string }
+export interface ChoixOutil { cle: 'outils' | 'retouche' | 'web' | 'pages' | 'video'; label: string; detail: string }
 export const CHOIX_OUTILS: readonly ChoixOutil[] = [
   { cle: 'web', label: 'Recherche sur internet', detail: 'Le modèle cherche sur DuckDuckGo.' },
   { cle: 'pages', label: 'Lecture des pages trouvées', detail: 'Il lit le début des premières pages, pas seulement les extraits.' },
   { cle: 'outils', label: 'Création d’images', detail: 'Il crée une nouvelle image.' },
   { cle: 'retouche', label: 'Retouche d’images', detail: 'Il modifie la dernière image jointe ou créée.' },
+  { cle: 'video', label: 'Création de vidéos', detail: 'Il crée une courte vidéo, ou anime la dernière image.' },
 ]
 
 export function texteRecherche(r: RechercheWeb, premier = 1): string {
@@ -199,9 +204,9 @@ export function citer(texte: string, recherches: RechercheWeb[]): { texte: strin
 export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))
 
 export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] {
-  const systeme = [c.systeme.trim(), consigneImage(outils), consigneWeb(outils)].filter(Boolean).join('\n\n')
+  const systeme = [c.systeme.trim(), consigneImage(outils), outils.video ? CONSIGNE_VIDEO : '', consigneWeb(outils)].filter(Boolean).join('\n\n')
   const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
-  const avecOutils = avecImages(outils) || !!outils.web
+  const avecOutils = avecImages(outils) || !!outils.web || !!outils.video
   c.messages.forEach((m, n) => {
     if (m.erreur && !m.texte && !m.images?.length && !m.recherches?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
@@ -214,13 +219,14 @@ export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] 
       recherches.forEach((r, k) => sortie.push({ role: 'tool', tool_call_id: appels[k].id, content: texteRecherche(r, premiers[k]) }))
       if (!m.texte && !creees.length) return
     }
-    if (avecOutils && creees.length) {
-      const appels = creees.map((img, k) => ({ id: `appel-${n}-${k}`, type: 'function', function: { name: 'creer_image', arguments: JSON.stringify({ invite: img.invite }) } }))
-      sortie.push({ role: 'assistant', content: texteAvecFichiers(m), tool_calls: appels })
-      for (const a of appels) sortie.push({ role: 'tool', tool_call_id: a.id, content: 'Image créée et affichée à l’utilisateur.' })
+    const videos = m.videos ?? []
+    if (avecOutils && (creees.length || videos.length)) {
+      const appels = [...creees.map((img) => ({ nom: 'creer_image', invite: img.invite, resultat: 'Image créée et affichée à l’utilisateur.' })), ...videos.map((v) => ({ nom: 'creer_video', invite: v.invite, resultat: 'Vidéo créée et affichée à l’utilisateur.' }))].map((a, k) => ({ id: `appel-${n}-${k}`, type: 'function', function: { name: a.nom, arguments: JSON.stringify({ invite: a.invite }) }, resultat: a.resultat }))
+      sortie.push({ role: 'assistant', content: texteAvecFichiers(m), tool_calls: appels.map(({ resultat: _, ...a }) => a) })
+      for (const a of appels) sortie.push({ role: 'tool', tool_call_id: a.id, content: a.resultat })
       return
     }
-    const texte = [avecOutils ? '' : recherches.map((r, k) => texteRecherche(r, numeros(recherches)[k])).join('\n\n'), texteAvecFichiers(m), ...creees.map((i) => `[Image créée : ${i.invite}]`)].filter(Boolean).join('\n\n')
+    const texte = [avecOutils ? '' : recherches.map((r, k) => texteRecherche(r, numeros(recherches)[k])).join('\n\n'), texteAvecFichiers(m), ...creees.map((i) => `[Image créée : ${i.invite}]`), ...videos.map((v) => `[Vidéo créée : ${v.invite}]`)].filter(Boolean).join('\n\n')
     if (m.role === 'user' && images.length) sortie.push({ role: 'user', content: [{ type: 'text', text: texte }, ...images.map((p) => ({ type: 'image_url', image_url: { url: p.contenu } }))] })
     else sortie.push({ role: m.role, content: texte })
   })
@@ -435,6 +441,25 @@ export function outilImage(o: Outils) {
     },
   }
 }
+
+export const outilVideo = (depart: ImageDepart) => ({
+  type: 'function',
+  function: {
+    name: 'creer_video',
+    description: depart === 'requise'
+      ? 'Anime la dernière image de la discussion (jointe ou créée) en une courte vidéo de quelques secondes, avec le modèle de vidéos de cet appareil.'
+      : 'Crée une courte vidéo de quelques secondes avec le modèle de vidéos de cet appareil. À utiliser quand on demande une vidéo, une animation ou un clip.',
+    parameters: {
+      type: 'object',
+      properties: {
+        invite: { type: 'string', description: 'En anglais. Ce qu’on voit et ce qui bouge : sujet, action, mouvement de caméra, ambiance, comme un prompt de génération vidéo.' },
+        negatif: { type: 'string', description: 'Ce qu’il faut éviter dans la vidéo (facultatif)' },
+        ...(depart === 'option' ? { modifier: { type: 'boolean', description: 'true pour animer la dernière image de la discussion (jointe ou créée) au lieu de partir de rien ; une image jointe au dernier message est toujours animée' } } : {}),
+      },
+      required: ['invite'],
+    },
+  },
+})
 
 export const outilWeb = (o: Outils) => ({
   type: 'function',
