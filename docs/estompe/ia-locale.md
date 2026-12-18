@@ -106,7 +106,31 @@ Les résultats sont numérotés à la suite sur toute la réponse ; la consigne 
 L'app (`citer` de `ia.ts`) change ces renvois en pastilles qui ouvrent la page, retire une section « Sources » écrite malgré tout par le modèle, et affiche sous la réponse les sources citées (numéro, titre, site).
 Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyés au modèle comme appels d'outil.
 
+## Atelier (Windows)
+
+Sessions d'agent de code ou de rapport, ouvertes sur un dossier de projet. Le moteur (Pi ou Claude Code) se choisit à la création, le modèle
+dans la barre de saisie, avant ou pendant la session. Les réglages (bouton de l'en-tête) regroupent l'installation de Pi, l'état de Claude Code,
+le contexte des modèles locaux, les clés des fournisseurs et les projets.
+
+- **Pi** (`@earendil-works/pi-coding-agent`, version épinglée `PI_VERSION`) : Estompe télécharge Node.js (archive officielle, SHA-256 vérifié) dans `moteurs/`
+  puis installe Pi avec son npm dans `atelier/pi-<version>/` (`--ignore-scripts`). Pi tourne en mode RPC (JSONL sur stdin/stdout) dans le dossier du projet,
+  avec la configuration de l'utilisateur (`~/.pi/agent` : connexions, skills, extensions), qu'Estompe ne modifie pas.
+  - **Modèles locaux** : tous les modèles de texte de la page Modèles sont servis par un llama-server en mode routeur (`--models-preset atelier/presets.ini`,
+    `--models-max 1`, chargement à la demande, arrêt au repos après 10 min). Chaque modèle y reçoit son mmproj, le contexte de l'Atelier et ses réglages
+    de moteur (couches GPU, experts MoE, `-ot`, cache K/V, attention flash, fils, lots ; `mlock`, `no-mmap` et les options libres ne passent pas par le routeur).
+    Pi le voit comme son fournisseur `llama.cpp` (`LLAMA_BASE_URL` et `LLAMA_API_KEY`, clé tirée au lancement). Le routeur arrête les moteurs de la discussion et des images.
+  - **Modèles en ligne** : les clés API des fournisseurs (Anthropic, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, xAI) sont gardées chiffrées
+    dans le coffre (`atelier-cles`) et passées à Pi en variables d'environnement (`*_API_KEY` seulement). La liste des modèles vient de Pi lui-même
+    (commande `atelier_modeles` : Pi lancé quelques secondes, `get_available_models`), connexions de Pi comprises.
+  - Pi exécute ce qu'il veut dans le dossier, sans demander.
+- **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
+  `--model` (défaut, Opus, Sonnet, Haiku ; changé pendant la session par une requête `set_model`), en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
+
+Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque session (messages, appels d'outils et résultats) est chiffré dans le coffre
+(`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).
+Le verrouillage arrête les sessions et le routeur.
+
 ## Code
 
-- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, commandes `ia_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
+- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, `atelier`, commandes `ia_*` et `atelier_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
 - Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

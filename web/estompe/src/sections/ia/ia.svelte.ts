@@ -39,6 +39,7 @@ class EspaceIa {
   reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
   video = $state<VideoEnCours | null>(null)
   reglagesVideo = $state<ReglagesVideoActifs>({ modele: '', format: 2, duree: 5, ips: 24, etapes: 20, guidage: 5, decalage: 5, graine: -1, negatif: '' })
+  readonly auVerrouillage = new Set<() => void>()
   private annulees = new Set<string>()
   private webAutorise = false
   private minuterie: ReturnType<typeof setTimeout> | undefined
@@ -131,6 +132,7 @@ class EspaceIa {
     this.webAutorise = false
     this.index = { ...INDEX_VIDE }
     this.modeles = []
+    for (const vider of this.auVerrouillage) vider()
     await appeler('ia_verrouiller')
     await this.actualiser()
   }
