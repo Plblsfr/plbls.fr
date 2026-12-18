@@ -9,12 +9,14 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Genre {
+    #[default]
     Texte,
     Images,
     Loras,
+    Videos,
 }
 
 pub struct Paquet {
@@ -43,7 +45,7 @@ pub fn paquet(genre: Genre) -> Option<&'static Paquet> {
     };
     match genre {
         Genre::Texte => Some(&TEXTE),
-        Genre::Images => Some(&IMAGES),
+        Genre::Images | Genre::Videos => Some(&IMAGES),
         Genre::Loras => None,
     }
 }
@@ -240,7 +242,7 @@ pub fn jeton() -> Result<String, String> {
     Ok(octets.iter().map(|o| format!("{o:02x}")).collect())
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Config {
     pub genre: Genre,
     pub modele: PathBuf,
@@ -250,6 +252,8 @@ pub struct Config {
     pub encodeur: Option<PathBuf>,
     pub vision: Option<PathBuf>,
     pub loras: Option<PathBuf>,
+    pub t5xxl: Option<PathBuf>,
+    pub bruit: Option<PathBuf>,
     pub options: OptionsTexte,
 }
 
@@ -341,13 +345,16 @@ pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
             }
             c.options.arguments(&mut a);
         }
-        Genre::Images | Genre::Loras => {
-            let seul = c.vae.is_none() && c.encodeur.is_none() && c.vision.is_none();
+        Genre::Images | Genre::Loras | Genre::Videos => {
+            let seul = c.vae.is_none() && c.encodeur.is_none() && c.vision.is_none() && c.t5xxl.is_none();
             a.extend([if seul { "--model" } else { "--diffusion-model" }.into(), c.modele.to_string_lossy().into_owned(), "--listen-ip".into(), "127.0.0.1".into(), "--listen-port".into(), port.to_string()]);
-            for (option, chemin) in [("--vae", &c.vae), ("--llm", &c.encodeur), ("--llm_vision", &c.vision), ("--lora-model-dir", &c.loras)] {
+            for (option, chemin) in [("--high-noise-diffusion-model", &c.bruit), ("--vae", &c.vae), ("--llm", &c.encodeur), ("--t5xxl", &c.t5xxl), ("--llm_vision", &c.vision), ("--lora-model-dir", &c.loras)] {
                 if let Some(p) = chemin {
                     a.extend([option.into(), p.to_string_lossy().into_owned()]);
                 }
+            }
+            if c.genre == Genre::Videos {
+                a.push("--offload-to-cpu".into());
             }
             a.extend(["--api-key".into(), cle.into(), "--no-media-view".into(), "--weight-residency-ttl".into(), "600".into(), "--log-level".into(), "warn".into()]);
         }
@@ -522,15 +529,19 @@ mod tests {
 
     #[test]
     fn arguments_du_serveur_de_texte() {
-        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), vae: None, encodeur: None, vision: None, loras: None, options: OptionsTexte::default() };
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), ..Config::default() };
         let a = arguments(&c, 4000, "k").join(" ");
         assert_eq!(a, "-m m.gguf --host 127.0.0.1 --port 4000 --api-key k --offline --no-mmproj-auto --sleep-idle-seconds 600 -lv 2 --mmproj p.gguf -c 8192");
-        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None, options: OptionsTexte::default() };
+        let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), ..Config::default() };
         assert!(arguments(&i, 4001, "k").join(" ").starts_with("--model sd.safetensors --listen-ip 127.0.0.1 --listen-port 4001 --api-key k"));
         let z = Config { vae: Some("ae.safetensors".into()), encodeur: Some("qwen.gguf".into()), modele: "z.gguf".into(), ..i };
         assert!(arguments(&z, 4001, "k").join(" ").starts_with("--diffusion-model z.gguf --listen-ip 127.0.0.1 --listen-port 4001 --vae ae.safetensors --llm qwen.gguf --api-key k"));
         let q = Config { vision: Some("mmproj.gguf".into()), loras: Some("loras".into()), ..z };
         assert!(arguments(&q, 4001, "k").join(" ").contains("--llm qwen.gguf --llm_vision mmproj.gguf --lora-model-dir loras --api-key k"));
+        let v = Config { genre: Genre::Videos, modele: "bas.gguf".into(), bruit: Some("haut.gguf".into()), vae: Some("wan_vae.safetensors".into()), t5xxl: Some("umt5.gguf".into()), ..Config::default() };
+        let a = arguments(&v, 4002, "k").join(" ");
+        assert!(a.starts_with("--diffusion-model bas.gguf --listen-ip 127.0.0.1 --listen-port 4002 --high-noise-diffusion-model haut.gguf --vae wan_vae.safetensors --t5xxl umt5.gguf --offload-to-cpu --api-key k"));
+        assert!(!arguments(&q, 4001, "k").contains(&"--offload-to-cpu".to_string()));
     }
 
     #[test]
@@ -546,7 +557,7 @@ mod tests {
             ..OptionsTexte::default()
         };
         assert!(o.valider().is_ok());
-        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: None, contexte: None, vae: None, encodeur: None, vision: None, loras: None, options: o.clone() };
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), options: o.clone(), ..Config::default() };
         assert!(arguments(&c, 4000, "k").join(" ").ends_with("-lv 2 -ngl 99 --n-cpu-moe 20 -fa on -ctk q8_0 -ot per_layer_token_embd=CPU --no-mmap --spec-type draft-mtp --spec-draft-n-max 2"));
         for refus in ["--host 0.0.0.0", "--port=80", "--api-key x", "-m autre.gguf", "--path C:\\"] {
             assert!(OptionsTexte { supplementaires: refus.into(), ..o.clone() }.valider().is_err(), "{refus}");

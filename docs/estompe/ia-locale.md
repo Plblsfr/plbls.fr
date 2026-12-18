@@ -1,6 +1,6 @@
 # IA locale
 
-Espace « IA locale » des apps Tauri : discussion avec un modèle de langage, fichiers joints et génération d'images (Windows seulement), entièrement sur l'appareil.
+Espace « IA locale » des apps Tauri : discussion avec un modèle de langage, fichiers joints et génération d'images et de vidéos (Windows seulement), entièrement sur l'appareil.
 Aucun appel au serveur d'Estompe, aucun bouton de partage, et le temps passé n'est pas compté par Sablier. Accessible sans compte (lien sur l'écran de connexion et hors ligne).
 Seule sortie vers internet hors téléchargements : la recherche web, si la personne l'autorise (voir plus bas).
 
@@ -11,7 +11,7 @@ Moteurs officiels, épinglés par version et somme SHA-256 dans `apps/estompe/cr
 | Usage | Projet | Archive |
 |---|---|---|
 | Texte, lecture d'images | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` | `llama-b13304-bin-win-vulkan-x64.zip` |
-| Génération d'images | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) `sd-server` | `sd-master-bb5af6a-bin-win-vulkan-x64.zip` (release `master-1247-bb5af6a`) |
+| Génération d'images et de vidéos | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) `sd-server` | `sd-master-bb5af6a-bin-win-vulkan-x64.zip` (release `master-1247-bb5af6a`) |
 
 Builds Vulkan : carte graphique NVIDIA, AMD ou Intel, repli sur le processeur. Chaque moteur tourne comme un processus enfant sans console,
 lié à `127.0.0.1` sur un port libre avec une clé d'API tirée au hasard, journaux réduits aux avertissements (`ia/moteurs/<genre>.log`, sans les messages).
@@ -47,16 +47,30 @@ Mettre à jour un moteur : changer l'URL, le dossier et la somme (`sha256sum` de
 
 ## Modèles
 
-Dossier `ia/modeles/texte` (GGUF) et `ia/modeles/images` (fichier unique SD 1.5 ou SDXL en safetensors, GGUF ou ckpt). Les modèles ne sont pas chiffrés.
-- Hugging Face : recherche (`/api/models`, filtre `gguf` pour le texte, `text-to-image` pour les images), liste des fichiers, téléchargement en `.partiel` puis renommage. Fichier nommé `<org>__<dépôt>--<fichier>`.
+Dossier `ia/modeles/texte` (GGUF), `ia/modeles/images` (fichier unique SD 1.5 ou SDXL en safetensors, GGUF ou ckpt) et `ia/modeles/videos` (voir « Vidéos »). Les modèles ne sont pas chiffrés.
+- Hugging Face : recherche (`/api/models`, filtre `gguf` pour le texte, `text-to-image` pour les images, `text-to-video` et `image-to-video` pour les vidéos), liste des fichiers, téléchargement en `.partiel` puis renommage. Fichier nommé `<org>__<dépôt>--<fichier>`.
 - GGUF en plusieurs parties (`…-00001-of-0000N.gguf`) : une seule entrée dans la liste Hugging Face (taille totale) et sur l'appareil ; le téléchargement prend toutes les parties, la suppression aussi.
   llama.cpp ouvre les suivantes à partir de la première (même préfixe). Une partie absente est signalée ; retélécharger ne reprend que les parties manquantes.
 - Import : fenêtre de choix de Windows, lien dur sinon copie, nommé `import--<fichier>`.
 - Lecture des images : un fichier `mmproj` du même dépôt est utilisé comme projecteur ; sinon il se choisit dans les réglages de la discussion.
 
+## Vidéos (Windows)
+
+Page « Vidéos » de l'espace : le même `sd-server` que les images (aucun autre moteur, ni ComfyUI ni ROCm : le build Vulkan sert aussi les cartes AMD),
+relancé avec les fichiers vidéo (`Genre::Videos`, dossier `ia/modeles/videos`, safetensors ou GGUF) et `--offload-to-cpu` : les poids restent en mémoire vive
+et passent sur la carte graphique à la demande. Une seule génération à la fois, image ou vidéo.
+
+- Commande `ia_video` (`crates/core/src/ia/mod.rs`) : `POST /sdcpp/v1/vid_gen` (travail asynchrone, échantillonneur Euler, VAE en tuiles, sortie WebM),
+  suivi de `GET /sdcpp/v1/jobs/{id}` (étape et part de l'échantillonnage envoyées à l'app), `…/cancel` à l'arrêt. La vidéo est chiffrée dans le coffre (`video-…`).
+- Limites vérifiées : côtés de 128 à 1920 multiples de 16, 241 images au plus, 1 à 100 étapes. Durée réglée en secondes, convertie en `4n + 1` images (`imagesVideo`).
+- Familles préréglées (`FAMILLES_VIDEO` de `ia.ts`), téléchargeables en un clic avec leurs composants (VAE, encodeur UMT5-XXL Q5_K_M) :
+  Wan 2.2 TI2V 5B (Q8_0, texte ou image de départ vers vidéo, 1280 × 704 à 24 images/s), Wan 2.2 T2V A14B et I2V A14B (Q4_K_S, modèles « bruit faible »
+  et « bruit fort » passés en `--diffusion-model` et `--high-noise-diffusion-model`, 832 × 480 à 16 images/s). Un autre modèle vidéo est listé mais pas utilisable.
+- Pas de LTX-2 : son encodeur de texte n'existe qu'en safetensors bf16 (environ 24 Go) et demande une conversion. Pas d'enchaînement de clips pour une vidéo longue.
+
 ## Données et code PIN
 
-Le code PIN (6 à 12 chiffres) est choisi au premier accès. Clé dérivée par Argon2id (64 Mio, 3 passes) ; chaque donnée (index, discussions, images générées)
+Le code PIN (6 à 12 chiffres) est choisi au premier accès. Clé dérivée par Argon2id (64 Mio, 3 passes) ; chaque donnée (index, discussions, images et vidéos générées)
 est chiffrée en XChaCha20-Poly1305 avec son nom en données associées, dans `ia/donnees/<nom>.bin`. La clé n'existe qu'en mémoire, effacée au verrouillage
 (bouton, ou 10 minutes sans activité). Code oublié : « Tout effacer » supprime les données chiffrées et garde les modèles.
 

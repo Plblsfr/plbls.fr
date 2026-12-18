@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -312,5 +312,45 @@ describe('outils choisis un par un', () => {
   it('conseille des réglages pour Qwen4 MoE', () => {
     expect(conseilPour('unsloth__Qwen4-35B-A3B-GGUF--Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf')?.reglages.moteur?.tenseurs).toEqual(['per_layer_token_embd=CPU'])
     expect(conseilPour('o__d--gemma-3-4b-it-Q4_K_M.gguf')).toBeNull()
+  })
+})
+
+describe('vidéos', () => {
+  const ti2v = 'QuantStack__Wan2.2-TI2V-5B-GGUF--Wan2.2-TI2V-5B-Q8_0.gguf'
+  const bas = 'QuantStack__Wan2.2-T2V-A14B-GGUF--Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf'
+  const haut = 'QuantStack__Wan2.2-T2V-A14B-GGUF--Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf'
+
+  it('reconnaît le rôle et la famille de chaque fichier', () => {
+    expect([ti2v, bas, haut, 'city96__umt5-xxl-encoder-gguf--umt5-xxl-encoder-Q5_K_M.gguf', 'Comfy-Org__Wan_2.2_ComfyUI_Repackaged--wan2.2_vae.safetensors'].map(roleVideo)).toEqual(['modele', 'modele', 'bruit', 'encodeur', 'vae'])
+    expect(familleVideo(ti2v)?.nom).toBe('Wan 2.2 TI2V 5B')
+    expect(familleVideo(bas)?.nom).toBe('Wan 2.2 T2V A14B')
+    expect(familleVideo('QuantStack__Wan2.2-I2V-A14B-GGUF--Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf')?.depart).toBe('requise')
+    expect(familleVideo('o__d--ltx-2.gguf')).toBeNull()
+  })
+
+  it('chaque téléchargement conseillé est reconnu dans son rôle', () => {
+    for (const f of FAMILLES_VIDEO) {
+      const local = (t: { depot: string; fichier: { chemin: string } }) => `${t.depot.replace('/', '__')}--${t.fichier.chemin.split('/').pop()}`
+      expect(roleVideo(local(f.modele))).toBe('modele')
+      expect(familleVideo(local(f.modele))).toBe(f)
+      for (const c of f.composants) {
+        expect(roleVideo(local(c.telechargement))).toBe(c.role)
+        expect(c.motif.test(local(c.telechargement))).toBe(true)
+      }
+      expect(tailleFamille(f)).toBeGreaterThan(f.modele.fichier.taille ?? 0)
+    }
+  })
+
+  it('aligne le nombre d’images sur 4n + 1', () => {
+    expect(imagesVideo(5, 24)).toBe(121)
+    expect(imagesVideo(5, 16)).toBe(81)
+    expect(imagesVideo(10, 24)).toBe(241)
+    expect(imagesVideo(30, 24)).toBe(241)
+  })
+
+  it('décrit l’usage d’un modèle de vidéos', () => {
+    expect(usageModele('videos', ti2v)).toMatch(/^Texte ou image vers vidéo · Wan 2\.2 TI2V 5B/)
+    expect(usageModele('videos', haut)).toBe('Composant : modèle « bruit fort » pour Wan 2.2 T2V A14B')
+    expect(INDEX_VIDE.videos).toEqual([])
   })
 })
