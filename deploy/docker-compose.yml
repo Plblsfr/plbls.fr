@@ -101,6 +101,16 @@ services:
     expose: ["8080"]
     networks: [default, postgres-net]
 
+  pellicule-api:
+    image: ghcr.io/plblsfr/pellicule:${PELLICULE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    env_file: .env
+    volumes:
+      - pellicule-envois:/data/envois
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
   escale-api:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
     restart: unless-stopped
@@ -260,6 +270,7 @@ networks:
 volumes:
   redis-data:
   griffon-fichiers:
+  pellicule-envois:
   estompe-data:
   transcribe-models:
   cdn-data:
