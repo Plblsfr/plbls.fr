@@ -3,6 +3,7 @@ pub mod atelier;
 #[cfg(any(target_os = "android", test))]
 pub mod bibliotheque;
 pub mod coffre;
+pub mod materiel;
 pub mod modeles;
 pub mod moteur;
 pub mod web;
@@ -33,6 +34,7 @@ pub struct Ia {
     texte: tokio::sync::Mutex<Option<Serveur>>,
     images: tokio::sync::Mutex<Option<Serveur>>,
     annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    vram: Mutex<Option<(PathBuf, u64)>>,
     #[cfg(not(target_os = "android"))]
     atelier: atelier::Sessions,
     #[cfg(not(target_os = "android"))]
@@ -392,10 +394,30 @@ async fn lire_page(client: reqwest::Client, url: String) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn ia_hf_fichiers(ia: State<'_, Ia>, genre: Genre, depot: String) -> Result<Vec<modeles::FichierHf>, String> {
+pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String) -> Result<Vec<modeles::FichierHf>, String> {
     ia.cle()?;
     modeles::depot_valide(&depot)?;
-    Ok(modeles::lire_fichiers(genre, &json(&format!("{}/api/models/{depot}?blobs=true", modeles::HF)).await?))
+    let json = json(&format!("{}/api/models/{depot}?blobs=true", modeles::HF)).await?;
+    let mut fichiers = modeles::lire_fichiers(genre, &json);
+    if genre == Genre::Texte {
+        let r = racine(&app)?;
+        let arch = materiel::architecture(&json).map(str::to_string);
+        let exe = moteur::executable_actif(&r, Genre::Texte);
+        let connue = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|(e, _)| Some(e) == exe.as_ref()).map(|(_, v)| v);
+        let (reconnue, vram, ram) = tauri::async_runtime::spawn_blocking(move || {
+            let reconnue = arch.zip(materiel::bibliotheque(&r)).and_then(|(a, b)| fs::read(b).ok().map(|d| materiel::architecture_reconnue(&d, &a)));
+            (reconnue, connue.unwrap_or_else(|| materiel::vram(&r)), materiel::ram())
+        })
+        .await
+        .map_err(|e| e.to_string())?;
+        if let Some(exe) = exe.filter(|e| e.is_file()) {
+            *ia.vram.lock().unwrap_or_else(|e| e.into_inner()) = Some((exe, vram));
+        }
+        for f in fichiers.iter_mut().filter(|f| !f.projecteur) {
+            f.avis = materiel::avis(f.taille, reconnue, ram.map(|ram| materiel::Materiel { ram, vram }));
+        }
+    }
+    Ok(fichiers)
 }
 
 #[tauri::command]

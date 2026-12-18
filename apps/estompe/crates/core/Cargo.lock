@@ -911,6 +911,7 @@ dependencies = [
  "tauri",
  "tokio",
  "webpki-root-certs",
+ "windows-sys 0.61.2",
  "zeroize",
  "zip",
 ]
