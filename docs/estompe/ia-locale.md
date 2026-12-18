@@ -51,6 +51,11 @@ Dossier `ia/modeles/texte` (GGUF), `ia/modeles/images` (fichier unique SD 1.5 ou
 - Hugging Face : recherche (`/api/models`, filtre `gguf` pour le texte, `text-to-image` pour les images, `text-to-video` et `image-to-video` pour les vidéos), liste des fichiers, téléchargement en `.partiel` puis renommage. Fichier nommé `<org>__<dépôt>--<fichier>`.
 - GGUF en plusieurs parties (`…-00001-of-0000N.gguf`) : une seule entrée dans la liste Hugging Face (taille totale) et sur l'appareil ; le téléchargement prend toutes les parties, la suppression aussi.
   llama.cpp ouvre les suivantes à partir de la première (même préfixe). Une partie absente est signalée ; retélécharger ne reprend que les parties manquantes.
+- Compatibilité (modèles de texte, liste des fichiers d'un dépôt Hugging Face) : chaque fichier reçoit une étiquette (`materiel.rs`).
+  « Moteur trop ancien » si l'architecture du dépôt (`gguf.architecture` de l'API) n'est pas une chaîne de `llama.dll` / `libllama.so` du moteur actif
+  (nom précédé de `\0` ou `-`, suivi de `\0`) ; sinon la taille du fichier (+ 10 % et 1 Gio) est comparée à la plus grande carte graphique
+  (`llama-server --list-devices`, gardé en mémoire par version du moteur ; aucune sur Android) puis à la carte et la mémoire vive moins 4 Gio :
+  « Tourne bien », « Tourne lentement » ou « Trop gros ». Moteur non installé : pas d'avis sur l'architecture.
 - Import : fenêtre de choix de Windows, lien dur sinon copie, nommé `import--<fichier>`.
 - Lecture des images : un fichier `mmproj` du même dépôt est utilisé comme projecteur ; sinon il se choisit dans les réglages de la discussion.
 
@@ -101,5 +106,5 @@ Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyé
 
 ## Code
 
-- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `bibliotheque` pour Android, commandes `ia_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
+- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `materiel`, `bibliotheque` pour Android, commandes `ia_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
 - Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

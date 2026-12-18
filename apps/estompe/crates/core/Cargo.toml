@@ -26,6 +26,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 keyring = { version = "3", default-features = false, features = ["windows-native"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_SystemInformation"] }
+
 [target.'cfg(target_os = "android")'.dependencies]
 webpki-root-certs = "1"
 flate2 = "1"

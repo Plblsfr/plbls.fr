@@ -31,7 +31,14 @@ export interface VideoGeneree { nom: string; invite: string; modele: string; lar
 export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele> }
 export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean; manquantes?: number }
 export interface Depot { id: string; telechargements: number; aimes: number }
-export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean; parties?: number }
+export type Avis = 'fluide' | 'lent' | 'trop_gros' | 'moteur_ancien'
+export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean; parties?: number; avis?: Avis | null }
+export const AVIS: Record<Avis, { ton: 'ok' | 'attention' | 'danger'; texte: string; detail: string }> = {
+  fluide: { ton: 'ok', texte: 'Tourne bien', detail: 'Tient dans la mémoire de la carte graphique.' },
+  lent: { ton: 'attention', texte: 'Tourne lentement', detail: 'Ne tient pas entièrement dans la carte graphique : une partie passe par le processeur, les réponses seront plus lentes.' },
+  trop_gros: { ton: 'danger', texte: 'Trop gros', detail: 'Dépasse la mémoire de cet appareil (carte graphique et mémoire vive) : il ne pourra pas se charger.' },
+  moteur_ancien: { ton: 'danger', texte: 'Moteur trop ancien', detail: 'Le moteur installé ne connaît pas l’architecture de ce modèle et refusera de le charger : une version plus récente du moteur est nécessaire.' },
+}
 export interface EtatMoteur { disponible: boolean; installe: boolean; version?: string | null; origine?: string | null; maj?: boolean }
 export interface Publication { version: string; url: string; sha256: string; taille: number | null }
 export interface OptionsMoteur { couches_gpu: number | null; experts_cpu: number | null; tous_experts_cpu: boolean; tenseurs: string[]; fils: number | null; lot: number | null; micro_lot: number | null; flash: string | null; cache_k: string | null; cache_v: string | null; sans_mmap: boolean; mlock: boolean; supplementaires: string }

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
-  import { nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
+  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
+  import { AVIS, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaVersionMoteur from './IaVersionMoteur.svelte'
@@ -99,12 +99,13 @@
           {#each fichiers as f (f.chemin)}
             <li>
               <Icon name={f.projecteur ? 'oeil' : 'file'} size={18} />
-              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{(f.parties ?? 1) > 1 ? ` · en ${f.parties} parties, toutes téléchargées` : ''} · {usageModele(genre, `${depot}--${f.chemin}`)}</span></div>
+              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{(f.parties ?? 1) > 1 ? ` · en ${f.parties} parties, toutes téléchargées` : ''} · {usageModele(genre, `${depot}--${f.chemin}`)}</span>{#if f.avis && f.avis !== 'fluide'}<span class="v-note">{AVIS[f.avis].detail}</span>{/if}</div>
+              {#if f.avis}<Etiquette ton={AVIS[f.avis].ton} titre={AVIS[f.avis].detail}>{AVIS[f.avis].texte}</Etiquette>{/if}
               {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle.startsWith(f.chemin.split('/').pop() ?? f.chemin))} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
             </li>
           {/each}
         </ul>
-        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
+        {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). L’étiquette compare la taille du fichier à la mémoire de cet appareil et vérifie que le moteur installé connaît le modèle. Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
         {:else if genre === 'videos'}<p class="v-note">Seuls Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés : prends le fichier du modèle (pour les A14B, celui « LowNoise »), les autres composants se téléchargent depuis la page Vidéos.</p>
         {:else if genre === 'loras'}<p class="v-note">Le nom du fichier ou du dépôt indique d’habitude le modèle de base. S’il n’est pas reconnu, vérifie-le sur la page du dépôt : un LoRA ne marche qu’avec un modèle de la même base.</p>
         {:else}<p class="v-note">Les modèles de création servent à créer des images ; seuls les modèles de retouche (Qwen-Image-Edit) modifient une image sans la redessiner entièrement. Les composants demandés se téléchargent ensuite depuis la page Images.</p>{/if}
