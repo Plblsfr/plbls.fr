@@ -258,7 +258,7 @@ async fn publication() -> Result<moteur::Publication, String> {
         return Err(format!("GitHub répond HTTP {}", r.status()));
     }
     let json: serde_json::Value = serde_json::from_slice(&r.bytes().await.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    moteur::lire_publication(&json, archive)
+    moteur::lire_publications(&json, archive)
 }
 
 #[tauri::command]

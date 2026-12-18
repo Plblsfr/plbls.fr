@@ -75,7 +75,7 @@ pub fn installe(racine: &Path, genre: Genre) -> bool {
     executable_actif(racine, genre).is_some_and(|e| e.is_file())
 }
 
-pub const PUBLICATION_LLAMA: &str = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest";
+pub const PUBLICATION_LLAMA: &str = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30";
 const TELECHARGEMENTS_LLAMA: &str = "https://github.com/ggml-org/llama.cpp/releases/download/";
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -107,6 +107,17 @@ pub fn lire_publication(json: &serde_json::Value, archive: &str) -> Result<Publi
 pub fn plus_recente(v: &str, reference: &str) -> bool {
     let n = |v: &str| v.strip_prefix('b').and_then(|n| n.parse::<u64>().ok());
     matches!((n(v), n(reference)), (Some(a), Some(b)) if a > b)
+}
+
+pub fn lire_publications(json: &serde_json::Value, archive: &str) -> Result<Publication, String> {
+    let mut erreur = "aucune publication de llama.cpp".to_string();
+    for r in json.as_array().into_iter().flatten().filter(|r| r["draft"] != true && r["prerelease"] != true) {
+        match lire_publication(r, archive) {
+            Ok(p) => return Ok(p),
+            Err(e) => erreur = e,
+        }
+    }
+    Err(erreur)
 }
 
 fn fichier_version(racine: &Path) -> PathBuf {
@@ -609,6 +620,9 @@ mod tests {
         assert!(lire_publication(&json("llama-b14000-bin-win-vulkan-x64.zip", bonne, ""), "win-vulkan-x64.zip").is_err());
         assert!(lire_publication(&json("autre.zip", bonne, &format!("sha256:{somme}")), "win-vulkan-x64.zip").is_err());
         assert!(lire_publication(&serde_json::json!({ "tag_name": "../b1", "assets": [] }), "win-vulkan-x64.zip").is_err());
+        let liste = serde_json::json!([{ "tag_name": "v1.2.0", "assets": [] }, { "tag_name": "b14001", "prerelease": true, "assets": [] }, json("llama-b14000-bin-win-vulkan-x64.zip", bonne, &format!("sha256:{somme}"))]);
+        assert_eq!(lire_publications(&liste, "win-vulkan-x64.zip").unwrap().version, "b14000");
+        assert!(lire_publications(&serde_json::json!([{ "tag_name": "v1.2.0", "assets": [] }]), "win-vulkan-x64.zip").is_err());
     }
 
     #[test]
