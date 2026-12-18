@@ -32,8 +32,8 @@
     <IaModeles {onmenu} importable={!!platform.ia?.importer} />
   {:else if section === 'parametres'}
     <IaParametres {onmenu} />
-  {:else if (section === 'atelier' || section?.startsWith('a-')) && ia.etat.outils}
-    <IaAtelier id={section?.startsWith('a-') ? section.slice(2) : undefined} {onmenu} />
+  {:else if (section === 'atelier' || section === 'securite' || section?.startsWith('a-')) && ia.etat.outils}
+    <IaAtelier id={section?.startsWith('a-') ? section.slice(2) : undefined} securite={section === 'securite'} {onmenu} />
   {:else if section === 'images' && ia.etat.images.disponible}
     <IaImages {onmenu} />
   {:else if section === 'videos' && ia.etat.images.disponible}
