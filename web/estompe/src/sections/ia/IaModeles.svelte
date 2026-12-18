@@ -3,6 +3,7 @@
   import { nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
+  import IaVersionMoteur from './IaVersionMoteur.svelte'
 
   let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
 
@@ -52,7 +53,7 @@
     if (await confirmer({ titre: 'Supprimer le modèle', message: `Supprimer « ${nomLisible(m.fichier)} » (${taille(m.taille)}) de cet appareil ?`, action: 'Supprimer', destructif: true })) await tenter(() => ia.supprimerModele(m))
   }
 
-  const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}`)
+  const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
 </script>
 
 <header class="main-head">
@@ -64,6 +65,7 @@
   {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
+  {#if genre === 'texte'}<IaVersionMoteur />{/if}
 
   <section>
     <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>
@@ -72,7 +74,7 @@
         {#each locaux as m (m.fichier)}
           <li>
             <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : 'image'} size={18} />
-            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span></div>
+            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
@@ -97,8 +99,8 @@
           {#each fichiers as f (f.chemin)}
             <li>
               <Icon name={f.projecteur ? 'oeil' : 'file'} size={18} />
-              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)} · {usageModele(genre, `${depot}--${f.chemin}`)}</span></div>
-              {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle === f.chemin.split('/').pop())} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
+              <div class="grow ia-infos"><span class="v-ell" title={f.chemin}>{f.chemin}</span><span class="v-note">{taille(f.taille)}{(f.parties ?? 1) > 1 ? ` · en ${f.parties} parties, toutes téléchargées` : ''} · {usageModele(genre, `${depot}--${f.chemin}`)}</span></div>
+              {#if present(f)}<span class="v-tag">Téléchargé</span>{:else}<Bouton variante="contour" compact icone="telecharge" disabled={ia.travaux.some((t) => t.libelle.startsWith(f.chemin.split('/').pop() ?? f.chemin))} onclick={() => tenter(() => ia.telecharger(genre, depot ?? '', f))}>Télécharger</Bouton>{/if}
             </li>
           {/each}
         </ul>
@@ -132,5 +134,6 @@
   .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ia-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
   .ia-infos, .ia-depot { display: flex; flex-direction: column; min-width: 0; }
+  .ia-manque { color: var(--danger, var(--rose-fonce)); }
   .ia-depot { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 </style>

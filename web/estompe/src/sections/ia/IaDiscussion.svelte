@@ -10,6 +10,7 @@
   import IaMoteur from './IaMoteur.svelte'
   import IaImageCoffre from './IaImageCoffre.svelte'
   import IaReglagesAction from './IaReglagesAction.svelte'
+  import IaReglagesModele from './IaReglagesModele.svelte'
   import IaSvg from './IaSvg.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
@@ -33,7 +34,8 @@
   const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
   const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : ia.imagesPretes)) : [])
   const outilActif = (cle: ChoixOutil['cle']) => conv?.[cle] !== false && (cle !== 'pages' || conv?.web !== false)
-  const materiel = platform.id() === 'android' ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
+  const android = platform.id() === 'android'
+  const materiel = android ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
 
   const modeleParDefaut = () => (modeles.some((m) => m.fichier === ia.index.modele) ? ia.index.modele : (modeles[0]?.fichier ?? ''))
 
@@ -377,6 +379,7 @@
         </select>
       </div>
     </section>
+    {#if actuel && !android}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
   </aside>
 {/if}
 </div>

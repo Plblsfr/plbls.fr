@@ -118,7 +118,7 @@ pub fn run() {
             dictee::dictee_disponible, dictee::dictee_demarrer, dictee::dictee_arreter,
             estompe_core::ia::ia_etat, estompe_core::ia::ia_creer, estompe_core::ia::ia_deverrouiller, estompe_core::ia::ia_verrouiller, estompe_core::ia::ia_effacer,
             estompe_core::ia::ia_lire, estompe_core::ia::ia_ecrire, estompe_core::ia::ia_supprimer, estompe_core::ia::ia_lister,
-            estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer,
+            estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_moteur_verifier, estompe_core::ia::ia_moteur_mettre_a_jour, estompe_core::ia::ia_moteur_revenir, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer,
             estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_web_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_discuter, estompe_core::ia::ia_generer,
             telechargements::ia_importer,
             estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear]);
