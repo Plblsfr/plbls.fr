@@ -37,6 +37,7 @@ android {
         buildConfigField("String", "KEYCLOAK_ISSUER", "\"${urlFront("VITE_KEYCLOAK_ISSUER", "KEYCLOAK_ISSUER")}\"")
         buildConfigField("String", "API_URL", "\"${urlFront("VITE_API_URL", "API_URL")}\"")
         buildConfigField("String", "WEB_URL", "\"${urlFront("VITE_WEB_URL", "WEB_PUBLIC_URL")}\"")
+        buildConfigField("String", "PELLICULE_URL", "\"${urlFront("VITE_PELLICULE_URL", "PELLICULE_PUBLIC_URL")}\"")
     }
     buildTypes {
         getByName("debug") {

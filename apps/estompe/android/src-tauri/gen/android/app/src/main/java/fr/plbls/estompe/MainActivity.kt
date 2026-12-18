@@ -30,6 +30,7 @@ import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -125,6 +126,14 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun telechargementDemarrer(json: String): String = Telechargements.demarrer(activity, json)
   @JavascriptInterface fun telechargementAnnuler(id: String) = Telechargements.annuler(activity, id)
   @JavascriptInterface fun telechargementChoisirDossier(id: String) = Telechargements.choisirDossier(activity, id)
+
+  @JavascriptInterface fun pelliculeEtat(): String = Pellicule.etat(activity).toString()
+  @JavascriptInterface fun pelliculeDossiers(): String = Pellicule.dossiers(activity).toString()
+  @JavascriptInterface fun pelliculeEnregistrer(json: String) = Pellicule.enregistrer(activity, json)
+  @JavascriptInterface fun pelliculeLancer() = Pellicule.lancer(activity)
+  @JavascriptInterface fun pelliculeDemanderAcces() = Pellicule.demanderAcces(activity)
+  @JavascriptInterface fun pelliculeDemanderGestion() = Pellicule.demanderGestion(activity)
+  @JavascriptInterface fun pelliculeRepondre(confirmer: Boolean) = Pellicule.repondre(activity, confirmer)
 
   // Mode conduite (DriveService) : réglages en JSON, démarrage/arrêt, moteurs de voix, voitures Bluetooth, modèle de dictée
   private val drive by lazy { DriveStore(activity) }
@@ -225,6 +234,7 @@ class MainActivity : TauriActivity() {
     Telechargements.documentCree(this, if (r.resultCode == Activity.RESULT_OK) r.data?.data else null)
   }
   private val choixDossier = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> Telechargements.dossierChoisi(this, uri) }
+  private val corbeillePellicule = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { Pellicule.corbeilleTraitee(this) }
   private val pipReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       val evt = intent.action?.removePrefix(PIP_PREFIX) ?: return
@@ -277,6 +287,8 @@ class MainActivity : TauriActivity() {
     super.onResume()
     PlaybackService.page = { action -> runOnUiThread { webView?.evaluateJavascript("window.__estompeBg && window.__estompeBg('$action')", null) } }
     VoiceService.page = { action -> runOnUiThread { webView?.evaluateJavascript("window.__estompeVoice && window.__estompeVoice('$action')", null) } }
+    Pellicule.assurer(this)
+    Pellicule.corbeilleTelephone(this) { corbeillePellicule.launch(IntentSenderRequest.Builder(it).build()) }
   }
 
   override fun onPause() {
