@@ -522,7 +522,7 @@ export function appelDansTexte(texte: string): { appel: string; reste: string } 
 export type RoleVideo = 'modele' | 'bruit' | 'vae' | 'encodeur'
 export type ImageDepart = 'aucune' | 'option' | 'requise'
 export interface ReglagesVideo { format: number; ips: number; etapes: number; guidage: number; decalage: number }
-export interface FamilleVideo { nom: string; motif: RegExp; depart: ImageDepart; note: string; reglages: ReglagesVideo; modele: Telechargement; composants: { role: Exclude<RoleVideo, 'modele'>; motif: RegExp; telechargement: Telechargement }[] }
+export interface FamilleVideo { nom: string; motif: RegExp; depart: ImageDepart; note: string; reglages: ReglagesVideo; rapide?: { methode: 'lcm'; sigmas: number[] }; modele: Telechargement; composants: { role: Exclude<RoleVideo, 'modele'>; motif: RegExp; telechargement: Telechargement }[] }
 
 export const FORMATS_VIDEO: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Paysage 832 × 480', largeur: 832, hauteur: 480 },
@@ -542,10 +542,21 @@ export function roleVideo(fichier: string): RoleVideo {
 const UMT5: Telechargement = { libelle: 'Encodeur de texte UMT5-XXL (Q5_K_M)', depot: 'city96/umt5-xxl-encoder-gguf', fichier: fichierHf('umt5-xxl-encoder-Q5_K_M.gguf', 4_145_878_880) }
 const VAE_WAN21: Telechargement = { libelle: 'VAE de Wan 2.1', depot: 'Comfy-Org/Wan_2.1_ComfyUI_repackaged', fichier: fichierHf('split_files/vae/wan_2.1_vae.safetensors', 253_815_318) }
 const encodeurWan = { role: 'encodeur' as const, motif: /umt5/i, telechargement: UMT5 }
+const VAE_WAN22 = { role: 'vae' as const, motif: /wan2\.2_vae/i, telechargement: { libelle: 'VAE de Wan 2.2', depot: 'Comfy-Org/Wan_2.2_ComfyUI_Repackaged', fichier: fichierHf('split_files/vae/wan2.2_vae.safetensors', 1_409_400_960) } }
 const vaeWan21 = { role: 'vae' as const, motif: /wan_2\.1_vae/i, telechargement: VAE_WAN21 }
 const REGLAGES_A14B: ReglagesVideo = { format: 0, ips: 16, etapes: 20, guidage: 3.5, decalage: 3 }
 
 export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
+  {
+    nom: 'FastWan 2.2 TI2V 5B (rapide)',
+    motif: /fastwan/i,
+    depart: 'option',
+    note: 'Version distillée du TI2V 5B : 3 étapes sans guidage au lieu de 20 avec, donc une dizaine de fois plus rapide, pour un rendu un peu moins fin. Mêmes composants que le TI2V 5B.',
+    reglages: { format: 0, ips: 16, etapes: 3, guidage: 1, decalage: 5 },
+    rapide: { methode: 'lcm', sigmas: [1, 0.757, 0.522, 0] },
+    modele: { libelle: 'FastWan 2.2 TI2V 5B (Q8_0)', depot: 'Green-Sky/FastWan2.2-TI2V-5B-FullAttn-GGUF', fichier: fichierHf('FastWan2.2-TI2V-5B-q8_0.gguf', 5_412_844_128) },
+    composants: [VAE_WAN22, encodeurWan],
+  },
   {
     nom: 'Wan 2.2 TI2V 5B',
     motif: /ti2v[-_ ]?5b/i,
@@ -553,7 +564,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     note: 'Le plus léger (environ 8 Go de mémoire graphique) : texte vers vidéo, ou image de départ vers vidéo. Conçu pour le 720p à 24 images/s.',
     reglages: { format: 2, ips: 24, etapes: 20, guidage: 5, decalage: 5 },
     modele: { libelle: 'Wan 2.2 TI2V 5B (Q8_0)', depot: 'QuantStack/Wan2.2-TI2V-5B-GGUF', fichier: fichierHf('Wan2.2-TI2V-5B-Q8_0.gguf', 5_400_179_040) },
-    composants: [{ role: 'vae', motif: /wan2\.2_vae/i, telechargement: { libelle: 'VAE de Wan 2.2', depot: 'Comfy-Org/Wan_2.2_ComfyUI_Repackaged', fichier: fichierHf('split_files/vae/wan2.2_vae.safetensors', 1_409_400_960) } }, encodeurWan],
+    composants: [VAE_WAN22, encodeurWan],
   },
   {
     nom: 'Wan 2.2 T2V A14B',
@@ -589,6 +600,6 @@ export function usageVideo(fichier: string): string {
   if (role === 'encodeur' || role === 'vae') return `Composant : ${role === 'vae' ? 'VAE' : 'encodeur de texte'}${familles.length ? ` pour ${familles.join(', ')}` : ', ne sert pas seul'}`
   if (role === 'bruit') return `Composant : modèle « bruit fort »${familles.length ? ` pour ${familles.join(', ')}` : ''}`
   const f = familleVideo(fichier)
-  if (!f) return 'Modèle de vidéos non reconnu : seuls Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés'
+  if (!f) return 'Modèle de vidéos non reconnu : seuls FastWan et Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés'
   return `${f.depart === 'requise' ? 'Image vers vidéo' : f.depart === 'option' ? 'Texte ou image vers vidéo' : 'Texte vers vidéo'} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
 }

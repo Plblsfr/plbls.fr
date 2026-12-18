@@ -105,7 +105,7 @@
   <IaMoteur genre="images" />
 {:else if !modeles.length}
   <div class="ia-accueil">
-    <EtatVide icone="film" titre="Aucun modèle de vidéos">Choisis un modèle conseillé : il est téléchargé depuis Hugging Face avec ses composants, puis tout tourne sur cet appareil. Commence par Wan 2.2 TI2V 5B, le plus léger.</EtatVide>
+    <EtatVide icone="film" titre="Aucun modèle de vidéos">Choisis un modèle conseillé : il est téléchargé depuis Hugging Face avec ses composants, puis tout tourne sur cet appareil. Commence par FastWan, le plus rapide.</EtatVide>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
     <IaTravaux prefixe="hf-" />
     {@render conseilles()}
@@ -189,6 +189,7 @@
           <label class="plbls-field__label ia-ligne" for="ia-v-duree"><span>Durée</span><span>{r.duree} s · {images} images</span></label>
           <input id="ia-v-duree" type="range" min="1" max="10" bind:value={r.duree} />
           <span class="v-note">Plus c’est long, plus il faut de mémoire et de temps. Au-delà de 5 s, la cohérence se perd souvent.</span>
+          {#if famille && !famille.rapide}<span class="v-note">Pour aller plus vite : FastWan (3 étapes) dans les modèles conseillés, en 832 × 480 sur 3 s. Le temps croît avec la taille de l’image, le nombre d’images et les étapes.</span>{/if}
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label" for="ia-v-ips">Images par seconde</label>
@@ -196,7 +197,8 @@
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label ia-ligne" for="ia-v-etapes"><span>Étapes</span><span>{r.etapes}</span></label>
-          <input id="ia-v-etapes" type="range" min="4" max="50" bind:value={r.etapes} />
+          <input id="ia-v-etapes" type="range" min="1" max="50" bind:value={r.etapes} />
+          {#if famille?.rapide && r.etapes !== famille.rapide.sigmas.length - 1}<span class="v-note">Hors des {famille.rapide.sigmas.length - 1} étapes prévues, le préréglage rapide de {famille.nom} est ignoré.</span>{/if}
         </div>
         <div class="plbls-field">
           <label class="plbls-field__label ia-ligne" for="ia-v-guidage"><span>Guidage</span><span>{nombre(r.guidage)}</span></label>
