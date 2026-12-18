@@ -10,6 +10,8 @@ import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
+import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
+import { pellicule } from '../sections/pellicule/pellicule.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
 import { Realtime, coupureDifferee, wsUrl, type RealtimeEvent } from './realtime'
 import { platform } from './platform'
@@ -82,6 +84,7 @@ export class AppStore {
   griffonMe = $state.raw<GriffonMe | null>(null)
   griffon = $state(false)
   escale = $state(false)
+  pellicule = $state(false)
   /** Administration des médias ouverte (`regie:admin` annoncé par Régie). */
   regie = $state(false)
   servers = $state<Server[]>([])
@@ -169,6 +172,12 @@ export class AppStore {
     if (!this.griffon) griffon.reinitialiser()
   }
 
+  private async loadPellicule() {
+    if (!pelliculeOn()) { this.pellicule = false; return }
+    try { this.pellicule = (await pelliculeApi.me()).permissions.access } catch { this.pellicule = false }
+    if (!this.pellicule) pellicule.reinitialiser()
+  }
+
   private async loadEscale() {
     if (!escaleOn()) { this.escale = false; return }
     try { this.escale = (await voyagesApi.me()).permissions.access } catch { this.escale = false }
@@ -180,14 +189,14 @@ export class AppStore {
   }
 
   private async loadSections(): Promise<boolean> {
-    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadEscale()])
+    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale()])
     return films
   }
 
   private openSectionsOnly() {
     this.movies = !!this.entracteMe?.permissions.access
     this.stopRealtime()
-    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.escale && location.hash.startsWith('#/voyages'))
+    const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages'))
     if (!ici) {
       const cible = hrefs.films()
       history.replaceState(null, '', cible)

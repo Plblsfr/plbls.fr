@@ -100,7 +100,7 @@ jobs:
       - name: Audit des dépendances d'Estompe
         if: contains(needs.changements.outputs.espaces, 'web/estompe')
         run: npm audit --omit=dev --audit-level=high --workspace web/estompe
-      - name: Sections de l'app selon les permissions (e2e Playwright, API d'Estompe, d'Entracte, de Régie et de Sablier simulées)
+      - name: Sections de l'app selon les permissions (e2e Playwright, API d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire et de Pellicule simulées)
         if: contains(needs.changements.outputs.espaces, 'web/estompe')
         run: |
           npm exec --workspace web/estompe -- playwright install --with-deps chromium
@@ -108,6 +108,7 @@ jobs:
           npm run e2e:regie --workspace web/estompe
           npm run e2e:sablier --workspace web/estompe
           npm run e2e:tirelire --workspace web/estompe
+          npm run e2e:pellicule --workspace web/estompe
           npm run e2e:cinema --workspace web/estompe
           npm run e2e:defilement --workspace web/estompe
           npm run e2e:composants --workspace web/estompe

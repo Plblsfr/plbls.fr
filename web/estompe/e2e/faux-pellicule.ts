@@ -1,0 +1,125 @@
+import type { Page, Route } from '@playwright/test'
+import { createHash } from 'node:crypto'
+import { simuler } from './faux-sablier'
+import type { Album, Media, Partage } from '../src/sections/pellicule/api'
+
+export const PELLICULE = 'http://pellicule.test'
+export const PORT = 4179
+
+const TEINTES = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#d35400', '#16a085', '#7f8c8d']
+const svg = (i: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="${TEINTES[i % TEINTES.length]}"/><text x="128" y="140" font-size="48" text-anchor="middle" fill="#fff">${i}</text></svg>`
+
+function media(i: number, taken_at: string, plus: Partial<Media> = {}): Media {
+  return {
+    id: `m${String(i).padStart(3, '0')}`, owner: 'kc-moi', sha256: createHash('sha256').update(String(i)).digest('hex'), name: `IMG_${1000 + i}.jpg`, type: 'image/jpeg', kind: 'photo', size: 2_400_000 + i,
+    width: 4032, height: 3024, duration_ms: null, taken_at, latitude: null, longitude: null, camera: 'Pixel 8', device: null, source_id: null, favorite: false, archived: false, rotation: 0,
+    state: 'ready', thumbnail: true, preview: true, playable: false, revision: i, created_at: taken_at, deleted_at: null, ...plus,
+  }
+}
+
+export function serveurPellicule() {
+  const medias: Media[] = []
+  for (let i = 0; i < 14; i++) medias.push(media(i, `2026-12-${String(18 - Math.floor(i / 4)).padStart(2, '0')}T${String(20 - (i % 4)).padStart(2, '0')}:00:00Z`))
+  medias.push(media(14, '2026-11-02T10:00:00Z', { kind: 'video', type: 'video/mp4', name: 'VID_1.mp4', duration_ms: 75_000, playable: true }))
+  return {
+    acces: true,
+    medias,
+    albums: [] as (Album & { ids: string[]; partages: Partage[] })[],
+    envois: new Map<string, { sha256: string; name: string; size: number; type: string; recu: number }>(),
+    morceaux: [] as number[],
+  }
+}
+export type Pellicule = ReturnType<typeof serveurPellicule>
+
+export async function simulerPellicule(page: Page, srv: Pellicule = serveurPellicule()) {
+  await simuler(page, { acces: false }, undefined, PORT)
+  const origine = `http://localhost:${PORT}`
+  const cors = { 'access-control-allow-origin': origine, 'access-control-allow-credentials': 'true' }
+  const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body), headers: cors })
+  const vide = (route: Route) => route.fulfill({ status: 204, headers: cors })
+  const vueAlbum = (a: Pellicule['albums'][number]): Album => ({ id: a.id, owner: a.owner, name: a.name, cover_id: a.cover_id ?? a.ids[0] ?? null, count: a.ids.length, role: a.role, created_at: a.created_at, updated_at: a.updated_at })
+  await page.route(`${PELLICULE}/**`, async (route) => {
+    const req = route.request()
+    const methode = req.method()
+    if (methode === 'OPTIONS') return route.fulfill({ status: 204, headers: { ...cors, 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+    const url = new URL(req.url())
+    const p = url.pathname
+    const corps = () => (req.postDataJSON() ?? {}) as Record<string, unknown>
+    if (p === '/me') return json(route, { sub: 'kc-moi', name: 'Camille', email: '', permissions: { access: srv.acces } })
+    if (!srv.acces) return json(route, { error: 'forbidden', message: 'permission pellicule:access manquante' }, 403)
+    if (p === '/media' && methode === 'GET') {
+      const f = url.searchParams.get('filter')
+      const l = srv.medias.filter((m) => (f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)))
+      l.sort((a, b) => (a.taken_at < b.taken_at ? 1 : -1))
+      const debut = Number(url.searchParams.get('cursor') ?? 0)
+      const page = l.slice(debut, debut + 10)
+      return json(route, { media: page, next: debut + 10 < l.length ? String(debut + 10) : null })
+    }
+    const fichier = /^\/media\/([^/]+)\/(thumbnail|preview|original|video)$/.exec(p)
+    if (fichier) {
+      const i = srv.medias.findIndex((m) => m.id === fichier[1])
+      return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(i), headers: cors })
+    }
+    const un = /^\/media\/([^/]+)(\/restore)?$/.exec(p)
+    if (un) {
+      const m = srv.medias.find((x) => x.id === un[1])
+      if (!m) return json(route, { error: 'not_found', message: 'introuvable' }, 404)
+      if (methode === 'PATCH') Object.assign(m, corps())
+      if (methode === 'DELETE') { m.deleted_at = '2026-12-18T12:00:00Z'; return vide(route) }
+      if (un[2]) m.deleted_at = null
+      return json(route, m)
+    }
+    if (p === '/trash' && methode === 'DELETE') {
+      const n = srv.medias.filter((m) => m.deleted_at).length
+      srv.medias.splice(0, srv.medias.length, ...srv.medias.filter((m) => !m.deleted_at))
+      return json(route, { deleted: n })
+    }
+    if (p === '/uploads' && methode === 'POST') {
+      const a = corps() as { sha256: string; name: string; size: number; type: string }
+      const deja = srv.medias.find((m) => m.sha256 === a.sha256)
+      if (deja) return json(route, { media: deja, upload: null })
+      const id = `u${srv.envois.size + 1}`
+      srv.envois.set(id, { ...a, recu: 0 })
+      return json(route, { media: null, upload: { id, size: a.size, offset: 0 } })
+    }
+    const envoi = /^\/uploads\/([^/]+)(\/complete)?$/.exec(p)
+    if (envoi) {
+      const e = srv.envois.get(envoi[1])!
+      if (!envoi[2]) {
+        const n = req.postDataBuffer()?.length ?? 0
+        srv.morceaux.push(n)
+        e.recu += n
+        return json(route, { id: envoi[1], size: e.size, offset: e.recu })
+      }
+      const m = media(srv.medias.length, '2026-12-18T21:30:00Z', { name: e.name, sha256: e.sha256, size: e.size, type: e.type, state: 'processing', thumbnail: false, preview: false })
+      srv.medias.push(m)
+      return json(route, m)
+    }
+    if (p === '/albums' && methode === 'GET') return json(route, srv.albums.map(vueAlbum))
+    if (p === '/albums' && methode === 'POST') {
+      const c = corps() as { id: string; name: string }
+      const a = { id: c.id, owner: 'kc-moi', name: c.name, cover_id: null, count: 0, role: 'owner' as const, created_at: '2026-12-18T12:00:00Z', updated_at: '2026-12-18T12:00:00Z', ids: [], partages: [] }
+      srv.albums.push(a)
+      return json(route, vueAlbum(a), 201)
+    }
+    const alb = /^\/albums\/([^/]+)(\/media|\/shares)?(?:\/([^/]+))?$/.exec(p)
+    if (alb) {
+      const a = srv.albums.find((x) => x.id === alb[1])
+      if (!a) return json(route, { error: 'not_found', message: 'introuvable' }, 404)
+      if (alb[2] === '/media' && methode === 'POST') { const ids = (corps() as { ids: string[] }).ids.filter((x) => !a.ids.includes(x)); a.ids.push(...ids); return json(route, { added: ids.length }) }
+      if (alb[2] === '/media' && methode === 'DELETE') { a.ids = a.ids.filter((x) => x !== alb[3]); return vide(route) }
+      if (alb[2] === '/shares' && methode === 'POST') {
+        const c = corps() as { email: string; role: 'read' | 'add' }
+        const s = { id: `s${a.partages.length + 1}`, email: c.email, role: c.role, created_at: '2026-12-18T12:00:00Z' }
+        a.partages.push(s)
+        return json(route, s, 201)
+      }
+      if (alb[2] === '/shares' && methode === 'DELETE') { a.partages = a.partages.filter((x) => x.id !== alb[3]); return vide(route) }
+      if (methode === 'PATCH') { Object.assign(a, corps()); return json(route, vueAlbum(a)) }
+      if (methode === 'DELETE') { srv.albums = srv.albums.filter((x) => x !== a); return vide(route) }
+      return json(route, { album: vueAlbum(a), media: srv.medias.filter((m) => a.ids.includes(m.id)), shares: a.partages })
+    }
+    return json(route, { error: 'not_found', message: 'introuvable' }, 404)
+  })
+  return srv
+}
