@@ -1,7 +1,7 @@
 import { platform } from '../../lib/platform'
 import { nomLisible, nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
 import { appeler, ia, texteErreur } from './ia.svelte'
-import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
+import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
 
 export interface Vive { session: SessionAtelier; ouverte: boolean; occupe: boolean; modeles: ModelePi[]; flux: Flux }
 export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; texte: string }
@@ -147,7 +147,7 @@ class Atelier {
     const s = v.session
     const continuer = v.occupe
     s.tours.push({ role: 'user', blocs: [{ genre: 'texte', texte }] })
-    if (!continuer) s.tours.push({ role: 'assistant', blocs: [] })
+    if (!continuer) s.tours.push({ role: 'assistant', blocs: [], debut: Date.now() })
     v.occupe = true
     ia.activite()
     try {
@@ -189,6 +189,7 @@ class Atelier {
     }
     if (r.fin && v.occupe) {
       v.occupe = false
+      terminerTour(v.session.tours)
       void this.enregistrer(v)
     }
   }

@@ -5,7 +5,7 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { texteErreur } from './ia.svelte'
-  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, type Harnais } from './atelier'
+  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
@@ -25,6 +25,7 @@
   let modele = $state('')
   let toutAutoriser = $state(false)
   let choixModeles = $state(false)
+  let maintenant = $state(Date.now())
   let boutonProjet = $state<HTMLButtonElement>()
   let boutonModele = $state<HTMLButtonElement>()
 
@@ -57,6 +58,13 @@
     void (t?.blocs.at(-1) as { sortie?: string } | undefined)?.sortie
     void vive?.occupe
     if (collant) void enBas()
+  })
+
+  $effect(() => {
+    if (!vive?.occupe) return
+    maintenant = Date.now()
+    const minuterie = setInterval(() => (maintenant = Date.now()), 1000)
+    return () => clearInterval(minuterie)
   })
 
   async function enBas() {
@@ -175,7 +183,12 @@
                       </details>
                     {/if}
                   {/each}
-                  {#if vive.occupe && i === vive.session.tours.length - 1}<span class="at-travail" role="status"><span></span><span></span><span></span>{vive.ouverte ? 'Au travail' : 'Démarrage'}</span>{/if}
+                  {#if vive.occupe && i === vive.session.tours.length - 1}
+                    <span class="at-travail" role="status"><span class="at-points" aria-hidden="true"><i></i><i></i><i></i></span><span class="at-brillant">{vive.ouverte ? 'Au travail' : 'Démarrage'}</span>{#if t.debut}<span class="at-chrono">{texteDuree(maintenant - t.debut)}</span>{/if}</span>
+                  {:else if t.mesures?.duree !== undefined}
+                    {@const v = vitesse(t.mesures)}
+                    <span class="at-mesures" title="Durée de la réponse · vitesse de génération · jetons écrits">{texteDuree(t.mesures.duree)}{#if v} · {v.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} jetons/s{/if}{#if t.mesures.sortie} · {t.mesures.sortie.toLocaleString('fr-FR')} jetons{/if}</span>
+                  {/if}
                   {#if t.erreur}<Alerte ton="danger"><span class="at-erreur">{t.erreur}</span></Alerte>{/if}
                 </div>
               {/if}
@@ -251,12 +264,18 @@
   .at-outil pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--trait); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .at-sortie { background: var(--papier-2); }
   .at-erreur { white-space: pre-wrap; overflow-wrap: anywhere; }
-  .at-travail { display: inline-flex; align-items: center; gap: 4px; color: var(--gris); font-size: 13px; padding: 4px 8px; }
-  .at-travail span { width: 5px; height: 5px; border-radius: 999px; background: var(--rose-fonce); animation: at-pulse 1.2s ease-in-out infinite; }
-  .at-travail span:nth-child(2) { animation-delay: 0.2s; }
-  .at-travail span:nth-child(3) { animation-delay: 0.4s; margin-right: 4px; }
+  .at-travail { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 13px; color: var(--gris); }
+  .at-points { display: inline-flex; gap: 4px; }
+  .at-points i { width: 6px; height: 6px; border-radius: 999px; background: var(--rose-fonce); animation: at-vague 1.1s ease-in-out infinite; }
+  .at-points i:nth-child(2) { animation-delay: 0.15s; }
+  .at-points i:nth-child(3) { animation-delay: 0.3s; }
+  .at-brillant { background: linear-gradient(90deg, var(--gris) 0%, var(--gris) 38%, var(--rose-fonce) 50%, var(--gris) 62%, var(--gris) 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: at-reflet 2.2s linear infinite; }
+  .at-chrono, .at-mesures { font-variant-numeric: tabular-nums; color: var(--gris); font-size: 12px; }
+  .at-mesures { padding: 2px; }
   @keyframes at-pulse { 50% { opacity: 0.3; } }
-  @media (prefers-reduced-motion: reduce) { .at-puce.actif, .at-travail span { animation: none; } }
+  @keyframes at-vague { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+  @keyframes at-reflet { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  @media (prefers-reduced-motion: reduce) { .at-puce.actif, .at-points i, .at-brillant { animation: none; } .at-brillant { color: var(--gris); background: none; } }
   .at-bas { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--trait); background: var(--surface); box-shadow: var(--o2); font: inherit; font-size: 13px; cursor: pointer; }
   .at-saisie { max-width: calc(760px + 2 * var(--espace-4)); }
   .at-boite textarea { width: 100%; min-height: 52px; max-height: 40vh; field-sizing: content; resize: none; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; padding: 6px 6px 0; box-sizing: border-box; }

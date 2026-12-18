@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INDEX_ATELIER_VIDE, appliquer, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
+import { INDEX_ATELIER_VIDE, appliquer, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
 
 const nouveau = (): { tours: Tour[]; flux: Flux } => ({ tours: [{ role: 'user', blocs: [{ genre: 'texte', texte: 'liste' }] }, { role: 'assistant', blocs: [] }], flux: { base: 0 } })
 
@@ -115,5 +115,26 @@ describe('commun', () => {
     expect(commandeModele('pi', '', 'r')).toBeNull()
     expect(commandeModele('claude', 'opus', 'r')).toEqual({ type: 'control_request', request_id: 'r', request: { subtype: 'set_model', model: 'opus' } })
     expect(commandeModele('claude', '', 'r')).toEqual({ type: 'control_request', request_id: 'r', request: { subtype: 'set_model' } })
+  })
+
+  it('mesure durée, jetons écrits et vitesse de chaque réponse', () => {
+    const pi = nouveau()
+    pi.tours[1].debut = 1000
+    appliquer('pi', pi.tours, pi.flux, { type: 'message_start', message: { role: 'assistant' } }, 2000)
+    appliquer('pi', pi.tours, pi.flux, { type: 'message_end', message: { role: 'assistant', stopReason: 'toolUse', content: [], usage: { output: 40 }, durationMs: 2000 } }, 9000)
+    appliquer('pi', pi.tours, pi.flux, { type: 'message_start', message: { role: 'assistant' } }, 10000)
+    appliquer('pi', pi.tours, pi.flux, { type: 'message_end', message: { role: 'assistant', stopReason: 'stop', content: [], usage: { output: 60 } } }, 12000)
+    terminerTour(pi.tours, 13500)
+    expect(pi.tours[1].mesures).toEqual({ sortie: 100, generation: 4000, duree: 12500 })
+    expect(vitesse(pi.tours[1].mesures)).toBe(25)
+    const claude = nouveau()
+    appliquer('claude', claude.tours, claude.flux, { type: 'result', subtype: 'success', is_error: false, duration_api_ms: 8000, usage: { output_tokens: 400 } })
+    expect(vitesse(claude.tours[1].mesures)).toBe(50)
+    expect(vitesse({ sortie: 0, generation: 10 })).toBeNull()
+    expect(vitesse(undefined)).toBeNull()
+    terminerTour([{ role: 'user', blocs: [] }])
+    expect(texteDuree(4250)).toBe('4,3 s')
+    expect(texteDuree(42000)).toBe('42 s')
+    expect(texteDuree(125000)).toBe('2 min 05')
   })
 })

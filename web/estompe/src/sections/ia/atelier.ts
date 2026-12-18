@@ -1,12 +1,13 @@
 export type Harnais = 'pi' | 'claude'
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
-export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string }
+export interface Mesures { sortie: number; generation: number; duree?: number }
+export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
 export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; reprise?: string; tours: Tour[]; maj: number }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
 export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
 export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
-export interface Flux { base: number }
+export interface Flux { base: number; debutMessage?: number }
 export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }
 export interface ChoixModele { valeur: string; label: string }
 export interface GroupeModeles { groupe: string; options: ChoixModele[] }
@@ -106,7 +107,26 @@ export function texteResultat(contenu: unknown): string {
 
 const modelePi = (m: Ev | null | undefined): ModelePi | undefined => (m?.provider && m.id && m.provider !== 'unknown' ? { provider: String(m.provider), id: String(m.id), name: m.name ? String(m.name) : undefined } : undefined)
 
-export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev): Retour {
+const nombre = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
+
+function mesurer(t: Tour, sortie: number, generation: number) {
+  t.mesures ??= { sortie: 0, generation: 0 }
+  t.mesures.sortie += sortie
+  t.mesures.generation += generation
+}
+
+export function vitesse(m: Mesures | undefined): number | null {
+  return m && m.sortie > 0 && m.generation > 0 ? m.sortie / (m.generation / 1000) : null
+}
+
+export function texteDuree(ms: number): string {
+  const s = ms / 1000
+  if (s < 60) return `${s.toLocaleString('fr-FR', { maximumFractionDigits: s < 10 ? 1 : 0 })} s`
+  const min = Math.floor(s / 60)
+  return `${min} min ${String(Math.round(s % 60)).padStart(2, '0')}`
+}
+
+export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev, maintenant = Date.now()): Retour {
   switch (ev.type) {
     case 'response':
       if (!ev.success) return ev.command === 'prompt' ? { erreur: String(ev.error ?? 'commande refusée'), fin: true } : { erreur: String(ev.error ?? 'commande refusée') }
@@ -119,6 +139,7 @@ export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev): Retour {
       const t = enCours(tours)
       delete t.erreur
       flux.base = t.blocs.length
+      flux.debutMessage = maintenant
       return {}
     }
     case 'message_update': {
@@ -149,6 +170,8 @@ export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev): Retour {
           t.blocs[i] = { genre: 'outil', id: c.id, nom: c.name, entree: JSON.stringify(c.arguments ?? {}), ...(avant?.sortie !== undefined ? { sortie: avant.sortie, erreur: avant.erreur } : {}) }
         }
       })
+      mesurer(t, nombre(m.usage?.output), nombre(m.durationMs) || (flux.debutMessage ? nombre(maintenant - flux.debutMessage) : 0))
+      flux.debutMessage = undefined
       if (m.stopReason === 'error') t.erreur = String(m.errorMessage ?? 'erreur du modèle')
       else if (m.stopReason === 'aborted') t.erreur = 'Arrêté.'
       return {}
@@ -215,7 +238,9 @@ export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
     }
     case 'result': {
       const erreur = ev.is_error ? String(ev.result || ev.subtype || 'erreur de Claude Code') : undefined
-      if (erreur) enCours(tours).erreur = erreur
+      const t = enCours(tours)
+      if (erreur) t.erreur = erreur
+      mesurer(t, nombre(ev.usage?.output_tokens), nombre(ev.duration_api_ms))
       return { fin: true }
     }
     default:
@@ -223,12 +248,19 @@ export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
   }
 }
 
-export function appliquer(harnais: Harnais, tours: Tour[], flux: Flux, ev: Ev): Retour {
+export function appliquer(harnais: Harnais, tours: Tour[], flux: Flux, ev: Ev, maintenant = Date.now()): Retour {
   if (ev.type === 'estompe_fin') {
     const erreurs = String(ev.erreurs ?? '').trim()
     return { fin: true, arret: true, erreur: ev.code !== 0 && erreurs ? erreurs : undefined }
   }
-  return harnais === 'pi' ? appliquerPi(tours, flux, ev) : appliquerClaude(tours, flux, ev)
+  return harnais === 'pi' ? appliquerPi(tours, flux, ev, maintenant) : appliquerClaude(tours, flux, ev)
+}
+
+export function terminerTour(tours: Tour[], maintenant = Date.now()) {
+  const t = tours.at(-1)
+  if (t?.role !== 'assistant' || t.debut === undefined) return
+  t.mesures ??= { sortie: 0, generation: 0 }
+  t.mesures.duree = Math.max(0, maintenant - t.debut)
 }
 
 export function resumeOutil(b: Extract<Bloc, { genre: 'outil' }>): string {
