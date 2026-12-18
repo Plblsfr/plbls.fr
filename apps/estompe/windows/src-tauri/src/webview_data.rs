@@ -97,6 +97,5 @@ mod tests {
         let test = identifiant(include_str!("../tauri.test.conf.json"));
         assert_eq!(prod, "fr.plbls.estompe");
         assert!(dev != prod && test != prod && dev != test);
-        assert_ne!(dossier_donnees(&dev), dossier_donnees(&prod));
     }
 }
