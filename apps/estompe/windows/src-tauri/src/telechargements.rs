@@ -147,6 +147,7 @@ pub fn ia_importer(app: AppHandle, ia: State<'_, estompe_core::ia::Ia>, genre: e
         Genre::Texte => ("Modèle GGUF", "*.gguf"),
         Genre::Images => ("Modèle d’images", "*.safetensors;*.gguf;*.ckpt"),
         Genre::Loras => ("LoRA", "*.safetensors;*.ckpt"),
+        Genre::Videos => ("Modèle de vidéos", "*.safetensors;*.gguf"),
     };
     match dialogue::ouvrir_fichier(libelle, motifs, fenetre(&app))? {
         Some(source) => estompe_core::ia::importer(&app, &ia, genre, &source).map(Some),

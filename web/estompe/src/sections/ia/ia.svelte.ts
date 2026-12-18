@@ -1,11 +1,13 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, INDEX_VIDE, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
+import { FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilWeb, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
 export interface ReglagesAction { modele: string; etapes: number; guidage: number; loras: LoraActive[] }
 export interface ReglagesImage { creation: ReglagesAction; retouche: ReglagesAction; negatif: string; format: number; graine: number; echantillonneur: string; planificateur: string; force: number }
+export interface ReglagesVideoActifs { modele: string; format: number; duree: number; ips: number; etapes: number; guidage: number; decalage: number; graine: number; negatif: string }
+export interface VideoEnCours { id: string; invite: string; part: number; etape: string }
 interface DemandeImage { edition: boolean; loras: LoraActive[]; modele: string; vae: string; encodeur: string; vision: string; invite: string; negatif: string; largeur: number; hauteur: number; etapes: number; guidage: number; graine: number; echantillonneur: string; planificateur: string; sources: string[]; force: number }
 
 const tailleImage = async (url: string) => {
@@ -35,6 +37,8 @@ class EspaceIa {
   stats = $state<{ modele: string; valeurs: Stats } | null>(null)
   generation = $state<{ id: string; invite: string; part: number; action: Action; conv?: string } | null>(null)
   reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
+  video = $state<VideoEnCours | null>(null)
+  reglagesVideo = $state<ReglagesVideoActifs>({ modele: '', format: 2, duree: 5, ips: 24, etapes: 20, guidage: 5, decalage: 5, graine: -1, negatif: '' })
   private annulees = new Set<string>()
   private webAutorise = false
   private minuterie: ReturnType<typeof setTimeout> | undefined
@@ -52,6 +56,7 @@ class EspaceIa {
     await this.chargerModeles()
     if (!this.reglages.creation.modele) this.choisirModeleImage('creation', this.index.modeleImages)
     if (!this.reglages.retouche.modele) this.choisirModeleImage('retouche', this.index.modeleRetouche)
+    if (!this.reglagesVideo.modele) this.choisirModeleVideo(this.index.modeleVideos ?? this.modelesVideo('modele')[0]?.fichier ?? '')
     this.activite()
   }
 
@@ -197,7 +202,7 @@ class EspaceIa {
   }
 
   async installerMoteur(genre: Genre) {
-    await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur de texte (llama.cpp)' : 'Moteur d’images (stable-diffusion.cpp)', 'ia_moteur_installer', { genre })
+    await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur de texte (llama.cpp)' : 'Moteur d’images et de vidéos (stable-diffusion.cpp)', 'ia_moteur_installer', { genre })
     await this.actualiser()
   }
 
@@ -367,8 +372,74 @@ class EspaceIa {
     reponse.images = [...(reponse.images ?? []), image]
   }
 
+  modelesVideo(role: RoleVideo) {
+    return this.modeles.filter((m) => m.genre === 'videos' && roleVideo(m.fichier) === role)
+  }
+
+  get modeleVideoActif() {
+    const liste = this.modelesVideo('modele')
+    return liste.find((m) => m.fichier === this.reglagesVideo.modele)?.fichier ?? liste[0]?.fichier ?? ''
+  }
+
+  choisirModeleVideo(fichier: string) {
+    const f = familleVideo(fichier)
+    Object.assign(this.reglagesVideo, { modele: fichier, ...(f?.reglages ?? {}) })
+  }
+
+  composantsVideo(fichier: string) {
+    return (familleVideo(fichier)?.composants ?? []).map((c) => ({ ...c, fichier: this.modelesVideo(c.role).find((m) => c.motif.test(m.fichier))?.fichier ?? '' }))
+  }
+
+  presentVideo(t: Telechargement) {
+    return this.modeles.some((m) => m.genre === 'videos' && m.fichier === `${t.depot.replace('/', '__')}--${t.fichier.chemin.split('/').pop()}`)
+  }
+
+  async telechargerFamilleVideo(f: FamilleVideo) {
+    for (const t of [f.modele, ...f.composants.map((c) => c.telechargement)]) if (!this.presentVideo(t)) await this.telecharger('videos', t.depot, t.fichier)
+    if (!this.reglagesVideo.modele || !familleVideo(this.reglagesVideo.modele)) this.choisirModeleVideo(this.modelesVideo('modele').find((m) => f.motif.test(m.fichier))?.fichier ?? '')
+  }
+
+  async urlMedia(nom: string, type: string): Promise<string> {
+    const brut = await pilote().invoke<ArrayBuffer>('ia_lire', { nom })
+    return URL.createObjectURL(new Blob([brut], { type }))
+  }
+
+  async creerVideo(invite: string, source: string | null) {
+    if (this.generation || this.video) throw new Error('Une génération est déjà en cours.')
+    const r = this.reglagesVideo
+    const modele = this.modeleVideoActif
+    const famille = familleVideo(modele)
+    if (!famille) throw new Error('Aucun modèle de vidéos reconnu : télécharge un modèle conseillé.')
+    if (famille.depart === 'requise' && !source) throw new Error(`${famille.nom} anime une image : joins une image de départ.`)
+    const composants = this.composantsVideo(modele)
+    const manquants = composants.filter((c) => !c.fichier)
+    if (manquants.length) throw new Error(`${famille.nom} a besoin de : ${manquants.map((c) => c.telechargement.libelle).join(', ')}.`)
+    const fichier = (role: RoleVideo) => composants.find((c) => c.role === role)?.fichier ?? ''
+    const { largeur, hauteur } = FORMATS_VIDEO[r.format] ?? FORMATS_VIDEO[0]
+    const id = nouvelId()
+    this.video = { id, invite, part: 0, etape: 'preparation' }
+    this.activite()
+    try {
+      const canal = await pilote().canal<{ part: number; etape?: string }>((m) => {
+        if (this.video?.id === id) Object.assign(this.video, { part: m.part, etape: m.etape ?? this.video.etape })
+        this.activite()
+      })
+      const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source }
+      const v = await appeler<{ nom: string; format: string; images: number; ips: number }>('ia_video', { requete, canal })
+      await this.enregistrerIndex({ ...this.index, modeleVideos: modele, videos: [{ ...v, invite, modele, largeur, hauteur, date: Date.now() }, ...this.index.videos] })
+    } finally {
+      this.annulees.delete(id)
+      this.video = null
+    }
+  }
+
+  async supprimerVideo(nom: string) {
+    await appeler('ia_supprimer', { nom })
+    await this.enregistrerIndex({ ...this.index, videos: this.index.videos.filter((v) => v.nom !== nom) })
+  }
+
   private async generer(action: Action, p: DemandeImage, conv?: string): Promise<string> {
-    if (this.generation) throw new Error('Une image est déjà en cours de création.')
+    if (this.generation || this.video) throw new Error('Une image ou une vidéo est déjà en cours de création.')
     const id = nouvelId()
     this.generation = { id, invite: p.invite, part: 0, action, conv }
     this.activite()

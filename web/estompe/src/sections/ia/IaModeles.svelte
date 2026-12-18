@@ -16,7 +16,7 @@
   let cherche = $state(false)
 
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
-  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }] : [])])
+  const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
 
   async function tenter(f: () => Promise<unknown>) {
     erreur = ''
@@ -73,20 +73,20 @@
       <ul class="ia-liste">
         {#each locaux as m (m.fichier)}
           <li>
-            <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : 'image'} size={18} />
+            <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
             <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
       </ul>
     {:else}
-      <EtatVide discret>{genre === 'loras' ? 'Aucun LoRA. Un LoRA (safetensors) ajuste un modèle d’images de la même base (SDXL, Z-Image…) : choisis-le ensuite dans la page Images.' : genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. SD 1.5 et SDXL en un fichier (safetensors ou GGUF), Z-Image (création) ou Qwen-Image-Edit (retouche), avec leurs composants téléchargeables depuis la page Images.'}</EtatVide>
+      <EtatVide discret>{genre === 'videos' ? 'Aucun modèle de vidéos. Le plus simple : les modèles conseillés de la page Vidéos, téléchargés avec leurs composants.' : genre === 'loras' ? 'Aucun LoRA. Un LoRA (safetensors) ajuste un modèle d’images de la même base (SDXL, Z-Image…) : choisis-le ensuite dans la page Images.' : genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. SD 1.5 et SDXL en un fichier (safetensors ou GGUF), Z-Image (création) ou Qwen-Image-Edit (retouche), avec leurs composants téléchargeables depuis la page Images.'}</EtatVide>
     {/if}
   </section>
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
+    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
     {#if cherche}<Loader />{/if}
     {#if depot}
       <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
@@ -105,6 +105,7 @@
           {/each}
         </ul>
         {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
+        {:else if genre === 'videos'}<p class="v-note">Seuls Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés : prends le fichier du modèle (pour les A14B, celui « LowNoise »), les autres composants se téléchargent depuis la page Vidéos.</p>
         {:else if genre === 'loras'}<p class="v-note">Le nom du fichier ou du dépôt indique d’habitude le modèle de base. S’il n’est pas reconnu, vérifie-le sur la page du dépôt : un LoRA ne marche qu’avec un modèle de la même base.</p>
         {:else}<p class="v-note">Les modèles de création servent à créer des images ; seuls les modèles de retouche (Qwen-Image-Edit) modifient une image sans la redessiner entièrement. Les composants demandés se téléchargent ensuite depuis la page Images.</p>{/if}
       {/if}

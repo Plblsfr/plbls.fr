@@ -40,6 +40,7 @@ pub fn dossier(racine: &Path, genre: Genre) -> PathBuf {
         Genre::Texte => "texte",
         Genre::Images => "images",
         Genre::Loras => "loras",
+        Genre::Videos => "videos",
     })
 }
 
@@ -48,6 +49,7 @@ pub fn extension_acceptee(genre: Genre, nom: &str) -> bool {
     match genre {
         Genre::Texte => nom.ends_with(".gguf"),
         Genre::Images => [".gguf", ".safetensors", ".ckpt"].iter().any(|e| nom.ends_with(e)),
+        Genre::Videos => [".gguf", ".safetensors"].iter().any(|e| nom.ends_with(e)),
         Genre::Loras => [".safetensors", ".ckpt"].iter().any(|e| nom.ends_with(e)),
     }
 }
@@ -77,7 +79,7 @@ pub fn nom_local(depot: &str, chemin: &str) -> String {
 
 pub fn lister(racine: &Path) -> Vec<Modele> {
     let mut sortie = Vec::new();
-    for genre in [Genre::Texte, Genre::Images, Genre::Loras] {
+    for genre in [Genre::Texte, Genre::Images, Genre::Loras, Genre::Videos] {
         let Ok(entrees) = fs::read_dir(dossier(racine, genre)) else { continue };
         for e in entrees.flatten() {
             let Ok(fichier) = e.file_name().into_string() else { continue };
@@ -143,6 +145,7 @@ pub fn urls_recherche(genre: Genre, texte: &str) -> Vec<String> {
         Genre::Texte => &["filter=gguf"],
         Genre::Images => &["pipeline_tag=text-to-image", "pipeline_tag=image-to-image"],
         Genre::Loras => &["filter=lora"],
+        Genre::Videos => &["pipeline_tag=text-to-video", "pipeline_tag=image-to-video"],
     };
     let texte: String = texte.bytes().map(|o| if o.is_ascii_alphanumeric() || b"-_.".contains(&o) { (o as char).to_string() } else { format!("%{o:02X}") }).collect();
     filtres.iter().map(|f| format!("{HF}/api/models?search={texte}&{f}&sort=downloads&limit=30")).collect()
@@ -214,6 +217,8 @@ mod tests {
         assert!(fichier_valide(Genre::Texte, "modele.safetensors").is_err());
         assert!(fichier_valide(Genre::Images, "sdxl.safetensors").is_ok());
         assert!(fichier_valide(Genre::Loras, "o__d--style.safetensors").is_ok());
+        assert!(fichier_valide(Genre::Videos, "QuantStack__Wan2.2-TI2V-5B-GGUF--Wan2.2-TI2V-5B-Q8_0.gguf").is_ok());
+        assert!(fichier_valide(Genre::Videos, "wan.ckpt").is_err());
         assert!(fichier_valide(Genre::Loras, "style.gguf").is_err());
         assert!(fichier_valide(Genre::Loras, "a>b.safetensors").is_err());
         assert!(fichier_valide(Genre::Texte, "../x.gguf").is_err());

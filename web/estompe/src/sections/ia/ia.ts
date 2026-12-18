@@ -3,7 +3,7 @@ export const VERROUILLAGE_MS = 10 * 60_000
 export const TAILLE_MAX_FICHIER = 20 * 1024 * 1024
 export const COTE_MAX_IMAGE = 1536
 
-export type Genre = 'texte' | 'images' | 'loras'
+export type Genre = 'texte' | 'images' | 'loras' | 'videos'
 
 export interface Piece { nom: string; genre: 'image' | 'texte'; contenu: string }
 export interface ImageMessage { nom: string; invite: string }
@@ -27,7 +27,8 @@ export interface Conversation {
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
-export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; reglagesModeles?: Record<string, ReglagesModele> }
+export interface VideoGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; images: number; ips: number; format: string; date: number }
+export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele> }
 export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean; manquantes?: number }
 export interface Depot { id: string; telechargements: number; aimes: number }
 export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean; parties?: number }
@@ -68,7 +69,7 @@ export function cheminsParties(chemin: string, parties = 1): string[] {
   return Array.from({ length: parties }, (_, i) => `${m[1]}-${String(i + 1).padStart(5, '0')}-of-${m[2]}.gguf`)
 }
 
-export const INDEX_VIDE: Index = { conversations: [], images: [], modele: '', modeleImages: '', modeleRetouche: '' }
+export const INDEX_VIDE: Index = { conversations: [], images: [], videos: [], modele: '', modeleImages: '', modeleRetouche: '' }
 export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
@@ -379,6 +380,7 @@ export function loraCompatible(lora: string, modele: string): boolean | null {
 }
 
 export function usageModele(genre: Genre, fichier: string): string {
+  if (genre === 'videos') return usageVideo(fichier)
   if (genre === 'loras') {
     const base = baseImage(fichier)
     if (base === 'Flux') return 'LoRA pour Flux : aucun modèle Flux n’est pris en charge ici'
@@ -508,4 +510,78 @@ export function appelDansTexte(texte: string): { appel: string; reste: string } 
   if (typeof cles.invite !== 'string' || !cles.invite.trim()) return null
   const reste = (texte.slice(0, debut) + texte.slice(fin + 1)).replace(/```(?:json)?\s*```/g, '').trim()
   return { appel: JSON.stringify(cles), reste }
+}
+
+export type RoleVideo = 'modele' | 'bruit' | 'vae' | 'encodeur'
+export type ImageDepart = 'aucune' | 'option' | 'requise'
+export interface ReglagesVideo { format: number; ips: number; etapes: number; guidage: number; decalage: number }
+export interface FamilleVideo { nom: string; motif: RegExp; depart: ImageDepart; note: string; reglages: ReglagesVideo; modele: Telechargement; composants: { role: Exclude<RoleVideo, 'modele'>; motif: RegExp; telechargement: Telechargement }[] }
+
+export const FORMATS_VIDEO: readonly { label: string; largeur: number; hauteur: number }[] = [
+  { label: 'Paysage 832 × 480', largeur: 832, hauteur: 480 },
+  { label: 'Portrait 480 × 832', largeur: 480, hauteur: 832 },
+  { label: 'Paysage 1280 × 704 (720p)', largeur: 1280, hauteur: 704 },
+  { label: 'Portrait 704 × 1280 (720p)', largeur: 704, hauteur: 1280 },
+]
+
+export function roleVideo(fichier: string): RoleVideo {
+  const nom = (fichier.includes('--') ? fichier.slice(fichier.indexOf('--') + 2) : fichier).toLowerCase()
+  if (/umt5|t5xxl/.test(nom)) return 'encodeur'
+  if (/(^|[-_.])vae([-_.]|$)/.test(nom)) return 'vae'
+  if (/high[-_ ]?noise/.test(nom)) return 'bruit'
+  return 'modele'
+}
+
+const UMT5: Telechargement = { libelle: 'Encodeur de texte UMT5-XXL (Q5_K_M)', depot: 'city96/umt5-xxl-encoder-gguf', fichier: fichierHf('umt5-xxl-encoder-Q5_K_M.gguf', 4_145_878_880) }
+const VAE_WAN21: Telechargement = { libelle: 'VAE de Wan 2.1', depot: 'Comfy-Org/Wan_2.1_ComfyUI_repackaged', fichier: fichierHf('split_files/vae/wan_2.1_vae.safetensors', 253_815_318) }
+const encodeurWan = { role: 'encodeur' as const, motif: /umt5/i, telechargement: UMT5 }
+const vaeWan21 = { role: 'vae' as const, motif: /wan_2\.1_vae/i, telechargement: VAE_WAN21 }
+const REGLAGES_A14B: ReglagesVideo = { format: 0, ips: 16, etapes: 20, guidage: 3.5, decalage: 3 }
+
+export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
+  {
+    nom: 'Wan 2.2 TI2V 5B',
+    motif: /ti2v[-_ ]?5b/i,
+    depart: 'option',
+    note: 'Le plus léger (environ 8 Go de mémoire graphique) : texte vers vidéo, ou image de départ vers vidéo. Conçu pour le 720p à 24 images/s.',
+    reglages: { format: 2, ips: 24, etapes: 20, guidage: 5, decalage: 5 },
+    modele: { libelle: 'Wan 2.2 TI2V 5B (Q8_0)', depot: 'QuantStack/Wan2.2-TI2V-5B-GGUF', fichier: fichierHf('Wan2.2-TI2V-5B-Q8_0.gguf', 5_400_179_040) },
+    composants: [{ role: 'vae', motif: /wan2\.2_vae/i, telechargement: { libelle: 'VAE de Wan 2.2', depot: 'Comfy-Org/Wan_2.2_ComfyUI_Repackaged', fichier: fichierHf('split_files/vae/wan2.2_vae.safetensors', 1_409_400_960) } }, encodeurWan],
+  },
+  {
+    nom: 'Wan 2.2 T2V A14B',
+    motif: /t2v[-_ ]?a14b/i,
+    depart: 'aucune',
+    note: 'Rendu plus propre, beaucoup plus lent : deux modèles de 14 milliards de paramètres (bruit fort puis bruit faible), gardés en mémoire vive et chargés à tour de rôle sur la carte graphique.',
+    reglages: REGLAGES_A14B,
+    modele: { libelle: 'Wan 2.2 T2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf', 8_746_512_896) },
+    composants: [{ role: 'bruit', motif: /t2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 T2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf', 8_746_512_896) } }, vaeWan21, encodeurWan],
+  },
+  {
+    nom: 'Wan 2.2 I2V A14B',
+    motif: /i2v[-_ ]?a14b/i,
+    depart: 'requise',
+    note: 'Anime une image de départ, avec la qualité du 14B. Mêmes besoins que le T2V A14B.',
+    reglages: REGLAGES_A14B,
+    modele: { libelle: 'Wan 2.2 I2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf', 8_748_151_296) },
+    composants: [{ role: 'bruit', motif: /i2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 I2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_S.gguf', 8_748_151_296) } }, vaeWan21, encodeurWan],
+  },
+]
+
+export const familleVideo = (fichier: string) => FAMILLES_VIDEO.find((f) => f.motif.test(fichier)) ?? null
+
+export const tailleFamille = (f: FamilleVideo) => [f.modele, ...f.composants.map((c) => c.telechargement)].reduce((n, t) => n + (t.fichier.taille ?? 0), 0)
+
+export function imagesVideo(secondes: number, ips: number): number {
+  return Math.min(241, Math.max(1, Math.round((secondes * ips) / 4) * 4 + 1))
+}
+
+export function usageVideo(fichier: string): string {
+  const role = roleVideo(fichier)
+  const familles = FAMILLES_VIDEO.filter((f) => f.composants.some((c) => c.role === role && c.motif.test(fichier))).map((f) => f.nom)
+  if (role === 'encodeur' || role === 'vae') return `Composant : ${role === 'vae' ? 'VAE' : 'encodeur de texte'}${familles.length ? ` pour ${familles.join(', ')}` : ', ne sert pas seul'}`
+  if (role === 'bruit') return `Composant : modèle « bruit fort »${familles.length ? ` pour ${familles.join(', ')}` : ''}`
+  const f = familleVideo(fichier)
+  if (!f) return 'Modèle de vidéos non reconnu : seuls Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés'
+  return `${f.depart === 'requise' ? 'Image vers vidéo' : f.depart === 'option' ? 'Texte ou image vers vidéo' : 'Texte vers vidéo'} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
 }

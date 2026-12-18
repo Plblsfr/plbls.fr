@@ -39,7 +39,7 @@ impl Ia {
     fn serveur(&self, genre: Genre) -> &tokio::sync::Mutex<Option<Serveur>> {
         match genre {
             Genre::Texte => &self.texte,
-            Genre::Images | Genre::Loras => &self.images,
+            Genre::Images | Genre::Loras | Genre::Videos => &self.images,
         }
     }
 
@@ -479,7 +479,7 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     let resultat = discuter_local(&r, &ia, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
     #[cfg(not(target_os = "android"))]
     let resultat = async {
-        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, vae: None, encodeur: None, vision: None, loras: None, options: requete.options }).await?;
+        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, options: requete.options, ..Config::default() }).await?;
         let mut corps = requete.corps;
         corps.insert("stream".into(), true.into());
         let mut reponse = client()?
@@ -644,6 +644,8 @@ const PLANIFICATEURS: [&str; 5] = ["karras", "exponential", "simple", "sgm_unifo
 #[derive(Serialize, Clone)]
 pub struct Progression {
     part: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    etape: Option<&'static str>,
 }
 
 #[tauri::command]
@@ -668,7 +670,7 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
     let (vae, encodeur, vision) = (composant(&requete.vae)?, composant(&requete.encodeur)?, composant(&requete.vision)?);
     let annule = ia.annulation(&requete.id);
     let resultat = async {
-        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, projecteur: None, contexte: None, vae, encodeur, vision, loras: Some(dossier_loras), options: moteur::OptionsTexte::default() }).await?;
+        let (url, jeton) = demarrer(&app, &ia, Config { genre: Genre::Images, modele, vae, encodeur, vision, loras: Some(dossier_loras), ..Config::default() }).await?;
         let client = client()?;
         let mut corps = serde_json::json!({
             "prompt": invite, "negative_prompt": requete.negatif, "width": requete.largeur, "height": requete.hauteur,
@@ -693,7 +695,7 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
                     let suivi = client.get(format!("{url}/sdapi/v1/progress?skip_current_image=true&id_task={}", requete.id)).bearer_auth(&jeton).send().await;
                     if let Ok(s) = suivi {
                         if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&s.bytes().await.unwrap_or_default()) {
-                            let _ = canal.send(Progression { part: v["progress"].as_f64().unwrap_or(0.0) });
+                            let _ = canal.send(Progression { part: v["progress"].as_f64().unwrap_or(0.0), etape: None });
                         }
                     }
                 }
@@ -714,6 +716,146 @@ pub async fn ia_generer(app: AppHandle, ia: State<'_, Ia>, requete: Generation, 
     resultat
 }
 
+#[derive(Deserialize)]
+pub struct DemandeVideo {
+    id: String,
+    modele: String,
+    bruit: Option<String>,
+    vae: String,
+    t5xxl: String,
+    invite: String,
+    negatif: String,
+    largeur: u32,
+    hauteur: u32,
+    images: u32,
+    ips: u32,
+    etapes: u32,
+    guidage: f32,
+    decalage: Option<f32>,
+    graine: i64,
+    source: Option<String>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct VideoCreee {
+    nom: String,
+    format: String,
+    images: u64,
+    ips: u64,
+}
+
+impl DemandeVideo {
+    fn valider(&self) -> Result<(), String> {
+        let cote = |n: u32| (128..=1920).contains(&n) && n % 16 == 0;
+        if !cote(self.largeur) || !cote(self.hauteur) {
+            return Err("dimensions hors limites (128 à 1920, multiples de 16)".into());
+        }
+        if !(1..=241).contains(&self.images) || !(1..=60).contains(&self.ips) || !(1..=100).contains(&self.etapes) {
+            return Err("nombre d’images, cadence ou étapes hors limites".into());
+        }
+        if !(0.0..=30.0).contains(&self.guidage) || self.decalage.is_some_and(|d| !(0.0..=20.0).contains(&d)) {
+            return Err("guidage ou décalage hors limites".into());
+        }
+        Ok(())
+    }
+
+    fn corps(&self, source: Option<&str>) -> serde_json::Value {
+        let mut echantillonnage = serde_json::json!({ "sample_method": "euler", "sample_steps": self.etapes, "guidance": { "txt_cfg": self.guidage } });
+        if let Some(d) = self.decalage {
+            echantillonnage["flow_shift"] = d.into();
+        }
+        serde_json::json!({
+            "prompt": self.invite, "negative_prompt": self.negatif, "width": self.largeur, "height": self.hauteur, "seed": self.graine,
+            "video_frames": self.images, "fps": self.ips, "init_image": source, "sample_params": echantillonnage,
+            "vae_tiling_params": { "enabled": true }, "output_format": "webm", "output_compression": 90,
+        })
+    }
+}
+
+fn etape_video(stage: &str) -> &'static str {
+    match stage {
+        "queued" | "waiting" | "preparing" => "preparation",
+        "conditioning" | "vae_encode" => "lecture",
+        "sampling" => "generation",
+        "vae_decode" | "audio_decode" | "upscaling" => "decodage",
+        _ => "encodage",
+    }
+}
+
+fn lire_travail(v: &serde_json::Value) -> Result<Option<VideoBrute>, String> {
+    match v["status"].as_str() {
+        Some("completed") => {
+            let r = &v["result"];
+            let donnees = STANDARD.decode(r["b64_json"].as_str().ok_or("aucune vidéo produite")?).map_err(|e| e.to_string())?;
+            let format = r["mime_type"].as_str().filter(|m| m.starts_with("video/") || *m == "image/webp").ok_or("format de vidéo inattendu")?;
+            Ok(Some(VideoBrute { donnees, format: format.into(), images: r["frame_count"].as_u64().unwrap_or(0), ips: r["fps"].as_u64().unwrap_or(0) }))
+        }
+        Some("failed") | Some("cancelled") => Err(format!("le moteur n’a pas produit la vidéo : {}", v["error"]["message"].as_str().unwrap_or("erreur inconnue"))),
+        _ => Ok(None),
+    }
+}
+
+struct VideoBrute {
+    donnees: Vec<u8>,
+    format: String,
+    images: u64,
+    ips: u64,
+}
+
+#[tauri::command]
+pub async fn ia_video(app: AppHandle, ia: State<'_, Ia>, requete: DemandeVideo, canal: Channel<Progression>) -> Result<VideoCreee, String> {
+    let cle = ia.cle()?;
+    let r = racine(&app)?;
+    requete.valider()?;
+    let source = requete.source.as_deref().filter(|s| !s.is_empty()).map(base64_source).transpose()?;
+    let fichier = |f: &str| modeles::chemin(&r, Genre::Videos, f);
+    let config = Config {
+        genre: Genre::Videos,
+        modele: fichier(&requete.modele)?,
+        bruit: requete.bruit.as_deref().filter(|f| !f.is_empty()).map(fichier).transpose()?,
+        vae: Some(fichier(&requete.vae)?),
+        t5xxl: Some(fichier(&requete.t5xxl)?),
+        ..Config::default()
+    };
+    let annule = ia.annulation(&requete.id);
+    let resultat = async {
+        let (url, jeton) = demarrer(&app, &ia, config).await?;
+        let client = client()?;
+        let envoi = client.post(format!("{url}/sdcpp/v1/vid_gen")).bearer_auth(&jeton).header("content-type", "application/json").body(requete.corps(source).to_string()).send().await.map_err(|e| e.to_string())?;
+        let statut = envoi.status();
+        let v: serde_json::Value = serde_json::from_slice(&envoi.bytes().await.map_err(|e| e.to_string())?).unwrap_or_default();
+        let travail = v["id"].as_str().filter(|t| statut.is_success() && t.bytes().all(|o| o.is_ascii_alphanumeric() || o == b'_' || o == b'-')).ok_or_else(|| format!("le moteur refuse la demande : {}", v["error"]["message"].as_str().or(v["error"].as_str()).unwrap_or(statut.as_str())))?.to_string();
+        let suivi = format!("{url}/sdcpp/v1/jobs/{travail}");
+        let video = loop {
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            if moteur::arrete(&annule) {
+                let _ = client.post(format!("{suivi}/cancel")).bearer_auth(&jeton).send().await;
+                return Err(crate::telechargements::ANNULE.to_string());
+            }
+            if let Some(s) = ia.serveur(Genre::Videos).lock().await.as_mut() {
+                s.vivant()?;
+            }
+            let Ok(reponse) = client.get(&suivi).bearer_auth(&jeton).send().await else { continue };
+            let Ok(v) = serde_json::from_slice::<serde_json::Value>(&reponse.bytes().await.unwrap_or_default()) else { continue };
+            if let Some(video) = lire_travail(&v)? {
+                break video;
+            }
+            let p = &v["progress"];
+            let part = match (p["completed"].as_f64(), p["total"].as_f64()) {
+                (Some(c), Some(t)) if t > 0.0 => (c / t).clamp(0.0, 1.0),
+                _ => 0.0,
+            };
+            let _ = canal.send(Progression { part, etape: Some(etape_video(p["stage"].as_str().unwrap_or(""))) });
+        };
+        let nom = format!("video-{}", moteur::jeton()?.get(..16).unwrap_or_default());
+        coffre::ecrire(&r, &cle, &nom, &video.donnees)?;
+        Ok(VideoCreee { nom, format: video.format, images: video.images, ips: video.ips })
+    }
+    .await;
+    ia.terminer(&requete.id);
+    resultat
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -727,6 +869,55 @@ mod tests {
         assert_eq!(corps_sources(&mut c, &["a", "b"], false, Some(0.4)), "img2img");
         assert_eq!(c, serde_json::json!({ "init_images": ["a"], "extra_images": ["b"], "denoising_strength": 0.4f32 }));
         assert_eq!(corps_sources(&mut serde_json::json!({}), &[], true, None), "txt2img");
+    }
+
+    fn demande_video() -> DemandeVideo {
+        DemandeVideo {
+            id: "a".into(),
+            modele: "m.gguf".into(),
+            bruit: None,
+            vae: "v.safetensors".into(),
+            t5xxl: "t.gguf".into(),
+            invite: "un loup court dans la neige".into(),
+            negatif: String::new(),
+            largeur: 1280,
+            hauteur: 704,
+            images: 121,
+            ips: 24,
+            etapes: 20,
+            guidage: 5.0,
+            decalage: Some(5.0),
+            graine: -1,
+            source: None,
+        }
+    }
+
+    #[test]
+    fn demande_de_video_validee_et_traduite() {
+        let d = demande_video();
+        assert!(d.valider().is_ok());
+        let c = d.corps(Some("aGk="));
+        assert_eq!(c["video_frames"], 121);
+        assert_eq!(c["init_image"], "aGk=");
+        assert_eq!(c["sample_params"], serde_json::json!({ "sample_method": "euler", "sample_steps": 20, "flow_shift": 5.0, "guidance": { "txt_cfg": 5.0 } }));
+        assert_eq!(c["output_format"], "webm");
+        assert!(d.corps(None)["init_image"].is_null());
+        assert!(DemandeVideo { largeur: 1000, ..demande_video() }.valider().is_err());
+        assert!(DemandeVideo { images: 500, ..demande_video() }.valider().is_err());
+        assert!(DemandeVideo { etapes: 101, ..demande_video() }.valider().is_err());
+        assert!(DemandeVideo { decalage: Some(-1.0), ..demande_video() }.valider().is_err());
+    }
+
+    #[test]
+    fn travail_video_lu() {
+        assert!(lire_travail(&serde_json::json!({ "status": "generating" })).unwrap().is_none());
+        let fini = lire_travail(&serde_json::json!({ "status": "completed", "result": { "b64_json": "aGk=", "mime_type": "video/webm", "fps": 24, "frame_count": 121 } })).unwrap().unwrap();
+        assert_eq!((fini.donnees.as_slice(), fini.format.as_str(), fini.images, fini.ips), (&b"hi"[..], "video/webm", 121, 24));
+        assert!(lire_travail(&serde_json::json!({ "status": "completed", "result": { "b64_json": "aGk=", "mime_type": "text/html" } })).is_err());
+        let echec = lire_travail(&serde_json::json!({ "status": "failed", "error": { "message": "mémoire insuffisante" } })).err().unwrap();
+        assert!(echec.contains("mémoire insuffisante"));
+        assert_eq!(etape_video("sampling"), "generation");
+        assert_eq!(etape_video("vae_decode"), "decodage");
     }
 
     #[test]

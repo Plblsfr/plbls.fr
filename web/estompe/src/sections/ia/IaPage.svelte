@@ -5,6 +5,7 @@
   import IaDiscussion from './IaDiscussion.svelte'
   import IaImages from './IaImages.svelte'
   import IaModeles from './IaModeles.svelte'
+  import IaVideos from './IaVideos.svelte'
   import IaVerrou from './IaVerrou.svelte'
 
   let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
@@ -29,6 +30,8 @@
     <IaModeles {onmenu} importable={!!platform.ia?.importer} />
   {:else if section === 'images' && ia.etat.images.disponible}
     <IaImages {onmenu} />
+  {:else if section === 'videos' && ia.etat.images.disponible}
+    <IaVideos {onmenu} />
   {:else}
     <IaDiscussion id={section?.startsWith('c-') ? section.slice(2) : undefined} {onmenu} />
   {/if}

@@ -28,6 +28,7 @@
     <div class="ia-outils">
       {#if ia.etat?.images.disponible}
         <a class="nav-item" class:active={section === 'images'} href={lien('images')} aria-current={section === 'images' ? 'page' : undefined}><Icon name="image" size={18} /><span class="grow v-ell">Images</span></a>
+        <a class="nav-item" class:active={section === 'videos'} href={lien('videos')} aria-current={section === 'videos' ? 'page' : undefined}><Icon name="film" size={18} /><span class="grow v-ell">Vidéos</span>{#if ia.video}<span class="ia-actif" title="Vidéo en cours"></span>{/if}</a>
       {/if}
       <a class="nav-item" class:active={section === 'modeles'} href={lien('modeles')} aria-current={section === 'modeles' ? 'page' : undefined}><Icon name="telecharge" size={18} /><span class="grow v-ell">Modèles</span></a>
       <button class="nav-item" onclick={() => ia.verrouiller()}><Icon name="cadenas" size={18} /><span class="grow v-ell">Verrouiller</span></button>
