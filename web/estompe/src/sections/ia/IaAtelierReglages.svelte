@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, Progression, octets } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Progression, Segments, octets } from '@plbls/ui-svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { texteErreur } from './ia.svelte'
@@ -39,10 +39,8 @@
     <p class="ia-detail">{locaux ? `${locaux} modèle${locaux > 1 ? 's' : ''} de texte, tous disponibles dans Pi et chargés à la demande.` : 'Aucun modèle de texte installé.'}{atelier.etat && !atelier.etat.moteur_texte ? ' Le moteur llama.cpp n’est pas installé.' : ''}</p>
     <Bouton variante="contour" compact icone="telecharge" onclick={() => router.go(hrefs.space(ESPACE_IA, 'modeles'))}>Installer ou régler des modèles</Bouton>
     <div class="plbls-field">
-      <label class="plbls-field__label" for="at-ctx">Contexte des modèles locaux</label>
-      <select id="at-ctx" class="plbls-input plbls-select" value={atelier.index.contexte} onchange={(e) => agir(() => atelier.enregistrerIndex({ ...atelier.index, contexte: Number(e.currentTarget.value) }))}>
-        {#each CONTEXTES_ATELIER as c (c)}<option value={c}>{c.toLocaleString('fr-FR')} jetons</option>{/each}
-      </select>
+      <span class="plbls-field__label">Contexte des modèles locaux</span>
+      <Segments label="Contexte des modèles locaux" valeur={atelier.index.contexte} onchange={(c) => agir(() => atelier.enregistrerIndex({ ...atelier.index, contexte: c }))} options={CONTEXTES_ATELIER.map((c) => ({ valeur: c, label: `${c / 1024}k`, titre: `${c.toLocaleString('fr-FR')} jetons` }))} />
       <span class="v-note">Un agent de code a besoin d’au moins 32 768 jetons. Les couches sur la carte graphique, le cache et les experts se règlent par modèle dans une discussion.</span>
     </div>
   </section>

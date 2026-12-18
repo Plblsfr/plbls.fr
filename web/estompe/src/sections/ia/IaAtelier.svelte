@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { texteErreur } from './ia.svelte'
   import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
+  import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
@@ -23,10 +24,14 @@
   let harnais = $state<Harnais>('pi')
   let modele = $state('')
   let toutAutoriser = $state(false)
+  let choixModeles = $state(false)
+  let boutonProjet = $state<HTMLButtonElement>()
+  let boutonModele = $state<HTMLButtonElement>()
 
   const harnaisActif = $derived(vive?.session.harnais ?? harnais)
   const modeleActif = $derived(vive ? vive.session.modele : modele)
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
+  const libelleModele = $derived(harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
   const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé : ouvre les réglages de l’Atelier pour l’installer.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
 
@@ -68,16 +73,26 @@
     modele = h === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
   }
 
-  async function choisirProjet(valeur: string) {
-    if (valeur !== '+') {
-      dossier = valeur
-      return
-    }
+  async function ajouterProjet() {
     try {
       dossier = (await atelier.ajouterProjet()) ?? dossier
     } catch (e) {
       erreur = texteErreur(e)
     }
+  }
+
+  function menuProjet() {
+    if (!boutonProjet) return
+    const projets = atelier.index.projets
+    const libelle = (p: string) => (projets.filter((x) => nomProjet(x) === nomProjet(p)).length > 1 ? `${nomProjet(p)} (${p})` : nomProjet(p))
+    menuFrom(boutonProjet, [...projets.map((p) => ({ label: libelle(p), checked: p === dossier, run: () => (dossier = p) })), { label: 'Ajouter un dossier…', sep: projets.length > 0, run: () => void ajouterProjet() }], true)
+  }
+
+  function ouvrirModeles() {
+    if (harnaisActif === 'pi') {
+      choixModeles = true
+      if (!atelier.modelesPi.length) void atelier.sonder()
+    } else if (boutonModele) menuFrom(boutonModele, MODELES_CLAUDE.map((o) => ({ label: o.label, checked: o.valeur === modeleActif, run: () => choisirModele(o.valeur) })), true)
   }
 
   function choisirModele(valeur: string) {
@@ -184,24 +199,10 @@
             <textarea bind:this={champ} rows="2" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill…' : 'Décris ce que l’agent doit faire…'} bind:value={saisie} onkeydown={clavier}></textarea>
             <div class="at-outils">
               {#if !vive}
-                <select class="at-choix" aria-label="Projet" value={dossier} onchange={(e) => void choisirProjet(e.currentTarget.value)} title={dossier}>
-                  {#if !dossier}<option value="">Choisir un projet</option>{/if}
-                  {#each atelier.index.projets as p (p)}<option value={p}>{nomProjet(p)}</option>{/each}
-                  <option value="+">Ajouter un dossier…</option>
-                </select>
+                <Bouton variante="contour" compact icone="dossier" bind:element={boutonProjet} onclick={menuProjet} title={dossier || undefined}><span class="at-libelle">{dossier ? nomProjet(dossier) : 'Choisir un projet'}</span><Icon name="chevron" size={14} /></Bouton>
                 <Segments label="Moteur" valeur={harnais} onchange={changerHarnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
               {/if}
-              <select class="at-choix at-modele" aria-label="Modèle" value={modeleActif} disabled={vive?.occupe} onchange={(e) => choisirModele(e.currentTarget.value)}>
-                {#if harnaisActif === 'pi'}
-                  <option value="">Modèle par défaut de Pi</option>
-                  {#if modeleActif && !groupesPi.some((g) => g.options.some((o) => o.valeur === modeleActif))}<option value={modeleActif}>{modeleActif}</option>{/if}
-                  {#each groupesPi as g (g.groupe)}
-                    <optgroup label={g.groupe}>{#each g.options as o (o.valeur)}<option value={o.valeur}>{o.label}</option>{/each}</optgroup>
-                  {/each}
-                {:else}
-                  {#each MODELES_CLAUDE as o (o.valeur)}<option value={o.valeur}>{o.label}</option>{/each}
-                {/if}
-              </select>
+              <Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} disabled={vive?.occupe} onclick={ouvrirModeles} title={libelleModele}><span class="at-libelle">{libelleModele}</span><Icon name="chevron" size={14} /></Bouton>
               {#if !vive && harnais === 'claude'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
               <span class="grow"></span>
               {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
@@ -215,6 +216,8 @@
   </section>
   {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />{/if}
 </div>
+
+{#if choixModeles}<IaAtelierModeles groupes={groupesPi} valeur={modeleActif} sondage={atelier.sondage.en} onchoisir={choisirModele} onactualiser={() => atelier.sonder()} onclose={() => (choixModeles = false)} />{/if}
 
 <style>
   .at-titre { display: flex; flex-direction: column; min-width: 0; }
@@ -258,8 +261,6 @@
   .at-saisie { max-width: calc(760px + 2 * var(--espace-4)); }
   .at-boite textarea { width: 100%; min-height: 52px; max-height: 40vh; field-sizing: content; resize: none; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; padding: 6px 6px 0; box-sizing: border-box; }
   .at-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .at-choix { max-width: 240px; height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--trait); border-radius: 999px; background: var(--papier-2); color: var(--encre); font: inherit; font-size: 13px; cursor: pointer; text-overflow: ellipsis; }
-  .at-choix:disabled { opacity: 0.6; cursor: default; }
-  .at-modele { max-width: 280px; }
+  .at-libelle { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   .at-aide { text-align: center; }
 </style>
