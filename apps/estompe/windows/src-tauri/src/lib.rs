@@ -39,7 +39,8 @@ pub fn run() {
     if let Some(code) = replay::essai_encodeur(std::env::args().skip(1)) {
         std::process::exit(code);
     }
-    let dossier = webview_data::dossier_donnees();
+    let contexte = tauri::generate_context!();
+    let dossier = webview_data::dossier_donnees(&contexte.config().identifier);
     if let Some(dossier) = &dossier {
         webview_data::purger_si_nouvelle_version(dossier, env!("CARGO_PKG_VERSION"));
     }
@@ -134,7 +135,7 @@ pub fn run() {
         _ => {}
     });
     builder
-        .build(tauri::generate_context!())
+        .build(contexte)
         .expect("erreur au lancement de Plbls")
         .run(|app, e| {
             if let tauri::RunEvent::Exit = e {

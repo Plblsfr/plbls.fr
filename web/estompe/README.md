@@ -254,6 +254,9 @@ Credential Manager de Windows. Les appels API partent en `Authorization: Bearer`
 `https://tauri.localhost` : à ajouter à `ALLOWED_ORIGINS` du backend. Pas de certificat de signature : SmartScreen avertira
 (« Informations complémentaires » → « Exécuter quand même »).
 
+En développement, `just estompe-windows-dev` lance « Estompe Dev » (`tauri dev` avec `tauri.dev.conf.json`, identifiant `fr.plbls.estompe.dev`) :
+instance unique, données, WebView2 et Credential Manager séparés, il tourne donc à côté de l'app installée (une connexion à part).
+
 ### Build de test isolé de la production
 
 `apps/estompe/windows/src-tauri/tauri.test.conf.json` se fusionne à `tauri.conf.json` (`--config`) : identifiant `fr.plbls.estompe.test`, nom « Estompe Test »,

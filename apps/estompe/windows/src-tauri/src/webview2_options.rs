@@ -57,13 +57,13 @@ pub fn appliquer(dossier: Option<&Path>) -> Option<String> {
 }
 
 #[tauri::command]
-pub fn webview2_options_get() -> bool {
-    !crate::webview_data::dossier_donnees().is_some_and(|d| !active(&d))
+pub fn webview2_options_get(app: tauri::AppHandle) -> bool {
+    !crate::webview_data::dossier_donnees(&app.config().identifier).is_some_and(|d| !active(&d))
 }
 
 #[tauri::command]
-pub fn webview2_options_set(actives: bool) -> Result<(), String> {
-    let dossier = crate::webview_data::dossier_donnees().ok_or("dossier de données introuvable")?;
+pub fn webview2_options_set(app: tauri::AppHandle, actives: bool) -> Result<(), String> {
+    let dossier = crate::webview_data::dossier_donnees(&app.config().identifier).ok_or("dossier de données introuvable")?;
     enregistrer(&dossier, actives).map_err(|e| e.to_string())
 }
 
