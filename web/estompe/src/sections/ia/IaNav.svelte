@@ -3,6 +3,8 @@
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA, type ResumeConversation } from './ia'
   import { ia, texteErreur } from './ia.svelte'
+  import { atelier } from './atelier.svelte'
+  import type { ResumeSession } from './atelier'
   import { notify } from '../../lib/ui'
 
   const section = $derived(router.current.name === 'space' ? router.current.section : undefined)
@@ -12,6 +14,16 @@
     if (!(await confirmer({ titre: 'Supprimer la discussion', message: `Supprimer définitivement « ${c.titre} » ?`, action: 'Supprimer', destructif: true }))) return
     await ia.supprimerConversation(c.id).catch((e) => notify.fail(texteErreur(e)))
     if (section === `c-${c.id}`) router.go(lien())
+  }
+
+  $effect(() => {
+    if (ia.ouvert && ia.etat?.outils && !atelier.etat) void atelier.charger().catch(() => {})
+  })
+
+  async function supprimerSession(s: ResumeSession) {
+    if (!(await confirmer({ titre: 'Supprimer la session', message: `Supprimer « ${s.titre} » de l’Atelier ? Les fichiers du projet ne sont pas touchés.`, action: 'Supprimer', destructif: true }))) return
+    await atelier.supprimer(s.id).catch((e) => notify.fail(texteErreur(e)))
+    if (section === `a-${s.id}`) router.go(lien('atelier'))
   }
 </script>
 
@@ -25,6 +37,13 @@
     {:else}
       <EtatVide discret>Aucune discussion.</EtatVide>
     {/each}
+    {#if ia.etat?.outils && atelier.etat?.disponible}
+      <div class="side-title">Atelier</div>
+      <a class="nav-item" class:active={section === 'atelier'} href={lien('atelier')} aria-current={section === 'atelier' ? 'page' : undefined}><Icon name="commande" size={18} /><span class="grow v-ell">Nouvelle session</span></a>
+      {#each atelier.index.sessions as s (s.id)}
+        <a class="nav-item" class:active={section === `a-${s.id}`} href={lien(`a-${s.id}`)} aria-current={section === `a-${s.id}` ? 'page' : undefined} title={s.dossier} use:ctx={() => [{ label: 'Supprimer la session', danger: true, run: () => void supprimerSession(s) }]}><Icon name="dossier" size={18} /><span class="grow v-ell">{s.titre}</span>{#if atelier.vives[s.id]?.occupe}<span class="ia-actif" title="Session au travail"></span>{/if}</a>
+      {/each}
+    {/if}
     <div class="ia-outils">
       {#if ia.etat?.images.disponible}
         <a class="nav-item" class:active={section === 'images'} href={lien('images')} aria-current={section === 'images' ? 'page' : undefined}><Icon name="image" size={18} /><span class="grow v-ell">Images</span></a>

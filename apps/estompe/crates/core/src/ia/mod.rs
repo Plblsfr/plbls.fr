@@ -1,3 +1,5 @@
+#[cfg(not(target_os = "android"))]
+pub mod atelier;
 #[cfg(any(target_os = "android", test))]
 pub mod bibliotheque;
 pub mod coffre;
@@ -33,6 +35,10 @@ pub struct Ia {
     images: tokio::sync::Mutex<Option<Serveur>>,
     annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
     vram: Mutex<Option<(PathBuf, u64)>>,
+    #[cfg(not(target_os = "android"))]
+    atelier: atelier::Sessions,
+    #[cfg(not(target_os = "android"))]
+    routeur: tokio::sync::Mutex<Option<atelier::Routeur>>,
     #[cfg(target_os = "android")]
     local: Arc<Mutex<Option<bibliotheque::Moteur>>>,
 }
@@ -62,6 +68,10 @@ impl Ia {
     pub async fn arreter_moteurs(&self) {
         *self.texte.lock().await = None;
         *self.images.lock().await = None;
+        #[cfg(not(target_os = "android"))]
+        {
+            *self.routeur.lock().await = None;
+        }
         #[cfg(target_os = "android")]
         {
             *self.local.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -148,6 +158,8 @@ pub async fn ia_verrouiller(ia: State<'_, Ia>) -> Result<(), String> {
     for drapeau in ia.annulations.lock().unwrap_or_else(|e| e.into_inner()).values() {
         drapeau.store(true, Ordering::Release);
     }
+    #[cfg(not(target_os = "android"))]
+    atelier::fermer_tout(&ia).await;
     ia.arreter_moteurs().await;
     Ok(())
 }
