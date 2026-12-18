@@ -101,19 +101,27 @@ Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyé
 
 ## Atelier (Windows)
 
-Sessions d'agent de code ou de rapport, ouvertes sur un dossier de projet, avec deux moteurs au choix à la création :
+Sessions d'agent de code ou de rapport, ouvertes sur un dossier de projet. Le moteur (Pi ou Claude Code) se choisit à la création, le modèle
+dans la barre de saisie, avant ou pendant la session. Les réglages (bouton de l'en-tête) regroupent l'installation de Pi, l'état de Claude Code,
+le contexte des modèles locaux, les clés des fournisseurs et les projets.
 
 - **Pi** (`@earendil-works/pi-coding-agent`, version épinglée `PI_VERSION`) : Estompe télécharge Node.js (archive officielle, SHA-256 vérifié) dans `moteurs/`
   puis installe Pi avec son npm dans `atelier/pi-<version>/` (`--ignore-scripts`). Pi tourne en mode RPC (JSONL sur stdin/stdout) dans le dossier du projet,
-  avec la configuration de l'utilisateur (`~/.pi/agent` ou `PI_CODING_AGENT_DIR` : connexions, skills, extensions). Un modèle local choisi à la création est servi
-  par le llama-server de l'IA locale et déclaré à Pi comme fournisseur `estompe` dans `models.json` (seule cette entrée est réécrite ; la clé du serveur passe
-  par la variable `ESTOMPE_IA_CLE`, jamais sur disque). Les autres modèles de Pi restent au choix pendant la session. Pi exécute ce qu'il veut dans le dossier, sans demander.
+  avec la configuration de l'utilisateur (`~/.pi/agent` : connexions, skills, extensions), qu'Estompe ne modifie pas.
+  - **Modèles locaux** : tous les modèles de texte de la page Modèles sont servis par un llama-server en mode routeur (`--models-preset atelier/presets.ini`,
+    `--models-max 1`, chargement à la demande, arrêt au repos après 10 min). Chaque modèle y reçoit son mmproj, le contexte de l'Atelier et ses réglages
+    de moteur (couches GPU, experts MoE, `-ot`, cache K/V, attention flash, fils, lots ; `mlock`, `no-mmap` et les options libres ne passent pas par le routeur).
+    Pi le voit comme son fournisseur `llama.cpp` (`LLAMA_BASE_URL` et `LLAMA_API_KEY`, clé tirée au lancement). Le routeur arrête les moteurs de la discussion et des images.
+  - **Modèles en ligne** : les clés API des fournisseurs (Anthropic, OpenAI, Gemini, OpenRouter, Mistral, DeepSeek, Groq, xAI) sont gardées chiffrées
+    dans le coffre (`atelier-cles`) et passées à Pi en variables d'environnement (`*_API_KEY` seulement). La liste des modèles vient de Pi lui-même
+    (commande `atelier_modeles` : Pi lancé quelques secondes, `get_available_models`), connexions de Pi comprises.
+  - Pi exécute ce qu'il veut dans le dossier, sans demander.
 - **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
-  en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
+  `--model` (défaut, Opus, Sonnet, Haiku ; changé pendant la session par une requête `set_model`), en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
 
 Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque session (messages, appels d'outils et résultats) est chiffré dans le coffre
 (`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).
-Le verrouillage arrête les sessions. Un modèle local partage le llama-server de la discussion : en changer depuis la discussion coupe la session Pi.
+Le verrouillage arrête les sessions et le routeur.
 
 ## Code
 

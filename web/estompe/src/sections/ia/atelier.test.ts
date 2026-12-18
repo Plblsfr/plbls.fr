@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INDEX_ATELIER_VIDE, appliquer, commandeArret, commandePrompt, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
+import { INDEX_ATELIER_VIDE, appliquer, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
 
 const nouveau = (): { tours: Tour[]; flux: Flux } => ({ tours: [{ role: 'user', blocs: [{ genre: 'texte', texte: 'liste' }] }, { role: 'assistant', blocs: [] }], flux: { base: 0 } })
 
@@ -97,8 +97,23 @@ describe('commun', () => {
     expect(texteResultat([{ type: 'text', text: 'a' }, { type: 'image' }, 'b'])).toBe('a\n[image]\nb')
     expect(texteResultat({ content: 'c' })).toBe('c')
     expect(nomProjet('E:\\plbls\\plbls.fr\\')).toBe('plbls.fr')
-    const s: SessionAtelier = { id: '1', titre: 'T', harnais: 'pi', dossier: 'D', modele: '', contexte: null, toutAutoriser: false, tours: [], maj: 5 }
+    const s: SessionAtelier = { id: '1', titre: 'T', harnais: 'pi', dossier: 'D', modele: '', toutAutoriser: false, tours: [], maj: 5 }
     const index = resumerSession({ ...INDEX_ATELIER_VIDE, sessions: [{ id: '2', titre: 'U', harnais: 'claude', dossier: 'D', maj: 9 }, { id: '1', titre: 'vieux', harnais: 'pi', dossier: 'D', maj: 1 }] }, s)
     expect(index.sessions.map((x) => [x.id, x.titre])).toEqual([['2', 'U'], ['1', 'T']])
+  })
+
+  it('regroupe les modèles et écrit le changement de modèle', () => {
+    const groupes = groupesModeles([{ valeur: 'llama.cpp/qwen', label: 'Qwen' }], [{ provider: 'llama.cpp', id: 'qwen' }, { provider: 'anthropic', id: 'claude-x', name: 'Claude X' }, { provider: 'openai', id: 'gpt' }, { provider: 'anthropic', id: 'claude-y' }])
+    expect(groupes).toEqual([
+      { groupe: 'Sur cet ordinateur', options: [{ valeur: 'llama.cpp/qwen', label: 'Qwen' }] },
+      { groupe: 'anthropic', options: [{ valeur: 'anthropic/claude-x', label: 'Claude X' }, { valeur: 'anthropic/claude-y', label: 'claude-y' }] },
+      { groupe: 'openai', options: [{ valeur: 'openai/gpt', label: 'gpt' }] },
+    ])
+    expect(lireCleModele('openrouter/meta/llama-4')).toEqual({ provider: 'openrouter', id: 'meta/llama-4' })
+    expect(lireCleModele('')).toBeNull()
+    expect(commandeModele('pi', 'llama.cpp/qwen', 'r')).toEqual({ type: 'set_model', provider: 'llama.cpp', modelId: 'qwen' })
+    expect(commandeModele('pi', '', 'r')).toBeNull()
+    expect(commandeModele('claude', 'opus', 'r')).toEqual({ type: 'control_request', request_id: 'r', request: { subtype: 'set_model', model: 'opus' } })
+    expect(commandeModele('claude', '', 'r')).toEqual({ type: 'control_request', request_id: 'r', request: { subtype: 'set_model' } })
   })
 })

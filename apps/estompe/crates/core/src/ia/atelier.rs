@@ -1,8 +1,9 @@
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -10,14 +11,13 @@ use serde::{Deserialize, Serialize};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
-use super::moteur::{self, Config, Genre, OptionsTexte, Paquet};
-use super::{demarrer, modeles, racine, telecharger, Avancement, Ia};
+use super::moteur::{self, Genre, OptionsTexte, Paquet};
+use super::{client, modeles, racine, telecharger, Avancement, Ia};
 
 pub const PI_PAQUET: &str = "@earendil-works/pi-coding-agent";
 pub const PI_VERSION: &str = "1.10.0";
-const FOURNISSEUR: &str = "estompe";
-const VARIABLE_CLE: &str = "ESTOMPE_IA_CLE";
 const ERREURS_GARDEES: usize = 4000;
+const CONTEXTE_DEFAUT: u32 = 32768;
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub fn node() -> Option<&'static Paquet> {
@@ -43,11 +43,52 @@ pub struct Session {
 
 pub type Sessions = Mutex<HashMap<String, Session>>;
 
+pub struct Routeur {
+    enfant: Child,
+    port: u16,
+    cle: String,
+    presets: String,
+}
+
+impl Routeur {
+    fn url(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+
+    fn vivant(&mut self) -> bool {
+        matches!(self.enfant.try_wait(), Ok(None))
+    }
+}
+
+impl Drop for Routeur {
+    fn drop(&mut self) {
+        let _ = self.enfant.kill();
+        let _ = self.enfant.wait();
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Harnais {
     Pi,
     Claude,
+}
+
+#[derive(Deserialize)]
+pub struct ModeleLocal {
+    fichier: String,
+    projecteur: Option<String>,
+    #[serde(default)]
+    options: OptionsTexte,
+}
+
+#[derive(Deserialize, Default)]
+pub struct Environnement {
+    #[serde(default)]
+    modeles: Vec<ModeleLocal>,
+    contexte: Option<u32>,
+    #[serde(default)]
+    cles: HashMap<String, String>,
 }
 
 fn dossier_pi(racine: &Path) -> PathBuf {
@@ -83,6 +124,14 @@ pub fn identifiant_valide(id: &str) -> Result<(), String> {
     }
 }
 
+pub fn modele_claude_valide(m: &str) -> Result<(), String> {
+    if m.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric) && m.len() <= 80 && m.bytes().all(|c| c.is_ascii_alphanumeric() || b"-._[]".contains(&c)) {
+        Ok(())
+    } else {
+        Err("modèle Claude invalide".into())
+    }
+}
+
 pub fn ligne_valide(ligne: &str) -> Result<(), String> {
     match serde_json::from_str::<serde_json::Value>(ligne) {
         Ok(serde_json::Value::Object(_)) => Ok(()),
@@ -90,35 +139,124 @@ pub fn ligne_valide(ligne: &str) -> Result<(), String> {
     }
 }
 
-fn dossier_agent_pi() -> Option<PathBuf> {
-    if let Some(d) = std::env::var_os("PI_CODING_AGENT_DIR").filter(|d| !d.is_empty()) {
-        return Some(PathBuf::from(d));
+pub fn cles_valides(cles: &HashMap<String, String>) -> Result<(), String> {
+    for (nom, valeur) in cles {
+        let nom_ok = nom.len() <= 64 && nom.ends_with("_API_KEY") && nom.as_bytes().first().is_some_and(u8::is_ascii_uppercase) && nom.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_');
+        if !nom_ok || valeur.len() > 4096 || valeur.chars().any(char::is_control) {
+            return Err(format!("clé de fournisseur refusée : {nom}"));
+        }
     }
-    std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(|h| PathBuf::from(h).join(".pi").join("agent"))
+    Ok(())
 }
 
-pub fn avec_fournisseur(existant: &str, url: &str, modele: &str, contexte: Option<u32>) -> Result<String, String> {
-    let mut config: serde_json::Value = if existant.trim().is_empty() { serde_json::json!({}) } else { serde_json::from_str(existant).map_err(|e| format!("models.json de Pi illisible : {e}"))? };
-    let racine = config.as_object_mut().ok_or("models.json de Pi : un objet est attendu")?;
-    let fournisseurs = racine.entry("providers").or_insert_with(|| serde_json::json!({}));
-    let fournisseurs = fournisseurs.as_object_mut().ok_or("models.json de Pi : « providers » doit être un objet")?;
-    let mut entree = serde_json::json!({ "id": modele, "name": format!("{} (Estompe, local)", modele.trim_end_matches(".gguf")) });
-    if let Some(c) = contexte {
-        entree["contextWindow"] = c.into();
-    }
-    fournisseurs.insert(
-        FOURNISSEUR.into(),
-        serde_json::json!({ "baseUrl": format!("{url}/v1"), "apiKey": format!("${VARIABLE_CLE}"), "api": "openai-completions", "models": [entree] }),
-    );
-    serde_json::to_string_pretty(&config).map_err(|e| e.to_string())
+pub fn nom_routeur(fichier: &str) -> &str {
+    fichier.strip_suffix(".gguf").unwrap_or(fichier)
 }
 
-fn declarer_modele(url: &str, modele: &str, contexte: Option<u32>) -> Result<(), String> {
-    let dossier = dossier_agent_pi().ok_or("dossier de configuration de Pi introuvable")?;
+fn valeur_ini(v: &str) -> Result<&str, String> {
+    if v.is_empty() || v.chars().any(|c| c.is_control() || c == '[' || c == ']') {
+        Err(format!("valeur refusée dans les préréglages : {v}"))
+    } else {
+        Ok(v)
+    }
+}
+
+pub fn presets(racine: &Path, modeles: &[ModeleLocal], contexte: u32) -> Result<String, String> {
+    let mut ini = String::new();
+    for m in modeles {
+        m.options.valider()?;
+        let chemin = modeles::chemin(racine, Genre::Texte, &m.fichier)?;
+        ini.push_str(&format!("[{}]\nmodel = {}\nctx-size = {contexte}\n", valeur_ini(nom_routeur(&m.fichier))?, valeur_ini(&chemin.to_string_lossy())?));
+        if let Some(p) = m.projecteur.as_deref().filter(|p| !p.is_empty()) {
+            ini.push_str(&format!("mmproj = {}\n", valeur_ini(&modeles::chemin(racine, Genre::Texte, p)?.to_string_lossy())?));
+        }
+        let o = &m.options;
+        for (cle, v) in [("n-gpu-layers", o.couches_gpu), ("n-cpu-moe", o.experts_cpu), ("threads", o.fils), ("batch-size", o.lot), ("ubatch-size", o.micro_lot)] {
+            if let Some(v) = v {
+                ini.push_str(&format!("{cle} = {v}\n"));
+            }
+        }
+        for (cle, v) in [("flash-attn", &o.flash), ("cache-type-k", &o.cache_k), ("cache-type-v", &o.cache_v)] {
+            if let Some(v) = v {
+                ini.push_str(&format!("{cle} = {}\n", valeur_ini(v)?));
+            }
+        }
+        if !o.tenseurs.is_empty() {
+            let t = o.tenseurs.iter().map(|t| valeur_ini(t)).collect::<Result<Vec<_>, _>>()?.join(",");
+            ini.push_str(&format!("override-tensor = {t}\n"));
+        }
+        if o.tous_experts_cpu {
+            ini.push_str("cpu-moe = 1\n");
+        }
+        ini.push('\n');
+    }
+    Ok(ini)
+}
+
+async fn routeur(app: &AppHandle, ia: &Ia, env: &Environnement) -> Result<Option<(String, String)>, String> {
+    if env.modeles.is_empty() {
+        return Ok(None);
+    }
+    let r = racine(app)?;
+    let contenu = presets(&r, &env.modeles, env.contexte.unwrap_or(CONTEXTE_DEFAUT).clamp(2048, 1 << 20))?;
+    let mut verrou = ia.routeur.lock().await;
+    if let Some(actuel) = verrou.as_mut() {
+        if actuel.presets == contenu && actuel.vivant() {
+            return Ok(Some((actuel.url(), actuel.cle.clone())));
+        }
+    }
+    *verrou = None;
+    *ia.texte.lock().await = None;
+    *ia.images.lock().await = None;
+    let exe = moteur::executable_actif(&r, Genre::Texte).filter(|e| e.is_file()).ok_or("moteur de texte non installé : installe-le depuis la page Modèles")?;
+    let dossier = r.join("atelier");
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-    let fichier = dossier.join("models.json");
-    let existant = fs::read_to_string(&fichier).unwrap_or_default();
-    fs::write(&fichier, avec_fournisseur(&existant, url, modele, contexte)?).map_err(|e| e.to_string())
+    let fichier = dossier.join("presets.ini");
+    fs::write(&fichier, &contenu).map_err(|e| e.to_string())?;
+    let journal = r.join("moteurs").join("routeur.log");
+    let sortie = File::create(&journal).map_err(|e| e.to_string())?;
+    let erreurs = sortie.try_clone().map_err(|e| e.to_string())?;
+    let (port, cle) = (moteur::port_libre()?, moteur::jeton()?);
+    let mut commande = Command::new(&exe);
+    commande
+        .arg("--models-preset")
+        .arg(&fichier)
+        .args(["--host", "127.0.0.1", "--port", &port.to_string(), "--api-key", &cle, "--models-max", "1", "--offline", "--no-mmproj-auto", "--sleep-idle-seconds", "600"])
+        .current_dir(exe.parent().unwrap_or(Path::new(".")))
+        .stdin(Stdio::null())
+        .stdout(sortie)
+        .stderr(erreurs);
+    let enfant = sans_console(&mut commande).spawn().map_err(|e| format!("le routeur de modèles ne se lance pas : {e}"))?;
+    let mut routeur = Routeur { enfant, port, cle, presets: contenu };
+    let http = client()?;
+    let debut = Instant::now();
+    loop {
+        if !routeur.vivant() {
+            return Err(format!("le routeur de modèles s’est arrêté : {}", moteur::fin_journal(&journal)));
+        }
+        if http.get(format!("{}/v1/models", routeur.url())).bearer_auth(&routeur.cle).send().await.is_ok_and(|r| r.status().is_success()) {
+            break;
+        }
+        if debut.elapsed() > Duration::from_secs(60) {
+            return Err("le routeur de modèles ne répond pas".into());
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    let acces = (routeur.url(), routeur.cle.clone());
+    *verrou = Some(routeur);
+    Ok(Some(acces))
+}
+
+fn commande_pi(r: &Path, acces: Option<(String, String)>, cles: &HashMap<String, String>) -> Result<Command, String> {
+    if !pi_installe(r) {
+        return Err("Pi n’est pas installé".into());
+    }
+    let mut c = Command::new(exe_node(r).ok_or("l’Atelier n’est pas disponible sur cette plateforme")?);
+    c.arg(script_pi(r)).args(["--mode", "rpc"]).envs(cles);
+    if let Some((url, cle)) = acces {
+        c.env("LLAMA_BASE_URL", url).env("LLAMA_API_KEY", cle);
+    }
+    Ok(c)
 }
 
 #[derive(Serialize)]
@@ -127,6 +265,7 @@ pub struct EtatAtelier {
     pi: bool,
     pi_version: &'static str,
     claude: Option<String>,
+    moteur_texte: bool,
 }
 
 fn version_claude() -> Option<String> {
@@ -139,7 +278,7 @@ pub async fn atelier_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<EtatAteli
     ia.cle()?;
     let r = racine(&app)?;
     let claude = tauri::async_runtime::spawn_blocking(version_claude).await.map_err(|e| e.to_string())?;
-    Ok(EtatAtelier { disponible: node().is_some(), pi: pi_installe(&r), pi_version: PI_VERSION, claude })
+    Ok(EtatAtelier { disponible: node().is_some(), pi: pi_installe(&r), pi_version: PI_VERSION, claude, moteur_texte: moteur::installe(&r, Genre::Texte) })
 }
 
 #[tauri::command]
@@ -194,24 +333,68 @@ fn installer_pi(racine: &Path, node: &Path) -> Result<(), String> {
     fs::rename(&partiel, &final_).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub async fn atelier_modeles(app: AppHandle, ia: State<'_, Ia>, env: Environnement) -> Result<Vec<serde_json::Value>, String> {
+    ia.cle()?;
+    cles_valides(&env.cles)?;
+    let r = racine(&app)?;
+    let acces = routeur(&app, &ia, &env).await?;
+    let attente = if acces.is_some() { Duration::from_secs(3) } else { Duration::from_millis(500) };
+    let dossier = r.join("atelier");
+    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
+    let mut commande = commande_pi(&r, acces, &env.cles)?;
+    commande.arg("--no-session").current_dir(&dossier);
+    tauri::async_runtime::spawn_blocking(move || sonder(commande, attente)).await.map_err(|e| e.to_string())?
+}
+
+fn sonder(mut commande: Command, attente: Duration) -> Result<Vec<serde_json::Value>, String> {
+    let mut enfant = sans_console(commande.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())).spawn().map_err(|e| format!("Pi ne se lance pas : {e}"))?;
+    let sortie = enfant.stdout.take().ok_or("sortie de Pi indisponible")?;
+    let (envoi, reception) = mpsc::channel();
+    std::thread::spawn(move || {
+        for ligne in BufReader::new(sortie).lines().map_while(Result::ok) {
+            if envoi.send(ligne).is_err() {
+                return;
+            }
+        }
+    });
+    std::thread::sleep(attente);
+    let resultat = (|| {
+        let entree = enfant.stdin.as_mut().ok_or("entrée de Pi indisponible")?;
+        entree.write_all(b"{\"id\":\"modeles\",\"type\":\"get_available_models\"}\n").and_then(|_| entree.flush()).map_err(|e| e.to_string())?;
+        let debut = Instant::now();
+        while let Some(reste) = Duration::from_secs(15).checked_sub(debut.elapsed()) {
+            let ligne = reception.recv_timeout(reste).map_err(|_| "Pi ne répond pas".to_string())?;
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&ligne) else { continue };
+            if v["id"] == "modeles" {
+                return Ok(v["data"]["models"].as_array().cloned().unwrap_or_default());
+            }
+        }
+        Err("Pi ne répond pas".to_string())
+    })();
+    let _ = enfant.kill();
+    let _ = enfant.wait();
+    resultat
+}
+
 #[derive(Deserialize)]
 pub struct Ouverture {
     id: String,
     harnais: Harnais,
     dossier: String,
     reprise: Option<String>,
-    modele: Option<String>,
-    contexte: Option<u32>,
-    #[serde(default)]
-    options: OptionsTexte,
+    modele_claude: Option<String>,
     #[serde(default)]
     tout_autoriser: bool,
+    #[serde(default)]
+    env: Environnement,
 }
 
 #[tauri::command]
 pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouverture, canal: Channel<String>) -> Result<(), String> {
     ia.cle()?;
     identifiant_valide(&requete.id)?;
+    cles_valides(&requete.env.cles)?;
     if let Some(r) = &requete.reprise {
         identifiant_valide(r)?;
     }
@@ -223,20 +406,10 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
     let r = racine(&app)?;
     let mut commande = match requete.harnais {
         Harnais::Pi => {
-            if !pi_installe(&r) {
-                return Err("Pi n’est pas installé".into());
-            }
-            let mut c = Command::new(exe_node(&r).ok_or("l’Atelier n’est pas disponible sur cette plateforme")?);
-            c.arg(script_pi(&r)).args(["--mode", "rpc"]);
+            let acces = routeur(&app, &ia, &requete.env).await?;
+            let mut c = commande_pi(&r, acces, &requete.env.cles)?;
             if let Some(s) = &requete.reprise {
                 c.args(["--session", s]);
-            }
-            if let Some(m) = requete.modele.as_deref().filter(|m| !m.is_empty()) {
-                requete.options.valider()?;
-                let chemin = modeles::chemin(&r, Genre::Texte, m)?;
-                let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele: chemin, projecteur: None, contexte: requete.contexte, vae: None, encodeur: None, vision: None, loras: None, options: requete.options }).await?;
-                declarer_modele(&url, m, requete.contexte)?;
-                c.args(["--provider", FOURNISSEUR, "--model", m]).env(VARIABLE_CLE, cle);
             }
             c
         }
@@ -244,6 +417,10 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
             let mut c = Command::new("claude");
             c.args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode"]);
             c.arg(if requete.tout_autoriser { "bypassPermissions" } else { "acceptEdits" });
+            if let Some(m) = requete.modele_claude.as_deref().filter(|m| !m.is_empty()) {
+                modele_claude_valide(m)?;
+                c.args(["--model", m]);
+            }
             if let Some(s) = &requete.reprise {
                 c.args(["--resume", s]);
             }
@@ -329,11 +506,12 @@ pub fn fermer(ia: &Ia, id: &str) {
     }
 }
 
-pub fn fermer_tout(ia: &Ia) {
+pub async fn fermer_tout(ia: &Ia) {
     let sessions: Vec<_> = ia.atelier.lock().unwrap_or_else(|e| e.into_inner()).drain().map(|(_, s)| s).collect();
     for s in sessions {
         arreter(s);
     }
+    *ia.routeur.lock().await = None;
 }
 
 fn arreter(mut s: Session) {
@@ -355,20 +533,24 @@ fn arreter(mut s: Session) {
 mod tests {
     use super::*;
 
+    fn modele(fichier: &str, options: OptionsTexte) -> ModeleLocal {
+        ModeleLocal { fichier: fichier.into(), projecteur: None, options }
+    }
+
     #[test]
-    fn fournisseur_ajoute_sans_toucher_aux_autres() {
-        let existant = r#"{"providers":{"ollama":{"baseUrl":"http://localhost:11434/v1"}},"autre":1}"#;
-        let v: serde_json::Value = serde_json::from_str(&avec_fournisseur(existant, "http://127.0.0.1:5000", "qwen.gguf", Some(8192)).unwrap()).unwrap();
-        assert_eq!(v["autre"], 1);
-        assert_eq!(v["providers"]["ollama"]["baseUrl"], "http://localhost:11434/v1");
-        assert_eq!(v["providers"]["estompe"]["baseUrl"], "http://127.0.0.1:5000/v1");
-        assert_eq!(v["providers"]["estompe"]["apiKey"], "$ESTOMPE_IA_CLE");
-        assert_eq!(v["providers"]["estompe"]["models"][0]["id"], "qwen.gguf");
-        assert_eq!(v["providers"]["estompe"]["models"][0]["contextWindow"], 8192);
-        let neuf: serde_json::Value = serde_json::from_str(&avec_fournisseur("", "http://x", "m.gguf", None).unwrap()).unwrap();
-        assert!(neuf["providers"]["estompe"]["models"][0].get("contextWindow").is_none());
-        assert!(avec_fournisseur("[]", "http://x", "m", None).is_err());
-        assert!(avec_fournisseur("{pas du json", "http://x", "m", None).is_err());
+    fn preset_par_modele_avec_ses_reglages() {
+        let r = std::env::temp_dir().join("estompe-atelier-presets");
+        let options = OptionsTexte { couches_gpu: Some(99), flash: Some("on".into()), tenseurs: vec!["exps=CPU".into(), "blk.1=CPU".into()], tous_experts_cpu: true, ..Default::default() };
+        let mut avec_proj = modele("qwen.Q8_0.gguf", options);
+        avec_proj.projecteur = Some("qwen.mmproj.gguf".into());
+        let ini = presets(&r, &[avec_proj, modele("autre.gguf", OptionsTexte::default())], 32768).unwrap();
+        let dossier = modeles::dossier(&r, Genre::Texte);
+        assert!(ini.starts_with(&format!("[qwen.Q8_0]\nmodel = {}\nctx-size = 32768\nmmproj = {}\n", dossier.join("qwen.Q8_0.gguf").display(), dossier.join("qwen.mmproj.gguf").display())));
+        assert!(ini.contains("n-gpu-layers = 99\nflash-attn = on\noverride-tensor = exps=CPU,blk.1=CPU\ncpu-moe = 1\n"));
+        assert!(ini.contains("\n[autre]\n"));
+        let piege = OptionsTexte { tenseurs: vec!["x=CPU\n[pirate]".into()], ..Default::default() };
+        assert!(presets(&r, &[modele("m.gguf", piege)], 4096).is_err());
+        assert!(presets(&r, &[modele("../m.gguf", OptionsTexte::default())], 4096).is_err());
     }
 
     #[test]
@@ -381,5 +563,15 @@ mod tests {
         assert!(ligne_valide(r#"{"type":"abort"}"#).is_ok());
         assert!(ligne_valide("[1]").is_err());
         assert!(ligne_valide("abort").is_err());
+        assert!(modele_claude_valide("opus").is_ok());
+        assert!(modele_claude_valide("claude-opus-5-5[1m]").is_ok());
+        assert!(modele_claude_valide("--dangerously").is_err());
+        assert!(modele_claude_valide("a b").is_err());
+        let cles = |n: &str, v: &str| HashMap::from([(n.to_string(), v.to_string())]);
+        assert!(cles_valides(&cles("ANTHROPIC_API_KEY", "sk-ant-x")).is_ok());
+        assert!(cles_valides(&cles("PATH", "x")).is_err());
+        assert!(cles_valides(&cles("NODE_OPTIONS_API_KEY", "a\nb")).is_err());
+        assert!(cles_valides(&cles("anthropic_api_key", "x")).is_err());
+        assert_eq!(nom_routeur("a-00001-of-00002.gguf"), "a-00001-of-00002");
     }
 }

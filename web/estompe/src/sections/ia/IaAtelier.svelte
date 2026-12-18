@@ -1,12 +1,13 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Progression, Segments, octets } from '@plbls/ui-svelte'
+  import { Alerte, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CONTEXTES, ESPACE_IA, nomLisible } from './ia'
-  import { ia, texteErreur } from './ia.svelte'
-  import { HARNAIS, nomProjet, resumeOutil, type Harnais } from './atelier'
+  import { ESPACE_IA } from './ia'
+  import { texteErreur } from './ia.svelte'
+  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
+  import IaAtelierReglages from './IaAtelierReglages.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
 
@@ -15,53 +16,91 @@
   let erreur = $state('')
   let saisie = $state('')
   let fil = $state<HTMLElement>()
+  let champ = $state<HTMLTextAreaElement>()
+  let reglages = $state(false)
+  let collant = $state(true)
   let dossier = $state('')
   let harnais = $state<Harnais>('pi')
   let modele = $state('')
-  let contexte = $state<number | null>(32768)
   let toutAutoriser = $state(false)
 
-  const modelesLocaux = $derived(ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur))
+  const harnaisActif = $derived(vive?.session.harnais ?? harnais)
+  const modeleActif = $derived(vive ? vive.session.modele : modele)
+  const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
+  const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé : ouvre les réglages de l’Atelier pour l’installer.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
 
-  void atelier.charger().then(() => (dossier ||= atelier.index.projets[0] ?? ''), (e) => (erreur = texteErreur(e))).finally(() => (chargement = false))
+  void atelier.charger().then(() => {
+    dossier ||= atelier.index.projets[0] ?? ''
+    modele = harnais === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
+  }, (e) => (erreur = texteErreur(e))).finally(() => (chargement = false))
 
   $effect(() => {
     const cible = id
     erreur = ''
     vive = null
+    collant = true
     if (cible) void atelier.lire(cible).then((v) => { if (id === cible) vive = v; void enBas() }, (e) => (erreur = texteErreur(e)))
+    else void tick().then(() => champ?.focus())
   })
 
   $effect(() => {
-    void vive?.session.tours.at(-1)?.blocs.length
-    void enBas()
+    const t = vive?.session.tours.at(-1)
+    void t?.blocs.length
+    void t?.blocs.at(-1)
+    void (t?.blocs.at(-1) as { texte?: string } | undefined)?.texte
+    void (t?.blocs.at(-1) as { sortie?: string } | undefined)?.sortie
+    void vive?.occupe
+    if (collant) void enBas()
   })
 
   async function enBas() {
     await tick()
-    if (fil && fil.scrollHeight - fil.scrollTop - fil.clientHeight < 200) fil.scrollTop = fil.scrollHeight
+    if (fil) fil.scrollTop = fil.scrollHeight
   }
 
-  async function ajouterProjet() {
+  function defilement() {
+    if (fil) collant = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 80
+  }
+
+  function changerHarnais(h: Harnais) {
+    harnais = h
+    modele = h === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
+  }
+
+  async function choisirProjet(valeur: string) {
+    if (valeur !== '+') {
+      dossier = valeur
+      return
+    }
     try {
-      const d = await atelier.ajouterProjet()
-      if (d) dossier = d
+      dossier = (await atelier.ajouterProjet()) ?? dossier
     } catch (e) {
       erreur = texteErreur(e)
     }
   }
 
-  async function installer() {
-    erreur = ''
-    await atelier.installer().catch((e) => (erreur = texteErreur(e)))
+  function choisirModele(valeur: string) {
+    if (!vive || !id) {
+      modele = valeur
+      return
+    }
+    void atelier.choisirModele(id, valeur).catch((e) => (erreur = texteErreur(e)))
   }
 
-  async function demarrer() {
-    if (!saisie.trim() || !dossier || !pret) return
+  async function envoyer() {
+    const texte = saisie.trim()
+    if (!texte) return
     erreur = ''
+    if (id && vive) {
+      saisie = ''
+      collant = true
+      void atelier.envoyer(id, texte)
+      return
+    }
+    if (!dossier || !pret) return
     try {
-      const nouvel = await atelier.creer({ dossier, harnais, modele, contexte, toutAutoriser, texte: saisie })
+      const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, texte })
       saisie = ''
       router.go(hrefs.space(ESPACE_IA, `a-${nouvel}`))
     } catch (e) {
@@ -69,177 +108,158 @@
     }
   }
 
-  function envoyer() {
-    if (id && saisie.trim()) {
-      void atelier.envoyer(id, saisie)
-      saisie = ''
-    } else if (!id) void demarrer()
-  }
-
   function clavier(e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault()
-      envoyer()
+      void envoyer()
     }
   }
-
-  const cleModele = (m: { provider: string; id: string }) => `${m.provider}/${m.id}`
 </script>
 
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t at-titre">
     <h1 class="v-ell">{vive?.session.titre ?? 'Atelier'}</h1>
-    {#if vive}<span class="v-note v-ell" title={vive.session.dossier}>{HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle} · {nomProjet(vive.session.dossier)}</span>{/if}
+    {#if vive}<span class="v-note v-ell" title={vive.session.dossier}><Icon name="dossier" size={12} /> {nomProjet(vive.session.dossier)} · {HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}</span>{/if}
   </div>
-  {#if vive && vive.session.harnais === 'pi' && vive.modeles.length}
-    <div class="main-head-actions">
-      <select class="plbls-input plbls-select at-modele" aria-label="Modèle de la session" value={vive.modele ? cleModele(vive.modele) : ''} disabled={vive.occupe} onchange={(e) => { const m = vive?.modeles.find((x) => cleModele(x) === e.currentTarget.value); if (m && id) void atelier.choisirModele(id, m).catch((err) => (erreur = texteErreur(err))) }}>
-        {#if !vive.modele}<option value="">Modèle de Pi</option>{/if}
-        {#each vive.modeles as m (cleModele(m))}<option value={cleModele(m)}>{m.name ?? m.id} · {m.provider}</option>{/each}
-      </select>
-    </div>
-  {/if}
+  <div class="main-head-actions">
+    <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
+  </div>
 </header>
 
 <div class="ia-atelier">
-<section class="ia-centre">
-{#if chargement}
-  <div class="at-centre"><Loader /></div>
-{:else if atelier.etat && !atelier.etat.disponible}
-  <EtatVide icone="commande" titre="Atelier indisponible" texte="L’Atelier lance Pi ou Claude Code sur cet ordinateur : il n’existe que dans l’application Windows." />
-{:else if id && !vive}
-  <div class="at-centre">{#if erreur}<Alerte ton="danger">{erreur}</Alerte>{:else}<Loader />{/if}</div>
-{:else if vive}
-  <div class="ia-fil at-fil" bind:this={fil}>
-    <div class="at-colonne">
-      {#each vive.session.tours as t, i (i)}
-        <article class="at-tour {t.role}">
-          {#if t.role === 'user'}
-            <p class="at-demande">{t.blocs.map((b) => (b.genre === 'outil' ? '' : b.texte)).join('')}</p>
-          {:else}
-            {#each t.blocs as b, j (j)}
-              {#if b.genre === 'texte'}
-                {#if b.texte}<div class="at-texte">{@html renderMarkdown(b.texte)}</div>{/if}
-              {:else if b.genre === 'reflexion'}
-                {#if b.texte}<details class="at-reflexion"><summary>Réflexion</summary><p>{b.texte}</p></details>{/if}
-              {:else if b.genre === 'outil'}
-                <details class="at-outil" class:erreur={b.erreur}>
-                  <summary><Icon name="commande" size={14} /><strong>{b.nom || 'outil'}</strong><span class="v-ell">{resumeOutil(b)}</span>{#if b.sortie === undefined && vive.occupe}<span class="at-actif" title="En cours"></span>{/if}</summary>
-                  <pre>{b.entree}</pre>
-                  {#if b.sortie !== undefined}<pre class="at-sortie">{b.sortie || '(aucune sortie)'}</pre>{/if}
-                </details>
+  <section class="ia-centre at-centre">
+    {#if chargement}
+      <div class="at-attente"><Loader /></div>
+    {:else if atelier.etat && !atelier.etat.disponible}
+      <EtatVide icone="commande" titre="Atelier indisponible" texte="L’Atelier lance Pi ou Claude Code sur cet ordinateur : il n’existe que dans l’application Windows." />
+    {:else}
+      <div class="at-fil" class:vide={!vive} bind:this={fil} onscroll={defilement}>
+        {#if id && !vive}
+          <div class="at-attente">{#if erreur}<Alerte ton="danger">{erreur}</Alerte>{:else}<Loader />{/if}</div>
+        {:else if vive}
+          <div class="at-colonne">
+            {#each vive.session.tours as t, i (i)}
+              {#if t.role === 'user'}
+                <p class="at-demande">{t.blocs.map((b) => (b.genre === 'outil' ? '' : b.texte)).join('')}</p>
+              {:else}
+                <div class="at-reponse">
+                  {#each t.blocs as b, j (j)}
+                    {#if b.genre === 'texte'}
+                      {#if b.texte}<div class="at-texte">{@html renderMarkdown(b.texte)}</div>{/if}
+                    {:else if b.genre === 'reflexion'}
+                      {#if b.texte}<details class="at-reflexion"><summary>Réflexion</summary><p>{b.texte}</p></details>{/if}
+                    {:else if b.genre === 'outil'}
+                      <details class="at-outil" class:erreur={b.erreur}>
+                        <summary>
+                          <span class="at-puce" class:actif={b.sortie === undefined && vive.occupe} class:ko={b.erreur}></span>
+                          <strong>{b.nom || 'outil'}</strong><span class="at-arg v-ell">{resumeOutil(b)}</span>
+                        </summary>
+                        <pre>{b.entree}</pre>
+                        {#if b.sortie !== undefined}<pre class="at-sortie">{b.sortie || '(aucune sortie)'}</pre>{/if}
+                      </details>
+                    {/if}
+                  {/each}
+                  {#if vive.occupe && i === vive.session.tours.length - 1}<span class="at-travail" role="status"><span></span><span></span><span></span>{vive.ouverte ? 'Au travail' : 'Démarrage'}</span>{/if}
+                  {#if t.erreur}<Alerte ton="danger"><span class="at-erreur">{t.erreur}</span></Alerte>{/if}
+                </div>
               {/if}
             {/each}
-            {#if vive.occupe && i === vive.session.tours.length - 1 && !t.blocs.length}<span class="v-note">{vive.ouverte ? 'Réflexion en cours…' : 'Démarrage…'}</span>{/if}
-            {#if t.erreur}<Alerte ton="danger"><span class="at-erreur">{t.erreur}</span></Alerte>{/if}
-          {/if}
-        </article>
-      {/each}
-    </div>
-  </div>
-{:else}
-  <div class="ia-fil at-fil">
-    <div class="at-colonne at-nouvelle">
-      <h2>Nouvelle session</h2>
-      {#if atelier.etat && !atelier.etat.pi}
-        <div class="at-carte">
-          <p>Pi n’est pas installé. Estompe télécharge Node.js et Pi {atelier.etat.pi_version} dans ses propres dossiers, sans toucher au reste de l’ordinateur.</p>
-          {#if atelier.installation}
-            <Progression label="Installation de Pi" valeur={atelier.installation.recu} max={atelier.installation.total ?? 1} indetermine={!atelier.installation.total || atelier.installation.recu >= atelier.installation.total} />
-            <span class="v-note">{atelier.installation.total && atelier.installation.recu < atelier.installation.total ? `Node.js : ${octets(atelier.installation.recu)} sur ${octets(atelier.installation.total)}` : 'Installation de Pi…'}</span>
-          {:else}
-            <Bouton icone="telecharge" onclick={installer}>Installer Pi</Bouton>
-          {/if}
-        </div>
-      {/if}
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="at-projet">Projet</label>
-        <div class="at-ligne">
-          <select id="at-projet" class="plbls-input plbls-select grow" bind:value={dossier}>
-            {#if !atelier.index.projets.length}<option value="">Aucun projet</option>{/if}
-            {#each atelier.index.projets as p (p)}<option value={p}>{nomProjet(p)} · {p}</option>{/each}
-          </select>
-          <Bouton variante="contour" icone="dossier" onclick={ajouterProjet}>Ajouter un dossier</Bouton>
-        </div>
-      </div>
-      <div class="plbls-field">
-        <span class="plbls-field__label">Moteur</span>
-        <Segments label="Moteur" bind:valeur={harnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
-      </div>
-      {#if harnais === 'pi'}
-        <div class="plbls-field">
-          <label class="plbls-field__label" for="at-modele">Modèle au démarrage</label>
-          <select id="at-modele" class="plbls-input plbls-select" bind:value={modele}>
-            <option value="">Celui configuré dans Pi (clé API, autre fournisseur…)</option>
-            {#each modelesLocaux as m (m.fichier)}<option value={m.fichier}>{nomLisible(m.fichier)} (local)</option>{/each}
-          </select>
-          <span class="v-note">Un modèle local est servi par le moteur de l’IA locale. Les autres modèles de Pi restent au choix dans la session.</span>
-        </div>
-        {#if modele}
-          <div class="plbls-field">
-            <label class="plbls-field__label" for="at-ctx">Taille du contexte</label>
-            <select id="at-ctx" class="plbls-input plbls-select" bind:value={contexte}>
-              {#each CONTEXTES as c (c)}<option value={c}>{c === null ? 'Automatique' : `${c.toLocaleString('fr-FR')} jetons`}</option>{/each}
-            </select>
-            <span class="v-note">Un agent de code a besoin d’au moins 32 768 jetons.</span>
+          </div>
+        {:else}
+          <div class="at-accueil">
+            <h2>Que fait-on ?</h2>
+            <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal.</p>
+            {#if manque}<Alerte ton="info">{manque}</Alerte>{/if}
           </div>
         {/if}
-      {:else}
-        {#if atelier.etat?.claude}
-          <p class="v-note">{atelier.etat.claude} : la session utilise la connexion de la commande claude (ton abonnement).</p>
-        {:else}
-          <Alerte ton="info">Claude Code est introuvable. Installe-le, puis connecte-toi une fois en lançant <code>claude</code> dans un terminal.</Alerte>
-        {/if}
-        <Interrupteur bind:checked={toutAutoriser}>Autoriser toutes les commandes sans demander</Interrupteur>
-        <span class="v-note">Sans cette option, Claude Code peut modifier les fichiers du projet mais refuse les commandes qu’il n’est pas autorisé à lancer.</span>
-      {/if}
-      {#if harnais === 'pi'}<span class="v-note">Pi lance les commandes et modifie les fichiers du projet sans demander : choisis un dossier que tu lui confies.</span>{/if}
-    </div>
-  </div>
-{/if}
-
-{#if !chargement && atelier.etat?.disponible && (vive || !id)}
-  <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); envoyer() }}>
-    {#if erreur && (vive || !id)}<Alerte ton="danger">{erreur}</Alerte>{/if}
-    <div class="ia-boite">
-      <div class="ia-saisie-ligne">
-        <textarea class="grow" rows="1" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill (Maj+Entrée : nouvelle ligne)' : 'Que doit faire l’agent ? (Entrée pour démarrer)'} bind:value={saisie} onkeydown={clavier}></textarea>
-        {#if vive?.occupe}
-          <BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />
-        {/if}
-        <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
       </div>
-    </div>
-  </form>
-{/if}
-</section>
+
+      {#if !collant && vive}<button class="at-bas" onclick={() => { collant = true; void enBas() }}><Icon name="bas" size={14} /> Aller en bas</button>{/if}
+
+      {#if vive || !id}
+        <form class="ia-saisie at-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }}>
+          {#if erreur && (vive || !id)}<Alerte ton="danger">{erreur}</Alerte>{/if}
+          <div class="ia-boite at-boite">
+            <textarea bind:this={champ} rows="2" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill…' : 'Décris ce que l’agent doit faire…'} bind:value={saisie} onkeydown={clavier}></textarea>
+            <div class="at-outils">
+              {#if !vive}
+                <select class="at-choix" aria-label="Projet" value={dossier} onchange={(e) => void choisirProjet(e.currentTarget.value)} title={dossier}>
+                  {#if !dossier}<option value="">Choisir un projet</option>{/if}
+                  {#each atelier.index.projets as p (p)}<option value={p}>{nomProjet(p)}</option>{/each}
+                  <option value="+">Ajouter un dossier…</option>
+                </select>
+                <Segments label="Moteur" valeur={harnais} onchange={changerHarnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
+              {/if}
+              <select class="at-choix at-modele" aria-label="Modèle" value={modeleActif} disabled={vive?.occupe} onchange={(e) => choisirModele(e.currentTarget.value)}>
+                {#if harnaisActif === 'pi'}
+                  <option value="">Modèle par défaut de Pi</option>
+                  {#if modeleActif && !groupesPi.some((g) => g.options.some((o) => o.valeur === modeleActif))}<option value={modeleActif}>{modeleActif}</option>{/if}
+                  {#each groupesPi as g (g.groupe)}
+                    <optgroup label={g.groupe}>{#each g.options as o (o.valeur)}<option value={o.valeur}>{o.label}</option>{/each}</optgroup>
+                  {/each}
+                {:else}
+                  {#each MODELES_CLAUDE as o (o.valeur)}<option value={o.valeur}>{o.label}</option>{/each}
+                {/if}
+              </select>
+              {#if !vive && harnais === 'claude'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
+              <span class="grow"></span>
+              {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
+              <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
+            </div>
+          </div>
+          {#if !vive && harnais === 'pi'}<span class="v-note at-aide">Pi lance les commandes et modifie les fichiers du projet sans demander.</span>{/if}
+        </form>
+      {/if}
+    {/if}
+  </section>
+  {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />{/if}
 </div>
 
 <style>
   .at-titre { display: flex; flex-direction: column; min-width: 0; }
-  .at-modele { max-width: 320px; }
-  .at-centre { flex: 1; display: grid; place-items: center; padding: var(--espace-6); }
-  .at-colonne { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-4); }
-  .at-nouvelle { gap: var(--espace-4); }
-  .at-nouvelle h2 { margin: 0; font-size: 18px; }
-  .at-carte { display: flex; flex-direction: column; gap: 10px; padding: var(--espace-4); border: 1px solid var(--trait); border-radius: var(--r-l); background: var(--surface); }
-  .at-carte p { margin: 0; }
-  .at-ligne { display: flex; gap: 8px; align-items: center; }
-  .at-tour { display: flex; flex-direction: column; gap: 8px; }
-  .at-tour.user { align-items: flex-end; }
-  .at-demande { margin: 0; max-width: 85%; padding: 10px 14px; border-radius: var(--r-l); background: var(--papier-3); white-space: pre-wrap; overflow-wrap: anywhere; }
-  .at-texte { overflow-wrap: anywhere; }
+  .at-titre .v-note { display: inline-flex; align-items: center; gap: 4px; }
+  .at-centre { position: relative; min-height: 0; }
+  .at-attente { flex: 1; display: grid; place-items: center; padding: var(--espace-6); }
+  .at-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4) var(--espace-4); }
+  .at-fil.vide { display: flex; align-items: flex-end; justify-content: center; }
+  .at-colonne { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-4); }
+  .at-accueil { max-width: 720px; width: 100%; display: flex; flex-direction: column; gap: 8px; padding-bottom: var(--espace-4); }
+  .at-accueil h2 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  .at-accueil p { margin: 0; }
+  .at-demande { align-self: flex-end; margin: 0; max-width: 85%; padding: 10px 14px; border-radius: var(--r-l); background: var(--papier-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .at-reponse { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .at-texte { overflow-wrap: anywhere; line-height: 1.55; }
+  .at-texte :global(> :first-child) { margin-top: 0; }
+  .at-texte :global(> :last-child) { margin-bottom: 0; }
   .at-texte :global(pre) { overflow-x: auto; padding: 10px; border-radius: var(--r-s); background: var(--papier-2); }
-  .at-reflexion { border-left: 2px solid var(--trait-fort); padding-left: 12px; color: var(--gris); font-size: 13.5px; }
-  .at-reflexion summary, .at-outil summary { cursor: pointer; }
-  .at-reflexion p { white-space: pre-wrap; margin: 6px 0 0; }
-  .at-outil { border: 1px solid var(--trait); border-radius: var(--r-s); background: var(--surface); font-size: 13px; }
-  .at-outil.erreur { border-color: var(--danger, var(--rose-fonce)); }
-  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-width: 0; color: var(--encre-2); }
-  .at-outil summary span.v-ell { color: var(--gris); font-family: var(--mono, monospace); }
+  .at-reflexion { color: var(--gris); font-size: 13px; }
+  .at-reflexion summary, .at-outil summary { cursor: pointer; list-style: none; }
+  .at-reflexion summary::-webkit-details-marker, .at-outil summary::-webkit-details-marker { display: none; }
+  .at-reflexion p { white-space: pre-wrap; margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--trait-fort); }
+  .at-outil { font-size: 12.5px; border-radius: var(--r-s); }
+  .at-outil[open] { background: var(--surface); border: 1px solid var(--trait); }
+  .at-outil summary { display: flex; align-items: center; gap: 8px; padding: 3px 8px; min-width: 0; border-radius: var(--r-s); color: var(--encre-2); }
+  .at-outil summary:hover { background: var(--papier-2); }
+  .at-arg { color: var(--gris); font-family: var(--mono, ui-monospace, monospace); min-width: 0; }
+  .at-puce { flex: none; width: 6px; height: 6px; border-radius: 999px; background: var(--trait-fort); }
+  .at-puce.actif { background: var(--rose-fonce); animation: at-pulse 1s ease-in-out infinite; }
+  .at-puce.ko { background: var(--danger, #c0392b); }
   .at-outil pre { margin: 0; padding: 8px 10px; border-top: 1px solid var(--trait); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .at-sortie { background: var(--papier-2); }
-  .at-actif { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--rose-fonce); margin-left: auto; }
   .at-erreur { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .at-travail { display: inline-flex; align-items: center; gap: 4px; color: var(--gris); font-size: 13px; padding: 4px 8px; }
+  .at-travail span { width: 5px; height: 5px; border-radius: 999px; background: var(--rose-fonce); animation: at-pulse 1.2s ease-in-out infinite; }
+  .at-travail span:nth-child(2) { animation-delay: 0.2s; }
+  .at-travail span:nth-child(3) { animation-delay: 0.4s; margin-right: 4px; }
+  @keyframes at-pulse { 50% { opacity: 0.3; } }
+  @media (prefers-reduced-motion: reduce) { .at-puce.actif, .at-travail span { animation: none; } }
+  .at-bas { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--trait); background: var(--surface); box-shadow: var(--o2); font: inherit; font-size: 13px; cursor: pointer; }
+  .at-saisie { max-width: calc(760px + 2 * var(--espace-4)); }
+  .at-boite textarea { width: 100%; min-height: 52px; max-height: 40vh; field-sizing: content; resize: none; border: 0; outline: 0; background: transparent; color: var(--encre); font: inherit; padding: 6px 6px 0; box-sizing: border-box; }
+  .at-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .at-choix { max-width: 240px; height: 32px; padding: 0 28px 0 10px; border: 1px solid var(--trait); border-radius: 999px; background: var(--papier-2); color: var(--encre); font: inherit; font-size: 13px; cursor: pointer; text-overflow: ellipsis; }
+  .at-choix:disabled { opacity: 0.6; cursor: default; }
+  .at-modele { max-width: 280px; }
+  .at-aide { text-align: center; }
 </style>

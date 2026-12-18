@@ -1,20 +1,59 @@
 export type Harnais = 'pi' | 'claude'
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string }
-export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; contexte: number | null; toutAutoriser: boolean; reprise?: string; tours: Tour[]; maj: number }
+export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; reprise?: string; tours: Tour[]; maj: number }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
-export interface IndexAtelier { projets: string[]; sessions: ResumeSession[] }
-export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; claude: string | null }
+export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
+export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
 export interface Flux { base: number }
 export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }
+export interface ChoixModele { valeur: string; label: string }
+export interface GroupeModeles { groupe: string; options: ChoixModele[] }
 
 type Ev = Record<string, any>
 
-export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [] }
+export const LOCAL = 'llama.cpp'
+export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '' }
 export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }]
+export const CONTEXTES_ATELIER = [16384, 32768, 65536, 131072]
+export const MODELES_CLAUDE: ChoixModele[] = [{ valeur: '', label: 'Modèle par défaut' }, { valeur: 'opus', label: 'Opus' }, { valeur: 'sonnet', label: 'Sonnet' }, { valeur: 'haiku', label: 'Haiku' }]
+export const FOURNISSEURS: { variable: string; nom: string }[] = [
+  { variable: 'ANTHROPIC_API_KEY', nom: 'Anthropic' },
+  { variable: 'OPENAI_API_KEY', nom: 'OpenAI' },
+  { variable: 'GEMINI_API_KEY', nom: 'Google Gemini' },
+  { variable: 'OPENROUTER_API_KEY', nom: 'OpenRouter' },
+  { variable: 'MISTRAL_API_KEY', nom: 'Mistral' },
+  { variable: 'DEEPSEEK_API_KEY', nom: 'DeepSeek' },
+  { variable: 'GROQ_API_KEY', nom: 'Groq' },
+  { variable: 'XAI_API_KEY', nom: 'xAI' },
+]
 
 export const nomProjet = (dossier: string) => dossier.split(/[\\/]/).filter(Boolean).at(-1) ?? dossier
+export const cleModele = (m: ModelePi) => `${m.provider}/${m.id}`
+export const nomRouteur = (fichier: string) => fichier.replace(/\.gguf$/i, '')
+
+export function lireCleModele(valeur: string): ModelePi | null {
+  const i = valeur.indexOf('/')
+  return i > 0 && i < valeur.length - 1 ? { provider: valeur.slice(0, i), id: valeur.slice(i + 1) } : null
+}
+
+export function groupesModeles(locaux: ChoixModele[], pi: ModelePi[]): GroupeModeles[] {
+  const groupes: GroupeModeles[] = locaux.length ? [{ groupe: 'Sur cet ordinateur', options: locaux }] : []
+  for (const m of pi) {
+    if (m.provider === LOCAL) continue
+    let g = groupes.find((x) => x.groupe === m.provider)
+    if (!g) groupes.push((g = { groupe: m.provider, options: [] }))
+    g.options.push({ valeur: cleModele(m), label: m.name ?? m.id })
+  }
+  return groupes
+}
+
+export function commandeModele(harnais: Harnais, valeur: string, id: string): Ev | null {
+  if (harnais === 'claude') return { type: 'control_request', request_id: id, request: { subtype: 'set_model', ...(valeur ? { model: valeur } : {}) } }
+  const m = lireCleModele(valeur)
+  return m ? { type: 'set_model', provider: m.provider, modelId: m.id } : null
+}
 
 export function resumerSession(index: IndexAtelier, s: SessionAtelier): IndexAtelier {
   const resume: ResumeSession = { id: s.id, titre: s.titre, harnais: s.harnais, dossier: s.dossier, maj: s.maj }
