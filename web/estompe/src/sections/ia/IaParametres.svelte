@@ -80,7 +80,8 @@
       <li>Lire les fichiers joints : texte, code, PDF, documents Word, et images avec un modèle de vision (fichier mmproj).</li>
       {#if ia.etat?.images.disponible}<li>Créer et retoucher des images, générer des vidéos (Wan 2.2), sur la carte graphique.</li>{/if}
       <li>Chercher sur internet (DuckDuckGo) seulement si tu l’autorises dans la discussion : seule la recherche quitte l’appareil.</li>
-      <li>Rechercher et télécharger des modèles sur Hugging Face{android ? '' : ', ou importer un fichier de l’ordinateur'}.</li>
+      <li>Rechercher et télécharger des modèles sur Hugging Face{android ? '' : ', ou importer un fichier de l’ordinateur'}, avec une étiquette qui dit si l’appareil peut les faire tourner.</li>
+      {#if ia.etat?.outils}<li>Atelier : sessions d’agent de code (Pi ou Claude Code) sur un dossier de projet, avec les modèles locaux ou en ligne.</li>{/if}
       <li>Rien n’est envoyé au serveur de Plbls et rien de ce que produit l’IA ne se partage.</li>
     </ul>
   </section>
