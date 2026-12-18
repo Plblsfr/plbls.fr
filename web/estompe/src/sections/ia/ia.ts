@@ -27,14 +27,46 @@ export interface Conversation {
 }
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
-export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; modele: string; modeleImages: string; modeleRetouche: string }
-export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean }
+export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; reglagesModeles?: Record<string, ReglagesModele> }
+export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean; manquantes?: number }
 export interface Depot { id: string; telechargements: number; aimes: number }
-export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean }
-export interface EtatMoteur { disponible: boolean; installe: boolean }
+export interface FichierHf { chemin: string; taille: number | null; projecteur: boolean; parties?: number }
+export interface EtatMoteur { disponible: boolean; installe: boolean; version?: string | null; origine?: string | null; maj?: boolean }
+export interface Publication { version: string; url: string; sha256: string; taille: number | null }
+export interface OptionsMoteur { couches_gpu: number | null; experts_cpu: number | null; tous_experts_cpu: boolean; tenseurs: string[]; fils: number | null; lot: number | null; micro_lot: number | null; flash: string | null; cache_k: string | null; cache_v: string | null; sans_mmap: boolean; mlock: boolean; supplementaires: string }
+export interface Echantillonnage { top_p: number | null; top_k: number | null; min_p: number | null; repeat_penalty: number | null; presence_penalty: number | null; max_tokens: number | null; reflexion: boolean | null }
+export interface ReglagesModele { moteur: OptionsMoteur; echantillonnage: Echantillonnage }
 export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; outils: boolean }
 export interface Morceau { genre: 'texte' | 'reflexion' | 'stats' | 'outil' | 'outil_nom'; texte: string }
 export interface Stats { utilise: number; contexte: number | null; vitesse: number }
+
+export const OPTIONS_MOTEUR_VIDES: OptionsMoteur = { couches_gpu: null, experts_cpu: null, tous_experts_cpu: false, tenseurs: [], fils: null, lot: null, micro_lot: null, flash: null, cache_k: null, cache_v: null, sans_mmap: false, mlock: false, supplementaires: '' }
+export const ECHANTILLONNAGE_VIDE: Echantillonnage = { top_p: null, top_k: null, min_p: null, repeat_penalty: null, presence_penalty: null, max_tokens: null, reflexion: null }
+export const TYPES_CACHE = ['f16', 'bf16', 'q8_0', 'q5_1', 'q5_0', 'q4_1', 'q4_0', 'iq4_nl', 'f32'] as const
+
+export function reglagesModele(index: Index, fichier: string): ReglagesModele {
+  const r = index.reglagesModeles?.[fichier]
+  return { moteur: { ...OPTIONS_MOTEUR_VIDES, ...r?.moteur }, echantillonnage: { ...ECHANTILLONNAGE_VIDE, ...r?.echantillonnage } }
+}
+
+export function corpsEchantillonnage(e: Echantillonnage): Record<string, unknown> {
+  const { reflexion, ...valeurs } = e
+  const corps: Record<string, unknown> = Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v !== null && Number.isFinite(v)))
+  if (reflexion !== null) corps.chat_template_kwargs = { enable_thinking: reflexion }
+  return corps
+}
+
+export interface Conseil { nom: string; motif: RegExp; note: string; reglages: { moteur?: Partial<OptionsMoteur>; echantillonnage?: Partial<Echantillonnage> } }
+export const CONSEILS: readonly Conseil[] = [
+  { nom: 'Qwen4 MoE', motif: /qwen4.*a\d+b/i, note: 'Table d’embeddings par couche gardée en mémoire vive, échantillonnage conseillé par Qwen (température 1,0 avec réflexion, 0,7 sans).', reglages: { moteur: { tenseurs: ['per_layer_token_embd=CPU'] }, echantillonnage: { top_p: 0.95, top_k: 20, min_p: 0 } } },
+]
+export const conseilPour = (fichier: string) => CONSEILS.find((c) => c.motif.test(fichier)) ?? null
+
+export function cheminsParties(chemin: string, parties = 1): string[] {
+  const m = /^(.*)-00001-of-(\d{5})\.gguf$/i.exec(chemin)
+  if (!m || parties < 2) return [chemin]
+  return Array.from({ length: parties }, (_, i) => `${m[1]}-${String(i + 1).padStart(5, '0')}-of-${m[2]}.gguf`)
+}
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], modele: '', modeleImages: '', modeleRetouche: '' }
 export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]

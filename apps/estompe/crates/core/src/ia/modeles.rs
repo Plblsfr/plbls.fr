@@ -13,6 +13,26 @@ pub struct Modele {
     pub fichier: String,
     pub taille: u64,
     pub projecteur: bool,
+    pub manquantes: u32,
+}
+
+pub fn partie(nom: &str) -> Option<(&str, u32, u32)> {
+    let base = nom.strip_suffix(".gguf")?;
+    let (debut, total) = base.rsplit_once("-of-")?;
+    let (prefixe, numero) = debut.rsplit_once('-')?;
+    let chiffres = |t: &str| t.len() == 5 && t.bytes().all(|o| o.is_ascii_digit());
+    if !chiffres(numero) || !chiffres(total) {
+        return None;
+    }
+    let (n, t) = (numero.parse().ok()?, total.parse().ok()?);
+    (n >= 1 && n <= t && t <= 999).then_some((prefixe, n, t))
+}
+
+pub fn parties(fichier: &str) -> Vec<String> {
+    match partie(fichier) {
+        Some((prefixe, 1, total)) => (1..=total).map(|n| format!("{prefixe}-{n:05}-of-{total:05}.gguf")).collect(),
+        _ => vec![fichier.to_string()],
+    }
 }
 
 pub fn dossier(racine: &Path, genre: Genre) -> PathBuf {
@@ -62,9 +82,17 @@ pub fn lister(racine: &Path) -> Vec<Modele> {
         for e in entrees.flatten() {
             let Ok(fichier) = e.file_name().into_string() else { continue };
             let Ok(meta) = e.metadata() else { continue };
-            if meta.is_file() && fichier_valide(genre, &fichier).is_ok() {
-                sortie.push(Modele { genre, projecteur: genre == Genre::Texte && est_projecteur(&fichier), fichier, taille: meta.len() });
+            if !meta.is_file() || fichier_valide(genre, &fichier).is_err() || partie(&fichier).is_some_and(|(_, n, _)| n > 1) {
+                continue;
             }
+            let (mut taille, mut manquantes) = (meta.len(), 0);
+            for autre in parties(&fichier).iter().skip(1) {
+                match fs::metadata(dossier(racine, genre).join(autre)) {
+                    Ok(m) => taille += m.len(),
+                    Err(_) => manquantes += 1,
+                }
+            }
+            sortie.push(Modele { genre, projecteur: genre == Genre::Texte && est_projecteur(&fichier), fichier, taille, manquantes });
         }
     }
     sortie.sort_by_key(|m| m.fichier.to_lowercase());
@@ -107,6 +135,7 @@ pub struct FichierHf {
     pub chemin: String,
     pub taille: Option<u64>,
     pub projecteur: bool,
+    pub parties: u32,
 }
 
 pub fn urls_recherche(genre: Genre, texte: &str) -> Vec<String> {
@@ -153,11 +182,19 @@ pub fn lire_fichiers(genre: Genre, json: &serde_json::Value) -> Vec<FichierHf> {
                 .iter()
                 .filter_map(|f| {
                     let chemin = f["rfilename"].as_str()?;
-                    extension_acceptee(genre, chemin).then(|| FichierHf { chemin: chemin.into(), taille: f["size"].as_u64(), projecteur: genre == Genre::Texte && est_projecteur(chemin) })
+                    extension_acceptee(genre, chemin).then(|| FichierHf { chemin: chemin.into(), taille: f["size"].as_u64(), projecteur: genre == Genre::Texte && est_projecteur(chemin), parties: 1 })
                 })
                 .collect()
         })
         .unwrap_or_default();
+    let suites: Vec<(String, Option<u64>)> = fichiers.iter().filter(|f| partie(&f.chemin).is_some_and(|(_, n, _)| n > 1)).map(|f| (f.chemin.clone(), f.taille)).collect();
+    fichiers.retain(|f| !partie(&f.chemin).is_some_and(|(_, n, _)| n > 1));
+    for f in &mut fichiers {
+        let Some((_, 1, total)) = partie(&f.chemin) else { continue };
+        let autres: Vec<Option<u64>> = parties(&f.chemin).iter().skip(1).filter_map(|p| suites.iter().find(|(c, _)| c == p).map(|(_, t)| *t)).collect();
+        f.parties = total;
+        f.taille = if autres.len() as u32 == total - 1 { autres.into_iter().try_fold(f.taille.unwrap_or(0), |s, t| t.map(|t| s + t)) } else { None };
+    }
     fichiers.sort_by(|a, b| a.projecteur.cmp(&b.projecteur).then(a.chemin.cmp(&b.chemin)));
     fichiers
 }
@@ -200,6 +237,28 @@ mod tests {
         let json = serde_json::json!({ "siblings": [{ "rfilename": "README.md" }, { "rfilename": "mmproj-F16.gguf", "size": 5 }, { "rfilename": "m-Q4.gguf", "size": 9 }] });
         let f = lire_fichiers(Genre::Texte, &json);
         assert_eq!(f.iter().map(|f| (f.chemin.as_str(), f.projecteur)).collect::<Vec<_>>(), vec![("m-Q4.gguf", false), ("mmproj-F16.gguf", true)]);
+        let json = serde_json::json!({ "siblings": [{ "rfilename": "Q4/m-Q4-00002-of-00002.gguf", "size": 7 }, { "rfilename": "Q4/m-Q4-00001-of-00002.gguf", "size": 5 }, { "rfilename": "Q8/m-Q8-00001-of-00003.gguf", "size": 1 }] });
+        let f = lire_fichiers(Genre::Texte, &json);
+        assert_eq!(f.iter().map(|f| (f.chemin.as_str(), f.parties, f.taille)).collect::<Vec<_>>(), vec![("Q4/m-Q4-00001-of-00002.gguf", 2, Some(12)), ("Q8/m-Q8-00001-of-00003.gguf", 3, None)]);
+    }
+
+    #[test]
+    fn modeles_en_plusieurs_parties() {
+        assert_eq!(partie("o__d--m-UD-Q4_K_XL-00002-of-00002.gguf"), Some(("o__d--m-UD-Q4_K_XL", 2, 2)));
+        assert_eq!(partie("m-Q4_K_M.gguf"), None);
+        assert_eq!(partie("m-00003-of-00002.gguf"), None);
+        assert_eq!(partie("m-1-of-2.gguf"), None);
+        assert_eq!(parties("a-00001-of-00003.gguf"), ["a-00001-of-00003.gguf", "a-00002-of-00003.gguf", "a-00003-of-00003.gguf"]);
+        assert_eq!(parties("a-00002-of-00003.gguf"), ["a-00002-of-00003.gguf"]);
+        assert_eq!(parties("seul.gguf"), ["seul.gguf"]);
+        let racine = std::env::temp_dir().join(format!("estompe-ia-parties-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&racine);
+        fs::create_dir_all(dossier(&racine, Genre::Texte)).unwrap();
+        fs::write(dossier(&racine, Genre::Texte).join("o__d--m-00001-of-00003.gguf"), b"abc").unwrap();
+        fs::write(dossier(&racine, Genre::Texte).join("o__d--m-00002-of-00003.gguf"), b"de").unwrap();
+        let liste = lister(&racine);
+        assert_eq!(liste.iter().map(|m| (m.fichier.as_str(), m.taille, m.manquantes)).collect::<Vec<_>>(), vec![("o__d--m-00001-of-00003.gguf", 5, 1)]);
+        fs::remove_dir_all(&racine).unwrap();
     }
 
     #[test]

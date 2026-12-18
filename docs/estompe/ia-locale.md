@@ -15,8 +15,23 @@ Moteurs officiels, épinglés par version et somme SHA-256 dans `apps/estompe/cr
 
 Builds Vulkan : carte graphique NVIDIA, AMD ou Intel, repli sur le processeur. Chaque moteur tourne comme un processus enfant sans console,
 lié à `127.0.0.1` sur un port libre avec une clé d'API tirée au hasard, journaux réduits aux avertissements (`ia/moteurs/<genre>.log`, sans les messages).
-Il est relancé quand le modèle, le projecteur ou la taille du contexte changent, arrêté au verrouillage et à la fermeture d'Estompe.
-llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la mémoire (`--fit`, défaut) et libère le modèle après 10 minutes sans demande.
+Il est relancé quand le modèle, le projecteur, la taille du contexte ou les réglages du moteur changent, arrêté au verrouillage et à la fermeture d'Estompe.
+llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la mémoire (`--fit`, défaut : sur un modèle MoE, les experts passent d'abord en mémoire vive) et libère le modèle après 10 minutes sans demande.
+
+### Mise à jour de llama.cpp (Windows)
+
+Page Modèles › Moteur de texte : « Rechercher une mise à jour » lit la dernière publication de `ggml-org/llama.cpp` (`api.github.com/…/releases/latest`, appelé par le Rust de l'app),
+garde l'archive `llama-<bNNNN>-bin-win-vulkan-x64.zip` seulement si son adresse est celle des publications de `ggml-org/llama.cpp`, et la vérifie avec la somme `digest` (SHA-256) que GitHub publie.
+Elle est installée dans `ia/moteurs/llama-<bNNNN>-maj/`, la version active est écrite dans `ia/moteurs/texte.version` (la précédente mise à jour est supprimée).
+« Revenir à … » supprime ces deux éléments : la version épinglée dans `paquet` reprend. Pas de mise à jour sur Android : les structures C de `bibliotheque.rs` correspondent à la version épinglée.
+
+### Réglages par modèle
+
+Panneau de la discussion › « Moteur et échantillonnage » (Windows) : réglages propres à chaque fichier de modèle, chiffrés dans l'index (`reglagesModeles`).
+- Moteur (`OptionsTexte` de `moteur.rs`, validées par `valider`) : `-ngl`, `--n-cpu-moe`, `--cpu-moe`, `-ot` (16 règles au plus), `-t`, `-b`, `-ub`, `-fa`, `-ctk`/`-ctv`, `--no-mmap`, `--mlock`
+  et des options libres séparées par des espaces. Les options qui fixent l'adresse, le port, la clé, le modèle ou un accès à des fichiers servis (`OPTIONS_INTERDITES`) sont refusées.
+- Échantillonnage, ajouté au corps de la requête : `top_p`, `top_k`, `min_p`, `repeat_penalty`, `presence_penalty`, `max_tokens`, et `chat_template_kwargs.enable_thinking` pour la réflexion. La température reste propre à la discussion.
+- Réglages conseillés (`CONSEILS` de `ia.ts`) : Qwen4 MoE (`-ot per_layer_token_embd=CPU`, top-p 0,95, top-k 20, min-p 0).
 
 ### Android
 
@@ -34,6 +49,8 @@ Mettre à jour un moteur : changer l'URL, le dossier et la somme (`sha256sum` de
 
 Dossier `ia/modeles/texte` (GGUF) et `ia/modeles/images` (fichier unique SD 1.5 ou SDXL en safetensors, GGUF ou ckpt). Les modèles ne sont pas chiffrés.
 - Hugging Face : recherche (`/api/models`, filtre `gguf` pour le texte, `text-to-image` pour les images), liste des fichiers, téléchargement en `.partiel` puis renommage. Fichier nommé `<org>__<dépôt>--<fichier>`.
+- GGUF en plusieurs parties (`…-00001-of-0000N.gguf`) : une seule entrée dans la liste Hugging Face (taille totale) et sur l'appareil ; le téléchargement prend toutes les parties, la suppression aussi.
+  llama.cpp ouvre les suivantes à partir de la première (même préfixe). Une partie absente est signalée ; retélécharger ne reprend que les parties manquantes.
 - Import : fenêtre de choix de Windows, lien dur sinon copie, nommé `import--<fichier>`.
 - Lecture des images : un fichier `mmproj` du même dépôt est utilisé comme projecteur ; sinon il se choisit dans les réglages de la discussion.
 
