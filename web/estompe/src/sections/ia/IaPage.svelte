@@ -5,6 +5,7 @@
   import IaDiscussion from './IaDiscussion.svelte'
   import IaImages from './IaImages.svelte'
   import IaModeles from './IaModeles.svelte'
+  import IaParametres from './IaParametres.svelte'
   import IaVideos from './IaVideos.svelte'
   import IaVerrou from './IaVerrou.svelte'
 
@@ -28,6 +29,8 @@
     <IaVerrou />
   {:else if section === 'modeles'}
     <IaModeles {onmenu} importable={!!platform.ia?.importer} />
+  {:else if section === 'parametres'}
+    <IaParametres {onmenu} />
   {:else if section === 'images' && ia.etat.images.disponible}
     <IaImages {onmenu} />
   {:else if section === 'videos' && ia.etat.images.disponible}

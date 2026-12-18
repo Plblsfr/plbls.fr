@@ -42,7 +42,7 @@
 {#if m?.maj && m.installe}
   <section>
     <div class="ia-titre">
-      <h2 class="side-title">Moteur de texte</h2>
+      <h2 class="side-title">Mise à jour de llama.cpp</h2>
       <span class="v-note">llama.cpp {m.version}{modifie ? ' (mis à jour)' : ' (version d’origine)'}</span>
     </div>
     <div class="ia-actions">

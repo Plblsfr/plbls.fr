@@ -3,7 +3,6 @@
   import { nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
-  import IaVersionMoteur from './IaVersionMoteur.svelte'
 
   let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
 
@@ -65,7 +64,6 @@
   {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
-  {#if genre === 'texte'}<IaVersionMoteur />{/if}
 
   <section>
     <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>

@@ -10,7 +10,7 @@ Moteurs officiels, épinglés par version et somme SHA-256 dans `apps/estompe/cr
 
 | Usage | Projet | Archive |
 |---|---|---|
-| Texte, lecture d'images | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` | `llama-b13304-bin-win-vulkan-x64.zip` |
+| Texte, lecture d'images | [llama.cpp](https://github.com/ggml-org/llama.cpp) `llama-server` | `llama-b13435-bin-win-vulkan-x64.zip` |
 | Génération d'images et de vidéos | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) `sd-server` | `sd-master-bb5af6a-bin-win-vulkan-x64.zip` (release `master-1247-bb5af6a`) |
 
 Builds Vulkan : carte graphique NVIDIA, AMD ou Intel, repli sur le processeur. Chaque moteur tourne comme un processus enfant sans console,
@@ -20,10 +20,11 @@ llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la m�
 
 ### Mise à jour de llama.cpp (Windows)
 
-Page Modèles › Moteur de texte : « Rechercher une mise à jour » lit la dernière publication de `ggml-org/llama.cpp` (`api.github.com/…/releases/latest`, appelé par le Rust de l'app),
+Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit la dernière publication de `ggml-org/llama.cpp` (`api.github.com/…/releases/latest`, appelé par le Rust de l'app),
 garde l'archive `llama-<bNNNN>-bin-win-vulkan-x64.zip` seulement si son adresse est celle des publications de `ggml-org/llama.cpp`, et la vérifie avec la somme `digest` (SHA-256) que GitHub publie.
 Elle est installée dans `ia/moteurs/llama-<bNNNN>-maj/`, la version active est écrite dans `ia/moteurs/texte.version` (la précédente mise à jour est supprimée).
-« Revenir à … » supprime ces deux éléments : la version épinglée dans `paquet` reprend. Pas de mise à jour sur Android : les structures C de `bibliotheque.rs` correspondent à la version épinglée.
+« Revenir à … » supprime ces deux éléments : la version épinglée dans `paquet` reprend.
+Une mise à jour plus ancienne que la version épinglée (après une mise à jour de l'app) est ignorée. Installer une version épinglée supprime les dossiers des versions épinglées précédentes. Pas de mise à jour sur Android : les structures C de `bibliotheque.rs` correspondent à la version épinglée.
 
 ### Réglages par modèle
 
@@ -36,7 +37,7 @@ Panneau de la discussion › « Moteur et échantillonnage » (Windows) : régla
 ### Android
 
 Android interdit d'exécuter un binaire téléchargé : le moteur de texte y est chargé comme bibliothèque dans le processus d'Estompe
-(`crates/core/src/ia/bibliotheque.rs`, appels C de `llama.h` et `mtmd.h`). Archive officielle `llama-b13304-bin-android-arm64.tar.gz`
+(`crates/core/src/ia/bibliotheque.rs`, appels C de `llama.h` et `mtmd.h`). Archive officielle `llama-b13435-bin-android-arm64.tar.gz`
 (environ 90 Mo) ; seules `libggml-base.so`, `libggml.so`, `libggml-cpu-android_*.so`, `libllama.so` et `libmtmd.so` sont gardées, en lecture seule.
 Calcul sur le processeur (8 fils au plus), échantillonnage min-p puis température, cache du début de la discussion réutilisé d'un message à l'autre,
 balises `<think>` séparées en réflexion. Pas de génération d'images ni d'import de fichier local : les modèles viennent de Hugging Face.
@@ -44,6 +45,12 @@ Les structures C sont recopiées de la version épinglée : un test vérifie leu
 Test réel sur Linux (`generation_reelle`, ignoré par défaut) : `IA_TEST_LIBS=<dossier des .so de l'archive ubuntu-x64> IA_TEST_MODELE=<fichier.gguf> cargo test -- --ignored`.
 
 Mettre à jour un moteur : changer l'URL, le dossier et la somme (`sha256sum` de l'archive) dans `paquet`.
+
+## Paramètres
+
+Page « Paramètres » de l'espace (lien du panneau) : moteurs disponibles sur la plateforme (version active, version livrée, installation),
+mise à jour de llama.cpp (Windows ; sur Android la note dit que le moteur suit les versions de l'app), nombre et taille des modèles,
+verrouillage et effacement de l'espace (discussions, images et vidéos ; modèles et moteurs gardés), et résumé de ce que fait l'IA locale.
 
 ## Modèles
 
