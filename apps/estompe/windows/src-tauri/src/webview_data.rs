@@ -2,12 +2,11 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-const IDENTIFIANT: &str = "fr.plbls.estompe";
 const MARQUEUR: &str = "version-webview";
 const DOSSIERS_PERIMES: &[&str] = &["Service Worker", "Cache", "Code Cache", "GPUCache"];
 
-pub fn dossier_donnees() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join(IDENTIFIANT))
+pub fn dossier_donnees(identifiant: &str) -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join(identifiant))
 }
 
 pub fn purger_si_nouvelle_version(dossier: &Path, version: &str) -> bool {
@@ -89,9 +88,14 @@ mod tests {
     }
 
     #[test]
-    fn identifiant_identique_a_la_configuration() {
-        let conf: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        assert_eq!(conf["identifier"], IDENTIFIANT);
+    fn dev_et_test_ont_leur_propre_identifiant() {
+        let identifiant = |texte: &str| -> String {
+            serde_json::from_str::<serde_json::Value>(texte).unwrap()["identifier"].as_str().unwrap().to_string()
+        };
+        let prod = identifiant(include_str!("../tauri.conf.json"));
+        let dev = identifiant(include_str!("../tauri.dev.conf.json"));
+        let test = identifiant(include_str!("../tauri.test.conf.json"));
+        assert_eq!(prod, "fr.plbls.estompe");
+        assert!(dev != prod && test != prod && dev != test);
     }
 }

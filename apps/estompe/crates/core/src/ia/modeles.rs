@@ -138,6 +138,7 @@ pub struct FichierHf {
     pub taille: Option<u64>,
     pub projecteur: bool,
     pub parties: u32,
+    pub avis: Option<super::materiel::Avis>,
 }
 
 pub fn urls_recherche(genre: Genre, texte: &str) -> Vec<String> {
@@ -185,7 +186,7 @@ pub fn lire_fichiers(genre: Genre, json: &serde_json::Value) -> Vec<FichierHf> {
                 .iter()
                 .filter_map(|f| {
                     let chemin = f["rfilename"].as_str()?;
-                    extension_acceptee(genre, chemin).then(|| FichierHf { chemin: chemin.into(), taille: f["size"].as_u64(), projecteur: genre == Genre::Texte && est_projecteur(chemin), parties: 1 })
+                    extension_acceptee(genre, chemin).then(|| FichierHf { chemin: chemin.into(), taille: f["size"].as_u64(), projecteur: genre == Genre::Texte && est_projecteur(chemin), parties: 1, avis: None })
                 })
                 .collect()
         })

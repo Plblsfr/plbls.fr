@@ -83,6 +83,10 @@ test-escale:
 build-ui:
     npm ci && npm run build --workspace packages/ui
 
+# App Windows d'Estompe en développement (Vite + tauri dev), « Estompe Dev » : identifiant fr.plbls.estompe.dev, tourne à côté de l'app installée
+estompe-windows-dev:
+    cd apps/estompe/windows/src-tauri && ../../../../node_modules/.bin/tauri dev --config tauri.dev.conf.json
+
 # Dépendances de dev de tous les projets, éphémères (deploy/docker-compose.dev.yml) : Postgres :5432 (postgres/postgres, une base
 # par backend), Redis :6379, Keycloak :8180, Mailpit :8025/:1025, écho :8081, LiveKit :7880. Variables des backends : deploy/dev.env.
 # Valhalla (profil escale) n'en fait pas partie : just escale-valhalla-dev
