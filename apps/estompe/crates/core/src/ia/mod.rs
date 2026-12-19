@@ -6,6 +6,7 @@ pub mod coffre;
 pub mod materiel;
 pub mod modeles;
 pub mod moteur;
+pub mod gabarit;
 pub mod ressources;
 #[cfg(not(target_os = "android"))]
 pub mod strata;
@@ -460,6 +461,36 @@ async fn lire_page(client: reqwest::Client, url: String) -> Option<String> {
     Some(if html { web::texte_page(&texte, web::TAILLE_PAGE) } else { web::tronquer(&texte.split_whitespace().collect::<Vec<_>>().join(" "), web::TAILLE_PAGE) })
 }
 
+async fn vram(ia: &Ia, r: &Path) -> Result<u64, String> {
+    let exe = moteur::executable_actif(r, Genre::Texte);
+    if let Some(v) = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|(e, _)| Some(e) == exe.as_ref()).map(|(_, v)| v) {
+        return Ok(v);
+    }
+    let racine = r.to_path_buf();
+    let v = tauri::async_runtime::spawn_blocking(move || materiel::vram(&racine)).await.map_err(|e| e.to_string())?;
+    if let Some(exe) = exe.filter(|e| e.is_file()) {
+        *ia.vram.lock().unwrap_or_else(|e| e.into_inner()) = Some((exe, v));
+    }
+    Ok(v)
+}
+
+#[derive(Serialize)]
+pub struct Memoire {
+    gabarit: gabarit::Gabarit,
+    ram: Option<u64>,
+    vram: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn ia_gabarit(app: AppHandle, ia: State<'_, Ia>, fichier: String) -> Result<Memoire, String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    let chemin = modeles::chemin(&r, Genre::Texte, &fichier)?;
+    let vram = vram(&ia, &r).await?;
+    let (gabarit, ram) = tauri::async_runtime::spawn_blocking(move || (gabarit::lire_fichier(&chemin), materiel::ram())).await.map_err(|e| e.to_string())?;
+    Ok(Memoire { gabarit: gabarit?, ram, vram: Some(vram).filter(|v| *v > 0) })
+}
+
 #[tauri::command]
 pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String) -> Result<Vec<modeles::FichierHf>, String> {
     ia.cle()?;
@@ -469,17 +500,13 @@ pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, dep
     if genre == Genre::Texte {
         let r = racine(&app)?;
         let arch = materiel::architecture(&json).map(str::to_string);
-        let exe = moteur::executable_actif(&r, Genre::Texte);
-        let connue = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|(e, _)| Some(e) == exe.as_ref()).map(|(_, v)| v);
-        let (reconnue, vram, ram) = tauri::async_runtime::spawn_blocking(move || {
+        let vram = vram(&ia, &r).await?;
+        let (reconnue, ram) = tauri::async_runtime::spawn_blocking(move || {
             let reconnue = arch.zip(materiel::bibliotheque(&r)).and_then(|(a, b)| fs::read(b).ok().map(|d| materiel::architecture_reconnue(&d, &a)));
-            (reconnue, connue.unwrap_or_else(|| materiel::vram(&r)), materiel::ram())
+            (reconnue, materiel::ram())
         })
         .await
         .map_err(|e| e.to_string())?;
-        if let Some(exe) = exe.filter(|e| e.is_file()) {
-            *ia.vram.lock().unwrap_or_else(|e| e.into_inner()) = Some((exe, vram));
-        }
         for f in fichiers.iter_mut().filter(|f| !f.projecteur) {
             f.avis = materiel::avis(f.taille, reconnue, ram.map(|ram| materiel::Materiel { ram, vram }));
         }
