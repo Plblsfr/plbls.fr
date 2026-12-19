@@ -33,6 +33,7 @@ fun ensureChannels(context: Context) {
     Triple("voice", "Activité vocale", NotificationManager.IMPORTANCE_LOW),
     Triple("drive", "Mode conduite", NotificationManager.IMPORTANCE_LOW),
     Triple("telechargements", "Téléchargements", NotificationManager.IMPORTANCE_LOW),
+    Triple("pellicule", "Sauvegarde des photos", NotificationManager.IMPORTANCE_DEFAULT),
   )) m.createNotificationChannel(NotificationChannel(id, name, importance))
 }
 
