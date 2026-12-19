@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -393,7 +393,7 @@
       <textarea class="plbls-input plbls-textarea" aria-label="Prompt système" rows="3" bind:value={conv.systeme} onchange={enregistrerReglages} placeholder="Prompt système : réponds en français, de façon concise…"></textarea>
       <label class="ia-ligne" for="ia-temp"><span>Température</span><span>{nombre(conv.temperature)}</span></label>
       <input id="ia-temp" type="range" min="0" max="2" step="0.1" bind:value={conv.temperature} onchange={enregistrerReglages} />
-      {#if projecteurs.length}
+      {#if projecteurs.length && !estStrata(conv.modele)}
         <select class="plbls-input plbls-select" aria-label="Lecture des images (projecteur)" bind:value={conv.projecteur} onchange={enregistrerReglages}>
           <option value={null}>Images : {projecteurPar(conv.modele, ia.modeles) ? nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '') : 'aucun projecteur'}</option>
           <option value="aucun">Images : non lues</option>
@@ -401,7 +401,7 @@
         </select>
       {/if}
     </section>
-    {#if actuel && !android}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
+    {#if actuel && !android && !estStrata(actuel.fichier)}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
   </aside>
 {/if}
 </div>
