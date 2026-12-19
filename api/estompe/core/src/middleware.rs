@@ -145,6 +145,11 @@ pub async fn version_minimale(State(state): State<AppState>, req: Request, next:
     }
     let regle = state.politique().pour(&p);
     if !regle.min_version.is_empty() && crate::updates::en_dessous(&v, &regle.min_version) {
+        tracing::warn!(
+            "version refusée : {p} {v} sous {}, {}",
+            regle.min_version,
+            req.uri().path()
+        );
         return write_json(
             StatusCode::UPGRADE_REQUIRED,
             &json!({
