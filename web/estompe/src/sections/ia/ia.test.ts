@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -375,5 +375,15 @@ describe('outil vidéo', () => {
     expect(Object.keys(outilVideo('option').function.parameters.properties)).toEqual(['invite', 'negatif', 'modifier'])
     expect(outilVideo('requise').function.description).toMatch(/^Anime la dernière image/)
     expect(CHOIX_OUTILS.map((o) => o.cle)).toContain('video')
+  })
+})
+
+describe('ressources du moteur', () => {
+  it('affiche ce qui est mesuré, avec le total quand il est connu', () => {
+    const Go = 1024 ** 3
+    expect(lignesRessources({ ram: 9 * Go, ram_totale: 32 * Go, vram: 11 * Go, vram_totale: 16 * Go, lecture: 0, ecriture: 2048 })).toEqual([
+      { nom: 'RAM', valeur: '9 Go / 32 Go' }, { nom: 'VRAM', valeur: '11 Go / 16 Go' }, { nom: 'Disque', valeur: 'lecture 0 o/s, écriture 2 Ko/s' },
+    ])
+    expect(lignesRessources({ ram: 2 * Go, ram_totale: null, vram: null, vram_totale: null, lecture: null, ecriture: null })).toEqual([{ nom: 'RAM', valeur: '2 Go' }])
   })
 })

@@ -6,6 +6,7 @@ pub mod coffre;
 pub mod materiel;
 pub mod modeles;
 pub mod moteur;
+pub mod ressources;
 pub mod web;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ pub struct Ia {
     images: tokio::sync::Mutex<Option<Serveur>>,
     annulations: Mutex<HashMap<String, Arc<AtomicBool>>>,
     vram: Mutex<Option<(PathBuf, u64)>>,
+    mesureur: Mutex<ressources::Mesureur>,
     #[cfg(not(target_os = "android"))]
     atelier: atelier::Sessions,
     #[cfg(not(target_os = "android"))]
@@ -125,6 +127,18 @@ pub fn ia_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<Etat, String> {
         images: moteur_etat(&r, Genre::Images),
         outils: cfg!(not(target_os = "android")),
     })
+}
+
+#[tauri::command]
+pub async fn ia_ressources(ia: State<'_, Ia>) -> Result<ressources::Ressources, String> {
+    #[cfg(not(target_os = "android"))]
+    let pid = ia.texte.lock().await.as_ref().map(Serveur::pid);
+    #[cfg(target_os = "android")]
+    let pid = ia.local.lock().unwrap_or_else(|e| e.into_inner()).is_some().then(std::process::id);
+    let vram_totale = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(_, v)| *v).filter(|v| *v > 0);
+    let mut r = ia.mesureur.lock().unwrap_or_else(|e| e.into_inner()).mesurer(pid);
+    r.vram_totale = vram_totale;
+    Ok(r)
 }
 
 #[tauri::command]
