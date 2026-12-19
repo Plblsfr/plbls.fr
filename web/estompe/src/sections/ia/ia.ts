@@ -93,7 +93,7 @@ export function cheminsParties(chemin: string, parties = 1): string[] {
 }
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], videos: [], modele: '', modeleImages: '', modeleRetouche: '' }
-export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
+export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536, 131072]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
   { label: 'Carré 768', largeur: 768, hauteur: 768 },
@@ -290,6 +290,22 @@ export function lignesRessources(r: Ressources): { nom: string; valeur: string }
     ...(r.vram != null ? [{ nom: 'VRAM', valeur: sur(r.vram, r.vram_totale) }] : []),
     ...(r.lecture != null && r.ecriture != null ? [{ nom: 'Disque', valeur: `lecture ${taille(r.lecture)}/s, écriture ${taille(r.ecriture)}/s` }] : []),
   ]
+}
+
+export interface Gabarit { architecture: string; contexte_max: number | null; k_par_jeton: number; v_par_jeton: number; fenetre: number | null }
+export interface Memoire { gabarit: Gabarit; ram: number | null; vram: number | null }
+const OCTETS_CACHE: Record<string, number> = { f32: 4, f16: 2, bf16: 2, q8_0: 34 / 32, q4_0: 18 / 32, q4_1: 20 / 32, iq4_nl: 18 / 32, q5_0: 22 / 32, q5_1: 24 / 32 }
+
+export function memoireContexte(g: Gabarit, jetons: number, cacheK: string | null, cacheV: string | null): number {
+  const octets = (t: string | null) => OCTETS_CACHE[t ?? 'f16'] ?? 2
+  return Math.round(jetons * (g.k_par_jeton * octets(cacheK) + g.v_par_jeton * octets(cacheV)))
+}
+
+export function placeMemoire(total: number, m: Pick<Memoire, 'ram' | 'vram'>): 'vram' | 'ram' | 'mixte' | 'disque' | null {
+  if (m.vram && total <= m.vram) return 'vram'
+  if (!m.ram) return null
+  if (!m.vram) return total <= m.ram ? 'ram' : 'disque'
+  return total <= m.vram + m.ram ? 'mixte' : 'disque'
 }
 
 export function taille(octets: number | null | undefined): string {
