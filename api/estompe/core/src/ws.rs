@@ -258,7 +258,8 @@ async fn connexion(
                 let message = match timeout_at(echeance, reception.next()).await {
                     Ok(Some(Ok(message))) => message,
                     Ok(Some(Err(_))) => return (TROP_GRAND, "message trop grand"),
-                    _ => return (FERMETURE_NORMALE, ""),
+                    Err(_) => return (FERMETURE_NORMALE, "aucun message du client"),
+                    Ok(None) => return (FERMETURE_NORMALE, ""),
                 };
                 let octets = match &message {
                     Message::Text(t) => t.as_bytes(),
