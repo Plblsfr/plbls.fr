@@ -211,6 +211,11 @@
   }
 
   const copier = (texte: string) => navigator.clipboard.writeText(texte).catch((e) => (erreur = texteErreur(e)))
+  const kilo = (n: number) => (n < 1000 ? String(n) : `${(n / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k`)
+  function reglerContexte() {
+    panneau = true
+    void tick().then(() => document.getElementById('ia-ctx')?.focus())
+  }
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 </script>
 
@@ -226,6 +231,11 @@
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
   <div class="main-head-actions">
+    {#if actuel}
+      <button type="button" class="ia-etat-modele" class:plein={!!charge?.contexte && charge.utilise / charge.contexte >= 0.9} onclick={reglerContexte} title="Régler la taille du contexte">
+        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {charge?.contexte ? `${kilo(charge.utilise)} / ${kilo(charge.contexte)}` : conv?.contexte ? kilo(conv.contexte) : 'auto'}</span>
+      </button>
+    {/if}
     <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
   </div>
 </header>
@@ -322,8 +332,8 @@
 
   <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-    {#if lignes.length || charge?.contexte}
-      <p class="ia-ressources" aria-label="Ressources du moteur">{#if charge?.contexte}<button type="button" class="ia-ctx" class:plein={charge.utilise / charge.contexte >= 0.9} onclick={() => (panneau = true)} title="Régler la taille du contexte"><b>Contexte</b> {nombre(charge.utilise)} / {nombre(charge.contexte)}</button>{/if}{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
+    {#if lignes.length}
+      <p class="ia-ressources" aria-label="Ressources du moteur">{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
     {/if}
     <div class="ia-boite">
       {#if pieces.length}
@@ -459,8 +469,13 @@
   .ia-ressources { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--f-mono); font-size: 12px; color: var(--gris); font-variant-numeric: tabular-nums; }
   .ia-ressources b { font-weight: 600; color: var(--encre-2); }
   .ia-deborde { color: var(--attention); }
-  .ia-ctx { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-  .ia-ctx.plein { color: var(--attention); }
+  .ia-etat-modele { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 52ch; height: 32px; padding: 0 12px; border: 1px solid var(--trait); border-radius: var(--rayon-pilule); background: var(--surface); color: var(--gris); font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+  .ia-etat-modele > span { white-space: nowrap; flex: none; }
+  .ia-etat-modele > .v-ell { flex: 0 1 auto; min-width: 0; }
+  .ia-etat-modele:hover { color: var(--noir); border-color: var(--noir); }
+  .ia-etat-modele b { font-weight: 600; color: var(--noir); }
+  .ia-etat-modele.plein, .ia-etat-modele.plein b { color: var(--attention); }
+  @media (max-width: 1280px) { .ia-etat-modele .v-ell { display: none; } }
   .ia-budget.alerte { color: var(--attention); }
   .ia-budget.danger { color: var(--danger); }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }

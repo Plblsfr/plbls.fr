@@ -62,7 +62,7 @@ pid de l'app sur Android (moteur chargé en bibliothèque), sans VRAM. Au-delà 
 
 ## Contexte et mémoire
 
-La même ligne montre le contexte utilisé sur le contexte total ; un clic ouvre le panneau. Le choix de la taille du contexte (panneau de la discussion) donne pour chaque taille la mémoire
+L’en-tête de la discussion montre le modèle, sa vitesse et le contexte utilisé sur le contexte total (ou la taille choisie avant chargement) ; un clic ouvre le réglage. Le choix de la taille du contexte (panneau de la discussion) donne pour chaque taille la mémoire
 du cache K/V : `ia_gabarit` (`crates/core/src/ia/gabarit.rs`) lit l'en-tête GGUF du modèle (couches, têtes K/V par couche, dimensions des têtes, rang MLA, contexte maximal, fenêtre glissante)
 et renvoie la RAM et la VRAM de l'appareil ; `memoireContexte` (`ia.ts`) multiplie par le type de cache choisi dans les réglages du modèle (f16 par défaut, q8_0, q4_0…).
 Les tailles au-delà du maximum du modèle sont grisées. Le total modèle + contexte est comparé à la VRAM puis à la RAM. Estimation haute : les modèles à fenêtre glissante (Gemma 3)
