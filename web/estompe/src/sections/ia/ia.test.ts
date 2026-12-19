@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -393,5 +393,22 @@ describe('ressources du moteur', () => {
       { nom: 'RAM', valeur: '9 Go / 32 Go' }, { nom: 'VRAM', valeur: '11 Go / 16 Go' }, { nom: 'Disque', valeur: 'lecture 0 o/s, écriture 2 Ko/s' },
     ])
     expect(lignesRessources({ ram: 2 * Go, ram_totale: null, vram: null, vram_totale: null, lecture: null, ecriture: null })).toEqual([{ nom: 'RAM', valeur: '2 Go' }])
+  })
+})
+
+describe('mémoire du contexte', () => {
+  const g = { architecture: 'llama', contexte_max: 8192, k_par_jeton: 32768, v_par_jeton: 32768, fenetre: null }
+  it('compte le cache K et V selon leur type', () => {
+    expect(memoireContexte(g, 8192, null, null)).toBe(1024 ** 3)
+    expect(memoireContexte(g, 8192, 'q8_0', 'q8_0')).toBe(Math.round(1024 ** 3 * 17 / 32))
+    expect(memoireContexte(g, 8192, 'q8_0', null)).toBe(Math.round(1024 ** 3 * (17 / 64 + 1 / 2)))
+  })
+  it('dit où tient le total', () => {
+    const Go = 1024 ** 3
+    expect(placeMemoire(10 * Go, { ram: 32 * Go, vram: 16 * Go })).toBe('vram')
+    expect(placeMemoire(20 * Go, { ram: 32 * Go, vram: 16 * Go })).toBe('mixte')
+    expect(placeMemoire(50 * Go, { ram: 32 * Go, vram: 16 * Go })).toBe('disque')
+    expect(placeMemoire(4 * Go, { ram: 8 * Go, vram: null })).toBe('ram')
+    expect(placeMemoire(4 * Go, { ram: null, vram: null })).toBe(null)
   })
 })

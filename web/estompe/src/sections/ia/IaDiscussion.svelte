@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, type Ressources, type Conversation, type Message, type Piece } from './ia'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -39,6 +39,22 @@
   const deborde = $derived(!!requete && (ressources?.lecture ?? 0) > LECTURE_DEBORDEMENT)
 
   const mesure = $derived(!!charge || !!requete)
+  let memoire = $state<Memoire | null>(null)
+  const cache = $derived(actuel ? ia.reglagesModele(actuel.fichier).moteur : null)
+  const kv = (jetons: number) => (memoire && cache ? memoireContexte(memoire.gabarit, jetons, cache.cache_k, cache.cache_v) : null)
+  const jetonsPrevus = $derived(conv?.contexte ?? charge?.contexte ?? null)
+  const prevu = $derived(actuel && jetonsPrevus ? kv(jetonsPrevus) : null)
+  const place = $derived(actuel && prevu != null && memoire ? placeMemoire(actuel.taille + prevu, memoire) : null)
+  const verdict = $derived(place && ({ vram: `tient dans la VRAM (${taille(memoire?.vram)})`, ram: `tient dans la RAM (${taille(memoire?.ram)})`, mixte: `dépasse la VRAM (${taille(memoire?.vram)}), une partie passe en RAM, plus lent`, disque: 'dépasse la mémoire de l’appareil, le modèle lira le disque, très lent' } as const)[place])
+
+  $effect(() => {
+    const fichier = actuel?.fichier
+    memoire = null
+    if (!fichier) return
+    let fini = false
+    void appeler<Memoire>('ia_gabarit', { fichier }).then((m) => { if (!fini) memoire = m }, () => {})
+    return () => { fini = true }
+  })
 
   $effect(() => {
     ressources = null
@@ -306,8 +322,8 @@
 
   <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-    {#if lignes.length}
-      <p class="ia-ressources" aria-label="Ressources du moteur">{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
+    {#if lignes.length || charge?.contexte}
+      <p class="ia-ressources" aria-label="Ressources du moteur">{#if charge?.contexte}<button type="button" class="ia-ctx" class:plein={charge.utilise / charge.contexte >= 0.9} onclick={() => (panneau = true)} title="Régler la taille du contexte"><b>Contexte</b> {nombre(charge.utilise)} / {nombre(charge.contexte)}</button>{/if}{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
     {/if}
     <div class="ia-boite">
       {#if pieces.length}
@@ -348,6 +364,21 @@
         <p class="ia-detail">{[quantification(actuel.fichier), taille(actuel.taille), projecteur(conv) ? 'lit les images' : null].filter(Boolean).join(' · ')}</p>
         {#if svgMode}<p class="ia-detail">Vectorisation en SVG. Température : 0 à 0,3 pour les schémas et le texte, 0,5 à 0,8 pour les photos. Contexte conseillé : 32 768 jetons.{projecteur(conv) ? '' : ' Télécharge aussi son fichier mmproj.'}</p>{/if}
       {/if}
+      <div class="plbls-field">
+        <label class="plbls-field__label" for="ia-ctx">Taille du contexte</label>
+        <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
+          {#each CONTEXTES as c (c)}
+            {@const octets = c === null ? null : kv(c)}
+            <option value={c} disabled={c !== null && !!memoire?.gabarit.contexte_max && c > memoire.gabarit.contexte_max}>{c === null ? 'Automatique (choisi par le moteur)' : `${c.toLocaleString('fr-FR')} jetons${octets != null ? ` · ${taille(octets)}` : ''}`}</option>
+          {/each}
+        </select>
+        {#if actuel && prevu != null}
+          <span class="v-note ia-budget" class:alerte={place === 'mixte'} class:danger={place === 'disque'}>
+            Modèle {taille(actuel.taille)} + contexte {taille(prevu)} ≈ {taille(actuel.taille + prevu)}{verdict ? ` : ${verdict}` : ''}.
+          </span>
+        {/if}
+        <span class="v-note">Mémoire du cache du contexte{cache?.cache_k || cache?.cache_v ? ` (types ${cache?.cache_k ?? 'f16'} / ${cache?.cache_v ?? 'f16'})` : ' en f16'}, plus quelques centaines de Mo de tampons.{memoire?.gabarit.fenetre ? ' Ce modèle utilise une fenêtre glissante : il prend souvent moins.' : ''}{memoire?.gabarit.contexte_max ? ` Maximum du modèle : ${memoire.gabarit.contexte_max.toLocaleString('fr-FR')} jetons.` : ''} Un changement recharge le modèle au message suivant.</span>
+      </div>
       <p class="ia-etat"><span class="ia-point" class:pret={!!charge}></span>{charge ? `Chargé ${materiel}` : requete ? 'Chargement…' : 'Se charge au premier message'}</p>
     </section>
     {#if charge}
@@ -411,12 +442,6 @@
         <textarea id="ia-systeme" class="plbls-input plbls-textarea" rows="4" bind:value={conv.systeme} onchange={enregistrerReglages} placeholder="Par exemple : réponds en français, de façon concise."></textarea>
       </div>
       <div class="plbls-field">
-        <label class="plbls-field__label" for="ia-ctx">Taille du contexte</label>
-        <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
-          {#each CONTEXTES as c (c)}<option value={c}>{c === null ? 'Automatique' : `${c.toLocaleString('fr-FR')} jetons`}</option>{/each}
-        </select>
-      </div>
-      <div class="plbls-field">
         <label class="plbls-field__label" for="ia-proj">Lecture des images (projecteur)</label>
         <select id="ia-proj" class="plbls-input plbls-select" bind:value={conv.projecteur} onchange={enregistrerReglages}>
           <option value={null}>Automatique{projecteurPar(conv.modele, ia.modeles) ? ` : ${nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '')}` : ' : aucun trouvé'}</option>
@@ -434,6 +459,10 @@
   .ia-ressources { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--f-mono); font-size: 12px; color: var(--gris); font-variant-numeric: tabular-nums; }
   .ia-ressources b { font-weight: 600; color: var(--encre-2); }
   .ia-deborde { color: var(--attention); }
+  .ia-ctx { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .ia-ctx.plein { color: var(--attention); }
+  .ia-budget.alerte { color: var(--attention); }
+  .ia-budget.danger { color: var(--danger); }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
   .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }
