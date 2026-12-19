@@ -234,6 +234,7 @@
         {/if}
       {/if}
       {#each conv.messages as m, i (i)}
+        {#if i === conv.resume?.jusque && conv.socle !== false && !svgMode}<p class="v-note">Les messages au-dessus sont résumés pour le modèle, afin de tenir dans le contexte.</p>{/if}
         <article class="ia-msg {m.role}">
           <span class="ia-avatar" aria-hidden="true"><Icon name={m.role === 'user' ? 'perso' : 'etincelle'} size={14} /></span>
           <div class="ia-corps">
@@ -350,6 +351,13 @@
       {/if}
       <p class="ia-etat"><span class="ia-point" class:pret={!!charge}></span>{charge ? `Chargé ${materiel}` : requete ? 'Chargement…' : 'Se charge au premier message'}</p>
     </section>
+    {#if !svgMode}
+    <section>
+      <h2>Socle</h2>
+      <Interrupteur checked={conv.socle !== false} onchange={(coche) => { if (conv) { conv.socle = coche; void enregistrerReglages() } }}>Aider les petits modèles</Interrupteur>
+      <span class="v-note">Consigne de base (date, langue, style), appels d’outils écrits en texte réparés, réponse vide relancée, répétition ou réflexion interminable coupée, anciens messages résumés quand le contexte se remplit.</span>
+    </section>
+    {/if}
     {#if charge}
       <section>
         <h2>Ressources</h2>

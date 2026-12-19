@@ -26,7 +26,10 @@ export interface Conversation {
   web?: boolean
   pages?: boolean
   video?: boolean
+  socle?: boolean
+  resume?: Resume
 }
+export interface Resume { texte: string; jusque: number }
 export type Mode = 'discuter' | 'image' | 'video' | 'atelier'
 export interface Brouillon { mode: Mode; texte: string; pieces: Piece[] }
 export type GenreProduction = 'discussion' | 'image' | 'video' | 'atelier'
@@ -217,11 +220,17 @@ export function citer(texte: string, recherches: RechercheWeb[]): { texte: strin
 
 export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))
 
-export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] {
-  const systeme = [c.systeme.trim(), consigneImage(outils), outils.video ? CONSIGNE_VIDEO : '', consigneWeb(outils)].filter(Boolean).join('\n\n')
+export const consigneBase = (d: Date) => `Nous sommes le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Tu fonctionnes en local, sur l’appareil de l’utilisateur. Réponds dans sa langue, directement, sans répéter la question. Utilise le Markdown (listes, tableaux, blocs de code) quand il rend la réponse plus claire. Si tu ne sais pas ou n’es pas sûr, dis-le au lieu d’inventer.`
+
+export const resumeValide = (c: Conversation) => (c.resume && c.resume.jusque <= c.messages.length ? c.resume : null)
+
+export function messagesOpenAi(c: Conversation, outils: Outils = {}, base = ''): unknown[] {
+  const resume = resumeValide(c)
+  const systeme = [base, c.systeme.trim(), resume ? `Résumé des échanges précédents, qui ne te sont plus montrés :\n${resume.texte}` : '', consigneImage(outils), outils.video ? CONSIGNE_VIDEO : '', consigneWeb(outils)].filter(Boolean).join('\n\n')
   const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
   const avecOutils = avecImages(outils) || !!outils.web || !!outils.video
   c.messages.forEach((m, n) => {
+    if (n < (resume?.jusque ?? 0)) return
     if (m.erreur && !m.texte && !m.images?.length && !m.recherches?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
     const creees = m.images ?? []
@@ -653,4 +662,56 @@ export function usageVideo(fichier: string): string {
   const f = familleVideo(fichier)
   if (!f) return 'Modèle de vidéos non reconnu : seuls FastWan et Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés'
   return `${f.depart === 'requise' ? 'Image vers vidéo' : f.depart === 'option' ? 'Texte ou image vers vidéo' : 'Texte vers vidéo'} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
+}
+
+export const REFLEXION_MAX = 16000
+export const MESSAGES_GARDES = 4
+
+export function appelEcrit(texte: string, noms: string[]): { nom: string; arguments: string; reste: string } | null {
+  for (const motif of [/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/, /```(?:json|tool_call|tool)?\s*(\{[\s\S]*?\})\s*```/, /^\s*(\{[\s\S]*\})\s*$/]) {
+    const m = motif.exec(texte)
+    if (!m) continue
+    try {
+      const v = JSON.parse(m[1]) as { name?: unknown; arguments?: unknown; parameters?: unknown }
+      const args = v.arguments ?? v.parameters ?? {}
+      if (typeof v.name === 'string' && noms.includes(v.name)) return { nom: v.name, arguments: typeof args === 'string' ? args : JSON.stringify(args), reste: (texte.slice(0, m.index) + texte.slice(m.index + m[0].length)).trim() }
+    } catch {}
+  }
+  return null
+}
+
+export function repetition(texte: string, fois = 4, min = 40, max = 400): number | null {
+  for (let p = min; p <= max && p * fois <= texte.length; p++) {
+    const motif = texte.slice(-p)
+    if (!/\p{L}/u.test(motif)) continue
+    let k = 1
+    while (k < fois && texte.slice(-(k + 1) * p, -k * p) === motif) k++
+    if (k === fois) return texte.length - (fois - 1) * p
+  }
+  return null
+}
+
+export function jetonsEstimes(messages: unknown[]): number {
+  let caracteres = 0
+  let images = 0
+  for (const m of messages as { content?: unknown; tool_calls?: unknown }[]) {
+    if (typeof m.content === 'string') caracteres += m.content.length
+    else if (Array.isArray(m.content)) for (const p of m.content as { type?: string; text?: string }[]) p.type === 'image_url' ? images++ : (caracteres += p.text?.length ?? 0)
+    if (m.tool_calls) caracteres += JSON.stringify(m.tool_calls).length
+  }
+  return Math.ceil(caracteres / 3) + images * 768
+}
+
+export function aResumer(c: Conversation, contexte: number | null, base: string): { debut: number; fin: number } | null {
+  if (!contexte) return null
+  const debut = resumeValide(c)?.jusque ?? 0
+  const fin = c.messages.length - MESSAGES_GARDES
+  if (fin - debut < 2 || jetonsEstimes(messagesOpenAi(c, {}, base)) < contexte * 0.75) return null
+  return { debut, fin }
+}
+
+export function messagesResume(c: Conversation, debut: number, fin: number): unknown[] {
+  const precedent = resumeValide(c)
+  const echanges = c.messages.slice(debut, fin).map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Assistant'} : ${[texteAvecFichiers(m), ...(m.images ?? []).map((i) => `[Image créée : ${i.invite}]`), ...(m.videos ?? []).map((v) => `[Vidéo créée : ${v.invite}]`)].filter(Boolean).join('\n\n')}`)
+  return [{ role: 'user', content: [precedent ? `Résumé des échanges encore plus anciens :\n${precedent.texte}` : '', `Discussion à résumer :\n\n${echanges.join('\n\n')}`, 'Résume cette discussion pour pouvoir la poursuivre sans elle : faits, décisions, chiffres, extraits de code utiles et demandes en cours. 300 mots au plus, sans introduction.'].filter(Boolean).join('\n\n') }]
 }

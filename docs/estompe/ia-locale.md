@@ -117,6 +117,19 @@ Le bouton image de la zone de saisie, qui crée l'image sans le modèle de texte
 L'outil `creer_video` (`outilVideo` de `ia.ts`) n'est proposé que si un modèle de vidéos reconnu et ses composants sont présents ; il utilise le modèle choisi dans le panneau (le même que la page Vidéos) et ses réglages de format, durée et étapes.
 Avec Wan 2.2 TI2V 5B, le modèle de texte choisit d'animer la dernière image (`modifier`) ; avec I2V A14B, la dernière image est toujours animée. Une image jointe au dernier message est toujours animée.
 
+## Socle des discussions
+
+Aide aux petits modèles, active par défaut (panneau › « Socle » › « Aider les petits modèles », champ `socle` de `Conversation`, `undefined` = actif ; jamais pour un modèle SVG).
+`discuter` et `compacter` de `ia.svelte.ts`, fonctions de `ia.ts` :
+- Consigne de base (`consigneBase`) en tête du prompt système, avant celui de la discussion : date du jour (sans l'heure, pour garder le cache du début de la conversation), langue, réponse directe, Markdown, avouer ne pas savoir.
+- Appel d'outil écrit dans le texte au lieu d'un appel natif (`<tool_call>…</tool_call>`, bloc ```` ```json ````, objet JSON seul avec `name` et `arguments` ou `parameters`) : changé en vrai appel s'il nomme un outil coché (`appelEcrit`).
+- Répétition : quand la fin de la réponse est le même passage (40 à 400 caractères, avec au moins une lettre) quatre fois de suite (`repetition`), la génération est arrêtée et la réponse coupée après la première occurrence.
+- Réflexion de plus de 16 000 caractères sans texte de réponse (`REFLEXION_MAX`, environ 4 000 jetons) : arrêtée, puis la demande est refaite sans réflexion (`enable_thinking: false`, sans effet si le gabarit du modèle l'ignore).
+- Réponse vide sans outil : refaite une fois, avec une relance ajoutée au dernier message.
+- Résumé : avant l'envoi, si le prompt estimé (3 caractères par jeton, 768 par image) dépasse 75 % du contexte (celui de la discussion, sinon celui du moteur chargé pour ce modèle), les messages depuis le dernier résumé
+  sauf les 4 derniers (`MESSAGES_GARDES`) sont résumés par le modèle (sans réflexion, 1 024 jetons au plus, avec le résumé précédent). Le résumé est gardé dans la discussion (`resume`, chiffré),
+  ajouté au prompt système, et les messages résumés ne sont plus envoyés ; une note le signale dans le fil. Un résumé qui couvre des messages supprimés (régénération) est ignoré.
+
 ## Recherche sur internet
 
 Outil `rechercher_web` proposé au modèle de texte (Windows : `llama-server` gère les appels d'outils ; pas sur Android, dont le moteur en bibliothèque ne les gère pas),

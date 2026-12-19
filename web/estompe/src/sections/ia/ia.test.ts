@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, type Modele } from './ia'
+import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -393,5 +393,48 @@ describe('ressources du moteur', () => {
       { nom: 'RAM', valeur: '9 Go / 32 Go' }, { nom: 'VRAM', valeur: '11 Go / 16 Go' }, { nom: 'Disque', valeur: 'lecture 0 o/s, écriture 2 Ko/s' },
     ])
     expect(lignesRessources({ ram: 2 * Go, ram_totale: null, vram: null, vram_totale: null, lecture: null, ecriture: null })).toEqual([{ nom: 'RAM', valeur: '2 Go' }])
+  })
+})
+
+describe('socle des discussions', () => {
+  it('répare un appel d’outil écrit en texte', () => {
+    expect(appelEcrit('Je cherche.\n<tool_call>\n{"name": "rechercher_web", "arguments": {"requete": "météo"}}\n</tool_call>', ['rechercher_web'])).toEqual({ nom: 'rechercher_web', arguments: '{"requete":"météo"}', reste: 'Je cherche.' })
+    expect(appelEcrit('```json\n{"name":"creer_image","parameters":{"invite":"un chat"}}\n```', ['creer_image'])?.arguments).toBe('{"invite":"un chat"}')
+    expect(appelEcrit('{"name":"rechercher_web","arguments":"{\\"requete\\":\\"x\\"}"}', ['rechercher_web'])?.arguments).toBe('{"requete":"x"}')
+    expect(appelEcrit('<tool_call>{"name":"rechercher_web","arguments":{}}</tool_call>', ['creer_image'])).toBeNull()
+    expect(appelEcrit('Voici du JSON : {"a": 1}', ['rechercher_web'])).toBeNull()
+  })
+
+  it('repère une boucle en fin de texte et garde la première occurrence', () => {
+    const phrase = 'Je vais vérifier cette information encore une fois. '
+    const texte = `Début. ${phrase.repeat(4)}`
+    expect(repetition(texte)).toBe(`Début. ${phrase}`.length)
+    expect(repetition(`Début. ${phrase.repeat(3)}`)).toBeNull()
+    expect(repetition('| --- | --- | --- | --- | --- | --- | --- | --- |\n'.repeat(6))).toBeNull()
+  })
+
+  it('ajoute la consigne de base et remplace les anciens messages par leur résumé', () => {
+    const c = nouvelleConversation('m.gguf')
+    c.messages = [{ role: 'user', texte: 'a' }, { role: 'assistant', texte: 'b' }, { role: 'user', texte: 'c' }]
+    c.resume = { texte: 'R', jusque: 2 }
+    expect(messagesOpenAi(c, {}, 'Base')).toEqual([{ role: 'system', content: 'Base\n\nRésumé des échanges précédents, qui ne te sont plus montrés :\nR' }, { role: 'user', content: 'c' }])
+    c.resume = { texte: 'R', jusque: 9 }
+    expect(messagesOpenAi(c)).toHaveLength(3)
+    expect(consigneBase(new Date(2026, 11, 19))).toContain('samedi 19 décembre 2026')
+  })
+
+  it('résume quand le contexte est presque plein, en gardant les derniers messages', () => {
+    const c = nouvelleConversation('m.gguf')
+    c.messages = Array.from({ length: 8 }, (_, i) => ({ role: i % 2 ? 'assistant' as const : 'user' as const, texte: 'x'.repeat(300) }))
+    expect(aResumer(c, 4096, '')).toBeNull()
+    expect(aResumer(c, 900, '')).toEqual({ debut: 0, fin: 8 - MESSAGES_GARDES })
+    expect(aResumer(c, null, '')).toBeNull()
+    c.resume = { texte: 'R', jusque: 3 }
+    expect(aResumer(c, 400, '')).toBeNull()
+    const m = messagesResume({ ...c, resume: { texte: 'Ancien', jusque: 1 } }, 1, 3) as { role: string; content: string }[]
+    expect(m).toHaveLength(1)
+    expect(m[0].content).toContain('Ancien')
+    expect(m[0].content).toContain('Assistant : ')
+    expect(jetonsEstimes([{ role: 'user', content: [{ type: 'text', text: 'abc' }, { type: 'image_url', image_url: { url: 'data:' } }] }])).toBe(769)
   })
 })
