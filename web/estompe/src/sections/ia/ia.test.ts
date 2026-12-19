@@ -326,6 +326,8 @@ describe('vidéos', () => {
     expect(familleVideo(bas)?.nom).toBe('Wan 2.2 T2V A14B')
     expect(familleVideo('QuantStack__Wan2.2-I2V-A14B-GGUF--Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf')?.depart).toBe('requise')
     expect(familleVideo('o__d--ltx-2.gguf')).toBeNull()
+    expect(familleVideo('Green-Sky__FastWan2.2-TI2V-5B-FullAttn-GGUF--FastWan2.2-TI2V-5B-q8_0.gguf')?.rapide?.sigmas).toEqual([1, 0.757, 0.522, 0])
+    expect(FAMILLES_VIDEO.every((f) => !f.rapide || f.reglages.etapes === f.rapide.sigmas.length - 1)).toBe(true)
   })
 
   it('chaque téléchargement conseillé est reconnu dans son rôle', () => {

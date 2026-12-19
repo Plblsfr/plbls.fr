@@ -104,7 +104,7 @@
           {/each}
         </ul>
         {#if genre === 'texte'}<p class="v-note">Choisis une quantification (Q4_K_M est un bon compromis). L’étiquette compare la taille du fichier à la mémoire de cet appareil et vérifie que le moteur installé connaît le modèle. Pour lire les images, télécharge aussi le fichier mmproj du même dépôt.</p>
-        {:else if genre === 'videos'}<p class="v-note">Seuls Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés : prends le fichier du modèle (pour les A14B, celui « LowNoise »), les autres composants se téléchargent depuis la page Vidéos.</p>
+        {:else if genre === 'videos'}<p class="v-note">Seuls FastWan 2.2 TI2V 5B et Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés : prends le fichier du modèle (pour les A14B, celui « LowNoise »), les autres composants se téléchargent depuis la page Vidéos.</p>
         {:else if genre === 'loras'}<p class="v-note">Le nom du fichier ou du dépôt indique d’habitude le modèle de base. S’il n’est pas reconnu, vérifie-le sur la page du dépôt : un LoRA ne marche qu’avec un modèle de la même base.</p>
         {:else}<p class="v-note">Les modèles de création servent à créer des images ; seuls les modèles de retouche (Qwen-Image-Edit) modifient une image sans la redessiner entièrement. Les composants demandés se téléchargent ensuite depuis la page Images.</p>{/if}
       {/if}

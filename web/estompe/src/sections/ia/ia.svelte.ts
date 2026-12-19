@@ -443,7 +443,7 @@ class EspaceIa {
         if (this.video?.id === id) Object.assign(this.video, { part: m.part, etape: m.etape ?? this.video.etape })
         this.activite()
       })
-      const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: negatif || r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source }
+      const requete = { id, modele, bruit: fichier('bruit') || null, vae: fichier('vae'), t5xxl: fichier('encodeur'), invite, negatif: negatif || r.negatif, largeur, hauteur, images: imagesVideo(r.duree, r.ips), ips: r.ips, etapes: r.etapes, guidage: r.guidage, decalage: r.decalage, graine: r.graine, source: famille.depart === 'aucune' ? null : source, ...(famille.rapide && r.etapes === famille.rapide.sigmas.length - 1 ? famille.rapide : {}) }
       const v = await appeler<{ nom: string; format: string; images: number; ips: number }>('ia_video', { requete, canal })
       await this.enregistrerIndex({ ...this.index, modeleVideos: modele, videos: [{ ...v, invite, modele, largeur, hauteur, date: Date.now() }, ...this.index.videos] })
       return { nom: v.nom, invite, format: v.format }
