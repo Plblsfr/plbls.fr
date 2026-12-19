@@ -79,6 +79,10 @@ test-griffon:
 test-escale:
     cargo test --locked -p escale
 
+# Pellicule : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers), S3 simulé ; ffmpeg et exiftool pour le traitement réel
+test-pellicule:
+    cargo test --locked -p pellicule
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
@@ -167,6 +171,14 @@ griffon-dev-run:
 
 griffon-image:
     docker build -f api/griffon/Dockerfile -t griffon:local .
+
+# Pellicule : backend sur 127.0.0.1:8100 (envois dans /tmp/pellicule-envois), demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091),
+# un S3 local (PELLICULE_S3_* de deploy/dev.env), ffmpeg, exiftool et heif-convert
+pellicule-dev-run:
+    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p pellicule
+
+pellicule-image:
+    docker build -f api/pellicule/Dockerfile -t pellicule:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
 escale-dev-run:

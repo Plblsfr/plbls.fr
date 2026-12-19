@@ -13,6 +13,8 @@ import { castAndroid } from './diffusion'
 import { openFromNotification, setupLinks } from './links'
 import { notifications } from './notifications'
 import SettingsDrive from './SettingsDrive.svelte'
+import SettingsPellicule from './SettingsPellicule.svelte'
+import { parseEtat } from './pellicule'
 import { setupBgAudio } from './bgaudio.svelte'
 import SettingsBgAudio from './SettingsBgAudio.svelte'
 import { setupPip } from './pip.svelte'
@@ -37,7 +39,8 @@ export const platform: Platform = {
   },
   spaces: [{ id: ESPACE_IA, title: 'IA locale', icon: 'ia', visible: () => true, nav: IaNav, page: IaPage }],
   ia: iaTauri(false),
-  slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined } },
+  slots: { get settingsNotifications() { return nativeBridge()?.driveSettings ? SettingsDrive : undefined }, get settingsVoice() { return nativeBridge()?.pipState ? SettingsPlayer : undefined }, get settingsDebug() { return nativeBridge()?.bgAudioUpdate ? SettingsBgAudio : undefined },
+    settingsPages: [{ id: 'pellicule', label: 'Sauvegarde des photos', icon: 'image', index: ['Pellicule', 'Photos', 'Vidéos', 'Sauvegarde automatique', 'Wi-Fi', 'Dossiers sauvegardés'], visible: () => parseEtat(nativeBridge()?.pelliculeEtat?.() ?? '').disponible, page: SettingsPellicule }] },
   voiceCall,
   enregistrement,
   cast: castAndroid,

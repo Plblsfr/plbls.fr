@@ -21,7 +21,7 @@ describe('éléments concernés', () => {
   it('services : leur dossier, api/commun/ pour chaque service Rust', () => {
     expect(concerned(['api/griffon/src/main.rs', 'packages/ui/src/a.css']).sort()).toEqual(['griffon', 'ui'])
     expect(concerned(['api/security/Cargo.toml'])).toEqual(['security'])
-    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'escale', 'griffon', 'regie', 'sablier', 'security', 'tirelire'])
+    expect(concerned(['api/commun/src/lib.rs']).sort()).toEqual(['aegis', 'entracte', 'escale', 'griffon', 'pellicule', 'regie', 'sablier', 'security', 'tirelire'])
   })
   it('services : un fichier .md ne compte pas', () => expect(concerned(['api/entracte/README.md', 'packages/ui/CHANGELOG.md', 'api/commun/NOTES.md'])).toEqual([]))
 })

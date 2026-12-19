@@ -11,6 +11,7 @@ interface RuntimeConfig {
   sablierUrl?: string
   tirelireUrl?: string
   griffonUrl?: string
+  pelliculeUrl?: string
   /** API d'Escale (voyages en voiture) ; vide = pas de section Voyages. */
   escaleUrl?: string
   /** Adresse publique du front web, pour les liens partagés depuis les apps natives ; vide = origine de la page. */
@@ -29,6 +30,7 @@ export const config = {
   sablierUrl: strip(rc.sablierUrl || import.meta.env.VITE_SABLIER_URL || ''),
   tirelireUrl: strip(rc.tirelireUrl || import.meta.env.VITE_TIRELIRE_URL || ''),
   griffonUrl: strip(rc.griffonUrl || import.meta.env.VITE_GRIFFON_URL || ''),
+  pelliculeUrl: strip(rc.pelliculeUrl || import.meta.env.VITE_PELLICULE_URL || ''),
   escaleUrl: strip(rc.escaleUrl || import.meta.env.VITE_ESCALE_URL || ''),
   webUrl: strip(rc.webUrl || import.meta.env.VITE_WEB_URL || ''),
 }

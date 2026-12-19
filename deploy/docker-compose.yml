@@ -101,6 +101,16 @@ services:
     expose: ["8080"]
     networks: [default, postgres-net]
 
+  pellicule-api:
+    image: ghcr.io/plblsfr/pellicule:${PELLICULE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    env_file: .env
+    volumes:
+      - pellicule-envois:/data/envois
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
   escale-api:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
     restart: unless-stopped
@@ -134,6 +144,7 @@ services:
       SABLIER_PUBLIC_URL: ${SABLIER_PUBLIC_URL:-}
       TIRELIRE_PUBLIC_URL: ${TIRELIRE_PUBLIC_URL:-}
       GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}
+      PELLICULE_PUBLIC_URL: ${PELLICULE_PUBLIC_URL:-}
       ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
     expose: ["8080"]
     healthcheck:
@@ -260,6 +271,7 @@ networks:
 volumes:
   redis-data:
   griffon-fichiers:
+  pellicule-envois:
   estompe-data:
   transcribe-models:
   cdn-data:

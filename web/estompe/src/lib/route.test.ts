@@ -41,6 +41,15 @@ describe('route de la section Tirelire', () => {
   })
 })
 
+describe('route de Pellicule', () => {
+  it('lit et écrit les adresses des photos', () => {
+    expect(parseHash('#/pellicule')).toEqual({ name: 'pellicule', section: undefined, id: undefined })
+    expect(parseHash('#/pellicule/album/a%201')).toEqual({ name: 'pellicule', section: 'album', id: 'a 1' })
+    expect(hrefs.pellicule()).toBe('#/pellicule')
+    expect(hrefs.pellicule('album', 'a 1')).toBe('#/pellicule/album/a%201')
+  })
+})
+
 describe('route du bloc Voyages', () => {
   it('lit et écrit les adresses des voyages', () => {
     expect(parseHash('#/voyages')).toEqual({ name: 'voyages', section: undefined, id: undefined, detail: undefined })
