@@ -32,6 +32,7 @@ export function serveurPellicule() {
 export type Pellicule = ReturnType<typeof serveurPellicule>
 
 export async function simulerPellicule(page: Page, srv: Pellicule = serveurPellicule()) {
+  await page.clock.setFixedTime(new Date('2026-12-18T22:00:00Z'))
   await simuler(page, { acces: false }, undefined, PORT)
   const origine = `http://localhost:${PORT}`
   const cors = { 'access-control-allow-origin': origine, 'access-control-allow-credentials': 'true' }
