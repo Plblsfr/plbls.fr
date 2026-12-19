@@ -27,6 +27,20 @@ export interface Conversation {
   pages?: boolean
   video?: boolean
 }
+export type Mode = 'discuter' | 'image' | 'video' | 'atelier'
+export interface Brouillon { mode: Mode; texte: string; pieces: Piece[] }
+export type GenreProduction = 'discussion' | 'image' | 'video' | 'atelier'
+export interface Production { genre: GenreProduction; cle: string; titre: string; date: number; section: string }
+
+export function productions(index: Index, sessions: { id: string; titre: string; maj: number }[]): Production[] {
+  return [
+    ...index.conversations.map((c) => ({ genre: 'discussion' as const, cle: `c-${c.id}`, titre: c.titre, date: c.maj, section: `c-${c.id}` })),
+    ...index.images.map((i) => ({ genre: 'image' as const, cle: `i-${i.nom}`, titre: i.invite, date: i.date, section: 'images' })),
+    ...index.videos.map((v) => ({ genre: 'video' as const, cle: `v-${v.nom}`, titre: v.invite, date: v.date, section: 'videos' })),
+    ...sessions.map((s) => ({ genre: 'atelier' as const, cle: `a-${s.id}`, titre: s.titre, date: s.maj, section: `a-${s.id}` })),
+  ].sort((a, b) => b.date - a.date)
+}
+
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
 export interface VideoGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; images: number; ips: number; format: string; date: number }

@@ -46,6 +46,13 @@
     }
   }
 
+  const brouillon = ia.prendreBrouillon('image')
+  if (brouillon) {
+    invite = brouillon.texte
+    sources = brouillon.pieces
+    void generer()
+  }
+
   async function ajouter(fichiers: FileList | File[] | null | undefined) {
     erreur = ''
     try {

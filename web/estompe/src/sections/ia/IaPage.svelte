@@ -2,7 +2,9 @@
   import { Alerte, Bouton, Loader } from '@plbls/ui-svelte'
   import { platform } from '../../lib/platform'
   import { ia, texteErreur } from './ia.svelte'
+  import IaAccueil from './IaAccueil.svelte'
   import IaAtelier from './IaAtelier.svelte'
+  import IaBibliotheque from './IaBibliotheque.svelte'
   import IaDiscussion from './IaDiscussion.svelte'
   import IaImages from './IaImages.svelte'
   import IaModeles from './IaModeles.svelte'
@@ -28,6 +30,10 @@
     <div class="acces"><Loader /></div>
   {:else if !ia.ouvert}
     <IaVerrou />
+  {:else if !section}
+    <IaAccueil {onmenu} />
+  {:else if section === 'bibliotheque'}
+    <IaBibliotheque {onmenu} />
   {:else if section === 'modeles'}
     <IaModeles {onmenu} importable={!!platform.ia?.importer} />
   {:else if section === 'parametres'}

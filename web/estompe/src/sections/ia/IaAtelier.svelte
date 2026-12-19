@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
-  import { texteErreur } from './ia.svelte'
+  import { ia, texteErreur } from './ia.svelte'
   import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
@@ -35,6 +35,8 @@
   const libelleModele = $derived(harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
   const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
+
+  saisie = ia.prendreBrouillon('atelier')?.texte ?? ''
 
   void atelier.charger().then(() => {
     dossier ||= atelier.index.projets[0] ?? ''
