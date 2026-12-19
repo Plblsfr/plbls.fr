@@ -68,6 +68,7 @@ async fn ws_ticket(
         .ws_ticket
         .allow(&user.id, TICKETS_PAR_FENETRE, FENETRE_TICKETS)
     {
+        tracing::warn!(user = %user.id, "ws: tickets refusés, limite par minute atteinte");
         return crate::messages::trop_de_requetes(FENETRE_TICKETS.as_secs());
     }
     let ticket = state.hub().issue_ticket(&user.id, cred);
@@ -136,7 +137,10 @@ async fn ws(
 ) -> Response {
     let q = requete.map(|Query(q)| q).unwrap_or_default();
     let champ = |nom: &str| q.get(nom).map(String::as_str).unwrap_or_default();
+    let plateforme = clip(champ("platform"), 16).to_string();
+    let version = clip(champ("v"), 24).to_string();
     let Some((user_id, cred)) = state.hub().redeem_ticket(champ("ticket")) else {
+        tracing::warn!("ws: refus {plateforme} {version}, ticket invalide ou expiré");
         return write_err(
             StatusCode::UNAUTHORIZED,
             "bad_ticket",
@@ -145,13 +149,19 @@ async fn ws(
     };
     let upgrade = match upgrade {
         Ok(u) => u,
-        Err(e) => return e.into_response(),
+        Err(e) => {
+            tracing::warn!(user = %user_id, "ws: refus {plateforme} {version}, pas une demande WebSocket : {e}");
+            return e.into_response();
+        }
     };
     if !origine_autorisee(&state, &headers) {
+        let origine = headers
+            .get(header::ORIGIN)
+            .and_then(|o| o.to_str().ok())
+            .unwrap_or_default();
+        tracing::warn!(user = %user_id, "ws: refus {plateforme} {version}, origine non autorisée : {origine}");
         return text_error(StatusCode::FORBIDDEN, "origine non autorisée");
     }
-    let plateforme = clip(champ("platform"), 16).to_string();
-    let version = clip(champ("v"), 24).to_string();
     upgrade
         .max_message_size(LECTURE_MAX)
         .max_frame_size(LECTURE_MAX)
@@ -213,7 +223,8 @@ async fn connexion(
 ) {
     let (conn, mut file, premiere) = state.hub().register(&user_id, cred.clone());
     conn.tag(&plateforme, &version);
-    tracing::info!("ws: client {plateforme} {version}");
+    tracing::info!(user = %user_id, "ws: client {plateforme} {version}");
+    let debut = Instant::now();
     if premiere {
         tokio::spawn(on_presence(state.clone(), user_id.clone(), true));
     }
@@ -247,7 +258,8 @@ async fn connexion(
                 let message = match timeout_at(echeance, reception.next()).await {
                     Ok(Some(Ok(message))) => message,
                     Ok(Some(Err(_))) => return (TROP_GRAND, "message trop grand"),
-                    _ => return (FERMETURE_NORMALE, ""),
+                    Err(_) => return (FERMETURE_NORMALE, "aucun message du client"),
+                    Ok(None) => return (FERMETURE_NORMALE, ""),
                 };
                 let octets = match &message {
                     Message::Text(t) => t.as_bytes(),
@@ -312,8 +324,15 @@ async fn connexion(
             Ok(fin) = &mut lecture => break Some(fin),
         }
     };
-    if let Some((code, raison)) = fin {
-        let _ = timeout(ECRITURE_MAX, envoi.send(fermeture(code, raison))).await;
+    let duree = debut.elapsed().as_secs();
+    match fin {
+        Some((code, raison)) => {
+            tracing::info!(user = %user_id, "ws: fin {plateforme} {version} après {duree} s, code {code} {raison}");
+            let _ = timeout(ECRITURE_MAX, envoi.send(fermeture(code, raison))).await;
+        }
+        None => {
+            tracing::info!(user = %user_id, "ws: fin {plateforme} {version} après {duree} s, envoi impossible")
+        }
     }
     lecture.abort();
 }
