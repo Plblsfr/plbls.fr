@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, type Modele } from './ia'
+import { cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -375,6 +375,14 @@ describe('outil vidéo', () => {
     expect(Object.keys(outilVideo('option').function.parameters.properties)).toEqual(['invite', 'negatif', 'modifier'])
     expect(outilVideo('requise').function.description).toMatch(/^Anime la dernière image/)
     expect(CHOIX_OUTILS.map((o) => o.cle)).toContain('video')
+  })
+})
+
+describe('bibliothèque', () => {
+  it('mêle discussions, images, vidéos et sessions, de la plus récente à la plus ancienne', () => {
+    const index = { ...INDEX_VIDE, conversations: [{ id: 'c1', titre: 'Bail', maj: 30 }], images: [{ nom: 'i.png', invite: 'Affiche', modele: 'f', largeur: 1, hauteur: 1, date: 40 }], videos: [{ nom: 'v.mp4', invite: 'Loup', modele: 'w', largeur: 1, hauteur: 1, images: 1, ips: 1, format: 'mp4', date: 10 }] }
+    const r = productions(index, [{ id: 's1', titre: 'Tests', maj: 20 }])
+    expect(r.map((p) => [p.genre, p.section])).toEqual([['image', 'images'], ['discussion', 'c-c1'], ['atelier', 'a-s1'], ['video', 'videos']])
   })
 })
 

@@ -46,6 +46,13 @@ Test réel sur Linux (`generation_reelle`, ignoré par défaut) : `IA_TEST_LIBS=
 
 Mettre à jour un moteur : changer l'URL, le dossier et la somme (`sha256sum` de l'archive) dans `paquet`.
 
+## Interface
+
+L'espace s'ouvre sur l'accueil (`IaAccueil.svelte`) : une seule zone de saisie et ses modes (Discuter, Créer une image, Créer une vidéo, Atelier, selon ce que la plateforme propose).
+La demande et ses fichiers passent par `ia.brouillon` à la page de l'outil, qui la reprend à son ouverture (`prendreBrouillon`) : discussion envoyée, image ou vidéo lancée, Atelier prérempli.
+La Bibliothèque (`IaBibliotheque.svelte`, section `bibliotheque`) liste discussions, images, vidéos et sessions de l'Atelier (`productions` de `ia.ts`), avec filtres et recherche ;
+le panneau montre l'accueil, la Bibliothèque, les 15 discussions et sessions les plus récentes, puis les outils. Une nouvelle discussion vide s'ouvre par la section `discussion`.
+
 ## Ressources en direct
 
 Pendant qu'un modèle de texte est chargé, la discussion interroge `ia_ressources` chaque seconde (`crates/core/src/ia/ressources.rs`) et affiche au-dessus de la zone de saisie

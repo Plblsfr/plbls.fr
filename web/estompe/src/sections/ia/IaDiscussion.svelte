@@ -61,6 +61,12 @@
     erreur = ''
     if (!cible) {
       conv = nouvelleConversation(modeleParDefaut())
+      const b = ia.prendreBrouillon('discuter')
+      if (b) {
+        saisie = b.texte
+        pieces = b.pieces
+        void tick().then(envoyer)
+      }
       return
     }
     if (ia.enCours[cible]) {

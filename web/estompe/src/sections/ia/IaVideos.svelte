@@ -49,6 +49,13 @@
     }
   }
 
+  const brouillon = ia.prendreBrouillon('video')
+  if (brouillon) {
+    invite = brouillon.texte
+    source = brouillon.pieces[0] ?? null
+    void generer()
+  }
+
   async function joindre(fichiers: FileList | File[] | null | undefined) {
     const f = fichiers?.[0]
     if (!f) return
