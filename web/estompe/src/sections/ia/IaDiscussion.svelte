@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, type Ressources, type Conversation, type Message, type Piece } from './ia'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, type Ressources, type Conversation, type Message, type Piece } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -416,16 +416,16 @@
           {#each CONTEXTES as c (c)}<option value={c}>{c === null ? 'Automatique' : `${c.toLocaleString('fr-FR')} jetons`}</option>{/each}
         </select>
       </div>
-      <div class="plbls-field">
+      {#if !estStrata(conv.modele)}<div class="plbls-field">
         <label class="plbls-field__label" for="ia-proj">Lecture des images (projecteur)</label>
         <select id="ia-proj" class="plbls-input plbls-select" bind:value={conv.projecteur} onchange={enregistrerReglages}>
           <option value={null}>Automatique{projecteurPar(conv.modele, ia.modeles) ? ` : ${nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '')}` : ' : aucun trouvé'}</option>
           <option value="aucun">Aucun</option>
           {#each projecteurs as p (p.fichier)}<option value={p.fichier}>{nomLisible(p.fichier)}</option>{/each}
         </select>
-      </div>
+      </div>{/if}
     </section>
-    {#if actuel && !android}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
+    {#if actuel && !android && !estStrata(actuel.fichier)}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
   </aside>
 {/if}
 </div>
