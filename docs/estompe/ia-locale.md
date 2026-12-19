@@ -78,6 +78,9 @@ et passent sur la carte graphique à la demande. Une seule génération à la fo
 - Familles préréglées (`FAMILLES_VIDEO` de `ia.ts`), téléchargeables en un clic avec leurs composants (VAE, encodeur UMT5-XXL Q5_K_M) :
   Wan 2.2 TI2V 5B (Q8_0, texte ou image de départ vers vidéo, 1280 × 704 à 24 images/s), Wan 2.2 T2V A14B et I2V A14B (Q4_K_S, modèles « bruit faible »
   et « bruit fort » passés en `--diffusion-model` et `--high-noise-diffusion-model`, 832 × 480 à 16 images/s). Un autre modèle vidéo est listé mais pas utilisable.
+- Préréglage rapide : FastWan 2.2 TI2V 5B (`Green-Sky/FastWan2.2-TI2V-5B-FullAttn-GGUF`, Q8_0, mêmes VAE et encodeur que le TI2V 5B), 3 étapes LCM sans guidage
+  avec les sigmas `1, 0.757, 0.522, 0` (`rapide` de la famille, envoyés en `sample_method` et `custom_sigmas` seulement si le nombre d'étapes n'a pas changé), 832 × 480 à 16 images/s.
+- Pas de LoRA Lightning (4 étapes) pour les A14B : les fichiers T2V et I2V portent le même nom dans leur dépôt, ce que le nommage local (`<dépôt>--<fichier>`) ne distingue pas.
 - Pas de LTX-2 : son encodeur de texte n'existe qu'en safetensors bf16 (environ 24 Go) et demande une conversion. Pas d'enchaînement de clips pour une vidéo longue.
 
 ## Données et code PIN

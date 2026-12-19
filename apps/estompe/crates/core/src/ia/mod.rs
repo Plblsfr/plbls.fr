@@ -768,6 +768,10 @@ pub struct DemandeVideo {
     decalage: Option<f32>,
     graine: i64,
     source: Option<String>,
+    #[serde(default)]
+    methode: Option<String>,
+    #[serde(default)]
+    sigmas: Vec<f32>,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -790,13 +794,23 @@ impl DemandeVideo {
         if !(0.0..=30.0).contains(&self.guidage) || self.decalage.is_some_and(|d| !(0.0..=20.0).contains(&d)) {
             return Err("guidage ou décalage hors limites".into());
         }
+        if self.methode.as_deref().is_some_and(|m| m != "euler" && m != "lcm") {
+            return Err("méthode d’échantillonnage inconnue".into());
+        }
+        let decroissants = self.sigmas.windows(2).all(|p| p[0] >= p[1]);
+        if !self.sigmas.is_empty() && (self.sigmas.len() != self.etapes as usize + 1 || !decroissants || self.sigmas.iter().any(|s| !(0.0..=1.0).contains(s))) {
+            return Err("sigmas invalides (une de plus que les étapes, décroissants, entre 0 et 1)".into());
+        }
         Ok(())
     }
 
     fn corps(&self, source: Option<&str>) -> serde_json::Value {
-        let mut echantillonnage = serde_json::json!({ "sample_method": "euler", "sample_steps": self.etapes, "guidance": { "txt_cfg": self.guidage } });
-        if let Some(d) = self.decalage {
+        let mut echantillonnage = serde_json::json!({ "sample_method": self.methode.as_deref().unwrap_or("euler"), "sample_steps": self.etapes, "guidance": { "txt_cfg": self.guidage } });
+        if let Some(d) = self.decalage.filter(|_| self.sigmas.is_empty()) {
             echantillonnage["flow_shift"] = d.into();
+        }
+        if !self.sigmas.is_empty() {
+            echantillonnage["custom_sigmas"] = serde_json::json!(self.sigmas);
         }
         serde_json::json!({
             "prompt": self.invite, "negative_prompt": self.negatif, "width": self.largeur, "height": self.hauteur, "seed": self.graine,
@@ -923,6 +937,8 @@ mod tests {
             decalage: Some(5.0),
             graine: -1,
             source: None,
+            methode: None,
+            sigmas: Vec::new(),
         }
     }
 
@@ -940,6 +956,16 @@ mod tests {
         assert!(DemandeVideo { images: 500, ..demande_video() }.valider().is_err());
         assert!(DemandeVideo { etapes: 101, ..demande_video() }.valider().is_err());
         assert!(DemandeVideo { decalage: Some(-1.0), ..demande_video() }.valider().is_err());
+    }
+
+    #[test]
+    fn video_rapide_avec_sigmas() {
+        let rapide = DemandeVideo { methode: Some("lcm".into()), sigmas: vec![1.0, 0.757, 0.522, 0.0], etapes: 3, guidage: 1.0, ..demande_video() };
+        assert!(rapide.valider().is_ok());
+        assert_eq!(rapide.corps(None)["sample_params"], serde_json::json!({ "sample_method": "lcm", "sample_steps": 3, "custom_sigmas": [1.0, 0.757f32, 0.522f32, 0.0], "guidance": { "txt_cfg": 1.0 } }));
+        assert!(DemandeVideo { etapes: 4, ..rapide }.valider().is_err());
+        assert!(DemandeVideo { sigmas: vec![0.5, 0.8, 0.2, 0.0], etapes: 3, ..demande_video() }.valider().is_err());
+        assert!(DemandeVideo { methode: Some("dpm".into()), ..demande_video() }.valider().is_err());
     }
 
     #[test]
