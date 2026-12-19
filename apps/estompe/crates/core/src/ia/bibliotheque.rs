@@ -149,6 +149,9 @@ struct Api {
     get_memory: unsafe extern "C" fn(P) -> P,
     memory_clear: unsafe extern "C" fn(P, bool),
     memory_seq_rm: unsafe extern "C" fn(P, i32, i32, i32) -> bool,
+    state_seq_get_size: unsafe extern "C" fn(P, i32) -> usize,
+    state_seq_get_data: unsafe extern "C" fn(P, *mut u8, usize, i32) -> usize,
+    state_seq_set_data: unsafe extern "C" fn(P, *const u8, usize, i32) -> usize,
     vocab_is_eog: unsafe extern "C" fn(P, i32) -> bool,
     n_ctx: unsafe extern "C" fn(P) -> u32,
     n_batch: unsafe extern "C" fn(P) -> u32,
@@ -209,6 +212,9 @@ impl Api {
             get_memory: symbole(&libs, "llama_get_memory")?,
             memory_clear: symbole(&libs, "llama_memory_clear")?,
             memory_seq_rm: symbole(&libs, "llama_memory_seq_rm")?,
+            state_seq_get_size: symbole(&libs, "llama_state_seq_get_size")?,
+            state_seq_get_data: symbole(&libs, "llama_state_seq_get_data")?,
+            state_seq_set_data: symbole(&libs, "llama_state_seq_set_data")?,
             vocab_is_eog: symbole(&libs, "llama_vocab_is_eog")?,
             n_ctx: symbole(&libs, "llama_n_ctx")?,
             n_batch: symbole(&libs, "llama_n_batch")?,
@@ -274,6 +280,7 @@ pub struct Moteur {
     contexte: P,
     mtmd: P,
     cache: Vec<i32>,
+    pub conversation: Option<String>,
 }
 
 unsafe impl Send for Moteur {}
@@ -340,6 +347,13 @@ pub fn messages(corps: &serde_json::Value, marqueur: &str) -> Result<Echanges, S
         sortie.push((role, contenu));
     }
     Ok((sortie, images))
+}
+
+fn decouper_etat(etat: &[u8]) -> Option<(Vec<i32>, &[u8])> {
+    let n = u32::from_le_bytes(etat.get(..4)?.try_into().ok()?) as usize;
+    let fin = 4 + n.checked_mul(4)?;
+    let jetons = etat.get(4..fin)?.chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
+    Some((jetons, etat.get(fin..)?))
 }
 
 pub fn prefixe_commun(a: &[i32], b: &[i32]) -> usize {
@@ -433,7 +447,7 @@ impl Moteur {
             if modele.is_null() {
                 return Err("modèle illisible ou mémoire insuffisante".into());
             }
-            let mut moteur = Moteur { api, config, modele, contexte: null_mut(), mtmd: null_mut(), cache: Vec::new() };
+            let mut moteur = Moteur { api, config, modele, contexte: null_mut(), mtmd: null_mut(), cache: Vec::new(), conversation: None };
             let mut pc = (api.context_default_params)();
             pc.n_ctx = moteur.config.contexte;
             pc.n_batch = 512;
@@ -455,6 +469,43 @@ impl Moteur {
             }
             Ok(moteur)
         }
+    }
+
+    pub fn signature(&self) -> String {
+        format!("{}|{}", self.config.modele.display(), self.config.projecteur.as_deref().map(|p| p.display().to_string()).unwrap_or_default())
+    }
+
+    pub fn exporter(&self) -> Option<Vec<u8>> {
+        if self.cache.is_empty() {
+            return None;
+        }
+        let mut sortie = Vec::new();
+        sortie.extend((self.cache.len() as u32).to_le_bytes());
+        sortie.extend(self.cache.iter().flat_map(|j| j.to_le_bytes()));
+        let debut = sortie.len();
+        unsafe {
+            sortie.resize(debut + (self.api.state_seq_get_size)(self.contexte, 0), 0);
+            let n = (self.api.state_seq_get_data)(self.contexte, sortie[debut..].as_mut_ptr(), sortie.len() - debut, 0);
+            (n > 0).then(|| {
+                sortie.truncate(debut + n);
+                sortie
+            })
+        }
+    }
+
+    pub fn importer(&mut self, etat: &[u8]) -> bool {
+        let Some((jetons, kv)) = decouper_etat(etat) else { return false };
+        unsafe {
+            let memoire = (self.api.get_memory)(self.contexte);
+            (self.api.memory_clear)(memoire, true);
+            if jetons.len() >= (self.api.n_ctx)(self.contexte) as usize || (self.api.state_seq_set_data)(self.contexte, kv.as_ptr(), kv.len(), 0) == 0 {
+                (self.api.memory_clear)(memoire, true);
+                self.cache.clear();
+                return false;
+            }
+        }
+        self.cache = jetons;
+        true
     }
 
     fn invite(&self, messages: &[(String, String)]) -> Result<String, String> {
@@ -669,6 +720,16 @@ mod tests {
     }
 
     #[test]
+    fn etat_decoupe_en_jetons_et_kv() {
+        let mut etat = 2u32.to_le_bytes().to_vec();
+        etat.extend([7i32, -1].iter().flat_map(|j| j.to_le_bytes()));
+        etat.extend(b"kv");
+        assert_eq!(decouper_etat(&etat), Some((vec![7, -1], &b"kv"[..])));
+        assert_eq!(decouper_etat(&etat[..7]), None);
+        assert_eq!(decouper_etat(&u32::MAX.to_le_bytes()), None);
+    }
+
+    #[test]
     #[ignore = "demande les bibliothèques de llama.cpp et un modèle : IA_TEST_LIBS et IA_TEST_MODELE"]
     fn generation_reelle() {
         let libs = PathBuf::from(std::env::var("IA_TEST_LIBS").unwrap());
@@ -689,6 +750,10 @@ mod tests {
         .unwrap();
         assert!(n > 0, "aucun jeton produit");
         let deja = m.cache.len();
+        let etat = m.exporter().unwrap();
+        m.cache.clear();
+        assert!(m.importer(&etat));
+        assert_eq!(m.cache.len(), deja);
         annule.store(false, std::sync::atomic::Ordering::Release);
         let corps = serde_json::json!({ "messages": [{ "role": "user", "content": "Bonjour" }, { "role": "assistant", "content": recu }, { "role": "user", "content": "Encore" }], "temperature": 0.0 });
         let mut n2 = 0;

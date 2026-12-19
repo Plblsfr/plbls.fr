@@ -320,7 +320,7 @@ class EspaceIa {
       const tools = [avecImages(outils) && outilImage(outils), outils.video && outilVideo(depart), outils.web && outilWeb(outils)].filter(Boolean)
       const reglages = reglagesModele(this.index, c.modele)
       const corps = { ...corpsEchantillonnage(reglages.echantillonnage), messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
-      await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
+      await appeler('ia_discuter', { requete: { id: requete, conversation: c.id, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
     }
     let outils = this.outilsActifs(c)
     const refus = { fait: false }
