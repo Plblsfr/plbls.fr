@@ -7,6 +7,7 @@
   import { atelier } from './atelier.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaVersionMoteur from './IaVersionMoteur.svelte'
+  import IaStrata from './IaStrata.svelte'
 
   let { onmenu }: { onmenu: () => void } = $props()
   let erreur = $state('')
@@ -60,6 +61,8 @@
   {:else}
     <p class="v-note">Sur cet appareil, llama.cpp suit les mises à jour de Plbls : chaque version de l’app apporte la version du moteur avec laquelle elle a été vérifiée.</p>
   {/if}
+
+  {#if ia.etat?.strata?.disponible}<IaStrata {tenter} />{/if}
 
   {#if ia.etat?.outils}
     <section>

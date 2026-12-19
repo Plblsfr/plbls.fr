@@ -63,7 +63,9 @@ export interface Publication { version: string; url: string; sha256: string; tai
 export interface OptionsMoteur { couches_gpu: number | null; experts_cpu: number | null; tous_experts_cpu: boolean; tenseurs: string[]; fils: number | null; lot: number | null; micro_lot: number | null; flash: string | null; cache_k: string | null; cache_v: string | null; sans_mmap: boolean; mlock: boolean; supplementaires: string }
 export interface Echantillonnage { top_p: number | null; top_k: number | null; min_p: number | null; repeat_penalty: number | null; presence_penalty: number | null; max_tokens: number | null; reflexion: boolean | null }
 export interface ReglagesModele { moteur: OptionsMoteur; echantillonnage: Echantillonnage }
-export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; outils: boolean }
+export interface EtatStrata { disponible: boolean; installe: boolean; version: string | null }
+export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; strata?: EtatStrata; outils: boolean }
+export interface ChoixStrata { id: string; famille: string; modele: string; nom: string; taille: number; memoire: string; prepare: boolean; actif: boolean }
 export interface Morceau { genre: 'texte' | 'reflexion' | 'stats' | 'outil' | 'outil_nom'; texte: string }
 export interface Stats { utilise: number; contexte: number | null; vitesse: number }
 
@@ -96,7 +98,7 @@ export function cheminsParties(chemin: string, parties = 1): string[] {
 }
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], videos: [], modele: '', modeleImages: '', modeleRetouche: '' }
-export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
+export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536, 131072]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
   { label: 'Carré 768', largeur: 768, hauteur: 768 },
@@ -256,6 +258,7 @@ export function messagesOpenAi(c: Conversation, outils: Outils = {}, base = ''):
   return sortie
 }
 
+export const estStrata = (fichier: string) => fichier.startsWith('strata:')
 export const estModeleSvg = (fichier: string) => /unlimited[-_ ]?svg/i.test(fichier)
 
 export function extraireSvg(texte: string): string | null {
@@ -278,6 +281,7 @@ export function projecteurPar(modele: string, modeles: Modele[]): string | null 
 }
 
 export function nomLisible(fichier: string): string {
+  if (estStrata(fichier)) return `Strata · ${fichier.slice(7).replace('/', ' ')}`
   const [depot, nom] = fichier.includes('--') ? [fichier.slice(0, fichier.indexOf('--')), fichier.slice(fichier.indexOf('--') + 2)] : ['', fichier]
   const court = nom.replace(/\.(gguf|safetensors|ckpt)$/i, '')
   return depot && depot !== 'import' ? `${court} (${depot.replace('__', '/')})` : court
@@ -299,6 +303,22 @@ export function lignesRessources(r: Ressources): { nom: string; valeur: string }
     ...(r.vram != null ? [{ nom: 'VRAM', valeur: sur(r.vram, r.vram_totale) }] : []),
     ...(r.lecture != null && r.ecriture != null ? [{ nom: 'Disque', valeur: `lecture ${taille(r.lecture)}/s, écriture ${taille(r.ecriture)}/s` }] : []),
   ]
+}
+
+export interface Gabarit { architecture: string; contexte_max: number | null; k_par_jeton: number; v_par_jeton: number; fenetre: number | null }
+export interface Memoire { gabarit: Gabarit; ram: number | null; vram: number | null }
+const OCTETS_CACHE: Record<string, number> = { f32: 4, f16: 2, bf16: 2, q8_0: 34 / 32, q4_0: 18 / 32, q4_1: 20 / 32, iq4_nl: 18 / 32, q5_0: 22 / 32, q5_1: 24 / 32 }
+
+export function memoireContexte(g: Gabarit, jetons: number, cacheK: string | null, cacheV: string | null): number {
+  const octets = (t: string | null) => OCTETS_CACHE[t ?? 'f16'] ?? 2
+  return Math.round(jetons * (g.k_par_jeton * octets(cacheK) + g.v_par_jeton * octets(cacheV)))
+}
+
+export function placeMemoire(total: number, m: Pick<Memoire, 'ram' | 'vram'>): 'vram' | 'ram' | 'mixte' | 'disque' | null {
+  if (m.vram && total <= m.vram) return 'vram'
+  if (!m.ram) return null
+  if (!m.vram) return total <= m.ram ? 'ram' : 'disque'
+  return total <= m.vram + m.ram ? 'mixte' : 'disque'
 }
 
 export function taille(octets: number | null | undefined): string {
@@ -435,6 +455,7 @@ export function usageModele(genre: Genre, fichier: string): string {
     return base ? `LoRA pour ${base} : ne marche qu’avec un modèle ${base}` : 'LoRA : modèle de base non reconnu, vérifie-le sur la page du dépôt'
   }
   if (genre === 'texte') {
+    if (estStrata(fichier)) return 'Moteur Strata : préparé depuis les Paramètres, supprimer efface ses fichiers'
     if (estModeleSvg(fichier) && !fichier.toLowerCase().includes('mmproj')) return 'Vectorisation : redessine une image jointe en SVG (pas une discussion) · demande son fichier mmproj'
     if (fichier.toLowerCase().includes('mmproj')) return 'Projecteur : permet au modèle de texte du même dépôt de lire les images'
     return /[-_.]vl[-_.]|vision|gemma[-_ ]?[34]|llava|pixtral|mistral[-_ ]?small[-_ ]?3/i.test(fichier) ? 'Discussion · lit les images avec son fichier mmproj' : 'Discussion'

@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode } from './ia'
+import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -39,6 +39,8 @@ class EspaceIa {
   reglages = $state<ReglagesImage>({ creation: { modele: '', etapes: 20, guidage: 7, loras: [] }, retouche: { modele: '', etapes: 20, guidage: 7, loras: [] }, negatif: '', format: 0, graine: -1, echantillonneur: '', planificateur: '', force: 0.6 })
   video = $state<VideoEnCours | null>(null)
   brouillon = $state<Brouillon | null>(null)
+  strata = $state<ChoixStrata[]>([])
+  journalStrata = $state<{ id: string; lignes: string[] } | null>(null)
   reglagesVideo = $state<ReglagesVideoActifs>({ modele: '', format: 2, duree: 5, ips: 24, etapes: 20, guidage: 5, decalage: 5, graine: -1, negatif: '' })
   readonly auVerrouillage = new Set<() => void>()
   private annulees = new Set<string>()
@@ -219,6 +221,37 @@ class EspaceIa {
   async installerMoteur(genre: Genre) {
     await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur de texte (llama.cpp)' : 'Moteur d’images et de vidéos (stable-diffusion.cpp)', 'ia_moteur_installer', { genre })
     await this.actualiser()
+  }
+
+  async installerStrata() {
+    await this.suivre('moteur-strata', 'Strata', 'ia_strata_installer', {})
+    await this.actualiser()
+    await this.chargerStrata()
+  }
+
+  async chargerStrata() {
+    this.strata = this.etat?.strata?.installe ? await appeler<ChoixStrata[]>('ia_strata_modeles') : []
+  }
+
+  async preparerStrata(id: string) {
+    this.journalStrata = { id, lignes: [] }
+    const canal = await pilote().canal<string>((l) => {
+      if (this.journalStrata?.id === id) this.journalStrata.lignes = [...this.journalStrata.lignes.slice(-199), l]
+    })
+    try {
+      await appeler('ia_strata_preparer', { id, canal })
+      this.journalStrata = null
+    } catch (e) {
+      if (this.journalStrata) this.journalStrata = { id: '', lignes: this.journalStrata.lignes }
+      throw e
+    } finally {
+      await Promise.all([this.chargerModeles(), this.chargerStrata()])
+    }
+  }
+
+  async arreterStrata() {
+    await appeler('ia_strata_arreter')
+    await this.chargerStrata()
   }
 
   async telecharger(genre: Genre, depot: string, f: FichierHf) {

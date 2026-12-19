@@ -18,6 +18,20 @@ lié à `127.0.0.1` sur un port libre avec une clé d'API tirée au hasard, jour
 Il est relancé quand le modèle, le projecteur, la taille du contexte ou les réglages du moteur changent, arrêté au verrouillage et à la fermeture d'Estompe.
 llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la mémoire (`--fit`, défaut : sur un modèle MoE, les experts passent d'abord en mémoire vive) et libère le modèle après 10 minutes sans demande.
 
+### Strata (Windows, expérimental)
+
+[Strata](https://github.com/Niko1221/Strata) (MIT) est un moteur à part pour quelques gros modèles MoE : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres en même temps.
+Estompe ne reprend pas son code : il pilote sa commande `strata` (`apps/estompe/crates/core/src/ia/strata.rs`).
+
+- Installation (Paramètres › Strata) : archive `strata-control-<version>-windows-x86_64.zip` de la release, épinglée dans `CONTROLE` (URL et SHA-256), extraite dans `ia/moteurs/strata-<version>/` (Python 3.12 privé compris).
+- Modèles : liste fixe `MODELES` (famille et taille telles que `strata launch` les nomme), identifiants `strata:<famille>/<taille>` dans les discussions.
+  « Préparer » lance `strata launch --family … --model … --data-dir ia/modeles/strata/<famille>--<taille> --access local --port <libre> --api-key-env … --yes --no-tui --restart`
+  (avec `--context` si la discussion en fixe un) : Strata télécharge et vérifie lui-même le moteur pour la carte (dans `ia/moteurs/strata-composants`, `STRATA_COMPONENTS_DIR`) et le modèle, puis sert en arrière-plan. Sa sortie s'affiche dans Paramètres.
+  Un modèle qui a servi une fois est marqué préparé (`.estompe-pret`) et apparaît dans les discussions ; supprimer le modèle efface son dossier.
+- Discussion : même requête `/v1/chat/completions` que llama-server, sur le serveur de Strata. Les réglages par modèle et le projecteur ne s'appliquent pas.
+- Un seul moteur à la fois : démarrer Strata arrête llama-server, sd-server et le routeur de l'Atelier, et l'inverse. `strata launch --stop` à l'arrêt (verrouillage, fermeture, bouton Arrêter).
+- Mettre à jour : changer l'URL, le dossier, la version et la somme dans `CONTROLE` (les sommes sont dans `strata-feed.json` ou `SHA256SUMS.txt` de la release), puis vérifier les noms de `MODELES`.
+
 ### Mise à jour de llama.cpp (Windows)
 
 Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit les publications de `ggml-org/llama.cpp` (`api.github.com/…/releases`, appelé par le Rust de l'app) et prend la plus récente au nom `bNNNN`, ni brouillon ni préversion (les versions `vX.Y.Z` n'ont pas de binaires),
@@ -59,6 +73,14 @@ Pendant qu'un modèle de texte est chargé, la discussion interroge `ia_ressourc
 la RAM du moteur, sa VRAM et les débits disque. Windows : mémoire de travail de llama-server (`GetProcessMemoryInfo`), compteurs PDH `GPU Process Memory(pid_<pid>_*)\Dedicated Usage`
 et `PhysicalDisk(_Total)` (lecture et écriture de tout le système, pagination du modèle comprise) ; VRAM totale lue par `--list-devices`. Android et Linux : `/proc/<pid>/status` (VmRSS) et `/proc/<pid>/io`,
 pid de l'app sur Android (moteur chargé en bibliothèque), sans VRAM. Au-delà de 50 Mo/s lus pendant une réponse, la discussion signale que le modèle déborde sur le disque.
+
+## Contexte et mémoire
+
+L’en-tête de la discussion montre le modèle, sa vitesse et le contexte utilisé sur le contexte total (ou la taille choisie avant chargement) ; un clic ouvre le réglage. Le choix de la taille du contexte (panneau de la discussion) donne pour chaque taille la mémoire
+du cache K/V : `ia_gabarit` (`crates/core/src/ia/gabarit.rs`) lit l'en-tête GGUF du modèle (couches, têtes K/V par couche, dimensions des têtes, rang MLA, contexte maximal, fenêtre glissante)
+et renvoie la RAM et la VRAM de l'appareil ; `memoireContexte` (`ia.ts`) multiplie par le type de cache choisi dans les réglages du modèle (f16 par défaut, q8_0, q4_0…).
+Les tailles au-delà du maximum du modèle sont grisées. Le total modèle + contexte est comparé à la VRAM puis à la RAM. Estimation haute : les modèles à fenêtre glissante (Gemma 3)
+et les tampons de calcul du moteur ne sont pas comptés.
 
 ## Paramètres
 
