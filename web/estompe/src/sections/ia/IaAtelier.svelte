@@ -24,6 +24,7 @@
   let harnais = $state<Harnais>('pi')
   let modele = $state('')
   let toutAutoriser = $state(false)
+  let renfort = $state(true)
   let choixModeles = $state(false)
   let maintenant = $state(Date.now())
   let boutonProjet = $state<HTMLButtonElement>()
@@ -125,7 +126,7 @@
     }
     if (!dossier || !pret) return
     try {
-      const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, texte })
+      const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, renfort, texte })
       saisie = ''
       router.go(hrefs.space(ESPACE_IA, `a-${nouvel}`))
     } catch (e) {
@@ -219,6 +220,7 @@
               {/if}
               <Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} disabled={vive?.occupe} onclick={ouvrirModeles} title={libelleModele}><span class="at-libelle">{libelleModele}</span><Icon name="chevron" size={14} /></Bouton>
               {#if !vive && harnais === 'claude'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
+              {#if !vive && harnais === 'pi'}<Interrupteur bind:checked={renfort} classeTexte="v-note" title="Extensions de little-coder pour les petits modèles : réparation des appels d’outils, lecture avant modification, relances, compaction">Renfort petits modèles</Interrupteur>{/if}
               <span class="grow"></span>
               {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
               <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
