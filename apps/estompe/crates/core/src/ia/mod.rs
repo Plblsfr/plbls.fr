@@ -6,6 +6,8 @@ pub mod coffre;
 pub mod materiel;
 pub mod modeles;
 pub mod moteur;
+#[cfg(not(target_os = "android"))]
+pub mod securite;
 pub mod web;
 
 use std::collections::HashMap;

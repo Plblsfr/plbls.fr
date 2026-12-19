@@ -122,7 +122,7 @@ pub fn run() {
             estompe_core::ia::ia_moteur_installer, estompe_core::ia::ia_moteur_verifier, estompe_core::ia::ia_moteur_mettre_a_jour, estompe_core::ia::ia_moteur_revenir, estompe_core::ia::ia_annuler, estompe_core::ia::ia_modeles, estompe_core::ia::ia_modele_supprimer,
             estompe_core::ia::ia_hf_chercher, estompe_core::ia::ia_web_chercher, estompe_core::ia::ia_hf_fichiers, estompe_core::ia::ia_hf_telecharger, estompe_core::ia::ia_discuter, estompe_core::ia::ia_generer, estompe_core::ia::ia_video,
             telechargements::ia_importer,
-            estompe_core::ia::atelier::atelier_etat, estompe_core::ia::atelier::atelier_installer, estompe_core::ia::atelier::atelier_modeles, estompe_core::ia::atelier::atelier_ouvrir, estompe_core::ia::atelier::atelier_envoyer, estompe_core::ia::atelier::atelier_fermer,
+            estompe_core::ia::atelier::atelier_etat, estompe_core::ia::atelier::atelier_installer, estompe_core::ia::atelier::atelier_modeles, estompe_core::ia::atelier::atelier_ouvrir, estompe_core::ia::atelier::atelier_envoyer, estompe_core::ia::atelier::atelier_fermer, estompe_core::ia::securite::securite_etat, estompe_core::ia::securite::securite_installer,
             estompe_core::debuglog::debug_set, estompe_core::debuglog::debug_write, estompe_core::debuglog::debug_read, estompe_core::debuglog::debug_clear]);
     // La fenêtre se masque au lieu de se fermer (bureau uniquement : sur mobile, c'est le système qui gère l'app).
     let builder = builder.on_window_event(|w, e| match e {

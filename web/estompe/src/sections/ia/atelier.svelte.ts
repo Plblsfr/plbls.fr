@@ -1,10 +1,10 @@
 import { platform } from '../../lib/platform'
 import { nomLisible, nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
 import { appeler, ia, texteErreur } from './ia.svelte'
-import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
+import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type Mission, type ModelePi, type OutilSecurite, type SessionAtelier } from './atelier'
 
 export interface Vive { session: SessionAtelier; ouverte: boolean; occupe: boolean; modeles: ModelePi[]; flux: Flux }
-export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; texte: string }
+export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; texte: string; mission?: Mission }
 
 const lireJson = async <T>(nom: string): Promise<T | null> => {
   const brut = await appeler<ArrayBuffer>('ia_lire', { nom })
@@ -19,6 +19,8 @@ class Atelier {
   sondage = $state<{ en: boolean; erreur: string }>({ en: false, erreur: '' })
   vives = $state<Record<string, Vive>>({})
   installation = $state<{ recu: number; total: number | null } | null>(null)
+  outils = $state<OutilSecurite[]>([])
+  installationOutils = $state<{ recu: number; total: number | null } | null>(null)
 
   constructor() {
     ia.auVerrouillage.add(() => {
@@ -27,6 +29,7 @@ class Atelier {
       this.modelesPi = []
       this.vives = {}
       this.etat = null
+      this.outils = []
     })
   }
 
@@ -77,6 +80,24 @@ class Atelier {
     }
   }
 
+  async chargerOutils() {
+    this.outils = await appeler<OutilSecurite[]>('securite_etat')
+  }
+
+  async installerOutils() {
+    const canal = await platform.ia?.canal<{ recu: number; total: number | null }>((a) => {
+      this.installationOutils = a
+      ia.activite()
+    })
+    this.installationOutils = { recu: 0, total: null }
+    try {
+      await appeler('securite_installer', { canal })
+    } finally {
+      this.installationOutils = null
+      await this.chargerOutils()
+    }
+  }
+
   async enregistrerIndex(index: IndexAtelier) {
     this.index = index
     await appeler('ia_ecrire', { nom: 'atelier', texte: JSON.stringify(index) })
@@ -115,7 +136,7 @@ class Atelier {
   }
 
   async creer(c: Creation): Promise<string> {
-    const session: SessionAtelier = { id: nouvelId(), titre: titreDepuis(c.texte), harnais: c.harnais, dossier: c.dossier, modele: c.modele, toutAutoriser: c.toutAutoriser, tours: [], maj: Date.now() }
+    const session: SessionAtelier = { id: nouvelId(), titre: titreDepuis(c.texte), harnais: c.harnais, dossier: c.dossier, modele: c.modele, toutAutoriser: c.toutAutoriser, ...(c.mission ? { mission: c.mission } : {}), tours: [], maj: Date.now() }
     this.vives[session.id] = { session, ouverte: false, occupe: false, modeles: [], flux: { base: 0 } }
     const choix = c.harnais === 'pi' ? { modelePi: c.modele } : { modeleClaude: c.modele }
     await this.enregistrerIndex({ ...this.index, ...choix, projets: this.index.projets.includes(c.dossier) ? this.index.projets : [...this.index.projets, c.dossier] })
@@ -127,7 +148,7 @@ class Atelier {
   private async demarrer(v: Vive) {
     const s = v.session
     const canal = await platform.ia?.canal<string>((ligne) => this.recevoir(s.id, ligne))
-    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, env: this.environnement() }, canal })
+    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, mission: s.mission ?? null, env: this.environnement() }, canal })
     v.ouverte = true
     if (s.harnais !== 'pi') return
     const choix = commandeModele('pi', s.modele, nouvelId())

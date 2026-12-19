@@ -40,8 +40,9 @@
     {#if ia.etat?.outils && atelier.etat?.disponible}
       <div class="side-title">Atelier</div>
       <a class="nav-item" class:active={section === 'atelier'} href={lien('atelier')} aria-current={section === 'atelier' ? 'page' : undefined}><Icon name="commande" size={18} /><span class="grow v-ell">Nouvelle session</span></a>
+      <a class="nav-item" class:active={section === 'securite'} href={lien('securite')} aria-current={section === 'securite' ? 'page' : undefined}><Icon name="bouclier" size={18} /><span class="grow v-ell">Mission de sécurité</span></a>
       {#each atelier.index.sessions as s (s.id)}
-        <a class="nav-item" class:active={section === `a-${s.id}`} href={lien(`a-${s.id}`)} aria-current={section === `a-${s.id}` ? 'page' : undefined} title={s.dossier} use:ctx={() => [{ label: 'Supprimer la session', danger: true, run: () => void supprimerSession(s) }]}><Icon name="dossier" size={18} /><span class="grow v-ell">{s.titre}</span>{#if atelier.vives[s.id]?.occupe}<span class="ia-actif" title="Session au travail"></span>{/if}</a>
+        <a class="nav-item" class:active={section === `a-${s.id}`} href={lien(`a-${s.id}`)} aria-current={section === `a-${s.id}` ? 'page' : undefined} title={s.dossier} use:ctx={() => [{ label: 'Supprimer la session', danger: true, run: () => void supprimerSession(s) }]}><Icon name={s.mission ? 'bouclier' : 'dossier'} size={18} /><span class="grow v-ell">{s.titre}</span>{#if atelier.vives[s.id]?.occupe}<span class="ia-actif" title="Session au travail"></span>{/if}</a>
       {/each}
     {/if}
     <div class="ia-outils">

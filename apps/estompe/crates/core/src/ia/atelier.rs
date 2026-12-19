@@ -12,6 +12,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 use super::moteur::{self, Genre, OptionsTexte, Paquet};
+use super::securite::{self, Mission};
 use super::{client, modeles, racine, telecharger, Avancement, Ia};
 
 pub const PI_PAQUET: &str = "@earendil-works/pi-coding-agent";
@@ -388,6 +389,8 @@ pub struct Ouverture {
     tout_autoriser: bool,
     #[serde(default)]
     env: Environnement,
+    #[serde(default)]
+    mission: Option<Mission>,
 }
 
 #[tauri::command]
@@ -427,6 +430,12 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
             c
         }
     };
+    if let Some(m) = requete.mission {
+        commande.arg("--append-system-prompt").arg(securite::consigne(m));
+        if let Some(path) = securite::path_avec_outils(&r) {
+            commande.env("PATH", path);
+        }
+    }
     let mut enfant = sans_console(commande.current_dir(&dossier).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()))
         .spawn()
         .map_err(|e| match requete.harnais {

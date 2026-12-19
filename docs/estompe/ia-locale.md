@@ -140,7 +140,20 @@ Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque ses
 (`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).
 Le verrouillage arrête les sessions et le routeur.
 
+## Missions de sécurité (Windows)
+
+Lien « Mission de sécurité » de l'Atelier : une session de l'Atelier (Pi ou Claude Code, sur un dossier de projet) lancée avec une consigne de sécurité offensive
+(`--append-system-prompt`, texte fixe de `consigne` dans `crates/core/src/ia/securite.rs`). Missions : audit de code, test d'intrusion web, Windows, Android et serveur.
+Hors audit, la personne écrit les cibles autorisées et coche qu'elle a l'autorisation de les tester ; le premier message les reprend (`demandeMission` de `atelier.ts`).
+La consigne interdit de sortir des cibles déclarées et toute action destructrice, et demande une fiche de reproduction par tentative réussie
+(gravité et CVSS 3.1, étapes et commandes exactes, résultat observé, impact, correction) puis un rapport Markdown. Les fichiers de travail vont dans `estompe-securite/` du projet ; le rapport reste dans la session chiffrée.
+
+Outils épinglés par version et SHA-256 (`OUTILS`), installés à la demande dans `ia/moteurs/` et ajoutés au `PATH` de la session de mission :
+gitleaks 8.30.1, trivy 0.77.0, osv-scanner 2.8.0 (exécutable seul, sans archive), nuclei 3.11.1 (ses modèles se téléchargent à la première utilisation).
+Pas de nmap (pilote Npcap à installer en administrateur) ni d'outils Java (apktool, jadx) : l'agent utilise ceux déjà présents sur l'ordinateur.
+Mettre à jour un outil : changer la version, le dossier, l'URL et la somme publiée dans le fichier de sommes de la release.
+
 ## Code
 
-- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `materiel`, `bibliotheque` pour Android, `atelier`, commandes `ia_*` et `atelier_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
+- Rust : `apps/estompe/crates/core/src/ia/` (`coffre`, `moteur`, `modeles`, `materiel`, `bibliotheque` pour Android, `atelier`, `securite`, commandes `ia_*`, `atelier_*` et `securite_*`), import par la fenêtre de Windows dans `apps/estompe/windows/src-tauri/src/telechargements.rs`.
 - Front : `web/estompe/src/sections/ia/`, pilote `platform.ia` (`apps/estompe/crates/core/ts/ia.ts`), espace déclaré dans `apps/estompe/windows/src/platform.ts` et `apps/estompe/android/src/platform.ts`.

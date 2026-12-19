@@ -1,16 +1,16 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Progression, Segments, menuFrom } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { texteErreur } from './ia.svelte'
-  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
+  import { HARNAIS, MISSIONS, MODELES_CLAUDE, cleModele, demandeMission, groupesModeles, nomProjet, resumeOutil, texteDuree, vitesse, type Harnais, type Mission } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
 
-  let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
+  let { id, securite = false, onmenu }: { id?: string; securite?: boolean; onmenu: () => void } = $props()
 
   let vive = $state<Vive | null>(null)
   let chargement = $state(true)
@@ -28,11 +28,18 @@
   let maintenant = $state(Date.now())
   let boutonProjet = $state<HTMLButtonElement>()
   let boutonModele = $state<HTMLButtonElement>()
+  let mission = $state<Mission>('audit')
+  let cible = $state('')
+  let autorise = $state(false)
 
   const harnaisActif = $derived(vive?.session.harnais ?? harnais)
   const modeleActif = $derived(vive ? vive.session.modele : modele)
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
   const libelleModele = $derived(harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
+  const enMission = $derived(securite && !id)
+  const cibleMission = $derived(MISSIONS.find((m) => m.valeur === mission)?.cible ?? '')
+  const missionPrete = $derived(!enMission || !cibleMission || (!!cible.trim() && autorise))
+  const outilsManquants = $derived(atelier.outils.filter((o) => !o.installe))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
   const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
 
@@ -40,6 +47,10 @@
     dossier ||= atelier.index.projets[0] ?? ''
     modele = harnais === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
   }, (e) => (erreur = texteErreur(e))).finally(() => (chargement = false))
+
+  $effect(() => {
+    if (securite && !atelier.outils.length) void atelier.chargerOutils().catch(() => {})
+  })
 
   $effect(() => {
     const cible = id
@@ -113,7 +124,7 @@
 
   async function envoyer() {
     const texte = saisie.trim()
-    if (!texte) return
+    if (!texte && !enMission) return
     erreur = ''
     if (id && vive) {
       saisie = ''
@@ -121,9 +132,9 @@
       void atelier.envoyer(id, texte)
       return
     }
-    if (!dossier || !pret) return
+    if (!dossier || !pret || !missionPrete) return
     try {
-      const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, texte })
+      const nouvel = await atelier.creer({ dossier, harnais, modele, toutAutoriser, texte: enMission ? demandeMission(mission, cible, texte) : texte, ...(enMission ? { mission } : {}) })
       saisie = ''
       router.go(hrefs.space(ESPACE_IA, `a-${nouvel}`))
     } catch (e) {
@@ -142,7 +153,7 @@
 <header class="main-head">
   <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
   <div class="main-head-t at-titre">
-    <h1 class="v-ell">{vive?.session.titre ?? 'Atelier'}</h1>
+    <h1 class="v-ell">{vive?.session.titre ?? (securite ? 'Mission de sécurité' : 'Atelier')}</h1>
     {#if vive}<span class="v-note v-ell" title={vive.session.dossier}><Icon name="dossier" size={12} /> {nomProjet(vive.session.dossier)} · {HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}</span>{/if}
   </div>
   <div class="main-head-actions">
@@ -195,11 +206,31 @@
             {/each}
           </div>
         {:else}
+          {#if enMission}
+          <div class="at-accueil">
+            <h2>Quelle mission ?</h2>
+            <p class="v-note">L’agent attaque seulement ce que tu déclares ici, sans rien détruire, et rend un rapport avec une fiche de reproduction pour chaque faille trouvée. Ses notes et preuves vont dans le dossier estompe-securite du projet.</p>
+            <Segments label="Mission" valeur={mission} onchange={(m) => (mission = m)} options={MISSIONS.map((m) => ({ valeur: m.valeur, label: m.libelle }))} />
+            {#if cibleMission}
+              <label class="at-champ"><span class="v-note">Cibles autorisées</span><input class="plbls-input" type="text" spellcheck="false" placeholder={cibleMission} bind:value={cible} /></label>
+              <Interrupteur bind:checked={autorise} classeTexte="v-note">J’ai l’autorisation de tester ces cibles</Interrupteur>
+            {/if}
+            {#if atelier.installationOutils}
+              <Progression label="Installation des outils de sécurité" valeur={atelier.installationOutils.recu} max={atelier.installationOutils.total ?? 1} indetermine={!atelier.installationOutils.total || atelier.installationOutils.recu >= atelier.installationOutils.total} />
+            {:else if outilsManquants.length}
+              <Alerte ton="info">Outils absents : {outilsManquants.map((o) => o.nom).join(', ')}. L’agent fera sans, avec ce que l’ordinateur possède.{#snippet action()}<Bouton variante="lien" compact onclick={() => atelier.installerOutils().catch((e) => (erreur = texteErreur(e)))}>Installer</Bouton>{/snippet}</Alerte>
+            {:else if atelier.outils.length}
+              <p class="v-note">Outils prêts : {atelier.outils.map((o) => `${o.nom} ${o.version}`).join(', ')}.</p>
+            {/if}
+            {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{/if}{/snippet}</Alerte>{/if}
+          </div>
+          {:else}
           <div class="at-accueil">
             <h2>Que fait-on ?</h2>
             <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal.</p>
             {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{/if}{/snippet}</Alerte>{/if}
           </div>
+          {/if}
         {/if}
       </div>
 
@@ -209,7 +240,7 @@
         <form class="ia-saisie at-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }}>
           {#if erreur && (vive || !id)}<Alerte ton="danger">{erreur}</Alerte>{/if}
           <div class="ia-boite at-boite">
-            <textarea bind:this={champ} rows="2" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill…' : 'Décris ce que l’agent doit faire…'} bind:value={saisie} onkeydown={clavier}></textarea>
+            <textarea bind:this={champ} rows="2" aria-label="Message" placeholder={vive ? 'Écris ta demande ou appelle un skill…' : enMission ? 'Précise le périmètre, les comptes de test, ce qui est interdit… (facultatif)' : 'Décris ce que l’agent doit faire…'} bind:value={saisie} onkeydown={clavier}></textarea>
             <div class="at-outils">
               {#if !vive}
                 <Bouton variante="contour" compact icone="dossier" bind:element={boutonProjet} onclick={menuProjet} title={dossier || undefined}><span class="at-libelle">{dossier ? nomProjet(dossier) : 'Choisir un projet'}</span><Icon name="chevron" size={14} /></Bouton>
@@ -219,7 +250,7 @@
               {#if !vive && harnais === 'claude'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
               <span class="grow"></span>
               {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
-              <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
+              <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={(!saisie.trim() && !enMission) || (!vive && (!dossier || !pret || !missionPrete))} />
             </div>
           </div>
           {#if !vive && harnais === 'pi'}<span class="v-note at-aide">Pi lance les commandes et modifie les fichiers du projet sans demander.</span>{/if}
@@ -282,4 +313,5 @@
   .at-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .at-libelle { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   .at-aide { text-align: center; }
+  .at-champ { display: flex; flex-direction: column; gap: 4px; }
 </style>

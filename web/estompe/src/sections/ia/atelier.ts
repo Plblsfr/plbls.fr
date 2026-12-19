@@ -1,9 +1,10 @@
 export type Harnais = 'pi' | 'claude'
+export type Mission = 'audit' | 'web' | 'windows' | 'android' | 'serveur'
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Mesures { sortie: number; generation: number; duree?: number }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
-export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; reprise?: string; tours: Tour[]; maj: number }
-export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
+export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; mission?: Mission; reprise?: string; tours: Tour[]; maj: number }
+export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; mission?: Mission; maj: number }
 export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
 export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
@@ -11,6 +12,7 @@ export interface Flux { base: number; debutMessage?: number }
 export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }
 export interface ChoixModele { valeur: string; label: string }
 export interface GroupeModeles { groupe: string; options: ChoixModele[] }
+export interface OutilSecurite { nom: string; version: string; installe: boolean }
 
 type Ev = Record<string, any>
 
@@ -29,6 +31,20 @@ export const FOURNISSEURS: { variable: string; nom: string }[] = [
   { variable: 'GROQ_API_KEY', nom: 'Groq' },
   { variable: 'XAI_API_KEY', nom: 'xAI' },
 ]
+
+export const MISSIONS: { valeur: Mission; libelle: string; cible: string }[] = [
+  { valeur: 'audit', libelle: 'Audit de code', cible: '' },
+  { valeur: 'web', libelle: 'Web', cible: 'URL de l’application (https://…)' },
+  { valeur: 'windows', libelle: 'Windows', cible: 'Application ou poste (chemin de l’exe, nom de la machine…)' },
+  { valeur: 'android', libelle: 'Android', cible: 'APK ou paquet (chemin du .apk, fr.exemple.app…)' },
+  { valeur: 'serveur', libelle: 'Serveur', cible: 'Adresse ou nom du serveur, ports compris' },
+]
+
+export function demandeMission(mission: Mission, cible: string, texte: string): string {
+  const m = MISSIONS.find((x) => x.valeur === mission)
+  const entete = mission === 'audit' ? 'Audit de code du dossier du projet.' : `${m?.libelle} — cibles autorisées : ${cible.trim()}\nJ’ai l’autorisation de tester ces cibles.`
+  return texte.trim() ? `${entete}\n\n${texte.trim()}` : entete
+}
 
 export const nomProjet = (dossier: string) => dossier.split(/[\\/]/).filter(Boolean).at(-1) ?? dossier
 export const cleModele = (m: ModelePi) => `${m.provider}/${m.id}`
@@ -57,7 +73,7 @@ export function commandeModele(harnais: Harnais, valeur: string, id: string): Ev
 }
 
 export function resumerSession(index: IndexAtelier, s: SessionAtelier): IndexAtelier {
-  const resume: ResumeSession = { id: s.id, titre: s.titre, harnais: s.harnais, dossier: s.dossier, maj: s.maj }
+  const resume: ResumeSession = { id: s.id, titre: s.titre, harnais: s.harnais, dossier: s.dossier, ...(s.mission ? { mission: s.mission } : {}), maj: s.maj }
   return { ...index, sessions: [resume, ...index.sessions.filter((r) => r.id !== s.id)].sort((a, b) => b.maj - a.maj) }
 }
 

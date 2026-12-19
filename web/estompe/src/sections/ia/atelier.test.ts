@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INDEX_ATELIER_VIDE, appliquer, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
+import { INDEX_ATELIER_VIDE, appliquer, demandeMission, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
 
 const nouveau = (): { tours: Tour[]; flux: Flux } => ({ tours: [{ role: 'user', blocs: [{ genre: 'texte', texte: 'liste' }] }, { role: 'assistant', blocs: [] }], flux: { base: 0 } })
 
@@ -136,5 +136,17 @@ describe('commun', () => {
     expect(texteDuree(4250)).toBe('4,3 s')
     expect(texteDuree(42000)).toBe('42 s')
     expect(texteDuree(125000)).toBe('2 min 05')
+  })
+})
+
+describe('missions de sécurité', () => {
+  it('déclare les cibles et l’autorisation, sauf pour l’audit', () => {
+    expect(demandeMission('web', ' https://app.exemple.fr ', 'compte test : a/b')).toBe('Web — cibles autorisées : https://app.exemple.fr\nJ’ai l’autorisation de tester ces cibles.\n\ncompte test : a/b')
+    expect(demandeMission('audit', '', '')).toBe('Audit de code du dossier du projet.')
+  })
+
+  it('garde la mission dans l’index', () => {
+    const s: SessionAtelier = { id: 'a', titre: 'T', harnais: 'pi', dossier: 'C:\\p', modele: '', toutAutoriser: false, mission: 'serveur', tours: [], maj: 1 }
+    expect(resumerSession(INDEX_ATELIER_VIDE, s).sessions[0].mission).toBe('serveur')
   })
 })
