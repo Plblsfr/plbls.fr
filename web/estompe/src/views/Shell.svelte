@@ -134,6 +134,7 @@
   $effect(() => { if (route.name === 'stats' && !app.stats) router.go('#/') })
   $effect(() => { if (route.name === 'tirelire' && !app.tirelire) router.go('#/') })
   $effect(() => { if (route.name === 'griffon' && !app.griffon) router.go('#/') })
+  $effect(() => { if (route.name === 'pellicule' && !app.pellicule) router.go('#/') })
   $effect(() => { if (route.name === 'voyages' && !voyagesActifs()) router.go('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
@@ -199,6 +200,10 @@
       <TirelireSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'griffon' && app.griffon}
       <GriffonSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+    {:else if route.name === 'pellicule' && app.pellicule}
+      {#await import('../sections/pellicule/PelliculeSpace.svelte') then { default: PelliculeSpace }}
+        <PelliculeSpace section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      {/await}
     {:else if route.name === 'voyages' && voyagesActifs()}
       {#await import('../sections/escale/VoyagesSpace.svelte') then { default: VoyagesSpace }}
         <VoyagesSpace section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />

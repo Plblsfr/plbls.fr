@@ -17,7 +17,7 @@ const uniques = (l) => [...new Set(l.filter(Boolean))].join(' ')
 export function adresses(env) {
   const api = origine(env.API_URL)
   const voix = origine(env.VOICE_URL)
-  const services = ['ENTRACTE', 'REGIE', 'SABLIER', 'TIRELIRE', 'GRIFFON', 'ESCALE'].map((s) => origine(env[`${s}_PUBLIC_URL`]))
+  const services = ['ENTRACTE', 'REGIE', 'SABLIER', 'TIRELIRE', 'GRIFFON', 'PELLICULE', 'ESCALE'].map((s) => origine(env[`${s}_PUBLIC_URL`]))
   const web = origine(env.WEB_PUBLIC_URL)
   const medias = uniques([api, origine(env.ENTRACTE_PUBLIC_URL)])
   const requetes = uniques([api, ws(api), origine(env.GATEWAY_URL), http(voix), voix, ...services, web])

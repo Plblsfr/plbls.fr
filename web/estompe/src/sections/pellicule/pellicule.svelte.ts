@@ -1,0 +1,144 @@
+import { pelliculeApi, message, type Album, type AlbumDetail, type Filtre, type Media, type Modification } from './api'
+import { envoyer, typeDe, type Suivi } from './envoi'
+import { avant } from './vues'
+
+interface Liste { media: Media[]; next: string | null; charge: boolean; enCours: boolean; erreur: string }
+export interface Import { cle: number; nom: string; taille: number; suivi: Suivi }
+
+const vide = (): Liste => ({ media: [], next: null, charge: false, enCours: false, erreur: '' })
+const FILTRES: Filtre[] = ['all', 'favorites', 'archive', 'trash']
+
+export const appartient = (m: Media, f: Filtre) =>
+  f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)
+
+class Pellicule {
+  listes = $state<Record<Filtre, Liste>>({ all: vide(), favorites: vide(), archive: vide(), trash: vide() })
+  albums = $state<Album[] | null>(null)
+  album = $state<AlbumDetail | null>(null)
+  erreurAlbum = $state('')
+  erreurAlbums = $state('')
+  imports = $state<Import[]>([])
+  private cle = 0
+  private file: Promise<void> = Promise.resolve()
+
+  reinitialiser() {
+    for (const f of FILTRES) this.listes[f] = vide()
+    this.albums = null
+    this.album = null
+    this.imports = []
+  }
+
+  async charger(f: Filtre, suite = false) {
+    const l = this.listes[f]
+    if (l.enCours || (suite && (!l.charge || !l.next))) return
+    l.enCours = true
+    l.erreur = ''
+    try {
+      const p = await pelliculeApi.lister(f, suite ? l.next : null)
+      l.media = suite ? [...l.media, ...p.media.filter((m) => !l.media.some((x) => x.id === m.id))] : p.media
+      l.next = p.next
+      l.charge = true
+    } catch (e) {
+      l.erreur = message(e, 'Impossible de charger les photos.')
+    } finally {
+      l.enCours = false
+    }
+  }
+
+  placer(m: Media) {
+    const a = this.album?.media
+    const k = a?.findIndex((x) => x.id === m.id) ?? -1
+    if (a && k >= 0) { if (m.deleted_at) a.splice(k, 1); else a[k] = m }
+    for (const f of FILTRES) {
+      const l = this.listes[f]
+      const i = l.media.findIndex((x) => x.id === m.id)
+      if (!appartient(m, f)) { if (i >= 0) l.media.splice(i, 1); continue }
+      if (i >= 0) { l.media[i] = m; continue }
+      if (!l.charge) continue
+      const j = l.media.findIndex((x) => avant(m, x) < 0)
+      if (j < 0 && l.next) continue
+      l.media.splice(j < 0 ? l.media.length : j, 0, m)
+    }
+  }
+
+  async modifier(m: Media, mod: Modification) {
+    this.placer({ ...m, ...mod } as Media)
+    try { this.placer(await pelliculeApi.modifier(m.id, mod)) } catch (e) { this.placer(m); throw new Error(message(e, 'La modification a échoué.')) }
+  }
+
+  async supprimer(medias: Media[]) {
+    const maintenant = new Date().toISOString()
+    for (const m of medias) {
+      await pelliculeApi.supprimer(m.id).catch((e) => { throw new Error(message(e, 'La suppression a échoué.')) })
+      this.placer({ ...m, deleted_at: maintenant })
+    }
+  }
+
+  async restaurer(medias: Media[]) {
+    for (const m of medias) this.placer(await pelliculeApi.restaurer(m.id).catch((e) => { throw new Error(message(e, 'La restauration a échoué.')) }))
+  }
+
+  async viderCorbeille() {
+    await pelliculeApi.viderCorbeille()
+    this.listes.trash = { ...vide(), charge: true }
+  }
+
+  async chargerAlbums() {
+    this.erreurAlbums = ''
+    try { this.albums = await pelliculeApi.albums() } catch (e) { this.erreurAlbums = message(e, 'Impossible de charger les albums.') }
+  }
+
+  async creerAlbum(nom: string) {
+    const a = await pelliculeApi.creerAlbum(nom)
+    this.albums = [a, ...(this.albums ?? [])]
+    return a
+  }
+
+  async chargerAlbum(id: string) {
+    if (this.album?.album.id !== id) this.album = null
+    this.erreurAlbum = ''
+    try { this.album = await pelliculeApi.album(id) } catch (e) { this.erreurAlbum = message(e, 'Impossible d’ouvrir cet album.') }
+  }
+
+  async retirerDeAlbum(medias: Media[]) {
+    const d = this.album
+    if (!d) return
+    for (const m of medias) {
+      await pelliculeApi.retirerDeAlbum(d.album.id, m.id).catch((e) => { throw new Error(message(e, 'Impossible de retirer de l’album.')) })
+      d.media = d.media.filter((x) => x.id !== m.id)
+    }
+    d.album.count = d.media.length
+  }
+
+  async ajouterAuAlbum(album: Album, medias: Media[]) {
+    const r = await pelliculeApi.ajouterAuAlbum(album.id, medias.map((m) => m.id))
+    void this.chargerAlbums()
+    if (this.album?.album.id === album.id) void this.chargerAlbum(album.id)
+    return r.added
+  }
+
+  importer(fichiers: File[]) {
+    const nouveaux = fichiers.filter((f) => typeDe(f.name, f.type)).map((f) => ({ cle: ++this.cle, nom: f.name, taille: f.size, suivi: { etat: 'attente', fait: 0, total: f.size } as Suivi }))
+    this.imports = [...this.imports, ...nouveaux]
+    const valides = fichiers.filter((f) => typeDe(f.name, f.type))
+    nouveaux.forEach((n, i) => {
+      this.file = this.file.then(async () => {
+        const ligne = () => this.imports.find((x) => x.cle === n.cle)
+        try {
+          const r = await envoyer(valides[i], (s) => { const l = ligne(); if (l) l.suivi = s })
+          this.placer(r.media)
+        } catch (e) {
+          const l = ligne()
+          if (l) l.suivi = { ...l.suivi, etat: 'erreur', erreur: message(e, e instanceof Error ? e.message : 'L’envoi a échoué.') }
+        }
+      })
+    })
+    return fichiers.length - nouveaux.length
+  }
+
+  get importEnCours() { return this.imports.some((i) => i.suivi.etat === 'attente' || i.suivi.etat === 'empreinte' || i.suivi.etat === 'envoi') }
+
+  nettoyerImports() { this.imports = this.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present') }
+}
+
+export const pellicule = new Pellicule()
