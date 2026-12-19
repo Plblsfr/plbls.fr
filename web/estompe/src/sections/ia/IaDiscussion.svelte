@@ -4,8 +4,8 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, type Conversation, type Message, type Piece } from './ia'
-  import { ia, texteErreur } from './ia.svelte'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, type Ressources, type Conversation, type Message, type Piece } from './ia'
+  import { appeler, ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
   import IaImageCoffre from './IaImageCoffre.svelte'
@@ -34,6 +34,21 @@
   const requete = $derived(conv ? (ia.enCours[conv.id]?.requete ?? null) : null)
   const svgMode = $derived(!!conv && estModeleSvg(conv.modele))
   const charge = $derived(ia.stats && ia.stats.modele === conv?.modele ? ia.stats.valeurs : null)
+  let ressources = $state<Ressources | null>(null)
+  const lignes = $derived(ressources ? lignesRessources(ressources) : [])
+  const deborde = $derived(!!requete && (ressources?.lecture ?? 0) > LECTURE_DEBORDEMENT)
+
+  const mesure = $derived(!!charge || !!requete)
+
+  $effect(() => {
+    ressources = null
+    if (!mesure) return
+    let fini = false
+    const mesurer = () => void appeler<Ressources>('ia_ressources').then((r) => { if (!fini) ressources = r }, () => {})
+    mesurer()
+    const minuterie = setInterval(mesurer, 1000)
+    return () => { fini = true; clearInterval(minuterie) }
+  })
   const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : o.cle === 'video' ? ia.videosPretes : ia.imagesPretes)) : [])
   const outilActif = (cle: ChoixOutil['cle']) => conv?.[cle] !== false && (cle !== 'pages' || conv?.web !== false)
   const android = platform.id() === 'android'
@@ -291,6 +306,9 @@
 
   <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
+    {#if lignes.length}
+      <p class="ia-ressources" aria-label="Ressources du moteur">{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
+    {/if}
     <div class="ia-boite">
       {#if pieces.length}
         <ul class="ia-pieces">
@@ -413,6 +431,9 @@
 </div>
 
 <style>
+  .ia-ressources { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-family: var(--f-mono); font-size: 12px; color: var(--gris); font-variant-numeric: tabular-nums; }
+  .ia-ressources b { font-weight: 600; color: var(--encre-2); }
+  .ia-deborde { color: var(--attention); }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
   .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }

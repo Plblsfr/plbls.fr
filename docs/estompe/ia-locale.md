@@ -53,6 +53,13 @@ La demande et ses fichiers passent par `ia.brouillon` à la page de l'outil, qui
 La Bibliothèque (`IaBibliotheque.svelte`, section `bibliotheque`) liste discussions, images, vidéos et sessions de l'Atelier (`productions` de `ia.ts`), avec filtres et recherche ;
 le panneau montre l'accueil, la Bibliothèque, les 15 discussions et sessions les plus récentes, puis les outils. Une nouvelle discussion vide s'ouvre par la section `discussion`.
 
+## Ressources en direct
+
+Pendant qu'un modèle de texte est chargé, la discussion interroge `ia_ressources` chaque seconde (`crates/core/src/ia/ressources.rs`) et affiche au-dessus de la zone de saisie
+la RAM du moteur, sa VRAM et les débits disque. Windows : mémoire de travail de llama-server (`GetProcessMemoryInfo`), compteurs PDH `GPU Process Memory(pid_<pid>_*)\Dedicated Usage`
+et `PhysicalDisk(_Total)` (lecture et écriture de tout le système, pagination du modèle comprise) ; VRAM totale lue par `--list-devices`. Android et Linux : `/proc/<pid>/status` (VmRSS) et `/proc/<pid>/io`,
+pid de l'app sur Android (moteur chargé en bibliothèque), sans VRAM. Au-delà de 50 Mo/s lus pendant une réponse, la discussion signale que le modèle déborde sur le disque.
+
 ## Paramètres
 
 Page « Paramètres » de l'espace (lien du panneau) : moteurs disponibles sur la plateforme (version active, version livrée, installation),

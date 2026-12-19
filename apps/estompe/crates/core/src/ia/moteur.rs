@@ -417,6 +417,10 @@ impl Serveur {
         Ok(Self { config, port, cle, enfant, journal })
     }
 
+    pub fn pid(&self) -> u32 {
+        self.enfant.id()
+    }
+
     pub fn url(&self, chemin: &str) -> String {
         format!("http://127.0.0.1:{}{chemin}", self.port)
     }

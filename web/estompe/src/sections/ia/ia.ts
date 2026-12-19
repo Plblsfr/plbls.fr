@@ -280,6 +280,18 @@ export function quantification(fichier: string): string | null {
 
 export const tempsParJeton = (vitesse: number) => (vitesse > 0 ? 1000 / vitesse : null)
 
+export interface Ressources { ram: number | null; ram_totale: number | null; vram: number | null; vram_totale: number | null; lecture: number | null; ecriture: number | null }
+export const LECTURE_DEBORDEMENT = 50 * 1024 * 1024
+
+export function lignesRessources(r: Ressources): { nom: string; valeur: string }[] {
+  const sur = (v: number | null, total: number | null) => (total ? `${taille(v)} / ${taille(total)}` : taille(v))
+  return [
+    ...(r.ram != null ? [{ nom: 'RAM', valeur: sur(r.ram, r.ram_totale) }] : []),
+    ...(r.vram != null ? [{ nom: 'VRAM', valeur: sur(r.vram, r.vram_totale) }] : []),
+    ...(r.lecture != null && r.ecriture != null ? [{ nom: 'Disque', valeur: `lecture ${taille(r.lecture)}/s, écriture ${taille(r.ecriture)}/s` }] : []),
+  ]
+}
+
 export function taille(octets: number | null | undefined): string {
   if (octets == null) return '—'
   const unites = ['o', 'Ko', 'Mo', 'Go', 'To']
