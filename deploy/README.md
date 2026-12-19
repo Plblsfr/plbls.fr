@@ -9,7 +9,7 @@ Deux compose pour tout le monorepo, une configuration non secrète commune et un
 | [`docker-compose.yml`](docker-compose.yml) | production de tous les services |
 | [`../plbls.env`](../plbls.env) | valeurs non secrètes de production de tous les services, copiées dans chaque image au build (`/etc/plbls.env`) |
 | [`.env.example`](.env.example) | début des variables d'environnement de la stack : tags d'images, réseau de la stack média, secrets communs |
-| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`griffon`](griffon/.env.example) |
+| `<projet>/.env.example` | suite de l'onglet, secrets d'un projet en références Vault : [`security`](security/.env.example), [`aegis`](aegis/.env.example), [`estompe`](estompe/.env.example), [`entracte`](entracte/.env.example), [`regie`](regie/.env.example), [`sablier`](sablier/.env.example), [`tirelire`](tirelire/.env.example), [`griffon`](griffon/.env.example), [`pellicule`](pellicule/.env.example) |
 
 Keycloak, le PostgreSQL partagé, la stack média et Vault sont dans le dépôt privé `plbls.fr-infra`.
 
@@ -20,9 +20,9 @@ just dev-up      # Postgres :5432, Redis :6379, Keycloak :8180, Mailpit :8025 (S
 just dev-down
 ```
 
-Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sablier`, `tirelire`, `griffon`, `escale`) ; les tests utilisent
+Postgres (`postgres`/`postgres`) crée au démarrage une base par backend (`aegis`, `entracte`, `estompe`, `sablier`, `tirelire`, `griffon`, `escale`, `pellicule`) ; les tests utilisent
 `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres` et `TEST_REDIS_URL=redis://localhost:6379`.
-Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just escale-dev-run`, `just security-dev start`).
+Les backends tournent en local avec `deploy/dev.env` (`just aegis-dev-run`, `just entracte-dev-run`, `just regie-dev-run`, `just sablier-dev-run`, `just tirelire-dev-run`, `just griffon-dev-run`, `just escale-dev-run`, `just pellicule-dev-run`, `just security-dev start`).
 Rien n'est conservé : `just dev-down` efface tout, le realm Keycloak de [`security/keycloak`](security/keycloak) est réimporté au démarrage.
 
 Seule exception, Valhalla (routage des voyages d'Escale), hors de `dev-up` (profil `escale`) : `just escale-valhalla-dev` le lance sur
@@ -34,8 +34,8 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 ## Production
 
 Une seule stack Compose avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
-Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api` et `estompe-api` rejoignent
+`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
+Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
 le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
@@ -68,7 +68,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    `ENTRACTE_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `ESCALE_PUBLIC_URL` au démarrage.
 3. **Environnement du conteneur** : les variables de la stack, qui reprennent [`.env.example`](.env.example) puis le `.env.example`
    de chaque projet, mis bout à bout. L'outil de déploiement les écrit dans `.env` à côté du compose à chaque déploiement. Les backends Rust
-   (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
+   (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
    `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose) ; `transcribe` et
@@ -78,10 +78,10 @@ Variables communes, de même nom et de même sens partout :
 
 | Variable | Source | Lue par |
 |---|---|---|
-| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
+| `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
 | `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte et Estompe (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
-| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale (aucun appel entre services ne sort du VPS) |
+| `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale, pellicule (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |
 | `AEGIS_TOKEN_<APPLICATION>` | Vault `secret/<client>` | le client (son jeton) et aegis, qui accepte chaque variable du préfixe comme service `<nom>` en minuscules |
@@ -100,7 +100,7 @@ Variables communes, de même nom et de même sens partout :
 
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
-`/sablier`, `/tirelire`, `/griffon`, `/escale` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
+`/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
 aucun pour `aegis` (joint par le gateway) ni `valhalla`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
 Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
@@ -114,7 +114,7 @@ sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-
 Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
 pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe` ni `valhalla` (root, son entrypoint prépare `/custom_files`).
-`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api`, `tirelire-api` et `escale-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers` ;
+`read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api`, `tirelire-api` et `escale-api`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
 pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`).
 
 ### Ajouter une variable
