@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Progression, menuFrom } from '@plbls/ui-svelte'
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -10,8 +10,6 @@
   import IaMoteur from './IaMoteur.svelte'
   import IaImageCoffre from './IaImageCoffre.svelte'
   import IaVideoCoffre from './IaVideoCoffre.svelte'
-  import IaReglagesVideo from './IaReglagesVideo.svelte'
-  import IaReglagesAction from './IaReglagesAction.svelte'
   import IaReglagesModele from './IaReglagesModele.svelte'
   import IaSvg from './IaSvg.svelte'
 
@@ -45,7 +43,7 @@
   const jetonsPrevus = $derived(conv?.contexte ?? charge?.contexte ?? null)
   const prevu = $derived(actuel && jetonsPrevus ? kv(jetonsPrevus) : null)
   const place = $derived(actuel && prevu != null && memoire ? placeMemoire(actuel.taille + prevu, memoire) : null)
-  const verdict = $derived(place && ({ vram: `tient dans la VRAM (${taille(memoire?.vram)})`, ram: `tient dans la RAM (${taille(memoire?.ram)})`, mixte: `dépasse la VRAM (${taille(memoire?.vram)}), une partie passe en RAM, plus lent`, disque: 'dépasse la mémoire de l’appareil, le modèle lira le disque, très lent' } as const)[place])
+  const capacite = $derived(memoire?.vram ? { octets: memoire.vram, nom: 'VRAM' } : memoire?.ram ? { octets: memoire.ram, nom: 'RAM' } : null)
 
   $effect(() => {
     const fichier = actuel?.fichier
@@ -68,7 +66,6 @@
   const choixOutils = $derived(conv && !svgMode ? CHOIX_OUTILS.filter((o) => (o.cle === 'web' || o.cle === 'pages' ? !!ia.etat?.outils : o.cle === 'video' ? ia.videosPretes : ia.imagesPretes)) : [])
   const outilActif = (cle: ChoixOutil['cle']) => conv?.[cle] !== false && (cle !== 'pages' || conv?.web !== false)
   const android = platform.id() === 'android'
-  const materiel = android ? 'sur le processeur' : 'sur la carte graphique (Vulkan) si possible'
 
   const modeleParDefaut = () => (modeles.some((m) => m.fichier === ia.index.modele) ? ia.index.modele : (modeles[0]?.fichier ?? ''))
 
@@ -372,93 +369,37 @@
       </select>
       {#if actuel}
         <p class="ia-detail">{[quantification(actuel.fichier), taille(actuel.taille), projecteur(conv) ? 'lit les images' : null].filter(Boolean).join(' · ')}</p>
-        {#if svgMode}<p class="ia-detail">Vectorisation en SVG. Température : 0 à 0,3 pour les schémas et le texte, 0,5 à 0,8 pour les photos. Contexte conseillé : 32 768 jetons.{projecteur(conv) ? '' : ' Télécharge aussi son fichier mmproj.'}</p>{/if}
+        {#if svgMode}<p class="ia-detail">Mode SVG : température 0 à 0,3, contexte 32 k conseillé.{projecteur(conv) ? '' : ' Fichier mmproj requis.'}</p>{/if}
       {/if}
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="ia-ctx">Taille du contexte</label>
-        <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
-          {#each CONTEXTES as c (c)}
-            {@const octets = c === null ? null : kv(c)}
-            <option value={c} disabled={c !== null && !!memoire?.gabarit.contexte_max && c > memoire.gabarit.contexte_max}>{c === null ? 'Automatique (choisi par le moteur)' : `${c.toLocaleString('fr-FR')} jetons${octets != null ? ` · ${taille(octets)}` : ''}`}</option>
-          {/each}
+    </section>
+    <section>
+      <h2><label for="ia-ctx">Contexte</label></h2>
+      <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
+        {#each CONTEXTES as c (c)}
+          {@const octets = c === null ? null : kv(c)}
+          <option value={c} disabled={c !== null && !!memoire?.gabarit.contexte_max && c > memoire.gabarit.contexte_max}>{c === null ? 'Automatique' : `${kilo(c)}${octets != null ? ` · ${taille(octets)}` : ''}`}</option>
+        {/each}
+      </select>
+      {#if actuel && prevu != null && capacite}
+        <div class="ia-budget" title={`Modèle ${taille(actuel.taille)} + contexte ${taille(prevu)} (cache ${cache?.cache_k ?? 'f16'} / ${cache?.cache_v ?? 'f16'}), estimation haute. Rechargé au message suivant.`}>
+          <Progression label="Mémoire prévue" valeur={actuel.taille + prevu} max={capacite.octets} ton={place === 'disque' ? 'danger' : 'encre'} texte={`${taille(actuel.taille + prevu)} sur ${taille(capacite.octets)}`} />
+          <div class="ia-ligne"><span class:alerte={place === 'mixte'} class:danger={place === 'disque'}>{taille(actuel.taille + prevu)} / {taille(capacite.octets)} {capacite.nom}</span><span>{place === 'mixte' ? 'déborde en RAM' : place === 'disque' ? 'trop grand' : 'tient'}</span></div>
+        </div>
+      {/if}
+    </section>
+    <section>
+      <h2>Discussion</h2>
+      <input class="plbls-input" aria-label="Titre" bind:value={conv.titre} maxlength="120" onchange={enregistrerReglages} />
+      <textarea class="plbls-input plbls-textarea" aria-label="Prompt système" rows="3" bind:value={conv.systeme} onchange={enregistrerReglages} placeholder="Prompt système : réponds en français, de façon concise…"></textarea>
+      <label class="ia-ligne" for="ia-temp"><span>Température</span><span>{nombre(conv.temperature)}</span></label>
+      <input id="ia-temp" type="range" min="0" max="2" step="0.1" bind:value={conv.temperature} onchange={enregistrerReglages} />
+      {#if projecteurs.length}
+        <select class="plbls-input plbls-select" aria-label="Lecture des images (projecteur)" bind:value={conv.projecteur} onchange={enregistrerReglages}>
+          <option value={null}>Images : {projecteurPar(conv.modele, ia.modeles) ? nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '') : 'aucun projecteur'}</option>
+          <option value="aucun">Images : non lues</option>
+          {#each projecteurs as p (p.fichier)}<option value={p.fichier}>Images : {nomLisible(p.fichier)}</option>{/each}
         </select>
-        {#if actuel && prevu != null}
-          <span class="v-note ia-budget" class:alerte={place === 'mixte'} class:danger={place === 'disque'}>
-            Modèle {taille(actuel.taille)} + contexte {taille(prevu)} ≈ {taille(actuel.taille + prevu)}{verdict ? ` : ${verdict}` : ''}.
-          </span>
-        {/if}
-        <span class="v-note">Mémoire du cache du contexte{cache?.cache_k || cache?.cache_v ? ` (types ${cache?.cache_k ?? 'f16'} / ${cache?.cache_v ?? 'f16'})` : ' en f16'}, plus quelques centaines de Mo de tampons.{memoire?.gabarit.fenetre ? ' Ce modèle utilise une fenêtre glissante : il prend souvent moins.' : ''}{memoire?.gabarit.contexte_max ? ` Maximum du modèle : ${memoire.gabarit.contexte_max.toLocaleString('fr-FR')} jetons.` : ''} Un changement recharge le modèle au message suivant.</span>
-      </div>
-      <p class="ia-etat"><span class="ia-point" class:pret={!!charge}></span>{charge ? `Chargé ${materiel}` : requete ? 'Chargement…' : 'Se charge au premier message'}</p>
-    </section>
-    {#if charge}
-      <section>
-        <h2>Ressources</h2>
-        {#if charge.contexte}
-          <div class="ia-ligne"><span>Contexte</span><span>{nombre(charge.utilise)} / {nombre(charge.contexte)}</span></div>
-          <Progression label="Contexte utilisé" valeur={charge.utilise} max={charge.contexte} seuilDanger={0.9} />
-        {/if}
-        <div class="ia-ligne"><span>Vitesse</span><span>{nombre(charge.vitesse)} jetons/s</span></div>
-        {#if tempsParJeton(charge.vitesse)}<div class="ia-ligne"><span>Temps par jeton</span><span>{nombre(tempsParJeton(charge.vitesse) ?? 0)} ms</span></div>{/if}
-      </section>
-    {/if}
-    {#if ia.etat?.outils && !svgMode}
-    <section>
-      <h2>Internet</h2>
-      <Interrupteur checked={outilActif('web')} onchange={(coche) => basculerOutil('web', coche)}>Le modèle peut chercher sur internet</Interrupteur>
-      <Interrupteur checked={outilActif('pages')} disabled={!outilActif('web')} onchange={(coche) => basculerOutil('pages', coche)}>Il lit le début des premières pages trouvées</Interrupteur>
-      <span class="v-note">Recherche DuckDuckGo, demandée à la première recherche puis permise jusqu’au verrouillage. Sans lecture des pages, il n’a que les extraits. Le modèle doit savoir appeler des outils.</span>
-    </section>
-    {/if}
-    {#if ia.etat?.images.disponible}
-    <section>
-      <h2>Images</h2>
-      {#if ia.imagesPretes}
-        <Interrupteur checked={outilActif('outils')} onchange={(coche) => basculerOutil('outils', coche)}>Le modèle peut créer des images</Interrupteur>
-        <Interrupteur checked={outilActif('retouche')} onchange={(coche) => basculerOutil('retouche', coche)}>Le modèle peut retoucher des images</Interrupteur>
-        <IaReglagesAction action="creation" complet={false} onerreur={(m) => (erreur = m)} />
-        <IaReglagesAction action="retouche" complet={false} onerreur={(m) => (erreur = m)} />
-        <span class="v-note">Le modèle de texte doit savoir appeler des outils (Qwen3, Gemma 3, Mistral…). Le bouton image de la zone de saisie crée l’image directement.</span>
-      {:else}
-        <span class="v-note">Installe le moteur d’images et un modèle pour créer des images ici.</span>
       {/if}
-      <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'images'))}>Réglages et galerie d’images</Bouton>
-    </section>
-    <section>
-      <h2>Vidéos</h2>
-      {#if ia.videosPretes}
-        <Interrupteur checked={outilActif('video')} onchange={(coche) => basculerOutil('video', coche)}>Le modèle peut créer des vidéos</Interrupteur>
-      {:else}
-        <span class="v-note">Télécharge un modèle de vidéos et ses composants depuis la page Vidéos pour en créer ici.</span>
-      {/if}
-      {#if ia.modelesVideo('modele').length}<IaReglagesVideo titre="Création" onerreur={(m) => (erreur = m)} />{/if}
-      <span class="v-note">Quelques secondes par vidéo, plusieurs minutes de calcul. Format, durée et étapes se règlent dans la page Vidéos.</span>
-      <Bouton variante="contour" compact onclick={() => router.go(hrefs.space(ESPACE_IA, 'videos'))}>Réglages et galerie de vidéos</Bouton>
-    </section>
-    {/if}
-    <section>
-      <h2>Réglages de la discussion</h2>
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="ia-titre">Titre</label>
-        <input id="ia-titre" class="plbls-input" bind:value={conv.titre} maxlength="120" onchange={enregistrerReglages} />
-      </div>
-      <div class="plbls-field">
-        <label class="plbls-field__label ia-ligne" for="ia-temp"><span>Température</span><span>{nombre(conv.temperature)}</span></label>
-        <input id="ia-temp" type="range" min="0" max="2" step="0.1" bind:value={conv.temperature} onchange={enregistrerReglages} />
-        <span class="v-note">Basse : stable et factuelle. Haute : plus créative.</span>
-      </div>
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="ia-systeme">Prompt système</label>
-        <textarea id="ia-systeme" class="plbls-input plbls-textarea" rows="4" bind:value={conv.systeme} onchange={enregistrerReglages} placeholder="Par exemple : réponds en français, de façon concise."></textarea>
-      </div>
-      <div class="plbls-field">
-        <label class="plbls-field__label" for="ia-proj">Lecture des images (projecteur)</label>
-        <select id="ia-proj" class="plbls-input plbls-select" bind:value={conv.projecteur} onchange={enregistrerReglages}>
-          <option value={null}>Automatique{projecteurPar(conv.modele, ia.modeles) ? ` : ${nomLisible(projecteurPar(conv.modele, ia.modeles) ?? '')}` : ' : aucun trouvé'}</option>
-          <option value="aucun">Aucun</option>
-          {#each projecteurs as p (p.fichier)}<option value={p.fichier}>{nomLisible(p.fichier)}</option>{/each}
-        </select>
-      </div>
     </section>
     {#if actuel && !android}<IaReglagesModele fichier={actuel.fichier} onerreur={(m) => (erreur = m)} />{/if}
   </aside>
@@ -476,8 +417,9 @@
   .ia-etat-modele b { font-weight: 600; color: var(--noir); }
   .ia-etat-modele.plein, .ia-etat-modele.plein b { color: var(--attention); }
   @media (max-width: 1280px) { .ia-etat-modele .v-ell { display: none; } }
-  .ia-budget.alerte { color: var(--attention); }
-  .ia-budget.danger { color: var(--danger); }
+  .ia-budget { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .ia-budget .alerte { color: var(--attention); }
+  .ia-budget .danger { color: var(--danger); }
   .ia-titre { display: flex; align-items: center; gap: var(--espace-3); min-width: 0; }
   .ia-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4); }
   .ia-colonne { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--espace-6); }
