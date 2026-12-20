@@ -134,6 +134,14 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   await expect(page.getByRole('dialog', { name: 'IMG_1004.jpg' })).toBeVisible()
 })
 
+test('le temps restant de préparation sur le serveur est annoncé', async ({ page }) => {
+  const srv = serveurPellicule()
+  for (const m of srv.medias.slice(0, 3)) m.state = 'processing'
+  await simulerPellicule(page, srv)
+  await page.goto('/#/pellicule')
+  await expect(page.getByRole('status').filter({ hasText: 'Préparation' })).toHaveText('Préparation sur le serveur : 3 éléments restants, environ 2 min.')
+})
+
 test('sélection par mois et par plage, suppression définitive et vidage de la corbeille', async ({ page }) => {
   const srv = await simulerPellicule(page)
   await page.goto('/#/pellicule')

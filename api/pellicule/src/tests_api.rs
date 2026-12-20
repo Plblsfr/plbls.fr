@@ -178,7 +178,14 @@ async fn envoi_par_morceaux_reprise_doublon_et_lecture_par_plages() {
     let r = e.get("alice", &format!("/media/{id}/original")).await;
     assert_eq!(r.statut, StatusCode::CONFLICT);
 
+    let avant = e.get("alice", "/processing").await.json();
+    assert_eq!(
+        (avant["remaining"].as_i64(), avant["queue"].as_i64()),
+        (Some(1), Some(1))
+    );
+    assert_eq!(e.get("bruno", "/processing").await.json()["remaining"], 0);
     traiter_tout(&e).await;
+    assert_eq!(e.get("alice", "/processing").await.json()["remaining"], 0);
     let m = e.get("alice", &format!("/media/{id}")).await.json();
     assert_eq!(m["state"], "ready");
     assert!(!e.state.config().envois.join(&id).exists());

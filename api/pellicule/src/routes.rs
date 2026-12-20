@@ -13,7 +13,7 @@ use crate::{
     envois,
     etat::AppState,
     garde::{self, Garde},
-    interne, lecture, medias, recherche, synchro,
+    interne, lecture, medias, recherche, synchro, traitement,
 };
 
 pub struct Route {
@@ -143,6 +143,7 @@ pub fn table() -> Vec<Entree> {
             a(),
             get(analyse::en_attente),
         ),
+        entree(Method::GET, "/processing", a(), get(traitement::avancement)),
         entree(Method::GET, "/timeline", a(), get(recherche::frise)),
         entree(Method::GET, "/places", a(), get(recherche::lieux)),
         entree(Method::GET, "/memories", a(), get(recherche::souvenirs)),

@@ -28,7 +28,7 @@ sans `AEGIS_TOKEN_PELLICULE`, tout est refusé.
 2. Le contenu part par morceaux de 16 Mio au plus. Un envoi coupé reprend à la position que le serveur donne. Les morceaux attendent
    dans le volume `pellicule-envois` ; un envoi abandonné est effacé au bout de 7 jours.
 3. `POST /uploads/{id}/complete` vérifie l'empreinte et crée le média, en traitement.
-4. Une tâche de fond traite les médias un par un :
+4. Des tâches de fond traitent les médias en parallèle (autant que de cœurs du serveur, de 2 à 4). Chacune réserve un média pour deux heures (`FOR UPDATE SKIP LOCKED`), ce qui empêche deux tâches de prendre le même :
    - métadonnées par exiftool : date de prise (avec le fuseau si l'appareil l'a noté, sinon la date donnée par le téléphone), lieu,
      appareil, dimensions, durée ;
    - miniature (256 px sur le petit côté) et aperçu (2048 px sur le grand côté) en WebP, par ffmpeg. Les HEIC et AVIF passent par
@@ -38,6 +38,8 @@ sans `AEGIS_TOKEN_PELLICULE`, tout est refusé.
      jusqu'à toutes les 6 heures.
 
 Un format que ffmpeg ne lit pas reste sauvegardé et téléchargeable, sans miniature.
+
+`GET /processing` donne les médias du compte encore en traitement, la file de tout le service et une estimation du temps restant, tirée du débit des 60 derniers traitements. L'interface l'affiche et rafraîchit les tuiles qui deviennent prêtes.
 
 ## Stockage et chiffrement
 

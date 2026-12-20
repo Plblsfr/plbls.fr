@@ -378,9 +378,11 @@ pub async fn deriver(fichier: &Path, dossier: &Path, mime: &str, infos: &Infos) 
 
 pub async fn traiter_suivant(state: &AppState) -> Result<bool, sqlx::Error> {
     let ligne: Option<(Uuid, String, bool)> = sqlx::query_as(
-        "SELECT id, mime, date_fiable FROM medias
-         WHERE etat = 'traitement' AND prochain_essai <= now()
-         ORDER BY cree_le LIMIT 1",
+        "UPDATE medias SET prochain_essai = now() + interval '2 hours'
+         WHERE id = (SELECT id FROM medias
+                     WHERE etat = 'traitement' AND prochain_essai <= now()
+                     ORDER BY cree_le LIMIT 1 FOR UPDATE SKIP LOCKED)
+         RETURNING id, mime, date_fiable",
     )
     .fetch_optional(state.pool())
     .await?;
@@ -402,6 +404,7 @@ pub async fn traiter_suivant(state: &AppState) -> Result<bool, sqlx::Error> {
     match resultat {
         Ok(()) => {
             let _ = tokio::fs::remove_file(&fichier).await;
+            state.noter_traite();
         }
         Err(e) => {
             tracing::warn!("média {id} : traitement reporté ({e})");
@@ -491,6 +494,27 @@ async fn traiter(
     .await
     .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+pub async fn avancement(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    p: crate::garde::Personne,
+) -> axum::response::Response {
+    let comptes: Result<(i64, i64), _> = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE proprietaire = $1 AND supprime_le IS NULL), count(*)
+         FROM medias WHERE etat = 'traitement'",
+    )
+    .bind(p.sub())
+    .fetch_one(state.pool())
+    .await;
+    match comptes {
+        Ok((miens, tous)) => crate::http::ok(&serde_json::json!({
+            "remaining": miens,
+            "queue": tous,
+            "eta_seconds": state.debit().filter(|_| tous > 0).map(|d| (tous as f64 / d).ceil() as i64),
+        })),
+        Err(e) => crate::http::bd(e),
+    }
 }
 
 #[cfg(test)]

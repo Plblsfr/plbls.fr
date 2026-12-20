@@ -249,6 +249,11 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 50, maximum: 500}}
       responses:
         "200": {description: "`{media: [{id, kind, preview, thumbnail}], remaining}`"}
+  /processing:
+    get:
+      summary: Avancement du traitement des médias reçus
+      responses:
+        "200": {description: "`{remaining, queue, eta_seconds}` : médias du compte encore en traitement, file de tout le service, estimation (null tant que le débit est inconnu)"}
   /timeline:
     get:
       summary: Nombre de médias par mois (heure de Paris), hors archive et corbeille
