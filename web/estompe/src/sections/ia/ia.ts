@@ -724,6 +724,14 @@ export function appelEcrit(texte: string, noms: string[]): { nom: string; argume
   return null
 }
 
+export function lireOutil(r: { outil?: string; outilNom?: string }, m: Morceau, appels: number): number {
+  const n = appels + (m.genre === 'outil_nom' ? 1 : 0)
+  if (n > 1) return n
+  r.outil = (r.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
+  if (m.genre === 'outil_nom') r.outilNom = (r.outilNom ?? '') + m.texte
+  return n
+}
+
 export function repetition(texte: string, fois = 4, min = 40, max = 400): number | null {
   for (let p = min; p <= max && p * fois <= texte.length; p++) {
     const motif = texte.slice(-p)

@@ -19,6 +19,7 @@ npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphon
 npm run e2e:defilement # défilement rapide d'une longue conversation (historique, liste fenêtrée, avec et sans ancrage du navigateur) : API simulée, serveur de dev
 npm run e2e:sablier  # section Stats : permissions, périodes, récap, pastille, partage et profil, export, effacement, administration, Sablier arrêté : API simulées
 npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, accueil, questions, détail d'une catégorie, évolution, abonnements, périodes, écran de téléphone, axe, Tirelire arrêté : API simulées
+npm run e2e:pellicule # section Pellicule : permission, planche par jour, visionneuse, favoris, archive, albums et partage, corbeille, import par morceaux : API simulée
 ```
 
 `npm run e2e` compile le backend, lance PostgreSQL dans Docker, un faux auth-gateway qui sert aussi de faux aegis
@@ -192,6 +193,17 @@ système de Chromium doivent être présentes).
   - Hors ligne : `depot.ts` (IndexedDB par compte), `file.ts` (file des écritures rejouée au retour du réseau), `griffon.svelte.ts`
     (état, synchronisation `GET /sync`, copies de conflit signalées). `dictee.svelte.ts` : dictée native (`platform.dictee`), absente sur le web.
   - Styles : `src/styles/griffon.css` (classes `grf-*`).
+- `src/sections/pellicule` : section Pellicule (photos et vidéos, API à part : service `pellicule`, permission `pellicule:access`).
+  Affichée selon `GET /me` de Pellicule (`app.pellicule`, `loadPellicule`) ; `pelliculeUrl` : `PELLICULE_PUBLIC_URL` de l'image, `VITE_PELLICULE_URL`
+  au build des apps ; sans elle, pas de section. Routes `#/pellicule[/favoris|archive|corbeille|albums|album/<id>]`, entrée du rail et onglets dans `ServiceNav`.
+  - `PelliculeSpace` : barre (ou barre de sélection), planche par jour (`PelliculeGrille`, pages suivantes au défilement), visionneuse
+    (`PelliculeVisionneuse` : favori, rotation, album, archive, original, corbeille, informations, flèches et Échap), albums (`PelliculeAlbums`,
+    partage par e-mail en lecture ou ajout : `PelliculePartage`), corbeille de 30 jours, import (`PelliculeImport` : fichiers, dossier, glisser-déposer).
+  - `PelliculeImage` charge les miniatures et aperçus à l'approche de l'écran : URL directe sur le web (cookie), blob par `fetch` avec le jeton
+    dans les apps (`<img>` n'envoie pas l'en-tête Bearer), six requêtes à la fois.
+  - `envoi.ts` : empreinte SHA-256 calculée par morceaux (`sha256.ts`, WebCrypto ne sait pas hacher un flux), annonce, envoi par morceaux de 8 Mio
+    depuis la position du serveur (reprise), nouvel essai après une coupure. `pellicule.svelte.ts` : listes par filtre, albums, file d'import.
+  - Styles : `src/styles/pellicule.css` (classes `pel-*`).
 - `src/sections/escale` : section Voyages (préparer un voyage en voiture en France, API à part : service `escale`, permission `escale:access`,
   [`docs/escale`](../../docs/escale/README.md)). Affichée selon `GET /me` d'Escale (`app.escale`, `loadEscale`) ; `escaleUrl` : `ESCALE_PUBLIC_URL` de l'image,
   `VITE_ESCALE_URL` au build des apps ; sans elle, pas de section. Routes `#/voyages` (liste), `#/voyages/v/<id>` (éditeur : carte et panneau d'étapes),
@@ -208,7 +220,7 @@ système de Chromium doivent être présentes).
   - Styles : `src/styles/voyages.css` (classes `voy-*`).
 - `plateforme/` : plateforme web (son `src/` et l'image nginx). Hors de `web/estompe/` : `apps/estompe/windows/` et `apps/estompe/android/` (coques Tauri, chacune avec son `src-tauri`), `apps/estompe/crates/core` (commandes Rust communes aux deux), `.version` à la racine (version de chaque élément d’Estompe et des services : api, web, windows, android, security, aegis…).
 - `plateforme/docker` : image nginx. Une même image sert tous les environnements : `API_URL`, `GATEWAY_URL`, `VOICE_URL`
-  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `ESCALE_PUBLIC_URL` pour Escale) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
+  (et `KEYCLOAK_ISSUER` pour l'app Windows, `ENTRACTE_PUBLIC_URL` pour Entracte, `REGIE_PUBLIC_URL` pour Régie, `SABLIER_PUBLIC_URL` pour Sablier, `TIRELIRE_PUBLIC_URL` pour Tirelire, `GRIFFON_PUBLIC_URL` pour Griffon, `PELLICULE_PUBLIC_URL` pour Pellicule, `ESCALE_PUBLIC_URL` pour Escale) sont lus au démarrage du conteneur et génèrent `config.js` et la CSP.
   `connect-src` et `media-src` n'autorisent que ces hôtes (API, WebSocket, LiveKit, Entracte, Régie, Sablier, Tirelire, Griffon, Escale, gateway), plus `https://data.geopf.fr` dans `connect-src` et `img-src` pour la carte des voyages : un fichier vidéo ou un flux HLS
   hébergé ailleurs ne se lit pas dans « Regarder ensemble » ni dans le salon Vidéos. Les apps Windows et Android ont la même règle
   (`tauri.conf.json`) et n'ouvrent dans le navigateur système que les liens `https:`, `mailto:` et `tel:`. Elles partagent les liens (invitations, voyages, badges) vers `WEB_PUBLIC_URL` de `plbls.env`
@@ -231,7 +243,9 @@ téléchargé comparé à celui du serveur), effacement, parcours d'administrati
 (`playwright.tirelire.config.ts`, `e2e/tirelire.spec.ts`, faux Tirelire dans `e2e/faux-tirelire.ts`) vérifie la section Tirelire : permission, Tirelire arrêté,
 premier lancement et import (les trois issues, refus au contrôle) qui mène aux questions, accueil (périodes, anneau, écarts), détail d'une catégorie et
 reclassement, questions (case « toujours me demander », autre catégorie, écran final), évolution, abonnements, réglage des périodes, suppression d'un relevé,
-écran de 390 px sans débordement ni cible de moins de 44 px, axe en clair et en sombre ; `TIRELIRE_CAPTURES=<dossier>` y enregistre les captures des écrans. `CHROMIUM_PATH` désigne un Chromium déjà installé
+écran de 390 px sans débordement ni cible de moins de 44 px, axe en clair et en sombre ; `TIRELIRE_CAPTURES=<dossier>` y enregistre les captures des écrans. `npm run e2e:pellicule`
+(`playwright.pellicule.config.ts`, `e2e/pellicule.spec.ts`, fausse API dans `e2e/faux-pellicule.ts`) vérifie la section Pellicule : permission, planche par jour
+et pages suivantes, visionneuse au clavier, favori, archive, sélection, nouvel album, partage, corbeille et restauration, import par morceaux (déjà présents, formats refusés). `CHROMIUM_PATH` désigne un Chromium déjà installé
 si la version de Playwright n'a pas le sien. `npm run e2e:cinema` (`playwright.cinema.config.ts`, `e2e/cinema.spec.ts`) vérifie le mode cinéma du salon cinéma
 sur un écran de téléphone, en portrait et en paysage : il tourne sur le serveur de dev de Vite, parce que le vocal (LiveKit) n'est pas simulé et que le test
 marque le salon comme rejoint en important le module `voice.svelte.ts` dans la page. `npm run e2e:defilement` (`playwright.defilement.config.ts`,
@@ -241,8 +255,8 @@ marque le salon comme rejoint en important le module `voice.svelte.ts` dans la p
 ## Application Windows
 
 Nécessite Rust et, sous Windows, WebView2 (présent sur Windows 11). Configuration figée à la compilation
-(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL` et `GRIFFON_PUBLIC_URL`
-(vide = pas de section Entracte, Régie, Tirelire ou Griffon, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL` ou `VITE_GRIFFON_URL` de l'environnement l'emporte.
+(modes `windows` et `android`), lue dans `plbls.env` à la racine du dépôt : `API_URL`, `GATEWAY_URL`, **`KEYCLOAK_ISSUER`**, `ENTRACTE_PUBLIC_URL`, `REGIE_PUBLIC_URL`, `SABLIER_PUBLIC_URL`, `TIRELIRE_PUBLIC_URL`, `GRIFFON_PUBLIC_URL` et `PELLICULE_PUBLIC_URL`
+(vide = pas de section Entracte, Régie, Tirelire, Griffon ou Pellicule, pas de battement vers Sablier). Une variable `VITE_API_URL`, `VITE_GATEWAY_URL`, `VITE_KEYCLOAK_ISSUER`, `VITE_ENTRACTE_URL`, `VITE_REGIE_URL`, `VITE_SABLIER_URL`, `VITE_TIRELIRE_URL`, `VITE_GRIFFON_URL` ou `VITE_PELLICULE_URL` de l'environnement l'emporte.
 
 ```sh
 cd ../../apps/estompe/windows && PATH=../../../node_modules/.bin:$PATH tauri build   # installeur NSIS dans apps/estompe/windows/src-tauri/target/release/bundle/nsis (le CLI Tauri est installé par `npm ci` à la racine du dépôt)

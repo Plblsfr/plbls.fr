@@ -84,3 +84,4 @@ configs:
       CREATE DATABASE tirelire;
       CREATE DATABASE griffon;
       CREATE DATABASE escale;
+      CREATE DATABASE pellicule;

@@ -10,11 +10,12 @@
 #   SABLIER_PUBLIC_URL (facultatif) URL publique de l'API de Sablier, ex. https://api.plbls.fr/sablier ; vide = pas de battement de temps d'utilisation
 #   TIRELIRE_PUBLIC_URL (facultatif) URL publique de l'API de Tirelire, ex. https://api.plbls.fr/tirelire ; vide = pas de section Tirelire
 #   GRIFFON_PUBLIC_URL (facultatif) URL publique de l'API de Griffon, ex. https://api.plbls.fr/griffon ; vide = pas de section Griffon
+#   PELLICULE_PUBLIC_URL (facultatif) URL publique de l'API de Pellicule, ex. https://api.plbls.fr/pellicule ; vide = pas de section Pellicule
 #   ESCALE_PUBLIC_URL (facultatif) URL publique de l'API d'Escale, ex. https://api.plbls.fr/escale ; vide = pas de section Voyages
 set -eu
 
 if [ -r /etc/plbls.env ]; then
-  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL REGIE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL ESCALE_PUBLIC_URL; do
+  for cle in API_URL GATEWAY_URL VOICE_URL KEYCLOAK_ISSUER ENTRACTE_PUBLIC_URL REGIE_PUBLIC_URL SABLIER_PUBLIC_URL TIRELIRE_PUBLIC_URL GRIFFON_PUBLIC_URL PELLICULE_PUBLIC_URL ESCALE_PUBLIC_URL; do
     if [ -z "$(printenv "$cle" || true)" ]; then
       valeur=$(sed -n "s/^$cle=//p" /etc/plbls.env | tail -n 1)
       export "$cle=$valeur"
@@ -31,17 +32,18 @@ REGIE_PUBLIC_URL="${REGIE_PUBLIC_URL:-}"
 SABLIER_PUBLIC_URL="${SABLIER_PUBLIC_URL:-}"
 TIRELIRE_PUBLIC_URL="${TIRELIRE_PUBLIC_URL:-}"
 GRIFFON_PUBLIC_URL="${GRIFFON_PUBLIC_URL:-}"
+PELLICULE_PUBLIC_URL="${PELLICULE_PUBLIC_URL:-}"
 ESCALE_PUBLIC_URL="${ESCALE_PUBLIC_URL:-}"
 
 # Les valeurs finissent dans du JavaScript et dans un en-tête HTTP : on refuse tout caractère inattendu.
-for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$REGIE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$ESCALE_PUBLIC_URL"; do
+for v in "$API_URL" "$GATEWAY_URL" "$VOICE_URL" "$KEYCLOAK_ISSUER" "$ENTRACTE_PUBLIC_URL" "$REGIE_PUBLIC_URL" "$SABLIER_PUBLIC_URL" "$TIRELIRE_PUBLIC_URL" "$GRIFFON_PUBLIC_URL" "$PELLICULE_PUBLIC_URL" "$ESCALE_PUBLIC_URL"; do
   case "$v" in
     *[!A-Za-z0-9:/._-]*) echo "valeur de configuration invalide : $v" >&2; exit 1 ;;
   esac
 done
 
 cat > /usr/share/nginx/html/config.js <<JS
-globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", regieUrl: "$REGIE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL" }
+globalThis.__ESTOMPE__ = { apiUrl: "$API_URL", gatewayUrl: "$GATEWAY_URL", keycloakIssuer: "$KEYCLOAK_ISSUER", entracteUrl: "$ENTRACTE_PUBLIC_URL", regieUrl: "$REGIE_PUBLIC_URL", sablierUrl: "$SABLIER_PUBLIC_URL", tirelireUrl: "$TIRELIRE_PUBLIC_URL", griffonUrl: "$GRIFFON_PUBLIC_URL", pelliculeUrl: "$PELLICULE_PUBLIC_URL", escaleUrl: "$ESCALE_PUBLIC_URL" }
 JS
 
 # Une source CSP avec un chemin sans / final ne vaut que ce chemin exact : la CSP ne garde que l'origine de chaque URL.
@@ -54,11 +56,12 @@ REGIE_PUBLIC_URL=$(origine "$REGIE_PUBLIC_URL")
 SABLIER_PUBLIC_URL=$(origine "$SABLIER_PUBLIC_URL")
 TIRELIRE_PUBLIC_URL=$(origine "$TIRELIRE_PUBLIC_URL")
 GRIFFON_PUBLIC_URL=$(origine "$GRIFFON_PUBLIC_URL")
+PELLICULE_PUBLIC_URL=$(origine "$PELLICULE_PUBLIC_URL")
 ESCALE_PUBLIC_URL=$(origine "$ESCALE_PUBLIC_URL")
 API_WS=$(printf '%s' "$API_URL" | sed 's#^http#ws#')
 # LiveKit : signalisation en wss, repli de validation en https
 VOICE_HTTP=$(printf '%s' "$VOICE_URL" | sed 's#^ws#http#')
-CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $REGIE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $ESCALE_PUBLIC_URL $GATEWAY_URL https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
+CSP="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL https://*.giphy.com https://img.youtube.com https://data.geopf.fr; font-src 'self'; media-src 'self' blob: $API_URL $ENTRACTE_PUBLIC_URL $PELLICULE_PUBLIC_URL; connect-src 'self' $API_URL $API_WS $VOICE_URL $VOICE_HTTP $ENTRACTE_PUBLIC_URL $REGIE_PUBLIC_URL $SABLIER_PUBLIC_URL $TIRELIRE_PUBLIC_URL $GRIFFON_PUBLIC_URL $PELLICULE_PUBLIC_URL $ESCALE_PUBLIC_URL $GATEWAY_URL https://data.geopf.fr; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.vimeo.com https://www.dailymotion.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self' $GATEWAY_URL"
 
 cat > /etc/nginx/estompe-headers.inc <<HDR
 add_header Content-Security-Policy "$CSP" always;
