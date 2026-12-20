@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.8.0 - 2026-12-20
+
+- [x] Atelier orchestré. Nouveau moteur « Orchestré » dans l'Atelier de l'app Windows : Opus (Claude Code) découpe le code en petites tâches et valide le plan avec toi. Des modèles locaux ou Haiku codent chaque tâche sur sa propre branche, une review locale d'un autre éditeur relit (2 tours de correction par défaut, réglable), Sonnet assemble, un modèle local lance les contrôles, puis Opus fait la code review finale. Le résultat arrive sur une branche `atelier/…` du projet. Rôles et éditeur de chaque modèle dans les réglages de l'Atelier. Panneau « Suivi » : avancement des tâches, ce que fait chaque modèle, consommation de l'abonnement Claude (5 heures, 7 jours) et usage par modèle. Les réponses des modèles affichent titres et tableaux Markdown. Non vérifié : session réelle avec des modèles locaux et Claude Code dans l'app Windows.
+- [x] Pellicule : sélection plus pratique. Les photos sont regroupées par mois avec une case pour choisir le mois entier (aussi dans la corbeille), Maj+clic choisit une plage, un appui long puis glisser au doigt choisit plusieurs photos, et « Tout sélectionner » prend tout ce qui est chargé. Corbeille : « Supprimer » efface pour de bon la sélection, « Vider la corbeille » est dans l'en-tête. Non fait : glisser à la souris pour choisir. Non vérifié : appui long sur un vrai téléphone (testé avec des évènements simulés), rendu visuel.
+
 ## api 1.1.1 / applis 1.7.0 - 2026-12-20
 
 - [x] Visionneuse de Pellicule dans l'app Windows : la barre du haut laisse la place aux boutons de la fenêtre (réduire, agrandir, fermer), qui passent en clair sur le fond noir, et elle sert à déplacer la fenêtre. Non vérifié : rendu dans l'app Windows.
