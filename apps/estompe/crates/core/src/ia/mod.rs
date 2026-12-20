@@ -391,7 +391,7 @@ pub fn ia_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<modeles::Mode
     #[allow(unused_mut)]
     let mut liste = modeles::lister(&r);
     #[cfg(not(target_os = "android"))]
-    liste.extend(strata::MODELES.iter().filter(|m| strata::prepare(&r, m)).map(|m| modeles::Modele { genre: Genre::Texte, fichier: m.id(), taille: m.taille, projecteur: false, manquantes: 0 }));
+    liste.extend(strata::prepares(&r).into_iter().map(|m| modeles::Modele { genre: Genre::Texte, fichier: m.id(), taille: m.taille, projecteur: false, manquantes: 0 }));
     Ok(liste)
 }
 
@@ -401,12 +401,12 @@ pub async fn ia_modele_supprimer(app: AppHandle, ia: State<'_, Ia>, genre: Genre
     let r = racine(&app)?;
     #[cfg(not(target_os = "android"))]
     if fichier.starts_with(strata::PREFIXE) {
-        let m = strata::trouver(&fichier)?;
+        let m = strata::trouver(&r, &fichier)?;
         let mut actif = ia.strata.lock().await;
         if actif.as_ref().is_some_and(|a| a.id == fichier) {
             *actif = None;
         }
-        return strata::supprimer(&r, m);
+        return strata::supprimer(&r, &m);
     }
     for f in modeles::parties(&fichier) {
         match fs::remove_file(modeles::chemin(&r, genre, &f)?) {
@@ -823,12 +823,12 @@ async fn diffuser(url: &str, cle: &str, mut corps: serde_json::Map<String, serde
 
 #[cfg(not(target_os = "android"))]
 async fn demarrer_strata(r: &Path, ia: &Ia, id: &str, contexte: Option<u32>, annule: &Arc<AtomicBool>, journal: Option<Channel<String>>) -> Result<(String, String), String> {
-    let m = strata::trouver(id)?;
+    let m = strata::trouver(r, id)?;
     if !strata::installe(r) {
         return Err("Strata n’est pas installé : installe-le depuis les Paramètres de l’espace IA.".into());
     }
-    if journal.is_none() && !strata::prepare(r, m) {
-        return Err(format!("{} n’est pas encore préparé : prépare-le depuis les Paramètres de l’espace IA.", m.nom));
+    if journal.is_none() && !strata::prepare(r, &m) {
+        return Err(format!("{} n’est pas encore préparé : prépare-le depuis la page Modèles de l’espace IA.", m.nom));
     }
     let mut actif = ia.strata.lock().await;
     if let Some(a) = actif.as_ref().filter(|a| a.id == id && a.contexte == contexte) {
@@ -839,9 +839,9 @@ async fn demarrer_strata(r: &Path, ia: &Ia, id: &str, contexte: Option<u32>, ann
     *ia.images.lock().await = None;
     *ia.routeur.lock().await = None;
     let (port, cle) = (moteur::port_libre()?, moteur::jeton()?);
-    let (racine, cle_lancement, annule) = (r.to_path_buf(), cle.clone(), annule.clone());
+    let (racine, cle_lancement, annule, lance) = (r.to_path_buf(), cle.clone(), annule.clone(), m.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        strata::lancer(&racine, m, port, &cle_lancement, contexte, &annule, |l| {
+        strata::lancer(&racine, &lance, port, &cle_lancement, contexte, &annule, |l| {
             if let Some(j) = &journal {
                 let _ = j.send(l);
             }
@@ -860,7 +860,7 @@ async fn demarrer_strata(r: &Path, ia: &Ia, id: &str, contexte: Option<u32>, ann
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
-    strata::marquer_prepare(r, m)?;
+    strata::marquer_prepare(r, &m)?;
     Ok((url, cle))
 }
 
@@ -904,7 +904,23 @@ pub async fn ia_strata_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<
     ia.cle()?;
     let r = racine(&app)?;
     let actif = ia.strata.lock().await.as_ref().map(|a| a.id.clone());
-    Ok(strata::MODELES.iter().map(|m| ChoixStrata { id: m.id(), modele: *m, prepare: strata::prepare(&r, m), actif: actif.as_deref() == Some(&m.id()) }).collect())
+    let mut liste = match strata::catalogue_garde(&r) {
+        l if l.is_empty() => {
+            let racine = r.clone();
+            tauri::async_runtime::spawn_blocking(move || strata::catalogue(&racine)).await.map_err(|e| e.to_string())??
+        }
+        l => l,
+    };
+    liste.extend(strata::prepares(&r).into_iter().filter(|p| !liste.iter().any(|m| m.id() == p.id())).collect::<Vec<_>>());
+    Ok(liste.into_iter().map(|m| ChoixStrata { id: m.id(), prepare: strata::prepare(&r, &m), actif: actif.as_deref() == Some(&m.id()), modele: m }).collect())
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn ia_strata_catalogue(app: AppHandle, ia: State<'_, Ia>) -> Result<(), String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    tauri::async_runtime::spawn_blocking(move || strata::catalogue(&r)).await.map_err(|e| e.to_string())?.map(|_| ())
 }
 
 #[cfg(not(target_os = "android"))]

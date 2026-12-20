@@ -23,14 +23,18 @@ llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la m�
 [Strata](https://github.com/Niko1221/Strata) (MIT) est un moteur à part pour quelques gros modèles MoE : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres en même temps.
 Estompe ne reprend pas son code : il pilote sa commande `strata` (`apps/estompe/crates/core/src/ia/strata.rs`).
 
-- Installation (Paramètres › Strata) : archive `strata-control-<version>-windows-x86_64.zip` de la release, épinglée dans `CONTROLE` (URL et SHA-256), extraite dans `ia/moteurs/strata-<version>/` (Python 3.12 privé compris).
-- Modèles : liste fixe `MODELES` (famille et taille telles que `strata launch` les nomme), identifiants `strata:<famille>/<taille>` dans les discussions.
+- Installation (Paramètres › Moteurs) : archive `strata-control-<version>-windows-x86_64.zip` de la release, épinglée dans `CONTROLE` (URL et SHA-256), extraite dans `ia/moteurs/strata-<version>/` (Python 3.12 privé compris).
+- Catalogue : celui de Strata, lu par l'outil `strata_models` de son serveur MCP (`python tools/strata_mcp.py --root ia/moteurs/strata-catalogue --src <dossier de Strata>`, JSON-RPC sur stdin/stdout),
+  avec la taille à télécharger, la mémoire demandée et l'estimation pour ce PC ; les tailles marquées non proposées et les familles indisponibles sont écartées.
+  Gardé dans `ia/modeles/strata/catalogue.json`, relu par « Actualiser ». Identifiants `strata:<famille>/<taille>` dans les discussions.
+- Fichier de l'appareil : le bouton « Strata » d'un modèle de texte GGUF lance `strata launch --model-path <fichier> --custom-label <fichier>` (identifiant `strata:fichier/<fichier>`) ;
+  Strata refuse en clair un fichier d'une famille qu'il ne fait pas tourner.
   « Préparer » lance `strata launch --family … --model … --data-dir ia/modeles/strata/<famille>--<taille> --access local --port <libre> --api-key-env … --yes --no-tui --restart`
-  (avec `--context` si la discussion en fixe un) : Strata télécharge et vérifie lui-même le moteur pour la carte (dans `ia/moteurs/strata-composants`, `STRATA_COMPONENTS_DIR`) et le modèle, puis sert en arrière-plan. Sa sortie s'affiche dans Paramètres.
-  Un modèle qui a servi une fois est marqué préparé (`.estompe-pret`) et apparaît dans les discussions ; supprimer le modèle efface son dossier.
+  (avec `--context` si la discussion en fixe un) : Strata télécharge et vérifie lui-même le moteur pour la carte (dans `ia/moteurs/strata-composants`, `STRATA_COMPONENTS_DIR`) et le modèle, puis sert en arrière-plan. Les modèles et la sortie de Strata s'affichent dans la page Modèles (type Texte, une fois Strata installé).
+  Un modèle qui a servi une fois est marqué préparé (`.estompe-pret`, qui garde son nom et sa taille) et apparaît dans les discussions ; supprimer le modèle efface son dossier (pas le fichier GGUF d'origine).
 - Discussion : même requête `/v1/chat/completions` que llama-server, sur le serveur de Strata. Les réglages par modèle et le projecteur ne s'appliquent pas.
 - Un seul moteur à la fois : démarrer Strata arrête llama-server, sd-server et le routeur de l'Atelier, et l'inverse. `strata launch --stop` à l'arrêt (verrouillage, fermeture, bouton Arrêter).
-- Mettre à jour : changer l'URL, le dossier, la version et la somme dans `CONTROLE` (les sommes sont dans `strata-feed.json` ou `SHA256SUMS.txt` de la release), puis vérifier les noms de `MODELES`.
+- Mettre à jour : changer l'URL, le dossier, la version et la somme dans `CONTROLE` (les sommes sont dans `strata-feed.json` ou `SHA256SUMS.txt` de la release), puis relancer « Actualiser » pour vérifier le catalogue (l'outil `strata_models` et ses champs `families`, `sizes`, `model`, `download_gb`, `ram_needed_gb`, `on_this_pc`, `offered`).
 
 ### Mise à jour de llama.cpp (Windows)
 

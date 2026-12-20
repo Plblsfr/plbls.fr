@@ -281,7 +281,7 @@ export function projecteurPar(modele: string, modeles: Modele[]): string | null 
 }
 
 export function nomLisible(fichier: string): string {
-  if (estStrata(fichier)) return `Strata · ${fichier.slice(7).replace('/', ' ')}`
+  if (estStrata(fichier)) return fichier.startsWith('strata:fichier/') ? `Strata · ${nomLisible(fichier.slice(15))}` : `Strata · ${fichier.slice(7).replace('/', ' ')}`
   const [depot, nom] = fichier.includes('--') ? [fichier.slice(0, fichier.indexOf('--')), fichier.slice(fichier.indexOf('--') + 2)] : ['', fichier]
   const court = nom.replace(/\.(gguf|safetensors|ckpt)$/i, '')
   return depot && depot !== 'import' ? `${court} (${depot.replace('__', '/')})` : court
@@ -477,7 +477,7 @@ export function usageModele(genre: Genre, fichier: string): string {
     return base ? `LoRA pour ${base} : ne marche qu’avec un modèle ${base}` : 'LoRA : modèle de base non reconnu, vérifie-le sur la page du dépôt'
   }
   if (genre === 'texte') {
-    if (estStrata(fichier)) return 'Moteur Strata : préparé depuis les Paramètres, supprimer efface ses fichiers'
+    if (estStrata(fichier)) return 'Moteur Strata : préparé depuis la page Modèles, supprimer efface ses fichiers'
     if (estModeleSvg(fichier) && !fichier.toLowerCase().includes('mmproj')) return 'Vectorisation : redessine une image jointe en SVG (pas une discussion) · demande son fichier mmproj'
     if (fichier.toLowerCase().includes('mmproj')) return 'Projecteur : permet au modèle de texte du même dépôt de lire les images'
     return /[-_.]vl[-_.]|vision|gemma[-_ ]?[34]|llava|pixtral|mistral[-_ ]?small[-_ ]?3/i.test(fichier) ? 'Discussion · lit les images avec son fichier mmproj' : 'Discussion'

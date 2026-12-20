@@ -233,6 +233,11 @@ class EspaceIa {
     this.strata = this.etat?.strata?.installe ? await appeler<ChoixStrata[]>('ia_strata_modeles') : []
   }
 
+  async actualiserStrata() {
+    await appeler('ia_strata_catalogue')
+    await this.chargerStrata()
+  }
+
   async preparerStrata(id: string) {
     this.journalStrata = { id, lignes: [] }
     const canal = await pilote().canal<string>((l) => {

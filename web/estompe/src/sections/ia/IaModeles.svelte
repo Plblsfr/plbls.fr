@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
-  import { AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
+  import { AVIS, CONTEXTES, estStrata, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
+  import IaStrata from './IaStrata.svelte'
 
   let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
 
@@ -14,6 +15,7 @@
   let erreur = $state('')
   let cherche = $state(false)
 
+  const strata = $derived(genre === 'texte' && !!ia.etat?.strata?.installe)
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
   const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
 
@@ -112,6 +114,7 @@
           <li>
             <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
             <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if memoires[m.fichier]}{@const mem = memoires[m.fichier]}{@const choisi = ia.reglagesModele(m.fichier).contexte}<div class="ia-estim"><select class="plbls-input plbls-select" aria-label="Contexte de {nomLisible(m.fichier)}" title="Contexte par défaut des discussions avec ce modèle" value={choisi == null ? '' : String(choisi)} onchange={(e) => regler(m, e.currentTarget.value)}>{#each CONTEXTES as c (c)}<option value={c == null ? '' : String(c)} disabled={c != null && !!mem?.gabarit.contexte_max && c > mem.gabarit.contexte_max}>{c == null ? 'Contexte auto' : `Contexte ${kilo(c)}`}</option>{/each}</select><span class="v-note" title="Estimation : poids du modèle et cache du contexte, vitesse d’écriture selon la part des poids lue à chaque jeton et la mémoire où elle se trouve, recalée sur les vitesses mesurées dans tes discussions.">{resume(m)}</span></div>{/if}{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
+            {#if strata && !m.projecteur && !estStrata(m.fichier) && !m.manquantes}<Bouton variante="contour" compact title="Lancer ce fichier avec le moteur Strata" disabled={!!ia.journalStrata?.id} onclick={() => tenter(() => ia.preparerStrata(`strata:fichier/${m.fichier}`))}>Strata</Bouton>{/if}
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
@@ -120,6 +123,8 @@
       <EtatVide discret>{genre === 'videos' ? 'Aucun modèle de vidéos. Le plus simple : les modèles conseillés de la page Vidéos, téléchargés avec leurs composants.' : genre === 'loras' ? 'Aucun LoRA. Un LoRA (safetensors) ajuste un modèle d’images de la même base (SDXL, Z-Image…) : choisis-le ensuite dans la page Images.' : genre === 'texte' ? 'Aucun modèle de texte. Les modèles au format GGUF sont pris en charge.' : 'Aucun modèle d’images. SD 1.5 et SDXL en un fichier (safetensors ou GGUF), Z-Image (création) ou Qwen-Image-Edit (retouche), avec leurs composants téléchargeables depuis la page Images.'}</EtatVide>
     {/if}
   </section>
+
+  {#if strata}<IaStrata {tenter} />{/if}
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
