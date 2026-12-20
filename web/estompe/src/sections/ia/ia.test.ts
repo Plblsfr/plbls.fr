@@ -83,6 +83,7 @@ describe('IA locale', () => {
     expect(nomLisible('ggml-org__gemma--gemma-Q4_K_M.gguf')).toBe('gemma-Q4_K_M (ggml-org/gemma)')
     expect(nomLisible('import--mon modele.gguf')).toBe('mon modele')
     expect(nomLisible('strata:qwen4-35b-a3b/Compact')).toBe('Strata · qwen4-35b-a3b Compact')
+    expect(nomLisible('strata:fichier/unsloth__Qwen3.6-35B-A3B-GGUF--Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf')).toBe('Strata · Qwen3.6-35B-A3B-UD-Q4_K_XL (unsloth/Qwen3.6-35B-A3B-GGUF)')
     expect(usageModele('texte', 'strata:qwen/Q2_0')).toMatch(/Strata/)
     expect(titreDepuis('  une   question\n courte ')).toBe('une question courte')
     expect(titreDepuis('x'.repeat(80))).toHaveLength(58)
