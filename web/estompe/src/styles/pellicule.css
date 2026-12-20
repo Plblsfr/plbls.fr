@@ -119,3 +119,10 @@
   .pel-barre { flex-wrap: wrap; }
   .pel-frise { right: 0; }
 }
+.pel-personnes-barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); padding: 8px 16px; background: var(--rose-doux); border-bottom: 1px solid var(--trait); }
+.pel-personne-case { position: relative; }
+.pel-personne-coche { position: absolute; top: 4px; left: 4px; border-color: var(--papier); background: rgb(0 0 0 / 0.2); opacity: 0; transition: opacity 0.12s; }
+.pel-personne-case:hover .pel-personne-coche, .pel-personne-coche:focus-visible, .pel-personne-coche.on, .pel-personnes:has(.on) .pel-personne-coche { opacity: 1; }
+@media (hover: none) { .pel-personne-coche { opacity: 1; } }
+.pel-personne-case.on .pel-visage { outline: 3px solid var(--rose); outline-offset: 2px; }
+.pel-personnes-cachees .pel-visage { opacity: 0.6; }

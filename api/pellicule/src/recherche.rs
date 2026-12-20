@@ -89,7 +89,12 @@ pub const FILTRE_RECHERCHE: &str = "
                 OR EXISTS (SELECT 1 FROM etiquettes e WHERE e.media_id = m.id AND e.cle LIKE t.mot || '%' ESCAPE '\\')
                 OR EXISTS (SELECT 1 FROM visages v JOIN personnes pe ON pe.id = v.personne_id
                            WHERE v.media_id = m.id AND pe.cle LIKE t.mot || '%' ESCAPE '\\')))
-           AND ($11::uuid IS NULL OR EXISTS (SELECT 1 FROM visages v WHERE v.media_id = m.id AND v.personne_id = $11))";
+           AND NOT EXISTS (SELECT 1 FROM unnest($11::uuid[]) AS pe(id) WHERE NOT EXISTS (
+                SELECT 1 FROM visages v WHERE v.media_id = m.id AND v.personne_id = pe.id))
+           AND CASE $12::text
+                WHEN 'solo' THEN (SELECT count(*) FROM visages v WHERE v.media_id = m.id) = 1
+                WHEN 'group' THEN (SELECT count(*) FROM visages v WHERE v.media_id = m.id) >= 2
+                ELSE true END";
 
 #[derive(Serialize, sqlx::FromRow)]
 struct Mois {

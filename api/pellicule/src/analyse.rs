@@ -255,7 +255,17 @@ struct PersonneLigne {
     h: Option<f32>,
 }
 
-pub async fn personnes(State(state): State<AppState>, p: Personne) -> Response {
+#[derive(Deserialize)]
+pub struct FiltrePersonnes {
+    #[serde(default)]
+    hidden: bool,
+}
+
+pub async fn personnes(
+    State(state): State<AppState>,
+    p: Personne,
+    Query(f): Query<FiltrePersonnes>,
+) -> Response {
     let lignes = sqlx::query_as::<_, PersonneLigne>(
         "SELECT pe.id, pe.nom AS name, count(DISTINCT v.media_id) AS count,
                 (array_agg(v.media_id ORDER BY m.pris_le DESC))[1] AS cover_id,
@@ -266,18 +276,20 @@ pub async fn personnes(State(state): State<AppState>, p: Personne) -> Response {
          FROM personnes pe
          JOIN visages v ON v.personne_id = pe.id
          JOIN medias m ON m.id = v.media_id AND m.supprime_le IS NULL
-         WHERE pe.proprietaire = $1
+         WHERE pe.proprietaire = $1 AND pe.masque = $2
          GROUP BY pe.id
          HAVING pe.nom IS NOT NULL OR count(DISTINCT v.media_id) >= 2
          ORDER BY pe.nom IS NULL, count(DISTINCT v.media_id) DESC, pe.nom",
     )
     .bind(p.sub())
+    .bind(f.hidden)
     .fetch_all(state.pool())
     .await;
     match lignes {
         Ok(l) => ok(&json!({ "people": l.into_iter().map(|p| json!({
             "id": p.id,
             "name": p.name,
+            "hidden": f.hidden,
             "count": p.count,
             "cover_id": p.cover_id,
             "cover_box": [p.x, p.y, p.l, p.h],
@@ -288,7 +300,10 @@ pub async fn personnes(State(state): State<AppState>, p: Personne) -> Response {
 
 #[derive(Deserialize)]
 struct Renommage {
-    name: Option<String>,
+    #[serde(default, deserialize_with = "crate::http::facultatif")]
+    name: Option<Option<String>>,
+    #[serde(default)]
+    hidden: Option<bool>,
 }
 
 pub async fn renommer(
@@ -301,28 +316,40 @@ pub async fn renommer(
         Ok(i) => i,
         Err(r) => return r,
     };
-    let r: Renommage = match corps(&octets, "name") {
+    let r: Renommage = match corps(
+        &octets,
+        "corps attendu : {name, hidden}, champs facultatifs",
+    ) {
         Ok(r) => r,
         Err(r) => return r,
     };
+    let change_nom = r.name.is_some();
     let nom = r
         .name
+        .flatten()
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty());
     if nom.as_ref().is_some_and(|n| n.chars().count() > 80) {
         return invalide("nom trop long");
     }
-    let fait =
-        sqlx::query("UPDATE personnes SET nom = $3, cle = $4 WHERE id = $1 AND proprietaire = $2")
-            .bind(id)
-            .bind(p.sub())
-            .bind(&nom)
-            .bind(nom.as_deref().map(sans_accents))
-            .execute(state.pool())
-            .await;
+    let fait: Result<Option<(Option<String>, bool)>, _> = sqlx::query_as(
+        "UPDATE personnes SET nom = CASE WHEN $5 THEN $3 ELSE nom END,
+                              cle = CASE WHEN $5 THEN $4 ELSE cle END,
+                              masque = coalesce($6, masque)
+         WHERE id = $1 AND proprietaire = $2
+         RETURNING nom, masque",
+    )
+    .bind(id)
+    .bind(p.sub())
+    .bind(&nom)
+    .bind(nom.as_deref().map(sans_accents))
+    .bind(change_nom)
+    .bind(r.hidden)
+    .fetch_optional(state.pool())
+    .await;
     match fait {
-        Ok(r) if r.rows_affected() == 1 => ok(&json!({ "id": id, "name": nom })),
-        Ok(_) => introuvable(),
+        Ok(Some((nom, masque))) => ok(&json!({ "id": id, "name": nom, "hidden": masque })),
+        Ok(None) => introuvable(),
         Err(e) => bd(e),
     }
 }
