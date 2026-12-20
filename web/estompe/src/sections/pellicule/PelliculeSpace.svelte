@@ -17,7 +17,7 @@
   import PelliculePartage from './PelliculePartage.svelte'
   import PelliculeVisionneuse from './PelliculeVisionneuse.svelte'
   import { pellicule } from './pellicule.svelte'
-  import { FILTRE, joursRestants, vueDe } from './vues'
+  import { FILTRE, joursRestants, restant, vueDe } from './vues'
 
   let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
 
@@ -48,6 +48,8 @@
   $effect(() => { if (vue === 'photos' && !pellicule.frise) untrack(() => void pellicule.chargerAccueil()) })
   $effect(() => { if (vue === 'carte' && !pellicule.lieux) untrack(() => void pellicule.chargerLieux()) })
   $effect(() => { if (vue === 'personne' && !pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
+  $effect(() => () => pellicule.arreterSuivi())
+  $effect(() => { if (!pellicule.importEnCours) untrack(() => void pellicule.suivreTraitement()) })
   $effect(() => { if (analyseur.actif) untrack(() => void analyseur.lancer()) })
 
   function chercher(v: string) {
@@ -205,6 +207,9 @@
           <Alerte ton="info" titre="Corbeille">
             Les éléments sont effacés pour de bon après 30 jours. Ce que tu supprimes sur le téléphone qui a sauvegardé une photo arrive ici aussi, et inversement.
           </Alerte>
+        {/if}
+        {#if pellicule.traitement?.remaining && vue !== 'corbeille'}
+          <div class="pel-analyse" role="status"><span>Préparation sur le serveur : {pluriel(pellicule.traitement.remaining, 'élément restant', 'éléments restants')}, {restant(pellicule.traitement.eta_seconds)}.</span></div>
         {/if}
         {#if vue === 'photos'}<PelliculeSouvenirs medias={pellicule.souvenirs} onouvrir={ouvrir} />{/if}
         {#if vue === 'album' && pellicule.erreurAlbum}

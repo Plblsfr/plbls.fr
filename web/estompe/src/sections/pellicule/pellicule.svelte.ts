@@ -1,4 +1,4 @@
-import { pelliculeApi, message, type Album, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
+import { pelliculeApi, message, type Album, type Avancement, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
 import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'
 
@@ -24,6 +24,8 @@ class Pellicule {
   lieux = $state<Lieu[] | null>(null)
   erreurLieux = $state('')
   personnes = $state<PersonneVue[] | null>(null)
+  traitement = $state<Avancement | null>(null)
+  private suivi: ReturnType<typeof setTimeout> | undefined
   erreurPersonnes = $state('')
   private cle = 0
   private file: Promise<void> = Promise.resolve()
@@ -39,6 +41,20 @@ class Pellicule {
     this.lieux = null
     this.personnes = null
   }
+
+  async suivreTraitement() {
+    clearTimeout(this.suivi)
+    const avant = this.traitement?.remaining
+    try { this.traitement = await pelliculeApi.avancement() } catch { this.traitement = null; return }
+    const n = this.traitement.remaining
+    if (avant !== undefined && n < avant) {
+      const enCours = [...new Set(Object.values(this.listes).flatMap((l) => l.media.filter((m) => m.state === 'processing').map((m) => m.id)))].slice(0, 40)
+      for (const id of enCours) { try { const m = await pelliculeApi.lire(id); if (m.state === 'ready') this.placer(m) } catch {} }
+    }
+    if (n > 0) this.suivi = setTimeout(() => void this.suivreTraitement(), 10_000)
+  }
+
+  arreterSuivi() { clearTimeout(this.suivi) }
 
   async chercher(r: Recherche, suite = false) {
     const cle = JSON.stringify(r)

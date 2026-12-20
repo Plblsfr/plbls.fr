@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from './api'
-import { avant, cadrage, parMois, plage, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
+import { avant, cadrage, parMois, plage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
 
 const m = (id: string, taken_at: string) => ({ id, taken_at }) as Media
 
@@ -34,6 +34,10 @@ describe('vues de Pellicule', () => {
     expect([m('a', '2026-01-01'), m('c', '2026-02-01'), m('b', '2026-02-01')].sort(avant).map((x) => x.id)).toEqual(['c', 'b', 'a'])
     expect(joursRestants('2026-12-01T00:00:00Z', 30, Date.parse('2026-12-18T00:00:00Z'))).toBe(13)
     expect(joursRestants('2026-01-01T00:00:00Z', 30, Date.parse('2026-12-18T00:00:00Z'))).toBe(0)
+  })
+
+  it('annonce le temps restant du traitement', () => {
+    expect([null, 30, 600, 3600, 7800].map(restant)).toEqual(['estimation en cours', 'moins d’une minute', 'environ 10 min', 'environ 1 h', 'environ 2 h 10'])
   })
 
   it('groupe la frise par année et les souvenirs par ancienneté', () => {

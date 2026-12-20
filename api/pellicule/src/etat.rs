@@ -1,4 +1,8 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use sqlx::PgPool;
 use tokio::sync::Notify;
@@ -23,6 +27,20 @@ pub struct Inner {
     coffre: Coffre,
     stockage: Stockage,
     a_traiter: Notify,
+    fins: Mutex<VecDeque<Instant>>,
+}
+
+pub fn ouvriers() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .clamp(2, 4)
+}
+
+pub fn debit(fins: &VecDeque<Instant>) -> Option<f64> {
+    let (premier, dernier) = (fins.front()?, fins.back()?);
+    let secondes = dernier.duration_since(*premier).as_secs_f64();
+    (fins.len() >= 3 && secondes > 0.0).then(|| (fins.len() - 1) as f64 / secondes)
 }
 
 #[derive(Clone)]
@@ -49,6 +67,7 @@ impl AppState {
             pool,
             aegis,
             a_traiter: Notify::new(),
+            fins: Mutex::new(VecDeque::new()),
         }))
     }
 
@@ -74,6 +93,24 @@ impl AppState {
 
     pub fn aegis(&self) -> Option<&Aegis> {
         self.0.aegis.as_ref()
+    }
+
+    pub fn noter_traite(&self) {
+        let mut f = self.0.fins.lock().unwrap_or_else(|e| e.into_inner());
+        let maintenant = Instant::now();
+        if f.back()
+            .is_some_and(|d| maintenant.duration_since(*d) > Duration::from_secs(600))
+        {
+            f.clear();
+        }
+        f.push_back(maintenant);
+        if f.len() > 60 {
+            f.pop_front();
+        }
+    }
+
+    pub fn debit(&self) -> Option<f64> {
+        debit(&self.0.fins.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     pub fn signaler_a_traiter(&self) {
@@ -103,17 +140,20 @@ impl AppState {
                 }
             }
         });
-        let etat = self.clone();
-        tokio::spawn(async move {
-            loop {
-                match crate::traitement::traiter_suivant(&etat).await {
-                    Ok(true) => continue,
-                    Ok(false) => {}
-                    Err(e) => tracing::warn!("traitement : {e}"),
+        for _ in 0..ouvriers() {
+            let etat = self.clone();
+            tokio::spawn(async move {
+                loop {
+                    match crate::traitement::traiter_suivant(&etat).await {
+                        Ok(true) => continue,
+                        Ok(false) => {}
+                        Err(e) => tracing::warn!("traitement : {e}"),
+                    }
+                    let _ =
+                        tokio::time::timeout(PERIODE_TRAITEMENT, etat.0.a_traiter.notified()).await;
                 }
-                let _ = tokio::time::timeout(PERIODE_TRAITEMENT, etat.0.a_traiter.notified()).await;
-            }
-        });
+            });
+        }
         if self.aegis().is_none() {
             return;
         }
@@ -129,5 +169,22 @@ impl AppState {
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn debit_sur_les_derniers_traitements() {
+        let t = Instant::now();
+        let f: VecDeque<Instant> = [0, 2, 4, 6]
+            .iter()
+            .map(|s| t + Duration::from_secs(*s))
+            .collect();
+        assert!((debit(&f).unwrap() - 0.5).abs() < 1e-9);
+        assert!(debit(&f.iter().take(2).copied().collect()).is_none());
+        assert!((2..=4).contains(&ouvriers()));
     }
 }
