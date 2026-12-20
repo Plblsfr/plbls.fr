@@ -1,0 +1,108 @@
+import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
+import { config } from '../../lib/config'
+
+export const PELLICULE_URL = config.pelliculeUrl
+export const pelliculeOn = () => !!PELLICULE_URL
+
+export interface PelliculeMe { sub: string; name: string; email: string; permissions: { access: boolean } }
+
+export interface Media {
+  id: string
+  owner: string
+  sha256: string
+  name: string
+  type: string
+  kind: 'photo' | 'video'
+  size: number
+  width: number | null
+  height: number | null
+  duration_ms: number | null
+  taken_at: string
+  latitude: number | null
+  longitude: number | null
+  camera: string | null
+  device: string | null
+  source_id: string | null
+  favorite: boolean
+  archived: boolean
+  rotation: 0 | 90 | 180 | 270
+  state: 'processing' | 'ready'
+  thumbnail: boolean
+  preview: boolean
+  playable: boolean
+  revision: number
+  created_at: string
+  deleted_at: string | null
+}
+
+export type Filtre = 'all' | 'favorites' | 'archive' | 'trash'
+export interface Page { media: Media[]; next: string | null }
+export interface Envoi { id: string; size: number; offset: number }
+export interface Annonce { upload: Envoi | null; media: Media | null }
+export type Role = 'owner' | 'add' | 'read'
+export interface Album { id: string; owner: string; name: string; cover_id: string | null; count: number; role: Role; created_at: string; updated_at: string }
+export interface Partage { id: string; email: string; role: 'read' | 'add'; created_at: string }
+export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
+export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string }
+export type Variante = 'thumbnail' | 'preview' | 'original' | 'video'
+
+const enc = encodeURIComponent
+const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(PELLICULE_URL, methode, chemin, corps)
+
+export const urlFichier = (id: string, v: Variante) => `${PELLICULE_URL}/media/${enc(id)}/${v}`
+
+export const pelliculeApi = {
+  me: () => requestAt<PelliculeMe>(PELLICULE_URL, 'GET', '/me', undefined, { discret: true }),
+  lister: (filtre: Filtre, curseur?: string | null, limite = 200) =>
+    appel<Page>('GET', `/media?${new URLSearchParams({ filter: filtre, limit: String(limite), ...(curseur ? { cursor: curseur } : {}) })}`),
+  lire: (id: string) => appel<Media>('GET', `/media/${enc(id)}`),
+  modifier: (id: string, m: Modification) => appel<Media>('PATCH', `/media/${enc(id)}`, m),
+  supprimer: (id: string) => appel<void>('DELETE', `/media/${enc(id)}`),
+  restaurer: (id: string) => appel<Media>('POST', `/media/${enc(id)}/restore`),
+  viderCorbeille: () => appel<{ deleted: number }>('DELETE', '/trash'),
+  annoncer: (a: { sha256: string; name: string; size: number; type: string; taken_at?: string; device?: string; source_id?: string }) => appel<Annonce>('POST', '/uploads', a),
+  morceau: (id: string, offset: number, octets: Blob) => requestAt<Envoi>(PELLICULE_URL, 'PUT', `/uploads/${enc(id)}?offset=${offset}`, octets),
+  terminer: (id: string) => appel<Media>('POST', `/uploads/${enc(id)}/complete`, {}),
+  albums: () => appel<Album[]>('GET', '/albums'),
+  creerAlbum: (nom: string) => appel<Album>('POST', '/albums', { id: crypto.randomUUID(), name: nom }),
+  album: (id: string) => appel<AlbumDetail>('GET', `/albums/${enc(id)}`),
+  modifierAlbum: (id: string, m: { name?: string; cover_id?: string | null }) => appel<Album>('PATCH', `/albums/${enc(id)}`, m),
+  supprimerAlbum: (id: string) => appel<void>('DELETE', `/albums/${enc(id)}`),
+  ajouterAuAlbum: (id: string, ids: string[]) => appel<{ added: number }>('POST', `/albums/${enc(id)}/media`, { ids }),
+  retirerDeAlbum: (id: string, media: string) => appel<void>('DELETE', `/albums/${enc(id)}/media/${enc(media)}`),
+  partager: (id: string, email: string, role: 'read' | 'add') => appel<Partage>('POST', `/albums/${enc(id)}/shares`, { email, role }),
+  retirerPartage: (id: string, partage: string) => appel<void>('DELETE', `/albums/${enc(id)}/shares/${enc(partage)}`),
+  original: (m: Media) => fichierAt(PELLICULE_URL, `/media/${enc(m.id)}/original`, m.name),
+}
+
+const urls = new Map<string, Promise<string>>()
+const enAttente: (() => void)[] = []
+let actifs = 0
+const PARALLELES = 6
+
+async function file<T>(travail: () => Promise<T>): Promise<T> {
+  if (actifs >= PARALLELES) await new Promise<void>((r) => enAttente.push(r))
+  actifs++
+  try { return await travail() } finally { actifs--; enAttente.shift()?.() }
+}
+
+export function source(id: string, v: Variante): Promise<string> {
+  if (!usesBearer()) return Promise.resolve(urlFichier(id, v))
+  const cle = `${id}/${v}`
+  let p = urls.get(cle)
+  if (!p) {
+    p = file(async () => URL.createObjectURL((await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob))
+    p.catch(() => urls.delete(cle))
+    urls.set(cle, p)
+  }
+  return p
+}
+
+export function message(e: unknown, defaut: string): string {
+  if (!(e instanceof ApiError)) return defaut
+  if (e.status === 403) return 'Action réservée au propriétaire.'
+  if (e.status === 404) return 'Introuvable : supprimé ou plus partagé.'
+  if (e.status === 409 && e.code === 'processing') return 'Encore en cours de traitement.'
+  if (e.status === 0) return 'Le serveur de Pellicule ne répond pas.'
+  return e.message || defaut
+}

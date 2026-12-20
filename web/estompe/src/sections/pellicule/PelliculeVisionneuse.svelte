@@ -1,0 +1,117 @@
+<script lang="ts">
+  import { BoutonIcone, Icon, Loader, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
+  import { notify } from '../../lib/ui'
+  import { pelliculeApi, source, type Media } from './api'
+  import PelliculeImage from './PelliculeImage.svelte'
+  import { pellicule } from './pellicule.svelte'
+  import { quand } from './vues'
+
+  let { medias, id, onaller, onclose, onalbum, ondelete, onrestore }: {
+    medias: Media[]
+    id: string
+    onaller: (id: string) => void
+    onclose: () => void
+    onalbum: (m: Media, el: HTMLElement) => void
+    ondelete: (m: Media) => void
+    onrestore: (m: Media) => void
+  } = $props()
+
+  let dernier = $state<Media | null>(null)
+  const i = $derived(medias.findIndex((m) => m.id === id))
+  const media = $derived(i >= 0 ? medias[i] : dernier)
+  $effect(() => { if (i >= 0) dernier = medias[i] })
+  let infos = $state(false)
+  let video = $state('')
+  let telechargement = $state(false)
+  let albumBouton = $state<HTMLButtonElement>()
+
+  $effect(() => fermableParRetour(onclose))
+
+  $effect(() => {
+    if (i >= 0 || !dernier) return
+    const j = medias.findIndex((m) => m.taken_at < dernier!.taken_at)
+    const suivant = medias[j < 0 ? medias.length - 1 : j]
+    if (suivant) onaller(suivant.id)
+    else onclose()
+  })
+
+  $effect(() => {
+    video = ''
+    const m = media
+    if (!m || m.kind !== 'video' || !m.playable) return
+    let fini = false
+    source(m.id, 'video').then((u) => { if (!fini) video = u }, (e) => notify.error(e, 'Impossible de lire la vidéo.'))
+    return () => { fini = true }
+  })
+
+  const aller = (d: number) => { const m = medias[i + d]; if (m) onaller(m.id) }
+  const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(e instanceof Error ? e.message : 'Action impossible.'))
+  const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360 }))
+
+  async function telecharger(m: Media) {
+    telechargement = true
+    try {
+      const f = await pelliculeApi.original(m)
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(f.blob), download: f.nom })
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+    } catch (e) { notify.error(e, 'Téléchargement impossible.') } finally { telechargement = false }
+  }
+
+  const touche = (e: KeyboardEvent) => {
+    const cible = e.target as HTMLElement
+    if ((cible !== document.body && !cible.closest('.pel-vis')) || cible.closest('input, textarea, video')) return
+    if (e.key === 'Escape' && !e.defaultPrevented) onclose()
+    else if (e.key === 'ArrowLeft') aller(-1)
+    else if (e.key === 'ArrowRight') aller(1)
+    else if (e.key === 'i') infos = !infos
+  }
+</script>
+
+<svelte:window onkeydown={touche} />
+
+{#if media}
+  <div class="pel-vis" role="dialog" aria-modal="true" aria-label={media.name} use:pieger data-infos={infos ? '' : undefined}>
+    <header class="pel-vis-barre">
+      <BoutonIcone icone="gauche" label="Retour" raccourci="Échap" onclick={onclose} />
+      <span class="grow v-ell pel-vis-titre">{quand(media.taken_at)}</span>
+      {#if media.deleted_at}
+        <BoutonIcone icone="retablis" label="Restaurer" onclick={() => onrestore(media)} />
+      {:else}
+        <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
+        <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
+        <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
+        <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.modifier(media, { archived: !media.archived }))} />
+        <BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />
+        <BoutonIcone icone="corbeille" label="Mettre à la corbeille" onclick={() => ondelete(media)} />
+      {/if}
+      <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
+    </header>
+    <div class="pel-vis-scene">
+      {#if media.kind === 'video'}
+        {#if !media.playable}<p class="pel-vis-note">Vidéo en cours de préparation.</p>
+        {:else if video}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          {#key video}<video class="pel-vis-media" src={video} controls autoplay playsinline style:--rotation="{media.rotation}deg" data-rotation={media.rotation || undefined}></video>{/key}
+        {:else}<Loader />{/if}
+      {:else}
+        {#key media.id}<PelliculeImage {media} variante={media.preview ? 'preview' : 'thumbnail'} alt={media.name} class="pel-vis-photo" />{/key}
+      {/if}
+      {#if i > 0}<button type="button" class="pel-vis-nav pel-vis-prec" aria-label="Précédente" onclick={() => aller(-1)}><Icon name="gauche" size={22} /></button>{/if}
+      {#if i >= 0 && i < medias.length - 1}<button type="button" class="pel-vis-nav pel-vis-suiv" aria-label="Suivante" onclick={() => aller(1)}><Icon name="droite" size={22} /></button>{/if}
+    </div>
+    {#if infos}
+      <aside class="pel-vis-infos" aria-label="Informations">
+        <h2>Informations</h2>
+        <dl>
+          <dt>Date</dt><dd>{quand(media.taken_at)}</dd>
+          <dt>Fichier</dt><dd class="v-ell" title={media.name}>{media.name}</dd>
+          <dt>Taille</dt><dd>{octets(media.size)}{media.width && media.height ? ` · ${media.width} × ${media.height}` : ''}</dd>
+          {#if media.camera}<dt>Appareil</dt><dd>{media.camera}</dd>{/if}
+          {#if media.latitude != null && media.longitude != null}<dt>Lieu</dt><dd>{media.latitude.toFixed(5)}, {media.longitude.toFixed(5)}</dd>{/if}
+          <dt>Source</dt><dd>{media.device ? 'Sauvegarde du téléphone' : 'Import'}</dd>
+        </dl>
+      </aside>
+    {/if}
+  </div>
+{/if}

@@ -10,6 +10,7 @@ members = [
   "api/tirelire",
   "api/griffon",
   "api/escale",
+  "api/pellicule",
   "api/estompe/estompe-api",
   "api/estompe/core",
   "api/estompe/block",

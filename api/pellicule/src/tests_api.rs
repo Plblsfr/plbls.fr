@@ -1,0 +1,832 @@
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::{
+    garde::Garde,
+    routes,
+    testutil::{Env, appel_sur, env},
+    traitement::traiter_suivant,
+};
+
+const N1: &str = "00000000-0000-4000-8000-000000000001";
+
+fn sha(o: &[u8]) -> String {
+    Sha256::digest(o)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn contenu(graine: u8, taille: usize) -> Vec<u8> {
+    (0..taille)
+        .map(|i| (i as u8).wrapping_mul(31).wrapping_add(graine))
+        .collect()
+}
+
+async fn televerser(e: &Env, qui: &str, octets: &[u8], genre: &str, extra: Value) -> Value {
+    let mut corps = json!({
+        "sha256": sha(octets), "name": "IMG_1.jpg", "size": octets.len(), "type": genre,
+    });
+    for (k, v) in extra.as_object().unwrap() {
+        corps[k] = v.clone();
+    }
+    let r = e.envoyer(qui, "POST", "/uploads", &corps).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let id = r.json()["upload"]["id"].as_str().unwrap().to_string();
+    let mut offset = 0;
+    for morceau in octets.chunks(3 << 20) {
+        let r = e
+            .brut(
+                qui,
+                "PUT",
+                &format!("/uploads/{id}?offset={offset}"),
+                morceau.to_vec(),
+            )
+            .await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        offset += morceau.len();
+        assert_eq!(r.json()["offset"], offset);
+    }
+    let r = e
+        .envoyer(qui, "POST", &format!("/uploads/{id}/complete"), &json!({}))
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(r.json()["state"], "processing");
+    r.json()
+}
+
+async fn traiter_tout(e: &Env) {
+    while traiter_suivant(&e.state).await.unwrap() {}
+}
+
+fn ids(v: &Value) -> Vec<String> {
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x["id"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn chaque_route_protegee_refuse_sans_session_et_sans_permission() {
+    let Some(e) = env().await else { return };
+    let mut protegees = 0;
+    for (route, _) in routes::table() {
+        let chemin = route
+            .chemin
+            .replace("{id}", N1)
+            .replace("{media}", N1)
+            .replace("{share}", N1)
+            .replace("{device}", "pixel");
+        let m = route.methode.as_str();
+        let appel = |qui: Option<&'static str>| appel_sur(&e.app, qui, m, &chemin);
+        match route.garde {
+            Garde::Droit(d) => {
+                protegees += 1;
+                for qui in [None, Some("invalide")] {
+                    assert_eq!(
+                        appel(qui).await.statut,
+                        StatusCode::UNAUTHORIZED,
+                        "{m} {chemin} pour {qui:?}"
+                    );
+                }
+                let r = appel(Some("personne")).await;
+                assert_eq!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin}");
+                assert!(r.texte().contains(&d.nom()), "{m} {chemin} : {}", r.texte());
+                let r = appel(Some("alice")).await;
+                assert_ne!(r.statut, StatusCode::UNAUTHORIZED, "{m} {chemin}");
+                assert_ne!(r.statut, StatusCode::FORBIDDEN, "{m} {chemin}");
+            }
+            Garde::Session(_) => {
+                assert_eq!(appel(None).await.statut, StatusCode::UNAUTHORIZED);
+                assert_eq!(appel(Some("personne")).await.statut, StatusCode::OK);
+            }
+            Garde::Public(_) => {
+                assert_ne!(
+                    appel(None).await.statut,
+                    StatusCode::UNAUTHORIZED,
+                    "{m} {chemin}"
+                );
+            }
+        }
+    }
+    assert!(protegees >= 20);
+}
+
+#[tokio::test]
+async fn envoi_par_morceaux_reprise_doublon_et_lecture_par_plages() {
+    let Some(e) = env().await else { return };
+    let octets = contenu(7, 5 * (1 << 20) + 123);
+    let corps = json!({"sha256": sha(&octets), "name": "dossier/VID_1.mp4", "size": octets.len(), "type": "video/mp4"});
+    let r = e.envoyer("alice", "POST", "/uploads", &corps).await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    let id = r.json()["upload"]["id"].as_str().unwrap().to_string();
+    let r = e
+        .brut("alice", "PUT", &format!("/uploads/{id}?offset=5"), vec![1])
+        .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["offset"], 0);
+    let r = e
+        .brut(
+            "alice",
+            "PUT",
+            &format!("/uploads/{id}?offset=0"),
+            octets[..1000].to_vec(),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK);
+    let r = e.envoyer("alice", "POST", "/uploads", &corps).await;
+    assert_eq!(r.statut, StatusCode::OK, "reprise de l'envoi existant");
+    assert_eq!(r.json()["upload"]["id"], id.as_str());
+    assert_eq!(r.json()["upload"]["offset"], 1000);
+    assert_eq!(
+        e.get("bruno", &format!("/uploads/{id}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/uploads/{id}/complete"),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    let r = e
+        .brut(
+            "alice",
+            "PUT",
+            &format!("/uploads/{id}?offset=1000"),
+            octets[1000..].to_vec(),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/uploads/{id}/complete"),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let m = r.json();
+    assert_eq!(m["id"], id.as_str());
+    assert_eq!(m["name"], "VID_1.mp4");
+    assert_eq!(m["kind"], "video");
+    let r = e.get("alice", &format!("/media/{id}/original")).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+
+    traiter_tout(&e).await;
+    let m = e.get("alice", &format!("/media/{id}")).await.json();
+    assert_eq!(m["state"], "ready");
+    assert!(!e.state.config().envois.join(&id).exists());
+    let stocke = e
+        .objets
+        .lock()
+        .unwrap()
+        .get(&format!("/pellicule/m/{id}/o"))
+        .cloned()
+        .unwrap();
+    assert_eq!(stocke.len(), octets.len() + 6 * 16);
+    assert!(!stocke.windows(64).any(|w| w == &octets[..64]));
+
+    let r = e.get("alice", &format!("/media/{id}/original")).await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(r.corps, octets);
+    assert_eq!(r.entetes["accept-ranges"], "bytes");
+    assert!(
+        r.entetes["content-disposition"]
+            .to_str()
+            .unwrap()
+            .contains("VID_1.mp4")
+    );
+    for (plage, a, b) in [
+        ("bytes=0-9", 0, 9),
+        ("bytes=1048570-1048590", 1_048_570, 1_048_590),
+        ("bytes=-5", octets.len() - 5, octets.len() - 1),
+        ("bytes=1000-", 1000, octets.len() - 1),
+    ] {
+        let r = e
+            .avec_entete("alice", &format!("/media/{id}/original"), "range", plage)
+            .await;
+        assert_eq!(r.statut, StatusCode::PARTIAL_CONTENT, "{plage}");
+        assert_eq!(r.corps, &octets[a..=b], "{plage}");
+        assert_eq!(
+            r.entetes["content-range"],
+            format!("bytes {a}-{b}/{}", octets.len()).as_str()
+        );
+    }
+    let r = e
+        .avec_entete(
+            "alice",
+            &format!("/media/{id}/original"),
+            "range",
+            "bytes=99999999-",
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::RANGE_NOT_SATISFIABLE);
+    assert_eq!(
+        e.get("bruno", &format!("/media/{id}/original"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let r = e.envoyer("alice", "POST", "/uploads", &corps).await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(r.json()["media"]["id"], id.as_str());
+    assert!(r.json()["upload"].is_null());
+    let r = e.envoyer("bruno", "POST", "/uploads", &corps).await;
+    assert_eq!(
+        r.statut,
+        StatusCode::CREATED,
+        "chaque compte a sa photothèque"
+    );
+}
+
+#[tokio::test]
+async fn envoi_refuse_si_l_empreinte_ne_correspond_pas() {
+    let Some(e) = env().await else { return };
+    for corps in [
+        json!({"sha256": "abc", "name": "a.jpg", "size": 3, "type": "image/jpeg"}),
+        json!({"sha256": sha(b"x"), "name": "a.svg", "size": 1, "type": "image/svg+xml"}),
+        json!({"sha256": sha(b"x"), "name": "a.jpg", "size": 0, "type": "image/jpeg"}),
+        json!({"sha256": sha(b"x"), "name": " ", "size": 1, "type": "image/jpeg"}),
+    ] {
+        let r = e.envoyer("alice", "POST", "/uploads", &corps).await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{corps}");
+    }
+    let corps = json!({"sha256": sha(b"abc"), "name": "a.jpg", "size": 3, "type": "image/jpeg"});
+    let id = e.envoyer("alice", "POST", "/uploads", &corps).await.json()["upload"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let r = e
+        .brut(
+            "alice",
+            "PUT",
+            &format!("/uploads/{id}?offset=0"),
+            b"abcd".to_vec(),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    e.brut(
+        "alice",
+        "PUT",
+        &format!("/uploads/{id}?offset=0"),
+        b"abd".to_vec(),
+    )
+    .await;
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/uploads/{id}/complete"),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        e.get("alice", &format!("/uploads/{id}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert!(!e.state.config().envois.join(&id).exists());
+}
+
+#[tokio::test]
+async fn photo_reelle_traitee_avec_miniature_et_metadonnees() {
+    let Some(e) = env().await else { return };
+    let dossier = tempfile::tempdir().unwrap();
+    let photo = dossier.path().join("a.jpg");
+    let cree = std::process::Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=640x480",
+            "-frames:v",
+            "1",
+        ])
+        .arg(&photo)
+        .status()
+        .is_ok_and(|s| s.success())
+        && std::process::Command::new("exiftool")
+            .args([
+                "-q",
+                "-overwrite_original",
+                "-DateTimeOriginal=2021:06:01 08:00:00",
+                "-OffsetTimeOriginal=+02:00",
+            ])
+            .arg(&photo)
+            .status()
+            .is_ok_and(|s| s.success());
+    if !cree {
+        eprintln!("ignoré : ffmpeg ou exiftool absent");
+        return;
+    }
+    let octets = std::fs::read(&photo).unwrap();
+    let m = televerser(
+        &e,
+        "alice",
+        &octets,
+        "image/jpeg",
+        json!({"taken_at": "2025-01-01T00:00:00Z"}),
+    )
+    .await;
+    let id = m["id"].as_str().unwrap();
+    traiter_tout(&e).await;
+    let m = e.get("alice", &format!("/media/{id}")).await.json();
+    assert_eq!(m["state"], "ready");
+    assert_eq!(m["thumbnail"], true);
+    assert_eq!(m["preview"], true);
+    assert_eq!(m["playable"], false);
+    assert_eq!(
+        (m["width"].as_i64(), m["height"].as_i64()),
+        (Some(640), Some(480))
+    );
+    assert_eq!(m["taken_at"], "2021-06-01T06:00:00Z");
+    for v in ["thumbnail", "preview"] {
+        let r = e.get("alice", &format!("/media/{id}/{v}")).await;
+        assert_eq!(r.statut, StatusCode::OK);
+        assert_eq!(r.entetes["content-type"], "image/webp");
+        assert_eq!(&r.corps[8..12], b"WEBP");
+        assert!(
+            r.entetes["cache-control"]
+                .to_str()
+                .unwrap()
+                .contains("immutable")
+        );
+    }
+    assert_eq!(
+        e.get("alice", &format!("/media/{id}/video")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn chronologie_filtres_corbeille_et_suppression_definitive() {
+    let Some(e) = env().await else { return };
+    let mut ids_crees = vec![];
+    for i in 0..5u8 {
+        let m = televerser(
+            &e,
+            "alice",
+            &contenu(i, 100),
+            "image/png",
+            json!({"taken_at": format!("2024-0{}-01T12:00:00Z", i + 1)}),
+        )
+        .await;
+        ids_crees.push(m["id"].as_str().unwrap().to_string());
+    }
+    traiter_tout(&e).await;
+    let r = e.get("alice", "/media?limit=2").await.json();
+    assert_eq!(
+        ids(&r["media"]),
+        [ids_crees[4].clone(), ids_crees[3].clone()]
+    );
+    let suite = r["next"].as_str().unwrap();
+    let r = e
+        .get("alice", &format!("/media?limit=2&cursor={suite}"))
+        .await
+        .json();
+    assert_eq!(
+        ids(&r["media"]),
+        [ids_crees[2].clone(), ids_crees[1].clone()]
+    );
+    let r = e
+        .get(
+            "alice",
+            "/media?from=2024-02-01T00:00:00Z&to=2024-04-01T00:00:00Z",
+        )
+        .await
+        .json();
+    assert_eq!(
+        ids(&r["media"]),
+        [ids_crees[2].clone(), ids_crees[1].clone()]
+    );
+    assert!(r["next"].is_null());
+    assert!(
+        e.get("bruno", "/media").await.json()["media"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        e.get("alice", "/media?filter=x").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+
+    let (a, b, c) = (&ids_crees[0], &ids_crees[1], &ids_crees[2]);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"favorite": true, "rotation": 90}),
+        )
+        .await;
+    assert_eq!(r.json()["favorite"], true);
+    assert_eq!(r.json()["rotation"], 90);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"rotation": 45}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let r = e
+        .envoyer(
+            "bruno",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"favorite": false}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    e.envoyer(
+        "alice",
+        "PATCH",
+        &format!("/media/{b}"),
+        &json!({"archived": true}),
+    )
+    .await;
+    assert_eq!(
+        ids(&e.get("alice", "/media?filter=favorites").await.json()["media"]),
+        [a.as_str()]
+    );
+    assert_eq!(
+        ids(&e.get("alice", "/media?filter=archive").await.json()["media"]),
+        [b.as_str()]
+    );
+    assert_eq!(
+        e.get("alice", "/media").await.json()["media"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+
+    assert_eq!(
+        e.appel(Some("alice"), "DELETE", &format!("/media/{c}"))
+            .await
+            .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        ids(&e.get("alice", "/media?filter=trash").await.json()["media"]),
+        [c.as_str()]
+    );
+    let r = e
+        .envoyer("alice", "POST", &format!("/media/{c}/restore"), &json!({}))
+        .await;
+    assert!(r.json()["deleted_at"].is_null());
+    e.appel(Some("alice"), "DELETE", &format!("/media/{c}"))
+        .await;
+    e.appel(Some("alice"), "DELETE", &format!("/media/{b}"))
+        .await;
+    assert!(
+        e.objets
+            .lock()
+            .unwrap()
+            .contains_key(&format!("/pellicule/m/{c}/o"))
+    );
+    assert_eq!(
+        e.appel(Some("alice"), "DELETE", &format!("/media/{c}"))
+            .await
+            .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert!(
+        !e.objets
+            .lock()
+            .unwrap()
+            .contains_key(&format!("/pellicule/m/{c}/o"))
+    );
+    assert_eq!(
+        e.get("alice", &format!("/media/{c}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = e.appel(Some("alice"), "DELETE", "/trash").await;
+    assert_eq!(r.json()["deleted"], 1);
+    assert!(
+        e.get("alice", "/media?filter=trash").await.json()["media"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    sqlx::query("UPDATE medias SET supprime_le = now() - interval '31 days' WHERE id = $1::uuid")
+        .bind(a)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(crate::corbeille::purger(&e.state).await.unwrap(), 1);
+    assert_eq!(e.objets.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn suppressions_du_telephone_confirmees_au_dela_du_seuil() {
+    let Some(e) = env().await else { return };
+    let mut sources = vec![];
+    for i in 0..52u32 {
+        let octets = format!("photo {i}").into_bytes();
+        televerser(
+            &e,
+            "alice",
+            &octets,
+            "image/jpeg",
+            json!({"device": "pixel", "source_id": i.to_string()}),
+        )
+        .await;
+        sources.push(i.to_string());
+    }
+    let autre = televerser(
+        &e,
+        "alice",
+        b"tablette",
+        "image/jpeg",
+        json!({"device": "tablette", "source_id": "1"}),
+    )
+    .await;
+    let revision: i64 = e.get("alice", "/sync").await.json()["revision"]
+        .as_i64()
+        .unwrap();
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            "/devices/pixel/removed",
+            &json!({"source_ids": sources}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    assert_eq!(r.json()["count"], 52);
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            "/devices/pixel/removed",
+            &json!({"source_ids": ["1", "2"]}),
+        )
+        .await;
+    assert_eq!(r.json()["trashed"], 2);
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            "/devices/pixel/removed",
+            &json!({"source_ids": sources, "confirm": true}),
+        )
+        .await;
+    assert_eq!(r.json()["trashed"], 50);
+    let r = e
+        .envoyer(
+            "bruno",
+            "POST",
+            "/devices/pixel/removed",
+            &json!({"source_ids": ["3"]}),
+        )
+        .await;
+    assert_eq!(r.json()["trashed"], 0);
+    let r = e
+        .get("alice", &format!("/sync?since={revision}"))
+        .await
+        .json();
+    assert_eq!(r["media"].as_array().unwrap().len(), 52);
+    assert!(
+        r["media"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| !m["deleted_at"].is_null() && m["device"] == "pixel")
+    );
+    assert_eq!(
+        e.get(
+            "alice",
+            &format!("/media/{}", autre["id"].as_str().unwrap())
+        )
+        .await
+        .json()["deleted_at"],
+        Value::Null
+    );
+}
+
+#[tokio::test]
+async fn albums_partages_en_lecture_et_en_ajout() {
+    let Some(e) = env().await else { return };
+    let a1 = televerser(&e, "alice", b"a1", "image/jpeg", json!({})).await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let a2 = televerser(&e, "alice", b"a2", "image/jpeg", json!({})).await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let b1 = televerser(&e, "bruno", b"b1", "image/jpeg", json!({})).await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    traiter_tout(&e).await;
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            "/albums",
+            &json!({"id": N1, "name": "  Vacances "}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED);
+    assert_eq!(r.json()["name"], "Vacances");
+    assert_eq!(r.json()["role"], "owner");
+    assert_eq!(
+        e.envoyer("alice", "POST", "/albums", &json!({"id": N1, "name": "x"}))
+            .await
+            .statut,
+        StatusCode::OK
+    );
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/albums/{N1}/media"),
+            &json!({"ids": [a1, a2, b1]}),
+        )
+        .await;
+    assert_eq!(
+        r.json()["added"],
+        2,
+        "les médias d'autrui ne s'ajoutent pas"
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/albums/{N1}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/media/{a1}/original"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/albums/{N1}/shares"),
+            &json!({"email": "Bruno@X.fr", "role": "read"}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let partage = r.json()["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        e.envoyer(
+            "alice",
+            "POST",
+            &format!("/albums/{N1}/shares"),
+            &json!({"email": "alice@x.fr", "role": "read"})
+        )
+        .await
+        .statut,
+        StatusCode::BAD_REQUEST
+    );
+    let r = e.get("bruno", "/albums").await.json();
+    assert_eq!(r[0]["role"], "read");
+    assert_eq!(r[0]["count"], 2);
+    let r = e.get("bruno", &format!("/albums/{N1}")).await.json();
+    assert_eq!(r["media"].as_array().unwrap().len(), 2);
+    assert!(r["shares"].as_array().unwrap().is_empty());
+    assert_eq!(
+        e.get("bruno", &format!("/media/{a1}/original"))
+            .await
+            .statut,
+        StatusCode::OK
+    );
+    assert_eq!(
+        e.get("chloe", &format!("/media/{a1}/original"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = e
+        .envoyer(
+            "bruno",
+            "POST",
+            &format!("/albums/{N1}/media"),
+            &json!({"ids": [b1]}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::FORBIDDEN);
+    assert_eq!(
+        e.envoyer(
+            "bruno",
+            "PATCH",
+            &format!("/albums/{N1}"),
+            &json!({"name": "y"})
+        )
+        .await
+        .statut,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        e.envoyer(
+            "bruno",
+            "PATCH",
+            &format!("/media/{a1}"),
+            &json!({"favorite": true})
+        )
+        .await
+        .statut,
+        StatusCode::FORBIDDEN
+    );
+
+    e.envoyer(
+        "alice",
+        "POST",
+        &format!("/albums/{N1}/shares"),
+        &json!({"email": "bruno@x.fr", "role": "add"}),
+    )
+    .await;
+    let r = e
+        .envoyer(
+            "bruno",
+            "POST",
+            &format!("/albums/{N1}/media"),
+            &json!({"ids": [b1]}),
+        )
+        .await;
+    assert_eq!(r.json()["added"], 1);
+    assert_eq!(
+        e.get("alice", &format!("/media/{b1}/original"))
+            .await
+            .statut,
+        StatusCode::OK
+    );
+    assert_eq!(
+        e.appel(Some("bruno"), "DELETE", &format!("/albums/{N1}/media/{a1}"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/albums/{N1}"),
+            &json!({"cover_id": b1}),
+        )
+        .await;
+    assert_eq!(r.json()["cover_id"], b1.as_str());
+
+    e.appel(Some("alice"), "DELETE", &format!("/media/{a2}"))
+        .await;
+    assert_eq!(
+        e.get("bruno", &format!("/albums/{N1}")).await.json()["media"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/media/{a2}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+
+    let r = e.get("alice", &format!("/albums/{N1}")).await.json();
+    assert_eq!(r["shares"][0]["email"], "bruno@x.fr");
+    assert_eq!(
+        e.appel(
+            Some("bruno"),
+            "DELETE",
+            &format!("/albums/{N1}/shares/{partage}")
+        )
+        .await
+        .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        e.get("bruno", &format!("/albums/{N1}")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.appel(Some("bruno"), "DELETE", &format!("/albums/{N1}"))
+            .await
+            .statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.appel(Some("alice"), "DELETE", &format!("/albums/{N1}"))
+            .await
+            .statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        e.get("alice", &format!("/media/{a1}")).await.statut,
+        StatusCode::OK
+    );
+}
