@@ -2,10 +2,10 @@ export type Harnais = 'pi' | 'claude'
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Mesures { sortie: number; generation: number; duree?: number }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
-export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; reprise?: string; tours: Tour[]; maj: number }
+export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
 export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
-export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; claude: string | null; moteur_texte: boolean }
+export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; renfort_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
 export interface Flux { base: number; debutMessage?: number }
 export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }

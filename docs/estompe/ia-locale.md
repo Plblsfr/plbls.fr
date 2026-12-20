@@ -182,6 +182,13 @@ le contexte des modèles locaux, les clés des fournisseurs et les projets.
     dans le coffre (`atelier-cles`) et passées à Pi en variables d'environnement (`*_API_KEY` seulement). La liste des modèles vient de Pi lui-même
     (commande `atelier_modeles` : Pi lancé quelques secondes, `get_available_models`), connexions de Pi comprises.
   - Pi exécute ce qu'il veut dans le dossier, sans demander.
+  - **Renfort petits modèles** (case de la barre de saisie à la création, cochée par défaut) : neuf extensions de [little-coder](https://github.com/itayinbarr/little-coder)
+    (paquet `pi-little-coder`, version épinglée `RENFORT_VERSION`, installé avec Pi, liste `RENFORTS` de `atelier.rs`) passées en `--extension`, pour tous les modèles de la session :
+    appels d'outils écrits en texte renvoyés vers les appels natifs (`output-parser`), réponses vides ou en boucle relancées (`quality-monitor`), réflexion plafonnée (`thinking-budget`),
+    compaction dès 80 % du contexte pendant une longue suite d'outils (`context-watchdog`), lectures trop longues coupées (`read-guard`), lecture obligatoire avant modification (`read-guard-edit`),
+    pas d'écrasement d'un fichier existant par `write` (`write-guard`), courtes fiches d'usage des outils ajoutées en fin de conversation (`skill-inject`, `knowledge-inject`).
+    Le paquet vise Pi 0.83 : il est installé avec `--legacy-peer-deps` et ces neuf extensions sont vérifiées sur la version épinglée. Écartées : sous-agents, mode plan et recherche approfondie
+    (ils relancent le lanceur de little-coder), navigateur (Playwright), mise à jour et extensions d'interface.
 - **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
   `--model` (défaut, Opus, Sonnet, Haiku ; changé pendant la session par une requête `set_model`), en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
 

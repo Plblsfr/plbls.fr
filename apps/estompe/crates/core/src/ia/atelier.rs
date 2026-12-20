@@ -16,6 +16,9 @@ use super::{client, modeles, racine, telecharger, Avancement, Ia};
 
 pub const PI_PAQUET: &str = "@earendil-works/pi-coding-agent";
 pub const PI_VERSION: &str = "1.10.0";
+pub const RENFORT_PAQUET: &str = "pi-little-coder";
+pub const RENFORT_VERSION: &str = "1.20.0";
+const RENFORTS: [&str; 9] = ["output-parser", "quality-monitor", "thinking-budget", "context-watchdog", "read-guard", "read-guard-edit", "write-guard", "skill-inject", "knowledge-inject"];
 const ERREURS_GARDEES: usize = 4000;
 const CONTEXTE_DEFAUT: u32 = 32768;
 
@@ -103,8 +106,12 @@ fn exe_node(racine: &Path) -> Option<PathBuf> {
     node().map(|p| moteur::executable(racine, p))
 }
 
+fn renforts(racine: &Path) -> impl Iterator<Item = PathBuf> + '_ {
+    RENFORTS.iter().map(move |e| dossier_pi(racine).join("node_modules").join(RENFORT_PAQUET).join("extensions").join(e).join("index.ts"))
+}
+
 pub fn pi_installe(racine: &Path) -> bool {
-    exe_node(racine).is_some_and(|n| n.is_file()) && script_pi(racine).is_file()
+    exe_node(racine).is_some_and(|n| n.is_file()) && script_pi(racine).is_file() && renforts(racine).all(|f| f.is_file())
 }
 
 fn sans_console(c: &mut Command) -> &mut Command {
@@ -247,12 +254,17 @@ async fn routeur(app: &AppHandle, ia: &Ia, env: &Environnement) -> Result<Option
     Ok(Some(acces))
 }
 
-fn commande_pi(r: &Path, acces: Option<(String, String)>, cles: &HashMap<String, String>) -> Result<Command, String> {
+fn commande_pi(r: &Path, acces: Option<(String, String)>, cles: &HashMap<String, String>, renfort: bool) -> Result<Command, String> {
     if !pi_installe(r) {
         return Err("Pi n’est pas installé".into());
     }
     let mut c = Command::new(exe_node(r).ok_or("l’Atelier n’est pas disponible sur cette plateforme")?);
     c.arg(script_pi(r)).args(["--mode", "rpc"]).envs(cles);
+    if renfort {
+        for f in renforts(r) {
+            c.arg("--extension").arg(f);
+        }
+    }
     if let Some((url, cle)) = acces {
         c.env("LLAMA_BASE_URL", url).env("LLAMA_API_KEY", cle);
     }
@@ -264,6 +276,7 @@ pub struct EtatAtelier {
     disponible: bool,
     pi: bool,
     pi_version: &'static str,
+    renfort_version: &'static str,
     claude: Option<String>,
     moteur_texte: bool,
 }
@@ -278,7 +291,7 @@ pub async fn atelier_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<EtatAteli
     ia.cle()?;
     let r = racine(&app)?;
     let claude = tauri::async_runtime::spawn_blocking(version_claude).await.map_err(|e| e.to_string())?;
-    Ok(EtatAtelier { disponible: node().is_some(), pi: pi_installe(&r), pi_version: PI_VERSION, claude, moteur_texte: moteur::installe(&r, Genre::Texte) })
+    Ok(EtatAtelier { disponible: node().is_some(), pi: pi_installe(&r), pi_version: PI_VERSION, renfort_version: RENFORT_VERSION, claude, moteur_texte: moteur::installe(&r, Genre::Texte) })
 }
 
 #[tauri::command]
@@ -306,7 +319,7 @@ pub async fn atelier_installer(app: AppHandle, ia: State<'_, Ia>, canal: Channel
         let r2 = r.clone();
         tauri::async_runtime::spawn_blocking(move || moteur::installer_archive(&r2, p, &archive)).await.map_err(|e| e.to_string())??;
     }
-    if script_pi(&r).is_file() {
+    if pi_installe(&r) {
         return Ok(());
     }
     tauri::async_runtime::spawn_blocking(move || installer_pi(&r, &exe)).await.map_err(|e| e.to_string())?
@@ -318,7 +331,7 @@ fn installer_pi(racine: &Path, node: &Path) -> Result<(), String> {
     let partiel = final_.with_extension("partiel");
     let _ = fs::remove_dir_all(&partiel);
     fs::create_dir_all(&partiel).map_err(|e| e.to_string())?;
-    let sortie = sans_console(Command::new(node).arg(npm).args(["install", "--prefix"]).arg(&partiel).arg(format!("{PI_PAQUET}@{PI_VERSION}")).args(["--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"]))
+    let sortie = sans_console(Command::new(node).arg(npm).args(["install", "--prefix"]).arg(&partiel).arg(format!("{PI_PAQUET}@{PI_VERSION}")).arg(format!("{RENFORT_PAQUET}@{RENFORT_VERSION}")).args(["--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund", "--legacy-peer-deps"]))
         .stdin(Stdio::null())
         .output()
         .map_err(|e| format!("npm ne se lance pas : {e}"))?;
@@ -342,7 +355,7 @@ pub async fn atelier_modeles(app: AppHandle, ia: State<'_, Ia>, env: Environneme
     let attente = if acces.is_some() { Duration::from_secs(3) } else { Duration::from_millis(500) };
     let dossier = r.join("atelier");
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-    let mut commande = commande_pi(&r, acces, &env.cles)?;
+    let mut commande = commande_pi(&r, acces, &env.cles, false)?;
     commande.arg("--no-session").current_dir(&dossier);
     tauri::async_runtime::spawn_blocking(move || sonder(commande, attente)).await.map_err(|e| e.to_string())?
 }
@@ -387,6 +400,8 @@ pub struct Ouverture {
     #[serde(default)]
     tout_autoriser: bool,
     #[serde(default)]
+    sans_renfort: bool,
+    #[serde(default)]
     env: Environnement,
 }
 
@@ -407,7 +422,7 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
     let mut commande = match requete.harnais {
         Harnais::Pi => {
             let acces = routeur(&app, &ia, &requete.env).await?;
-            let mut c = commande_pi(&r, acces, &requete.env.cles)?;
+            let mut c = commande_pi(&r, acces, &requete.env.cles, !requete.sans_renfort)?;
             if let Some(s) = &requete.reprise {
                 c.args(["--session", s]);
             }

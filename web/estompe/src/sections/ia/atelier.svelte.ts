@@ -4,7 +4,7 @@ import { appeler, ia, texteErreur } from './ia.svelte'
 import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
 
 export interface Vive { session: SessionAtelier; ouverte: boolean; occupe: boolean; modeles: ModelePi[]; flux: Flux }
-export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; texte: string }
+export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; renfort: boolean; texte: string }
 
 const lireJson = async <T>(nom: string): Promise<T | null> => {
   const brut = await appeler<ArrayBuffer>('ia_lire', { nom })
@@ -115,7 +115,7 @@ class Atelier {
   }
 
   async creer(c: Creation): Promise<string> {
-    const session: SessionAtelier = { id: nouvelId(), titre: titreDepuis(c.texte), harnais: c.harnais, dossier: c.dossier, modele: c.modele, toutAutoriser: c.toutAutoriser, tours: [], maj: Date.now() }
+    const session: SessionAtelier = { id: nouvelId(), titre: titreDepuis(c.texte), harnais: c.harnais, dossier: c.dossier, modele: c.modele, toutAutoriser: c.toutAutoriser, renfort: c.renfort, tours: [], maj: Date.now() }
     this.vives[session.id] = { session, ouverte: false, occupe: false, modeles: [], flux: { base: 0 } }
     const choix = c.harnais === 'pi' ? { modelePi: c.modele } : { modeleClaude: c.modele }
     await this.enregistrerIndex({ ...this.index, ...choix, projets: this.index.projets.includes(c.dossier) ? this.index.projets : [...this.index.projets, c.dossier] })
@@ -127,7 +127,7 @@ class Atelier {
   private async demarrer(v: Vive) {
     const s = v.session
     const canal = await platform.ia?.canal<string>((ligne) => this.recevoir(s.id, ligne))
-    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, env: this.environnement() }, canal })
+    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, sans_renfort: s.renfort === false, env: this.environnement() }, canal })
     v.ouverte = true
     if (s.harnais !== 'pi') return
     const choix = commandeModele('pi', s.modele, nouvelId())
