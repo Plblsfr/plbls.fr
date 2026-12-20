@@ -5,7 +5,7 @@ routes dans [`openapi.yaml`](../../docs/pellicule/openapi.yaml).
 
 | Module | Rôle |
 |---|---|
-| `config.rs` | variables `PELLICULE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/pellicule/.env.example`](../../deploy/pellicule/.env.example)) |
+| `config.rs` | variables `PELLICULE_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets et stockage S3 dans [`deploy/pellicule/.env.example`](../../deploy/pellicule/.env.example)) |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
 | `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`), CORS et CSRF |
 | `etat.rs` | état partagé et tâches de fond : traitement des médias, manifeste toutes les 10 minutes, purges toutes les heures |
