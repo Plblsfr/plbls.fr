@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, estimerModele, etalonnage, DEBITS, type Modele } from './ia'
+import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, lireOutil, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, estimerModele, etalonnage, DEBITS, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -247,6 +247,14 @@ describe('recherche sur internet', () => {
     expect(lireRequeteWeb('{"requete":""}')).toBeNull()
     expect(lireRequeteWeb('{"req')).toBeNull()
     expect(texteRecherche({ requete: 'z', resultats: [] })).toBe('Aucun résultat pour « z ».')
+  })
+
+  it('ne garde que le premier de plusieurs appels d’outil en parallèle', () => {
+    const r: { outil?: string; outilNom?: string } = {}
+    let n = 0
+    for (const [genre, texte] of [['outil_nom', 'rechercher_web'], ['outil', '{"requete":'], ['outil', '"a"}'], ['outil_nom', 'rechercher_web'], ['outil', '{"requete":"b"}']] as const) n = lireOutil(r, { genre, texte }, n)
+    expect(r).toEqual({ outilNom: 'rechercher_web', outil: '{"requete":"a"}' })
+    expect(lireRequeteWeb(r.outil ?? '')).toBe('a')
   })
 })
 

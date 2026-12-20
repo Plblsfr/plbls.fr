@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
+import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, lireOutil, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -367,6 +367,7 @@ class EspaceIa {
     let reflexionCoupee = false
     let verifie = reponse.texte.length
     const envoyer = async (outils: Outils, relance?: string, sansReflexion = false) => {
+      let appels = 0
       const canal = await pilote().canal<Morceau>((m) => {
         if (m.genre === 'stats') {
           this.stats = { modele: c.modele, valeurs: JSON.parse(m.texte) as Stats }
@@ -393,10 +394,7 @@ class EspaceIa {
             void appeler('ia_annuler', { id: requete })
           }
         }
-        else {
-          reponse.outil = (reponse.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
-          if (m.genre === 'outil_nom') reponse.outilNom = (reponse.outilNom ?? '') + m.texte
-        }
+        else appels = lireOutil(reponse, m, appels)
         this.activite()
       })
       const suite = reponse.recherches?.length ? { ...vue, messages: [...vue.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : vue
@@ -449,7 +447,7 @@ class EspaceIa {
       if (reponse.texte && !reponse.texte.endsWith('\n')) reponse.texte += '\n\n'
     }
     if (socle && !reponse.texte.trim() && reponse.outil === undefined && !this.annulees.has(requete) && !boucle) await appel('Ta réponse précédente était vide : réponds maintenant à ce message.')
-    if (reponse.outilNom === 'rechercher_web') delete reponse.outil
+    if (reponse.outilNom !== undefined && reponse.outilNom !== 'creer_image' && reponse.outilNom !== 'creer_video') delete reponse.outil
     if (reponse.outilNom !== 'creer_video' || !outils.video) delete reponse.outilNom
     const ecrit = avecImages(outils) && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
     if (ecrit) {
