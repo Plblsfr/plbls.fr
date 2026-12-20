@@ -539,6 +539,7 @@ jobs:
           docker run -d --name pellicule-pr-api-${{ github.run_id }} --network container:pellicule-pr-pg-${{ github.run_id }} --env-file deploy/pellicule/.env.example \
             -e DATABASE_URL='postgres://127.0.0.1:5432?sslmode=disable' -e DATABASE_USER=postgres -e DATABASE_PASSWORD=postgres \
             -e PELLICULE_CHIFFREMENT_CLE="$(openssl rand -base64 32)" \
+            -e PELLICULE_S3_ENDPOINT=http://127.0.0.1:9000 -e PELLICULE_S3_REGION=us-east-1 -e PELLICULE_S3_BUCKET=pellicule \
             pellicule:pr-${{ github.run_id }}
           timeout 60 sh -c 'until docker run --rm --network container:pellicule-pr-pg-${{ github.run_id }} postgres:17-alpine wget -qO- http://127.0.0.1:8080/readyz; do sleep 1; done' \
             || { docker logs pellicule-pr-api-${{ github.run_id }}; exit 1; }
