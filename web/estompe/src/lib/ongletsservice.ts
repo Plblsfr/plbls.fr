@@ -32,7 +32,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
   }
   if (r.name === 'pellicule') {
     const actif = lienPelliculeActif(vuePellicule(r.section, r.id))
-    return { titre: 'Pellicule', icon: 'image', liens: LIENS_PELLICULE.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
+    return { titre: 'Pellicule', icon: 'pellicule', liens: LIENS_PELLICULE.map((l) => ({ href: l.href, label: l.label, actif: actif === l.id })) }
   }
   if (r.name === 'voyages') {
     return { titre: 'Voyages', icon: 'voyages', liens: [{ href: hrefs.voyages(), label: 'Voyages', actif: r.section !== 'vehicules' }, { href: hrefs.voyages('vehicules'), label: 'Véhicules', actif: r.section === 'vehicules' }] }
