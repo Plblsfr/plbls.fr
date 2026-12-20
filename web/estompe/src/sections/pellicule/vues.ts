@@ -105,6 +105,29 @@ export function parJour(medias: Media[]): Jour[] {
   return jours
 }
 
+const nomMois = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
+
+export interface MoisGroupe { cle: string; titre: string; jours: Jour[] }
+
+export function parMois(jours: Jour[]): MoisGroupe[] {
+  const mois: MoisGroupe[] = []
+  for (const j of jours) {
+    const cle = j.cle.slice(0, 7)
+    const dernier = mois.at(-1)
+    if (dernier?.cle === cle) { dernier.jours.push(j); continue }
+    const t = nomMois.format(new Date(Number(cle.slice(0, 4)), Number(cle.slice(5)) - 1, 1))
+    mois.push({ cle, titre: t.charAt(0).toUpperCase() + t.slice(1), jours: [j] })
+  }
+  return mois
+}
+
+export function plage(ordre: string[], de: string, a: string): string[] {
+  const i = ordre.indexOf(de)
+  const j = ordre.indexOf(a)
+  if (i < 0 || j < 0) return [a]
+  return ordre.slice(Math.min(i, j), Math.max(i, j) + 1)
+}
+
 export const avant = (a: Media, b: Media) => (a.taken_at === b.taken_at ? (a.id < b.id ? 1 : -1) : a.taken_at < b.taken_at ? 1 : -1)
 
 const dateLongue = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' })

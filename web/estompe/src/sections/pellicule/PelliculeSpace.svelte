@@ -94,6 +94,13 @@
     menuFrom(el, entrees)
   }
 
+  async function effacer(liste: Media[]) {
+    const n = liste.length
+    if (n === medias.length && !pellicule.listes.trash.next) return viderCorbeille()
+    if (!(await confirmer({ titre: n > 1 ? `Supprimer ${n} éléments pour de bon ?` : 'Supprimer pour de bon ?', message: 'Ils sont effacés définitivement, originaux compris.', action: 'Supprimer', destructif: true }))) return
+    await agir(() => pellicule.effacer(liste))
+  }
+
   async function viderCorbeille() {
     if (!(await confirmer({ titre: 'Vider la corbeille ?', message: 'Les photos et vidéos de la corbeille sont effacées pour de bon, originaux compris.', action: 'Vider', destructif: true }))) return
     await agir(() => pellicule.viderCorbeille())
@@ -143,8 +150,10 @@
     {#if selection.length}
       <BoutonIcone icone="x" label="Annuler la sélection" onclick={() => choisis.clear()} />
       <span class="grow pel-barre-titre">{pluriel(selection.length, 'sélectionné', 'sélectionnés')}</span>
+      {#if selection.length < medias.length}<Bouton compact variante="contour" onclick={() => choisir(medias.map((m) => m.id), true)}>Tout sélectionner</Bouton>{/if}
       {#if vue === 'corbeille'}
         <Bouton compact icone="retablis" occupe={occupe} onclick={() => agir(() => pellicule.restaurer(selection))}>Restaurer</Bouton>
+        <Bouton compact danger icone="corbeille" occupe={occupe} onclick={() => effacer(selection)}>Supprimer</Bouton>
       {:else}
         {#if !detail || detail.album.role === 'owner'}
           <BoutonIcone icone={tousFavoris ? 'coeurplein' : 'coeur'} label={tousFavoris ? 'Retirer des favoris' : 'Ajouter aux favoris'} disabled={occupe} onclick={() => agir(async () => { for (const m of selection) await pellicule.modifier(m, { favorite: !tousFavoris }) }, false)} />
@@ -167,6 +176,7 @@
       {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
       {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" onclick={() => (partage = true)}>Partager</Bouton>{/if}
       {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
+      {#if vue === 'corbeille' && medias.length}<Bouton compact variante="contour" danger icone="corbeille" occupe={occupe} onclick={viderCorbeille}>Vider la corbeille</Bouton>{/if}
       {#if (vue === 'photos' || vue === 'favoris' || vue === 'archive' || vue === 'album') && peutAjouter}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer{#if pellicule.importEnCours}…{/if}</Bouton>{/if}
     {/if}
   </header>
@@ -196,7 +206,6 @@
         {#if vue === 'corbeille'}
           <Alerte ton="info" titre="Corbeille">
             Les éléments sont effacés pour de bon après 30 jours. Ce que tu supprimes sur le téléphone qui a sauvegardé une photo arrive ici aussi, et inversement.
-            {#snippet action()}{#if medias.length}<Bouton variante="contour" compact danger onclick={viderCorbeille}>Vider la corbeille</Bouton>{/if}{/snippet}
           </Alerte>
         {/if}
         {#if pellicule.traitement?.remaining && vue !== 'corbeille'}

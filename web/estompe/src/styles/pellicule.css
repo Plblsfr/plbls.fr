@@ -16,7 +16,11 @@
 
 .pel-grille { display: flex; flex-direction: column; gap: 20px; }
 .pel-jour-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.pel-jour-tete h2 { font-size: 14px; font-weight: 600; }
+.pel-jour-tete h3 { font-size: 14px; font-weight: 600; }
+.pel-mois { display: flex; flex-direction: column; gap: 20px; }
+.pel-mois-tete { display: flex; align-items: center; gap: 8px; }
+.pel-mois-tete h2 { font-family: var(--f-titre); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.pel-tuile-ouvrir { -webkit-touch-callout: none; user-select: none; }
 .pel-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px; }
 .pel-tuile { position: relative; aspect-ratio: 1; }
 .pel-tuile-ouvrir { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: var(--papier-2); cursor: pointer; overflow: hidden; }
@@ -77,7 +81,7 @@
 @media (max-width: 720px) {
   .pel-page { padding: 8px 0 48px; }
   .pel-page > :not(.pel-grille) { margin-inline: 12px; }
-  .pel-jour-tete { padding-inline: 12px; }
+  .pel-jour-tete, .pel-mois-tete { padding-inline: 12px; }
   .pel-tuiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 2px; }
   .pel-vis { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
   .pel-vis-barre { flex-wrap: wrap; }

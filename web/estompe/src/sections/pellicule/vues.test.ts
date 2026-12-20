@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from './api'
-import { avant, cadrage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
+import { avant, cadrage, parMois, plage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
 
 const m = (id: string, taken_at: string) => ({ id, taken_at }) as Media
 
@@ -50,5 +50,12 @@ describe('vues de Pellicule', () => {
     expect(cadrage([null, null, null, null])).toBe('')
     expect(cadrage([0.4, 0.4, 0.2, 0.2])).toBe('background-size: 294.12% auto; background-position: 50% 50%')
     expect(cadrage([0, 0, 1, 1])).toBe('background-size: 100% auto; background-position: 50% 50%')
+  })
+
+  it('groupe les jours par mois et choisit une plage', () => {
+    const mois = parMois(parJour([m('c', '2026-12-18T20:00:00'), m('b', '2026-12-02T08:00:00'), m('a', '2026-11-30T12:00:00')]))
+    expect(mois.map((x) => [x.cle, x.titre, x.jours.length])).toEqual([['2026-12', 'Décembre 2026', 2], ['2026-11', 'Novembre 2026', 1]])
+    expect(plage(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c'])
+    expect(plage(['a', 'b'], 'x', 'b')).toEqual(['b'])
   })
 })
