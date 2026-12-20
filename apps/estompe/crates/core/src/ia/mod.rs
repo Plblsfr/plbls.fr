@@ -591,6 +591,7 @@ async fn demarrer(app: &AppHandle, ia: &Ia, config: Config) -> Result<(String, S
         }
     }
     *verrou = None;
+    #[cfg(not(target_os = "android"))]
     if let Ok(mut s) = ia.strata.try_lock() {
         *s = None;
     }

@@ -1,0 +1,1 @@
+- [x] App Android : la compilation repasse. L'arrêt de Strata au lancement d'un moteur d'IA n'est plus compilé sur Android, où Strata n'existe pas (la livraison estompe-app-v1.4.0 échouait sur « no field `strata` »). Non vérifié : build Android complet (NDK indisponible en session) ; seul le crate estompe-core a été vérifié pour la cible Android jusqu'à l'erreur corrigée.
