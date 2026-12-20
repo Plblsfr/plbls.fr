@@ -24,6 +24,16 @@ export const LIENS: { id: IdLien; label: string; href: string }[] = [
 
 export const lienActif = (v: Vue): IdLien => (v === 'album' ? 'albums' : v === 'personne' ? 'personnes' : v === 'recherche' ? 'photos' : v)
 
+export function restant(secondes: number | null): string {
+  if (secondes == null) return 'estimation en cours'
+  if (secondes < 60) return 'moins d’une minute'
+  const min = Math.round(secondes / 60)
+  if (min < 60) return `environ ${min} min`
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  return `environ ${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`
+}
+
 export interface Annee { annee: string; mois: Mois[]; total: number }
 
 export function parAnnee(mois: Mois[]): Annee[] {

@@ -133,3 +133,11 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   await scene.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 305 })
   await expect(page.getByRole('dialog', { name: 'IMG_1004.jpg' })).toBeVisible()
 })
+
+test('le temps restant de préparation sur le serveur est annoncé', async ({ page }) => {
+  const srv = serveurPellicule()
+  for (const m of srv.medias.slice(0, 3)) m.state = 'processing'
+  await simulerPellicule(page, srv)
+  await page.goto('/#/pellicule')
+  await expect(page.getByRole('status').filter({ hasText: 'Préparation' })).toHaveText('Préparation sur le serveur : 3 éléments restants, environ 2 min.')
+})

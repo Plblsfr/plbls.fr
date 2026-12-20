@@ -60,6 +60,7 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
       const page = l.slice(debut, debut + 10)
       return json(route, { media: page, next: debut + 10 < l.length ? String(debut + 10) : null })
     }
+    if (p === '/processing') { const n = srv.medias.filter((m) => m.state === 'processing').length; return json(route, { remaining: n, queue: n, eta_seconds: n ? n * 30 : null }) }
     if (p === '/timeline') return json(route, { months: [{ month: '2026-12', count: 14 }, { month: '2026-11', count: 1 }, { month: '2025-12', count: 1 }] })
     if (p === '/memories') return json(route, { media: srv.souvenirs })
     if (p === '/places') return json(route, { places: [] })
