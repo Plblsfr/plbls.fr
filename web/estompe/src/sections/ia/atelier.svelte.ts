@@ -1,7 +1,7 @@
 import { platform } from '../../lib/platform'
 import { nomLisible, nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
 import { appeler, ia, texteErreur } from './ia.svelte'
-import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, rolesConnus, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
+import { INDEX_ATELIER_VIDE, LOCAL, ajouterUsage, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, rolesConnus, terminerTour, type ChoixModele, type EtatAtelier, type EtatOrchestre, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
 
 export interface Vive { session: SessionAtelier; ouverte: boolean; occupe: boolean; modeles: ModelePi[]; flux: Flux }
 export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; renfort: boolean; texte: string }
@@ -19,6 +19,7 @@ class Atelier {
   sondage = $state<{ en: boolean; erreur: string }>({ en: false, erreur: '' })
   vives = $state<Record<string, Vive>>({})
   installation = $state<{ recu: number; total: number | null } | null>(null)
+  orchestres = $state<Record<string, EtatOrchestre | null>>({})
 
   constructor() {
     ia.auVerrouillage.add(() => {
@@ -26,6 +27,7 @@ class Atelier {
       this.cles = {}
       this.modelesPi = []
       this.vives = {}
+      this.orchestres = {}
       this.etat = null
     })
   }
@@ -184,6 +186,12 @@ class Atelier {
       const dernier = v.session.tours.at(-1)
       if (dernier?.role === 'assistant') dernier.erreur = r.erreur
     }
+    if (r.source || r.abonnement || r.usage) {
+      const suivi = (v.session.suivi ??= { usage: {} })
+      if (r.source) suivi.source = r.source
+      if (r.abonnement) suivi.abonnement = r.abonnement
+      if (r.usage) ajouterUsage(suivi.usage, r.usage)
+    }
     if (r.arret) v.ouverte = false
     if (r.reprise && r.reprise !== v.session.reprise) {
       v.session.reprise = r.reprise
@@ -194,6 +202,10 @@ class Atelier {
       terminerTour(v.session.tours)
       void this.enregistrer(v)
     }
+  }
+
+  async suivreOrchestre(id: string) {
+    this.orchestres[id] = await appeler<EtatOrchestre | null>('atelier_orchestre_etat', { id })
   }
 
   async arreter(id: string) {

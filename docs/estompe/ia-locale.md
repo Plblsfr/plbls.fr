@@ -230,6 +230,12 @@ le contexte des modèles locaux, les clés des fournisseurs et les projets.
     et les branches de tâche fusionnées.
   - Opus montre son plan et attend la validation de l'utilisateur avant tout dev (consigne de `PROMPT_OPUS` dans `atelier.rs`). Claude Code reçoit `--allowedTools mcp__estompe Bash(git:*)`
     et `MCP_TOOL_TIMEOUT` à 4 h. Le serveur MCP reçoit l'adresse et la clé du routeur, aucune clé de fournisseur.
+  - **Suivi** (bouton de l'en-tête, panneau ouvert par défaut) : le serveur MCP tient `etat.json` à jour (statut de chaque tâche, activité en cours, appels et durée par modèle local,
+    usage de Haiku lu dans son `--output-format json`, derniers contrôles), lu toutes les 2 s par `atelier_orchestre_etat` pendant que la session travaille.
+- **Suivi des sessions Claude Code** (orchestrées ou non) : consommation de l'abonnement (fenêtres de 5 heures et de 7 jours, remise à zéro) lue dans les évènements `rate_limit_event`,
+  mode de connexion (`apiKeySource` de l'évènement `init`), et usage par modèle (`modelUsage` de chaque `result`, compté par tour et additionné dans la session) :
+  jetons écrits et lus, appels, coût au tarif public à titre indicatif.
+- Les réponses des modèles (Atelier et discussions) passent par `renderDocument` de `lib/markdown.ts` : titres, tableaux et séparateurs en plus du Markdown des messages.
 
 Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque session (messages, appels d'outils et résultats) est chiffré dans le coffre
 (`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).

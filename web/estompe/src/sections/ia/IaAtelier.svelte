@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
-  import { renderMarkdown } from '../../lib/markdown'
+  import { renderDocument } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { ia, texteErreur } from './ia.svelte'
@@ -9,6 +9,7 @@
   import { atelier, type Vive } from './atelier.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
+  import IaAtelierSuivi from './IaAtelierSuivi.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
 
@@ -19,6 +20,7 @@
   let fil = $state<HTMLElement>()
   let champ = $state<HTMLTextAreaElement>()
   let reglages = $state(false)
+  let suivi = $state(true)
   let collant = $state(true)
   let dossier = $state('')
   let harnais = $state<Harnais>('pi')
@@ -62,6 +64,20 @@
     void (t?.blocs.at(-1) as { sortie?: string } | undefined)?.sortie
     void vive?.occupe
     if (collant) void enBas()
+  })
+
+  $effect(() => {
+    const cible = vive?.session.harnais === 'orchestre' && suivi ? vive.session.id : null
+    const occupe = !!vive?.occupe
+    if (!cible) return
+    const lire = () => void atelier.suivreOrchestre(cible).catch(() => {})
+    lire()
+    if (!occupe) return
+    const minuterie = setInterval(lire, 2000)
+    return () => {
+      clearInterval(minuterie)
+      lire()
+    }
   })
 
   $effect(() => {
@@ -150,6 +166,7 @@
     {#if vive}<span class="v-note v-ell" title={vive.session.dossier}><Icon name="dossier" size={12} /> {nomProjet(vive.session.dossier)} · {HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}</span>{/if}
   </div>
   <div class="main-head-actions">
+    {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="stats" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
     <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
   </div>
 </header>
@@ -173,7 +190,7 @@
                 <div class="at-reponse">
                   {#each t.blocs as b, j (j)}
                     {#if b.genre === 'texte'}
-                      {#if b.texte}<div class="at-texte">{@html renderMarkdown(b.texte)}</div>{/if}
+                      {#if b.texte}<div class="at-texte ia-md">{@html renderDocument(b.texte)}</div>{/if}
                     {:else if b.genre === 'reflexion'}
                       {#if b.texte}<details class="at-reflexion"><summary>Réflexion</summary><p>{b.texte}</p></details>{/if}
                     {:else if b.genre === 'outil'}
@@ -233,7 +250,8 @@
       {/if}
     {/if}
   </section>
-  {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />{/if}
+  {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />
+  {:else if suivi && vive && vive.session.harnais !== 'pi'}<IaAtelierSuivi session={vive.session} etat={atelier.orchestres[vive.session.id] ?? null} {maintenant} onfermer={() => (suivi = false)} />{/if}
 </div>
 
 {#if choixModeles}<IaAtelierModeles groupes={groupesPi} valeur={modeleActif} sondage={atelier.sondage.en} onchoisir={choisirModele} onactualiser={() => atelier.sonder()} onclose={() => (choixModeles = false)} />{/if}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstLink, renderMarkdown } from './markdown'
+import { firstLink, renderDocument, renderMarkdown } from './markdown'
 
 const r = (s: string, p: string[] = []) => renderMarkdown(s, p)
 
@@ -106,5 +106,16 @@ describe('firstLink', () => {
     expect(firstLink('```\nhttps://bloc.example\n```')).toBeNull()
     expect(firstLink('rien')).toBeNull()
     expect(firstLink('ftp://x.example')).toBeNull()
+  })
+})
+
+describe('réponses de modèle', () => {
+  it('rend tableaux, titres et séparateurs, sans HTML brut', () => {
+    const html = renderDocument('## Plan\n\n| Tâche | Modèle |\n|---|---|\n| t1 | `qwen` |\n\n---\n<script>alert(1)</script>')
+    expect(html).toContain('<h2>Plan</h2>')
+    expect(html).toContain('<table>')
+    expect(html).toContain('<td><code>qwen</code></td>')
+    expect(html).toContain('<hr>')
+    expect(html).not.toContain('<script>')
   })
 })

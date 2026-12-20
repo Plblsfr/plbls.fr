@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, Etiquette, EtatVide, Icon, Interrupteur, Progression, menuFrom } from '@plbls/ui-svelte'
-  import { renderMarkdown } from '../../lib/markdown'
+  import { renderDocument } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
   import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, kilo, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
@@ -290,7 +290,7 @@
                 {#if svg}<IaSvg {svg} oncopier={copier} />
                 {:else if requete && i === conv.messages.length - 1}<span class="v-note">Vectorisation en cours : {Math.round(m.texte.length / 1024)} Ko de SVG…</span>
                 {:else}<span class="v-note">SVG incomplet : la réponse s’est arrêtée avant la fin. Augmente la taille du contexte et régénère.</span>{/if}
-              {:else if m.texte}<div class="ia-texte">{@html renderMarkdown(cite.texte)}</div>{/if}
+              {:else if m.texte}<div class="ia-texte ia-md">{@html renderDocument(cite.texte)}</div>{/if}
               {#if cite.citees.length}<div class="ia-sources"><span class="v-note">Sources</span>{@render listeSources(cite.citees)}</div>{/if}
               {#if m.images?.length}
                 <div class="ia-images-msg">

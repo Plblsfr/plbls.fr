@@ -637,6 +637,18 @@ fn garder_fin(erreurs: impl Read, journal: &Mutex<String>) {
 }
 
 #[tauri::command]
+pub async fn atelier_orchestre_etat(app: AppHandle, ia: State<'_, Ia>, id: String) -> Result<Option<serde_json::Value>, String> {
+    ia.cle()?;
+    identifiant_valide(&id)?;
+    let fichier = racine(&app)?.join("atelier").join("orchestre").join(&id).join("etat.json");
+    match fs::read_to_string(&fichier) {
+        Ok(texte) => serde_json::from_str(&texte).map(Some).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
 pub fn atelier_envoyer(ia: State<'_, Ia>, id: String, ligne: String) -> Result<(), String> {
     ia.cle()?;
     ligne_valide(&ligne)?;

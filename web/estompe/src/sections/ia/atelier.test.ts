@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INDEX_ATELIER_VIDE, appliquer, basculerRole, changerEditeur, editeurDepuis, problemeRoles, rolesConnus, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
+import { INDEX_ATELIER_VIDE, ajouterUsage, appliquer, avancement, nomModele, texteActivite, type EtatOrchestre, basculerRole, changerEditeur, editeurDepuis, problemeRoles, rolesConnus, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
 
 const nouveau = (): { tours: Tour[]; flux: Flux } => ({ tours: [{ role: 'user', blocs: [{ genre: 'texte', texte: 'liste' }] }, { role: 'assistant', blocs: [] }], flux: { base: 0 } })
 
@@ -175,5 +175,27 @@ describe('mode orchestré', () => {
   it('parle à Claude Code comme une session Claude', () => {
     expect(commandePrompt('orchestre', 'go', false)).toEqual({ type: 'user', message: { role: 'user', content: 'go' } })
     expect(commandeArret('orchestre', 'r1')).toEqual({ type: 'control_request', request_id: 'r1', request: { subtype: 'interrupt' } })
+  })
+})
+
+describe('suivi', () => {
+  it('lit les limites de l’abonnement et additionne l’usage tour par tour', () => {
+    const { tours, flux } = nouveau()
+    const r = appliquer('orchestre', tours, flux, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { five_hour: { utilization: 0.13, resetsAt: 1797775800, status: 'allowed' }, seven_day: { utilization: 0.58, resetsAt: 1797843600, status: 'allowed' } } } }, 5)
+    expect(r.abonnement).toEqual({ statut: 'allowed', maj: 5, fenetres: [{ nom: 'five_hour', utilisation: 0.13, reprise: 1797775800000, statut: 'allowed' }, { nom: 'seven_day', utilisation: 0.58, reprise: 1797843600000, statut: 'allowed' }] })
+    expect(appliquer('orchestre', tours, flux, { type: 'system', subtype: 'init', session_id: 's', apiKeySource: 'none' }).source).toBe('none')
+    const usage = appliquer('orchestre', tours, flux, { type: 'result', modelUsage: { 'claude-opus-5-5': { inputTokens: 2, outputTokens: 10, cacheReadInputTokens: 100, costUSD: 0.5 } } }).usage
+    const cumul = ajouterUsage(ajouterUsage({}, usage), { 'claude-opus-5-5': { outputTokens: 5, costUSD: 0.25 } })
+    expect(cumul).toEqual({ 'claude-opus-5-5': { entree: 2, sortie: 15, cache: 100, cout: 0.75, tours: 2 } })
+  })
+
+  it('résume l’avancement et l’activité', () => {
+    const t = (id: string, statut: EtatOrchestre['taches'][string]['statut']) => ({ id, consigne: '', modele: 'llama.cpp/qwen', editeur: 'Qwen', tours: 0, statut, relecteur: null })
+    const etat: EtatOrchestre = { taches: { t1: t('t1', 'ok'), t2: t('t2', 'dev'), t3: t('t3', 'a_corriger'), t4: t('t4', 'fusionnee') }, ordre: ['t1', 't2', 't3', 't4'], activite: { outil: 'developper', tache: 't2', modele: 'llama.cpp/qwen3-coder', role: 'dev', debut: 0 }, modeles: {}, usageClaude: {}, controles: [] }
+    expect(avancement(etat)).toMatchObject({ total: 4, validees: 2, enCours: 1, aCorriger: 1, echecs: 0 })
+    expect(avancement(null).total).toBe(0)
+    expect(texteActivite(etat.activite!)).toBe('qwen3-coder code t2')
+    expect(nomModele('claude-opus-5-5')).toBe('Opus 5.5')
+    expect(nomModele('claude/haiku')).toBe('Haiku')
   })
 })

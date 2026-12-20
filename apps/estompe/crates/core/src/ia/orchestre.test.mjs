@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { HAIKU, Orchestre, cheminRelatif, editeurDev, idValide, lireControle, lireVerdict, relecteursPermis, servir } from './orchestre.mjs'
+import { HAIKU, Orchestre, ajouterUsage, cheminRelatif, editeurDev, idValide, lireControle, lireVerdict, relecteursPermis, servir } from './orchestre.mjs'
 
 const roles = { dev: [{ modele: 'llama.cpp/qwen', editeur: 'Qwen' }], review: [{ modele: 'llama.cpp/qwen-relu', editeur: 'qwen' }, { modele: 'llama.cpp/gemma', editeur: 'Google' }], controle: [{ modele: 'llama.cpp/gemma', editeur: 'Google' }] }
 
@@ -27,6 +27,9 @@ test('règles : identifiants, chemins, éditeurs, verdicts', () => {
   assert.equal(lireVerdict('rien'), 'illisible')
   assert.deepEqual(lireControle('ECHEC: npm test : x\nECHEC: clippy : y'), { passe: false, echecs: ['npm test : x', 'clippy : y'] })
   assert.deepEqual(lireControle('tout va bien\nTOUT_PASSE'), { passe: true, echecs: [] })
+  const u = ajouterUsage({}, { 'claude-haiku-5-5': { inputTokens: 2, outputTokens: 4, cacheReadInputTokens: 10, costUSD: 0.5 } })
+  ajouterUsage(u, { 'claude-haiku-5-5': { inputTokens: 1, outputTokens: 1, costUSD: 0.25 } })
+  assert.deepEqual(u, { 'claude-haiku-5-5': { entree: 3, sortie: 5, cache: 10, cout: 0.75, tours: 2 } })
 })
 
 const FAUX_PI = `
@@ -65,9 +68,12 @@ test('cycle complet : dev, review, correction, limite de tours, contrôle, fin',
   await assert.rejects(o.developper({ taches: [{ id: 't1', consigne: 'x'.repeat(50000), fichiers: [], modele: 'llama.cpp/qwen' }] }), /trop grosse/)
   const dev = await o.developper({ taches: [{ id: 't1', consigne: 'ajoute une ligne', fichiers: ['a.txt'], modele: 'llama.cpp/qwen' }] })
   assert.match(dev, /a\.txt \| 1 \+/)
+  assert.equal(o.etat.taches.t1.statut, 'a_relire')
+  assert.deepEqual(o.etat.ordre, ['t1'])
   await assert.rejects(o.developper({ taches: [{ id: 't1', consigne: 'x', fichiers: [], modele: 'llama.cpp/qwen' }] }), /existe déjà/)
   await assert.rejects(o.relire({ taches: [{ id: 't1', modele: 'llama.cpp/qwen-relu' }] }), /ne peut pas relire du code de Qwen/)
   assert.match(await o.relire({ taches: [{ id: 't1', modele: 'llama.cpp/gemma' }] }), /Verdict : a_corriger/)
+  assert.equal(o.etat.taches.t1.statut, 'a_corriger')
   await o.corriger({ taches: [{ id: 't1' }] })
   assert.match(await o.relire({ taches: [{ id: 't1', modele: 'llama.cpp/gemma' }] }), /Verdict : ok/)
   await assert.rejects(o.corriger({ taches: [{ id: 't1' }] }), /1 tours de correction déjà faits/)
@@ -77,7 +83,15 @@ test('cycle complet : dev, review, correction, limite de tours, contrôle, fin',
   assert.match(controle, /1 échec\(s\) :\n- npm test : a\.test\.js plante/)
   assert.equal(execFileSync('git', ['-C', projet, 'status', '--porcelain']).toString(), '')
   assert.match(await o.terminer(), /t1 : fusionnée, branche supprimée/)
-  assert.equal(JSON.parse(readFileSync(join(config.dossierTaches, 'etat.json'), 'utf8')).taches.t1.tours, 1)
+  const etat = JSON.parse(readFileSync(join(config.dossierTaches, 'etat.json'), 'utf8'))
+  assert.equal(etat.taches.t1.tours, 1)
+  assert.equal(etat.taches.t1.statut, 'fusionnee')
+  assert.equal(etat.activite, null)
+  assert.deepEqual(etat.modeles['llama.cpp/qwen'].roles, ['dev'])
+  assert.equal(etat.modeles['llama.cpp/qwen'].appels, 2)
+  assert.deepEqual(etat.modeles['llama.cpp/gemma'].roles, ['review', 'controle'])
+  assert.equal(etat.modeles['llama.cpp/gemma'].appels, 3)
+  assert.deepEqual(etat.controles.map((c) => [c.passe, c.echecs]), [[false, ['npm test : a.test.js plante']]])
 })
 
 test('serveur MCP : initialisation, liste et erreur d’outil', async () => {

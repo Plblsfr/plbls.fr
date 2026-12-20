@@ -43,6 +43,18 @@ export function lireControle(texte) {
   return { passe: !echecs.length && /TOUT_PASSE/.test(texte), echecs }
 }
 
+export function ajouterUsage(cumul, modelUsage) {
+  for (const [modele, u] of Object.entries(modelUsage ?? {})) {
+    const c = (cumul[modele] ??= { entree: 0, sortie: 0, cache: 0, cout: 0, tours: 0 })
+    c.entree += u.inputTokens ?? 0
+    c.sortie += u.outputTokens ?? 0
+    c.cache += (u.cacheReadInputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0)
+    c.cout += u.costUSD ?? 0
+    c.tours += 1
+  }
+  return cumul
+}
+
 export const couper = (t, max = SORTIE_MAX) => (t.length > max ? `${t.slice(0, max)}\n[… ${t.length - max} caractères coupés]` : t)
 
 function lancer(commande, args, { cwd, entree, env } = {}) {
@@ -76,12 +88,30 @@ export class Orchestre {
   constructor(config) {
     this.config = config
     this.fichierEtat = join(config.dossierTaches, 'etat.json')
-    this.etat = existsSync(this.fichierEtat) ? JSON.parse(readFileSync(this.fichierEtat, 'utf8')) : { taches: {} }
+    const lu = existsSync(this.fichierEtat) ? JSON.parse(readFileSync(this.fichierEtat, 'utf8')) : {}
+    this.etat = { taches: {}, ordre: [], modeles: {}, usageClaude: {}, controles: [], ...lu, activite: null }
     this.file = Promise.resolve()
   }
 
   enregistrer() {
     writeFileSync(this.fichierEtat, JSON.stringify(this.etat, null, 2))
+  }
+
+  async suivre(activite, f) {
+    const debut = Date.now()
+    this.etat.activite = { ...activite, debut }
+    if (activite.tache) this.etat.taches[activite.tache].statut = activite.statut
+    this.enregistrer()
+    try {
+      return await f()
+    } finally {
+      const m = (this.etat.modeles[activite.modele] ??= { roles: [], appels: 0, duree: 0 })
+      if (!m.roles.includes(activite.role)) m.roles.push(activite.role)
+      m.appels += 1
+      m.duree += Date.now() - debut
+      this.etat.activite = null
+      this.enregistrer()
+    }
   }
 
   enFile(f) {
@@ -101,11 +131,18 @@ export class Orchestre {
     return lancer(this.config.node, args, { cwd })
   }
 
-  async executer(tache, consigne) {
-    if (tache.modele === HAIKU) {
-      return lancer('claude', ['-p', '--model', 'haiku', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,Write,Glob,Grep', '--strict-mcp-config', '--append-system-prompt', REGLES_DEV], { cwd: tache.chemin, entree: consigne })
-    }
-    return this.pi(tache.chemin, tache.modele, REGLES_DEV, consigne)
+  async executer(tache, consigne, statut) {
+    return this.suivre({ outil: statut === 'correction' ? 'corriger' : 'developper', tache: tache.id, modele: tache.modele, role: 'dev', statut }, async () => {
+      if (tache.modele !== HAIKU) return this.pi(tache.chemin, tache.modele, REGLES_DEV, consigne)
+      const r = await lancer('claude', ['-p', '--model', 'haiku', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,Write,Glob,Grep', '--strict-mcp-config', '--append-system-prompt', REGLES_DEV], { cwd: tache.chemin, entree: consigne })
+      try {
+        const j = JSON.parse(r.sortie)
+        ajouterUsage(this.etat.usageClaude, j.modelUsage)
+        return { ...r, sortie: String(j.result ?? '') }
+      } catch {
+        return r
+      }
+    })
   }
 
   async valider(tache, message) {
@@ -156,12 +193,19 @@ export class Orchestre {
       const branche = `${this.config.branche}-${t.id}`
       const chemin = join(this.config.dossierTaches, 'taches', t.id)
       await git(this.config.projet, 'worktree', 'add', '-q', '-b', branche, chemin, base)
-      const tache = { id: t.id, consigne: t.consigne, fichiers: t.fichiers, modele: t.modele, editeur: editeurDev(this.config, t.modele), branche, chemin, base, tours: 0, verdict: null }
+      const tache = { id: t.id, consigne: t.consigne, fichiers: t.fichiers, modele: t.modele, editeur: editeurDev(this.config, t.modele), branche, chemin, base, tours: 0, verdict: null, statut: 'attente', relecteur: null }
       this.etat.taches[t.id] = tache
+      this.etat.ordre.push(t.id)
       this.enregistrer()
+    }
+    for (const t of taches) {
+      const tache = this.etat.taches[t.id]
+      const { branche } = tache
       const consigne = `${t.consigne}\n\nFichiers concernés :\n${t.fichiers.map((f) => `- ${f}`).join('\n') || '- (à créer selon la consigne)'}`
-      const r = await this.executer(tache, consigne)
+      const r = await this.executer(tache, consigne, 'dev')
       const stat = await this.valider(tache, `atelier(${t.id}) : ${t.consigne.split('\n')[0].slice(0, 60)}`)
+      tache.statut = r.code === 0 ? 'a_relire' : 'echec'
+      this.enregistrer()
       rapports.push(`## ${t.id} (${t.modele}) — branche ${branche}\n${r.code === 0 ? '' : `Échec du dev (code ${r.code}) : ${couper(r.erreurs, 800)}\n`}${stat || 'Aucun fichier modifié.'}\n${couper(r.sortie.trim(), 1500)}`)
     }
     return rapports.join('\n\n')
@@ -182,12 +226,16 @@ export class Orchestre {
       const diff = await git(t.chemin, 'diff', `${t.base}..HEAD`)
       if (!diff) {
         t.verdict = 'a_corriger'
+        t.statut = 'a_corriger'
+        this.enregistrer()
         rapports.push(`## ${id}\nVerdict : a_corriger\nLe dev n’a rien modifié.`)
         continue
       }
       const consigne = `Tâche demandée au développeur :\n${t.consigne}\n\nDiff à relire :\n\`\`\`diff\n${couper(diff, DIFF_MAX)}\n\`\`\``
-      const r = await this.pi(t.chemin, modele, REGLES_REVIEW, consigne, 'read,grep,find,ls')
+      t.relecteur = modele
+      const r = await this.suivre({ outil: 'relire', tache: id, modele, role: 'review', statut: 'review' }, () => this.pi(t.chemin, modele, REGLES_REVIEW, consigne, 'read,grep,find,ls'))
       t.verdict = r.code === 0 ? lireVerdict(r.sortie) : 'illisible'
+      t.statut = t.verdict
       t.remarques = couper(r.sortie.trim(), 3000)
       this.enregistrer()
       rapports.push(`## ${id} relu par ${modele}\nVerdict : ${t.verdict}\n${r.code === 0 ? t.remarques : `Échec de la review : ${couper(r.erreurs, 800)}`}`)
@@ -210,8 +258,10 @@ export class Orchestre {
       t.tours += 1
       this.enregistrer()
       const consigne = `Tâche :\n${t.consigne}\n\nLe relecteur demande ces corrections :\n${remarques || t.remarques || ''}\n\nCorrige seulement ce qui est demandé.`
-      const r = await this.executer(t, consigne)
+      const r = await this.executer(t, consigne, 'correction')
       const stat = await this.valider(t, `atelier(${id}) : corrections, tour ${t.tours}`)
+      t.statut = 'a_relire'
+      this.enregistrer()
       rapports.push(`## ${id} — tour ${t.tours}/${this.config.tours}\n${stat}\n${couper(r.sortie.trim(), 1500)}`)
     }
     return rapports.join('\n\n')
@@ -222,10 +272,12 @@ export class Orchestre {
     if (!m) throw new Error('aucun modèle de contrôle configuré pour ce choix')
     if ((await git(this.config.projet, 'status', '--porcelain')) !== '') throw new Error('la branche principale a des modifications non commitées : l’intégrateur doit commiter avant le contrôle')
     const consigne = `Contrôles à lancer : ${commandes?.trim() || 'trouve les commandes de build, lint et tests du projet (README, AGENTS.md, justfile, package.json, Cargo.toml) et lance celles qui concernent les fichiers modifiés depuis la base de la session.'}`
-    const r = await this.pi(this.config.projet, m.modele, REGLES_CONTROLE, consigne, 'read,bash,grep,find,ls')
+    const r = await this.suivre({ outil: 'controler', modele: m.modele, role: 'controle' }, () => this.pi(this.config.projet, m.modele, REGLES_CONTROLE, consigne, 'read,bash,grep,find,ls'))
     await git(this.config.projet, 'reset', '-q', '--hard', 'HEAD')
     await git(this.config.projet, 'clean', '-q', '-fd')
     const c = lireControle(r.sortie)
+    this.etat.controles = [...this.etat.controles, { quand: Date.now(), modele: m.modele, passe: c.passe, echecs: c.echecs }].slice(-10)
+    this.enregistrer()
     return `${c.passe ? 'Tous les contrôles passent.' : c.echecs.length ? `${c.echecs.length} échec(s) :\n${c.echecs.map((e) => `- ${e}`).join('\n')}` : 'Résultat du contrôle illisible.'}\n\nSortie du contrôle (${m.modele}) :\n${couper(r.sortie.trim(), 3000)}`
   }
 
@@ -235,8 +287,10 @@ export class Orchestre {
       if (existsSync(t.chemin)) await git(this.config.projet, 'worktree', 'remove', '--force', t.chemin).catch(() => {})
       const fusionnee = await lancer('git', ['merge-base', '--is-ancestor', t.branche, 'HEAD'], { cwd: this.config.projet })
       if (fusionnee.code === 0) await git(this.config.projet, 'branch', '-q', '-D', t.branche).catch(() => {})
+      if (fusionnee.code === 0) t.statut = 'fusionnee'
       faites.push(`${t.id} : ${fusionnee.code === 0 ? 'fusionnée, branche supprimée' : `non fusionnée, branche ${t.branche} gardée`}`)
     }
+    this.enregistrer()
     return faites.join('\n') || 'Aucune tâche.'
   }
 }

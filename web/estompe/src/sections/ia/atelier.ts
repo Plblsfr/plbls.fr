@@ -5,13 +5,20 @@ export type RolesAtelier = Record<Role, RoleModele[]>
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Mesures { sortie: number; generation: number; duree?: number }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
-export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number }
+export interface Fenetre { nom: string; utilisation: number; reprise: number; statut: string }
+export interface Abonnement { statut: string; fenetres: Fenetre[]; maj: number }
+export interface UsageModele { entree: number; sortie: number; cache: number; cout: number; tours: number }
+export interface SuiviClaude { source?: string; abonnement?: Abonnement; usage: Record<string, UsageModele> }
+export type StatutTache = 'attente' | 'dev' | 'a_relire' | 'review' | 'ok' | 'a_corriger' | 'illisible' | 'correction' | 'echec' | 'fusionnee'
+export interface TacheOrchestre { id: string; consigne: string; modele: string; editeur: string; tours: number; statut: StatutTache; relecteur: string | null }
+export interface EtatOrchestre { taches: Record<string, TacheOrchestre>; ordre: string[]; activite: { outil: string; tache?: string; modele: string; role: string; debut: number } | null; modeles: Record<string, { roles: string[]; appels: number; duree: number }>; usageClaude: Record<string, UsageModele>; controles: { quand: number; modele: string; passe: boolean; echecs: string[] }[] }
+export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number; suivi?: SuiviClaude }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
 export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string; roles: RolesAtelier; tours: number }
 export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; renfort_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
 export interface Flux { base: number; debutMessage?: number }
-export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }
+export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string; source?: string; abonnement?: Abonnement; usage?: Record<string, Ev> }
 export interface ChoixModele { valeur: string; label: string }
 export interface GroupeModeles { groupe: string; options: ChoixModele[] }
 
@@ -242,10 +249,12 @@ export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev, maintenant = Date
   }
 }
 
-export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
+export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev, maintenant = Date.now()): Retour {
   switch (ev.type) {
     case 'system':
-      return ev.subtype === 'init' ? { reprise: ev.session_id, modele: ev.model ? { provider: 'anthropic', id: String(ev.model) } : undefined } : {}
+      return ev.subtype === 'init' ? { reprise: ev.session_id, modele: ev.model ? { provider: 'anthropic', id: String(ev.model) } : undefined, source: ev.apiKeySource ? String(ev.apiKeySource) : undefined } : {}
+    case 'rate_limit_event':
+      return { abonnement: lireAbonnement(ev.rate_limit_info, maintenant) }
     case 'stream_event': {
       const e = ev.event ?? {}
       const t = enCours(tours)
@@ -295,7 +304,7 @@ export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
       const t = enCours(tours)
       if (erreur) t.erreur = erreur
       mesurer(t, nombre(ev.usage?.output_tokens), nombre(ev.duration_api_ms))
-      return { fin: true }
+      return ev.modelUsage && typeof ev.modelUsage === 'object' ? { fin: true, usage: ev.modelUsage } : { fin: true }
     }
     default:
       return {}
@@ -307,7 +316,7 @@ export function appliquer(harnais: Harnais, tours: Tour[], flux: Flux, ev: Ev, m
     const erreurs = String(ev.erreurs ?? '').trim()
     return { fin: true, arret: true, erreur: ev.code !== 0 && erreurs ? erreurs : undefined }
   }
-  return harnais === 'pi' ? appliquerPi(tours, flux, ev, maintenant) : appliquerClaude(tours, flux, ev)
+  return harnais === 'pi' ? appliquerPi(tours, flux, ev, maintenant) : appliquerClaude(tours, flux, ev, maintenant)
 }
 
 export function terminerTour(tours: Tour[], maintenant = Date.now()) {
@@ -326,4 +335,55 @@ export function resumeOutil(b: Extract<Bloc, { genre: 'outil' }>): string {
   }
   const v = args.command ?? args.file_path ?? args.path ?? args.pattern ?? args.url ?? args.query ?? args.description
   return typeof v === 'string' ? v.replace(/\s+/g, ' ').slice(0, 160) : ''
+}
+
+export function lireAbonnement(info: Ev | undefined, maintenant = Date.now()): Abonnement {
+  const fenetres = Object.entries((info?.unifiedWindows ?? {}) as Record<string, Ev>).map(([nom, f]) => ({ nom, utilisation: nombre(f.utilization), reprise: nombre(f.resetsAt) * 1000, statut: String(f.status ?? '') }))
+  return { statut: String(info?.status ?? ''), fenetres, maj: maintenant }
+}
+
+export function ajouterUsage(cumul: Record<string, UsageModele>, usage: Record<string, Ev> | undefined): Record<string, UsageModele> {
+  for (const [modele, u] of Object.entries(usage ?? {})) {
+    const c = (cumul[modele] ??= { entree: 0, sortie: 0, cache: 0, cout: 0, tours: 0 })
+    c.entree += nombre(u.inputTokens)
+    c.sortie += nombre(u.outputTokens)
+    c.cache += nombre(u.cacheReadInputTokens) + nombre(u.cacheCreationInputTokens)
+    c.cout += typeof u.costUSD === 'number' ? u.costUSD : 0
+    c.tours += 1
+  }
+  return cumul
+}
+
+const FENETRES: Record<string, string> = { five_hour: '5 heures', seven_day: '7 jours', seven_day_opus: '7 jours (Opus)', seven_day_sonnet: '7 jours (Sonnet)' }
+export const libelleFenetre = (nom: string) => FENETRES[nom] ?? nom.replace(/_/g, ' ')
+
+export function nomModele(modele: string): string {
+  const claude = /^claude-(opus|sonnet|haiku|fable)-(\d+)-(\d+)/i.exec(modele)
+  if (claude) return `${claude[1][0].toUpperCase()}${claude[1].slice(1)} ${claude[2]}.${claude[3]}`
+  if (modele === 'claude/haiku') return 'Haiku'
+  return modele.slice(modele.indexOf('/') + 1)
+}
+
+export const STATUTS: Record<StatutTache, { libelle: string; ton: 'neutre' | 'ok' | 'attention' | 'danger' | 'info' | 'rose' }> = {
+  attente: { libelle: 'En attente', ton: 'neutre' },
+  dev: { libelle: 'En dev', ton: 'rose' },
+  a_relire: { libelle: 'À relire', ton: 'info' },
+  review: { libelle: 'En review', ton: 'rose' },
+  ok: { libelle: 'Validée', ton: 'ok' },
+  a_corriger: { libelle: 'À corriger', ton: 'attention' },
+  illisible: { libelle: 'Review illisible', ton: 'attention' },
+  correction: { libelle: 'En correction', ton: 'rose' },
+  echec: { libelle: 'Échec', ton: 'danger' },
+  fusionnee: { libelle: 'Fusionnée', ton: 'ok' },
+}
+
+export function avancement(etat: EtatOrchestre | null) {
+  const taches = (etat?.ordre ?? []).map((id) => etat?.taches[id]).filter((t): t is TacheOrchestre => !!t)
+  const compte = (...s: StatutTache[]) => taches.filter((t) => s.includes(t.statut)).length
+  return { taches, total: taches.length, validees: compte('ok', 'fusionnee'), enCours: compte('dev', 'review', 'correction', 'attente', 'a_relire'), aCorriger: compte('a_corriger', 'illisible'), echecs: compte('echec') }
+}
+
+const ACTIONS: Record<string, string> = { developper: 'code', corriger: 'corrige', relire: 'relit', controler: 'lance les contrôles' }
+export function texteActivite(a: NonNullable<EtatOrchestre['activite']>): string {
+  return `${nomModele(a.modele)} ${ACTIONS[a.outil] ?? a.outil}${a.tache ? ` ${a.tache}` : ''}`
 }
