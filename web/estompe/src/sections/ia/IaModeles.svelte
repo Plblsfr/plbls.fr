@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
-  import { AVIS, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Modele } from './ia'
+  import { AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
 
@@ -52,6 +52,45 @@
     if (await confirmer({ titre: 'Supprimer le modèle', message: `Supprimer « ${nomLisible(m.fichier)} » (${taille(m.taille)}) de cet appareil ?`, action: 'Supprimer', destructif: true })) await tenter(() => ia.supprimerModele(m))
   }
 
+  let memoires = $state<Record<string, Memoire | null>>({})
+  const textes = $derived(ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur && !m.manquantes))
+
+  $effect(() => {
+    for (const m of textes) {
+      if (m.fichier in memoires) continue
+      memoires[m.fichier] = null
+      void appeler<Memoire>('ia_gabarit', { fichier: m.fichier }).then((r) => (memoires[m.fichier] = r), () => {})
+    }
+  })
+
+  function estimer(m: Modele, contexte: number | null) {
+    const mem = memoires[m.fichier]
+    if (!mem) return null
+    const moteur = ia.reglagesModele(m.fichier).moteur
+    return estimerModele(m.taille, mem.gabarit, mem, contexte ? memoireContexte(mem.gabarit, contexte, moteur.cache_k, moteur.cache_v) : 0)
+  }
+
+  const facteur = $derived(etalonnage(textes.flatMap((m) => {
+    const mesure = ia.index.vitesses?.[m.fichier]
+    const e = mesure ? estimer(m, ia.reglagesModele(m.fichier).contexte) : null
+    return mesure && e?.vitesse ? [{ mesure, estime: e.vitesse }] : []
+  })))
+
+  function resume(m: Modele) {
+    const contexte = ia.reglagesModele(m.fichier).contexte
+    const e = estimer(m, contexte)
+    if (!e) return ''
+    const mesure = ia.index.vitesses?.[m.fichier]
+    const ou = e.place === 'vram' ? 'carte graphique' : e.place === 'mixte' ? 'déborde en mémoire vive' : e.place === 'ram' ? 'mémoire vive' : e.place === 'disque' ? 'trop grand pour cet appareil' : ''
+    const vitesse = e.vitesse ? ` · ≈ ${Math.round(e.vitesse * facteur)} tok/s` : ''
+    return `≈ ${taille(e.total)}${contexte ? '' : ' sans le contexte'}${ou ? ` · ${ou}` : ''}${vitesse}${mesure ? ` (mesuré : ${Math.round(mesure)})` : ''}`
+  }
+
+  function regler(m: Modele, valeur: string) {
+    const r = ia.reglagesModele(m.fichier)
+    void tenter(() => ia.enregistrerReglagesModele(m.fichier, { ...r, contexte: valeur ? Number(valeur) : null }))
+  }
+
   const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
 </script>
 
@@ -72,7 +111,7 @@
         {#each locaux as m (m.fichier)}
           <li>
             <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
-            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
+            <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if memoires[m.fichier]}{@const mem = memoires[m.fichier]}{@const choisi = ia.reglagesModele(m.fichier).contexte}<div class="ia-estim"><select class="plbls-input plbls-select" aria-label="Contexte de {nomLisible(m.fichier)}" title="Contexte par défaut des discussions avec ce modèle" value={choisi == null ? '' : String(choisi)} onchange={(e) => regler(m, e.currentTarget.value)}>{#each CONTEXTES as c (c)}<option value={c == null ? '' : String(c)} disabled={c != null && !!mem?.gabarit.contexte_max && c > mem.gabarit.contexte_max}>{c == null ? 'Contexte auto' : `Contexte ${kilo(c)}`}</option>{/each}</select><span class="v-note" title="Estimation : poids du modèle et cache du contexte, vitesse d’écriture selon la part des poids lue à chaque jeton et la mémoire où elle se trouve, recalée sur les vitesses mesurées dans tes discussions.">{resume(m)}</span></div>{/if}{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
@@ -134,6 +173,8 @@
   .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ia-liste li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
   .ia-infos, .ia-depot { display: flex; flex-direction: column; min-width: 0; }
+  .ia-estim { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .ia-estim select { width: auto; padding-block: 2px; }
   .ia-manque { color: var(--danger, var(--rose-fonce)); }
   .ia-depot { border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 </style>
