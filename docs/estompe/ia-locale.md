@@ -125,6 +125,15 @@ Le code PIN (6 à 12 chiffres) est choisi au premier accès. Clé dérivée par 
 est chiffrée en XChaCha20-Poly1305 avec son nom en données associées, dans `ia/donnees/<nom>.bin`. La clé n'existe qu'en mémoire, effacée au verrouillage
 (bouton, ou 10 minutes sans activité). Code oublié : « Tout effacer » supprime les données chiffrées et garde les modèles.
 
+Cache de chaque discussion : après chaque réponse, l'état du moteur (cache K/V et jetons déjà lus) est enregistré chiffré sous `cache-<id>`,
+avec la signature du moteur (modèle, projecteur, attention flash, types du cache, options libres). Il est rechargé quand la discussion revient
+dans un moteur qui ne l'a pas en mémoire (moteur relancé, 9 minutes sans demande, autre discussion entre-temps) et si la signature est la même ;
+sinon la discussion est relue comme avant. Supprimer une discussion supprime son cache. Windows : emplacement 0 de llama-server
+(`--slot-save-path ia/moteurs/emplacements`, `/slots/0?action=save|restore`) ; le fichier en clair n'existe que le temps de l'échange
+avec le moteur et le dossier est vidé au déverrouillage. Les discussions passent l'une après l'autre dans cet emplacement. Pas de cache
+pour une discussion avec images (refusé par llama-server). Android : `llama_state_seq_get_data` / `llama_state_seq_set_data`, rien en clair sur le disque.
+Sessions de l'Atelier : pas de cache enregistré (le routeur de modèles choisit lui-même l'emplacement de chaque requête de Pi).
+
 ## Fichiers joints
 
 Images (réduites à 1 536 px, envoyées au modèle s'il a un projecteur), PDF (texte extrait par pdf.js, pas d'OCR), Word `.docx`, texte et code. Le texte des fichiers est ajouté au message.

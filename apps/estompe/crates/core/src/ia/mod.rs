@@ -2,6 +2,7 @@
 pub mod atelier;
 #[cfg(any(target_os = "android", test))]
 pub mod bibliotheque;
+pub mod cache;
 pub mod coffre;
 pub mod materiel;
 pub mod modeles;
@@ -31,6 +32,15 @@ use moteur::{Config, Genre, Morceau, Serveur};
 
 const MEMOIRE_ARGON2: u32 = 64 * 1024;
 const PASSES_ARGON2: u32 = 3;
+#[cfg(not(target_os = "android"))]
+const INACTIVITE: Duration = Duration::from_secs(540);
+
+#[cfg(not(target_os = "android"))]
+pub struct Emplacement {
+    conversation: String,
+    pid: u32,
+    depuis: Instant,
+}
 
 #[derive(Default)]
 pub struct Ia {
@@ -44,6 +54,8 @@ pub struct Ia {
     atelier: atelier::Sessions,
     #[cfg(not(target_os = "android"))]
     routeur: tokio::sync::Mutex<Option<atelier::Routeur>>,
+    #[cfg(not(target_os = "android"))]
+    emplacement: Arc<tokio::sync::Mutex<Option<Emplacement>>>,
     #[cfg(not(target_os = "android"))]
     strata: tokio::sync::Mutex<Option<StrataActif>>,
     #[cfg(target_os = "android")]
@@ -107,6 +119,11 @@ impl Drop for StrataActif {
 
 fn racine(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("ia"))
+}
+
+#[cfg(not(target_os = "android"))]
+fn dossier_emplacements(racine: &Path) -> PathBuf {
+    racine.join("moteurs").join("emplacements")
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -193,6 +210,8 @@ pub async fn ia_creer(app: AppHandle, ia: State<'_, Ia>, pin: String) -> Result<
 pub async fn ia_deverrouiller(app: AppHandle, ia: State<'_, Ia>, pin: String) -> Result<(), String> {
     let r = racine(&app)?;
     let debut = Instant::now();
+    #[cfg(not(target_os = "android"))]
+    let _ = fs::remove_dir_all(dossier_emplacements(&r));
     let resultat = tauri::async_runtime::spawn_blocking(move || coffre::ouvrir(&r, &pin)).await.map_err(|e| e.to_string())?;
     match resultat {
         Ok(cle) => {
@@ -239,7 +258,11 @@ pub fn ia_ecrire(app: AppHandle, ia: State<'_, Ia>, nom: String, texte: String) 
 #[tauri::command]
 pub fn ia_supprimer(app: AppHandle, ia: State<'_, Ia>, nom: String) -> Result<(), String> {
     ia.cle()?;
-    coffre::supprimer(&racine(&app)?, &nom)
+    let r = racine(&app)?;
+    if let Some(conversation) = nom.strip_prefix("conv-") {
+        coffre::supprimer(&r, &cache::nom(conversation)?)?;
+    }
+    coffre::supprimer(&r, &nom)
 }
 
 #[tauri::command]
@@ -596,12 +619,17 @@ pub struct Discussion {
     #[serde(default)]
     options: moteur::OptionsTexte,
     corps: serde_json::Map<String, serde_json::Value>,
+    #[serde(default)]
+    conversation: Option<String>,
 }
 
 #[tauri::command]
 pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion, canal: Channel<Morceau>) -> Result<(), String> {
-    ia.cle()?;
+    let cle_coffre = ia.cle()?;
     requete.options.valider()?;
+    if let Some(c) = &requete.conversation {
+        cache::nom(c)?;
+    }
     let r = racine(&app)?;
     #[cfg(not(target_os = "android"))]
     if requete.modele.starts_with(strata::PREFIXE) {
@@ -618,15 +646,90 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
     let projecteur = requete.projecteur.as_deref().map(|p| modeles::chemin(&r, Genre::Texte, p)).transpose()?;
     let annule = ia.annulation(&requete.id);
     #[cfg(target_os = "android")]
-    let resultat = discuter_local(&r, &ia, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
+    let resultat = discuter_local(&r, &ia, cle_coffre, requete.conversation, modele, projecteur, requete.contexte, requete.corps, annule, canal).await;
     #[cfg(not(target_os = "android"))]
     let resultat = async {
-        let (url, cle) = demarrer(&app, &ia, Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, options: requete.options, ..Config::default() }).await?;
-        diffuser(&url, &cle, requete.corps, &annule, &canal, true).await
+        let mut place = ia.emplacement.clone().lock_owned().await;
+        let emplacements = dossier_emplacements(&r);
+        fs::create_dir_all(&emplacements).map_err(|e| e.to_string())?;
+        let config = Config { genre: Genre::Texte, modele, projecteur, contexte: requete.contexte, options: requete.options, emplacements: Some(emplacements), ..Config::default() };
+        let signature = signature_texte(&config);
+        let (url, cle) = demarrer(&app, &ia, config).await?;
+        let pid = ia.texte.lock().await.as_ref().map(Serveur::pid);
+        if let (Some(conversation), Some(pid)) = (&requete.conversation, pid) {
+            if !place.as_ref().is_some_and(|e| e.conversation == *conversation && e.pid == pid && e.depuis.elapsed() < INACTIVITE) {
+                let _ = restaurer(&r, cle_coffre.clone(), conversation, &signature, &url, &cle).await;
+            }
+        }
+        *place = requete.conversation.zip(pid).map(|(conversation, pid)| Emplacement { conversation, pid, depuis: Instant::now() });
+        let mut corps = requete.corps;
+        corps.insert("id_slot".into(), 0.into());
+        diffuser(&url, &cle, corps, &annule, &canal, true).await?;
+        tauri::async_runtime::spawn(async move {
+            if let Some(e) = place.as_mut() {
+                let _ = sauver(&r, cle_coffre, &e.conversation, &signature, &url, &cle).await;
+                e.depuis = Instant::now();
+            }
+        });
+        Ok(())
     }
     .await;
     ia.terminer(&requete.id);
     resultat
+}
+
+#[cfg(not(target_os = "android"))]
+fn signature_texte(c: &Config) -> String {
+    let o = &c.options;
+    format!("{}|{:?}|{:?}|{:?}|{:?}|{}", c.modele.display(), c.projecteur, o.flash, o.cache_k, o.cache_v, o.supplementaires)
+}
+
+#[cfg(not(target_os = "android"))]
+async fn action_emplacement(url: &str, cle: &str, action: &str, fichier: &str) -> Result<(), String> {
+    let reponse = client()?
+        .post(format!("{url}/slots/0?action={action}"))
+        .bearer_auth(cle)
+        .header("content-type", "application/json")
+        .body(serde_json::json!({ "filename": fichier }).to_string())
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if reponse.status().is_success() {
+        Ok(())
+    } else {
+        Err(reponse.text().await.unwrap_or_default())
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+async fn restaurer(r: &Path, cle_coffre: Cle, conversation: &str, signature: &str, url: &str, cle: &str) -> Result<(), String> {
+    let fichier = format!("{}.bin", moteur::jeton()?);
+    let chemin = dossier_emplacements(r).join(&fichier);
+    let (dossier, conversation, signature, c) = (r.to_path_buf(), conversation.to_owned(), signature.to_owned(), chemin.clone());
+    let ecrit = tauri::async_runtime::spawn_blocking(move || cache::lire(&dossier, &cle_coffre, &conversation, &signature).is_some_and(|etat| fs::write(&c, etat).is_ok())).await.map_err(|e| e.to_string())?;
+    if !ecrit {
+        let _ = fs::remove_file(&chemin);
+        return Ok(());
+    }
+    let resultat = action_emplacement(url, cle, "restore", &fichier).await;
+    let _ = fs::remove_file(&chemin);
+    resultat
+}
+
+#[cfg(not(target_os = "android"))]
+async fn sauver(r: &Path, cle_coffre: Cle, conversation: &str, signature: &str, url: &str, cle: &str) -> Result<(), String> {
+    let fichier = format!("{}.bin", moteur::jeton()?);
+    let chemin = dossier_emplacements(r).join(&fichier);
+    let resultat = action_emplacement(url, cle, "save", &fichier).await;
+    let (dossier, conversation, signature) = (r.to_path_buf(), conversation.to_owned(), signature.to_owned());
+    tauri::async_runtime::spawn_blocking(move || {
+        let etat = fs::read(&chemin);
+        let _ = fs::remove_file(&chemin);
+        resultat?;
+        cache::ecrire(&dossier, &cle_coffre, &conversation, &signature, &etat.map_err(|e| e.to_string())?)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(target_os = "android")]
@@ -634,6 +737,8 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
 async fn discuter_local(
     r: &Path,
     ia: &Ia,
+    cle_coffre: Cle,
+    conversation: Option<String>,
     modele: PathBuf,
     projecteur: Option<PathBuf>,
     contexte: Option<u32>,
@@ -649,17 +754,36 @@ async fn discuter_local(
     let config = bibliotheque::Config { modele, projecteur, contexte: contexte.unwrap_or(4096) };
     let corps = serde_json::Value::Object(corps);
     let local = ia.local.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    let (r, sauvegarde) = (r.to_path_buf(), local.clone());
+    let resultat = tauri::async_runtime::spawn_blocking(move || {
         let mut verrou = local.lock().unwrap_or_else(|e| e.into_inner());
         if verrou.as_ref().map_or(true, |m| m.config != config) {
             *verrou = None;
             *verrou = Some(bibliotheque::Moteur::charger(&dossier, config)?);
         }
         let m = verrou.as_mut().ok_or("moteur absent")?;
-        m.generer(&corps, &annule, |x| canal.send(x).map_err(|e| e.to_string()))
+        if let Some(c) = conversation.as_deref().filter(|c| m.conversation.as_deref() != Some(*c)) {
+            if let Some(etat) = cache::lire(&r, &cle_coffre, c, &m.signature()) {
+                m.importer(&etat);
+            }
+        }
+        m.conversation = conversation;
+        m.generer(&corps, &annule, |x| canal.send(x).map_err(|e| e.to_string())).map(|()| (r, cle_coffre, m.conversation.clone()))
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+    let (r, cle_coffre, conversation) = resultat?;
+    if let Some(c) = conversation {
+        tauri::async_runtime::spawn_blocking(move || {
+            let verrou = sauvegarde.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(m) = verrou.as_ref().filter(|m| m.conversation.as_deref() == Some(c.as_str())) {
+                if let Some(etat) = m.exporter() {
+                    let _ = cache::ecrire(&r, &cle_coffre, &c, &m.signature(), &etat);
+                }
+            }
+        });
+    }
+    Ok(())
 }
 
 #[cfg(not(target_os = "android"))]

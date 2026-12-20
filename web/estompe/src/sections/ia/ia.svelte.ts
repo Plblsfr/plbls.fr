@@ -405,7 +405,7 @@ class EspaceIa {
         else messages.push({ role: 'user', content: relance })
       }
       const corps = { ...corpsEchantillonnage(reglages.echantillonnage), ...(sansReflexion ? { chat_template_kwargs: { enable_thinking: false } } : {}), messages, temperature: c.temperature, ...(tools.length ? { tools } : {}) }
-      await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
+      await appeler('ia_discuter', { requete: { id: requete, conversation: c.id, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
     }
     let outils = this.outilsActifs(c)
     const appel = async (relance?: string) => {

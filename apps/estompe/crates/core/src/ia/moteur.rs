@@ -284,6 +284,7 @@ pub struct Config {
     pub loras: Option<PathBuf>,
     pub t5xxl: Option<PathBuf>,
     pub bruit: Option<PathBuf>,
+    pub emplacements: Option<PathBuf>,
     pub options: OptionsTexte,
 }
 
@@ -372,6 +373,9 @@ pub fn arguments(c: &Config, port: u16, cle: &str) -> Vec<String> {
             }
             if let Some(n) = c.contexte {
                 a.extend(["-c".into(), n.to_string()]);
+            }
+            if let Some(d) = &c.emplacements {
+                a.extend(["--slot-save-path".into(), d.to_string_lossy().into_owned()]);
             }
             c.options.arguments(&mut a);
         }
@@ -569,9 +573,9 @@ mod tests {
 
     #[test]
     fn arguments_du_serveur_de_texte() {
-        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), ..Config::default() };
+        let c = Config { genre: Genre::Texte, modele: "m.gguf".into(), projecteur: Some("p.gguf".into()), contexte: Some(8192), emplacements: Some("cache".into()), ..Config::default() };
         let a = arguments(&c, 4000, "k").join(" ");
-        assert_eq!(a, "-m m.gguf --host 127.0.0.1 --port 4000 --api-key k --offline --no-mmproj-auto --sleep-idle-seconds 600 -lv 2 --mmproj p.gguf -c 8192");
+        assert_eq!(a, "-m m.gguf --host 127.0.0.1 --port 4000 --api-key k --offline --no-mmproj-auto --sleep-idle-seconds 600 -lv 2 --mmproj p.gguf -c 8192 --slot-save-path cache");
         let i = Config { genre: Genre::Images, modele: "sd.safetensors".into(), ..Config::default() };
         assert!(arguments(&i, 4001, "k").join(" ").starts_with("--model sd.safetensors --listen-ip 127.0.0.1 --listen-port 4001 --api-key k"));
         let z = Config { vae: Some("ae.safetensors".into()), encodeur: Some("qwen.gguf".into()), modele: "z.gguf".into(), ..i };
