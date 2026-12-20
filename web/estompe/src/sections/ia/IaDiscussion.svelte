@@ -4,7 +4,7 @@
   import { renderMarkdown } from '../../lib/markdown'
   import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
+  import { CHOIX_OUTILS, CONTEXTES, ESPACE_IA, type ChoixOutil, LIBELLES_ACTION, citer, numeros, sourcesRecherches, type Source, estModeleSvg, estStrata, extraireSvg, contientImages, nomLisible, nouvelleConversation, projecteurPar, quantification, taille, tempsParJeton, titreDepuis, LECTURE_DEBORDEMENT, lignesRessources, memoireContexte, placeMemoire, kilo, type Memoire, type Ressources, type Conversation, type Message, type Piece } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import { lirePiece } from './fichiers'
   import IaMoteur from './IaMoteur.svelte'
@@ -40,7 +40,8 @@
   let memoire = $state<Memoire | null>(null)
   const cache = $derived(actuel ? ia.reglagesModele(actuel.fichier).moteur : null)
   const kv = (jetons: number) => (memoire && cache ? memoireContexte(memoire.gabarit, jetons, cache.cache_k, cache.cache_v) : null)
-  const jetonsPrevus = $derived(conv?.contexte ?? charge?.contexte ?? null)
+  const contexteModele = $derived(actuel ? ia.reglagesModele(actuel.fichier).contexte : null)
+  const jetonsPrevus = $derived(conv?.contexte ?? contexteModele ?? charge?.contexte ?? null)
   const prevu = $derived(actuel && jetonsPrevus ? kv(jetonsPrevus) : null)
   const place = $derived(actuel && prevu != null && memoire ? placeMemoire(actuel.taille + prevu, memoire) : null)
   const capacite = $derived(memoire?.vram ? { octets: memoire.vram, nom: 'VRAM' } : memoire?.ram ? { octets: memoire.ram, nom: 'RAM' } : null)
@@ -208,7 +209,6 @@
   }
 
   const copier = (texte: string) => navigator.clipboard.writeText(texte).catch((e) => (erreur = texteErreur(e)))
-  const kilo = (n: number) => (n < 1000 ? String(n) : `${(n / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k`)
   function reglerContexte() {
     panneau = true
     void tick().then(() => document.getElementById('ia-ctx')?.focus())
@@ -230,7 +230,7 @@
   <div class="main-head-actions">
     {#if actuel}
       <button type="button" class="ia-etat-modele" class:plein={!!charge?.contexte && charge.utilise / charge.contexte >= 0.9} onclick={reglerContexte} title="Régler la taille du contexte">
-        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {charge?.contexte ? `${kilo(charge.utilise)} / ${kilo(charge.contexte)}` : conv?.contexte ? kilo(conv.contexte) : 'auto'}</span>
+        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {charge?.contexte ? `${kilo(charge.utilise)} / ${kilo(charge.contexte)}` : (conv?.contexte ?? contexteModele) ? kilo(conv?.contexte ?? contexteModele ?? 0) : 'auto'}</span>
       </button>
     {/if}
     <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
@@ -385,7 +385,7 @@
       <select id="ia-ctx" class="plbls-input plbls-select" bind:value={conv.contexte} onchange={enregistrerReglages}>
         {#each CONTEXTES as c (c)}
           {@const octets = c === null ? null : kv(c)}
-          <option value={c} disabled={c !== null && !!memoire?.gabarit.contexte_max && c > memoire.gabarit.contexte_max}>{c === null ? 'Automatique' : `${kilo(c)}${octets != null ? ` · ${taille(octets)}` : ''}`}</option>
+          <option value={c} disabled={c !== null && !!memoire?.gabarit.contexte_max && c > memoire.gabarit.contexte_max}>{c === null ? (contexteModele ? `Celui du modèle (${kilo(contexteModele)})` : 'Automatique') : `${kilo(c)}${octets != null ? ` · ${taille(octets)}` : ''}`}</option>
         {/each}
       </select>
       {#if actuel && prevu != null && capacite}

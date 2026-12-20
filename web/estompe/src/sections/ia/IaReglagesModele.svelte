@@ -22,7 +22,7 @@
 
   function appliquerConseil() {
     if (!conseil) return
-    r = { moteur: { ...r.moteur, ...conseil.reglages.moteur }, echantillonnage: { ...r.echantillonnage, ...conseil.reglages.echantillonnage } }
+    r = { ...r, moteur: { ...r.moteur, ...conseil.reglages.moteur }, echantillonnage: { ...r.echantillonnage, ...conseil.reglages.echantillonnage } }
     void enregistrer()
   }
 
