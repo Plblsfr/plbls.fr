@@ -7,7 +7,10 @@ pub mod coffre;
 pub mod materiel;
 pub mod modeles;
 pub mod moteur;
+pub mod gabarit;
 pub mod ressources;
+#[cfg(not(target_os = "android"))]
+pub mod strata;
 pub mod web;
 
 use std::collections::HashMap;
@@ -53,6 +56,8 @@ pub struct Ia {
     routeur: tokio::sync::Mutex<Option<atelier::Routeur>>,
     #[cfg(not(target_os = "android"))]
     emplacement: Arc<tokio::sync::Mutex<Option<Emplacement>>>,
+    #[cfg(not(target_os = "android"))]
+    strata: tokio::sync::Mutex<Option<StrataActif>>,
     #[cfg(target_os = "android")]
     local: Arc<Mutex<Option<bibliotheque::Moteur>>>,
 }
@@ -85,11 +90,30 @@ impl Ia {
         #[cfg(not(target_os = "android"))]
         {
             *self.routeur.lock().await = None;
+            if let Ok(mut s) = self.strata.try_lock() {
+                *s = None;
+            }
         }
         #[cfg(target_os = "android")]
         {
             *self.local.lock().unwrap_or_else(|e| e.into_inner()) = None;
         }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+struct StrataActif {
+    id: String,
+    contexte: Option<u32>,
+    url: String,
+    cle: String,
+    racine: PathBuf,
+}
+
+#[cfg(not(target_os = "android"))]
+impl Drop for StrataActif {
+    fn drop(&mut self) {
+        strata::arreter(&self.racine);
     }
 }
 
@@ -112,7 +136,22 @@ pub struct Etat {
     deverrouille: bool,
     texte: Moteur,
     images: Moteur,
+    strata: EtatStrata,
     outils: bool,
+}
+
+#[derive(Serialize)]
+pub struct EtatStrata {
+    disponible: bool,
+    installe: bool,
+    version: Option<&'static str>,
+}
+
+fn strata_etat(_racine: &Path) -> EtatStrata {
+    #[cfg(not(target_os = "android"))]
+    return EtatStrata { disponible: strata::CONTROLE.is_some(), installe: strata::installe(_racine), version: strata::CONTROLE.as_ref().map(|p| p.version) };
+    #[cfg(target_os = "android")]
+    EtatStrata { disponible: false, installe: false, version: None }
 }
 
 #[derive(Serialize)]
@@ -142,6 +181,7 @@ pub fn ia_etat(app: AppHandle, ia: State<'_, Ia>) -> Result<Etat, String> {
         deverrouille: ia.cle.lock().unwrap_or_else(|e| e.into_inner()).is_some(),
         texte: moteur_etat(&r, Genre::Texte),
         images: moteur_etat(&r, Genre::Images),
+        strata: strata_etat(&r),
         outils: cfg!(not(target_os = "android")),
     })
 }
@@ -347,13 +387,27 @@ pub fn ia_annuler(ia: State<'_, Ia>, id: String) {
 #[tauri::command]
 pub fn ia_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<modeles::Modele>, String> {
     ia.cle()?;
-    Ok(modeles::lister(&racine(&app)?))
+    let r = racine(&app)?;
+    #[allow(unused_mut)]
+    let mut liste = modeles::lister(&r);
+    #[cfg(not(target_os = "android"))]
+    liste.extend(strata::MODELES.iter().filter(|m| strata::prepare(&r, m)).map(|m| modeles::Modele { genre: Genre::Texte, fichier: m.id(), taille: m.taille, projecteur: false, manquantes: 0 }));
+    Ok(liste)
 }
 
 #[tauri::command]
-pub fn ia_modele_supprimer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, fichier: String) -> Result<(), String> {
+pub async fn ia_modele_supprimer(app: AppHandle, ia: State<'_, Ia>, genre: Genre, fichier: String) -> Result<(), String> {
     ia.cle()?;
     let r = racine(&app)?;
+    #[cfg(not(target_os = "android"))]
+    if fichier.starts_with(strata::PREFIXE) {
+        let m = strata::trouver(&fichier)?;
+        let mut actif = ia.strata.lock().await;
+        if actif.as_ref().is_some_and(|a| a.id == fichier) {
+            *actif = None;
+        }
+        return strata::supprimer(&r, m);
+    }
     for f in modeles::parties(&fichier) {
         match fs::remove_file(modeles::chemin(&r, genre, &f)?) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
@@ -430,6 +484,36 @@ async fn lire_page(client: reqwest::Client, url: String) -> Option<String> {
     Some(if html { web::texte_page(&texte, web::TAILLE_PAGE) } else { web::tronquer(&texte.split_whitespace().collect::<Vec<_>>().join(" "), web::TAILLE_PAGE) })
 }
 
+async fn vram(ia: &Ia, r: &Path) -> Result<u64, String> {
+    let exe = moteur::executable_actif(r, Genre::Texte);
+    if let Some(v) = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|(e, _)| Some(e) == exe.as_ref()).map(|(_, v)| v) {
+        return Ok(v);
+    }
+    let racine = r.to_path_buf();
+    let v = tauri::async_runtime::spawn_blocking(move || materiel::vram(&racine)).await.map_err(|e| e.to_string())?;
+    if let Some(exe) = exe.filter(|e| e.is_file()) {
+        *ia.vram.lock().unwrap_or_else(|e| e.into_inner()) = Some((exe, v));
+    }
+    Ok(v)
+}
+
+#[derive(Serialize)]
+pub struct Memoire {
+    gabarit: gabarit::Gabarit,
+    ram: Option<u64>,
+    vram: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn ia_gabarit(app: AppHandle, ia: State<'_, Ia>, fichier: String) -> Result<Memoire, String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    let chemin = modeles::chemin(&r, Genre::Texte, &fichier)?;
+    let vram = vram(&ia, &r).await?;
+    let (gabarit, ram) = tauri::async_runtime::spawn_blocking(move || (gabarit::lire_fichier(&chemin), materiel::ram())).await.map_err(|e| e.to_string())?;
+    Ok(Memoire { gabarit: gabarit?, ram, vram: Some(vram).filter(|v| *v > 0) })
+}
+
 #[tauri::command]
 pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, depot: String) -> Result<Vec<modeles::FichierHf>, String> {
     ia.cle()?;
@@ -439,17 +523,13 @@ pub async fn ia_hf_fichiers(app: AppHandle, ia: State<'_, Ia>, genre: Genre, dep
     if genre == Genre::Texte {
         let r = racine(&app)?;
         let arch = materiel::architecture(&json).map(str::to_string);
-        let exe = moteur::executable_actif(&r, Genre::Texte);
-        let connue = ia.vram.lock().unwrap_or_else(|e| e.into_inner()).clone().filter(|(e, _)| Some(e) == exe.as_ref()).map(|(_, v)| v);
-        let (reconnue, vram, ram) = tauri::async_runtime::spawn_blocking(move || {
+        let vram = vram(&ia, &r).await?;
+        let (reconnue, ram) = tauri::async_runtime::spawn_blocking(move || {
             let reconnue = arch.zip(materiel::bibliotheque(&r)).and_then(|(a, b)| fs::read(b).ok().map(|d| materiel::architecture_reconnue(&d, &a)));
-            (reconnue, connue.unwrap_or_else(|| materiel::vram(&r)), materiel::ram())
+            (reconnue, materiel::ram())
         })
         .await
         .map_err(|e| e.to_string())?;
-        if let Some(exe) = exe.filter(|e| e.is_file()) {
-            *ia.vram.lock().unwrap_or_else(|e| e.into_inner()) = Some((exe, vram));
-        }
         for f in fichiers.iter_mut().filter(|f| !f.projecteur) {
             f.avis = materiel::avis(f.taille, reconnue, ram.map(|ram| materiel::Materiel { ram, vram }));
         }
@@ -511,6 +591,9 @@ async fn demarrer(app: &AppHandle, ia: &Ia, config: Config) -> Result<(String, S
         }
     }
     *verrou = None;
+    if let Ok(mut s) = ia.strata.try_lock() {
+        *s = None;
+    }
     let autre = if genre == Genre::Texte { Genre::Images } else { Genre::Texte };
     if let Ok(mut s) = ia.serveur(autre).try_lock() {
         *s = None;
@@ -548,6 +631,17 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
         cache::nom(c)?;
     }
     let r = racine(&app)?;
+    #[cfg(not(target_os = "android"))]
+    if requete.modele.starts_with(strata::PREFIXE) {
+        let annule = ia.annulation(&requete.id);
+        let resultat = async {
+            let (url, cle) = demarrer_strata(&r, &ia, &requete.modele, requete.contexte, &annule, None).await?;
+            diffuser(&url, &cle, requete.corps, &annule, &canal, false).await
+        }
+        .await;
+        ia.terminer(&requete.id);
+        return resultat;
+    }
     let modele = modeles::chemin(&r, Genre::Texte, &requete.modele)?;
     let projecteur = requete.projecteur.as_deref().map(|p| modeles::chemin(&r, Genre::Texte, p)).transpose()?;
     let annule = ia.annulation(&requete.id);
@@ -569,36 +663,8 @@ pub async fn ia_discuter(app: AppHandle, ia: State<'_, Ia>, requete: Discussion,
         }
         *place = requete.conversation.zip(pid).map(|(conversation, pid)| Emplacement { conversation, pid, depuis: Instant::now() });
         let mut corps = requete.corps;
-        corps.insert("stream".into(), true.into());
         corps.insert("id_slot".into(), 0.into());
-        let mut reponse = client()?
-            .post(format!("{url}/v1/chat/completions"))
-            .bearer_auth(&cle)
-            .header("content-type", "application/json")
-            .body(serde_json::to_vec(&corps).map_err(|e| e.to_string())?)
-            .send()
-            .await
-            .map_err(|e| e.to_string())?;
-        if !reponse.status().is_success() {
-            let texte = reponse.text().await.unwrap_or_default();
-            let message = serde_json::from_str::<serde_json::Value>(&texte).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned)).unwrap_or(texte);
-            return Err(format!("le moteur refuse la demande : {message}"));
-        }
-        let mut tampon = String::new();
-        while let Some(octets) = reponse.chunk().await.map_err(|e| e.to_string())? {
-            if moteur::arrete(&annule) {
-                break;
-            }
-            for mut m in moteur::lire_evenements(&mut tampon, &String::from_utf8_lossy(&octets)) {
-                if m.genre == "erreur" {
-                    return Err(m.texte);
-                }
-                if m.genre == "stats" {
-                    m.texte = avec_contexte(&m.texte, contexte_serveur(&url, &cle).await);
-                }
-                canal.send(m).map_err(|e| e.to_string())?;
-            }
-        }
+        diffuser(&url, &cle, corps, &annule, &canal, true).await?;
         tauri::async_runtime::spawn(async move {
             if let Some(e) = place.as_mut() {
                 let _ = sauver(&r, cle_coffre, &e.conversation, &signature, &url, &cle).await;
@@ -717,6 +783,144 @@ async fn discuter_local(
             }
         });
     }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+async fn diffuser(url: &str, cle: &str, mut corps: serde_json::Map<String, serde_json::Value>, annule: &AtomicBool, canal: &Channel<Morceau>, llama: bool) -> Result<(), String> {
+    corps.insert("stream".into(), true.into());
+    let mut reponse = client()?
+        .post(format!("{url}/v1/chat/completions"))
+        .bearer_auth(cle)
+        .header("content-type", "application/json")
+        .body(serde_json::to_vec(&corps).map_err(|e| e.to_string())?)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !reponse.status().is_success() {
+        let texte = reponse.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<serde_json::Value>(&texte).ok().and_then(|v| v["error"]["message"].as_str().map(str::to_owned)).unwrap_or(texte);
+        return Err(format!("le moteur refuse la demande : {message}"));
+    }
+    let mut tampon = String::new();
+    while let Some(octets) = reponse.chunk().await.map_err(|e| e.to_string())? {
+        if moteur::arrete(annule) {
+            break;
+        }
+        for mut m in moteur::lire_evenements(&mut tampon, &String::from_utf8_lossy(&octets)) {
+            if m.genre == "erreur" {
+                return Err(m.texte);
+            }
+            if m.genre == "stats" {
+                m.texte = avec_contexte(&m.texte, if llama { contexte_serveur(url, cle).await } else { None });
+            }
+            canal.send(m).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+async fn demarrer_strata(r: &Path, ia: &Ia, id: &str, contexte: Option<u32>, annule: &Arc<AtomicBool>, journal: Option<Channel<String>>) -> Result<(String, String), String> {
+    let m = strata::trouver(id)?;
+    if !strata::installe(r) {
+        return Err("Strata n’est pas installé : installe-le depuis les Paramètres de l’espace IA.".into());
+    }
+    if journal.is_none() && !strata::prepare(r, m) {
+        return Err(format!("{} n’est pas encore préparé : prépare-le depuis les Paramètres de l’espace IA.", m.nom));
+    }
+    let mut actif = ia.strata.lock().await;
+    if let Some(a) = actif.as_ref().filter(|a| a.id == id && a.contexte == contexte) {
+        return Ok((a.url.clone(), a.cle.clone()));
+    }
+    *actif = None;
+    *ia.texte.lock().await = None;
+    *ia.images.lock().await = None;
+    *ia.routeur.lock().await = None;
+    let (port, cle) = (moteur::port_libre()?, moteur::jeton()?);
+    let (racine, cle_lancement, annule) = (r.to_path_buf(), cle.clone(), annule.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        strata::lancer(&racine, m, port, &cle_lancement, contexte, &annule, |l| {
+            if let Some(j) = &journal {
+                let _ = j.send(l);
+            }
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let url = format!("http://127.0.0.1:{port}");
+    *actif = Some(StrataActif { id: id.into(), contexte, url: url.clone(), cle: cle.clone(), racine: r.to_path_buf() });
+    let client = client()?;
+    let debut = Instant::now();
+    while !client.get(format!("{url}/health")).bearer_auth(&cle).send().await.is_ok_and(|r| r.status().is_success()) {
+        if debut.elapsed() > Duration::from_secs(120) {
+            *actif = None;
+            return Err("Strata ne répond pas".into());
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    strata::marquer_prepare(r, m)?;
+    Ok((url, cle))
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn ia_strata_installer(app: AppHandle, ia: State<'_, Ia>, canal: Channel<Avancement>) -> Result<(), String> {
+    ia.cle()?;
+    let p = strata::CONTROLE.as_ref().ok_or("Strata indisponible sur cette plateforme")?;
+    let id = format!("moteur-{}", p.dossier);
+    let annule = ia.annulation(&id);
+    let mut archive = Vec::new();
+    let resultat = telecharger(
+        p.url,
+        |m| {
+            archive.extend_from_slice(m);
+            Ok(())
+        },
+        &annule,
+        &canal,
+    )
+    .await;
+    ia.terminer(&id);
+    resultat?;
+    let r = racine(&app)?;
+    tauri::async_runtime::spawn_blocking(move || moteur::installer_archive(&r, p, &archive)).await.map_err(|e| e.to_string())?
+}
+
+#[cfg(not(target_os = "android"))]
+#[derive(Serialize)]
+pub struct ChoixStrata {
+    id: String,
+    #[serde(flatten)]
+    modele: strata::ModeleStrata,
+    prepare: bool,
+    actif: bool,
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn ia_strata_modeles(app: AppHandle, ia: State<'_, Ia>) -> Result<Vec<ChoixStrata>, String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    let actif = ia.strata.lock().await.as_ref().map(|a| a.id.clone());
+    Ok(strata::MODELES.iter().map(|m| ChoixStrata { id: m.id(), modele: *m, prepare: strata::prepare(&r, m), actif: actif.as_deref() == Some(&m.id()) }).collect())
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn ia_strata_preparer(app: AppHandle, ia: State<'_, Ia>, id: String, canal: Channel<String>) -> Result<(), String> {
+    ia.cle()?;
+    let r = racine(&app)?;
+    let annule = ia.annulation(&id);
+    let resultat = demarrer_strata(&r, &ia, &id, None, &annule, Some(canal)).await;
+    ia.terminer(&id);
+    resultat.map(|_| ())
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+pub async fn ia_strata_arreter(ia: State<'_, Ia>) -> Result<(), String> {
+    *ia.strata.lock().await = None;
     Ok(())
 }
 

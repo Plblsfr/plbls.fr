@@ -26,7 +26,10 @@ export interface Conversation {
   web?: boolean
   pages?: boolean
   video?: boolean
+  socle?: boolean
+  resume?: Resume
 }
+export interface Resume { texte: string; jusque: number }
 export type Mode = 'discuter' | 'image' | 'video' | 'atelier'
 export interface Brouillon { mode: Mode; texte: string; pieces: Piece[] }
 export type GenreProduction = 'discussion' | 'image' | 'video' | 'atelier'
@@ -60,7 +63,9 @@ export interface Publication { version: string; url: string; sha256: string; tai
 export interface OptionsMoteur { couches_gpu: number | null; experts_cpu: number | null; tous_experts_cpu: boolean; tenseurs: string[]; fils: number | null; lot: number | null; micro_lot: number | null; flash: string | null; cache_k: string | null; cache_v: string | null; sans_mmap: boolean; mlock: boolean; supplementaires: string }
 export interface Echantillonnage { top_p: number | null; top_k: number | null; min_p: number | null; repeat_penalty: number | null; presence_penalty: number | null; max_tokens: number | null; reflexion: boolean | null }
 export interface ReglagesModele { moteur: OptionsMoteur; echantillonnage: Echantillonnage }
-export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; outils: boolean }
+export interface EtatStrata { disponible: boolean; installe: boolean; version: string | null }
+export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; strata?: EtatStrata; outils: boolean }
+export interface ChoixStrata { id: string; famille: string; modele: string; nom: string; taille: number; memoire: string; prepare: boolean; actif: boolean }
 export interface Morceau { genre: 'texte' | 'reflexion' | 'stats' | 'outil' | 'outil_nom'; texte: string }
 export interface Stats { utilise: number; contexte: number | null; vitesse: number }
 
@@ -93,7 +98,7 @@ export function cheminsParties(chemin: string, parties = 1): string[] {
 }
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], videos: [], modele: '', modeleImages: '', modeleRetouche: '' }
-export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536]
+export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536, 131072]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
   { label: 'Carré 768', largeur: 768, hauteur: 768 },
@@ -217,11 +222,17 @@ export function citer(texte: string, recherches: RechercheWeb[]): { texte: strin
 
 export const numeros = (recherches: RechercheWeb[]) => recherches.map((_, k) => 1 + recherches.slice(0, k).reduce((n, r) => n + r.resultats.length, 0))
 
-export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] {
-  const systeme = [c.systeme.trim(), consigneImage(outils), outils.video ? CONSIGNE_VIDEO : '', consigneWeb(outils)].filter(Boolean).join('\n\n')
+export const consigneBase = (d: Date) => `Nous sommes le ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Tu fonctionnes en local, sur l’appareil de l’utilisateur. Réponds dans sa langue, directement, sans répéter la question. Utilise le Markdown (listes, tableaux, blocs de code) quand il rend la réponse plus claire. Si tu ne sais pas ou n’es pas sûr, dis-le au lieu d’inventer.`
+
+export const resumeValide = (c: Conversation) => (c.resume && c.resume.jusque <= c.messages.length ? c.resume : null)
+
+export function messagesOpenAi(c: Conversation, outils: Outils = {}, base = ''): unknown[] {
+  const resume = resumeValide(c)
+  const systeme = [base, c.systeme.trim(), resume ? `Résumé des échanges précédents, qui ne te sont plus montrés :\n${resume.texte}` : '', consigneImage(outils), outils.video ? CONSIGNE_VIDEO : '', consigneWeb(outils)].filter(Boolean).join('\n\n')
   const sortie: unknown[] = systeme ? [{ role: 'system', content: systeme }] : []
   const avecOutils = avecImages(outils) || !!outils.web || !!outils.video
   c.messages.forEach((m, n) => {
+    if (n < (resume?.jusque ?? 0)) return
     if (m.erreur && !m.texte && !m.images?.length && !m.recherches?.length) return
     const images = (m.pieces ?? []).filter((p) => p.genre === 'image')
     const creees = m.images ?? []
@@ -247,6 +258,7 @@ export function messagesOpenAi(c: Conversation, outils: Outils = {}): unknown[] 
   return sortie
 }
 
+export const estStrata = (fichier: string) => fichier.startsWith('strata:')
 export const estModeleSvg = (fichier: string) => /unlimited[-_ ]?svg/i.test(fichier)
 
 export function extraireSvg(texte: string): string | null {
@@ -269,6 +281,7 @@ export function projecteurPar(modele: string, modeles: Modele[]): string | null 
 }
 
 export function nomLisible(fichier: string): string {
+  if (estStrata(fichier)) return `Strata · ${fichier.slice(7).replace('/', ' ')}`
   const [depot, nom] = fichier.includes('--') ? [fichier.slice(0, fichier.indexOf('--')), fichier.slice(fichier.indexOf('--') + 2)] : ['', fichier]
   const court = nom.replace(/\.(gguf|safetensors|ckpt)$/i, '')
   return depot && depot !== 'import' ? `${court} (${depot.replace('__', '/')})` : court
@@ -290,6 +303,22 @@ export function lignesRessources(r: Ressources): { nom: string; valeur: string }
     ...(r.vram != null ? [{ nom: 'VRAM', valeur: sur(r.vram, r.vram_totale) }] : []),
     ...(r.lecture != null && r.ecriture != null ? [{ nom: 'Disque', valeur: `lecture ${taille(r.lecture)}/s, écriture ${taille(r.ecriture)}/s` }] : []),
   ]
+}
+
+export interface Gabarit { architecture: string; contexte_max: number | null; k_par_jeton: number; v_par_jeton: number; fenetre: number | null }
+export interface Memoire { gabarit: Gabarit; ram: number | null; vram: number | null }
+const OCTETS_CACHE: Record<string, number> = { f32: 4, f16: 2, bf16: 2, q8_0: 34 / 32, q4_0: 18 / 32, q4_1: 20 / 32, iq4_nl: 18 / 32, q5_0: 22 / 32, q5_1: 24 / 32 }
+
+export function memoireContexte(g: Gabarit, jetons: number, cacheK: string | null, cacheV: string | null): number {
+  const octets = (t: string | null) => OCTETS_CACHE[t ?? 'f16'] ?? 2
+  return Math.round(jetons * (g.k_par_jeton * octets(cacheK) + g.v_par_jeton * octets(cacheV)))
+}
+
+export function placeMemoire(total: number, m: Pick<Memoire, 'ram' | 'vram'>): 'vram' | 'ram' | 'mixte' | 'disque' | null {
+  if (m.vram && total <= m.vram) return 'vram'
+  if (!m.ram) return null
+  if (!m.vram) return total <= m.ram ? 'ram' : 'disque'
+  return total <= m.vram + m.ram ? 'mixte' : 'disque'
 }
 
 export function taille(octets: number | null | undefined): string {
@@ -426,6 +455,7 @@ export function usageModele(genre: Genre, fichier: string): string {
     return base ? `LoRA pour ${base} : ne marche qu’avec un modèle ${base}` : 'LoRA : modèle de base non reconnu, vérifie-le sur la page du dépôt'
   }
   if (genre === 'texte') {
+    if (estStrata(fichier)) return 'Moteur Strata : préparé depuis les Paramètres, supprimer efface ses fichiers'
     if (estModeleSvg(fichier) && !fichier.toLowerCase().includes('mmproj')) return 'Vectorisation : redessine une image jointe en SVG (pas une discussion) · demande son fichier mmproj'
     if (fichier.toLowerCase().includes('mmproj')) return 'Projecteur : permet au modèle de texte du même dépôt de lire les images'
     return /[-_.]vl[-_.]|vision|gemma[-_ ]?[34]|llava|pixtral|mistral[-_ ]?small[-_ ]?3/i.test(fichier) ? 'Discussion · lit les images avec son fichier mmproj' : 'Discussion'
@@ -653,4 +683,56 @@ export function usageVideo(fichier: string): string {
   const f = familleVideo(fichier)
   if (!f) return 'Modèle de vidéos non reconnu : seuls FastWan et Wan 2.2 TI2V 5B, T2V A14B et I2V A14B sont préréglés'
   return `${f.depart === 'requise' ? 'Image vers vidéo' : f.depart === 'option' ? 'Texte ou image vers vidéo' : 'Texte vers vidéo'} · ${f.nom}${f.composants.length ? ` · demande aussi : ${f.composants.map((c) => c.telechargement.libelle).join(', ')}` : ''}`
+}
+
+export const REFLEXION_MAX = 16000
+export const MESSAGES_GARDES = 4
+
+export function appelEcrit(texte: string, noms: string[]): { nom: string; arguments: string; reste: string } | null {
+  for (const motif of [/<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/, /```(?:json|tool_call|tool)?\s*(\{[\s\S]*?\})\s*```/, /^\s*(\{[\s\S]*\})\s*$/]) {
+    const m = motif.exec(texte)
+    if (!m) continue
+    try {
+      const v = JSON.parse(m[1]) as { name?: unknown; arguments?: unknown; parameters?: unknown }
+      const args = v.arguments ?? v.parameters ?? {}
+      if (typeof v.name === 'string' && noms.includes(v.name)) return { nom: v.name, arguments: typeof args === 'string' ? args : JSON.stringify(args), reste: (texte.slice(0, m.index) + texte.slice(m.index + m[0].length)).trim() }
+    } catch {}
+  }
+  return null
+}
+
+export function repetition(texte: string, fois = 4, min = 40, max = 400): number | null {
+  for (let p = min; p <= max && p * fois <= texte.length; p++) {
+    const motif = texte.slice(-p)
+    if (!/\p{L}/u.test(motif)) continue
+    let k = 1
+    while (k < fois && texte.slice(-(k + 1) * p, -k * p) === motif) k++
+    if (k === fois) return texte.length - (fois - 1) * p
+  }
+  return null
+}
+
+export function jetonsEstimes(messages: unknown[]): number {
+  let caracteres = 0
+  let images = 0
+  for (const m of messages as { content?: unknown; tool_calls?: unknown }[]) {
+    if (typeof m.content === 'string') caracteres += m.content.length
+    else if (Array.isArray(m.content)) for (const p of m.content as { type?: string; text?: string }[]) p.type === 'image_url' ? images++ : (caracteres += p.text?.length ?? 0)
+    if (m.tool_calls) caracteres += JSON.stringify(m.tool_calls).length
+  }
+  return Math.ceil(caracteres / 3) + images * 768
+}
+
+export function aResumer(c: Conversation, contexte: number | null, base: string): { debut: number; fin: number } | null {
+  if (!contexte) return null
+  const debut = resumeValide(c)?.jusque ?? 0
+  const fin = c.messages.length - MESSAGES_GARDES
+  if (fin - debut < 2 || jetonsEstimes(messagesOpenAi(c, {}, base)) < contexte * 0.75) return null
+  return { debut, fin }
+}
+
+export function messagesResume(c: Conversation, debut: number, fin: number): unknown[] {
+  const precedent = resumeValide(c)
+  const echanges = c.messages.slice(debut, fin).map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Assistant'} : ${[texteAvecFichiers(m), ...(m.images ?? []).map((i) => `[Image créée : ${i.invite}]`), ...(m.videos ?? []).map((v) => `[Vidéo créée : ${v.invite}]`)].filter(Boolean).join('\n\n')}`)
+  return [{ role: 'user', content: [precedent ? `Résumé des échanges encore plus anciens :\n${precedent.texte}` : '', `Discussion à résumer :\n\n${echanges.join('\n\n')}`, 'Résume cette discussion pour pouvoir la poursuivre sans elle : faits, décisions, chiffres, extraits de code utiles et demandes en cours. 300 mots au plus, sans introduction.'].filter(Boolean).join('\n\n') }]
 }

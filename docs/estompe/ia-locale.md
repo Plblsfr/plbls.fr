@@ -18,6 +18,20 @@ lié à `127.0.0.1` sur un port libre avec une clé d'API tirée au hasard, jour
 Il est relancé quand le modèle, le projecteur, la taille du contexte ou les réglages du moteur changent, arrêté au verrouillage et à la fermeture d'Estompe.
 llama.cpp ajuste seul les couches sur la carte graphique et le contexte à la mémoire (`--fit`, défaut : sur un modèle MoE, les experts passent d'abord en mémoire vive) et libère le modèle après 10 minutes sans demande.
 
+### Strata (Windows, expérimental)
+
+[Strata](https://github.com/Niko1221/Strata) (MIT) est un moteur à part pour quelques gros modèles MoE : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres en même temps.
+Estompe ne reprend pas son code : il pilote sa commande `strata` (`apps/estompe/crates/core/src/ia/strata.rs`).
+
+- Installation (Paramètres › Strata) : archive `strata-control-<version>-windows-x86_64.zip` de la release, épinglée dans `CONTROLE` (URL et SHA-256), extraite dans `ia/moteurs/strata-<version>/` (Python 3.12 privé compris).
+- Modèles : liste fixe `MODELES` (famille et taille telles que `strata launch` les nomme), identifiants `strata:<famille>/<taille>` dans les discussions.
+  « Préparer » lance `strata launch --family … --model … --data-dir ia/modeles/strata/<famille>--<taille> --access local --port <libre> --api-key-env … --yes --no-tui --restart`
+  (avec `--context` si la discussion en fixe un) : Strata télécharge et vérifie lui-même le moteur pour la carte (dans `ia/moteurs/strata-composants`, `STRATA_COMPONENTS_DIR`) et le modèle, puis sert en arrière-plan. Sa sortie s'affiche dans Paramètres.
+  Un modèle qui a servi une fois est marqué préparé (`.estompe-pret`) et apparaît dans les discussions ; supprimer le modèle efface son dossier.
+- Discussion : même requête `/v1/chat/completions` que llama-server, sur le serveur de Strata. Les réglages par modèle et le projecteur ne s'appliquent pas.
+- Un seul moteur à la fois : démarrer Strata arrête llama-server, sd-server et le routeur de l'Atelier, et l'inverse. `strata launch --stop` à l'arrêt (verrouillage, fermeture, bouton Arrêter).
+- Mettre à jour : changer l'URL, le dossier, la version et la somme dans `CONTROLE` (les sommes sont dans `strata-feed.json` ou `SHA256SUMS.txt` de la release), puis vérifier les noms de `MODELES`.
+
 ### Mise à jour de llama.cpp (Windows)
 
 Page Paramètres › Mise à jour de llama.cpp : « Rechercher une mise à jour » lit les publications de `ggml-org/llama.cpp` (`api.github.com/…/releases`, appelé par le Rust de l'app) et prend la plus récente au nom `bNNNN`, ni brouillon ni préversion (les versions `vX.Y.Z` n'ont pas de binaires),
@@ -59,6 +73,14 @@ Pendant qu'un modèle de texte est chargé, la discussion interroge `ia_ressourc
 la RAM du moteur, sa VRAM et les débits disque. Windows : mémoire de travail de llama-server (`GetProcessMemoryInfo`), compteurs PDH `GPU Process Memory(pid_<pid>_*)\Dedicated Usage`
 et `PhysicalDisk(_Total)` (lecture et écriture de tout le système, pagination du modèle comprise) ; VRAM totale lue par `--list-devices`. Android et Linux : `/proc/<pid>/status` (VmRSS) et `/proc/<pid>/io`,
 pid de l'app sur Android (moteur chargé en bibliothèque), sans VRAM. Au-delà de 50 Mo/s lus pendant une réponse, la discussion signale que le modèle déborde sur le disque.
+
+## Contexte et mémoire
+
+L’en-tête de la discussion montre le modèle, sa vitesse et le contexte utilisé sur le contexte total (ou la taille choisie avant chargement) ; un clic ouvre le réglage. Le choix de la taille du contexte (panneau de la discussion) donne pour chaque taille la mémoire
+du cache K/V : `ia_gabarit` (`crates/core/src/ia/gabarit.rs`) lit l'en-tête GGUF du modèle (couches, têtes K/V par couche, dimensions des têtes, rang MLA, contexte maximal, fenêtre glissante)
+et renvoie la RAM et la VRAM de l'appareil ; `memoireContexte` (`ia.ts`) multiplie par le type de cache choisi dans les réglages du modèle (f16 par défaut, q8_0, q4_0…).
+Les tailles au-delà du maximum du modèle sont grisées. Le total modèle + contexte est comparé à la VRAM puis à la RAM. Estimation haute : les modèles à fenêtre glissante (Gemma 3)
+et les tampons de calcul du moteur ne sont pas comptés.
 
 ## Paramètres
 
@@ -126,6 +148,19 @@ Le bouton image de la zone de saisie, qui crée l'image sans le modèle de texte
 L'outil `creer_video` (`outilVideo` de `ia.ts`) n'est proposé que si un modèle de vidéos reconnu et ses composants sont présents ; il utilise le modèle choisi dans le panneau (le même que la page Vidéos) et ses réglages de format, durée et étapes.
 Avec Wan 2.2 TI2V 5B, le modèle de texte choisit d'animer la dernière image (`modifier`) ; avec I2V A14B, la dernière image est toujours animée. Une image jointe au dernier message est toujours animée.
 
+## Socle des discussions
+
+Aide aux petits modèles, active par défaut (panneau › « Socle » › « Aider les petits modèles », champ `socle` de `Conversation`, `undefined` = actif ; jamais pour un modèle SVG).
+`discuter` et `compacter` de `ia.svelte.ts`, fonctions de `ia.ts` :
+- Consigne de base (`consigneBase`) en tête du prompt système, avant celui de la discussion : date du jour (sans l'heure, pour garder le cache du début de la conversation), langue, réponse directe, Markdown, avouer ne pas savoir.
+- Appel d'outil écrit dans le texte au lieu d'un appel natif (`<tool_call>…</tool_call>`, bloc ```` ```json ````, objet JSON seul avec `name` et `arguments` ou `parameters`) : changé en vrai appel s'il nomme un outil coché (`appelEcrit`).
+- Répétition : quand la fin de la réponse est le même passage (40 à 400 caractères, avec au moins une lettre) quatre fois de suite (`repetition`), la génération est arrêtée et la réponse coupée après la première occurrence.
+- Réflexion de plus de 16 000 caractères sans texte de réponse (`REFLEXION_MAX`, environ 4 000 jetons) : arrêtée, puis la demande est refaite sans réflexion (`enable_thinking: false`, sans effet si le gabarit du modèle l'ignore).
+- Réponse vide sans outil : refaite une fois, avec une relance ajoutée au dernier message.
+- Résumé : avant l'envoi, si le prompt estimé (3 caractères par jeton, 768 par image) dépasse 75 % du contexte (celui de la discussion, sinon celui du moteur chargé pour ce modèle), les messages depuis le dernier résumé
+  sauf les 4 derniers (`MESSAGES_GARDES`) sont résumés par le modèle (sans réflexion, 1 024 jetons au plus, avec le résumé précédent). Le résumé est gardé dans la discussion (`resume`, chiffré),
+  ajouté au prompt système, et les messages résumés ne sont plus envoyés ; une note le signale dans le fil. Un résumé qui couvre des messages supprimés (régénération) est ignoré.
+
 ## Recherche sur internet
 
 Outil `rechercher_web` proposé au modèle de texte (Windows : `llama-server` gère les appels d'outils ; pas sur Android, dont le moteur en bibliothèque ne les gère pas),
@@ -156,6 +191,13 @@ le contexte des modèles locaux, les clés des fournisseurs et les projets.
     dans le coffre (`atelier-cles`) et passées à Pi en variables d'environnement (`*_API_KEY` seulement). La liste des modèles vient de Pi lui-même
     (commande `atelier_modeles` : Pi lancé quelques secondes, `get_available_models`), connexions de Pi comprises.
   - Pi exécute ce qu'il veut dans le dossier, sans demander.
+  - **Renfort petits modèles** (case de la barre de saisie à la création, cochée par défaut) : neuf extensions de [little-coder](https://github.com/itayinbarr/little-coder)
+    (paquet `pi-little-coder`, version épinglée `RENFORT_VERSION`, installé avec Pi, liste `RENFORTS` de `atelier.rs`) passées en `--extension`, pour tous les modèles de la session :
+    appels d'outils écrits en texte renvoyés vers les appels natifs (`output-parser`), réponses vides ou en boucle relancées (`quality-monitor`), réflexion plafonnée (`thinking-budget`),
+    compaction dès 80 % du contexte pendant une longue suite d'outils (`context-watchdog`), lectures trop longues coupées (`read-guard`), lecture obligatoire avant modification (`read-guard-edit`),
+    pas d'écrasement d'un fichier existant par `write` (`write-guard`), courtes fiches d'usage des outils ajoutées en fin de conversation (`skill-inject`, `knowledge-inject`).
+    Le paquet vise Pi 0.83 : il est installé avec `--legacy-peer-deps` et ces neuf extensions sont vérifiées sur la version épinglée. Écartées : sous-agents, mode plan et recherche approfondie
+    (ils relancent le lanceur de little-coder), navigateur (Playwright), mise à jour et extensions d'interface.
 - **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
   `--model` (défaut, Opus, Sonnet, Haiku ; changé pendant la session par une requête `set_model`), en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
 

@@ -22,7 +22,7 @@
 
   <section>
     <h2>Moteurs</h2>
-    <div class="ia-ligne"><span>Pi</span><span>{atelier.etat?.pi ? `installé (${atelier.etat.pi_version})` : 'non installé'}</span></div>
+    <div class="ia-ligne"><span>Pi</span><span>{atelier.etat?.pi ? `installé (${atelier.etat.pi_version}, little-coder ${atelier.etat.renfort_version})` : 'non installé'}</span></div>
     {#if atelier.installation}
       <Progression label="Installation de Pi" valeur={atelier.installation.recu} max={atelier.installation.total ?? 1} indetermine={!atelier.installation.total || atelier.installation.recu >= atelier.installation.total} />
       <span class="v-note">{atelier.installation.total && atelier.installation.recu < atelier.installation.total ? `Node.js : ${octets(atelier.installation.recu)} sur ${octets(atelier.installation.total)}` : 'Installation de Pi…'}</span>
