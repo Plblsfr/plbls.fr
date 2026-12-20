@@ -146,6 +146,15 @@ class Pellicule {
     for (const m of medias) this.placer(await pelliculeApi.restaurer(m.id).catch((e) => { throw new Error(message(e, 'La restauration a échoué.')) }))
   }
 
+  async effacer(medias: Media[]) {
+    for (const m of medias) {
+      await pelliculeApi.supprimer(m.id).catch((e) => { throw new Error(message(e, 'La suppression a échoué.')) })
+      const t = this.listes.trash.media
+      const i = t.findIndex((x) => x.id === m.id)
+      if (i >= 0) t.splice(i, 1)
+    }
+  }
+
   async viderCorbeille() {
     await pelliculeApi.viderCorbeille()
     this.listes.trash = { ...vide(), charge: true }

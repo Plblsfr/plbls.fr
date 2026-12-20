@@ -78,7 +78,7 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
       const m = srv.medias.find((x) => x.id === un[1])
       if (!m) return json(route, { error: 'not_found', message: 'introuvable' }, 404)
       if (methode === 'PATCH') Object.assign(m, corps())
-      if (methode === 'DELETE') { m.deleted_at = '2026-12-18T12:00:00Z'; return vide(route) }
+      if (methode === 'DELETE') { if (m.deleted_at) srv.medias = srv.medias.filter((x) => x !== m); else m.deleted_at = '2026-12-18T12:00:00Z'; return vide(route) }
       if (un[2]) m.deleted_at = null
       return json(route, m)
     }
