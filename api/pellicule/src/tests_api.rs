@@ -885,7 +885,7 @@ async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
             "alice",
             "PUT",
             &format!("/media/{}/analysis", m[1]),
-            &json!({ "labels": [{ "label": "chien", "score": 0.5 }], "faces": [visage(0.01)] }),
+            &json!({ "labels": [{ "label": "chien", "score": 0.5 }, { "label": "château", "score": 0.3 }, { "label": "chat", "score": 0.09 }], "faces": [visage(0.01)] }),
         )
         .await;
     assert_eq!(r.statut, StatusCode::NO_CONTENT);
@@ -926,8 +926,28 @@ async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
         [m[0].clone()]
     );
     assert_eq!(
+        ids(&e.get("alice", &q("plages")).await.json()["media"]),
+        [m[0].clone()]
+    );
+    assert!(
+        e.get("alice", &q("pla")).await.json()["media"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
         ids(&e.get("alice", &q("aout 2024")).await.json()["media"]),
         [m[1].clone(), m[0].clone()]
+    );
+    assert!(
+        e.get("alice", &q("chat")).await.json()["media"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        ids(&e.get("alice", &q("chateaux")).await.json()["media"]),
+        [m[1].clone()]
     );
     assert_eq!(
         ids(&e.get("alice", &q("chien 2023")).await.json()["media"]),
