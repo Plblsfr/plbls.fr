@@ -110,6 +110,10 @@ pub struct Liste {
     from: Option<DateTime<Utc>>,
     #[serde(default)]
     to: Option<DateTime<Utc>>,
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
+    person: Option<Uuid>,
 }
 
 fn curseur(texte: &str) -> Option<(DateTime<Utc>, Uuid)> {
@@ -139,6 +143,7 @@ pub async fn lister(
         None => None,
     };
     let limite = q.limit.unwrap_or(LIMITE_DEFAUT).clamp(1, LIMITE_MAX);
+    let requete = crate::recherche::analyser(q.q.as_deref().unwrap_or(""));
     let lignes = sqlx::query_as::<_, Media>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES} FROM medias m
          WHERE m.proprietaire = $1
@@ -147,9 +152,10 @@ pub async fn lister(
                     WHEN 'archive' THEN m.archive ELSE NOT m.archive END END
            AND ($3::timestamptz IS NULL OR (m.pris_le, m.id) < ($3, $4))
            AND ($5::timestamptz IS NULL OR m.pris_le >= $5)
-           AND ($6::timestamptz IS NULL OR m.pris_le < $6)
+           AND ($6::timestamptz IS NULL OR m.pris_le < $6){}
          ORDER BY m.pris_le DESC, m.id DESC
-         LIMIT $7"
+         LIMIT $7",
+        crate::recherche::FILTRE_RECHERCHE
     )))
     .bind(p.sub())
     .bind(filtre)
@@ -158,6 +164,10 @@ pub async fn lister(
     .bind(q.from)
     .bind(q.to)
     .bind(limite + 1)
+    .bind(&requete.annees)
+    .bind(&requete.mois)
+    .bind(&requete.mots)
+    .bind(q.person)
     .fetch_all(state.pool())
     .await;
     let mut lignes = match lignes {

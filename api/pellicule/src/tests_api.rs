@@ -830,3 +830,238 @@ async fn albums_partages_en_lecture_et_en_ajout() {
         StatusCode::OK
     );
 }
+
+#[tokio::test]
+async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
+    let Some(e) = env().await else { return };
+    let il_y_a_un_an = (chrono::Utc::now() - chrono::Months::new(12))
+        .format("%Y-%m-%dT11:00:00Z")
+        .to_string();
+    let mut m = vec![];
+    for (i, date) in [
+        "2024-08-15T10:00:00Z",
+        "2024-08-16T10:00:00Z",
+        "2023-02-01T10:00:00Z",
+        il_y_a_un_an.as_str(),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let r = televerser(
+            &e,
+            "alice",
+            &contenu(40 + i as u8, 120),
+            "image/png",
+            json!({ "taken_at": date }),
+        )
+        .await;
+        m.push(r["id"].as_str().unwrap().to_string());
+    }
+    traiter_tout(&e).await;
+
+    let r = e.get("alice", "/analysis/pending?limit=2").await.json();
+    assert_eq!(r["remaining"], 4);
+    assert_eq!(r["media"].as_array().unwrap().len(), 2);
+
+    let visage = |v: f32| json!({ "box": [0.1, 0.2, 0.3, 0.3], "embedding": (0..128).map(|i| if i == 0 { 1.0 } else { v }).collect::<Vec<f32>>() });
+    let r = e
+        .envoyer(
+            "alice",
+            "PUT",
+            &format!("/media/{}/analysis", m[0]),
+            &json!({ "labels": [{ "label": "Plage", "score": 0.4 }, { "label": "forêt", "score": 0.2 }], "faces": [visage(0.0)] }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT, "{}", r.texte());
+    let r = e
+        .envoyer(
+            "alice",
+            "PUT",
+            &format!("/media/{}/analysis", m[1]),
+            &json!({ "labels": [{ "label": "chien", "score": 0.5 }], "faces": [visage(0.01)] }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(
+        e.envoyer(
+            "bruno",
+            "PUT",
+            &format!("/media/{}/analysis", m[2]),
+            &json!({})
+        )
+        .await
+        .statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.envoyer(
+            "alice",
+            "PUT",
+            &format!("/media/{}/analysis", m[2]),
+            &json!({ "faces": [{ "box": [0, 0, 1, 1], "embedding": [1.0] }] })
+        )
+        .await
+        .statut,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        e.get("alice", "/analysis/pending").await.json()["remaining"],
+        2
+    );
+
+    let q = |t: &str| format!("/media?q={}", t.replace(' ', "%20"));
+    assert_eq!(
+        ids(&e.get("alice", &q("plage")).await.json()["media"]),
+        [m[0].clone()]
+    );
+    assert_eq!(
+        ids(&e.get("alice", &q("foret")).await.json()["media"]),
+        [m[0].clone()]
+    );
+    assert_eq!(
+        ids(&e.get("alice", &q("aout 2024")).await.json()["media"]),
+        [m[1].clone(), m[0].clone()]
+    );
+    assert_eq!(
+        ids(&e.get("alice", &q("chien 2023")).await.json()["media"]),
+        Vec::<String>::new()
+    );
+    assert!(
+        e.get("bruno", &q("plage")).await.json()["media"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+
+    let gens = e.get("alice", "/people").await.json();
+    let gens = gens["people"].as_array().unwrap();
+    assert_eq!(gens.len(), 1, "{gens:?}");
+    assert_eq!(gens[0]["count"], 2);
+    let personne = gens[0]["id"].as_str().unwrap().to_string();
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/people/{personne}"),
+            &json!({ "name": "Léa" }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK);
+    assert_eq!(
+        ids(&e.get("alice", &q("lea")).await.json()["media"]),
+        [m[1].clone(), m[0].clone()]
+    );
+    assert_eq!(
+        ids(&e
+            .get("alice", &format!("/media?person={personne}"))
+            .await
+            .json()["media"]),
+        [m[1].clone(), m[0].clone()]
+    );
+    let infos = e
+        .get("alice", &format!("/media/{}/analysis", m[0]))
+        .await
+        .json();
+    assert_eq!(infos["labels"], json!(["plage", "forêt"]));
+    assert_eq!(infos["faces"][0]["name"], "Léa");
+
+    let r = e
+        .envoyer(
+            "alice",
+            "PUT",
+            &format!("/media/{}/analysis", m[2]),
+            &json!({ "faces": [{ "box": [0.1, 0.1, 0.2, 0.2], "embedding": (0..128).map(|i| if i == 1 { 1.0 } else { 0.0 }).collect::<Vec<f32>>() }] }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let autre: String = sqlx::query_scalar("SELECT personne_id::text FROM visages v JOIN medias m ON m.id = v.media_id WHERE m.id::text = $1")
+        .bind(&m[2])
+        .fetch_one(e.state.pool())
+        .await
+        .unwrap();
+    assert_ne!(autre, personne);
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/people/{autre}/merge"),
+            &json!({ "into": personne }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    assert_eq!(
+        e.get("alice", &format!("/media?person={personne}"))
+            .await
+            .json()["media"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        e.envoyer(
+            "bruno",
+            "POST",
+            &format!("/people/{personne}/merge"),
+            &json!({ "into": personne })
+        )
+        .await
+        .statut,
+        StatusCode::BAD_REQUEST
+    );
+
+    let frise = e.get("alice", "/timeline").await.json();
+    let mois: Vec<(String, i64)> = frise["months"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| {
+            (
+                x["month"].as_str().unwrap().to_string(),
+                x["count"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert!(mois.contains(&("2024-08".into(), 2)), "{mois:?}");
+    assert!(mois.contains(&("2023-02".into(), 1)));
+    assert_eq!(e.get("alice", "/places").await.json()["places"], json!([]));
+    assert_eq!(
+        ids(&e.get("alice", "/memories").await.json()["media"]),
+        [m[3].clone()]
+    );
+
+    let r = e
+        .envoyer(
+            "alice",
+            "POST",
+            &format!("/media/{}/stream", m[0]),
+            &json!({}),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::OK);
+    let chemin = r.json()["path"].as_str().unwrap().to_string();
+    sqlx::query("UPDATE medias SET video_directe = true WHERE id::text = $1")
+        .bind(&m[0])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    let r = e.appel(None, "GET", &chemin).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+    assert_eq!(r.corps.len(), 120);
+    let faux = chemin.replace(&m[0], &m[1]);
+    assert_eq!(
+        e.appel(None, "GET", &faux).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        e.envoyer(
+            "bruno",
+            "POST",
+            &format!("/media/{}/stream", m[0]),
+            &json!({})
+        )
+        .await
+        .statut,
+        StatusCode::NOT_FOUND
+    );
+}
