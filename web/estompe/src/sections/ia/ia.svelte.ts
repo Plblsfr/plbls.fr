@@ -1,6 +1,6 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { platform } from '../../lib/platform'
-import { FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
+import { REFLEXION_MAX, aResumer, appelEcrit, consigneBase, messagesResume, repetition, FORMATS, FORMATS_VIDEO, INDEX_VIDE, familleVideo, imagesVideo, roleVideo, type FamilleVideo, type RoleVideo, type Telechargement, cheminsParties, corpsEchantillonnage, reglagesModele, type Publication, type ReglagesModele, RECHERCHES_MAX, avecImages, outilImage, outilVideo, outilWeb, type VideoMessage, appelDansTexte, lireRequeteWeb, estModeleSvg, messagesSvg, VERROUILLAGE_MS, dimensionsSource, familleImage, lireAppel, messagesOpenAi, nouvelId, resumer, roleImage, sourcesConversation, type Action, type Composant, type Conversation, type Morceau, type Etat, type FichierHf, type Genre, type ImageMessage, type Index, type Message, type Modele, type Outils, type RechercheWeb, type ResultatWeb, type RoleImage, type Stats, type Brouillon, type Mode, type ChoixStrata } from './ia'
 
 export interface Travail { id: string; libelle: string; recu: number; total: number | null; erreur?: string }
 export interface LoraActive { fichier: string; poids: number }
@@ -316,7 +316,10 @@ class EspaceIa {
       await this.enregistrerConversation(avant)
       let permis: Outils = { creation: true, retouche: true }
       if (direct) reponse.outil = JSON.stringify({ invite: avant.messages.at(-1)?.texte ?? '' })
-      else permis = await this.discuter(avant, requete, projecteur, reponse)
+      else {
+        await this.compacter(avant, vive, requete, projecteur)
+        permis = await this.discuter(avant, requete, projecteur, reponse)
+      }
       if (reponse.outil !== undefined && !this.annulees.has(requete)) await (reponse.outilNom === 'creer_video' ? this.videoDansConversation(vive, reponse) : this.imageDansConversation(vive, reponse, permis))
     } catch (e) {
       const t = texteErreur(e)
@@ -332,40 +335,106 @@ class EspaceIa {
     }
   }
 
+  private async compacter(c: Conversation, vive: Conversation, requete: string, projecteur: string | null) {
+    if (estModeleSvg(c.modele) || c.socle === false) return
+    const plage = aResumer(c, c.contexte ?? (this.stats?.modele === c.modele ? this.stats.valeurs.contexte : null), consigneBase(new Date()))
+    if (!plage) return
+    let texte = ''
+    const canal = await pilote().canal<Morceau>((m) => {
+      if (m.genre === 'texte') texte += m.texte
+      this.activite()
+    })
+    const reglages = reglagesModele(this.index, c.modele)
+    const corps = { ...corpsEchantillonnage(reglages.echantillonnage), chat_template_kwargs: { enable_thinking: false }, max_tokens: 1024, temperature: 0.3, messages: messagesResume(c, plage.debut, plage.fin) }
+    await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
+    if (this.annulees.has(requete)) throw new Error('annulé')
+    texte = texte.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+    if (texte) c.resume = vive.resume = { texte, jusque: plage.fin }
+  }
+
   private async discuter(c: Conversation, requete: string, projecteur: string | null, reponse: Message): Promise<Outils> {
     const svg = estModeleSvg(c.modele)
-    const envoyer = async (outils: Outils) => {
+    const socle = !svg && c.socle !== false
+    const base = socle ? consigneBase(new Date()) : ''
+    const vue = socle ? c : { ...c, resume: undefined }
+    let boucle = false
+    let reflexionCoupee = false
+    let verifie = reponse.texte.length
+    const envoyer = async (outils: Outils, relance?: string, sansReflexion = false) => {
       const canal = await pilote().canal<Morceau>((m) => {
         if (m.genre === 'stats') {
           this.stats = { modele: c.modele, valeurs: JSON.parse(m.texte) as Stats }
           if (this.stats.valeurs.vitesse > 0) reponse.vitesse = this.stats.valeurs.vitesse
         }
-        else if (m.genre === 'texte') reponse.texte += m.texte
-        else if (m.genre === 'reflexion') reponse.reflexion = (reponse.reflexion ?? '') + m.texte
+        else if (m.genre === 'texte') {
+          if (boucle) return
+          reponse.texte += m.texte
+          if (socle && reponse.texte.length - verifie >= 100) {
+            verifie = reponse.texte.length
+            const fin = repetition(reponse.texte)
+            if (fin !== null) {
+              boucle = true
+              reponse.texte = `${reponse.texte.slice(0, fin).trimEnd()}\n\n*[Répétition coupée.]*`
+              void appeler('ia_annuler', { id: requete })
+            }
+          }
+        }
+        else if (m.genre === 'reflexion') {
+          if (reflexionCoupee) return
+          reponse.reflexion = (reponse.reflexion ?? '') + m.texte
+          if (socle && !sansReflexion && !reponse.texte && reponse.reflexion.length > REFLEXION_MAX) {
+            reflexionCoupee = true
+            void appeler('ia_annuler', { id: requete })
+          }
+        }
         else {
           reponse.outil = (reponse.outil ?? '') + (m.genre === 'outil' ? m.texte : '')
           if (m.genre === 'outil_nom') reponse.outilNom = (reponse.outilNom ?? '') + m.texte
         }
         this.activite()
       })
-      const suite = reponse.recherches?.length ? { ...c, messages: [...c.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : c
+      const suite = reponse.recherches?.length ? { ...vue, messages: [...vue.messages, { ...($state.snapshot(reponse) as Message), texte: '' }] } : vue
       const depart = familleVideo(this.modeleVideoActif)?.depart ?? 'aucune'
       const tools = [avecImages(outils) && outilImage(outils), outils.video && outilVideo(depart), outils.web && outilWeb(outils)].filter(Boolean)
       const reglages = reglagesModele(this.index, c.modele)
-      const corps = { ...corpsEchantillonnage(reglages.echantillonnage), messages: svg ? messagesSvg(c) : messagesOpenAi(suite, outils), temperature: c.temperature, ...(tools.length ? { tools } : {}) }
+      const messages = svg ? messagesSvg(c) : messagesOpenAi(suite, outils, base)
+      if (relance) {
+        const der = messages.at(-1) as { role: string; content: unknown }
+        if (der.role === 'user' && typeof der.content === 'string') der.content += `\n\n${relance}`
+        else if (der.role === 'user' && Array.isArray(der.content)) der.content.push({ type: 'text', text: relance })
+        else messages.push({ role: 'user', content: relance })
+      }
+      const corps = { ...corpsEchantillonnage(reglages.echantillonnage), ...(sansReflexion ? { chat_template_kwargs: { enable_thinking: false } } : {}), messages, temperature: c.temperature, ...(tools.length ? { tools } : {}) }
       await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
     }
     let outils = this.outilsActifs(c)
-    const refus = { fait: false }
-    for (let tour = 0; tour <= RECHERCHES_MAX + 1; tour++) {
+    const appel = async (relance?: string) => {
       try {
-        await envoyer(outils)
+        await envoyer(outils, relance)
       } catch (e) {
         if (!(avecImages(outils) || outils.web || outils.video) || !/tool|jinja/i.test(texteErreur(e))) throw e
         outils = {}
-        await envoyer(outils)
+        await envoyer(outils, relance)
       }
-      if (reponse.outilNom !== 'rechercher_web' || this.annulees.has(requete)) break
+      if (reflexionCoupee && !this.annulees.has(requete)) {
+        reponse.reflexion = `${reponse.reflexion ?? ''}\n\n[Réflexion coupée car trop longue : réponse demandée sans réflexion.]`
+        await envoyer(outils, relance, true)
+        reflexionCoupee = false
+      }
+      if (socle && reponse.outil === undefined && reponse.outilNom === undefined) {
+        const noms = [avecImages(outils) && 'creer_image', outils.video && 'creer_video', outils.web && 'rechercher_web'].filter((n): n is string => !!n)
+        const ecrit = appelEcrit(reponse.texte, noms)
+        if (ecrit) {
+          reponse.outilNom = ecrit.nom === 'creer_image' ? undefined : ecrit.nom
+          reponse.outil = ecrit.arguments
+          reponse.texte = ecrit.reste
+        }
+      }
+    }
+    const refus = { fait: false }
+    for (let tour = 0; tour <= RECHERCHES_MAX + 1; tour++) {
+      await appel()
+      if (reponse.outilNom !== 'rechercher_web' || this.annulees.has(requete) || boucle) break
       const recherche = await this.rechercher(lireRequeteWeb(reponse.outil ?? ''), reponse.recherches?.length ?? 0, refus, outils.pages !== false)
       delete reponse.outil
       delete reponse.outilNom
@@ -373,6 +442,7 @@ class EspaceIa {
       if (this.annulees.has(requete)) break
       if (reponse.texte && !reponse.texte.endsWith('\n')) reponse.texte += '\n\n'
     }
+    if (socle && !reponse.texte.trim() && reponse.outil === undefined && !this.annulees.has(requete) && !boucle) await appel('Ta réponse précédente était vide : réponds maintenant à ce message.')
     if (reponse.outilNom === 'rechercher_web') delete reponse.outil
     if (reponse.outilNom !== 'creer_video' || !outils.video) delete reponse.outilNom
     const ecrit = avecImages(outils) && reponse.outil === undefined ? appelDansTexte(reponse.texte) : null
