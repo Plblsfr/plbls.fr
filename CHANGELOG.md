@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.5.0 - 2026-12-20
+
+- [x] IA locale : le modèle se choisit depuis l'accueil. Un bouton dans la zone de saisie affiche le modèle actif et ouvre la liste : modèles de texte pour Discuter (devient le modèle par défaut des nouvelles discussions), de création ou de retouche pour Créer une image (selon qu'une image est jointe), de vidéo pour Créer une vidéo. Non fait : Atelier (le modèle se choisit toujours à l'étape suivante). Non vérifié : app Windows et Android réelles (vérifié dans le navigateur avec un faux pilote d'IA).
+
 ## api 1.1.1 / applis 1.4.1 - 2026-12-20
 
 - [x] IA locale : RAM, VRAM et disque en direct dans les discussions. Tant qu'un modèle de texte est chargé, une ligne au-dessus de la zone de saisie montre chaque seconde la mémoire vive du moteur (sur le total de l'appareil), sa mémoire vidéo (sur le total de la carte) et les débits de lecture et d'écriture du disque ; au-delà de 50 Mo/s lus pendant une réponse, elle prévient que le modèle déborde sur le disque. Windows : processus llama-server, compteurs de performance Windows (VRAM du processus, disque de tout le système). Android : mémoire et lectures de l'app, pas de VRAM (calcul sur le processeur). Non fait : modèles d'images et de vidéos, sessions de l'Atelier. Non vérifié : app Windows réelle (compilée pour Windows, mesures testées sous Linux seulement), téléphone Android, rendu de la ligne.
