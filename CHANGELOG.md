@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.6.1 - 2026-12-20
+
+- [x] Visionneuse de Pellicule dans l'app Windows : la barre du haut laisse la place aux boutons de la fenêtre (réduire, agrandir, fermer), qui passent en clair sur le fond noir, et elle sert à déplacer la fenêtre. Non vérifié : rendu dans l'app Windows.
+
 ## api 1.1.1 / applis 1.6.0 - 2026-12-20
 
 - [x] IA locale : contexte et estimation par modèle. La page Modèles permet de choisir le contexte par défaut de chaque modèle de texte et affiche la mémoire prévue (poids + cache du contexte), où elle tient (carte graphique, débordement en mémoire vive, trop grand) et une vitesse estimée en jetons par seconde, recalée sur les vitesses mesurées dans les discussions. Les discussions laissées sur « Celui du modèle » reprennent ce contexte. Non fait : bande passante réelle de la carte graphique (débits par défaut, corrigés par les mesures), projecteur mmproj non compté. Non vérifié : appareil réel avec de vrais modèles (capture avec un faux pilote seulement), Android.
