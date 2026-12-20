@@ -371,6 +371,7 @@ class EspaceIa {
         if (m.genre === 'stats') {
           this.stats = { modele: c.modele, valeurs: JSON.parse(m.texte) as Stats }
           if (this.stats.valeurs.vitesse > 0) reponse.vitesse = this.stats.valeurs.vitesse
+          reponse.jetons = this.stats.valeurs.utilise
         }
         else if (m.genre === 'texte') {
           if (boucle) return
