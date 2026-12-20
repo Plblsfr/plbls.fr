@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.7.0 - 2026-12-20
+
+- [x] Visionneuse de Pellicule dans l'app Windows : la barre du haut laisse la place aux boutons de la fenêtre (réduire, agrandir, fermer), qui passent en clair sur le fond noir, et elle sert à déplacer la fenêtre. Non vérifié : rendu dans l'app Windows.
+- [x] Pellicule : barre de recherche (lieu, date, appareil, contenu, personne), frise des années, carte des photos, souvenirs « Ce jour-là », personnes (visages regroupés, à nommer ou fusionner), étiquettes et personnes dans les informations d'une photo, vidéo en flux dans les apps, glisser entre les photos sur téléphone. Étiquettes et visages calculés sur l'appareil par les apps Windows et Android (modèles d'environ 390 Mo téléchargés à l'activation). Non fait : analyse en arrière-plan quand l'app est fermée, analyse des images des vidéos au-delà de leur aperçu, recherche par phrase libre (liste fixe de 145 étiquettes). Non vérifié : rendu visuel des nouvelles vues, analyse dans les apps Windows et Android réelles (testée en Rust sur des photos d'exemple), vitesse sur téléphone, carte hors de France.
+
 ## api 1.1.1 / applis 1.6.0 - 2026-12-20
 
 - [x] IA locale : contexte et estimation par modèle. La page Modèles permet de choisir le contexte par défaut de chaque modèle de texte et affiche la mémoire prévue (poids + cache du contexte), où elle tient (carte graphique, débordement en mémoire vive, trop grand) et une vitesse estimée en jetons par seconde, recalée sur les vitesses mesurées dans les discussions. Les discussions laissées sur « Celui du modèle » reprennent ce contexte. Non fait : bande passante réelle de la carte graphique (débits par défaut, corrigés par les mesures), projecteur mmproj non compté. Non vérifié : appareil réel avec de vrais modèles (capture avec un faux pilote seulement), Android.
