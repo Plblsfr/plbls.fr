@@ -1,6 +1,6 @@
-import { pelliculeApi, message, type Album, type AlbumDetail, type Filtre, type Media, type Modification } from './api'
+import { pelliculeApi, message, type Album, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
 import { envoyer, typeDe, type Suivi } from './envoi'
-import { avant } from './vues'
+import { avant, moisDe } from './vues'
 
 interface Liste { media: Media[]; next: string | null; charge: boolean; enCours: boolean; erreur: string }
 export interface Import { cle: number; nom: string; taille: number; suivi: Suivi }
@@ -18,6 +18,13 @@ class Pellicule {
   erreurAlbum = $state('')
   erreurAlbums = $state('')
   imports = $state<Import[]>([])
+  resultats = $state<Liste & { cle: string }>({ ...vide(), cle: '' })
+  frise = $state<Mois[] | null>(null)
+  souvenirs = $state<Media[]>([])
+  lieux = $state<Lieu[] | null>(null)
+  erreurLieux = $state('')
+  personnes = $state<PersonneVue[] | null>(null)
+  erreurPersonnes = $state('')
   private cle = 0
   private file: Promise<void> = Promise.resolve()
 
@@ -26,6 +33,63 @@ class Pellicule {
     this.albums = null
     this.album = null
     this.imports = []
+    this.resultats = { ...vide(), cle: '' }
+    this.frise = null
+    this.souvenirs = []
+    this.lieux = null
+    this.personnes = null
+  }
+
+  async chercher(r: Recherche, suite = false) {
+    const cle = JSON.stringify(r)
+    if (this.resultats.cle !== cle) this.resultats = { ...vide(), cle }
+    const l = this.resultats
+    if (l.enCours || (suite && (!l.charge || !l.next))) return
+    l.enCours = true
+    l.erreur = ''
+    try {
+      const p = await pelliculeApi.lister('all', suite ? l.next : null, 200, r)
+      if (this.resultats !== l) return
+      l.media = suite ? [...l.media, ...p.media.filter((m) => !l.media.some((x) => x.id === m.id))] : p.media
+      l.next = p.next
+      l.charge = true
+    } catch (e) {
+      l.erreur = message(e, 'La recherche a échoué.')
+    } finally {
+      l.enCours = false
+    }
+  }
+
+  async chargerAccueil() {
+    const [f, s] = await Promise.allSettled([pelliculeApi.frise(), pelliculeApi.souvenirs()])
+    if (f.status === 'fulfilled') this.frise = f.value.months
+    if (s.status === 'fulfilled') this.souvenirs = s.value.media
+  }
+
+  async atteindre(mois: string) {
+    const l = this.listes.all
+    while (l.next && !l.enCours && !l.erreur && (l.media.length === 0 || moisDe(l.media[l.media.length - 1]) >= mois)) await this.charger('all', true)
+  }
+
+  async chargerLieux() {
+    this.erreurLieux = ''
+    try { this.lieux = (await pelliculeApi.lieux()).places } catch (e) { this.erreurLieux = message(e, 'Impossible de charger les lieux.') }
+  }
+
+  async chargerPersonnes() {
+    this.erreurPersonnes = ''
+    try { this.personnes = (await pelliculeApi.personnes()).people } catch (e) { this.erreurPersonnes = message(e, 'Impossible de charger les personnes.') }
+  }
+
+  async renommerPersonne(p: PersonneVue, nom: string | null) {
+    const r = await pelliculeApi.renommerPersonne(p.id, nom)
+    p.name = r.name
+  }
+
+  async fusionnerPersonne(p: PersonneVue, dans: PersonneVue) {
+    await pelliculeApi.fusionnerPersonne(p.id, dans.id)
+    dans.count += p.count
+    this.personnes = (this.personnes ?? []).filter((x) => x.id !== p.id)
   }
 
   async charger(f: Filtre, suite = false) {
@@ -49,6 +113,10 @@ class Pellicule {
     const a = this.album?.media
     const k = a?.findIndex((x) => x.id === m.id) ?? -1
     if (a && k >= 0) { if (m.deleted_at) a.splice(k, 1); else a[k] = m }
+    for (const r of [this.resultats.media, this.souvenirs]) {
+      const n = r.findIndex((x) => x.id === m.id)
+      if (n >= 0) { if (m.deleted_at) r.splice(n, 1); else r[n] = m }
+    }
     for (const f of FILTRES) {
       const l = this.listes[f]
       const i = l.media.findIndex((x) => x.id === m.id)
