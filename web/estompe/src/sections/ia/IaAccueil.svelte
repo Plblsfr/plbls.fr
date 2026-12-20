@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { Alerte, BoutonIcone, Etiquette, Icon, Segments } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Etiquette, Icon, Segments, menuFrom } from '@plbls/ui-svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { ESPACE_IA, productions, type GenreProduction, type Mode, type Piece } from './ia'
+  import { ESPACE_IA, nomLisible, productions, type GenreProduction, type Mode, type Piece } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { atelier } from './atelier.svelte'
   import { lirePiece } from './fichiers'
@@ -22,9 +22,13 @@
   let pieces = $state<Piece[]>([])
   let erreur = $state('')
   let champ = $state<HTMLTextAreaElement>()
+  let boutonModele = $state<HTMLButtonElement>()
 
   const disponibles = $derived(MODES.filter((m) => m.valeur === 'discuter' || (m.valeur === 'atelier' ? !!ia.etat?.outils && !!atelier.etat?.disponible : !!ia.etat?.images.disponible)))
   const actuel = $derived(MODES.find((m) => m.valeur === mode) ?? MODES[0])
+  const action = $derived(pieces.length ? 'retouche' : 'creation')
+  const choixModeles = $derived(mode === 'discuter' ? ia.modeles.filter((m) => m.genre === 'texte' && !m.projecteur) : mode === 'image' ? ia.modelesPour(action) : mode === 'video' ? ia.modelesVideo('modele') : [])
+  const modeleActif = $derived(mode === 'discuter' ? (choixModeles.find((m) => m.fichier === ia.index.modele) ?? choixModeles[0])?.fichier ?? '' : mode === 'image' ? ia.modeleActif(action) : mode === 'video' ? ia.modeleVideoActif : '')
   const recents = $derived(productions(ia.index, atelier.index.sessions).slice(0, 6))
   const quand = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 
@@ -41,6 +45,16 @@
     if (m === 'atelier') pieces = []
     if (m !== 'discuter') pieces = pieces.filter((p) => p.genre === 'image').slice(0, m === 'video' ? 1 : 4)
     void tick().then(() => champ?.focus())
+  }
+
+  function choisirModele(fichier: string) {
+    if (mode === 'discuter') void ia.enregistrerIndex({ ...ia.index, modele: fichier }).catch((e) => (erreur = texteErreur(e)))
+    else if (mode === 'image') ia.choisirModeleImage(action, fichier)
+    else ia.choisirModeleVideo(fichier)
+  }
+
+  function ouvrirModeles() {
+    if (boutonModele) menuFrom(boutonModele, choixModeles.map((m) => ({ label: nomLisible(m.fichier), checked: m.fichier === modeleActif, run: () => choisirModele(m.fichier) })), true)
   }
 
   async function ajouter(fichiers: FileList | File[] | null | undefined) {
@@ -97,6 +111,7 @@
             <input type="file" multiple={mode !== 'video'} accept={mode === 'discuter' ? undefined : 'image/*'} hidden onchange={(e) => { void ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
           </label>
         {/if}
+        {#if modeleActif}<Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} onclick={ouvrirModeles} title="Modèle : {nomLisible(modeleActif)}"><span class="ia-modele">{nomLisible(modeleActif)}</span><Icon name="chevron" size={14} /></Bouton>{/if}
         <span class="grow v-note">{actuel.texte}</span>
         <BoutonIcone type="submit" icone="envoi" label="Envoyer" class="ia-envoi" disabled={!saisie.trim() && !pieces.length} />
       </div>
@@ -122,6 +137,7 @@
   .ia-comptoir form.ia-saisie { padding: 0; margin: 0; max-width: none; }
   .ia-comptoir div.ia-boite { border-radius: var(--r-xl); box-shadow: var(--o2); padding: 12px; }
   .ia-comptoir .ia-saisie textarea { min-height: 72px; font-size: 16px; }
+  .ia-modele { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   .ia-recents { display: flex; flex-direction: column; gap: 10px; margin-top: var(--espace-4); }
   .ia-recents h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--gris); }
   .ia-recents a { font-size: 13px; }
