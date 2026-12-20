@@ -10,7 +10,7 @@ export interface ImageMessage { nom: string; invite: string }
 export interface VideoMessage { nom: string; invite: string; format: string }
 export interface ResultatWeb { titre: string; url: string; extrait: string; contenu?: string }
 export interface RechercheWeb { requete: string; resultats: ResultatWeb[]; echec?: string }
-export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; videos?: VideoMessage[]; recherches?: RechercheWeb[]; outil?: string; outilNom?: string; image?: boolean; vitesse?: number }
+export interface Message { role: 'user' | 'assistant'; texte: string; reflexion?: string; pieces?: Piece[]; erreur?: string; images?: ImageMessage[]; videos?: VideoMessage[]; recherches?: RechercheWeb[]; outil?: string; outilNom?: string; image?: boolean; vitesse?: number; jetons?: number }
 export interface Conversation {
   id: string
   titre: string

@@ -43,6 +43,10 @@
   const contexteModele = $derived(actuel ? ia.reglagesModele(actuel.fichier).contexte : null)
   const jetonsPrevus = $derived(conv?.contexte ?? contexteModele ?? charge?.contexte ?? null)
   const prevu = $derived(actuel && jetonsPrevus ? kv(jetonsPrevus) : null)
+  const utilise = $derived(conv?.messages.findLast((m) => m.jetons)?.jetons ?? null)
+  const total = $derived(charge?.contexte ?? jetonsPrevus)
+  const remplissage = $derived(utilise != null && total ? Math.min(100, Math.round((utilise / total) * 100)) : null)
+  const contexteUtilise = $derived(utilise == null ? null : total ? `${kilo(utilise)} / ${kilo(total)} (${remplissage} %)` : kilo(utilise))
   const place = $derived(actuel && prevu != null && memoire ? placeMemoire(actuel.taille + prevu, memoire) : null)
   const capacite = $derived(memoire?.vram ? { octets: memoire.vram, nom: 'VRAM' } : memoire?.ram ? { octets: memoire.ram, nom: 'RAM' } : null)
 
@@ -229,8 +233,8 @@
   <div class="main-head-t ia-titre"><h1 class="v-ell">{conv?.titre ?? 'Discussion'}</h1><Etiquette icone="cadenas" titre="Rien ne quitte cet appareil">sur cet appareil</Etiquette></div>
   <div class="main-head-actions">
     {#if actuel}
-      <button type="button" class="ia-etat-modele" class:plein={!!charge?.contexte && charge.utilise / charge.contexte >= 0.9} onclick={reglerContexte} title="Régler la taille du contexte">
-        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {charge?.contexte ? `${kilo(charge.utilise)} / ${kilo(charge.contexte)}` : (conv?.contexte ?? contexteModele) ? kilo(conv?.contexte ?? contexteModele ?? 0) : 'auto'}</span>
+      <button type="button" class="ia-etat-modele" class:plein={(remplissage ?? 0) >= 90} onclick={reglerContexte} title="Régler la taille du contexte">
+        <span class="v-ell">{nomLisible(actuel.fichier)}</span>{#if charge}<span>{nombre(charge.vitesse)} tok/s</span>{/if}<span><b>Contexte</b> {contexteUtilise ?? (total ? kilo(total) : 'auto')}</span>
       </button>
     {/if}
     <BoutonIcone icone="panneau" label="Modèle et réglages" class="ia-bascule" actif={panneau} onclick={() => (panneau = !panneau)} disabled={!conv} />
@@ -330,8 +334,8 @@
 
   <form class="ia-saisie" onsubmit={(e) => { e.preventDefault(); void envoyer() }} ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void ajouter(e.dataTransfer?.files) }}>
     {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-    {#if lignes.length}
-      <p class="ia-ressources" aria-label="Ressources du moteur">{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
+    {#if lignes.length || contexteUtilise}
+      <p class="ia-ressources" aria-label="Ressources du moteur">{#if contexteUtilise}<span class:ia-deborde={(remplissage ?? 0) >= 90} title="Jetons de la discussion dans le contexte du modèle"><b>Contexte</b> {contexteUtilise}</span>{/if}{#each lignes as l (l.nom)}<span><b>{l.nom}</b> {l.valeur}</span>{/each}{#if deborde}<span class="ia-deborde">Le modèle déborde de la mémoire : il lit le disque</span>{/if}</p>
     {/if}
     <div class="ia-boite">
       {#if pieces.length}
