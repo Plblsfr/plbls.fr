@@ -16,6 +16,7 @@
   let survol = $state<number | null>(null)
   let occupe = $state(false)
   let glisse = false
+  let bouge = false
   const MARGE = 12
   const place = (p: number) => `calc(${MARGE}px + ${p} * (100% - ${2 * MARGE}px))`
 
@@ -43,7 +44,7 @@
     return () => defile.removeEventListener('scroll', suivre)
   })
 
-  const fraction = (e: PointerEvent) => {
+  const fraction = (e: MouseEvent) => {
     const r = rail!.getBoundingClientRect()
     return Math.min(1, Math.max(0, (e.clientY - r.top - MARGE) / (r.height - 2 * MARGE)))
   }
@@ -61,22 +62,28 @@
 
   function appuyer(e: PointerEvent) {
     glisse = true
-    rail!.setPointerCapture(e.pointerId)
+    bouge = false
+    if (e.pointerType !== 'mouse') rail!.setPointerCapture(e.pointerId)
     survol = fraction(e)
   }
-  const bouger = (e: PointerEvent) => { survol = fraction(e) }
+  const bouger = (e: PointerEvent) => { survol = fraction(e); if (glisse) bouge = true }
   function lacher(e: PointerEvent) {
     if (!glisse) return
     glisse = false
-    const p = fraction(e)
+    if (!bouge && e.pointerType === 'mouse') return
     survol = null
-    void aller(p)
+    void aller(fraction(e))
+  }
+  function cliquer(e: MouseEvent) {
+    if (bouge) { bouge = false; return }
+    survol = null
+    void aller(fraction(e))
   }
   const sortir = () => { if (!glisse) survol = null }
 
   function touche(e: KeyboardEvent) {
     const i = annees.findLastIndex((a) => a.position <= actuel + 1e-9)
-    const j = e.key === 'ArrowDown' || e.key === 'PageDown' ? i + 1 : e.key === 'ArrowUp' || e.key === 'PageUp' ? i - 1 : -2
+    const j = e.key === 'ArrowDown' || e.key === 'PageDown' ? i + 1 : e.key === 'ArrowUp' || e.key === 'PageUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? annees.length - 1 : -2
     if (j === -2) return
     e.preventDefault()
     const a = annees[Math.max(0, Math.min(annees.length - 1, j))]
@@ -101,6 +108,7 @@
     onpointerdown={appuyer}
     onpointermove={bouger}
     onpointerup={lacher}
+    onclick={cliquer}
     onpointerleave={sortir}
     onkeydown={touche}
   >

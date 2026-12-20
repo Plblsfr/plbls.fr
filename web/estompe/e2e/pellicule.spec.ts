@@ -194,10 +194,11 @@ test('frise des années : placée au prorata, elle suit le défilement et y amè
   await expect(frise).toHaveAttribute('aria-valuetext', 'décembre 2026')
   await expect(frise).toContainText('2016')
   await page.screenshot({ path: process.env.CAPTURE ?? 'test-results/frise.png' })
-  const r = (await frise.boundingBox())!
-  await page.mouse.move(r.x + r.width / 2, r.y + r.height * 0.97)
-  await page.mouse.down()
-  await page.mouse.up()
+  await frise.focus()
+  await page.keyboard.press('End')
   await expect(page.getByRole('region', { name: 'Juin 2016', exact: true })).toBeInViewport({ timeout: 15_000 })
   await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2016')
+  const r = (await frise.boundingBox())!
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height * 0.3)
+  await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2024')
 })
