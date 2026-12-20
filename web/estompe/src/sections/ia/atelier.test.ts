@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { INDEX_ATELIER_VIDE, appliquer, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
+import { INDEX_ATELIER_VIDE, appliquer, basculerRole, changerEditeur, editeurDepuis, problemeRoles, rolesConnus, terminerTour, texteDuree, vitesse, commandeArret, commandeModele, commandePrompt, groupesModeles, lireCleModele, nomProjet, resumeOutil, resumerSession, texteResultat, type Flux, type SessionAtelier, type Tour } from './atelier'
 
 const nouveau = (): { tours: Tour[]; flux: Flux } => ({ tours: [{ role: 'user', blocs: [{ genre: 'texte', texte: 'liste' }] }, { role: 'assistant', blocs: [] }], flux: { base: 0 } })
 
@@ -136,5 +136,44 @@ describe('commun', () => {
     expect(texteDuree(4250)).toBe('4,3 s')
     expect(texteDuree(42000)).toBe('42 s')
     expect(texteDuree(125000)).toBe('2 min 05')
+  })
+})
+
+describe('mode orchestré', () => {
+  const locaux = ['llama.cpp/qwen', 'llama.cpp/gemma']
+  const vide = { dev: [], review: [], controle: [] }
+
+  it('devine l’éditeur depuis le nom du GGUF', () => {
+    expect(editeurDepuis('Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf')).toBe('Qwen')
+    expect(editeurDepuis('Devstral-Small-2507-Q4_K_M.gguf')).toBe('Mistral')
+    expect(editeurDepuis('gemma-3-12b-it-Q4_0.gguf')).toBe('Google')
+    expect(editeurDepuis('Meta-Llama-3.1-8B.gguf')).toBe('Meta')
+    expect(editeurDepuis('gpt-oss-20b.gguf')).toBe('OpenAI')
+    expect(editeurDepuis('inconnu.gguf')).toBe('')
+  })
+
+  it('bascule les rôles et renomme l’éditeur partout', () => {
+    let r = basculerRole(vide, 'dev', 'llama.cpp/qwen', 'Qwen')
+    r = basculerRole(r, 'review', 'llama.cpp/qwen', 'Qwen')
+    expect(r.dev).toEqual([{ modele: 'llama.cpp/qwen', editeur: 'Qwen' }])
+    r = changerEditeur(r, 'llama.cpp/qwen', 'Alibaba')
+    expect([r.dev[0].editeur, r.review[0].editeur]).toEqual(['Alibaba', 'Alibaba'])
+    expect(basculerRole(r, 'dev', 'llama.cpp/qwen', 'x').dev).toEqual([])
+  })
+
+  it('exige les trois rôles et un relecteur d’un autre éditeur', () => {
+    const qwen = { modele: 'llama.cpp/qwen', editeur: 'Qwen' }
+    const gemma = { modele: 'llama.cpp/gemma', editeur: 'Google' }
+    expect(problemeRoles(vide, locaux)).toMatch(/rôle Dev/)
+    expect(problemeRoles({ dev: [qwen], review: [{ ...qwen, editeur: ' qwen ' }], controle: [gemma] }, locaux)).toMatch(/autre éditeur que Qwen/)
+    expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [{ ...gemma, editeur: '' }] }, locaux)).toMatch(/éditeur de gemma/)
+    expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [gemma] }, locaux)).toBe('')
+    expect(problemeRoles({ dev: [qwen], review: [gemma], controle: [gemma] }, ['llama.cpp/qwen'])).toMatch(/rôle Review/)
+    expect(rolesConnus({ dev: [qwen], review: [gemma], controle: [] }, ['llama.cpp/qwen'])).toEqual({ dev: [qwen], review: [], controle: [] })
+  })
+
+  it('parle à Claude Code comme une session Claude', () => {
+    expect(commandePrompt('orchestre', 'go', false)).toEqual({ type: 'user', message: { role: 'user', content: 'go' } })
+    expect(commandeArret('orchestre', 'r1')).toEqual({ type: 'control_request', request_id: 'r1', request: { subtype: 'interrupt' } })
   })
 })

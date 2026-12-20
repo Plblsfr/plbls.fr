@@ -1,7 +1,7 @@
 import { platform } from '../../lib/platform'
 import { nomLisible, nouvelId, projecteurPar, reglagesModele, titreDepuis } from './ia'
 import { appeler, ia, texteErreur } from './ia.svelte'
-import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
+import { INDEX_ATELIER_VIDE, LOCAL, appliquer, cleModele, commandeArret, commandeModele, commandePrompt, nomRouteur, resumerSession, rolesConnus, terminerTour, type ChoixModele, type EtatAtelier, type Flux, type Harnais, type IndexAtelier, type ModelePi, type SessionAtelier } from './atelier'
 
 export interface Vive { session: SessionAtelier; ouverte: boolean; occupe: boolean; modeles: ModelePi[]; flux: Flux }
 export interface Creation { dossier: string; harnais: Harnais; modele: string; toutAutoriser: boolean; renfort: boolean; texte: string }
@@ -46,7 +46,8 @@ class Atelier {
 
   async charger() {
     this.etat = await appeler<EtatAtelier>('atelier_etat')
-    this.index = { ...INDEX_ATELIER_VIDE, ...(await lireJson<IndexAtelier>('atelier')) }
+    const lu = await lireJson<IndexAtelier>('atelier')
+    this.index = { ...INDEX_ATELIER_VIDE, ...lu, roles: { ...INDEX_ATELIER_VIDE.roles, ...lu?.roles } }
     this.cles = (await lireJson<Record<string, string>>('atelier-cles')) ?? {}
     if (this.etat.pi && !this.modelesPi.length) void this.sonder()
   }
@@ -117,7 +118,7 @@ class Atelier {
   async creer(c: Creation): Promise<string> {
     const session: SessionAtelier = { id: nouvelId(), titre: titreDepuis(c.texte), harnais: c.harnais, dossier: c.dossier, modele: c.modele, toutAutoriser: c.toutAutoriser, renfort: c.renfort, tours: [], maj: Date.now() }
     this.vives[session.id] = { session, ouverte: false, occupe: false, modeles: [], flux: { base: 0 } }
-    const choix = c.harnais === 'pi' ? { modelePi: c.modele } : { modeleClaude: c.modele }
+    const choix = c.harnais === 'pi' ? { modelePi: c.modele } : c.harnais === 'claude' ? { modeleClaude: c.modele } : {}
     await this.enregistrerIndex({ ...this.index, ...choix, projets: this.index.projets.includes(c.dossier) ? this.index.projets : [...this.index.projets, c.dossier] })
     await this.enregistrer(this.vives[session.id])
     void this.envoyer(session.id, c.texte)
@@ -127,7 +128,8 @@ class Atelier {
   private async demarrer(v: Vive) {
     const s = v.session
     const canal = await platform.ia?.canal<string>((ligne) => this.recevoir(s.id, ligne))
-    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, sans_renfort: s.renfort === false, env: this.environnement() }, canal })
+    const orchestre = s.harnais === 'orchestre' ? { roles: rolesConnus(this.index.roles, this.locaux.map((l) => l.valeur)), tours: this.index.tours } : {}
+    await appeler('atelier_ouvrir', { requete: { id: s.id, harnais: s.harnais, dossier: s.dossier, reprise: s.reprise ?? null, modele_claude: s.harnais === 'claude' ? s.modele || null : null, tout_autoriser: s.toutAutoriser, sans_renfort: s.renfort === false, env: this.environnement(), ...orchestre }, canal })
     v.ouverte = true
     if (s.harnais !== 'pi') return
     const choix = commandeModele('pi', s.modele, nouvelId())

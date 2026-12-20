@@ -1,10 +1,13 @@
-export type Harnais = 'pi' | 'claude'
+export type Harnais = 'pi' | 'claude' | 'orchestre'
+export type Role = 'dev' | 'review' | 'controle'
+export interface RoleModele { modele: string; editeur: string }
+export type RolesAtelier = Record<Role, RoleModele[]>
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Mesures { sortie: number; generation: number; duree?: number }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
 export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
-export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
+export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string; roles: RolesAtelier; tours: number }
 export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; renfort_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
 export interface Flux { base: number; debutMessage?: number }
@@ -15,8 +18,59 @@ export interface GroupeModeles { groupe: string; options: ChoixModele[] }
 type Ev = Record<string, any>
 
 export const LOCAL = 'llama.cpp'
-export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '' }
-export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }]
+export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '', roles: { dev: [], review: [], controle: [] }, tours: 2 }
+export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }, { valeur: 'orchestre', libelle: 'Orchestré' }]
+export const ROLES: { valeur: Role; libelle: string }[] = [{ valeur: 'dev', libelle: 'Dev' }, { valeur: 'review', libelle: 'Review' }, { valeur: 'controle', libelle: 'Contrôle' }]
+export const TOURS_ATELIER = [1, 2, 3, 4]
+
+const EDITEURS: [RegExp, string][] = [
+  [/qwen|qwq/i, 'Qwen'],
+  [/mistral|ministral|devstral|codestral|magistral|mixtral/i, 'Mistral'],
+  [/gemma|gemini/i, 'Google'],
+  [/llama/i, 'Meta'],
+  [/\bphi|phi-?\d/i, 'Microsoft'],
+  [/deepseek/i, 'DeepSeek'],
+  [/glm|chatglm/i, 'Zhipu'],
+  [/granite/i, 'IBM'],
+  [/gpt-oss/i, 'OpenAI'],
+  [/nemotron/i, 'NVIDIA'],
+  [/olmo/i, 'Ai2'],
+  [/exaone/i, 'LG'],
+  [/kimi|moonlight/i, 'Moonshot'],
+  [/minimax/i, 'MiniMax'],
+  [/seed-?(oss|coder)/i, 'ByteDance'],
+  [/hermes/i, 'Nous'],
+  [/falcon/i, 'TII'],
+  [/command-?r|aya/i, 'Cohere'],
+  [/smollm/i, 'Hugging Face'],
+]
+
+export const editeurDepuis = (fichier: string) => EDITEURS.find(([r]) => r.test(fichier))?.[1] ?? ''
+
+export function basculerRole(roles: RolesAtelier, role: Role, modele: string, editeur: string): RolesAtelier {
+  const liste = roles[role]
+  return { ...roles, [role]: liste.some((m) => m.modele === modele) ? liste.filter((m) => m.modele !== modele) : [...liste, { modele, editeur }] }
+}
+
+export function changerEditeur(roles: RolesAtelier, modele: string, editeur: string): RolesAtelier {
+  const maj = (l: RoleModele[]) => l.map((m) => (m.modele === modele ? { ...m, editeur } : m))
+  return { dev: maj(roles.dev), review: maj(roles.review), controle: maj(roles.controle) }
+}
+
+export function problemeRoles(roles: RolesAtelier, locaux: string[]): string {
+  const connus = (l: RoleModele[]) => l.filter((m) => locaux.includes(m.modele))
+  const r = { dev: connus(roles.dev), review: connus(roles.review), controle: connus(roles.controle) }
+  for (const { valeur, libelle } of ROLES) if (!r[valeur].length) return `Aucun modèle local pour le rôle ${libelle}.`
+  const sansEditeur = [...r.dev, ...r.review, ...r.controle].find((m) => !m.editeur.trim())
+  if (sansEditeur) return `Indique l’éditeur de ${sansEditeur.modele.slice(sansEditeur.modele.indexOf('/') + 1)}.`
+  const seul = r.dev.find((d) => !r.review.some((x) => x.editeur.trim().toLowerCase() !== d.editeur.trim().toLowerCase()))
+  return seul ? `Il faut un modèle de review d’un autre éditeur que ${seul.editeur.trim()}.` : ''
+}
+
+export function rolesConnus(roles: RolesAtelier, locaux: string[]): RolesAtelier {
+  const f = (l: RoleModele[]) => l.filter((m) => locaux.includes(m.modele))
+  return { dev: f(roles.dev), review: f(roles.review), controle: f(roles.controle) }
+}
 export const CONTEXTES_ATELIER = [16384, 32768, 65536, 131072]
 export const MODELES_CLAUDE: ChoixModele[] = [{ valeur: '', label: 'Modèle par défaut' }, { valeur: 'opus', label: 'Opus' }, { valeur: 'sonnet', label: 'Sonnet' }, { valeur: 'haiku', label: 'Haiku' }]
 export const FOURNISSEURS: { variable: string; nom: string }[] = [
@@ -51,7 +105,7 @@ export function groupesModeles(locaux: ChoixModele[], pi: ModelePi[]): GroupeMod
 }
 
 export function commandeModele(harnais: Harnais, valeur: string, id: string): Ev | null {
-  if (harnais === 'claude') return { type: 'control_request', request_id: id, request: { subtype: 'set_model', ...(valeur ? { model: valeur } : {}) } }
+  if (harnais !== 'pi') return { type: 'control_request', request_id: id, request: { subtype: 'set_model', ...(valeur ? { model: valeur } : {}) } }
   const m = lireCleModele(valeur)
   return m ? { type: 'set_model', provider: m.provider, modelId: m.id } : null
 }
@@ -62,12 +116,12 @@ export function resumerSession(index: IndexAtelier, s: SessionAtelier): IndexAte
 }
 
 export function commandePrompt(harnais: Harnais, texte: string, occupe: boolean): Ev {
-  if (harnais === 'claude') return { type: 'user', message: { role: 'user', content: texte } }
+  if (harnais !== 'pi') return { type: 'user', message: { role: 'user', content: texte } }
   return { type: 'prompt', message: texte, ...(occupe ? { streamingBehavior: 'steer' } : {}) }
 }
 
 export function commandeArret(harnais: Harnais, id: string): Ev {
-  return harnais === 'claude' ? { type: 'control_request', request_id: id, request: { subtype: 'interrupt' } } : { type: 'abort' }
+  return harnais !== 'pi' ? { type: 'control_request', request_id: id, request: { subtype: 'interrupt' } } : { type: 'abort' }
 }
 
 const enCours = (tours: Tour[]): Tour => {
