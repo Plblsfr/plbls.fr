@@ -34,6 +34,7 @@ pub struct ModeleStrata {
 }
 
 pub const FICHIER: &str = "fichier";
+pub const ARCHITECTURES: &[&str] = &["qwen35moe", "qwen4exp", "inkling2", "inkling2_loop", "hy_v4_flash", "nemochonk"];
 const CATALOGUE: &str = "catalogue.json";
 
 impl ModeleStrata {
@@ -240,8 +241,14 @@ fn commande(racine: &Path, args: &[String]) -> Result<Command, String> {
 
 pub fn lancer(racine: &Path, m: &ModeleStrata, port: u16, cle: &str, contexte: Option<u32>, annule: &AtomicBool, mut ligne: impl FnMut(String)) -> Result<(), String> {
     let dossier = donnees(racine, m);
-    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
     let fichier = if m.local() { Some(modeles::chemin(racine, Genre::Texte, &m.modele)?) } else { None };
+    if let Some(f) = &fichier {
+        let architecture = super::gabarit::lire_fichier(f)?.architecture;
+        if !ARCHITECTURES.contains(&architecture.as_str()) {
+            return Err(format!("Strata ne fait pas tourner ce modèle (architecture {architecture}) : seuls Qwen3.6, Ornith, Qwen3.8-Flash-Next, Inkling 2 Mini, Hy4-Flash et NemoChonk au format GGUF sont pris en charge."));
+        }
+    }
+    fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
     let mut c = commande(racine, &arguments_lancement(m, fichier.as_deref(), &dossier, port, contexte))?;
     let mut enfant = c.env(VARIABLE_CLE, cle).env("STRATA_EXIT_WITH_PARENT", "1").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("lancement de Strata impossible : {e}"))?;
     let erreurs = enfant.stderr.take().map(|e| std::thread::spawn(move || BufReader::new(e).lines().map_while(Result::ok).collect::<Vec<_>>()));
@@ -344,6 +351,9 @@ mod tests {
         fs::write(modeles::dossier(&r, Genre::Texte).join("a.gguf"), b"1234").unwrap();
         let f = trouver(&r, "strata:fichier/a.gguf").unwrap();
         assert_eq!((f.taille, f.local()), (4, true));
+        let refus = lancer(&r, &f, 1, "", None, &AtomicBool::new(false), |_| {});
+        assert!(refus.is_err());
+        assert!(!donnees(&r, &f).exists());
         let _ = fs::remove_dir_all(&r);
     }
 }

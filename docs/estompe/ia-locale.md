@@ -28,7 +28,7 @@ Estompe ne reprend pas son code : il pilote sa commande `strata` (`apps/estompe/
   avec la taille à télécharger, la mémoire demandée et l'estimation pour ce PC ; les tailles marquées non proposées et les familles indisponibles sont écartées.
   Gardé dans `ia/modeles/strata/catalogue.json`, relu par « Actualiser ». Identifiants `strata:<famille>/<taille>` dans les discussions.
 - Fichier de l'appareil : le bouton « Strata » d'un modèle de texte GGUF lance `strata launch --model-path <fichier> --custom-label <fichier>` (identifiant `strata:fichier/<fichier>`) ;
-  Strata refuse en clair un fichier d'une famille qu'il ne fait pas tourner.
+  le bouton ne paraît que pour les architectures GGUF que Strata lit (`ARCHITECTURES` : qwen35moe, qwen4exp, inkling2, inkling2_loop, hy_v4_flash, nemochonk), vérifiées aussi avant le lancement ; Strata refuse encore une quantification qu'il ne connaît pas.
   « Préparer » lance `strata launch --family … --model … --data-dir ia/modeles/strata/<famille>--<taille> --access local --port <libre> --api-key-env … --yes --no-tui --restart`
   (avec `--context` si la discussion en fixe un) : Strata télécharge et vérifie lui-même le moteur pour la carte (dans `ia/moteurs/strata-composants`, `STRATA_COMPONENTS_DIR`) et le modèle, puis sert en arrière-plan. Les modèles et la sortie de Strata s'affichent dans la page Modèles (type Texte, une fois Strata installé).
   Un modèle qui a servi une fois est marqué préparé (`.estompe-pret`, qui garde son nom et sa taille) et apparaît dans les discussions ; supprimer le modèle efface son dossier (pas le fichier GGUF d'origine).

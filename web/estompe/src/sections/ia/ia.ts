@@ -259,6 +259,7 @@ export function messagesOpenAi(c: Conversation, outils: Outils = {}, base = ''):
 }
 
 export const estStrata = (fichier: string) => fichier.startsWith('strata:')
+export const ARCHITECTURES_STRATA = ['qwen35moe', 'qwen4exp', 'inkling2', 'inkling2_loop', 'hy_v4_flash', 'nemochonk']
 export const estModeleSvg = (fichier: string) => /unlimited[-_ ]?svg/i.test(fichier)
 
 export function extraireSvg(texte: string): string | null {
