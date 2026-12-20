@@ -12,6 +12,9 @@ pub struct Gabarit {
     pub k_par_jeton: u64,
     pub v_par_jeton: u64,
     pub fenetre: Option<u64>,
+    pub part_lue: f64,
+    pub part_experts: f64,
+    pub experts_actifs: f64,
 }
 
 const CHAINE_MAX: u64 = 1 << 20;
@@ -117,14 +120,50 @@ fn valeur<F: Read + Seek>(f: &mut F, t: u32, garder: bool) -> Result<Valeur, Str
     }
 }
 
-fn metadonnees<F: Read + Seek>(f: &mut F) -> Result<(String, HashMap<String, Vec<u64>>), String> {
+struct Poids {
+    total: u64,
+    lus: u64,
+    experts: u64,
+}
+
+fn poids<F: Read + Seek>(f: &mut F, tenseurs: u64, alignement: u64, actifs: f64) -> Result<Poids, String> {
+    let mut liste = Vec::new();
+    for _ in 0..tenseurs {
+        let nom = chaine(f)?;
+        let dims = u32_(f)?;
+        passer(f, 8 * dims as u64)?;
+        let _type = u32_(f)?;
+        liste.push((u64_(f)?, nom));
+    }
+    let position = f.stream_position().map_err(|e| e.to_string())?;
+    let fin = f.seek(SeekFrom::End(0)).map_err(|e| e.to_string())?;
+    let donnees = fin.saturating_sub(position.div_ceil(alignement.max(1)) * alignement.max(1));
+    liste.sort();
+    let sortie = liste.iter().any(|(_, n)| n == "output.weight");
+    let mut p = Poids { total: 0, lus: 0, experts: 0 };
+    for (i, (debut, nom)) in liste.iter().enumerate() {
+        let taille = liste.get(i + 1).map_or(donnees, |(suivant, _)| *suivant).saturating_sub(*debut);
+        p.total += taille;
+        if nom.contains("_exps") {
+            p.experts += taille;
+            p.lus += (taille as f64 * actifs) as u64;
+        } else if !(nom.starts_with("per_layer_token_embd") || nom.starts_with("token_embd") && sortie) {
+            p.lus += taille;
+        }
+    }
+    Ok(p)
+}
+
+type Cles = HashMap<String, Vec<u64>>;
+
+fn metadonnees<F: Read + Seek>(f: &mut F) -> Result<(String, Cles, u64), String> {
     if &lire::<4>(f)? != b"GGUF" {
         return Err("ce fichier n'est pas un modèle GGUF".into());
     }
     if u32_(f)? < 2 {
         return Err("version de GGUF trop ancienne".into());
     }
-    let _tenseurs = u64_(f)?;
+    let tenseurs = u64_(f)?;
     let n = u64_(f)?;
     let (mut arch, mut cles) = (String::new(), HashMap::new());
     for _ in 0..n {
@@ -138,11 +177,11 @@ fn metadonnees<F: Read + Seek>(f: &mut F) -> Result<(String, HashMap<String, Vec
             _ => {}
         }
     }
-    Ok((arch, cles))
+    Ok((arch, cles, tenseurs))
 }
 
 pub fn depuis<F: Read + Seek>(f: &mut F) -> Result<Gabarit, String> {
-    let (arch, cles) = metadonnees(f)?;
+    let (arch, cles, tenseurs) = metadonnees(f)?;
     let un = |nom: &str| cles.get(&format!("{arch}.{nom}")).and_then(|v| v.first().copied());
     let couches = un("block_count").ok_or("nombre de couches absent de l'en-tête")?;
     let tetes = un("attention.head_count").unwrap_or(0);
@@ -158,7 +197,16 @@ pub fn depuis<F: Read + Seek>(f: &mut F) -> Result<Gabarit, String> {
         None => (somme * un("attention.key_length").unwrap_or(dim), somme * un("attention.value_length").unwrap_or(dim)),
     };
     let (contexte_max, fenetre) = (un("context_length"), un("attention.sliding_window"));
-    Ok(Gabarit { architecture: arch, contexte_max, k_par_jeton: k, v_par_jeton: v, fenetre })
+    let experts_actifs = match (un("expert_used_count"), un("expert_count")) {
+        (Some(u), Some(n)) if n > 0 => (u as f64 / n as f64).min(1.0),
+        _ => 1.0,
+    };
+    let alignement = cles.get("general.alignment").and_then(|v| v.first().copied()).unwrap_or(32);
+    let (part_lue, part_experts) = match poids(f, tenseurs, alignement, experts_actifs) {
+        Ok(p) if p.total > 0 => (p.lus as f64 / p.total as f64, p.experts as f64 / p.total as f64),
+        _ => (1.0, 0.0),
+    };
+    Ok(Gabarit { architecture: arch, contexte_max, k_par_jeton: k, v_par_jeton: v, fenetre, part_lue, part_experts, experts_actifs })
 }
 
 pub fn lire_fichier(chemin: &Path) -> Result<Gabarit, String> {
@@ -225,7 +273,7 @@ mod tests {
             ("llama.context_length", &e),
         ]);
         let g = depuis(&mut Cursor::new(octets)).unwrap();
-        assert_eq!(g, Gabarit { architecture: "llama".into(), contexte_max: Some(131072), k_par_jeton: 32 * 8 * 128, v_par_jeton: 32 * 8 * 128, fenetre: None });
+        assert_eq!(g, Gabarit { architecture: "llama".into(), contexte_max: Some(131072), k_par_jeton: 32 * 8 * 128, v_par_jeton: 32 * 8 * 128, fenetre: None, part_lue: 1.0, part_experts: 0.0, experts_actifs: 1.0 });
     }
 
     #[test]
@@ -246,6 +294,27 @@ mod tests {
         let octets = entete(&[("general.architecture", &arch), ("hyb.block_count", &a), ("hyb.attention.head_count", &b), ("hyb.attention.head_count_kv", &kv), ("hyb.attention.key_length", &k), ("hyb.attention.value_length", &k)]);
         let g = depuis(&mut Cursor::new(octets)).unwrap();
         assert_eq!((g.k_par_jeton, g.v_par_jeton, g.contexte_max), (4 * 64, 4 * 64, None));
+    }
+
+    #[test]
+    fn mesure_la_part_des_poids_lue_par_jeton_d_un_moe() {
+        let arch = |o: &mut Vec<u8>| {
+            o.extend(8u32.to_le_bytes());
+            s(o, "moe");
+        };
+        let (a, n, u) = (u32v(1), u32v(8), u32v(2));
+        let mut o = entete(&[("general.architecture", &arch), ("moe.block_count", &a), ("moe.expert_count", &n), ("moe.expert_used_count", &u)]);
+        o[8..16].copy_from_slice(&4u64.to_le_bytes());
+        for (nom, debut) in [("token_embd.weight", 0u64), ("blk.0.ffn_up_exps.weight", 100), ("blk.0.attn_q.weight", 900), ("output.weight", 1000)] {
+            s(&mut o, nom);
+            o.extend(1u32.to_le_bytes());
+            o.extend(1u64.to_le_bytes());
+            o.extend(0u32.to_le_bytes());
+            o.extend(debut.to_le_bytes());
+        }
+        o.resize(o.len().div_ceil(32) * 32 + 1100, 0);
+        let g = depuis(&mut Cursor::new(o)).unwrap();
+        assert_eq!((g.experts_actifs, g.part_experts, g.part_lue), (0.25, 800.0 / 1100.0, (200.0 + 100.0 + 100.0) / 1100.0));
     }
 
     #[test]

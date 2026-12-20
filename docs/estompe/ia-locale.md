@@ -86,6 +86,12 @@ et renvoie la RAM et la VRAM de l'appareil ; `memoireContexte` (`ia.ts`) multipl
 Les tailles au-delà du maximum du modèle sont grisées. Le total modèle + contexte est comparé à la VRAM puis à la RAM. Estimation haute : les modèles à fenêtre glissante (Gemma 3)
 et les tampons de calcul du moteur ne sont pas comptés.
 
+La page Modèles règle le contexte par défaut de chaque modèle de texte (`contexte` de ses réglages, repris par les discussions laissées sur « Celui du modèle ») et affiche,
+pour ce contexte, la mémoire prévue, où elle tient et une vitesse d'écriture estimée. `gabarit.rs` lit aussi la table des tenseurs : part des poids lue à chaque jeton
+(experts `_exps` au prorata `expert_used_count / expert_count`, tables d'embeddings exclues sauf si elles servent de sortie) et part des experts. `estimerModele` (`ia.ts`) place
+le débordement de la VRAM sur les experts d'abord (comme `--fit`) et divise les octets lus par des débits par défaut (`DEBITS` : 400 Go/s en VRAM, 50 Go/s en RAM),
+puis recale sur la médiane des rapports mesuré / estimé des modèles déjà utilisés (dernière vitesse mesurée de chaque modèle, `vitesses` de l'index).
+
 ## Paramètres
 
 Page « Paramètres » de l'espace (lien du panneau) : moteurs disponibles sur la plateforme (version active, version livrée, installation),

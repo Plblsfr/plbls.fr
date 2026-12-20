@@ -336,13 +336,14 @@ class EspaceIa {
       const garder = this.enCours[c.id]?.requete === requete
       if (garder) delete this.enCours[c.id]
       vive.maj = Date.now()
+      if (reponse.vitesse) this.index = { ...this.index, vitesses: { ...this.index.vitesses, [c.modele]: reponse.vitesse } }
       if (garder && this.ouvert) await this.enregistrerConversation($state.snapshot(vive) as Conversation)
     }
   }
 
   private async compacter(c: Conversation, vive: Conversation, requete: string, projecteur: string | null) {
     if (estModeleSvg(c.modele) || c.socle === false) return
-    const plage = aResumer(c, c.contexte ?? (this.stats?.modele === c.modele ? this.stats.valeurs.contexte : null), consigneBase(new Date()))
+    const plage = aResumer(c, c.contexte ?? reglagesModele(this.index, c.modele).contexte ?? (this.stats?.modele === c.modele ? this.stats.valeurs.contexte : null), consigneBase(new Date()))
     if (!plage) return
     let texte = ''
     const canal = await pilote().canal<Morceau>((m) => {
@@ -351,7 +352,7 @@ class EspaceIa {
     })
     const reglages = reglagesModele(this.index, c.modele)
     const corps = { ...corpsEchantillonnage(reglages.echantillonnage), chat_template_kwargs: { enable_thinking: false }, max_tokens: 1024, temperature: 0.3, messages: messagesResume(c, plage.debut, plage.fin) }
-    await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
+    await appeler('ia_discuter', { requete: { id: requete, modele: c.modele, projecteur, contexte: c.contexte ?? reglages.contexte, options: reglages.moteur, corps }, canal })
     if (this.annulees.has(requete)) throw new Error('annulé')
     texte = texte.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
     if (texte) c.resume = vive.resume = { texte, jusque: plage.fin }
@@ -410,7 +411,7 @@ class EspaceIa {
         else messages.push({ role: 'user', content: relance })
       }
       const corps = { ...corpsEchantillonnage(reglages.echantillonnage), ...(sansReflexion ? { chat_template_kwargs: { enable_thinking: false } } : {}), messages, temperature: c.temperature, ...(tools.length ? { tools } : {}) }
-      await appeler('ia_discuter', { requete: { id: requete, conversation: c.id, modele: c.modele, projecteur, contexte: c.contexte, options: reglages.moteur, corps }, canal })
+      await appeler('ia_discuter', { requete: { id: requete, conversation: c.id, modele: c.modele, projecteur, contexte: c.contexte ?? reglages.contexte, options: reglages.moteur, corps }, canal })
     }
     let outils = this.outilsActifs(c)
     const appel = async (relance?: string) => {

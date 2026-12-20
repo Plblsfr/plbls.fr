@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, type Modele } from './ia'
+import { appelEcrit, aResumer, consigneBase, jetonsEstimes, messagesResume, MESSAGES_GARDES, repetition, cheminsParties, conseilPour, corpsEchantillonnage, reglagesModele, ECHANTILLONNAGE_VIDE, fichierZip, messagesOpenAi, outilImage, outilWeb, CONSIGNE_OUTIL, CONSIGNE_WEB, citer, lireRequeteWeb, texteRecherche, natureFichier, nomLisible, nouvelleConversation, pinValide, projecteurPar, quantification, resumer, tempsParJeton, roleImage, familleImage, usageModele, baseImage, loraCompatible, estModeleSvg, extraireSvg, messagesSvg, lireAppel, appelDansTexte, dimensionsSource, sourcesConversation, taille, texteDocx, titreDepuis, INDEX_VIDE, CONSIGNE_VIDEO, CHOIX_OUTILS, outilVideo, FAMILLES_VIDEO, familleVideo, imagesVideo, roleVideo, tailleFamille, lignesRessources, productions, memoireContexte, placeMemoire, estimerModele, etalonnage, DEBITS, type Modele } from './ia'
 
 const deflate = async (o: Uint8Array) => new Uint8Array(await new Response(new Response(o.slice()).body?.pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
@@ -399,8 +399,31 @@ describe('ressources du moteur', () => {
   })
 })
 
+describe('estimation par modèle', () => {
+  const Go = 1024 ** 3
+  const dense = { architecture: 'llama', contexte_max: null, k_par_jeton: 0, v_par_jeton: 0, fenetre: null, part_lue: 1, part_experts: 0, experts_actifs: 1 }
+  const moe = { ...dense, part_lue: 0.19, part_experts: 0.9, experts_actifs: 0.1 }
+  it('lit tous les poids par jeton depuis la carte graphique quand tout tient', () => {
+    expect(estimerModele(8 * Go, dense, { ram: 32 * Go, vram: 16 * Go }, Go)).toEqual({ total: 9 * Go, place: 'vram', vitesse: DEBITS.vram / (8 * Go) })
+  })
+  it('lit en mémoire vive la part des experts qui déborde', () => {
+    const e = estimerModele(30 * Go, moe, { ram: 32 * Go, vram: 16 * Go }, 2 * Go)
+    expect(e.place).toBe('mixte')
+    expect(e.vitesse).toBeCloseTo(1 / ((5.7 * Go - 1.6 * Go) / DEBITS.vram + 1.6 * Go / DEBITS.ram))
+  })
+  it('tout en mémoire vive sans carte graphique, rien si trop grand', () => {
+    expect(estimerModele(30 * Go, moe, { ram: 64 * Go, vram: null }, 0).vitesse).toBeCloseTo(DEBITS.ram / (5.7 * Go))
+    expect(estimerModele(60 * Go, dense, { ram: 32 * Go, vram: 16 * Go }, 0).vitesse).toBe(null)
+  })
+  it('recale sur la médiane des vitesses mesurées', () => {
+    expect(etalonnage([])).toBe(1)
+    expect(etalonnage([{ mesure: 10, estime: 20 }, { mesure: 30, estime: 20 }, { mesure: 20, estime: 20 }])).toBe(1)
+    expect(etalonnage([{ mesure: 10, estime: 20 }, { mesure: 0, estime: 20 }])).toBe(0.5)
+  })
+})
+
 describe('mémoire du contexte', () => {
-  const g = { architecture: 'llama', contexte_max: 8192, k_par_jeton: 32768, v_par_jeton: 32768, fenetre: null }
+  const g = { architecture: 'llama', contexte_max: 8192, k_par_jeton: 32768, v_par_jeton: 32768, fenetre: null, part_lue: 1, part_experts: 0, experts_actifs: 1 }
   it('compte le cache K et V selon leur type', () => {
     expect(memoireContexte(g, 8192, null, null)).toBe(1024 ** 3)
     expect(memoireContexte(g, 8192, 'q8_0', 'q8_0')).toBe(Math.round(1024 ** 3 * 17 / 32))

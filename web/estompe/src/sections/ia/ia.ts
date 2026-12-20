@@ -47,7 +47,7 @@ export function productions(index: Index, sessions: { id: string; titre: string;
 export interface ResumeConversation { id: string; titre: string; maj: number }
 export interface ImageGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; date: number }
 export interface VideoGeneree { nom: string; invite: string; modele: string; largeur: number; hauteur: number; images: number; ips: number; format: string; date: number }
-export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele> }
+export interface Index { conversations: ResumeConversation[]; images: ImageGeneree[]; videos: VideoGeneree[]; modele: string; modeleImages: string; modeleRetouche: string; modeleVideos?: string; reglagesModeles?: Record<string, ReglagesModele>; vitesses?: Record<string, number> }
 export interface Modele { genre: Genre; fichier: string; taille: number; projecteur: boolean; manquantes?: number }
 export interface Depot { id: string; telechargements: number; aimes: number }
 export type Avis = 'fluide' | 'lent' | 'trop_gros' | 'moteur_ancien'
@@ -62,7 +62,7 @@ export interface EtatMoteur { disponible: boolean; installe: boolean; version?: 
 export interface Publication { version: string; url: string; sha256: string; taille: number | null }
 export interface OptionsMoteur { couches_gpu: number | null; experts_cpu: number | null; tous_experts_cpu: boolean; tenseurs: string[]; fils: number | null; lot: number | null; micro_lot: number | null; flash: string | null; cache_k: string | null; cache_v: string | null; sans_mmap: boolean; mlock: boolean; supplementaires: string }
 export interface Echantillonnage { top_p: number | null; top_k: number | null; min_p: number | null; repeat_penalty: number | null; presence_penalty: number | null; max_tokens: number | null; reflexion: boolean | null }
-export interface ReglagesModele { moteur: OptionsMoteur; echantillonnage: Echantillonnage }
+export interface ReglagesModele { moteur: OptionsMoteur; echantillonnage: Echantillonnage; contexte: number | null }
 export interface EtatStrata { disponible: boolean; installe: boolean; version: string | null }
 export interface Etat { configure: boolean; deverrouille: boolean; texte: EtatMoteur; images: EtatMoteur; strata?: EtatStrata; outils: boolean }
 export interface ChoixStrata { id: string; famille: string; modele: string; nom: string; taille: number; memoire: string; prepare: boolean; actif: boolean }
@@ -75,7 +75,7 @@ export const TYPES_CACHE = ['f16', 'bf16', 'q8_0', 'q5_1', 'q5_0', 'q4_1', 'q4_0
 
 export function reglagesModele(index: Index, fichier: string): ReglagesModele {
   const r = index.reglagesModeles?.[fichier]
-  return { moteur: { ...OPTIONS_MOTEUR_VIDES, ...r?.moteur }, echantillonnage: { ...ECHANTILLONNAGE_VIDE, ...r?.echantillonnage } }
+  return { moteur: { ...OPTIONS_MOTEUR_VIDES, ...r?.moteur }, echantillonnage: { ...ECHANTILLONNAGE_VIDE, ...r?.echantillonnage }, contexte: r?.contexte ?? null }
 }
 
 export function corpsEchantillonnage(e: Echantillonnage): Record<string, unknown> {
@@ -98,7 +98,7 @@ export function cheminsParties(chemin: string, parties = 1): string[] {
 }
 
 export const INDEX_VIDE: Index = { conversations: [], images: [], videos: [], modele: '', modeleImages: '', modeleRetouche: '' }
-export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536, 131072]
+export const CONTEXTES: readonly (number | null)[] = [null, 4096, 8192, 16384, 32768, 65536, 131072, 262144]
 export const FORMATS: readonly { label: string; largeur: number; hauteur: number }[] = [
   { label: 'Carré 512', largeur: 512, hauteur: 512 },
   { label: 'Carré 768', largeur: 768, hauteur: 768 },
@@ -305,7 +305,7 @@ export function lignesRessources(r: Ressources): { nom: string; valeur: string }
   ]
 }
 
-export interface Gabarit { architecture: string; contexte_max: number | null; k_par_jeton: number; v_par_jeton: number; fenetre: number | null }
+export interface Gabarit { architecture: string; contexte_max: number | null; k_par_jeton: number; v_par_jeton: number; fenetre: number | null; part_lue: number; part_experts: number; experts_actifs: number }
 export interface Memoire { gabarit: Gabarit; ram: number | null; vram: number | null }
 const OCTETS_CACHE: Record<string, number> = { f32: 4, f16: 2, bf16: 2, q8_0: 34 / 32, q4_0: 18 / 32, q4_1: 20 / 32, iq4_nl: 18 / 32, q5_0: 22 / 32, q5_1: 24 / 32 }
 
@@ -320,6 +320,28 @@ export function placeMemoire(total: number, m: Pick<Memoire, 'ram' | 'vram'>): '
   if (!m.vram) return total <= m.ram ? 'ram' : 'disque'
   return total <= m.vram + m.ram ? 'mixte' : 'disque'
 }
+
+export const DEBITS = { vram: 400e9, ram: 50e9 }
+export interface Estimation { total: number; place: ReturnType<typeof placeMemoire>; vitesse: number | null }
+
+export function estimerModele(poids: number, g: Gabarit, m: Pick<Memoire, 'ram' | 'vram'>, kv: number): Estimation {
+  const total = poids + kv
+  const place = placeMemoire(total, m)
+  if (!place || place === 'disque') return { total, place, vitesse: null }
+  const lus = poids * g.part_lue
+  const experts = poids * g.part_experts
+  const autres = (lus - experts * g.experts_actifs) / Math.max(1, poids - experts)
+  const deborde = m.vram ? Math.max(0, total - m.vram) : poids
+  const lusRam = Math.min(deborde, experts) * g.experts_actifs + Math.max(0, deborde - experts) * autres
+  return { total, place, vitesse: 1 / ((lus - lusRam) / DEBITS.vram + lusRam / DEBITS.ram) }
+}
+
+export function etalonnage(paires: { mesure: number; estime: number }[]): number {
+  const r = paires.filter((p) => p.mesure > 0 && p.estime > 0).map((p) => p.mesure / p.estime).sort((a, b) => a - b)
+  return r.length ? r[Math.floor(r.length / 2)] : 1
+}
+
+export const kilo = (n: number) => (n < 1000 ? String(n) : `${(n / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} k`)
 
 export function taille(octets: number | null | undefined): string {
   if (octets == null) return '—'
