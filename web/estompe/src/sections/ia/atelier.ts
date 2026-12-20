@@ -1,22 +1,83 @@
-export type Harnais = 'pi' | 'claude'
+export type Harnais = 'pi' | 'claude' | 'orchestre'
+export type Role = 'dev' | 'review' | 'controle'
+export interface RoleModele { modele: string; editeur: string }
+export type RolesAtelier = Record<Role, RoleModele[]>
 export type Bloc = { genre: 'texte' | 'reflexion'; texte: string } | { genre: 'outil'; id: string; nom: string; entree: string; sortie?: string; erreur?: boolean }
 export interface Mesures { sortie: number; generation: number; duree?: number }
 export interface Tour { role: 'user' | 'assistant'; blocs: Bloc[]; erreur?: string; debut?: number; mesures?: Mesures }
-export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number }
+export interface Fenetre { nom: string; utilisation: number; reprise: number; statut: string }
+export interface Abonnement { statut: string; fenetres: Fenetre[]; maj: number }
+export interface UsageModele { entree: number; sortie: number; cache: number; cout: number; tours: number }
+export interface SuiviClaude { source?: string; abonnement?: Abonnement; usage: Record<string, UsageModele> }
+export type StatutTache = 'attente' | 'dev' | 'a_relire' | 'review' | 'ok' | 'a_corriger' | 'illisible' | 'correction' | 'echec' | 'fusionnee'
+export interface TacheOrchestre { id: string; consigne: string; modele: string; editeur: string; tours: number; statut: StatutTache; relecteur: string | null }
+export interface EtatOrchestre { taches: Record<string, TacheOrchestre>; ordre: string[]; activite: { outil: string; tache?: string; modele: string; role: string; debut: number } | null; modeles: Record<string, { roles: string[]; appels: number; duree: number }>; usageClaude: Record<string, UsageModele>; controles: { quand: number; modele: string; passe: boolean; echecs: string[] }[] }
+export interface SessionAtelier { id: string; titre: string; harnais: Harnais; dossier: string; modele: string; toutAutoriser: boolean; renfort?: boolean; reprise?: string; tours: Tour[]; maj: number; suivi?: SuiviClaude }
 export interface ResumeSession { id: string; titre: string; harnais: Harnais; dossier: string; maj: number }
-export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string }
+export interface IndexAtelier { projets: string[]; sessions: ResumeSession[]; contexte: number; modelePi: string; modeleClaude: string; roles: RolesAtelier; tours: number }
 export interface EtatAtelier { disponible: boolean; pi: boolean; pi_version: string; renfort_version: string; claude: string | null; moteur_texte: boolean }
 export interface ModelePi { provider: string; id: string; name?: string }
 export interface Flux { base: number; debutMessage?: number }
-export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string }
+export interface Retour { fin?: boolean; arret?: boolean; reprise?: string; modeles?: ModelePi[]; modele?: ModelePi; erreur?: string; source?: string; abonnement?: Abonnement; usage?: Record<string, Ev> }
 export interface ChoixModele { valeur: string; label: string }
 export interface GroupeModeles { groupe: string; options: ChoixModele[] }
 
 type Ev = Record<string, any>
 
 export const LOCAL = 'llama.cpp'
-export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '' }
-export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }]
+export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '', roles: { dev: [], review: [], controle: [] }, tours: 2 }
+export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }, { valeur: 'orchestre', libelle: 'Orchestré' }]
+export const ROLES: { valeur: Role; libelle: string }[] = [{ valeur: 'dev', libelle: 'Dev' }, { valeur: 'review', libelle: 'Review' }, { valeur: 'controle', libelle: 'Contrôle' }]
+export const TOURS_ATELIER = [1, 2, 3, 4]
+
+const EDITEURS: [RegExp, string][] = [
+  [/qwen|qwq/i, 'Qwen'],
+  [/mistral|ministral|devstral|codestral|magistral|mixtral/i, 'Mistral'],
+  [/gemma|gemini/i, 'Google'],
+  [/llama/i, 'Meta'],
+  [/\bphi|phi-?\d/i, 'Microsoft'],
+  [/deepseek/i, 'DeepSeek'],
+  [/glm|chatglm/i, 'Zhipu'],
+  [/granite/i, 'IBM'],
+  [/gpt-oss/i, 'OpenAI'],
+  [/nemotron/i, 'NVIDIA'],
+  [/olmo/i, 'Ai2'],
+  [/exaone/i, 'LG'],
+  [/kimi|moonlight/i, 'Moonshot'],
+  [/minimax/i, 'MiniMax'],
+  [/seed-?(oss|coder)/i, 'ByteDance'],
+  [/hermes/i, 'Nous'],
+  [/falcon/i, 'TII'],
+  [/command-?r|aya/i, 'Cohere'],
+  [/smollm/i, 'Hugging Face'],
+]
+
+export const editeurDepuis = (fichier: string) => EDITEURS.find(([r]) => r.test(fichier))?.[1] ?? ''
+
+export function basculerRole(roles: RolesAtelier, role: Role, modele: string, editeur: string): RolesAtelier {
+  const liste = roles[role]
+  return { ...roles, [role]: liste.some((m) => m.modele === modele) ? liste.filter((m) => m.modele !== modele) : [...liste, { modele, editeur }] }
+}
+
+export function changerEditeur(roles: RolesAtelier, modele: string, editeur: string): RolesAtelier {
+  const maj = (l: RoleModele[]) => l.map((m) => (m.modele === modele ? { ...m, editeur } : m))
+  return { dev: maj(roles.dev), review: maj(roles.review), controle: maj(roles.controle) }
+}
+
+export function problemeRoles(roles: RolesAtelier, locaux: string[]): string {
+  const connus = (l: RoleModele[]) => l.filter((m) => locaux.includes(m.modele))
+  const r = { dev: connus(roles.dev), review: connus(roles.review), controle: connus(roles.controle) }
+  for (const { valeur, libelle } of ROLES) if (!r[valeur].length) return `Aucun modèle local pour le rôle ${libelle}.`
+  const sansEditeur = [...r.dev, ...r.review, ...r.controle].find((m) => !m.editeur.trim())
+  if (sansEditeur) return `Indique l’éditeur de ${sansEditeur.modele.slice(sansEditeur.modele.indexOf('/') + 1)}.`
+  const seul = r.dev.find((d) => !r.review.some((x) => x.editeur.trim().toLowerCase() !== d.editeur.trim().toLowerCase()))
+  return seul ? `Il faut un modèle de review d’un autre éditeur que ${seul.editeur.trim()}.` : ''
+}
+
+export function rolesConnus(roles: RolesAtelier, locaux: string[]): RolesAtelier {
+  const f = (l: RoleModele[]) => l.filter((m) => locaux.includes(m.modele))
+  return { dev: f(roles.dev), review: f(roles.review), controle: f(roles.controle) }
+}
 export const CONTEXTES_ATELIER = [16384, 32768, 65536, 131072]
 export const MODELES_CLAUDE: ChoixModele[] = [{ valeur: '', label: 'Modèle par défaut' }, { valeur: 'opus', label: 'Opus' }, { valeur: 'sonnet', label: 'Sonnet' }, { valeur: 'haiku', label: 'Haiku' }]
 export const FOURNISSEURS: { variable: string; nom: string }[] = [
@@ -51,7 +112,7 @@ export function groupesModeles(locaux: ChoixModele[], pi: ModelePi[]): GroupeMod
 }
 
 export function commandeModele(harnais: Harnais, valeur: string, id: string): Ev | null {
-  if (harnais === 'claude') return { type: 'control_request', request_id: id, request: { subtype: 'set_model', ...(valeur ? { model: valeur } : {}) } }
+  if (harnais !== 'pi') return { type: 'control_request', request_id: id, request: { subtype: 'set_model', ...(valeur ? { model: valeur } : {}) } }
   const m = lireCleModele(valeur)
   return m ? { type: 'set_model', provider: m.provider, modelId: m.id } : null
 }
@@ -62,12 +123,12 @@ export function resumerSession(index: IndexAtelier, s: SessionAtelier): IndexAte
 }
 
 export function commandePrompt(harnais: Harnais, texte: string, occupe: boolean): Ev {
-  if (harnais === 'claude') return { type: 'user', message: { role: 'user', content: texte } }
+  if (harnais !== 'pi') return { type: 'user', message: { role: 'user', content: texte } }
   return { type: 'prompt', message: texte, ...(occupe ? { streamingBehavior: 'steer' } : {}) }
 }
 
 export function commandeArret(harnais: Harnais, id: string): Ev {
-  return harnais === 'claude' ? { type: 'control_request', request_id: id, request: { subtype: 'interrupt' } } : { type: 'abort' }
+  return harnais !== 'pi' ? { type: 'control_request', request_id: id, request: { subtype: 'interrupt' } } : { type: 'abort' }
 }
 
 const enCours = (tours: Tour[]): Tour => {
@@ -188,10 +249,12 @@ export function appliquerPi(tours: Tour[], flux: Flux, ev: Ev, maintenant = Date
   }
 }
 
-export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
+export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev, maintenant = Date.now()): Retour {
   switch (ev.type) {
     case 'system':
-      return ev.subtype === 'init' ? { reprise: ev.session_id, modele: ev.model ? { provider: 'anthropic', id: String(ev.model) } : undefined } : {}
+      return ev.subtype === 'init' ? { reprise: ev.session_id, modele: ev.model ? { provider: 'anthropic', id: String(ev.model) } : undefined, source: ev.apiKeySource ? String(ev.apiKeySource) : undefined } : {}
+    case 'rate_limit_event':
+      return { abonnement: lireAbonnement(ev.rate_limit_info, maintenant) }
     case 'stream_event': {
       const e = ev.event ?? {}
       const t = enCours(tours)
@@ -241,7 +304,7 @@ export function appliquerClaude(tours: Tour[], flux: Flux, ev: Ev): Retour {
       const t = enCours(tours)
       if (erreur) t.erreur = erreur
       mesurer(t, nombre(ev.usage?.output_tokens), nombre(ev.duration_api_ms))
-      return { fin: true }
+      return ev.modelUsage && typeof ev.modelUsage === 'object' ? { fin: true, usage: ev.modelUsage } : { fin: true }
     }
     default:
       return {}
@@ -253,7 +316,7 @@ export function appliquer(harnais: Harnais, tours: Tour[], flux: Flux, ev: Ev, m
     const erreurs = String(ev.erreurs ?? '').trim()
     return { fin: true, arret: true, erreur: ev.code !== 0 && erreurs ? erreurs : undefined }
   }
-  return harnais === 'pi' ? appliquerPi(tours, flux, ev, maintenant) : appliquerClaude(tours, flux, ev)
+  return harnais === 'pi' ? appliquerPi(tours, flux, ev, maintenant) : appliquerClaude(tours, flux, ev, maintenant)
 }
 
 export function terminerTour(tours: Tour[], maintenant = Date.now()) {
@@ -272,4 +335,55 @@ export function resumeOutil(b: Extract<Bloc, { genre: 'outil' }>): string {
   }
   const v = args.command ?? args.file_path ?? args.path ?? args.pattern ?? args.url ?? args.query ?? args.description
   return typeof v === 'string' ? v.replace(/\s+/g, ' ').slice(0, 160) : ''
+}
+
+export function lireAbonnement(info: Ev | undefined, maintenant = Date.now()): Abonnement {
+  const fenetres = Object.entries((info?.unifiedWindows ?? {}) as Record<string, Ev>).map(([nom, f]) => ({ nom, utilisation: nombre(f.utilization), reprise: nombre(f.resetsAt) * 1000, statut: String(f.status ?? '') }))
+  return { statut: String(info?.status ?? ''), fenetres, maj: maintenant }
+}
+
+export function ajouterUsage(cumul: Record<string, UsageModele>, usage: Record<string, Ev> | undefined): Record<string, UsageModele> {
+  for (const [modele, u] of Object.entries(usage ?? {})) {
+    const c = (cumul[modele] ??= { entree: 0, sortie: 0, cache: 0, cout: 0, tours: 0 })
+    c.entree += nombre(u.inputTokens)
+    c.sortie += nombre(u.outputTokens)
+    c.cache += nombre(u.cacheReadInputTokens) + nombre(u.cacheCreationInputTokens)
+    c.cout += typeof u.costUSD === 'number' ? u.costUSD : 0
+    c.tours += 1
+  }
+  return cumul
+}
+
+const FENETRES: Record<string, string> = { five_hour: '5 heures', seven_day: '7 jours', seven_day_opus: '7 jours (Opus)', seven_day_sonnet: '7 jours (Sonnet)' }
+export const libelleFenetre = (nom: string) => FENETRES[nom] ?? nom.replace(/_/g, ' ')
+
+export function nomModele(modele: string): string {
+  const claude = /^claude-(opus|sonnet|haiku|fable)-(\d+)-(\d+)/i.exec(modele)
+  if (claude) return `${claude[1][0].toUpperCase()}${claude[1].slice(1)} ${claude[2]}.${claude[3]}`
+  if (modele === 'claude/haiku') return 'Haiku'
+  return modele.slice(modele.indexOf('/') + 1)
+}
+
+export const STATUTS: Record<StatutTache, { libelle: string; ton: 'neutre' | 'ok' | 'attention' | 'danger' | 'info' | 'rose' }> = {
+  attente: { libelle: 'En attente', ton: 'neutre' },
+  dev: { libelle: 'En dev', ton: 'rose' },
+  a_relire: { libelle: 'À relire', ton: 'info' },
+  review: { libelle: 'En review', ton: 'rose' },
+  ok: { libelle: 'Validée', ton: 'ok' },
+  a_corriger: { libelle: 'À corriger', ton: 'attention' },
+  illisible: { libelle: 'Review illisible', ton: 'attention' },
+  correction: { libelle: 'En correction', ton: 'rose' },
+  echec: { libelle: 'Échec', ton: 'danger' },
+  fusionnee: { libelle: 'Fusionnée', ton: 'ok' },
+}
+
+export function avancement(etat: EtatOrchestre | null) {
+  const taches = (etat?.ordre ?? []).map((id) => etat?.taches[id]).filter((t): t is TacheOrchestre => !!t)
+  const compte = (...s: StatutTache[]) => taches.filter((t) => s.includes(t.statut)).length
+  return { taches, total: taches.length, validees: compte('ok', 'fusionnee'), enCours: compte('dev', 'review', 'correction', 'attente', 'a_relire'), aCorriger: compte('a_corriger', 'illisible'), echecs: compte('echec') }
+}
+
+const ACTIONS: Record<string, string> = { developper: 'code', corriger: 'corrige', relire: 'relit', controler: 'lance les contrôles' }
+export function texteActivite(a: NonNullable<EtatOrchestre['activite']>): string {
+  return `${nomModele(a.modele)} ${ACTIONS[a.outil] ?? a.outil}${a.tache ? ` ${a.tache}` : ''}`
 }

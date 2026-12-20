@@ -21,6 +21,20 @@ pub const RENFORT_VERSION: &str = "1.20.0";
 const RENFORTS: [&str; 9] = ["output-parser", "quality-monitor", "thinking-budget", "context-watchdog", "read-guard", "read-guard-edit", "write-guard", "skill-inject", "knowledge-inject"];
 const ERREURS_GARDEES: usize = 4000;
 const CONTEXTE_DEFAUT: u32 = 32768;
+const ORCHESTRE: &str = include_str!("orchestre.mjs");
+const TOURS_DEFAUT: u8 = 2;
+const DUREE_OUTIL_MS: &str = "14400000";
+const LOCAL: &str = "llama.cpp/";
+const PROMPT_OPUS: &str = "Mode orchestré d’Estompe. Tu es le chef de projet : tu gères et tu valides, tu n’écris jamais de code toi-même.
+- Une demande qui n’est pas du développement (question, recherche, rapport) : réponds toi-même, sans découpage.
+- Pour du code : appelle d’abord l’outil modeles, puis découpe le travail en très petites tâches autonomes (une fonction, un fichier, un test) qui tiennent dans le budget annoncé. Chaque consigne se suffit à elle-même : le modèle ne voit rien d’autre. Choisis pour chaque tâche un dev local, ou claude/haiku si elle est trop difficile pour un local.
+- Présente le plan (identifiant, consigne résumée, fichiers, modèle) puis arrête-toi : attends que l’utilisateur le valide avant tout appel à developper.
+- Travaille par lots : developper avec toutes les tâches du lot, puis relire avec toutes, chacune par un relecteur d’un autre éditeur que son dev. Verdict a_corriger ou illisible : corriger, puis relire. Quand corriger refuse (tours épuisés), tranche : redécoupe en nouvelles tâches, confie à claude/haiku, ou abandonne la tâche.
+- Les tâches d’un lot validées, confie l’assemblage à l’agent integrateur en lui donnant les branches à fusionner ; il te rend un rapport.
+- Appelle ensuite controler. Chaque échec devient une nouvelle petite tâche (developper, relire, integrateur), jusqu’à ce que tout passe.
+- Pour finir, fais ta code review du diff de la session (git diff <base>..HEAD). Ne corrige rien toi-même : chaque problème devient une petite tâche qui repasse par le même circuit. Jamais de grosse tâche, jamais de correction confiée à l’integrateur.
+- Tout validé : appelle terminer, puis résume la branche de session, ce qui a été fait et ce qui reste.";
+const PROMPT_INTEGRATEUR: &str = "Tu es l’intégrateur. On te donne des branches de tâches déjà relues. Fusionne-les une par une dans la branche courante avec git merge --no-ff, résous les conflits et répare les jointures entre les morceaux (imports, signatures, noms, appels) par des changements minimes. Ne réécris pas le travail des tâches et ne lance ni build ni tests : un autre modèle s’en charge. Commite tout. Rends un rapport court : branches fusionnées, conflits et jointures réparés, points douteux pour le chef de projet.";
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub fn node() -> Option<&'static Paquet> {
@@ -75,6 +89,23 @@ impl Drop for Routeur {
 pub enum Harnais {
     Pi,
     Claude,
+    Orchestre,
+}
+
+#[derive(Deserialize, Serialize, Clone, Debug)]
+pub struct RoleModele {
+    modele: String,
+    editeur: String,
+}
+
+#[derive(Deserialize, Serialize, Default, Debug)]
+pub struct Roles {
+    #[serde(default)]
+    dev: Vec<RoleModele>,
+    #[serde(default)]
+    review: Vec<RoleModele>,
+    #[serde(default)]
+    controle: Vec<RoleModele>,
 }
 
 #[derive(Deserialize)]
@@ -403,6 +434,99 @@ pub struct Ouverture {
     sans_renfort: bool,
     #[serde(default)]
     env: Environnement,
+    #[serde(default)]
+    roles: Roles,
+    tours: Option<u8>,
+}
+
+pub fn roles_valides(roles: &Roles, modeles: &[ModeleLocal]) -> Result<(), String> {
+    let locaux: Vec<&str> = modeles.iter().map(|m| nom_routeur(&m.fichier)).collect();
+    for (nom, liste) in [("dev", &roles.dev), ("review", &roles.review), ("contrôle", &roles.controle)] {
+        if liste.is_empty() {
+            return Err(format!("mode orchestré : aucun modèle local pour le rôle {nom}, à choisir dans les réglages de l’Atelier"));
+        }
+        for m in liste {
+            if !m.modele.strip_prefix(LOCAL).is_some_and(|n| locaux.contains(&n)) {
+                return Err(format!("mode orchestré : modèle local inconnu {}", m.modele));
+            }
+            let e = m.editeur.trim();
+            if e.is_empty() || e.chars().count() > 40 || e.chars().any(char::is_control) {
+                return Err(format!("mode orchestré : éditeur invalide pour {}", m.modele));
+            }
+        }
+    }
+    let relit = |editeur: &str| roles.review.iter().any(|r| !r.editeur.trim().eq_ignore_ascii_case(editeur.trim()));
+    if let Some(d) = roles.dev.iter().find(|d| !relit(&d.editeur)) {
+        return Err(format!("mode orchestré : aucun relecteur d’un autre éditeur que {} pour {}", d.editeur.trim(), d.modele));
+    }
+    Ok(())
+}
+
+fn git<S: AsRef<std::ffi::OsStr>>(dossier: &Path, args: &[S]) -> Result<String, String> {
+    let sortie = sans_console(Command::new("git").arg("-C").arg(dossier).args(args)).stdin(Stdio::null()).output().map_err(|e| format!("git ne se lance pas : {e}"))?;
+    if !sortie.status.success() {
+        return Err(String::from_utf8_lossy(&sortie.stderr).trim().to_string());
+    }
+    Ok(String::from_utf8_lossy(&sortie.stdout).trim().to_string())
+}
+
+pub fn branche_session(projet: &Path, session: &Path, id: &str) -> Result<(PathBuf, String), String> {
+    let principal = session.join("principal");
+    let fichier_base = session.join("base");
+    if principal.join(".git").exists() {
+        if let Ok(base) = fs::read_to_string(&fichier_base) {
+            return Ok((principal, base.trim().to_string()));
+        }
+    }
+    git(projet, &["rev-parse", "--show-toplevel"]).map_err(|_| "le mode orchestré demande un projet suivi par git".to_string())?;
+    fs::create_dir_all(session).map_err(|e| e.to_string())?;
+    let _ = git(projet, &["worktree", "prune"]);
+    let branche = format!("atelier/{id}");
+    let chemin = principal.to_string_lossy().into_owned();
+    if git(projet, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branche}")]).is_ok() {
+        git(projet, &["worktree", "add", &chemin, &branche])?;
+    } else {
+        git(projet, &["worktree", "add", "-b", &branche, &chemin, "HEAD"])?;
+    }
+    let base = match fs::read_to_string(&fichier_base) {
+        Ok(b) => b.trim().to_string(),
+        Err(_) => {
+            let b = git(&principal, &["rev-parse", "HEAD"])?;
+            fs::write(&fichier_base, &b).map_err(|e| e.to_string())?;
+            b
+        }
+    };
+    Ok((principal, base))
+}
+
+fn config_orchestre(r: &Path, principal: &Path, session: &Path, requete: &Ouverture) -> Result<serde_json::Value, String> {
+    let nettoyer = |l: &[RoleModele]| l.iter().map(|m| RoleModele { modele: m.modele.clone(), editeur: m.editeur.trim().to_string() }).collect::<Vec<_>>();
+    let roles = Roles { dev: nettoyer(&requete.roles.dev), review: nettoyer(&requete.roles.review), controle: nettoyer(&requete.roles.controle) };
+    Ok(serde_json::json!({
+        "node": exe_node(r).ok_or("l’Atelier n’est pas disponible sur cette plateforme")?,
+        "pi": script_pi(r),
+        "renforts": if requete.sans_renfort { Vec::new() } else { renforts(r).collect() },
+        "projet": principal,
+        "dossierTaches": session,
+        "branche": format!("atelier/{}", requete.id),
+        "contexte": requete.env.contexte.unwrap_or(CONTEXTE_DEFAUT).clamp(2048, 1 << 20),
+        "tours": requete.tours.unwrap_or(TOURS_DEFAUT).clamp(1, 9),
+        "roles": roles,
+    }))
+}
+
+fn commande_claude(tout_autoriser: bool, modele: Option<&str>, reprise: Option<&str>) -> Result<Command, String> {
+    let mut c = Command::new("claude");
+    c.args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode"]);
+    c.arg(if tout_autoriser { "bypassPermissions" } else { "acceptEdits" });
+    if let Some(m) = modele.filter(|m| !m.is_empty()) {
+        modele_claude_valide(m)?;
+        c.args(["--model", m]);
+    }
+    if let Some(s) = reprise {
+        c.args(["--resume", s]);
+    }
+    Ok(c)
 }
 
 #[tauri::command]
@@ -419,6 +543,7 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
     }
     fermer(&ia, &requete.id);
     let r = racine(&app)?;
+    let mut dossier = dossier;
     let mut commande = match requete.harnais {
         Harnais::Pi => {
             let acces = routeur(&app, &ia, &requete.env).await?;
@@ -428,24 +553,36 @@ pub async fn atelier_ouvrir(app: AppHandle, ia: State<'_, Ia>, requete: Ouvertur
             }
             c
         }
-        Harnais::Claude => {
-            let mut c = Command::new("claude");
-            c.args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode"]);
-            c.arg(if requete.tout_autoriser { "bypassPermissions" } else { "acceptEdits" });
-            if let Some(m) = requete.modele_claude.as_deref().filter(|m| !m.is_empty()) {
-                modele_claude_valide(m)?;
-                c.args(["--model", m]);
+        Harnais::Claude => commande_claude(requete.tout_autoriser, requete.modele_claude.as_deref(), requete.reprise.as_deref())?,
+        Harnais::Orchestre => {
+            if !pi_installe(&r) {
+                return Err("Pi n’est pas installé : le mode orchestré l’utilise pour les modèles locaux".into());
             }
-            if let Some(s) = &requete.reprise {
-                c.args(["--resume", s]);
-            }
+            roles_valides(&requete.roles, &requete.env.modeles)?;
+            let (url, cle) = routeur(&app, &ia, &requete.env).await?.ok_or("aucun modèle local installé")?;
+            let session = r.join("atelier").join("orchestre").join(&requete.id);
+            let (projet, s2, id) = (dossier.clone(), session.clone(), requete.id.clone());
+            let (principal, base) = tauri::async_runtime::spawn_blocking(move || branche_session(&projet, &s2, &id)).await.map_err(|e| e.to_string())??;
+            let script = r.join("atelier").join("orchestre.mjs");
+            fs::write(&script, ORCHESTRE).map_err(|e| e.to_string())?;
+            let fichier_config = session.join("config.json");
+            fs::write(&fichier_config, config_orchestre(&r, &principal, &session, &requete)?.to_string()).map_err(|e| e.to_string())?;
+            let node = exe_node(&r).ok_or("l’Atelier n’est pas disponible sur cette plateforme")?;
+            let mcp = serde_json::json!({ "mcpServers": { "estompe": { "type": "stdio", "command": node, "args": [script, fichier_config], "env": { "LLAMA_BASE_URL": url, "LLAMA_API_KEY": cle } } } });
+            let agents = serde_json::json!({ "integrateur": { "description": "Fusionne les branches de tâches relues et répare les jointures, sans build ni tests. Lui donner la liste des branches.", "prompt": PROMPT_INTEGRATEUR, "model": "sonnet" } });
+            let mut c = commande_claude(requete.tout_autoriser, Some("opus"), requete.reprise.as_deref())?;
+            c.arg("--mcp-config").arg(mcp.to_string()).arg("--agents").arg(agents.to_string());
+            c.args(["--allowedTools", "mcp__estompe", "Bash(git:*)", "--append-system-prompt"]);
+            c.arg(format!("{PROMPT_OPUS}\nBranche de session : atelier/{} ; base de la session : {base}.", requete.id));
+            c.env("MCP_TOOL_TIMEOUT", DUREE_OUTIL_MS);
+            dossier = principal;
             c
         }
     };
     let mut enfant = sans_console(commande.current_dir(&dossier).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()))
         .spawn()
         .map_err(|e| match requete.harnais {
-            Harnais::Claude => format!("Claude Code ne se lance pas ({e}) : installe-le et connecte-toi avec la commande claude"),
+            Harnais::Claude | Harnais::Orchestre => format!("Claude Code ne se lance pas ({e}) : installe-le et connecte-toi avec la commande claude"),
             Harnais::Pi => format!("Pi ne se lance pas : {e}"),
         })?;
     let sortie = enfant.stdout.take().ok_or("sortie de la session indisponible")?;
@@ -496,6 +633,18 @@ fn garder_fin(erreurs: impl Read, journal: &Mutex<String>) {
             let coupe = (coupe..j.len()).find(|&i| j.is_char_boundary(i)).unwrap_or(j.len());
             j.drain(..coupe);
         }
+    }
+}
+
+#[tauri::command]
+pub async fn atelier_orchestre_etat(app: AppHandle, ia: State<'_, Ia>, id: String) -> Result<Option<serde_json::Value>, String> {
+    ia.cle()?;
+    identifiant_valide(&id)?;
+    let fichier = racine(&app)?.join("atelier").join("orchestre").join(&id).join("etat.json");
+    match fs::read_to_string(&fichier) {
+        Ok(texte) => serde_json::from_str(&texte).map(Some).map_err(|e| e.to_string()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
     }
 }
 
@@ -588,5 +737,47 @@ mod tests {
         assert!(cles_valides(&cles("NODE_OPTIONS_API_KEY", "a\nb")).is_err());
         assert!(cles_valides(&cles("anthropic_api_key", "x")).is_err());
         assert_eq!(nom_routeur("a-00001-of-00002.gguf"), "a-00001-of-00002");
+    }
+
+    #[test]
+    fn roles_orchestres_verifies() {
+        let m = |modele: &str, editeur: &str| RoleModele { modele: modele.into(), editeur: editeur.into() };
+        let locaux = [modele("qwen.gguf", OptionsTexte::default()), modele("gemma.gguf", OptionsTexte::default())];
+        let roles = |dev, review, controle| Roles { dev, review, controle };
+        let bon = roles(vec![m("llama.cpp/qwen", "Qwen")], vec![m("llama.cpp/gemma", "Google")], vec![m("llama.cpp/gemma", "Google")]);
+        assert!(roles_valides(&bon, &locaux).is_ok());
+        let meme_editeur = roles(vec![m("llama.cpp/qwen", "Qwen")], vec![m("llama.cpp/gemma", " qwen ")], vec![m("llama.cpp/gemma", "Google")]);
+        assert!(roles_valides(&meme_editeur, &locaux).unwrap_err().contains("aucun relecteur"));
+        let sans_controle = roles(vec![m("llama.cpp/qwen", "Qwen")], vec![m("llama.cpp/gemma", "Google")], vec![]);
+        assert!(roles_valides(&sans_controle, &locaux).unwrap_err().contains("contrôle"));
+        let inconnu = roles(vec![m("llama.cpp/autre", "Qwen")], vec![m("llama.cpp/gemma", "Google")], vec![m("llama.cpp/gemma", "Google")]);
+        assert!(roles_valides(&inconnu, &locaux).is_err());
+        let en_ligne = roles(vec![m("openai/gpt", "OpenAI")], vec![m("llama.cpp/gemma", "Google")], vec![m("llama.cpp/gemma", "Google")]);
+        assert!(roles_valides(&en_ligne, &locaux).is_err());
+        let editeur_vide = roles(vec![m("llama.cpp/qwen", " ")], vec![m("llama.cpp/gemma", "Google")], vec![m("llama.cpp/gemma", "Google")]);
+        assert!(roles_valides(&editeur_vide, &locaux).is_err());
+    }
+
+    #[test]
+    fn branche_de_session_creee_puis_reprise() {
+        let tmp = std::env::temp_dir().join(format!("estompe-orchestre-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let projet = tmp.join("projet");
+        fs::create_dir_all(&projet).unwrap();
+        assert!(branche_session(&projet, &tmp.join("s"), "x").unwrap_err().contains("git"));
+        for args in [&["init", "-q"][..], &["config", "user.email", "t@t"], &["config", "user.name", "t"], &["commit", "-q", "--allow-empty", "-m", "a"]] {
+            git(&projet, args).unwrap();
+        }
+        let tete = git(&projet, &["rev-parse", "HEAD"]).unwrap();
+        let (principal, base) = branche_session(&projet, &tmp.join("s"), "abc").unwrap();
+        assert_eq!(base, tete);
+        assert_eq!(git(&principal, &["branch", "--show-current"]).unwrap(), "atelier/abc");
+        git(&principal, &["commit", "-q", "--allow-empty", "-m", "b"]).unwrap();
+        assert_eq!(branche_session(&projet, &tmp.join("s"), "abc").unwrap().1, tete);
+        fs::remove_dir_all(principal).unwrap();
+        let (principal, base) = branche_session(&projet, &tmp.join("s"), "abc").unwrap();
+        assert_eq!(base, tete);
+        assert_eq!(git(&principal, &["log", "-1", "--format=%s"]).unwrap(), "b");
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

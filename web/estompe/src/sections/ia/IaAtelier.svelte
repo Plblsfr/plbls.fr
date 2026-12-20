@@ -1,14 +1,15 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
-  import { renderMarkdown } from '../../lib/markdown'
+  import { renderDocument } from '../../lib/markdown'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { ia, texteErreur } from './ia.svelte'
-  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
+  import { HARNAIS, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, problemeRoles, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
   import IaAtelierModeles from './IaAtelierModeles.svelte'
   import IaAtelierReglages from './IaAtelierReglages.svelte'
+  import IaAtelierSuivi from './IaAtelierSuivi.svelte'
 
   let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
 
@@ -19,6 +20,7 @@
   let fil = $state<HTMLElement>()
   let champ = $state<HTMLTextAreaElement>()
   let reglages = $state(false)
+  let suivi = $state(true)
   let collant = $state(true)
   let dossier = $state('')
   let harnais = $state<Harnais>('pi')
@@ -33,9 +35,10 @@
   const harnaisActif = $derived(vive?.session.harnais ?? harnais)
   const modeleActif = $derived(vive ? vive.session.modele : modele)
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
-  const libelleModele = $derived(harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
-  const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : !!atelier.etat?.claude)
-  const manque = $derived(!vive && atelier.etat ? (harnais === 'pi' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais === 'claude' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : '') : '')
+  const libelleModele = $derived(harnaisActif === 'orchestre' ? 'Opus' : harnaisActif === 'claude' ? (MODELES_CLAUDE.find((o) => o.valeur === modeleActif)?.label ?? modeleActif) : !modeleActif ? 'Modèle par défaut de Pi' : (groupesPi.flatMap((g) => g.options).find((o) => o.valeur === modeleActif)?.label ?? modeleActif.slice(modeleActif.indexOf('/') + 1)))
+  const probleme = $derived(problemeRoles(atelier.index.roles, atelier.locaux.map((l) => l.valeur)))
+  const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : harnais === 'claude' ? !!atelier.etat?.claude : !!atelier.etat?.claude && !!atelier.etat.pi && !probleme)
+  const manque = $derived(!vive && atelier.etat ? (harnais !== 'claude' && !atelier.etat.pi ? 'Pi n’est pas installé.' : harnais !== 'pi' && !atelier.etat.claude ? 'Claude Code est introuvable sur cet ordinateur : installe-le, puis connecte-toi une fois avec la commande claude.' : harnais === 'orchestre' && probleme ? `${probleme} Les rôles se choisissent dans les réglages de l’Atelier.` : '') : '')
 
   saisie = ia.prendreBrouillon('atelier')?.texte ?? ''
 
@@ -64,6 +67,20 @@
   })
 
   $effect(() => {
+    const cible = vive?.session.harnais === 'orchestre' && suivi ? vive.session.id : null
+    const occupe = !!vive?.occupe
+    if (!cible) return
+    const lire = () => void atelier.suivreOrchestre(cible).catch(() => {})
+    lire()
+    if (!occupe) return
+    const minuterie = setInterval(lire, 2000)
+    return () => {
+      clearInterval(minuterie)
+      lire()
+    }
+  })
+
+  $effect(() => {
     if (!vive?.occupe) return
     maintenant = Date.now()
     const minuterie = setInterval(() => (maintenant = Date.now()), 1000)
@@ -81,7 +98,7 @@
 
   function changerHarnais(h: Harnais) {
     harnais = h
-    modele = h === 'pi' ? atelier.index.modelePi : atelier.index.modeleClaude
+    modele = h === 'pi' ? atelier.index.modelePi : h === 'claude' ? atelier.index.modeleClaude : ''
   }
 
   async function ajouterProjet() {
@@ -149,6 +166,7 @@
     {#if vive}<span class="v-note v-ell" title={vive.session.dossier}><Icon name="dossier" size={12} /> {nomProjet(vive.session.dossier)} · {HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}</span>{/if}
   </div>
   <div class="main-head-actions">
+    {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="stats" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
     <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
   </div>
 </header>
@@ -172,7 +190,7 @@
                 <div class="at-reponse">
                   {#each t.blocs as b, j (j)}
                     {#if b.genre === 'texte'}
-                      {#if b.texte}<div class="at-texte">{@html renderMarkdown(b.texte)}</div>{/if}
+                      {#if b.texte}<div class="at-texte ia-md">{@html renderDocument(b.texte)}</div>{/if}
                     {:else if b.genre === 'reflexion'}
                       {#if b.texte}<details class="at-reflexion"><summary>Réflexion</summary><p>{b.texte}</p></details>{/if}
                     {:else if b.genre === 'outil'}
@@ -200,8 +218,8 @@
         {:else}
           <div class="at-accueil">
             <h2>Que fait-on ?</h2>
-            <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal.</p>
-            {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{/if}{/snippet}</Alerte>{/if}
+            <p class="v-note">Une session ouverte sur un dossier, avec Pi (modèles locaux ou en ligne) ou Claude Code. Appelle tes skills comme dans un terminal. En mode orchestré, Opus découpe le code en petites tâches confiées aux modèles locaux.</p>
+            {#if manque}<Alerte ton="info">{manque}{#snippet action()}{#if !atelier.etat?.pi}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Installer Pi</Bouton>{:else if harnais === 'orchestre' && probleme}<Bouton variante="lien" compact onclick={() => (reglages = true)}>Choisir les rôles</Bouton>{/if}{/snippet}</Alerte>{/if}
           </div>
         {/if}
       </div>
@@ -218,20 +236,22 @@
                 <Bouton variante="contour" compact icone="dossier" bind:element={boutonProjet} onclick={menuProjet} title={dossier || undefined}><span class="at-libelle">{dossier ? nomProjet(dossier) : 'Choisir un projet'}</span><Icon name="chevron" size={14} /></Bouton>
                 <Segments label="Moteur" valeur={harnais} onchange={changerHarnais} options={HARNAIS.map((h) => ({ valeur: h.valeur, label: h.libelle }))} />
               {/if}
-              <Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} disabled={vive?.occupe} onclick={ouvrirModeles} title={libelleModele}><span class="at-libelle">{libelleModele}</span><Icon name="chevron" size={14} /></Bouton>
-              {#if !vive && harnais === 'claude'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
-              {#if !vive && harnais === 'pi'}<Interrupteur bind:checked={renfort} classeTexte="v-note" title="Extensions de little-coder pour les petits modèles : réparation des appels d’outils, lecture avant modification, relances, compaction">Renfort petits modèles</Interrupteur>{/if}
+              {#if harnaisActif !== 'orchestre'}<Bouton variante="contour" compact icone="etincelle" bind:element={boutonModele} disabled={vive?.occupe} onclick={ouvrirModeles} title={libelleModele}><span class="at-libelle">{libelleModele}</span><Icon name="chevron" size={14} /></Bouton>{/if}
+              {#if !vive && harnais !== 'pi'}<Interrupteur bind:checked={toutAutoriser} classeTexte="v-note">Tout autoriser</Interrupteur>{/if}
+              {#if !vive && harnais !== 'claude'}<Interrupteur bind:checked={renfort} classeTexte="v-note" title="Extensions de little-coder pour les petits modèles : réparation des appels d’outils, lecture avant modification, relances, compaction">Renfort petits modèles</Interrupteur>{/if}
               <span class="grow"></span>
               {#if vive?.occupe}<BoutonIcone icone="pause" label="Arrêter" class="ia-envoi" onclick={() => id && atelier.arreter(id).catch((e) => (erreur = texteErreur(e)))} />{/if}
               <BoutonIcone type="submit" icone="envoi" label={vive?.occupe ? 'Envoyer pendant la réponse' : 'Envoyer'} class="ia-envoi" disabled={!saisie.trim() || (!vive && (!dossier || !pret))} />
             </div>
           </div>
           {#if !vive && harnais === 'pi'}<span class="v-note at-aide">Pi lance les commandes et modifie les fichiers du projet sans demander.</span>{/if}
+          {#if !vive && harnais === 'orchestre'}<span class="v-note at-aide">Opus te montre son plan avant tout dev. Le travail se fait sur une branche atelier/… du projet, que tu pousses toi-même.</span>{/if}
         </form>
       {/if}
     {/if}
   </section>
-  {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />{/if}
+  {#if reglages}<IaAtelierReglages onfermer={() => (reglages = false)} />
+  {:else if suivi && vive && vive.session.harnais !== 'pi'}<IaAtelierSuivi session={vive.session} etat={atelier.orchestres[vive.session.id] ?? null} {maintenant} onfermer={() => (suivi = false)} />{/if}
 </div>
 
 {#if choixModeles}<IaAtelierModeles groupes={groupesPi} valeur={modeleActif} sondage={atelier.sondage.en} onchoisir={choisirModele} onactualiser={() => atelier.sonder()} onclose={() => (choixModeles = false)} />{/if}

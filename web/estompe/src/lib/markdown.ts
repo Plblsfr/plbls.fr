@@ -1,4 +1,4 @@
-import { marked, type Tokens, type TokenizerAndRendererExtension } from 'marked'
+import { Marked, marked, type Tokens, type TokenizerAndRendererExtension } from 'marked'
 import DOMPurify from 'dompurify'
 
 /** Pseudos mentionnables (en minuscules) pendant un rendu : seuls ceux-là sont mis en évidence. */
@@ -98,6 +98,27 @@ export function renderMarkdown(src: string, pseudos: Iterable<string> = [], emoj
   return DOMPurify.sanitize(html, {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
+    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  })
+}
+
+const documents = new Marked({
+  gfm: true,
+  renderer: {
+    html: ({ text }: Tokens.HTML | Tokens.Tag) => escapeHtml(text),
+    image: ({ href, text }: Tokens.Image) => `<a href="${escapeHtml(href)}">${escapeHtml(text || href)}</a>`,
+  },
+})
+
+const TAGS_DOCUMENT = [...ALLOWED_TAGS, 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td']
+
+/** Rend une réponse de modèle (Atelier, discussions) : titres, tableaux et séparateurs en plus, sans mentions ni emojis. */
+export function renderDocument(src: string): string {
+  return DOMPurify.sanitize(documents.parse(src, { async: false }) as string, {
+    ALLOWED_TAGS: TAGS_DOCUMENT,
+    ALLOWED_ATTR: [...ALLOWED_ATTR, 'align'],
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:)/i,
     ALLOW_DATA_ATTR: false,
     ALLOW_ARIA_ATTR: false,

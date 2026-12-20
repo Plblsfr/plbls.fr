@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, Progression, Segments, octets } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, Interrupteur, Progression, Segments, octets } from '@plbls/ui-svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { texteErreur } from './ia.svelte'
-  import { CONTEXTES_ATELIER, FOURNISSEURS, nomProjet } from './atelier'
+  import { CONTEXTES_ATELIER, FOURNISSEURS, ROLES, TOURS_ATELIER, basculerRole, changerEditeur, editeurDepuis, nomProjet, problemeRoles, type Role } from './atelier'
   import { atelier } from './atelier.svelte'
 
   let { onfermer }: { onfermer: () => void } = $props()
@@ -14,6 +14,13 @@
   const cloud = $derived(atelier.modelesPi.filter((m) => m.provider !== 'llama.cpp').length)
 
   const agir = (f: () => Promise<unknown>) => f().then(() => (erreur = ''), (e) => (erreur = texteErreur(e)))
+
+  const roles = $derived(atelier.index.roles)
+  const probleme = $derived(problemeRoles(roles, atelier.locaux.map((l) => l.valeur)))
+  const editeurDe = (valeur: string) => [...roles.dev, ...roles.review, ...roles.controle].find((m) => m.modele === valeur)?.editeur ?? editeurDepuis(valeur)
+  const aLeRole = (role: Role, valeur: string) => roles[role].some((m) => m.modele === valeur)
+  const basculer = (role: Role, valeur: string) => agir(() => atelier.enregistrerIndex({ ...atelier.index, roles: basculerRole(roles, role, valeur, editeurDe(valeur)) }))
+  const renommer = (valeur: string, editeur: string) => agir(() => atelier.enregistrerIndex({ ...atelier.index, roles: changerEditeur(roles, valeur, editeur.trim()) }))
 </script>
 
 <aside class="ia-panneau at-reglages" aria-label="Réglages de l’Atelier">
@@ -46,6 +53,22 @@
   </section>
 
   <section>
+    <h2>Mode orchestré</h2>
+    <p class="ia-detail">Opus découpe le code en petites tâches. Les devs locaux (ou Haiku) les codent, une review locale d’un autre éditeur les relit, Sonnet les assemble, un modèle local lance les contrôles.</p>
+    {#if probleme && atelier.locaux.length}<Alerte ton="info">{probleme}</Alerte>{/if}
+    {#each atelier.locaux as l (l.valeur)}
+      <div class="at-role">
+        <div class="ia-ligne"><span class="v-ell" title={l.label}>{l.label}</span><input class="plbls-input at-editeur" aria-label="Éditeur de {l.label}" placeholder="Éditeur" value={editeurDe(l.valeur)} onchange={(e) => renommer(l.valeur, e.currentTarget.value)} /></div>
+        <div class="at-roles">{#each ROLES as r (r.valeur)}<Interrupteur checked={aLeRole(r.valeur, l.valeur)} onchange={() => basculer(r.valeur, l.valeur)} classeTexte="v-note">{r.libelle}</Interrupteur>{/each}</div>
+      </div>
+    {/each}
+    <div class="plbls-field">
+      <span class="plbls-field__label">Tours de correction avant de revenir à Opus</span>
+      <Segments label="Tours de correction" valeur={atelier.index.tours} onchange={(t) => agir(() => atelier.enregistrerIndex({ ...atelier.index, tours: t }))} options={TOURS_ATELIER.map((t) => ({ valeur: t, label: String(t) }))} />
+    </div>
+  </section>
+
+  <section>
     <h2>Fournisseurs (Pi)</h2>
     <p class="ia-detail">Clés API gardées chiffrées dans le coffre et données à Pi au lancement. {cloud ? `${cloud} modèle${cloud > 1 ? 's' : ''} en ligne disponible${cloud > 1 ? 's' : ''}.` : ''}</p>
     {#each FOURNISSEURS as f (f.variable)}
@@ -72,4 +95,7 @@
   .at-reglages { display: flex; }
   .at-titre-panneau { font-size: 14px !important; color: var(--encre) !important; }
   code { font-size: 12px; }
+  .at-role { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; border-top: 1px solid var(--trait); }
+  .at-editeur { max-width: 130px; }
+  .at-roles { display: flex; gap: 12px; flex-wrap: wrap; }
 </style>

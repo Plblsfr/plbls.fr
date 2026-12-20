@@ -186,7 +186,7 @@ Recherches et résultats sont gardés dans la discussion (chiffrée) et renvoyé
 
 ## Atelier (Windows)
 
-Sessions d'agent de code ou de rapport, ouvertes sur un dossier de projet. Le moteur (Pi ou Claude Code) se choisit à la création, le modèle
+Sessions d’agent de code ou de rapport, ouvertes sur un dossier de projet. Le moteur (Pi, Claude Code ou Orchestré) se choisit à la création, le modèle
 dans la barre de saisie, avant ou pendant la session. Les réglages (bouton de l'en-tête) regroupent l'installation de Pi, l'état de Claude Code,
 le contexte des modèles locaux, les clés des fournisseurs et les projets.
 
@@ -210,6 +210,32 @@ le contexte des modèles locaux, les clés des fournisseurs et les projets.
     (ils relancent le lanceur de little-coder), navigateur (Playwright), mise à jour et extensions d'interface.
 - **Claude Code** : la commande `claude` installée et connectée par l'utilisateur (son abonnement), lancée en `-p` avec `stream-json` en entrée et en sortie,
   `--model` (défaut, Opus, Sonnet, Haiku ; changé pendant la session par une requête `set_model`), en mode de permission `acceptEdits`, ou `bypassPermissions` si la session l'autorise.
+- **Orchestré** : Claude Code avec Opus comme chef de projet. Il ne code pas : il découpe le travail en très petites tâches et les fait faire par d'autres modèles.
+  Une demande qui n'est pas du code (question, recherche, rapport), il la traite seul. Il faut Pi, Claude Code et un projet suivi par git.
+  - **Rôles** (réglages de l'Atelier, section « Mode orchestré ») : chaque modèle local reçoit un ou plusieurs rôles (dev, review, contrôle) et un éditeur, deviné
+    depuis le nom du GGUF (`editeurDepuis` de `atelier.ts`) et modifiable : un fine-tune de Qwen reste « Qwen ». Haiku (sous-agent `claude -p --model haiku`) est toujours
+    disponible en dev. Il faut au moins un modèle par rôle et, pour chaque dev, un relecteur d'un autre éditeur (`problemeRoles`, `roles_valides` côté Rust).
+  - **Branche** : la session travaille dans un worktree de la branche `atelier/<id>` du projet, créé depuis le `HEAD` du projet (`ia/atelier/orchestre/<id>/principal`) ;
+    la base est gardée dans `base`. Le livrable est cette branche, avec ses commits : l'utilisateur la pousse et ouvre la PR lui-même.
+  - **Outils** : un serveur MCP (stdio, `orchestre.mjs`, écrit dans `ia/atelier/` à chaque ouverture et lancé avec le Node d'Estompe) donne à Opus `modeles`, `developper`,
+    `relire`, `corriger`, `controler` et `terminer`. Chaque tâche de dev a son worktree et sa branche `atelier/<id>-<tâche>` ; le dev (Pi en `-p` avec le modèle local, ou Haiku) y fait
+    la tâche, qui est commitée. Les appels passent un par un (file d'attente), et chaque outil prend un lot de tâches : tous les devs, puis toutes les reviews, ce qui limite
+    les changements de modèle du routeur (un seul modèle chargé). Une tâche dont la consigne et les fichiers listés dépassent 40 % du contexte (octets / 3) est refusée.
+  - **Review** : un modèle local de rôle review, d'un autre éditeur que le dev (vérifié par l'outil), relit le diff avec les outils de lecture seulement et conclut par
+    `VERDICT: OK` ou `VERDICT: A_CORRIGER`. `corriger` renvoie la tâche au même dev, au plus le nombre de tours réglé (2 par défaut) ; au-delà, Opus tranche.
+  - **Intégration** : l'agent `integrateur` (Sonnet, passé par `--agents`) fusionne les branches relues, répare les jointures, commite et écrit un rapport pour Opus.
+  - **Contrôle** : un modèle local de rôle contrôle lance build, lint et tests sur la branche de session commitée et rapporte les échecs (`ECHEC: …` ou `TOUT_PASSE`) ;
+    ce qu'il a modifié est annulé ensuite. Chaque échec devient une petite tâche.
+  - **Fin** : Opus fait sa code review du diff de la session et renvoie chaque problème en petite tâche dans le même circuit, puis `terminer` retire les worktrees
+    et les branches de tâche fusionnées.
+  - Opus montre son plan et attend la validation de l'utilisateur avant tout dev (consigne de `PROMPT_OPUS` dans `atelier.rs`). Claude Code reçoit `--allowedTools mcp__estompe Bash(git:*)`
+    et `MCP_TOOL_TIMEOUT` à 4 h. Le serveur MCP reçoit l'adresse et la clé du routeur, aucune clé de fournisseur.
+  - **Suivi** (bouton de l'en-tête, panneau ouvert par défaut) : le serveur MCP tient `etat.json` à jour (statut de chaque tâche, activité en cours, appels et durée par modèle local,
+    usage de Haiku lu dans son `--output-format json`, derniers contrôles), lu toutes les 2 s par `atelier_orchestre_etat` pendant que la session travaille.
+- **Suivi des sessions Claude Code** (orchestrées ou non) : consommation de l'abonnement (fenêtres de 5 heures et de 7 jours, remise à zéro) lue dans les évènements `rate_limit_event`,
+  mode de connexion (`apiKeySource` de l'évènement `init`), et usage par modèle (`modelUsage` de chaque `result`, compté par tour et additionné dans la session) :
+  jetons écrits et lus, appels, coût au tarif public à titre indicatif.
+- Les réponses des modèles (Atelier et discussions) passent par `renderDocument` de `lib/markdown.ts` : titres, tableaux et séparateurs en plus du Markdown des messages.
 
 Aucun skill n'est fourni : l'utilisateur appelle les siens. Le fil de chaque session (messages, appels d'outils et résultats) est chiffré dans le coffre
 (`atelier-<id>`, index `atelier`) ; l'identifiant de session du moteur permet de la reprendre (`--session` pour Pi, `--resume` pour Claude Code).

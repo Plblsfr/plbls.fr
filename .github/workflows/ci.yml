@@ -304,6 +304,8 @@ jobs:
             apps/estompe/android/src-tauri/target
           key: tauri-test-v1-${{ hashFiles('apps/estompe/windows/src-tauri/Cargo.lock', 'apps/estompe/android/src-tauri/Cargo.lock') }}
           restore-keys: tauri-test-v1-
+      - name: Tests du serveur MCP de l'Atelier orchestré
+        run: node --test "apps/estompe/crates/core/src/ia/*.test.mjs"
       - name: Tests de l'app Windows
         working-directory: apps/estompe/windows/src-tauri
         run: cargo test --lib
