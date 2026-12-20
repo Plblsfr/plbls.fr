@@ -1,7 +1,8 @@
 <script lang="ts">
   import { BoutonIcone, Icon, Loader, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
+  import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { pelliculeApi, source, type Media } from './api'
+  import { pelliculeApi, source, type AnalyseVue, type Media } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
   import { quand } from './vues'
@@ -24,6 +25,36 @@
   let video = $state('')
   let telechargement = $state(false)
   let albumBouton = $state<HTMLButtonElement>()
+  let analyse = $state<AnalyseVue | null>(null)
+  let glisse = $state(0)
+  let depart: { x: number; y: number; id: number } | null = null
+
+  $effect(() => {
+    analyse = null
+    const m = media
+    if (!infos || !m || m.deleted_at) return
+    let fini = false
+    pelliculeApi.analyse(m.id).then((a) => { if (!fini) analyse = a }, () => {})
+    return () => { fini = true }
+  })
+
+  const appuyer = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse' || depart) return
+    depart = { x: e.clientX, y: e.clientY, id: e.pointerId }
+  }
+  const glisser = (e: PointerEvent) => {
+    if (!depart || e.pointerId !== depart.id) return
+    const dx = e.clientX - depart.x
+    if (Math.abs(dx) > Math.abs(e.clientY - depart.y)) glisse = (i === 0 && dx > 0) || (i === medias.length - 1 && dx < 0) ? dx / 4 : dx
+  }
+  const lacher = (e: PointerEvent) => {
+    if (!depart || e.pointerId !== depart.id) return
+    const dx = glisse
+    depart = null
+    glisse = 0
+    if (dx < -60) aller(1)
+    else if (dx > 60) aller(-1)
+  }
 
   $effect(() => fermableParRetour(onclose))
 
@@ -87,7 +118,7 @@
       {/if}
       <BoutonIcone icone="info" label="Informations" raccourci="I" actif={infos} onclick={() => (infos = !infos)} />
     </header>
-    <div class="pel-vis-scene">
+    <div class="pel-vis-scene" role="presentation" class:pel-vis-glisse={glisse !== 0} style:--glisse="{glisse}px" onpointerdown={appuyer} onpointermove={glisser} onpointerup={lacher} onpointercancel={lacher}>
       {#if media.kind === 'video'}
         {#if !media.playable}<p class="pel-vis-note">Vidéo en cours de préparation.</p>
         {:else if video}
@@ -110,6 +141,8 @@
           {#if media.camera}<dt>Appareil</dt><dd>{media.camera}</dd>{/if}
           {#if media.latitude != null && media.longitude != null}<dt>Lieu</dt><dd>{media.latitude.toFixed(5)}, {media.longitude.toFixed(5)}</dd>{/if}
           <dt>Source</dt><dd>{media.device ? 'Sauvegarde du téléphone' : 'Import'}</dd>
+          {#if analyse?.labels.length}<dt>Contenu</dt><dd class="pel-vis-etiquettes">{#each analyse.labels as l (l)}<a href={hrefs.pellicule('recherche', l)} onclick={onclose}>{l}</a>{/each}</dd>{/if}
+          {#if analyse?.faces.some((f) => f.person_id)}<dt>Personnes</dt><dd class="pel-vis-gens">{#each analyse.faces.filter((f) => f.person_id) as f, k (k)}<a href={hrefs.pellicule('personnes', f.person_id!)} onclick={onclose}>{f.name ?? 'Sans nom'}</a>{/each}</dd>{/if}
         </dl>
       </aside>
     {/if}

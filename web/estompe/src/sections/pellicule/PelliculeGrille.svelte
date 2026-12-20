@@ -32,7 +32,7 @@
 <div class="pel-grille">
   {#each jours as j (j.cle)}
     {@const tous = j.medias.every((m) => choisis.has(m.id))}
-    <section class="pel-jour" aria-label={titreJour(j.cle)}>
+    <section class="pel-jour" data-cle={j.cle} aria-label={titreJour(j.cle)}>
       <header class="pel-jour-tete">
         <button type="button" class="pel-coche" class:on={tous} aria-pressed={tous} aria-label="Choisir tout ce jour" onclick={() => onchoisir(j.medias.map((m) => m.id), !tous)}><Icon name="ok" size={12} /></button>
         <h2>{titreJour(j.cle)}</h2>

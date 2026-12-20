@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from './api'
-import { avant, joursRestants, lienActif, parJour, titreJour, vueDe } from './vues'
+import { avant, cadrage, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
 
 const m = (id: string, taken_at: string) => ({ id, taken_at }) as Media
 
@@ -12,6 +12,12 @@ describe('vues de Pellicule', () => {
     expect(vueDe('album')).toBe('albums')
     expect(vueDe('album', 'a1')).toBe('album')
     expect(lienActif('album')).toBe('albums')
+    expect(vueDe('personnes')).toBe('personnes')
+    expect(vueDe('personnes', 'p1')).toBe('personne')
+    expect(vueDe('recherche', 'plage')).toBe('recherche')
+    expect(vueDe('carte')).toBe('carte')
+    expect(lienActif('personne')).toBe('personnes')
+    expect(lienActif('recherche')).toBe('photos')
   })
 
   it('groupe par jour local et titre les jours', () => {
@@ -28,5 +34,17 @@ describe('vues de Pellicule', () => {
     expect([m('a', '2026-01-01'), m('c', '2026-02-01'), m('b', '2026-02-01')].sort(avant).map((x) => x.id)).toEqual(['c', 'b', 'a'])
     expect(joursRestants('2026-12-01T00:00:00Z', 30, Date.parse('2026-12-18T00:00:00Z'))).toBe(13)
     expect(joursRestants('2026-01-01T00:00:00Z', 30, Date.parse('2026-12-18T00:00:00Z'))).toBe(0)
+  })
+
+  it('groupe la frise par année et les souvenirs par ancienneté', () => {
+    expect(parAnnee([{ month: '2026-12', count: 3 }, { month: '2026-01', count: 2 }, { month: '2024-07', count: 5 }]).map((a) => [a.annee, a.total, a.mois.length])).toEqual([['2026', 5, 2], ['2024', 5, 1]])
+    const ici = new Date(2026, 11, 20)
+    expect(parAnciennete([m('a', '2025-12-20T10:00:00'), m('b', '2023-12-20T10:00:00'), m('c', '2025-12-20T12:00:00')], ici).map((g) => [g.titre, g.medias.length])).toEqual([['Il y a un an', 2], ['Il y a 3 ans', 1]])
+  })
+
+  it('cadre un visage dans sa vignette', () => {
+    expect(cadrage([null, null, null, null])).toBe('')
+    expect(cadrage([0.4, 0.4, 0.2, 0.2])).toBe('background-size: 294.12% auto; background-position: 50% 50%')
+    expect(cadrage([0, 0, 1, 1])).toBe('background-size: 100% auto; background-position: 50% 50%')
   })
 })

@@ -1,6 +1,7 @@
 #![allow(clippy::result_large_err)]
 
 pub mod albums;
+pub mod analyse;
 pub mod chiffrement;
 pub mod config;
 pub mod corbeille;
@@ -14,6 +15,7 @@ pub mod interne;
 pub mod lecture;
 pub mod medias;
 pub mod objets;
+pub mod recherche;
 pub mod routes;
 pub mod stockage;
 pub mod synchro;

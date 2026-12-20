@@ -141,6 +141,8 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 200, maximum: 1000}}
         - {name: from, in: query, schema: {type: string, format: date-time}, description: "prises à partir de"}
         - {name: to, in: query, schema: {type: string, format: date-time}, description: "prises avant"}
+        - {name: q, in: query, schema: {type: string}, description: "recherche : années (2024), mois (août) et mots cherchés dans le nom du fichier, l'appareil, les étiquettes et les noms des personnes, sans accents ; 8 termes au plus, tous requis"}
+        - {name: person, in: query, schema: {type: string, format: uuid}, description: "médias où cette personne apparaît"}
       responses:
         "200": {description: "`{media: [Media], next: cursor | null}`"}
         "400": {$ref: "#/components/responses/400"}
@@ -209,6 +211,80 @@ paths:
         "404": {description: "`not_found` : pas une vidéo, ou conversion impossible"}
         "409": {description: "`processing`"}
         "416": {description: "`range`"}
+  /media/{id}/stream:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post:
+      summary: Billet de lecture vidéo pour les apps (lecteur sans en-tête Authorization)
+      responses:
+        "200": {description: "`{path, expires_at}` : chemin à ajouter à l'adresse de l'API, valable six heures"}
+        "404": {$ref: "#/components/responses/404"}
+    get:
+      summary: Vidéo lue avec un billet (`t`), sans session
+      security: []
+      parameters:
+        - {name: t, in: query, required: true, schema: {type: string}}
+        - {$ref: "#/components/parameters/range"}
+      responses:
+        "200": {$ref: "#/components/responses/fichier"}
+        "206": {description: "plage demandée"}
+        "404": {description: "`not_found` : billet invalide ou expiré, ou pas une vidéo"}
+  /media/{id}/analysis:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      summary: Étiquettes et visages d'un média
+      responses:
+        "200": {description: "`{labels: [string], faces: [{person_id, name, box: [x, y, largeur, hauteur]}]}` (cadres en fraction de l'image ; visages du propriétaire seulement)"}
+        "404": {$ref: "#/components/responses/404"}
+    put:
+      summary: Déposer l'analyse faite sur un appareil (remplace la précédente)
+      description: "Corps `{labels: [{label, score}], faces: [{box: [x, y, largeur, hauteur], embedding: [number]}]}`, 40 de chaque au plus, empreinte de 16 à 1024 valeurs. Chaque visage rejoint la personne dont un visage est le plus proche (cosinus ≥ 0,42), sinon une nouvelle personne. Propriétaire seulement."
+      responses:
+        "204": {description: "enregistrée"}
+        "400": {$ref: "#/components/responses/400"}
+        "404": {$ref: "#/components/responses/404"}
+  /analysis/pending:
+    get:
+      summary: Ses médias prêts pas encore analysés, du plus récent au plus ancien
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, default: 50, maximum: 500}}
+      responses:
+        "200": {description: "`{media: [{id, kind, preview, thumbnail}], remaining}`"}
+  /timeline:
+    get:
+      summary: Nombre de médias par mois (heure de Paris), hors archive et corbeille
+      responses:
+        "200": {description: "`{months: [{month: \"AAAA-MM\", count}]}`, du plus récent au plus ancien"}
+  /places:
+    get:
+      summary: Médias géolocalisés, hors archive et corbeille
+      responses:
+        "200": {description: "`{places: [{id, latitude, longitude, taken_at, thumbnail}]}`, 50 000 au plus"}
+  /memories:
+    get:
+      summary: Souvenirs, les médias pris le même jour les années précédentes
+      responses:
+        "200": {description: "`{media: [Media]}`, 200 au plus"}
+  /people:
+    get:
+      summary: Personnes reconnues (nommées, ou vues sur deux médias au moins)
+      responses:
+        "200": {description: "`{people: [{id, name, count, cover_id, cover_box}]}`"}
+  /people/{id}:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    patch:
+      summary: Nommer une personne (`{name}`, null pour retirer le nom)
+      responses:
+        "200": {description: "`{id, name}`"}
+        "400": {$ref: "#/components/responses/400"}
+        "404": {$ref: "#/components/responses/404"}
+  /people/{id}/merge:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    post:
+      summary: Fusionner cette personne dans une autre (`{into}`)
+      responses:
+        "204": {description: "fusionnée"}
+        "400": {$ref: "#/components/responses/400"}
+        "404": {$ref: "#/components/responses/404"}
   /trash:
     delete:
       summary: Vider sa corbeille

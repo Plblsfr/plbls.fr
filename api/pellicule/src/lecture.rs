@@ -148,12 +148,22 @@ async fn servir(
         Ok(m) => m,
         Err(r) => return r,
     };
-    let s = match source(&state, m.id, v).await {
+    envoyer(state, m.id, m.state == "processing", entetes, v).await
+}
+
+async fn envoyer(
+    state: AppState,
+    id: Uuid,
+    en_traitement: bool,
+    entetes: HeaderMap,
+    v: Variante,
+) -> Response {
+    let s = match source(&state, id, v).await {
         Ok(s) => s,
         Err(r) => return r,
     };
     let (Some(sel), Some(taille)) = (s.sel, s.taille) else {
-        return if m.state == "processing" {
+        return if en_traitement {
             erreur(
                 StatusCode::CONFLICT,
                 "processing",
@@ -261,6 +271,63 @@ pub async fn video(
     h: HeaderMap,
 ) -> Response {
     servir(state, p, id, h, Variante::Video).await
+}
+
+const DUREE_BILLET: i64 = 6 * 3600;
+
+pub async fn billet(
+    State(state): State<AppState>,
+    p: Personne,
+    Path(id): Path<String>,
+) -> Response {
+    let id = match id_chemin(&id) {
+        Ok(i) => i,
+        Err(r) => return r,
+    };
+    let m = match visible(&state, &p, id).await {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let fin = chrono::Utc::now().timestamp() + DUREE_BILLET;
+    let t = state.coffre().billet(m.id, fin);
+    crate::http::ok(&serde_json::json!({
+        "path": format!("/media/{}/stream?t={t}", m.id),
+        "expires_at": fin,
+    }))
+}
+
+#[derive(serde::Deserialize)]
+pub struct Billet {
+    #[serde(default)]
+    t: String,
+}
+
+pub async fn flux_billet(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    axum::extract::Query(q): axum::extract::Query<Billet>,
+    h: HeaderMap,
+) -> Response {
+    let id = match id_chemin(&id) {
+        Ok(i) => i,
+        Err(r) => return r,
+    };
+    if !state
+        .coffre()
+        .billet_valide(id, &q.t, chrono::Utc::now().timestamp())
+    {
+        return introuvable();
+    }
+    let present: Result<Option<String>, _> =
+        sqlx::query_scalar("SELECT etat FROM medias WHERE id = $1 AND supprime_le IS NULL")
+            .bind(id)
+            .fetch_optional(state.pool())
+            .await;
+    match present {
+        Ok(Some(etat)) => envoyer(state, id, etat == "traitement", h, Variante::Video).await,
+        Ok(None) => introuvable(),
+        Err(e) => crate::http::bd(e),
+    }
 }
 
 #[cfg(test)]

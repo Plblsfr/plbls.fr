@@ -66,3 +66,25 @@ Dans l'autre sens, `GET /sync?since=<révision>` donne ce qui a changé sur le s
 Un album rassemble des médias de son propriétaire et, s'il le partage en ajout (`add`), ceux des personnes invitées. Le partage se fait
 par adresse e-mail, en lecture (`read`) ou en ajout. Un média mis à la corbeille disparaît des albums ; supprimer un album ne supprime
 pas ses médias. Chacun ne modifie que ses propres médias.
+
+## Recherche, frise, carte et souvenirs
+
+- `GET /media?q=` : mots libres cherchés dans le nom du fichier, l'appareil, les étiquettes et le nom des personnes (sans accents), plus les années (`2023`) et les mois (`juillet`) reconnus dans la requête. `person=<id>` limite à une personne.
+- `GET /timeline` : nombre d'éléments par mois (heure de Paris), pour la frise des années.
+- `GET /places` : photos localisées, pour la carte (fond Plan IGN, points regroupés).
+- `GET /memories` : photos prises le même jour les années précédentes (« Ce jour-là »).
+
+## Analyse sur l'appareil
+
+Les étiquettes et les visages sont calculés par les apps Windows et Android (crate `apps/estompe/crates/core`, module `vision`), jamais par le serveur ni par un service d'IA :
+
+- modèles ONNX téléchargés une fois à l'activation (environ 390 Mo, empreinte SHA-256 vérifiée), exécutés par `tract` : CLIP ViT-B/32 (image) pour les étiquettes, YuNet pour détecter les visages, SFace pour leur empreinte ;
+- les étiquettes sont une liste fixe de 145 mots français (`vision/etiquettes.txt`) dont les vecteurs texte CLIP sont précalculés (`vision/etiquettes.bin`, int8) : aucun modèle de texte sur l'appareil ;
+- l'app prend les éléments à analyser (`GET /analysis/pending`), lit leur aperçu et dépose le résultat (`PUT /media/{id}/analysis`). Le serveur range chaque visage dans la personne la plus proche (cosinus ≥ 0,42) ou en crée une ;
+- `GET /people` liste les personnes nommées ou vues sur au moins deux éléments ; `PATCH /people/{id}` les nomme, `POST /people/{id}/merge` en fusionne deux.
+
+Le navigateur n'analyse rien : il affiche les résultats.
+
+## Vidéo dans les apps
+
+Les apps s'authentifient par jeton, que le lecteur vidéo ne peut pas envoyer. `POST /media/{id}/stream` rend un billet signé (HMAC, lié au média, six heures) et le lecteur lit `GET /media/{id}/stream?t=…` en flux, avec `Range`.

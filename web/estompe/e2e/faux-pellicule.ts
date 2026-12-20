@@ -27,6 +27,8 @@ export function serveurPellicule() {
     albums: [] as (Album & { ids: string[]; partages: Partage[] })[],
     envois: new Map<string, { sha256: string; name: string; size: number; type: string; recu: number }>(),
     morceaux: [] as number[],
+    personnes: [{ id: 'p1', name: null as string | null, ids: ['m000', 'm004'] }],
+    souvenirs: [media(90, '2025-12-18T09:00:00Z', { name: 'IMG_NOEL.jpg' })],
   }
 }
 export type Pellicule = ReturnType<typeof serveurPellicule>
@@ -50,12 +52,22 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
     if (!srv.acces) return json(route, { error: 'forbidden', message: 'permission pellicule:access manquante' }, 403)
     if (p === '/media' && methode === 'GET') {
       const f = url.searchParams.get('filter')
-      const l = srv.medias.filter((m) => (f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)))
+      const q = url.searchParams.get('q')?.toLowerCase()
+      const pers = srv.personnes.find((x) => x.id === url.searchParams.get('person'))
+      const l = srv.medias.filter((m) => (!q || m.name.toLowerCase().includes(q) || m.camera?.toLowerCase().includes(q)) && (!pers || pers.ids.includes(m.id))).filter((m) => (f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)))
       l.sort((a, b) => (a.taken_at < b.taken_at ? 1 : -1))
       const debut = Number(url.searchParams.get('cursor') ?? 0)
       const page = l.slice(debut, debut + 10)
       return json(route, { media: page, next: debut + 10 < l.length ? String(debut + 10) : null })
     }
+    if (p === '/timeline') return json(route, { months: [{ month: '2026-12', count: 14 }, { month: '2026-11', count: 1 }, { month: '2025-12', count: 1 }] })
+    if (p === '/memories') return json(route, { media: srv.souvenirs })
+    if (p === '/places') return json(route, { places: [] })
+    if (p === '/people') return json(route, { people: srv.personnes.map((x) => ({ id: x.id, name: x.name, count: x.ids.length, cover_id: x.ids[0], cover_box: [0.3, 0.2, 0.3, 0.4] })) })
+    const pers = /^\/people\/([^/]+)$/.exec(p)
+    if (pers && methode === 'PATCH') { const x = srv.personnes.find((y) => y.id === pers[1])!; x.name = (corps() as { name: string | null }).name; return json(route, { id: x.id, name: x.name }) }
+    const ana = /^\/media\/([^/]+)\/analysis$/.exec(p)
+    if (ana) return json(route, { labels: ['chat', 'canapé'], faces: srv.personnes.filter((x) => x.ids.includes(ana[1])).map((x) => ({ person_id: x.id, name: x.name, box: [0.3, 0.2, 0.3, 0.4] })) })
     const fichier = /^\/media\/([^/]+)\/(thumbnail|preview|original|video)$/.exec(p)
     if (fichier) {
       const i = srv.medias.findIndex((m) => m.id === fichier[1])
