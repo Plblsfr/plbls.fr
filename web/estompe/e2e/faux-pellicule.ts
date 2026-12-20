@@ -17,6 +17,8 @@ function media(i: number, taken_at: string, plus: Partial<Media> = {}): Media {
   }
 }
 
+export { media as fauxMedia }
+
 export function serveurPellicule() {
   const medias: Media[] = []
   for (let i = 0; i < 14; i++) medias.push(media(i, `2026-12-${String(18 - Math.floor(i / 4)).padStart(2, '0')}T${String(20 - (i % 4)).padStart(2, '0')}:00:00Z`))
@@ -61,7 +63,11 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
       return json(route, { media: page, next: debut + 10 < l.length ? String(debut + 10) : null })
     }
     if (p === '/processing') { const n = srv.medias.filter((m) => m.state === 'processing').length; return json(route, { remaining: n, queue: n, eta_seconds: n ? n * 30 : null }) }
-    if (p === '/timeline') return json(route, { months: [{ month: '2026-12', count: 14 }, { month: '2026-11', count: 1 }, { month: '2025-12', count: 1 }] })
+    if (p === '/timeline') {
+      const n = new Map<string, number>()
+      for (const m of srv.medias) if (!m.deleted_at && !m.archived) n.set(m.taken_at.slice(0, 7), (n.get(m.taken_at.slice(0, 7)) ?? 0) + 1)
+      return json(route, { months: [...n].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([month, count]) => ({ month, count })) })
+    }
     if (p === '/memories') return json(route, { media: srv.souvenirs })
     if (p === '/places') return json(route, { places: [] })
     if (p === '/people') return json(route, { people: srv.personnes.map((x) => ({ id: x.id, name: x.name, count: x.ids.length, cover_id: x.ids[0], cover_box: [0.3, 0.2, 0.3, 0.4] })) })

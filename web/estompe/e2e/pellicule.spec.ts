@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { serveurPellicule, simulerPellicule } from './faux-pellicule'
+import { fauxMedia, serveurPellicule, simulerPellicule } from './faux-pellicule'
 
 const entree = (page: Page) => page.getByRole('link', { name: 'Pellicule, photos' })
 const photo = (page: Page, nom: string) => page.getByRole('button', { name: `Photo ${nom}` })
@@ -107,7 +107,8 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   const srv = await simulerPellicule(page)
   await page.goto('/#/pellicule')
   await expect(page.getByRole('region', { name: 'Souvenirs' })).toContainText('Il y a un an')
-  await expect(page.getByRole('navigation', { name: 'Aller à une année' }).getByRole('button')).toHaveText(['2026', '2025'])
+  const frise = page.getByRole('slider', { name: 'Frise des années' })
+  await expect(frise).toHaveCount(0)
 
   await page.getByRole('searchbox', { name: 'Rechercher dans tes photos' }).fill('IMG_1001')
   await expect(page).toHaveURL(/#\/pellicule\/recherche\/IMG_1001$/)
@@ -182,4 +183,21 @@ test('appui long puis glisser au doigt pour choisir plusieurs photos', async ({ 
   await page.locator('.pel-grille').dispatchEvent('pointermove', { pointerType: 'touch', pointerId: 3, clientX: arrivee!.x + arrivee!.width / 2, clientY: arrivee!.y + arrivee!.height / 2 })
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', pointerId: 3 })))
   await expect(page.getByText('3 sélectionnés')).toBeVisible()
+})
+
+test('frise des années : placée au prorata, elle suit le défilement et y amène', async ({ page }) => {
+  const srv = serveurPellicule()
+  for (let a = 2016; a <= 2025; a++) for (let k = 0; k < 6; k++) srv.medias.push(fauxMedia(100 + a * 10 + k, `${a}-06-${String(10 + k).padStart(2, '0')}T12:00:00Z`))
+  await simulerPellicule(page, srv)
+  await page.goto('/#/pellicule')
+  const frise = page.getByRole('slider', { name: 'Frise des années' })
+  await expect(frise).toHaveAttribute('aria-valuetext', 'décembre 2026')
+  await expect(frise).toContainText('2016')
+  await page.screenshot({ path: process.env.CAPTURE ?? 'test-results/frise.png' })
+  const r = (await frise.boundingBox())!
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height * 0.97)
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByRole('region', { name: 'Juin 2016', exact: true })).toBeInViewport()
+  await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2016')
 })
