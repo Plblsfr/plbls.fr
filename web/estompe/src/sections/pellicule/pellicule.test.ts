@@ -39,4 +39,17 @@ describe('magasin de Pellicule', () => {
     await pellicule.modifier(pellicule.listes.all.media[0], { archived: true })
     expect(pellicule.listes.all.media).toEqual([])
   })
+
+  it('atteint un mois lointain même si une page est déjà en cours de chargement', async () => {
+    let fin: (v: unknown) => void = () => {}
+    vi.mocked(pelliculeApi.lister)
+      .mockReturnValueOnce(new Promise((r) => { fin = r }) as never)
+      .mockResolvedValueOnce({ media: [m('b', '2020-05-01T12:00:00')], next: 'k2' })
+      .mockResolvedValueOnce({ media: [m('c', '2016-06-01T12:00:00')], next: null })
+    const premiere = pellicule.charger('all')
+    const saut = pellicule.atteindre('2016-06')
+    fin({ media: [m('a', '2026-12-01T12:00:00')], next: 'k1' })
+    await Promise.all([premiere, saut])
+    expect(pellicule.listes.all.media.map((x) => x.id)).toEqual(['a', 'b', 'c'])
+  })
 })

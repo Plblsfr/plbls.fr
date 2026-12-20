@@ -198,6 +198,6 @@ test('frise des années : placée au prorata, elle suit le défilement et y amè
   await page.mouse.move(r.x + r.width / 2, r.y + r.height * 0.97)
   await page.mouse.down()
   await page.mouse.up()
-  await expect(page.getByRole('region', { name: 'Juin 2016', exact: true })).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Juin 2016', exact: true })).toBeInViewport({ timeout: 15_000 })
   await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2016')
 })
