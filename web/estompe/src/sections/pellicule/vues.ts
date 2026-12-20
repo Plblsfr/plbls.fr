@@ -1,12 +1,13 @@
 import { hrefs } from '../../lib/route.svelte'
-import type { Filtre, Media } from './api'
+import type { Filtre, Media, Mois } from './api'
 
-export type Vue = 'photos' | 'favoris' | 'archive' | 'corbeille' | 'albums' | 'album'
-export type IdLien = Exclude<Vue, 'album'>
+export type Vue = 'photos' | 'favoris' | 'archive' | 'corbeille' | 'albums' | 'album' | 'recherche' | 'personnes' | 'personne' | 'carte'
+export type IdLien = Exclude<Vue, 'album' | 'personne' | 'recherche'>
 
 export function vueDe(section?: string, id?: string): Vue {
   if (section === 'album') return id ? 'album' : 'albums'
-  return section === 'favoris' || section === 'archive' || section === 'corbeille' || section === 'albums' ? section : 'photos'
+  if (section === 'personnes') return id ? 'personne' : 'personnes'
+  return section === 'favoris' || section === 'archive' || section === 'corbeille' || section === 'albums' || section === 'recherche' || section === 'carte' ? section : 'photos'
 }
 
 export const FILTRE: Record<'photos' | 'favoris' | 'archive' | 'corbeille', Filtre> = { photos: 'all', favoris: 'favorites', archive: 'archive', corbeille: 'trash' }
@@ -14,12 +15,58 @@ export const FILTRE: Record<'photos' | 'favoris' | 'archive' | 'corbeille', Filt
 export const LIENS: { id: IdLien; label: string; href: string }[] = [
   { id: 'photos', label: 'Photos', href: hrefs.pellicule() },
   { id: 'albums', label: 'Albums', href: hrefs.pellicule('albums') },
+  { id: 'personnes', label: 'Personnes', href: hrefs.pellicule('personnes') },
+  { id: 'carte', label: 'Carte', href: hrefs.pellicule('carte') },
   { id: 'favoris', label: 'Favoris', href: hrefs.pellicule('favoris') },
   { id: 'archive', label: 'Archive', href: hrefs.pellicule('archive') },
   { id: 'corbeille', label: 'Corbeille', href: hrefs.pellicule('corbeille') },
 ]
 
-export const lienActif = (v: Vue): IdLien => (v === 'album' ? 'albums' : v)
+export const lienActif = (v: Vue): IdLien => (v === 'album' ? 'albums' : v === 'personne' ? 'personnes' : v === 'recherche' ? 'photos' : v)
+
+export interface Annee { annee: string; mois: Mois[]; total: number }
+
+export function parAnnee(mois: Mois[]): Annee[] {
+  const annees: Annee[] = []
+  for (const m of mois) {
+    const annee = m.month.slice(0, 4)
+    const derniere = annees.at(-1)
+    if (derniere?.annee === annee) { derniere.mois.push(m); derniere.total += m.count }
+    else annees.push({ annee, mois: [m], total: m.count })
+  }
+  return annees
+}
+
+export const moisDe = (m: Media) => cleJour(new Date(m.taken_at)).slice(0, 7)
+
+export function cadrage(box: (number | null)[]): string {
+  const [x, y, l, h] = box.map((v) => v ?? 0)
+  if (!l || !h) return ''
+  const marge = 0.35
+  const L = Math.min(1, l * (1 + 2 * marge))
+  const H = Math.min(1, h * (1 + 2 * marge))
+  const X = Math.max(0, Math.min(1 - L, x - l * marge))
+  const Y = Math.max(0, Math.min(1 - H, y - h * marge))
+  const r = (v: number) => Math.round(v * 100) / 100
+  const pos = (v: number, t: number) => r(t >= 1 ? 50 : (v / (1 - t)) * 100)
+  return `background-size: ${r(100 / L)}% auto; background-position: ${pos(X, L)}% ${pos(Y, H)}%`
+}
+
+export function ilYA(taken_at: string, maintenant = new Date()): string {
+  const n = maintenant.getFullYear() - new Date(taken_at).getFullYear()
+  return n <= 1 ? 'Il y a un an' : `Il y a ${n} ans`
+}
+
+export function parAnciennete(medias: Media[], maintenant = new Date()): { titre: string; medias: Media[] }[] {
+  const groupes: { titre: string; medias: Media[] }[] = []
+  for (const m of medias) {
+    const titre = ilYA(m.taken_at, maintenant)
+    const g = groupes.find((x) => x.titre === titre)
+    if (g) g.medias.push(m)
+    else groupes.push({ titre, medias: [m] })
+  }
+  return groupes
+}
 
 const cleJour = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const jourSemaine = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })

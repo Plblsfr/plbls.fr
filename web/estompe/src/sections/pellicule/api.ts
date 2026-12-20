@@ -45,6 +45,14 @@ export interface Partage { id: string; email: string; role: 'read' | 'add'; crea
 export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
 export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string }
 export type Variante = 'thumbnail' | 'preview' | 'original' | 'video'
+export interface Recherche { q?: string; person?: string }
+export interface Mois { month: string; count: number }
+export interface Lieu { id: string; latitude: number; longitude: number; taken_at: string; thumbnail: boolean }
+export interface PersonneVue { id: string; name: string | null; count: number; cover_id: string | null; cover_box: [number | null, number | null, number | null, number | null] }
+export interface VisageVu { person_id: string | null; name: string | null; box: [number, number, number, number] }
+export interface AnalyseVue { labels: string[]; faces: VisageVu[] }
+export interface AnalyseDepot { labels: { label: string; score: number }[]; faces: { box: number[]; embedding: number[] }[] }
+export interface AAnalyser { id: string; kind: 'photo' | 'video'; preview: boolean; thumbnail: boolean }
 
 const enc = encodeURIComponent
 const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt<T>(PELLICULE_URL, methode, chemin, corps)
@@ -53,8 +61,19 @@ export const urlFichier = (id: string, v: Variante) => `${PELLICULE_URL}/media/$
 
 export const pelliculeApi = {
   me: () => requestAt<PelliculeMe>(PELLICULE_URL, 'GET', '/me', undefined, { discret: true }),
-  lister: (filtre: Filtre, curseur?: string | null, limite = 200) =>
-    appel<Page>('GET', `/media?${new URLSearchParams({ filter: filtre, limit: String(limite), ...(curseur ? { cursor: curseur } : {}) })}`),
+  lister: (filtre: Filtre, curseur?: string | null, limite = 200, r: Recherche = {}) =>
+    appel<Page>('GET', `/media?${new URLSearchParams({ filter: filtre, limit: String(limite), ...(curseur ? { cursor: curseur } : {}), ...(r.q ? { q: r.q } : {}), ...(r.person ? { person: r.person } : {}) })}`),
+  frise: () => appel<{ months: Mois[] }>('GET', '/timeline'),
+  lieux: () => appel<{ places: Lieu[] }>('GET', '/places'),
+  souvenirs: () => appel<{ media: Media[] }>('GET', '/memories'),
+  personnes: () => appel<{ people: PersonneVue[] }>('GET', '/people'),
+  renommerPersonne: (id: string, nom: string | null) => appel<{ id: string; name: string | null }>('PATCH', `/people/${enc(id)}`, { name: nom }),
+  fusionnerPersonne: (id: string, dans: string) => appel<void>('POST', `/people/${enc(id)}/merge`, { into: dans }),
+  analyse: (id: string) => appel<AnalyseVue>('GET', `/media/${enc(id)}/analysis`),
+  deposerAnalyse: (id: string, a: AnalyseDepot) => appel<void>('PUT', `/media/${enc(id)}/analysis`, a),
+  aAnalyser: (limite = 20) => appel<{ media: AAnalyser[]; remaining: number }>('GET', `/analysis/pending?limit=${limite}`),
+  billetVideo: (id: string) => appel<{ path: string; expires_at: number }>('POST', `/media/${enc(id)}/stream`, {}),
+  octets: async (id: string, v: Variante) => (await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob,
   lire: (id: string) => appel<Media>('GET', `/media/${enc(id)}`),
   modifier: (id: string, m: Modification) => appel<Media>('PATCH', `/media/${enc(id)}`, m),
   supprimer: (id: string) => appel<void>('DELETE', `/media/${enc(id)}`),
@@ -88,6 +107,7 @@ async function file<T>(travail: () => Promise<T>): Promise<T> {
 
 export function source(id: string, v: Variante): Promise<string> {
   if (!usesBearer()) return Promise.resolve(urlFichier(id, v))
+  if (v === 'video') return pelliculeApi.billetVideo(id).then((b) => `${PELLICULE_URL}${b.path}`)
   const cle = `${id}/${v}`
   let p = urls.get(cle)
   if (!p) {

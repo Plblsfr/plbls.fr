@@ -84,3 +84,34 @@
   .pel-vis-infos { width: auto; max-height: 40vh; border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
   .pel-vis-nav { display: none; }
 }
+
+.pel-cherche { width: min(280px, 40vw); }
+.pel-analyse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--encre-2); }
+.pel-analyse > span { flex: 1 1 auto; }
+.pel-analyse > .v-prog { flex: 1 1 100%; }
+.pel-personnes { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 16px; }
+.pel-personne { display: flex; flex-direction: column; align-items: center; gap: 2px; color: inherit; text-decoration: none; text-align: center; min-width: 0; }
+.pel-personne strong { max-width: 100%; font-size: 14px; }
+.pel-personne small { color: var(--gris); font-size: 12.5px; }
+.pel-personne:hover strong { text-decoration: underline; }
+.pel-visage { display: block; width: 100%; aspect-ratio: 1; margin-bottom: 6px; border-radius: 50%; background-color: var(--papier-2); background-repeat: no-repeat; }
+.pel-carte { position: relative; flex: 1; min-height: 100%; }
+.pel-defile:has(> .pel-carte) { display: flex; }
+.pel-carte-erreur { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; padding: 16px; border-radius: var(--r-m); background: var(--papier); color: var(--gris); text-align: center; }
+.pel-frise { position: absolute; right: 4px; top: 72px; bottom: 16px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; overflow-y: auto; scrollbar-width: none; }
+.pel-frise button { padding: 2px 8px; border: 0; border-radius: var(--r-p); background: color-mix(in srgb, var(--papier) 80%, transparent); color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pel-frise button:hover, .pel-frise button.occupe { background: var(--encre); color: var(--papier); }
+.pel-souvenirs ul { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: thin; }
+.pel-souvenir { position: relative; display: block; width: 140px; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: var(--r-m); overflow: hidden; background: var(--papier-2); cursor: pointer; }
+.pel-souvenir > span:last-child { position: absolute; inset: auto 0 0; padding: 24px 10px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.6)); color: #fff; font-size: 14px; font-weight: 600; text-align: left; }
+.pel-vis-scene { touch-action: pan-y pinch-zoom; }
+.pel-vis-glisse { translate: var(--glisse, 0) 0; }
+.pel-vis-etiquettes { display: flex; flex-wrap: wrap; gap: 4px; }
+.pel-vis-etiquettes a, .pel-vis-gens a { padding: 1px 8px; border-radius: var(--r-p); background: rgb(255 255 255 / 0.1); color: inherit; font-size: 13px; text-decoration: none; }
+.pel-vis-etiquettes a:hover, .pel-vis-gens a:hover { background: rgb(255 255 255 / 0.2); }
+.pel-vis-gens { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 720px) {
+  .pel-cherche { width: 100%; order: 10; flex: 1 1 100%; }
+  .pel-barre { flex-wrap: wrap; }
+  .pel-frise { right: 0; }
+}

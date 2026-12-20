@@ -8,12 +8,12 @@ use axum::{
 };
 
 use crate::{
-    albums, corbeille,
+    albums, analyse, corbeille,
     droits::Droit,
     envois,
     etat::AppState,
     garde::{self, Garde},
-    interne, lecture, medias, synchro,
+    interne, lecture, medias, recherche, synchro,
 };
 
 pub struct Route {
@@ -111,6 +111,49 @@ pub fn table() -> Vec<Entree> {
             get(lecture::apercu),
         ),
         entree(Method::GET, "/media/{id}/video", a(), get(lecture::video)),
+        entree(
+            Method::POST,
+            "/media/{id}/stream",
+            a(),
+            post(lecture::billet),
+        ),
+        entree(
+            Method::GET,
+            "/media/{id}/stream",
+            Garde::Public(
+                "lecteur vidéo des apps sans cookie : billet signé lié au média, valable six heures",
+            ),
+            get(lecture::flux_billet),
+        ),
+        entree(
+            Method::GET,
+            "/media/{id}/analysis",
+            a(),
+            get(analyse::du_media),
+        ),
+        entree(
+            Method::PUT,
+            "/media/{id}/analysis",
+            a(),
+            put(analyse::deposer),
+        ),
+        entree(
+            Method::GET,
+            "/analysis/pending",
+            a(),
+            get(analyse::en_attente),
+        ),
+        entree(Method::GET, "/timeline", a(), get(recherche::frise)),
+        entree(Method::GET, "/places", a(), get(recherche::lieux)),
+        entree(Method::GET, "/memories", a(), get(recherche::souvenirs)),
+        entree(Method::GET, "/people", a(), get(analyse::personnes)),
+        entree(Method::PATCH, "/people/{id}", a(), patch(analyse::renommer)),
+        entree(
+            Method::POST,
+            "/people/{id}/merge",
+            a(),
+            post(analyse::fusionner),
+        ),
         entree(Method::DELETE, "/trash", a(), delete(corbeille::vider)),
         entree(Method::GET, "/sync", a(), get(synchro::synchroniser)),
         entree(

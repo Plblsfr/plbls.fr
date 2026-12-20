@@ -90,6 +90,40 @@ impl Coffre {
     }
 }
 
+impl Coffre {
+    fn signature_billet(&self, id: uuid::Uuid, fin: i64) -> hmac::Tag {
+        let mut ctx = hmac::Context::with_key(&self.racine);
+        ctx.update(b"pellicule:billet:video");
+        ctx.update(id.as_bytes());
+        ctx.update(&fin.to_be_bytes());
+        ctx.sign()
+    }
+
+    pub fn billet(&self, id: uuid::Uuid, fin: i64) -> String {
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+        format!(
+            "{fin}.{}",
+            URL_SAFE_NO_PAD.encode(self.signature_billet(id, fin).as_ref())
+        )
+    }
+
+    pub fn billet_valide(&self, id: uuid::Uuid, billet: &str, maintenant: i64) -> bool {
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+        let Some((fin, sig)) = billet.split_once('.') else {
+            return false;
+        };
+        let (Ok(fin), Ok(sig)) = (fin.parse::<i64>(), URL_SAFE_NO_PAD.decode(sig)) else {
+            return false;
+        };
+        fin >= maintenant
+            && aws_lc_rs::constant_time::verify_slices_are_equal(
+                self.signature_billet(id, fin).as_ref(),
+                &sig,
+            )
+            .is_ok()
+    }
+}
+
 pub struct Objet {
     aead: LessSafeKey,
 }
@@ -137,6 +171,18 @@ impl Objet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn billet_lie_au_media_et_a_l_echeance() {
+        let c = Coffre::new(&Cle([7; 32]));
+        let id = uuid::Uuid::new_v4();
+        let b = c.billet(id, 1000);
+        assert!(c.billet_valide(id, &b, 999));
+        assert!(!c.billet_valide(id, &b, 1001));
+        assert!(!c.billet_valide(uuid::Uuid::new_v4(), &b, 999));
+        assert!(!c.billet_valide(id, &b.replace("1000.", "2000."), 999));
+        assert!(!c.billet_valide(id, "n'importe quoi", 0));
+    }
 
     fn chiffrer(o: &Objet, clair: &[u8]) -> Vec<u8> {
         let n = blocs(clair.len() as u64);

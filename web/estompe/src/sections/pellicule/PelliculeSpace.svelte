@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Loader, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Icon, Loader, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { pelliculeApi, type Media } from './api'
+  import { message, pelliculeApi, type Media, type Recherche } from './api'
+  import { analyseur } from './analyseur.svelte'
   import PelliculeAlbums from './PelliculeAlbums.svelte'
+  import PelliculeAnalyse from './PelliculeAnalyse.svelte'
+  import PelliculeCarte from './PelliculeCarte.svelte'
+  import PelliculeFrise from './PelliculeFrise.svelte'
+  import PelliculePersonnes from './PelliculePersonnes.svelte'
+  import PelliculeSouvenirs from './PelliculeSouvenirs.svelte'
   import PelliculeGrille from './PelliculeGrille.svelte'
   import PelliculeImport from './PelliculeImport.svelte'
   import PelliculePartage from './PelliculePartage.svelte'
@@ -16,8 +22,10 @@
   let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
 
   const vue = $derived(vueDe(section, id))
-  const filtre = $derived(vue === 'albums' || vue === 'album' ? null : FILTRE[vue])
-  const liste = $derived(filtre ? pellicule.listes[filtre] : null)
+  const filtre = $derived(vue in FILTRE ? FILTRE[vue as keyof typeof FILTRE] : null)
+  const recherche = $derived<Recherche | null>(vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id } : null)
+  const liste = $derived(filtre ? pellicule.listes[filtre] : recherche ? pellicule.resultats : null)
+  const personne = $derived(vue === 'personne' ? pellicule.personnes?.find((p) => p.id === id) : undefined)
   const detail = $derived(vue === 'album' && pellicule.album?.album.id === id ? pellicule.album : null)
   const medias = $derived(liste ? liste.media : (detail?.media ?? []))
   const choisis = new SvelteSet<string>()
@@ -25,19 +33,39 @@
   const peutAjouter = $derived(!detail || detail.album.role !== 'read')
 
   let ouvert = $state<string | null>(null)
+  let ouvertDans = $state<Media[] | null>(null)
+  let q = $state(untrack(() => (section === 'recherche' ? (id ?? '') : '')))
   let importer = $state(false)
   let partage = $state(false)
   let occupe = $state(false)
 
   $effect(() => {
     const ici = `${vue}/${id ?? ''}`
-    untrack(() => { choisis.clear(); ouvert = null; partage = false; void ici })
+    untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; if (vue !== 'recherche') q = ''; void ici })
   })
+
+  $effect(() => { const r = recherche; if (r) untrack(() => void pellicule.chercher(r)) })
+  $effect(() => { if (vue === 'photos' && !pellicule.frise) untrack(() => void pellicule.chargerAccueil()) })
+  $effect(() => { if (vue === 'carte' && !pellicule.lieux) untrack(() => void pellicule.chargerLieux()) })
+  $effect(() => { if (vue === 'personne' && !pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
+  $effect(() => { if (analyseur.actif) untrack(() => void analyseur.lancer()) })
+
+  function chercher(v: string) {
+    const href = hrefs.pellicule('recherche', v.trim() || undefined)
+    if (vue === 'recherche') router.remplacer(href)
+    else if (v.trim()) router.go(href)
+  }
+
+  const ouvrir = (m: Media, dans: Media[] | null = null) => { ouvertDans = dans; ouvert = m.id }
+
+  async function ouvrirLieu(lieu: string) {
+    try { const m = await pelliculeApi.lire(lieu); ouvrir(m, [m]) } catch (e) { notify.fail(message(e, 'Photo introuvable.')) }
+  }
 
   $effect(() => { const f = filtre; if (f && !pellicule.listes[f].charge) untrack(() => void pellicule.charger(f)) })
   $effect(() => { const a = vue === 'album' ? id : undefined; if (a) untrack(() => void pellicule.chargerAlbum(a)) })
 
-  const TITRES = { photos: 'Photos', favoris: 'Favoris', archive: 'Archive', corbeille: 'Corbeille', albums: 'Albums', album: 'Album' }
+  const TITRES = { photos: 'Photos', favoris: 'Favoris', archive: 'Archive', corbeille: 'Corbeille', albums: 'Albums', album: 'Album', recherche: 'Recherche', personnes: 'Personnes', personne: 'Personne', carte: 'Carte' }
 
   const choisir = (ids: string[], oui: boolean) => { for (const x of ids) if (oui) choisis.add(x); else choisis.delete(x) }
 
@@ -69,6 +97,22 @@
     await agir(() => pellicule.viderCorbeille())
   }
 
+  function menuPersonne(): MenuItem[] {
+    const p = personne
+    if (!p) return []
+    const autres = (pellicule.personnes ?? []).filter((x) => x.id !== p.id && x.name)
+    return [
+      { label: p.name ? 'Renommer' : 'Donner un nom', run: async () => {
+        const nom = await saisir({ titre: 'Nom de la personne', action: 'Enregistrer', saisie: { label: 'Nom', valeur: p.name ?? '' } })
+        if (nom !== null && nom !== undefined) await agir(() => pellicule.renommerPersonne(p, nom.trim() || null), false)
+      } },
+      ...autres.slice(0, 12).map((a, k) => ({ label: `C’est ${a.name}`, sep: k === 0, run: async () => {
+        if (!(await confirmer({ titre: `Fusionner avec ${a.name} ?`, message: 'Les photos de cette personne rejoignent celles de l’autre.', action: 'Fusionner' }))) return
+        await agir(async () => { await pellicule.fusionnerPersonne(p, a); router.go(hrefs.pellicule('personnes', a.id)) }, false)
+      } })),
+    ]
+  }
+
   function menuAlbum(): MenuItem[] {
     const d = detail
     if (!d || d.album.role !== 'owner') return []
@@ -87,6 +131,7 @@
 
   let boutonAlbum = $state<HTMLButtonElement>()
   let boutonMenu = $state<HTMLButtonElement>()
+  let boutonPersonne = $state<HTMLButtonElement>()
   const tousFavoris = $derived(selection.length > 0 && selection.every((m) => m.favorite))
   const tousArchives = $derived(selection.length > 0 && selection.every((m) => m.archived))
 </script>
@@ -114,16 +159,36 @@
     {:else}
       <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       {#if vue === 'album'}<BoutonIcone icone="gauche" label="Albums" onclick={() => router.go(hrefs.pellicule('albums'))} />{/if}
-      <h1 class="grow v-ell pel-barre-titre">{vue === 'album' ? (detail?.album.name ?? 'Album') : TITRES[vue]}</h1>
+      {#if vue === 'personne'}<BoutonIcone icone="gauche" label="Personnes" onclick={() => router.go(hrefs.pellicule('personnes'))} />{/if}
+      <h1 class="grow v-ell pel-barre-titre">{vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (personne?.name ?? 'Sans nom') : TITRES[vue]}</h1>
+      {#if vue !== 'corbeille'}<ChampRecherche bind:valeur={q} label="Rechercher dans tes photos" placeholder="Rechercher" delai={400} class="pel-cherche" onrecherche={chercher} />{/if}
+      {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
       {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" onclick={() => (partage = true)}>Partager</Bouton>{/if}
       {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
-      {#if vue !== 'corbeille' && vue !== 'albums' && peutAjouter}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer{#if pellicule.importEnCours}…{/if}</Bouton>{/if}
+      {#if (vue === 'photos' || vue === 'favoris' || vue === 'archive' || vue === 'album') && peutAjouter}<Bouton compact icone="envoie" onclick={() => (importer = true)}>Importer{#if pellicule.importEnCours}…{/if}</Bouton>{/if}
     {/if}
   </header>
 
   <div class="pel-defile">
     {#if vue === 'albums'}
       <PelliculeAlbums />
+    {:else if vue === 'personnes'}
+      <PelliculePersonnes />
+    {:else if vue === 'carte'}
+      {#if pellicule.erreurLieux}
+        <section class="pel-page"><Alerte ton="danger">{pellicule.erreurLieux}{#snippet action()}<Bouton variante="lien" compact onclick={() => pellicule.chargerLieux()}>Réessayer</Bouton>{/snippet}</Alerte></section>
+      {:else if !pellicule.lieux}
+        <section class="pel-page"><Loader text="Chargement" /></section>
+      {:else if !pellicule.lieux.length}
+        <section class="pel-page"><EtatVide icone="image" titre="Aucune photo localisée" texte="Les photos prises avec la localisation activée apparaissent ici." /></section>
+      {:else}
+        <PelliculeCarte lieux={pellicule.lieux} onouvrir={ouvrirLieu} />
+      {/if}
+    {:else if vue === 'recherche' && !id}
+      <section class="pel-page">
+        <EtatVide icone="cherche" titre="Rechercher dans tes photos" texte="Une année, un mois, un lieu, un appareil, ce qu’on voit sur la photo (plage, chien, gâteau…) ou le nom d’une personne." />
+        <PelliculeAnalyse />
+      </section>
     {:else}
       <section class="pel-page">
         {#if vue === 'corbeille'}
@@ -132,10 +197,11 @@
             {#snippet action()}{#if medias.length}<Bouton variante="contour" compact danger onclick={viderCorbeille}>Vider la corbeille</Bouton>{/if}{/snippet}
           </Alerte>
         {/if}
+        {#if vue === 'photos'}<PelliculeSouvenirs medias={pellicule.souvenirs} onouvrir={ouvrir} />{/if}
         {#if vue === 'album' && pellicule.erreurAlbum}
           <Alerte ton="danger">{pellicule.erreurAlbum}</Alerte>
         {:else if liste?.erreur && !medias.length}
-          <Alerte ton="danger">{liste.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => filtre && pellicule.charger(filtre)}>Réessayer</Bouton>{/snippet}</Alerte>
+          <Alerte ton="danger">{liste.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => (filtre ? pellicule.charger(filtre) : recherche && pellicule.chercher(recherche))}>Réessayer</Bouton>{/snippet}</Alerte>
         {:else if liste ? !liste.charge : !detail}
           <Loader text="Chargement" />
         {:else if !medias.length}
@@ -143,21 +209,25 @@
             <EtatVide icone="image" titre="Ta pellicule est vide" texte="Importe des photos et des vidéos depuis cet appareil, ou active la sauvegarde sur ton téléphone Android.">
               {#snippet action()}<Bouton icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/snippet}
             </EtatVide>
+          {:else if recherche}
+            <EtatVide icone="cherche" texte={vue === 'recherche' ? `Rien ne correspond à « ${id} ».` : 'Aucune photo de cette personne.'} />
+            {#if vue === 'recherche'}<PelliculeAnalyse />{/if}
           {:else}
             <EtatVide icone={vue === 'corbeille' ? 'corbeille' : vue === 'favoris' ? 'coeur' : vue === 'archive' ? 'boite' : 'image'} texte={vue === 'corbeille' ? 'La corbeille est vide.' : vue === 'favoris' ? 'Aucun favori pour l’instant.' : vue === 'archive' ? 'Les photos archivées sortent de la vue Photos et restent ici.' : 'Cet album est vide.'} />
           {/if}
         {:else}
           {#if vue === 'corbeille'}<p class="v-note">Prochain effacement dans {pluriel(Math.min(...medias.map((m) => joursRestants(m.deleted_at ?? ''))), 'jour')}.</p>{/if}
-          <PelliculeGrille {medias} {choisis} suite={!!liste?.next} enCours={liste?.enCours} onouvrir={(m) => (ouvert = m.id)} onchoisir={choisir} onplus={() => filtre && pellicule.charger(filtre, true)} />
+          <PelliculeGrille {medias} {choisis} suite={!!liste?.next} enCours={liste?.enCours} onouvrir={(m) => ouvrir(m)} onchoisir={choisir} onplus={() => (filtre ? pellicule.charger(filtre, true) : recherche && pellicule.chercher(recherche, true))} />
         {/if}
       </section>
     {/if}
   </div>
+  {#if vue === 'photos' && pellicule.frise}<PelliculeFrise mois={pellicule.frise} />{/if}
 </div>
 
 {#if ouvert}
   <PelliculeVisionneuse
-    {medias}
+    medias={ouvertDans ?? medias}
     id={ouvert}
     onaller={(x) => (ouvert = x)}
     onclose={() => (ouvert = null)}
