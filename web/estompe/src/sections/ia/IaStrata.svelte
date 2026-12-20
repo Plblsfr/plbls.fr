@@ -31,7 +31,7 @@
     {/each}
   </ul>
   {#if ia.journalStrata}<pre class="ia-journal">{ia.journalStrata.lignes.slice(-12).join('\n') || 'Démarrage de Strata…'}</pre>{/if}
-  <p class="v-note">Catalogue de Strata : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres. « Actualiser » relit le catalogue (nouveaux modèles, estimation pour ce PC). Un modèle de texte déjà sur cet appareil d’une famille que Strata connaît (Qwen3.6, Ornith, Qwen3.8-Flash-Next, Inkling 2 Mini…) se lance aussi avec le bouton « Strata » de sa ligne. « Préparer » télécharge le moteur pour ta carte graphique (NVIDIA ou AMD, plusieurs centaines de Mo) puis le modèle (plus de 10 Go), et le démarre. Un modèle préparé apparaît dans le choix du modèle des discussions. Windows seulement, sans réglages du moteur ni outils garantis.</p>
+  <p class="v-note">Catalogue de Strata : la carte graphique garde les experts les plus utilisés, le processeur calcule les autres. « Actualiser » relit le catalogue (nouveaux modèles, estimation pour ce PC). Un modèle de texte déjà sur cet appareil d’une famille que Strata connaît (Qwen3.6, Ornith, Qwen3.8-Flash-Next, Inkling 2 Mini…) se lance aussi avec le bouton « Strata » de sa ligne, qui n’apparaît que pour ces familles ; Strata peut encore refuser une quantification qu’il ne connaît pas. « Préparer » télécharge le moteur pour ta carte graphique (NVIDIA ou AMD, plusieurs centaines de Mo) puis le modèle (plus de 10 Go), et le démarre. Un modèle préparé apparaît dans le choix du modèle des discussions. Windows seulement, sans réglages du moteur ni outils garantis.</p>
 </section>
 
 <style>

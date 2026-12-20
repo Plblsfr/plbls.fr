@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
-  import { AVIS, CONTEXTES, estStrata, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
+  import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
@@ -114,7 +114,7 @@
           <li>
             <Icon name={m.projecteur ? 'oeil' : genre === 'texte' ? 'bulle' : genre === 'videos' ? 'film' : 'image'} size={18} />
             <div class="grow ia-infos"><strong class="v-ell" title={m.fichier}>{nomLisible(m.fichier)}</strong><span class="v-note">{taille(m.taille)} · {usageModele(m.genre, m.fichier)}</span>{#if memoires[m.fichier]}{@const mem = memoires[m.fichier]}{@const choisi = ia.reglagesModele(m.fichier).contexte}<div class="ia-estim"><select class="plbls-input plbls-select" aria-label="Contexte de {nomLisible(m.fichier)}" title="Contexte par défaut des discussions avec ce modèle" value={choisi == null ? '' : String(choisi)} onchange={(e) => regler(m, e.currentTarget.value)}>{#each CONTEXTES as c (c)}<option value={c == null ? '' : String(c)} disabled={c != null && !!mem?.gabarit.contexte_max && c > mem.gabarit.contexte_max}>{c == null ? 'Contexte auto' : `Contexte ${kilo(c)}`}</option>{/each}</select><span class="v-note" title="Estimation : poids du modèle et cache du contexte, vitesse d’écriture selon la part des poids lue à chaque jeton et la mémoire où elle se trouve, recalée sur les vitesses mesurées dans tes discussions.">{resume(m)}</span></div>{/if}{#if m.manquantes}<span class="v-note ia-manque">{m.manquantes} partie{m.manquantes > 1 ? 's' : ''} manquante{m.manquantes > 1 ? 's' : ''} : retélécharge ce modèle depuis Hugging Face.</span>{/if}</div>
-            {#if strata && !m.projecteur && !estStrata(m.fichier) && !m.manquantes}<Bouton variante="contour" compact title="Lancer ce fichier avec le moteur Strata" disabled={!!ia.journalStrata?.id} onclick={() => tenter(() => ia.preparerStrata(`strata:fichier/${m.fichier}`))}>Strata</Bouton>{/if}
+            {#if strata && !m.projecteur && !m.manquantes && ARCHITECTURES_STRATA.includes(memoires[m.fichier]?.gabarit.architecture ?? '')}<Bouton variante="contour" compact title="Lancer ce fichier avec le moteur Strata" disabled={!!ia.journalStrata?.id} onclick={() => tenter(() => ia.preparerStrata(`strata:fichier/${m.fichier}`))}>Strata</Bouton>{/if}
             <BoutonIcone icone="corbeille" label="Supprimer {nomLisible(m.fichier)}" titre="Supprimer" onclick={() => supprimer(m)} />
           </li>
         {/each}
