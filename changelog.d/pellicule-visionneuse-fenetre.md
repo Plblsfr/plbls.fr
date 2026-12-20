@@ -1,0 +1,1 @@
+- [x] Visionneuse de Pellicule dans l'app Windows : la barre du haut laisse la place aux boutons de la fenêtre (réduire, agrandir, fermer), qui passent en clair sur le fond noir, et elle sert à déplacer la fenêtre. Non vérifié : rendu dans l'app Windows.

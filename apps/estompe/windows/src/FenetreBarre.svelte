@@ -4,7 +4,7 @@
 
   let maximisee = $state(false)
 
-  const ENTETES = '.main-head, .marge-tete, .svc-tete, .side-head, .rail-tete, .acces, .espaces-barre, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h, .conn-banner'
+  const ENTETES = '.main-head, .marge-tete, .svc-tete, .side-head, .rail-tete, .acces, .espaces-barre, .p-top, .p-nav-h, .ssp-top, .ssp-nav-h, .conn-banner, .pel-vis-barre'
   const INTERACTIFS = 'button, a, input, select, textarea, label, summary, [role="tab"], [role="button"], [contenteditable], [tabindex]:not([tabindex="-1"]), plbls-modal'
 
   const fenetre = async () => (await import('@tauri-apps/api/window')).getCurrentWindow()
@@ -107,6 +107,7 @@
   :global(html[data-cadre='sans-cadre'] .lecteur.idle) { cursor: auto; }
   :global(html[data-cadre='sans-cadre'] .film-player .lecteur-haut) { padding-right: calc(14px + var(--cadre-boutons)); }
   :global(html[data-cadre='sans-cadre'] .lightbox-bar) { padding-right: calc(18px + var(--cadre-boutons)); }
+  :global(html[data-cadre='sans-cadre'] .pel-vis-barre) { padding-right: calc(12px + var(--cadre-boutons)); }
   :global(html[data-cadre='sans-cadre'] .sab-story-tete) { padding-right: var(--cadre-boutons); }
   :global(html[data-cadre='sans-cadre'] .ssp-top) { padding-right: calc(16px + var(--cadre-boutons)); }
   :global(html[data-cadre='sans-cadre'] .espaces-barre) { padding-right: calc(12px + var(--cadre-boutons)); }
@@ -126,17 +127,17 @@
     :global(html[data-cadre='sans-cadre'] .app[data-marge='ouverte'] .svc-tete) { padding-right: 0; }
   }
   .barre-fenetre { position: fixed; top: 0; right: 0; z-index: calc(var(--z-notification) - 1); height: var(--cadre-h); display: flex; align-items: stretch; user-select: none; -webkit-user-select: none; transition: opacity 0.3s ease; }
-  :global(html:has(.app[data-espaces]):not(:has(.film-player, .lightbox))) .barre-fenetre { height: 52px; --encre: var(--dock-texte); --gris: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); }
+  :global(html:has(.app[data-espaces]):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 52px; --encre: var(--dock-texte); --gris: color-mix(in srgb, var(--dock-texte) 68%, var(--dock-fond)); }
   @media (max-width: 1199.98px) {
-    :global(html:has(.app:not([data-espaces]) .conn-banner):not(:has(.film-player, .lightbox))) .barre-fenetre { height: 32px; --encre: var(--creme); --gris: var(--creme); }
+    :global(html:has(.app:not([data-espaces]) .conn-banner):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 32px; --encre: var(--creme); --gris: var(--creme); }
   }
   @media (min-width: 1200px) {
-    :global(html:has(.app:not([data-espaces], [data-marge='ouverte']) .conn-banner):not(:has(.film-player, .lightbox))) .barre-fenetre { height: 32px; --encre: var(--creme); --gris: var(--creme); }
+    :global(html:has(.app:not([data-espaces], [data-marge='ouverte']) .conn-banner):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 32px; --encre: var(--creme); --gris: var(--creme); }
   }
   @media (max-width: 900px) {
-    :global(html:has(.app[data-espaces]):not(:has(.film-player, .lightbox))) .barre-fenetre { height: 48px; }
+    :global(html:has(.app[data-espaces]):not(:has(.film-player, .lightbox, .pel-vis))) .barre-fenetre { height: 48px; }
   }
-  :global(html:has(.film-player, .lightbox)) .barre-fenetre { --encre: #f1ece6; --gris: #f1ece6; }
+  :global(html:has(.film-player, .lightbox, .pel-vis)) .barre-fenetre { --encre: #f1ece6; --gris: #f1ece6; }
   :global(html:has(.film-player.idle)) .barre-fenetre { opacity: 0; pointer-events: none; }
   :global(html[data-theater]) .barre-fenetre:not(:hover, :focus-within) { opacity: 0; }
   :global(html:fullscreen) .barre-fenetre, :global(html:has(:fullscreen)) .barre-fenetre { display: none; }

@@ -17,13 +17,14 @@ describe('barre de fenêtre sans cadre', () => {
     ['.espaces-barre', undefined],
     ['.conn-banner', undefined],
     ['.p-top', undefined],
+    ['.pel-vis-barre', undefined],
     ['.ssp-nav-h', 'max-width: 760px'],
     ['.p-nav-h', 'max-width: 700px'],
   ])('%s réserve la place des boutons de fenêtre', (selecteur, media) => {
     expect(regle(selecteur, media)).toContain('var(--cadre-boutons)')
   })
 
-  it.each(['.espaces-barre', '.p-top', '.p-nav-h', '.ssp-top', '.ssp-nav-h', '.conn-banner'])('%s permet de déplacer la fenêtre', (selecteur) => {
+  it.each(['.pel-vis-barre', '.espaces-barre', '.p-top', '.p-nav-h', '.ssp-top', '.ssp-nav-h', '.conn-banner'])('%s permet de déplacer la fenêtre', (selecteur) => {
     expect(entetes).toContain(selecteur)
   })
 
