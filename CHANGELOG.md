@@ -4,6 +4,10 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.4.0 - 2026-12-19
+
+- [x] IA locale : nouvelle interface « Comptoir ». L'espace s'ouvre sur un accueil « Qu'est-ce qu'on fait ? » avec une seule zone de saisie et ses modes (Discuter, Créer une image, Créer une vidéo, Atelier selon l'appareil) : la demande part dans l'outil choisi (discussion envoyée, image ou vidéo lancée, Atelier prérempli), avec les fichiers joints. Une Bibliothèque réunit discussions, images, vidéos et sessions de l'Atelier (filtres et recherche), l'accueil propose les six dernières à reprendre, et le panneau mêle discussions et sessions récentes avant les outils. Non fait : refonte visuelle des pages Discussion, Images, Vidéos, Atelier, Modèles et Paramètres (inchangées), vignettes d'images dans la Bibliothèque. Non vérifié : app Windows et Android réelles (vérifié dans le navigateur avec un moteur simulé), thème sombre.
+
 ## api 1.1.1 / applis 1.3.0 - 2026-12-19
 
 - [x] IA locale : génération de vidéos sur l'appareil (Windows). Nouvelle page « Vidéos » : texte vers vidéo, ou image de départ vers vidéo, avec le moteur stable-diffusion.cpp déjà installé pour les images (Vulkan, cartes AMD comprises). Modèles conseillés téléchargés en un clic avec leurs composants : Wan 2.2 TI2V 5B, T2V A14B et I2V A14B. Réglages : format (480p ou 720p), durée, images par seconde, étapes, guidage, décalage du flux, graine. Vidéos chiffrées dans l'espace IA. Non fait : LTX-2, vidéos longues par enchaînement de clips, téléchargement de la vidéo hors de l'espace. Non vérifié : génération réelle (aucun modèle Wan testé, ni sur RX 7800 XT), rendu visuel de la page, build de l'app Windows.
