@@ -103,10 +103,9 @@
 .msg-pop-who { cursor: default; white-space: nowrap; }
 .msg-pop-who:hover { background: transparent; }
 .msg-pop-who .av { width: 20px; height: 20px; border-radius: 6px; font-size: 9px; }
-.msg-picker { position: fixed; z-index: var(--z-menu); width: max-content; padding: 8px; border-radius: var(--r-l); }
-.msg-picker-grid { display: grid; grid-template-columns: repeat(8, 36px); gap: 2px; }
-.msg-picker-grid button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; font-size: 20px; cursor: pointer; transition: transform var(--d) var(--ressort); }
-.msg-picker-grid button:hover, .msg-picker-grid button:focus-visible { background: var(--rose-doux); outline: none; transform: scale(1.12); }
+.msg-picker { position: fixed; z-index: var(--z-menu); }
+.msg-picker > .ep { position: relative; transform: none !important; }
+.react-img { width: 18px; height: 18px; object-fit: contain; }
 
 .edit-box { display: grid; gap: 8px; width: min(720px, 100%); }
 .edit-box textarea { width: 100%; }
@@ -362,8 +361,6 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
   .file-chip-x { width: 36px; height: 36px; }
   .ep .ep-tabs button { width: 40px; height: 40px; }
   .ep .ep-grid button { height: 44px; }
-  .msg-picker-grid { grid-template-columns: repeat(6, 44px); }
-  .msg-picker-grid button { width: 44px; height: 44px; }
 }
 @media (hover: none) { .msg:hover .msg-tools { display: none; } .msg:focus-within .msg-tools { display: flex; position: static; grid-column: -2 / -1; flex-wrap: wrap; justify-self: start; margin: 6px 0 0; box-shadow: var(--o1); } }
 @media (hover: none) { .msg:hover .msg-t { opacity: 0; } .msg:focus-within .msg-t, .msg.system .msg-t { opacity: 1; } }
@@ -393,7 +390,7 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 
 @media (prefers-reduced-motion: reduce) {
   .newline::before, .typing::before, .skel-line, .gifp-skel, .readers-btn .av, .msg-tools, .ctxmenu, .confirm-back, .confirm, .lightbox { animation: none; }
-  .gifp-grid button:hover, .msg-picker-grid button:hover, .react:active { transform: none; }
+  .gifp-grid button:hover, .react:active { transform: none; }
 }
 :root[data-motion='reduit'] :is(.newline, .typing)::before, :root[data-motion='reduit'] :is(.skel-line, .gifp-skel, .readers-btn .av, .msg-tools, .ctxmenu, .confirm-back, .confirm, .lightbox) { animation: none; }
 .nonlu-barre { position: sticky; top: -8px; height: 0; z-index: 2; }

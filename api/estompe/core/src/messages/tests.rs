@@ -1182,6 +1182,26 @@ async fn emojis_dans_les_messages() {
         .await;
     let m = c.poster("alice", ":joy:").await;
     assert_eq!(m["content"], ":joy:");
+    let id = m["id"].as_str().unwrap();
+    for (emoji, statut) in [(":joy:", 204), (":inconnu:", 400), (":JOY:", 400)] {
+        let (s, v) = c
+            .api(
+                "bob",
+                "PUT",
+                &format!("/messages/{id}/reactions/{emoji}"),
+                Value::Null,
+            )
+            .await;
+        assert_eq!(s, statut, "{emoji} {v}");
+    }
+    let (_, p) = c.api("bob", "GET", &c.chemin(), Value::Null).await;
+    let r = p["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == id)
+        .unwrap();
+    assert_eq!(r["reactions"][0]["emoji"], ":joy:");
     let (_, v) = c
         .api(
             "alice",
