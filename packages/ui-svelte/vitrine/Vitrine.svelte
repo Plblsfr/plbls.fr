@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments } from '../src/index'
+  import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
   const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
@@ -102,6 +102,10 @@
   <EtatVide discret>Aucune conversation. Utilise le bouton « + » pour écrire à quelqu’un.</EtatVide>
 {/snippet}
 
+{#snippet demoSquelette()}
+  <div class="ligne" style="align-items: flex-start; width: 100%"><Squelette forme="rond" /><span style="flex: 1"><Squelette nombre={3} label="Chargement" /></span><Squelette forme="bloc" largeur="96px" hauteur="140px" /></div>
+{/snippet}
+
 {#snippet demoLoader()}
   <div class="ligne"><Loader size="sm" /><Loader /><Loader text="Chargement des titres" /></div>
 {/snippet}
@@ -196,7 +200,7 @@
       <Segments label="Thème" bind:valeur={theme} options={THEMES} />
     </header>
     {#each FICHES as f (f.nom)}
-      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
+      {@const demos: Record<string, Snippet> = { Bouton: demoBouton, BoutonIcone: demoBoutonIcone, Interrupteur: demoInterrupteur, ChampRecherche: demoChampRecherche, ChampDate: demoChampDate, Segments: demoSegments, Alerte: demoAlerte, EtatVide: demoEtatVide, Loader: demoLoader, Squelette: demoSquelette, Progression: demoProgression, Etiquette: demoEtiquette, Puce: demoPuce, Icon: demoIcon, LogoChargement: demoLogoChargement, Modal: demoModal, ConfirmModal: demoConfirmModal, ContextMenu: demoContextMenu, 'confirmer · saisir': confirmerSaisir, 'ctx · menuFrom': ctxMenuFrom, 'pieger · bouclerTab · surcoucheOuverte': focus }}
       <section class="v-card fiche" id="vitrine-{f.nom}">
         <h2>{f.nom}</h2>
         <p>{f.resume}</p>

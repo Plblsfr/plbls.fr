@@ -22,6 +22,7 @@
     const c = new AbortController()
     controle = c
     try {
+      await new Promise((ok, ko) => { const t = setTimeout(ok, 250); c.signal.addEventListener('abort', () => { clearTimeout(t); ko(c.signal.reason) }) })
       const r = await chercherLieux(q, c.signal)
       if (controle === c) { lieux = r; ouvert = true }
     } catch (e) {

@@ -19,7 +19,7 @@ export function lireLieux(r: Reponse): Lieu[] {
 }
 
 const appel = async (chemin: string, signal?: AbortSignal): Promise<Lieu[]> => {
-  const r = await fetch(`${GEOCODAGE}${chemin}`, { signal: signal ?? AbortSignal.timeout(10_000) })
+  const r = await fetch(`${GEOCODAGE}${chemin}`, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000) })
   if (!r.ok) throw new Error(`géocodage ${r.status}`)
   return lireLieux(await r.json())
 }

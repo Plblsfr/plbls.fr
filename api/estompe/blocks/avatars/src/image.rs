@@ -11,6 +11,8 @@ pub fn analyser(o: &[u8]) -> Option<Analyse> {
         ("image/png", png(o)?)
     } else if o.starts_with(&[0xFF, 0xD8, 0xFF]) {
         ("image/jpeg", jpeg(o)?)
+    } else if o.starts_with(b"RIFF") && o.get(8..12) == Some(b"WEBP") {
+        ("image/webp", webp(o)?)
     } else {
         return None;
     };
@@ -145,4 +147,20 @@ fn jpeg(o: &[u8]) -> Option<(u32, u32)> {
         }
         i += longueur;
     }
+}
+
+fn webp(o: &[u8]) -> Option<(u32, u32)> {
+    let b = o.get(..30)?;
+    let u16_le = |i: usize| u32::from(u16::from_le_bytes([b[i], b[i + 1]]));
+    let u24_le = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], 0]);
+    let (largeur, hauteur) = match &b[12..16] {
+        b"VP8 " if b[23..26] == [0x9d, 0x01, 0x2a] => (u16_le(26) & 0x3fff, u16_le(28) & 0x3fff),
+        b"VP8L" if b[20] == 0x2f => {
+            let v = u32::from_le_bytes([b[21], b[22], b[23], b[24]]);
+            ((v & 0x3fff) + 1, (v >> 14 & 0x3fff) + 1)
+        }
+        b"VP8X" if b[20] & 0x02 == 0 => (u24_le(24) + 1, u24_le(27) + 1),
+        _ => return None,
+    };
+    (largeur > 0 && hauteur > 0).then_some((largeur, hauteur))
 }

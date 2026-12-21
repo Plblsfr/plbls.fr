@@ -8,7 +8,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChampDate](#champdate)
 - **Navigation** : [Segments](#segments)
-- **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Progression](#progression)
+- **Retour** : [Alerte](#alerte), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
 - **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere](#fermableparretour--fermerderniere), [octets · duree · pluriel](#octets--duree--pluriel)
@@ -215,6 +215,24 @@ Indicateur de chargement (logo animé) qui n’apparaît qu’après 300 ms, pou
 
 ```svelte
 {#if chargement}<Loader text="Chargement des titres" />{/if}
+```
+
+### Squelette
+
+Formes grises au reflet animé qui tiennent la place d’un contenu en cours de chargement (lignes de texte, vignette, avatar).
+
+**Remplace** : Un `Loader` au milieu d’une liste ou d’une grille dont on connaît déjà la forme.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `forme` | `'ligne' \| 'bloc' \| 'rond'` | `'ligne'` | Ligne de texte, bloc (vignette, carte) ou rond (avatar). |
+| `nombre` | `number` | `1` | Nombre de formes empilées ; la dernière ligne d’un paragraphe est plus courte. |
+| `largeur` | `string` |  | Largeur CSS de chaque forme (100 % par défaut, 40 px pour un rond). |
+| `hauteur` | `string` |  | Hauteur CSS de chaque forme. |
+| `label` | `string` |  | Nom accessible (`role="status"`). Sans lui, le squelette est décoratif (`aria-hidden`) : en mettre un seul par zone qui charge. |
+
+```svelte
+{#if chargement}<Squelette forme="ligne" nombre={3} label="Chargement des messages" />{/if}
 ```
 
 ### Progression
