@@ -1,1 +1,0 @@
-- [x] Pellicule : la recherche par contenu ne cherche plus le début d'une étiquette (« chat » trouvait les photos étiquetées « château ») mais le mot entier, au singulier ou au pluriel, et ignore les étiquettes trop peu sûres (score sous 0,15). Non vérifié : sur la vraie photothèque.
