@@ -142,7 +142,8 @@ paths:
         - {name: from, in: query, schema: {type: string, format: date-time}, description: "prises à partir de"}
         - {name: to, in: query, schema: {type: string, format: date-time}, description: "prises avant"}
         - {name: q, in: query, schema: {type: string}, description: "recherche : années (2024), mois (août) et mots cherchés dans le nom du fichier, l'appareil, les étiquettes et les noms des personnes, sans accents ; 8 termes au plus, tous requis"}
-        - {name: person, in: query, schema: {type: string, format: uuid}, description: "médias où cette personne apparaît"}
+        - {name: person, in: query, schema: {type: string}, description: "identifiants de personnes séparés par des virgules (10 au plus) : médias où elles apparaissent toutes"}
+        - {name: faces, in: query, schema: {type: string, enum: [solo, group]}, description: "solo : un seul visage sur le média ; group : deux visages ou plus"}
       responses:
         "200": {description: "`{media: [Media], next: cursor | null}`"}
         "400": {$ref: "#/components/responses/400"}
@@ -272,14 +273,16 @@ paths:
   /people:
     get:
       summary: Personnes reconnues (nommées, ou vues sur deux médias au moins)
+      parameters:
+        - {name: hidden, in: query, schema: {type: boolean}, description: "true : les personnes ignorées à la place des autres"}
       responses:
-        "200": {description: "`{people: [{id, name, count, cover_id, cover_box}]}`"}
+        "200": {description: "`{people: [{id, name, hidden, count, cover_id, cover_box}]}`, personnes ignorées seulement avec `hidden=true`"}
   /people/{id}:
     parameters: [{$ref: "#/components/parameters/id"}]
     patch:
-      summary: Nommer une personne (`{name}`, null pour retirer le nom)
+      summary: Nommer (`{name}`, null pour retirer le nom) ou ignorer une personne (`{hidden}`) ; chaque champ est facultatif
       responses:
-        "200": {description: "`{id, name}`"}
+        "200": {description: "`{id, name, hidden}`"}
         "400": {$ref: "#/components/responses/400"}
         "404": {$ref: "#/components/responses/404"}
   /people/{id}/merge:

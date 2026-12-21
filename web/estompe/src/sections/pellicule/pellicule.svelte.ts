@@ -24,6 +24,7 @@ class Pellicule {
   lieux = $state<Lieu[] | null>(null)
   erreurLieux = $state('')
   personnes = $state<PersonneVue[] | null>(null)
+  personnesCachees = $state<PersonneVue[] | null>(null)
   traitement = $state<Avancement | null>(null)
   private suivi: ReturnType<typeof setTimeout> | undefined
   erreurPersonnes = $state('')
@@ -84,7 +85,13 @@ class Pellicule {
 
   async atteindre(mois: string) {
     const l = this.listes.all
-    while (l.next && !l.enCours && !l.erreur && (l.media.length === 0 || moisDe(l.media[l.media.length - 1]) >= mois)) await this.charger('all', true)
+    const attendre = () => new Promise((r) => setTimeout(r, 50))
+    while (!l.erreur) {
+      if (l.enCours) { await attendre(); continue }
+      if (!l.charge) { await this.charger('all'); continue }
+      if (!l.next || (l.media.length && moisDe(l.media[l.media.length - 1]) < mois)) return
+      await this.charger('all', true)
+    }
   }
 
   async chargerLieux() {
@@ -100,6 +107,27 @@ class Pellicule {
   async renommerPersonne(p: PersonneVue, nom: string | null) {
     const r = await pelliculeApi.renommerPersonne(p.id, nom)
     p.name = r.name
+  }
+
+  async chargerCachees() {
+    try { this.personnesCachees = (await pelliculeApi.personnes(true)).people } catch (e) { throw new Error(message(e, 'Impossible de charger les personnes ignorées.')) }
+  }
+
+  async masquer(p: PersonneVue, oui: boolean) {
+    await pelliculeApi.masquerPersonne(p.id, oui)
+    if (oui) {
+      this.personnes = (this.personnes ?? []).filter((x) => x.id !== p.id)
+      if (this.personnesCachees) this.personnesCachees = [{ ...p, hidden: true }, ...this.personnesCachees]
+    } else {
+      this.personnesCachees = (this.personnesCachees ?? []).filter((x) => x.id !== p.id)
+      void this.chargerPersonnes()
+    }
+  }
+
+  async reunir(liste: PersonneVue[]) {
+    const [garde, ...autres] = [...liste].sort((a, b) => Number(!a.name) - Number(!b.name) || b.count - a.count)
+    for (const p of autres) await this.fusionnerPersonne(p, garde)
+    return garde
   }
 
   async fusionnerPersonne(p: PersonneVue, dans: PersonneVue) {

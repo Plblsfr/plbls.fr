@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Media } from './api'
-import { avant, cadrage, parMois, plage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
+import { avant, cadrage, moisA, positionDe, reperes, parMois, plage, restant, joursRestants, lienActif, parAnciennete, parAnnee, parJour, titreJour, vueDe } from './vues'
 
 const m = (id: string, taken_at: string) => ({ id, taken_at }) as Media
 
@@ -57,5 +57,13 @@ describe('vues de Pellicule', () => {
     expect(mois.map((x) => [x.cle, x.titre, x.jours.length])).toEqual([['2026-12', 'Décembre 2026', 2], ['2026-11', 'Novembre 2026', 1]])
     expect(plage(['a', 'b', 'c', 'd'], 'c', 'a')).toEqual(['a', 'b', 'c'])
     expect(plage(['a', 'b'], 'x', 'b')).toEqual(['b'])
+  })
+
+  it('place les années de la frise au prorata des photos', () => {
+    const mois = [{ month: '2026-12', count: 50 }, { month: '2026-01', count: 25 }, { month: '2024-07', count: 25 }]
+    expect(reperes(mois)).toEqual([{ annee: '2026', position: 0 }, { annee: '2024', position: 0.75 }])
+    expect(positionDe('2026-01', mois)).toBe(0.5)
+    expect(positionDe('2025-03', mois)).toBe(0.75)
+    expect([0, 0.49, 0.5, 0.8, 1].map((p) => moisA(p, mois))).toEqual(['2026-12', '2026-12', '2026-01', '2024-07', '2024-07'])
   })
 })

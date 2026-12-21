@@ -1037,6 +1037,88 @@ async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
         StatusCode::BAD_REQUEST
     );
 
+    let seul = |i: usize| {
+        (0..128)
+            .map(|k| if k == i { 1.0 } else { 0.0 })
+            .collect::<Vec<f32>>()
+    };
+    let r = e
+        .envoyer(
+            "alice",
+            "PUT",
+            &format!("/media/{}/analysis", m[3]),
+            &json!({ "faces": [visage(0.0), { "box": [0.5, 0.1, 0.2, 0.2], "embedding": seul(2) }] }),
+        )
+        .await;
+    assert_eq!(r.statut, StatusCode::NO_CONTENT);
+    let ami: String = sqlx::query_scalar(
+        "SELECT personne_id::text FROM visages WHERE media_id::text = $1 AND personne_id::text <> $2",
+    )
+    .bind(&m[3])
+    .bind(&personne)
+    .fetch_one(e.state.pool())
+    .await
+    .unwrap();
+    let er = &e;
+    let liste = move |url: String| async move { ids(&er.get("alice", &url).await.json()["media"]) };
+    assert_eq!(
+        liste(format!("/media?person={personne}&faces=solo"))
+            .await
+            .len(),
+        3
+    );
+    assert_eq!(
+        liste(format!("/media?person={personne}&faces=group")).await,
+        [m[3].clone()]
+    );
+    assert_eq!(
+        liste(format!("/media?person={personne},{ami}")).await,
+        [m[3].clone()]
+    );
+    assert_eq!(
+        e.get("alice", "/media?person=pas-un-id").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        e.get("alice", "/media?faces=tous").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/people/{personne}"),
+            &json!({ "hidden": true }),
+        )
+        .await
+        .json();
+    assert_eq!(
+        (r["name"].as_str(), r["hidden"].as_bool()),
+        (Some("Léa"), Some(true))
+    );
+    assert!(
+        e.get("alice", "/people").await.json()["people"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["id"] != personne.as_str())
+    );
+    let caches = e.get("alice", "/people?hidden=true").await.json();
+    assert_eq!(caches["people"][0]["id"], personne.as_str());
+    assert_eq!(caches["people"][0]["hidden"], true);
+    e.envoyer(
+        "alice",
+        "PATCH",
+        &format!("/people/{personne}"),
+        &json!({ "hidden": false }),
+    )
+    .await;
+    assert_eq!(
+        e.get("alice", "/people").await.json()["people"][0]["name"],
+        "Léa"
+    );
+
     let frise = e.get("alice", "/timeline").await.json();
     let mois: Vec<(String, i64)> = frise["months"]
         .as_array()

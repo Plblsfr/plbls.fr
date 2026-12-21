@@ -34,6 +34,40 @@ export function restant(secondes: number | null): string {
   return `environ ${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}`
 }
 
+export interface Repere { annee: string; position: number }
+
+export function reperes(mois: Mois[]): Repere[] {
+  const total = mois.reduce((n, m) => n + m.count, 0) || 1
+  const r: Repere[] = []
+  let avant = 0
+  for (const m of mois) {
+    const annee = m.month.slice(0, 4)
+    if (r.at(-1)?.annee !== annee) r.push({ annee, position: avant / total })
+    avant += m.count
+  }
+  return r
+}
+
+export function positionDe(cle: string, mois: Mois[]): number {
+  const total = mois.reduce((n, m) => n + m.count, 0) || 1
+  let avant = 0
+  for (const m of mois) {
+    if (m.month <= cle) return avant / total
+    avant += m.count
+  }
+  return 1
+}
+
+export function moisA(position: number, mois: Mois[]): string | undefined {
+  const total = mois.reduce((n, m) => n + m.count, 0)
+  let avant = 0
+  for (const m of mois) {
+    avant += m.count
+    if (avant / total > position) return m.month
+  }
+  return mois.at(-1)?.month
+}
+
 export interface Annee { annee: string; mois: Mois[]; total: number }
 
 export function parAnnee(mois: Mois[]): Annee[] {

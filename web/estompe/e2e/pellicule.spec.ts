@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { serveurPellicule, simulerPellicule } from './faux-pellicule'
+import { fauxMedia, serveurPellicule, simulerPellicule } from './faux-pellicule'
 
 const entree = (page: Page) => page.getByRole('link', { name: 'Pellicule, photos' })
 const photo = (page: Page, nom: string) => page.getByRole('button', { name: `Photo ${nom}` })
@@ -107,14 +107,15 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   const srv = await simulerPellicule(page)
   await page.goto('/#/pellicule')
   await expect(page.getByRole('region', { name: 'Souvenirs' })).toContainText('Il y a un an')
-  await expect(page.getByRole('navigation', { name: 'Aller à une année' }).getByRole('button')).toHaveText(['2026', '2025'])
+  const frise = page.getByRole('slider', { name: 'Frise des années' })
+  await expect(frise).toHaveCount(0)
 
   await page.getByRole('searchbox', { name: 'Rechercher dans tes photos' }).fill('IMG_1001')
   await expect(page).toHaveURL(/#\/pellicule\/recherche\/IMG_1001$/)
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
 
   await page.goto('/#/pellicule/personnes')
-  await page.getByRole('link', { name: /Sans nom/ }).click()
+  await page.getByRole('link', { name: /Sans nom/ }).first().click()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(2)
   await page.getByRole('button', { name: 'Options de la personne' }).click()
   await page.getByRole('menuitem', { name: 'Donner un nom' }).click()
@@ -132,6 +133,44 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   await scene.dispatchEvent('pointermove', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 305 })
   await scene.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 305 })
   await expect(page.getByRole('dialog', { name: 'IMG_1004.jpg' })).toBeVisible()
+})
+
+test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer', async ({ page }) => {
+  const srv = await simulerPellicule(page)
+  await page.goto('/#/pellicule/personnes/p2')
+  await expect(page.getByRole('heading', { name: 'Tom' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Seule' }).click()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+  await expect(photo(page, 'IMG_1007.jpg')).toBeVisible()
+  await page.getByRole('button', { name: 'Avec d’autres' }).click()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+  await expect(photo(page, 'IMG_1004.jpg')).toBeVisible()
+
+  await page.goto('/#/pellicule/personnes')
+  await page.getByRole('button', { name: 'Choisir Tom' }).click()
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Photos ensemble' }).click()
+  await expect(page).toHaveURL(/#\/pellicule\/personnes\/p1%2Cp2$/)
+  await expect(page.getByRole('heading', { name: 'Sans nom et Tom' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+
+  await page.goto('/#/pellicule/personnes')
+  await page.getByRole('button', { name: 'Choisir Tom' }).click()
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Réunir' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Réunir' }).click()
+  await expect.poll(() => srv.personnes.map((x) => x.id)).toEqual(['p2', 'p3'])
+  expect(srv.personnes[0].ids.sort()).toEqual(['m000', 'm004', 'm007'])
+
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Ignorer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Ignorer' }).click()
+  await expect(page.getByRole('link', { name: /Sans nom/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Personnes ignorées' }).click()
+  await page.getByRole('list', { name: 'Personnes ignorées' }).getByRole('button', { name: 'Rétablir' }).click()
+  await expect(page.getByRole('link', { name: /Sans nom/ })).toHaveCount(1)
+  expect(srv.personnes[1].hidden).toBe(false)
 })
 
 test('le temps restant de préparation sur le serveur est annoncé', async ({ page }) => {
@@ -182,4 +221,22 @@ test('appui long puis glisser au doigt pour choisir plusieurs photos', async ({ 
   await page.locator('.pel-grille').dispatchEvent('pointermove', { pointerType: 'touch', pointerId: 3, clientX: arrivee!.x + arrivee!.width / 2, clientY: arrivee!.y + arrivee!.height / 2 })
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', pointerId: 3 })))
   await expect(page.getByText('3 sélectionnés')).toBeVisible()
+})
+
+test('frise des années : placée au prorata, elle suit le défilement et y amène', async ({ page }) => {
+  const srv = serveurPellicule()
+  for (let a = 2016; a <= 2025; a++) for (let k = 0; k < 6; k++) srv.medias.push(fauxMedia(100 + a * 10 + k, `${a}-06-${String(10 + k).padStart(2, '0')}T12:00:00Z`))
+  await simulerPellicule(page, srv)
+  await page.goto('/#/pellicule')
+  const frise = page.getByRole('slider', { name: 'Frise des années' })
+  await expect(frise).toHaveAttribute('aria-valuetext', 'décembre 2026')
+  await expect(frise).toContainText('2016')
+  await page.screenshot({ path: process.env.CAPTURE ?? 'test-results/frise.png' })
+  await frise.focus()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('region', { name: 'Juin 2016', exact: true })).toBeInViewport({ timeout: 15_000 })
+  await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2016')
+  const r = (await frise.boundingBox())!
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height * 0.3)
+  await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2024')
 })
