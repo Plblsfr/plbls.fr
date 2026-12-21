@@ -126,6 +126,7 @@ mod imp {
     #[allow(clippy::too_many_arguments)]
     pub async fn start(state: &ScreenNative, app: tauri::AppHandle, url: String, token: String, id: String, fps: u32, height: u32, bitrate: u64, audio: bool, motion: bool, voix: Option<u32>) -> Result<String, String> {
         stop(state);
+        let appli = app.clone();
         let stop_flag = Arc::new(AtomicBool::new(false));
         let (materiel_id, drapeau) = (id.clone(), stop_flag.clone());
         let ouvert = tauri::async_runtime::spawn_blocking(move || materiel(&app, &materiel_id, fps, height, bitrate, &drapeau)).await.map_err(|e| e.to_string())?;
@@ -177,14 +178,16 @@ mod imp {
         *state.0.lock().map_err(|e| e.to_string())? = Some(stop_flag.clone());
         if let Some(chaine) = chaine {
             tauri::async_runtime::spawn(async move {
+                let drapeau = stop_flag.clone();
                 let _ = tauri::async_runtime::spawn_blocking(move || {
-                    while !stop_flag.load(Ordering::Relaxed) {
+                    while !drapeau.load(Ordering::Relaxed) {
                         std::thread::sleep(Duration::from_millis(100));
                     }
                     drop(chaine);
                 })
                 .await;
                 let _ = room.close().await;
+                fin_sans_demande(&appli, &stop_flag);
             });
             return Ok(mode);
         }
@@ -219,8 +222,19 @@ mod imp {
             })
             .await;
             let _ = room.close().await;
+            fin_sans_demande(&appli, &stop_flag);
         });
         Ok(mode)
+    }
+
+    fn fin_sans_demande(app: &tauri::AppHandle, flag: &Arc<AtomicBool>) {
+        use tauri::{Emitter, Manager};
+        let state = app.state::<ScreenNative>();
+        let courant = state.0.lock().ok().is_some_and(|mut g| g.as_ref().is_some_and(|f| Arc::ptr_eq(f, flag)) && g.take().is_some());
+        if courant {
+            crate::debuglog::log("info", "natif/partage", "arrêt de la source");
+            let _ = app.emit("partage-natif-fin", ());
+        }
     }
 
     /// Processus navigateur de WebView2 : c'est lui (et ses processus audio) qui joue le son de l'appel.
