@@ -240,4 +240,17 @@ describe('ContextMenu', () => {
     await redimensionner(800, 400)
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
+
+  it('règle un curseur sans fermer le menu et affiche la valeur', async () => {
+    const vus: number[] = []
+    render(ContextMenu)
+    ctxmenu.at = { x: 0, y: 0, items: [{ label: 'Volume', curseur: { valeur: 100, min: 0, max: 300, pas: 5, unite: ' %', onchange: (v) => vus.push(v) } }] }
+    const curseur = await screen.findByRole('slider', { name: /Volume/ })
+    expect(screen.getByText('100 %')).toBeInTheDocument()
+    await fireEvent.input(curseur, { target: { value: '150' } })
+    expect(vus).toEqual([150])
+    expect(screen.getByText('150 %')).toBeInTheDocument()
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    ctxmenu.at = null
+  })
 })

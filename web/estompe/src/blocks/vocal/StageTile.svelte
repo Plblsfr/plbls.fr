@@ -22,15 +22,18 @@
   let video = $state<HTMLVideoElement>()
   let el = $state<HTMLElement>()
   let size = $state('')
-  let vol = $state(false)
   // le son d'un partage n'est réglable que s'il en a un
+  const ecran = $derived(!!tile?.screen)
+  const masque = $derived(self && ecran && !prefs.apercuEcran)
+  const apercu = (v: boolean) => { prefs.apercuEcran = v; prefs.save() }
   const adjustable = $derived(!self && (!tile?.screen || !!voice.screenAudio[item.userId]))
   // coupures du serveur (EST-102), visibles de tous ; le créateur peut les poser sur les autres
   const part = $derived(app.voice[voice.channelId ?? '']?.find((p) => p.user_id === item.userId))
   const channelId = $derived(voice.channelId ?? '')
   const menu = () => participantMenu({
-    self, muted: !!prefs.mutedVoice[item.userId], canModerate: outranks(app.details[serverId], app.meId, item.userId), canMute: app.can(serverId, 'mute_members', channelId), canDeafen: app.can(serverId, 'deafen_members', channelId), mod: part ?? {},
-    setMuted: (m) => voice.setUserMuted(item.userId, m), adjust: adjustable ? () => (vol = true) : undefined,
+    self, muted: !!(ecran ? prefs.mutedScreen : prefs.mutedVoice)[item.userId], canModerate: outranks(app.details[serverId], app.meId, item.userId), canMute: app.can(serverId, 'mute_members', channelId), canDeafen: app.can(serverId, 'deafen_members', channelId), mod: part ?? {},
+    setMuted: (m) => voice.setUserMuted(item.userId, m, ecran),
+    volume: adjustable ? { label: ecran ? 'Volume du partage d\'écran' : 'Volume', valeur: (ecran ? prefs.screenVolumes : prefs.volumes)[item.userId] ?? 100, onchange: (v) => voice.setUserVolume(item.userId, v, ecran) } : undefined,
     moderate: (m) => void voice.moderate(voice.channelId ?? '', item.userId, m),
   })
 
@@ -59,7 +62,7 @@
   function cliquer(e: MouseEvent) {
     clearTimeout(clic)
     if (!tile?.track || e.detail > 1 || document.fullscreenElement) return
-    if ((e.target as HTMLElement).closest('button, a, input, label, .tile-vol')) return
+    if ((e.target as HTMLElement).closest('button, a, input, label')) return
     clic = window.setTimeout(onpin, DELAI_DOUBLE_CLIC)
   }
 </script>
@@ -76,7 +79,7 @@
   {:else if tile}
     <figure class="video-tile">
       <!-- svelte-ignore a11y_media_has_caption -->
-      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={self && tile.screen} onresize={measure} onloadedmetadata={measure}></video>
+      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={masque} onresize={measure} onloadedmetadata={measure}></video>
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
@@ -85,8 +88,8 @@
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
-      {#if self && tile.screen}
-        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué pour éviter l'effet miroir</span></div>
+      {#if masque}
+        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
       {/if}
     </figure>
   {:else}
@@ -99,12 +102,12 @@
     </div>
   {/if}
   <div class="tile-tools">
-    {#if adjustable}
-      <button onclick={() => (vol = !vol)} aria-label="Volume de {item.name}" aria-expanded={vol} title="Volume de {item.name}"><Icon name="volmax" size={16} /></button>
-    {/if}
     {#if tile?.track}
       {#if tile.screen && !self}
         <button class="stop-watch" onclick={() => voice.watch(item.userId, false)} title="Arrêter de regarder"><Icon name="oeil" size={16} /> Arrêter de regarder</button>
+      {/if}
+      {#if self && tile.screen && !masque}
+        <button onclick={() => apercu(false)} aria-label="Masquer l'aperçu" title="Masquer l'aperçu de ton partage (évite l'effet miroir)"><Icon name="oeil" size={16} /></button>
       {/if}
       {#if pip}
         <button onclick={flottante} aria-pressed={enPip} aria-label="Fenêtre flottante" title={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante : garder l\'écran visible hors de Plbls'}><Icon name="pip" size={16} /></button>
@@ -113,18 +116,6 @@
       <button onclick={fullscreen} aria-label="Plein écran" title="Plein écran de l'écran (double-clic)"><Icon name="agrandir" size={16} /></button>
     {/if}
   </div>
-  {#if vol && adjustable}
-    {@const screen = !!tile?.screen}
-    {@const vols = screen ? prefs.screenVolumes : prefs.volumes}
-    {@const muted = !!(screen ? prefs.mutedScreen : prefs.mutedVoice)[item.userId]}
-    {@const label = screen ? 'Partage d\'écran' : 'Voix'}
-    <div class="tile-vol">
-      <button class:on={muted} onclick={() => voice.setUserMuted(item.userId, !muted, screen)} aria-pressed={muted} aria-label="Couper {label.toLowerCase()} de {item.name}" title="Couper {label.toLowerCase()}"><Icon name={muted ? 'casqueoff' : 'volmax'} size={16} /></button>
-      <label><span class="tile-vol-lbl">{label} <span class="v-mono">{vols[item.userId] ?? 100} %</span></span>
-        <input type="range" min="0" max="300" step="5" value={vols[item.userId] ?? 100} oninput={(e) => voice.setUserVolume(item.userId, +e.currentTarget.value, screen)} aria-label="Volume de {label.toLowerCase()} de {item.name}" />
-      </label>
-    </div>
-  {/if}
 </li>
 
 {#snippet wave()}
@@ -186,12 +177,6 @@
   @media (hover: none) { .tile-tools { opacity: 1; } }
   .tile-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 32px; height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-s); background: var(--surface); color: var(--encre); box-shadow: var(--o1); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background var(--d) var(--sortie); }
   .tile-tools button:hover { background: var(--papier-2); }
-  .tile-tools button:focus-visible, .tile-vol button:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .tile-vol { position: absolute; right: 10px; top: 50px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r); background: var(--surface); color: var(--encre); box-shadow: var(--o2); font-size: 13px; }
-  .tile-vol label { display: grid; gap: 4px; }
-  .tile-vol-lbl { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; }
-  .tile-vol input { accent-color: var(--rose-fonce); }
-  .tile-vol button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--r-s); background: var(--papier-2); color: var(--encre); cursor: pointer; }
-  .tile-vol button.on { background: var(--danger-fond); color: var(--danger); }
-  @media (pointer: coarse) { .tile-tools button, .tile-vol button { min-width: 44px; height: 44px; } }
+  .tile-tools button:focus-visible { outline: none; box-shadow: var(--anneau); }
+  @media (pointer: coarse) { .tile-tools button { min-width: 44px; height: 44px; } }
 </style>

@@ -18,7 +18,7 @@ use crate::{
 pub const COLONNES: &str = "m.id, m.proprietaire AS owner, m.sha256, m.nom AS name, m.mime AS type, \
      m.genre AS kind, m.taille AS size, m.largeur AS width, m.hauteur AS height, m.duree_ms AS duration_ms, \
      m.pris_le AS taken_at, m.latitude, m.longitude, m.appareil_photo AS camera, \
-     m.source_appareil AS device, m.source_id, m.favori AS favorite, m.archive AS archived, m.rotation, \
+     m.source_appareil AS device, m.source_id, m.favori AS favorite, m.archive AS archived, m.rotation, m.retouche AS edits, \
      CASE m.etat WHEN 'pret' THEN 'ready' ELSE 'processing' END AS state, \
      m.taille_miniature IS NOT NULL AS thumbnail, m.taille_apercu IS NOT NULL AS preview, \
      (m.taille_video IS NOT NULL OR m.video_directe) AS playable, \
@@ -50,6 +50,7 @@ pub struct Media {
     pub favorite: bool,
     pub archived: bool,
     pub rotation: i16,
+    pub edits: Option<serde_json::Value>,
     pub state: String,
     pub thumbnail: bool,
     pub preview: bool,
@@ -224,6 +225,59 @@ struct Modification {
     rotation: Option<Option<i16>>,
     #[serde(default, deserialize_with = "facultatif")]
     taken_at: Option<Option<DateTime<Utc>>>,
+    #[serde(default, deserialize_with = "facultatif")]
+    edits: Option<Option<Retouche>>,
+}
+
+const FILTRES: [&str; 6] = ["bw", "sepia", "vivid", "fade", "vintage", "warm"];
+
+#[derive(Serialize, Deserialize, Debug, Default, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Retouche {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    crop: Option<[f64; 4]>,
+    #[serde(default)]
+    brightness: i16,
+    #[serde(default)]
+    contrast: i16,
+    #[serde(default)]
+    saturation: i16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    filter: Option<String>,
+}
+
+impl Retouche {
+    fn normaliser(mut self) -> Result<Option<serde_json::Value>, &'static str> {
+        if [self.brightness, self.contrast, self.saturation]
+            .iter()
+            .any(|v| !(-100..=100).contains(v))
+        {
+            return Err("brightness, contrast, saturation : de -100 à 100");
+        }
+        if self
+            .filter
+            .as_deref()
+            .is_some_and(|f| !FILTRES.contains(&f))
+        {
+            return Err("filter : bw, sepia, vivid, fade, vintage ou warm");
+        }
+        if let Some([x, y, l, h]) = self.crop {
+            let bon = [x, y, l, h].iter().all(|v| v.is_finite())
+                && x >= 0.0
+                && y >= 0.0
+                && l >= 0.01
+                && h >= 0.01
+                && x + l <= 1.0 + 1e-6
+                && y + h <= 1.0 + 1e-6;
+            if !bon {
+                return Err("crop : [x, y, largeur, hauteur] en fractions de l'image");
+            }
+            if [x, y, l, h] == [0.0, 0.0, 1.0, 1.0] {
+                self.crop = None;
+            }
+        }
+        Ok((self != Retouche::default()).then(|| json!(self)))
+    }
 }
 
 pub async fn modifier(
@@ -249,6 +303,11 @@ pub async fn modifier(
     if rotation.is_some_and(|r| ![0, 90, 180, 270].contains(&r)) {
         return invalide("rotation : 0, 90, 180 ou 270");
     }
+    let retouche = match m.edits.map(|r| r.map_or(Ok(None), Retouche::normaliser)) {
+        Some(Err(e)) => return invalide(e),
+        Some(Ok(r)) => Some(r),
+        None => None,
+    };
     let media = match a_moi(&state, &p, &id).await {
         Ok(x) => x,
         Err(r) => return r,
@@ -257,6 +316,7 @@ pub async fn modifier(
         "UPDATE medias SET favori = COALESCE($2, favori), archive = COALESCE($3, archive),
              rotation = COALESCE($4, rotation), pris_le = COALESCE($5, pris_le),
              date_fiable = date_fiable OR $5::timestamptz IS NOT NULL,
+             retouche = CASE WHEN $6 THEN $7 ELSE retouche END,
              revision = nextval('revision')
          WHERE id = $1",
     )
@@ -265,6 +325,8 @@ pub async fn modifier(
     .bind(m.archived.flatten())
     .bind(rotation)
     .bind(m.taken_at.flatten())
+    .bind(retouche.is_some())
+    .bind(retouche.flatten().map(sqlx::types::Json))
     .execute(state.pool())
     .await;
     if let Err(e) = r {

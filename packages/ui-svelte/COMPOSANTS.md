@@ -364,11 +364,11 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 **Remplace** : Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.
 
 ```svelte
-<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
+<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Volume', curseur: { valeur: 100, min: 0, max: 200, unite: ' %', onchange: regler } }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
 <BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />
 ```
 
-**Accessibilité** : Flèches haut et bas, Échap rend le focus à l’élément qui a ouvert le menu.
+**Accessibilité** : Flèches haut et bas (entre entrées et curseurs), gauche et droite sur un curseur, Échap rend le focus à l’élément qui a ouvert le menu.
 
 ## Utilitaires
 
@@ -382,7 +382,7 @@ await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { l
 
 ### ctx · menuFrom
 
-`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`.
+`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.
 
 ```svelte
 menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)

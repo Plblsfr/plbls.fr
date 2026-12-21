@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, ChampDate, ChampRecherche, ConfirmModal, ContextMenu, confirmer, ctx, EtatVide, Etiquette, Icon, Interrupteur, Loader, LogoChargement, menuFrom, Modal, NOMS_ICONES, Progression, Puce, pieger, saisir, Segments, Squelette } from '../src/index'
+  import type { MenuItem } from '../src/index'
   import { type Fiche, FICHES } from '../doc/fiches'
 
   const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
@@ -34,7 +35,8 @@
 
   const icones = $derived(NOMS_ICONES.filter((n) => n.includes(filtreIcones.trim().toLowerCase())))
   const travailler = () => { occupe = true; setTimeout(() => (occupe = false), 1500) }
-  const entrees = () => [{ label: 'Copier', run: () => (retour = 'Copier') }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
+  let volumeDemo = $state(100)
+  const entrees = (): MenuItem[] => [{ label: 'Copier', run: () => (retour = 'Copier') }, { label: 'Renommer', run: () => (retour = 'Renommer') }, { label: 'Volume', curseur: { valeur: volumeDemo, min: 0, max: 200, pas: 5, unite: ' %', onchange: (v) => (volumeDemo = v) } }, { label: 'Supprimer', danger: true, sep: true, run: () => (retour = 'Supprimer') }]
 </script>
 
 {#snippet demoBouton()}
@@ -166,7 +168,7 @@
 {#snippet demoContextMenu()}
   <div class="zone" use:ctx={entrees}>Clic droit ici</div>
   <Bouton variante="contour" icone="bas" bind:element={menuBouton} onclick={() => menuFrom(menuBouton!, entrees())}>Menu ancré</Bouton>
-  <p class="v-note">Choix : {retour}</p>
+  <p class="v-note">Choix : {retour} · Volume : {volumeDemo} %</p>
 {/snippet}
 
 {#snippet confirmerSaisir()}{@render demoConfirmModal()}{/snippet}

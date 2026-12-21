@@ -3,12 +3,12 @@
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
   import { renderMarkdown, firstLink } from '../lib/markdown'
-  import { fermableParRetour } from '../lib/retour'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { timeOf, isBot } from '../lib/format'
   import { nameColor } from '../lib/roles'
-  import { QUICK_REACTIONS, EMOJIS, reactionTitle } from '../blocks/emojis/emoji'
+  import { QUICK_REACTIONS, reactionTitle } from '../blocks/emojis/emoji'
+  import EmojiPicker from '../blocks/emojis/EmojiPicker.svelte'
   import { notify } from '../lib/ui'
   import { prefs } from '../lib/prefs.svelte'
   import { emojis } from '../blocks/emojis/emojis.svelte'
@@ -92,6 +92,7 @@
   let editing = $state(false)
   let draft = $state('')
   let picker = $state(false)
+  let pickerAuDoigt = $state(false)
   let pickerFrom: HTMLElement | null = null
 
   let items = $state<EditItem[]>([])
@@ -154,6 +155,7 @@
 
   function togglePicker(e: MouseEvent) {
     pickerFrom = e.currentTarget as HTMLElement
+    pickerAuDoigt = 'pointerType' in e && e.pointerType === 'touch'
     picker = !picker
   }
 
@@ -162,26 +164,27 @@
     const { left, top } = placePopup(a, node.offsetWidth, node.offsetHeight, window.innerWidth, window.innerHeight)
     node.style.left = `${left}px`
     node.style.top = `${top}px`
-    node.querySelector<HTMLElement>('button')?.focus({ preventScroll: true })
   }
 
-  $effect(() => { if (picker) return fermableParRetour(() => { picker = false; pickerFrom?.focus() }) })
+  function closePicker() {
+    picker = false
+    pickerFrom?.focus()
+  }
+
+  const customReaction = (e: string) => (/^:[a-z0-9_]{2,32}:$/.test(e) ? emojis.resolve(e.slice(1, -1), serverId) : undefined)
   $effect(() => {
     if (!picker) return
     const away = (e: Event) => {
       const t = e.target as Element
       if (!t.closest?.('.msg-picker') && !t.closest?.('[data-picker]')) picker = false
     }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); picker = false; pickerFrom?.focus() } }
     window.addEventListener('pointerdown', away, true)
     window.addEventListener('touchmove', away, { capture: true, passive: true })
     window.addEventListener('wheel', away, { capture: true, passive: true })
-    window.addEventListener('keydown', key, true)
     return () => {
       window.removeEventListener('pointerdown', away, true)
       window.removeEventListener('touchmove', away, true)
       window.removeEventListener('wheel', away, true)
-      window.removeEventListener('keydown', key, true)
     }
   })
 
@@ -190,8 +193,8 @@
     if (items.length) menuFrom(e.currentTarget as Element, items)
   }
 
-  async function react(emoji: string) {
-    picker = false
+  async function react(emoji: string, keep = false) {
+    if (!keep) picker = false
     try { await app.toggleReaction(m, emoji) } catch (e) { notify.error(e, 'Réaction impossible') }
   }
 
@@ -275,13 +278,13 @@
         {#if m.reactions.length}
           <div class="reactions">
             {#each m.reactions as r (r.emoji)}
-              <button class="react" class:me={r.me} onclick={() => react(r.emoji)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); who = r.emoji }} title={reactionTitle(r, app.meId)} aria-pressed={r.me} aria-label="{r.emoji} {r.count}">{r.emoji} {r.count}</button>
+              <button class="react" class:me={r.me} onclick={() => react(r.emoji)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); who = r.emoji }} title={reactionTitle(r, app.meId)} aria-pressed={r.me} aria-label="{r.emoji} {r.count}">{@render emo(r.emoji)} {r.count}</button>
             {/each}
             {#if canReact}<button class="react-add" data-picker onclick={togglePicker} aria-label="Ajouter une réaction" aria-expanded={picker} title="Ajouter une réaction"><Icon name="sourire" size={15} /></button>{/if}
             {#if whoReaction}
               <div class="v-menu msg-pop" use:popupAt use:fermeDehors={{ fermer: () => (who = null) }}>
                 <div class="v-seg msg-pop-tabs">
-                  {#each m.reactions as r (r.emoji)}<button class:on={r.emoji === who} aria-pressed={r.emoji === who} onclick={() => (who = r.emoji)}>{r.emoji} {r.count}</button>{/each}
+                  {#each m.reactions as r (r.emoji)}<button class:on={r.emoji === who} aria-pressed={r.emoji === who} onclick={() => (who = r.emoji)}>{@render emo(r.emoji)} {r.count}</button>{/each}
                 </div>
                 {#each whoReaction.users as u (u.id)}<div class="v-mi msg-pop-who"><Avatar pseudo={u.pseudo} userId={u.id} {serverId} size="sm" />{u.id === app.meId ? 'Toi' : u.pseudo}</div>{/each}
                 <div class="v-sep"></div>
@@ -325,10 +328,13 @@
     </div>
   {/if}
   {#if picker}
-    <div class="v-menu msg-picker" use:nearPicker role="dialog" aria-label="Choisir une réaction">
-      <div class="msg-picker-grid">
-        {#each EMOJIS as e}<button onclick={() => react(e)} aria-label={e}>{e}</button>{/each}
-      </div>
+    <div class="msg-picker" use:nearPicker>
+      <EmojiPicker onpick={(e, keep) => void react(e, keep)} onclose={closePicker} recherche={!pickerAuDoigt} />
     </div>
   {/if}
 </article>
+
+{#snippet emo(e: string)}
+  {@const c = customReaction(e)}
+  {#if c && emojis.src(c.id)}<img class="react-img" src={emojis.src(c.id)} alt={e} />{:else}{e}{/if}
+{/snippet}

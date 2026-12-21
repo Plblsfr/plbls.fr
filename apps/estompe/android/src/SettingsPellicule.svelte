@@ -8,6 +8,7 @@
   let etat = $state(parseEtat(pont?.pelliculeEtat?.() ?? ''))
   let dossiers = $state(parseDossiers(pont?.pelliculeDossiers?.() ?? '[]'))
   const retenus = $derived(choisis(etat, dossiers))
+  let refuse = $state(false)
   const date = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
 
   const enregistrer = (r: { actif?: boolean; wifi?: boolean; dossiers?: string[] }) => {
@@ -92,5 +93,14 @@
         {#if !etat.gestion}<Bouton variante="contour" compact onclick={() => pont?.pelliculeDemanderGestion?.()}>Autoriser la gestion des médias</Bouton>{/if}
       </div>
     {/if}
+  {/if}
+
+  {#if pont?.pelliculeRaccourci}
+    <h3 class="p-sec">Écran d’accueil</h3>
+    <div class="p-carte">
+      <p class="v-note p-aide">Une icône Pellicule sur l’écran d’accueil ouvre directement tes photos, comme une app à part. Aussi accessible par un appui long sur l’icône Plbls.</p>
+      {#if refuse}<p class="v-note" role="alert">Ce lanceur n’accepte pas l’ajout d’icônes : fais un appui long sur l’icône Plbls, puis glisse « Pellicule » sur l’écran d’accueil.</p>{/if}
+      <Bouton variante="contour" compact onclick={() => (refuse = !pont?.pelliculeRaccourci?.())}>Ajouter Pellicule à l’écran d’accueil</Bouton>
+    </div>
   {/if}
 </section>

@@ -31,12 +31,9 @@ pub(super) async fn reaction(
         return Ok(trop_de_requetes(FENETRE_REACTIONS.as_secs()));
     }
     let emoji = param(&p.0, "emoji");
-    if !emoji::valide(emoji) {
-        return Ok(write_err(
-            StatusCode::BAD_REQUEST,
-            "invalid_emoji",
-            "emoji invalide",
-        ));
+    let perso = emoji::perso(emoji);
+    if !emoji::valide(emoji) && perso.is_none() {
+        return Ok(emoji_invalide());
     }
     let id = id_message(param(&p.0, "id"))?;
     let (conv, auteur) = conv_du_message(&state, id, &u.id).await?;
@@ -48,6 +45,19 @@ pub(super) async fn reaction(
         ));
     }
     if ajout {
+        if let Some(nom) = perso {
+            let connu: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM custom_emojis e JOIN server_members m ON m.server_id = e.server_id WHERE m.user_id=$1::uuid AND e.name=$2)",
+            )
+            .bind(&u.id)
+            .bind(nom)
+            .fetch_one(pool)
+            .await
+            .map_err(bd)?;
+            if !connu {
+                return Ok(emoji_invalide());
+            }
+        }
         match ajouter_reaction(pool, id, &u.id, emoji).await {
             Ok(true) => {}
             Ok(false) => {
@@ -72,6 +82,10 @@ pub(super) async fn reaction(
     let charge = json!({ "message_id": param(&p.0, "id"), "emoji": emoji, "user_id": u.id, "pseudo": u.pseudo, "added": ajout });
     publier(&state, pool, &conv, "reaction.updated", &charge).await;
     Ok(sans_contenu())
+}
+
+fn emoji_invalide() -> Response {
+    write_err(StatusCode::BAD_REQUEST, "invalid_emoji", "emoji invalide")
 }
 
 pub(super) async fn ajouter_reaction(
