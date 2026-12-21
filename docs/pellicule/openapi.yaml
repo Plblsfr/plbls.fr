@@ -40,8 +40,9 @@ components:
     Media:
       description: |
         `{id, owner, sha256, name, type, kind, size, width, height, duration_ms, taken_at, latitude, longitude, camera, device,
-        source_id, favorite, archived, rotation, state, thumbnail, preview, playable, revision, created_at, deleted_at}`.
-        `kind` : `photo` ou `video` ; `rotation` : 0, 90, 180 ou 270, appliquée à l'affichage ; `state` : `processing` ou
+        source_id, favorite, archived, rotation, edits, state, thumbnail, preview, playable, revision, created_at, deleted_at}`.
+        `kind` : `photo` ou `video` ; `rotation` : 0, 90, 180 ou 270, appliquée à l'affichage ;
+        `edits` : retouche appliquée à l'affichage, l'original n'est jamais modifié (`null` sans retouche, voir `PATCH /media/{id}`) ; `state` : `processing` ou
         `ready` ; `thumbnail`, `preview`, `playable` : fichiers dérivés disponibles ; `owner` : `sub` du propriétaire.
       type: object
     Upload:
@@ -155,8 +156,12 @@ paths:
         "200": {description: Media}
         "404": {$ref: "#/components/responses/404"}
     patch:
-      summary: Favori, archive, rotation, date de prise
-      description: "Corps `{favorite?, archived?, rotation?, taken_at?}`. Propriétaire seulement."
+      summary: Favori, archive, rotation, date de prise, retouche
+      description: |
+        Corps `{favorite?, archived?, rotation?, taken_at?, edits?}`. Propriétaire seulement.
+        `edits` : `{crop?: [x, y, largeur, hauteur], brightness?, contrast?, saturation?, filter?}` ou `null` pour l'annuler.
+        `crop` en fractions de l'image après rotation ; `brightness`, `contrast`, `saturation` de -100 à 100 ;
+        `filter` : `bw`, `sepia`, `vivid`, `fade`, `vintage` ou `warm`. Une retouche neutre est enregistrée comme `null`.
       responses:
         "200": {description: Media}
         "400": {$ref: "#/components/responses/400"}

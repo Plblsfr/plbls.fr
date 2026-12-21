@@ -448,6 +448,69 @@ async fn chronologie_filtres_corbeille_et_suppression_definitive() {
         )
         .await;
     assert_eq!(r.statut, StatusCode::BAD_REQUEST);
+    let retouche = json!({"crop": [0.1, 0.2, 0.5, 0.5], "brightness": 20, "contrast": 0, "saturation": -10, "filter": "sepia"});
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"edits": retouche}),
+        )
+        .await;
+    assert_eq!(r.json()["edits"], retouche);
+    assert_eq!(r.json()["rotation"], 90);
+    for mauvais in [
+        json!({"crop": [0.6, 0.0, 0.5, 1.0]}),
+        json!({"brightness": 150}),
+        json!({"filter": "x"}),
+        json!({"flou": 3}),
+    ] {
+        let r = e
+            .envoyer(
+                "alice",
+                "PATCH",
+                &format!("/media/{a}"),
+                &json!({"edits": mauvais}),
+            )
+            .await;
+        assert_eq!(r.statut, StatusCode::BAD_REQUEST, "{mauvais}");
+    }
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"favorite": false}),
+        )
+        .await;
+    assert_eq!(r.json()["edits"], retouche);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"edits": {"crop": [0, 0, 1, 1], "brightness": 0}, "favorite": true}),
+        )
+        .await;
+    assert_eq!(r.json()["edits"], Value::Null);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"edits": retouche}),
+        )
+        .await;
+    assert_eq!(r.json()["edits"], retouche);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &format!("/media/{a}"),
+            &json!({"edits": null}),
+        )
+        .await;
+    assert_eq!(r.json()["edits"], Value::Null);
     let r = e
         .envoyer(
             "bruno",
