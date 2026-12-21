@@ -71,6 +71,7 @@ pas ses médias. Chacun ne modifie que ses propres médias.
 
 ## Recherche, frise, carte et souvenirs
 
+- `GET /media?q=` : mots libres cherchés dans le nom du fichier, l'appareil, les étiquettes et le nom des personnes (sans accents), plus les années (`2023`) et les mois (`juillet`) reconnus dans la requête. `person=<id>[,<id>…]` limite aux photos où toutes ces personnes apparaissent (10 au plus), `faces=solo` aux photos d'un seul visage, `faces=group` à celles de plusieurs.
 - `GET /media?q=` : mots libres cherchés dans le nom du fichier, l'appareil, les étiquettes (mot entier, singulier ou pluriel, score d'au moins 0,15) et le début du nom des personnes (sans accents), plus les années (`2023`) et les mois (`juillet`) reconnus dans la requête. `person=<id>` limite à une personne.
 - `GET /timeline` : nombre d'éléments par mois (heure de Paris), pour la frise des années.
 - `GET /places` : photos localisées, pour la carte (fond Plan IGN, points regroupés).
@@ -83,7 +84,7 @@ Les étiquettes et les visages sont calculés par les apps Windows et Android (c
 - modèles ONNX téléchargés une fois à l'activation (environ 390 Mo, empreinte SHA-256 vérifiée), exécutés par `tract` : CLIP ViT-B/32 (image) pour les étiquettes, YuNet pour détecter les visages, SFace pour leur empreinte ;
 - les étiquettes sont une liste fixe de 145 mots français (`vision/etiquettes.txt`) dont les vecteurs texte CLIP sont précalculés (`vision/etiquettes.bin`, int8) : aucun modèle de texte sur l'appareil ;
 - l'app prend les éléments à analyser (`GET /analysis/pending`), lit leur aperçu et dépose le résultat (`PUT /media/{id}/analysis`). Le serveur range chaque visage dans la personne la plus proche (cosinus ≥ 0,42) ou en crée une ;
-- `GET /people` liste les personnes nommées ou vues sur au moins deux éléments ; `PATCH /people/{id}` les nomme, `POST /people/{id}/merge` en fusionne deux.
+- `GET /people` liste les personnes nommées ou vues sur au moins deux éléments ; `PATCH /people/{id}` les nomme ou les ignore (`hidden`, retirées de la liste mais gardées pour la reconnaissance ; `GET /people?hidden=true` les liste), `POST /people/{id}/merge` en fusionne deux (l'interface réunit ainsi plusieurs personnes cochées).
 
 Le navigateur n'analyse rien : il affiche les résultats.
 

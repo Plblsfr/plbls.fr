@@ -113,7 +113,20 @@ pub struct Liste {
     #[serde(default)]
     q: Option<String>,
     #[serde(default)]
-    person: Option<Uuid>,
+    person: Option<String>,
+    #[serde(default)]
+    faces: Option<String>,
+}
+
+pub fn personnes_de(texte: Option<&str>) -> Option<Vec<Uuid>> {
+    let ids: Vec<Uuid> = texte
+        .unwrap_or("")
+        .split(',')
+        .filter(|x| !x.is_empty())
+        .map(Uuid::parse_str)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    (ids.len() <= 10).then_some(ids)
 }
 
 fn curseur(texte: &str) -> Option<(DateTime<Utc>, Uuid)> {
@@ -143,6 +156,12 @@ pub async fn lister(
         None => None,
     };
     let limite = q.limit.unwrap_or(LIMITE_DEFAUT).clamp(1, LIMITE_MAX);
+    let Some(personnes) = personnes_de(q.person.as_deref()) else {
+        return invalide("person : 10 identifiants au plus, séparés par des virgules");
+    };
+    if !matches!(q.faces.as_deref(), None | Some("solo" | "group")) {
+        return invalide("faces : solo ou group");
+    }
     let requete = crate::recherche::analyser(q.q.as_deref().unwrap_or(""));
     let lignes = sqlx::query_as::<_, Media>(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES} FROM medias m
@@ -167,7 +186,8 @@ pub async fn lister(
     .bind(&requete.annees)
     .bind(&requete.mois)
     .bind(&requete.mots)
-    .bind(q.person)
+    .bind(&personnes)
+    .bind(q.faces.as_deref())
     .fetch_all(state.pool())
     .await;
     let mut lignes = match lignes {

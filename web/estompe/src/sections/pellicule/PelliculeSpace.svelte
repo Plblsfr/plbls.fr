@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Icon, Loader, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Segments, Icon, Loader, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -23,9 +23,12 @@
 
   const vue = $derived(vueDe(section, id))
   const filtre = $derived(vue in FILTRE ? FILTRE[vue as keyof typeof FILTRE] : null)
-  const recherche = $derived<Recherche | null>(vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id } : null)
+  let visages = $state<'' | 'solo' | 'group'>('')
+  const ensemble = $derived(vue === 'personne' && !!id?.includes(','))
+  const recherche = $derived<Recherche | null>(vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id, ...(visages && !ensemble ? { faces: visages } : {}) } : null)
   const liste = $derived(filtre ? pellicule.listes[filtre] : recherche ? pellicule.resultats : null)
   const personne = $derived(vue === 'personne' ? pellicule.personnes?.find((p) => p.id === id) : undefined)
+  const nomsEnsemble = $derived(ensemble ? (id ?? '').split(',').map((x) => pellicule.personnes?.find((p) => p.id === x)?.name ?? 'Sans nom') : [])
   const detail = $derived(vue === 'album' && pellicule.album?.album.id === id ? pellicule.album : null)
   const medias = $derived(liste ? liste.media : (detail?.media ?? []))
   const choisis = new SvelteSet<string>()
@@ -41,7 +44,7 @@
 
   $effect(() => {
     const ici = `${vue}/${id ?? ''}`
-    untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; if (vue !== 'recherche') q = ''; void ici })
+    untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; visages = ''; if (vue !== 'recherche') q = ''; void ici })
   })
 
   $effect(() => { const r = recherche; if (r) untrack(() => void pellicule.chercher(r)) })
@@ -119,6 +122,10 @@
         if (!(await confirmer({ titre: `Fusionner avec ${a.name} ?`, message: 'Les photos de cette personne rejoignent celles de l’autre.', action: 'Fusionner' }))) return
         await agir(async () => { await pellicule.fusionnerPersonne(p, a); router.go(hrefs.pellicule('personnes', a.id)) }, false)
       } })),
+      { label: 'Ignorer cette personne', sep: true, run: async () => {
+        if (!(await confirmer({ titre: `Ignorer « ${p.name ?? 'Sans nom'} » ?`, message: 'Elle disparaît de Personnes, ses photos restent. Tu peux la rétablir depuis « Personnes ignorées ».', action: 'Ignorer' }))) return
+        await agir(async () => { await pellicule.masquer(p, true); router.go(hrefs.pellicule('personnes')) }, false)
+      } },
     ]
   }
 
@@ -171,7 +178,7 @@
       <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       {#if vue === 'album'}<BoutonIcone icone="gauche" label="Albums" onclick={() => router.go(hrefs.pellicule('albums'))} />{/if}
       {#if vue === 'personne'}<BoutonIcone icone="gauche" label="Personnes" onclick={() => router.go(hrefs.pellicule('personnes'))} />{/if}
-      <h1 class="grow v-ell pel-barre-titre">{vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (personne?.name ?? 'Sans nom') : TITRES[vue]}</h1>
+      <h1 class="grow v-ell pel-barre-titre">{vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue]}</h1>
       {#if vue !== 'corbeille'}<ChampRecherche bind:valeur={q} label="Rechercher dans tes photos" placeholder="Rechercher" delai={400} class="pel-cherche" onrecherche={chercher} />{/if}
       {#if vue === 'personne' && personne}<BoutonIcone icone="more" label="Options de la personne" bind:element={boutonPersonne} onclick={() => menuFrom(boutonPersonne!, menuPersonne())} />{/if}
       {#if detail?.album.role === 'owner'}<Bouton compact variante="contour" icone="gens" onclick={() => (partage = true)}>Partager</Bouton>{/if}
@@ -211,6 +218,7 @@
         {#if pellicule.traitement?.remaining && vue !== 'corbeille'}
           <div class="pel-analyse" role="status"><span>Préparation sur le serveur : {pluriel(pellicule.traitement.remaining, 'élément restant', 'éléments restants')}, {restant(pellicule.traitement.eta_seconds)}.</span></div>
         {/if}
+        {#if vue === 'personne' && !ensemble}<Segments label="Photos de la personne" options={[{ valeur: '', label: 'Toutes' }, { valeur: 'solo', label: 'Seule' }, { valeur: 'group', label: 'Avec d’autres' }]} bind:valeur={visages} />{/if}
         {#if vue === 'photos'}<PelliculeSouvenirs medias={pellicule.souvenirs} onouvrir={ouvrir} />{/if}
         {#if vue === 'album' && pellicule.erreurAlbum}
           <Alerte ton="danger">{pellicule.erreurAlbum}</Alerte>
@@ -224,7 +232,7 @@
               {#snippet action()}<Bouton icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/snippet}
             </EtatVide>
           {:else if recherche}
-            <EtatVide icone="cherche" texte={vue === 'recherche' ? `Rien ne correspond à « ${id} ».` : 'Aucune photo de cette personne.'} />
+            <EtatVide icone="cherche" texte={vue === 'recherche' ? `Rien ne correspond à « ${id} ».` : (ensemble ? 'Aucune photo où elles sont toutes.' : visages === 'solo' ? 'Aucune photo où elle est seule.' : visages === 'group' ? 'Aucune photo où elle est avec d’autres.' : 'Aucune photo de cette personne.')} />
             {#if vue === 'recherche'}<PelliculeAnalyse />{/if}
           {:else}
             <EtatVide icone={vue === 'corbeille' ? 'corbeille' : vue === 'favoris' ? 'coeur' : vue === 'archive' ? 'boite' : 'image'} texte={vue === 'corbeille' ? 'La corbeille est vide.' : vue === 'favoris' ? 'Aucun favori pour l’instant.' : vue === 'archive' ? 'Les photos archivées sortent de la vue Photos et restent ici.' : 'Cet album est vide.'} />

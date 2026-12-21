@@ -29,7 +29,7 @@ export function serveurPellicule() {
     albums: [] as (Album & { ids: string[]; partages: Partage[] })[],
     envois: new Map<string, { sha256: string; name: string; size: number; type: string; recu: number }>(),
     morceaux: [] as number[],
-    personnes: [{ id: 'p1', name: null as string | null, ids: ['m000', 'm004'] }],
+    personnes: [{ id: 'p1', name: null as string | null, ids: ['m000', 'm004'], hidden: false }, { id: 'p2', name: 'Tom' as string | null, ids: ['m004', 'm007'], hidden: false }, { id: 'p3', name: null as string | null, ids: ['m009'], hidden: false }],
     souvenirs: [media(90, '2025-12-18T09:00:00Z', { name: 'IMG_NOEL.jpg' })],
   }
 }
@@ -55,8 +55,10 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
     if (p === '/media' && methode === 'GET') {
       const f = url.searchParams.get('filter')
       const q = url.searchParams.get('q')?.toLowerCase()
-      const pers = srv.personnes.find((x) => x.id === url.searchParams.get('person'))
-      const l = srv.medias.filter((m) => (!q || m.name.toLowerCase().includes(q) || m.camera?.toLowerCase().includes(q)) && (!pers || pers.ids.includes(m.id))).filter((m) => (f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)))
+      const pers = url.searchParams.get('person')?.split(',').map((i) => srv.personnes.find((x) => x.id === i)?.ids ?? [])
+      const vis = url.searchParams.get('faces')
+      const nb = (id: string) => srv.personnes.filter((x) => x.ids.includes(id)).length
+      const l = srv.medias.filter((m) => (!q || m.name.toLowerCase().includes(q) || m.camera?.toLowerCase().includes(q)) && (!pers || pers.every((ids) => ids.includes(m.id))) && (!vis || (vis === 'solo' ? nb(m.id) === 1 : nb(m.id) >= 2))).filter((m) => (f === 'trash' ? !!m.deleted_at : !m.deleted_at && (f === 'favorites' ? m.favorite : f === 'archive' ? m.archived : !m.archived)))
       l.sort((a, b) => (a.taken_at < b.taken_at ? 1 : -1))
       const debut = Number(url.searchParams.get('cursor') ?? 0)
       const page = l.slice(debut, debut + 10)
@@ -70,9 +72,11 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
     }
     if (p === '/memories') return json(route, { media: srv.souvenirs })
     if (p === '/places') return json(route, { places: [] })
-    if (p === '/people') return json(route, { people: srv.personnes.map((x) => ({ id: x.id, name: x.name, count: x.ids.length, cover_id: x.ids[0], cover_box: [0.3, 0.2, 0.3, 0.4] })) })
+    if (p === '/people') { const cachees = url.searchParams.get('hidden') === 'true'; return json(route, { people: srv.personnes.filter((x) => x.hidden === cachees).map((x) => ({ id: x.id, name: x.name, count: x.ids.length, cover_id: x.ids[0], cover_box: [0.3, 0.2, 0.3, 0.4], hidden: x.hidden })) }) }
+    const fus = /^\/people\/([^/]+)\/merge$/.exec(p)
+    if (fus) { const x = srv.personnes.find((y) => y.id === fus[1])!; const d = srv.personnes.find((y) => y.id === (corps() as { into: string }).into)!; d.ids = [...new Set([...d.ids, ...x.ids])]; srv.personnes = srv.personnes.filter((y) => y !== x); return route.fulfill({ status: 204 }) }
     const pers = /^\/people\/([^/]+)$/.exec(p)
-    if (pers && methode === 'PATCH') { const x = srv.personnes.find((y) => y.id === pers[1])!; x.name = (corps() as { name: string | null }).name; return json(route, { id: x.id, name: x.name }) }
+    if (pers && methode === 'PATCH') { const x = srv.personnes.find((y) => y.id === pers[1])!; const c = corps() as { name?: string | null; hidden?: boolean }; if ('name' in c) x.name = c.name ?? null; if (c.hidden !== undefined) x.hidden = c.hidden; return json(route, { id: x.id, name: x.name, hidden: x.hidden }) }
     const ana = /^\/media\/([^/]+)\/analysis$/.exec(p)
     if (ana) return json(route, { labels: ['chat', 'canapé'], faces: srv.personnes.filter((x) => x.ids.includes(ana[1])).map((x) => ({ person_id: x.id, name: x.name, box: [0.3, 0.2, 0.3, 0.4] })) })
     const fichier = /^\/media\/([^/]+)\/(thumbnail|preview|original|video)$/.exec(p)

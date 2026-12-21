@@ -115,7 +115,7 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
 
   await page.goto('/#/pellicule/personnes')
-  await page.getByRole('link', { name: /Sans nom/ }).click()
+  await page.getByRole('link', { name: /Sans nom/ }).first().click()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(2)
   await page.getByRole('button', { name: 'Options de la personne' }).click()
   await page.getByRole('menuitem', { name: 'Donner un nom' }).click()
@@ -133,6 +133,44 @@ test('recherche, souvenirs, frise, personnes et glisser dans la visionneuse', as
   await scene.dispatchEvent('pointermove', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 305 })
   await scene.dispatchEvent('pointerup', { pointerType: 'touch', pointerId: 7, clientX: 150, clientY: 305 })
   await expect(page.getByRole('dialog', { name: 'IMG_1004.jpg' })).toBeVisible()
+})
+
+test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer', async ({ page }) => {
+  const srv = await simulerPellicule(page)
+  await page.goto('/#/pellicule/personnes/p2')
+  await expect(page.getByRole('heading', { name: 'Tom' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Seule' }).click()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+  await expect(photo(page, 'IMG_1007.jpg')).toBeVisible()
+  await page.getByRole('button', { name: 'Avec d’autres' }).click()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+  await expect(photo(page, 'IMG_1004.jpg')).toBeVisible()
+
+  await page.goto('/#/pellicule/personnes')
+  await page.getByRole('button', { name: 'Choisir Tom' }).click()
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Photos ensemble' }).click()
+  await expect(page).toHaveURL(/#\/pellicule\/personnes\/p1%2Cp2$/)
+  await expect(page.getByRole('heading', { name: 'Sans nom et Tom' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
+
+  await page.goto('/#/pellicule/personnes')
+  await page.getByRole('button', { name: 'Choisir Tom' }).click()
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Réunir' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Réunir' }).click()
+  await expect.poll(() => srv.personnes.map((x) => x.id)).toEqual(['p2', 'p3'])
+  expect(srv.personnes[0].ids.sort()).toEqual(['m000', 'm004', 'm007'])
+
+  await page.getByRole('button', { name: 'Choisir Sans nom' }).click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Ignorer' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Ignorer' }).click()
+  await expect(page.getByRole('link', { name: /Sans nom/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Personnes ignorées' }).click()
+  await page.getByRole('list', { name: 'Personnes ignorées' }).getByRole('button', { name: 'Rétablir' }).click()
+  await expect(page.getByRole('link', { name: /Sans nom/ })).toHaveCount(1)
+  expect(srv.personnes[1].hidden).toBe(false)
 })
 
 test('le temps restant de préparation sur le serveur est annoncé', async ({ page }) => {
