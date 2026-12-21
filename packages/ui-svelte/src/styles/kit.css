@@ -273,6 +273,10 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .ctxmenu .v-mi { white-space: nowrap; }
 .ctxmenu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ctxmenu .v-mi .icon { flex: none; }
+.ctxmenu-curseur { display: grid; gap: 6px; padding: 8px 10px; color: var(--encre-2); font-size: 14px; }
+.ctxmenu-curseur-tete { display: flex; gap: 10px; }
+.ctxmenu-curseur input { width: 100%; margin: 0; accent-color: var(--rose-fonce); }
+.ctxmenu-curseur input:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }
 .ctxmenu .v-mi.dgr:hover, .ctxmenu .v-mi.dgr:focus-visible { background: var(--danger-fond); color: var(--danger); }
 
 .confirm-back { position: fixed; inset: 0; z-index: var(--z-confirmation); display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--encre) 30%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: v-fondu var(--d) var(--sortie); }

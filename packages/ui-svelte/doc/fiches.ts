@@ -281,9 +281,9 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
     resume: 'Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.',
     remplace: 'Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.',
     props: [],
-    exemple: `<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
+    exemple: `<div use:ctx={() => [{ label: 'Copier', run: copier }, { label: 'Volume', curseur: { valeur: 100, min: 0, max: 200, unite: ' %', onchange: regler } }, { label: 'Supprimer', danger: true, sep: true, run: supprimer }]}>…</div>
 <BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />`,
-    accessibilite: 'Flèches haut et bas, Échap rend le focus à l’élément qui a ouvert le menu.',
+    accessibilite: 'Flèches haut et bas (entre entrées et curseurs), gauche et droite sur un curseur, Échap rend le focus à l’élément qui a ouvert le menu.',
   },
   {
     nom: 'confirmer · saisir',
@@ -295,7 +295,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
   {
     nom: 'ctx · menuFrom',
     famille: 'Utilitaires',
-    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`.',
+    resume: '`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.',
     props: [],
     exemple: `menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)`,
   },

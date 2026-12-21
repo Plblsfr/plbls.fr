@@ -1,5 +1,10 @@
-/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche). */
-export type MenuItem = { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean }
+/** Curseur intégré au menu : `onchange` à chaque mouvement, `unite` écrite après la valeur affichée (« 120 % »). */
+export type MenuCurseur = { valeur: number; min: number; max: number; pas?: number; unite?: string; onchange: (valeur: number) => void }
+
+/** `sep` : trait de séparation au-dessus ; `checked` : entrée en cours (coche) ; `curseur` : réglage sans action, le menu reste ouvert. */
+export type MenuItem =
+  | { label: string; run: () => void; danger?: boolean; sep?: boolean; checked?: boolean; curseur?: undefined }
+  | { label: string; curseur: MenuCurseur; sep?: boolean; run?: undefined; danger?: undefined; checked?: undefined }
 
 /** `up` : le menu s'ouvre vers le haut, son bord bas à `y` (ancré à un élément en bas d'écran). */
 export const ctxmenu = $state<{ at: { x: number; y: number; items: MenuItem[]; up?: boolean; haut?: number; opener?: Element; tactile?: boolean } | null }>({ at: null })
