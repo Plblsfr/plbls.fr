@@ -102,23 +102,28 @@ const enAttente: (() => void)[] = []
 let actifs = 0
 const PARALLELES = 6
 
-async function file<T>(travail: () => Promise<T>): Promise<T> {
-  if (actifs >= PARALLELES) await new Promise<void>((r) => enAttente.push(r))
+async function file<T>(travail: () => Promise<T>, urgent = false): Promise<T> {
+  if (actifs >= PARALLELES) await new Promise<void>((r) => (urgent ? enAttente.unshift(r) : enAttente.push(r)))
   actifs++
   try { return await travail() } finally { actifs--; enAttente.shift()?.() }
 }
 
-export function source(id: string, v: Variante): Promise<string> {
+export function source(id: string, v: Variante, urgent = false): Promise<string> {
   if (!usesBearer()) return Promise.resolve(urlFichier(id, v))
   if (v === 'video') return pelliculeApi.billetVideo(id).then((b) => `${PELLICULE_URL}${b.path}`)
   const cle = `${id}/${v}`
   let p = urls.get(cle)
   if (!p) {
-    p = file(async () => URL.createObjectURL((await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob))
+    p = file(async () => URL.createObjectURL((await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob), urgent)
     p.catch(() => urls.delete(cle))
     urls.set(cle, p)
   }
   return p
+}
+
+export function precharger(m: Media | undefined): void {
+  if (!m || m.kind === 'video' || !m.preview || m.deleted_at) return
+  source(m.id, 'preview', true).then((u) => { if (!usesBearer()) new Image().src = u }, () => {})
 }
 
 export function message(e: unknown, defaut: string): string {
