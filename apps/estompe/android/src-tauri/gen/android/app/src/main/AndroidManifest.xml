@@ -63,6 +63,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="fr.plbls.estompe" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <!-- Notifications FCM affichées par le système, application fermée -->

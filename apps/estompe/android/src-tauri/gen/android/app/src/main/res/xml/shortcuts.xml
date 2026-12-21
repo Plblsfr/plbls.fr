@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+      android:shortcutId="pellicule"
+      android:enabled="true"
+      android:icon="@drawable/ic_raccourci_pellicule_icone"
+      android:shortcutShortLabel="@string/raccourci_pellicule">
+    <intent
+        android:action="android.intent.action.VIEW"
+        android:targetPackage="fr.plbls.estompe"
+        android:targetClass="fr.plbls.estompe.MainActivity">
+      <extra android:name="open" android:value="/#/pellicule" />
+    </intent>
+  </shortcut>
+</shortcuts>

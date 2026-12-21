@@ -12,7 +12,7 @@ export interface Bridge {
   dicteeDisponible?(langue: string): boolean; dicteeDemarrer?(langue: string): string; dicteeArreter?(): void
   driveEngines(): string; driveBluetooth(): string; driveModel(): string; driveDownloadModel(): void; driveLog(): string
   pelliculeEtat?(): string; pelliculeDossiers?(): string; pelliculeEnregistrer?(json: string): void; pelliculeLancer?(): void
-  pelliculeDemanderAcces?(): void; pelliculeDemanderGestion?(): void; pelliculeRepondre?(confirmer: boolean): void
+  pelliculeDemanderAcces?(): void; pelliculeDemanderGestion?(): void; pelliculeRepondre?(confirmer: boolean): void; pelliculeRaccourci?(): boolean
 }
 
 export const nativeBridge = () => (window as unknown as { EstompeNative?: Bridge }).EstompeNative
