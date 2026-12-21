@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.9.1 - 2026-12-21
+
+- [x] Strata démarre sur la bonne carte graphique. Sur un PC avec une puce graphique intégrée au processeur, Strata lançait le modèle sur celle-ci (carte 0, gfx1036) et s'arrêtait (« not an architecture this Strata engine was compiled for ») ; Estompe passe maintenant --gpu avec la carte utilisable qui a le plus de mémoire, lue dans le catalogue de Strata. Non vérifié : app Windows réelle (correspondance entre le numéro de carte de Strata et celui du moteur).
+- [x] Strata relit la carte graphique avant chaque lancement. Le numéro de carte passé en --gpu venait d'un catalogue lu avant l'installation du moteur HIP de Strata, quand Strata numérote les cartes dans l'ordre de Windows et non dans celui de HIP : sur un PC avec une puce graphique intégrée, le moteur restait sur celle-ci. Le catalogue est maintenant relu juste avant chaque lancement, et si le moteur refuse encore la carte, Estompe relit la carte et relance une fois. Non vérifié : app Windows réelle.
+
 ## api 1.1.1 / applis 1.9.0 - 2026-12-21
 
 - [x] Pellicule : la recherche par contenu ne cherche plus le début d'une étiquette (« chat » trouvait les photos étiquetées « château ») mais le mot entier, au singulier ou au pluriel, et ignore les étiquettes trop peu sûres (score sous 0,15). Non vérifié : sur la vraie photothèque.
