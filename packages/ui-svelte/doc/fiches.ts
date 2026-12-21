@@ -168,6 +168,20 @@ export const FICHES: Fiche[] = [
     exemple: `{#if chargement}<Loader text="Chargement des titres" />{/if}`,
   },
   {
+    nom: 'Squelette',
+    famille: 'Retour',
+    resume: 'Formes grises au reflet animé qui tiennent la place d’un contenu en cours de chargement (lignes de texte, vignette, avatar).',
+    remplace: 'Un `Loader` au milieu d’une liste ou d’une grille dont on connaît déjà la forme.',
+    props: [
+      { nom: 'forme', type: `'ligne' \\| 'bloc' \\| 'rond'`, defaut: `'ligne'`, role: 'Ligne de texte, bloc (vignette, carte) ou rond (avatar).' },
+      { nom: 'nombre', type: 'number', defaut: '1', role: 'Nombre de formes empilées ; la dernière ligne d’un paragraphe est plus courte.' },
+      { nom: 'largeur', type: 'string', role: 'Largeur CSS de chaque forme (100 % par défaut, 40 px pour un rond).' },
+      { nom: 'hauteur', type: 'string', role: 'Hauteur CSS de chaque forme.' },
+      { nom: 'label', type: 'string', role: 'Nom accessible (`role="status"`). Sans lui, le squelette est décoratif (`aria-hidden`) : en mettre un seul par zone qui charge.' },
+    ],
+    exemple: `{#if chargement}<Squelette forme="ligne" nombre={3} label="Chargement des messages" />{/if}`,
+  },
+  {
     nom: 'Progression',
     famille: 'Retour',
     resume: 'Barre de progression (`v-prog`) avec sa sémantique `progressbar`.',

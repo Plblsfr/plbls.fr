@@ -13,7 +13,6 @@ workspace = true
 commun.workspace = true
 axum.workspace = true
 utoipa.workspace = true
-utoipa-axum.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

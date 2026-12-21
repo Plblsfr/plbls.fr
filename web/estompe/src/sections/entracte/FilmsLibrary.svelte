@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, Bouton, Squelette } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -129,7 +129,9 @@
       </div>
     {/if}
     {#if loading && !items.length}
-      <Loader />
+      <div class="film-grid" role="status" aria-label="Chargement des titres">
+        {#each { length: 12 }, i (i)}<span class="film-card" aria-hidden="true"><span class="film-card-art"><Squelette forme="bloc" /></span><Squelette nombre={2} /></span>{/each}
+      </div>
     {:else if !items.length}
       <EtatVide icone="film">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</EtatVide>
     {:else}
