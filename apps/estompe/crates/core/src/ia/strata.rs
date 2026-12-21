@@ -159,8 +159,15 @@ pub fn lire_catalogue(reponse: &serde_json::Value) -> Result<(Vec<ModeleStrata>,
 }
 
 fn carte(racine: &Path) -> Option<u64> {
-    let lue = || fs::read_to_string(dossier_strata(racine).join(CARTE)).ok()?.trim().parse().ok();
-    lue().or_else(|| catalogue(racine).ok().and_then(|_| lue()))
+    let _ = catalogue(racine);
+    fs::read_to_string(dossier_strata(racine).join(CARTE)).ok()?.trim().parse().ok()
+}
+
+const MAUVAISE_CARTE: &str = "is not an architecture this Strata engine was compiled for";
+
+fn carte_refusee(erreur: &str) -> Option<u64> {
+    let avant = &erreur[..erreur.find(MAUVAISE_CARTE)?];
+    avant.rsplit_once("GPU ")?.1.split_whitespace().next()?.parse().ok()
 }
 
 pub fn catalogue(racine: &Path) -> Result<Vec<ModeleStrata>, String> {
@@ -265,7 +272,18 @@ pub fn lancer(racine: &Path, m: &ModeleStrata, port: u16, cle: &str, contexte: O
         }
     }
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-    let mut c = commande(racine, &arguments_lancement(m, fichier.as_deref(), carte(racine), &dossier, port, contexte))?;
+    let premiere = carte(racine);
+    let resultat = essayer(racine, &arguments_lancement(m, fichier.as_deref(), premiere, &dossier, port, contexte), cle, annule, &mut ligne);
+    let Err(e) = resultat else { return Ok(()) };
+    let Some(refusee) = carte_refusee(&e) else { return Err(e) };
+    let suivante = carte(racine).filter(|c| *c != refusee && Some(*c) != premiere);
+    let Some(c) = suivante else { return Err(e) };
+    ligne(format!("Nouvel essai sur la carte graphique {c}"));
+    essayer(racine, &arguments_lancement(m, fichier.as_deref(), Some(c), &dossier, port, contexte), cle, annule, &mut ligne)
+}
+
+fn essayer(racine: &Path, arguments: &[String], cle: &str, annule: &AtomicBool, ligne: &mut impl FnMut(String)) -> Result<(), String> {
+    let mut c = commande(racine, arguments)?;
     let mut enfant = c.env(VARIABLE_CLE, cle).env("STRATA_EXIT_WITH_PARENT", "1").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("lancement de Strata impossible : {e}"))?;
     let erreurs = enfant.stderr.take().map(|e| std::thread::spawn(move || BufReader::new(e).lines().map_while(Result::ok).collect::<Vec<_>>()));
     let mut fin = Vec::new();
@@ -336,6 +354,13 @@ mod tests {
         assert_eq!(lire_catalogue(&erreur), Err("Strata : no setup".into()));
         let sans_carte = serde_json::json!({"result": {"content": [{"type": "text", "text": "{\"families\": []}"}]}});
         assert_eq!(lire_catalogue(&sans_carte), Ok((vec![], None)));
+    }
+
+    #[test]
+    fn carte_refusee_lue_dans_l_erreur() {
+        let e = "strata: The engine stopped while it was loading the model (exit code 1): strata generate: GPU 0 (AMD Radeon(TM) Graphics, gfx1036) is not an architecture this Strata engine was compiled for (gfx1100,gfx1101)";
+        assert_eq!(carte_refusee(e), Some(0));
+        assert_eq!(carte_refusee("GPU 1 (x) out of memory"), None);
     }
 
     #[test]
