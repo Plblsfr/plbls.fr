@@ -26,7 +26,8 @@ Estompe ne reprend pas son code : il pilote sa commande `strata` (`apps/estompe/
 - Installation (Paramètres › Moteurs) : archive `strata-control-<version>-windows-x86_64.zip` de la release, épinglée dans `CONTROLE` (URL et SHA-256), extraite dans `ia/moteurs/strata-<version>/` (Python 3.12 privé compris).
 - Catalogue : celui de Strata, lu par l'outil `strata_models` de son serveur MCP (`python tools/strata_mcp.py --root ia/moteurs/strata-catalogue --src <dossier de Strata>`, JSON-RPC sur stdin/stdout),
   avec la taille à télécharger, la mémoire demandée et l'estimation pour ce PC ; les tailles marquées non proposées et les familles indisponibles sont écartées.
-  Gardé dans `ia/modeles/strata/catalogue.json`, relu par « Actualiser ». Identifiants `strata:<famille>/<taille>` dans les discussions.
+  Gardé dans `ia/modeles/strata/catalogue.json`, relu par « Actualiser ». La carte graphique utilisable qui a le plus de mémoire (`this_pc.gpus` de la même réponse) est gardée dans `ia/modeles/strata/carte`
+  et passée en `--gpu` au lancement : sans elle, le moteur HIP prend la carte 0, souvent la puce intégrée au processeur, pour laquelle il n'est pas compilé. Identifiants `strata:<famille>/<taille>` dans les discussions.
 - Fichier de l'appareil : le bouton « Strata » d'un modèle de texte GGUF lance `strata launch --model-path <fichier> --custom-label <fichier>` (identifiant `strata:fichier/<fichier>`) ;
   le bouton ne paraît que pour les architectures GGUF que Strata lit (`ARCHITECTURES` : qwen35moe, qwen4exp, inkling2, inkling2_loop, hy_v4_flash, nemochonk), vérifiées aussi avant le lancement ; Strata refuse encore une quantification qu'il ne connaît pas.
   « Préparer » lance `strata launch --family … --model … --data-dir ia/modeles/strata/<famille>--<taille> --access local --port <libre> --api-key-env … --yes --no-tui --restart`
