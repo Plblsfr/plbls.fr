@@ -24,6 +24,8 @@
   let size = $state('')
   // le son d'un partage n'est réglable que s'il en a un
   const ecran = $derived(!!tile?.screen)
+  const masque = $derived(self && ecran && !prefs.apercuEcran)
+  const apercu = (v: boolean) => { prefs.apercuEcran = v; prefs.save() }
   const adjustable = $derived(!self && (!tile?.screen || !!voice.screenAudio[item.userId]))
   // coupures du serveur (EST-102), visibles de tous ; le créateur peut les poser sur les autres
   const part = $derived(app.voice[voice.channelId ?? '']?.find((p) => p.user_id === item.userId))
@@ -77,7 +79,7 @@
   {:else if tile}
     <figure class="video-tile">
       <!-- svelte-ignore a11y_media_has_caption -->
-      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={self && tile.screen} onresize={measure} onloadedmetadata={measure}></video>
+      <video bind:this={video} use:attach={tile} autoplay playsinline muted class:mirror={self && !tile.screen} class:masque={masque} onresize={measure} onloadedmetadata={measure}></video>
       <figcaption class="ptile-meta">
         {#if speaking}{@render wave()}{/if}
         <Icon name={tile.screen ? 'ecran' : 'cam'} size={14} />
@@ -86,8 +88,8 @@
         <Quality q={voice.quality[item.userId]} />
         <Watchers list={voice.watchers[tile.sid] ?? []} />
       </figcaption>
-      {#if self && tile.screen}
-        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué pour éviter l'effet miroir</span></div>
+      {#if masque}
+        <div class="ptile-masque"><Icon name="ecran" size={28} /><strong>Tu partages ton écran</strong><span>Aperçu masqué</span><button class="plbls-button plbls-button--compact" onclick={() => apercu(true)}><Icon name="oeil" size={15} /> Afficher l'aperçu</button></div>
       {/if}
     </figure>
   {:else}
@@ -103,6 +105,9 @@
     {#if tile?.track}
       {#if tile.screen && !self}
         <button class="stop-watch" onclick={() => voice.watch(item.userId, false)} title="Arrêter de regarder"><Icon name="oeil" size={16} /> Arrêter de regarder</button>
+      {/if}
+      {#if self && tile.screen && !masque}
+        <button onclick={() => apercu(false)} aria-label="Masquer l'aperçu" title="Masquer l'aperçu de ton partage (évite l'effet miroir)"><Icon name="oeil" size={16} /></button>
       {/if}
       {#if pip}
         <button onclick={flottante} aria-pressed={enPip} aria-label="Fenêtre flottante" title={enPip ? 'Fermer la fenêtre flottante' : 'Fenêtre flottante : garder l\'écran visible hors de Plbls'}><Icon name="pip" size={16} /></button>
