@@ -1,12 +1,3 @@
-/** Sélection d'emojis courants (pas de dépendance, pas de requête réseau). */
-export const EMOJIS = [
-  '👍', '👎', '❤️', '😂', '😮', '😢', '🙏', '🔥',
-  '🎉', '👏', '😍', '🤔', '😅', '😎', '🥳', '😭',
-  '😡', '🤣', '😊', '😉', '🙂', '🙃', '😴', '🤯',
-  '👀', '💯', '✅', '❌', '⭐', '💀', '🤝', '💪',
-  '🙌', '👋', '🤷', '🫡', '😬', '🥲', '😇', '🤗',
-  '🍕', '☕', '🍺', '🎮', '🎵', '🚀', '💡', '📌',
-]
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🎉']
 
 /** Texte de l'infobulle d'une réaction : « Toi, bob et 2 autres ont réagi avec 👍 ». */

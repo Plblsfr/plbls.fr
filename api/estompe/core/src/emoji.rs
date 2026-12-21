@@ -71,6 +71,15 @@ pub fn valide(s: &str) -> bool {
     })
 }
 
+pub fn perso(s: &str) -> Option<&str> {
+    let nom = s.strip_prefix(':')?.strip_suffix(':')?;
+    ((2..=32).contains(&nom.len())
+        && nom
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
+    .then_some(nom)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +133,22 @@ mod tests {
             &"x".repeat(65),
         ] {
             assert!(!valide(mauvais), "{mauvais}");
+        }
+    }
+
+    #[test]
+    fn emojis_perso() {
+        assert_eq!(perso(":chat_ok:"), Some("chat_ok"));
+        for mauvais in [
+            ":a:",
+            "chat",
+            ":Chat:",
+            ":chat",
+            "::",
+            ":ch at:",
+            &format!(":{}:", "x".repeat(33)),
+        ] {
+            assert_eq!(perso(mauvais), None, "{mauvais}");
         }
     }
 }
