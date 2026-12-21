@@ -85,7 +85,13 @@ class Pellicule {
 
   async atteindre(mois: string) {
     const l = this.listes.all
-    while (l.next && !l.enCours && !l.erreur && (l.media.length === 0 || moisDe(l.media[l.media.length - 1]) >= mois)) await this.charger('all', true)
+    const attendre = () => new Promise((r) => setTimeout(r, 50))
+    while (!l.erreur) {
+      if (l.enCours) { await attendre(); continue }
+      if (!l.charge) { await this.charger('all'); continue }
+      if (!l.next || (l.media.length && moisDe(l.media[l.media.length - 1]) < mois)) return
+      await this.charger('all', true)
+    }
   }
 
   async chargerLieux() {

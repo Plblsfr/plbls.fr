@@ -102,9 +102,17 @@
 .pel-carte { position: relative; flex: 1; min-height: 100%; }
 .pel-defile:has(> .pel-carte) { display: flex; }
 .pel-carte-erreur { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 360px; padding: 16px; border-radius: var(--r-m); background: var(--papier); color: var(--gris); text-align: center; }
-.pel-frise { position: absolute; right: 4px; top: 72px; bottom: 16px; z-index: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; overflow-y: auto; scrollbar-width: none; }
-.pel-frise button { padding: 2px 8px; border: 0; border-radius: var(--r-p); background: color-mix(in srgb, var(--papier) 80%, transparent); color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
-.pel-frise button:hover, .pel-frise button.occupe { background: var(--encre); color: var(--papier); }
+.pel-frise { position: absolute; right: 0; top: 76px; bottom: 16px; z-index: 2; width: 56px; cursor: pointer; touch-action: none; user-select: none; }
+.pel:has(.pel-frise) .pel-defile { scrollbar-width: none; }
+.pel:has(.pel-frise) .pel-defile::-webkit-scrollbar { display: none; }
+.pel:has(.pel-frise) .pel-page { padding-right: 64px; }
+.pel-frise:focus-visible { outline: 2px solid var(--encre); outline-offset: -2px; border-radius: var(--r-s); }
+.pel-frise-annee { position: absolute; right: 14px; translate: 0 -50%; color: var(--gris); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1; pointer-events: none; }
+.pel-frise-annee.point { right: 18px; width: 4px; height: 4px; border-radius: 50%; background: var(--trait); }
+.pel-frise:hover .pel-frise-annee:not(.point) { color: var(--encre); }
+.pel-frise-repere { position: absolute; right: 0; width: 10px; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--rose); pointer-events: none; transition: top 0.15s; }
+.pel-frise.occupe .pel-frise-repere { opacity: 0.5; }
+.pel-frise-bulle { position: absolute; right: 52px; translate: 0 -50%; padding: 4px 10px; border-radius: var(--r-p); background: var(--encre); color: var(--papier); font-size: 13px; white-space: nowrap; pointer-events: none; }
 .pel-souvenirs ul { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: thin; }
 .pel-souvenir { position: relative; display: block; width: 140px; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: var(--r-m); overflow: hidden; background: var(--papier-2); cursor: pointer; }
 .pel-souvenir > span:last-child { position: absolute; inset: auto 0 0; padding: 24px 10px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.6)); color: #fff; font-size: 14px; font-weight: 600; text-align: left; }
@@ -117,7 +125,8 @@
 @media (max-width: 720px) {
   .pel-cherche { width: 100%; order: 10; flex: 1 1 100%; }
   .pel-barre { flex-wrap: wrap; }
-  .pel-frise { right: 0; }
+  .pel:has(.pel-frise) .pel-page { padding-right: 48px; }
+  .pel-frise { width: 44px; }
 }
 .pel-personnes-barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); padding: 8px 16px; background: var(--rose-doux); border-bottom: 1px solid var(--trait); }
 .pel-personne-case { position: relative; }

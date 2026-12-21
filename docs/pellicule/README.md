@@ -72,6 +72,7 @@ pas ses médias. Chacun ne modifie que ses propres médias.
 ## Recherche, frise, carte et souvenirs
 
 - `GET /media?q=` : mots libres cherchés dans le nom du fichier, l'appareil, les étiquettes et le nom des personnes (sans accents), plus les années (`2023`) et les mois (`juillet`) reconnus dans la requête. `person=<id>[,<id>…]` limite aux photos où toutes ces personnes apparaissent (10 au plus), `faces=solo` aux photos d'un seul visage, `faces=group` à celles de plusieurs.
+- `GET /media?q=` : mots libres cherchés dans le nom du fichier, l'appareil, les étiquettes (mot entier, singulier ou pluriel, score d'au moins 0,15) et le début du nom des personnes (sans accents), plus les années (`2023`) et les mois (`juillet`) reconnus dans la requête. `person=<id>` limite à une personne.
 - `GET /timeline` : nombre d'éléments par mois (heure de Paris), pour la frise des années.
 - `GET /places` : photos localisées, pour la carte (fond Plan IGN, points regroupés).
 - `GET /memories` : photos prises le même jour les années précédentes (« Ce jour-là »).
