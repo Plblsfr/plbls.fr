@@ -249,6 +249,7 @@ mod imp {
                             break;
                         }
                     }
+                    Err(_) if id.starts_with("w:") && window_pid(id).is_none() => break,
                     Err(_) => std::thread::sleep(Duration::from_millis(200)),
                 }
                 if let Some(rest) = interval().checked_sub(t.elapsed()) {

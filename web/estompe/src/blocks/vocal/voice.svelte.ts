@@ -770,7 +770,7 @@ class VoiceController {
       // Un serveur sans cette route renvoie un jeton normal : Rust se connecterait avec notre identité et LiveKit nous éjecterait du salon.
       const sub = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub as string
       if (!sub.endsWith('#screen')) throw new Error("le serveur ne gère pas encore le partage natif (jeton sans `#screen`), il faut déployer le backend")
-      notify.info(`Partage natif : ${await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion)}`)
+      notify.info(`Partage natif : ${await platform.capture!.start(url, token, src.id, fps, SCREEN_RES[res].height, screenBitrate(res, fps), prefs.screenAudio, prefs.screenMotion, () => this.finNative())}`)
     } catch (e) {
       debug.log('error', 'partage natif', `échec : ${e instanceof Error ? e.message : String(e)}`)
       this.error = `Partage d'écran natif impossible : ${e instanceof Error ? e.message : String(e)}`
@@ -779,6 +779,14 @@ class VoiceController {
     this.closePicker()
     this.nativeShare = true
     this.screen = true
+    this.syncTiles()
+  }
+
+  private finNative() {
+    if (!this.nativeShare) return
+    this.nativeShare = false
+    this.screen = !!this.room?.localParticipant.isScreenShareEnabled
+    notify.info("Partage d'écran arrêté : la source n'est plus disponible.")
     this.syncTiles()
   }
 

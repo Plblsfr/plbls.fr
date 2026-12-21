@@ -69,6 +69,7 @@ mod imp {
     use windows::Win32::Graphics::Dxgi::{IDXGIAdapter, IDXGIDevice};
     use windows::Win32::System::WinRT::Direct3D11::{CreateDirect3D11DeviceFromDXGIDevice, IDirect3DDxgiInterfaceAccess};
     use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemInterop;
+    use windows::Win32::UI::WindowsAndMessaging::IsWindow;
 
     const FORMAT: DirectXPixelFormat = DirectXPixelFormat::B8G8R8A8UIntNormalized;
     const TAMPONS: i32 = 2;
@@ -184,6 +185,11 @@ mod imp {
         let mut cadence = Cadence::nouvelle(ips, Instant::now());
         let mut en_attente: Option<Direct3D11CaptureFrame> = None;
         while !arret.load(Ordering::Relaxed) {
+            if let Element::Fenetre(f) = cible {
+                if !unsafe { IsWindow(Some(HWND(f as *mut _))) }.as_bool() {
+                    return Ok(());
+                }
+            }
             let delai = if en_attente.is_some() { cadence.attente(Instant::now()) } else { Duration::from_millis(500) };
             let _ = source.reveil.recv_timeout(delai);
             if let Some(cadre) = source.derniere() {
