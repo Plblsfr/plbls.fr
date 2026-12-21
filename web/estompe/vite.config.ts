@@ -41,6 +41,7 @@ export default defineConfig(({ mode }) => ({
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
           { src: 'icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
         ],
+        shortcuts: [{ name: 'Pellicule', short_name: 'Pellicule', url: '/#/pellicule', icons: [{ src: 'raccourci-pellicule.png', sizes: '192x192', type: 'image/png' }] }],
       },
       workbox: {
         importScripts: ['push-sw.js'],

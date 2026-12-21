@@ -34,6 +34,9 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.Lifecycle
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -134,6 +137,13 @@ class EstompeNative(private val activity: MainActivity) {
   @JavascriptInterface fun pelliculeDemanderAcces() = Pellicule.demanderAcces(activity)
   @JavascriptInterface fun pelliculeDemanderGestion() = Pellicule.demanderGestion(activity)
   @JavascriptInterface fun pelliculeRepondre(confirmer: Boolean) = Pellicule.repondre(activity, confirmer)
+  @JavascriptInterface fun pelliculeRaccourci(): Boolean {
+    if (!ShortcutManagerCompat.isRequestPinShortcutSupported(activity)) return false
+    val raccourci = ShortcutInfoCompat.Builder(activity, "pellicule").setShortLabel(activity.getString(R.string.raccourci_pellicule))
+      .setIcon(IconCompat.createWithResource(activity, R.drawable.ic_raccourci_pellicule_icone))
+      .setIntent(Intent(activity, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("open", "/#/pellicule")).build()
+    return ShortcutManagerCompat.requestPinShortcut(activity, raccourci, null)
+  }
 
   // Mode conduite (DriveService) : réglages en JSON, démarrage/arrêt, moteurs de voix, voitures Bluetooth, modèle de dictée
   private val drive by lazy { DriveStore(activity) }

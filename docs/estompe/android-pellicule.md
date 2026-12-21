@@ -24,3 +24,10 @@ L'app Android envoie toute seule les photos et vidéos du téléphone dans Pelli
 - Pellicule → téléphone : `GET /sync` donne les fichiers de ce téléphone mis à la corbeille sur le serveur. À l'ouverture de l'app, ils
   partent dans la corbeille d'Android (`createTrashRequest`, Android 11 et plus). Avec l'accès spécial « Gestion des médias »
   (`MANAGE_MEDIA`, Android 12 et plus, bouton dans les réglages), Android ne demande pas de confirmation.
+
+## Raccourci sur l'écran d'accueil
+
+Un appui long sur l'icône Plbls propose « Pellicule » (raccourci statique, `res/xml/shortcuts.xml`), que l'on peut glisser sur l'écran
+d'accueil. Paramètres › Sauvegarde des photos › « Ajouter Pellicule à l'écran d'accueil » l'épingle directement (`pelliculeRaccourci()`,
+`ShortcutManagerCompat.requestPinShortcut`). Le raccourci ouvre l'app avec l'extra `open` = `/#/pellicule`, comme une notification.
+La PWA déclare le même raccourci dans son manifeste (`web/estompe/vite.config.ts`).
