@@ -4,6 +4,12 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.1.1 / applis 1.9.0 - 2026-12-21
+
+- [x] Pellicule : la recherche par contenu ne cherche plus le début d'une étiquette (« chat » trouvait les photos étiquetées « château ») mais le mot entier, au singulier ou au pluriel, et ignore les étiquettes trop peu sûres (score sous 0,15). Non vérifié : sur la vraie photothèque.
+- [x] Pellicule : la frise des années devient la barre de défilement de Photos. Les années sont placées sur toute la hauteur au prorata du nombre de photos, un repère suit le défilement, le survol affiche le mois visé et un clic ou un glisser y amène ; les flèches du clavier passent d'une année à l'autre. Non vérifié : rendu sur téléphone et avec une vraie photothèque de plusieurs milliers d'éléments.
+- [x] Pellicule : réunir, ignorer et photos de groupe dans Personnes. On coche plusieurs personnes pour les réunir en une seule, les ignorer (liste « Personnes ignorées » pour les rétablir) ou voir les photos où elles sont toutes ; la fiche d'une personne sépare ses photos seule et avec d'autres. Non fait : groupes de personnes enregistrés sous un nom. Non vérifié : rendu sur téléphone réel, migration sur la base de production.
+
 ## api 1.1.1 / applis 1.8.0 - 2026-12-20
 
 - [x] Atelier orchestré. Nouveau moteur « Orchestré » dans l'Atelier de l'app Windows : Opus (Claude Code) découpe le code en petites tâches et valide le plan avec toi. Des modèles locaux ou Haiku codent chaque tâche sur sa propre branche, une review locale d'un autre éditeur relit (2 tours de correction par défaut, réglable), Sonnet assemble, un modèle local lance les contrôles, puis Opus fait la code review finale. Le résultat arrive sur une branche `atelier/…` du projet. Rôles et éditeur de chaque modèle dans les réglages de l'Atelier. Panneau « Suivi » : avancement des tâches, ce que fait chaque modèle, consommation de l'abonnement Claude (5 heures, 7 jours) et usage par modèle. Les réponses des modèles affichent titres et tableaux Markdown. Non vérifié : session réelle avec des modèles locaux et Claude Code dans l'app Windows.
