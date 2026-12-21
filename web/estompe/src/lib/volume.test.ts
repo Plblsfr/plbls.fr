@@ -37,8 +37,13 @@ describe('participantMenu', () => {
   it("n'ajoute rien sur soi-même (menu natif)", () => {
     expect(participantMenu({ ...base, self: true, canModerate: true })).toEqual([])
   })
-  it('ajoute le réglage du volume quand la tuile le permet', () => {
-    expect(labels(participantMenu({ ...base, adjust: () => {} }))).toEqual(['Rendre muet pour moi', 'Régler le volume'])
+  it('ajoute le curseur de volume, de 0 à 300 %, branché sur le réglage', () => {
+    const vus: number[] = []
+    const items = participantMenu({ ...base, volume: { valeur: 120, onchange: (v) => vus.push(v) } })
+    expect(labels(items)).toEqual(['Rendre muet pour moi', 'Volume'])
+    expect(items[1].curseur).toMatchObject({ valeur: 120, min: 0, max: 300, unite: ' %' })
+    items[1].curseur?.onchange(80)
+    expect(vus).toEqual([80])
   })
   it('ne propose que les coupures permises par les rôles', () => {
     const mod = { ...base, canModerate: true }
@@ -49,8 +54,8 @@ describe('participantMenu', () => {
     const calls: unknown[] = []
     const items = participantMenu({ ...base, canModerate: true, mod: { mic_off: true }, moderate: (m) => calls.push(m) })
     expect(labels(items)).toEqual(['Rendre muet pour moi', 'Rétablir le micro du serveur', 'Couper le son du serveur'])
-    items[1].run()
-    items[2].run()
+    items[1].run?.()
+    items[2].run?.()
     expect(calls).toEqual([{ mic_off: false, sound_off: false }, { mic_off: true, sound_off: true }])
   })
 })
