@@ -4,7 +4,9 @@
   import { notify } from '../../lib/ui'
   import { pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
+  import PelliculeRetouche from './PelliculeRetouche.svelte'
   import { pellicule } from './pellicule.svelte'
+  import { nettoyer, tournerCadre } from './retouche'
   import { quand } from './vues'
 
   let { medias, id, onaller, onclose, onalbum, ondelete, onrestore }: {
@@ -24,6 +26,7 @@
   let infos = $state(false)
   let video = $state('')
   let telechargement = $state(false)
+  let retouche = $state(false)
   let albumBouton = $state<HTMLButtonElement>()
   let analyse = $state<AnalyseVue | null>(null)
   let glisse = $state(0)
@@ -79,7 +82,7 @@
 
   const aller = (d: number) => { const m = medias[i + d]; if (m) onaller(m.id) }
   const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(e instanceof Error ? e.message : 'Action impossible.'))
-  const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360 }))
+  const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360, ...(m.edits?.crop ? { edits: nettoyer({ ...m.edits, crop: tournerCadre(m.edits.crop) }) } : {}) }))
 
   async function telecharger(m: Media) {
     telechargement = true
@@ -93,6 +96,7 @@
 
   const touche = (e: KeyboardEvent) => {
     const cible = e.target as HTMLElement
+    if (retouche) return
     if ((cible !== document.body && !cible.closest('.pel-vis')) || cible.closest('input, textarea, video')) return
     if (e.key === 'Escape' && !e.defaultPrevented) onclose()
     else if (e.key === 'ArrowLeft') aller(-1)
@@ -113,6 +117,7 @@
       {:else}
         <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
         <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
+        {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits} onclick={() => (retouche = true)} />{/if}
         <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
         <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.modifier(media, { archived: !media.archived }))} />
         <BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />
@@ -149,4 +154,5 @@
       </aside>
     {/if}
   </div>
+  {#if retouche}<PelliculeRetouche {media} onclose={() => (retouche = false)} />{/if}
 {/if}

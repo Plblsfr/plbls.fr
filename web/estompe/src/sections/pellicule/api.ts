@@ -1,5 +1,6 @@
 import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
 import { config } from '../../lib/config'
+import type { Retouche } from './retouche'
 
 export const PELLICULE_URL = config.pelliculeUrl
 export const pelliculeOn = () => !!PELLICULE_URL
@@ -26,6 +27,7 @@ export interface Media {
   favorite: boolean
   archived: boolean
   rotation: 0 | 90 | 180 | 270
+  edits?: Retouche | null
   state: 'processing' | 'ready'
   thumbnail: boolean
   preview: boolean
@@ -43,7 +45,7 @@ export type Role = 'owner' | 'add' | 'read'
 export interface Album { id: string; owner: string; name: string; cover_id: string | null; count: number; role: Role; created_at: string; updated_at: string }
 export interface Partage { id: string; email: string; role: 'read' | 'add'; created_at: string }
 export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
-export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string }
+export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string; edits?: Retouche | null }
 export type Variante = 'thumbnail' | 'preview' | 'original' | 'video'
 export interface Avancement { remaining: number; queue: number; eta_seconds: number | null }
 export interface Recherche { q?: string; person?: string; faces?: 'solo' | 'group' }
