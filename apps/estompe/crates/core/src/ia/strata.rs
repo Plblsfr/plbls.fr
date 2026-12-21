@@ -36,6 +36,7 @@ pub struct ModeleStrata {
 pub const FICHIER: &str = "fichier";
 pub const ARCHITECTURES: &[&str] = &["qwen35moe", "qwen4exp", "inkling2", "inkling2_loop", "hy_v4_flash", "nemochonk"];
 const CATALOGUE: &str = "catalogue.json";
+const CARTE: &str = "carte";
 
 impl ModeleStrata {
     pub fn id(&self) -> String {
@@ -130,7 +131,7 @@ fn verdict(v: Option<&str>) -> &'static str {
     }
 }
 
-pub fn lire_catalogue(reponse: &serde_json::Value) -> Result<Vec<ModeleStrata>, String> {
+pub fn lire_catalogue(reponse: &serde_json::Value) -> Result<(Vec<ModeleStrata>, Option<u64>), String> {
     let resultat = &reponse["result"];
     let texte = resultat["content"][0]["text"].as_str().ok_or("réponse de Strata illisible")?;
     let donnees: serde_json::Value = serde_json::from_str(texte).map_err(|e| e.to_string())?;
@@ -153,7 +154,13 @@ pub fn lire_catalogue(reponse: &serde_json::Value) -> Result<Vec<ModeleStrata>, 
             liste.push(ModeleStrata { famille: famille.into(), modele: modele.into(), nom: format!("{titre} {modele}"), taille: (go * 1e9) as u64, memoire: format!("{memoire}{}", verdict(t["on_this_pc"].as_str())) });
         }
     }
-    Ok(liste)
+    let carte = donnees["this_pc"]["gpus"].as_array().into_iter().flatten().filter(|g| g["usable"].as_bool() != Some(false)).max_by(|a, b| a["vram_gb"].as_f64().unwrap_or(0.0).total_cmp(&b["vram_gb"].as_f64().unwrap_or(0.0))).and_then(|g| g["index"].as_u64());
+    Ok((liste, carte))
+}
+
+fn carte(racine: &Path) -> Option<u64> {
+    let lue = || fs::read_to_string(dossier_strata(racine).join(CARTE)).ok()?.trim().parse().ok();
+    lue().or_else(|| catalogue(racine).ok().and_then(|_| lue()))
 }
 
 pub fn catalogue(racine: &Path) -> Result<Vec<ModeleStrata>, String> {
@@ -191,18 +198,27 @@ pub fn catalogue(racine: &Path) -> Result<Vec<ModeleStrata>, String> {
     })();
     let _ = enfant.kill();
     let _ = enfant.wait();
-    let liste = resultat?;
+    let (liste, carte) = resultat?;
     fs::create_dir_all(dossier_strata(racine)).map_err(|e| e.to_string())?;
+    match carte {
+        Some(c) => fs::write(dossier_strata(racine).join(CARTE), c.to_string()).map_err(|e| e.to_string())?,
+        None => {
+            let _ = fs::remove_file(dossier_strata(racine).join(CARTE));
+        }
+    }
     fs::write(dossier_strata(racine).join(CATALOGUE), serde_json::to_vec(&liste).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     Ok(liste)
 }
 
-pub fn arguments_lancement(m: &ModeleStrata, fichier: Option<&Path>, donnees: &Path, port: u16, contexte: Option<u32>) -> Vec<String> {
+pub fn arguments_lancement(m: &ModeleStrata, fichier: Option<&Path>, carte: Option<u64>, donnees: &Path, port: u16, contexte: Option<u32>) -> Vec<String> {
     let mut a: Vec<String> = match fichier {
         Some(f) => vec!["launch".into(), "--model-path".into(), f.to_string_lossy().into_owned(), "--custom-label".into(), m.modele.clone()],
         None => vec!["launch".into(), "--family".into(), m.famille.clone(), "--model".into(), m.modele.clone()],
     };
     a.extend(["--data-dir".into(), donnees.to_string_lossy().into_owned()]);
+    if let Some(c) = carte {
+        a.extend(["--gpu".into(), c.to_string()]);
+    }
     if let Some(c) = contexte {
         a.extend(["--context".into(), c.max(8192).to_string()]);
     }
@@ -249,7 +265,7 @@ pub fn lancer(racine: &Path, m: &ModeleStrata, port: u16, cle: &str, contexte: O
         }
     }
     fs::create_dir_all(&dossier).map_err(|e| e.to_string())?;
-    let mut c = commande(racine, &arguments_lancement(m, fichier.as_deref(), &dossier, port, contexte))?;
+    let mut c = commande(racine, &arguments_lancement(m, fichier.as_deref(), carte(racine), &dossier, port, contexte))?;
     let mut enfant = c.env(VARIABLE_CLE, cle).env("STRATA_EXIT_WITH_PARENT", "1").stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("lancement de Strata impossible : {e}"))?;
     let erreurs = enfant.stderr.take().map(|e| std::thread::spawn(move || BufReader::new(e).lines().map_while(Result::ok).collect::<Vec<_>>()));
     let mut fin = Vec::new();
@@ -306,9 +322,11 @@ mod tests {
                 {"model": "Q2_0", "download_gb": 66.4, "ram_needed_gb": 48, "on_this_pc": "fits"},
                 {"model": "IQ1_M", "download_gb": 30.0, "ram_needed_gb": 32, "offered": false}]},
             {"family": "hy4-flash", "title": "Hy4-Flash", "available": false, "sizes": [{"model": "SQ-64", "download_gb": 70.0}]},
-            {"family": "inkling-2-mini", "title": "Inkling 2 Mini", "sizes": [{"model": "SQ-10", "download_gb": 10.47, "ram_needed_gb": 11, "on_this_pc": "may run slower"}]}]});
+            {"family": "inkling-2-mini", "title": "Inkling 2 Mini", "sizes": [{"model": "SQ-10", "download_gb": 10.47, "ram_needed_gb": 11, "on_this_pc": "may run slower"}]}],
+            "this_pc": {"gpus": [{"index": 0, "name": "AMD Radeon(TM) Graphics", "vram_gb": 0.5, "usable": false}, {"index": 1, "name": "AMD Radeon RX 7800 XT", "vram_gb": 16.0, "usable": true}]}});
         let reponse = serde_json::json!({"jsonrpc": "2.0", "id": 2, "result": {"content": [{"type": "text", "text": donnees.to_string()}], "isError": false}});
-        let liste = lire_catalogue(&reponse).unwrap();
+        let (liste, carte) = lire_catalogue(&reponse).unwrap();
+        assert_eq!(carte, Some(1));
         assert_eq!(liste.iter().map(|m| m.id()).collect::<Vec<_>>(), ["strata:qwen/Q2_0", "strata:inkling-2-mini/SQ-10"]);
         assert_eq!(liste[0].nom, "Qwen3.8-Flash-Next Q2_0");
         assert_eq!(liste[0].taille, 66_400_000_000);
@@ -316,16 +334,18 @@ mod tests {
         assert!(liste[1].memoire.ends_with("plus lent sur ce PC"));
         let erreur = serde_json::json!({"result": {"content": [{"type": "text", "text": "{\"error\": \"no setup\"}"}], "isError": true}});
         assert_eq!(lire_catalogue(&erreur), Err("Strata : no setup".into()));
+        let sans_carte = serde_json::json!({"result": {"content": [{"type": "text", "text": "{\"families\": []}"}]}});
+        assert_eq!(lire_catalogue(&sans_carte), Ok((vec![], None)));
     }
 
     #[test]
     fn lancement_local_avec_cle_et_contexte() {
         let m = exemple();
-        let a = arguments_lancement(&m, None, Path::new("d"), 4321, Some(4096)).join(" ");
-        assert_eq!(a, "launch --family qwen4-35b-a3b --model Compact --data-dir d --context 8192 --access local --port 4321 --api-key-env ESTOMPE_STRATA_CLE --yes --no-tui --restart");
-        assert!(!arguments_lancement(&m, None, Path::new("d"), 1, None).contains(&"--context".to_string()));
+        let a = arguments_lancement(&m, None, Some(1), Path::new("d"), 4321, Some(4096)).join(" ");
+        assert_eq!(a, "launch --family qwen4-35b-a3b --model Compact --data-dir d --gpu 1 --context 8192 --access local --port 4321 --api-key-env ESTOMPE_STRATA_CLE --yes --no-tui --restart");
+        assert!(!arguments_lancement(&m, None, None, Path::new("d"), 1, None).contains(&"--context".to_string()));
         let f = ModeleStrata { famille: FICHIER.into(), modele: "a.gguf".into(), ..m };
-        assert!(arguments_lancement(&f, Some(Path::new("m/a.gguf")), Path::new("d"), 1, None).join(" ").starts_with("launch --model-path m/a.gguf --custom-label a.gguf --data-dir d"));
+        assert!(arguments_lancement(&f, Some(Path::new("m/a.gguf")), None, Path::new("d"), 1, None).join(" ").starts_with("launch --model-path m/a.gguf --custom-label a.gguf --data-dir d"));
     }
 
     #[test]
