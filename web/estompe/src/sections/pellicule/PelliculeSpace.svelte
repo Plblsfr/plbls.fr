@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Segments, Icon, Loader, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Segments, Icon, Loader, Squelette, confirmer, menuFrom, pluriel, saisir, type MenuItem } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { hrefs, router } from '../../lib/route.svelte'
@@ -225,7 +225,7 @@
         {:else if liste?.erreur && !medias.length}
           <Alerte ton="danger">{liste.erreur}{#snippet action()}<Bouton variante="lien" compact onclick={() => (filtre ? pellicule.charger(filtre) : recherche && pellicule.chercher(recherche))}>Réessayer</Bouton>{/snippet}</Alerte>
         {:else if liste ? !liste.charge : !detail}
-          <Loader text="Chargement" />
+          <div class="pel-squelette" role="status" aria-label="Chargement des photos">{#each { length: 24 }, i (i)}<Squelette forme="bloc" />{/each}</div>
         {:else if !medias.length}
           {#if vue === 'photos'}
             <EtatVide icone="image" titre="Ta pellicule est vide" texte="Importe des photos et des vidéos depuis cet appareil, ou active la sauvegarde sur ton téléphone Android.">

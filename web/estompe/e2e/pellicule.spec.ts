@@ -162,6 +162,7 @@ test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer'
   await page.getByRole('dialog').getByRole('button', { name: 'Réunir' }).click()
   await expect.poll(() => srv.personnes.map((x) => x.id)).toEqual(['p2', 'p3'])
   expect(srv.personnes[0].ids.sort()).toEqual(['m000', 'm004', 'm007'])
+  await expect(page.getByRole('button', { name: 'Choisir Sans nom' })).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Choisir Sans nom' }).click()
   await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Ignorer' }).click()

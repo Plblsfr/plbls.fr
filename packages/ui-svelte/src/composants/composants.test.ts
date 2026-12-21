@@ -13,6 +13,7 @@ import Interrupteur from './Interrupteur.svelte'
 import Progression from './Progression.svelte'
 import Puce from './Puce.svelte'
 import Segments from './Segments.svelte'
+import Squelette from './Squelette.svelte'
 
 const texte = (t: string) => createRawSnippet(() => ({ render: () => `<span>${t}</span>` }))
 
@@ -165,6 +166,21 @@ describe('Puce', () => {
   it('devient un bouton à bascule quand elle est cliquable', () => {
     render(Puce, { actif: true, onclick: () => {}, children: texte('Texte') })
     expect(screen.getByRole('button', { name: 'Texte' })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('Squelette', () => {
+  it('annonce le chargement seulement avec un label', () => {
+    const { container } = render(Squelette, { forme: 'ligne', nombre: 3, label: 'Chargement des titres' })
+    expect(screen.getByRole('status', { name: 'Chargement des titres' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.os-ligne')).toHaveLength(3)
+  })
+
+  it('reste décoratif sans label', () => {
+    const { container } = render(Squelette, { forme: 'bloc', hauteur: '120px' })
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(container.querySelector('.squelette')).toHaveAttribute('aria-hidden', 'true')
+    expect(container.querySelector('.os-bloc')).toHaveStyle({ height: '120px' })
   })
 })
 

@@ -11,11 +11,8 @@ workspace = true
 
 [dependencies]
 estompe-core.workspace = true
-estompe-block.workspace = true
-estompe-block-vocal.workspace = true
 axum.workspace = true
 reqwest.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 tokio.workspace = true

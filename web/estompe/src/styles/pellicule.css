@@ -135,3 +135,5 @@
 @media (hover: none) { .pel-personne-coche { opacity: 1; } }
 .pel-personne-case.on .pel-visage { outline: 3px solid var(--rose); outline-offset: 2px; }
 .pel-personnes-cachees .pel-visage { opacity: 0.6; }
+.pel-squelette { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px; }
+.pel-squelette > * { aspect-ratio: 1; }

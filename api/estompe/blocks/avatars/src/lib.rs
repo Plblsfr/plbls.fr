@@ -79,7 +79,7 @@ async fn lire_image(
         _ => Err(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_image",
-            &format!("image PNG ou JPEG de {cote} au plus attendue"),
+            &format!("image PNG, JPEG ou WebP de {cote} au plus attendue"),
         )),
     }
 }
@@ -425,7 +425,7 @@ const IMAGE_SERVEUR: &[(&str, &str)] = &[
     ("404", "serveur introuvable ou non membre"),
     ("413", "too_large"),
 ];
-const IMAGE_LUE: &[(&str, &str)] = &[("200", "image PNG ou JPEG"), ("404", "introuvable")];
+const IMAGE_LUE: &[(&str, &str)] = &[("200", "image PNG, JPEG ou WebP"), ("404", "introuvable")];
 const VERSIONS: &[(&str, &str)] = &[("200", "ok")];
 const SERVEUR_404: &[(&str, &str)] = &[("204", "ok"), ("404", "serveur introuvable ou non membre")];
 const ICONE_ECRITE: &[(&str, &str)] = &[
@@ -453,7 +453,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Put,
         "/me/avatar",
         "comptes",
-        "Définir son avatar (PNG ou JPEG, 256 Ko et 512 px au plus)",
+        "Définir son avatar (PNG, JPEG ou WebP, 256 Ko et 512 px au plus)",
         IMAGE_ECRITE,
     ),
     (
@@ -467,7 +467,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Put,
         "/me/camera-background",
         "comptes",
-        "Définir son fond de caméra personnalisé (PNG ou JPEG, 1 Mo et 1920 px au plus)",
+        "Définir son fond de caméra personnalisé (PNG, JPEG ou WebP, 1 Mo et 1920 px au plus)",
         IMAGE_ECRITE,
     ),
     (
@@ -530,7 +530,7 @@ const DOC: &[Doc] = &[
         HttpMethod::Put,
         "/servers/{id}/icon",
         "serveurs",
-        "Définir l'icône du serveur (PNG ou JPEG, 256 Ko et 512 px au plus)",
+        "Définir l'icône du serveur (PNG, JPEG ou WebP, 256 Ko et 512 px au plus)",
         ICONE_ECRITE,
     ),
     (
@@ -737,6 +737,15 @@ mod tests {
             image::analyser(&avec_sos).map(|a| (a.largeur, a.hauteur)),
             Some((10, 20))
         );
+        let mut vp8l = b"RIFF\x1a\0\0\0WEBPVP8L\x0d\0\0\0\x2f".to_vec();
+        vp8l.extend((63u32 | 31 << 14).to_le_bytes());
+        vp8l.extend([0; 5]);
+        let a = image::analyser(&vp8l).unwrap();
+        assert_eq!((a.type_mime, a.largeur, a.hauteur), ("image/webp", 64, 32));
+        let mut anime = b"RIFF\x1a\0\0\0WEBPVP8X\x0a\0\0\0\x02".to_vec();
+        anime.extend([0; 9]);
+        assert!(image::analyser(&anime).is_none());
+        assert!(image::analyser(&vp8l[..20]).is_none());
         assert!(image::analyser(b"<svg onload=x>").is_none());
         assert!(image::analyser(b"GIF89a\x01\x00\x01\x00").is_none());
     }

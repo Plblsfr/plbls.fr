@@ -12,13 +12,10 @@ workspace = true
 [dependencies]
 axum.workspace = true
 estompe-core.workspace = true
-estompe-block.workspace = true
 rand.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sqlx.workspace = true
 tokio.workspace = true
-tracing.workspace = true
 utoipa.workspace = true
 utoipa-axum.workspace = true
 

@@ -4,10 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.1.1 / applis 1.9.1 - 2026-12-21
+## api 1.2.0 / applis 1.10.0 - 2026-12-21
 
 - [x] Strata démarre sur la bonne carte graphique. Sur un PC avec une puce graphique intégrée au processeur, Strata lançait le modèle sur celle-ci (carte 0, gfx1036) et s'arrêtait (« not an architecture this Strata engine was compiled for ») ; Estompe passe maintenant --gpu avec la carte utilisable qui a le plus de mémoire, lue dans le catalogue de Strata. Non vérifié : app Windows réelle (correspondance entre le numéro de carte de Strata et celui du moteur).
 - [x] Strata relit la carte graphique avant chaque lancement. Le numéro de carte passé en --gpu venait d'un catalogue lu avant l'installation du moteur HIP de Strata, quand Strata numérote les cartes dans l'ordre de Windows et non dans celui de HIP : sur un PC avec une puce graphique intégrée, le moteur restait sur celle-ci. Le catalogue est maintenant relu juste avant chaque lancement, et si le moteur refuse encore la carte, Estompe relit la carte et relance une fois. Non vérifié : app Windows réelle.
+- [x] Estompe paraît plus rapide. Écrans squelette (nouveau composant Squelette de @plbls/ui-svelte) à la place du logo de chargement dans la bibliothèque de films et la grille de photos ; affiches des films chargées seulement quand elles approchent de l'écran ; avatars et icônes de serveur envoyés en WebP quand le navigateur sait l'encoder (bien plus légers que le PNG), l'API les accepte désormais, ainsi que les fonds de caméra WebP ; recherche de lieux d'Escale attendue 250 ms après la frappe au lieu d'un appel par touche, avec le délai de 10 s gardé ; nginx compresse aussi le JSON et envoie Vary: Accept-Encoding ; dépendances Rust inutilisées retirées (estompe-block dans les blocs, subtle, sqlx, tracing, utoipa-axum). Non vérifié : rendu sur Safari (pas d'encodage WebP, repli sur PNG), apps Windows et Android réelles.
 
 ## api 1.1.1 / applis 1.9.0 - 2026-12-21
 
