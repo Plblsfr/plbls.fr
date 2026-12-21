@@ -2,7 +2,7 @@
   import { BoutonIcone, Icon, Loader, fermableParRetour, octets, pieger } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { pelliculeApi, source, type AnalyseVue, type Media } from './api'
+  import { pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
   import { pellicule } from './pellicule.svelte'
   import { quand } from './vues'
@@ -57,6 +57,8 @@
   }
 
   $effect(() => fermableParRetour(onclose))
+
+  $effect(() => { if (i >= 0) for (const d of [1, -1, 2]) precharger(medias[i + d]) })
 
   $effect(() => {
     if (i >= 0 || !dernier) return

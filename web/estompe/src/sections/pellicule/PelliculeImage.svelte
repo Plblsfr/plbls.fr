@@ -18,8 +18,11 @@
     const prete = variante === 'thumbnail' ? media.thumbnail : variante === 'preview' ? media.preview : true
     if (!prete) { url = ''; return }
     let fini = false
+    let net = false
     rate = false
-    source(media.id, variante).then((u) => { if (!fini) url = u }, () => { if (!fini) rate = true })
+    const urgent = variante === 'preview'
+    if (urgent && media.thumbnail) source(media.id, 'thumbnail', true).then((u) => { if (!fini && !net) url = u }, () => {})
+    source(media.id, variante, urgent).then((u) => { if (!fini) { net = true; url = u } }, () => { if (!fini) rate = true })
     return () => { fini = true }
   })
 </script>
