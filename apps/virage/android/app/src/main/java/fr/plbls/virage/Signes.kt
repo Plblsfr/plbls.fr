@@ -42,3 +42,9 @@ fun Context.texteConsigne(guidage: Guidage) = when {
   guidage.prochaine.sortie > 0 -> getString(R.string.sortie, guidage.prochaine.sortie, guidage.prochaine.nom)
   else -> guidage.prochaine.nom
 }
+
+fun Context.texteProche(proche: Proche) = when {
+  !proche.dedans -> texteDistance(proche.distanceM)
+  proche.resteM > 0 -> getString(R.string.encore, texteDistance(proche.resteM))
+  else -> ""
+}

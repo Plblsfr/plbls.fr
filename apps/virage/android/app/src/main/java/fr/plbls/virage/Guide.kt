@@ -1,17 +1,11 @@
 package fr.plbls.virage
 
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
-import org.maplibre.geojson.Point
 
-private const val METRES_PAR_DEGRE = 6_371_008.8 * PI / 180
 private const val RETOUR_M = 50.0
 private const val AVANCE_M = 1500.0
-private const val PRUDENCE = 0.02
 private const val ECART_M = 45.0
 private const val ECARTS_AVANT_RECALCUL = 3
 private const val ARRIVEE_M = 30.0
@@ -41,20 +35,20 @@ data class Guidage(
 )
 
 class Guide(private val trajet: Trajet) {
-  private val trace = trajet.trace
+  private val ligne = Ligne(trajet.trace)
   private val manoeuvres = trajet.manoeuvres
-  private val cumul = DoubleArray(trace.size).also { for (i in 1 until it.size) it[i] = it[i - 1] + ecart(trace[i - 1], trace[i]) }
-  private val departs = manoeuvres.map { cumul[it.debut] }
-  private var parcouru = 0.0
+  private val departs = manoeuvres.map { ligne.cumul[it.debut] }
+  var parcouru = 0.0
+    private set
   private var ecarts = 0
   private var prochaine = 0
   private var annonce = Double.MAX_VALUE
 
   fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long): Pair<Guidage, String?> {
     val tolerance = max(ECART_M, 2 * precision)
-    var (ecart, lieu) = projeter(latitude, longitude, parcouru - RETOUR_M, parcouru + AVANCE_M)
+    var (ecart, lieu) = ligne.projeter(latitude, longitude, parcouru - RETOUR_M, parcouru + AVANCE_M, parcouru)
     if (ecart > tolerance) {
-      val partout = projeter(latitude, longitude, 0.0, cumul.last())
+      val partout = ligne.projeter(latitude, longitude, 0.0, ligne.longueur, parcouru)
       ecart = partout.first
       lieu = partout.second
     }
@@ -67,7 +61,7 @@ class Guide(private val trajet: Trajet) {
     val horsRoute = ecarts >= ECARTS_AVANT_RECALCUL
     val rang = departs.indexOfFirst { it > parcouru }.let { if (it < 0) manoeuvres.lastIndex else it }
     val distance = (departs[rang] - parcouru).coerceAtLeast(0.0)
-    val reste = cumul.last() - parcouru
+    val reste = ligne.longueur - parcouru
     val arrive = !horsRoute && reste < ARRIVEE_M
     val voix = when {
       ecarts > 0 -> null
@@ -118,36 +112,7 @@ class Guide(private val trajet: Trajet) {
     val longueur = departs[rang] - departs[rang - 1]
     return (ensuite + if (longueur > 0) manoeuvres[rang - 1].dureeS * distance / longueur else 0.0).roundToInt()
   }
-
-  private fun projeter(latitude: Double, longitude: Double, de: Double, a: Double): Pair<Double, Double> {
-    val ouest = cos(latitude * PI / 180) * METRES_PAR_DEGRE
-    var note = Double.MAX_VALUE
-    var retenu = Double.MAX_VALUE to parcouru
-    for (i in 1 until trace.size) {
-      if (cumul[i] < de) continue
-      if (cumul[i - 1] > a) break
-      val x = (trace[i - 1].longitude() - longitude) * ouest
-      val y = (trace[i - 1].latitude() - latitude) * METRES_PAR_DEGRE
-      val dx = (trace[i].longitude() - longitude) * ouest - x
-      val dy = (trace[i].latitude() - latitude) * METRES_PAR_DEGRE - y
-      val carre = dx * dx + dy * dy
-      val part = if (carre > 0) (-(x * dx + y * dy) / carre).coerceIn(0.0, 1.0) else 0.0
-      val ecart = hypot(x + part * dx, y + part * dy)
-      val lieu = cumul[i - 1] + part * (cumul[i] - cumul[i - 1])
-      val candidate = ecart + PRUDENCE * (lieu - parcouru).coerceAtLeast(0.0)
-      if (candidate < note) {
-        note = candidate
-        retenu = ecart to lieu
-      }
-    }
-    return retenu
-  }
 }
-
-private fun ecart(a: Point, b: Point) = hypot(
-  (b.longitude() - a.longitude()) * cos((a.latitude() + b.latitude()) / 2 * PI / 180),
-  b.latitude() - a.latitude(),
-) * METRES_PAR_DEGRE
 
 private fun arrondir(metres: Double, fin: Int = 300): Int {
   val pas = if (metres >= 1000) 100 else if (metres >= fin) 50 else 10

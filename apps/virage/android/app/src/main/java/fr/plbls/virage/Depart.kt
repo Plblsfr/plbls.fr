@@ -1,8 +1,10 @@
 package fr.plbls.virage
 
 import android.app.Application
+import android.content.Context
 import android.location.Location
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.io.IOException
@@ -18,11 +20,20 @@ import org.json.JSONException
 
 private const val PAUSE_DE_FRAPPE_MS = 300L
 private const val LETTRES_MIN = 3
+private const val ESSENCE = "essence"
 
 sealed interface Etat {
   data object Accueil : Etat
 
   data class Recherche(val lieux: List<Lieu> = emptyList(), val message: Int? = null) : Etat
+
+  data class Proches(
+    val genre: Genre,
+    val essence: Essence,
+    val lieux: List<Lieu> = emptyList(),
+    val message: Int? = R.string.recherche_en_cours,
+    val connexion: Boolean = false,
+  ) : Etat
 
   data class Choix(
     val arrivee: Lieu,
@@ -36,6 +47,7 @@ sealed interface Etat {
 class Depart(application: Application) : AndroidViewModel(application) {
   private val courant = MutableStateFlow<Etat>(Etat.Accueil)
   val etat: StateFlow<Etat> = courant.asStateFlow()
+  private val reglages = application.getSharedPreferences("reglages", Context.MODE_PRIVATE)
   private var tache: Job? = null
 
   fun accueil() {
@@ -63,6 +75,34 @@ class Depart(application: Application) : AndroidViewModel(application) {
       }
     }
   }
+
+  fun montrer(genre: Genre, ici: Location?, essence: Essence = essencePreferee()) {
+    tache?.cancel()
+    reglages.edit { putString(ESSENCE, essence.name) }
+    val attente = Etat.Proches(genre, essence)
+    courant.value = attente
+    if (ici == null) {
+      courant.value = attente.copy(message = R.string.position_attendue)
+      return
+    }
+    tache = viewModelScope.launch {
+      courant.value = try {
+        val session = getApplication<Virage>().session
+        val lieux = withContext(Dispatchers.IO) { demanderProches(session, genre, essence, ici) }
+        attente.copy(lieux = lieux, message = R.string.aucun_proche.takeIf { lieux.isEmpty() })
+      } catch (_: NonConnecte) {
+        attente.copy(message = R.string.connexion_lieux, connexion = true)
+      } catch (refus: Refus) {
+        attente.copy(message = refus.raison)
+      } catch (_: IOException) {
+        attente.copy(message = R.string.sans_reseau)
+      } catch (_: JSONException) {
+        attente.copy(message = R.string.service_indisponible)
+      }
+    }
+  }
+
+  private fun essencePreferee() = Essence.entries.find { it.name == reglages.getString(ESSENCE, null) } ?: Essence.E10
 
   fun aller(arrivee: Lieu, depart: Location?) {
     tache?.cancel()
@@ -92,7 +132,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
   }
 
   fun connecter(retour: Uri, depart: Location?) {
-    val choix = courant.value as? Etat.Choix
+    val avant = courant.value
     tache?.cancel()
     tache = viewModelScope.launch {
       val connecte = try {
@@ -103,9 +143,10 @@ class Depart(application: Application) : AndroidViewModel(application) {
         false
       }
       when {
-        choix == null -> return@launch
-        connecte -> aller(choix.arrivee, depart)
-        else -> courant.value = choix.copy(message = R.string.connexion_echouee, connexion = true)
+        avant is Etat.Choix && connecte -> aller(avant.arrivee, depart)
+        avant is Etat.Choix -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
+        avant is Etat.Proches && connecte -> montrer(avant.genre, depart, avant.essence)
+        avant is Etat.Proches -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
       }
     }
   }

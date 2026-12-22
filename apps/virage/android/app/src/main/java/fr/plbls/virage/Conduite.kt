@@ -18,6 +18,8 @@ private const val ADIEU_MS = 10_000L
 private const val VITESSE_AVEC_CAP = 2f
 
 suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLatest { route ->
+  retardS.value = 0
+  parcouru = 0.0
   if (route == null || route.trajet.manoeuvres.isEmpty() || route.trajet.trace.size < 2) {
     guidage.value = null
     return@collectLatest
@@ -31,7 +33,8 @@ suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLate
       val (etape, texte) = guide.avancer(
         position.latitude, position.longitude, position.accuracy.toDouble(), position.speed.toDouble(), System.currentTimeMillis(),
       )
-      guidage.value = etape
+      parcouru = guide.parcouru
+      guidage.value = etape.avecRetard(retardS.value)
       arrive = etape.arrive
       texte?.let(voix::dire)
       if (etape.horsRoute && recalcul?.isActive != true && SystemClock.elapsedRealtime() - dernier > PAUSE_RECALCUL_MS) {
@@ -44,6 +47,8 @@ suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLate
   delay(ADIEU_MS)
   arriver()
 }
+
+fun Guidage.avecRetard(secondes: Int) = copy(resteS = resteS + secondes, heure = heure + secondes / 60 * 60_000L)
 
 private suspend fun Virage.recalculer(route: EnRoute, position: Location): EnRoute? = try {
   val cap = position.bearing.toInt().mod(360).takeIf { position.hasBearing() && position.speed > VITESSE_AVEC_CAP }

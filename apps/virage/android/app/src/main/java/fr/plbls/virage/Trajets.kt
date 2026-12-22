@@ -36,15 +36,23 @@ fun demanderTrajets(session: Session, latitude: Double, longitude: Double, arriv
     .put("depart", JSONObject().put("lat", latitude).put("lon", longitude).putOpt("cap", cap))
     .put("arrivee", JSONObject().put("lat", arrivee.latitude).put("lon", arrivee.longitude))
   val reponse = requete("${BuildConfig.ESCALE_URL}/trajets", corps.toString(), jeton = jeton)
-  return when (reponse.statut) {
-    200 -> lireTrajets(JSONObject(reponse.corps)).ifEmpty { throw Refus(R.string.sans_trajet) }
-    401 -> throw NonConnecte()
-    400 -> throw Refus(R.string.hors_de_france)
-    403 -> throw Refus(R.string.acces_refuse)
-    422 -> throw Refus(R.string.sans_trajet)
-    429 -> throw Refus(R.string.trop_de_demandes)
-    else -> throw Refus(R.string.service_indisponible)
-  }
+  return lireTrajets(accepter(reponse)).ifEmpty { throw Refus(R.string.sans_trajet) }
+}
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun lireEscale(session: Session, chemin: String): JSONObject {
+  val jeton = session.jeton() ?: throw NonConnecte()
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton))
+}
+
+private fun accepter(reponse: Reponse): JSONObject = when (reponse.statut) {
+  200 -> JSONObject(reponse.corps)
+  401 -> throw NonConnecte()
+  400 -> throw Refus(R.string.hors_de_france)
+  403 -> throw Refus(R.string.acces_refuse)
+  422 -> throw Refus(R.string.sans_trajet)
+  429 -> throw Refus(R.string.trop_de_demandes)
+  else -> throw Refus(R.string.service_indisponible)
 }
 
 fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("trajets").objets().map {

@@ -28,8 +28,8 @@ class ServiceTrajet : LifecycleService() {
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         etat.value = true
         virage.voix.ouvrir()
-        lifecycleScope.launch { virage.positions.collect {} }
         lifecycleScope.launch { virage.guider(virage.voix) { stopSelf() } }
+        lifecycleScope.launch { virage.surveiller(virage.voix) }
         lifecycleScope.launch {
           virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
         }
@@ -46,6 +46,8 @@ class ServiceTrajet : LifecycleService() {
     etat.value = false
     virage.enRoute.value = null
     virage.guidage.value = null
+    virage.bulletin.value = null
+    virage.proche.value = null
     virage.voix.fermer()
     super.onDestroy()
   }

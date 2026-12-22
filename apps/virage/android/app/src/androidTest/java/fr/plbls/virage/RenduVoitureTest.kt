@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.geojson.Point
 
 private const val LARGEUR = 800
 private const val HAUTEUR = 480
@@ -77,6 +78,7 @@ class RenduVoitureTest {
       assertEquals(250.0, route.currentDistance!!.displayDistance, 0.0)
       assertEquals("Arrivée", route.nextStep?.cue.toString())
       assertEquals(480L, modele.destinationTravelEstimate?.remainingTimeSeconds)
+      ecran.alerter(Proche(Alerte("z", ZONE, "Zone de danger", listOf(Point.fromLngLat(2.34, 48.86))), 800, 300))
       contexte.virage.guidage.value = etape.copy(horsRoute = true)
       assertTrue((consigne() as RoutingInfo).isLoading)
       contexte.virage.guidage.value = null

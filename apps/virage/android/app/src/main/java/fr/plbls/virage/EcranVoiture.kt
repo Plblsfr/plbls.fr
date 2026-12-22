@@ -9,13 +9,16 @@ import android.location.Location
 import android.view.ViewGroup
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
+import androidx.car.app.model.Alert
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
 import androidx.car.app.model.DateTimeWithZone
 import androidx.car.app.model.Distance
 import androidx.car.app.model.MessageTemplate
@@ -32,6 +35,7 @@ import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Step
 import androidx.car.app.navigation.model.TravelEstimate
 import androidx.car.app.navigation.model.Trip
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -39,6 +43,9 @@ import androidx.lifecycle.lifecycleScope
 import java.util.TimeZone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+private const val SIGNAL_M = 1500
+private const val SIGNAL_MS = 8_000L
 
 class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
   private val carte = Carte(contexte, lifecycle, contexte.isDarkMode)
@@ -49,6 +56,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var suivi: Job? = null
   private var localise = false
   private var navigue = false
+  private val signalees = mutableSetOf<String>()
 
   init {
     lifecycle.addObserver(this)
@@ -73,6 +81,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         }
       }
       launch { carContext.virage.guidage.collect(::annoncer) }
+      launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.voix.muette.collect { invalidate() } }
       carContext.virage.positions.collect(::placer)
     }
@@ -80,6 +89,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(position)
+    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
       localise = true
       invalidate()
@@ -94,6 +104,20 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     }
     if (guidage != null) navigation.updateTrip(voyage(guidage))
     invalidate()
+  }
+
+  fun alerter(proche: Proche?) {
+    if (proche == null || proche.distanceM > SIGNAL_M || !signalees.add(proche.alerte.id)) return
+    if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
+      CarToast.makeText(carContext, "${proche.alerte.titre}, ${carContext.texteProche(proche)}", CarToast.LENGTH_LONG).show()
+      return
+    }
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
+        .setSubtitle(CarText.create(carContext.texteProche(proche)))
+        .setIcon(icone(R.drawable.ic_alerte))
+        .build(),
+    )
   }
 
   private fun voyage(guidage: Guidage): Trip {

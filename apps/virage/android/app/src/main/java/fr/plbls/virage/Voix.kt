@@ -11,6 +11,7 @@ import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val MUET = "muet"
+private val DECIMALE = Regex("(\\d)\\.(\\d)")
 
 class Voix(private val contexte: Context) {
   private val reglages = contexte.getSharedPreferences("reglages", Context.MODE_PRIVATE)
@@ -65,7 +66,7 @@ class Voix(private val contexte: Context) {
       return
     }
     audio.requestAudioFocus(attention)
-    if (moteur?.speak(texte, TextToSpeech.QUEUE_ADD, null, "consigne") != TextToSpeech.SUCCESS) rendreLeSon()
+    if (moteur?.speak(texte.replace(DECIMALE, "$1,$2"), TextToSpeech.QUEUE_ADD, null, "consigne") != TextToSpeech.SUCCESS) rendreLeSon()
   }
 
   fun basculer() {

@@ -8,7 +8,22 @@ import org.json.JSONObject
 
 private const val GEOCODAGE = "https://data.geopf.fr/geocodage/search"
 
-data class Lieu(val nom: String, val detail: String, val latitude: Double, val longitude: Double)
+data class Lieu(val nom: String, val detail: String, val latitude: Double, val longitude: Double, val valeur: String = "", val distanceM: Int? = null)
+
+enum class Genre(val code: String, val titre: Int) {
+  CARBURANT("carburant", R.string.carburants),
+  PARKING("parking", R.string.parkings),
+  RECHARGE("recharge", R.string.recharge),
+}
+
+enum class Essence(val code: String, val nom: String) {
+  E10("e10", "SP95-E10"),
+  GAZOLE("gazole", "Gazole"),
+  SP98("sp98", "SP98"),
+  SP95("sp95", "SP95"),
+  E85("e85", "E85"),
+  GPLC("gplc", "GPL"),
+}
 
 @Throws(IOException::class)
 fun chercherLieux(texte: String, pres: Location?): List<Lieu> {
@@ -35,6 +50,39 @@ fun lireLieux(reponse: JSONObject): List<Lieu> =
     val (longitude, latitude) = point.optDouble(0) to point.optDouble(1)
     if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) null else Lieu(nom, detail, latitude, longitude)
   }.distinctBy { it.nom to it.detail }
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun demanderProches(session: Session, genre: Genre, essence: Essence, ici: Location): List<Lieu> = lireProches(
+  lireEscale(
+    session,
+    "lieux?" + formulaire("genre" to genre.code, "lat" to ici.latitude.toString(), "lon" to ici.longitude.toString(), "rayon_km" to "15"),
+  ),
+  genre, essence,
+)
+
+fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu> {
+  val lieux = reponse.optJSONArray("lieux").objets().mapNotNull { lieu ->
+    val d = lieu.getJSONObject("details")
+    fun nombre(cle: String) = if (d.isNull(cle)) null else d.getInt(cle)
+    val prix = d.optJSONObject("prix_mil")?.optInt(essence.code)?.takeIf { it > 0 }
+    val adresse = lieu.getString("adresse")
+    val (nom, detail, valeur) = when (genre) {
+      Genre.CARBURANT -> Triple(adresse.substringBeforeLast(", "), adresse.substringAfterLast(", ", ""), prix?.let { String.format(Locale.FRANCE, "%.3f €", it / 1000.0) } ?: return@mapNotNull null)
+      Genre.PARKING -> Triple(
+        lieu.getString("nom"),
+        listOfNotNull(nombre("places")?.let { "$it places" }, nombre("hauteur_cm")?.let { String.format(Locale.FRANCE, "%.2f m max", it / 100.0) }).joinToString(", "),
+        if (d.optBoolean("gratuit")) "Gratuit" else nombre("tarif_1h_cents")?.let { "${textePrix(it)}/h" }.orEmpty(),
+      )
+      Genre.RECHARGE -> Triple(
+        lieu.getString("nom").ifEmpty { adresse },
+        listOfNotNull(nombre("prises")?.let { "$it prise${if (it > 1) "s" else ""}" }, "gratuit".takeIf { d.optBoolean("gratuit") }).joinToString(", "),
+        nombre("puissance_kw")?.takeIf { it > 0 }?.let { "$it kW" }.orEmpty(),
+      )
+    }
+    Lieu(nom, detail, lieu.getDouble("lat"), lieu.getDouble("lon"), valeur, lieu.getInt("distance_m")) to prix
+  }
+  return (if (genre == Genre.CARBURANT) lieux.sortedBy { it.second } else lieux).map { it.first }
+}
 
 private fun JSONObject.premier(cle: String): String =
   optJSONArray(cle)?.optString(0) ?: optString(cle)

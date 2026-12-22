@@ -2,7 +2,7 @@
 
 Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
 
-État : carte, position, recherche d'un lieu, choix du trajet et guidage vocal. Ni alerte, ni trafic pour le moment. L'affichage en
+État : carte, position, recherche d'un lieu, choix du trajet, guidage vocal, alertes et lieux proches. L'affichage en
 voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 | Où | Quoi |
@@ -27,6 +27,15 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après trois positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), le trajet est recalculé, au plus toutes les 15 s. Le trajet
   s'arrête seul à l'arrivée.
+- **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
+  autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
+  vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
+  une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée ; le trajet, lui, ne les contourne pas.
+- **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
+- **Sans réseau** : la carte déjà chargée et les dernières alertes restent. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
+  manque, ou « Alertes indisponibles ».
+- **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
+- **Waze** : un bouton ouvre la destination dans Waze par son lien public. Aucune donnée n'en vient.
 - **Voix** : synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
@@ -125,5 +134,6 @@ adb shell pm list packages -i fr.plbls.virage
 ## Limites
 
 - Le Plan IGN couvre la France : hors des frontières, la carte est peu ou pas détaillée.
-- Sans réseau, seule la partie déjà chargée de la carte reste affichée, sans avertissement. L'avertissement arrive avec les alertes.
+- Sans réseau, seule la partie déjà chargée de la carte reste affichée, et un trajet ne peut pas être recalculé.
+- La limitation de vitesse n'est pas affichée ; ni favoris, ni lieux récents.
 - Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.

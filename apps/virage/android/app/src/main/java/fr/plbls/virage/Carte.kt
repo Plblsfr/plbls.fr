@@ -28,6 +28,7 @@ import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
@@ -45,6 +46,8 @@ private const val TRANSITION_MS = 500L
 private const val MARGE_CADRAGE_DP = 40
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
+private const val ALERTES = "alertes"
+private const val DEBUTS = "alertes-debuts"
 private val FRANCE = LatLng(46.6, 2.4)
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
@@ -67,6 +70,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
   private var guide = false
+  private var alertes: List<Alerte> = emptyList()
   private var marges = Rect()
   var derniere: Location? = null
     private set
@@ -92,6 +96,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
       dessinerTrajets(style)
+      dessinerAlertes(style)
       activerPosition(style)
     }
   }
@@ -154,6 +159,36 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         textes,
       )
     }
+  }
+
+  fun signaler(alertes: List<Alerte>, reserve: String?) {
+    attribution.text = listOfNotNull(contexte.getString(R.string.attribution), reserve).joinToString(" · ")
+    if (alertes == this.alertes) return
+    this.alertes = alertes
+    moteur?.style?.let(::dessinerAlertes)
+  }
+
+  private fun dessinerAlertes(style: Style) {
+    val lignes = FeatureCollection.fromFeatures(
+      alertes.filter { it.points.size > 1 }.map { Feature.fromGeometry(LineString.fromLngLats(it.points)) },
+    )
+    val debuts = FeatureCollection.fromFeatures(alertes.map { Feature.fromGeometry(it.points.first()) })
+    style.getSourceAs<GeoJsonSource>(ALERTES)?.let {
+      it.setGeoJson(lignes)
+      style.getSourceAs<GeoJsonSource>(DEBUTS)?.setGeoJson(debuts)
+      return
+    }
+    style.addSource(GeoJsonSource(ALERTES, lignes))
+    style.addSource(GeoJsonSource(DEBUTS, debuts))
+    contexte.getDrawable(R.drawable.signal)?.let { style.addImage(DEBUTS, it) }
+    val textes = style.layers.first { it is SymbolLayer }.id
+    style.addLayerBelow(
+      LineLayer(ALERTES, ALERTES).withProperties(
+        lineColor(contexte.getColor(R.color.signal)), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+      ),
+      textes,
+    )
+    style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(DEBUTS)).apply { minZoom = 9f })
   }
 
   fun cadrer() {

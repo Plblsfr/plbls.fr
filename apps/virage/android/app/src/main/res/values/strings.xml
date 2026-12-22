@@ -53,4 +53,17 @@
   <string name="remettre_voix">Remettre la voix</string>
   <string name="voix_absente">Aucune voix française sur ce téléphone : installe un moteur de synthèse vocale.</string>
   <string name="vers">Vers %s</string>
+  <string name="alertes_absentes">Alertes indisponibles</string>
+  <string name="alertes_anciennes">Alertes d\'il y a %d min</string>
+  <string name="alertes_partielles">Alertes incomplètes</string>
+  <string name="encore">encore %s</string>
+  <string name="retard_trafic">%1$s, dont %2$s de bouchons</string>
+  <string name="carburants">Carburant</string>
+  <string name="parkings">Parking</string>
+  <string name="recharge">Recharge</string>
+  <string name="recherche_en_cours">Recherche autour de toi…</string>
+  <string name="aucun_proche">Rien à moins de 15 km.</string>
+  <string name="connexion_lieux">Connecte-toi à plbls.fr pour voir les lieux proches.</string>
+  <string name="ouvrir_waze">Ouvrir dans Waze</string>
+  <string name="sans_waze">Impossible d\'ouvrir Waze.</string>
 </resources>

@@ -29,6 +29,10 @@ class Virage : Application() {
   val session by lazy { Session(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
   val guidage = MutableStateFlow<Guidage?>(null)
+  val bulletin = MutableStateFlow<Bulletin?>(null)
+  val proche = MutableStateFlow<Proche?>(null)
+  val retardS = MutableStateFlow(0)
+  var parcouru = 0.0
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
     suivrePosition().shareIn(
