@@ -11,20 +11,70 @@
     android:layout_gravity="bottom"
     android:orientation="vertical">
 
-    <ImageButton
-      android:id="@+id/recentrer"
-      android:layout_width="52dp"
-      android:layout_height="52dp"
-      android:layout_gravity="end"
-      android:layout_marginEnd="16dp"
-      android:layout_marginBottom="16dp"
-      android:background="@drawable/pilule"
-      android:backgroundTint="@color/encre"
-      android:contentDescription="@string/recentrer"
-      android:elevation="6dp"
-      android:src="@drawable/ic_recentrer"
-      android:stateListAnimator="@null"
-      android:tint="@color/encre_inverse" />
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:clipChildren="false"
+      android:clipToPadding="false"
+      android:gravity="bottom"
+      android:orientation="horizontal"
+      android:paddingHorizontal="16dp"
+      android:paddingBottom="16dp">
+
+      <TextView
+        android:id="@+id/vitesse"
+        android:layout_width="68dp"
+        android:layout_height="68dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/rond"
+        android:backgroundTint="@color/encre"
+        android:elevation="6dp"
+        android:fontFamily="@font/bricolage"
+        android:gravity="center"
+        android:lineSpacingMultiplier="0.85"
+        android:textColor="@color/encre_inverse"
+        android:textFontWeight="600"
+        android:textSize="26sp"
+        android:visibility="gone" />
+
+      <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+      <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:orientation="vertical">
+
+        <ImageButton
+          android:id="@+id/son"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:layout_marginBottom="12dp"
+          android:backgroundTint="@color/surface"
+          android:contentDescription="@string/couper_voix"
+          android:elevation="6dp"
+          android:padding="13dp"
+          android:scaleType="fitCenter"
+          android:src="@drawable/ic_son"
+          android:visibility="gone" />
+
+        <ImageButton
+          android:id="@+id/recentrer"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:background="@drawable/pilule"
+          android:backgroundTint="@color/encre"
+          android:contentDescription="@string/recentrer"
+          android:elevation="6dp"
+          android:src="@drawable/ic_recentrer"
+          android:stateListAnimator="@null"
+          android:tint="@color/encre_inverse" />
+      </LinearLayout>
+    </LinearLayout>
 
     <LinearLayout
       android:id="@+id/panneau"
@@ -216,5 +266,97 @@
       android:contentDescription="@string/effacer"
       android:src="@drawable/ic_effacer"
       android:visibility="gone" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:id="@+id/consigne"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginTop="8dp"
+    android:accessibilityLiveRegion="polite"
+    android:background="@drawable/carte_trajet"
+    android:backgroundTint="@color/surface"
+    android:elevation="12dp"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingHorizontal="20dp"
+      android:paddingVertical="16dp">
+
+      <ImageView
+        android:id="@+id/signe"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:importantForAccessibility="no"
+        android:tint="@color/rose_signe" />
+
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="18dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+          android:id="@+id/dans"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:fontFamily="@font/bricolage"
+          android:textColor="@color/encre"
+          android:textFontWeight="700"
+          android:textSize="34sp" />
+
+        <TextView
+          android:id="@+id/rue"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:ellipsize="end"
+          android:maxLines="2"
+          android:textColor="@color/encre"
+          android:textSize="19sp" />
+      </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/ensuite"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="@color/papier_2"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingHorizontal="20dp"
+      android:paddingVertical="8dp">
+
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/puis"
+        android:textColor="@color/gris"
+        android:textSize="16sp" />
+
+      <ImageView
+        android:id="@+id/signe_ensuite"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_marginHorizontal="10dp"
+        android:importantForAccessibility="no"
+        android:tint="@color/encre" />
+
+      <TextView
+        android:id="@+id/rue_ensuite"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/encre"
+        android:textSize="16sp" />
+    </LinearLayout>
   </LinearLayout>
 </FrameLayout>

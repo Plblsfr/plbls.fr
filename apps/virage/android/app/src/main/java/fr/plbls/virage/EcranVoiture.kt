@@ -16,15 +16,27 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.DateTimeWithZone
+import androidx.car.app.model.Distance
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.ParkedOnlyOnClickListener
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.NavigationManager
+import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.navigation.model.Destination
+import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo
+import androidx.car.app.navigation.model.RoutingInfo
+import androidx.car.app.navigation.model.Step
+import androidx.car.app.navigation.model.TravelEstimate
+import androidx.car.app.navigation.model.Trip
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import java.util.TimeZone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -36,10 +48,16 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var hauteur = 0
   private var suivi: Job? = null
   private var localise = false
+  private var navigue = false
 
   init {
     lifecycle.addObserver(this)
     contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
+    contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
+      object : NavigationManagerCallback {
+        override fun onStopNavigation() = ServiceTrajet.arreter(carContext)
+      },
+    )
   }
 
   override fun onStart(owner: LifecycleOwner) = suivre()
@@ -48,7 +66,14 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     if (suivi != null || !carContext.positionAutorisee()) return
     ServiceTrajet.demarrer(carContext)
     suivi = lifecycleScope.launch {
-      launch { carContext.virage.enRoute.collect { carte.tracer(listOfNotNull(it?.trajet)) } }
+      launch {
+        carContext.virage.enRoute.collect {
+          carte.tracer(listOfNotNull(it?.trajet))
+          carte.guider(it != null)
+        }
+      }
+      launch { carContext.virage.guidage.collect(::annoncer) }
+      launch { carContext.virage.voix.muette.collect { invalidate() } }
       carContext.virage.positions.collect(::placer)
     }
   }
@@ -59,6 +84,49 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       localise = true
       invalidate()
     }
+  }
+
+  fun annoncer(guidage: Guidage?) {
+    val navigation = carContext.getCarService(NavigationManager::class.java)
+    if ((guidage != null) != navigue) {
+      navigue = guidage != null
+      if (navigue) navigation.navigationStarted() else navigation.navigationEnded()
+    }
+    if (guidage != null) navigation.updateTrip(voyage(guidage))
+    invalidate()
+  }
+
+  private fun voyage(guidage: Guidage): Trip {
+    val nom = carContext.virage.enRoute.value?.arrivee?.nom ?: carContext.getString(R.string.nom)
+    val trajet = Trip.Builder().addDestination(Destination.Builder().setName(nom).build(), estimation(guidage))
+    if (guidage.horsRoute) return trajet.setLoading(true).build()
+    val etape = TravelEstimate.Builder(distance(guidage.distanceM), heure(guidage)).build()
+    return trajet.addStep(pas(guidage.prochaine), etape).build()
+  }
+
+  private fun estimation(guidage: Guidage) =
+    TravelEstimate.Builder(distance(guidage.resteM), heure(guidage)).setRemainingTimeSeconds(guidage.resteS.toLong()).build()
+
+  private fun heure(guidage: Guidage) = DateTimeWithZone.create(guidage.heure, TimeZone.getDefault())
+
+  private fun distance(metres: Int) =
+    if (metres < 1000) Distance.create(metres.toDouble(), Distance.UNIT_METERS)
+    else Distance.create(metres / 1000.0, if (metres < 10_000) Distance.UNIT_KILOMETERS_P1 else Distance.UNIT_KILOMETERS)
+
+  private fun pas(manoeuvre: Manoeuvre): Step {
+    val signe = signe(manoeuvre.type)
+    return Step.Builder(manoeuvre.nom)
+      .setManeuver(Maneuver.Builder(signe.voiture).setIcon(icone(signe.icone)).build())
+      .build()
+  }
+
+  private fun consigne(guidage: Guidage): NavigationInfo = when {
+    guidage.arrive -> MessageInfo.Builder(carContext.getString(R.string.arrive)).setText(carContext.texteConsigne(guidage)).build()
+    guidage.horsRoute -> RoutingInfo.Builder().setLoading(true).build()
+    else -> RoutingInfo.Builder()
+      .setCurrentStep(pas(guidage.prochaine), distance(guidage.distanceM))
+      .apply { guidage.suivante?.let { setNextStep(pas(it)) } }
+      .build()
   }
 
   fun changerTheme() = carte.appliquerStyle(carContext.isDarkMode)
@@ -88,7 +156,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     affichage = null
   }
 
-  override fun onDestroy(owner: LifecycleOwner) = detacher()
+  override fun onDestroy(owner: LifecycleOwner) {
+    if (navigue) carContext.getCarService(NavigationManager::class.java).navigationEnded()
+    navigue = false
+    detacher()
+  }
 
   override fun onStableAreaChanged(zone: Rect) {
     if (!zone.isEmpty) carte.marges(zone, largeur, hauteur)
@@ -100,9 +172,10 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   override fun onGetTemplate(): Template {
     if (!carContext.positionAutorisee()) return demanderPosition()
+    val guidage = carContext.virage.guidage.value
     val modele = NavigationTemplate.Builder()
       .setBackgroundColor(CarColor.PRIMARY)
-      .setActionStrip(ActionStrip.Builder().addAction(Action.APP_ICON).build())
+      .setActionStrip(actions(guidage))
       .setMapActionStrip(
         ActionStrip.Builder()
           .addAction(Action.PAN)
@@ -118,7 +191,20 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
           .build(),
       )
     }
+    if (guidage != null) {
+      modele.setNavigationInfo(consigne(guidage))
+      if (!guidage.arrive) modele.setDestinationTravelEstimate(estimation(guidage))
+    }
     return modele.build()
+  }
+
+  private fun actions(guidage: Guidage?): ActionStrip {
+    if (guidage == null) return ActionStrip.Builder().addAction(Action.APP_ICON).build()
+    val voix = carContext.virage.voix
+    return ActionStrip.Builder()
+      .addAction(action(if (voix.muette.value) R.drawable.ic_muet else R.drawable.ic_son, voix::basculer))
+      .addAction(action(R.drawable.ic_effacer) { ServiceTrajet.arreter(carContext) })
+      .build()
   }
 
   private fun demanderPosition(): Template {
@@ -143,7 +229,9 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   private fun action(icone: Int, faire: () -> Unit) = Action.Builder()
-    .setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, icone)).build())
+    .setIcon(icone(icone))
     .setOnClickListener(faire)
     .build()
+
+  private fun icone(icone: Int) = CarIcon.Builder(IconCompat.createWithResource(carContext, icone)).build()
 }

@@ -23,9 +23,13 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.shareIn
 import org.maplibre.android.MapLibre
 
+private const val DEPLACEMENT_M = 5
+
 class Virage : Application() {
   val session by lazy { Session(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
+  val guidage = MutableStateFlow<Guidage?>(null)
+  val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
     suivrePosition().shareIn(
       CoroutineScope(SupervisorJob() + Dispatchers.Main),
@@ -43,7 +47,11 @@ class Virage : Application() {
   private fun suivrePosition() = callbackFlow<Location> {
     val service = getSystemService(LocationManager::class.java)
     val fournisseur = fournisseur(service.allProviders)
-    val ecouteur = LocationListenerCompat { trySend(it) }
+    var precedente: Location? = null
+    val ecouteur = LocationListenerCompat {
+      precedente = it.apply { precedente?.let(::garderLeCap) }
+      trySend(it)
+    }
     if (positionAutorisee() && fournisseur != null) {
       LocationManagerCompat.requestLocationUpdates(
         service,
@@ -55,6 +63,11 @@ class Virage : Application() {
     }
     awaitClose { LocationManagerCompat.removeUpdates(service, ecouteur) }
   }
+}
+
+private fun Location.garderLeCap(precedente: Location) {
+  if (hasBearing()) return
+  bearing = if (precedente.distanceTo(this) > DEPLACEMENT_M) precedente.bearingTo(this) else precedente.bearing
 }
 
 fun fournisseur(disponibles: List<String>, api: Int = Build.VERSION.SDK_INT): String? =

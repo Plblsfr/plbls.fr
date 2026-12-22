@@ -27,7 +27,12 @@ class ServiceTrajet : LifecycleService() {
       try {
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         etat.value = true
+        virage.voix.ouvrir()
         lifecycleScope.launch { virage.positions.collect {} }
+        lifecycleScope.launch { virage.guider(virage.voix) { stopSelf() } }
+        lifecycleScope.launch {
+          virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
+        }
       } catch (_: SecurityException) {
         stopSelf()
       } catch (_: IllegalStateException) {
@@ -40,10 +45,12 @@ class ServiceTrajet : LifecycleService() {
   override fun onDestroy() {
     etat.value = false
     virage.enRoute.value = null
+    virage.guidage.value = null
+    virage.voix.fermer()
     super.onDestroy()
   }
 
-  private fun notification(): Notification {
+  private fun notification(guidage: Guidage? = null): Notification {
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(CANAL, getString(R.string.trajet), NotificationManager.IMPORTANCE_LOW))
     val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, EcranTelephone::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -52,8 +59,9 @@ class ServiceTrajet : LifecycleService() {
     )
     return Notification.Builder(this, CANAL)
       .setSmallIcon(R.drawable.ic_trajet)
-      .setContentTitle(getString(R.string.trajet))
-      .setContentText(getString(R.string.trajet_detail))
+      .setContentTitle(guidage?.let { titreConsigne(it) } ?: getString(R.string.trajet))
+      .setContentText(guidage?.let { texteConsigne(it) } ?: getString(R.string.trajet_detail))
+      .setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_NAVIGATION)
       .setOngoing(true)
       .setContentIntent(ouvrir)

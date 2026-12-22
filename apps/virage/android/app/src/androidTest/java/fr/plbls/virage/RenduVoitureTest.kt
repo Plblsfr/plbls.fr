@@ -10,12 +10,15 @@ import android.media.ImageReader
 import android.os.SystemClock
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.ScreenController
 import androidx.car.app.testing.TestCarContext
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +54,35 @@ class RenduVoitureTest {
     val dessin = attendre(lecteur, 240_000)
     instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
     assertTrue("Carte absente : $dessin % de la surface dessinée", dessin >= DESSIN_ATTENDU)
+  }
+
+  @Test
+  fun leGuidageSAfficheDansLaVoiture() {
+    instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
+    val finir = virer.copy(type = 4, nom = "Arrivée")
+    val etape = Guidage(virer, finir, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
+    instrumentation.runOnMainSync {
+      val ecran = EcranVoiture(TestCarContext.createCarContext(contexte))
+      val controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.placer(paris())
+      fun consigne() = (ecran.onGetTemplate() as NavigationTemplate).navigationInfo
+      assertNull(consigne())
+      contexte.virage.guidage.value = etape
+      ecran.annoncer(etape)
+      val modele = ecran.onGetTemplate() as NavigationTemplate
+      val route = modele.navigationInfo as RoutingInfo
+      assertEquals("Rue de Rivoli", route.currentStep?.cue.toString())
+      assertEquals(250.0, route.currentDistance!!.displayDistance, 0.0)
+      assertEquals("Arrivée", route.nextStep?.cue.toString())
+      assertEquals(480L, modele.destinationTravelEstimate?.remainingTimeSeconds)
+      contexte.virage.guidage.value = etape.copy(horsRoute = true)
+      assertTrue((consigne() as RoutingInfo).isLoading)
+      contexte.virage.guidage.value = null
+      ecran.annoncer(null)
+      controle.moveToState(Lifecycle.State.DESTROYED)
+    }
   }
 
   private fun paris() = Location(LocationManager.GPS_PROVIDER).apply {

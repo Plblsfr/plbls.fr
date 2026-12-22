@@ -2,7 +2,7 @@
 
 Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
 
-État : carte, position, recherche d'un lieu et choix du trajet. Ni guidage vocal, ni recalcul, ni alerte, ni trafic pour le moment. L'affichage en
+État : carte, position, recherche d'un lieu, choix du trajet et guidage vocal. Ni alerte, ni trafic pour le moment. L'affichage en
 voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 | Où | Quoi |
@@ -24,6 +24,11 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Recherche** : géocodage de la Géoplateforme (adresses et lieux). Il reçoit le texte saisi et la position arrondie au centième de degré.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
   péage. Le trajet choisi est tracé sur le téléphone et dans la voiture, puis oublié à l'arrêt.
+- **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
+  viennent de Valhalla. Après trois positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), le trajet est recalculé, au plus toutes les 15 s. Le trajet
+  s'arrête seul à l'arrivée.
+- **Voix** : synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
+  guide sans parler.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission `escale:access`.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la

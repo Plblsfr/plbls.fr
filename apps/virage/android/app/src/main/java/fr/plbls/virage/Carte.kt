@@ -39,6 +39,9 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 
 private const val ZOOM_SUIVI = 15.0
+private const val ZOOM_GUIDE = 16.5
+private const val INCLINAISON = 50.0
+private const val TRANSITION_MS = 500L
 private const val MARGE_CADRAGE_DP = 40
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
@@ -63,6 +66,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var moteur: MapLibreMap? = null
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
+  private var guide = false
+  private var marges = Rect()
   var derniere: Location? = null
     private set
 
@@ -158,8 +163,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
     val zone = LatLngBounds.Builder().includes(points).build()
     val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
-    val (gauche, haut, droite, bas) = moteur.padding
-    moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, gauche + marge, haut + marge, droite + marge, bas + marge))
+    moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, marges.left + marge, marges.top + marge, marges.right + marge, marges.bottom + marge))
   }
 
   fun placer(position: Location) {
@@ -169,15 +173,25 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     else moteur?.style?.let(::activerPosition)
   }
 
+  fun guider(actif: Boolean) {
+    if (actif == guide) return
+    guide = actif
+    recentrer()
+  }
+
+  private fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
+
   fun recentrer() {
     val composant = moteur?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
-    composant.setCameraMode(CameraMode.TRACKING_GPS, 0, ZOOM_SUIVI, null, null, null)
+    appliquerMarges()
+    composant.cameraMode = CameraMode.NONE
+    composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
   }
 
   fun zoomer(pas: Double) {
     val moteur = moteur ?: return
     val composant = moteur.locationComponent
-    if (composant.isLocationComponentActivated && composant.cameraMode != CameraMode.NONE) {
+    if (suit()) {
       composant.zoomWhileTracking(moteur.cameraPosition.zoom + pas)
     } else {
       moteur.animateCamera(CameraUpdateFactory.zoomBy(pas))
@@ -190,9 +204,19 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     moteur.scrollBy(-x, -y)
   }
 
+  private fun appliquerMarges() {
+    moteur?.moveCamera(
+      CameraUpdateFactory.paddingTo(marges.left.toDouble(), marges.top.toDouble(), marges.right.toDouble(), marges.bottom.toDouble()),
+    )
+  }
+
   fun marges(zone: Rect, largeur: Int, hauteur: Int) {
     vue.post {
-      carte.getMapAsync { it.setPadding(zone.left, zone.top, largeur - zone.right, hauteur - zone.bottom) }
+      val nouvelles = Rect(zone.left, zone.top, largeur - zone.right, hauteur - zone.bottom)
+      if (nouvelles != marges) {
+        marges = nouvelles
+        carte.getMapAsync { if (suit()) recentrer() else appliquerMarges() }
+      }
       attribution.translationX = zone.left.toFloat()
       attribution.translationY = (zone.bottom - hauteur).toFloat()
     }

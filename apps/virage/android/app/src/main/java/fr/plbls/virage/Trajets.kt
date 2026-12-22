@@ -1,6 +1,9 @@
 package fr.plbls.virage
 
 import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -17,6 +20,7 @@ data class Trajet(
   val peageCents: Int,
   val peageEstime: Boolean,
   val carburantCents: Int,
+  val manoeuvres: List<Manoeuvre> = emptyList(),
 )
 
 data class EnRoute(val arrivee: Lieu, val trajet: Trajet)
@@ -26,10 +30,10 @@ class Refus(val raison: Int) : Exception()
 class NonConnecte : Exception()
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderTrajets(session: Session, latitude: Double, longitude: Double, arrivee: Lieu): List<Trajet> {
+fun demanderTrajets(session: Session, latitude: Double, longitude: Double, arrivee: Lieu, cap: Int? = null): List<Trajet> {
   val jeton = session.jeton() ?: throw NonConnecte()
   val corps = JSONObject()
-    .put("depart", JSONObject().put("lat", latitude).put("lon", longitude))
+    .put("depart", JSONObject().put("lat", latitude).put("lon", longitude).putOpt("cap", cap))
     .put("arrivee", JSONObject().put("lat", arrivee.latitude).put("lon", arrivee.longitude))
   val reponse = requete("${BuildConfig.ESCALE_URL}/trajets", corps.toString(), jeton = jeton)
   return when (reponse.statut) {
@@ -46,17 +50,37 @@ fun demanderTrajets(session: Session, latitude: Double, longitude: Double, arriv
 fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("trajets").objets().map {
   val peage = it.getJSONObject("peage")
   val routes = it.getJSONArray("routes")
+  val trace = PolylineUtils.decode(it.getString("geometrie"), 6)
   Trajet(
     sansPeage = it.getString("type") == "sans_peage",
-    trace = PolylineUtils.decode(it.getString("geometrie"), 6),
+    trace = trace,
     distanceM = it.getInt("distance_m"),
     dureeS = it.getInt("duree_s"),
     routes = (0 until routes.length()).map(routes::getString),
     peageCents = peage.getInt("montant_cents"),
     peageEstime = peage.getString("statut") == "estime",
     carburantCents = it.getJSONObject("carburant").getInt("montant_cents"),
+    manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) },
   )
 }
+
+private fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
+  fun texte(cle: String) = if (manoeuvre.isNull(cle)) "" else manoeuvre.getString(cle)
+  return Manoeuvre(
+    type = manoeuvre.getInt("type"),
+    debut = manoeuvre.getInt("debut").coerceIn(0, fin),
+    dureeS = manoeuvre.getDouble("duree_s"),
+    sortie = manoeuvre.optInt("sortie"),
+    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { texte("texte") },
+    texte = texte("texte"),
+    alerte = texte("alerte"),
+    avant = texte("avant"),
+    apres = texte("apres"),
+  )
+}
+
+fun texteHeure(heure: Long, fuseau: ZoneId = ZoneId.systemDefault()): String =
+  DateTimeFormatter.ofPattern("H 'h' mm").format(Instant.ofEpochMilli(heure).atZone(fuseau))
 
 fun texteDuree(secondes: Int): String {
   val minutes = (secondes / 60.0).roundToInt().coerceAtLeast(1)
