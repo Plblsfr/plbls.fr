@@ -8,11 +8,13 @@ import android.location.Location
 import android.location.LocationManager
 import android.media.ImageReader
 import android.os.SystemClock
+import androidx.car.app.HandshakeInfo
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.ScreenController
 import androidx.car.app.testing.TestCarContext
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,7 +66,9 @@ class RenduVoitureTest {
     val finir = virer.copy(type = 4, nom = "Arrivée")
     val etape = Guidage(virer, finir, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
     instrumentation.runOnMainSync {
-      val ecran = EcranVoiture(TestCarContext.createCarContext(contexte))
+      val voiture = TestCarContext.createCarContext(contexte)
+      voiture.updateHandshakeInfo(HandshakeInfo(contexte.packageName, CarAppApiLevels.LEVEL_5))
+      val ecran = EcranVoiture(voiture)
       val controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
       ecran.placer(paris())
