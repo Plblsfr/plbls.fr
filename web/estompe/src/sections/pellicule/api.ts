@@ -80,7 +80,7 @@ export const pelliculeApi = {
   deposerAnalyse: (id: string, a: AnalyseDepot) => appel<void>('PUT', `/media/${enc(id)}/analysis`, a),
   aAnalyser: (limite = 20) => appel<{ media: AAnalyser[]; remaining: number }>('GET', `/analysis/pending?limit=${limite}`),
   billetVideo: (id: string) => appel<{ path: string; expires_at: number }>('POST', `/media/${enc(id)}/stream`, {}),
-  octets: async (id: string, v: Variante) => (await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob,
+  octets: async (id: string, v: Variante) => (await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id, usesBearer() ? undefined : { cache: 'reload' })).blob,
   lire: (id: string) => appel<Media>('GET', `/media/${enc(id)}`),
   modifier: (id: string, m: Modification) => appel<Media>('PATCH', `/media/${enc(id)}`, m),
   retouche: (id: string) => appel<{ edits: unknown }>('GET', `/media/${enc(id)}/edits`),
