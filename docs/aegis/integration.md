@@ -2,7 +2,7 @@
 
 ## Brancher une application
 
-1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_PELLICULE`),
+1. **Jeton** : une variable `AEGIS_TOKEN_<APPLICATION>` par application (`AEGIS_TOKEN_ESTOMPE`, `AEGIS_TOKEN_PLI`, `AEGIS_TOKEN_ENTRACTE`, `AEGIS_TOKEN_REGIE`, `AEGIS_TOKEN_SABLIER`, `AEGIS_TOKEN_TIRELIRE`, `AEGIS_TOKEN_GRIFFON`, `AEGIS_TOKEN_ESCALE`, `AEGIS_TOKEN_PELLICULE`, `AEGIS_TOKEN_VIGIE`),
    déclarée dans le `.env.example` de l'application et lue aussi par aegis, qui en tire le nom de l'application (suffixe en minuscules,
    `_` devenant `-`) ; un jeton par application, comparé en temps constant, révocable séparément. Le jeton ne lit que les droits de son application (plus `aegis:admin`) et ne déclare que son application.
 2. **Manifeste** au démarrage puis toutes les 10 minutes :
@@ -119,9 +119,14 @@ sa permission est refusée. Voir [docs/escale](../escale/README.md).
 défaut) et lit les droits comme Entracte. Le partage d'un album se fait dans Pellicule, par adresse e-mail, pas chez aegis. Sans aegis, sa
 permission est refusée. Voir [docs/pellicule](../pellicule/README.md).
 
+## Vigie
+
+`AEGIS_URL` et `AEGIS_TOKEN_VIGIE` (application `vigie` chez aegis) : Vigie envoie son manifeste (`vigie:admin`, fermée par défaut) et lit
+les droits comme Entracte. La page d'état publique ne demande aucun droit. Voir [docs/vigie](../vigie/README.md).
+
 ## Mise en service
 
-1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale et de Pellicule.
+1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale, de Pellicule et de Vigie.
 2. Donner le rôle Keycloak `aegis-admin` (et `user`) aux administrateurs.
 3. Démarrer Estompe pour qu'il envoie son manifeste, puis configurer dans Administration › accès : un rôle `Membre` avec
    `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `griffon:access`, `escale:access` et `pellicule:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.

@@ -9,7 +9,8 @@
     "packages/ui",
     "packages/ui-svelte",
     "packages/deepmerge",
-    "web/estompe"
+    "web/estompe",
+    "web/vigie"
   ],
   "scripts": {
     "lint": "biome ci .",

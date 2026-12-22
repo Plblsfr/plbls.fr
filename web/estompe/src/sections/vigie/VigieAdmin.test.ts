@@ -1,0 +1,38 @@
+import { confirmation, ConfirmModal } from '@plbls/ui-svelte'
+import { fireEvent, render, waitFor } from '@testing-library/svelte'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { vigieApi, type Surveillance } from './api'
+import VigieAdmin from './VigieAdmin.svelte'
+
+const s: Surveillance = { id: 1, name: 'Site', group: 'Web', kind: 'http', target: 'https://plbls.fr', expected_status: null, expected_text: null, interval_s: 60, timeout_s: 10, public: true, active: true, state: 'up', since: null, latency_ms: 42, error: null, checked_at: null }
+
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.useRealTimers(); vi.restoreAllMocks() })
+
+describe('administration de Vigie', () => {
+  it('met en pause, supprime après confirmation et affiche les erreurs', async () => {
+    vi.spyOn(vigieApi, 'lister').mockResolvedValue([s])
+    const modifier = vi.spyOn(vigieApi, 'modifier').mockRejectedValue(new Error('refusé'))
+    const supprimer = vi.spyOn(vigieApi, 'supprimer').mockResolvedValue()
+    const vue = render(VigieAdmin)
+    const modale = render(ConfirmModal)
+
+    await fireEvent.click(await vue.findByRole('button', { name: 'Mettre en pause Site' }))
+    expect(await vue.findByText('refusé')).toBeInTheDocument()
+    expect(modifier).toHaveBeenCalledWith(1, expect.objectContaining({ active: false }))
+
+    await fireEvent.click(vue.getByRole('button', { name: 'Supprimer Site' }))
+    await fireEvent.click(await modale.findByRole('button', { name: 'Supprimer' }))
+    await waitFor(() => expect(supprimer).toHaveBeenCalledWith(1))
+  })
+
+  it('l’erreur de chargement disparaît dès que la liste revient', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(vigieApi, 'lister').mockRejectedValueOnce(new Error('injoignable')).mockResolvedValue([s])
+    const vue = render(VigieAdmin)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(vue.getByText('injoignable')).toBeInTheDocument()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(vue.queryByText('injoignable')).toBeNull()
+    expect(vue.getByText('Site')).toBeInTheDocument()
+  })
+})

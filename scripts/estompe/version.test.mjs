@@ -2,6 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { concerned, nextVersions } from './version.mjs'
 
+test('vigie monte avec son API et son front', () => {
+  assert.deepEqual(concerned(['api/vigie/src/sondes.rs', 'web/vigie/src/App.svelte']), ['vigie'])
+})
+
 test('griffon est un service : api/griffon monte sa version, depuis 0.0.0 s il manque à .version', () => {
   assert.deepEqual(concerned(['api/griffon/src/notes.rs']), ['griffon'])
   assert.ok(concerned(['api/commun/src/lib.rs']).includes('griffon'))

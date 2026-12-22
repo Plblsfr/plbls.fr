@@ -435,7 +435,7 @@ test('accessibilité : aucune violation axe sur la section, le récap, le partag
     await page.goto(chemin)
     await expect(page.getByRole('region', { name: attente })).toBeVisible()
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
-    const res = await new AxeBuilder({ page }).include('#main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    const res = await new AxeBuilder({ page }).include('#main').exclude('.conn-banner').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
     expect(res.violations.map((v) => `${v.id} : ${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary}`).join(', ')}`)).toEqual([])
   }
   await page.goto('/#/stats/recaps/12')

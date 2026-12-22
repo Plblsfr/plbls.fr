@@ -111,6 +111,14 @@ services:
     expose: ["8080"]
     networks: [default, postgres-net]
 
+  vigie:
+    image: ghcr.io/plblsfr/vigie:${VIGIE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    env_file: .env
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
   escale-api:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
     restart: unless-stopped
@@ -146,6 +154,7 @@ services:
       GRIFFON_PUBLIC_URL: ${GRIFFON_PUBLIC_URL:-}
       PELLICULE_PUBLIC_URL: ${PELLICULE_PUBLIC_URL:-}
       ESCALE_PUBLIC_URL: ${ESCALE_PUBLIC_URL:-}
+      VIGIE_PUBLIC_URL: ${VIGIE_PUBLIC_URL:-}
     expose: ["8080"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]

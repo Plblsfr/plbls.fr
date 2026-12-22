@@ -83,6 +83,10 @@ test-escale:
 test-pellicule:
     cargo test --locked -p pellicule
 
+# Vigie : une base jetable par test (TEST_DATABASE_URL, sinon testcontainers)
+test-vigie:
+    cargo test --locked -p vigie
+
 # Reconstruit packages/ui/dist (non versionné)
 build-ui:
     npm ci && npm run build --workspace packages/ui
@@ -179,6 +183,13 @@ pellicule-dev-run:
 
 pellicule-image:
     docker build -f api/pellicule/Dockerfile -t pellicule:local .
+
+# Vigie : backend sur 127.0.0.1:8101, demande dev-up, le gateway et aegis (AEGIS_URL=http://127.0.0.1:8091) ; front : npm run dev --workspace web/vigie
+vigie-dev-run:
+    set -a && . deploy/dev.env && set +a && AEGIS_URL="${AEGIS_URL:-http://127.0.0.1:8091}" cargo run -p vigie
+
+vigie-image:
+    docker build -f api/vigie/Dockerfile -t vigie:local .
 
 # Escale : backend sur 127.0.0.1:8099, demande dev-up, le gateway, aegis (AEGIS_URL=http://127.0.0.1:8091) et, pour calculer, just escale-valhalla-dev
 escale-dev-run:

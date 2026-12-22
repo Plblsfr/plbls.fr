@@ -1,0 +1,16 @@
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!plbls.env
+!api
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+!web/vigie
+**/target
+**/node_modules
+**/dist
+**/test-results
+**/.env
