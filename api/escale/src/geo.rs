@@ -20,6 +20,20 @@ pub fn distance_m(a: Point, b: Point) -> f64 {
     2.0 * RAYON_TERRE_M * h.sqrt().min(1.0).asin()
 }
 
+pub fn cap(a: Point, b: Point) -> f64 {
+    let (x, y) = plan(a, b);
+    x.atan2(y).to_degrees().rem_euclid(360.0)
+}
+
+pub fn decaler(p: Point, cap: f64, m: f64) -> Point {
+    let k = RAYON_TERRE_M * std::f64::consts::PI / 180.0;
+    let (sin, cos) = cap.to_radians().sin_cos();
+    Point::new(
+        p.lat + m * cos / k,
+        p.lon + m * sin / (k * p.lat.to_radians().cos()),
+    )
+}
+
 pub fn en_france(p: Point) -> bool {
     (41.0..=51.5).contains(&p.lat) && (-5.8..=9.9).contains(&p.lon)
 }

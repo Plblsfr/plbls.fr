@@ -810,6 +810,13 @@ mod tests {
         })
     }
 
+    fn autoroute_factice(corps: &Value) -> Value {
+        let l = &corps["locations"][0];
+        json!([{"edges": [{"correlated_lat": l["lat"], "correlated_lon": l["lon"], "distance": 3.0, "heading": 0.0,
+            "edge": {"classification": {"classification": "motorway", "link": false}},
+            "edge_info": {"speed_limit": 130}}]}])
+    }
+
     struct Env {
         app: Router,
         state: AppState,
@@ -870,6 +877,7 @@ mod tests {
                     (s, v.to_string().into_bytes())
                 }
                 "/trace_attributes" => (200, peages_factices(&corps).to_string().into_bytes()),
+                "/locate" => (200, autoroute_factice(&corps).to_string().into_bytes()),
                 _ => (404, vec![]),
             }
         })
@@ -916,7 +924,8 @@ mod tests {
                 .requetes()
                 .into_iter()
                 .filter(|r| r.chemin == "/route")
-                .map(|r| serde_json::from_slice(&r.corps).unwrap())
+                .map(|r| serde_json::from_slice::<Value>(&r.corps).unwrap())
+                .filter(|v| v["locations"][1]["heading"].is_null())
                 .collect()
         }
 
@@ -1520,7 +1529,28 @@ mod tests {
             nord(500.0)
         );
         let tarifs = "Entrée;Sortie;Classe 1;Classe 2\nA;B;20,00;30,00\n".to_string();
+        let radars = format!(
+            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n9001;ETF;14/01/2006 00:00;130;+{};+3.0\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
+            nord(200.0)
+        );
+        let radars: Vec<u8> = radars.chars().map(|c| c as u8).collect();
+        let bornes = format!(
+            "nom_enseigne,nom_station,adresse_station,id_pdc_itinerance,puissance_nominale,prise_type_ef,prise_type_2,prise_type_combo_ccs,prise_type_chademo,gratuit,condition_acces,station_deux_roues,consolidated_longitude,consolidated_latitude\n\
+             Rapide,Aire,\"A75, Aire\",P1,150000,false,true,TRUE,false,False,Accès libre,false,3.0,{0}\n\
+             Rapide,Aire,\"A75, Aire\",P1,150000,false,true,TRUE,false,False,Accès libre,false,3.0,{0}\n\
+             Rapide,Aire,\"A75, Aire\",P2,22,false,true,false,false,False,Accès libre,false,3.0,{0}\n\
+             Privée,Garage,,P3,22,false,true,false,false,,Accès réservé,false,3.0,{0}\n",
+            nord(201.0)
+        );
+        let parkings = format!(
+            "id;nom;adresse;type_usagers;gratuit;nb_places;hauteur_max;Xlong;Ylat;tarif_1h\r\nP-1;Gare;1 rue;tous;0;222;190;3.0;{0};2.50\r\nP-2;Privé;;abonnés;0;11;200;3.0;{0};\r\n",
+            nord(202.0)
+        );
         faux(move |r| match r.chemin.as_str() {
+            "/radars" => (200, radars.clone()),
+            "/bornes" => (200, bornes.clone().into_bytes()),
+            "/parkings" => (200, parkings.clone().into_bytes()),
+            "/bison" => (200, crate::import::bison_factice().into_bytes()),
             "/carburants" => (200, carburants.clone()),
             "/hebergements" => (200, hebergements.clone()),
             "/gares" => (200, gares.clone().into_bytes()),
@@ -1538,6 +1568,10 @@ mod tests {
                 "ESCALE_DATATOURISME_URL" => format!("{base}/hebergements"),
                 "ESCALE_PEAGES_GARES_URL" => format!("{base}/gares"),
                 "ESCALE_PEAGES_TARIFS_URL" => format!("{base}/tarifs"),
+                "ESCALE_BISON_FUTE_URL" => format!("{base}/bison"),
+                "ESCALE_RADARS_URL" => format!("{base}/radars"),
+                "ESCALE_BORNES_URL" => format!("{base}/bornes"),
+                "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 _ => return None,
             })
         });
@@ -1567,10 +1601,14 @@ mod tests {
         assert_eq!(
             etat,
             [
+                ("bison_fute".to_string(), 2, String::new(), true),
+                ("bornes".to_string(), 1, String::new(), true),
                 ("carburants".to_string(), 3, String::new(), true),
                 ("datatourisme".to_string(), 3, String::new(), true),
+                ("parkings".to_string(), 1, String::new(), true),
                 ("peages_gares".to_string(), 3, String::new(), true),
                 ("peages_tarifs".to_string(), 2, String::new(), true),
+                ("radars".to_string(), 1, String::new(), true),
             ]
         );
         let prix: Vec<(i64, Option<i32>, Option<String>)> =
@@ -1608,6 +1646,152 @@ mod tests {
         .unwrap();
         assert_eq!(n, 3, "un import raté garde les anciennes données");
         assert!(erreur.contains("illisible"), "{erreur}");
+    }
+
+    #[tokio::test]
+    async fn alertes_et_lieux_autour_de_soi() {
+        let Some(e) = env(false).await else { return };
+        let bbox = format!("/alertes?bbox=2.5,{},3.5,{}", nord(150.0), nord(300.0));
+        let v = ok(&e, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(v["features"], json!([]));
+        for source in ["zones", "incidents", "trafic"] {
+            assert_eq!(v["sources"][source]["etat"], "absente", "{v}");
+        }
+        assert_eq!(v["sources"]["trafic"]["active"], false);
+
+        let donnees = serveur_de_donnees().await;
+        importer(&e, &donnees).await;
+        let tomtom = faux(|r| {
+            if !r.query.contains("key=secrete") {
+                return (403, vec![]);
+            }
+            let y = nord(200.5);
+            let bouchon = |id: &str, lon: f64, genre: u32| json!({"type": "Feature",
+                "geometry": {"type": "LineString", "coordinates": [[lon, y], [lon, y + 0.01]]},
+                "properties": {"id": id, "iconCategory": genre, "length": 1100.4, "delay": 240, "roadNumbers": ["A75"],
+                    "startTime": "2026-12-22T10:00:00Z", "endTime": null, "probabilityOfOccurrence": "certain"}});
+            let doublon = bouchon("deja-connu", 3.2, 1);
+            (200, json!({"incidents": [bouchon("jam", 3.0, 6), doublon, bouchon("flou", 3.0, 0)]}).to_string().into_bytes())
+        })
+        .await;
+        let avec_trafic = |cle: &str| {
+            let (base, url, cle) = (
+                e.state.config().clone(),
+                tomtom.url.clone(),
+                cle.to_string(),
+            );
+            routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+                *c = base;
+                c.reglages.tomtom_url = url;
+                c.reglages.tomtom_cle = cle;
+            }))
+        };
+        let app = avec_trafic("secrete");
+        let (s, v) = appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        for source in ["zones", "incidents", "trafic"] {
+            assert_eq!(v["sources"][source]["etat"], "fraiche", "{v}");
+        }
+        let genres: Vec<&str> = v["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["properties"]["genre"].as_str().unwrap())
+            .collect();
+        assert_eq!(genres, ["zone_danger", "accident", "bouchon"]);
+        let bouchon = &v["features"][2]["properties"];
+        assert_eq!(
+            (bouchon["retard_s"].as_i64(), bouchon["cap"].as_i64()),
+            (Some(240), Some(0))
+        );
+        let zone = &v["features"][0];
+        let sommets: Vec<Point> = zone["geometry"]["coordinates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| Point::new(c[1].as_f64().unwrap(), c[0].as_f64().unwrap()))
+            .collect();
+        let trace = crate::geo::Trace::new(sommets.clone());
+        let radar = Point::new(nord(200.0), 3.0);
+        let (m, ecart) = trace.projeter(radar);
+        assert!(proche(trace.longueur_m(), 4000.0, 5.0) && ecart < 2.0);
+        assert!((m / 4000.0 - 0.5).abs() > 0.09, "radar au centre : {m}");
+        assert!(sommets.iter().all(|s| distance_m(*s, radar) > 500.0));
+        assert!(!v.to_string().contains("9001"));
+        let appels = tomtom.appels();
+        appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(tomtom.appels(), appels, "trafic gardé deux minutes");
+        let (_, v) = appel_sur(&avec_trafic("fausse"), "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(
+            v["sources"]["trafic"],
+            json!({"etat": "absente", "active": true})
+        );
+        assert_eq!(v["features"].as_array().unwrap().len(), 2);
+
+        for mauvaise in ["", "?bbox=1,2,3", "?bbox=2,45,5,46", "?bbox=3,46,2,45"] {
+            let (s, r) = appel(
+                &e,
+                "alice",
+                "GET",
+                &format!("/alertes{mauvaise}"),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(
+                (s, r["error"].as_str()),
+                (StatusCode::BAD_REQUEST, Some("invalid_bbox")),
+                "{mauvaise}"
+            );
+        }
+
+        let autour = |genre: &str| {
+            format!(
+                "/lieux?genre={genre}&lat={}&lon=3.0&rayon_km=50",
+                nord(200.0)
+            )
+        };
+        let v = ok(&e, "alice", "GET", &autour("recharge"), Value::Null).await;
+        assert_eq!(v["lieux"].as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(v["lieux"][0]["nom"], "Rapide");
+        assert_eq!(
+            v["lieux"][0]["details"],
+            json!({"prises": 2, "puissance_kw": 150, "types": ["type_2", "ccs"], "gratuit": false})
+        );
+        let v = ok(&e, "alice", "GET", &autour("parking"), Value::Null).await;
+        assert_eq!(
+            v["lieux"][0]["details"],
+            json!({"places": 222, "hauteur_cm": 190, "gratuit": false, "tarif_1h_cents": 250})
+        );
+        let v = ok(
+            &e,
+            "alice",
+            "GET",
+            &format!("/lieux?genre=carburant&lat={}&lon=3.0", nord(110.0)),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(v["lieux"].as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(
+            v["lieux"][0]["details"]["prix_mil"],
+            json!({"gazole": 1800})
+        );
+        assert!(
+            v["lieux"][0]["details"]["prix_maj_at"]
+                .as_str()
+                .unwrap()
+                .ends_with('Z')
+        );
+        for mauvais in ["genre=police&lat=46&lon=3", "genre=parking&lat=20&lon=3"] {
+            let (s, _) = appel(
+                &e,
+                "alice",
+                "GET",
+                &format!("/lieux?{mauvais}"),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+        }
     }
 
     #[tokio::test]

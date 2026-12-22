@@ -195,6 +195,31 @@ paths:
         "429": {description: too_many_requests (en-tête Retry-After)}
         "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
         "502": {description: routing_unavailable (Valhalla injoignable)}
+  /alertes:
+    get:
+      summary: "Alertes routières d'un rectangle, en GeoJSON : {type: FeatureCollection, features: [{type: Feature, geometry (LineString ou Point), properties: {id, genre: zone_danger|accident|bouchon|vehicule|obstacle|travaux|fermeture|voie_fermee|meteo, titre, route?, cap? (degrés, sens de circulation), longueur_m?, retard_s?, debut_at?, fin_at?, source: zones|bison_fute|tomtom}}], sources: {zones, incidents: {etat: fraiche|ancienne|absente, maj_at}, trafic: {etat, active}}}. Une zone de danger ne porte ni position, ni numéro, ni type d'appareil. 3000 alertes au plus ; 60 requêtes par minute"
+      parameters:
+        - {name: bbox, in: query, required: true, description: "ouest,sud,est,nord en degrés, 1,5 de côté au plus", schema: {type: string}}
+      responses:
+        "200": {description: "ok, même si une source manque (voir sources)"}
+        "400": {description: invalid_bbox, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /lieux:
+    get:
+      summary: "Stations, bornes ou parkings autour d'un point, triés par distance, 60 au plus : {genre, maj_at, lieux: [{id, nom, adresse, lat, lon, distance_m, details}]}. details : carburant {prix_mil: {gazole?, sp95?, sp98?, e10?, e85?, gplc?}, prix_maj_at} ; recharge {prises, puissance_kw, types: [type_2|ccs|chademo|ef], gratuit} ; parking {places, hauteur_cm, gratuit, tarif_1h_cents}. 60 requêtes par minute, partagées avec /alertes"
+      parameters:
+        - {name: genre, in: query, required: true, schema: {type: string, enum: [carburant, recharge, parking]}}
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: lon, in: query, required: true, schema: {type: number}}
+        - {name: rayon_km, in: query, required: false, schema: {type: number, minimum: 1, maximum: 50, default: 10}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_kind / invalid_position, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
   /trajets:
     post:
       summary: "Trajets immédiats entre deux points, sans rien enregistrer : {depart: {lat, lon, cap?: 0 à 359}, arrivee: {lat, lon}, vehicule_id?: uuid|null}. Réponse {trajets: [{type: rapide|sans_peage, geometrie (polyline6), distance_m, duree_s, routes, manoeuvres: [{type (Valhalla), debut (indice dans geometrie), duree_s, sortie, rue, panneau, texte, alerte, avant, apres}], peage, carburant, total_cents}]} ; sans_peage seulement si le trajet rapide a un péage. Sans trafic. Partage la limite du calcul d'un voyage : 10 par minute"

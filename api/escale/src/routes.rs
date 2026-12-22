@@ -7,6 +7,7 @@ use axum::{
 };
 
 use crate::{
+    alertes,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
@@ -135,6 +136,8 @@ pub fn table() -> Vec<Entree> {
             a(),
             post(voyages::calculer_trajets),
         ),
+        entree(Method::GET, "/alertes", a(), get(alertes::lister)),
+        entree(Method::GET, "/lieux", a(), get(alertes::lieux)),
     ]
 }
 

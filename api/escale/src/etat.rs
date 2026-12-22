@@ -8,6 +8,7 @@ use crate::{
     identite::{Identite, Resolveur},
     import::Planificateur,
     outils::RateLimiter,
+    trafic::Trafic,
     valhalla,
 };
 
@@ -20,6 +21,7 @@ pub struct Inner {
     aegis: Option<Aegis>,
     http: reqwest::Client,
     pub valhalla: valhalla::Client,
+    pub trafic: Trafic,
     pub limiteur_calcul: RateLimiter,
     pub limiteur_recherche: RateLimiter,
 }
@@ -45,6 +47,7 @@ impl AppState {
         Self(Arc::new(Inner {
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
+            trafic: Trafic::new(&cfg.reglages.tomtom_url, &cfg.reglages.tomtom_cle),
             limiteur_calcul: RateLimiter::default(),
             limiteur_recherche: RateLimiter::default(),
             http,

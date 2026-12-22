@@ -1032,6 +1032,7 @@ dependencies = [
  "commun",
  "csv",
  "flate2",
+ "quick-xml",
  "reqwest",
  "serde",
  "serde_json",

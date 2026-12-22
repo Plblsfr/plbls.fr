@@ -20,7 +20,7 @@ Escale se déclare à aegis par un manifeste (application `escale`, renvoyé tou
 
 | Permission | Ouvre |
 |---|---|
-| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, les trajets immédiats, la recherche d'hébergements et la lecture des voyages partagés |
+| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, les trajets immédiats, les alertes routières, les lieux proches, la recherche d'hébergements et la lecture des voyages partagés |
 
 Chaque route relève de cette permission ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
 (`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce cette permission.
@@ -117,6 +117,29 @@ indice du point de départ dans le tracé, durée, rue, panneau et consignes éc
 de proposer un demi-tour quand la voiture roule déjà. Rien n'est enregistré ni écrit dans les logs. Pas de
 trafic : la durée est celle de Valhalla.
 
+### Alertes routières
+
+`GET /alertes?bbox=ouest,sud,est,nord` (1,5° de côté au plus) renvoie en GeoJSON les alertes que Virage affiche et annonce, et l'état de
+chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque pas les autres.
+
+- **Zones de danger** : le fichier public des radars fixes ne sert qu'à l'import. Chaque appareil est rattaché à une route par Valhalla
+  (`/locate`, puis un `/route` qui y passe), et seul un tronçon de 4 km (autoroute), 2 km (hors agglomération) ou 300 m (agglomération : 50 km/h ou moins)
+  est enregistré. L'appareil est entre 15 et 40 % ou entre 60 et 85 % du tronçon, à une place tirée d'un secret créé par la migration :
+  stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés, ni renvoyés, ni écrits dans les logs ; un
+  appareil déjà couvert par une zone n'en crée pas de seconde.
+- **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
+  commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
+  24 h est ignoré.
+- **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
+  mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
+  signalé par Bison Futé à moins de 500 m n'est pas doublé. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
+  utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
+
+### Lieux proches
+
+`GET /lieux?genre=carburant|recharge|parking&lat=&lon=&rayon_km=` : stations (prix de moins de 7 jours), bornes de recharge en accès libre
+regroupées par emplacement, et parkings ouverts à tous, du plus proche au plus loin.
+
 ## Péage
 
 Tronçons à péage repérés par `/trace_attributes` de Valhalla (arêtes `toll`, nœuds `toll_booth` ou `toll_gantry`) ; si la réponse
@@ -176,12 +199,17 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `ESCALE_DATATOURISME_URL`, toutes les semaines |
 | Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `ESCALE_PEAGES_TARIFS_URL`, tous les 30 jours |
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
+| Radars fixes (zones de danger) | Ministère de l'Intérieur, data.gouv.fr | Licence Ouverte | `ESCALE_RADARS_URL`, toutes les semaines |
+| Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
+| Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
+| Bornes de recharge | base nationale des IRVE, data.gouv.fr | Licence Ouverte | `ESCALE_BORNES_URL`, tous les jours |
+| Parkings hors voirie (environ 800, non exhaustif) | base nationale des lieux de stationnement, transport.data.gouv.fr | ODbL | `ESCALE_PARKINGS_URL`, toutes les semaines |
 
 Imports (`import/`) : un planificateur lancé par `brancher` passe toutes les 5 min ; une source configurée est importée quand son
-dernier succès date de plus que sa période et son dernier essai de plus de 15 min. Chaque import remplace toute la table dans une
+dernier succès date de plus que sa période et son dernier essai de plus de 15 min (ou de sa période si elle est plus courte). Chaque import remplace toute la table dans une
 transaction ; un import sans aucune ligne valide échoue et garde les anciennes données (`voyage_imports.erreur`). Corps bornés
-(carburants 64 Mo, DATAtourisme 2 Go, CSV de péage 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
-DATAtourisme (environ 500 Mo) est lu en flux pendant le téléchargement (30 min au plus) : seuls les hébergements restent en mémoire,
+(carburants 64 Mo, DATAtourisme 2 Go, bornes 512 Mo, les autres 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
+DATAtourisme (environ 500 Mo) et les bornes (environ 120 Mo) sont lus en flux pendant le téléchargement (30 min au plus) : seules les lignes utiles restent en mémoire,
 et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 - **Carburants** : tableau JSON ; position `geom.lat`/`geom.lon` ou `latitude`/`longitude` divisés par 100 000 ; `<carburant>_prix`
@@ -225,6 +253,11 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_PEAGES_TARIFS_URL`, `ESCALE_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
 | `ESCALE_PEAGES_HEURES` | `plbls.env` | `720` | — |
 | `ESCALE_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
+| `ESCALE_RADARS_URL` | — | fichier des radars fixes, lien stable data.gouv.fr | pas de zones de danger |
+| `ESCALE_BISON_FUTE_URL` | — | évènements du réseau national | pas d'incidents |
+| `ESCALE_BORNES_URL`, `ESCALE_PARKINGS_URL` | — | liens stables data.gouv.fr | pas de bornes, pas de parkings |
+| `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
+| `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
 
 Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
 `VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
@@ -252,6 +285,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 - Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
+- Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
@@ -260,6 +294,8 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 
 - France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
   co-édition, de lien public ni de partage des coûts.
+- Le trafic TomTom est lu d'après sa documentation, sans essai avec une vraie clé.
+- Une zone de danger vaut pour les deux sens : le fichier public ne donne pas le sens contrôlé.
 - La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
   les péages estimés.
 - Le repérage des gares par le nom est approximatif ; les coefficients des classes 2 à 5 sont des hypothèses.

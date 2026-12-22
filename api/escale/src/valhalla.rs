@@ -282,6 +282,38 @@ pub fn lire_peages(v: &Value, entree: &[Point]) -> Option<Vec<SegmentPeage>> {
     Some(sortie)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arete {
+    pub point: Point,
+    pub cap: f64,
+    pub ecart_m: f64,
+    pub classe: String,
+    pub bretelle: bool,
+    pub vitesse: u32,
+}
+
+pub fn lire_aretes(v: &Value) -> Vec<Arete> {
+    v[0]["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| {
+            let nature = &a["edge"]["classification"];
+            let limite = a["edge_info"]["speed_limit"].as_u64().filter(|l| *l > 0);
+            Some(Arete {
+                point: Point::new(a["correlated_lat"].as_f64()?, a["correlated_lon"].as_f64()?),
+                cap: a["heading"].as_f64()?,
+                ecart_m: a["distance"].as_f64()?,
+                classe: nature["classification"].as_str()?.to_string(),
+                bretelle: nature["link"].as_bool().unwrap_or(false),
+                vitesse: limite
+                    .or(a["edge"]["speeds"]["default"].as_u64())
+                    .unwrap_or(0) as u32,
+            })
+        })
+        .collect()
+}
+
 impl Client {
     pub fn new(url: &str) -> Self {
         Self {
@@ -363,6 +395,33 @@ impl Client {
         let v = self
             .poster("/route", &Self::requete_itineraire(lieux, o))
             .await?;
+        lire_itineraire(&v).ok_or(ErreurRoutage::Injoignable)
+    }
+
+    pub async fn aretes(&self, p: Point, rayon_m: u32) -> Result<Vec<Arete>, ErreurRoutage> {
+        let corps = json!({
+            "locations": [{"lat": p.lat, "lon": p.lon, "radius": rayon_m,
+                "search_filter": {"min_road_class": "residential"}}],
+            "costing": "auto",
+            "verbose": true,
+        });
+        Ok(lire_aretes(&self.poster("/locate", &corps).await?))
+    }
+
+    pub async fn passage(
+        &self,
+        avant: Point,
+        milieu: Point,
+        cap: f64,
+        apres: Point,
+    ) -> Result<Itineraire, ErreurRoutage> {
+        let lieu = |point, arret| Lieu { point, arret };
+        let mut corps = Self::requete_itineraire(
+            &[lieu(avant, true), lieu(milieu, false), lieu(apres, true)],
+            &Options::default(),
+        );
+        corps["locations"][1]["heading"] = json!(cap.round() as i64 % 360);
+        let v = self.poster("/route", &corps).await?;
         lire_itineraire(&v).ok_or(ErreurRoutage::Injoignable)
     }
 
