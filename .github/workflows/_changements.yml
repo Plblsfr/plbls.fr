@@ -21,6 +21,7 @@ on:
       escale_server: { value: "${{ jobs.changements.outputs.escale_server }}" }
       pellicule_server: { value: "${{ jobs.changements.outputs.pellicule_server }}" }
       vigie_server: { value: "${{ jobs.changements.outputs.vigie_server }}" }
+      virage_android: { value: "${{ jobs.changements.outputs.virage_android }}" }
       lint: { value: "${{ jobs.changements.outputs.lint }}" }
       front: { value: "${{ jobs.changements.outputs.front }}" }
       espaces: { value: "${{ jobs.changements.outputs.espaces }}" }
@@ -60,6 +61,7 @@ jobs:
       escale_server: ${{ steps.c.outputs.escale_server }}
       pellicule_server: ${{ steps.c.outputs.pellicule_server }}
       vigie_server: ${{ steps.c.outputs.vigie_server }}
+      virage_android: ${{ steps.c.outputs.virage_android }}
       lint: ${{ steps.c.outputs.lint }}
       front: ${{ steps.e.outputs.front }}
       espaces: ${{ steps.e.outputs.espaces }}
@@ -111,6 +113,7 @@ jobs:
           c escale_server 'api/escale/**' 'api/commun/**' '!**/*.md' docs/escale/openapi.yaml "${cargo[@]}"
           c pellicule_server 'api/pellicule/**' 'api/commun/**' '!**/*.md' docs/pellicule/openapi.yaml "${cargo[@]}"
           c vigie_server 'api/vigie/**' 'api/commun/**' '!**/*.md' docs/vigie/openapi.yaml "${cargo[@]}"
+          c virage_android 'apps/virage/android/**'
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
             .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json

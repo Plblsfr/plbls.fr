@@ -1,0 +1,49 @@
+plugins {
+  id("com.android.application")
+}
+
+val cle = providers.environmentVariable("VIRAGE_KEYSTORE")
+
+android {
+  namespace = "fr.plbls.virage"
+  compileSdk = 37
+  defaultConfig {
+    applicationId = "fr.plbls.virage"
+    minSdk = 29
+    targetSdk = 37
+    versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
+    versionName = "0.1.0"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+  }
+  signingConfigs {
+    if (cle.isPresent) {
+      create("release") {
+        storeFile = file(cle.get())
+        storePassword = providers.environmentVariable("VIRAGE_KEYSTORE_PASSWORD").get()
+        keyAlias = "virage"
+        keyPassword = storePassword
+      }
+    }
+  }
+  buildTypes {
+    release { signingConfig = signingConfigs.findByName("release") }
+  }
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+}
+
+dependencies {
+  implementation("androidx.activity:activity-ktx:1.13.0")
+  implementation("androidx.car.app:app:1.8.0")
+  implementation("androidx.car.app:app-projected:1.8.0")
+  implementation("androidx.lifecycle:lifecycle-service:2.11.1")
+  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+  implementation("org.maplibre.gl:android-sdk:13.8.0")
+  testImplementation("junit:junit:4.13.2")
+  androidTestImplementation("androidx.car.app:app-testing:1.8.0")
+  androidTestImplementation("androidx.test.ext:junit:1.3.0")
+  androidTestImplementation("androidx.test:runner:1.7.0")
+}

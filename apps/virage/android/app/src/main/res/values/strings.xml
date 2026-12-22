@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nom" translatable="false">Virage</string>
+  <string name="attribution" translatable="false">© OpenMapTiles © OpenStreetMap</string>
+  <string name="demarrer">Démarrer le trajet</string>
+  <string name="arreter">Arrêter le trajet</string>
+  <string name="recentrer">Recentrer</string>
+  <string name="trajet">Trajet en cours</string>
+  <string name="trajet_detail">Virage utilise ta position jusqu\'à l\'arrêt du trajet.</string>
+  <string name="autoriser">Autoriser</string>
+  <string name="position_refusee">Virage a besoin de ta position. À l\'arrêt, touche Autoriser puis réponds sur le téléphone.</string>
+  <string name="position_refusee_telephone">Position non autorisée. Touche ici pour ouvrir les réglages de Virage.</string>
+  <string name="position_attendue">Position en attente</string>
+  <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
+</resources>

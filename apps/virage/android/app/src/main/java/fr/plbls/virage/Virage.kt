@@ -1,0 +1,64 @@
+package fr.plbls.virage
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
+import androidx.core.location.LocationListenerCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.location.LocationRequestCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.shareIn
+import org.maplibre.android.MapLibre
+
+class Virage : Application() {
+  val positions: SharedFlow<Location> by lazy {
+    suivrePosition().shareIn(
+      CoroutineScope(SupervisorJob() + Dispatchers.Main),
+      SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
+      replay = 1,
+    )
+  }
+
+  override fun onCreate() {
+    super.onCreate()
+    MapLibre.getInstance(this)
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun suivrePosition() = callbackFlow<Location> {
+    val service = getSystemService(LocationManager::class.java)
+    val fournisseur = fournisseur(service.allProviders)
+    val ecouteur = LocationListenerCompat { trySend(it) }
+    if (positionAutorisee() && fournisseur != null) {
+      LocationManagerCompat.requestLocationUpdates(
+        service,
+        fournisseur,
+        LocationRequestCompat.Builder(1000).setQuality(LocationRequestCompat.QUALITY_HIGH_ACCURACY).build(),
+        ecouteur,
+        Looper.getMainLooper(),
+      )
+    }
+    awaitClose { LocationManagerCompat.removeUpdates(service, ecouteur) }
+  }
+}
+
+fun fournisseur(disponibles: List<String>, api: Int = Build.VERSION.SDK_INT): String? =
+  listOfNotNull(LocationManager.FUSED_PROVIDER.takeIf { api >= Build.VERSION_CODES.S }, LocationManager.GPS_PROVIDER)
+    .firstOrNull(disponibles::contains)
+
+fun Context.positionAutorisee() =
+  checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+val Context.virage get() = applicationContext as Virage

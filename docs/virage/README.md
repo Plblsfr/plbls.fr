@@ -1,0 +1,98 @@
+# Virage
+
+Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
+
+État : étape 1, prototype. L'appli affiche une carte et la position, rien d'autre : ni alerte, ni itinéraire, ni compte. Elle n'est validée
+qu'après un essai sur l'écran d'une vraie voiture.
+
+| Où | Quoi |
+|---|---|
+| `apps/virage/android` | application Kotlin native : écran du téléphone et service Android Auto |
+| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, lancé à la main |
+
+## Fonctionnement
+
+- **Carte** : MapLibre Native, fond [OpenFreeMap](https://openfreemap.org) (`liberty` le jour, `dark` la nuit). Le téléphone et la voiture partagent `Carte.kt`.
+- **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
+  sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
+- **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
+- **Trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
+  déconnexion, par le bouton ou par la notification.
+
+## Compiler
+
+JDK 17 au moins, SDK Android avec `platforms;android-37.0` et `build-tools;36.0.0`, variable `ANDROID_HOME`.
+
+```sh
+cd apps/virage/android
+./gradlew lint testDebugUnitTest assembleDebug
+./gradlew connectedDebugAndroidTest
+```
+
+La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
+vérifie que la carte y est dessinée.
+
+## Signer
+
+La clé reste hors du dépôt. À créer une seule fois, puis à sauvegarder : sans elle, un APK déjà installé ne peut plus être mis à jour.
+
+```sh
+keytool -genkeypair -keystore virage.jks -storetype PKCS12 -alias virage -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Dans GitHub, environnement `livraison`, deux secrets :
+
+- `VIRAGE_KEYSTORE_B64` : résultat de `base64 -w0 virage.jks` ;
+- `VIRAGE_KEYSTORE_PASSWORD` : mot de passe choisi à la création.
+
+Le workflow `virage-livraison` produit ensuite `app-release.aab` (Google Play) et `app-release.apk` (téléphone seul). Le numéro de version Android est
+celui de l'exécution, donc toujours croissant.
+
+En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.
+
+## Installer pour Android Auto
+
+Android Auto n'affiche dans une voiture que les applis de navigation installées par le Play Store. L'APK installé à la main sert donc au téléphone seul.
+
+### Test interne (recommandé)
+
+1. [Play Console](https://play.google.com/console) : créer l'application Virage (application, gratuite).
+2. Tester et publier › Tests › Tests internes : créer une version et y déposer `app-release.aab`.
+3. Onglet Testeurs : ajouter à une liste l'adresse du compte Google utilisé sur le téléphone, puis copier le lien d'invitation.
+4. Sur le téléphone, ouvrir le lien, accepter, puis installer depuis le Play Store.
+
+### Partage interne d'application (essai rapide)
+
+1. Déposer l'AAB ou l'APK sur <https://play.google.com/console/internal-app-sharing/>.
+2. Sur le téléphone : Play Store › Paramètres › À propos, toucher 7 fois la version du Play Store, puis activer le partage interne.
+3. Ouvrir le lien et installer. Le lien expire après 60 jours.
+
+### GrapheneOS
+
+1. Installer Google Play en bac à sable et Android Auto depuis l'App Store de GrapheneOS.
+2. Paramètres › Applications › Sandboxed Google Play › Android Auto : accorder les autorisations pour l'usage filaire (ou sans fil).
+3. Installer Virage par le Play Store, avec le compte testeur.
+
+## Essai en voiture
+
+À l'arrêt :
+
+1. Ouvrir Virage une fois sur le téléphone et autoriser la position **précise**, puis les notifications.
+2. Brancher le téléphone, ouvrir Android Auto et chercher Virage dans les applis.
+3. Vérifier la carte, la position, le zoom, le déplacement de la carte et le recentrage.
+4. Allumer les feux : la carte doit passer en sombre.
+
+Puis en roulant, sans toucher l'écran : la carte suit la position, y compris écran du téléphone éteint. À la déconnexion, la notification « Trajet en cours » disparaît.
+
+Si Virage n'apparaît pas, regarder Android Auto › Personnaliser le lanceur d'applications, puis la source d'installation :
+
+```sh
+adb shell pm list packages -i fr.plbls.virage
+```
+
+`installer=com.android.vending` est attendu. Si elle est correcte et que l'appli reste absente, l'étape s'arrête là : aucun contournement de la source d'installation.
+
+## Limites
+
+- Sans réseau, seule la partie déjà chargée de la carte reste affichée, sans avertissement. L'avertissement arrive avec les alertes.
+- Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.
