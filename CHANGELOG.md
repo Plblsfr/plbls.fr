@@ -8,6 +8,8 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 - [x] Nouvel écran hors ligne. Quand le serveur est injoignable, l'app affiche une vraie page : état et bouton « Se reconnecter » d'un côté, voyages enregistrés (tracé, distance, durée) et IA locale de l'autre. La reconnexion se fait sans quitter la page et dit quand elle échoue. La page s'affiche aussi sans feuille de route enregistrée, à la place de « Oups ». Non fait : notes consultables hors ligne. Non vérifié : app Windows et téléphone réels.
 - [x] Pastille de notification sur l'icône. Dans l'app Windows, l'icône de la barre des tâches affiche une pastille rouge avec le nombre de messages notifiés non lus (messages privés, mentions, salons réglés sur « tous les messages »), effacée à la lecture ; elle ne s'affichait jamais, l'image PNG étant refusée par Tauri. Le titre de l'onglet et l'icône de la PWA suivent le même compte. Non fait : pastille quand la fenêtre est réduite dans la zone de notification (plus d'icône dans la barre des tâches), pastille de la PWA fermée. Non vérifié : rendu sur un vrai Windows.
+- [x] Onglets défilables en navigation Espaces. Quand la fenêtre est trop étroite pour tous les onglets du haut, la molette les fait coulisser et une flèche apparaît du côté où il en reste. L'onglet ouvert reste visible quand on réduit la fenêtre. Non vérifié : app Windows et téléphone réels.
+- [x] Retoucher les photos sur le web. Dans Pellicule, « Retoucher » échouait dans le navigateur pour une photo déjà affichée : l'aperçu gardé en cache était refusé. L'éditeur recharge l'aperçu et l'API sépare les deux réponses dans le cache. Non fait : rien. Non vérifié : site de production, Brave.
 
 ## api 1.2.0 / applis 1.11.0 - 2026-12-22
 
