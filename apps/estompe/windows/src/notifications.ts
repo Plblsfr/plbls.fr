@@ -9,7 +9,7 @@ export function onToastAction(d: { action: string; href: string; conv: string },
   if (d.href) router.go(d.href)
 }
 
-async function badge(n: number) {
+async function poserBadge(n: number) {
   try {
     const { getCurrentWindow } = await import('@tauri-apps/api/window')
     if (!n) return await getCurrentWindow().setOverlayIcon()
@@ -26,10 +26,12 @@ async function badge(n: number) {
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.fillText(n > 9 ? '9+' : String(n), 16, 17)
-    const png = new Uint8Array(await (await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'))).arrayBuffer())
-    await getCurrentWindow().setOverlayIcon(await Image.fromBytes(png))
+    await getCurrentWindow().setOverlayIcon(await Image.new(new Uint8Array(g.getImageData(0, 0, 32, 32).data), 32, 32))
   } catch (e) { console.warn('badge de la barre des tâches impossible', e) }
 }
+
+let enCours: Promise<void> = Promise.resolve()
+const badge = (n: number) => (enCours = enCours.then(() => poserBadge(n)))
 
 export const notifications: NotificationDriver = {
   push: null,

@@ -47,7 +47,7 @@
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--papier').trim())
   })
   $effect(() => {
-    const n = app.totalMentions
+    const n = app.totalNotifs
     document.title = titrePage(router.current, n)
     // Badge de l'icône (PWA installée, app de bureau) ; absent de certains navigateurs.
     void (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch(() => {})
