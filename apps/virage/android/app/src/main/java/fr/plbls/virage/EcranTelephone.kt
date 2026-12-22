@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -47,9 +46,10 @@ class EcranTelephone : ComponentActivity() {
       addView(bouton(R.string.recentrer) { carte.recentrer() })
       addView(trajet)
     }
-    val racine = FrameLayout(this).apply {
-      addView(carte.vue)
-      addView(barre, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+    val racine = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      addView(carte.vue, LinearLayout.LayoutParams(-1, 0, 1f))
+      addView(barre, LinearLayout.LayoutParams(-1, -2))
     }
     ViewCompat.setOnApplyWindowInsetsListener(racine) { vue, marges ->
       val barres = marges.getInsets(WindowInsetsCompat.Type.systemBars())

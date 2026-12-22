@@ -70,6 +70,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   @SuppressLint("MissingPermission")
   private fun activerPosition(style: Style) {
     val position = moteur?.locationComponent ?: return
+    val connue = derniere ?: return
     if (!contexte.positionAutorisee()) return
     val suivi = !position.isLocationComponentActivated || position.cameraMode != CameraMode.NONE
     position.activateLocationComponent(
@@ -77,7 +78,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     )
     position.isLocationComponentEnabled = true
     position.renderMode = RenderMode.GPS
-    derniere?.let(position::forceLocationUpdate)
+    position.forceLocationUpdate(connue)
     if (suivi) recentrer()
   }
 
