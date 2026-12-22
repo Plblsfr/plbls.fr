@@ -109,6 +109,7 @@ export class AppStore {
   mentions = $state<Mention[]>([])
   /** Conversations avec des messages arrivés pendant qu'elles n'étaient pas ouvertes (en mémoire seulement). */
   unread = $state<Record<ConvKey, number>>({})
+  notifs = $state<Record<ConvKey, number>>({})
   /** Statuts choisis (« idle », « dnd ») ; absent = en ligne. */
   statuses = $state<Record<string, Status>>({})
   banners = $state<Record<string, string>>({})
@@ -302,6 +303,10 @@ export class AppStore {
     this.mentions = mentions
     // Non lus conservés côté serveur ; la conversation affichée est considérée comme lue.
     this.unread = Object.fromEntries([...unread.channels.map((id) => [channelKey(id), unread.counts[id] ?? 1] as const), ...unread.dms.map((id) => [dmKey(id), unread.counts[id] ?? 1] as const)].filter(([k]) => k !== this.current))
+    this.notifs = Object.fromEntries([
+      ...(Object.entries(this.notifs) as [ConvKey, number][]).filter(([k]) => k === this.current || this.unread[k]),
+      ...(Object.entries(this.unread) as [ConvKey, number][]).filter(([k]) => k.startsWith('d:')),
+    ])
     for (const id of unread.channels) if (unread.last_read?.[id]) this.dernierLu[channelKey(id)] = unread.last_read[id]
     for (const id of unread.dms) if (unread.last_read?.[id]) this.dernierLu[dmKey(id)] = unread.last_read[id]
     this.loadPeople()
@@ -462,6 +467,7 @@ export class AppStore {
         this.notifySettings = d
         break
       case 'notification': // l'activité vocale de son propre salon s'affiche déjà sous les yeux
+        if (d.msg && d.conv && !(d.conv === this.current && document.hasFocus())) this.notifs[d.conv as ConvKey] = (this.notifs[d.conv as ConvKey] ?? 0) + 1
         if (!(d.kind === 'voice' && d.conv === channelKey(voice.channelId ?? ''))) showNotification(d, d.conv === this.current, this.notifIcon(d.url))
         break
       case 'emoji.updated':
@@ -677,6 +683,7 @@ export class AppStore {
   private dropChannel(id: string) {
     delete this.convs[channelKey(id)]
     delete this.unread[channelKey(id)]
+    delete this.notifs[channelKey(id)]
     delete this.voice[id]
     delete this.watch[id]
     delete this.music[id]
@@ -697,6 +704,7 @@ export class AppStore {
     for (const c of this.details[id]?.channels ?? []) {
       delete this.convs[channelKey(c.id)]
       delete this.unread[channelKey(c.id)]
+      delete this.notifs[channelKey(c.id)]
       delete this.voice[c.id]
     }
     delete this.details[id]
@@ -981,6 +989,7 @@ export class AppStore {
 
   /** Mémorise côté serveur que la conversation est lue (échec ignoré : la pastille reviendra au prochain chargement). */
   private markRead(key: ConvKey) {
+    delete this.notifs[key]
     platform.cancelNotification(key)
     clearTimeout(this.readTimers.get(key))
     this.readTimers.set(key, setTimeout(() => api.markRead(key).catch(() => {}), 300)) // regroupe les rafales de messages
@@ -989,6 +998,7 @@ export class AppStore {
   /** Lecture faite depuis un autre appareil : efface pastille et mentions sans rappeler le serveur. */
   private clearLocalUnread(key: ConvKey) {
     delete this.unread[key]
+    delete this.notifs[key]
     this.mentions = this.mentions.filter((m) => convKeyOf(m) !== key)
   }
 
@@ -1112,9 +1122,16 @@ export class AppStore {
     return info ? this.details[info.server.id].members.map((m) => m.pseudo) : []
   }
 
-  /** Total des mentions non lues, pour l'indicateur de l'onglet / de l'icône. */
-  get totalMentions() {
-    return this.counted.length
+  /** Messages notifiés et mentions non lus, pour l'indicateur de l'onglet / de l'icône. */
+  get totalNotifs() {
+    const { levels, types } = this.notifySettings
+    const total: Record<ConvKey, number> = {}
+    for (const m of this.counted) total[convKeyOf(m)] = (total[convKeyOf(m)] ?? 0) + 1
+    for (const [k, n] of Object.entries(this.notifs) as [ConvKey, number][]) {
+      if (k.startsWith('d:') && (!types.dm || (levels[k.slice(2)] ?? 'all') !== 'all')) continue
+      total[k] = Math.max(total[k] ?? 0, n)
+    }
+    return Object.values(total).reduce((a, n) => a + n, 0)
   }
 
   prefsChanged() {
