@@ -923,7 +923,7 @@ async fn deplacer_et_deconnecter() {
             &[&e.vocal2, &roles::CONNECT.to_string()],
         )
         .await;
-    let (s, v) = e.appel("alice", "PUT", &deplacer(&bob), &vers).await;
+    let (s, v) = e.appel("carol", "PUT", &deplacer(&bob), &vers).await;
     assert_eq!(
         (s, v["error"].as_str()),
         (StatusCode::CONFLICT, Some("cannot_join"))
@@ -981,6 +981,115 @@ async fn deplacer_et_deconnecter() {
     assert_eq!(
         e.appel("carol", "POST", &deconnecter(&bob), "").await.0,
         StatusCode::BAD_GATEWAY
+    );
+}
+
+#[tokio::test]
+async fn deplacer_vers_un_salon_prive() {
+    let Some(e) = env().await else { return };
+    brancher(&e.state);
+    let (bob, alice) = (e.id("bob"), e.id("alice"));
+    let chemin = format!("/voice/{}/participants/{bob}/move", e.vocal);
+    let vers = format!(r#"{{"channel_id":"{}"}}"#, e.vocal2);
+    let jeton = format!("/voice/{}/token", e.vocal2);
+    let webhook = async |ev: &str, salon: &str| {
+        let corps = json!({
+            "event": ev, "room": { "name": format!("channel:{salon}") },
+            "participant": { "identity": bob, "name": "bob" },
+        })
+        .to_string();
+        assert_eq!(
+            e.webhook(&e.signe(&corps), &corps).await,
+            StatusCode::NO_CONTENT
+        );
+    };
+    e.sql(
+        "INSERT INTO channel_overrides (channel_id, role_id, deny) SELECT $1::uuid, id, $2::bigint FROM roles WHERE is_default",
+        &[&e.vocal2, &roles::VIEW_CHANNEL.to_string()],
+    )
+    .await;
+    e.present(&e.vocal, &bob, "bob", json!([]));
+    webhook("participant_joined", &e.vocal).await;
+    let mut rx = e.ecouter("bob");
+    assert_eq!(
+        e.appel("bob", "POST", &jeton, "").await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    e.sql(
+        "UPDATE server_members SET timeout_until = now() + interval '1 hour' WHERE user_id=$1::uuid",
+        &[&bob],
+    )
+    .await;
+    let (s, v) = e.appel("alice", "PUT", &chemin, &vers).await;
+    assert_eq!(
+        (s, v["error"].as_str()),
+        (StatusCode::CONFLICT, Some("cannot_join")),
+        "exclu temporairement"
+    );
+    e.sql("UPDATE server_members SET timeout_until = NULL", &[])
+        .await;
+
+    assert_eq!(
+        e.appel("alice", "PUT", &chemin, &vers).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(types(&mut rx), ["roles.updated", "voice.moved"]);
+    let (s, v) = e.appel("bob", "POST", &jeton, "").await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    webhook("participant_left", &e.vocal).await;
+    webhook("participant_joined", &e.vocal2).await;
+    types(&mut rx);
+
+    e.sql(
+        "UPDATE voice_guests SET since = now() - interval '1 hour'",
+        &[],
+    )
+    .await;
+    {
+        let mut sim = e.sim.lock().unwrap();
+        sim.presents.clear();
+        sim.retires.clear();
+    }
+    e.present(&e.vocal2, &bob, "bob", json!([]));
+    e.state.droits_modifies(&e.serveur, "").await;
+    assert!(
+        e.sim.lock().unwrap().retires.is_empty(),
+        "gardé pendant sa présence"
+    );
+    let voyeurs = async || {
+        let mut v = roles::voyeurs_du_salon(e.pool(), &e.serveur, &e.vocal2)
+            .await
+            .unwrap();
+        v.sort();
+        v
+    };
+    let mut attendus = vec![alice.clone(), bob.clone()];
+    attendus.sort();
+    assert_eq!(voyeurs().await, attendus);
+
+    webhook("participant_left", &e.vocal2).await;
+    assert_eq!(types(&mut rx), ["roles.updated"]);
+    assert_eq!(voyeurs().await, [alice]);
+    assert_eq!(
+        e.appel("bob", "POST", &jeton, "").await.0,
+        StatusCode::NOT_FOUND
+    );
+
+    e.present(&e.vocal, &bob, "bob", json!([]));
+    assert_eq!(
+        e.appel("alice", "PUT", &chemin, &vers).await.0,
+        StatusCode::NO_CONTENT
+    );
+    e.sql(
+        "UPDATE voice_guests SET since = now() - interval '1 hour'",
+        &[],
+    )
+    .await;
+    assert_eq!(
+        e.appel("bob", "POST", &jeton, "").await.0,
+        StatusCode::NOT_FOUND,
+        "invitation périmée sans arrivée"
     );
 }
 

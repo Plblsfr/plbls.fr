@@ -1646,7 +1646,7 @@ paths:
     parameters: [{name: cid, in: path, required: true, schema: {type: string, format: uuid}}, {name: uid, in: path, required: true, schema: {type: string, format: uuid}}]
     put:
       tags: [vocal]
-      summary: Déplacer un participant vers un autre salon vocal du serveur (permission `move_members`, même hiérarchie). Le serveur l'invite (évènement `voice.moved`) à rejoindre le salon cible
+      summary: Déplacer un participant vers un autre salon vocal du serveur (permission `move_members`, même hiérarchie). Le serveur l'invite (évènement `voice.moved`) à rejoindre le salon cible ; s'il n'y a pas accès (salon privé), il le reçoit pour la durée de sa présence, à condition que l'auteur puisse lui-même s'y connecter
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [channel_id], properties: {channel_id: {type: string, format: uuid}}}}}}
       responses: {"204": {description: ok}, "400": {description: invalid_channel}, "403": {$ref: "#/components/responses/Forbidden"}, "409": {description: "`not_in_voice` ou `cannot_join`"}}
   /voice/{cid}/participants/{uid}/disconnect:

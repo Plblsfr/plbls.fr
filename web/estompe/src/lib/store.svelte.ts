@@ -35,7 +35,7 @@ import { draw } from '../blocks/draw2gether/draw.svelte'
 import { clockOffset, stale } from '../blocks/regarder-ensemble/watch'
 import { notify } from './ui'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
-import { convKeyOf, channelKey, dmKey, defaultNotifySettings } from './types'
+import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
 import type { Capacites, Me, Status, NotifySettings, PermKey, Channel, ConvKey, DM, Mention, Message, MessagePage, NewPoll, Read, Server, ServerDetail, VoiceParticipant, WatchState, WatchView, SessionKind } from './types'
 
@@ -669,8 +669,10 @@ export class AppStore {
       const det = await api.server(id)
       if (!this.details[id]) return
       const gardes = new Set(det.channels.map((c) => c.id))
+      const connus = new Set(this.details[id].channels.map((c) => c.id))
       for (const c of this.details[id].channels) if (!gardes.has(c.id)) this.dropChannel(c.id)
       this.details[id] = det
+      if (det.channels.some((c) => isVoiceKind(c.kind) && !connus.has(c.id))) void this.refreshVoice(id)
       const s = this.servers.find((s) => s.id === id)
       if (s) s.owner_id = det.server.owner_id
       clearTimeout(this.timeoutTimers[id])

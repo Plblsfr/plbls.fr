@@ -114,11 +114,17 @@ pub(super) async fn deplacer(
         return Ok(invalide());
     }
     if !roles::contient(c.acces_cible.channel(&destination), roles::CONNECT) {
-        return Ok(write_err(
-            StatusCode::CONFLICT,
-            "cannot_join",
-            "ce membre ne peut pas rejoindre ce salon",
-        ));
+        let bloque =
+            c.acces_cible.timed_out || roles::contient(c.acces_cible.retire, roles::CONNECT);
+        if bloque || !roles::contient(c.acces.channel(&destination), roles::CONNECT) {
+            return Ok(write_err(
+                StatusCode::CONFLICT,
+                "cannot_join",
+                "ce membre ne peut pas rejoindre ce salon",
+            ));
+        }
+        inviter(pool, &c.uid, &destination).await.map_err(bd)?;
+        recharger_acces(&state, &c.salon.serveur, &c.uid);
     }
     let nom = nom_du_salon(pool, &destination).await;
     state.publier(
