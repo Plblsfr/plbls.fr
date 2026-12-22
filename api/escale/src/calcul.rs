@@ -14,7 +14,7 @@ use crate::{
     modele::{Etape, TypeEtape, Vehicule, Voyage, valider, vehicule},
     nuit::{Regles, placer},
     peage::{Gare, Peage, peage_du_jour},
-    valhalla::{ErreurRoutage, Lieu, Options, SegmentPeage, segments_par_manoeuvres},
+    valhalla::{ErreurRoutage, Lieu, Manoeuvre, Options, SegmentPeage, segments_par_manoeuvres},
 };
 
 pub enum ErreurCalcul {
@@ -199,19 +199,34 @@ async fn tarifer(
     ))
 }
 
+fn manoeuvre_json(m: &Manoeuvre) -> Value {
+    let c = &m.consigne;
+    json!({
+        "type": c.genre, "debut": m.debut, "duree_s": arrondi1(m.temps_s), "sortie": c.sortie,
+        "rue": m.rues.first(), "panneau": c.panneau, "texte": c.texte,
+        "alerte": c.alerte, "avant": c.avant, "apres": c.apres,
+    })
+}
+
 pub async fn trajets(
     v: &AppState,
     pool: &PgPool,
     depart: Point,
     arrivee: Point,
+    cap: Option<u16>,
     vehicule: Option<&Vehicule>,
 ) -> Result<Value, ErreurCalcul> {
     let lieux = [depart, arrivee].map(|point| Lieu { point, arret: true });
-    let rapide = v.valhalla.itineraire(&lieux, &Options::default()).await?;
+    let options = Options {
+        guidage: true,
+        cap,
+        ..Options::default()
+    };
+    let rapide = v.valhalla.itineraire(&lieux, &options).await?;
     let sans_peage = if rapide.a_peage {
         let options = Options {
             exclure_peages: true,
-            ..Options::default()
+            ..options
         };
         match v.valhalla.itineraire(&lieux, &options).await {
             Ok(it) => Some(it),
@@ -256,10 +271,11 @@ pub async fn trajets(
         }
         sortie.push(json!({
             "type": genre,
-            "geometrie": encoder_polyline6(&simple),
+            "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
             "duree_s": chrono.total_s().round() as i64,
             "routes": routes,
+            "manoeuvres": it.manoeuvres.iter().map(manoeuvre_json).collect::<Vec<_>>(),
             "peage": peage.json(),
             "carburant": {
                 "litres": arrondi1(litres), "prix_litre_mil": prix.mil, "source": prix.source,
@@ -325,6 +341,7 @@ pub async fn calculer(
             eviter_autoroutes: debut.options.eviter_autoroutes,
             eviter_ferries: debut.options.eviter_ferries,
             exclure_peages: false,
+            ..Options::default()
         };
         let a_regles = fin.type_ == TypeEtape::Nuit && !fin.fixee();
         let point_fin = if a_regles {

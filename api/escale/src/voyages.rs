@@ -569,6 +569,10 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     let o = decode(corps).await?;
     let depart = position(champ(&o, "depart"), "depart")?;
     let arrivee = position(champ(&o, "arrivee"), "arrivee")?;
+    let cap = champ(&o, "depart")
+        .and_then(|l| l["cap"].as_u64())
+        .filter(|c| *c < 360)
+        .map(|c| c as u16);
     let pool = state.pool();
     let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
         Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
@@ -580,7 +584,7 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     {
         return Err(trop_de_requetes());
     }
-    let resultat = calcul::trajets(&state, pool, depart, arrivee, vehicule.as_ref())
+    let resultat = calcul::trajets(&state, pool, depart, arrivee, cap, vehicule.as_ref())
         .await
         .map_err(erreur_calcul)?;
     Ok(write_json(StatusCode::OK, &resultat))
@@ -1957,7 +1961,14 @@ mod tests {
         importer(&e, &donnees).await;
         let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
         let demande = |km: f64| json!({"depart": lieu(0.0), "arrivee": lieu(km)});
-        let r = ok(&e, "alice", "POST", "/trajets", demande(250.0)).await;
+        let mut avec_cap = demande(250.0);
+        avec_cap["depart"]["cap"] = json!(359);
+        let r = ok(&e, "alice", "POST", "/trajets", avec_cap).await;
+        for envoye in e.routes_valhalla() {
+            assert_eq!(envoye["directions_type"], "instructions");
+            assert_eq!(envoye["locations"][0]["heading"], 359);
+            assert_eq!(envoye["locations"][1]["heading"], Value::Null);
+        }
         let t = r["trajets"].as_array().unwrap();
         assert_eq!(
             t.iter().map(|x| x["type"].as_str()).collect::<Vec<_>>(),
@@ -1974,6 +1985,10 @@ mod tests {
         let points = decoder_polyline6(t[0]["geometrie"].as_str().unwrap()).unwrap();
         assert!(proche(points[0].lat, nord(0.0), 1e-5));
         assert!(proche(points.last().unwrap().lat, nord(250.0), 1e-5));
+        let manoeuvres = t[0]["manoeuvres"].as_array().unwrap();
+        assert_eq!(manoeuvres.len(), 25);
+        assert_eq!(manoeuvres[1]["debut"], 1);
+        assert_eq!(manoeuvres[1]["rue"], "A75");
         for x in t {
             assert_eq!(
                 x["total_cents"].as_i64().unwrap(),

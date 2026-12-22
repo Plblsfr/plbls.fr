@@ -112,7 +112,9 @@ premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_st
 ### Trajets immédiats
 
 `POST /trajets` calcule le trajet entre deux points pour l'appli GPS Virage : le plus rapide et, s'il a un péage, le même sans péage, chacun
-avec son tracé, sa durée, son péage et son carburant (mêmes règles que ci-dessous). Rien n'est enregistré ni écrit dans les logs. Pas de
+avec son tracé complet, sa durée, son péage, son carburant (mêmes règles que ci-dessous) et ses manœuvres : numéro de type de Valhalla,
+indice du point de départ dans le tracé, durée, rue, panneau et consignes écrites et parlées en français. `depart.cap` (degrés, facultatif) évite
+de proposer un demi-tour quand la voiture roule déjà. Rien n'est enregistré ni écrit dans les logs. Pas de
 trafic : la durée est celle de Valhalla.
 
 ## Péage
