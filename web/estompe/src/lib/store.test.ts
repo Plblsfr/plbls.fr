@@ -37,7 +37,7 @@ import { sablier as etatSablier } from '../sections/sablier/sablier.svelte'
 import type { RealtimeEvent } from './realtime'
 import { platform as web } from '@platform'
 import { setPlatform } from './platform'
-import { api } from './api'
+import { api, ApiError } from './api'
 import { avatars } from '../blocks/avatars/avatars.svelte'
 import { voice } from '../blocks/vocal/voice.svelte'
 import { videos } from '../blocks/videos/videos.svelte'
@@ -1001,7 +1001,8 @@ describe('démarrage sans réseau avec des feuilles de route gardées (Voyages, 
     Object.assign(api, { me: vi.fn(async () => { throw new TypeError('Failed to fetch') }) })
     history.replaceState(null, '', '#/')
     await s.boot()
-    expect(s.phase).toBe('error')
+    expect(s.phase).toBe('offline')
+    expect(location.hash).toBe('#/')
     localStorage.setItem('estompe-voyages-index', JSON.stringify({ compte: 'me', voyages: [{ id: 'v1', titre: 'Lyon → Biarritz', garde_at: '2026-06-12T17:00:00Z' }] }))
     await s.boot()
     expect(s.phase).toBe('offline')
@@ -1010,5 +1011,31 @@ describe('démarrage sans réseau avec des feuilles de route gardées (Voyages, 
     await s.boot()
     expect(s.phase).toBe('offline')
     expect(location.hash).toBe('#/voyages/v/v1/feuille')
+  })
+
+  it('reste sur la vue hors ligne pendant une reconnexion qui échoue, sans changer d’adresse', async () => {
+    let echouer = (_: Error) => {}
+    const me = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    Object.assign(api, { me })
+    await s.boot()
+    history.replaceState(null, '', '#/espace/ia')
+    me.mockImplementation(() => new Promise((_, ko) => { echouer = ko }))
+    me.mockClear()
+    const essai = s.reconnecter()
+    void s.reconnecter()
+    expect(s.phase).toBe('offline')
+    expect(s.reconnexion).toBe(true)
+    expect(me).toHaveBeenCalledTimes(1)
+    echouer(new ApiError(0, 'timeout', 'Le serveur ne répond pas.'))
+    await essai
+    expect(s.phase).toBe('offline')
+    expect(s.reconnexion).toBe(false)
+    expect(location.hash).toBe('#/espace/ia')
+  })
+
+  it('montre l’erreur quand le serveur répond mal', async () => {
+    Object.assign(api, { me: vi.fn(async () => { throw Object.assign(new ApiError(500, 'http_500', 'Erreur interne'), { status: 500 }) }) })
+    await s.boot()
+    expect(s.phase).toBe('error')
   })
 })

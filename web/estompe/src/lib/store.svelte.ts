@@ -58,6 +58,7 @@ const emptyConv = (): Conv => ({ messages: [], hasMore: false, loading: false, l
 /** État de l'application. Tout ce que le serveur pousse (WebSocket) passe par handleEvent. */
 export class AppStore {
   phase = $state<Phase>('loading')
+  reconnexion = $state(false)
   error = $state('')
   meId = $state('')
   /** Taille maximale d'une vidéo en octets, annoncée par le serveur (`GET /me`). */
@@ -213,8 +214,15 @@ export class AppStore {
     if (this.movies) void entracte.start()
   }
 
+  async reconnecter() {
+    if (this.reconnexion) return
+    this.reconnexion = true
+    try { await this.boot() } finally { this.reconnexion = false }
+  }
+
   async boot() {
-    this.phase = 'loading'
+    if (!this.reconnexion) this.phase = 'loading'
+    let joint = false
     const avecSections = this.loadSections()
     try {
       let me: Me
@@ -222,6 +230,7 @@ export class AppStore {
         if (await avecSections) { this.openSectionsOnly(); return }
         throw e
       }
+      joint = true
       this.rights = rightsOf(me)
       this.capacites = me.capabilities ?? null
       if (!me.allowed) {
@@ -250,7 +259,7 @@ export class AppStore {
       if (this.entracteMe?.permissions.access) void entracte.start()
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.phase = 'login'
-      else if (!(e instanceof ApiError) && feuillesHorsLigne().length) this.openOffline()
+      else if ((!(e instanceof ApiError) || e.status === 0) && (!joint || feuillesHorsLigne().length)) this.openOffline()
       else {
         this.error = e instanceof Error ? e.message : String(e)
         this.phase = 'error'
@@ -259,13 +268,14 @@ export class AppStore {
   }
 
   private openOffline() {
+    if (this.phase === 'offline') return
     this.phase = 'offline'
-    if (!location.hash.startsWith('#/voyages/')) {
+    if (feuillesHorsLigne().length && !location.hash.startsWith('#/voyages/')) {
       const cible = hrefs.voyages()
       history.replaceState(null, '', cible)
       router.current = parseHash(cible)
     }
-    if (typeof window !== 'undefined') window.addEventListener('online', () => { if (this.phase === 'offline') void this.boot() }, { once: true })
+    if (typeof window !== 'undefined') window.addEventListener('online', () => { if (this.phase === 'offline') void this.reconnecter() })
   }
 
   private applyMe(me: Me) {
