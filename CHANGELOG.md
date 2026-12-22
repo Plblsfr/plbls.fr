@@ -4,6 +4,12 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.2.0 / applis 1.11.0 - 2026-12-22
+
+- [x] Arrêter le partage d'écran quand la fenêtre partagée se ferme (app Windows). Quand on partageait la fenêtre d'un jeu et qu'on le quittait, la barre « Tu partages ton écran » restait affichée : le partage natif s'arrêtait côté capture sans prévenir l'interface, et la capture logicielle de repli attendait indéfiniment des images. La capture détecte maintenant la fermeture de la fenêtre, l'app prévient l'interface, qui retire le partage et affiche « Partage d'écran arrêté : la source n'est plus disponible. ». Non vérifié : sur un vrai Windows (seule la compilation mingw de la capture de fenêtre a été faite, le partage natif `livekit-native` n'est pas compilable ici).
+- [x] Nouvel éditeur de photos dans Pellicule. Il remplace l'éditeur précédent, sur téléphone (règle graduée) et sur ordinateur (trois colonnes). Suggestions en un appui, recadrage avec redressement et perspective, 19 réglages, courbes et niveaux, filtres avec intensité, préréglages gardés sur l'appareil, gomme, pinceaux de lumière, couleur, flou et netteté, masques du ciel, du sujet et de l'arrière-plan, annotations, historique, avant/après, copie de la retouche sur d'autres photos et export d'une copie. Tout est calculé sur l'appareil ; l'original reste intact et les anciennes retouches restent modifiables. Non fait : vidéos, zoom dans l'éditeur, préréglages synchronisés entre appareils. Non vérifié : appareil Android réel, app Windows, photos HEIC et RAW.
+- [x] Vigie, page d'état des services. Nouveau site status.plbls.fr : état en direct, disponibilité sur 90 jours, incidents ; surveillances HTTP et TCP gérées dans Administration › surveillances de plbls.fr avec la permission vigie:admin. Non fait : alertes en cas de panne, hébergement hors du serveur surveillé. Non vérifié : connexion réelle par le gateway et aegis de production, déploiement.
+
 ## api 1.2.0 / applis 1.10.0 - 2026-12-21
 
 - [x] Strata démarre sur la bonne carte graphique. Sur un PC avec une puce graphique intégrée au processeur, Strata lançait le modèle sur celle-ci (carte 0, gfx1036) et s'arrêtait (« not an architecture this Strata engine was compiled for ») ; Estompe passe maintenant --gpu avec la carte utilisable qui a le plus de mémoire, lue dans le catalogue de Strata. Non vérifié : app Windows réelle (correspondance entre le numéro de carte de Strata et celui du moteur).
