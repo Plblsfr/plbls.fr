@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.2.0 / applis 1.12.0 - 2026-12-22
+
+- [x] Nouvel écran hors ligne. Quand le serveur est injoignable, l'app affiche une vraie page : état et bouton « Se reconnecter » d'un côté, voyages enregistrés (tracé, distance, durée) et IA locale de l'autre. La reconnexion se fait sans quitter la page et dit quand elle échoue. La page s'affiche aussi sans feuille de route enregistrée, à la place de « Oups ». Non fait : notes consultables hors ligne. Non vérifié : app Windows et téléphone réels.
+- [x] Pastille de notification sur l'icône. Dans l'app Windows, l'icône de la barre des tâches affiche une pastille rouge avec le nombre de messages notifiés non lus (messages privés, mentions, salons réglés sur « tous les messages »), effacée à la lecture ; elle ne s'affichait jamais, l'image PNG étant refusée par Tauri. Le titre de l'onglet et l'icône de la PWA suivent le même compte. Non fait : pastille quand la fenêtre est réduite dans la zone de notification (plus d'icône dans la barre des tâches), pastille de la PWA fermée. Non vérifié : rendu sur un vrai Windows.
+
 ## api 1.2.0 / applis 1.11.0 - 2026-12-22
 
 - [x] Arrêter le partage d'écran quand la fenêtre partagée se ferme (app Windows). Quand on partageait la fenêtre d'un jeu et qu'on le quittait, la barre « Tu partages ton écran » restait affichée : le partage natif s'arrêtait côté capture sans prévenir l'interface, et la capture logicielle de repli attendait indéfiniment des images. La capture détecte maintenant la fermeture de la fenêtre, l'app prévient l'interface, qui retire le partage et affiche « Partage d'écran arrêté : la source n'est plus disponible. ». Non vérifié : sur un vrai Windows (seule la compilation mingw de la capture de fenêtre a été faite, le partage natif `livekit-native` n'est pas compilable ici).
