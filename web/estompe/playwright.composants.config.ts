@@ -11,7 +11,7 @@ export default defineConfig({
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: 'VITE_API_URL=http://estompe.test VITE_GATEWAY_URL=http://gateway.test npm run build -- --outDir dist/e2e-composants && npx vite preview --outDir dist/e2e-composants --port 4180 --strictPort',
+    command: 'VITE_API_URL=http://estompe.test VITE_GATEWAY_URL=http://gateway.test VITE_TIRELIRE_URL=http://tirelire.test VITE_GRIFFON_URL=http://griffon.test VITE_ESCALE_URL=http://escale.test VITE_REGIE_URL=http://regie.test npm run build -- --outDir dist/e2e-composants && npx vite preview --outDir dist/e2e-composants --port 4180 --strictPort',
     url: 'http://localhost:4180',
     reuseExistingServer: false,
     timeout: 180_000,
