@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, Interrupteur, Modal, Segments } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { api, type Saisie, type Surveillance } from './lib'
+  import { vigieApi, type Saisie, type Surveillance } from './api'
 
   type Props = { surveillance: Surveillance | null; groupes: string[]; onfermer: () => void; onenregistre: (m: Surveillance) => void }
   let { surveillance, groupes, onfermer, onenregistre }: Props = $props()
@@ -18,7 +18,7 @@
     occupe = true
     erreur = ''
     try {
-      onenregistre(await api<Surveillance>(surveillance ? `/monitors/${surveillance.id}` : '/monitors', surveillance ? 'PUT' : 'POST', s))
+      onenregistre(await (surveillance ? vigieApi.modifier(surveillance.id, s) : vigieApi.creer(s)))
     } catch (err) {
       erreur = (err as Error).message
     } finally {
@@ -31,41 +31,41 @@
   <form onsubmit={enregistrer}>
     <Segments label="Type de surveillance" mode="radios" options={[{ valeur: 'http', label: 'Site ou API' }, { valeur: 'tcp', label: 'Port TCP' }]} bind:valeur={s.kind} />
     <div class="plbls-field">
-      <label class="plbls-field__label" for="nom">Nom</label>
-      <input class="plbls-input" id="nom" required maxlength="80" autocomplete="off" bind:value={s.name} />
+      <label class="plbls-field__label" for="vigie-nom">Nom</label>
+      <input class="plbls-input" id="vigie-nom" required maxlength="80" autocomplete="off" bind:value={s.name} />
     </div>
     <div class="plbls-field">
-      <label class="plbls-field__label" for="cible">{s.kind === 'http' ? 'Adresse' : 'Hôte et port'}</label>
+      <label class="plbls-field__label" for="vigie-cible">{s.kind === 'http' ? 'Adresse' : 'Hôte et port'}</label>
       {#if s.kind === 'http'}
-        <input class="plbls-input" id="cible" type="url" pattern="https?://.+" title="Adresse en http:// ou https://" required placeholder="https://plbls.fr" bind:value={s.target} />
+        <input class="plbls-input" id="vigie-cible" type="url" pattern="https?://.+" title="Adresse en http:// ou https://" required placeholder="https://plbls.fr" bind:value={s.target} />
       {:else}
-        <input class="plbls-input" id="cible" pattern=".+:[0-9]+" title="hôte:port" required placeholder="voice.plbls.fr:7881" autocapitalize="off" spellcheck="false" bind:value={s.target} />
+        <input class="plbls-input" id="vigie-cible" pattern=".+:[0-9]+" title="hôte:port" required placeholder="voice.plbls.fr:7881" autocapitalize="off" spellcheck="false" bind:value={s.target} />
       {/if}
     </div>
     <div class="plbls-field">
-      <label class="plbls-field__label" for="groupe">Groupe (facultatif)</label>
-      <input class="plbls-input" id="groupe" maxlength="80" autocomplete="off" list="groupes" bind:value={s.group} />
-      <datalist id="groupes">{#each groupes as g (g)}<option value={g}></option>{/each}</datalist>
+      <label class="plbls-field__label" for="vigie-groupe">Groupe (facultatif)</label>
+      <input class="plbls-input" id="vigie-groupe" maxlength="80" autocomplete="off" list="vigie-groupes" bind:value={s.group} />
+      <datalist id="vigie-groupes">{#each groupes as g (g)}<option value={g}></option>{/each}</datalist>
     </div>
     <div class="deux">
       <div class="plbls-field">
-        <label class="plbls-field__label" for="intervalle">Vérifier toutes les</label>
-        <select class="plbls-select" id="intervalle" bind:value={s.interval_s}>{#each INTERVALLES as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
+        <label class="plbls-field__label" for="vigie-intervalle">Vérifier toutes les</label>
+        <select class="plbls-select" id="vigie-intervalle" bind:value={s.interval_s}>{#each INTERVALLES as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
       </div>
       <div class="plbls-field">
-        <label class="plbls-field__label" for="delai">Délai maximal (secondes)</label>
-        <input class="plbls-input" id="delai" type="number" min="1" max="30" required bind:value={s.timeout_s} />
+        <label class="plbls-field__label" for="vigie-delai">Délai maximal (secondes)</label>
+        <input class="plbls-input" id="vigie-delai" type="number" min="1" max="30" required bind:value={s.timeout_s} />
       </div>
     </div>
     {#if s.kind === 'http'}
       <div class="deux">
         <div class="plbls-field">
-          <label class="plbls-field__label" for="code">Code HTTP attendu</label>
-          <input class="plbls-input" id="code" type="number" min="100" max="599" placeholder="2xx" bind:value={s.expected_status} />
+          <label class="plbls-field__label" for="vigie-code">Code HTTP attendu</label>
+          <input class="plbls-input" id="vigie-code" type="number" min="100" max="599" placeholder="2xx" bind:value={s.expected_status} />
         </div>
         <div class="plbls-field">
-          <label class="plbls-field__label" for="texte">Texte attendu dans la page</label>
-          <input class="plbls-input" id="texte" maxlength="200" autocomplete="off" bind:value={s.expected_text} />
+          <label class="plbls-field__label" for="vigie-texte">Texte attendu dans la page</label>
+          <input class="plbls-input" id="vigie-texte" maxlength="200" autocomplete="off" bind:value={s.expected_text} />
         </div>
       </div>
     {/if}

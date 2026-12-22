@@ -10,6 +10,7 @@ import { tirelire } from '../sections/tirelire/tirelire.svelte'
 import { griffonApi, griffonOn, type GriffonMe } from '../sections/griffon/api'
 import { griffon } from '../sections/griffon/griffon.svelte'
 import { escaleOn, voyagesApi } from '../sections/escale/api'
+import { vigieApi, vigieOn } from '../sections/vigie/api'
 import { pelliculeApi, pelliculeOn } from '../sections/pellicule/api'
 import { pellicule } from '../sections/pellicule/pellicule.svelte'
 import { regieApi, regieOn } from '../sections/regie/regie'
@@ -70,7 +71,8 @@ export class AppStore {
   rights = $state<Right[]>([])
   capacites = $state.raw<Capacites | null>(null)
   isAdmin = $derived(this.rights.includes('admin'))
-  adminSections = $derived(adminSections(this.rights, this.capacites))
+  vigie = $state(false)
+  adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
   /** Salon cinéma disponible (Entracte branché côté API) ; annoncé par `GET /me`. */
@@ -183,13 +185,18 @@ export class AppStore {
     try { this.escale = (await voyagesApi.me()).permissions.access } catch { this.escale = false }
   }
 
+  private async loadVigie() {
+    if (!vigieOn()) { this.vigie = false; return }
+    try { this.vigie = (await vigieApi.me()).permissions.admin } catch { this.vigie = false }
+  }
+
   private async loadRegie() {
     if (!regieOn()) { this.regie = false; return }
     try { this.regie = (await regieApi.me()).permissions.admin } catch { this.regie = false }
   }
 
   private async loadSections(): Promise<boolean> {
-    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale()])
+    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale(), this.loadVigie()])
     return films
   }
 

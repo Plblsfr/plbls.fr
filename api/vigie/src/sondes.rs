@@ -58,7 +58,13 @@ async fn http(s: &Sonde, delai: Duration) -> Result<(), String> {
             format!("requête impossible : {}", commun::http::cause(&e))
         }
     };
-    let mut r = commun::http::client_public(delai, true)
+    let redirection_attendue = s.statut_attendu.is_some_and(|c| (300..400).contains(&c));
+    let client = if redirection_attendue {
+        commun::http::client(delai)
+    } else {
+        commun::http::client_public(delai, true)
+    };
+    let mut r = client
         .get(&s.cible)
         .header(reqwest::header::USER_AGENT, "plbls-vigie")
         .send()
@@ -106,11 +112,15 @@ pub async fn enregistrer(
     let mut tx = pool.begin().await?;
     let connue: Option<(Option<bool>, i32)> = sqlx::query_as(
         "SELECT en_ligne, echecs FROM surveillances
-         WHERE id = $1 AND active AND genre = $2 AND cible = $3 FOR UPDATE",
+         WHERE id = $1 AND active AND genre = $2 AND cible = $3
+             AND statut_attendu IS NOT DISTINCT FROM $4 AND texte_attendu IS NOT DISTINCT FROM $5
+         FOR UPDATE",
     )
     .bind(s.id)
     .bind(&s.genre)
     .bind(&s.cible)
+    .bind(s.statut_attendu)
+    .bind(&s.texte_attendu)
     .fetch_optional(&mut *tx)
     .await?;
     let Some((avant, echecs)) = connue else {

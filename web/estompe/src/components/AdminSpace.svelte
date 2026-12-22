@@ -12,6 +12,7 @@
   import { adminSection } from '../lib/admin'
   import { app } from '../lib/store.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
+  import VigieAdmin from '../sections/vigie/VigieAdmin.svelte'
   import { hrefs } from '../lib/route.svelte'
   import type { AdminBadge, AdminError, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser } from '../lib/types'
 
@@ -241,6 +242,9 @@
         <pre class="adm-pre">{#each errors as e}<span class="v-mute">{when(e.at)}</span>  <b>{e.status}</b>  {e.method} {e.path}{'\n'}{/each}</pre>
       {:else}<p class="v-note">Aucune</p>{/if}
     </section>
+
+  {:else if current === 'vigie'}
+    <VigieAdmin />
 
   {:else if current === 'acces'}
     <AccesAdmin />

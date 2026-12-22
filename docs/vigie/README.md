@@ -1,7 +1,7 @@
 # Vigie
 
 Page d'état des services de plbls.fr, sur `https://status.plbls.fr` : ce qui fonctionne, ce qui est en panne, la disponibilité jour par
-jour sur 90 jours et les derniers incidents. Les surveillances se gèrent sur `/admin`.
+jour sur 90 jours et les derniers incidents. Les surveillances se gèrent dans l'Administration d'Estompe, sur plbls.fr.
 
 ## Page publique
 
@@ -10,7 +10,8 @@ jamais leur adresse ni le détail d'une erreur. Elle se met à jour toutes les 3
 
 ## Administration
 
-`/admin` demande un compte plbls.fr avec la permission aegis `vigie:admin` (« Administrer Vigie », fermée par défaut). On y ajoute, modifie,
+La section « surveillances » de l'Administration d'Estompe (`https://plbls.fr/#/admin/vigie`) apparaît avec la permission aegis `vigie:admin`
+(« Administrer Vigie », fermée par défaut), si l'image web a `VIGIE_PUBLIC_URL`. On y ajoute, modifie,
 met en pause et supprime les surveillances :
 
 | Réglage | Valeurs |
@@ -18,7 +19,7 @@ met en pause et supprime les surveillances :
 | Type | site ou API (`http://`, `https://`), port TCP (`hôte:port`) |
 | Fréquence | de 30 secondes à 1 heure |
 | Délai maximal | 1 à 30 secondes, au-delà la vérification échoue |
-| Code HTTP attendu | un code précis ; vide : tout code 2xx, après 3 redirections au plus |
+| Code HTTP attendu | un code précis ; vide : tout code 2xx, après 3 redirections au plus ; un code 3xx : la redirection elle-même est vérifiée, sans être suivie |
 | Texte attendu | cherché dans le premier Mio de la réponse, facultatif |
 | Visibilité | page publique, ou administration seulement |
 

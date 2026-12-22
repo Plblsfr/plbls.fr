@@ -22,16 +22,6 @@ paths:
       responses:
         "200": { description: Prêt }
         "503": { description: Base injoignable }
-  /api/config:
-    get:
-      summary: Adresse publique du gateway, pour la connexion
-      security: []
-      responses:
-        "200":
-          description: Configuration du front
-          content:
-            application/json:
-              schema: { type: object, properties: { gateway_url: { type: string } } }
   /api/status:
     get:
       summary: Page d'état, surveillances publiques seulement, recalculée toutes les 10 secondes au plus

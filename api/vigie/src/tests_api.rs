@@ -193,6 +193,40 @@ async fn changer_la_cible_ferme_l_incident_et_ignore_la_sonde_en_cours() {
 }
 
 #[tokio::test]
+async fn changer_le_code_attendu_ignore_la_sonde_en_cours() {
+    let Some(e) = env().await else { return };
+    let m = creer(&e, &saisie("https://plbls.fr")).await;
+    let pool = e.state.pool();
+    let ancienne = a_verifier(pool).await.unwrap().remove(0);
+    let mut v = saisie("https://plbls.fr");
+    v["expected_status"] = json!(401);
+    let chemin = format!("/api/monitors/{}", m["id"]);
+    e.envoyer("alice", "PUT", &chemin, &v).await;
+    let echec = Err("réponse HTTP 401".to_string());
+    enregistrer(pool, &ancienne, &echec).await.unwrap();
+    let l = e.get("alice", "/api/monitors").await.json();
+    assert_eq!(l[0]["checked_at"], Value::Null, "{l}");
+}
+
+#[tokio::test]
+async fn redirection_attendue_non_suivie() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut s = sonde("http", &format!("http://{}/", l.local_addr().unwrap()));
+    s.statut_attendu = Some(301);
+    tokio::spawn(async move {
+        let (mut c, _) = l.accept().await.unwrap();
+        assert!(c.read(&mut [0u8; 1024]).await.unwrap() > 0);
+        c.write_all(
+            b"HTTP/1.1 301 Moved\r\nlocation: http://127.0.0.1:1/\r\ncontent-length: 0\r\n\r\n",
+        )
+        .await
+        .unwrap();
+    });
+    assert!(sonder(&s).await.is_ok());
+}
+
+#[tokio::test]
 async fn verifier_enregistre_la_mesure() {
     let Some(e) = env().await else { return };
     let f = faux(|_| (200, b"bonjour".to_vec())).await;
@@ -248,11 +282,9 @@ async fn sonde_tcp_et_delai() {
 async fn front_servi_a_cote_de_l_api() {
     let Some(e) = env().await else { return };
     std::fs::write(e.dossier.path().join("index.html"), "<title>État</title>").unwrap();
-    for chemin in ["/", "/admin"] {
-        let r = e.appel(None, "GET", chemin).await;
-        assert!(r.texte().contains("État"), "{chemin}");
-        assert!(r.entetes.contains_key("content-security-policy"));
-    }
+    let r = e.appel(None, "GET", "/").await;
+    assert!(r.texte().contains("État"));
+    assert!(r.entetes.contains_key("content-security-policy"));
     let r = e.appel(None, "GET", "/api/inconnu").await;
     assert_eq!(r.statut, StatusCode::NOT_FOUND);
     assert_eq!(r.json()["error"], "not_found");

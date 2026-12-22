@@ -112,7 +112,7 @@ jobs:
           npm run e2e:cinema --workspace web/estompe
           npm run e2e:defilement --workspace web/estompe
           npm run e2e:composants --workspace web/estompe
-      - name: Page d'état et administration de Vigie (e2e Playwright, API simulée)
+      - name: Page d'état de Vigie (e2e Playwright, API simulée)
         if: contains(needs.changements.outputs.espaces, 'web/vigie')
         run: |
           npm exec --workspace web/vigie -- playwright install --with-deps chromium

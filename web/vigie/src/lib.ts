@@ -5,20 +5,6 @@ export type Jour = { date: string; total: number; ok: number; latency_ms: number
 export type Service = { id: number; name: string; group: string; state: Etat; since: string | null; latency_ms: number | null; days: Jour[] }
 export type Incident = { id: number; monitor_id: number; name: string; started_at: string; ended_at: string | null }
 export type Statut = { today: string; updated_at: string; monitors: Service[]; incidents: Incident[] }
-export type Saisie = {
-  name: string
-  group: string
-  kind: 'http' | 'tcp'
-  target: string
-  expected_status: number | null
-  expected_text: string | null
-  interval_s: number
-  timeout_s: number
-  public: boolean
-  active: boolean
-}
-export type Surveillance = Saisie & { id: number; state: Etat; since: string | null; latency_ms: number | null; error: string | null; checked_at: string | null }
-export type Moi = { name: string; email: string; permissions: { admin: boolean } }
 
 export const JOURS = 90
 
@@ -29,23 +15,13 @@ export const ETATS: Record<Etat, { label: string; icone: IconName }> = {
   paused: { label: 'En pause', icone: 'pause' },
 }
 
-export class ErreurApi extends Error {
-  constructor(public statut: number, message: string) {
-    super(message)
-  }
-}
-
-export async function api<T>(chemin: string, methode = 'GET', corps?: unknown): Promise<T> {
-  const r = await fetch(`/api${chemin}`, {
-    method: methode,
-    headers: corps === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: corps === undefined ? undefined : JSON.stringify(corps),
-  }).catch(() => {
-    throw new ErreurApi(0, 'Serveur injoignable')
+export async function api<T>(chemin: string): Promise<T> {
+  const r = await fetch(`/api${chemin}`).catch(() => {
+    throw new Error('Serveur injoignable')
   })
-  if (r.ok) return r.status === 204 ? (undefined as T) : r.json()
+  if (r.ok) return r.json()
   const e = await r.json().catch(() => null)
-  throw new ErreurApi(r.status, e?.message ?? `Erreur ${r.status}`)
+  throw new Error(e?.message ?? `Erreur ${r.status}`)
 }
 
 export function calendrier(aujourdhui: string, jours: Jour[]): Jour[] {

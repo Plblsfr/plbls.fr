@@ -5,7 +5,7 @@ use axum::{
     response::Response,
     routing::{MethodRouter, delete, get, post, put},
 };
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::services::ServeDir;
 
 use crate::{
     droits::Droit,
@@ -55,12 +55,6 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(
             Method::GET,
-            "/api/config",
-            Garde::Public("adresse publique de la page de connexion"),
-            get(interne::config),
-        ),
-        entree(
-            Method::GET,
             "/api/status",
             Garde::Public("page d'état : surveillances publiques, sans cible ni erreur"),
             get(statut::lire),
@@ -99,7 +93,7 @@ pub fn table() -> Vec<Entree> {
 }
 
 const CSP: &str = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; \
-    img-src 'self' data:; connect-src 'self'; form-action https:; base-uri 'none'; frame-ancestors 'none'";
+    img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 async fn securite(mut r: Response) -> Response {
     let h = r.headers_mut();
@@ -131,7 +125,6 @@ pub fn routeur(state: AppState) -> Router {
         "/api/{*reste}",
         axum::routing::any(|| async { crate::http::introuvable() }),
     )
-    .route_service("/admin", ServeFile::new(web.join("index.html")))
     .fallback_service(ServeDir::new(web))
     .layer(from_fn_with_state(state.clone(), garde::politique_origine))
     .layer(map_response(securite))

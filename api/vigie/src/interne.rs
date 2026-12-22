@@ -16,10 +16,6 @@ pub async fn moi(p: Personne) -> Response {
     }))
 }
 
-pub async fn config(State(state): State<AppState>) -> Response {
-    ok(&json!({ "gateway_url": state.config().gateway_public }))
-}
-
 pub async fn sante() -> Response {
     ok(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
 }

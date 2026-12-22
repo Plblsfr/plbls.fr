@@ -163,7 +163,9 @@ pub async fn politique_origine(
         );
         h.insert(
             header::ACCESS_CONTROL_ALLOW_HEADERS,
-            HeaderValue::from_static("Authorization, Content-Type"),
+            HeaderValue::from_static(
+                "Authorization, Content-Type, X-Estompe-Version, X-Estompe-Platform",
+            ),
         );
         h.insert(
             header::ACCESS_CONTROL_MAX_AGE,

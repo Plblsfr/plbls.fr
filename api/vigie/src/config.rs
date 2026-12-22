@@ -6,7 +6,6 @@ use commun::config::nettoie;
 pub struct Config {
     pub port: u16,
     pub database_url: String,
-    pub gateway_public: String,
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub origines: Vec<String>,
@@ -33,9 +32,7 @@ impl Config {
         Ok(Self {
             port,
             database_url,
-            gateway_url: env("GATEWAY_INTERNE_URL")
-                .map_or_else(|| gateway_public.clone(), sans_slash),
-            gateway_public,
+            gateway_url: env("GATEWAY_INTERNE_URL").map_or(gateway_public, sans_slash),
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_VIGIE")),
@@ -69,8 +66,7 @@ mod tests {
         let c = charge(&[("DATABASE_URL", "postgres://x")]).unwrap();
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/vigie");
-        assert_eq!(c.gateway_public, "https://api.plbls.fr/security");
-        assert_eq!(c.gateway_url, c.gateway_public);
+        assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
         assert!(c.aegis.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.web, PathBuf::from("/app/web"));
@@ -90,7 +86,6 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(c.port, 9000);
-        assert_eq!(c.gateway_public, "https://g.fr/security");
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
         assert_eq!(c.aegis, Some(("http://aegis:8080".into(), "tok".into())));
         assert_eq!(c.origines, ["https://a.fr", "https://b.fr"]);

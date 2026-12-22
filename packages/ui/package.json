@@ -9,7 +9,6 @@
   },
   "sideEffects": [
     "./src/js/index.js",
-    "./src/js/components/*.js",
     "./dist/plbls-ui.js",
     "./dist/plbls-ui.esm.js",
     "*.css"
