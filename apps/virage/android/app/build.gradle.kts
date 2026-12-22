@@ -43,7 +43,9 @@ dependencies {
   implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
   implementation("org.maplibre.gl:android-sdk:13.8.0")
   testImplementation("junit:junit:4.13.2")
-  androidTestImplementation("androidx.car.app:app-testing:1.8.0")
+  androidTestImplementation("androidx.car.app:app-testing:1.8.0") {
+    exclude(group = "org.robolectric")
+  }
   androidTestImplementation("androidx.test.ext:junit:1.3.0")
   androidTestImplementation("androidx.test:runner:1.7.0")
 }

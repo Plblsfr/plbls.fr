@@ -30,7 +30,7 @@ cd apps/virage/android
 ```
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
-vérifie que la carte y est dessinée.
+vérifie que la carte y est dessinée. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
 ## Signer
 
@@ -58,6 +58,8 @@ Android Auto n'affiche dans une voiture que les applis de navigation installées
 
 1. [Play Console](https://play.google.com/console) : créer l'application Virage (application, gratuite).
 2. Tester et publier › Tests › Tests internes : créer une version et y déposer `app-release.aab`.
+   Avant ce premier dépôt, choisir `virage.jks` comme [clé de signature d'application](https://support.google.com/googleplay/android-developer/answer/9842756) :
+   sinon Google en crée une autre, et l'APK et la version du Play Store ne peuvent plus se remplacer sans désinstaller.
 3. Onglet Testeurs : ajouter à une liste l'adresse du compte Google utilisé sur le téléphone, puis copier le lien d'invitation.
 4. Sur le téléphone, ouvrir le lien, accepter, puis installer depuis le Play Store.
 

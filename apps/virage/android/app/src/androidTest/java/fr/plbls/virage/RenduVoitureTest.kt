@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.Manifest
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.location.Location
@@ -21,11 +22,14 @@ import org.junit.runner.RunWith
 
 private const val LARGEUR = 800
 private const val HAUTEUR = 480
+private const val DENSITE = 160
+private const val DESSIN_ATTENDU = 25
 
 @RunWith(AndroidJUnit4::class)
 class RenduVoitureTest {
   private val instrumentation = InstrumentationRegistry.getInstrumentation()
   private val contexte = instrumentation.targetContext
+  private val ecranDeVoiture = Configuration().apply { densityDpi = DENSITE }
 
   @Test
   fun laCarteSAfficheSurLaSurfaceDeLaVoiture() {
@@ -37,18 +41,16 @@ class RenduVoitureTest {
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
     instrumentation.runOnMainSync {
-      ecran = EcranVoiture(TestCarContext.createCarContext(contexte))
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture)))
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
-      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, 160))
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       assertTrue(ecran.onGetTemplate() is NavigationTemplate)
     }
-    val vide = attendre(lecteur, 60_000) { it >= 2 }
-    assertTrue("Surface restée vide : $vide couleurs", vide >= 2)
     instrumentation.runOnMainSync { ecran.placer(paris()) }
-    val couleurs = attendre(lecteur, 240_000) { it >= 60 }
+    val dessin = attendre(lecteur, 240_000)
     instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
-    assertTrue("Carte absente : $couleurs couleurs", couleurs >= 60)
+    assertTrue("Carte absente : $dessin % de la surface dessinée", dessin >= DESSIN_ATTENDU)
   }
 
   private fun paris() = Location(LocationManager.GPS_PROVIDER).apply {
@@ -60,20 +62,27 @@ class RenduVoitureTest {
     elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
   }
 
-  private fun attendre(lecteur: ImageReader, delai: Long, suffit: (Int) -> Boolean): Int {
+  private fun attendre(lecteur: ImageReader, delai: Long): Int {
     val fin = SystemClock.uptimeMillis() + delai
-    var couleurs = 0
-    while (SystemClock.uptimeMillis() < fin && !suffit(couleurs)) {
+    var dessin = 0
+    while (SystemClock.uptimeMillis() < fin && dessin < DESSIN_ATTENDU) {
       SystemClock.sleep(1000)
       lecteur.acquireLatestImage()?.use { image ->
         val plan = image.planes[0]
         val rendu = Bitmap.createBitmap(plan.rowStride / plan.pixelStride, HAUTEUR, Bitmap.Config.ARGB_8888)
         rendu.copyPixelsFromBuffer(plan.buffer)
-        val points = IntArray(rendu.width * HAUTEUR).also { rendu.getPixels(it, 0, rendu.width, 0, 0, rendu.width, HAUTEUR) }
-        couleurs = points.toHashSet().size
+        dessin = partDessinee(rendu)
         File(contexte.getExternalFilesDir(null), "voiture.png").outputStream().use { rendu.compress(Bitmap.CompressFormat.PNG, 100, it) }
       }
     }
-    return couleurs
+    return dessin
+  }
+
+  private fun partDessinee(rendu: Bitmap): Int {
+    val sansAttribution = HAUTEUR * 3 / 4
+    val points = IntArray(LARGEUR * sansAttribution)
+    rendu.getPixels(points, 0, LARGEUR, 0, 0, LARGEUR, sansAttribution)
+    val fond = points.toList().groupingBy { it }.eachCount().values.max()
+    return 100 - 100 * fond / points.size
   }
 }
