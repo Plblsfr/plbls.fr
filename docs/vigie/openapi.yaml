@@ -1,0 +1,162 @@
+openapi: 3.1.0
+info:
+  title: Vigie
+  version: 1.0.0
+  description: Suivi de disponibilité des services de plbls.fr. Erreurs au format {error, message}.
+servers:
+  - url: https://status.plbls.fr
+security:
+  - session: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      summary: Santé du processus
+      security: []
+      responses:
+        "200": { description: En vie }
+  /readyz:
+    get:
+      summary: Disponibilité de la base
+      security: []
+      responses:
+        "200": { description: Prêt }
+        "503": { description: Base injoignable }
+  /api/config:
+    get:
+      summary: Adresse publique du gateway, pour la connexion
+      security: []
+      responses:
+        "200":
+          description: Configuration du front
+          content:
+            application/json:
+              schema: { type: object, properties: { gateway_url: { type: string } } }
+  /api/status:
+    get:
+      summary: Page d'état, surveillances publiques seulement, recalculée toutes les 10 secondes au plus
+      security: []
+      responses:
+        "200":
+          description: État, 90 derniers jours et 20 derniers incidents (ceux en cours d'abord)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Statut" }
+  /api/me:
+    get:
+      summary: Identité et permissions du connecté
+      responses:
+        "200": { description: "{sub, name, email, permissions: {admin}}" }
+        "401": { description: Connexion requise }
+  /api/monitors:
+    get:
+      summary: Toutes les surveillances, avec leur cible et leur dernière erreur (vigie:admin)
+      responses:
+        "200":
+          description: Liste
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Surveillance" } }
+        "401": { description: Connexion requise }
+        "403": { description: Permission vigie:admin requise }
+    post:
+      summary: Ajouter une surveillance, vérifiée aussitôt (vigie:admin)
+      requestBody: { $ref: "#/components/requestBodies/Saisie" }
+      responses:
+        "201":
+          description: Créée
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surveillance" }
+        "400": { description: Saisie invalide }
+  /api/monitors/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer } }
+    put:
+      summary: Remplacer les réglages ; changer le type, la cible ou la pause remet l'état à zéro et clôt l'incident en cours (vigie:admin)
+      requestBody: { $ref: "#/components/requestBodies/Saisie" }
+      responses:
+        "200":
+          description: Modifiée
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Surveillance" }
+        "400": { description: Saisie invalide }
+        "404": { description: Introuvable }
+    delete:
+      summary: Supprimer une surveillance et son historique (vigie:admin)
+      responses:
+        "204": { description: Supprimée }
+        "404": { description: Introuvable }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: __Secure-plbls_sid }
+    bearer: { type: http, scheme: bearer }
+  requestBodies:
+    Saisie:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Saisie" }
+  schemas:
+    Saisie:
+      type: object
+      required: [name, kind, target, interval_s, timeout_s, public, active]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        group: { type: string, maxLength: 80 }
+        kind: { type: string, enum: [http, tcp] }
+        target: { type: string, description: "Adresse http(s) ou hôte:port" }
+        expected_status: { type: [integer, "null"], minimum: 100, maximum: 599, description: "Vide : tout code 2xx (3 redirections suivies)" }
+        expected_text: { type: [string, "null"], maxLength: 200, description: Cherché dans le premier Mio de la réponse }
+        interval_s: { type: integer, minimum: 30, maximum: 3600 }
+        timeout_s: { type: integer, minimum: 1, maximum: 30 }
+        public: { type: boolean }
+        active: { type: boolean }
+    Surveillance:
+      allOf:
+        - $ref: "#/components/schemas/Saisie"
+        - type: object
+          properties:
+            id: { type: integer }
+            state: { type: string, enum: [up, down, pending, paused] }
+            since: { type: [string, "null"], format: date-time }
+            latency_ms: { type: [integer, "null"] }
+            error: { type: [string, "null"] }
+            checked_at: { type: [string, "null"], format: date-time }
+    Statut:
+      type: object
+      properties:
+        today: { type: string, format: date }
+        updated_at: { type: string, format: date-time }
+        monitors:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              name: { type: string }
+              group: { type: string }
+              state: { type: string, enum: [up, down, pending, paused] }
+              since: { type: [string, "null"], format: date-time }
+              latency_ms: { type: [integer, "null"] }
+              days:
+                type: array
+                description: Jours mesurés seulement (fuseau Europe/Paris)
+                items:
+                  type: object
+                  properties:
+                    date: { type: string, format: date }
+                    total: { type: integer }
+                    ok: { type: integer }
+                    latency_ms: { type: [integer, "null"] }
+        incidents:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              monitor_id: { type: integer }
+              name: { type: string }
+              started_at: { type: string, format: date-time }
+              ended_at: { type: [string, "null"], format: date-time }

@@ -25,7 +25,7 @@ jobs:
       GH_TOKEN: ${{ secrets.PACKAGES_PAT }}
       KEEP: 10
       # shortcut: liste fixe d'images, à compléter à chaque nouveau composant
-      PACKAGES: security aegis entracte sablier regie tirelire griffon escale pellicule plbls-ui keycloak estompe web estompe-ci
+      PACKAGES: security aegis entracte sablier regie tirelire griffon escale pellicule vigie plbls-ui keycloak estompe web estompe-ci
       DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
     steps:
       - run: |

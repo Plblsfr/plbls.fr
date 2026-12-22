@@ -111,6 +111,14 @@ services:
     expose: ["8080"]
     networks: [default, postgres-net]
 
+  vigie:
+    image: ghcr.io/plblsfr/vigie:${VIGIE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*durci, *lecture-seule]
+    env_file: .env
+    expose: ["8080"]
+    networks: [default, postgres-net]
+
   escale-api:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
     restart: unless-stopped

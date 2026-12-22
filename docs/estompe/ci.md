@@ -7,7 +7,7 @@ un pour les apps natives d'Estompe. Runners GitHub (`ubuntu-latest`).
 |---|---|---|
 | `ci.yml` | toute PR (un push annule le run précédent de la PR) | contrôles de ce que la PR touche, puis job final `ci` |
 | `pr-conventions.yml` | toute PR, et à chaque modification de sa description | nom de branche et description (`scripts/ci-conventions-pr.mjs`) |
-| `livraison.yml` | push sur `main`, tags `aegis-v*`, `entracte-v*`, `sablier-v*`, `regie-v*`, `tirelire-v*`, `griffon-v*`, `escale-v*`, `pellicule-v*`, `security-v*`, `ui-v*`, `estompe-api-v*`, lancement manuel | publie ce que la fusion a changé, sans rejouer les tests |
+| `livraison.yml` | push sur `main`, tags `aegis-v*`, `entracte-v*`, `sablier-v*`, `regie-v*`, `tirelire-v*`, `griffon-v*`, `escale-v*`, `pellicule-v*`, `vigie-v*`, `security-v*`, `ui-v*`, `estompe-api-v*`, lancement manuel | publie ce que la fusion a changé, sans rejouer les tests |
 | `estompe-livraison-app.yml` | tag `estompe-app-v*` ou lancement manuel (case `beta` : appelle `estompe-beta.yml`) | front web, installeur Windows signé, APK, image `ghcr.io/plblsfr/web` (aucune release GitHub) |
 | `estompe-beta.yml` | lancement manuel sur la branche d'une PR | check, tests et build du front de la PR, puis image `ghcr.io/plblsfr/web:beta` (et `beta-pr<n>`, `beta-<sha>`) ; ni `latest`, ni tag, ni release |
 | `packages-cleanup.yml` | chaque dimanche, ou à la main | nettoyage des images de `ghcr.io/plblsfr/*` |
@@ -39,6 +39,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `tirelire_server` | `api/tirelire/**`, `api/commun/**`, `docs/tirelire/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Tirelire, avec PostgreSQL ; commun) |
 | `griffon_server` | `api/griffon/**`, `api/commun/**`, `docs/griffon/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Griffon, avec PostgreSQL ; commun) |
 | `pellicule_server` | `api/pellicule/**`, `api/commun/**`, `docs/pellicule/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Pellicule, avec PostgreSQL, ffmpeg et exiftool ; commun) |
+| `vigie_server` | `api/vigie/**`, `api/commun/**`, `docs/vigie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Vigie, avec PostgreSQL ; commun) |
 | `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`) | `estompe-tauri` |
 | `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
 | `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**` | `front` (`just lint`, dont les liens Markdown internes) |
@@ -50,7 +51,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 
 - `version-seule` : seul job de la PR de version (branche `ci/version`, `changements` et donc tous les autres jobs sont ignorés) ; échoue si un
   autre fichier que `.version`, les manifestes des services (`bump-version.mjs --fichiers`) et `CHANGELOG.md` change (hors suppression d'entrées de `changelog.d/`, regroupées par `scripts/estompe/changelog.mjs`), si `CHANGELOG.md` perd une ligne, si `.version` n'a pas les éléments `api` et `app`,
-  `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `ui` (et aucun autre) au format `x.y.z`,
+  `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `ui` (et aucun autre) au format `x.y.z`,
   ou si un manifeste ne reprend pas la version de `.version` (`bump-version.mjs --manifestes` ne doit rien changer).
 - `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/`, `release/` et Dependabot.
 - `front` : job générique des projets npm (un seul `npm ci` du `package-lock.json` racine) : version de Node, copies de `@plbls/ui`,
@@ -78,6 +79,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   chiffrement tirée au hasard : `GET /readyz` et migration 1 appliquée.
 - `pellicule-image` : de même pour Pellicule (cache GitHub Actions `pellicule`), démarrée avec `deploy/pellicule/.env.example` et
   une clé de chiffrement tirée au hasard : `GET /readyz` et migration 1 appliquée (le stockage S3 n'est pas joint).
+- `vigie-image` : de même pour Vigie (cache GitHub Actions `vigie`), front `web/vigie` compris, démarrée avec `deploy/vigie/.env.example`.
 - `regie-image` : construit l'image de Régie sans la publier (cache GitHub Actions `regie`), la démarre avec `deploy/regie/.env.example`
   et attend `GET /healthz` (60 s au plus).
 - `image-aegis`, `image-security`, `image-ui` : `_image.yml` sans publication (étape `test` du Dockerfile d'aegis

@@ -58,7 +58,7 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `ui` pour les services), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
+`griffon`, `escale`, `pellicule`, `vigie`, `ui` pour les services), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
 (`ci/version`, tenue à jour par le job `estompe-version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
 par les fusions en attente depuis la précédente PR de version :
 
@@ -75,7 +75,7 @@ Détails :
 - Éléments concernés = dossiers modifiés par la fusion : `api/estompe/` → api ; `web/estompe/` (front web, PWA et image `plateforme/`),
   `apps/estompe/windows/`, `apps/estompe/android/` et `apps/estompe/crates/` → app, une seule version pour toutes les interfaces.
   Un élément absent de `.version` part de 0.0.0 (un service, de la version de son manifeste).
-- Services : `api/<service>/` → ce service ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
+- Services : `api/<service>/` → ce service (et `web/vigie/` → vigie) ; `api/commun/` → tous les services Rust ; `packages/ui/` → ui.
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.

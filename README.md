@@ -3,8 +3,8 @@ Monorepo :
 
 | Dossier | Contenu |
 |---|---|
-| `api/` | API et services Rust (workspace Cargo racine) : `commun` (code partagé par security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule et estompe), `security` (auth-gateway), `aegis` (permissions), `entracte` (films et séries, [`docs/entracte`](docs/entracte/README.md)), `sablier` (statistiques, [`docs/sablier`](docs/sablier/README.md)), `regie` (administration des médias, [`docs/regie`](docs/regie/README.md)), `tirelire` (comptes bancaires, [`docs/tirelire`](docs/tirelire/README.md)), `griffon` (notes, [`docs/griffon`](docs/griffon/README.md)), `escale` (voyages en voiture, [`docs/escale`](docs/escale/README.md)), `pellicule` (photos et vidéos, [`docs/pellicule`](docs/pellicule/README.md)), `estompe` |
-| `web/` | fronts servis dans les navigateurs (workspace npm racine) : `estompe` (l'app : messagerie et section Entracte ; sa plateforme web, image nginx) |
+| `api/` | API et services Rust (workspace Cargo racine) : `commun` (code partagé par security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie et estompe), `security` (auth-gateway), `aegis` (permissions), `entracte` (films et séries, [`docs/entracte`](docs/entracte/README.md)), `sablier` (statistiques, [`docs/sablier`](docs/sablier/README.md)), `regie` (administration des médias, [`docs/regie`](docs/regie/README.md)), `tirelire` (comptes bancaires, [`docs/tirelire`](docs/tirelire/README.md)), `griffon` (notes, [`docs/griffon`](docs/griffon/README.md)), `escale` (voyages en voiture, [`docs/escale`](docs/escale/README.md)), `pellicule` (photos et vidéos, [`docs/pellicule`](docs/pellicule/README.md)), `vigie` (page d'état des services, [`docs/vigie`](docs/vigie/README.md)), `estompe` |
+| `web/` | fronts servis dans les navigateurs (workspace npm racine) : `estompe` (l'app : messagerie et section Entracte ; sa plateforme web, image nginx), `vigie` (page d'état, servie par l'image de `api/vigie`) |
 | `apps/` | applications natives : `estompe/windows`, `estompe/android` (Tauri) et leur code commun `estompe/crates` |
 | `docs/` | documentation, un dossier par projet (`docs/<projet>/`) et les documents transverses |
 | `deploy/` | déploiement et dev local ([`deploy/README.md`](deploy/README.md)) : un compose de dev et un de production pour tout le dépôt, `dev.env`, un `.env.example` par projet, realm Keycloak de dev |
@@ -17,7 +17,7 @@ L'infrastructure (Keycloak, PostgreSQL, stack média) est dans un dépôt privé
 
 ## npm
 
-Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/estompe`), un seul `package-lock.json`
+Un seul workspace npm à la racine (`packages/ui`, `packages/ui-svelte`, `packages/deepmerge`, `web/estompe`, `web/vigie`), un seul `package-lock.json`
 et une seule version de Node, celle de `.nvmrc` (reprise par les `engines`, la CI et les images Docker ; `node scripts/check-node.mjs` le vérifie).
 
 ```sh

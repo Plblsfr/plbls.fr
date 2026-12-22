@@ -85,3 +85,4 @@ configs:
       CREATE DATABASE griffon;
       CREATE DATABASE escale;
       CREATE DATABASE pellicule;
+      CREATE DATABASE vigie;
