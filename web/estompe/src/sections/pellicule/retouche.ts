@@ -1,18 +1,7 @@
-export type Cadre = [number, number, number, number]
-export type FiltreRetouche = 'bw' | 'sepia' | 'vivid' | 'fade' | 'vintage' | 'warm'
-export interface Retouche { crop?: Cadre; brightness?: number; contrast?: number; saturation?: number; filter?: FiltreRetouche }
+import { CADRE_PLEIN, FILTRES, cssFiltre, tournerCadre, type Cadre } from './editeur/modele'
 
-export const FILTRES: { valeur: FiltreRetouche | ''; label: string; css: string }[] = [
-  { valeur: '', label: 'Aucun', css: '' },
-  { valeur: 'bw', label: 'Noir et blanc', css: 'grayscale(1)' },
-  { valeur: 'sepia', label: 'Sépia', css: 'sepia(0.8)' },
-  { valeur: 'vivid', label: 'Éclatant', css: 'saturate(1.5) contrast(1.1)' },
-  { valeur: 'fade', label: 'Doux', css: 'contrast(0.85) brightness(1.08) saturate(0.8)' },
-  { valeur: 'vintage', label: 'Ancien', css: 'sepia(0.35) contrast(1.1) saturate(0.85)' },
-  { valeur: 'warm', label: 'Chaud', css: 'sepia(0.25) saturate(1.25)' },
-]
-
-export const CADRE_PLEIN: Cadre = [0, 0, 1, 1]
+export { tournerCadre }
+export interface Retouche { crop?: Cadre; brightness?: number; contrast?: number; saturation?: number; filter?: string }
 
 export function filtreCss(r: Retouche | null | undefined): string {
   if (!r) return ''
@@ -20,13 +9,9 @@ export function filtreCss(r: Retouche | null | undefined): string {
     r.brightness ? `brightness(${1 + r.brightness / 200})` : '',
     r.contrast ? `contrast(${1 + r.contrast / 200})` : '',
     r.saturation ? `saturate(${1 + r.saturation / 100})` : '',
-    FILTRES.find((f) => f.valeur === r.filter)?.css ?? '',
+    cssFiltre(FILTRES.find((f) => f.cle === (r.filter ?? '')) ?? FILTRES[0]),
   ]
   return parts.filter(Boolean).join(' ')
-}
-
-export function tournerCadre([x, y, l, h]: Cadre): Cadre {
-  return [Math.max(0, 1 - y - h), x, h, l]
 }
 
 export function nettoyer(r: Retouche): Retouche | null {

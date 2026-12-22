@@ -242,38 +242,113 @@ test('frise des années : placée au prorata, elle suit le défilement et y amè
   await expect(frise).toHaveAttribute('aria-valuetext', 'juin 2024')
 })
 
-test('retouche : réglages, filtre et recadrage enregistrés sans toucher à l’original', async ({ page }) => {
+const ouvrirEditeur = async (page: Page, nom: string) => {
+  await photo(page, nom).click()
+  await visionneuse(page).getByRole('button', { name: 'Retoucher' }).click()
+  const editeur = page.getByRole('dialog', { name: 'Retoucher la photo' })
+  await expect(editeur.getByRole('img', { name: 'Aperçu de la retouche' })).toBeVisible()
+  return editeur
+}
+
+const fermerNotifications = async (page: Page) => {
+  const fermer = page.locator('.plbls-toast-pile').getByRole('button', { name: 'Fermer' })
+  while (await fermer.count()) await fermer.first().click()
+}
+
+const tirer = async (page: Page, de: [number, number], a: [number, number]) => {
+  await page.mouse.move(...de)
+  await page.mouse.down()
+  await page.mouse.move((de[0] + a[0]) / 2, (de[1] + a[1]) / 2, { steps: 3 })
+  await page.mouse.move(...a, { steps: 3 })
+  await page.mouse.up()
+}
+
+test('retouche sur ordinateur : réglages, filtre, recadrage, annotation, historique, copie sur une autre photo', async ({ page }) => {
   const srv = await simulerPellicule(page)
   await page.goto('/')
   await entree(page).click()
-  await photo(page, 'IMG_1001.jpg').click()
-  await visionneuse(page).getByRole('button', { name: 'Retoucher' }).click()
-  const editeur = page.getByRole('dialog', { name: 'Retoucher la photo' })
-  await expect(editeur.locator('canvas')).toBeVisible()
-  await editeur.getByRole('slider', { name: 'Luminosité' }).fill('30')
-  await editeur.getByRole('tab', { name: 'Filtres' }).click()
-  await editeur.getByRole('button', { name: 'Sépia' }).click()
-  await editeur.getByRole('tab', { name: 'Recadrer' }).click()
-  const cadre = editeur.getByRole('button', { name: /^Cadre/ })
+  const editeur = await ouvrirEditeur(page, 'IMG_1001.jpg')
+  const outils = editeur.getByRole('navigation', { name: 'Outils de retouche' })
+  await expect(editeur.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled()
+  await editeur.getByRole('slider', { name: 'Exposition' }).fill('30')
+  await editeur.getByRole('slider', { name: 'Exposition' }).fill('20')
+  await editeur.getByRole('slider', { name: 'Contraste' }).fill('10')
+  await outils.getByRole('button', { name: 'Filtres et préréglages' }).click()
+  await editeur.getByRole('button', { name: 'Sépia', exact: true }).click()
+  await expect(editeur.getByRole('list').getByRole('button')).toHaveText([/^Filtre Sépia/, /^Contraste \+10/, /^Exposition \+20/, /^Ouverture/])
+  await page.keyboard.press('Control+z')
+  await expect(editeur.getByRole('button', { name: 'Sépia', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await editeur.getByRole('button', { name: 'Rétablir', exact: true }).click()
+  await editeur.getByRole('button', { name: 'Copier la retouche' }).click()
+
+  await fermerNotifications(page)
+  await outils.getByRole('button', { name: 'Recadrer et redresser' }).click()
+  const cadre = editeur.getByRole('button', { name: /^Cadre :/ })
   const b = (await cadre.boundingBox())!
-  const coin = editeur.locator('.pel-ret-se')
-  const c = (await coin.boundingBox())!
-  await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(c.x - b.width / 2, c.y - b.height / 2, { steps: 4 })
-  await page.mouse.up()
-  await page.screenshot({ path: 'test-results/retouche-editeur.png' })
-  await editeur.getByRole('button', { name: 'Enregistrer' }).click()
+  await tirer(page, [b.x + b.width - 4, b.y + b.height - 4], [b.x + b.width / 2, b.y + b.height / 2])
+  await outils.getByRole('button', { name: 'Annoter' }).click()
+  const z = (await editeur.getByRole('img', { name: 'Aperçu de la retouche' }).boundingBox())!
+  await tirer(page, [z.x + z.width * 0.2, z.y + z.height * 0.2], [z.x + z.width * 0.8, z.y + z.height * 0.6])
+  await editeur.getByRole('button', { name: 'Texte', exact: true }).click()
+  await page.mouse.click(z.x + z.width / 2, z.y + z.height * 0.85)
+  await page.getByRole('textbox', { name: 'Texte' }).fill('Lac')
+  await page.getByRole('button', { name: 'Valider' }).click()
+  await editeur.getByRole('button', { name: 'Enregistrer', exact: true }).click()
   await expect(editeur).toHaveCount(0)
-  const edits = srv.medias[1].edits!
-  expect(edits.brightness).toBe(30)
-  expect(edits.filter).toBe('sepia')
-  expect(edits.crop![0]).toBe(0)
-  expect(edits.crop![2]).toBeGreaterThan(0.4)
-  expect(edits.crop![2]).toBeLessThan(0.6)
-  await expect(visionneuse(page).locator('canvas')).toHaveCSS('filter', /sepia/)
-  await page.screenshot({ path: 'test-results/retouche-visionneuse.png' })
+
+  const m = srv.medias[1]
+  const { edits, image } = srv.retouches.get(m.id)!
+  expect(edits).toMatchObject({ exposure: 20, contrast: 10, filter: 'sepia', notes: [{ tool: 'pen' }, { tool: 'text', text: 'Lac' }] })
+  const crop = edits.crop as number[]
+  expect(crop[0]).toBe(0)
+  expect(crop[2]).toBeGreaterThan(0.4)
+  expect(crop[2]).toBeLessThan(0.6)
+  const pt = (edits.notes as { points: number[][] }[])[0].points[0]
+  expect(pt[0]).toBeCloseTo(crop[2] * 0.2, 1)
+  expect(image.length).toBeGreaterThan(200)
+  await expect(visionneuse(page).locator(`img[src*="/media/${m.id}/edited?v="]`)).toBeVisible()
+
   await visionneuse(page).getByRole('button', { name: 'Faire pivoter' }).click()
-  await expect.poll(() => srv.medias[1].rotation).toBe(90)
-  expect(srv.medias[1].edits!.crop![1]).toBe(0)
+  await expect.poll(() => m.rotation).toBe(90)
+  expect(m.rendered).toBeTruthy()
+  await visionneuse(page).getByRole('button', { name: 'Retoucher' }).click()
+  await expect(editeur.getByRole('img', { name: 'Aperçu de la retouche' })).toBeVisible()
+  await editeur.getByRole('button', { name: 'Autres actions' }).click()
+  await page.getByRole('menuitem', { name: 'Rétablir l’original' }).click()
+  await page.getByRole('button', { name: 'Rétablir', exact: true }).last().click()
+  await editeur.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(editeur).toHaveCount(0)
+  expect(m).toMatchObject({ edits: null, rendered: null, rotation: 0 })
+
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Choisir IMG_1002.jpg' }).click({ force: true })
+  await page.getByRole('button', { name: 'Coller la retouche' }).click()
+  await expect.poll(() => srv.retouches.get('m002')?.edits).toEqual({ exposure: 20, contrast: 10, filter: 'sepia', strength: 100 })
+})
+
+test('retouche sur téléphone : règle, gomme et abandon confirmé', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const srv = await simulerPellicule(page)
+  await page.goto('/#/pellicule')
+  const editeur = await ouvrirEditeur(page, 'IMG_1001.jpg')
+  const outils = editeur.getByRole('navigation', { name: 'Outils de retouche' })
+  await fermerNotifications(page)
+  await editeur.getByRole('button', { name: 'Ombres' }).click()
+  const regle = editeur.getByRole('slider', { name: 'Ombres' })
+  const b = (await regle.boundingBox())!
+  await tirer(page, [b.x + b.width / 2, b.y + b.height / 2], [b.x + b.width * 0.65, b.y + b.height / 2])
+  await expect(regle).toHaveAttribute('aria-valuenow', '30')
+  await regle.dblclick()
+  await expect(regle).toHaveAttribute('aria-valuenow', '0')
+  await outils.getByRole('button', { name: 'Suggestions' }).click()
+  await editeur.getByRole('button', { name: /^Gomme magique/ }).click()
+  const z = (await editeur.getByRole('img', { name: 'Aperçu de la retouche' }).boundingBox())!
+  await tirer(page, [z.x + z.width * 0.4, z.y + z.height * 0.5], [z.x + z.width * 0.6, z.y + z.height * 0.5])
+  await expect(editeur.getByText('Calcul en cours…')).toHaveCount(0)
+  await editeur.getByRole('button', { name: 'Fermer' }).click()
+  await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+  await expect(editeur).toBeVisible()
+  await editeur.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(editeur).toHaveCount(0)
+  expect(srv.retouches.get('m001')!.edits.strokes).toMatchObject([{ tool: 'erase' }])
 })

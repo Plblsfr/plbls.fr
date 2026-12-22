@@ -13,7 +13,7 @@ use crate::{
     envois,
     etat::AppState,
     garde::{self, Garde},
-    interne, lecture, medias, recherche, synchro, traitement,
+    interne, lecture, medias, recherche, retouche, synchro, traitement,
 };
 
 pub struct Route {
@@ -109,6 +109,20 @@ pub fn table() -> Vec<Entree> {
             "/media/{id}/preview",
             a(),
             get(lecture::apercu),
+        ),
+        entree(Method::GET, "/media/{id}/edited", a(), get(lecture::rendu)),
+        entree(
+            Method::GET,
+            "/media/{id}/edited/thumbnail",
+            a(),
+            get(lecture::rendu_miniature),
+        ),
+        entree(Method::GET, "/media/{id}/edits", a(), get(retouche::lire)),
+        entree(
+            Method::PUT,
+            "/media/{id}/edits",
+            a(),
+            put(retouche::deposer).layer(DefaultBodyLimit::max(retouche::CORPS_MAX)),
         ),
         entree(Method::GET, "/media/{id}/video", a(), get(lecture::video)),
         entree(

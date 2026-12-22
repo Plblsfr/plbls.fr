@@ -153,6 +153,17 @@
     desindente: '<path d="M10 6h11M10 12h11M10 18h11M6 9l-3 3 3 3"/>',
     voiture: '<path d="M5 17h14M6 17l1.500-6h9L18 17M8 11l1-4h6l1 4"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
     clavier: '<path d="M3 6h18v10H3zM7 10h.01M11 10h.01M15 10h.01M8 13h8M9 20l3-2 3 2"/>',
+    contraste: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M12 8h6M12 12h9M12 16h6"/>',
+    goutte: '<path d="M12 3s6.500 7 6.500 11.500a6.500 6.500 0 0 1-13 0C5.500 10 12 3 12 3z"/>',
+    thermometre: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',
+    baguette: '<path d="M4 20 15 9M15 3v3M21 9h-3M19 5l-2 2M11 5l1 1M19 13l-1-1"/>',
+    miroir: '<path d="M12 3v18M8.500 7 4 17h4.500zM15.500 7 20 17h-4.500z"/>',
+    comparer: '<path d="M3 5h18v14H3zM12 3v18"/>',
+    nuage: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.500a4.300 4.300 0 0 1-.5 8.500z"/>',
+    courbe: '<path d="M4 4v16h16M7 17c6 0 4-10 12-11"/>',
+    fleche: '<path d="M5 19 19 5M9 5h10v10"/>',
+    texte: '<path d="M5 7V4h14v3M12 4v16M9 20h6"/>',
+    vignette: '<path d="M3 5h18v14H3zM12 8.500c-3 0-5 1.500-5 3.500s2 3.500 5 3.500 5-1.500 5-3.500-2-3.500-5-3.500z"/>',
   } as const
 
   const alias = {

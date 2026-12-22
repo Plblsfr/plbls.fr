@@ -3,8 +3,8 @@
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import { pelliculeApi, precharger, source, type AnalyseVue, type Media } from './api'
+  import Editeur from './editeur/Editeur.svelte'
   import PelliculeImage from './PelliculeImage.svelte'
-  import PelliculeRetouche from './PelliculeRetouche.svelte'
   import { pellicule } from './pellicule.svelte'
   import { nettoyer, tournerCadre } from './retouche'
   import { quand } from './vues'
@@ -82,7 +82,7 @@
 
   const aller = (d: number) => { const m = medias[i + d]; if (m) onaller(m.id) }
   const agir = (p: Promise<unknown>) => p.catch((e) => notify.fail(e instanceof Error ? e.message : 'Action impossible.'))
-  const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360, ...(m.edits?.crop ? { edits: nettoyer({ ...m.edits, crop: tournerCadre(m.edits.crop) }) } : {}) }))
+  const tourner = (m: Media) => agir(pellicule.modifier(m, { rotation: (m.rotation + 90) % 360, ...(m.edits?.crop && !m.rendered ? { edits: nettoyer({ ...m.edits, crop: tournerCadre(m.edits.crop) }) } : {}) }))
 
   async function telecharger(m: Media) {
     telechargement = true
@@ -117,7 +117,7 @@
       {:else}
         <BoutonIcone icone={media.favorite ? 'coeurplein' : 'coeur'} label={media.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'} actif={media.favorite} onclick={() => agir(pellicule.modifier(media, { favorite: !media.favorite }))} />
         <BoutonIcone icone="actualise" label="Faire pivoter" onclick={() => tourner(media)} />
-        {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits} onclick={() => (retouche = true)} />{/if}
+        {#if media.kind === 'photo' && (media.preview || media.thumbnail)}<BoutonIcone icone="pinceau" label="Retoucher" actif={!!media.edits || !!media.rendered} onclick={() => (retouche = true)} />{/if}
         <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={albumBouton} onclick={() => onalbum(media, albumBouton!)} />
         <BoutonIcone icone="boite" label={media.archived ? 'Désarchiver' : 'Archiver'} actif={media.archived} onclick={() => agir(pellicule.modifier(media, { archived: !media.archived }))} />
         <BoutonIcone icone="telecharge" label="Télécharger l’original" disabled={telechargement} onclick={() => telecharger(media)} />
@@ -154,5 +154,5 @@
       </aside>
     {/if}
   </div>
-  {#if retouche}<PelliculeRetouche {media} onclose={() => (retouche = false)} />{/if}
+  {#if retouche}<Editeur {media} onclose={() => (retouche = false)} />{/if}
 {/if}

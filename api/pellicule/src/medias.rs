@@ -12,13 +12,13 @@ use uuid::Uuid;
 use crate::{
     etat::AppState,
     garde::Personne,
-    http::{bd, corps, erreur, facultatif, introuvable, invalide, ok, sans_contenu},
+    http::{bd, conflit, corps, erreur, facultatif, introuvable, invalide, ok, sans_contenu},
 };
 
 pub const COLONNES: &str = "m.id, m.proprietaire AS owner, m.sha256, m.nom AS name, m.mime AS type, \
      m.genre AS kind, m.taille AS size, m.largeur AS width, m.hauteur AS height, m.duree_ms AS duration_ms, \
      m.pris_le AS taken_at, m.latitude, m.longitude, m.appareil_photo AS camera, \
-     m.source_appareil AS device, m.source_id, m.favori AS favorite, m.archive AS archived, m.rotation, m.retouche AS edits, \
+     m.source_appareil AS device, m.source_id, m.favori AS favorite, m.archive AS archived, m.rotation, (m.retouche - 'strokes' - 'notes') AS edits, m.rendu AS rendered, \
      CASE m.etat WHEN 'pret' THEN 'ready' ELSE 'processing' END AS state, \
      m.taille_miniature IS NOT NULL AS thumbnail, m.taille_apercu IS NOT NULL AS preview, \
      (m.taille_video IS NOT NULL OR m.video_directe) AS playable, \
@@ -51,6 +51,7 @@ pub struct Media {
     pub archived: bool,
     pub rotation: i16,
     pub edits: Option<serde_json::Value>,
+    pub rendered: Option<Uuid>,
     pub state: String,
     pub thumbnail: bool,
     pub preview: bool,
@@ -86,7 +87,7 @@ pub async fn visible(state: &AppState, p: &Personne, id: Uuid) -> Result<Media, 
     .ok_or_else(introuvable)
 }
 
-async fn a_moi(state: &AppState, p: &Personne, id: &str) -> Result<Media, Response> {
+pub async fn a_moi(state: &AppState, p: &Personne, id: &str) -> Result<Media, Response> {
     let id = id_chemin(id)?;
     let m = visible(state, p, id).await?;
     if m.owner != p.sub() {
@@ -312,11 +313,16 @@ pub async fn modifier(
         Ok(x) => x,
         Err(r) => return r,
     };
+    let annule = retouche.is_some();
+    if media.rendered.is_some() && matches!(retouche, Some(Some(_))) {
+        return conflit("photo retouchée avec une version plus récente de l'application");
+    }
     let r = sqlx::query(
         "UPDATE medias SET favori = COALESCE($2, favori), archive = COALESCE($3, archive),
              rotation = COALESCE($4, rotation), pris_le = COALESCE($5, pris_le),
              date_fiable = date_fiable OR $5::timestamptz IS NOT NULL,
              retouche = CASE WHEN $6 THEN $7 ELSE retouche END,
+             rendu = CASE WHEN $6 THEN NULL ELSE rendu END,
              revision = nextval('revision')
          WHERE id = $1",
     )
@@ -325,12 +331,15 @@ pub async fn modifier(
     .bind(m.archived.flatten())
     .bind(rotation)
     .bind(m.taken_at.flatten())
-    .bind(retouche.is_some())
+    .bind(annule)
     .bind(retouche.flatten().map(sqlx::types::Json))
     .execute(state.pool())
     .await;
     if let Err(e) = r {
         return bd(e);
+    }
+    if let Some(version) = media.rendered.filter(|_| annule) {
+        crate::retouche::effacer_rendu(&state, media.id, version).await;
     }
     match visible(&state, &p, media.id).await {
         Ok(m) => ok(&m),

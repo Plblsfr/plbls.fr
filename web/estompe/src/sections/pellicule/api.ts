@@ -1,5 +1,6 @@
 import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
 import { config } from '../../lib/config'
+import type { Retouche as RetoucheComplete } from './editeur/modele'
 import type { Retouche } from './retouche'
 
 export const PELLICULE_URL = config.pelliculeUrl
@@ -28,6 +29,7 @@ export interface Media {
   archived: boolean
   rotation: 0 | 90 | 180 | 270
   edits?: Retouche | null
+  rendered?: string | null
   state: 'processing' | 'ready'
   thumbnail: boolean
   preview: boolean
@@ -46,7 +48,7 @@ export interface Album { id: string; owner: string; name: string; cover_id: stri
 export interface Partage { id: string; email: string; role: 'read' | 'add'; created_at: string }
 export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
 export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string; edits?: Retouche | null }
-export type Variante = 'thumbnail' | 'preview' | 'original' | 'video'
+export type Variante = 'thumbnail' | 'preview' | 'original' | 'video' | 'edited' | 'edited/thumbnail'
 export interface Avancement { remaining: number; queue: number; eta_seconds: number | null }
 export interface Recherche { q?: string; person?: string; faces?: 'solo' | 'group' }
 export interface Mois { month: string; count: number }
@@ -81,6 +83,8 @@ export const pelliculeApi = {
   octets: async (id: string, v: Variante) => (await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob,
   lire: (id: string) => appel<Media>('GET', `/media/${enc(id)}`),
   modifier: (id: string, m: Modification) => appel<Media>('PATCH', `/media/${enc(id)}`, m),
+  retouche: (id: string) => appel<{ edits: unknown }>('GET', `/media/${enc(id)}/edits`),
+  retoucher: (id: string, r: { edits: RetoucheComplete; rotation: number; image: string }) => requestAt<Media>(PELLICULE_URL, 'PUT', `/media/${enc(id)}/edits`, r, { delai: 120_000 }),
   supprimer: (id: string) => appel<void>('DELETE', `/media/${enc(id)}`),
   restaurer: (id: string) => appel<Media>('POST', `/media/${enc(id)}/restore`),
   viderCorbeille: () => appel<{ deleted: number }>('DELETE', '/trash'),
@@ -110,22 +114,28 @@ async function file<T>(travail: () => Promise<T>, urgent = false): Promise<T> {
   try { return await travail() } finally { actifs--; enAttente.shift()?.() }
 }
 
-export function source(id: string, v: Variante, urgent = false): Promise<string> {
-  if (!usesBearer()) return Promise.resolve(urlFichier(id, v))
+export function source(id: string, v: Variante, urgent = false, version = ''): Promise<string> {
+  const suite = version && `?v=${enc(version)}`
+  if (!usesBearer()) return Promise.resolve(urlFichier(id, v) + suite)
   if (v === 'video') return pelliculeApi.billetVideo(id).then((b) => `${PELLICULE_URL}${b.path}`)
-  const cle = `${id}/${v}`
+  const cle = `${id}/${v}${suite}`
   let p = urls.get(cle)
   if (!p) {
-    p = file(async () => URL.createObjectURL((await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}`, id)).blob), urgent)
+    p = file(async () => URL.createObjectURL((await fichierAt(PELLICULE_URL, `/media/${enc(id)}/${v}${suite}`, id)).blob), urgent)
     p.catch(() => urls.delete(cle))
     urls.set(cle, p)
   }
   return p
 }
 
+export function sourceVue(m: Media, v: 'thumbnail' | 'preview' | 'original' | 'video', urgent = false): Promise<string> {
+  if (!m.rendered || (v !== 'thumbnail' && v !== 'preview')) return source(m.id, v, urgent)
+  return source(m.id, v === 'preview' ? 'edited' : 'edited/thumbnail', urgent, m.rendered)
+}
+
 export function precharger(m: Media | undefined): void {
   if (!m || m.kind === 'video' || !m.preview || m.deleted_at) return
-  source(m.id, 'preview', true).then((u) => { if (!usesBearer()) new Image().src = u }, () => {})
+  sourceVue(m, 'preview', true).then((u) => { if (!usesBearer()) new Image().src = u }, () => {})
 }
 
 export function message(e: unknown, defaut: string): string {

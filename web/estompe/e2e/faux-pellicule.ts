@@ -30,6 +30,8 @@ export function serveurPellicule() {
     envois: new Map<string, { sha256: string; name: string; size: number; type: string; recu: number }>(),
     morceaux: [] as number[],
     personnes: [{ id: 'p1', name: null as string | null, ids: ['m000', 'm004'], hidden: false }, { id: 'p2', name: 'Tom' as string | null, ids: ['m004', 'm007'], hidden: false }, { id: 'p3', name: null as string | null, ids: ['m009'], hidden: false }],
+    photo: null as Buffer | null,
+    retouches: new Map<string, { edits: Record<string, unknown>; image: Buffer }>(),
     souvenirs: [media(90, '2025-12-18T09:00:00Z', { name: 'IMG_NOEL.jpg' })],
   }
 }
@@ -79,16 +81,29 @@ export async function simulerPellicule(page: Page, srv: Pellicule = serveurPelli
     if (pers && methode === 'PATCH') { const x = srv.personnes.find((y) => y.id === pers[1])!; const c = corps() as { name?: string | null; hidden?: boolean }; if ('name' in c) x.name = c.name ?? null; if (c.hidden !== undefined) x.hidden = c.hidden; return json(route, { id: x.id, name: x.name, hidden: x.hidden }) }
     const ana = /^\/media\/([^/]+)\/analysis$/.exec(p)
     if (ana) return json(route, { labels: ['chat', 'canapé'], faces: srv.personnes.filter((x) => x.ids.includes(ana[1])).map((x) => ({ person_id: x.id, name: x.name, box: [0.3, 0.2, 0.3, 0.4] })) })
+    const ret = /^\/media\/([^/]+)\/edits$/.exec(p)
+    if (ret) {
+      const m = srv.medias.find((x) => x.id === ret[1])!
+      if (methode === 'GET') return json(route, { edits: srv.retouches.get(m.id)?.edits ?? m.edits ?? null })
+      const c = corps() as { edits: Record<string, unknown>; rotation: Media['rotation']; image: string }
+      srv.retouches.set(m.id, { edits: c.edits, image: Buffer.from(c.image, 'base64') })
+      const { strokes: _s, notes: _n, ...edits } = c.edits
+      Object.assign(m, { edits, rotation: c.rotation, rendered: `r${srv.retouches.size}-${c.image.length}` })
+      return json(route, m)
+    }
+    const rendu = /^\/media\/([^/]+)\/edited(\/thumbnail)?$/.exec(p)
+    if (rendu) return route.fulfill({ status: 200, contentType: 'image/webp', body: srv.retouches.get(rendu[1])!.image, headers: cors })
     const fichier = /^\/media\/([^/]+)\/(thumbnail|preview|original|video)$/.exec(p)
     if (fichier) {
       const i = srv.medias.findIndex((m) => m.id === fichier[1])
+      if (srv.photo) return route.fulfill({ status: 200, contentType: 'image/jpeg', body: srv.photo, headers: cors })
       return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: svg(i), headers: cors })
     }
     const un = /^\/media\/([^/]+)(\/restore)?$/.exec(p)
     if (un) {
       const m = srv.medias.find((x) => x.id === un[1])
       if (!m) return json(route, { error: 'not_found', message: 'introuvable' }, 404)
-      if (methode === 'PATCH') Object.assign(m, corps())
+      if (methode === 'PATCH') { const c = corps(); Object.assign(m, c, 'edits' in c ? { rendered: null } : {}) }
       if (methode === 'DELETE') { if (m.deleted_at) srv.medias = srv.medias.filter((x) => x !== m); else m.deleted_at = '2026-12-18T12:00:00Z'; return vide(route) }
       if (un[2]) m.deleted_at = null
       return json(route, m)

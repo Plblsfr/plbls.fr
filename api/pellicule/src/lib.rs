@@ -16,6 +16,7 @@ pub mod lecture;
 pub mod medias;
 pub mod objets;
 pub mod recherche;
+pub mod retouche;
 pub mod routes;
 pub mod stockage;
 pub mod synchro;

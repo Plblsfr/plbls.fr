@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CADRE_PLEIN, filtreCss, nettoyer, tournerCadre, type Cadre } from './retouche'
+import { CADRE_PLEIN, type Cadre } from './editeur/modele'
+import { filtreCss, nettoyer, tournerCadre } from './retouche'
 
 describe('retouche de Pellicule', () => {
   it('traduit les réglages en filtre CSS', () => {
