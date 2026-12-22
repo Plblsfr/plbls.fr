@@ -526,6 +526,66 @@ pub async fn modifier_etape(
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
+fn erreur_calcul(e: ErreurCalcul) -> Response {
+    match e {
+        ErreurCalcul::Incomplet(m) => {
+            write_err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_steps", &m)
+        }
+        ErreurCalcul::Routage(ErreurRoutage::NonConfigure) => write_err(
+            StatusCode::NOT_IMPLEMENTED,
+            "no_routing",
+            "calcul d'itinéraire non configuré",
+        ),
+        ErreurCalcul::Routage(ErreurRoutage::SansItineraire) => write_err(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "no_route",
+            "aucun itinéraire entre ces étapes",
+        ),
+        ErreurCalcul::Routage(ErreurRoutage::Injoignable) => write_err(
+            StatusCode::BAD_GATEWAY,
+            "routing_unavailable",
+            "calcul d'itinéraire injoignable",
+        ),
+        ErreurCalcul::Base(e) => bd(e),
+    }
+}
+
+fn position(v: Option<&Value>, nom: &str) -> Result<Point, Response> {
+    let reel = |cle: &str| v.and_then(|l| l.get(cle)).and_then(Value::as_f64);
+    match (reel("lat"), reel("lon")) {
+        (Some(lat), Some(lon)) if en_france(Point::new(lat, lon)) => Ok(Point::new(lat, lon)),
+        (Some(_), Some(_)) => Err(refus(
+            "invalid_position",
+            &format!("{nom} : position hors de France"),
+        )),
+        _ => Err(refus(
+            "invalid_position",
+            &format!("{nom} : lat et lon attendus"),
+        )),
+    }
+}
+
+pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps: Body) -> Reponse {
+    let o = decode(corps).await?;
+    let depart = position(champ(&o, "depart"), "depart")?;
+    let arrivee = position(champ(&o, "arrivee"), "arrivee")?;
+    let pool = state.pool();
+    let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
+        Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
+        None => None,
+    };
+    if !state
+        .limiteur_calcul
+        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
+    {
+        return Err(trop_de_requetes());
+    }
+    let resultat = calcul::trajets(&state, pool, depart, arrivee, vehicule.as_ref())
+        .await
+        .map_err(erreur_calcul)?;
+    Ok(write_json(StatusCode::OK, &resultat))
+}
+
 pub async fn calculer(
     State(state): State<AppState>,
     p: Personne,
@@ -542,27 +602,7 @@ pub async fn calculer(
     let etapes = modele::charger_etapes(pool, &v.id).await.map_err(bd)?;
     let resultat = calcul::calculer(&state, pool, &v, &etapes)
         .await
-        .map_err(|e| match e {
-            ErreurCalcul::Incomplet(m) => {
-                write_err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_steps", &m)
-            }
-            ErreurCalcul::Routage(ErreurRoutage::NonConfigure) => write_err(
-                StatusCode::NOT_IMPLEMENTED,
-                "no_routing",
-                "calcul d'itinéraire non configuré",
-            ),
-            ErreurCalcul::Routage(ErreurRoutage::SansItineraire) => write_err(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "no_route",
-                "aucun itinéraire entre ces étapes",
-            ),
-            ErreurCalcul::Routage(ErreurRoutage::Injoignable) => write_err(
-                StatusCode::BAD_GATEWAY,
-                "routing_unavailable",
-                "calcul d'itinéraire injoignable",
-            ),
-            ErreurCalcul::Base(e) => bd(e),
-        })?;
+        .map_err(erreur_calcul)?;
     sqlx::query("UPDATE voyages SET calcul=$2, calcule_at=now() WHERE id=$1::uuid")
         .bind(&v.id)
         .bind(&resultat)
@@ -1908,6 +1948,104 @@ mod tests {
             depuis_a[0]["costing_options"]["auto"]["exclude_tolls"],
             true
         );
+    }
+
+    #[tokio::test]
+    async fn trajets_rapide_et_sans_peage() {
+        let Some(e) = env(true).await else { return };
+        let donnees = serveur_de_donnees().await;
+        importer(&e, &donnees).await;
+        let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
+        let demande = |km: f64| json!({"depart": lieu(0.0), "arrivee": lieu(km)});
+        let r = ok(&e, "alice", "POST", "/trajets", demande(250.0)).await;
+        let t = r["trajets"].as_array().unwrap();
+        assert_eq!(
+            t.iter().map(|x| x["type"].as_str()).collect::<Vec<_>>(),
+            [Some("rapide"), Some("sans_peage")]
+        );
+        assert_eq!(
+            (&t[0]["peage"]["statut"], &t[0]["peage"]["montant_cents"]),
+            (&json!("exact"), &json!(2000))
+        );
+        assert_eq!(t[1]["peage"]["montant_cents"], 0);
+        assert!(t[1]["duree_s"].as_i64() > t[0]["duree_s"].as_i64());
+        assert_eq!(t[0]["routes"], json!(["A75"]));
+        assert_eq!(t[0]["carburant"]["par_defaut"], true);
+        let points = decoder_polyline6(t[0]["geometrie"].as_str().unwrap()).unwrap();
+        assert!(proche(points[0].lat, nord(0.0), 1e-5));
+        assert!(proche(points.last().unwrap().lat, nord(250.0), 1e-5));
+        for x in t {
+            assert_eq!(
+                x["total_cents"].as_i64().unwrap(),
+                x["peage"]["montant_cents"].as_i64().unwrap()
+                    + x["carburant"]["montant_cents"].as_i64().unwrap()
+            );
+        }
+        let enregistres: i64 = sqlx::query_scalar("SELECT count(*) FROM voyages")
+            .fetch_one(&e.pool)
+            .await
+            .unwrap();
+        assert_eq!(enregistres, 0);
+
+        let veh = ok(
+            &e,
+            "alice",
+            "POST",
+            "/voyages/vehicules",
+            json!({"nom": "Break", "carburant": "gazole", "conso_l_100": 6.0, "autonomie_km": 900}),
+        )
+        .await;
+        let mut avec = demande(250.0);
+        avec["vehicule_id"] = veh["id"].clone();
+        let r = ok(&e, "alice", "POST", "/trajets", avec.clone()).await;
+        assert_eq!(r["trajets"][0]["carburant"]["conso_l_100"], 6.0);
+        assert_eq!(r["trajets"][0]["carburant"]["par_defaut"], false);
+
+        let refus = async |qui: &str, corps: Value| {
+            let (s, v) = appel(&e, qui, "POST", "/trajets", corps).await;
+            (
+                s.as_u16(),
+                v["error"].as_str().unwrap_or_default().to_string(),
+            )
+        };
+        let attendu = |s: u16, code: &str| (s, code.to_string());
+        assert_eq!(
+            refus("bob", avec).await,
+            attendu(400, "invalid_vehicle"),
+            "véhicule d'un autre compte"
+        );
+        assert_eq!(
+            refus("alice", json!({"depart": lieu(0.0)})).await,
+            attendu(400, "invalid_position")
+        );
+        assert_eq!(
+            refus(
+                "alice",
+                json!({"depart": lieu(0.0), "arrivee": {"lat": 40.0, "lon": 3.0}})
+            )
+            .await,
+            attendu(400, "invalid_position")
+        );
+        assert_eq!(
+            refus("alice", demande(900.0)).await,
+            attendu(422, "no_route")
+        );
+        assert_eq!(refus("personne", demande(250.0)).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn trajet_unique_sans_peage() {
+        let Some(e) = env(false).await else { return };
+        let r = ok(
+            &e,
+            "alice",
+            "POST",
+            "/trajets",
+            json!({"depart": {"lat": nord(0.0), "lon": 3.0}, "arrivee": {"lat": nord(50.0), "lon": 3.0}}),
+        )
+        .await;
+        assert_eq!(r["trajets"].as_array().unwrap().len(), 1);
+        assert_eq!(e.routes_valhalla().len(), 1);
     }
 
     #[tokio::test]

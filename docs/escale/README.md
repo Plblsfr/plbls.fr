@@ -20,7 +20,7 @@ Escale se déclare à aegis par un manifeste (application `escale`, renvoyé tou
 
 | Permission | Ouvre |
 |---|---|
-| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
+| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, les trajets immédiats, la recherche d'hébergements et la lecture des voyages partagés |
 
 Chaque route relève de cette permission ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
 (`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce cette permission.
@@ -108,6 +108,12 @@ Un calcul enchaîne plusieurs appels à Valhalla par jour (itinéraire, péages,
 
 Erreurs : 501 `no_routing` si `ESCALE_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
 premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.
+
+### Trajets immédiats
+
+`POST /trajets` calcule le trajet entre deux points pour l'appli GPS Virage : le plus rapide et, s'il a un péage, le même sans péage, chacun
+avec son tracé, sa durée, son péage et son carburant (mêmes règles que ci-dessous). Rien n'est enregistré ni écrit dans les logs. Pas de
+trafic : la durée est celle de Valhalla.
 
 ## Péage
 

@@ -195,3 +195,15 @@ paths:
         "429": {description: too_many_requests (en-tête Retry-After)}
         "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
         "502": {description: routing_unavailable (Valhalla injoignable)}
+  /trajets:
+    post:
+      summary: "Trajets immédiats entre deux points, sans rien enregistrer : {depart: {lat, lon}, arrivee: {lat, lon}, vehicule_id?: uuid|null}. Réponse {trajets: [{type: rapide|sans_peage, geometrie (polyline6), distance_m, duree_s, routes, peage, carburant, total_cents}]} ; sans_peage seulement si le trajet rapide a un péage. Sans trafic. Partage la limite du calcul d'un voyage : 10 par minute"
+      responses:
+        "200": {description: ok}
+        "400": {description: "invalid_position (absente, ou hors de la France métropolitaine et de la Corse) / invalid_vehicle", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "422": {description: no_route (aucun itinéraire), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
+        "502": {description: routing_unavailable (Valhalla injoignable)}

@@ -129,6 +129,12 @@ pub fn table() -> Vec<Entree> {
             a(),
             post(voyages::calculer),
         ),
+        entree(
+            Method::POST,
+            "/trajets",
+            a(),
+            post(voyages::calculer_trajets),
+        ),
     ]
 }
 

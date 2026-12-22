@@ -14,7 +14,7 @@ use crate::{
     modele::{Etape, TypeEtape, Vehicule, Voyage, valider, vehicule},
     nuit::{Regles, placer},
     peage::{Gare, Peage, peage_du_jour},
-    valhalla::{ErreurRoutage, Lieu, Options, segments_par_manoeuvres},
+    valhalla::{ErreurRoutage, Lieu, Options, SegmentPeage, segments_par_manoeuvres},
 };
 
 pub enum ErreurCalcul {
@@ -156,6 +156,119 @@ struct Prix {
     mil: u32,
     source: &'static str,
     stations: usize,
+}
+
+async fn prix_du_trajet(
+    pool: &PgPool,
+    carburant: &str,
+    trace: &Trace,
+    national: Option<(u32, usize)>,
+) -> Result<Prix, sqlx::Error> {
+    let candidates = stations(pool, carburant, trace.bbox(COULOIR_M)).await?;
+    let (mil, source, stations) = match (carburant::prix_moyen(&candidates, trace), national) {
+        (Some((mil, n)), _) => (mil, "trajet", n),
+        (None, Some((mil, n))) => (mil, "national", n),
+        (None, None) => (0, "aucune", 0),
+    };
+    Ok(Prix {
+        mil,
+        source,
+        stations,
+    })
+}
+
+async fn tarifer(
+    v: &AppState,
+    pool: &PgPool,
+    points: &[Point],
+    segments: &[SegmentPeage],
+    classe: i16,
+) -> Result<Peage, sqlx::Error> {
+    let proches = gares(pool, Trace::new(points.to_vec()).bbox(3000.0)).await?;
+    let mut cles: Vec<String> = proches.iter().map(|g| g.cle.clone()).collect();
+    cles.sort();
+    cles.dedup();
+    let grille = tarifs(pool, &cles, classe).await?;
+    let lire = |e: &str, s: &str, _: u8| grille.get(&(e.to_string(), s.to_string())).copied();
+    Ok(peage_du_jour(
+        segments,
+        &proches,
+        &lire,
+        classe.clamp(1, 5) as u8,
+        v.config().reglages.peage_cents_km,
+    ))
+}
+
+pub async fn trajets(
+    v: &AppState,
+    pool: &PgPool,
+    depart: Point,
+    arrivee: Point,
+    vehicule: Option<&Vehicule>,
+) -> Result<Value, ErreurCalcul> {
+    let lieux = [depart, arrivee].map(|point| Lieu { point, arret: true });
+    let rapide = v.valhalla.itineraire(&lieux, &Options::default()).await?;
+    let sans_peage = if rapide.a_peage {
+        let options = Options {
+            exclure_peages: true,
+            ..Options::default()
+        };
+        match v.valhalla.itineraire(&lieux, &options).await {
+            Ok(it) => Some(it),
+            Err(ErreurRoutage::SansItineraire) => None,
+            Err(e) => return Err(e.into()),
+        }
+    } else {
+        None
+    };
+    let classe = vehicule.map_or(1, |x| x.classe_peage);
+    let (carburant, conso) = vehicule.map_or(
+        (carburant::CARBURANT_DEFAUT, carburant::CONSO_DEFAUT_L_100),
+        |x| (x.carburant.as_str(), x.conso_l_100),
+    );
+    let national = prix_national(pool, carburant).await?;
+    let mut sortie = Vec::new();
+    for (genre, it) in [("rapide", Some(rapide)), ("sans_peage", sans_peage)] {
+        let Some(it) = it else { continue };
+        let chrono = chronologie(&it);
+        let simple = simplifier(&it.points, 5.0);
+        let peage = if it.a_peage && genre == "rapide" {
+            let segments = match v.valhalla.peages(&simple).await {
+                Ok(s) => s,
+                Err(_) => segments_par_manoeuvres(&it, &chrono.trace),
+            };
+            tarifer(v, pool, &simple, &segments, classe).await?
+        } else {
+            Peage::aucun()
+        };
+        let prix = prix_du_trajet(pool, carburant, &Trace::new(simple.clone()), national).await?;
+        let distance_m = it.distance_m();
+        let litres = carburant::litres(distance_m, conso);
+        let montant = carburant::montant_cents(litres, prix.mil);
+        let mut routes: Vec<String> = Vec::new();
+        for r in it.manoeuvres.iter().flat_map(|m| &m.rues) {
+            if let Some(r) = grande_route(r)
+                && !routes.contains(&r)
+                && routes.len() < 8
+            {
+                routes.push(r);
+            }
+        }
+        sortie.push(json!({
+            "type": genre,
+            "geometrie": encoder_polyline6(&simple),
+            "distance_m": distance_m.round() as i64,
+            "duree_s": chrono.total_s().round() as i64,
+            "routes": routes,
+            "peage": peage.json(),
+            "carburant": {
+                "litres": arrondi1(litres), "prix_litre_mil": prix.mil, "source": prix.source,
+                "montant_cents": montant, "conso_l_100": conso, "par_defaut": vehicule.is_none(),
+            },
+            "total_cents": peage.montant_cents + montant,
+        }));
+    }
+    Ok(json!({"trajets": sortie}))
 }
 
 fn lieu_json(e: &Etape, p: Point, heure: DateTime<Utc>) -> Value {
@@ -303,20 +416,7 @@ pub async fn calculer(
                     })
                     .collect(),
             };
-            let proches = gares(pool, Trace::new(simple.clone()).bbox(3000.0)).await?;
-            let mut cles: Vec<String> = proches.iter().map(|g| g.cle.clone()).collect();
-            cles.sort();
-            cles.dedup();
-            let grille = tarifs(pool, &cles, classe).await?;
-            let lire =
-                |e: &str, s: &str, _: u8| grille.get(&(e.to_string(), s.to_string())).copied();
-            peage_du_jour(
-                &segments,
-                &proches,
-                &lire,
-                classe.clamp(1, 5) as u8,
-                v.config().reglages.peage_cents_km,
-            )
+            tarifer(v, pool, &simple, &segments, classe).await?
         }
         .avec_manuel(debut.peage_manuel_cents.map(|x| x.max(0) as u32));
         let trace_jour = Trace::new(simple.clone());
@@ -326,29 +426,7 @@ pub async fn calculer(
                 source: "manuel",
                 stations: 0,
             },
-            None => {
-                let candidates =
-                    stations(pool, carburant_profil, trace_jour.bbox(COULOIR_M)).await?;
-                match carburant::prix_moyen(&candidates, &trace_jour) {
-                    Some((mil, n)) => Prix {
-                        mil,
-                        source: "trajet",
-                        stations: n,
-                    },
-                    None => match national {
-                        Some((mil, n)) => Prix {
-                            mil,
-                            source: "national",
-                            stations: n,
-                        },
-                        None => Prix {
-                            mil: 0,
-                            source: "aucune",
-                            stations: 0,
-                        },
-                    },
-                }
-            }
+            None => prix_du_trajet(pool, carburant_profil, &trace_jour, national).await?,
         };
         let cout_carburant = |dist: f64| -> u32 {
             carburant::montant_cents(carburant::litres(dist, conso), prix.mil)
