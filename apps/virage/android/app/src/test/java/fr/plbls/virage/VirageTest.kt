@@ -15,7 +15,7 @@ class VirageTest {
 
   @Test
   fun choisitLeStyleSelonLeTheme() {
-    assertEquals("https://tiles.openfreemap.org/styles/dark", adresseStyle(true))
-    assertEquals("https://tiles.openfreemap.org/styles/liberty", adresseStyle(false))
+    assertEquals("asset://virage-nuit.json", adresseStyle(true))
+    assertEquals("asset://virage-jour.json", adresseStyle(false))
   }
 }

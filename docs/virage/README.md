@@ -12,7 +12,9 @@ qu'après un essai sur l'écran d'une vraie voiture.
 
 ## Fonctionnement
 
-- **Carte** : MapLibre Native, fond [OpenFreeMap](https://openfreemap.org) (`liberty` le jour, `dark` la nuit). Le téléphone et la voiture partagent `Carte.kt`.
+- **Carte** : MapLibre Native et le Plan IGN de la Géoplateforme (`data.geopf.fr`, sans clé), comme les Voyages d'Estompe ([`docs/escale`](../escale/README.md)).
+  Les styles (dossier `assets`) viennent de celui d'Estompe, allégé pour la conduite, avec des couleurs de nuit propres à Virage : `node scripts/virage/styles.mjs` les produit, à relancer quand il change.
+  Le téléphone et la voiture partagent `Carte.kt`.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
@@ -96,5 +98,6 @@ adb shell pm list packages -i fr.plbls.virage
 
 ## Limites
 
+- Le Plan IGN couvre la France : hors des frontières, la carte est peu ou pas détaillée.
 - Sans réseau, seule la partie déjà chargée de la carte reste affichée, sans avertissement. L'avertissement arrive avec les alertes.
 - Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.

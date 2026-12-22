@@ -22,11 +22,10 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 
-private const val STYLES = "https://tiles.openfreemap.org/styles/"
 private const val ZOOM_SUIVI = 15.0
 private val FRANCE = LatLng(46.6, 2.4)
 
-fun adresseStyle(sombre: Boolean) = STYLES + if (sombre) "dark" else "liberty"
+fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
 
 class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre: Boolean) : DefaultLifecycleObserver {
   private val carte = MapView(

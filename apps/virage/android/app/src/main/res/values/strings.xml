@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="nom" translatable="false">Virage</string>
-  <string name="attribution" translatable="false">© OpenMapTiles © OpenStreetMap</string>
+  <string name="attribution" translatable="false">© IGN – Plan IGN</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="recentrer">Recentrer</string>
