@@ -48,6 +48,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     if (suivi != null || !carContext.positionAutorisee()) return
     ServiceTrajet.demarrer(carContext)
     suivi = lifecycleScope.launch {
+      launch { carContext.virage.enRoute.collect { carte.tracer(listOfNotNull(it?.trajet)) } }
       carContext.virage.positions.collect(::placer)
     }
   }

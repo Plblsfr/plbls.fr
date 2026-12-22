@@ -14,6 +14,7 @@ import androidx.lifecycle.LifecycleOwner
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
@@ -22,8 +23,25 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.switchCase
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.lineCap
+import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 
 private const val ZOOM_SUIVI = 15.0
+private const val MARGE_CADRAGE_DP = 40
+private const val TRAJETS = "trajets"
+private const val CHOISI = "choisi"
 private val FRANCE = LatLng(46.6, 2.4)
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
@@ -43,7 +61,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     setPadding(12, 4, 12, 4)
   }
   private var moteur: MapLibreMap? = null
-  private var derniere: Location? = null
+  private var trajets: List<Trajet> = emptyList()
+  private var choisi = 0
+  var derniere: Location? = null
+    private set
 
   val vue = FrameLayout(contexte).apply {
     addView(carte)
@@ -64,7 +85,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     this.sombre = sombre
     attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
-    moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style -> activerPosition(style) }
+    moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+      dessinerTrajets(style)
+      activerPosition(style)
+    }
   }
 
   @SuppressLint("MissingPermission")
@@ -91,6 +115,51 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     position.renderMode = RenderMode.GPS
     position.forceLocationUpdate(connue)
     if (suivi) recentrer()
+  }
+
+  fun tracer(trajets: List<Trajet>, choisi: Int = 0): Boolean {
+    val nouveaux = trajets != this.trajets
+    if (!nouveaux && choisi == this.choisi) return false
+    this.trajets = trajets
+    this.choisi = choisi
+    moteur?.style?.let(::dessinerTrajets)
+    return nouveaux
+  }
+
+  private fun dessinerTrajets(style: Style) {
+    val lignes = FeatureCollection.fromFeatures(
+      trajets.withIndex().sortedBy { it.index == choisi }.map { (indice, trajet) ->
+        Feature.fromGeometry(LineString.fromLngLats(trajet.trace)).apply { addBooleanProperty(CHOISI, indice == choisi) }
+      },
+    )
+    style.getSourceAs<GeoJsonSource>(TRAJETS)?.let {
+      it.setGeoJson(lignes)
+      return
+    }
+    style.addSource(GeoJsonSource(TRAJETS, lignes))
+    val couleurs = if (sombre) listOf(0xFF1D1A2E, 0xFFE9849F, 0xFFA9A097) else listOf(0xFFFFFDFB, 0xFFD0688A, 0xFF8C837B)
+    val (bord, rose, gris) = couleurs.map { it.toInt() }
+    val textes = style.layers.first { it is SymbolLayer }.id
+    listOf("$TRAJETS-bord" to 11f, TRAJETS to 7f).forEach { (nom, largeur) ->
+      val couleur = if (nom == TRAJETS) switchCase(get(CHOISI), color(rose), color(gris)) else color(bord)
+      style.addLayerBelow(
+        LineLayer(nom, TRAJETS).withProperties(
+          lineColor(couleur), lineWidth(largeur), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+        textes,
+      )
+    }
+  }
+
+  fun cadrer() {
+    val moteur = moteur ?: return
+    val points = trajets.flatMap(Trajet::trace).map { LatLng(it.latitude(), it.longitude()) }
+    if (points.size < 2) return
+    if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
+    val zone = LatLngBounds.Builder().includes(points).build()
+    val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
+    val (gauche, haut, droite, bas) = moteur.padding
+    moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, gauche + marge, haut + marge, droite + marge, bas + marge))
   }
 
   fun placer(position: Location) {

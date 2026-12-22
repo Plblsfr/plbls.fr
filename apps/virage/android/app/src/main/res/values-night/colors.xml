@@ -9,4 +9,8 @@
   <color name="attention_doux">#33280F</color>
   <color name="danger">#F08A80</color>
   <color name="danger_doux">#3A1A17</color>
+  <color name="papier_2">#24211E</color>
+  <color name="papier_3">#2C2724</color>
+  <color name="surface">#2C2724</color>
+  <color name="choix">#5E2B40</color>
 </resources>

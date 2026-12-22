@@ -39,6 +39,7 @@ class ServiceTrajet : LifecycleService() {
 
   override fun onDestroy() {
     etat.value = false
+    virage.enRoute.value = null
     super.onDestroy()
   }
 

@@ -1,6 +1,12 @@
+import java.util.Properties
+
 plugins {
   id("com.android.application")
 }
+
+val plblsEnv = Properties().apply { rootProject.file("../../../plbls.env").inputStream().use(::load) }
+
+fun adresse(cle: String) = providers.environmentVariable(cle).orNull ?: plblsEnv.getProperty(cle)
 
 val cle = providers.environmentVariable("VIRAGE_KEYSTORE")
 
@@ -14,6 +20,9 @@ android {
     versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
     versionName = "0.1.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    listOf("KEYCLOAK_ISSUER" to "KEYCLOAK_ISSUER", "ESCALE_URL" to "ESCALE_PUBLIC_URL").forEach { (nom, source) ->
+      buildConfigField("String", nom, "\"${adresse(source)}\"")
+    }
     ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
   signingConfigs {
@@ -29,6 +38,7 @@ android {
   buildTypes {
     release { signingConfig = signingConfigs.findByName("release") }
   }
+  buildFeatures { buildConfig = true }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -39,10 +49,13 @@ dependencies {
   implementation("androidx.activity:activity-ktx:1.13.0")
   implementation("androidx.car.app:app:1.8.0")
   implementation("androidx.car.app:app-projected:1.8.0")
+  implementation("androidx.core:core-ktx:1.20.0")
   implementation("androidx.lifecycle:lifecycle-service:2.11.1")
   implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+  implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
   implementation("org.maplibre.gl:android-sdk:13.8.0")
   testImplementation("junit:junit:4.13.2")
+  testImplementation("org.json:json:20261213")
   androidTestImplementation("androidx.car.app:app-testing:1.8.0") {
     exclude(group = "org.robolectric")
   }

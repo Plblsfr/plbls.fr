@@ -13,4 +13,8 @@
   <color name="rose_fonce">#D0688A</color>
   <color name="violet">#3A3550</color>
   <color name="violet_nuit">#2B2840</color>
+  <color name="papier_2">#EFE9E3</color>
+  <color name="papier_3">#E6DFD8</color>
+  <color name="surface">#FFFDFB</color>
+  <color name="choix">#F6C6D6</color>
 </resources>

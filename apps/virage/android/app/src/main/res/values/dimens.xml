@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <dimen name="marge_panneau">20dp</dimen>
+  <dimen name="hauteur_barre">80dp</dimen>
 </resources>

@@ -2,8 +2,8 @@
 
 Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
 
-État : étape 1, prototype. L'appli affiche une carte et la position, rien d'autre : ni alerte, ni itinéraire, ni compte. Elle n'est validée
-qu'après un essai sur l'écran d'une vraie voiture.
+État : carte, position, recherche d'un lieu et choix du trajet. Ni guidage vocal, ni recalcul, ni alerte, ni trafic pour le moment. L'affichage en
+voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 | Où | Quoi |
 |---|---|
@@ -21,7 +21,12 @@ qu'après un essai sur l'écran d'une vraie voiture.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
-- **Trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
+- **Recherche** : géocodage de la Géoplateforme (adresses et lieux). Il reçoit le texte saisi et la position arrondie au centième de degré.
+- **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
+  péage. Le trajet choisi est tracé sur le téléphone et dans la voiture, puis oublié à l'arrêt.
+- **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
+  renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission `escale:access`.
+- **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
   déconnexion, par le bouton ou par la notification.
 
 ## Compiler
@@ -36,6 +41,19 @@ cd apps/virage/android
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
 vérifie que la carte y est dessinée. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
+
+Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
+`ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.
+
+## Client Keycloak
+
+À créer une fois dans le realm de production, comme `plbls-android` :
+
+1. Clients › Create client : OpenID Connect, Client ID `plbls-virage`.
+2. Client authentication désactivée, Standard flow seul.
+3. Valid redirect URIs : `fr.plbls.virage:/callback`.
+4. Advanced › Proof Key for Code Exchange Code Challenge Method : `S256`.
+5. Client scopes : `plbls-api` en Default.
 
 ## Signer
 

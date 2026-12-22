@@ -25,4 +25,10 @@
     <item name="android:textFontWeight">600</item>
     <item name="android:textSize">17sp</item>
   </style>
+
+  <style name="Rond">
+    <item name="android:background">@drawable/pilule</item>
+    <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:tint">@color/encre</item>
+  </style>
 </resources>

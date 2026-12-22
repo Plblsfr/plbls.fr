@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:layout_marginTop="8dp"
+  android:background="@drawable/carte_trajet"
+  android:gravity="center_vertical"
+  android:minHeight="64dp"
+  android:orientation="horizontal"
+  android:paddingHorizontal="16dp"
+  android:paddingVertical="12dp">
+
+  <LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/genre"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:drawablePadding="6dp"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/couts"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="@color/encre"
+      android:textSize="14sp" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="12dp"
+    android:gravity="end"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/duree"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:fontFamily="@font/bricolage"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="22sp" />
+
+    <TextView
+      android:id="@+id/distance"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:textColor="@color/encre"
+      android:textSize="14sp" />
+  </LinearLayout>
+</LinearLayout>

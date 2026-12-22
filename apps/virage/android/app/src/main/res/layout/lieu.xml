@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="wrap_content"
+  android:background="?android:attr/selectableItemBackground"
+  android:gravity="center_vertical"
+  android:minHeight="64dp"
+  android:orientation="horizontal"
+  android:paddingVertical="10dp">
+
+  <ImageView
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:layout_marginEnd="14dp"
+    android:background="@drawable/carre"
+    android:backgroundTint="@color/papier_3"
+    android:importantForAccessibility="no"
+    android:padding="10dp"
+    android:src="@drawable/ic_lieu"
+    android:tint="@color/encre" />
+
+  <LinearLayout
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/nom"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="16sp" />
+
+    <TextView
+      android:id="@+id/precision"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:textColor="@color/gris"
+      android:textSize="14sp" />
+  </LinearLayout>
+</LinearLayout>

@@ -23,10 +23,16 @@
     <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
     <meta-data android:name="androidx.car.app.theme" android:resource="@style/Theme.Virage.Voiture" />
 
-    <activity android:name=".EcranTelephone" android:exported="true" android:launchMode="singleTask">
+    <activity android:name=".EcranTelephone" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="fr.plbls.virage" />
       </intent-filter>
     </activity>
 
