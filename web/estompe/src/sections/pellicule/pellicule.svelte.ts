@@ -1,4 +1,6 @@
 import { pelliculeApi, message, type Album, type Avancement, type AlbumDetail, type Filtre, type Lieu, type Media, type Modification, type Mois, type PersonneVue, type Recherche } from './api'
+import { collerSur } from './editeur/atelier'
+import type { Reglages } from './editeur/modele'
 import { envoyer, typeDe, type Suivi } from './envoi'
 import { avant, moisDe } from './vues'
 
@@ -28,6 +30,7 @@ class Pellicule {
   traitement = $state<Avancement | null>(null)
   private suivi: ReturnType<typeof setTimeout> | undefined
   erreurPersonnes = $state('')
+  retoucheCopiee = $state.raw<Reglages | null>(null)
   private cle = 0
   private file: Promise<void> = Promise.resolve()
 
@@ -41,6 +44,7 @@ class Pellicule {
     this.souvenirs = []
     this.lieux = null
     this.personnes = null
+    this.retoucheCopiee = null
   }
 
   async suivreTraitement() {
@@ -176,6 +180,14 @@ class Pellicule {
   async modifier(m: Media, mod: Modification) {
     this.placer({ ...m, ...mod } as Media)
     try { this.placer(await pelliculeApi.modifier(m.id, mod)) } catch (e) { this.placer(m); throw new Error(message(e, 'La modification a échoué.')) }
+  }
+
+  async collerRetouche(medias: Media[]) {
+    const reglages = this.retoucheCopiee
+    if (!reglages) return 0
+    const photos = medias.filter((m) => m.kind === 'photo' && (m.preview || m.thumbnail))
+    for (const m of photos) this.placer(await collerSur(m, reglages).catch((e) => { throw new Error(message(e, `La retouche n’a pas pu être collée sur ${m.name}.`)) }))
+    return photos.length
   }
 
   async supprimer(medias: Media[]) {

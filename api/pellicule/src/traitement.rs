@@ -332,6 +332,13 @@ async fn transcoder(fichier: &Path, sortie: &Path) -> Result<(), String> {
     .map(|_| ())
 }
 
+pub async fn deriver_rendu(source: &Path, dossier: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let (apercu, miniature) = (dossier.join("p.webp"), dossier.join("t.webp"));
+    webp(source, &apercu, APERCU, false, None).await?;
+    webp(source, &miniature, MINIATURE, true, None).await?;
+    Ok((apercu, miniature))
+}
+
 #[derive(Default)]
 pub struct Derives {
     pub miniature: Option<PathBuf>,

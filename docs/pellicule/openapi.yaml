@@ -40,9 +40,10 @@ components:
     Media:
       description: |
         `{id, owner, sha256, name, type, kind, size, width, height, duration_ms, taken_at, latitude, longitude, camera, device,
-        source_id, favorite, archived, rotation, edits, state, thumbnail, preview, playable, revision, created_at, deleted_at}`.
+        source_id, favorite, archived, rotation, edits, rendered, state, thumbnail, preview, playable, revision, created_at, deleted_at}`.
         `kind` : `photo` ou `video` ; `rotation` : 0, 90, 180 ou 270, appliquée à l'affichage ;
-        `edits` : retouche appliquée à l'affichage, l'original n'est jamais modifié (`null` sans retouche, voir `PATCH /media/{id}`) ; `state` : `processing` ou
+        `edits` : retouche appliquée à l'affichage, l'original n'est jamais modifié (`null` sans retouche ; sans les traits ni les
+        annotations, lus par `GET /media/{id}/edits`) ; `rendered` : version du rendu retouché servi par `/media/{id}/edited`, ou `null` ; `state` : `processing` ou
         `ready` ; `thumbnail`, `preview`, `playable` : fichiers dérivés disponibles ; `owner` : `sub` du propriétaire.
       type: object
     Upload:
@@ -162,6 +163,7 @@ paths:
         `edits` : `{crop?: [x, y, largeur, hauteur], brightness?, contrast?, saturation?, filter?}` ou `null` pour l'annuler.
         `crop` en fractions de l'image après rotation ; `brightness`, `contrast`, `saturation` de -100 à 100 ;
         `filter` : `bw`, `sepia`, `vivid`, `fade`, `vintage` ou `warm`. Une retouche neutre est enregistrée comme `null`.
+        Efface le rendu quand `edits` est donné ; `409` si une retouche non nulle remplacerait un rendu (`PUT /media/{id}/edits`).
       responses:
         "200": {description: Media}
         "400": {$ref: "#/components/responses/400"}
@@ -205,6 +207,40 @@ paths:
       summary: Aperçu WebP, 2048 px sur le grand côté
       responses:
         "200": {$ref: "#/components/responses/fichier"}
+        "404": {$ref: "#/components/responses/404"}
+        "409": {description: "`processing`"}
+  /media/{id}/edited:
+    parameters: [{$ref: "#/components/parameters/id"}, {$ref: "#/components/parameters/range"}]
+    get:
+      summary: Photo retouchée en WebP, 2048 px sur le grand côté
+      description: "Immuable par version : ajouter `?v=<rendered>` à l'adresse."
+      responses:
+        "200": {$ref: "#/components/responses/fichier"}
+        "404": {description: "`not_found` : média invisible ou sans rendu de retouche"}
+  /media/{id}/edited/thumbnail:
+    parameters: [{$ref: "#/components/parameters/id"}, {$ref: "#/components/parameters/range"}]
+    get:
+      summary: Miniature WebP de la photo retouchée, 256 px sur le petit côté
+      responses:
+        "200": {$ref: "#/components/responses/fichier"}
+        "404": {description: "`not_found` : média invisible ou sans rendu de retouche"}
+  /media/{id}/edits:
+    parameters: [{$ref: "#/components/parameters/id"}]
+    get:
+      summary: Réglages complets de la retouche, traits et annotations compris
+      description: "`{edits}`, `null` sans retouche. Propriétaire seulement."
+      responses:
+        "200": {description: "`{edits}`"}
+        "404": {$ref: "#/components/responses/404"}
+    put:
+      summary: Enregistrer une retouche et son rendu
+      description: |
+        Corps `{edits, rotation, image}`, 24 Mio au plus. `edits` : objet de réglages de l'éditeur, 256 Kio au plus, rendu tel quel ;
+        `rotation` : rotation ajoutée à l'affichage du rendu ; `image` : rendu en WebP, PNG ou JPEG, en base64.
+        Le serveur en tire l'aperçu et la miniature retouchés. L'original, l'aperçu et la miniature d'origine ne changent pas.
+      responses:
+        "200": {description: Media}
+        "400": {$ref: "#/components/responses/400"}
         "404": {$ref: "#/components/responses/404"}
         "409": {description: "`processing`"}
   /media/{id}/video:

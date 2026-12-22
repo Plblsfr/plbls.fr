@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { source, type Media, type Variante } from './api'
+  import { sourceVue, type Media } from './api'
   import { charger, dessiner, filtreCss } from './retouche'
 
-  let { media, variante = 'thumbnail', alt = '', class: classe = '' }: { media: Media; variante?: Variante; alt?: string; class?: string } = $props()
+  let { media, variante = 'thumbnail', alt = '', class: classe = '' }: { media: Media; variante?: 'thumbnail' | 'preview' | 'original'; alt?: string; class?: string } = $props()
 
   let visible = $state(false)
   let url = $state('')
   let rate = $state(false)
   let toile = $state<HTMLCanvasElement>()
-  const retouche = $derived(media.edits)
+  const retouche = $derived(media.rendered ? null : media.edits)
 
   const observer = (el: HTMLElement) => {
     const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { visible = true; o.disconnect() } }, { root: el.closest('.pel-defile'), rootMargin: '600px' })
@@ -24,8 +24,8 @@
     let net = false
     rate = false
     const urgent = variante === 'preview'
-    if (urgent && media.thumbnail) source(media.id, 'thumbnail', true).then((u) => { if (!fini && !net) url = u }, () => {})
-    source(media.id, variante, urgent).then((u) => { if (!fini) { net = true; url = u } }, () => { if (!fini) rate = true })
+    if (urgent && media.thumbnail) sourceVue(media, 'thumbnail', true).then((u) => { if (!fini && !net) url = u }, () => {})
+    sourceVue(media, variante, urgent).then((u) => { if (!fini) { net = true; url = u } }, () => { if (!fini) rate = true })
     return () => { fini = true }
   })
 

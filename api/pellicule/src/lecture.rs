@@ -20,6 +20,8 @@ pub enum Variante {
     Miniature,
     Apercu,
     Video,
+    Rendu,
+    RenduMiniature,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -84,20 +86,23 @@ struct Ligne {
     taille_apercu: Option<i64>,
     taille_video: Option<i64>,
     video_directe: bool,
+    rendu: Option<Uuid>,
+    taille_rendu: Option<i64>,
+    taille_rendu_miniature: Option<i64>,
 }
 
 struct Source {
-    id: Uuid,
     sel: Option<Vec<u8>>,
     taille: Option<i64>,
     mime: String,
     nom: String,
-    variante: &'static str,
+    objet: String,
 }
 
 async fn source(state: &AppState, id: Uuid, v: Variante) -> Result<Source, Response> {
     let l = sqlx::query_as::<_, Ligne>(
-        "SELECT sel, mime, nom, taille, taille_miniature, taille_apercu, taille_video, video_directe
+        "SELECT sel, mime, nom, taille, taille_miniature, taille_apercu, taille_video, video_directe,
+                rendu, taille_rendu, taille_rendu_miniature
          FROM medias WHERE id = $1",
     )
     .bind(id)
@@ -113,23 +118,39 @@ async fn source(state: &AppState, id: Uuid, v: Variante) -> Result<Source, Respo
         taille_apercu: apercu,
         taille_video: video,
         video_directe: directe,
+        rendu,
+        taille_rendu,
+        taille_rendu_miniature,
     } = l;
     let webp = || "image/webp".to_string();
+    if let Variante::Rendu | Variante::RenduMiniature = v {
+        let version = rendu.ok_or_else(introuvable)?;
+        let (objet, taille) = match v {
+            Variante::Rendu => (objets::rendu(id, version), taille_rendu),
+            _ => (objets::rendu_miniature(id, version), taille_rendu_miniature),
+        };
+        return Ok(Source {
+            sel,
+            taille,
+            mime: webp(),
+            nom,
+            objet,
+        });
+    }
     let (variante, taille, mime) = match v {
         Variante::Original => ("o", sel.as_ref().map(|_| taille), mime),
         Variante::Miniature => ("t", miniature, webp()),
         Variante::Apercu => ("p", apercu, webp()),
         Variante::Video if video.is_some() => ("v", video, "video/mp4".into()),
         Variante::Video if directe => ("o", Some(taille), mime),
-        Variante::Video => ("v", None, mime),
+        _ => ("v", None, mime),
     };
     Ok(Source {
-        id,
         sel,
         taille,
         mime,
         nom,
-        variante,
+        objet: objets::nom(id, variante),
     })
 }
 
@@ -186,7 +207,7 @@ async fn envoyer(
         }
     };
     let longueur = if taille == 0 { 0 } else { fin - debut + 1 };
-    let nom = objets::nom(s.id, s.variante);
+    let nom = s.objet;
     let corps = if longueur <= 4 * crate::chiffrement::BLOC {
         if taille == 0 {
             Body::empty()
@@ -262,6 +283,24 @@ pub async fn apercu(
     h: HeaderMap,
 ) -> Response {
     servir(state, p, id, h, Variante::Apercu).await
+}
+
+pub async fn rendu(
+    State(state): State<AppState>,
+    p: Personne,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Response {
+    servir(state, p, id, h, Variante::Rendu).await
+}
+
+pub async fn rendu_miniature(
+    State(state): State<AppState>,
+    p: Personne,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Response {
+    servir(state, p, id, h, Variante::RenduMiniature).await
 }
 
 pub async fn video(

@@ -373,6 +373,77 @@ async fn photo_reelle_traitee_avec_miniature_et_metadonnees() {
         e.get("alice", &format!("/media/{id}/video")).await.statut,
         StatusCode::NOT_FOUND
     );
+
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let chemin = format!("/media/{id}/edits");
+    let reglages =
+        json!({"exposure": 20, "strokes": [{"tool": "erase"}], "notes": [{"tool": "pen"}]});
+    let depot = json!({"edits": reglages, "rotation": 90, "image": STANDARD.encode(&octets)});
+    assert_eq!(
+        e.get("alice", &format!("/media/{id}/edited")).await.statut,
+        StatusCode::NOT_FOUND
+    );
+    let m = e.envoyer("alice", "PUT", &chemin, &depot).await.json();
+    assert_eq!(m["edits"], json!({"exposure": 20}));
+    assert_eq!(m["rotation"], 90);
+    let premier = m["rendered"].as_str().unwrap().to_string();
+    assert_eq!(e.get("alice", &chemin).await.json()["edits"], reglages);
+    for v in ["edited", "edited/thumbnail"] {
+        let r = e.get("alice", &format!("/media/{id}/{v}")).await;
+        assert_eq!(r.statut, StatusCode::OK);
+        assert_eq!(&r.corps[8..12], b"WEBP");
+        let r = e.get("bruno", &format!("/media/{id}/{v}")).await;
+        assert_eq!(r.statut, StatusCode::NOT_FOUND);
+    }
+    for (qui, corps, statut) in [
+        ("bruno", depot.clone(), StatusCode::NOT_FOUND),
+        (
+            "alice",
+            json!({"edits": {}, "rotation": 0, "image": STANDARD.encode("#EXTM3U")}),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "alice",
+            json!({"edits": {"x": "a".repeat(300_000)}, "rotation": 0, "image": depot["image"]}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(e.envoyer(qui, "PUT", &chemin, &corps).await.statut, statut);
+    }
+    assert_eq!(e.get("bruno", &chemin).await.statut, StatusCode::NOT_FOUND);
+
+    let media = format!("/media/{id}");
+    let ancienne_app = json!({"edits": {"brightness": 5}});
+    let r = e.envoyer("alice", "PATCH", &media, &ancienne_app).await;
+    assert_eq!(r.statut, StatusCode::CONFLICT);
+    let m = e.envoyer("alice", "PUT", &chemin, &depot).await.json();
+    assert_ne!(m["rendered"], premier.as_str());
+    let rendus = |e: &Env| {
+        let o = e.objets.lock().unwrap();
+        o.keys()
+            .filter(|k| k.contains("/r-") || k.contains("/s-"))
+            .count()
+    };
+    assert_eq!(rendus(&e), 2);
+    let r = e
+        .envoyer(
+            "alice",
+            "PATCH",
+            &media,
+            &json!({"edits": null, "rotation": 0}),
+        )
+        .await
+        .json();
+    assert_eq!((&r["edits"], &r["rendered"]), (&Value::Null, &Value::Null));
+    assert_eq!(rendus(&e), 0);
+    let r = e.get("alice", &format!("/media/{id}/original")).await;
+    assert_eq!(r.corps, octets);
+
+    e.envoyer("alice", "PUT", &chemin, &depot).await;
+    for _ in 0..2 {
+        e.appel(Some("alice"), "DELETE", &media).await;
+    }
+    assert_eq!(rendus(&e), 0);
 }
 
 #[tokio::test]

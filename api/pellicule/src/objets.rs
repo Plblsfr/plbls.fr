@@ -17,6 +17,14 @@ pub fn nom(id: Uuid, variante: &str) -> String {
     format!("m/{id}/{variante}")
 }
 
+pub fn rendu(id: Uuid, version: Uuid) -> String {
+    nom(id, &format!("r-{version}"))
+}
+
+pub fn rendu_miniature(id: Uuid, version: Uuid) -> String {
+    nom(id, &format!("s-{version}"))
+}
+
 pub async fn deposer(
     state: &AppState,
     sel: &[u8],
@@ -108,6 +116,16 @@ pub fn flux(state: AppState, sel: Vec<u8>, nom: String, taille: u64, debut: u64,
 pub async fn effacer(state: &AppState, id: Uuid) -> Result<(), Erreur> {
     for v in VARIANTES {
         state.stockage().supprimer(&nom(id, v)).await?;
+    }
+    let version: Option<Uuid> = sqlx::query_scalar("SELECT rendu FROM medias WHERE id = $1")
+        .bind(id)
+        .fetch_optional(state.pool())
+        .await
+        .map_err(|e| Erreur::Autre(e.to_string()))?
+        .flatten();
+    if let Some(v) = version {
+        state.stockage().supprimer(&rendu(id, v)).await?;
+        state.stockage().supprimer(&rendu_miniature(id, v)).await?;
     }
     Ok(())
 }
