@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-  <background android:drawable="@color/fond_icone" />
+  <background android:drawable="@color/rose" />
   <foreground android:drawable="@drawable/ic_virage" />
-  <monochrome android:drawable="@drawable/ic_virage" />
+  <monochrome android:drawable="@drawable/ic_virage_mono" />
 </adaptive-icon>

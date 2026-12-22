@@ -9,7 +9,12 @@
   <string name="trajet_detail">Virage utilise ta position jusqu\'à l\'arrêt du trajet.</string>
   <string name="autoriser">Autoriser</string>
   <string name="position_refusee">Virage a besoin de ta position. À l\'arrêt, touche Autoriser puis réponds sur le téléphone.</string>
-  <string name="position_refusee_telephone">Position non autorisée. Touche ici pour ouvrir les réglages de Virage.</string>
+  <string name="pret">Prêt à partir</string>
+  <string name="pret_detail">Démarre le trajet pour garder ta position écran éteint.</string>
+  <string name="en_route_detail">Ta position suit la route, même écran éteint.</string>
+  <string name="position_coupee">Position non autorisée</string>
+  <string name="position_coupee_detail">Sans elle, Virage ne peut pas te placer sur la carte.</string>
+  <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
 </resources>

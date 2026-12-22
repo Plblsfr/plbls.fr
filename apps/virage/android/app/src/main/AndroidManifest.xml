@@ -21,6 +21,7 @@
     android:theme="@style/Theme.Virage">
     <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
     <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
+    <meta-data android:name="androidx.car.app.theme" android:resource="@style/Theme.Virage.Voiture" />
 
     <activity android:name=".EcranTelephone" android:exported="true" android:launchMode="singleTask">
       <intent-filter>

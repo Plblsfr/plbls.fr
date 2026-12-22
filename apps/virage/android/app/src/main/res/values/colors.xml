@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <color name="fond_icone">#14532D</color>
+  <color name="papier">#F7F3EE</color>
+  <color name="encre">#16130F</color>
+  <color name="encre_inverse">#F7F3EE</color>
+  <color name="gris">#6A635C</color>
+  <color name="onde">#33A3304F</color>
+  <color name="attention">#855400</color>
+  <color name="attention_doux">#F8EBCF</color>
+  <color name="danger">#B4322B</color>
+  <color name="danger_doux">#F8DCD8</color>
+  <color name="rose">#F6C6D6</color>
+  <color name="rose_fonce">#D0688A</color>
+  <color name="violet">#3A3550</color>
+  <color name="violet_nuit">#2B2840</color>
 </resources>

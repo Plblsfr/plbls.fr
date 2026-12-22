@@ -13,8 +13,11 @@ qu'après un essai sur l'écran d'une vraie voiture.
 ## Fonctionnement
 
 - **Carte** : MapLibre Native et le Plan IGN de la Géoplateforme (`data.geopf.fr`, sans clé), comme les Voyages d'Estompe ([`docs/escale`](../escale/README.md)).
-  Les styles (dossier `assets`) viennent de celui d'Estompe, allégé pour la conduite, avec des couleurs de nuit propres à Virage : `node scripts/virage/styles.mjs` les produit, à relancer quand il change.
+  Les styles (dossier `assets`) viennent de celui d'Estompe, allégé pour la conduite, aux couleurs de plbls.fr le jour et prune la nuit : `node scripts/virage/styles.mjs` les produit, à relancer quand il change.
   Le téléphone et la voiture partagent `Carte.kt`.
+- **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
+  et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
+  Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.

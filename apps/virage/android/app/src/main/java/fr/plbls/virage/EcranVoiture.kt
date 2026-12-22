@@ -14,6 +14,7 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.ParkedOnlyOnClickListener
@@ -99,6 +100,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onGetTemplate(): Template {
     if (!carContext.positionAutorisee()) return demanderPosition()
     val modele = NavigationTemplate.Builder()
+      .setBackgroundColor(CarColor.PRIMARY)
       .setActionStrip(ActionStrip.Builder().addAction(Action.APP_ICON).build())
       .setMapActionStrip(
         ActionStrip.Builder()

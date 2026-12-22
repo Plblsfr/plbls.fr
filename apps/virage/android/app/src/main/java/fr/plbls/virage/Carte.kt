@@ -2,7 +2,7 @@ package fr.plbls.virage
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
+import android.content.res.Resources
 import android.graphics.Rect
 import android.location.Location
 import android.view.Gravity
@@ -15,6 +15,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
@@ -61,8 +62,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun appliquerStyle(sombre: Boolean) {
     this.sombre = sombre
-    attribution.setTextColor(if (sombre) Color.WHITE else Color.BLACK)
-    attribution.setBackgroundColor(if (sombre) 0x99000000.toInt() else 0x99FFFFFF.toInt())
+    attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
+    attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style -> activerPosition(style) }
   }
 
@@ -72,8 +73,19 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val connue = derniere ?: return
     if (!contexte.positionAutorisee()) return
     val suivi = !position.isLocationComponentActivated || position.cameraMode != CameraMode.NONE
+    val taille = Resources.getSystem().displayMetrics.density / contexte.resources.displayMetrics.density
     position.activateLocationComponent(
-      LocationComponentActivationOptions.builder(contexte, style).useDefaultLocationEngine(false).build(),
+      LocationComponentActivationOptions.builder(contexte, style)
+        .useDefaultLocationEngine(false)
+        .locationComponentOptions(
+          LocationComponentOptions.builder(contexte)
+            .gpsDrawable(R.drawable.ic_position)
+            .maxZoomIconScale(taille)
+            .minZoomIconScale(taille * 0.6f)
+            .accuracyColor(contexte.getColor(R.color.rose_fonce))
+            .build(),
+        )
+        .build(),
     )
     position.isLocationComponentEnabled = true
     position.renderMode = RenderMode.GPS
