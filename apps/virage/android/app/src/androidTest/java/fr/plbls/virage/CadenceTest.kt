@@ -13,12 +13,14 @@ import android.util.Log
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.testing.ScreenController
 import androidx.car.app.testing.TestCarContext
+import androidx.core.view.children
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.maps.MapView
 
 private const val LARGEUR = 800
 private const val HAUTEUR = 480
@@ -41,13 +43,7 @@ class CadenceTest {
       grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
     }
     val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
-    lecteur.setOnImageAvailableListener(
-      {
-        it.acquireLatestImage()?.close()
-        images++
-      },
-      Handler(contexte.mainLooper),
-    )
+    lecteur.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(contexte.mainLooper))
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
     instrumentation.runOnMainSync {
@@ -58,6 +54,9 @@ class CadenceTest {
       controle.moveToState(Lifecycle.State.RESUMED)
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
+      val carte = EcranVoiture::class.java.getDeclaredField("carte").apply { isAccessible = true }.get(ecran) as Carte
+      carte.vue.children.filterIsInstance<MapView>().single()
+        .addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> images++ })
     }
     compter(ecran, CHARGEMENT_S, METRES_PAR_S)
     val enRoute = compter(ecran, MESURE_S, METRES_PAR_S)
