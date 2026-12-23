@@ -396,8 +396,7 @@ async fn modifier(
         .await;
         if statut == "resolved" {
             let auteur = apres["author_id"].as_str().unwrap_or_default();
-            let message =
-                format!("Ton signalement « {titre} » est résolu. Merci de ton aide !");
+            let message = format!("Ton signalement « {titre} » est résolu. Merci de ton aide !");
             if let Err(e) = ecrire_bot(&state, pool, auteur, &message).await {
                 tracing::warn!("message de signalement résolu : {e}");
             }
