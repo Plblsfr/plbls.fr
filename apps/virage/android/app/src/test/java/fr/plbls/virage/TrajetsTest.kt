@@ -75,9 +75,9 @@ class TrajetsTest {
     val base = lireTrajets(ressource("trajets.json")).first().copy(dureeS = 1000)
     val bouche = base.copy(retardS = 600)
     val detour = base.copy(genre = "sans_bouchon", dureeS = 1200)
-    assertEquals(detour to 400, choisirDetour(listOf(bouche, detour), 1600, false))
-    assertNull(choisirDetour(listOf(bouche, detour), 1300, false))
-    assertEquals(detour to -200, choisirDetour(listOf(base.copy(fermeture = true), detour), 1000, true))
+    assertEquals(detour to 400, choisirDetour(listOf(bouche, detour), 1600, false, emptyList()))
+    assertNull(choisirDetour(listOf(bouche, detour), 1300, false, emptyList()))
+    assertEquals(detour to -200, choisirDetour(listOf(base.copy(fermeture = true), detour), 1000, true, emptyList()))
     assertEquals(1, meilleur(listOf(bouche, detour, base.copy(genre = "sans_peage"))))
     assertEquals(0, meilleur(emptyList()))
   }
