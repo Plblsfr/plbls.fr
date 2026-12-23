@@ -369,7 +369,10 @@
         android:layout_height="36dp"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="8dp"
+        android:background="@drawable/pilule"
+        android:backgroundTint="@color/rose"
         android:importantForAccessibility="no"
+        android:padding="5dp"
         android:src="@drawable/logo" />
   
       <EditText
