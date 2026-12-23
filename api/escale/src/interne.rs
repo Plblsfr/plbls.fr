@@ -16,6 +16,10 @@ pub async fn moi(p: Personne) -> Response {
     }))
 }
 
+pub async fn invitation_virage(State(state): State<AppState>) -> Response {
+    ok(&json!({ "url": state.config().invitation_virage }))
+}
+
 pub async fn sante() -> Response {
     ok(&json!({ "status": "ok", "version": env!("CARGO_PKG_VERSION") }))
 }

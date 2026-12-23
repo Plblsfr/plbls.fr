@@ -22,7 +22,7 @@ indépendantes : l'une n'ouvre pas l'autre.
 | Permission | Jeton | Ouvre |
 |---|---|---|
 | `escale:access` | `AEGIS_TOKEN_ESCALE` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
-| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux` |
+| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/virage/invitation` |
 
 Chaque route relève d'une de ces permissions ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
 (`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce `escale:access`.
@@ -263,6 +263,7 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_ESTOMPE_TOKEN` | Vault `secret/escale` ([`deploy/escale/.env.example`](../../deploy/escale/.env.example)), lu aussi par `estompe-api` | — | voyages partagés introuvables |
 | `AEGIS_TOKEN_ESCALE` | Vault `secret/escale` | — | tout refusé |
 | `AEGIS_TOKEN_VIRAGE` | Vault `secret/virage` ([`deploy/virage/.env.example`](../../deploy/virage/.env.example)) | — | routes de Virage refusées |
+| `VIRAGE_INVITATION_URL` | `plbls.env` | — | pas de carte Virage dans les Paramètres de plbls.fr |
 | `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
 | `ESCALE_VALHALLA_TUILES` | `deploy/dev.env` | `/valhalla/valhalla_tiles.tar` | pas de carte routière à télécharger (503) |
 | `ESCALE_METEO_URL` | — | `https://api.open-meteo.com` | pluie inconnue |
