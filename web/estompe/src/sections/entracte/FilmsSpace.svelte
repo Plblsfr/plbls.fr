@@ -9,7 +9,7 @@
   import EntracteAdmin from './EntracteAdmin.svelte'
   import { app } from '../../lib/store.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { films } from './films.svelte'
+  import { films, type Etape } from './films.svelte'
   import { rubriqueActive, rubriques } from './entracte'
 
   let { section, id, onmenu }: { section?: string; id?: string; onmenu: () => void } = $props()
@@ -28,7 +28,12 @@
     if (avant && !demandes) films.query = ''
     avant = demandes
   })
-  $effect(() => { if (section !== 'watch') void films.refresh(!!droits?.admin).catch(() => {}) })
+  let etape: Etape | null = null
+  $effect(() => {
+    const vers = { section, admin: !!droits?.admin }
+    void films.naviguer(etape, vers).catch(() => {})
+    etape = vers
+  })
 
   let barre = $state<HTMLElement>()
   $effect(() => {
