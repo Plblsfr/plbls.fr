@@ -1803,6 +1803,381 @@ async fn progression_reprise_et_historique() {
 }
 
 #[tokio::test]
+async fn vu_a_la_main_sans_badge_ni_statistique() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let serie = id_de(&e, "La Série").await;
+    sqlx::query("DELETE FROM titres WHERE serie_id = $1::uuid AND saison > 1")
+        .bind(&serie)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    for (saison, episode) in [(2, 1), (2, 2), (3, 1), (3, 2)] {
+        sqlx::query(
+            "INSERT INTO titres (genre, tmdb_id, serie_id, saison, episode, titre, duree, present)
+             VALUES ('episode', 201, $1::uuid, $2, $3, 'x', 40, true)",
+        )
+        .bind(&serie)
+        .bind(saison)
+        .bind(episode)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    }
+    let ecrire = |qui: &'static str, methode: &'static str, chemin: String, corps: Value| {
+        let e = &e;
+        async move {
+            appel(e, Some(qui), methode, &chemin, Some(corps))
+                .await
+                .statut
+        }
+    };
+    let ids = |v: Value| -> Vec<String> {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let saison = |n: i32| {
+        let e = &e;
+        let serie = &serie;
+        async move {
+            get(e, "alice", &format!("/titles/{serie}/seasons/{n}/episodes"))
+                .await
+                .json()
+        }
+    };
+    let vus = |v: Value| -> Vec<bool> {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["progress"]["seen"] == json!(true))
+            .collect()
+    };
+    let (s2, s3) = (ids(saison(2).await), ids(saison(3).await));
+    let ok = StatusCode::NO_CONTENT;
+
+    for n in [1, 2] {
+        assert_eq!(
+            ecrire(
+                "alice",
+                "PUT",
+                format!("/titles/{serie}/seasons/{n}/seen"),
+                json!({"seen": true})
+            )
+            .await,
+            ok
+        );
+    }
+    assert_eq!(vus(saison(1).await), [true, true]);
+    assert_eq!(vus(saison(2).await), [true, true]);
+    assert_eq!(vus(saison(3).await), [false, false]);
+    assert_eq!(
+        ids(get(&e, "alice", "/continue").await.json()),
+        [s3[0].clone()],
+        "premier épisode non vu après deux saisons"
+    );
+    assert_eq!(
+        get(&e, "alice", "/history").await.json(),
+        json!({"items": [], "total": 0}),
+        "l'historique ne liste que ce qui a été regardé"
+    );
+    assert!(ids(get(&e, "bob", "/continue").await.json()).is_empty());
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{serie}/seen"),
+            json!({"seen": true})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(vus(saison(3).await), [true, true]);
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{film}/progress"),
+        json!({"position": 30, "duration": 100}),
+    )
+    .await;
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{film}/seen"),
+            json!({"seen": true})
+        )
+        .await,
+        ok
+    );
+    assert!(ids(get(&e, "alice", "/continue").await.json()).is_empty());
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["progress"]["seen"],
+        true
+    );
+    assert_eq!(
+        get(&e, "bob", &format!("/titles/{film}")).await.json()["progress"],
+        json!(null)
+    );
+    assert!(
+        crate::badges::attribuer(e.state.pool(), None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(compte(&e, "SELECT count(*) FROM regardes").await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM vus").await, 0);
+    assert!(
+        crate::sablier::abandons(e.state.pool(), 0)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let importes = crate::sablier::historique(e.state.pool()).await.unwrap();
+    assert_eq!(
+        importes.iter().map(|e| e.donnees.nom()).collect::<Vec<_>>(),
+        ["entracte.lecture"],
+        "seules les 30 secondes lues du film"
+    );
+
+    let lectures = crate::sablier::Lectures::default();
+    let regarder = |position: f64| {
+        let e = &e;
+        let (film, lectures) = (film.parse().unwrap(), &lectures);
+        async move {
+            crate::progression::rapporter(
+                e.state.pool(),
+                lectures,
+                "sub-alice",
+                film,
+                position,
+                100.0,
+                Instant::now(),
+                0.0,
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .iter()
+            .map(|e| e.donnees.nom())
+            .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(regarder(95.0).await, ["entracte.vu"], "vraiment regardé");
+    assert_eq!(
+        ids(get(&e, "alice", "/history").await.json()),
+        [film.as_str()]
+    );
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{film}/seen"),
+            json!({"seen": false})
+        )
+        .await,
+        ok
+    );
+    let fiche = get(&e, "alice", &format!("/titles/{film}")).await.json();
+    assert_eq!(
+        (fiche["progress"].clone(), fiche["seen_at"].clone()),
+        (json!(null), json!(null))
+    );
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 0);
+    regarder(20.0).await;
+    let fiche = get(&e, "alice", &format!("/titles/{film}")).await.json();
+    assert_eq!(
+        (
+            fiche["progress"]["position"].clone(),
+            fiche["progress"]["seen"].clone()
+        ),
+        (json!(20.0), json!(false))
+    );
+    assert!(
+        !regarder(95.0).await.contains(&"entracte.vu"),
+        "un titre n'est compté vu qu'une fois"
+    );
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 1);
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{}/seen", s2[1]),
+            json!({"seen": false})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(vus(saison(2).await), [true, false]);
+
+    let absent = "00000000-0000-0000-0000-000000000001";
+    for (chemin, corps, statut) in [
+        (
+            format!("/titles/{absent}/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{serie}/seasons/9/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{film}/seasons/1/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{film}/seen"),
+            json!({}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(
+            ecrire("alice", "PUT", chemin.clone(), corps).await,
+            statut,
+            "{chemin}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn retirer_de_reprendre_et_de_l_historique() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let serie = id_de(&e, "La Série").await;
+    let episodes = get(&e, "alice", &format!("/titles/{serie}/seasons/1/episodes"))
+        .await
+        .json();
+    let e1 = episodes["items"][0]["id"].as_str().unwrap().to_string();
+    let e2 = episodes["items"][1]["id"].as_str().unwrap().to_string();
+    let ecrire = |qui: &'static str, methode: &'static str, chemin: String, corps: Value| {
+        let e = &e;
+        async move {
+            appel(e, Some(qui), methode, &chemin, Some(corps))
+                .await
+                .statut
+        }
+    };
+    let liste = |qui: &'static str, chemin: &'static str| {
+        let e = &e;
+        async move {
+            get(e, qui, chemin).await.json()["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["id"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        }
+    };
+    let ok = StatusCode::NO_CONTENT;
+    for qui in ["alice", "bob"] {
+        for (id, position) in [(&film, 10), (&e1, 39)] {
+            ecrire(
+                qui,
+                "PUT",
+                format!("/titles/{id}/progress"),
+                json!({"position": position, "duration": 40}),
+            )
+            .await;
+        }
+        assert_eq!(liste(qui, "/continue").await, [e2.clone(), film.clone()]);
+    }
+    for id in [&film, &e2] {
+        assert_eq!(
+            ecrire(
+                "alice",
+                "DELETE",
+                format!("/titles/{id}/continue"),
+                json!({})
+            )
+            .await,
+            ok
+        );
+    }
+    assert!(liste("alice", "/continue").await.is_empty());
+    assert_eq!(liste("bob", "/continue").await.len(), 2);
+    assert_eq!(liste("alice", "/history").await, [e1.as_str()]);
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["progress"]["position"],
+        10.0
+    );
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{e2}/progress"),
+        json!({"position": 12, "duration": 40}),
+    )
+    .await;
+    assert_eq!(
+        liste("alice", "/continue").await,
+        [e2.as_str()],
+        "une nouvelle lecture remet la série dans Reprendre"
+    );
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "DELETE",
+            "/history".into(),
+            json!({"titles": [e1]})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(
+        get(&e, "alice", "/history").await.json(),
+        json!({"items": [], "total": 0})
+    );
+    assert_eq!(liste("bob", "/history").await, [e1.as_str()]);
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{e1}")).await.json()["progress"]["seen"],
+        true,
+        "retiré de l'historique mais toujours vu"
+    );
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{e1}/progress"),
+        json!({"position": 39, "duration": 40}),
+    )
+    .await;
+    assert_eq!(liste("alice", "/history").await, [e1.as_str()]);
+
+    for corps in [
+        json!({}),
+        json!({"titles": []}),
+        json!({"titles": ["x"]}),
+        json!({"titles": [1]}),
+    ] {
+        assert_eq!(
+            ecrire("alice", "DELETE", "/history".into(), corps.clone()).await,
+            StatusCode::BAD_REQUEST,
+            "{corps}"
+        );
+    }
+    let absent = "00000000-0000-0000-0000-000000000001";
+    assert_eq!(
+        ecrire(
+            "alice",
+            "DELETE",
+            format!("/titles/{absent}/continue"),
+            json!({})
+        )
+        .await,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
 async fn reponses_identiques_sans_redis_ou_avec_redis_arrete() {
     let Some(e) = env().await else { return };
     synchro(&e).await;

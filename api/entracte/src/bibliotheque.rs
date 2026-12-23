@@ -23,13 +23,16 @@ pub const PALIERS: [(&str, i64); 3] = [("1080p", 1080), ("720p", 720), ("480p", 
 pub const COLONNES: &str = "t.id, t.genre, t.titre, t.titre_original, t.annee, t.resume, t.genres, t.saison, t.episode,
     t.serie_id, s.titre AS serie_titre, (t.affiche IS NOT NULL OR s.affiche IS NOT NULL) AS a_affiche,
     (t.fond IS NOT NULL OR s.fond IS NOT NULL) AS a_fond, t.duree, t.present,
-    p.position, p.duree AS p_duree, v.vu_le";
+    CASE WHEN m.vu IS FALSE THEN nullif(p.position, 0) ELSE p.position END AS position,
+    coalesce(p.duree, t.duree, 0) AS p_duree, coalesce(m.vu, v.vu_le IS NOT NULL) AS vu,
+    CASE WHEN m.vu IS FALSE OR NOT v.historique THEN NULL ELSE v.vu_le END AS vu_le";
 
 pub fn jointures(sub_param: &str) -> String {
     format!(
         "FROM titres t LEFT JOIN titres s ON s.id = t.serie_id
          LEFT JOIN progression p ON p.titre_id = t.id AND p.sub = {sub_param}
-         LEFT JOIN vus v ON v.titre_id = t.id AND v.sub = {sub_param}"
+         LEFT JOIN vus v ON v.titre_id = t.id AND v.sub = {sub_param}
+         LEFT JOIN marques m ON m.titre_id = t.id AND m.sub = {sub_param}"
     )
 }
 
@@ -43,7 +46,8 @@ pub fn genre_public(g: &str) -> &'static str {
 
 pub fn public(l: &PgRow) -> Value {
     let position: Option<f64> = l.get("position");
-    let vu: Option<DateTime<Utc>> = l.get("vu_le");
+    let vu: bool = l.get("vu");
+    let vu_le: Option<DateTime<Utc>> = l.get("vu_le");
     json!({
         "id": l.get::<Uuid, _>("id"),
         "kind": genre_public(l.get::<String, _>("genre").as_str()),
@@ -60,12 +64,12 @@ pub fn public(l: &PgRow) -> Value {
         "backdrop": l.get::<bool, _>("a_fond"),
         "duration": l.get::<Option<f64>, _>("duree"),
         "available": l.get::<bool, _>("present"),
-        "progress": position.map(|p| json!({
+        "progress": position.or(vu.then_some(0.0)).map(|p| json!({
             "position": p,
-            "duration": l.get::<Option<f64>, _>("p_duree"),
-            "seen": vu.is_some(),
+            "duration": l.get::<f64, _>("p_duree"),
+            "seen": vu,
         })),
-        "seen_at": vu.as_ref().map(horodatage),
+        "seen_at": vu_le.as_ref().map(horodatage),
     })
 }
 

@@ -228,8 +228,12 @@ pub async fn sauter_fin(
         return Ok(None);
     };
     let saute = credit_fin(position, duree, generique);
-    if creditee || saute <= 0.0 {
+    if saute <= 0.0 {
         return Ok(Some(Vec::new()));
+    }
+    if creditee {
+        return progression::rapporter(pool, lectures, sub, titre, duree, duree, maintenant, 0.0)
+            .await;
     }
     let reserve = sqlx::query(
         "UPDATE progression SET fin_creditee = true WHERE sub = $1 AND titre_id = $2 AND NOT fin_creditee",
@@ -650,6 +654,25 @@ mod tests {
                         .is_empty(),
                     "la fin ne se crédite qu'une fois"
                 );
+                sqlx::query("INSERT INTO marques (sub, titre_id, vu) VALUES ('alice', $1, false)")
+                    .bind(e)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                l.horloge += 60;
+                l.regarder("alice", e, 1050.0, 1050.0, 1200.0).await;
+                assert!(
+                    sauter_fin(&pool, &l.lectures, "alice", e, l.maintenant())
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .is_empty()
+                );
+                let marques: i64 = sqlx::query_scalar("SELECT count(*) FROM marques")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                assert_eq!(marques, 0, "revu jusqu'au bout, le titre redevient vu");
             } else {
                 assert_eq!(
                     noms,

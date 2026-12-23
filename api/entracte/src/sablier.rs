@@ -126,6 +126,7 @@ pub async fn abandons(pool: &PgPool, jours: i32) -> Result<Vec<Evenement>, sqlx:
          WHERE t.id = p.titre_id AND p.abandon_le IS NULL AND NOT p.termine AND p.position > 0
            AND p.maj < now() - make_interval(days => $1)
            AND NOT EXISTS (SELECT 1 FROM vus v WHERE v.sub = p.sub AND v.titre_id = p.titre_id)
+           AND NOT EXISTS (SELECT 1 FROM marques m WHERE m.sub = p.sub AND m.titre_id = p.titre_id AND m.vu)
          RETURNING p.sub, p.titre_id, t.genre, t.serie_id, p.maj + make_interval(days => $1)",
     )
     .bind(jours)
