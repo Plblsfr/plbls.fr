@@ -444,7 +444,7 @@ async fn acces(state: &AppState, jeton: &str, entetes: &HeaderMap) -> Result<Acc
         nom: String::new(),
         email: String::new(),
     };
-    match state.droits_de(&identite).await {
+    match state.droits_de_flux(&identite).await {
         Ok(d) if d.a(Droit::Acces) => Ok(a),
         Ok(_) => Err(crate::garde::interdit(Droit::Acces)),
         Err(_) => Err(erreur(

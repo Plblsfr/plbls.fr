@@ -182,6 +182,7 @@ struct Env {
     monde: Arc<Mutex<Monde>>,
     droits: Arc<Mutex<HashMap<String, Vec<&'static str>>>>,
     tmdb_en_panne: Arc<AtomicBool>,
+    aegis_en_panne: Arc<AtomicBool>,
     radarr: Faux,
     sonarr: Faux,
     tmdb: Faux,
@@ -370,7 +371,12 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     })
     .await;
     let d = droits.clone();
+    let aegis_en_panne = Arc::new(AtomicBool::new(false));
+    let p = aegis_en_panne.clone();
     let aegis = faux_avec_entetes(move |r| {
+        if p.load(Ordering::SeqCst) {
+            return (503, vec![], vec![]);
+        }
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
         }
@@ -455,6 +461,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
         monde,
         droits,
         tmdb_en_panne: panne,
+        aegis_en_panne,
         radarr,
         sonarr,
         tmdb,
@@ -1254,6 +1261,47 @@ async fn changer_de_palier_ou_de_piste_reprend_a_la_meme_position() {
             .transcodeur()
             .pid(r2["stream_id"].as_str().unwrap())
             .is_none()
+    );
+}
+
+#[tokio::test]
+async fn aegis_en_panne_les_flux_en_cours_continuent_dix_minutes() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let a = id_de(&e, "Film A").await;
+    let r = ouvrir(&e, "alice", &a, json!({"support": navigateur()})).await;
+    let url = r.json()["url"].as_str().unwrap().to_string();
+    let flux = || async { appel(&e, None, "GET", &url, None).await };
+    assert_eq!(flux().await.statut, StatusCode::OK);
+
+    let aegis = e.state.aegis().unwrap();
+    e.aegis_en_panne.store(true, Ordering::SeqCst);
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(flux().await.statut, StatusCode::OK);
+    let autre = get(&e, "alice", "/library").await;
+    assert_eq!(
+        (autre.statut, autre.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("aegis_unavailable")),
+        "les autres routes restent fermées"
+    );
+    aegis.vieillir(Duration::from_secs(600));
+    let r = flux().await;
+    assert_eq!(
+        (r.statut, r.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("aegis_unavailable"))
+    );
+
+    e.aegis_en_panne.store(false, Ordering::SeqCst);
+    assert_eq!(flux().await.statut, StatusCode::OK);
+    e.droits.lock().unwrap().remove("sub-alice");
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(flux().await.statut, StatusCode::FORBIDDEN);
+    e.aegis_en_panne.store(true, Ordering::SeqCst);
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(
+        flux().await.statut,
+        StatusCode::FORBIDDEN,
+        "un refus connu reste un refus pendant la panne"
     );
 }
 

@@ -172,6 +172,13 @@ impl AppState {
         }
     }
 
+    pub async fn droits_de_flux(&self, id: &Identite) -> Result<Droits, Injoignable> {
+        match &self.0.aegis {
+            Some(a) => a.droits_de_flux(id).await,
+            None => Ok(Droits::default()),
+        }
+    }
+
     pub fn demarrer_taches(&self) {
         let etat = self.clone();
         if etat.aegis().is_some() {

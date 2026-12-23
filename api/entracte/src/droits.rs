@@ -10,6 +10,9 @@ use serde_json::{Value, json};
 use crate::identite::Identite;
 
 const TTL_MAX: Duration = Duration::from_secs(30);
+const TOLERANCE: Duration = Duration::from_secs(600);
+const ATTENTE_FLUX: Duration = Duration::from_secs(3);
+const REESSAI: Duration = Duration::from_secs(5);
 const CACHE_MAX: usize = 2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,11 +125,18 @@ pub fn lire_effectifs(v: &Value) -> Droits {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Injoignable;
 
+struct Connus {
+    droits: Droits,
+    lus: Instant,
+    expire: Instant,
+    reessai: Instant,
+}
+
 pub struct Aegis {
     url: String,
     jeton: String,
     http: reqwest::Client,
-    cache: Mutex<HashMap<String, (Droits, Instant)>>,
+    cache: Mutex<HashMap<String, Connus>>,
 }
 
 impl Aegis {
@@ -144,10 +154,10 @@ impl Aegis {
     }
 
     pub async fn droits(&self, id: &Identite) -> Result<Droits, Injoignable> {
-        if let Some((d, exp)) = self.cache.lock().unwrap().get(&id.sub)
-            && Instant::now() < *exp
+        if let Some(c) = self.cache.lock().unwrap().get(&id.sub)
+            && Instant::now() < c.expire
         {
-            return Ok(*d);
+            return Ok(c.droits);
         }
         let r = self
             .http
@@ -176,8 +186,48 @@ impl Aegis {
         if c.len() >= CACHE_MAX {
             c.clear();
         }
-        c.insert(id.sub.clone(), (d, Instant::now() + ttl));
+        let lus = Instant::now();
+        c.insert(
+            id.sub.clone(),
+            Connus {
+                droits: d,
+                lus,
+                expire: lus + ttl,
+                reessai: lus,
+            },
+        );
         Ok(d)
+    }
+
+    fn connus(&self, sub: &str, garder: impl Fn(&Connus) -> bool) -> Option<Droits> {
+        let c = self.cache.lock().unwrap();
+        let connus = c.get(sub)?;
+        (connus.lus.elapsed() < TOLERANCE && garder(connus)).then_some(connus.droits)
+    }
+
+    #[cfg(test)]
+    pub fn vieillir(&self, duree: Duration) {
+        for c in self.cache.lock().unwrap().values_mut() {
+            c.lus -= duree;
+            c.expire -= duree;
+            c.reessai -= duree;
+        }
+    }
+
+    pub async fn droits_de_flux(&self, id: &Identite) -> Result<Droits, Injoignable> {
+        if let Some(d) = self.connus(&id.sub, |c| Instant::now() < c.reessai) {
+            return Ok(d);
+        }
+        let Some(connus) = self.connus(&id.sub, |_| true) else {
+            return self.droits(id).await;
+        };
+        if let Ok(Ok(d)) = tokio::time::timeout(ATTENTE_FLUX, self.droits(id)).await {
+            return Ok(d);
+        }
+        if let Some(c) = self.cache.lock().unwrap().get_mut(&id.sub) {
+            c.reessai = Instant::now() + REESSAI;
+        }
+        Ok(connus)
     }
 }
 
