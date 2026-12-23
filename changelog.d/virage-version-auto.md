@@ -1,0 +1,1 @@
+- [x] Virage : version montée automatiquement. La PR de version compte aussi `apps/virage/` (feat/ : mineure, le reste : correctif), l'appli lit sa version dans `.version`, et le tag `virage-vX.Y.Z` construit l'AAB et l'APK signés. Non fait : envoi automatique à Google Play. Non vérifié : un vrai build lancé par un tag.

@@ -18,7 +18,7 @@ if not defined DEPOT (
 )
 cd /d "!DEPOT:/=\!" || goto :erreur
 
-set "COMPOSANTS=security aegis entracte sablier regie tirelire griffon escale pellicule vigie ui estompe-api estompe-app"
+set "COMPOSANTS=security aegis entracte sablier regie tirelire griffon escale pellicule vigie ui estompe-api estompe-app virage"
 
 echo Récupération de main et des tags depuis origin...
 git -c maintenance.auto=false -c gc.auto=0 fetch --quiet --tags origin main || (

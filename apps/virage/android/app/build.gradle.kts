@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -7,6 +8,8 @@ plugins {
 val plblsEnv = Properties().apply { rootProject.file("../../../plbls.env").inputStream().use(::load) }
 
 fun adresse(cle: String) = providers.environmentVariable(cle).orNull ?: plblsEnv.getProperty(cle)
+
+val version = (JsonSlurper().parse(rootProject.file("../../../.version")) as Map<*, *>)["virage"]?.toString() ?: "0.0.0"
 
 val cle = providers.environmentVariable("VIRAGE_KEYSTORE")
 
@@ -19,7 +22,7 @@ android {
     minSdk = 29
     targetSdk = 37
     versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
-    versionName = "0.1.0"
+    versionName = version
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     listOf("KEYCLOAK_ISSUER" to "KEYCLOAK_ISSUER", "ESCALE_URL" to "ESCALE_PUBLIC_URL").forEach { (nom, source) ->
       buildConfigField("String", nom, "\"${adresse(source)}\"")
