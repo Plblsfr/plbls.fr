@@ -115,7 +115,7 @@ jobs:
           c vigie_server 'api/vigie/**' 'api/commun/**' '!**/*.md' docs/vigie/openapi.yaml "${cargo[@]}"
           c virage_android 'apps/virage/android/**' plbls.env
           c lint '**/*.js' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.svelte' '**/*.css' '**/*.json' '**/*.sh' '**/*.py' '**/*.md' \
-            .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**'
+            .nvmrc .shellcheckrc biome.json ruff.toml justfile 'scripts/**' deploy/docker-compose.yml 'deploy/**/.env.example'
           c npm "${npm[@]}" 'scripts/*' biome.json tsconfig.base.json
           c npm_lock package-lock.json .nvmrc
           c front_ui 'packages/ui/**' '!**/*.md'

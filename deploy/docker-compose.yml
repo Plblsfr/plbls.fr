@@ -1,7 +1,7 @@
 # Production de tous les services, une seule stack Compose. Valeurs non secrètes : plbls.env (racine du dépôt), copié
 # dans chaque image au build. Secrets : variables d'environnement de la stack, que l'outil de déploiement écrit dans .env à côté de ce fichier en résolvant les références
-# Vault (vault.plbls.<secret>:<CLE>) ; les backends Rust le chargent en entier (env_file), les autres services ne reçoivent que leurs
-# variables, interpolées dans environment ou command. Contenu de l'onglet : deploy/.env.example puis deploy/<projet>/.env.example.
+# Vault (vault.plbls.<secret>:<CLE>) ; chaque service ne reçoit que ses variables :
+# listées par leur nom dans environment pour les backends Rust (absente de l'onglet = non transmise), interpolées pour les autres. Contenu de l'onglet : deploy/.env.example puis deploy/<projet>/.env.example.
 name: plbls
 
 x-durci: &durci
@@ -17,7 +17,12 @@ services:
     image: ghcr.io/plblsfr/security:${GATEWAY_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - REDIS_PASSWORD
+      - GATEWAY_IDENTITE_SECRET
+      - GATEWAY_INTERNE_TOKEN
+      - GATEWAY__OIDC__CLIENT_SECRET
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]
@@ -58,7 +63,22 @@ services:
     image: ghcr.io/plblsfr/aegis:${AEGIS_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - REDIS_PASSWORD
+      - GATEWAY_IDENTITE_SECRET
+      - GATEWAY_INTERNE_TOKEN
+      - AEGIS_TOKEN_ENTRACTE
+      - AEGIS_TOKEN_ESCALE
+      - AEGIS_TOKEN_ESTOMPE
+      - AEGIS_TOKEN_GRIFFON
+      - AEGIS_TOKEN_PELLICULE
+      - AEGIS_TOKEN_REGIE
+      - AEGIS_TOKEN_SABLIER
+      - AEGIS_TOKEN_TIRELIRE
+      - AEGIS_TOKEN_VIGIE
+      - AEGIS_TOKEN_VIRAGE
     depends_on:
       redis: { condition: service_healthy }
     expose: ["8080"]
@@ -68,7 +88,20 @@ services:
     image: ghcr.io/plblsfr/entracte:${ENTRACTE_TAG:-latest}
     restart: unless-stopped
     <<: *durci
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - SABLIER_REDIS_PASSWORD
+      - VAPID_PUBLIC_KEY
+      - VAPID_PRIVATE_KEY
+      - FCM_SERVICE_ACCOUNT
+      - AEGIS_TOKEN_ENTRACTE
+      - ENTRACTE_STREAM_SECRET
+      - ENTRACTE_SERVICE_TOKEN
+      - ENTRACTE_WEBHOOK_TOKEN
+      - ENTRACTE_RADARR_API_KEY
+      - ENTRACTE_SONARR_API_KEY
+      - ENTRACTE_TMDB_API_KEY
     volumes:
       - ${ENTRACTE_MEDIAS:-/srv/medias}:${ENTRACTE_MEDIAS:-/srv/medias}:ro
       - entracte-transcodage:/tmp/entracte
@@ -79,7 +112,12 @@ services:
     image: ghcr.io/plblsfr/sablier:${SABLIER_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - SABLIER_REDIS_PASSWORD
+      - AEGIS_TOKEN_SABLIER
+      - SABLIER_ESTOMPE_TOKEN
     expose: ["8080"]
     networks: [default, postgres-net, redis]
 
@@ -87,7 +125,13 @@ services:
     image: ghcr.io/plblsfr/tirelire:${TIRELIRE_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_TIRELIRE
+      - TIRELIRE_ENABLEBANKING_APP_ID
+      - TIRELIRE_ENABLEBANKING_KEY
+      - TIRELIRE_CHIFFREMENT_CLE
     expose: ["8080"]
     networks: [default, postgres-net]
 
@@ -95,7 +139,11 @@ services:
     image: ghcr.io/plblsfr/griffon:${GRIFFON_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_GRIFFON
+      - GRIFFON_CHIFFREMENT_CLE
     volumes:
       - griffon-fichiers:/data/fichiers
     expose: ["8080"]
@@ -105,7 +153,16 @@ services:
     image: ghcr.io/plblsfr/pellicule:${PELLICULE_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_PELLICULE
+      - PELLICULE_CHIFFREMENT_CLE
+      - PELLICULE_S3_ENDPOINT
+      - PELLICULE_S3_REGION
+      - PELLICULE_S3_BUCKET
+      - PELLICULE_S3_ACCESS_KEY
+      - PELLICULE_S3_SECRET_KEY
     volumes:
       - pellicule-envois:/data/envois
     expose: ["8080"]
@@ -115,7 +172,10 @@ services:
     image: ghcr.io/plblsfr/vigie:${VIGIE_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_VIGIE
     expose: ["8080"]
     networks: [default, postgres-net]
 
@@ -123,7 +183,13 @@ services:
     image: ghcr.io/plblsfr/escale:${ESCALE_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - AEGIS_TOKEN_ESCALE
+      - AEGIS_TOKEN_VIRAGE
+      - ESCALE_ESTOMPE_TOKEN
+      - ESCALE_TOMTOM_CLE
     volumes: [valhalla-data:/valhalla:ro]
     expose: ["8080"]
     networks: [default, postgres-net]
@@ -133,7 +199,15 @@ services:
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     user: "65532:${REGIE_GID:-65532}"
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - AEGIS_TOKEN_REGIE
+      - REGIE_RADARR_CLE
+      - REGIE_SONARR_CLE
+      - REGIE_LIDARR_CLE
+      - REGIE_PROWLARR_CLE
+      - REGIE_QBITTORRENT_CLE
+      - REGIE_QBITTORRENT_MOT_DE_PASSE
     volumes:
       - ${REGIE_DEPOTS:-/srv/medias/depots}:${REGIE_DEPOTS:-/srv/medias/depots}
     expose: ["8080"]
@@ -167,7 +241,22 @@ services:
     image: ghcr.io/plblsfr/estompe:${ESTOMPE_TAG:-latest}
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
-    env_file: .env
+    environment:
+      - RUST_LOG
+      - DATABASE_PASSWORD
+      - REDIS_PASSWORD
+      - SABLIER_REDIS_PASSWORD
+      - VAPID_PUBLIC_KEY
+      - VAPID_PRIVATE_KEY
+      - FCM_SERVICE_ACCOUNT
+      - AEGIS_TOKEN_ESTOMPE
+      - LIVEKIT_API_SECRET
+      - GIPHY_API_KEY
+      - YOUTUBE_API_KEY
+      - METRICS_TOKEN
+      - ENTRACTE_SERVICE_TOKEN
+      - SABLIER_ESTOMPE_TOKEN
+      - ESCALE_ESTOMPE_TOKEN
     volumes: [estompe-data:/data]
     depends_on:
       redis: { condition: service_healthy }
