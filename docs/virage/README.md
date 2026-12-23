@@ -43,7 +43,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
 - **Favoris** : Maison, Travail et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée), effaçables depuis la recherche. Un appui long
-  sur Maison ou Travail change l'adresse. Dans la voiture, « Où aller » les liste et part par le trajet le plus rapide.
+  sur Maison ou Travail change l'adresse. Dans la voiture, « Où aller » les liste sous un champ de recherche et part par le trajet le plus rapide ;
+  en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
 - **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.

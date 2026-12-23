@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-private const val PAUSE_DE_FRAPPE_MS = 300L
-private const val LETTRES_MIN = 3
+const val PAUSE_DE_FRAPPE_MS = 300L
+const val LETTRES_MIN = 3
 
 sealed interface Etat {
   data object Accueil : Etat

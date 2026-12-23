@@ -13,6 +13,7 @@ import androidx.car.app.HandshakeInfo
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
+import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.ScreenController
@@ -98,8 +99,8 @@ class RenduVoitureTest {
       assertEquals(480L, modele.destinationTravelEstimate?.remainingTimeSeconds)
       ecran.alerter(Proche(Alerte("z", ZONE, "Zone de danger", listOf(Point.fromLngLat(2.34, 48.86))), 800, 300))
       ecran.proposer(Proposition(EnRoute(Lieu("Lyon", "", 45.76, 4.84)), 480, false))
-      val destinations = EcranDestinations(voiture).onGetTemplate() as ListTemplate
-      assertEquals(listOf("Maison", "Travail"), destinations.singleList!!.items.take(2).map { (it as Row).title.toString() })
+      val destinations = EcranDestinations(voiture).onGetTemplate() as SearchTemplate
+      assertEquals(listOf("Maison", "Travail"), destinations.itemList!!.items.take(2).map { (it as Row).title.toString() })
       val stations = EcranStations(voiture).onGetTemplate() as ListTemplate
       assertEquals(contexte.getString(R.string.trajet_fini), stations.singleList!!.noItemsMessage.toString())
       contexte.virage.guidage.value = etape.copy(horsRoute = true)
@@ -108,6 +109,33 @@ class RenduVoitureTest {
       ecran.annoncer(null)
       controle.moveToState(Lifecycle.State.DESTROYED)
     }
+  }
+
+  @Test
+  fun laRechercheDonneDesLieuxDansLaVoiture() {
+    lateinit var ecran: EcranDestinations
+    lateinit var controle: ScreenController
+    instrumentation.runOnMainSync {
+      val voiture = TestCarContext.createCarContext(contexte)
+      voiture.updateHandshakeInfo(HandshakeInfo(contexte.packageName, CarAppApiLevels.LEVEL_5))
+      ecran = EcranDestinations(voiture)
+      controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.onSearchSubmitted("Vitré")
+    }
+    fun titres(): List<String> {
+      var titres = emptyList<String>()
+      instrumentation.runOnMainSync {
+        titres = (ecran.onGetTemplate() as SearchTemplate).itemList!!.items.map { (it as Row).title.toString() }
+      }
+      return titres
+    }
+    val fin = SystemClock.uptimeMillis() + 60_000
+    while (SystemClock.uptimeMillis() < fin && "Vitré" !in titres()) SystemClock.sleep(500)
+    assertTrue("Vitré absent : ${titres()}", "Vitré" in titres())
+    instrumentation.runOnMainSync { ecran.onSearchTextChanged("") }
+    assertEquals(listOf("Maison", "Travail"), titres().take(2))
+    instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
   }
 
   private fun paris() = Location(LocationManager.GPS_PROVIDER).apply {
