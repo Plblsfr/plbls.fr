@@ -40,6 +40,16 @@
     <item name="android:textSize">15sp</item>
   </style>
 
+  <style name="Rubrique">
+    <item name="android:accessibilityHeading">true</item>
+    <item name="android:fontFamily">@font/bricolage</item>
+    <item name="android:paddingTop">28dp</item>
+    <item name="android:paddingBottom">10dp</item>
+    <item name="android:textColor">@color/encre</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">20sp</item>
+  </style>
+
   <style name="Rond">
     <item name="android:background">@drawable/pilule</item>
     <item name="android:backgroundTint">@android:color/transparent</item>

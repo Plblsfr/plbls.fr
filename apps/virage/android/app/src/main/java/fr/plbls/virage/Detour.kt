@@ -62,9 +62,9 @@ fun Virage.pointSurLaCarte(latitude: Double, longitude: Double) =
 suspend fun Virage.nommer(point: Lieu): Lieu = tenter { nommerPoint(point.latitude, point.longitude) }.valeur ?: point
 
 suspend fun Virage.partirVers(arrivee: Lieu, position: Location): Int? {
-  val essai = trajets(position, EnRoute(arrivee))
+  val essai = trajets(position, vers(arrivee))
   val trajets = essai.valeur ?: return essai.raison
-  partir(EnRoute(arrivee, trajets[meilleur(trajets)]))
+  partir(vers(arrivee, trajets[meilleur(trajets)]))
   return null
 }
 

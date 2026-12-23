@@ -97,9 +97,10 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
   override fun lignes(): List<Row> {
     trouves?.let { return it.map(::lieu) }
     val carnet = carContext.virage.carnet
-    val reperes = listOf(Repere.MAISON to R.drawable.ic_maison, Repere.TRAVAIL to R.drawable.ic_travail).map { (repere, icone) ->
-      val lieu = carnet.lieu(repere)
-      ligne(carContext.getString(repere.nom), lieu?.nom.orEmpty(), icone) { aller(lieu) }
+    val reperes = Repere.entries.flatMap { repere ->
+      val lieux = carnet.lieux(repere)
+      if (lieux.isEmpty() && repere != Repere.FAVORI) listOf(ligne(carContext.getString(repere.nom), "", repere.icone) { aller(null) })
+      else lieux.map { ligne(it.nom, it.detail, repere.icone) { aller(it) } }
     }
     return reperes + carnet.derniers.value.map(::lieu)
   }
@@ -122,7 +123,7 @@ class EcranStations(contexte: CarContext) : EcranListe(contexte) {
 
   init {
     lifecycleScope.launch {
-      stations = contexte.virage.stationsDuTrajet(contexte.virage.essence)
+      stations = contexte.virage.stationsDuTrajet(contexte.virage.reglages.essence)
       invalidate()
     }
   }

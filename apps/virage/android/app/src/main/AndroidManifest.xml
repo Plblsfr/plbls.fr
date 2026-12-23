@@ -42,6 +42,8 @@
       </intent-filter>
     </activity>
 
+    <activity android:name=".EcranParametres" android:exported="false" android:label="@string/parametres" />
+
     <service android:name=".ServiceVoiture" android:exported="true">
       <intent-filter>
         <action android:name="androidx.car.app.CarAppService" />

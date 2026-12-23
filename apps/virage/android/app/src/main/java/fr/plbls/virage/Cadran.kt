@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import kotlin.math.roundToInt
 
 private const val CADRAN_DP = 68
@@ -54,7 +55,13 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
       .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
-  fun limiter(etat: Vitesse?) {
+  fun limiter(recu: Vitesse?) {
+    val reglages = context.virage.reglages
+    val etat = recu.takeIf { reglages[Reglage.LIMITATION] }
+    vitesse.isVisible = reglages[Reglage.VITESSE]
+    limite.updateLayoutParams<FrameLayout.LayoutParams> {
+      gravity = if (vitesse.isVisible) Gravity.TOP or Gravity.RIGHT else Gravity.BOTTOM or Gravity.LEFT
+    }
     val exces = etat?.exces == true
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
     vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))

@@ -28,6 +28,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
@@ -50,6 +51,9 @@ class EcranTelephone : ComponentActivity() {
   private var autorisee = false
 
   private val demande = registerForActivityResult(RequestMultiplePermissions()) {}
+  private val parametres = registerForActivityResult(StartActivityForResult()) { retour ->
+    retour.data?.getStringExtra(AJOUTER)?.let { definir(Repere.valueOf(it)) }
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -143,14 +147,27 @@ class EcranTelephone : ComponentActivity() {
     mapOf(R.id.carburant to Genre.CARBURANT, R.id.parking to Genre.PARKING, R.id.recharge to Genre.RECHARGE).forEach { (puce, genre) ->
       findViewById<View>(puce).setOnClickListener { depart.montrer(genre, carte.derniere) }
     }
-    mapOf(R.id.maison to Repere.MAISON, R.id.travail to Repere.TRAVAIL).forEach { (puce, repere) ->
+    mapOf(R.id.maison to Repere.MAISON, R.id.travail to Repere.TRAVAIL, R.id.favoris to Repere.FAVORI).forEach { (puce, repere) ->
       findViewById<View>(puce).run {
-        setOnClickListener { virage.carnet.lieu(repere)?.let { depart.aller(it, carte.derniere) } ?: definir(repere) }
+        setOnClickListener {
+          val lieux = virage.carnet.lieux(repere)
+          when {
+            lieux.isEmpty() -> definir(repere)
+            lieux.size == 1 && repere != Repere.FAVORI -> depart.aller(lieux.first(), carte.derniere)
+            else -> depart.lister(repere)
+          }
+        }
         setOnLongClickListener {
-          definir(repere)
+          ouvrirParametres()
           true
         }
       }
+    }
+    findViewById<View>(R.id.parametres).setOnClickListener { ouvrirParametres() }
+    findViewById<View>(R.id.favori).setOnClickListener {
+      val arrivee = (depart.etat.value as? Etat.Choix)?.arrivee ?: return@setOnClickListener
+      virage.carnet.run { if (favori(arrivee)) retirer(Repere.FAVORI, arrivee) else garder(Repere.FAVORI, arrivee) }
+      afficherFavori(arrivee)
     }
     findViewById<View>(R.id.stations).setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, surTrajet = true) }
     findViewById<View>(R.id.oublier).setOnClickListener { depart.oublier() }
@@ -174,6 +191,8 @@ class EcranTelephone : ComponentActivity() {
     }
     retourSysteme = onBackPressedDispatcher.addCallback(this, false) { quitter() }
   }
+
+  private fun ouvrirParametres() = parametres.launch(Intent(this, EcranParametres::class.java))
 
   private fun definir(repere: Repere) {
     depart.definir(repere)
@@ -217,7 +236,7 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun partir(choix: Etat.Choix) {
-    virage.partir(EnRoute(choix.arrivee, choix.trajets[choix.choisi]))
+    virage.partir(virage.vers(choix.arrivee, choix.trajets[choix.choisi]))
     depart.accueil()
     carte.recentrer()
   }
@@ -228,7 +247,8 @@ class EcranTelephone : ComponentActivity() {
     val choix = etat as? Etat.Choix
     retourSysteme.isEnabled = etat != Etat.Accueil
     listOf(R.id.resultats, R.id.quitter).forEach { findViewById<View>(it).isVisible = recherche }
-    findViewById<View>(R.id.marque).isVisible = !recherche
+    listOf(R.id.marque, R.id.parametres).forEach { findViewById<View>(it).isVisible = !recherche }
+    findViewById<View>(R.id.favori).isVisible = choix != null
     findViewById<View>(R.id.barre).isVisible = choix == null
     findViewById<View>(R.id.retour).isVisible = choix != null
     findViewById<View>(R.id.recentrer).isVisible = choix?.trajets.isNullOrEmpty()
@@ -251,7 +271,7 @@ class EcranTelephone : ComponentActivity() {
   private fun afficherGuidage(guidage: Guidage?) {
     val visible = guidage != null && depart.etat.value == Etat.Accueil
     listOf(R.id.consigne, R.id.son, R.id.stations).forEach { findViewById<View>(it).isVisible = visible }
-    findViewById<View>(R.id.cadran).isVisible = visible || depart.etat.value == Etat.Accueil && ServiceTrajet.enCours.value
+    afficherCadran()
     findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
     afficherAlerte(virage.proche.value)
     afficherOffre(virage.proposition.value)
@@ -307,6 +327,7 @@ class EcranTelephone : ComponentActivity() {
       val titre = when {
         proches != null -> if (proches.surTrajet) R.string.stations_trajet else proches.genre.titre
         recherche?.pour != null -> recherche.pour.demande
+        recherche?.liste != null -> recherche.liste.liste
         else -> R.string.derniers.takeIf { derniers }
       }
       isVisible = titre != null
@@ -315,17 +336,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.oublier).isVisible = derniers && recherche.pour == null
     findViewById<View>(R.id.filtre).isVisible = proches?.genre == Genre.CARBURANT
     if (proches?.genre != Genre.CARBURANT) return
-    findViewById<LinearLayout>(R.id.essences).apply {
-      removeAllViews()
-      Essence.entries.forEach { essence ->
-        val puce = layoutInflater.inflate(R.layout.puce, this, false) as Button
-        puce.text = essence.nom
-        puce.isSelected = essence == proches.essence
-        puce.backgroundTintList = getColorStateList(if (puce.isSelected) R.color.choix else R.color.papier_3)
-        puce.setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, essence, proches.surTrajet) }
-        addView(puce)
-      }
-    }
+    findViewById<LinearLayout>(R.id.essences).puces(proches.essence) { depart.montrer(Genre.CARBURANT, carte.derniere, it, proches.surTrajet) }
   }
 
   private fun afficherSon(muette: Boolean) = findViewById<ImageButton>(R.id.son).run {
@@ -333,7 +344,20 @@ class EcranTelephone : ComponentActivity() {
     contentDescription = getString(if (muette) R.string.remettre_voix else R.string.couper_voix)
   }
 
-  private fun afficherVitesse(position: Location) = findViewById<Cadran>(R.id.cadran).montrer(position, virage.vitesse.value)
+  private fun afficherVitesse(position: Location) {
+    findViewById<Cadran>(R.id.cadran).montrer(position, virage.vitesse.value)
+    afficherCadran()
+  }
+
+  private fun afficherCadran() {
+    findViewById<View>(R.id.cadran).isVisible = depart.etat.value == Etat.Accueil && carte.derniere != null && virage.cadranVisible()
+  }
+
+  private fun afficherFavori(arrivee: Lieu) = findViewById<ImageButton>(R.id.favori).run {
+    val garde = virage.carnet.favori(arrivee)
+    setImageResource(if (garde) R.drawable.ic_favori_plein else R.drawable.ic_favori)
+    contentDescription = getString(if (garde) R.string.retirer_favori else R.string.garder_favori)
+  }
 
   private fun montrerSources() {
     val texte = AlertDialog.Builder(this).setTitle(R.string.sources).setMessage(getText(R.string.sources_detail))
@@ -357,7 +381,11 @@ class EcranTelephone : ComponentActivity() {
         }
         ligne.findViewById<TextView>(R.id.valeur).text = lieu.valeur
         ligne.findViewById<TextView>(R.id.eloignement).text = lieu.distanceM?.let(::texteDistance)
-        ligne.setOnClickListener { depart.toucher(lieu, carte.derniere) }
+        ligne.setOnClickListener {
+          val ajout = (depart.etat.value as? Etat.Recherche)?.pour != null
+          depart.toucher(lieu, carte.derniere)
+          if (ajout) ouvrirParametres()
+        }
         addView(ligne)
       }
     }
@@ -388,7 +416,9 @@ class EcranTelephone : ComponentActivity() {
       choix.trajets.first().genre == HORS_RESEAU -> R.string.trajet_hors_reseau
       else -> R.string.un_trajet
     }
-    ecrire(choix.arrivee.nom, getString(detail))
+    val preferences = PREFERENCES.filter { virage.reglages[it] }.joinToString { getString(it.titre).replaceFirstChar(Char::lowercase) }
+    ecrire(choix.arrivee.nom, getString(detail) + if (preferences.isEmpty()) "" else "\n" + getString(R.string.preferences_actives, preferences))
+    afficherFavori(choix.arrivee)
     findViewById<View>(R.id.refus).isVisible = false
     findViewById<View>(R.id.attente).isVisible = calcul
     bouton(

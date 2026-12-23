@@ -2,7 +2,7 @@
 
 Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
 
-État : carte, position, recherche d'un lieu, choix du trajet, guidage vocal, limitation de vitesse, alertes, détour, favoris et lieux proches. L'affichage en
+État : carte, position, recherche d'un lieu, choix du trajet, guidage vocal, limitation de vitesse, alertes, détour, favoris, lieux proches et paramètres. L'affichage en
 voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 | Où | Quoi |
@@ -50,9 +50,14 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
   fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
-- **Favoris** : Maison, Travail et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée), effaçables depuis la recherche. Un appui long
-  sur Maison ou Travail change l'adresse. Dans la voiture, « Où aller » les liste sous un champ de recherche et part par le trajet le plus rapide ;
-  en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
+- **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
+  Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
+  par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
+- **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
+  le panneau de limitation, leur affichage sans destination, la voix, le carburant, les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
+  autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
+- **Flèche** (`Fleche.kt`) : six formes dessinées en code et six couleurs, ou une image choisie avec le sélecteur de photos d'Android, sans autorisation. Elle est réduite à 256 px, arrondie si elle n'a pas de
+  transparence, et reste sur le téléphone. Son haut pointe vers l'avant.
 - **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.

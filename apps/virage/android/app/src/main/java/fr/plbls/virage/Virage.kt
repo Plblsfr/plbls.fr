@@ -9,7 +9,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
-import androidx.core.content.edit
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
@@ -26,14 +25,10 @@ import kotlinx.coroutines.flow.shareIn
 import org.maplibre.android.MapLibre
 
 private const val DEPLACEMENT_M = 5
-private const val ESSENCE = "essence"
 
 class Virage : Application() {
   val session by lazy { Session(this) }
-  private val reglages by lazy { getSharedPreferences("reglages", MODE_PRIVATE) }
-  var essence: Essence
-    get() = Essence.entries.find { it.name == reglages.getString(ESSENCE, null) } ?: Essence.E10
-    set(valeur) = reglages.edit { putString(ESSENCE, valeur.name) }
+  val reglages by lazy { Reglages(this) }
   val carnet by lazy { Carnet(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
   val guidage = MutableStateFlow<Guidage?>(null)

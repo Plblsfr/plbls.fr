@@ -1,0 +1,201 @@
+package fr.plbls.virage
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.net.Uri
+import android.os.Bundle
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.TypefaceSpan
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
+const val AJOUTER = "ajouter"
+
+class EcranParametres : ComponentActivity() {
+  private val choixImage = registerForActivityResult(PickVisualMedia()) { it?.let(::importer) }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    window.isNavigationBarContrastEnforced = false
+    setContentView(R.layout.parametres)
+    ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.page)) { vue, marges ->
+      val barres = marges.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      vue.updatePadding(top = barres.top, bottom = barres.bottom)
+      marges
+    }
+    findViewById<View>(R.id.retour).setOnClickListener { finish() }
+    afficherFleche()
+    afficherReglages()
+    afficherEssences()
+    afficherLieux()
+  }
+
+  private fun afficherFleche() {
+    val fleche = virage.reglages.fleche
+    remplir(R.id.formes) {
+      Forme.entries.forEach { forme ->
+        val absente = forme == Forme.IMAGE && !virage.reglages.image.exists()
+        addView(
+          case(R.layout.forme, forme.titre, forme == fleche.forme) {
+            if (forme == Forme.IMAGE) choixImage.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) else changer(fleche.copy(forme = forme))
+          }.apply {
+            if (absente) {
+              setImageResource(R.drawable.ic_plus)
+              imageTintList = getColorStateList(R.color.encre)
+            } else {
+              setImageBitmap(dessiner(fleche.copy(forme = forme)))
+            }
+          },
+        )
+      }
+    }
+    findViewById<TextView>(R.id.forme).setText(if (fleche.forme == Forme.IMAGE) R.string.forme_image_detail else fleche.forme.titre)
+    findViewById<View>(R.id.teintes).isVisible = fleche.forme != Forme.IMAGE
+    remplir(R.id.teintes) {
+      Teinte.entries.forEach { teinte ->
+        addView(
+          case(R.layout.teinte, teinte.titre, teinte == fleche.teinte) { changer(fleche.copy(teinte = teinte)) }.apply {
+            backgroundTintList = ColorStateList.valueOf(teinte.couleur)
+            setImageResource(if (isSelected) R.drawable.ic_coche else 0)
+          },
+        )
+      }
+    }
+  }
+
+  private fun LinearLayout.case(modele: Int, titre: Int, choisie: Boolean, faire: () -> Unit) =
+    (layoutInflater.inflate(modele, this, false) as ImageButton).apply {
+      contentDescription = getString(titre)
+      isSelected = choisie
+      if (modele == R.layout.forme) backgroundTintList = getColorStateList(if (choisie) R.color.choix else R.color.papier_3)
+      setOnClickListener { faire() }
+    }
+
+  private fun changer(fleche: Fleche) {
+    virage.reglages.fleche = fleche
+    afficherFleche()
+  }
+
+  private fun importer(adresse: Uri) {
+    lifecycleScope.launch {
+      if (tenter { virage.reglages.importer(adresse) }.raison != null) {
+        Toast.makeText(this@EcranParametres, R.string.image_illisible, Toast.LENGTH_LONG).show()
+      }
+      afficherFleche()
+    }
+  }
+
+  private fun afficherReglages() {
+    remplir(R.id.conduite) {
+      addView(interrupteur(R.string.consignes_voix, R.string.consignes_voix_detail, !virage.voix.muette.value) { virage.voix.basculer() })
+      CONDUITE.forEach { addView(interrupteur(it)) }
+    }
+    remplir(R.id.preferences) { PREFERENCES.forEach { addView(interrupteur(it)) } }
+  }
+
+  private fun LinearLayout.interrupteur(reglage: Reglage) =
+    interrupteur(reglage.titre, reglage.detail, virage.reglages[reglage]) { virage.reglages[reglage] = it }
+
+  private fun LinearLayout.interrupteur(titre: Int, detail: Int, actif: Boolean, changer: (Boolean) -> Unit) =
+    (layoutInflater.inflate(R.layout.interrupteur, this, false) as Switch).apply {
+      text = SpannableStringBuilder(getString(titre)).append("\n").apply {
+        val debut = length
+        append(getString(detail))
+        setSpan(RelativeSizeSpan(0.85f), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(TypefaceSpan(resources.getFont(R.font.instrument)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        setSpan(ForegroundColorSpan(getColor(R.color.gris)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      }
+      isChecked = actif
+      setOnCheckedChangeListener { _, valeur -> changer(valeur) }
+    }
+
+  private fun afficherEssences(): Unit = findViewById<LinearLayout>(R.id.essences).puces(virage.reglages.essence) {
+    virage.reglages.essence = it
+    afficherEssences()
+  }
+
+  private fun afficherLieux(): Unit = remplir(R.id.lieux) {
+    Repere.entries.forEach { repere ->
+      virage.carnet.lieux(repere).forEach { lieu ->
+        val ligne = layoutInflater.inflate(R.layout.lieu, this, false)
+        ligne.findViewById<ImageView>(R.id.image).setImageResource(repere.icone)
+        ligne.findViewById<TextView>(R.id.nom).text = lieu.nom
+        ligne.findViewById<TextView>(R.id.precision).text = lieu.detail
+        ligne.setOnClickListener { modifier(repere, lieu) }
+        addView(ligne)
+      }
+      val ajouter = layoutInflater.inflate(R.layout.ajouter, this, false) as Button
+      ajouter.setText(repere.ajouter)
+      ajouter.setOnClickListener {
+        setResult(RESULT_OK, Intent().putExtra(AJOUTER, repere.name))
+        finish()
+      }
+      addView(ajouter)
+    }
+  }
+
+  private fun modifier(repere: Repere, lieu: Lieu) {
+    val champ = EditText(this).apply {
+      setText(lieu.nom)
+      setSelection(length())
+      hint = getString(R.string.nom_lieu)
+      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+    val marge = resources.getDimensionPixelSize(R.dimen.marge_panneau)
+    AlertDialog.Builder(this).setTitle(R.string.nom_lieu).setMessage(lieu.detail)
+      .setView(FrameLayout(this).apply { setPadding(marge, 0, marge, 0); addView(champ) })
+      .setPositiveButton(R.string.enregistrer) { _, _ ->
+        val nom = champ.text.toString().trim()
+        if (nom.isNotEmpty()) virage.carnet.renommer(repere, lieu, nom)
+        afficherLieux()
+      }
+      .setNeutralButton(R.string.supprimer) { _, _ ->
+        virage.carnet.retirer(repere, lieu)
+        afficherLieux()
+      }
+      .setNegativeButton(R.string.annuler, null)
+      .show()
+  }
+
+  private fun remplir(liste: Int, contenu: LinearLayout.() -> Unit) = findViewById<LinearLayout>(liste).run {
+    removeAllViews()
+    contenu()
+  }
+}
+
+fun LinearLayout.puces(choisie: Essence, choisir: (Essence) -> Unit) {
+  removeAllViews()
+  Essence.entries.forEach { essence ->
+    val puce = LayoutInflater.from(context).inflate(R.layout.puce, this, false) as Button
+    puce.text = essence.nom
+    puce.isSelected = essence == choisie
+    puce.backgroundTintList = context.getColorStateList(if (puce.isSelected) R.color.choix else R.color.papier_3)
+    puce.setOnClickListener { choisir(essence) }
+    addView(puce)
+  }
+}

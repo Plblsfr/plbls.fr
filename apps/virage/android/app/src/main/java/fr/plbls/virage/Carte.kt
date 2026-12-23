@@ -57,6 +57,7 @@ private const val CHOISI = "choisi"
 private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
 private const val ARRIVEE = "arrivee"
+private const val FLECHE = "fleche"
 private val FRANCE = LatLng(46.6, 2.4)
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
@@ -83,6 +84,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var reserve: String? = null
   private var sources: String? = contexte.getString(R.string.attribution)
   private var marges = Rect()
+  private var fleche: Fleche? = null
   var derniere: Location? = null
     private set
 
@@ -124,16 +126,19 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val connue = derniere ?: return
     if (!contexte.positionAutorisee()) return
     val suivi = !position.isLocationComponentActivated || position.cameraMode != CameraMode.NONE
+    val fleche = contexte.virage.reglages.fleche
+    this.fleche = fleche
+    style.addImage(FLECHE, contexte.dessiner(fleche))
     val taille = Resources.getSystem().displayMetrics.density / contexte.resources.displayMetrics.density
     position.activateLocationComponent(
       LocationComponentActivationOptions.builder(contexte, style)
         .useDefaultLocationEngine(false)
         .locationComponentOptions(
           LocationComponentOptions.builder(contexte)
-            .gpsDrawable(R.drawable.ic_position)
+            .gpsName(FLECHE)
             .maxZoomIconScale(taille)
             .minZoomIconScale(taille * 0.6f)
-            .accuracyColor(contexte.getColor(R.color.rose_fonce))
+            .accuracyColor(fleche.teinte.couleur)
             .build(),
         )
         .build(),
@@ -258,7 +263,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun placer(position: Location) {
     derniere = position
     val composant = moteur?.locationComponent ?: return
-    if (composant.isLocationComponentActivated) composant.forceLocationUpdate(position)
+    if (composant.isLocationComponentActivated && fleche == contexte.virage.reglages.fleche) composant.forceLocationUpdate(position)
     else moteur?.style?.let(::activerPosition)
   }
 

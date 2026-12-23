@@ -19,7 +19,7 @@ use crate::{
     modele::{Etape, TypeEtape, Voyage},
     outils::{self as servers, champ, decode, write_err, write_json},
     partage,
-    valhalla::ErreurRoutage,
+    valhalla::{ErreurRoutage, Options},
 };
 
 const VOYAGES_MAX: i64 = 100;
@@ -578,7 +578,15 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     if !champ(&o, "etape").is_none_or(Value::is_null) {
         points.insert(1, position(champ(&o, "etape"), "etape")?);
     }
-    let eviter_peages = champ(&o, "eviter_peages") == Some(&Value::Bool(true));
+    let vrai = |cle: &str| champ(&o, cle) == Some(&Value::Bool(true));
+    let options = Options {
+        guidage: true,
+        exclure_peages: vrai("eviter_peages"),
+        eviter_autoroutes: vrai("eviter_autoroutes"),
+        eviter_ferries: vrai("eviter_ferries"),
+        cap,
+        ..Options::default()
+    };
     let pool = state.pool();
     let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
         Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
@@ -592,11 +600,10 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     }
     let demande = calcul::Demande {
         points: &points,
-        cap,
-        eviter_peages,
-        recalcul: champ(&o, "recalcul") == Some(&Value::Bool(true)),
+        options,
+        recalcul: vrai("recalcul"),
     };
-    let resultat = calcul::trajets(&state, pool, &demande, vehicule.as_ref())
+    let resultat = calcul::trajets(&state, pool, demande, vehicule.as_ref())
         .await
         .map_err(erreur_calcul)?;
     Ok(write_json(StatusCode::OK, &resultat))
@@ -2463,6 +2470,7 @@ mod tests {
 
         let mut sans_peage = demande.clone();
         sans_peage["eviter_peages"] = json!(true);
+        sans_peage["eviter_autoroutes"] = json!(true);
         sans_peage["etape"] = lieu(50.0);
         let avant = e.routes_valhalla().len();
         let (_, r) = appel_sur(&app, "alice", "POST", "/trajets", sans_peage).await;
@@ -2470,6 +2478,8 @@ mod tests {
         assert_eq!(r["trajets"][0]["peage"]["montant_cents"], 0);
         for envoye in &e.routes_valhalla()[avant..] {
             assert_eq!(envoye["costing_options"]["auto"]["exclude_tolls"], true);
+            assert_eq!(envoye["costing_options"]["auto"]["use_highways"], 0.0);
+            assert_eq!(envoye["costing_options"]["auto"]["use_ferry"], 0.5);
             assert_eq!(envoye["locations"][1]["lat"], nord(50.0));
         }
         let r = ok(&e, "alice", "POST", "/trajets", demande).await;

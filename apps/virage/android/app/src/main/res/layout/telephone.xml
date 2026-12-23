@@ -130,6 +130,14 @@
             android:textColor="@color/gris"
             android:textSize="15sp" />
         </LinearLayout>
+
+        <ImageButton
+          android:id="@+id/favori"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:tint="@color/rose_signe"
+          android:visibility="gone" />
       </LinearLayout>
 
       <ProgressBar
@@ -353,6 +361,14 @@
         android:contentDescription="@string/effacer"
         android:src="@drawable/ic_effacer"
         android:visibility="gone" />
+
+      <ImageButton
+        android:id="@+id/parametres"
+        style="@style/Rond"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:contentDescription="@string/parametres"
+        android:src="@drawable/ic_reglages" />
     </LinearLayout>
   
     <LinearLayout
@@ -587,6 +603,19 @@
           android:drawableTint="@color/encre"
           android:elevation="3dp"
           android:text="@string/travail" />
+
+        <Button
+          android:id="@+id/favoris"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="44dp"
+          android:layout_marginEnd="8dp"
+          android:backgroundTint="@color/surface"
+          android:drawableStart="@drawable/ic_favori"
+          android:drawablePadding="6dp"
+          android:drawableTint="@color/encre"
+          android:elevation="3dp"
+          android:text="@string/favoris" />
 
         <Button
           android:id="@+id/carburant"

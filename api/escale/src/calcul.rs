@@ -247,23 +247,21 @@ async fn contourner(
 
 pub struct Demande<'a> {
     pub points: &'a [Point],
-    pub cap: Option<u16>,
-    pub eviter_peages: bool,
+    pub options: Options,
     pub recalcul: bool,
 }
 
 pub async fn trajets(
     v: &AppState,
     pool: &PgPool,
-    demande: &Demande<'_>,
+    demande: Demande<'_>,
     vehicule: Option<&Vehicule>,
 ) -> Result<Value, ErreurCalcul> {
     let Demande {
         points,
-        cap,
-        eviter_peages,
+        options,
         recalcul,
-    } = *demande;
+    } = demande;
     let lieux: Vec<Lieu> = points
         .iter()
         .map(|point| Lieu {
@@ -271,12 +269,7 @@ pub async fn trajets(
             arret: true,
         })
         .collect();
-    let options = Options {
-        guidage: true,
-        exclure_peages: eviter_peages,
-        cap,
-        ..Options::default()
-    };
+    let eviter_peages = options.exclure_peages;
     let rapide = v.valhalla.itineraire(&lieux, &options).await?;
     let sans_bouchon = contourner(v, &lieux, &options, &rapide).await;
     let sans_peage = if rapide.a_peage && !eviter_peages && !recalcul {
