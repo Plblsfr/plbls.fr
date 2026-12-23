@@ -3,6 +3,7 @@ package fr.plbls.virage
 import android.app.Application
 import android.location.Location
 import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -115,6 +116,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
         tache = viewModelScope.launch {
           val raison = virage.passerPar(lieu, ici)
           courant.value = if (raison == null) Etat.Accueil else etat.copy(message = raison)
+          if (raison == null) Toast.makeText(virage, virage.getString(R.string.etape_ajoutee, lieu.nom), Toast.LENGTH_LONG).show()
         }
       }
       else -> aller(lieu, ici)

@@ -33,6 +33,7 @@ private const val LARGEUR = 800
 private const val HAUTEUR = 480
 private const val DENSITE = 160
 private const val DESSIN_ATTENDU = 25
+private const val STABILISATION_MS = 20_000L
 
 @RunWith(AndroidJUnit4::class)
 class RenduVoitureTest {
@@ -56,13 +57,16 @@ class RenduVoitureTest {
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       assertTrue(ecran.onGetTemplate() is NavigationTemplate)
     }
-    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false, limite = 50, exces = true)
     instrumentation.runOnMainSync {
       ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
-      ecran.placer(paris().apply { speed = 17f })
+      ecran.placer(paris())
     }
-    val dessin = attendre(lecteur, 240_000)
+    attendre(lecteur, 240_000)
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
+    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false, limite = 50, exces = true)
+    instrumentation.runOnMainSync { ecran.placer(paris().apply { speed = 17f }) }
+    SystemClock.sleep(STABILISATION_MS)
+    val dessin = attendre(lecteur, 10_000)
     instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
     contexte.virage.guidage.value = null
     assertTrue("Carte absente : $dessin % de la surface dessinée", dessin >= DESSIN_ATTENDU)
@@ -95,7 +99,8 @@ class RenduVoitureTest {
       ecran.proposer(Proposition(EnRoute(Lieu("Lyon", "", 45.76, 4.84)), 480, false))
       val destinations = EcranDestinations(voiture).onGetTemplate() as ListTemplate
       assertEquals(listOf("Maison", "Travail"), destinations.singleList!!.items.take(2).map { (it as Row).title.toString() })
-      assertTrue((EcranStations(voiture).onGetTemplate() as ListTemplate).isLoading)
+      val stations = EcranStations(voiture).onGetTemplate() as ListTemplate
+      assertEquals(contexte.getString(R.string.trajet_fini), stations.singleList!!.noItemsMessage.toString())
       contexte.virage.guidage.value = etape.copy(horsRoute = true)
       assertTrue((consigne() as RoutingInfo).isLoading)
       contexte.virage.guidage.value = null

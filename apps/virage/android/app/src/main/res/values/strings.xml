@@ -78,6 +78,7 @@
   <string name="aucun_dernier">Tes derniers trajets apparaîtront ici.</string>
   <string name="stations_trajet">Carburant sur le trajet</string>
   <string name="aucune_station">Aucune station à moins de 8 min de détour.</string>
+  <string name="etape_ajoutee">Étape ajoutée : %s</string>
   <string name="trajet_fini">Aucun trajet en cours.</string>
   <string name="sans_bouchon">Sans bouchon</string>
   <string name="bouchons">%s de bouchons</string>

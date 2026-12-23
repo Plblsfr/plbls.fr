@@ -29,12 +29,13 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
     val fermeture = fermeture.value
     if ((retardS.value >= RETARD_MIN_S || fermeture) && guidage.value?.horsRoute == false) {
       val position = positions.first()
-      val trajets = tenter { demanderTrajets(session, position, route) }.valeur.orEmpty()
+      val suite = route.copy(etape = etapeRestante)
+      val trajets = tenter { demanderTrajets(session, position, suite) }.valeur.orEmpty()
       val reste = guidage.value?.resteS
       val detour = reste?.let { choisirDetour(trajets.filter { t -> route.eviterPeages || !t.sansPeage }, it, fermeture) }
       if (detour != null) {
         val (trajet, gain) = detour
-        val offre = Proposition(route.copy(trajet = trajet), gain, fermeture)
+        val offre = Proposition(suite.copy(trajet = trajet), gain, fermeture)
         proposition.value = offre
         voix.dire(getString(R.string.detour_voix, texteOffre(offre)))
         delay(PROPOSITION_MS)

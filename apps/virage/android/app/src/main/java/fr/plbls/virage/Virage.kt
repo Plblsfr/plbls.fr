@@ -42,6 +42,7 @@ class Virage : Application() {
   val fermeture = MutableStateFlow(false)
   val proposition = MutableStateFlow<Proposition?>(null)
   var parcouru = 0.0
+  var etapeRestante: Lieu? = null
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
     suivrePosition().shareIn(

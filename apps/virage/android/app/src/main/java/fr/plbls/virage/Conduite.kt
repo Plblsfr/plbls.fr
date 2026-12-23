@@ -24,7 +24,7 @@ suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLate
   }
   var arrive = false
   val guide = Guide(trajet)
-  var suite: EnRoute = route
+  etapeRestante = route.etape
   var recalcul: Job? = null
   var dernier = Long.MIN_VALUE / 2
   coroutineScope {
@@ -33,15 +33,15 @@ suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLate
         position.latitude, position.longitude, position.accuracy.toDouble(), position.speed.toDouble(), System.currentTimeMillis(),
       )
       parcouru = guide.parcouru
-      if (suite.etape?.let { ecart(Point.fromLngLat(it.longitude, it.latitude), Point.fromLngLat(position.longitude, position.latitude)) < ETAPE_M } == true) {
-        suite = suite.copy(etape = null)
+      if (etapeRestante?.let { ecart(Point.fromLngLat(it.longitude, it.latitude), Point.fromLngLat(position.longitude, position.latitude)) < ETAPE_M } == true) {
+        etapeRestante = null
       }
       guidage.value = etape.avecRetard(retardS.value)
       arrive = etape.arrive
       texte?.let(voix::dire)
       if (etape.horsRoute && recalcul?.isActive != true && SystemClock.elapsedRealtime() - dernier > PAUSE_RECALCUL_MS) {
         dernier = SystemClock.elapsedRealtime()
-        recalcul = launch { recalculer(suite, position)?.let { enRoute.compareAndSet(route, it) } }
+        recalcul = launch { recalculer(route.copy(etape = etapeRestante), position)?.let { enRoute.compareAndSet(route, it) } }
       }
     }
     recalcul?.cancel()
