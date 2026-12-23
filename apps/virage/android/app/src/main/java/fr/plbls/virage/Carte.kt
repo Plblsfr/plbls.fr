@@ -317,7 +317,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (suivie == null && !change) return
     this.suivie = suivie
     this.palier = palier
-    fait = suivie?.entre(palier, metres).orEmpty()
+    val fait = suivie?.entre(palier, metres).orEmpty()
+    if (!change && fait == this.fait) return
+    this.fait = fait
     val style = moteur?.style ?: return
     if (change) dessinerTrajets(style)
     style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
