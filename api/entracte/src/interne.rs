@@ -57,7 +57,7 @@ pub async fn titre(
         .ok_or_else(|| invalide("sub requis"))?;
     let l = sqlx::query(sqlx::AssertSqlSafe(format!(
         "{SELECTION} WHERE t.id = $1 AND t.genre <> 'serie' AND t.present
-         AND EXISTS (SELECT 1 FROM fichiers f WHERE f.titre_id = t.id)"
+         AND EXISTS (SELECT 1 FROM fichiers_titres f WHERE f.titre_id = t.id)"
     )))
     .bind(id)
     .fetch_optional(state.pool())
@@ -84,7 +84,10 @@ pub async fn titre(
         None => Vec::new(),
         Some(serie) => sqlx::query(sqlx::AssertSqlSafe(format!(
             "{SELECTION} WHERE t.serie_id = $1 AND t.present AND (t.saison, t.episode) > ($2, $3)
-             AND EXISTS (SELECT 1 FROM fichiers f WHERE f.titre_id = t.id)
+             AND EXISTS (SELECT 1 FROM fichiers_titres f WHERE f.titre_id = t.id)
+             AND NOT EXISTS (SELECT 1 FROM titres_jumeaux j JOIN titres a ON a.id = j.jumeau
+                             WHERE j.titre_id = t.id AND a.serie_id = t.serie_id
+                               AND (a.saison, a.episode) >= ($2, $3) AND (a.saison, a.episode) < (t.saison, t.episode))
              ORDER BY t.saison, t.episode LIMIT {SUITE_MAX}"
         )))
         .bind(serie)

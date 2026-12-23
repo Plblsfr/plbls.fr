@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -11,6 +11,7 @@ use sha2::Sha256;
 use uuid::Uuid;
 
 pub const PLAFOND: Duration = Duration::from_secs(12 * 3600);
+pub const SILENCE: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
@@ -125,17 +126,29 @@ impl Flux {
             })
             .map(|(id, _)| id.clone())
             .collect();
-        let du_meme = m
-            .values()
-            .filter(|s| s.ouverture.sub == ouverture.sub && s.ouverture.titre != ouverture.titre)
-            .count();
-        if du_meme >= limites.flux {
+        let mut du_meme: Vec<(Instant, String)> = m
+            .iter()
+            .filter(|(_, s)| {
+                s.ouverture.sub == ouverture.sub && s.ouverture.titre != ouverture.titre
+            })
+            .map(|(id, s)| (s.vu, id.clone()))
+            .collect();
+        du_meme.sort();
+        let en_trop = (du_meme.len() + 1).saturating_sub(limites.flux);
+        let muets: Vec<String> = du_meme
+            .into_iter()
+            .take(en_trop)
+            .filter(|(vu, _)| now.saturating_duration_since(*vu) >= SILENCE)
+            .map(|(_, id)| id)
+            .collect();
+        if muets.len() < en_trop {
             return Err(Refus::TropDeFlux);
         }
-        for id in &remplaces {
+        for id in remplaces.iter().chain(&muets) {
             m.remove(id);
         }
         morts.extend(remplaces);
+        morts.extend(muets);
         let octets: [u8; 16] = rand::rng().random();
         let id: String = octets.iter().map(|o| format!("{o:02x}")).collect();
         let exp = unix + PLAFOND.as_secs();
@@ -191,6 +204,22 @@ impl Flux {
         self.verrou().remove(flux).map(|s| s.ouverture.mode)
     }
 
+    pub fn signaler(&self, sub: &str, titre: Uuid, now: Instant) {
+        for s in self.verrou().values_mut() {
+            if s.ouverture.sub == sub && s.ouverture.titre == titre {
+                s.vu = now;
+            }
+        }
+    }
+
+    pub fn recents(&self, now: Instant) -> HashSet<String> {
+        self.verrou()
+            .iter()
+            .filter(|(_, s)| now.saturating_duration_since(s.vu) < SILENCE)
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
     pub fn sessions(&self) -> Vec<(String, Ouverture)> {
         let mut liste: Vec<(String, Ouverture)> = self
             .verrou()
@@ -223,6 +252,14 @@ impl Flux {
 pub struct Lecture {
     flux: Arc<Flux>,
     id: String,
+}
+
+impl Lecture {
+    pub fn avancer(&self) {
+        if let Some(s) = self.flux.verrou().get_mut(&self.id) {
+            s.vu = Instant::now();
+        }
+    }
 }
 
 impl Drop for Lecture {
@@ -342,5 +379,34 @@ mod tests {
         assert!(!f.existe(&premier));
         f.purger(t + INACTIVITE);
         ouvre("bob", Mode::Hls, 1).unwrap();
+    }
+
+    #[test]
+    fn une_place_muette_est_rendue_a_la_meme_personne() {
+        let (f, t) = (Arc::new(Flux::default()), Instant::now());
+        let lim = Limites {
+            flux: 2,
+            inactivite: Duration::from_secs(300),
+        };
+        let ouvre = |qui: &str, titre, quand| {
+            f.ouvrir(demande(qui, Mode::Hls, titre), lim, &SECRET, quand, UNIX)
+        };
+        let (eteint, _, _) = ouvre("alice", 1, t).unwrap();
+        let (local, _, _) = ouvre("alice", 2, t).unwrap();
+        let (bob, _, _) = ouvre("bob", 1, t).unwrap();
+        let bientot = t + SILENCE - Duration::from_secs(1);
+        assert_eq!(ouvre("alice", 3, bientot).unwrap_err(), Refus::TropDeFlux);
+        assert!(f.existe(&eteint), "une pause récente garde sa place");
+
+        f.signaler("alice", Uuid::from_u128(2), bientot);
+        let apres = t + SILENCE;
+        let (_, _, morts) = ouvre("alice", 3, apres).unwrap();
+        assert_eq!(morts, vec![eteint]);
+        assert!(
+            f.existe(&local) && f.existe(&bob),
+            "un film lu sur le tampon de l'appareil garde sa place"
+        );
+        assert_eq!(ouvre("alice", 4, apres).unwrap_err(), Refus::TropDeFlux);
+        assert_eq!(f.recents(apres).len(), 2);
     }
 }

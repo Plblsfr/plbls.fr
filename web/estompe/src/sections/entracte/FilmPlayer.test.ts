@@ -2,9 +2,9 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../lib/api'
-import { filmsApi } from '../../lib/api'
+import { ApiError, filmsApi } from '../../lib/api'
 import { providers, type Adapter, type Handlers } from '../../blocks/regarder-ensemble/providers'
-import { IDLE_MS, type FilmDetail } from './films'
+import { IDLE_MS, RETRY_DELAYS, type FilmDetail } from './films'
 import FilmPlayer from './FilmPlayer.svelte'
 import { setPlatform } from '../../lib/platform'
 import { platform as web } from '@platform'
@@ -17,7 +17,7 @@ const detail: FilmDetail = {
 function monter(position = { t: 0 }) {
   const adapter = {
     sync: 'full', canRate: true, setVolume: vi.fn(), setAudio: vi.fn(), setSubtitle: vi.fn(), load: vi.fn(), play: vi.fn(), pause: vi.fn(),
-    cast: vi.fn().mockResolvedValue(null), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
+    cast: vi.fn().mockResolvedValue(null), retry: vi.fn(), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
   } satisfies Adapter
   let handlers: Handlers | undefined
   vi.spyOn(filmsApi, 'item').mockResolvedValue(detail)
@@ -436,8 +436,103 @@ describe('FilmPlayer : épisode suivant', () => {
     const { vue, handlers, avancer } = await ouvert({ 1: [episode(1)], 2: [episode(3, { season: 2, available: false }), episode(4, { season: 2 })] }, 100)
     handlers().onState('ended')
     await avancer(100)
-    await fireEvent.click(bouton(vue)!)
+    await fireEvent.click(vue.getByRole('button', { name: 'Lire maintenant' }))
     expect(location.hash).toBe('#/films/watch/e4')
+  })
+
+  const generique = { audio: [], subtitles: [], audioN: 0, subN: null, intro: null, outro: { debut: 2600, fin: 2690 } }
+  const compte = (vue: ReturnType<typeof monter>['vue']) => vue.queryByText(/^Épisode suivant dans \d+ s$/)?.textContent ?? null
+
+  it('au générique connu, décompte dix secondes, l’annonce une fois et ouvre l’épisode suivant', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    const fin = vi.spyOn(filmsApi, 'outroSkipped').mockResolvedValue()
+    handlers().onTracks!(generique)
+    handlers().onState('playing')
+    await avancer(2590)
+    expect(compte(vue)).toBeNull()
+    await avancer(2600)
+    expect(compte(vue)).toBe('Épisode suivant dans 10 s')
+    expect(vue.getByRole('status').textContent).toBe('Épisode suivant dans 10 secondes : Les Veilleurs · S1 · E2, Épisode 2')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(compte(vue)).toBe('Épisode suivant dans 7 s')
+    expect(vue.getByRole('status').textContent).toContain('dans 10 secondes')
+    expect(location.hash).toBe('')
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(location.hash).toBe('#/films/watch/e2')
+    expect(fin).not.toHaveBeenCalled()
+  })
+
+  it('sans générique connu, attend la vraie fin', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    handlers().onState('playing')
+    await avancer(2950)
+    expect(compte(vue)).toBeNull()
+    expect(bouton(vue)).toBeTruthy()
+    handlers().onState('ended')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(compte(vue)).toBe('Épisode suivant dans 10 s')
+  })
+
+  it('une pause suspend le décompte, un retour en arrière le remet à zéro', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    handlers().onTracks!(generique)
+    handlers().onState('playing')
+    await avancer(2600)
+    await vi.advanceTimersByTimeAsync(4000)
+    handlers().onState('paused')
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(compte(vue)).toBe('Épisode suivant dans 6 s')
+    expect(location.hash).toBe('')
+    handlers().onState('playing')
+    await avancer(2000)
+    expect(compte(vue)).toBeNull()
+    await avancer(2600)
+    expect(compte(vue)).toBe('Épisode suivant dans 10 s')
+  })
+
+  it('« Annuler » vaut jusqu’à la fin de l’épisode, pas pour le suivant', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2), episode(3)] }, 100)
+    handlers().onState('ended')
+    await avancer(100)
+    await fireEvent.click(vue.getByRole('button', { name: 'Annuler' }))
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(compte(vue)).toBeNull()
+    expect(bouton(vue)).toBeTruthy()
+    expect(location.hash).toBe('')
+    await vue.rerender({ id: 'e2' })
+    await avancer(100)
+    handlers().onState('ended')
+    await avancer(100)
+    expect(compte(vue)).toBe('Épisode suivant dans 10 s')
+  })
+
+  it('ne décompte ni en erreur, ni panneau ouvert, ni pendant une diffusion, ni si la préférence est coupée', async () => {
+    const { vue, handlers, avancer } = await ouvert({ 1: [episode(1), episode(2)] }, 100)
+    handlers().onTracks!(generique)
+    handlers().onState('playing')
+    await avancer(2600)
+    expect(compte(vue)).toBeTruthy()
+    handlers().onCast!('connected')
+    await tick()
+    expect(compte(vue)).toBeNull()
+    handlers().onCast!('disconnected')
+    await tick()
+    expect(compte(vue)).toBeTruthy()
+    handlers().onRetry!('Connexion perdue, nouvelle tentative…')
+    await tick()
+    expect(compte(vue)).toBeNull()
+    handlers().onTracks!(generique)
+    await tick()
+    expect(compte(vue)).toBeTruthy()
+    await fireEvent.click(vue.getByText('Audio et sous-titres'))
+    expect(compte(vue)).toBeNull()
+    await fireEvent.click(vue.getByLabelText('Enchaîner les épisodes'))
+    expect(JSON.parse(localStorage.getItem('entracte.lecture')!).autoNext).toBe(false)
+    await fireEvent.click(vue.getByText('Audio et sous-titres'))
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(compte(vue)).toBeNull()
+    expect(bouton(vue)).toBeTruthy()
+    expect(location.hash).toBe('')
   })
 
   it('n’existe ni pour un film ni pour le dernier épisode', async () => {
@@ -450,5 +545,47 @@ describe('FilmPlayer : épisode suivant', () => {
     m.vue.unmount()
     const dernier = await ouvert({ 1: [episode(1)] }, 2990)
     expect(bouton(dernier.vue)).toBeNull()
+  })
+})
+
+describe('FilmPlayer : erreurs', () => {
+  afterEach(() => { vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks() })
+
+  it('signale la reprise automatique, puis l’efface quand le flux est rouvert', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onRetry!('Connexion perdue, nouvelle tentative…')
+    await tick()
+    expect(vue.getByRole('status').textContent).toContain('Connexion perdue, nouvelle tentative…')
+    expect(vue.queryByRole('alert')).toBeNull()
+    handlers().onTracks!({ audio: [], subtitles: [], audioN: 0, subN: null })
+    await tick()
+    expect(vue.queryByRole('status')).toBeNull()
+  })
+
+  it('une erreur finale propose de réessayer ou de revenir à la fiche', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onError('Ce titre n’est plus disponible.')
+    await tick()
+    expect(vue.getByRole('alert').textContent).toContain('Ce titre n’est plus disponible.')
+    expect(vue.getByRole('link', { name: 'Retour à la fiche' }).getAttribute('href')).toBe('#/films/item/f')
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    expect(adapter.retry).toHaveBeenCalledTimes(1)
+    expect(vue.queryByRole('alert')).toBeNull()
+  })
+
+  it('réessaie seul la fiche du titre après une coupure, et la redemande au bouton après un refus', async () => {
+    vi.useFakeTimers()
+    const { adapter, vue } = monter()
+    const item = vi.mocked(filmsApi.item)
+    item.mockReset().mockRejectedValueOnce(new ApiError(502, 'http_502', 'Bad Gateway')).mockRejectedValueOnce(new ApiError(404, 'not_found', 'introuvable')).mockResolvedValue(detail)
+    await vi.waitFor(() => expect(vue.getByRole('status').textContent).toContain('nouvelle tentative'))
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0])
+    expect(vue.getByRole('alert').textContent).toContain('Ce titre n’est plus disponible.')
+    expect(adapter.load).not.toHaveBeenCalled()
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    await vi.waitFor(() => expect(adapter.load).toHaveBeenCalledWith('f', 0, true))
+    expect(vue.queryByRole('alert')).toBeNull()
   })
 })

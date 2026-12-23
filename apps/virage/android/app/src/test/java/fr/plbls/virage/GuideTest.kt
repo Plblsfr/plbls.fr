@@ -28,7 +28,7 @@ class GuideTest {
   @Test
   fun annonceChaqueManoeuvreUneSeuleFois() {
     val guide = Guide(trajet)
-    val dites = (0..5000 step 10).mapNotNull { metres -> guide.a(metres.toDouble()).second }
+    val dites = (0..5000 step 10).mapNotNull { metres -> guide.a(metres.toDouble()).second?.texte }
     assertEquals(
       listOf(
         "Tournez maintenant vers départ.", "Dans 300 mètres, tournez vers A.", "Tournez maintenant vers A.",
@@ -43,7 +43,7 @@ class GuideTest {
   fun annoncePlusTotSurAutoroute() {
     val guide = Guide(trajet)
     guide.a(1010.0, 30.0)
-    val dites = (1020..4000 step 30).mapNotNull { metres -> guide.a(metres.toDouble(), 30.0).second }
+    val dites = (1020..4000 step 30).mapNotNull { metres -> guide.a(metres.toDouble(), 30.0).second?.texte }
     assertEquals(listOf("Dans 2 kilomètres, tournez vers B.", "Dans 650 mètres, tournez vers B.", "Tournez maintenant vers B."), dites)
   }
 
@@ -137,6 +137,183 @@ class GuideTest {
     assertEquals(listOf(26, 4), listOf(etape.prochaine.type, etape.suivante?.type))
     val sansNom = decrireRonds(manoeuvres.map { if (it.type == 27) it.copy(nom = it.texte) else it }, points)
     assertEquals("", sansNom[1].nom)
+  }
+
+  private fun Guide.rouler(positions: IntProgression, vitesse: Double, cap: Int? = null, est: Double = 0.0) =
+    positions.mapIndexed { i, m -> avancer(nord(m.toDouble()), 3.0 + est / (DEGRE_M * 0.6947), 5.0, vitesse, i * 1000L, cap) }
+
+  @Test
+  fun recalculeApresUnDemiTour() {
+    val guide = Guide(trajet)
+    guide.rouler(1900..2000 step 20, 20.0, 0)
+    val retour = guide.rouler(1980 downTo 1900 step 20, 20.0, 180)
+    assertEquals(listOf(false, false, true, true, true), retour.map { it.first.horsRoute })
+    assertTrue(retour.all { it.second == null })
+    val sansCap = Guide(trajet).apply { rouler(1900..2000 step 20, 20.0) }
+    assertFalse(sansCap.rouler(1980 downTo 1900 step 20, 1.0).any { it.first.horsRoute })
+  }
+
+  @Test
+  fun suitUnAllerRetourSansRecalculer() {
+    val points = listOf(0.0, 600.0, 0.0).map { Point.fromLngLat(3.0, nord(it)) }
+    val guide = Guide(trajet.copy(trace = points, manoeuvres = listOf(manoeuvre(1, 0, 20.0, "départ"), manoeuvre(13, 1, 20.0, "demi-tour"), manoeuvre(4, 2, 0.0, "fin"))))
+    val aller = guide.rouler(0..600 step 10, 10.0, 0)
+    val retour = guide.rouler(590 downTo 0 step 10, 10.0, 180)
+    assertFalse((aller + retour).any { it.first.horsRoute })
+    assertTrue(retour.last().first.arrive)
+  }
+
+  private fun bretelle(): Trajet {
+    val depart = Point.fromLngLat(3.0, nord(1000.0))
+    val points = listOf(Point.fromLngLat(3.0, nord(0.0)), depart, decaler(depart, 10.0, 1000.0))
+    val manoeuvres = listOf(manoeuvre(1, 0, 30.0, "départ"), manoeuvre(20, 1, 30.0, "sortie"), manoeuvre(4, 2, 0.0, "fin"))
+    return trajet.copy(trace = points, manoeuvres = manoeuvres, limites = listOf(0 to Limite(130), 1 to Limite(70)))
+  }
+
+  @Test
+  fun voitViteUneSortieRatee() {
+    val etapes = Guide(bretelle()).rouler(640..1360 step 36, 36.0, 0)
+    val metres = (640..1360 step 36).toList()[etapes.indexOfFirst { it.first.horsRoute }] - 1000
+    assertTrue("$metres m", metres in 100..200)
+    val compteur = Compteur()
+    assertTrue(etapes.takeWhile { !it.first.horsRoute }.all { (g) -> compteur.avancer(Vitesse(g.limite?.kmh), 130.0, g.bretelle).second == null })
+  }
+
+  @Test
+  fun resteSurLaBretelleEnVoieParallele() {
+    val sortie = Guide(bretelle())
+    sortie.rouler(640..1000 step 36, 36.0, 0)
+    val depart = Point.fromLngLat(3.0, nord(1000.0))
+    val etapes = (0..900 step 25).map { m ->
+      val point = decaler(decaler(depart, 10.0, m.toDouble()), 100.0, 25.0)
+      sortie.avancer(point.latitude(), point.longitude(), 5.0, 25.0, 0, 10)
+    }
+    assertFalse(etapes.any { it.first.horsRoute })
+    assertEquals(70, etapes.last().first.limite?.kmh)
+    assertFalse(etapes.last().first.bretelle)
+  }
+
+  @Test
+  fun quitteLeRondPointJusteAvantLaSortie() {
+    fun dites(arc: Double): List<Pair<Int, String>> {
+      val points = listOf(0.0, 500.0, 500.0 + arc, 1500.0).map { Point.fromLngLat(3.0, nord(it)) }
+      val manoeuvres = listOf(manoeuvre(1, 0, 20.0, "départ"), manoeuvre(26, 1, 5.0, "rond").copy(sortie = 2), manoeuvre(27, 2, 20.0, "quitter"), manoeuvre(4, 3, 0.0, "fin"))
+      val guide = Guide(trajet.copy(trace = points, manoeuvres = manoeuvres))
+      return (0..700 step 4).mapNotNull { m -> guide.a(m.toDouble(), 8.0).second?.let { m to it.texte } }.filter { "quitter" in it.second && "Continuez" !in it.second }
+    }
+    assertEquals(listOf(556 to "Tournez maintenant vers quitter."), dites(78.0))
+    assertTrue(dites(31.0).isEmpty())
+  }
+
+  @Test
+  fun neSeRepetePasAuFeu() {
+    val guide = Guide(trajet)
+    guide.rouler(500..990 step 10, 10.0)
+    val hasard = java.util.Random(1)
+    val arret = (1..300).map { guide.a(997.0 + 8 * hasard.nextGaussian(), 0.3) }
+    assertTrue(arret.all { it.second == null && it.first.prochaine.nom == "A" })
+    guide.a(1040.0)
+    assertEquals("B", guide.a(1050.0).first.prochaine.nom)
+    assertEquals("B", guide.a(985.0).first.prochaine.nom)
+    assertEquals("A", guide.a(960.0).first.prochaine.nom)
+  }
+
+  @Test
+  fun neSautePasSurUnePositionImprecise() {
+    val guide = Guide(trajet)
+    guide.avancer(nord(2000.0), 3.0, 5.0, 10.0, 0)
+    guide.avancer(nord(2550.0), 3.0, 400.0, 10.0, 1000)
+    assertEquals(2010.0, guide.parcouru, 0.1)
+    guide.avancer(nord(1700.0), 3.0, 400.0, 10.0, 2000)
+    assertEquals(2010.0, guide.parcouru, 0.1)
+    guide.avancer(nord(2040.0), 3.0, 60.0, 10.0, 4000)
+    assertEquals(2030.0, guide.parcouru, 0.1)
+  }
+
+  @Test
+  fun avanceSansGpsSansRecalculerNiArriver() {
+    val guide = Guide(trajet)
+    guide.rouler(3700..3900 step 20, 20.0)
+    val (premiere) = guide.estimer(20.0, 14_000)
+    assertEquals(3980.0, guide.parcouru, 0.1)
+    assertFalse(premiere.horsRoute || premiere.arrive)
+    val suite = (15..200).map { guide.estimer(20.0, it * 1000L) }
+    assertEquals(4900.0, guide.parcouru, 0.1)
+    assertFalse(suite.any { it.first.horsRoute || it.first.arrive })
+    assertFalse(suite.any { it.second?.urgente == true && "fin" in it.second!!.texte })
+    assertEquals(4700.0, guide.apply { a(4700.0) }.parcouru, 0.1)
+  }
+
+  @Test
+  fun annonceSansGpsMaisPasALArret() {
+    val guide = Guide(trajet)
+    guide.rouler(500..700 step 20, 20.0)
+    val arret = (14..60).map { guide.estimer(0.0, it * 1000L) }
+    assertEquals(700.0, guide.parcouru, 0.1)
+    assertTrue(arret.all { it.second == null })
+    assertTrue((61..90).any { guide.estimer(20.0, it * 1000L).second?.urgente == true })
+  }
+
+  @Test
+  fun neDevinePasHorsDuTrajet() {
+    val guide = Guide(trajet)
+    guide.a(500.0)
+    guide.a(520.0, longitude = 3.002)
+    guide.estimer(20.0, 60_000)
+    assertEquals(500.0, guide.parcouru, 0.1)
+  }
+
+  @Test
+  fun attendPlusLongtempsALArretPourDireGpsPerdu() {
+    assertEquals(listOf(false, true, false, true), listOf(perdu(3_000, 20.0), perdu(3_100, 20.0), perdu(9_000, 0.0), perdu(10_100, 0.0)))
+  }
+
+  @Test
+  fun coupeLeTraceSansTrou() {
+    val ligne = Guide(trajet).ligne
+    val (fait, reste) = ligne.entre(0.0, 1500.0) to ligne.entre(1500.0, ligne.longueur)
+    assertEquals(fait.last(), reste.first())
+    assertEquals(ligne.longueur, Ligne(fait).longueur + Ligne(reste).longueur, 0.1)
+  }
+
+  @Test
+  fun arriveQuandLaVoitureEstGareePresDuBut() {
+    fun garer(reste: Double, vitesse: Double) = Guide(trajet).let { guide -> (0..130).map { guide.avancer(nord(5000 - reste), 3.0, 5.0, vitesse, it * 1000L).first.arrive } }
+    assertEquals(120, garer(40.0, 0.0).indexOf(true))
+    assertFalse(true in garer(40.0, 2.0))
+    assertFalse(true in garer(140.0, 0.0))
+  }
+
+  @Test
+  fun gardeLaLimiteSurUneSeulePositionACote() {
+    val guide = Guide(trajet.copy(limites = listOf(0 to Limite(50))))
+    guide.a(500.0)
+    assertEquals(50, guide.a(500.0, longitude = 3.002).first.limite?.kmh)
+  }
+
+  @Test
+  fun espaceLesRecalculsInutiles() {
+    val relances = Relances()
+    val lances = (0..120).filter { s -> relances.demander(s * 1000L).also { if (it) relances.aboutir() } }
+    assertEquals(listOf(0, 17, 48, 79, 110), lances)
+    assertTrue(relances.loin)
+    relances.revenir()
+    assertFalse(relances.loin)
+    assertTrue(relances.demander(121_000))
+    assertFalse(relances.demander(125_000))
+  }
+
+  @Test
+  fun oublieUneEtapeDepasseeDUnKilometre() {
+    assertEquals(3000.0, oubliEtape(Guide(trajet).ligne, Lieu("Station", "", nord(2000.0), 3.003)), 1.0)
+  }
+
+  @Test
+  fun tutoieALArrivee() {
+    val fin = decrire(listOf(manoeuvre(1, 0, 1.0, "départ"), manoeuvre(4, 1, 1.0, "Vous êtes arrivé"), manoeuvre(1, 1, 1.0, "départ"), manoeuvre(5, 3, 0.0, "Vous êtes arrivé")), trajet.trace)
+    assertEquals(listOf("Étape", "Arrivée à droite"), listOf(fin[1].nom, fin[3].nom))
+    assertEquals(listOf("Tu es à ton étape.", "Tu es à destination, à droite."), listOf(fin[1].avant, fin[3].avant))
+    assertEquals("Tu seras à destination, à droite.", fin[3].alerte)
   }
 
   @Test

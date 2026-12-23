@@ -410,12 +410,20 @@ const liste = async (p: Promise<{ items: FilmItem[]; total?: number }>) => {
   return { ...r, items: r.items.map(normalise), total: r.total ?? r.items.length }
 }
 
+let positionEnvoyee: Promise<void> = Promise.resolve()
+
 /** Bibliothèque de l'onglet films et du salon cinéma, servie par l'API d'Entracte. */
 export const filmsApi = {
   library: (f: Record<string, string>) => liste(eget(`/library?${new URLSearchParams(f)}`)),
   genres: () => eget<{ genres: string[] }>('/genres'),
-  resume: () => liste(eget('/continue')),
-  seen: (start = 0) => liste(eget(`/history?start=${start}&limit=100`)),
+  resume: async () => { await positionEnvoyee; return liste(eget('/continue')) },
+  seen: async (start = 0) => { await positionEnvoyee; return liste(eget(`/history?start=${start}&limit=100`)) },
+  markSeen: (id: string, seen: boolean) => {
+    const [titre, saison] = id.split(SEP)
+    return esend<void>('PUT', `/titles/${enc(titre)}${saison === undefined ? '' : `/seasons/${enc(saison)}`}/seen`, { seen })
+  },
+  removeResume: (id: string) => esend<void>('DELETE', `/titles/${enc(id)}/continue`),
+  removeHistory: (titles: string[]) => esend<void>('DELETE', '/history', { titles }),
   item: async (id: string) => normalise(await eget<FilmDetail>(`/titles/${enc(id)}`)) as FilmDetail,
   seasons: async (id: string) => {
     const r = await eget<{ items: SaisonEntracte[] }>(`/titles/${enc(id)}/seasons`)
@@ -436,7 +444,11 @@ export const filmsApi = {
     if (saison !== undefined) return blobAt(ENTRACTE_URL, `/titles/${enc(titre)}/seasons/${enc(saison)}/image`)
     return blobAt(ENTRACTE_URL, `/titles/${enc(id)}/image?type=${type === 'fond' ? 'backdrop' : 'poster'}&w=${width(w)}`)
   },
-  progress: (id: string, position: number, duration: number) => esend<void>('PUT', `/titles/${enc(id)}/progress`, { position, duration }),
+  progress: (id: string, position: number, duration: number) => {
+    const envoi = esend<void>('PUT', `/titles/${enc(id)}/progress`, { position, duration })
+    positionEnvoyee = envoi.catch(() => {})
+    return envoi
+  },
   outroSkipped: (id: string) => esend<void>('POST', `/titles/${enc(id)}/outro-skipped`),
   badges: () => eget<{ items: FilmBadge[] }>('/badges'),
   playback: (id: string, b: PlaybackRequest) => esend<FilmPlayback>('POST', `/titles/${enc(id)}/playback`, {
@@ -459,7 +471,7 @@ export const entracteApi = {
   mine: () => eget<{ items: EntracteRequest[] }>('/requests/mine'),
   adminRequests: (f: Record<string, string>) => eget<{ items: EntracteRequest[] }>(`/admin/requests?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`),
   sendOptions: (kind: RequestKind) => eget<SendOptions>(`/admin/requests/options?kind=${kind}`),
-  accept: (id: string, choice?: SendChoice) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/accept`, choice),
+  accept: (id: string, choice?: Partial<SendChoice>) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/accept`, choice),
   refuse: (id: string, reason: string) => esend<EntracteRequest>('POST', `/admin/requests/${enc(id)}/refuse`, { reason }),
   status: () => eget<EntracteStatus>('/admin/status'),
   sync: () => esend<void>('POST', '/admin/sync'),
@@ -474,7 +486,7 @@ export const entracteApi = {
   introAnalyze: (id: string, season?: number) => esend<{ queued: number }>('POST', `/admin/intros/titles/${enc(id)}/analyze`, season == null ? {} : { season }),
   introClear: (id: string) => esend<void>('DELETE', `/admin/intros/titles/${enc(id)}`),
   arrTitles: () => eget<{ items: ArrTitle[]; errors: ArrError[]; services: Record<ArrService, boolean> }>('/admin/arr/titles'),
-  arrAdd: (service: ArrService, b: { tmdb_id: number; folder?: string; profile?: number; tags?: number[]; seasons?: number[]; search?: boolean }) => esend<void>('POST', `/admin/arr/${service}/titles`, b),
+  arrAdd: (service: ArrService, b: { tmdb_id: number; folder?: string; profile?: number; tags?: number[]; seasons?: number[]; search?: boolean }) => esend<{ folder_kept: boolean }>('POST', `/admin/arr/${service}/titles`, b),
   arrSheet: (service: ArrService, id: number) => eget<ArrSheet>(`/admin/arr/${service}/titles/${id}`),
   arrUpdate: (service: ArrService, id: number, b: { monitored?: boolean; profile?: number; monitor_new?: boolean; seasons?: { number: number; monitored: boolean }[] }) => esend<ArrSheet>('PUT', `/admin/arr/${service}/titles/${id}`, b),
   arrDelete: (service: ArrService, id: number, o: { files: boolean; exclude: boolean; reason: string }) => esend<void>('DELETE', `/admin/arr/${service}/titles/${id}?${new URLSearchParams({ files: String(o.files), exclude: String(o.exclude), reason: o.reason })}`),

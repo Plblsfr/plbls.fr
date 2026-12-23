@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     process::Stdio,
     sync::{
@@ -7,6 +7,12 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
     time::SystemTime,
+};
+
+use rustix::process::{Pid, Signal, kill_process};
+use tokio::{
+    io::{AsyncRead, AsyncReadExt},
+    task::JoinHandle,
 };
 
 use crate::config::ModeMateriel;
@@ -18,6 +24,12 @@ const DECALAGE_HORODATAGE: &str = "10";
 const MARGE_PARTAGE: f64 = 8.0;
 const MARGE_FIN: f64 = 0.5;
 const RAFALE_INITIALE: &str = "30";
+pub const MAX_RECOPIES: usize = 20;
+const AVANCE_MAX: f64 = 300.0;
+const AVANCE_REPRISE: f64 = 180.0;
+const MARGE_ARRIERE: f64 = 300.0;
+const ERREURS_OCTETS: usize = 4096;
+const ERREURS_LIGNES: usize = 10;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Parametres {
@@ -322,13 +334,88 @@ pub fn duree_playlist(texte: &str) -> (f64, bool) {
     (duree, texte.contains("#EXT-X-ENDLIST"))
 }
 
+pub fn segments_de(texte: &str) -> Vec<(String, f64)> {
+    let mut liste = Vec::new();
+    let (mut fin, mut duree) = (0.0, None);
+    for l in texte.lines() {
+        if let Some(d) = l.strip_prefix("#EXTINF:") {
+            duree = d
+                .split(',')
+                .next()
+                .and_then(|d| d.trim().parse::<f64>().ok());
+        } else if !l.starts_with('#')
+            && let Some(d) = duree.take()
+        {
+            fin += d;
+            let nom = l.trim_end().rsplit('/').next().unwrap_or_default();
+            liste.push((nom.to_string(), fin));
+        }
+    }
+    liste
+}
+
+async fn dernieres_lignes(mut sortie: impl AsyncRead + Unpin) -> String {
+    let mut fin: Vec<u8> = Vec::new();
+    let mut morceau = [0u8; ERREURS_OCTETS];
+    while let Ok(n) = sortie.read(&mut morceau).await {
+        if n == 0 {
+            break;
+        }
+        fin.extend_from_slice(&morceau[..n]);
+        fin.drain(..fin.len().saturating_sub(ERREURS_OCTETS));
+    }
+    let texte = String::from_utf8_lossy(&fin);
+    let lignes: Vec<&str> = texte.lines().filter(|l| !l.trim().is_empty()).collect();
+    lignes[lignes.len().saturating_sub(ERREURS_LIGNES)..].join(" | ")
+}
+
 struct Tache {
+    rang: u64,
     processus: tokio::process::Child,
+    erreurs: Option<JoinHandle<String>>,
+    reprise: Option<i64>,
+    efface: Option<(i64, f64)>,
     dossier: PathBuf,
     parametres: Parametres,
     depuis: SystemTime,
     lecteurs: usize,
     sommet: usize,
+}
+
+impl Tache {
+    fn statut(&mut self) -> Etat {
+        match self.processus.try_wait() {
+            Ok(None) => Etat::EnCours,
+            Ok(Some(s)) if s.success() => Etat::Termine,
+            _ => {
+                if let Some(erreurs) = self.erreurs.take() {
+                    let (rang, nature) = (self.rang, nature(&self.parametres));
+                    tokio::spawn(async move {
+                        let lignes = erreurs.await.unwrap_or_default();
+                        tracing::warn!("transcodage t{rang} en échec : {nature} : {lignes}");
+                    });
+                }
+                Etat::Echec
+            }
+        }
+    }
+
+    fn signaler(&self, signal: Signal) -> bool {
+        self.processus
+            .id()
+            .and_then(|p| Pid::from_raw(p as i32))
+            .is_some_and(|p| kill_process(p, signal).is_ok())
+    }
+
+    fn reprendre(&mut self) {
+        if self.reprise.is_some() && self.signaler(Signal::CONT) {
+            self.reprise = None;
+        }
+    }
+
+    fn debut_disponible(&self) -> f64 {
+        self.efface.map_or(self.parametres.origine, |(_, d)| d)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -348,6 +435,27 @@ pub enum Couverture {
 struct Abonne {
     tache: u64,
     abonnement: Abonnement,
+    lu: Option<i64>,
+}
+
+impl Abonne {
+    fn lu_jusqu_a(&self, segments: &[(String, f64)]) -> Option<f64> {
+        let lu = self.lu?;
+        segments
+            .iter()
+            .rev()
+            .find(|(nom, _)| indice_de_segment(nom).is_some_and(|i| i <= lu))
+            .map(|(_, fin)| *fin)
+    }
+
+    fn depart(&self, p: &Parametres) -> f64 {
+        let a = &self.abonnement;
+        if p.sur_grille() {
+            a.premier as f64 * PAS_GRILLE + a.avance - p.origine
+        } else {
+            a.avance
+        }
+    }
 }
 
 #[derive(Default)]
@@ -360,6 +468,23 @@ impl Registre {
     fn tache(&mut self, flux: &str) -> Option<&mut Tache> {
         let rang = self.flux.get(flux)?.tache;
         self.taches.get_mut(&rang)
+    }
+
+    fn en_cours(&mut self, copie: bool, sauf: Option<u64>) -> usize {
+        self.taches
+            .iter_mut()
+            .filter(|(rang, t)| Some(**rang) != sauf && t.parametres.copie_video == copie)
+            .filter_map(|(_, t)| (t.statut() == Etat::EnCours).then_some(()))
+            .count()
+    }
+
+    fn complet(&mut self, p: &Parametres, max: usize, sauf: Option<u64>) -> bool {
+        let max = if p.copie_video { MAX_RECOPIES } else { max };
+        self.en_cours(p.copie_video, sauf) >= max
+    }
+
+    fn lecteurs_de(&self, rang: u64) -> impl Iterator<Item = &Abonne> {
+        self.flux.values().filter(move |a| a.tache == rang)
     }
 
     fn detacher(&mut self, flux: &str) -> Option<(u64, Tache)> {
@@ -396,6 +521,7 @@ impl Registre {
             Abonne {
                 tache: rang,
                 abonnement,
+                lu: None,
             },
         );
         true
@@ -448,15 +574,34 @@ pub fn nature(p: &Parametres) -> String {
     }
 }
 
-fn lancer(ffmpeg: &str, p: &Parametres, dossier: &Path) -> Result<tokio::process::Child, String> {
-    tokio::process::Command::new(ffmpeg)
+fn lancer(
+    ffmpeg: &str,
+    p: &Parametres,
+    dossier: &Path,
+) -> Result<(tokio::process::Child, Option<JoinHandle<String>>), String> {
+    let mut processus = tokio::process::Command::new(ffmpeg)
         .args(arguments(p, dossier))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .kill_on_drop(true)
         .spawn()
-        .map_err(|e| format!("ffmpeg : {e}"))
+        .map_err(|e| format!("ffmpeg : {e}"))?;
+    let erreurs = processus
+        .stderr
+        .take()
+        .map(|sortie| tokio::spawn(dernieres_lignes(sortie)));
+    Ok((processus, erreurs))
+}
+
+async fn taille_de(dossier: &Path) -> u64 {
+    let mut total = 0;
+    if let Ok(mut f) = tokio::fs::read_dir(dossier).await {
+        while let Ok(Some(e)) = f.next_entry().await {
+            total += e.metadata().await.map(|m| m.len()).unwrap_or(0);
+        }
+    }
+    total
 }
 
 impl Transcodeur {
@@ -481,6 +626,7 @@ impl Transcodeur {
     }
 
     async fn finir(&self, rang: u64, mut t: Tache) {
+        t.statut();
         let _ = t.processus.start_kill();
         let _ = t.processus.wait().await;
         let playlist = t.dossier.join(PLAYLIST);
@@ -508,24 +654,30 @@ impl Transcodeur {
     }
 
     pub async fn couverture(&self, p: &Parametres, position: f64) -> Couverture {
-        let mut candidats: Vec<(u64, PathBuf, f64, bool)> = {
+        let mut candidats: Vec<(u64, PathBuf, f64, f64, bool)> = {
             let mut r = self.verrou();
             r.taches
                 .iter_mut()
                 .filter(|(_, t)| t.parametres.meme_sortie(p))
                 .filter_map(|(rang, t)| {
-                    let fini = match t.processus.try_wait() {
-                        Ok(None) => false,
-                        Ok(Some(s)) if s.success() => true,
+                    let fini = match t.statut() {
+                        Etat::EnCours => false,
+                        Etat::Termine => true,
                         _ => return None,
                     };
-                    Some((*rang, t.dossier.clone(), t.parametres.origine, fini))
+                    Some((
+                        *rang,
+                        t.dossier.clone(),
+                        t.parametres.origine,
+                        t.debut_disponible(),
+                        fini,
+                    ))
                 })
                 .collect()
         };
         candidats.sort_by(|a, b| b.2.total_cmp(&a.2));
         let mut apres_la_fin = false;
-        for (rang, dossier, origine, fini) in candidats {
+        for (rang, dossier, origine, disponible, fini) in candidats {
             let (duree, _) = tokio::fs::read_to_string(dossier.join(PLAYLIST))
                 .await
                 .map(|texte| duree_playlist(&texte))
@@ -535,7 +687,7 @@ impl Transcodeur {
                 apres_la_fin = true;
                 continue;
             }
-            if origine <= position + 0.001 && (fini || position <= couvert + MARGE_PARTAGE) {
+            if disponible <= position + 0.001 && (fini || position <= couvert + MARGE_PARTAGE) {
                 return Couverture::Par(rang, origine);
             }
         }
@@ -593,17 +745,21 @@ impl Transcodeur {
             .map_err(|e| Refus::Erreur(format!("dossier temporaire : {e}")))?;
         let (resultat, orpheline) = {
             let mut r = self.verrou();
-            let liberee = usize::from(r.tache(flux).is_some_and(|t| t.lecteurs == 1));
-            if r.taches.len() - liberee >= max {
+            let liberee = r.tache(flux).filter(|t| t.lecteurs == 1).map(|t| t.rang);
+            if r.complet(p, max, liberee) {
                 (Err(Refus::Charge), None)
             } else {
                 let orpheline = r.detacher(flux);
                 let resultat = lancer(ffmpeg, p, &dossier)
-                    .map(|processus| {
+                    .map(|(processus, erreurs)| {
                         r.taches.insert(
                             rang,
                             Tache {
+                                rang,
                                 processus,
+                                erreurs,
+                                reprise: None,
+                                efface: None,
                                 dossier: dossier.clone(),
                                 parametres: p.clone(),
                                 depuis: SystemTime::now(),
@@ -636,12 +792,25 @@ impl Transcodeur {
         }
     }
 
-    pub fn relancer(&self, ffmpeg: &str, flux: &str, p: &Parametres) -> Result<(), String> {
+    pub fn relancer(
+        &self,
+        ffmpeg: &str,
+        flux: &str,
+        p: &Parametres,
+        max: usize,
+    ) -> Result<(), Refus> {
         let mut r = self.verrou();
-        let t = r.tache(flux).ok_or("transcodage absent")?;
+        let rang = r.tache(flux).map(|t| t.rang);
+        if r.complet(p, max, rang) {
+            return Err(Refus::Charge);
+        }
+        let absent = || Refus::Erreur("transcodage absent".into());
+        let t = r.tache(flux).ok_or_else(absent)?;
+        t.statut();
         let _ = t.processus.start_kill();
         let _ = std::fs::remove_file(t.dossier.join(PLAYLIST));
-        t.processus = lancer(ffmpeg, p, &t.dossier)?;
+        (t.processus, t.erreurs) = lancer(ffmpeg, p, &t.dossier).map_err(Refus::Erreur)?;
+        (t.reprise, t.efface) = (None, None);
         t.parametres = p.clone();
         t.depuis = SystemTime::now();
         Ok(())
@@ -659,10 +828,119 @@ impl Transcodeur {
         let Some(t) = r.tache(flux) else {
             return Etat::Absent;
         };
-        match t.processus.try_wait() {
-            Ok(None) => Etat::EnCours,
-            Ok(Some(s)) if s.success() => Etat::Termine,
-            _ => Etat::Echec,
+        t.statut()
+    }
+
+    pub fn noter_lecture(&self, flux: &str, nom: &str) {
+        let Some(indice) = indice_de_segment(nom) else {
+            return;
+        };
+        let mut r = self.verrou();
+        if let Some(a) = r.flux.get_mut(flux) {
+            a.lu = Some(indice);
+        }
+        if let Some(t) = r.tache(flux)
+            && t.reprise.is_some_and(|i| indice >= i)
+        {
+            t.reprendre();
+        }
+    }
+
+    pub fn reprendre(&self, flux: &str) {
+        if let Some(t) = self.verrou().tache(flux) {
+            t.reprendre();
+        }
+    }
+
+    pub fn recopie_effacee(&self, flux: &str, nom: &str) -> bool {
+        let mut r = self.verrou();
+        let Some(t) = r.tache(flux).filter(|t| !t.parametres.sur_grille()) else {
+            return false;
+        };
+        t.efface
+            .zip(indice_de_segment(nom))
+            .is_some_and(|((premier, _), i)| i < premier)
+    }
+
+    pub async fn freiner(&self, place_comptee: bool) {
+        let candidates: Vec<(u64, PathBuf, SystemTime)> = self
+            .verrou()
+            .taches
+            .iter_mut()
+            .filter(|(_, t)| t.reprise.is_none() && (place_comptee || t.parametres.copie_video))
+            .filter_map(|(rang, t)| {
+                (t.statut() == Etat::EnCours).then(|| (*rang, t.dossier.clone(), t.depuis))
+            })
+            .collect();
+        for (rang, dossier, depuis) in candidates {
+            let Ok(texte) = tokio::fs::read_to_string(dossier.join(PLAYLIST)).await else {
+                continue;
+            };
+            let segments = segments_de(&texte);
+            let total = segments.last().map_or(0.0, |(_, fin)| *fin);
+            let mut r = self.verrou();
+            let Some(t) = r.taches.get(&rang).filter(|t| t.depuis == depuis) else {
+                continue;
+            };
+            let lu = r
+                .lecteurs_de(rang)
+                .map(|a| {
+                    a.lu_jusqu_a(&segments)
+                        .unwrap_or_else(|| a.depart(&t.parametres))
+                })
+                .fold(0.0, f64::max);
+            if total - lu < AVANCE_MAX {
+                continue;
+            }
+            let reprise = segments
+                .iter()
+                .find(|(_, fin)| total - fin < AVANCE_REPRISE)
+                .and_then(|(nom, _)| indice_de_segment(nom));
+            if reprise.is_some()
+                && let Some(t) = r.taches.get_mut(&rang)
+                && t.signaler(Signal::STOP)
+            {
+                t.reprise = reprise;
+            }
+        }
+    }
+
+    pub async fn effacer_lus(&self) {
+        let taches: Vec<(u64, PathBuf, SystemTime)> = self
+            .verrou()
+            .taches
+            .iter()
+            .map(|(rang, t)| (*rang, t.dossier.clone(), t.depuis))
+            .collect();
+        for (rang, dossier, depuis) in taches {
+            let Ok(texte) = tokio::fs::read_to_string(dossier.join(PLAYLIST)).await else {
+                continue;
+            };
+            let segments = segments_de(&texte);
+            let perimes = {
+                let mut r = self.verrou();
+                let limite = r
+                    .lecteurs_de(rang)
+                    .map(|a| a.lu_jusqu_a(&segments).unwrap_or(0.0))
+                    .fold(f64::INFINITY, f64::min)
+                    - MARGE_ARRIERE;
+                let n = segments.partition_point(|(_, fin)| *fin <= limite);
+                let Some(t) = r.taches.get_mut(&rang).filter(|t| t.depuis == depuis) else {
+                    continue;
+                };
+                let efface = n
+                    .checked_sub(1)
+                    .and_then(|i| Some((indice_de_segment(&segments[i].0)? + 1, segments[i].1)))
+                    .map(|(i, fin)| (i, t.parametres.origine + fin));
+                if efface <= t.efface {
+                    continue;
+                }
+                t.efface = efface;
+                &segments[..n]
+            };
+            for (nom, _) in perimes {
+                let _ = tokio::fs::remove_file(dossier.join(nom)).await;
+            }
         }
     }
 
@@ -739,31 +1017,23 @@ impl Transcodeur {
             return 0;
         };
         while let Ok(Some(d)) = l.next_entry().await {
-            if let Ok(mut f) = tokio::fs::read_dir(d.path()).await {
-                while let Ok(Some(e)) = f.next_entry().await {
-                    total += e.metadata().await.map(|m| m.len()).unwrap_or(0);
-                }
-            }
+            total += taille_de(&d.path()).await;
         }
         total
     }
 
-    pub async fn plafonner(&self, max: u64) -> Vec<String> {
+    pub async fn plafonner(&self, max: u64, recents: &HashSet<String>) -> Vec<String> {
         let mut arretes = Vec::new();
         while self.taille().await > max {
-            let retiree = {
-                let mut r = self.verrou();
-                let Some(rang) = r.taches.keys().min().copied() else {
-                    break;
-                };
-                r.retirer(rang).map(|(t, lecteurs)| (rang, t, lecteurs))
-            };
-            let Some((rang, t, mut lecteurs)) = retiree else {
+            let mut choix = None;
+            for i in self.instantanes() {
+                let suivie = i.flux.iter().any(|f| recents.contains(f));
+                choix = choix.max(Some((!suivie, taille_de(&i.dossier).await, i.rang)));
+            }
+            let Some((_, _, rang)) = choix else {
                 break;
             };
-            self.finir(rang, t).await;
-            lecteurs.sort();
-            arretes.extend(lecteurs);
+            arretes.extend(self.arreter_tache(rang).await.unwrap_or_default());
         }
         arretes
     }
@@ -1114,32 +1384,263 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn plafond_depasse_en_cours_arrete_le_plus_ancien() {
+    async fn plafond_depasse_arrete_le_plus_lourd_sans_lecteur_recent() {
         let racine = tempfile::tempdir().unwrap();
         let t = Transcodeur::nouveau(racine.path().to_path_buf());
         t.preparer().await;
         let p = params(ModeMateriel::Cpu, None);
-        let a = t.demarrer("false", "a", &p, abo(0.0), 9).await.unwrap();
-        let b = t.demarrer("false", "b", &p, abo(0.0), 9).await.unwrap();
-        assert!(t.rejoindre("b2", 1, abo(0.0)).await);
-        std::fs::write(a.join("seg00000.ts"), [0u8; 600]).unwrap();
-        assert!(t.plafonner(1000).await.is_empty());
-        assert_eq!(t.nombre(), 2);
-        std::fs::write(b.join("seg00000.ts"), [0u8; 600]).unwrap();
-        assert_eq!(t.plafonner(1000).await, vec!["a".to_string()]);
-        let mut restants = t.identifiants();
-        restants.sort();
-        assert_eq!(restants, vec!["b".to_string(), "b2".to_string()]);
-        assert!(!a.exists() && b.exists());
-        assert_eq!(t.taille().await, 600);
-        let a = t.demarrer("false", "a", &p, abo(0.0), 9).await.unwrap();
-        std::fs::write(a.join("seg00000.ts"), [0u8; 600]).unwrap();
+        let mut dossiers = Vec::new();
+        for (flux, octets) in [("suivi", 900), ("leger", 100), ("lourd", 500)] {
+            let d = t.demarrer("true", flux, &p, abo(0.0), 9).await.unwrap();
+            std::fs::write(d.join("seg00000.ts"), vec![0u8; octets]).unwrap();
+            dossiers.push(d);
+        }
+        assert!(t.rejoindre("lourd2", 2, abo(0.0)).await);
+        let recents = HashSet::from(["suivi".to_string()]);
+        assert!(t.plafonner(1500, &recents).await.is_empty());
         assert_eq!(
-            t.plafonner(1000).await,
-            vec!["b".to_string(), "b2".to_string()]
+            t.plafonner(1000, &recents).await,
+            vec!["lourd".to_string(), "lourd2".to_string()]
         );
-        assert_eq!(t.plafonner(0).await, vec!["a".to_string()]);
+        assert!(!dossiers[2].exists() && dossiers[0].exists());
+        assert_eq!(t.taille().await, 1000);
+        assert_eq!(t.plafonner(950, &recents).await, vec!["leger".to_string()]);
+        assert_eq!(t.plafonner(0, &recents).await, vec!["suivi".to_string()]);
         assert_eq!(t.nombre(), 0);
+    }
+
+    fn recopie() -> Parametres {
+        Parametres {
+            copie_video: true,
+            debut: 0.0,
+            origine: 0.0,
+            ..params(ModeMateriel::Cpu, None)
+        }
+    }
+
+    fn ecrire_segments(dossier: &Path, premier: usize, nombre: usize, duree: f64) {
+        let mut texte = "#EXTM3U\n".to_string();
+        for n in premier..premier + nombre {
+            texte.push_str(&format!("#EXTINF:{duree:.6},\nseg{n:05}.ts\n"));
+            std::fs::write(dossier.join(format!("seg{n:05}.ts")), [0u8; 10]).unwrap();
+        }
+        std::fs::write(dossier.join(PLAYLIST), texte).unwrap();
+    }
+
+    fn suspendu(t: &Transcodeur, flux: &str) -> bool {
+        let limite = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let voulu = t.verrou().tache(flux).unwrap().reprise.is_some();
+        let pid = t.pid(flux).unwrap();
+        loop {
+            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+            if stat.contains(") T ") == voulu {
+                return voulu;
+            }
+            assert!(std::time::Instant::now() < limite, "{stat}");
+            std::thread::yield_now();
+        }
+    }
+
+    #[tokio::test]
+    async fn les_recopies_et_les_ffmpeg_finis_ne_prennent_pas_de_place() {
+        let racine = tempfile::tempdir().unwrap();
+        let outils = tempfile::tempdir().unwrap();
+        let ffmpeg = faux_ffmpeg(outils.path());
+        let t = Transcodeur::nouveau(racine.path().to_path_buf());
+        t.preparer().await;
+        let p = params(ModeMateriel::Cpu, Some(720));
+        for n in 0..MAX_RECOPIES {
+            t.demarrer(&ffmpeg, &format!("copie{n}"), &recopie(), abo(0.0), 1)
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            t.demarrer(&ffmpeg, "trop", &recopie(), abo(0.0), 1).await,
+            Err(Refus::Charge)
+        );
+        t.demarrer("true", "fini", &p, abo(0.0), 1).await.unwrap();
+        while t.etat("fini") == Etat::EnCours {
+            tokio::task::yield_now().await;
+        }
+        t.demarrer(&ffmpeg, "actif", &p, abo(0.0), 1).await.unwrap();
+        assert_eq!(
+            t.demarrer(&ffmpeg, "fini", &p, abo(0.0), 1).await,
+            Err(Refus::Charge),
+            "un saut qui relance ffmpeg respecte la limite"
+        );
+        assert_eq!(t.etat("fini"), Etat::Termine, "la lecture reste en place");
+        assert_eq!(t.relancer(&ffmpeg, "fini", &p, 1), Err(Refus::Charge));
+        t.relancer(&ffmpeg, "actif", &p, 1).unwrap();
+        t.demarrer(&ffmpeg, "actif", &p, abo(0.0), 1).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn recopie_suspendue_puis_reprise_avec_la_lecture() {
+        let racine = tempfile::tempdir().unwrap();
+        let outils = tempfile::tempdir().unwrap();
+        let ffmpeg = faux_ffmpeg(outils.path());
+        let t = Transcodeur::nouveau(racine.path().to_path_buf());
+        t.preparer().await;
+        let d = t
+            .demarrer(&ffmpeg, "a", &recopie(), abo(0.0), 1)
+            .await
+            .unwrap();
+        ecrire_segments(&d, 0, 29, 10.0);
+        t.freiner(false).await;
+        assert!(!suspendu(&t, "a"), "290 s d'avance");
+        ecrire_segments(&d, 0, 40, 10.0);
+        t.freiner(false).await;
+        assert!(suspendu(&t, "a"), "400 s d'avance");
+        assert_eq!(t.etat("a"), Etat::EnCours);
+        t.noter_lecture("a", "init.mp4");
+        t.noter_lecture("a", "seg00021.ts");
+        assert!(suspendu(&t, "a"));
+        t.noter_lecture("a", "seg00022.ts");
+        assert!(!suspendu(&t, "a"), "moins de 180 s d'avance");
+        t.freiner(false).await;
+        assert!(!suspendu(&t, "a"));
+
+        t.noter_lecture("a", "seg00000.ts");
+        t.freiner(false).await;
+        assert!(suspendu(&t, "a"));
+        t.reprendre("a");
+        assert!(!suspendu(&t, "a"), "un segment attendu relance ffmpeg");
+        t.freiner(false).await;
+        assert!(suspendu(&t, "a"));
+        assert!(t.rejoindre("b", 0, abo(350.0)).await);
+        t.reprendre("b");
+        t.freiner(false).await;
+        assert!(!suspendu(&t, "a"), "le lecteur le plus avancé compte");
+        t.arreter("b").await;
+        t.freiner(false).await;
+        assert!(suspendu(&t, "a"));
+        let pid = t.pid("a").unwrap();
+        t.arreter("a").await;
+        assert!(!Path::new(&format!("/proc/{pid}")).exists() && !d.exists());
+
+        let p = params(ModeMateriel::Cpu, Some(720));
+        let d = t
+            .demarrer(
+                &ffmpeg,
+                "c",
+                &p,
+                Abonnement {
+                    premier: 31,
+                    ..abo(0.0)
+                },
+                1,
+            )
+            .await
+            .unwrap();
+        ecrire_segments(&d, 31, 100, 4.0);
+        t.freiner(false).await;
+        assert!(!suspendu(&t, "c"));
+        t.freiner(true).await;
+        assert!(
+            suspendu(&t, "c"),
+            "un réencodage s'arrête si la place manque"
+        );
+        assert_eq!(
+            t.demarrer(&ffmpeg, "e", &p, abo(0.0), 1).await,
+            Err(Refus::Charge),
+            "un réencodage suspendu garde sa place"
+        );
+    }
+
+    #[tokio::test]
+    async fn segments_lus_par_tous_effaces_quand_la_place_manque() {
+        let racine = tempfile::tempdir().unwrap();
+        let outils = tempfile::tempdir().unwrap();
+        let ffmpeg = faux_ffmpeg(outils.path());
+        let t = Transcodeur::nouveau(racine.path().to_path_buf());
+        t.preparer().await;
+        for (p, premier) in [
+            (recopie(), 0),
+            (params(ModeMateriel::Cpu, Some(720)), 31usize),
+        ] {
+            let nom = |n: usize| format!("seg{:05}.ts", premier + n);
+            let d = t.demarrer(&ffmpeg, "a", &p, abo(0.0), 9).await.unwrap();
+            let rang = t.rang("a").unwrap();
+            assert!(t.rejoindre("b", rang, abo(0.0)).await);
+            ecrire_segments(&d, premier, 200, 4.0);
+            t.noter_lecture("a", &nom(149));
+            t.effacer_lus().await;
+            assert!(d.join(nom(0)).exists(), "un lecteur n'a encore rien lu");
+            t.noter_lecture("b", &nom(99));
+            t.effacer_lus().await;
+            assert!(!d.join(nom(24)).exists() && d.join(nom(25)).exists());
+            assert_eq!(t.recopie_effacee("a", &nom(24)), p.copie_video);
+            assert!(!t.recopie_effacee("a", &nom(25)));
+            assert_eq!(
+                t.couverture(&p, p.origine + 99.0).await,
+                Couverture::Aucune,
+                "un retour dans la partie effacée relance un transcodage"
+            );
+            assert_eq!(
+                t.couverture(&p, p.origine + 100.0).await,
+                Couverture::Par(rang, p.origine)
+            );
+            t.noter_lecture("b", &nom(80));
+            t.effacer_lus().await;
+            assert!(t.recopie_effacee("a", &nom(24)) || p.sur_grille());
+            t.arreter("a").await;
+            t.arreter("b").await;
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Journal(std::sync::Arc<Mutex<Vec<u8>>>);
+
+    impl std::io::Write for Journal {
+        fn write(&mut self, octets: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(octets);
+            Ok(octets.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn dernieres_erreurs_de_ffmpeg_journalisees() {
+        use std::os::unix::fs::PermissionsExt;
+        let racine = tempfile::tempdir().unwrap();
+        let outils = tempfile::tempdir().unwrap();
+        let ffmpeg = outils.path().join("ffmpeg-bavard");
+        std::fs::write(
+            &ffmpeg,
+            "#!/bin/sh\ni=0\nwhile [ $i -lt 20000 ]; do echo \"ligne $i\" >&2; i=$((i+1)); done\nexit 1\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let journal = Journal::default();
+        let copie = journal.clone();
+        let _garde = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_ansi(false)
+                .with_writer(move || copie.clone())
+                .finish(),
+        );
+        let t = Transcodeur::nouveau(racine.path().to_path_buf());
+        t.preparer().await;
+        t.demarrer(&ffmpeg.to_string_lossy(), "a", &recopie(), abo(0.0), 1)
+            .await
+            .unwrap();
+        let limite = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let texte = loop {
+            t.freiner(false).await;
+            let texte = String::from_utf8(journal.0.lock().unwrap().clone()).unwrap();
+            if texte.contains("en échec") {
+                break texte;
+            }
+            assert!(std::time::Instant::now() < limite, "{texte}");
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        };
+        assert_eq!(t.etat("a"), Etat::Echec);
+        assert!(texte.contains("ligne 19990 | ") && texte.contains(" | ligne 19999"));
+        assert!(!texte.contains("ligne 19989"), "{texte}");
+        assert_eq!(texte.matches("en échec").count(), 1);
     }
 
     #[test]

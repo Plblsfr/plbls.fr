@@ -59,6 +59,43 @@ class AlertesTest {
     assertNull(veille.avancer(liste, 6100.0, 25.0, 100_000).first)
   }
 
+  private fun bouchon(retardS: Int, source: String = "tomtom") =
+    Alerte("b", "bouchon", "Bouchon", listOf(nord(2000.0), nord(6000.0)), retardS = retardS, source = source)
+
+  @Test
+  fun leRetardFondAvecLeBouchon() {
+    val devant = reperer(listOf(bouchon(1200)), route).single()
+    assertEquals(listOf(1200, 1200, 600, 0), listOf(0.0, 2000.0, 4000.0, 6000.0).map(devant::retardS))
+    val recalcule = reperer(listOf(bouchon(1200)), Ligne(listOf(nord(4000.0), nord(10_000.0)))).single()
+    assertEquals(0.0, recalcule.debut, 5.0)
+    assertEquals(600.0, recalcule.retardS(0.0).toDouble(), 10.0)
+    val ponctuel = Reperee(Alerte("p", "bouchon", "Bouchon", listOf(origine), retardS = 300), 1000.0, 1000.0)
+    assertEquals(listOf(300, 0), listOf(500.0, 1000.0).map(ponctuel::retardS))
+  }
+
+  @Test
+  fun lesPetitsRalentissementsNeSontPasAnnonces() {
+    fun annonce(alerte: Alerte, veille: Veille = Veille()) = veille.avancer(reperer(listOf(alerte), route), 1000.0, 25.0, 0).second
+    val veille = Veille()
+    assertNull(annonce(bouchon(60), veille))
+    assertEquals("Bouchon dans 1 kilomètre, 5 minutes d'attente", annonce(bouchon(300), veille))
+    assertEquals("Bouchon dans 1 kilomètre", annonce(bouchon(0, "bison_fute")))
+    assertEquals("Accident dans 1 kilomètre", annonce(bouchon(0).copy(genre = "accident", titre = "Accident")))
+  }
+
+  @Test
+  fun unDetourNeRepassePasParLaFermeture() {
+    fun trajet(vararg points: Point) = Trajet("rapide", points.toList(), 10_000, 600, emptyList(), 0, false, 0)
+    val fermee = Alerte("f", "fermeture", "Route fermée", listOf(nord(4000.0), nord(5000.0)), 0, source = "bison_fute")
+    val meme = trajet(nord(0.0), nord(10_000.0))
+    val autre = trajet(nord(0.0), nord(0.0, 2000.0), nord(10_000.0, 2000.0), nord(10_000.0)).copy(dureeS = 900)
+    assertNull(choisirDetour(listOf(meme), 600, true, listOf(fermee)))
+    assertEquals(autre to -300, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee)))
+    assertEquals(autre to -300, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(points = listOf(nord(4000.0, 10.0))))))
+    assertEquals(meme to 0, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(points = listOf(nord(4000.0, 40.0))))))
+    assertEquals(meme to 0, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(cap = 180, points = fermee.points.reversed()))))
+  }
+
   @Test
   fun lesZonesQuiSeSuiventNeSontPasRepetees() {
     val veille = Veille()
@@ -76,7 +113,7 @@ class AlertesTest {
       JSONObject(
         """{"type":"FeatureCollection","features":[
           {"type":"Feature","geometry":{"type":"LineString","coordinates":[[3.0,46.0],[3.0,46.01]]},
-           "properties":{"id":"t-1","genre":"bouchon","titre":"Bouchon","cap":0,"retard_s":240}},
+           "properties":{"id":"t-1","genre":"bouchon","titre":"Bouchon","cap":0,"retard_s":240,"source":"tomtom"}},
           {"type":"Feature","geometry":{"type":"Point","coordinates":[3.1,46.1]},
            "properties":{"id":"b-1","genre":"accident","titre":"Accident","cap":null}}],
           "sources":{"zones":{"etat":"fraiche"},"incidents":{"etat":"ancienne"},"trafic":{"etat":"absente","active":false}}}""",
@@ -86,6 +123,7 @@ class AlertesTest {
     assertEquals(setOf("incidents"), bulletin.manquantes)
     assertEquals(listOf(2, 1), bulletin.alertes.map { it.points.size })
     assertEquals(240, bulletin.alertes[0].retardS)
+    assertEquals("tomtom", bulletin.alertes[0].source)
     assertNull(bulletin.alertes[1].cap)
     assertEquals("2.99,45.99,3.01,46.02", cadre(bulletin.alertes[0].points).texte())
   }

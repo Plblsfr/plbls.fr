@@ -172,6 +172,13 @@ impl AppState {
         }
     }
 
+    pub async fn droits_de_flux(&self, id: &Identite) -> Result<Droits, Injoignable> {
+        match &self.0.aegis {
+            Some(a) => a.droits_de_flux(id).await,
+            None => Ok(Droits::default()),
+        }
+    }
+
     pub fn demarrer_taches(&self) {
         let etat = self.clone();
         if etat.aegis().is_some() {
@@ -198,6 +205,14 @@ impl AppState {
                 t.tick().await;
                 crate::lecture::menage(&etat).await;
                 etat.lectures().purger(std::time::Instant::now());
+            }
+        });
+        let etat = self.clone();
+        tokio::spawn(async move {
+            let mut t = tokio::time::interval(Duration::from_secs(1));
+            loop {
+                t.tick().await;
+                etat.transcodeur().freiner(false).await;
             }
         });
         if self.emetteur().actif() {

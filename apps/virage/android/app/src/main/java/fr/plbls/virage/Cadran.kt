@@ -22,12 +22,7 @@ private const val HAUSSE_DP = 16
 private const val MARGE_DP = 10
 
 class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(contexte, attributs) {
-  private val motif = TextView(context).apply {
-    setBackgroundResource(R.drawable.pilule)
-    textSize = 14f
-    setPadding(MARGE_DP.dp, MARGE_DP.dp / 2, MARGE_DP.dp, MARGE_DP.dp / 2)
-    isVisible = false
-  }
+  private val motif = contexte.pilule()
   private val vitesse = rond(26f, 600)
   private val limite = rond(19f, 700).apply {
     setBackgroundResource(R.drawable.limite)
@@ -42,16 +37,16 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     val ronds = FrameLayout(context).apply {
       clipChildren = false
       addView(vitesse, FrameLayout.LayoutParams(CADRAN_DP.dp, CADRAN_DP.dp, Gravity.BOTTOM or Gravity.LEFT))
-      addView(limite, FrameLayout.LayoutParams(PANNEAU_DP.dp, PANNEAU_DP.dp, Gravity.TOP or Gravity.RIGHT))
+      addView(limite, FrameLayout.LayoutParams(PANNEAU_DP.dp, PANNEAU_DP.dp, Gravity.TOP or Gravity.LEFT))
     }
-    addView(ronds, LayoutParams((CADRAN_DP + DEBORD_DP).dp, (CADRAN_DP + HAUSSE_DP).dp))
+    addView(ronds, LayoutParams(-2, (CADRAN_DP + HAUSSE_DP).dp))
     vitesse.setLineSpacing(0f, 0.85f)
     limiter(null)
   }
 
   fun montrer(position: Location, etat: Vitesse?) {
     limiter(etat)
-    vitesse.text = SpannableStringBuilder("${kmh(position)}\n")
+    vitesse.text = SpannableStringBuilder("${if (position.estimee) "–" else kmh(position)}\n")
       .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
@@ -60,7 +55,8 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     val etat = recu.takeIf { reglages[Reglage.LIMITATION] }
     vitesse.isVisible = reglages[Reglage.VITESSE]
     limite.updateLayoutParams<FrameLayout.LayoutParams> {
-      gravity = if (vitesse.isVisible) Gravity.TOP or Gravity.RIGHT else Gravity.BOTTOM or Gravity.LEFT
+      gravity = if (vitesse.isVisible) Gravity.TOP or Gravity.LEFT else Gravity.BOTTOM or Gravity.LEFT
+      leftMargin = if (vitesse.isVisible) (CADRAN_DP + DEBORD_DP - PANNEAU_DP).dp else 0
     }
     val exces = etat?.exces == true
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
@@ -68,10 +64,11 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     limite.isVisible = etat?.limite != null
     limite.text = etat?.limite?.toString()
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
-    motif.isVisible = etat?.motif != null
+    val perdu = context.virage.gpsPerdu.value
+    motif.isVisible = perdu || etat?.motif != null
     motif.backgroundTintList = context.getColorStateList(R.color.encre)
     motif.setTextColor(context.getColor(R.color.encre_inverse))
-    etat?.motif?.let { motif.setText(it.titre) }
+    (if (perdu) R.string.gps_perdu else etat?.motif?.titre)?.let(motif::setText)
   }
 
   private fun rond(taille: Float, graisse: Int) = TextView(context).apply {
@@ -82,6 +79,14 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
   }
 
   private val Int.dp get() = (this * context.resources.displayMetrics.density).roundToInt()
+}
+
+fun Context.pilule() = TextView(this).apply {
+  val marge = (MARGE_DP * resources.displayMetrics.density).roundToInt()
+  setBackgroundResource(R.drawable.pilule)
+  textSize = 14f
+  setPadding(marge, marge / 2, marge, marge / 2)
+  isVisible = false
 }
 
 fun kmh(position: Location) = (position.speed * 3.6).roundToInt()

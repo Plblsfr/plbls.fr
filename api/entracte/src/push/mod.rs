@@ -20,9 +20,11 @@ use crate::{
     etat::AppState,
     garde::Personne,
     http::{self, bd, erreur, horodatage, invalide, objet, ok},
+    identite::Identite,
 };
 
 const PREFIXE_FCM: &str = "fcm:";
+const NOUVELLE: &str = "nouvelle";
 pub const ABONNEMENTS_MAX: i64 = 10;
 pub const ENVOIS_SIMULTANES: usize = 8;
 
@@ -250,24 +252,93 @@ pub fn charge(demande: Uuid, genre: &str, titre: &str, corps: &str) -> Value {
         "title": titre,
         "body": corps,
         "tag": format!("entracte-{demande}"),
-        "url": "/#/films/requests",
+        "url": if genre == NOUVELLE { "/#/films/admin" } else { "/#/films/requests" },
         "kind": format!("entracte.{genre}"),
     })
 }
 
+async fn demandeurs(state: &AppState, demande: Uuid, sauf: &str) -> Vec<String> {
+    sqlx::query_scalar("SELECT sub FROM demandeurs WHERE demande_id = $1 AND sub <> $2")
+        .bind(demande)
+        .bind(sauf)
+        .fetch_all(state.pool())
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!("demandeurs : {e}");
+            Vec::new()
+        })
+}
+
 pub async fn prevenir(state: &AppState, demande: Uuid, genre: &str, titre: &str, corps: &str) {
-    let subs: Vec<String> =
-        match sqlx::query_scalar("SELECT sub FROM demandeurs WHERE demande_id = $1")
-            .bind(demande)
-            .fetch_all(state.pool())
-            .await
-        {
-            Ok(s) => s,
-            Err(e) => {
-                tracing::warn!("demandeurs : {e}");
-                return;
-            }
+    let subs = demandeurs(state, demande, "").await;
+    notifier(state, subs, demande, genre, titre, corps).await;
+}
+
+pub fn prevenir_acceptation(state: &AppState, demande: Uuid, titre: &str, par: &str) {
+    let (state, titre, par) = (state.clone(), titre.to_string(), par.to_string());
+    tokio::spawn(async move {
+        let subs = demandeurs(&state, demande, &par).await;
+        notifier(
+            &state,
+            subs,
+            demande,
+            "acceptee",
+            &format!("Demande acceptée : {titre}"),
+            "Tu seras prévenu dès que le titre est disponible",
+        )
+        .await;
+    });
+}
+
+pub fn prevenir_administrateurs(state: &AppState, demande: Uuid, titre: &str, auteur: &Identite) {
+    let (state, titre, auteur) = (state.clone(), titre.to_string(), auteur.clone());
+    tokio::spawn(async move {
+        let Some(aegis) = state.aegis() else {
+            return;
         };
+        let abonnes: Vec<String> =
+            match sqlx::query_scalar("SELECT DISTINCT sub FROM abonnements_push WHERE sub <> $1")
+                .bind(&auteur.sub)
+                .fetch_all(state.pool())
+                .await
+            {
+                Ok(s) => s,
+                Err(e) => {
+                    tracing::warn!("abonnés : {e}");
+                    return;
+                }
+            };
+        let Ok(subs) = aegis.administrateurs(&abonnes).await else {
+            tracing::warn!(
+                "administrateurs non confirmés par aegis : demande {demande} non annoncée"
+            );
+            return;
+        };
+        let corps = if auteur.nom.is_empty() {
+            "Une demande attend ta réponse".to_string()
+        } else {
+            format!("Demandé par {}", auteur.nom)
+        };
+        notifier(
+            &state,
+            subs,
+            demande,
+            NOUVELLE,
+            &format!("Nouvelle demande : {titre}"),
+            &corps,
+        )
+        .await;
+    });
+}
+
+async fn notifier(
+    state: &AppState,
+    subs: Vec<String>,
+    demande: Uuid,
+    genre: &str,
+    titre: &str,
+    corps: &str,
+) {
     let message = charge(demande, genre, titre, corps);
     let octets: Arc<[u8]> = serde_json::to_vec(&message).unwrap_or_default().into();
     for sub in subs {
@@ -403,6 +474,15 @@ mod tests {
             "https://fcm.googleapis.com/{}",
             "a".repeat(1000)
         )));
+    }
+
+    #[test]
+    fn toucher_mene_a_la_page_de_la_personne_prevenue() {
+        let url = |genre: &str| charge(Uuid::nil(), genre, "t", "c")["url"].clone();
+        assert_eq!(url("nouvelle"), "/#/films/admin");
+        for genre in ["acceptee", "refusee", "disponible"] {
+            assert_eq!(url(genre), "/#/films/requests", "{genre}");
+        }
     }
 
     #[tokio::test]

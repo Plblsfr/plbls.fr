@@ -14,7 +14,7 @@
   import { films } from './films.svelte'
   import EntracteActivite from './EntracteActivite.svelte'
   import EntracteIntros from './EntracteIntros.svelte'
-  import { failedSends, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
+  import { failedSends, folderKept, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
   let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros' | 'activity'>('requests')
   let filtre = $state<'' | RequestState>('en_attente')
@@ -99,6 +99,12 @@
     { valeur: 'intros', label: 'Intros' },
     { valeur: 'activity', label: 'Activité' },
   ])
+  let page = $state<HTMLElement>()
+  $effect(() => {
+    tab
+    rubriques.length
+    page?.querySelector('.adm-onglets [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
   $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
@@ -107,6 +113,7 @@
 
   function accepted(out: EntracteRequest) {
     if (out.send_error) notify.fail(`Acceptée, mais l’envoi a échoué : ${out.send_error}`)
+    else if (out.folder_kept) notify.fail(folderKept(out.title, out.kind === 'movie' ? 'Radarr' : 'Sonarr'))
     else notify.ok(`« ${out.title} » envoyé à ${out.kind === 'movie' ? 'Radarr' : 'Sonarr'}.`)
     void loadRequests()
   }
@@ -129,7 +136,7 @@
 {:else if sheet}
   <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => (sheet = null)} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
-<div class="film-page">
+<div class="film-page" bind:this={page}>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
     {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}
@@ -246,7 +253,7 @@
       <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
     {:else}
       <ul class="adm-list">
-        {#each rejected as f (f.name + f.reason)}
+        {#each rejected as f, i (i)}
           <li class="adm-item"><span class="grow adm-body"><strong class="v-ell">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
         {/each}
       </ul>

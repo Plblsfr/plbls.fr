@@ -55,11 +55,11 @@ class Compteur {
   private var exces = 0
   private var dite: Int? = null
 
-  fun avancer(vitesse: Vitesse, kmh: Double): Pair<Vitesse, String?> {
+  fun avancer(vitesse: Vitesse, kmh: Double, douteuse: Boolean = false): Pair<Vitesse, String?> {
     val limite = vitesse.limite
     if (limite == null || kmh <= limite) dite = null
     exces = if (limite != null && kmh > limite + EXCES_KMH) exces + 1 else 0
-    if (exces < EXCES_AVANT_VOIX || limite == dite) return vitesse.copy(exces = exces > 0) to null
+    if (exces < EXCES_AVANT_VOIX || limite == dite || douteuse) return vitesse.copy(exces = exces > 0) to null
     dite = limite
     return vitesse.copy(exces = true) to "Vitesse limitée à $limite${vitesse.motif?.voix.orEmpty()}"
   }
@@ -116,7 +116,8 @@ suspend fun Virage.limiter(voix: Voix) = coroutineScope {
       }
     }
     val temporaire = limitationIci(bulletin.value?.alertes.orEmpty(), point, position.bearing.toDouble())
-    val (etat, texte) = compteur.avancer(retenir(if (guide != null) guide.limite else ici?.limite, temporaire, pluie), position.speed * 3.6)
+    val retenue = retenir(if (guide != null) guide.limite else ici?.limite, temporaire, pluie)
+    val (etat, texte) = compteur.avancer(retenue, if (position.estimee) 0.0 else position.speed * 3.6, douteuse = guide?.bretelle == true)
     vitesse.value = etat
     rue.value = if (guide != null) guide.rue else ici?.rue.orEmpty()
     texte?.takeIf { reglages[Reglage.DIRE_EXCES] }?.let(voix::dire)

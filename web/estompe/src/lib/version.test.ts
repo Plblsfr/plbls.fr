@@ -62,7 +62,7 @@ describe('version', () => {
 describe('fichier .version', () => {
   const versions = JSON.parse(readFileSync('../../.version', 'utf8'))
   it('liste la version de chaque élément d\'Estompe', () => expect(['api', 'app'].every((k) => k in versions)).toBe(true))
-  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', ...SERVICES]).toContain(k) })
+  it('ne liste que des éléments connus', () => { for (const k of Object.keys(versions)) expect(['api', 'app', 'virage', ...SERVICES]).toContain(k) })
   it('au format x.y.z', () => { for (const v of Object.values(versions)) expect(v).toMatch(/^\d+\.\d+\.\d+$/) })
 })
 
