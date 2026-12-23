@@ -168,6 +168,10 @@ class EcranTelephone : ComponentActivity() {
         else -> partir(choix)
       }
     }
+    carte.auAppuiLong {
+      val etat = depart.etat.value
+      if (virage.guidage.value == null && (etat == Etat.Accueil || etat is Etat.Choix)) depart.viser(it.latitude, it.longitude, carte.derniere)
+    }
     retourSysteme = onBackPressedDispatcher.addCallback(this, false) { quitter() }
   }
 
@@ -372,6 +376,7 @@ class EcranTelephone : ComponentActivity() {
 
   private fun afficherAccueil(actif: Boolean, enRoute: EnRoute?) {
     carte.tracer(listOfNotNull(enRoute?.trajet))
+    carte.arriver(enRoute?.arrivee)
     carte.guider(enRoute != null)
     findViewById<View>(R.id.attente).isVisible = false
     findViewById<View>(R.id.trajets).isVisible = false
@@ -411,6 +416,7 @@ class EcranTelephone : ComponentActivity() {
       choix.trajets.forEachIndexed { indice, trajet -> addView(ligneTrajet(this, trajet, indice, indice == choix.choisi)) }
     }
     carte.guider(false)
+    carte.arriver(choix.arrivee)
     val nouveaux = carte.tracer(choix.trajets, choix.choisi)
     if (nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post(carte::cadrer) }
   }

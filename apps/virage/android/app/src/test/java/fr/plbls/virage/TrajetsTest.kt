@@ -24,6 +24,24 @@ class TrajetsTest {
   }
 
   @Test
+  fun previentQuandLeNumeroManque() {
+    fun detail(numero: String?) = lireLieux(ressource("geocodage.json"), numero).first().detail
+    assertEquals("74000, Annecy, n° 12 introuvable, milieu de la rue", detail("12"))
+    assertEquals("74000, Annecy", detail(null))
+  }
+
+  @Test
+  fun nommeUnPointDeLaCarteSansLeDeplacer() {
+    fun voisin(distance: Int) = lireVoisin(
+      JSONObject("""{"features":[{"geometry":{"coordinates":[2.341256,48.845572]},"properties":{"_type":"address","type":"housenumber","name":"12 Rue Gay-Lussac","postcode":"75005","city":"Paris","distance":$distance}}]}"""),
+      48.8456, 2.3413,
+    )
+    assertEquals(Lieu("12 Rue Gay-Lussac", "75005, Paris", 48.8456, 2.3413), voisin(5))
+    assertNull(voisin(400))
+    assertNull(lireVoisin(JSONObject("""{"features":[]}"""), 48.8, 2.3))
+  }
+
+  @Test
   fun ignoreUneReponseInvalide() {
     assertTrue(lireLieux(JSONObject("{}")).isEmpty())
     assertTrue(lireLieux(JSONObject("""{"features":[{},{"geometry":{"coordinates":["x"]},"properties":{"name":"A"}},{"geometry":{"coordinates":[6.1,45.9]},"properties":{}}]}""")).isEmpty())
