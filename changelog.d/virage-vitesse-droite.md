@@ -1,1 +1,0 @@
-- [x] Virage : dans la voiture, la vitesse et la limitation passent en bas à droite. Elles sont à gauche des boutons de zoom quand Android Auto les montre, et contre le bord droit quand il les cache. Les alertes affichées au-dessus suivent. Non fait : le téléphone, où les boutons occupent déjà la droite. Non vérifié : vraie voiture.
