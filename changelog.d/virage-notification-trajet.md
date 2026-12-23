@@ -1,1 +1,0 @@
-- [x] Virage : la notification de trajet disparaît à l'arrêt. Le dernier passage du guidage la republiait pendant la fermeture du service ; les tâches du trajet sont maintenant coupées avant, et la notification est retirée. Vaut pour l'arrêt depuis la notification, l'appli, la voiture et à l'arrivée. Non vérifié : vrai téléphone, vraie voiture.
