@@ -292,6 +292,42 @@ jobs:
             target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
+  estompe-e2e:
+    needs: changements
+    if: needs.changements.outputs.estompe_api == 'true' || contains(needs.changements.outputs.espaces, 'web/estompe')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: cargo
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: estompe-e2e-v1-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: estompe-e2e-v1-
+      - run: npm exec --workspace web/estompe -- playwright install --with-deps chromium
+      - name: Messagerie et vocal de bout en bout (PostgreSQL, LiveKit, vraie API, vrai navigateur)
+        run: npm run e2e --workspace web/estompe
+      - if: steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
+
   estompe-tauri:
     needs: changements
     if: needs.changements.outputs.estompe_tauri == 'true'
@@ -685,7 +721,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-tauri, virage-android, estompe-api-image, entracte-image, sablier-image, regie-image, tirelire-image, griffon-image, pellicule-image, vigie-image, escale-image, image-aegis, image-security, image-ui]
+    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-e2e, estompe-tauri, virage-android, estompe-api-image, entracte-image, sablier-image, regie-image, tirelire-image, griffon-image, pellicule-image, vigie-image, escale-image, image-aegis, image-security, image-ui]
     runs-on: ubuntu-latest
     steps:
       - name: Aucun job en échec ni annulé

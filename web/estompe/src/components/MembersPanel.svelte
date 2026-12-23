@@ -121,7 +121,7 @@
   .membre-actions :global(.membre-action) { background: var(--surface); color: var(--encre); }
   .membre-actions :global(.membre-action:hover:not(:disabled)) { background: var(--rose); }
   .membres-vide { margin: 0; padding: var(--espace-6) var(--espace-3); font-size: 14px; color: var(--gris); text-align: center; }
-  .membres-astuce { display: flex; align-items: center; gap: var(--espace-2); margin: auto 0 0; padding: 10px; border-radius: var(--r); background: var(--papier-3); font-size: 12.5px; color: var(--gris); }
+  .membres-astuce { display: flex; align-items: center; gap: var(--espace-2); margin: auto 0 0; padding: 10px; border-radius: var(--r); background: var(--papier-3); font-size: 12.5px; color: var(--encre-2); }
   @media (pointer: coarse) { .membres-astuce { display: none; } }
   :global(:root[data-density='compacte']) .membre, :global(:root[data-density='compacte']) .membre-id { min-height: 40px; }
 </style>
