@@ -82,6 +82,16 @@ describe('formulaire de demande', () => {
 })
 
 describe('relevé des notifications', () => {
+  it('une nouvelle demande mène à l’administration, le reste à mes demandes', async () => {
+    localStorage.setItem('entracte.notifications.vues', '1')
+    const n = (id: number, kind: string) => ({ id, kind, request_id: 'd', title: 't', body: 'b', created_at: '' })
+    vi.spyOn(entracteApi, 'notifications').mockResolvedValue({ items: [n(3, 'acceptee'), n(2, 'nouvelle')], last_id: 3 })
+    const montrer = vi.spyOn(platform.notifications, 'show').mockResolvedValue(undefined)
+    await entracte.poll()
+    expect(montrer.mock.calls.map(([x]) => x.href)).toEqual(['#/films/admin', '#/films/requests'])
+    localStorage.removeItem('entracte.notifications.vues')
+    vi.restoreAllMocks()
+  })
   it('deux start() rapprochés ne laissent qu’un relevé périodique, et stop() pendant l’attente l’annule', async () => {
     vi.spyOn(entracteApi, 'notifications').mockResolvedValue({ items: [], last_id: 0 })
     const push = platform.notifications.push

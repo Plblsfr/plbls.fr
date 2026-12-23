@@ -244,12 +244,16 @@ interfaces ne servent plus qu'aux réglages (indexeurs, profils de qualité, cli
 
 ## Notifications
 
-Refus et disponibilité d'une demande : notification à chaque appareil abonné de chaque demandeur, et à personne d'autre.
+Acceptation, refus et disponibilité d'une demande : notification à chaque appareil abonné de chaque demandeur, et à personne d'autre.
+L'administrateur qui accepte sa propre demande n'est pas prévenu, et un titre disponible dès l'acceptation n'envoie que « disponible ».
+Nouvelle demande (pas un rattachement) : notification aux administrateurs qui ont un appareil abonné, sauf l'auteur. Le droit
+`entracte:admin` est relu à chaque demande auprès d'aegis (`POST /v1/check/batch`, sans cache) ; aegis injoignable, personne n'est prévenu.
+Un toucher ouvre l'administration pour une nouvelle demande, « Mes demandes » sinon.
 Abonnements propres à Entracte (`/push/subscription`, `/push/fcm`) : une personne sans accès à Estompe est prévenue. Un abonnement refusé
 par le service push (404, 410) est retiré. Seuls les services push connus sont acceptés (`fcm.googleapis.com`, `updates.push.services.mozilla.com`,
 `*.notify.windows.com`, `web.push.apple.com`, en https sans port ni IP littérale) ; un abonnement enregistré hors de cette liste est retiré au
 premier envoi sans être contacté. Au plus 10 abonnements par personne : le onzième remplace le plus ancien (réabonner un appareil le
-rajeunit), pour qu'un changement d'appareil ne soit jamais refusé. Les envois partent en tâche de fond, 8 à la fois au plus : refuser une
+rajeunit), pour qu'un changement d'appareil ne soit jamais refusé. Les envois partent en tâche de fond, 8 à la fois au plus : créer, accepter ou refuser une
 demande ou la synchronisation du catalogue n'attendent pas les services push, dont le corps des réponses n'est jamais journalisé. Les clés VAPID et le compte Firebase sont ceux d'Estompe, variables communes
 (`VAPID_*`, `FCM_SERVICE_ACCOUNT`) : un navigateur n'a qu'un abonnement push par application, que l'app enregistre
 auprès des deux API, et l'app Android réutilise son jeton FCM. L'app Windows n'a pas de push : elle lit `GET /notifications` et affiche

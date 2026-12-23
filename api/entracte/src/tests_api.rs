@@ -374,6 +374,28 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
         }
+        if r.chemin == "/v1/check/batch" {
+            let d = d.lock().unwrap();
+            if d.contains_key("panne") {
+                return (503, vec![], vec![]);
+            }
+            let demande = r.json();
+            let permission = demande["permission"].as_str().unwrap_or_default();
+            let permis: Vec<&Value> = demande["subs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| {
+                    d.get(s.as_str().unwrap())
+                        .is_some_and(|l| l.iter().any(|p| format!("entracte:{p}") == permission))
+                })
+                .collect();
+            return (
+                200,
+                vec![],
+                json!({ "allowed": permis }).to_string().into_bytes(),
+            );
+        }
         let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
         let perms: serde_json::Map<String, Value> = d
             .lock()
@@ -2258,6 +2280,18 @@ async fn recherche_demandes_administration_et_notifications() {
         json!({"name": "SeasonSearch", "seriesId": SONARR_ID, "seasonNumber": 2})
     );
 
+    let recus = |chemin: &str| {
+        push.requetes()
+            .iter()
+            .filter(|r| r.chemin == chemin)
+            .count()
+    };
+    attendre(
+        || recus("/alice") == 2 && recus("/bob") == 1,
+        "push d'acceptation",
+    )
+    .await;
+
     let entiere = get(&e, "admin", "/admin/requests?state=en_attente")
         .await
         .json()["items"][0]["id"]
@@ -2285,17 +2319,8 @@ async fn recherche_demandes_administration_et_notifications() {
         .unwrap()
         .clone();
     assert_eq!(refusee["reason"], "Saisons déjà demandées");
-    attendre(
-        || push.requetes().iter().any(|r| r.chemin == "/alice"),
-        "push de refus",
-    )
-    .await;
-    assert!(
-        !push
-            .requetes()
-            .iter()
-            .any(|r| r.chemin == "/bob" || r.chemin == "/carole")
-    );
+    attendre(|| recus("/alice") == 3, "push de refus").await;
+    assert_eq!((recus("/bob"), recus("/carole")), (1, 0));
     let limite = Instant::now() + Duration::from_secs(20);
     let restants = loop {
         let restants: Vec<String> =
@@ -2404,8 +2429,184 @@ async fn recherche_demandes_administration_et_notifications() {
     }
 }
 
+async fn env_notifie() -> Option<(Env, Faux)> {
+    let (privee, publique) = cles_vapid();
+    let e = env_avec(move |c| {
+        c.vapid_privee = privee;
+        c.vapid_publique = publique;
+    })
+    .await?;
+    e.droits
+        .lock()
+        .unwrap()
+        .insert("sub-chef".into(), vec!["access", "request", "admin"]);
+    let push = faux_avec_entetes(|_| (201, vec![], vec![])).await;
+    let (p256dh, auth) = cles_navigateur();
+    for qui in ["alice", "bob", "carole", "admin", "chef"] {
+        let r = appel(&e, Some(qui), "PUT", "/push/subscription", Some(json!({"endpoint": format!("{}/{qui}", push.url), "keys": {"p256dh": p256dh, "auth": auth}}))).await;
+        assert_eq!(r.statut, StatusCode::NO_CONTENT, "{}", r.texte());
+    }
+    Some((e, push))
+}
+
 async fn demander(e: &Env, qui: &str, corps: Value) -> Rep {
     appel(e, Some(qui), "POST", "/requests", Some(corps)).await
+}
+
+async fn prevenus(e: &Env, nombre: usize) -> Vec<(String, String)> {
+    let limite = Instant::now() + Duration::from_secs(20);
+    loop {
+        let l: Vec<(String, String)> =
+            sqlx::query_as("SELECT genre, sub FROM notifications ORDER BY genre, sub")
+                .fetch_all(e.state.pool())
+                .await
+                .unwrap();
+        if l.len() >= nombre {
+            return l;
+        }
+        assert!(Instant::now() < limite, "{nombre} attendues : {l:?}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+fn paires(l: &[(&str, &str)]) -> Vec<(String, String)> {
+    l.iter()
+        .map(|(g, s)| (g.to_string(), format!("sub-{s}")))
+        .collect()
+}
+
+#[tokio::test]
+async fn nouvelle_demande_annoncee_aux_seuls_administrateurs_confirmes() {
+    let Some((e, push)) = env_notifie().await else {
+        return;
+    };
+    e.droits.lock().unwrap().insert("panne".into(), vec![]);
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let r = demander(&e, "alice", film.clone()).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let verifications = || {
+        e._aegis
+            .requetes()
+            .iter()
+            .filter(|r| r.chemin == "/v1/check/batch")
+            .count()
+    };
+    attendre(|| verifications() == 1, "droits demandés à aegis").await;
+    e.droits.lock().unwrap().remove("panne");
+    assert_eq!(demander(&e, "bob", film).await.statut, StatusCode::OK);
+
+    let r = demander(
+        &e,
+        "alice",
+        json!({"kind": "series", "tmdb_id": 201, "seasons": [2]}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        prevenus(&e, 2).await,
+        paires(&[("nouvelle", "admin"), ("nouvelle", "chef")]),
+        "ni l'auteur, ni une personne sans le droit, ni la demande faite quand aegis était en panne"
+    );
+    attendre(|| push.appels() == 2, "push aux administrateurs").await;
+    let notifs = get(&e, "chef", "/notifications").await.json();
+    assert_eq!(
+        (
+            notifs["items"][0]["title"].clone(),
+            notifs["items"][0]["body"].clone()
+        ),
+        (
+            json!("Nouvelle demande : La Série"),
+            json!("Demandé par alice")
+        )
+    );
+
+    assert_eq!(
+        get(&e, "bob", "/me").await.json()["permissions"]["admin"],
+        false
+    );
+    {
+        let mut d = e.droits.lock().unwrap();
+        d.insert("sub-chef".into(), vec!["access"]);
+        d.insert("sub-bob".into(), vec!["access", "request", "admin"]);
+    }
+    let r = demander(&e, "admin", json!({"kind": "series", "tmdb_id": 201})).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        prevenus(&e, 3).await,
+        paires(&[
+            ("nouvelle", "admin"),
+            ("nouvelle", "bob"),
+            ("nouvelle", "chef")
+        ]),
+        "le droit est relu à chaque demande et l'administrateur auteur n'est pas prévenu"
+    );
+    attendre(|| push.appels() == 3, "push au nouvel administrateur").await;
+}
+
+#[tokio::test]
+async fn acceptation_annoncee_une_seule_fois_aux_demandeurs() {
+    let Some((e, _push)) = env_notifie().await else {
+        return;
+    };
+    e.droits.lock().unwrap().insert("panne".into(), vec![]);
+    let accepter = |id: String| {
+        let e = &e;
+        async move {
+            let r = appel(
+                e,
+                Some("admin"),
+                "POST",
+                &format!("/admin/requests/{id}/accept"),
+                None,
+            )
+            .await;
+            assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+            r.json()
+        }
+    };
+    let creer = |qui: &'static str, corps: Value| {
+        let e = &e;
+        async move {
+            let r = demander(e, qui, corps).await;
+            assert!(r.statut.is_success(), "{}", r.texte());
+            r.json()["id"].as_str().unwrap().to_string()
+        }
+    };
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let id = creer("alice", film.clone()).await;
+    for qui in ["bob", "admin"] {
+        creer(qui, film.clone()).await;
+    }
+    e.monde.lock().unwrap().radarr_ajouts_refuses = true;
+    assert_eq!(accepter(id.clone()).await["sent"], false);
+    let attendues = paires(&[("acceptee", "alice"), ("acceptee", "bob")]);
+    assert_eq!(prevenus(&e, 2).await, attendues);
+    e.monde.lock().unwrap().radarr_ajouts_refuses = false;
+    assert_eq!(accepter(id).await["sent"], true);
+
+    let deja_la = creer("chef", film.clone()).await;
+    sqlx::query("UPDATE demandes SET etat = 'en_attente' WHERE id = $1::uuid")
+        .bind(&deja_la)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM demandeurs WHERE sub <> 'sub-chef'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    synchro(&e).await;
+    sqlx::query("UPDATE titres SET tmdb_id = 103 WHERE genre = 'film' AND tmdb_id = 101")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(accepter(deja_la).await["state"], "disponible");
+    let mut toutes = attendues;
+    toutes.extend(paires(&[("disponible", "chef")]));
+    assert_eq!(
+        prevenus(&e, 3).await,
+        toutes,
+        "ni renvoi, ni acceptation en plus de la disponibilité"
+    );
 }
 
 #[tokio::test]

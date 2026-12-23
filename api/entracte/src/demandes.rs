@@ -471,6 +471,9 @@ pub async fn creer(
         }
     }
     tx.commit().await.map_err(bd)?;
+    if nouvelle {
+        crate::push::prevenir_administrateurs(&state, id, &titre, &p.identite);
+    }
     let l = lire_demande(&state, id).await?;
     let mut v = demande_publique(&l, false);
     v["joined_existing"] = json!(!nouvelle);
@@ -705,6 +708,9 @@ pub async fn accepter(
     let garde = envoyer(&state, id, &choix).await?;
     marquer_disponibles(&state).await;
     let l = lire_demande(&state, id).await?;
+    if etat == "en_attente" && l.get::<String, _>("etat") == "acceptee" {
+        crate::push::prevenir_acceptation(&state, id, &l.get::<String, _>("titre"), p.sub());
+    }
     let mut v = demande_publique(&l, true);
     v["folder_kept"] = json!(garde);
     Ok(ok(&v))

@@ -11,6 +11,7 @@ use crate::identite::Identite;
 
 const TTL_MAX: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 2000;
+const COMPTES_MAX: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Droit {
@@ -141,6 +142,32 @@ impl Aegis {
 
     pub async fn envoyer_manifeste(&self) -> Result<(), String> {
         commun::aegis::envoyer_manifeste(&self.http, &self.url, &self.jeton, &manifeste()).await
+    }
+
+    pub async fn administrateurs(&self, subs: &[String]) -> Result<Vec<String>, Injoignable> {
+        let mut confirmes = Vec::new();
+        for lot in subs.chunks(COMPTES_MAX) {
+            let r = self
+                .http
+                .post(format!("{}/v1/check/batch", self.url))
+                .bearer_auth(&self.jeton)
+                .json(&json!({ "subs": lot, "permission": Droit::Admin.nom() }))
+                .send()
+                .await
+                .map_err(|_| Injoignable)?;
+            if !r.status().is_success() {
+                tracing::warn!("aegis : /v1/check/batch → HTTP {}", r.status().as_u16());
+                return Err(Injoignable);
+            }
+            let v: Value = r.json().await.map_err(|_| Injoignable)?;
+            let autorises = v["allowed"].as_array().ok_or(Injoignable)?;
+            confirmes.extend(
+                lot.iter()
+                    .filter(|s| autorises.iter().any(|a| a == s.as_str()))
+                    .cloned(),
+            );
+        }
+        Ok(confirmes)
     }
 
     pub async fn droits(&self, id: &Identite) -> Result<Droits, Injoignable> {

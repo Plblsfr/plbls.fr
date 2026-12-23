@@ -348,7 +348,7 @@ paths:
         `GET /admin/requests/options`. Absents : les `defaults` de cette route (`tags: []` pour n'en poser aucun).
         Une valeur inconnue de Radarr/Sonarr laisse la demande acceptée avec `send_error`.
         Titre déjà connu de Radarr/Sonarr : un réglage absent garde celui du titre ; `folder` n'est appliqué que si le titre n'a
-        aucun fichier, sinon `folder_kept: true`.
+        aucun fichier, sinon `folder_kept: true`. Prévient les demandeurs, une seule fois.
       responses:
         "400": { description: réglage mal formé }
         "200": { description: "Demande, plus `folder_kept` (`send_error` si l'envoi a échoué)" }
@@ -671,7 +671,7 @@ paths:
     get:
       summary: "Notifications de la personne après `after` (app Windows, qui les affiche elle-même)"
       responses:
-        "200": { description: "`{items: [{id, kind, request_id, title, body, created_at}], last_id}`" }
+        "200": { description: "`{items: [{id, kind, request_id, title, body, created_at}], last_id}` ; `kind` : `nouvelle` (administrateurs), `acceptee`, `refusee`, `disponible`" }
   /webhooks/radarr:
     post:
       summary: "Webhook Radarr, lance une synchronisation. Jeton `ENTRACTE_WEBHOOK_TOKEN` en mot de passe Basic, en Bearer ou en `?token=`"
