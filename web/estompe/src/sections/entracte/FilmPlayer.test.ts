@@ -2,9 +2,9 @@ import { fireEvent, render } from '@testing-library/svelte'
 import { tick } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../lib/api'
-import { filmsApi } from '../../lib/api'
+import { ApiError, filmsApi } from '../../lib/api'
 import { providers, type Adapter, type Handlers } from '../../blocks/regarder-ensemble/providers'
-import { IDLE_MS, type FilmDetail } from './films'
+import { IDLE_MS, RETRY_DELAYS, type FilmDetail } from './films'
 import FilmPlayer from './FilmPlayer.svelte'
 import { setPlatform } from '../../lib/platform'
 import { platform as web } from '@platform'
@@ -17,7 +17,7 @@ const detail: FilmDetail = {
 function monter(position = { t: 0 }) {
   const adapter = {
     sync: 'full', canRate: true, setVolume: vi.fn(), setAudio: vi.fn(), setSubtitle: vi.fn(), load: vi.fn(), play: vi.fn(), pause: vi.fn(),
-    cast: vi.fn().mockResolvedValue(null), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
+    cast: vi.fn().mockResolvedValue(null), retry: vi.fn(), seek: vi.fn((x: number) => { position.t = x }), time: () => position.t, duration: () => 3000, rate: () => 1, setRate: vi.fn(), state: () => 'paused', destroy: vi.fn(),
   } satisfies Adapter
   let handlers: Handlers | undefined
   vi.spyOn(filmsApi, 'item').mockResolvedValue(detail)
@@ -450,5 +450,47 @@ describe('FilmPlayer : épisode suivant', () => {
     m.vue.unmount()
     const dernier = await ouvert({ 1: [episode(1)] }, 2990)
     expect(bouton(dernier.vue)).toBeNull()
+  })
+})
+
+describe('FilmPlayer : erreurs', () => {
+  afterEach(() => { vi.useRealTimers(); localStorage.clear(); vi.restoreAllMocks() })
+
+  it('signale la reprise automatique, puis l’efface quand le flux est rouvert', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onRetry!('Connexion perdue, nouvelle tentative…')
+    await tick()
+    expect(vue.getByRole('status').textContent).toContain('Connexion perdue, nouvelle tentative…')
+    expect(vue.queryByRole('alert')).toBeNull()
+    handlers().onTracks!({ audio: [], subtitles: [], audioN: 0, subN: null })
+    await tick()
+    expect(vue.queryByRole('status')).toBeNull()
+  })
+
+  it('une erreur finale propose de réessayer ou de revenir à la fiche', async () => {
+    const { adapter, vue, handlers } = monter()
+    await pret(adapter)
+    handlers().onError('Ce titre n’est plus disponible.')
+    await tick()
+    expect(vue.getByRole('alert').textContent).toContain('Ce titre n’est plus disponible.')
+    expect(vue.getByRole('link', { name: 'Retour à la fiche' }).getAttribute('href')).toBe('#/films/item/f')
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    expect(adapter.retry).toHaveBeenCalledTimes(1)
+    expect(vue.queryByRole('alert')).toBeNull()
+  })
+
+  it('réessaie seul la fiche du titre après une coupure, et la redemande au bouton après un refus', async () => {
+    vi.useFakeTimers()
+    const { adapter, vue } = monter()
+    const item = vi.mocked(filmsApi.item)
+    item.mockReset().mockRejectedValueOnce(new ApiError(502, 'http_502', 'Bad Gateway')).mockRejectedValueOnce(new ApiError(404, 'not_found', 'introuvable')).mockResolvedValue(detail)
+    await vi.waitFor(() => expect(vue.getByRole('status').textContent).toContain('nouvelle tentative'))
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0])
+    expect(vue.getByRole('alert').textContent).toContain('Ce titre n’est plus disponible.')
+    expect(adapter.load).not.toHaveBeenCalled()
+    await fireEvent.click(vue.getByRole('button', { name: 'Réessayer' }))
+    await vi.waitFor(() => expect(adapter.load).toHaveBeenCalledWith('f', 0, true))
+    expect(vue.queryByRole('alert')).toBeNull()
   })
 })

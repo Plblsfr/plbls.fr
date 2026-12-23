@@ -476,7 +476,7 @@ describe('lecteur de film', () => {
     const h = handlers()
     const a = await providers.film(document.createElement('div'), h)
     a.load('e1', 0, true)
-    await vi.waitFor(() => expect(h.onError).toHaveBeenCalledWith('le serveur est trop chargé'))
+    await vi.waitFor(() => expect(h.onError).toHaveBeenCalledWith('Le serveur prépare déjà trop de vidéos. Réessayez dans quelques minutes.'))
     a.destroy()
   })
 

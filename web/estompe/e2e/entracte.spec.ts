@@ -208,6 +208,39 @@ test('Lecteur : langue, sous-titres et volume retenus, commandes au clavier', as
   await expect.poll(modes).toEqual(['disabled', 'disabled', 'showing'])
 })
 
+const refuserLecture = async (page: Page, refus: (n: number) => { status: number; corps: string } | null) => {
+  let n = 0
+  await page.route(`${ENTRACTE}/titles/${film.id}/playback`, (route) => {
+    const r = route.request().method() === 'POST' ? refus(++n) : null
+    return r ? route.fulfill({ status: r.status, body: r.corps, headers: { 'access-control-allow-origin': 'http://localhost:4174', 'access-control-allow-credentials': 'true' } }) : route.fallback()
+  })
+}
+
+test('Lecteur : une ouverture coupée deux fois reprend toute seule', async ({ page }) => {
+  const s = await simuler(page, { estompe: false, entracte: true })
+  await refuserLecture(page, (n) => (n <= 2 ? { status: 502, corps: '<html>Bad Gateway</html>' } : null))
+  await page.goto(`/#/films/watch/${film.id}`)
+  await expect(page.getByText('Connexion perdue, nouvelle tentative…')).toBeVisible()
+  await expect(page.getByText('Bad Gateway')).toHaveCount(0)
+  expect(s.ouvertures).toHaveLength(0)
+  await expect(page.getByRole('button', { name: 'Audio et sous-titres' })).toBeVisible()
+  await expect(page.getByText('Connexion perdue, nouvelle tentative…')).toHaveCount(0)
+})
+
+test('Lecteur : une erreur définitive propose de réessayer ou de revenir à la fiche', async ({ page }) => {
+  let ouvertures = 0
+  await simuler(page, { estompe: false, entracte: true })
+  await refuserLecture(page, (n) => { ouvertures = n; return { status: 404, corps: '{"error":"not_found","message":"introuvable"}' } })
+  await page.goto(`/#/films/watch/${film.id}`)
+  const alerte = page.getByRole('alert').filter({ hasText: 'Ce titre n’est plus disponible.' })
+  await expect(alerte).toBeVisible()
+  expect(ouvertures).toBe(1)
+  await alerte.getByRole('button', { name: 'Réessayer' }).click()
+  await expect.poll(() => ouvertures).toBe(2)
+  await alerte.getByRole('link', { name: 'Retour à la fiche' }).click()
+  await expect(page).toHaveURL(new RegExp(`#/films/item/${film.id}$`))
+})
+
 test.describe('grand écran', () => {
   const ecran = { width: 1600, height: 900 }
   test.use({ viewport: ecran, screen: ecran })

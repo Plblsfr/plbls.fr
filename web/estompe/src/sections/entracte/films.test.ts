@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { ApiError } from '../../lib/api'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -146,6 +147,24 @@ const memoire = (depart: Record<string, string> = {}) => {
   const m = new Map(Object.entries(depart))
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
 }
+
+describe('erreurs de lecture', () => {
+  it('ne réessaie seul que les pannes passagères', () => {
+    for (const e of [new TypeError('Failed to fetch'), new ApiError(0, 'timeout', ''), new ApiError(502, 'http_502', 'Bad Gateway'), new ApiError(503, 'aegis_unavailable', ''), new ApiError(503, 'serveur_charge', ''), new ApiError(504, 'http_504', '')]) expect(transientFailure(e)).toBe(true)
+    for (const e of [new ApiError(404, 'not_found', ''), new ApiError(403, 'forbidden', ''), new ApiError(429, 'too_many_streams', ''), new ApiError(502, 'transcode_failed', ''), new ApiError(401, 'stream_expired', ''), new ApiError(500, 'http_500', '')]) expect(transientFailure(e)).toBe(false)
+  })
+
+  it('dit la cause en français, jamais le texte brut du serveur ou du relais', () => {
+    expect(playError(new ApiError(502, 'http_502', 'Bad Gateway'))).toBe('Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.')
+    expect(playError(new ApiError(404, 'not_found', 'introuvable'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(404, 'http_404', 'Not Found'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(429, 'too_many_streams', 'x'))).toContain('Trop de lectures')
+    expect(playError(new ApiError(503, 'aegis_unavailable', 'x'))).toContain('droits d’accès')
+    expect(playError(new ApiError(400, 'http_400', 'Bad Request'))).toBe('La lecture n’a pas pu démarrer.')
+    expect(retryMessage(new TypeError('x'))).toBe('Connexion perdue, nouvelle tentative…')
+    expect(retryMessage(new ApiError(503, 'serveur_charge', ''))).toBe('Le serveur est très sollicité, nouvelle tentative…')
+  })
+})
 
 describe('préférences de lecture', () => {
   it('part des valeurs par défaut et ignore un contenu invalide', () => {

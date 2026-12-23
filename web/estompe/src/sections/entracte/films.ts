@@ -300,6 +300,38 @@ export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
   return episodes.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? episodes.find((e) => !e.progress?.seen) ?? episodes[0]
 }
 
+export const RETRY_DELAYS = [1000, 2000, 4000, 8000, 15_000, 15_000]
+
+const failure = (e: unknown): { status: number; code: string; message: string } => {
+  const { status, code, message } = (e ?? {}) as { status?: unknown; code?: unknown; message?: unknown }
+  return { status: typeof status === 'number' ? status : 0, code: typeof code === 'string' ? code : '', message: typeof message === 'string' ? message : '' }
+}
+
+export function transientFailure(e: unknown): boolean {
+  const { status, code } = failure(e)
+  return code !== 'transcode_failed' && [0, 502, 503, 504].includes(status)
+}
+
+const PLAY_ERRORS: Record<string, string> = {
+  serveur_charge: 'Le serveur prépare déjà trop de vidéos. Réessayez dans quelques minutes.',
+  too_many_streams: 'Trop de lectures sont en cours sur votre compte. Arrêtez-en une sur un autre appareil, puis réessayez.',
+  stream_expired: 'Cette lecture a expiré. Réessayez pour la reprendre où vous en étiez.',
+  aegis_unavailable: 'Vos droits d’accès n’ont pas pu être vérifiés. Réessayez dans un instant.',
+  transcode_failed: 'Le serveur n’a pas réussi à préparer cette vidéo.',
+  not_found: 'Ce titre n’est plus disponible.',
+}
+
+export function playError(e: unknown): string {
+  const { status, code, message } = failure(e)
+  if (PLAY_ERRORS[code]) return PLAY_ERRORS[code]
+  if (status === 404) return PLAY_ERRORS.not_found
+  if (status === 403) return 'Vous n’avez pas accès à ce titre.'
+  if (transientFailure(e)) return 'Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.'
+  return code && !code.startsWith('http_') && message ? message : 'La lecture n’a pas pu démarrer.'
+}
+
+export const retryMessage = (e: unknown): string => failure(e).code === 'serveur_charge' ? 'Le serveur est très sollicité, nouvelle tentative…' : 'Connexion perdue, nouvelle tentative…'
+
 export const NEXT_BEFORE_END = 120
 
 export const nearEnd = (position: number, duration: number) => duration > 0 && position >= duration - NEXT_BEFORE_END

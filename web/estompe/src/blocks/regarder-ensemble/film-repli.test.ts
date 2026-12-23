@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import { filmsApi } from '../../lib/api'
+import { ApiError, filmsApi } from '../../lib/api'
 import { platform as installee } from '@platform'
-import { castRefusal, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
+import { castRefusal, RETRY_DELAYS, type CastDriver, type CastState, type CastStatus, type FilmDetail, type FilmPlayback } from '../../sections/entracte/films'
 import { providers, type PState } from './providers'
 
 const hlsjs = vi.hoisted(() => ({ loadSource: vi.fn(), attachMedia: vi.fn(), on: {} as Record<string, (e: string, d: unknown) => void> }))
@@ -174,6 +174,182 @@ describe('lecteur de films : repli sur le flux transcodé', () => {
     expect(JSON.parse(localStorage.getItem('entracte.refus')!)).toEqual(['hevc'])
     a.destroy()
     localStorage.clear()
+  })
+})
+
+describe('lecteur de films : reprise après une panne', () => {
+  const coupee = () => new ApiError(502, 'http_502', 'Bad Gateway')
+  const attente = RETRY_DELAYS.reduce((a, b) => a + b, 0)
+  let playback: ReturnType<typeof vi.spyOn>
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    hlsjs.loadSource.mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    vi.spyOn(filmsApi, 'close').mockResolvedValue(undefined as never)
+    vi.spyOn(filmsApi, 'progress').mockResolvedValue(undefined as never)
+    playback = vi.spyOn(filmsApi, 'playback')
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  const ouvrir = async (solo = true) => {
+    const h = { onState: vi.fn(), onError: vi.fn(), ...(solo ? { onRetry: vi.fn() } : {}) }
+    const el = document.createElement('div')
+    const a = await providers.film(el, h)
+    return { a, h, video: el.querySelector('video')! }
+  }
+  const appels = (n: number) => vi.waitFor(() => expect(playback).toHaveBeenCalledTimes(n))
+
+  it('réessaie une ouverture coupée, de plus en plus tard, puis lit à la position demandée', async () => {
+    playback.mockRejectedValueOnce(coupee()).mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(flux(1))
+    const { a, h, video } = await ouvrir()
+    a.load('f', 300, true)
+    await vi.waitFor(() => expect(h.onRetry).toHaveBeenCalledWith('Connexion perdue, nouvelle tentative…'))
+    expect(a.time()).toBe(300)
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0])
+    await appels(2)
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[1] / 2)
+    expect(playback).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[1] / 2)
+    await appels(3)
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 300, direct: true }))
+    await vi.waitFor(() => expect(video.getAttribute('src')).toContain('/direct'))
+    expect(h.onError).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('une coupure en cours de film reprend à la position atteinte et garde la durée du titre', async () => {
+    playback.mockResolvedValueOnce({ ...flux(1, 'hls'), offset: 100 }).mockRejectedValueOnce(coupee()).mockResolvedValue(flux(2, 'hls'))
+    const { a, h, video } = await ouvrir()
+    a.load('f', 100, true)
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(1))
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 42 })
+    Object.defineProperty(video, 'duration', { configurable: true, value: 10 })
+    video.dispatchEvent(new Event('timeupdate'))
+    hlsjs.on.hlsError('hlsError', { fatal: true, type: 'networkError', details: 'fragLoadError', response: { code: 502 } })
+    expect(h.onRetry).toHaveBeenCalledTimes(1)
+    video.dispatchEvent(new Event('pause'))
+    expect(h.onState).toHaveBeenLastCalledWith('buffering')
+    expect([a.time(), a.duration!()]).toEqual([142, 3000])
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0])
+    await vi.waitFor(() => expect(h.onRetry).toHaveBeenCalledTimes(2))
+    expect([a.time(), a.duration!()]).toEqual([142, 3000])
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[1])
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(2))
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 142 }))
+    expect(h.onError).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it.each([[true, 'en salon'], [false, 'en pause, lecteur seul']])('un retour vers des segments effacés rouvre le flux à la position visée (lecture : %s, %s)', async (lecture) => {
+    playback.mockResolvedValueOnce({ ...flux(1, 'hls'), offset: 100 }).mockResolvedValue({ ...flux(2, 'hls'), offset: 150 })
+    const { a, h, video } = await ouvrir(!lecture)
+    a.load('f', 100, true)
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(1))
+    Object.defineProperty(video, 'duration', { configurable: true, value: 2900 })
+    Object.defineProperty(video, 'currentTime', { configurable: true, writable: true, value: 800 })
+    video.dispatchEvent(new Event('timeupdate'))
+    if (!lecture) a.pause()
+    a.seek(150)
+    Object.defineProperty(video, 'seeking', { configurable: true, value: true })
+    expect(video.currentTime).toBe(50)
+    expect(playback).toHaveBeenCalledTimes(1)
+    hlsjs.on.hlsError('hlsError', { fatal: true, type: 'networkError', details: 'fragLoadError', response: { code: 401 } })
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(2))
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 150 }))
+    hlsjs.on.hlsManifestParsed('hlsManifestParsed', {})
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(lecture ? 1 : 0)
+    expect(h.onError).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('un déplacement ou une pause pendant l’attente sont respectés à la reprise', async () => {
+    playback.mockRejectedValueOnce(coupee()).mockResolvedValue(flux(1))
+    const { a, h, video } = await ouvrir()
+    a.load('f', 0, true)
+    await vi.waitFor(() => expect(h.onRetry).toHaveBeenCalled())
+    a.seek(900)
+    a.pause()
+    expect(h.onState).toHaveBeenLastCalledWith('paused')
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS[0])
+    await vi.waitFor(() => expect(video.getAttribute('src')).toContain('/direct'))
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 900 }))
+    largeur(video, 1920)
+    video.dispatchEvent(new Event('loadedmetadata'))
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('abandonne après la dernière tentative ; « Réessayer » repart de la même position', async () => {
+    playback.mockRejectedValue(coupee())
+    const { a, h } = await ouvrir()
+    a.load('f', 300, true)
+    await vi.advanceTimersByTimeAsync(attente)
+    await vi.waitFor(() => expect(h.onError).toHaveBeenCalledTimes(1))
+    expect(h.onError.mock.calls[0][0]).toBe('Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.')
+    expect(playback).toHaveBeenCalledTimes(RETRY_DELAYS.length + 1)
+    await vi.advanceTimersByTimeAsync(attente)
+    expect(playback).toHaveBeenCalledTimes(RETRY_DELAYS.length + 1)
+    playback.mockResolvedValue(flux(1))
+    a.retry!()
+    await appels(RETRY_DELAYS.length + 2)
+    expect(playback).toHaveBeenLastCalledWith('f', expect.objectContaining({ start: 300 }))
+    a.destroy()
+  })
+
+  it.each([[404, 'not_found'], [403, 'forbidden'], [429, 'too_many_streams'], [502, 'transcode_failed']])('n’insiste pas après une erreur définitive (%i %s)', async (statut, code) => {
+    playback.mockRejectedValue(new ApiError(statut, code, 'texte brut'))
+    const { a, h } = await ouvrir()
+    a.load('f', 0, true)
+    await vi.waitFor(() => expect(h.onError).toHaveBeenCalledTimes(1))
+    expect(h.onError.mock.calls[0][0]).not.toContain('texte brut')
+    await vi.advanceTimersByTimeAsync(attente)
+    expect(playback).toHaveBeenCalledTimes(1)
+    expect(h.onRetry).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('un transcodage qui échoue pendant la lecture n’a que l’essai de repli', async () => {
+    playback.mockImplementation(async () => flux(1, 'hls'))
+    const { a, h } = await ouvrir()
+    a.load('f', 0, true)
+    const echec = { fatal: true, type: 'networkError', details: 'manifestLoadError', response: { code: 502 }, networkDetails: { response: '{"error":"transcode_failed","message":"le transcodage a échoué"}' } }
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(1))
+    hlsjs.on.hlsError('hlsError', echec)
+    await vi.waitFor(() => expect(hlsjs.loadSource).toHaveBeenCalledTimes(2))
+    hlsjs.on.hlsError('hlsError', echec)
+    expect(h.onError).toHaveBeenCalledWith('Le serveur n’a pas réussi à préparer cette vidéo.')
+    expect(h.onRetry).not.toHaveBeenCalled()
+    a.destroy()
+  })
+
+  it('la fermeture et le changement de titre annulent la tentative en attente', async () => {
+    playback.mockRejectedValue(coupee())
+    const { a, h } = await ouvrir()
+    a.load('f', 0, true)
+    await vi.waitFor(() => expect(h.onRetry).toHaveBeenCalledTimes(1))
+    playback.mockResolvedValue(flux(2))
+    a.load('g', 0, true)
+    await appels(2)
+    await vi.advanceTimersByTimeAsync(attente)
+    expect(playback.mock.calls.filter((c: unknown[]) => c[0] === 'f')).toHaveLength(1)
+    playback.mockRejectedValue(coupee())
+    a.load('h', 0, true)
+    await vi.waitFor(() => expect(h.onRetry).toHaveBeenCalledTimes(2))
+    const avant = playback.mock.calls.length
+    a.destroy()
+    await vi.advanceTimersByTimeAsync(attente)
+    expect(playback).toHaveBeenCalledTimes(avant)
+  })
+
+  it('le salon, qui n’écoute pas les reprises, reçoit l’erreur aussitôt', async () => {
+    playback.mockRejectedValue(coupee())
+    const { a, h } = await ouvrir(false)
+    a.load('f', 0, true)
+    await vi.waitFor(() => expect(h.onError).toHaveBeenCalledTimes(1))
+    await vi.advanceTimersByTimeAsync(attente)
+    expect(playback).toHaveBeenCalledTimes(1)
+    a.destroy()
   })
 })
 
