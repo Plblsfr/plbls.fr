@@ -91,7 +91,7 @@ class EcranTelephone : ComponentActivity() {
         launch { virage.voix.absente.collect { if (it) Toast.makeText(this@EcranTelephone, R.string.voix_absente, Toast.LENGTH_LONG).show() } }
         if (autorisee) {
           virage.positions.collect {
-            carte.placer(it)
+            carte.placer(virage.surLaRoute(it))
             afficherVitesse(it)
             afficherAlertes()
           }

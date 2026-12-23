@@ -116,7 +116,8 @@ premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_st
 `POST /trajets` calcule le trajet entre deux points pour l'appli GPS Virage : le plus rapide et, s'il a un péage, le même sans péage, chacun
 avec son tracé complet, sa durée, son péage, son carburant (mêmes règles que ci-dessous) et ses manœuvres : numéro de type de Valhalla,
 indice du point de départ dans le tracé, durée, rue, panneau et consignes écrites et parlées en français. `depart.cap` (degrés, facultatif) évite
-de proposer un demi-tour quand la voiture roule déjà. `etape` ajoute un arrêt, `eviter_peages` écarte les péages. Rien n'est enregistré ni écrit dans les logs.
+de proposer un demi-tour quand la voiture roule déjà. `etape` ajoute un arrêt, `eviter_peages` écarte les péages. `recalcul`, envoyé par une voiture sortie de son
+trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de péage, pour répondre plus vite. Rien n'est enregistré ni écrit dans les logs.
 
 - **Limitations** : `limites` donne la vitesse autorisée le long du tracé (`edge.speed_limit` de `/trace_attributes`, soit le `maxspeed` d'OpenStreetMap), par morceaux de
   100 km au plus, et dit si la route est à double sens sans séparation. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.

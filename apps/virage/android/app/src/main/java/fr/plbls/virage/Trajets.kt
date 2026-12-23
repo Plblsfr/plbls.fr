@@ -44,12 +44,13 @@ class NonConnecte : Exception()
 fun Location.capUtile() = bearing.toInt().mod(360).takeIf { hasBearing() && speed > VITESSE_AVEC_CAP }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderTrajets(session: Session, position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS): List<Trajet> {
+fun demanderTrajets(session: Session, position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS, recalcul: Boolean = false): List<Trajet> {
   fun lieu(latitude: Double, longitude: Double) = JSONObject().put("lat", latitude).put("lon", longitude)
   val corps = JSONObject()
     .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
     .put("arrivee", lieu(route.arrivee.latitude, route.arrivee.longitude))
     .put("eviter_peages", route.eviterPeages)
+    .put("recalcul", recalcul)
     .putOpt("etape", route.etape?.let { lieu(it.latitude, it.longitude) })
   return lireTrajets(envoyerEscale(session, "trajets", corps, attenteMs)).ifEmpty { throw Refus(R.string.sans_trajet) }
 }

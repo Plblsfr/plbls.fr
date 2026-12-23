@@ -43,13 +43,15 @@ class Virage : Application() {
   val retardS = MutableStateFlow(0)
   val fermeture = MutableStateFlow(false)
   val proposition = MutableStateFlow<Proposition?>(null)
+  val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+  var suivie: Ligne? = null
   var parcouru = 0.0
   var etapeRestante: Lieu? = null
   val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
     suivrePosition().shareIn(
-      CoroutineScope(SupervisorJob() + Dispatchers.Main),
+      portee,
       SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
       replay = 1,
     )

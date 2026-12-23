@@ -4,10 +4,12 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val RETOUR_M = 50.0
-private const val AVANCE_M = 1500.0
+const val RETOUR_M = 50.0
+const val AVANCE_M = 1500.0
 private const val ECART_M = 45.0
-private const val ECARTS_AVANT_RECALCUL = 3
+private const val ECART_TOURNE_M = 20.0
+private const val ANGLE_TOURNE = 60.0
+private const val ECARTS_AVANT_RECALCUL = 2
 private const val ARRIVEE_M = 30.0
 private const val MINUTE_MS = 60_000L
 
@@ -36,7 +38,7 @@ data class Guidage(
 )
 
 class Guide(private val trajet: Trajet) {
-  private val ligne = Ligne(trajet.trace)
+  val ligne = Ligne(trajet.trace)
   private val manoeuvres = trajet.manoeuvres
   private val limites = trajet.limites.map { (debut, limite) -> ligne.cumul[debut] to limite }
   private val departs = manoeuvres.map { ligne.cumul[it.debut] }
@@ -46,15 +48,14 @@ class Guide(private val trajet: Trajet) {
   private var prochaine = 0
   private var annonce = Double.MAX_VALUE
 
-  fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long): Pair<Guidage, String?> {
-    val tolerance = max(ECART_M, 2 * precision)
+  fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long, cap: Int? = null): Pair<Guidage, String?> {
     var (ecart, lieu) = ligne.projeter(latitude, longitude, parcouru - RETOUR_M, parcouru + AVANCE_M, parcouru)
-    if (ecart > tolerance) {
+    if (ecart > ligne.tolerance(lieu, precision, cap)) {
       val partout = ligne.projeter(latitude, longitude, 0.0, ligne.longueur, parcouru)
       ecart = partout.first
       lieu = partout.second
     }
-    if (ecart <= tolerance) {
+    if (ecart <= ligne.tolerance(lieu, precision, cap)) {
       ecarts = 0
       parcouru = lieu
     } else {
@@ -115,6 +116,11 @@ class Guide(private val trajet: Trajet) {
     val longueur = departs[rang] - departs[rang - 1]
     return (ensuite + if (longueur > 0) manoeuvres[rang - 1].dureeS * distance / longueur else 0.0).roundToInt()
   }
+}
+
+fun Ligne.tolerance(lieu: Double, precision: Double, cap: Int?): Double {
+  val tourne = cap != null && ecartDeCap(cap.toDouble(), cap(lieu)) > ANGLE_TOURNE
+  return if (tourne) max(ECART_TOURNE_M, precision) else max(ECART_M, 2 * precision)
 }
 
 private fun arrondir(metres: Double, fin: Int = 300): Int {

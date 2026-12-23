@@ -2,7 +2,6 @@ package fr.plbls.virage
 
 import android.location.Location
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -81,7 +80,7 @@ fun limitationIci(alertes: List<Alerte>, ici: Point, cap: Double): Int? = alerte
   if (alerte.kmh == null || alerte.points.size < 2 || !cadre(alerte.points, 0.001).contient(ici)) return@filter false
   val ligne = Ligne(alerte.points)
   val (ecart, lieu) = ligne.projeter(ici.latitude(), ici.longitude(), 0.0, ligne.longueur, ligne.longueur)
-  val angle = abs((cap - ligne.cap(lieu) + 540).mod(360.0) - 180)
+  val angle = ecartDeCap(cap, ligne.cap(lieu))
   ecart <= COULOIR_M && (angle <= ANGLE_MAX || alerte.cap == null && angle >= 180 - ANGLE_MAX)
 }.mapNotNull(Alerte::kmh).minOrNull()
 
