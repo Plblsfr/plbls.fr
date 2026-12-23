@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,6 +37,20 @@ class ServiceTrajetTest {
     rouler()
     notifications.activeNotifications.single().notification.actions.single().actionIntent.send()
     verifierLArret()
+  }
+
+  @Test
+  fun laDestinationResteAReprendreApresLeDebranchement() {
+    rouler()
+    val route = EnRoute(Lieu("Lyon", "", 45.76, 4.84), etape = Lieu("Station", "", 46.1, 4.7))
+    instrumentation.runOnMainSync {
+      contexte.virage.partir(route)
+      ServiceTrajet.arreter(contexte)
+    }
+    verifierLArret()
+    assertNull(contexte.virage.enRoute.value)
+    assertEquals(route, contexte.virage.carnet.reprise.value?.route)
+    contexte.virage.carnet.oublier()
   }
 
   private fun rouler() {

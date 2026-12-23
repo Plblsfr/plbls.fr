@@ -47,6 +47,10 @@ class Virage : Application() {
   var parcouru = 0.0
   var enVoiture = false
   var etapeRestante: Lieu? = null
+    set(etape) {
+      field = etape
+      carnet.retenirEtape(etape)
+    }
   val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {

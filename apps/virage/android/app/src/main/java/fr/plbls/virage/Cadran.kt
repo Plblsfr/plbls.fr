@@ -22,12 +22,7 @@ private const val HAUSSE_DP = 16
 private const val MARGE_DP = 10
 
 class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(contexte, attributs) {
-  private val motif = TextView(context).apply {
-    setBackgroundResource(R.drawable.pilule)
-    textSize = 14f
-    setPadding(MARGE_DP.dp, MARGE_DP.dp / 2, MARGE_DP.dp, MARGE_DP.dp / 2)
-    isVisible = false
-  }
+  private val motif = contexte.pilule()
   private val vitesse = rond(26f, 600)
   private val limite = rond(19f, 700).apply {
     setBackgroundResource(R.drawable.limite)
@@ -82,6 +77,14 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
   }
 
   private val Int.dp get() = (this * context.resources.displayMetrics.density).roundToInt()
+}
+
+fun Context.pilule() = TextView(this).apply {
+  val marge = (MARGE_DP * resources.displayMetrics.density).roundToInt()
+  setBackgroundResource(R.drawable.pilule)
+  textSize = 14f
+  setPadding(marge, marge / 2, marge, marge / 2)
+  isVisible = false
 }
 
 fun kmh(position: Location) = (position.speed * 3.6).roundToInt()

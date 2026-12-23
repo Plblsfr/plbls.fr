@@ -49,6 +49,7 @@ class EcranTelephone : ComponentActivity() {
   private val depart: Depart by viewModels()
   private lateinit var retourSysteme: OnBackPressedCallback
   private var autorisee = false
+  private var reprise: EnRoute? = null
 
   private val demande = registerForActivityResult(RequestMultiplePermissions()) {}
   private val parametres = registerForActivityResult(StartActivityForResult()) { retour ->
@@ -89,6 +90,12 @@ class EcranTelephone : ComponentActivity() {
           }
         }
         launch { virage.guidage.collect(::afficherGuidage) }
+        launch {
+          virage.aReprendre().collect {
+            reprise = it
+            afficherReprise()
+          }
+        }
         launch { virage.vitesse.collect(::afficherLimite) }
         launch { virage.proche.collect(::afficherAlerte) }
         launch { virage.proposition.collect(::afficherOffre) }
@@ -175,6 +182,12 @@ class EcranTelephone : ComponentActivity() {
       virage.carnet.run { if (favori(arrivee)) retirer(Repere.FAVORI, arrivee) else garder(Repere.FAVORI, arrivee) }
       afficherFavori(arrivee)
     }
+    findViewById<View>(R.id.chercher).setOnClickListener {
+      findViewById<View>(R.id.barre).isVisible = true
+      ouvrirClavier()
+    }
+    findViewById<View>(R.id.reprendre).setOnClickListener { reprise?.let { depart.reprendre(it, carte.derniere) } }
+    findViewById<View>(R.id.etape).setOnClickListener { retirerEtape() }
     findViewById<View>(R.id.stations).setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, surTrajet = true) }
     findViewById<View>(R.id.oublier).setOnClickListener { depart.oublier() }
     findViewById<View>(R.id.prendre).setOnClickListener { virage.accepterDetour() }
@@ -184,7 +197,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.trajet).setOnClickListener {
       val choix = depart.etat.value as? Etat.Choix
       when {
-        choix == null -> if (ServiceTrajet.enCours.value) ServiceTrajet.arreter(this) else ServiceTrajet.demarrer(this)
+        choix == null -> if (ServiceTrajet.enCours.value) virage.arreterLeTrajet() else ServiceTrajet.demarrer(this)
         choix.connexion -> connecter()
         choix.trajets.isEmpty() -> depart.aller(choix.arrivee, carte.derniere)
         else -> partir(choix)
@@ -201,8 +214,23 @@ class EcranTelephone : ComponentActivity() {
 
   private fun definir(repere: Repere) {
     depart.definir(repere)
+    ouvrirClavier()
+  }
+
+  private fun ouvrirClavier() {
     findViewById<EditText>(R.id.recherche).requestFocus()
     clavier().show(WindowInsetsCompat.Type.ime())
+  }
+
+  private fun retirerEtape() {
+    val ici = carte.derniere ?: return
+    val bouton = findViewById<View>(R.id.etape)
+    bouton.isEnabled = false
+    lifecycleScope.launch {
+      val raison = virage.passerPar(null, ici)
+      bouton.isEnabled = true
+      if (raison != null) Toast.makeText(this@EcranTelephone, raison, Toast.LENGTH_LONG).show()
+    }
   }
 
   private fun ecouterLaRecherche() {
@@ -270,11 +298,23 @@ class EcranTelephone : ComponentActivity() {
     if (proches != null) afficherLieux(proches.lieux, proches.message)
     afficherFiltre(etat)
     if (choix != null) afficherChoix(choix) else afficherAccueil(actif, enRoute)
+    afficherReprise()
+  }
+
+  private fun afficherReprise() = findViewById<Button>(R.id.reprendre).run {
+    val route = reprise
+    isVisible = route != null && autorisee && depart.etat.value == Etat.Accueil
+    if (route != null) text = getString(R.string.reprendre_vers, route.arrivee.nom)
   }
 
   private fun afficherGuidage(guidage: Guidage?) {
     val visible = guidage != null && depart.etat.value == Etat.Accueil
-    listOf(R.id.consigne, R.id.son, R.id.stations).forEach { findViewById<View>(it).isVisible = visible }
+    listOf(R.id.consigne, R.id.son, R.id.stations, R.id.chercher).forEach { findViewById<View>(it).isVisible = visible }
+    findViewById<Button>(R.id.etape).run {
+      val etape = virage.etapeRestante
+      isVisible = visible && etape != null
+      if (etape != null) text = getString(R.string.retirer_cette_etape, etape.nom)
+    }
     afficherCadran()
     findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
     afficherAlerte(virage.proche.value)
@@ -418,7 +458,8 @@ class EcranTelephone : ComponentActivity() {
       calcul -> R.string.calcul
       choix.trajets.size > 1 -> R.string.deux_trajets
       choix.trajets.first().genre == HORS_RESEAU -> R.string.trajet_hors_reseau
-      else -> R.string.un_trajet
+      choix.trajets.first().peageCents == 0 -> R.string.un_trajet
+      else -> R.string.un_trajet_peage
     }
     val preferences = PREFERENCES.filter { virage.reglages[it] }.joinToString { getString(it.titre).replaceFirstChar(Char::lowercase) }
     ecrire(choix.arrivee.nom, getString(detail) + if (preferences.isEmpty()) "" else "\n" + getString(R.string.preferences_actives, preferences))
@@ -446,31 +487,14 @@ class EcranTelephone : ComponentActivity() {
 
   private fun ligneTrajet(liste: ViewGroup, trajet: Trajet, indice: Int, choisi: Boolean) =
     layoutInflater.inflate(R.layout.trajet, liste, false).apply {
-      val peage = when {
-        trajet.peageCents == 0 -> getString(R.string.peage_aucun)
-        trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))
-        else -> getString(R.string.peage, textePrix(trajet.peageCents))
-      }
       findViewById<TextView>(R.id.genre).apply {
-        setText(
-          when (trajet.genre) {
-            "sans_peage" -> R.string.sans_peage
-            HORS_RESEAU -> R.string.hors_reseau
-            "sans_bouchon" -> R.string.sans_bouchon
-            else -> R.string.rapide
-          },
-        )
+        setText(titreTrajet(trajet))
         if (choisi) {
           setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
           compoundDrawableTintList = getColorStateList(R.color.encre)
         }
       }
-      findViewById<TextView>(R.id.couts).text = if (trajet.genre == HORS_RESEAU) getString(R.string.couts_inconnus) else listOfNotNull(
-        getString(R.string.route_fermee).takeIf { trajet.fermeture },
-        texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
-        peage,
-        getString(R.string.carburant, textePrix(trajet.carburantCents)),
-      ).joinToString("\n")
+      findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
       findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)
       findViewById<TextView>(R.id.distance).text = texteDistance(trajet.distanceM)
       backgroundTintList = getColorStateList(if (choisi) R.color.choix else R.color.papier_2)

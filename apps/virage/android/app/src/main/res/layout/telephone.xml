@@ -40,6 +40,20 @@
         android:orientation="vertical">
 
         <ImageButton
+          android:id="@+id/chercher"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:layout_marginBottom="12dp"
+          android:backgroundTint="@color/surface"
+          android:contentDescription="@string/changer_destination"
+          android:elevation="6dp"
+          android:padding="13dp"
+          android:scaleType="fitCenter"
+          android:src="@drawable/ic_aller"
+          android:visibility="gone" />
+
+        <ImageButton
           android:id="@+id/stations"
           style="@style/Rond"
           android:layout_width="52dp"
@@ -169,6 +183,30 @@
         android:drawableTint="@color/attention"
         android:text="@string/ouvrir_reglages"
         android:textColor="@color/attention"
+        android:visibility="gone" />
+
+      <Button
+        android:id="@+id/reprendre"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/rose"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/encre_signal"
+        android:visibility="gone" />
+
+      <Button
+        android:id="@+id/etape"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/papier_3"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/encre"
         android:visibility="gone" />
 
       <Button
