@@ -207,6 +207,14 @@ impl AppState {
                 etat.lectures().purger(std::time::Instant::now());
             }
         });
+        let etat = self.clone();
+        tokio::spawn(async move {
+            let mut t = tokio::time::interval(Duration::from_secs(1));
+            loop {
+                t.tick().await;
+                etat.transcodeur().freiner(false).await;
+            }
+        });
         if self.emetteur().actif() {
             let etat = self.clone();
             tokio::spawn(async move {

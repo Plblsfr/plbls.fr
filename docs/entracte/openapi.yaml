@@ -47,7 +47,7 @@ components:
     "404":
       description: "`not_found`"
     stream401:
-      description: "`stream_expired` : jeton expiré, falsifié ou inconnu"
+      description: "`stream_expired` : jeton expiré, falsifié ou inconnu, ou segment recopié déjà effacé du serveur (rouvrir une lecture à cette position)"
 security:
   - session: []
   - bearer: []
@@ -174,9 +174,9 @@ paths:
         "200": { description: flux ouvert }
         "400": { description: piste, qualité ou position invalide }
         "404": { $ref: "#/components/responses/404" }
-        "429": { description: "`too_many_streams`" }
+        "429": { description: "`too_many_streams` : limite de lectures de la personne atteinte, toutes actives depuis moins de 60 s" }
         "502": { description: "`transcode_failed`" }
-        "503": { description: "`serveur_charge` : limite de transcodages ou dossier temporaire plein" }
+        "503": { description: "`serveur_charge` : limite de réencodages ou de recopies en cours, ou dossier temporaire plein" }
   /titles/{id}/download:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -252,6 +252,7 @@ paths:
         "200": { description: playlist }
         "401": { $ref: "#/components/responses/stream401" }
         "502": { description: "`transcode_failed` ou `transcode_timeout`" }
+        "503": { description: "`serveur_charge` : relancer le transcodage sur le CPU dépasserait `ENTRACTE_MAX_TRANSCODAGES` ; `aegis_unavailable`" }
   /stream/{jeton}/sub/{n}:
     parameters:
       - { $ref: "#/components/parameters/jeton" }

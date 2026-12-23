@@ -170,7 +170,7 @@ fn jeton_refuse() -> Response {
     erreur(
         StatusCode::UNAUTHORIZED,
         "stream_expired",
-        "flux expiré ou invalide",
+        "cette lecture a expiré, il faut la relancer",
     )
 }
 
@@ -182,20 +182,21 @@ fn limites(state: &AppState) -> Limites {
     }
 }
 
-fn charge() -> Response {
-    erreur(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "serveur_charge",
-        "le serveur est trop chargé, réessayez plus tard",
-    )
+fn charge(message: &str) -> Response {
+    erreur(StatusCode::SERVICE_UNAVAILABLE, "serveur_charge", message)
 }
 
 fn refus_de_transcodage(e: transcodage::Refus) -> Response {
     match e {
-        transcodage::Refus::Charge => charge(),
+        transcodage::Refus::Charge => charge(
+            "le serveur convertit déjà trop de films, il faut attendre qu’une conversion se termine",
+        ),
         transcodage::Refus::Erreur(e) => {
             tracing::error!("transcodage : {e}");
-            http::indisponible("transcode_failed", "transcodage impossible")
+            http::indisponible(
+                "transcode_failed",
+                "la conversion de ce film n’a pas pu démarrer",
+            )
         }
     }
 }
@@ -252,7 +253,9 @@ pub async fn ouvrir(
     if mode == Mode::Hls
         && state.transcodeur().taille().await > state.config().transcodage_max_octets
     {
-        return Err(charge());
+        return Err(charge(
+            "le serveur n’a plus de place pour convertir un film de plus, nouvel essai possible dans quelques minutes",
+        ));
     }
     let ouverture = Ouverture {
         sub: p.sub().to_string(),
@@ -272,7 +275,7 @@ pub async fn ouvrir(
             return Err(erreur(
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_streams",
-                "trop de lectures en cours sur ce compte",
+                "trop de films sont déjà en cours sur ce compte, il faut en fermer un pour lancer celui-ci",
             ));
         }
     };
@@ -450,7 +453,7 @@ async fn acces(state: &AppState, jeton: &str, entetes: &HeaderMap) -> Result<Acc
         Err(_) => Err(erreur(
             StatusCode::SERVICE_UNAVAILABLE,
             "aegis_unavailable",
-            "service de droits injoignable",
+            "les droits d’accès ne peuvent pas être vérifiés pour le moment",
         )),
     }
 }
@@ -547,15 +550,15 @@ pub async fn direct(
     Ok(r)
 }
 
-async fn relancer_sur_cpu(state: &AppState, flux: &str) -> bool {
+async fn relancer_sur_cpu(state: &AppState, flux: &str) -> Result<bool, transcodage::Refus> {
     let Some(mut p) = state.transcodeur().parametres(flux) else {
-        return false;
+        return Ok(false);
     };
     if p.copie_video {
-        return false;
+        return Ok(false);
     }
     if p.mode == ModeMateriel::Cpu {
-        return state.transcodeur().etat(flux) == Etat::EnCours;
+        return Ok(state.transcodeur().etat(flux) == Etat::EnCours);
     }
     state
         .materiel()
@@ -563,8 +566,13 @@ async fn relancer_sur_cpu(state: &AppState, flux: &str) -> bool {
     p.mode = ModeMateriel::Cpu;
     state
         .transcodeur()
-        .relancer(&state.config().ffmpeg, flux, &p)
-        .is_ok()
+        .relancer(
+            &state.config().ffmpeg,
+            flux,
+            &p,
+            state.config().max_transcodages,
+        )
+        .map(|()| true)
 }
 
 pub fn playlist_propre(brut: &str) -> String {
@@ -591,6 +599,14 @@ pub fn playlist_propre(brut: &str) -> String {
         }
     }
     sortie
+}
+
+fn playlist_a_partir_de(brut: &str, avance: f64) -> String {
+    playlist_propre(brut).replacen(
+        "#EXTM3U\n",
+        &format!("#EXTM3U\n#EXT-X-START:TIME-OFFSET={avance:.3},PRECISE=YES\n"),
+        1,
+    )
 }
 
 pub fn playlist_suffisante(texte: &str, avance: f64) -> bool {
@@ -650,24 +666,33 @@ pub async fn hls(
                 },
             )
         {
-            let mut r = Response::new(Body::from(liste.unwrap_or_else(|| playlist_propre(&texte))));
+            let mut r = Response::new(Body::from(
+                liste.unwrap_or_else(|| playlist_a_partir_de(&texte, abonnement.avance)),
+            ));
             entetes_de_flux(&mut r, "application/vnd.apple.mpegurl");
             return Ok(r);
         }
         match state.transcodeur().etat(&a.flux) {
-            Etat::EnCours => {}
-            Etat::Echec if !relance && relancer_sur_cpu(&state, &a.flux).await => relance = true,
+            Etat::EnCours => state.transcodeur().reprendre(&a.flux),
+            Etat::Echec
+                if !relance
+                    && relancer_sur_cpu(&state, &a.flux)
+                        .await
+                        .map_err(refus_de_transcodage)? =>
+            {
+                relance = true
+            }
             _ => {
                 return Err(http::indisponible(
                     "transcode_failed",
-                    "le transcodage a échoué",
+                    "la conversion de ce film a échoué",
                 ));
             }
         }
         if Instant::now() > limite {
             return Err(http::indisponible(
                 "transcode_timeout",
-                "le transcodage ne démarre pas",
+                "la conversion de ce film met trop de temps à démarrer",
             ));
         }
         tokio::time::sleep(PAS).await;
@@ -740,9 +765,13 @@ pub async fn segment(
             .dossier(&a.flux)
             .ok_or_else(introuvable)?;
         if let Ok(octets) = tokio::fs::read(dossier.join(&nom)).await {
+            state.transcodeur().noter_lecture(&a.flux, &nom);
             let mut r = Response::new(Body::from(octets));
             entetes_de_flux(&mut r, mime);
             return Ok(r);
+        }
+        if state.transcodeur().recopie_effacee(&a.flux, &nom) {
+            return Err(jeton_refuse());
         }
         match place {
             None => {
@@ -756,6 +785,7 @@ pub async fn segment(
         if state.transcodeur().etat(&a.flux) != Etat::EnCours || Instant::now() > limite {
             return Err(introuvable());
         }
+        state.transcodeur().reprendre(&a.flux);
         tokio::time::sleep(PAS).await;
     }
 }
@@ -890,7 +920,13 @@ pub async fn menage(state: &AppState) {
         }
     }
     let max = state.config().transcodage_max_octets;
-    for id in state.transcodeur().plafonner(max).await {
+    let t = state.transcodeur();
+    if t.taille().await > max / 4 * 3 {
+        t.freiner(true).await;
+        t.effacer_lus().await;
+    }
+    let recents = state.flux().recents(Instant::now());
+    for id in t.plafonner(max, &recents).await {
         tracing::warn!(
             "flux {id} arrêté : dossier de transcodage au-delà de ENTRACTE_TRANSCODE_MAX_GO"
         );

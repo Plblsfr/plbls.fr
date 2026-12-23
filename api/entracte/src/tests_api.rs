@@ -1072,11 +1072,6 @@ async fn lecture_directe_hls_jetons_et_limites() {
         st.texte()
     );
 
-    let charge = ouvrir(&e, "bob", &c, json!({})).await;
-    assert_eq!(
-        (charge.statut, charge.json()["error"].clone()),
-        (StatusCode::SERVICE_UNAVAILABLE, json!("serveur_charge"))
-    );
     let pid = e.state.transcodeur().pid(&flux_a).unwrap();
     assert_eq!(
         appel(
@@ -1264,6 +1259,125 @@ async fn changer_de_palier_ou_de_piste_reprend_a_la_meme_position() {
     );
 }
 
+async fn films_longs<const N: usize>(e: &Env, noms: [&str; N]) -> [String; N] {
+    static SOURCE: OnceLock<std::path::PathBuf> = OnceLock::new();
+    let source = SOURCE.get_or_init(|| {
+        let dest = medias().join("films/source-longue.mkv");
+        generer(
+            &dest,
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=1280x720:rate=1:duration=900",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=900",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-g",
+                "2",
+                "-c:a",
+                "aac",
+            ],
+        );
+        dest
+    });
+    for (n, nom) in noms.iter().enumerate() {
+        let chemin = format!("films/{nom}/{nom}.mkv");
+        let dest = medias().join(&chemin);
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        let _ = std::fs::hard_link(source, &dest);
+        e.monde.lock().unwrap().films.push(film_radarr(
+            300 + n as i64,
+            nom,
+            Some(&chemin.replacen("films", "/movies", 1)),
+        ));
+    }
+    synchro(e).await;
+    let mut ids = noms.map(String::from);
+    for id in &mut ids {
+        *id = id_de(e, id).await;
+    }
+    ids
+}
+
+fn recopie() -> Value {
+    json!({"support": {"containers": [], "video": ["h264"], "audio": []}})
+}
+
+#[tokio::test]
+async fn trois_recopies_demarrent_avec_une_limite_de_deux_reencodages() {
+    let Some(e) = env_avec(|c| c.max_transcodages = 2).await else {
+        return;
+    };
+    let ids = films_longs(&e, ["Long 1", "Long 2", "Long 3"]).await;
+    let mut lectures = Vec::new();
+    for (qui, id) in ["alice", "bob", "carole"].into_iter().zip(&ids) {
+        let r = ouvrir(&e, qui, id, recopie()).await;
+        assert_eq!(r.statut, StatusCode::OK, "{qui} : {}", r.texte());
+        let r = r.json();
+        assert_eq!(r["video"], json!({"codec": "h264", "copy": true}));
+        lectures.push(r["url"].as_str().unwrap().to_string());
+    }
+    assert_eq!(e.state.transcodeur().nombre(), 3);
+    for url in lectures {
+        let playlist = appel(&e, None, "GET", &url, None).await;
+        assert_eq!(playlist.statut, StatusCode::OK, "{}", playlist.texte());
+        assert!(
+            playlist
+                .texte()
+                .starts_with("#EXTM3U\n#EXT-X-START:TIME-OFFSET=0.000,PRECISE=YES\n"),
+            "la lecture part du début même si la suite est déjà recopiée : {}",
+            playlist.texte()
+        );
+        let segment = url.replace("hls.m3u8", "seg00000.ts");
+        assert_eq!(
+            appel(&e, None, "GET", &segment, None).await.statut,
+            StatusCode::OK
+        );
+    }
+}
+
+#[tokio::test]
+async fn reencodages_en_cours_refuses_au_dela_de_la_limite() {
+    let Some(e) = env_avec(|c| {
+        c.max_transcodages = 2;
+        c.transcodage_vitesse = 1.0;
+    })
+    .await
+    else {
+        return;
+    };
+    let ids = films_longs(&e, ["Long 1", "Long 2", "Long 3"]).await;
+    let petit = json!({"quality": "480p"});
+    let mut flux = String::new();
+    for (qui, id) in ["alice", "bob"].into_iter().zip(&ids) {
+        let r = ouvrir(&e, qui, id, petit.clone()).await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        flux = r.json()["stream_id"].as_str().unwrap().to_string();
+    }
+    let charge = ouvrir(&e, "carole", &ids[2], petit.clone()).await;
+    assert_eq!(
+        (charge.statut, charge.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("serveur_charge"))
+    );
+    assert!(
+        charge.json()["message"]
+            .as_str()
+            .unwrap()
+            .contains("convertit déjà trop de films")
+    );
+    let copie = ouvrir(&e, "carole", &ids[2], recopie()).await;
+    assert_eq!(copie.statut, StatusCode::OK, "{}", copie.texte());
+    e.state.transcodeur().arreter(&flux).await;
+    let r = ouvrir(&e, "carole", &ids[2], petit).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+}
+
 #[tokio::test]
 async fn aegis_en_panne_les_flux_en_cours_continuent_dix_minutes() {
     let Some(e) = env().await else { return };
@@ -1307,11 +1421,15 @@ async fn aegis_en_panne_les_flux_en_cours_continuent_dix_minutes() {
 
 #[tokio::test]
 async fn un_transcodage_partage_entre_les_spectateurs_d_un_titre() {
-    let Some(e) = env_avec(|c| c.max_transcodages = 1).await else {
+    let Some(e) = env_avec(|c| {
+        c.max_transcodages = 1;
+        c.transcodage_vitesse = 1.0;
+    })
+    .await
+    else {
         return;
     };
-    synchro(&e).await;
-    let a = id_de(&e, "Film A").await;
+    let [a] = films_longs(&e, ["Long 1"]).await;
     let demande = |debut: f64| json!({"quality": "480p", "start": debut});
     let alice = ouvrir(&e, "alice", &a, demande(0.0)).await;
     assert_eq!(alice.statut, StatusCode::OK, "{}", alice.texte());
