@@ -10,6 +10,8 @@
   <string name="recentrer">Recentrer</string>
   <string name="trajet">Trajet en cours</string>
   <string name="trajet_detail">Virage utilise ta position jusqu\'à l\'arrêt du trajet.</string>
+  <string name="veille_voiture">Virage dans la voiture</string>
+  <string name="veille_voiture_detail">Limitation et alertes jusqu\'au débranchement</string>
   <string name="autoriser">Autoriser</string>
   <string name="position_refusee">Virage a besoin de ta position. À l\'arrêt, touche Autoriser puis réponds sur le téléphone.</string>
   <string name="pret">Prêt à partir</string>

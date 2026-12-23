@@ -83,7 +83,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
   `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
-  déconnexion, par le bouton ou par la notification. Tant que la voiture est branchée, il repart après la fin d'un trajet, pour garder la limitation et les alertes.
+  déconnexion, par le bouton ou par la notification. Tant que la voiture est branchée, il repart après la fin d'un trajet, pour garder la limitation et les alertes : la notification le dit et n'a alors pas de bouton d'arrêt.
 
 ## Compiler
 
@@ -96,7 +96,7 @@ cd apps/virage/android
 ```
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
-vérifie que la carte y est dessinée. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
+vérifie que la carte y est dessinée. Sur un émulateur, placer d'abord son GPS à Brest (`adb emu geo fix -4.479738 48.407814`), sinon il déplace la carte pendant l'essai du cadrage. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
 Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.

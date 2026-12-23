@@ -127,7 +127,7 @@ class RenduVoitureTest {
     val ligne = Ligne(points.map { (longitude, latitude) -> Point.fromLngLat(longitude, latitude) })
     val entrer = Manoeuvre(26, 1, 60.0, 1, "Avenue Georges Pompidou", "", "", "", "", "Rue Jules Lesven", 60)
     val trajet = Trajet("rapide", ligne.points, 800, 90, emptyList(), 0, false, 0)
-    val lecteur = ImageReader.newInstance(1200, 600, PixelFormat.RGBA_8888, 3)
+    val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
     val virage = contexte.virage
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
@@ -135,30 +135,26 @@ class RenduVoitureTest {
       virage.enRoute.value = EnRoute(Lieu("Rennes", "", 48.11, -1.68), trajet)
       virage.suivie = ligne
       virage.parcouru = 0.0
-      virage.guidage.value = Guidage(entrer, null, 290, 278_800, 10_920, 1_798_000_000_000, horsRoute = false, arrive = false)
+      virage.guidage.value = Guidage(entrer, null, 290, 278_800, 10_920, 1_798_000_000_000, horsRoute = false, arrive = false, Limite(30), "Rue Jules Lesven")
       virage.rue.value = "Rue Jules Lesven"
       virage.vitesse.value = Vitesse(30)
       ecran.placer(paris().apply { latitude = BREST_LAT; longitude = BREST_LON; bearing = 355f })
     }
     listOf(Reglage.GRANDS_NOMS, Reglage.NOM_RUE).forEach { virage.reglages[it] = true }
     instrumentation.runOnMainSync {
-      val densite = Configuration().apply { densityDpi = 240 }
-      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(densite)))
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture)))
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
-      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, 1200, 600, 240))
-      ecran.onStableAreaChanged(Rect(498, 0, 1090, 600))
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
+      ecran.onStableAreaChanged(Rect(LARGEUR * 2 / 5, 0, LARGEUR * 9 / 10, HAUTEUR))
     }
-    repeat(60) {
+    placer()
+    val dessin = attendre(lecteur, 240_000)
+    repeat(10) {
       placer()
-      SystemClock.sleep(3_000)
+      SystemClock.sleep(2_000)
     }
-    lecteur.acquireLatestImage()?.use { image ->
-      val plan = image.planes[0]
-      val rendu = Bitmap.createBitmap(plan.rowStride / plan.pixelStride, 600, Bitmap.Config.ARGB_8888)
-      rendu.copyPixelsFromBuffer(plan.buffer)
-      File(contexte.getExternalFilesDir(null), "cadrage.png").outputStream().use { rendu.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    attendre(lecteur, 10_000)
     listOf(Reglage.GRANDS_NOMS, Reglage.NOM_RUE).forEach { virage.reglages[it] = false }
     instrumentation.runOnMainSync {
       val etape = ((ecran.onGetTemplate() as NavigationTemplate).navigationInfo as RoutingInfo).currentStep!!
@@ -168,6 +164,7 @@ class RenduVoitureTest {
       controle.moveToState(Lifecycle.State.DESTROYED)
       ServiceTrajet.arreter(contexte)
     }
+    assertTrue("Carte absente : $dessin % de la surface dessinée", dessin >= DESSIN_ATTENDU)
   }
 
   @Test

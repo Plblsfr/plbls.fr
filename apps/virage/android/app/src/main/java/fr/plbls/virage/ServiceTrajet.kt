@@ -67,18 +67,18 @@ class ServiceTrajet : LifecycleService() {
     val arreter = PendingIntent.getService(
       this, 0, Intent(this, ServiceTrajet::class.java).setAction(ARRETER), PendingIntent.FLAG_IMMUTABLE,
     )
+    val veille = virage.enVoiture && guidage == null
     return Notification.Builder(this, CANAL)
       .setSmallIcon(R.drawable.ic_trajet)
-      .setContentTitle(guidage?.let { titreConsigne(it) } ?: getString(R.string.trajet))
-      .setContentText(guidage?.let { texteConsigne(it) } ?: getString(R.string.trajet_detail))
+      .setContentTitle(guidage?.let { titreConsigne(it) } ?: getString(if (veille) R.string.veille_voiture else R.string.trajet))
+      .setContentText(guidage?.let { texteConsigne(it) } ?: getString(if (veille) R.string.veille_voiture_detail else R.string.trajet_detail))
       .setOnlyAlertOnce(true)
       .setCategory(Notification.CATEGORY_NAVIGATION)
       .setOngoing(true)
       .setContentIntent(ouvrir)
-      .addAction(
-        Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_trajet), getString(R.string.arreter), arreter)
-          .build(),
-      )
+      .apply {
+        if (!veille) addAction(Notification.Action.Builder(Icon.createWithResource(this@ServiceTrajet, R.drawable.ic_trajet), getString(R.string.arreter), arreter).build())
+      }
       .build()
   }
 

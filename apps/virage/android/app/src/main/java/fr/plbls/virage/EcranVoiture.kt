@@ -83,6 +83,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   private fun suivre() {
     if (suivi != null || !carContext.positionAutorisee()) return
+    carContext.virage.enVoiture = true
     suivi = lifecycleScope.launch {
       launch { ServiceTrajet.enCours.collect { if (!it) ServiceTrajet.demarrer(carContext) } }
       launch {
@@ -227,6 +228,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onDestroy(owner: LifecycleOwner) {
     if (navigue) carContext.getCarService(NavigationManager::class.java).navigationEnded()
     navigue = false
+    carContext.virage.enVoiture = false
     detacher()
   }
 

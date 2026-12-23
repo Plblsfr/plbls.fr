@@ -42,6 +42,7 @@ class Virage : Application() {
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
   var parcouru = 0.0
+  var enVoiture = false
   var etapeRestante: Lieu? = null
   val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }
