@@ -53,6 +53,8 @@ pub struct SousTitre {
     pub externe: Option<String>,
     #[serde(default)]
     pub force: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,6 +64,8 @@ pub struct Analyse {
     pub video: Option<Video>,
     pub audio: Vec<Audio>,
     pub sous_titres: Vec<SousTitre>,
+    #[serde(default)]
+    pub sous_titres_image: Option<Vec<SousTitre>>,
 }
 
 impl Analyse {
@@ -84,6 +88,20 @@ impl Analyse {
                 hauteur: s["height"].as_i64().unwrap_or(0),
                 bits: bits_de(s),
             });
+        let sous_titres = |garder: fn(&str) -> bool| -> Vec<SousTitre> {
+            de_type("subtitle")
+                .filter(|s| garder(s["codec_name"].as_str().unwrap_or_default()))
+                .map(|s| SousTitre {
+                    index: s["index"].as_i64(),
+                    codec: s["codec_name"].as_str().unwrap_or_default().to_string(),
+                    langue: tags(s, "language"),
+                    titre: tags(s, "title"),
+                    externe: None,
+                    force: s["disposition"]["forced"].as_i64().unwrap_or(0) == 1,
+                    version: None,
+                })
+                .collect()
+        };
         Analyse {
             conteneur: v["format"]["format_name"]
                 .as_str()
@@ -103,21 +121,28 @@ impl Analyse {
                     canaux: s["channels"].as_i64().unwrap_or(2),
                 })
                 .collect(),
-            sous_titres: de_type("subtitle")
-                .filter(|s| {
-                    filtre::sous_titre_autorise(s["codec_name"].as_str().unwrap_or_default(), None)
-                })
-                .map(|s| SousTitre {
-                    index: s["index"].as_i64(),
-                    codec: s["codec_name"].as_str().unwrap_or_default().to_string(),
-                    langue: tags(s, "language"),
-                    titre: tags(s, "title"),
-                    externe: None,
-                    force: s["disposition"]["forced"].as_i64().unwrap_or(0) == 1,
-                })
-                .collect(),
+            sous_titres: sous_titres(|c| filtre::sous_titre_autorise(c, None)),
+            sous_titres_image: Some(sous_titres(filtre::sous_titre_image)),
         }
     }
+}
+
+const LIGNES_ERREUR: usize = 5;
+const LONGUEUR_ERREUR: usize = 500;
+
+pub fn fin_des_erreurs(stderr: &[u8]) -> String {
+    let texte = String::from_utf8_lossy(stderr);
+    let mut lignes: Vec<&str> = texte
+        .lines()
+        .rev()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take(LIGNES_ERREUR)
+        .collect();
+    lignes.reverse();
+    let joint = lignes.join(" | ");
+    let exces = joint.chars().count().saturating_sub(LONGUEUR_ERREUR);
+    joint.chars().skip(exces).collect()
 }
 
 pub async fn analyser(ffprobe: &str, chemin: &Path) -> Result<Analyse, String> {
@@ -132,14 +157,18 @@ pub async fn analyser(ffprobe: &str, chemin: &Path) -> Result<Analyse, String> {
     ])
     .arg(chemin)
     .stdin(Stdio::null())
-    .stderr(Stdio::null())
+    .stderr(Stdio::piped())
     .kill_on_drop(true);
     let sortie = tokio::time::timeout(Duration::from_secs(120), c.output())
         .await
         .map_err(|_| "ffprobe trop long".to_string())?
         .map_err(|e| format!("ffprobe : {e}"))?;
     if !sortie.status.success() {
-        return Err("ffprobe a échoué".into());
+        return Err(format!(
+            "{} : {}",
+            sortie.status,
+            fin_des_erreurs(&sortie.stderr)
+        ));
     }
     let v: Value = serde_json::from_slice(&sortie.stdout).map_err(|e| format!("ffprobe : {e}"))?;
     Ok(Analyse::depuis(&v))
@@ -264,6 +293,14 @@ pub async fn sous_titres_externes(video: &Path) -> Vec<SousTitre> {
         {
             continue;
         }
+        let version = e.metadata().await.ok().map(|m| {
+            let modifie = m
+                .modified()
+                .ok()
+                .and_then(|d| d.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            format!("{}-{modifie}", m.len())
+        });
         let langue = (morceaux.len() > 1)
             .then(|| morceaux[0].to_string())
             .filter(|l| l.len() <= 8 && l.chars().all(|c| c.is_ascii_alphabetic() || c == '-'));
@@ -276,6 +313,7 @@ pub async fn sous_titres_externes(video: &Path) -> Vec<SousTitre> {
             force: morceaux[..morceaux.len() - 1]
                 .iter()
                 .any(|m| m.eq_ignore_ascii_case("forced")),
+            version,
         });
     }
     trouves.sort_by(|a, b| a.externe.cmp(&b.externe));
@@ -297,7 +335,9 @@ mod tests {
                 {"index": 2, "codec_type": "audio", "codec_name": "eac3", "channels": 6, "tags": {"language": "fre", "title": "VF"}},
                 {"index": 3, "codec_type": "audio", "codec_name": "aac", "tags": {"language": "und"}},
                 {"index": 4, "codec_type": "subtitle", "codec_name": "subrip", "disposition": {"forced": 1}, "tags": {"language": "fre"}},
-                {"index": 5, "codec_type": "subtitle", "codec_name": "hdmv_pgs_subtitle"}
+                {"index": 5, "codec_type": "subtitle", "codec_name": "hdmv_pgs_subtitle", "tags": {"language": "eng"}},
+                {"index": 6, "codec_type": "subtitle", "codec_name": "dvd_subtitle"},
+                {"index": 7, "codec_type": "subtitle", "codec_name": "eia_608"}
             ]
         }));
         assert_eq!(a.conteneur, "matroska,webm");
@@ -310,6 +350,37 @@ mod tests {
         assert_eq!(a.audio[1].canaux, 2);
         assert_eq!(a.sous_titres.len(), 1);
         assert!(a.sous_titres[0].force);
+        let images: Vec<_> = a
+            .sous_titres_image
+            .iter()
+            .flatten()
+            .map(|s| (s.index, s.codec.as_str(), s.langue.as_deref()))
+            .collect();
+        assert_eq!(
+            images,
+            [
+                (Some(5), "hdmv_pgs_subtitle", Some("eng")),
+                (Some(6), "dvd_subtitle", None)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn erreurs_de_ffprobe_rapportees_et_bornees() {
+        let d = tempfile::tempdir().unwrap();
+        let casse = d.path().join("Casse.mkv");
+        std::fs::write(&casse, b"pas une video").unwrap();
+        let e = analyser("ffprobe", &casse).await.unwrap_err();
+        assert!(e.contains("Casse.mkv"), "{e}");
+        let lignes: String = (0..50).map(|n| format!("erreur {n}\n\n")).collect();
+        assert_eq!(
+            fin_des_erreurs(lignes.as_bytes()),
+            "erreur 45 | erreur 46 | erreur 47 | erreur 48 | erreur 49"
+        );
+        assert_eq!(
+            fin_des_erreurs("é".repeat(9000).as_bytes()).chars().count(),
+            500
+        );
     }
 
     #[test]

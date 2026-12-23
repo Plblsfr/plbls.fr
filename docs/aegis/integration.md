@@ -81,7 +81,7 @@ avec le justificatif de l'appelant : aegis reste seul juge. Détail : [fonctionn
 
 `AEGIS_URL` et `AEGIS_TOKEN_ENTRACTE` (application `entracte` chez aegis) : Entracte envoie son manifeste
 (`entracte:access`, `entracte:request`, `entracte:admin`, fermées par défaut) et lit les droits par `POST /v1/effective` (cache borné par
-`valid_until`, 30 s au plus). Sans aegis, toutes ses permissions sont refusées. Voir [docs/entracte](../entracte/README.md).
+`valid_until`, 30 s au plus), et par `POST /v1/check/batch` pour ne prévenir d'une nouvelle demande que des administrateurs confirmés. Sans aegis, toutes ses permissions sont refusées. Voir [docs/entracte](../entracte/README.md).
 
 ## Régie
 

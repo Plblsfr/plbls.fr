@@ -64,6 +64,47 @@ fn habituel(titres: &[Value], cle: &str, valable: impl Fn(&Value) -> bool) -> Op
         .map(|(v, _)| v)
 }
 
+fn verifier(options: &Value, choix: &Reglages) -> Result<(), String> {
+    let connu = |liste: &str, cle: &str, v: Value| {
+        options[liste]
+            .as_array()
+            .is_some_and(|l| l.iter().any(|x| x[cle] == v))
+    };
+    if choix
+        .profil
+        .is_some_and(|p| !connu("profiles", "id", json!(p)))
+    {
+        return Err("profil de qualité inconnu".into());
+    }
+    if choix
+        .racine
+        .as_ref()
+        .is_some_and(|r| !connu("folders", "path", json!(r)))
+    {
+        return Err("emplacement inconnu".into());
+    }
+    if choix
+        .tags
+        .as_ref()
+        .is_some_and(|t| !t.iter().all(|x| connu("tags", "id", json!(x))))
+    {
+        return Err("tag inconnu".into());
+    }
+    Ok(())
+}
+
+fn sans_separateur(chemin: &str) -> &str {
+    chemin.trim_end_matches(['/', '\\'])
+}
+
+fn chemin_deplace(titre: &Value, racine: &str) -> Option<String> {
+    let dossier = titre["path"]
+        .as_str()?
+        .strip_prefix(sans_separateur(titre["rootFolderPath"].as_str()?))
+        .filter(|d| d.starts_with(['/', '\\']) && !sans_separateur(d).is_empty())?;
+    Some(format!("{}{dossier}", sans_separateur(racine)))
+}
+
 pub struct Client<'a> {
     arr: &'a Arr,
     http: &'a reqwest::Client,
@@ -274,29 +315,22 @@ impl<'a> Client<'a> {
 
     async fn reglages(&self, choix: &Reglages, bibliotheque: &str) -> Result<Envoi, String> {
         let o = self.options(bibliotheque).await?;
-        let connu = |liste: &str, cle: &str, v: &Value| {
-            o[liste]
-                .as_array()
-                .is_some_and(|l| l.iter().any(|x| &x[cle] == v))
-        };
+        verifier(&o, choix)?;
         let profil = match choix.profil {
-            Some(p) if connu("profiles", "id", &json!(p)) => p,
-            Some(_) => return Err("profil de qualité inconnu".into()),
+            Some(p) => p,
             None => o["defaults"]["profile"]
                 .as_i64()
                 .ok_or("aucun profil de qualité")?,
         };
         let racine = match &choix.racine {
-            Some(r) if connu("folders", "path", &json!(r)) => r.clone(),
-            Some(_) => return Err("emplacement inconnu".into()),
+            Some(r) => r.clone(),
             None => o["defaults"]["folder"]
                 .as_str()
                 .ok_or("aucun dossier racine")?
                 .to_string(),
         };
         let tags = match &choix.tags {
-            Some(t) if t.iter().all(|x| connu("tags", "id", &json!(x))) => t.clone(),
-            Some(_) => return Err("tag inconnu".into()),
+            Some(t) => t.clone(),
             None => o["defaults"]["tags"]
                 .as_array()
                 .map(|l| l.iter().filter_map(Value::as_i64).collect())
@@ -319,7 +353,43 @@ impl<'a> Client<'a> {
             .map(|_| ())
     }
 
-    pub async fn ajouter_film(&self, tmdb_id: i64, choix: &Reglages) -> Result<(), String> {
+    async fn mettre_a_jour(
+        &self,
+        bibliotheque: &str,
+        id: i64,
+        mut titre: Value,
+        choix: &Reglages,
+        sans_fichier: bool,
+    ) -> Result<bool, String> {
+        if choix.profil.is_some() || choix.racine.is_some() || choix.tags.is_some() {
+            verifier(&self.options(bibliotheque).await?, choix)?;
+        }
+        if let Some(p) = choix.profil {
+            titre["qualityProfileId"] = json!(p);
+        }
+        if let Some(t) = &choix.tags {
+            titre["tags"] = json!(t);
+        }
+        let voulue = choix.racine.as_deref().filter(|r| {
+            titre["rootFolderPath"]
+                .as_str()
+                .is_none_or(|a| sans_separateur(a) != sans_separateur(r))
+        });
+        let deplace = voulue
+            .filter(|_| sans_fichier)
+            .and_then(|r| Some((r, chemin_deplace(&titre, r)?)));
+        let mut chemin = format!("{bibliotheque}/{id}");
+        if let Some((racine, nouveau)) = &deplace {
+            titre["path"] = json!(nouveau);
+            titre["rootFolderPath"] = json!(racine);
+            chemin.push_str("?moveFiles=true");
+        }
+        self.envoyer(self.requete(reqwest::Method::PUT, &chemin).json(&titre))
+            .await?;
+        Ok(voulue.is_some() && deplace.is_none())
+    }
+
+    pub async fn ajouter_film(&self, tmdb_id: i64, choix: &Reglages) -> Result<bool, String> {
         let existant = self
             .films()
             .await?
@@ -328,17 +398,15 @@ impl<'a> Client<'a> {
         if let Some(f) = existant {
             let mut m = self.get(&format!("/movie/{}", f.id)).await?;
             m["monitored"] = json!(true);
-            self.envoyer(
-                self.requete(reqwest::Method::PUT, &format!("/movie/{}", f.id))
-                    .json(&m),
-            )
-            .await?;
-            if choix.sans_recherche {
-                return Ok(());
+            let sans_fichier = m["hasFile"] == false;
+            let garde = self
+                .mettre_a_jour("/movie", f.id, m, choix, sans_fichier)
+                .await?;
+            if !choix.sans_recherche {
+                self.commande(json!({ "name": "MoviesSearch", "movieIds": [f.id] }))
+                    .await?;
             }
-            return self
-                .commande(json!({ "name": "MoviesSearch", "movieIds": [f.id] }))
-                .await;
+            return Ok(garde);
         }
         let mut m = self
             .get(&format!("/movie/lookup/tmdb?tmdbId={tmdb_id}"))
@@ -355,7 +423,7 @@ impl<'a> Client<'a> {
         m["addOptions"] = json!({ "searchForMovie": !choix.sans_recherche });
         self.envoyer(self.requete(reqwest::Method::POST, "/movie").json(&m))
             .await
-            .map(|_| ())
+            .map(|_| false)
     }
 
     pub async fn ajouter_serie(
@@ -364,7 +432,7 @@ impl<'a> Client<'a> {
         tvdb_id: Option<i64>,
         saisons: Option<&[i32]>,
         choix: &Reglages,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let surveillee =
             |n: i64| n > 0 && saisons.is_none_or(|s| s.iter().any(|x| i64::from(*x) == n));
         let existant =
@@ -382,18 +450,17 @@ impl<'a> Client<'a> {
                     }
                 }
             }
-            self.envoyer(
-                self.requete(reqwest::Method::PUT, &format!("/series/{}", s.id))
-                    .json(&v),
-            )
-            .await?;
+            let sans_fichier = v["statistics"]["episodeFileCount"] == 0;
+            let garde = self
+                .mettre_a_jour("/series", s.id, v, choix, sans_fichier)
+                .await?;
             if choix.sans_recherche {
-                return Ok(());
+                return Ok(garde);
             }
-            return match saisons {
+            match saisons {
                 None => {
                     self.commande(json!({ "name": "SeriesSearch", "seriesId": s.id }))
-                        .await
+                        .await?;
                 }
                 Some(liste) => {
                     for n in liste {
@@ -402,9 +469,9 @@ impl<'a> Client<'a> {
                         )
                         .await?;
                     }
-                    Ok(())
                 }
-            };
+            }
+            return Ok(garde);
         }
         let terme = match tvdb_id {
             Some(t) => format!("tvdb:{t}"),
@@ -435,7 +502,7 @@ impl<'a> Client<'a> {
         v["addOptions"] = json!({ "searchForMissingEpisodes": !choix.sans_recherche });
         self.envoyer(self.requete(reqwest::Method::POST, "/series").json(&v))
             .await
-            .map(|_| ())
+            .map(|_| false)
     }
 }
 
@@ -528,6 +595,98 @@ mod tests {
             (json!(2), json!("/tv"))
         );
         assert_eq!(ajout["addOptions"]["searchForMissingEpisodes"], true);
+    }
+
+    async fn mise_a_jour(
+        service: &'static str,
+        titre: Value,
+        choix: Reglages,
+    ) -> (Result<bool, String>, Option<crate::testutil::Requete>) {
+        let s = faux(move |r| {
+            let bibliotheque = format!("/api/v3/{service}");
+            let corps = |v: Value| (200, v.to_string().into_bytes());
+            match (r.methode.as_str(), r.chemin.as_str()) {
+                ("GET", c) if c == bibliotheque => corps(json!([titre])),
+                ("GET", c) if c == format!("{bibliotheque}/4") => corps(titre.clone()),
+                _ => radarr_complet(r),
+            }
+        })
+        .await;
+        let arr = sans_config(&s.url);
+        let http = reqwest::Client::new();
+        let client = Client::new(&arr, &http);
+        let r = if service == "movie" {
+            client.ajouter_film(103, &choix).await
+        } else {
+            client.ajouter_serie(103, None, None, &choix).await
+        };
+        (r, s.requetes().into_iter().find(|x| x.methode == "PUT"))
+    }
+
+    fn connu(fichier: bool) -> Value {
+        json!({"id": 4, "tmdbId": 103, "hasFile": fichier, "statistics": {"episodeFileCount": i32::from(fichier)},
+            "qualityProfileId": 6, "tags": [3], "path": "/films-4k/T (2020)", "rootFolderPath": "/films-4k/"})
+    }
+
+    #[tokio::test]
+    async fn titre_connu_reprend_les_reglages_choisis_sans_deplacer_de_fichier() {
+        for service in ["movie", "series"] {
+            let choix = Reglages {
+                racine: Some("/films".into()),
+                profil: Some(1),
+                tags: Some(vec![5]),
+                sans_recherche: false,
+            };
+            let regle = |v: &Value| {
+                (
+                    v["qualityProfileId"].clone(),
+                    v["tags"].clone(),
+                    v["path"].clone(),
+                )
+            };
+            let (r, maj) = mise_a_jour(service, connu(true), choix.clone()).await;
+            let maj = maj.unwrap();
+            assert_eq!((r, maj.query.as_str()), (Ok(true), ""), "{service}");
+            assert_eq!(
+                regle(&maj.json()),
+                (json!(1), json!([5]), json!("/films-4k/T (2020)"))
+            );
+
+            let (r, maj) = mise_a_jour(service, connu(false), choix).await;
+            let maj = maj.unwrap();
+            assert_eq!(
+                (r, maj.query.as_str()),
+                (Ok(false), "moveFiles=true"),
+                "{service}"
+            );
+            assert_eq!(
+                regle(&maj.json()),
+                (json!(1), json!([5]), json!("/films/T (2020)"))
+            );
+
+            let (r, maj) = mise_a_jour(service, connu(false), Reglages::default()).await;
+            assert_eq!(r, Ok(false));
+            assert_eq!(
+                regle(&maj.unwrap().json()),
+                (json!(6), json!([3]), json!("/films-4k/T (2020)")),
+                "un réglage laissé par défaut garde celui du titre"
+            );
+
+            let meme = Reglages {
+                racine: Some("/films-4k".into()),
+                ..Reglages::default()
+            };
+            let (r, maj) = mise_a_jour(service, connu(true), meme).await;
+            assert_eq!((r, maj.unwrap().query.as_str()), (Ok(false), ""));
+
+            let inconnu = Reglages {
+                profil: Some(99),
+                ..Reglages::default()
+            };
+            let (r, maj) = mise_a_jour(service, connu(true), inconnu).await;
+            assert_eq!(r, Err("profil de qualité inconnu".to_string()));
+            assert!(maj.is_none());
+        }
     }
 
     fn radarr_complet(r: &crate::testutil::Requete) -> (u16, Vec<u8>) {

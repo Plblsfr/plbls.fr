@@ -2,6 +2,7 @@ import { confirmation } from '@plbls/ui-svelte'
 import { fireEvent, render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { entracteApi } from '../../lib/api'
+import { notify } from '../../lib/ui'
 import EntracteAdmin from './EntracteAdmin.svelte'
 import type { ActivityHistoryItem, ActivitySystem, ActivityTasks, ActivityUsers } from './activite'
 import type { ArrQueueItem, ArrRelease, ArrTitle } from './arr'
@@ -185,6 +186,40 @@ describe('EntracteAdmin : état et demandes', () => {
     expect(vue.getByText('Le Règne (2023)')).toBeTruthy()
   })
 
+  const reglages = { folders: [{ path: '/films', free: null }, { path: '/films-4k', free: null }], profiles: [{ id: 7, name: 'HD-1080p' }, { id: 9, name: 'Ultra-HD' }], tags: [{ id: 2, label: 'vf' }], defaults: { folder: '/films-4k', profile: 9, tags: [2], availability: null } }
+  const ouvrirAcceptation = async (titres: ArrTitle[], reponse: Partial<EntracteRequest> = {}) => {
+    arr(titres)
+    vi.spyOn(entracteApi, 'status').mockResolvedValue(sain)
+    vi.spyOn(entracteApi, 'adminRequests').mockImplementation(async (f) => ({ items: f.state === 'en_attente' ? [demande({})] : [] }))
+    vi.spyOn(entracteApi, 'sendOptions').mockResolvedValue(reglages)
+    const accepter = vi.spyOn(entracteApi, 'accept').mockResolvedValue(demande({ state: 'acceptee', sent: true, ...reponse }))
+    const vue = render(EntracteAdmin)
+    await fireEvent.click(await vue.findByRole('button', { name: 'Accepter…' }))
+    const profil = await vue.findByRole('combobox', { name: 'Profil de qualité' }) as HTMLSelectElement
+    return { vue, accepter, profil }
+  }
+
+  it('accepter un titre déjà dans Radarr part de ses réglages et n’envoie que les changements', async () => {
+    const { vue, accepter, profil } = await ouvrirAcceptation([{ ...film, tags: [] }])
+    expect(profil.selectedOptions[0].textContent).toBe('HD-1080p')
+    expect((vue.getByRole('combobox', { name: 'Emplacement' }) as HTMLSelectElement).selectedOptions[0].textContent).toBe('/films')
+    expect((vue.getByRole('checkbox', { name: 'vf' }) as HTMLInputElement).checked).toBe(false)
+    expect(vue.getByText(/déjà dans Radarr : voici ses réglages actuels/)).toBeTruthy()
+    await fireEvent.change(profil, { target: { value: profil.options[1].value } })
+    await fireEvent.click(vue.getByRole('button', { name: 'Accepter et envoyer à Radarr' }))
+    await vi.waitFor(() => expect(accepter).toHaveBeenCalledWith('d1', { profile: 9 }))
+  })
+
+  it('un titre qui a déjà des fichiers garde son emplacement, et l’écran le dit', async () => {
+    const dire = vi.spyOn(notify, 'fail').mockImplementation(() => {})
+    const { vue, accepter } = await ouvrirAcceptation([{ ...film, has_file: true }], { folder_kept: true })
+    expect(vue.queryByRole('combobox', { name: 'Emplacement' })).toBeNull()
+    expect(vue.getByText(/son emplacement ne se change que dans Radarr/)).toBeTruthy()
+    await fireEvent.click(vue.getByRole('button', { name: 'Accepter et envoyer à Radarr' }))
+    await vi.waitFor(() => expect(accepter).toHaveBeenCalledWith('d1', {}))
+    await vi.waitFor(() => expect(dire).toHaveBeenCalledWith(expect.stringContaining('son emplacement n’a pas été changé')))
+  })
+
   it('une demande acceptée montre l’avancement de son téléchargement', async () => {
     acceptee()
     arr([film], [enFile])
@@ -291,7 +326,7 @@ describe('EntracteAdmin : activité', () => {
     expect(cpu.getAttribute('aria-valuenow')).toBe('93')
     expect(cpu.closest('.adm-carte')!.classList.contains('erreur')).toBe(true)
     expect(vue.getByRole('progressbar', { name: 'Mémoire' }).getAttribute('aria-valuenow')).toBe('50')
-    expect(vue.getByText('Transcodages : 1/4 · threads : 3')).toBeTruthy()
+    expect(vue.getByText('Réencodages en cours : 1/4 · threads : 3')).toBeTruthy()
     const lignes = [...vue.getByLabelText('Tâches en cours').querySelectorAll('li')]
     expect(lignes.map((l) => l.querySelector('strong')!.textContent)).toEqual(['Le Règne', 'La Combe · S1 E2 · Retour'])
     expect(lignes[0].textContent).toContain('Lecture · 720p · Alice')
@@ -306,6 +341,16 @@ describe('EntracteAdmin : activité', () => {
     const telecharge = (await vue.findByText('Les Marées')).closest('li')!
     expect(telecharge.textContent).toContain('Dora')
     expect(telecharge.textContent).toContain('4,5 Go')
+  })
+
+  it('ne compte face à la limite que les réencodages en cours, ni les recopies ni les conversions finies', async () => {
+    const [encours] = taches().transcodes
+    const { vue } = await activite(taches({
+      transcodes: [encours, { ...encours, id: 4, copy: true }, { ...encours, id: 5, cpu: null, memory: null }],
+      limits: { transcodes: 2, threads: 3, speed: 2 },
+    }))
+    expect((await vue.findByLabelText('Tâches en cours')).querySelectorAll('li').length).toBe(4)
+    expect(vue.getByText('Réencodages en cours : 1/2 · threads : 3')).toBeTruthy()
   })
 
   it('arrête un transcodage après confirmation', async () => {

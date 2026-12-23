@@ -1,9 +1,11 @@
+import { fireEvent, render } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { entracteApi } from '../../lib/api'
+import { ApiError, entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
-import { failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
+import RequestForm from './RequestForm.svelte'
+import { changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
 const serie = (seasons: Partial<RequestableSeries['seasons'][number]>[]): RequestableSeries => ({
   tmdb_id: 201, title: 'La Série', year: 2019, poster_url: null,
@@ -66,7 +68,30 @@ describe('sections de l’app', () => {
   })
 })
 
+describe('formulaire de demande', () => {
+  it('le refus au-delà de la limite s’affiche et le formulaire reste ouvert', async () => {
+    const message = 'Tu as déjà 20 demandes en attente. Attends une réponse avant d’en faire une autre.'
+    vi.spyOn(entracteApi, 'request').mockRejectedValue(new ApiError(409, 'too_many_pending', message))
+    const onclose = vi.fn()
+    const vue = render(RequestForm, { kind: 'movie', tmdbId: 1, title: 'Film', onclose, ondone: vi.fn() })
+    await fireEvent.click(vue.getByRole('button', { name: 'Envoyer la demande' }))
+    expect((await vue.findByRole('alert')).textContent).toContain(message)
+    expect(onclose).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+})
+
 describe('relevé des notifications', () => {
+  it('une nouvelle demande mène à l’administration, le reste à mes demandes', async () => {
+    localStorage.setItem('entracte.notifications.vues', '1')
+    const n = (id: number, kind: string) => ({ id, kind, request_id: 'd', title: 't', body: 'b', created_at: '' })
+    vi.spyOn(entracteApi, 'notifications').mockResolvedValue({ items: [n(3, 'acceptee'), n(2, 'nouvelle')], last_id: 3 })
+    const montrer = vi.spyOn(platform.notifications, 'show').mockResolvedValue(undefined)
+    await entracte.poll()
+    expect(montrer.mock.calls.map(([x]) => x.href)).toEqual(['#/films/admin', '#/films/requests'])
+    localStorage.removeItem('entracte.notifications.vues')
+    vi.restoreAllMocks()
+  })
   it('deux start() rapprochés ne laissent qu’un relevé périodique, et stop() pendant l’attente l’annule', async () => {
     vi.spyOn(entracteApi, 'notifications').mockResolvedValue({ items: [], last_id: 0 })
     const push = platform.notifications.push
@@ -97,6 +122,15 @@ describe('réglages d’envoi à Radarr ou Sonarr', () => {
 
   it('part des réglages habituels du service', () => {
     expect(initialChoice(options({ folder: '/films-4k', profile: 6, tags: [3], availability: 'released' }))).toEqual({ folder: '/films-4k', profile: 6, tags: [3] })
+  })
+
+  it('part des réglages du titre déjà présent, et ne garde que les changements', () => {
+    const o = options({ folder: '/films-4k', profile: 6, tags: [3], availability: null })
+    const actuel = initialChoice(o, { folder: '/films', profile: 1, tags: [] })!
+    expect(actuel).toEqual({ folder: '/films', profile: 1, tags: [] })
+    expect(changedChoice(actuel, { ...actuel })).toEqual({})
+    expect(changedChoice(actuel, { folder: '/films-4k', profile: 1, tags: [3] })).toEqual({ folder: '/films-4k', tags: [3] })
+    expect(changedChoice(null, null)).toEqual({})
   })
 
   it('se rabat sur les premiers proposés et ignore un tag disparu', () => {

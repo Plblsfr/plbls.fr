@@ -36,15 +36,21 @@ la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt 
   du Basic auth (champs Username/Password du webhook, nom libre), en `Authorization: Bearer` ou, à éviter car journalisé, en `?token=…` ;
   type « Webhook », évènements import, renommage et suppression) et par le bouton d'administration. Une seule à la fois ; une demande reçue pendant une synchronisation en relance une à la fin.
 - Seuls les fichiers connus de Radarr (films) et Sonarr (épisodes) entrent dans le catalogue ; un fichier présent sur le disque mais inconnu
-  de Radarr/Sonarr est ignoré. Une série sans identifiant TMDB dans Sonarr est ignorée.
-  Le chemin d'un fichier (traduit par `ENTRACTE_CHEMINS`) doit rester sous `ENTRACTE_MEDIAS` une fois les liens symboliques résolus,
+  de Radarr/Sonarr est ignoré. Une série sans identifiant TMDB dans Sonarr n'est pas synchronisée : elle apparaît dans « fichiers écartés »,
+  et ses fichiers déjà connus sont gardés.
+- Un fichier qui contient plusieurs épisodes (`S01E01-E02.mkv`) sert chacun d'eux : `fichiers.titre_id` porte le premier, `fichiers_episodes` les suivants ;
+  toute lecture passe par la vue `fichiers_titres`. Chaque épisode affiche la durée du fichier entier.
+- Le chemin d'un fichier (traduit par `ENTRACTE_CHEMINS`) doit rester sous `ENTRACTE_MEDIAS` une fois les liens symboliques résolus,
   sinon il est ignoré et compté comme inaccessible.
 - Chaque fichier passe le filtre (extensions autorisées, double extension, conteneur incohérent, absence de flux vidéo, nom suspect) puis
-  ffprobe ; un fichier refusé va dans « fichiers écartés » avec sa raison (nom seul, jamais le chemin).
+  ffprobe ; un fichier refusé va dans « fichiers écartés » avec sa raison (nom seul, jamais le chemin). Un fichier inchangé n'est pas réanalysé, sauf si
+  son analyse date d'avant le relevé des sous-titres image : 50 fichiers au plus par synchronisation, sans toucher aux intros.
 - Métadonnées et affiches TMDB gardées en base : un titre dont le fichier disparaît passe « absent » sans perdre son titre, son affiche ni
-  son historique. Les images sont servies par Entracte depuis son cache, jamais par une URL tierce.
+  son historique. Les images sont servies par Entracte depuis son cache, jamais par une URL tierce ;
+  une image qui ne sert plus à aucun titre ni demande et n'a pas été lue depuis 30 jours est effacée (ménage toutes les heures).
 - Radarr, Sonarr ou TMDB injoignable, ou dossier des médias inaccessible (aucun fichier lisible) : rien n'est retiré, la bibliothèque déjà synchronisée reste servie et l'erreur s'affiche dans
-  l’en-tête d’Administration (état des services) (`GET /admin/status`).
+  l’en-tête d’Administration (état des services) (`GET /admin/status`). Une série que Sonarr ne sait pas lire n'arrête pas la synchronisation : les autres sont traitées,
+  ses fichiers sont gardés et l'erreur la nomme ; après 2 minutes perdues en erreurs, les séries restantes attendent la synchronisation suivante.
 - Identifiants publics propres à Entracte (UUID) : aucune réponse ne contient de chemin de fichier, d'identifiant Radarr/Sonarr ni d'URL TMDB.
   L'identifiant TMDB d'un titre, lui, est public (recherche et demandes). Seules les routes `/admin/arr/…`, réservées à l'administrateur,
   portent les identifiants et les dossiers racines de Radarr/Sonarr (voir « Pilotage de Radarr et Sonarr »).
@@ -54,8 +60,18 @@ Attribution : l'app affiche « Données et images fournies par TMDB » (conditio
 ## Progression et historique
 
 Position enregistrée par personne et par titre. Au-delà de 90 % de la durée, ou dès le début du générique de fin détecté s'il commence
-plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
+plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour ; les autres épisodes du même fichier sont vus avec lui. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
 fichier. Chacun ne lit et n'écrit que les siens (la personne est celle de la session, jamais un paramètre).
+
+- **Marquer vu ou non vu** (`PUT /titles/{id}/seen`, `PUT /titles/{id}/seasons/{n}/seen`) : un film, un épisode, une saison ou une série
+  (épisodes connus d'Entracte à ce moment). La marque est dans la table `marques`, à part de `vus` qui ne contient que les visionnages
+  mesurés : elle ne donne ni badge, ni temps regardé, ni évènement Sablier, et un titre marqué à la main n'entre pas dans l'historique.
+  « Non vu » remet la position à zéro et masque le titre de l'historique, sans toucher au temps regardé ni aux badges ; revoir le titre
+  jusqu'au bout efface la marque, sans second `entracte.vu`.
+- **Retirer de « Reprendre »** (`DELETE /titles/{id}/continue`) : retire le film ou toute la série, garde la position et l'historique ;
+  une nouvelle lecture ou un nouvel épisode marqué vu l'y remet.
+- **Retirer de l'historique** (`DELETE /history`) : le titre reste vu, badges et statistiques ne changent pas ; le revoir l'y remet.
+
 Dans l'app, l'historique est une liste par jour (« Aujourd'hui », « Hier », puis la date) : les épisodes d'une même série vus le même
 jour tiennent sur une ligne (`S1 · E5 à E8 · 4 épisodes`), qui ouvre la fiche de la série ; il se charge par pages de 100 titres.
 
@@ -147,6 +163,10 @@ Le lecteur propose « Passer l'intro » (bouton, ou touche S) tant que la positi
 et le signale à Entracte (`POST /titles/{id}/intro-skipped`, échec ignoré) pour les [statistiques](#statistiques-sablier) et les
 [badges](#badges). « Épisode suivant » apparaît dès le début du générique de fin détecté (`outro` de la réponse de lecture), à défaut
 dans les deux dernières minutes, et le signale de même (`POST /titles/{id}/outro-skipped`).
+Dans « Regarder seul », l'épisode suivant se lance seul après un décompte de 10 s (« Lire maintenant », « Annuler » pour l'épisode en cours),
+pendant le générique détecté ou, s'il est inconnu, à la vraie fin de l'épisode. La pause suspend le décompte ; il n'existe ni en erreur, ni
+panneau des pistes ou choix de salon ouvert, ni pendant une diffusion. Il ne signale pas de générique passé : personne n'a appuyé. La case
+« Enchaîner les épisodes » du panneau des pistes le coupe (retenu sur l'appareil).
 Les bornes de l'intro et du générique viennent d'une comparaison audio entre les épisodes d'une même saison : les fichiers n'ont pas
 besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie manuelle). Dans le salon cinéma d'Estompe, le bouton
 (ou la touche S) est proposé à qui peut piloter la lecture et déplace la séance de tous les participants à `fin`.
@@ -197,6 +217,7 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   injoignable, il est ignoré et la recherche reste celle de TMDB.
 - Demande (`entracte:request`) : un film, une série entière ou des saisons précises (y compris une saison manquante d'une série présente).
   Une même demande en cours n'est pas dupliquée : la personne y est rattachée et sera prévenue comme le premier demandeur.
+  Au plus 20 demandes en attente par personne, rattachements compris (409 `too_many_pending`) ; les administrateurs n'ont pas de limite.
 - États : `en_attente`, `acceptee`, `refusee` (motif obligatoire), `disponible`.
 - Accepter envoie le titre à Radarr (film surveillé, recherche lancée) ou à Sonarr (saisons demandées surveillées, recherche lancée).
   L'administrateur choisit l'emplacement (dossier racine), le profil de qualité et les tags parmi ceux de Radarr/Sonarr
@@ -205,6 +226,10 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   utilisés par les titres de sa bibliothèque, les tags que porte plus de la moitié d'entre eux et, pour Radarr, la disponibilité minimale
   la plus utilisée (`released` à défaut) ; sans bibliothèque, les premiers déclarés. Un titre ajouté sans les tags habituels peut n'être
   cherché par aucun indexeur : dans Radarr/Sonarr, un indexeur qui porte des tags ne sert qu'aux titres qui en partagent un.
+  Un titre déjà connu de Radarr/Sonarr garde ses réglages, sauf ceux que l'administrateur modifie : l'écran part de ses réglages actuels
+  et n'envoie que les changements. Le profil et les tags sont toujours appliqués ; l'emplacement seulement si le titre n'a aucun fichier
+  (`moveFiles=true`, le dossier éventuel suit). Avec des fichiers, il est gardé et l'écran le dit (`folder_kept`) : le changer
+  déplacerait les fichiers, ou les ferait perdre de vue par Radarr/Sonarr.
   Un envoi en échec laisse la demande « acceptée » avec l'erreur, et « Renvoyer » rouvre le choix.
 - « Disponible » : quand la synchronisation voit arriver le fichier (film), ou tous les épisodes annoncés par TMDB des saisons demandées.
   Une série demandée entière se ferme quand toutes les saisons dont TMDB annonce des épisodes sont complètes ; une saison annoncée plus
@@ -234,17 +259,21 @@ interfaces ne servent plus qu'aux réglages (indexeurs, profils de qualité, cli
   l'emplacement, le profil, les tags et les saisons surveillées.
 - Un service injoignable n'empêche pas l'autre de répondre : il est signalé dans la vue. Sans `ENTRACTE_RADARR_*` ni
   `ENTRACTE_SONARR_*`, ces rubriques ne s'affichent pas.
-- Non couvert : changer le dossier d'un titre (déplacement de fichiers), renommer des fichiers, les réglages de Radarr/Sonarr,
+- Non couvert : changer le dossier d'un titre qui a des fichiers (déplacement), renommer des fichiers, les réglages de Radarr/Sonarr,
   l'état des indexeurs et le client de téléchargement lui-même (voir [Régie](../regie/README.md)).
 
 ## Notifications
 
-Refus et disponibilité d'une demande : notification à chaque appareil abonné de chaque demandeur, et à personne d'autre.
+Acceptation, refus et disponibilité d'une demande : notification à chaque appareil abonné de chaque demandeur, et à personne d'autre.
+L'administrateur qui accepte sa propre demande n'est pas prévenu, et un titre disponible dès l'acceptation n'envoie que « disponible ».
+Nouvelle demande (pas un rattachement) : notification aux administrateurs qui ont un appareil abonné, sauf l'auteur. Le droit
+`entracte:admin` est relu à chaque demande auprès d'aegis (`POST /v1/check/batch`, sans cache) ; aegis injoignable, personne n'est prévenu.
+Un toucher ouvre l'administration pour une nouvelle demande, « Mes demandes » sinon.
 Abonnements propres à Entracte (`/push/subscription`, `/push/fcm`) : une personne sans accès à Estompe est prévenue. Un abonnement refusé
 par le service push (404, 410) est retiré. Seuls les services push connus sont acceptés (`fcm.googleapis.com`, `updates.push.services.mozilla.com`,
 `*.notify.windows.com`, `web.push.apple.com`, en https sans port ni IP littérale) ; un abonnement enregistré hors de cette liste est retiré au
 premier envoi sans être contacté. Au plus 10 abonnements par personne : le onzième remplace le plus ancien (réabonner un appareil le
-rajeunit), pour qu'un changement d'appareil ne soit jamais refusé. Les envois partent en tâche de fond, 8 à la fois au plus : refuser une
+rajeunit), pour qu'un changement d'appareil ne soit jamais refusé. Les envois partent en tâche de fond, 8 à la fois au plus : créer, accepter ou refuser une
 demande ou la synchronisation du catalogue n'attendent pas les services push, dont le corps des réponses n'est jamais journalisé. Les clés VAPID et le compte Firebase sont ceux d'Estompe, variables communes
 (`VAPID_*`, `FCM_SERVICE_ACCOUNT`) : un navigateur n'a qu'un abonnement push par application, que l'app enregistre
 auprès des deux API, et l'app Android réutilise son jeton FCM. L'app Windows n'a pas de push : elle lit `GET /notifications` et affiche
