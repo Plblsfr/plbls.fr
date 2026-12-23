@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    time::{Duration, Instant},
 };
 
 use chrono::{DateTime, Utc};
@@ -8,7 +9,7 @@ use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
 use crate::{
-    arr::{self, FichierArr},
+    arr::{self, FichierArr, SerieSonarr},
     config::chemin_local,
     etat::AppState,
     ffprobe::{self, Analyse},
@@ -18,6 +19,8 @@ use crate::{
 
 const FRAICHEUR_METADONNEES: chrono::Duration = chrono::Duration::days(7);
 const REANALYSES_PAR_PASSE: usize = 50;
+const ATTENTE_ERREURS_MAX: Duration = Duration::from_secs(120);
+const SERIES_CITEES: usize = 3;
 
 pub async fn noter(pool: &PgPool, source: &str, erreur: Option<&str>) {
     let r = sqlx::query(
@@ -357,7 +360,7 @@ impl Synchro<'_> {
             r.map_err(|e| format!("base : {e}"))?;
         }
         self.medias_absents()?;
-        purger(self.pool(), "film", debut)
+        purger(self.pool(), "film", debut, &[])
             .await
             .map_err(|e| format!("base : {e}"))
     }
@@ -368,15 +371,31 @@ impl Synchro<'_> {
         };
         let debut = Utc::now();
         let client = arr::Client::new(&cfg, self.state.http());
+        let base = |e: sqlx::Error| format!("base : {e}");
+        let mut non_lues: Vec<i64> = Vec::new();
+        let mut erreurs: Vec<String> = Vec::new();
+        let mut attente = Duration::ZERO;
         for s in client.series().await? {
             let Some(tmdb_id) = s.tmdb_id else {
-                tracing::info!(
-                    "série {} sans identifiant TMDB dans Sonarr : ignorée",
-                    s.titre
-                );
+                non_lues.push(s.id);
+                ecarter_serie(self.pool(), &s).await.map_err(base)?;
                 continue;
             };
-            let mut episodes = client.episodes(s.id).await?;
+            if attente > ATTENTE_ERREURS_MAX {
+                non_lues.push(s.id);
+                erreurs.push(format!("{} (Sonarr trop lent)", s.titre));
+                continue;
+            }
+            let essai = Instant::now();
+            let mut episodes = match client.episodes(s.id).await {
+                Ok(e) => e,
+                Err(e) => {
+                    attente += essai.elapsed();
+                    non_lues.push(s.id);
+                    erreurs.push(format!("{} ({e})", s.titre));
+                    continue;
+                }
+            };
             episodes.sort_by_key(|e| (e.saison, e.episode));
             if episodes.iter().all(|e| e.fichier.is_none()) {
                 continue;
@@ -402,13 +421,47 @@ impl Synchro<'_> {
                 Ok(())
             }
             .await;
-            r.map_err(|e| format!("base : {e}"))?;
+            r.map_err(base)?;
         }
-        self.medias_absents()?;
-        purger(self.pool(), "episode", debut)
+        sqlx::query("DELETE FROM fichiers_ecartes WHERE raison = $1 AND vu_le < $2")
+            .bind(SERIE_SANS_TMDB)
+            .bind(debut)
+            .execute(self.pool())
             .await
-            .map_err(|e| format!("base : {e}"))
+            .map_err(base)?;
+        self.medias_absents()?;
+        purger(self.pool(), "episode", debut, &non_lues)
+            .await
+            .map_err(base)?;
+        if erreurs.is_empty() {
+            return Ok(());
+        }
+        let suite = if erreurs.len() > SERIES_CITEES {
+            "…"
+        } else {
+            ""
+        };
+        Err(format!(
+            "{} série(s) non lue(s), rien n'en est retiré : {}{suite}",
+            erreurs.len(),
+            erreurs[..erreurs.len().min(SERIES_CITEES)].join(", ")
+        ))
     }
+}
+
+const SERIE_SANS_TMDB: &str = "serie_sans_tmdb";
+
+async fn ecarter_serie(pool: &PgPool, s: &SerieSonarr) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO fichiers_ecartes (chemin, nom, raison) VALUES ($1, $2, $3)
+         ON CONFLICT (chemin) DO UPDATE SET nom = EXCLUDED.nom, vu_le = now()",
+    )
+    .bind(format!("sonarr:{}", s.id))
+    .bind(&s.titre)
+    .bind(SERIE_SANS_TMDB)
+    .execute(pool)
+    .await
+    .map(|_| ())
 }
 
 async fn oublier_sous_titres(pool: &PgPool, chemin: &str) -> Result<(), sqlx::Error> {
@@ -479,12 +532,19 @@ pub async fn enregistrer_fichier(
     Ok(())
 }
 
-async fn purger(pool: &PgPool, genre: &str, debut: DateTime<Utc>) -> Result<(), sqlx::Error> {
+async fn purger(
+    pool: &PgPool,
+    genre: &str,
+    debut: DateTime<Utc>,
+    series_non_lues: &[i64],
+) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "DELETE FROM fichiers f USING titres t WHERE f.titre_id = t.id AND t.genre = $1 AND f.vu_le < $2",
+        "DELETE FROM fichiers f USING titres t WHERE f.titre_id = t.id AND t.genre = $1 AND f.vu_le < $2
+           AND NOT EXISTS (SELECT 1 FROM titres s WHERE s.id = t.serie_id AND s.sonarr_id = ANY($3))",
     )
     .bind(genre)
     .bind(debut)
+    .bind(series_non_lues)
     .execute(pool)
     .await?;
     sqlx::query("DELETE FROM fichiers_ecartes WHERE vu_le < $1 - interval '1 day'")

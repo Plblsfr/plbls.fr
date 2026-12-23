@@ -326,6 +326,7 @@ const REASONS: Record<string, string> = {
   conteneur_incoherent: 'Conteneur incohérent avec l’extension',
   sans_flux_video: 'Aucun flux vidéo',
   nom_suspect: 'Nom suspect',
+  serie_sans_tmdb: 'Série ignorée : aucun identifiant TMDB dans Sonarr',
 }
 export const reasonLabel = (code: string) => REASONS[code] ?? code
 

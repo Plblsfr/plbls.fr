@@ -174,6 +174,8 @@ struct Monde {
     episodes: Vec<(i64, i64, bool)>,
     sonarr_en_panne: bool,
     dans_le_fichier_precedent: Vec<(i64, i64)>,
+    autres_series: Vec<Value>,
+    series_en_panne: Vec<i64>,
 }
 
 struct Env {
@@ -299,13 +301,23 @@ fn reponse_sonarr(r: &Requete, m: &Mutex<Monde>) -> (u16, Vec<u8>) {
         return (500, vec![]);
     }
     let corps = |v: Value| (200, v.to_string().into_bytes());
+    if let Some(id) = r.query.strip_prefix("seriesId=") {
+        if m.series_en_panne.iter().any(|s| s.to_string() == id) {
+            return (500, vec![]);
+        }
+        if id != SONARR_ID.to_string() {
+            return corps(json!([]));
+        }
+    }
     let fichier =
         |s: i64, e: i64| s * 100 + e - i64::from(m.dans_le_fichier_precedent.contains(&(s, e)));
     let serie = json!({"id": SONARR_ID, "tmdbId": 201, "tvdbId": 3201, "title": "La Serie", "year": 2019,
         "seasons": [{"seasonNumber": 1, "monitored": true}, {"seasonNumber": 2, "monitored": false}]});
     match (r.methode.as_str(), r.chemin.as_str()) {
         ("GET", "/api/v3/series") => {
-            corps(json!([serie]))
+            let mut series = m.autres_series.clone();
+            series.push(serie);
+            corps(json!(series))
         }
         ("GET", p) if p == format!("/api/v3/series/{SONARR_ID}") => corps(serie),
         ("PUT", _) | ("POST", "/api/v3/command") => (200, b"{}".to_vec()),
@@ -3925,6 +3937,82 @@ async fn sous_titres_voisins_suivis_sans_nouvelle_analyse() {
     std::fs::remove_file(&srt).unwrap();
     assert_eq!(pistes().await, 0);
     assert_eq!(compte(&e, "SELECT count(*) FROM sous_titres").await, 0);
+}
+
+#[tokio::test]
+async fn series_illisibles_ou_sans_tmdb_n_arretent_pas_la_passe() {
+    let Some(e) = env().await else { return };
+    e.monde.lock().unwrap().autres_series = vec![
+        json!({"id": 5, "tmdbId": 205, "title": "En Panne", "year": 2021}),
+        json!({"id": 6, "title": "Sans Fiche", "year": 2021}),
+    ];
+    e.monde.lock().unwrap().series_en_panne = vec![5];
+    synchro(&e).await;
+    id_de(&e, "La Série").await;
+    let erreur = || async {
+        get(&e, "admin", "/admin/status").await.json()["sync"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["source"] == "sonarr")
+            .unwrap()["error"]
+            .clone()
+    };
+    let lue = erreur().await;
+    assert!(
+        lue.as_str()
+            .is_some_and(|m| m.contains("En Panne (HTTP 500)")),
+        "{lue}"
+    );
+    let ecartees = || async {
+        get(&e, "admin", "/admin/rejected").await.json()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["reason"] == "serie_sans_tmdb")
+            .map(|f| f["name"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ecartees().await, [json!("Sans Fiche")]);
+
+    sqlx::query(
+        "WITH s AS (INSERT INTO titres (genre, tmdb_id, titre, sonarr_id) VALUES ('serie', 206, 'Vidée', 7) RETURNING id),
+              e AS (INSERT INTO titres (genre, tmdb_id, titre, serie_id, saison, episode)
+                    SELECT 'episode', 206, 'Vidé', id, 1, 1 FROM s RETURNING id)
+         INSERT INTO fichiers (titre_id, chemin, taille, infos, vu_le) SELECT id, '/vide.mkv', 1, '{}', now() - interval '1 hour' FROM e",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.autres_series = vec![json!({"id": 7, "tmdbId": 206, "title": "Vidée", "year": 2021})];
+        m.series_en_panne = vec![SONARR_ID];
+    }
+    synchro(&e).await;
+    id_de(&e, "La Série").await;
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin LIKE '%La Serie%'"
+        )
+        .await,
+        2,
+        "rien n'est retiré d'une série non lue"
+    );
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin = '/vide.mkv'"
+        )
+        .await,
+        0,
+        "une série lue est bien purgée"
+    );
+    assert!(ecartees().await.is_empty());
+    e.monde.lock().unwrap().series_en_panne.clear();
+    synchro(&e).await;
+    assert_eq!(erreur().await, Value::Null);
 }
 
 #[tokio::test]

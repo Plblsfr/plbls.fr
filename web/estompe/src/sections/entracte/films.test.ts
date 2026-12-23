@@ -38,6 +38,7 @@ describe('formatage', () => {
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
     expect(reasonLabel('double_extension')).toBe('Double extension')
     expect(reasonLabel('inconnue')).toBe('inconnue')
+    expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
     expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
     expect(imageSubtitles(2)).toBe('2 pistes de sous-titres image non prises en charge')
   })
