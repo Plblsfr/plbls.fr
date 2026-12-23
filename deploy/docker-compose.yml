@@ -205,6 +205,25 @@ services:
       retries: 3
       start_period: 6h
 
+  photon:
+    image: ghcr.io/rtuszik/photon-docker:2.5.0@sha256:c5babeb0ac396b485822036cf3c69e54fb6c79d699328a4e042e11bbd6f73f1a
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      REGION: ${PHOTON_REGION:-france-monacco}
+      BASE_URL: https://download1.graphhopper.com/public
+      UPDATE_STRATEGY: ${PHOTON_MISE_A_JOUR:-PARALLEL}
+      UPDATE_INTERVAL: 30d
+      JAVA_PARAMS: -Xmx${PHOTON_MEMOIRE:-1g}
+    volumes: [photon-data:/photon/data]
+    expose: ["2322"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:2322/status || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 3h
+
   livekit:
     image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
     restart: unless-stopped
@@ -287,3 +306,4 @@ volumes:
   cdn-data:
   entracte-transcodage:
   valhalla-data:
+  photon-data:

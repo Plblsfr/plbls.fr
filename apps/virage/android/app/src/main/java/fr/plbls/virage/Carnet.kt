@@ -27,7 +27,7 @@ class Carnet(contexte: Context) {
 
   fun noter(lieu: Lieu) {
     if (Repere.entries.any { lieu(it)?.memeEndroit(lieu) == true }) return
-    changer(ajouter(liste.value, lieu))
+    changer(ajouter(liste.value, lieu.copy(valeur = "", distanceM = null)))
   }
 
   fun oublier() = changer(emptyList())

@@ -85,7 +85,7 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
     }
     tache = lifecycleScope.launch {
       delay(pause)
-      val lieux = tenter { chercherLieux(texte.trim(), carContext.virage.positions.replayCache.lastOrNull()) }.valeur
+      val lieux = tenter { chercherLieux(carContext.virage.session, texte.trim(), carContext.virage.positions.replayCache.lastOrNull()) }.valeur
       message = if (lieux == null) R.string.recherche_impossible else R.string.aucun_lieu
       trouves = lieux.orEmpty()
       invalidate()
@@ -104,7 +104,8 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
     return reperes + carnet.derniers.value.map(::lieu)
   }
 
-  private fun lieu(lieu: Lieu) = ligne(lieu.nom, lieu.detail, R.drawable.ic_lieu) { aller(lieu) }
+  private fun lieu(lieu: Lieu) =
+    ligne(lieu.nom, listOfNotNull(lieu.distanceM?.let(::texteDistance), lieu.detail).joinToString(", "), R.drawable.ic_lieu) { aller(lieu) }
 
   private fun aller(lieu: Lieu?) = lancer {
     val position = carContext.virage.positions.replayCache.lastOrNull()
