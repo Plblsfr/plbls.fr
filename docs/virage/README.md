@@ -37,16 +37,22 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   du but, par « Ignorer » dans la voiture, et par « Effacer les derniers trajets ».
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après deux positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), ou à plus de 20 m si la voiture roule dans une autre
-  direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe. Le trajet s'arrête seul à l'arrivée.
+  direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe.
+  - **Demi-tour** : trois positions de suite à plus de 120° du tracé, à plus de 7 km/h, lancent aussi un recalcul.
+  - **Sortie ratée** : dans les 300 m après une bretelle ou une fourche, 20 m suffisent si la voiture s'éloigne encore du tracé. La voix n'y dit aucun dépassement de vitesse, car la limite peut être celle de l'autre route.
+  - **Loin de toute route** (parking, chemin) : quand un nouveau trajet n'y change rien, les recalculs s'espacent jusqu'à 30 s et le téléphone affiche « Rejoins la route tracée ».
+  - **GPS imprécis** (plus de 50 m) : la voiture n'avance sur le tracé que de ce que sa vitesse permet, et ne recule pas.
+  - **Arrivée** : à moins de 30 m du bout, ou à moins de 100 m après 2 min à l'arrêt. Une étape est oubliée à moins de 150 m, ou 1 km après l'avoir dépassée sur le trajet.
 - **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
-  sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux.
+  sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux. « Quittez le rond-point » est dit 25 m avant la sortie, et pas du tout si l'entrée est à moins de 50 m.
 - **Cadrage dans la voiture** (`Cadrage.kt`) : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre (500 m au plus), hors du panneau. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage. Le téléphone garde une vue fixe.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
-  vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
-  une alerte Android Auto de 8 s (un message court avant l'API 5), puis une étiquette au-dessus du compteur tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée.
+  vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
+  une alerte Android Auto de 8 s (un message court avant l'API 5), puis une étiquette au-dessus du compteur tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
+  dans un bouchon, il baisse avec la longueur qui reste.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
   téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
@@ -56,8 +62,11 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
-  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
+  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
+  une fermeture en un seul point compte à moins de 15 m du tracé. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
+  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
+  Sans clé TomTom sur le serveur, seules les fermetures de Bison Futé sont évitées.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
   Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
   par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
@@ -85,7 +94,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
 - **Waze** : un bouton ouvre la destination dans Waze par son lien public. Aucune donnée n'en vient.
-- **Voix** : synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
+- **Voix** : une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce de distance qui attend plus de 4 s est jetée, une alerte au bout de 10 s (`FileVocale.kt`). Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission

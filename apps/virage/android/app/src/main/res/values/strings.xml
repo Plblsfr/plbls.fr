@@ -60,6 +60,7 @@
   <string name="arrive">Tu es arrivé</string>
   <string name="hors_route">Hors du trajet</string>
   <string name="recalcul">Recalcul en cours…</string>
+  <string name="rejoindre">Rejoins la route tracée</string>
   <string name="sortie">%1$s sortie</string>
   <string name="puis">Puis</string>
   <string name="kmh">km/h</string>
