@@ -21,12 +21,8 @@
   import VideosView from '../blocks/videos/VideosView.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
-  import AdminSpace from '../components/AdminSpace.svelte'
-  import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
-  import RegieSpace from '../sections/regie/RegieSpace.svelte'
-  import SablierSpace from '../sections/sablier/SablierSpace.svelte'
-  import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
-  import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
+  import EspaceDiffere from '../components/EspaceDiffere.svelte'
+  import { ESPACES } from '../lib/espaces'
   import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
@@ -190,25 +186,21 @@
     {:else if modal === 'server' && detail}
       <ServerSettingsModal {detail} onclose={() => (modal = '')} />
     {:else if route.name === 'admin' && app.adminSections.length}
-      <AdminSpace section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.admin} section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'films' && app.movies}
-      <FilmsSpace section={route.section} id={route.id} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} section={route.section} id={route.id} onmenu={() => (nav = true)} />
     {:else if route.name === 'regie' && app.regie}
-      <RegieSpace section={route.section} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.regie} section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'stats' && app.stats}
-      <SablierSpace section={route.section} id={route.id} detail={route.detail} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} section={route.section} id={route.id} detail={route.detail} onmenu={() => (nav = true)} />
     {:else if route.name === 'tirelire' && app.tirelire}
-      <TirelireSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'griffon' && app.griffon}
-      <GriffonSpace section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} section={route.section} id={route.id} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'pellicule' && app.pellicule}
-      {#await import('../sections/pellicule/PelliculeSpace.svelte') then { default: PelliculeSpace }}
-        <PelliculeSpace section={route.section} id={route.id} onmenu={() => (nav = true)} />
-      {/await}
+      <EspaceDiffere charger={ESPACES.pellicule} section={route.section} id={route.id} onmenu={() => (nav = true)} />
     {:else if route.name === 'voyages' && voyagesActifs()}
-      {#await import('../sections/escale/VoyagesSpace.svelte') then { default: VoyagesSpace }}
-        <VoyagesSpace section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
-      {/await}
+      <EspaceDiffere charger={ESPACES.voyages} section={route.section} id={route.id} detail={route.detail} requete={route.requete} onmenu={() => (nav = true)} />
     {:else if route.name === 'space' && space?.visible()}
       <space.page section={route.section} onmenu={() => (nav = true)} />
     {:else if route.name === 'join'}

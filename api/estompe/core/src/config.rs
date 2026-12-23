@@ -321,7 +321,7 @@ mod tests {
     }
 
     #[test]
-    fn cas_limites_lus_comme_le_go() {
+    fn cas_limites() {
         let c = charge(&[
             ("VOICE_MAX_SCREEN_FPS", "abc"),
             ("VOICE_MAX_SCREEN_HEIGHT", "+720"),

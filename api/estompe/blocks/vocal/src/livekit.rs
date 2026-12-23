@@ -440,7 +440,7 @@ mod tests {
     }
 
     #[test]
-    fn webhook_decode_comme_le_go() {
+    fn webhook_decode() {
         let lk = Lk::new(&config::Livekit {
             url: "wss://lk".into(),
             api_url: "http://127.0.0.1:1".into(),

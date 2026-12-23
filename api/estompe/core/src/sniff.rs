@@ -183,7 +183,7 @@ mod tests {
     use super::detecter;
 
     #[test]
-    fn types_courants_comme_le_go() {
+    fn types_courants() {
         let cas: &[(&[u8], &str)] = &[
             (b"\x89PNG\r\n\x1a\n\0\0", "image/png"),
             (b"\xFF\xD8\xFF\xE0xx", "image/jpeg"),

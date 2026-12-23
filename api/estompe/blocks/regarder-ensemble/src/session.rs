@@ -701,7 +701,7 @@ mod tests {
     }
 
     #[test]
-    fn heure_rfc3339_comme_go() {
+    fn heure_rfc3339() {
         assert_eq!(heure(UNIX_EPOCH), "1970-01-01T00:00:00Z");
         assert_eq!(
             heure(UNIX_EPOCH + Duration::new(1_709_210_096, 120_000_000)),

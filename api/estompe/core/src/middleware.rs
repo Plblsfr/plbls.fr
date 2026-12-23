@@ -17,35 +17,6 @@ use crate::{
     state::AppState,
 };
 
-fn est_jeton(nom: &str) -> bool {
-    !nom.is_empty()
-        && nom
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
-}
-
-fn valeur_de_cookie_valide(valeur: &str) -> bool {
-    let nue = valeur
-        .strip_prefix('"')
-        .and_then(|v| v.strip_suffix('"'))
-        .unwrap_or(valeur);
-    nue.bytes()
-        .all(|b| (0x20..0x7f).contains(&b) && !matches!(b, b'"' | b';' | b'\\'))
-}
-
-fn compte_cookies(entetes: &HeaderMap) -> usize {
-    entetes
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|ligne| ligne.split(';'))
-        .filter_map(|part| part.trim_matches([' ', '\t']).split_once('='))
-        .filter(|(nom, valeur)| {
-            est_jeton(nom.trim_matches([' ', '\t'])) && valeur_de_cookie_valide(valeur)
-        })
-        .count()
-}
-
 fn avec_cors(mut reponse: Response, origine: &HeaderValue) -> Response {
     let h = reponse.headers_mut();
     h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origine.clone());
@@ -99,7 +70,7 @@ pub async fn politique_origine(
         return r;
     }
     let modifiante = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    let reponse = if modifiante && compte_cookies(req.headers()) > 0 && !autorisee {
+    let reponse = if modifiante && req.headers().contains_key(header::COOKIE) && !autorisee {
         write_err(StatusCode::FORBIDDEN, "bad_origin", "origine non autorisée")
     } else {
         next.run(req).await
@@ -220,159 +191,16 @@ pub async fn normaliser_404_405(reponse: Response) -> Response {
     }
 }
 
-async fn allow_comme_le_go(mut reponse: Response) -> Response {
-    if reponse.status() != StatusCode::METHOD_NOT_ALLOWED {
-        reponse.headers_mut().remove(header::ALLOW);
-        return reponse;
-    }
-    let mut methodes: Vec<String> = reponse
-        .headers()
-        .get_all(header::ALLOW)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(',').map(|m| m.trim().to_string()))
-        .collect();
-    if methodes.is_empty() {
-        return reponse;
-    }
-    methodes.sort_unstable();
-    methodes.dedup();
-    if let Ok(v) = HeaderValue::from_str(&methodes.join(", ")) {
-        reponse.headers_mut().insert(header::ALLOW, v);
-    }
-    reponse
-}
-
-fn echappement_valide(chemin: &str) -> bool {
-    let o = chemin.as_bytes();
-    o.iter().enumerate().all(|(i, b)| {
-        *b != b'%'
-            || (o.get(i + 1).is_some_and(u8::is_ascii_hexdigit)
-                && o.get(i + 2).is_some_and(u8::is_ascii_hexdigit))
-    })
-}
-
-pub async fn chemin_mal_echappe(req: Request, next: Next) -> Response {
-    if echappement_valide(req.uri().path()) {
-        return next.run(req).await;
-    }
-    (
-        StatusCode::BAD_REQUEST,
-        [(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("text/plain; charset=utf-8"),
-        )],
-        "400 Bad Request",
-    )
-        .into_response()
-}
-
-fn nettoyer(chemin: &str) -> String {
-    let mut pile: Vec<&str> = vec![];
-    for morceau in chemin.split('/') {
-        match morceau {
-            "" | "." => {}
-            ".." => {
-                pile.pop();
-            }
-            m => pile.push(m),
-        }
-    }
-    let mut propre = format!("/{}", pile.join("/"));
-    if chemin.ends_with('/') && propre != "/" {
-        propre.push('/');
-    }
-    propre
-}
-
-fn echapper_chemin(chemin: &str) -> String {
-    let mut sortie = String::new();
-    for b in chemin.bytes() {
-        if b.is_ascii_alphanumeric() || b"-_.~$&+,/:;=@".contains(&b) {
-            sortie.push(b as char);
-        } else {
-            sortie.push_str(&format!("%{b:02X}"));
-        }
-    }
-    sortie
-}
-
-pub async fn redirection_chemin(req: Request, next: Next) -> Response {
-    let decode = percent_decode_str(req.uri().path())
-        .decode_utf8_lossy()
-        .into_owned();
-    let propre = nettoyer(&decode);
-    if propre == decode || req.method() == Method::CONNECT {
-        return next.run(req).await;
-    }
-    let mut cible = echapper_chemin(&propre);
-    if let Some(q) = req.uri().query() {
-        cible.push('?');
-        cible.push_str(q);
-    }
-    let mut reponse = Response::new(axum::body::Body::empty());
-    *reponse.status_mut() = StatusCode::TEMPORARY_REDIRECT;
-    if let Ok(v) = HeaderValue::from_str(&cible) {
-        reponse.headers_mut().insert(header::LOCATION, v);
-    }
-    if req.method() == Method::GET || req.method() == Method::HEAD {
-        reponse.headers_mut().insert(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("text/html; charset=utf-8"),
-        );
-    }
-    if req.method() == Method::GET {
-        let html = cible
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
-            .replace('"', "&#34;")
-            .replace('\'', "&#39;");
-        *reponse.body_mut() =
-            axum::body::Body::from(format!("<a href=\"{html}\">Temporary Redirect</a>.\n\n"));
-    }
-    reponse
-}
-
 pub fn envelopper(routes: Router<AppState>, state: AppState) -> Router {
-    let interieur = routes
+    routes
         .layer(from_fn_with_state(state.clone(), crate::garde::garde))
         .layer(map_response(normaliser_404_405))
-        .layer(axum::middleware::from_fn(redirection_chemin))
         .layer(from_fn_with_state(state.clone(), version_minimale))
         .layer(from_fn_with_state(state.clone(), politique_origine))
         .layer(from_fn_with_state(state.clone(), journal_erreurs))
         .layer(from_fn_with_state(state.clone(), metriques))
         .layer(axum::middleware::from_fn(crate::journal::entrant))
-        .with_state(state);
-    Router::new()
-        .fallback_service(interieur)
-        .layer(axum::middleware::from_fn(chemin_mal_echappe))
-        .layer(map_response(allow_comme_le_go))
-}
-
-#[cfg(test)]
-mod chemins {
-    use super::{echappement_valide, echapper_chemin, nettoyer};
-
-    #[test]
-    fn nettoyage_et_echappement_comme_le_mux_go() {
-        for (entree, attendu) in [
-            ("//me", "/me"),
-            ("/me//", "/me/"),
-            ("//", "/"),
-            ("/a/./b/../c", "/a/c"),
-            ("/a/b/", "/a/b/"),
-            ("/..", "/"),
-            ("/me", "/me"),
-        ] {
-            assert_eq!(nettoyer(entree), attendu, "{entree}");
-        }
-        assert!(echappement_valide("/a%20b"));
-        assert!(!echappement_valide("/a%zz"));
-        assert!(!echappement_valide("/a%2"));
-        assert_eq!(echapper_chemin("/é a?"), "/%C3%A9%20a%3F");
-    }
+        .with_state(state)
 }
 
 #[cfg(test)]
@@ -496,7 +324,6 @@ mod tests {
             "Authorization, Content-Type, X-Estompe-Version, X-Estompe-Platform"
         );
         assert_eq!(h[header::ACCESS_CONTROL_MAX_AGE], "600");
-        assert!(!h.contains_key(header::ALLOW));
     }
 
     #[tokio::test]
@@ -568,23 +395,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn csrf_ignore_les_cookies_invalides() {
+    async fn csrf_refuse_toute_requete_avec_cookie() {
         let e = env(false).await.unwrap();
-        for cookie in [
-            "",
-            "sansegal",
-            "=v",
-            "n°m=v",
-            "a b=v",
-            "n=v\\w",
-            "n=\"v\"x\"",
-            " ; ; ",
-        ] {
-            let (s, _, _) =
-                envoyer(&e.app, req("POST", "/ok").header(header::COOKIE, cookie)).await;
-            assert_eq!(s, StatusCode::OK, "{cookie:?}");
-        }
-        for cookie in ["a=1", "x; a=1", "a=\"v\"", "a=", "x=1;y=2"] {
+        for cookie in ["a=1", "x; a=1", "a=", "sansegal"] {
             let (s, _, _) =
                 envoyer(&e.app, req("POST", "/ok").header(header::COOKIE, cookie)).await;
             assert_eq!(s, StatusCode::FORBIDDEN, "{cookie:?}");
@@ -885,7 +698,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn not_found_comme_le_mux_go() {
+    async fn not_found_en_texte() {
         let e = env(false).await.unwrap();
         let (s, h, c) = envoyer(&e.app, req("GET", "/inconnue")).await;
         assert_eq!(s, StatusCode::NOT_FOUND);
@@ -895,14 +708,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn method_not_allowed_comme_le_mux_go() {
+    async fn method_not_allowed_en_texte() {
         let e = env(false).await.unwrap();
         let (s, h, c) = envoyer(&e.app, req("POST", "/healthz")).await;
         assert_eq!(s, StatusCode::METHOD_NOT_ALLOWED);
         assert_eq!(c, "Method Not Allowed\n");
         assert_eq!(h[header::CONTENT_TYPE], "text/plain; charset=utf-8");
         assert_eq!(h[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
-        assert_eq!(h[header::ALLOW], "GET, HEAD");
+        assert_eq!(h[header::ALLOW], "GET,HEAD");
         let (_, h, _) = envoyer(&e.app, req("GET", "/activate")).await;
         assert_eq!(h[header::ALLOW], "POST");
     }

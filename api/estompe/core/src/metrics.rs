@@ -177,7 +177,7 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn go_g_comme_le_go() {
+    fn nombre_lisible() {
         for (x, attendu) in [
             (0.0, "0"),
             (1e-5, "1e-05"),

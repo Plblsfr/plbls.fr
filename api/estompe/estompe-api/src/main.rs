@@ -322,8 +322,8 @@ mod tests {
     }
 
     #[test]
-    fn openapi_compatible_avec_le_contrat_go() {
-        let go: serde_json::Value = serde_norway::from_str(
+    fn openapi_compatible_avec_le_contrat() {
+        let contrat: serde_json::Value = serde_norway::from_str(
             &std::fs::read_to_string(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/../../../docs/estompe/openapi.yaml"
@@ -332,15 +332,15 @@ mod tests {
         )
         .unwrap();
         let rust = spec();
-        let go_ops = operations(&go);
+        let ops_contrat = operations(&contrat);
         for (chemin, methode) in operations(&rust) {
             assert!(
-                go_ops.contains(&(chemin.clone(), methode.clone())),
-                "{methode} {chemin} absent du contrat Go"
+                ops_contrat.contains(&(chemin.clone(), methode.clone())),
+                "{methode} {chemin} absent de openapi.yaml"
             );
             let (r, g) = (
                 &rust["paths"][&chemin][&methode],
-                &go["paths"][&chemin][&methode],
+                &contrat["paths"][&chemin][&methode],
             );
             let codes = |op: &serde_json::Value| -> std::collections::BTreeSet<String> {
                 op["responses"]
@@ -362,14 +362,14 @@ mod tests {
                 "{methode} {chemin} : sécurité"
             );
         }
-        assert_eq!(rust["info"]["title"], go["info"]["title"]);
+        assert_eq!(rust["info"]["title"], contrat["info"]["title"]);
         assert_eq!(
             rust["components"]["securitySchemes"]["bearer"]["scheme"],
             "bearer"
         );
         assert_eq!(
             rust["components"]["securitySchemes"]["session"]["name"],
-            go["components"]["securitySchemes"]["session"]["name"]
+            contrat["components"]["securitySchemes"]["session"]["name"]
         );
     }
 

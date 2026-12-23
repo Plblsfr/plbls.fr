@@ -1059,7 +1059,7 @@ fn noms_nettoyes() {
 }
 
 #[test]
-fn plages_comme_le_go() {
+fn plages() {
     use Plage::*;
     let lire = |h: &str| match analyser_plage(h, 10) {
         Aucune => "aucune".to_string(),

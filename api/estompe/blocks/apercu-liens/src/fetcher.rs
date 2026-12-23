@@ -739,7 +739,7 @@ mod tests {
     }
 
     #[test]
-    fn est_publique_suit_la_liste_de_go() {
+    fn est_publique_refuse_les_adresses_reservees() {
         for (ip, attendu) in [
             ("8.8.8.8", true),
             ("1.1.1.1", true),

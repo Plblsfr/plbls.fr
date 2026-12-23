@@ -1,15 +1,13 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
+  import EspaceDiffere from '../components/EspaceDiffere.svelte'
+  import { ESPACES } from '../lib/espaces'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import FilmsNav from '../sections/entracte/FilmsNav.svelte'
-  import FilmsSpace from '../sections/entracte/FilmsSpace.svelte'
   import SablierNav from '../sections/sablier/SablierNav.svelte'
-  import SablierSpace from '../sections/sablier/SablierSpace.svelte'
   import { sablier } from '../sections/sablier/sablier.svelte'
   import TirelireNav from '../sections/tirelire/TirelireNav.svelte'
-  import TirelireSpace from '../sections/tirelire/TirelireSpace.svelte'
   import GriffonNav from '../sections/griffon/GriffonNav.svelte'
-  import GriffonSpace from '../sections/griffon/GriffonSpace.svelte'
   import { router, hrefs } from '../lib/route.svelte'
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
@@ -50,13 +48,13 @@
   <main class="main" id="main" tabindex="-1">
     <Particules />
     {#if stats}
-      <SablierSpace section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.sablier} section={route.name === 'stats' ? route.section : undefined} id={route.name === 'stats' ? route.id : undefined} detail={route.name === 'stats' ? route.detail : undefined} onmenu={() => (nav = true)} />
     {:else if comptes}
-      <TirelireSpace section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.tirelire} section={route.name === 'tirelire' ? route.section : undefined} id={route.name === 'tirelire' ? route.id : undefined} requete={route.name === 'tirelire' ? route.requete : undefined} onmenu={() => (nav = true)} />
     {:else if notes}
-      <GriffonSpace section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.griffon} section={route.name === 'griffon' ? route.section : undefined} id={route.name === 'griffon' ? route.id : undefined} requete={route.name === 'griffon' ? route.requete : undefined} onmenu={() => (nav = true)} />
     {:else if films}
-      <FilmsSpace section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
+      <EspaceDiffere charger={ESPACES.films} section={route.name === 'films' ? route.section : undefined} id={route.name === 'films' ? route.id : undefined} onmenu={() => (nav = true)} />
     {/if}
   </main>
 </div>

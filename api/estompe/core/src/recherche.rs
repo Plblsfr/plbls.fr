@@ -47,14 +47,8 @@ pub(crate) struct Saisie {
     pub(crate) epingle: bool,
 }
 
-fn minuscules_go(s: &str) -> String {
-    s.chars()
-        .map(|c| c.to_lowercase().next().unwrap_or(c))
-        .collect()
-}
-
 fn fold(s: &str) -> String {
-    minuscules_go(s)
+    s.to_lowercase()
         .chars()
         .map(|c| match c {
             'é' | 'è' | 'ê' | 'ë' => 'e',
@@ -178,11 +172,11 @@ pub(crate) fn analyser(q: &str) -> Result<Saisie, String> {
             continue;
         };
         match champ {
-            Champ::De => s.de = minuscules_go(valeur.strip_prefix('@').unwrap_or(valeur)),
+            Champ::De => s.de = valeur.strip_prefix('@').unwrap_or(valeur).to_lowercase(),
             Champ::Mentionne => {
-                s.mentionne = minuscules_go(valeur.strip_prefix('@').unwrap_or(valeur))
+                s.mentionne = valeur.strip_prefix('@').unwrap_or(valeur).to_lowercase()
             }
-            Champ::Dans => s.dans = minuscules_go(valeur.strip_prefix('#').unwrap_or(valeur)),
+            Champ::Dans => s.dans = valeur.strip_prefix('#').unwrap_or(valeur).to_lowercase(),
             Champ::Serveur => s.serveur = valeur.to_string(),
             Champ::A => {
                 let h = fold(valeur);
@@ -619,7 +613,6 @@ mod tests {
         assert!(s.de.is_empty());
 
         assert_eq!(analyser(r#"a:"image video""#).unwrap().a, ["image video"]);
-        assert_eq!(analyser("de:İİ").unwrap().de, "ii");
         assert_eq!(jour("0000-01-01").unwrap(), -62_167_219_200);
         assert_eq!(jour("1970-01-01").unwrap(), 0);
         assert_eq!(jour("2024-02-29").unwrap(), 1_709_164_800);
