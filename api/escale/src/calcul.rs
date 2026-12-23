@@ -1,10 +1,11 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 use chrono::{DateTime, Days, Utc};
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row};
 
 use crate::{
+    alertes,
     carburant::{self, CARBURANTS, COULOIR_M, FRAICHEUR_JOURS, Station},
     chronologie::{Pauses, chronologie, derouler},
     etat::AppState,
@@ -14,7 +15,7 @@ use crate::{
     modele::{Etape, TypeEtape, Vehicule, Voyage, valider, vehicule},
     nuit::{Regles, placer},
     peage::{Gare, Peage, peage_du_jour},
-    trafic::{Gene, exclusions},
+    trafic::{Etat, Gene, exclusions},
     valhalla::{
         ErreurRoutage, Itineraire, Lieu, Manoeuvre, Options, SegmentPeage, segments_par_manoeuvres,
     },
@@ -39,6 +40,7 @@ impl From<ErreurRoutage> for ErreurCalcul {
 }
 
 const RETOUR_MATIN_MIN: u32 = 240;
+const PATIENCE_TRAFIC: Duration = Duration::from_secs(1);
 const RETARD_MIN_S: i64 = 180;
 const GAIN_MIN_S: f64 = 120.0;
 const STATIONS_ESSAYEES: usize = 20;
@@ -226,9 +228,11 @@ async fn contourner(
     lieux: &[Lieu],
     options: &Options,
     rapide: &Itineraire,
+    fermetures: &[Value],
+    patience: &mut Duration,
 ) -> Option<Itineraire> {
     let trace = Trace::new(rapide.points.clone());
-    let genes = v.trafic.genes(&trace).await;
+    let (etat, genes) = v.trafic.genes(&trace, fermetures, patience).await;
     if retard_s(&genes) < RETARD_MIN_S {
         return None;
     }
@@ -240,7 +244,13 @@ async fn contourner(
         return None;
     }
     let autre = v.valhalla.itineraire(lieux, &options).await.ok()?;
-    let restant = v.trafic.genes(&Trace::new(autre.points.clone())).await;
+    let (etat_autre, restant) = v
+        .trafic
+        .genes(&Trace::new(autre.points.clone()), fermetures, patience)
+        .await;
+    if etat_autre == Etat::Absent && etat != Etat::Absent && !genes.iter().any(|g| g.fermee) {
+        return None;
+    }
     let duree = |it: &Itineraire, g: &[Gene]| chronologie(it).total_s() + retard_s(g) as f64;
     (duree(&autre, &restant) + GAIN_MIN_S <= duree(rapide, &genes)).then_some(autre)
 }
@@ -249,6 +259,8 @@ pub struct Demande<'a> {
     pub points: &'a [Point],
     pub options: Options,
     pub recalcul: bool,
+    pub carburant: Option<&'a str>,
+    pub conso_l_100: Option<f64>,
 }
 
 pub async fn trajets(
@@ -261,6 +273,8 @@ pub async fn trajets(
         points,
         options,
         recalcul,
+        carburant,
+        conso_l_100,
     } = demande;
     let lieux: Vec<Lieu> = points
         .iter()
@@ -271,7 +285,9 @@ pub async fn trajets(
         .collect();
     let eviter_peages = options.exclure_peages;
     let rapide = v.valhalla.itineraire(&lieux, &options).await?;
-    let sans_bouchon = contourner(v, &lieux, &options, &rapide).await;
+    let fermetures = alertes::fermetures(pool).await?;
+    let mut patience = PATIENCE_TRAFIC;
+    let sans_bouchon = contourner(v, &lieux, &options, &rapide, &fermetures, &mut patience).await;
     let sans_peage = if rapide.a_peage && !eviter_peages && !recalcul {
         let options = Options {
             exclure_peages: true,
@@ -286,10 +302,11 @@ pub async fn trajets(
         None
     };
     let classe = vehicule.map_or(1, |x| x.classe_peage);
-    let (carburant, conso) = vehicule.map_or(
-        (carburant::CARBURANT_DEFAUT, carburant::CONSO_DEFAUT_L_100),
-        |x| (x.carburant.as_str(), x.conso_l_100),
-    );
+    let carburant = carburant
+        .or(vehicule.map(|x| x.carburant.as_str()))
+        .unwrap_or(carburant::CARBURANT_DEFAUT);
+    let conso_connue = conso_l_100.or(vehicule.map(|x| x.conso_l_100));
+    let conso = conso_connue.unwrap_or(carburant::CONSO_DEFAUT_L_100);
     let national = prix_national(pool, carburant).await?;
     let detour = sans_bouchon.is_some();
     let mut sortie = Vec::new();
@@ -331,12 +348,16 @@ pub async fn trajets(
                 routes.push(r);
             }
         }
-        let genes = v.trafic.genes(&chrono.trace).await;
+        let (etat, genes) = v
+            .trafic
+            .genes(&chrono.trace, &fermetures, &mut patience)
+            .await;
         let limites = v.valhalla.limites(&it).await;
         sortie.push(json!({
             "type": genre,
             "retard_s": genes.iter().filter(|g| !g.fermee).map(|g| g.retard_s).sum::<i64>(),
             "fermeture": genes.iter().any(|g| g.fermee),
+            "trafic": v.trafic.json(etat),
             "limites": limites.iter().map(|l| json!([l.debut, l.kmh, l.double_sens])).collect::<Vec<_>>(),
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
@@ -346,7 +367,7 @@ pub async fn trajets(
             "peage": peage.json(),
             "carburant": {
                 "litres": arrondi1(litres), "prix_litre_mil": prix.mil, "source": prix.source,
-                "montant_cents": montant, "conso_l_100": conso, "par_defaut": vehicule.is_none(),
+                "montant_cents": montant, "carburant": carburant, "conso_l_100": conso, "par_defaut": conso_connue.is_none(),
             },
             "total_cents": peage.montant_cents + montant,
         }));

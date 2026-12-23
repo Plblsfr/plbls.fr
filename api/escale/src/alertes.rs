@@ -184,6 +184,12 @@ async fn incidents(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sq
         .collect()
 }
 
+pub async fn fermetures(pool: &PgPool) -> Result<Vec<Value>, sqlx::Error> {
+    let mut liste = incidents(pool, Point::new(-90.0, -180.0), Point::new(90.0, 180.0)).await?;
+    liste.retain(|i| i["properties"]["genre"] == "fermeture");
+    Ok(liste)
+}
+
 pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): Params) -> Reponse {
     let Some((so, ne)) = param(&params, "bbox").and_then(lire_bbox) else {
         return Err(write_err(
@@ -204,22 +210,17 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
     let routiers = incidents(pool, so, ne).await.map_err(bd)?;
     alertes.extend(fusionner(routiers, &trafic, so, ne));
     alertes.truncate(ALERTES_MAX);
-    let etat = |e: Etat| match e {
-        Etat::Frais => "fraiche",
-        Etat::Ancien => "ancienne",
-        Etat::Absent => "absente",
-    };
     let reglages = &state.config().reglages;
     let mut sources = serde_json::Map::new();
     for (nom, source) in [("zones", Source::Radars), ("incidents", Source::BisonFute)] {
         let (e, maj) = import::fraicheur(pool, source, reglages)
             .await
             .map_err(bd)?;
-        sources.insert(nom.into(), json!({"etat": etat(e), "maj_at": maj}));
+        sources.insert(nom.into(), json!({"etat": e.code(), "maj_at": maj}));
     }
     sources.insert(
         "trafic".into(),
-        json!({"etat": etat(etat_trafic), "active": avec_trafic && state.trafic.actif()}),
+        json!({"etat": etat_trafic.code(), "active": avec_trafic && state.trafic.actif()}),
     );
     Ok(write_json(
         StatusCode::OK,
