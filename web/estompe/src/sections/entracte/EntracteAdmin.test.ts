@@ -291,7 +291,7 @@ describe('EntracteAdmin : activité', () => {
     expect(cpu.getAttribute('aria-valuenow')).toBe('93')
     expect(cpu.closest('.adm-carte')!.classList.contains('erreur')).toBe(true)
     expect(vue.getByRole('progressbar', { name: 'Mémoire' }).getAttribute('aria-valuenow')).toBe('50')
-    expect(vue.getByText('Transcodages : 1/4 · threads : 3')).toBeTruthy()
+    expect(vue.getByText('Réencodages en cours : 1/4 · threads : 3')).toBeTruthy()
     const lignes = [...vue.getByLabelText('Tâches en cours').querySelectorAll('li')]
     expect(lignes.map((l) => l.querySelector('strong')!.textContent)).toEqual(['Le Règne', 'La Combe · S1 E2 · Retour'])
     expect(lignes[0].textContent).toContain('Lecture · 720p · Alice')
@@ -306,6 +306,16 @@ describe('EntracteAdmin : activité', () => {
     const telecharge = (await vue.findByText('Les Marées')).closest('li')!
     expect(telecharge.textContent).toContain('Dora')
     expect(telecharge.textContent).toContain('4,5 Go')
+  })
+
+  it('ne compte face à la limite que les réencodages en cours, ni les recopies ni les conversions finies', async () => {
+    const [encours] = taches().transcodes
+    const { vue } = await activite(taches({
+      transcodes: [encours, { ...encours, id: 4, copy: true }, { ...encours, id: 5, cpu: null, memory: null }],
+      limits: { transcodes: 2, threads: 3, speed: 2 },
+    }))
+    expect((await vue.findByLabelText('Tâches en cours')).querySelectorAll('li').length).toBe(4)
+    expect(vue.getByText('Réencodages en cours : 1/2 · threads : 3')).toBeTruthy()
   })
 
   it('arrête un transcodage après confirmation', async () => {
