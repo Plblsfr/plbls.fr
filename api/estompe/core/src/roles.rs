@@ -296,11 +296,17 @@ async fn overrides_membres(
 ) -> Result<Vec<(String, String, Override)>, sqlx::Error> {
     Ok(sqlx::query_as::<_, (String, String, i64, i64)>(
         "SELECT o.channel_id::text, o.user_id::text, o.allow, o.deny FROM channel_member_overrides o JOIN channels c ON c.id = o.channel_id
-         WHERE c.server_id=$1::uuid AND ($2 = '' OR c.id::text = $2) AND ($3 = '' OR o.user_id::text = $3)",
+         WHERE c.server_id=$1::uuid AND ($2 = '' OR c.id::text = $2) AND ($3 = '' OR o.user_id::text = $3)
+         UNION ALL
+         SELECT g.channel_id::text, g.user_id::text, $4::bigint, 0::bigint FROM voice_guests g JOIN channels c ON c.id = g.channel_id
+         WHERE c.server_id=$1::uuid AND ($2 = '' OR c.id::text = $2) AND ($3 = '' OR g.user_id::text = $3)
+           AND (g.since > now() - interval '1 minute'
+                OR EXISTS (SELECT 1 FROM voice_sessions v WHERE v.user_id = g.user_id AND v.channel_id = g.channel_id))",
     )
     .bind(server_id)
     .bind(channel_id.unwrap_or(""))
     .bind(user.unwrap_or(""))
+    .bind((VIEW_CHANNEL | CONNECT) as i64)
     .fetch_all(pool)
     .await?
     .into_iter()

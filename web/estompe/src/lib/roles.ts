@@ -34,7 +34,7 @@ export const PERM_GROUPS: PermGroup[] = [
     { key: 'share_screen', label: 'Partager l\'écran', desc: 'Partager son écran.' },
     { key: 'mute_members', label: 'Couper le micro des membres', desc: 'Couper ou rétablir le micro d\'un participant.' },
     { key: 'deafen_members', label: 'Couper le son des membres', desc: 'Couper ou rétablir le son d\'un participant.' },
-    { key: 'move_members', label: 'Déplacer des membres', desc: 'Changer un participant de salon vocal.' },
+    { key: 'move_members', label: 'Déplacer des membres', desc: 'Changer un participant de salon vocal, même vers un salon privé auquel il n’a pas accès.' },
     { key: 'disconnect_members', label: 'Déconnecter des membres', desc: 'Retirer un participant du vocal sans l\'expulser du serveur.' },
   ] },
   { title: 'Esquisses', perms: [

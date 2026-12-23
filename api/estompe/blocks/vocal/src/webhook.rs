@@ -52,6 +52,11 @@ pub(super) async fn webhook(
                 prevenir(&state, &sid, cid, &ev.identite, &ev.nom, "a rejoint").await;
             }
             if !arrive {
+                match retirer_invitation(pool, &ev.identite, cid).await {
+                    Ok(true) => recharger_acces(&state, &sid, &ev.identite),
+                    Ok(false) => {}
+                    Err(e) => return bd(e),
+                }
                 state.sortie_salon_vocal(&sid, cid, &ev.identite).await;
             }
         }
