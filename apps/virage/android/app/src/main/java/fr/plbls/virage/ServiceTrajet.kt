@@ -32,6 +32,8 @@ class ServiceTrajet : LifecycleService() {
         lifecycleScope.launch { virage.surveiller(virage.voix) }
         lifecycleScope.launch { virage.contourner(virage.voix) }
         lifecycleScope.launch { virage.garderLaCarte() }
+        lifecycleScope.launch { virage.garderLesRoutes() }
+        lifecycleScope.launch { virage.limiter(virage.voix) }
         lifecycleScope.launch {
           virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
         }
@@ -49,6 +51,7 @@ class ServiceTrajet : LifecycleService() {
     virage.enRoute.value = null
     virage.guidage.value = null
     virage.bulletin.value = null
+    virage.vitesse.value = null
     virage.proche.value = null
     virage.proposition.value = null
     virage.voix.fermer()

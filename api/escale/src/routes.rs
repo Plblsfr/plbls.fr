@@ -7,11 +7,11 @@ use axum::{
 };
 
 use crate::{
-    alertes,
+    alertes, carte_routiere,
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, voyages,
+    interne, meteo, voyages,
 };
 
 pub struct Route {
@@ -145,6 +145,19 @@ pub fn table() -> Vec<Entree> {
         ),
         entree(Method::GET, "/alertes", v(), get(alertes::lister)),
         entree(Method::GET, "/lieux", v(), get(alertes::lieux)),
+        entree(Method::GET, "/meteo", v(), get(meteo::pluie)),
+        entree(
+            Method::GET,
+            "/carte-routiere",
+            v(),
+            get(carte_routiere::version),
+        ),
+        entree(
+            Method::GET,
+            "/carte-routiere/{version}/{niveau}/{tuile}",
+            v(),
+            get(carte_routiere::tuile),
+        ),
     ]
 }
 

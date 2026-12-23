@@ -13,6 +13,7 @@ val cle = providers.environmentVariable("VIRAGE_KEYSTORE")
 android {
   namespace = "fr.plbls.virage"
   compileSdk = 37
+  ndkVersion = "28.2.13676358"
   defaultConfig {
     applicationId = "fr.plbls.virage"
     minSdk = 29
@@ -53,6 +54,7 @@ dependencies {
   implementation("androidx.lifecycle:lifecycle-service:2.11.1")
   implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
   implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
+  implementation("io.github.rallista:valhalla-mobile:0.6.6")
   implementation("org.maplibre.gl:android-sdk:13.8.0")
   testImplementation("junit:junit:4.13.2")
   testImplementation("org.json:json:20261213")

@@ -933,7 +933,11 @@ mod tests {
             c.aegis = Some((a.clone(), "jeton-aegis".into()));
             c.aegis_virage = Some((a, "jeton-virage".into()));
             c.estompe = Some((es, "jeton-estompe".into()));
-            c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+            c.reglages = Reglages::depuis(|k| match k {
+                "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                "ESCALE_METEO_URL" => Some(String::new()),
+                _ => None,
+            });
         });
         Some(Env {
             app: routes::routeur(state.clone()),
@@ -953,7 +957,11 @@ mod tests {
             let va = valhalla_url.to_string();
             routes::routeur(etat(&self.url, self.pool.clone(), move |c| {
                 *c = base;
-                c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+                c.reglages = Reglages::depuis(|k| match k {
+                    "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                    "ESCALE_METEO_URL" => Some(String::new()),
+                    _ => None,
+                });
             }))
         }
 
@@ -1063,6 +1071,9 @@ mod tests {
             ("POST", "/trajets/carburant", json!({})),
             ("GET", "/alertes?bbox=2.5,46.0,3.0,46.5", Value::Null),
             ("GET", lieux.as_str(), Value::Null),
+            ("GET", "/meteo?lat=46.0&lon=3.0", Value::Null),
+            ("GET", "/carte-routiere", Value::Null),
+            ("GET", "/carte-routiere/1/2/818660", Value::Null),
         ];
         for (methode, chemin, corps) in virage {
             let (s, r) = appel(&e, "voyageur", methode, chemin, corps.clone()).await;
@@ -1667,7 +1678,7 @@ mod tests {
         assert_eq!(
             etat,
             [
-                ("bison_fute".to_string(), 2, String::new(), true),
+                ("bison_fute".to_string(), 3, String::new(), true),
                 ("bornes".to_string(), 1, String::new(), true),
                 ("carburants".to_string(), 3, String::new(), true),
                 ("datatourisme".to_string(), 3, String::new(), true),
@@ -1794,6 +1805,47 @@ mod tests {
         );
         assert_eq!(v["features"].as_array().unwrap().len(), 2);
 
+        let v = ok(
+            &e,
+            "alice",
+            "GET",
+            "/alertes?bbox=4.0,45.65,4.88,46.0",
+            Value::Null,
+        )
+        .await;
+        let limitation = v["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["properties"]["genre"] == "limitation")
+            .expect("limitation dont le début est hors du rectangle");
+        assert_eq!(limitation["properties"]["kmh"], 70);
+        assert_eq!(limitation["geometry"]["type"], "LineString");
+
+        let meteo = faux(|r| {
+            assert_eq!(r.query, "latitude=45.7&longitude=4.9&current=precipitation");
+            (
+                200,
+                json!({"current": {"precipitation": 0.4}})
+                    .to_string()
+                    .into_bytes(),
+            )
+        })
+        .await;
+        let (base, url) = (e.state.config().clone(), meteo.url.clone());
+        let sous_la_pluie = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages.meteo_url = url;
+        }));
+        for lieu in ["lat=45.7252&lon=4.9231", "lat=45.7411&lon=4.8999"] {
+            let chemin = format!("/meteo?{lieu}");
+            let (_, v) = appel_sur(&sous_la_pluie, "alice", "GET", &chemin, Value::Null).await;
+            assert_eq!(v, json!({"pluie": true}));
+        }
+        assert_eq!(meteo.appels(), 1, "météo gardée dix minutes");
+        let v = ok(&e, "alice", "GET", "/meteo?lat=45.7&lon=4.9", Value::Null).await;
+        assert_eq!(v, json!({"pluie": null}));
+
         for mauvaise in ["", "?bbox=1,2,3", "?bbox=2,45,5,46", "?bbox=3,46,2,45"] {
             let (s, r) = appel(
                 &e,
@@ -1873,6 +1925,7 @@ mod tests {
         .await;
         let id = v["id"].as_str().unwrap().to_string();
         let nuit = v["etapes"][1]["id"].as_str().unwrap().to_string();
+        let avant = e.routes_valhalla().len();
         let c = calcul(&e, &id).await;
         assert_eq!(c["jours"].as_array().unwrap().len(), 2);
         let n = &c["jours"][0]["nuit"];
@@ -1884,7 +1937,7 @@ mod tests {
         assert_eq!(c["jours"][0]["hotel"]["montant_cents"], 8000);
         assert_eq!(c["jours"][1]["depart"]["heure"], "2027-07-15T06:00:00Z");
         assert_eq!(c["jours"][1]["date"], "2027-07-15");
-        let routes = e.routes_valhalla();
+        let routes = e.routes_valhalla().split_off(avant);
         assert_eq!(routes.len(), 2);
         assert!(proche(lieux(&routes[0])[1].0.lat, nord(500.0), 1e-9));
         assert!(proche(lieux(&routes[1])[0].0.lat, nord(300.0), 1e-4));
@@ -1965,7 +2018,7 @@ mod tests {
             ),
             (Some("fixee"), Some(true), Some("h1"))
         );
-        let routes = e.routes_valhalla();
+        let routes = e.routes_valhalla().split_off(avant);
         assert_eq!(lieux(&routes[2])[1].0.lat, hotel_lat);
         assert_eq!(
             lieux(&routes[3])[0].0.lat,
@@ -2213,8 +2266,9 @@ mod tests {
         let demande = |km: f64| json!({"depart": lieu(0.0), "arrivee": lieu(km)});
         let mut avec_cap = demande(250.0);
         avec_cap["depart"]["cap"] = json!(359);
+        let avant = e.routes_valhalla().len();
         let r = ok(&e, "alice", "POST", "/trajets", avec_cap).await;
-        for envoye in e.routes_valhalla() {
+        for envoye in e.routes_valhalla().split_off(avant) {
             assert_eq!(envoye["directions_type"], "instructions");
             assert_eq!(envoye["locations"][0]["heading"], 359);
             assert_eq!(envoye["locations"][1]["heading"], Value::Null);
@@ -2337,7 +2391,11 @@ mod tests {
         assert_eq!(t[0]["fermeture"], false);
         assert_eq!(
             t[0]["limites"].as_array().unwrap()[..3],
-            [json!([0, null]), json!([1, 130]), json!([2, null])]
+            [
+                json!([0, null, false]),
+                json!([1, 130, false]),
+                json!([2, null, false])
+            ]
         );
         let exclus = &e.routes_valhalla()[1]["exclude_locations"];
         for p in exclus.as_array().unwrap() {

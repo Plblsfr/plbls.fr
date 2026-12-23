@@ -31,9 +31,14 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
   une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
-- **Limitation de vitesse** : elle vient des données OpenStreetMap de Valhalla, envoyées avec le trajet. Le panneau s'affiche à côté de la vitesse, qui passe
-  au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue, hors du trajet ou sans
-  destination. Les limites temporaires, de chantier ou de pluie ne sont pas connues : le panneau de la route fait foi.
+- **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau s'affiche à côté de la vitesse, qui passe
+  au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
+  - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
+  - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré
+    (environ 10 km) ; sans réponse depuis 30 min, la pluie est oubliée. Le brouillard (50 km/h sous 50 m de visibilité) n'est pas connu.
+
+  Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
   fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
@@ -46,6 +51,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
   car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
   manque, ou « Alertes indisponibles ».
+- **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le
+  trajet est calculé sur le téléphone par [valhalla-mobile](https://github.com/Rallista/valhalla-mobile), avec les mêmes consignes et les mêmes limitations, mais sans péage, carburant ni bouchons ; il
+  s'appelle « Sans réseau ». Les tuiles viennent de `GET /carte-routiere` d'Escale, 1 Go au plus, les plus anciennes effacées d'abord, et toutes remplacées quand le serveur reconstruit sa carte.
+  Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
 - **Waze** : un bouton ouvre la destination dans Waze par son lien public. Aucune donnée n'en vient.
 - **Voix** : synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
@@ -58,7 +67,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 ## Compiler
 
-JDK 17 au moins, SDK Android avec `platforms;android-37.0` et `build-tools;36.0.0`, variable `ANDROID_HOME`.
+JDK 17 au moins, SDK Android avec `platforms;android-37.0`, `build-tools;36.0.0` et `ndk;28.2.13676358` (il réduit le moteur Valhalla de 133 à 8 Mo), variable `ANDROID_HOME`.
 
 ```sh
 cd apps/virage/android
@@ -157,6 +166,6 @@ adb shell pm list packages -i fr.plbls.virage
 ## Limites
 
 - Le Plan IGN couvre la France : hors des frontières, la carte est peu ou pas détaillée.
-- Sans réseau, la carte est moins détaillée et un trajet ne peut pas être recalculé.
+- Sans réseau, la carte est moins détaillée et le trajet recalculé ignore bouchons, fermetures et péages. Loin du trajet prévu, là où rien n'a été gardé, le recalcul échoue.
 - Dans une voiture dont Android Auto est antérieur à l'API 5, le détour est signalé mais ne s'accepte que sur le téléphone.
 - Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.

@@ -13,6 +13,7 @@ import androidx.core.content.edit
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,12 +38,14 @@ class Virage : Application() {
   val enRoute = MutableStateFlow<EnRoute?>(null)
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)
+  val vitesse = MutableStateFlow<Vitesse?>(null)
   val proche = MutableStateFlow<Proche?>(null)
   val retardS = MutableStateFlow(0)
   val fermeture = MutableStateFlow(false)
   val proposition = MutableStateFlow<Proposition?>(null)
   var parcouru = 0.0
   var etapeRestante: Lieu? = null
+  val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
     suivrePosition().shareIn(

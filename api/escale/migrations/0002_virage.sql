@@ -29,7 +29,9 @@ CREATE TABLE alerte_incidents (
     cap        smallint,
     longueur_m integer,
     debut_at   timestamptz NOT NULL,
-    fin_at     timestamptz
+    fin_at     timestamptz,
+    kmh        smallint,
+    geometrie  text
 );
 CREATE INDEX alerte_incidents_pos ON alerte_incidents (lat, lon);
 

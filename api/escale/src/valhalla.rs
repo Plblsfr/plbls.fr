@@ -289,6 +289,7 @@ pub fn lire_peages(v: &Value, entree: &[Point]) -> Option<Vec<SegmentPeage>> {
 pub struct Limite {
     pub debut: usize,
     pub kmh: Option<u64>,
+    pub double_sens: bool,
 }
 
 pub fn lire_limites(v: &Value, decalage: usize) -> Vec<Limite> {
@@ -299,6 +300,7 @@ pub fn lire_limites(v: &Value, decalage: usize) -> Vec<Limite> {
         .map(|a| Limite {
             debut: decalage + indice(&a["begin_shape_index"]),
             kmh: a["speed_limit"].as_u64().filter(|l| (5..=130).contains(l)),
+            double_sens: a["traversability"] == "both",
         })
         .collect()
 }
@@ -479,16 +481,20 @@ impl Client {
                 "shape_match": "edge_walk",
                 "costing": "auto",
                 "filters": {
-                    "attributes": ["edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index"],
+                    "attributes": ["edge.speed_limit", "edge.traversability", "edge.begin_shape_index", "edge.end_shape_index"],
                     "action": "include",
                 },
             });
             let lues = match self.poster("/trace_attributes", &corps).await {
                 Ok(v) => lire_limites(&v, debut),
-                Err(_) => vec![Limite { debut, kmh: None }],
+                Err(_) => vec![Limite {
+                    debut,
+                    kmh: None,
+                    double_sens: false,
+                }],
             };
             for l in lues {
-                if sortie.last().map(|p| p.kmh) != Some(l.kmh) {
+                if sortie.last().map(|p| (p.kmh, p.double_sens)) != Some((l.kmh, l.double_sens)) {
                     sortie.push(l);
                 }
             }

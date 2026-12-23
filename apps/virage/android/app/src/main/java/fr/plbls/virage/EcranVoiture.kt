@@ -97,7 +97,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(position)
-    cadran.montrer(position, carContext.virage.guidage.value)
+    cadran.montrer(position, carContext.virage.vitesse.value)
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
       localise = true

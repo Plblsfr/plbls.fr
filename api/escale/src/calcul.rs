@@ -329,7 +329,7 @@ pub async fn trajets(
             "type": genre,
             "retard_s": genes.iter().filter(|g| !g.fermee).map(|g| g.retard_s).sum::<i64>(),
             "fermeture": genes.iter().any(|g| g.fermee),
-            "limites": limites.iter().map(|l| json!([l.debut, l.kmh])).collect::<Vec<_>>(),
+            "limites": limites.iter().map(|l| json!([l.debut, l.kmh, l.double_sens])).collect::<Vec<_>>(),
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
             "duree_s": chrono.total_s().round() as i64,

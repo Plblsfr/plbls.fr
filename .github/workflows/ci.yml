@@ -360,7 +360,7 @@ jobs:
           java-version: 17
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: platforms;android-37.0 build-tools;36.0.0
+          packages: platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
       - name: Lint, tests et compilation (téléphone, voiture et test de rendu)
         working-directory: apps/virage/android
         run: ./gradlew lint testDebugUnitTest assembleRelease assembleDebugAndroidTest

@@ -56,7 +56,7 @@ fun Virage.accepterDetour() {
 }
 
 suspend fun Virage.partirVers(arrivee: Lieu, position: Location): Int? {
-  val essai = tenter { demanderTrajets(session, position, EnRoute(arrivee)) }
+  val essai = trajets(position, EnRoute(arrivee))
   val trajets = essai.valeur ?: return essai.raison
   partir(EnRoute(arrivee, trajets[meilleur(trajets)]))
   return null
@@ -74,7 +74,7 @@ fun meilleur(trajets: List<Trajet>): Int =
 suspend fun Virage.passerPar(etape: Lieu, position: Location): Int? {
   val route = enRoute.value ?: return R.string.trajet_fini
   val avecEtape = route.copy(etape = etape)
-  val essai = tenter { demanderTrajets(session, position, avecEtape) }
+  val essai = trajets(position, avecEtape)
   val trajets = essai.valeur ?: return essai.raison
   enRoute.compareAndSet(route, avecEtape.copy(trajet = retrouver(trajets, route.trajet)))
   return null

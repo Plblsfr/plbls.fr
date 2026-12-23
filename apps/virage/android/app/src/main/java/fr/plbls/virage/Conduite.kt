@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import org.maplibre.geojson.Point
 
 private const val PAUSE_RECALCUL_MS = 15_000L
+private const val ATTENTE_RECALCUL_MS = 15_000
 private const val ADIEU_MS = 10_000L
 private const val ETAPE_M = 150.0
 
@@ -53,4 +54,4 @@ suspend fun Virage.guider(voix: Voix, arriver: () -> Unit) = enRoute.collectLate
 fun Guidage.avecRetard(secondes: Int) = copy(resteS = resteS + secondes, heure = heure + secondes / 60 * 60_000L)
 
 private suspend fun Virage.recalculer(route: EnRoute, position: Location): EnRoute? =
-  tenter { demanderTrajets(session, position, route) }.valeur?.let { route.copy(trajet = retrouver(it, route.trajet)) }
+  trajets(position, route, ATTENTE_RECALCUL_MS).valeur?.let { route.copy(trajet = retrouver(it, route.trajet)) }

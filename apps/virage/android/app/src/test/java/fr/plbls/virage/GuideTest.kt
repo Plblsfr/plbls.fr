@@ -45,19 +45,11 @@ class GuideTest {
   }
 
   @Test
-  fun afficheLaLimiteEtPrevientUneFoisParDepassement() {
-    val guide = Guide(trajet.copy(limites = listOf(0 to 50, 1 to null, 2 to 80)))
-    fun rouler(metres: IntRange, kmh: Double) = metres.step(10).map { guide.a(it.toDouble(), kmh / 3.6) }
-    guide.a(320.0, 13.0)
-    val lent = rouler(330..400, 54.0)
-    assertTrue(lent.all { it.first.limite == 50 && !it.first.exces })
-    val vite = rouler(410..600, 60.0)
-    assertTrue(vite.all { it.first.exces })
-    assertEquals(listOf("Vitesse limitée à 50"), vite.mapNotNull { it.second })
-    rouler(610..620, 45.0)
-    assertEquals(1, rouler(630..700, 60.0).count { it.second == "Vitesse limitée à 50" })
-    assertNull(guide.a(1500.0, 40.0).first.limite)
-    assertEquals(80, guide.a(4100.0, 20.0).first.limite)
+  fun donneLaLimiteDuTroncon() {
+    val guide = Guide(trajet.copy(limites = listOf(0 to Limite(50), 1 to Limite(null), 2 to Limite(80, true))))
+    assertEquals(50, guide.a(320.0).first.limite?.kmh)
+    assertNull(guide.a(1500.0).first.limite?.kmh)
+    assertEquals(Limite(80, true), guide.a(4100.0).first.limite)
   }
 
   @Test

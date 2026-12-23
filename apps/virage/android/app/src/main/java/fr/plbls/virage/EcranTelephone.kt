@@ -83,6 +83,7 @@ class EcranTelephone : ComponentActivity() {
           }
         }
         launch { virage.guidage.collect(::afficherGuidage) }
+        launch { virage.vitesse.collect(::afficherLimite) }
         launch { virage.proche.collect(::afficherAlerte) }
         launch { virage.proposition.collect(::afficherOffre) }
         launch { virage.bulletin.collect { afficherAlertes() } }
@@ -250,7 +251,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
     afficherAlerte(virage.proche.value)
     afficherOffre(virage.proposition.value)
-    afficherLimite(guidage.takeIf { visible })
+    afficherLimite(virage.vitesse.value)
     findViewById<View>(R.id.barre).isVisible = !visible && depart.etat.value !is Etat.Choix
     if (guidage != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -287,10 +288,14 @@ class EcranTelephone : ComponentActivity() {
     offre?.let { findViewById<TextView>(R.id.offre_gain).text = virage.texteOffre(it) }
   }
 
-  private fun afficherLimite(guidage: Guidage?) {
-    findViewById<View>(R.id.vitesse).backgroundTintList = getColorStateList(if (guidage?.exces == true) R.color.danger else R.color.encre)
+  private fun afficherLimite(etat: Vitesse?) {
+    findViewById<View>(R.id.vitesse).backgroundTintList = getColorStateList(if (etat?.exces == true) R.color.danger else R.color.encre)
+    val limite = etat?.limite.takeIf { depart.etat.value == Etat.Accueil }
+    findViewById<TextView>(R.id.motif).apply {
+      isVisible = limite != null && etat?.motif != null
+      etat?.motif?.let { setText(it.titre) }
+    }
     findViewById<TextView>(R.id.limite).apply {
-      val limite = guidage?.limite
       isVisible = limite != null
       if (limite == null) return
       text = limite.toString()
@@ -386,6 +391,7 @@ class EcranTelephone : ComponentActivity() {
     val detail = choix.message ?: when {
       calcul -> R.string.calcul
       choix.trajets.size > 1 -> R.string.deux_trajets
+      choix.trajets.first().genre == HORS_RESEAU -> R.string.trajet_hors_reseau
       else -> R.string.un_trajet
     }
     ecrire(choix.arrivee.nom, getString(detail))
@@ -420,6 +426,7 @@ class EcranTelephone : ComponentActivity() {
         setText(
           when (trajet.genre) {
             "sans_peage" -> R.string.sans_peage
+            HORS_RESEAU -> R.string.hors_reseau
             "sans_bouchon" -> R.string.sans_bouchon
             else -> R.string.rapide
           },
@@ -429,7 +436,7 @@ class EcranTelephone : ComponentActivity() {
           compoundDrawableTintList = getColorStateList(R.color.encre)
         }
       }
-      findViewById<TextView>(R.id.couts).text = listOfNotNull(
+      findViewById<TextView>(R.id.couts).text = if (trajet.genre == HORS_RESEAU) getString(R.string.couts_inconnus) else listOfNotNull(
         getString(R.string.route_fermee).takeIf { trajet.fermeture },
         texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
         peage,

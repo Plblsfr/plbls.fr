@@ -2,7 +2,7 @@
 <resources>
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN</string>
-  <string name="attribution_trajet" translatable="false">© IGN – Plan IGN · trajet © OpenStreetMap</string>
+  <string name="attribution_trajet" translatable="false">© IGN – Plan IGN · trajet © OpenStreetMap · météo Open-Meteo</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="recentrer">Recentrer</string>
@@ -93,5 +93,10 @@
   </plurals>
   <string name="prendre">Prendre</string>
   <string name="ignorer">Ignorer</string>
+  <string name="limite_pluie">Pluie</string>
+  <string name="limite_temporaire">Temporaire</string>
+  <string name="hors_reseau">Sans réseau</string>
+  <string name="trajet_hors_reseau">Calculé sur le téléphone, le serveur ne répond pas.</string>
+  <string name="couts_inconnus">Péage, carburant et bouchons inconnus sans réseau</string>
   <string name="limite">Vitesse limitée à %d</string>
 </resources>

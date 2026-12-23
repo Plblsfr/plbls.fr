@@ -63,7 +63,8 @@ class RenduVoitureTest {
     }
     attendre(lecteur, 240_000)
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false, limite = 50, exces = true)
+    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
+    contexte.virage.vitesse.value = Vitesse(70, Motif.TEMPORAIRE, exces = true)
     instrumentation.runOnMainSync { ecran.placer(paris().apply { speed = 17f }) }
     SystemClock.sleep(STABILISATION_MS)
     val dessin = attendre(lecteur, 10_000)

@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.location.Location
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneId
@@ -26,7 +27,7 @@ data class Trajet(
   val manoeuvres: List<Manoeuvre> = emptyList(),
   val retardS: Int = 0,
   val fermeture: Boolean = false,
-  val limites: List<Pair<Int, Int?>> = emptyList(),
+  val limites: List<Pair<Int, Limite>> = emptyList(),
 ) {
   val sansPeage get() = genre == "sans_peage"
   val totalS get() = dureeS + retardS
@@ -40,28 +41,37 @@ class Refus(val raison: Int) : Exception()
 
 class NonConnecte : Exception()
 
+fun Location.capUtile() = bearing.toInt().mod(360).takeIf { hasBearing() && speed > VITESSE_AVEC_CAP }
+
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderTrajets(session: Session, position: Location, route: EnRoute): List<Trajet> {
-  val cap = position.bearing.toInt().mod(360).takeIf { position.hasBearing() && position.speed > VITESSE_AVEC_CAP }
+fun demanderTrajets(session: Session, position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS): List<Trajet> {
   fun lieu(latitude: Double, longitude: Double) = JSONObject().put("lat", latitude).put("lon", longitude)
   val corps = JSONObject()
-    .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", cap))
+    .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
     .put("arrivee", lieu(route.arrivee.latitude, route.arrivee.longitude))
     .put("eviter_peages", route.eviterPeages)
     .putOpt("etape", route.etape?.let { lieu(it.latitude, it.longitude) })
-  return lireTrajets(envoyerEscale(session, "trajets", corps)).ifEmpty { throw Refus(R.string.sans_trajet) }
+  return lireTrajets(envoyerEscale(session, "trajets", corps, attenteMs)).ifEmpty { throw Refus(R.string.sans_trajet) }
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun envoyerEscale(session: Session, chemin: String, corps: JSONObject): JSONObject {
+fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs: Int = ATTENTE_MS): JSONObject {
   val jeton = session.jeton() ?: throw NonConnecte()
-  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps.toString(), jeton = jeton))
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps.toString(), jeton = jeton, attenteMs = attenteMs))
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
 fun lireEscale(session: Session, chemin: String): JSONObject {
   val jeton = session.jeton() ?: throw NonConnecte()
   return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton))
+}
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun recevoirEscale(session: Session, chemin: String, vers: File): Boolean {
+  val jeton = session.jeton() ?: throw NonConnecte()
+  val statut = recevoir("${BuildConfig.ESCALE_URL}/$chemin", vers, jeton)
+  if (statut !in listOf(200, 404)) accepter(Reponse(statut, ""))
+  return statut == 200
 }
 
 private fun accepter(reponse: Reponse): JSONObject = when (reponse.statut) {
@@ -90,11 +100,11 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
     manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) },
     retardS = it.optInt("retard_s"),
     fermeture = it.optBoolean("fermeture"),
-    limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to if (l.isNull(1)) null else l.getInt(1) },
+    limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },
   )
 }
 
-private fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
+fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
   fun texte(cle: String) = if (manoeuvre.isNull(cle)) "" else manoeuvre.getString(cle)
   return Manoeuvre(
     type = manoeuvre.getInt("type"),

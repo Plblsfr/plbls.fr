@@ -7,6 +7,7 @@ use crate::{
     droits::{Aegis, Droit, Droits, Injoignable},
     identite::{Identite, Resolveur},
     import::Planificateur,
+    meteo::Meteo,
     outils::RateLimiter,
     trafic::Trafic,
     valhalla,
@@ -22,8 +23,10 @@ pub struct Inner {
     http: reqwest::Client,
     pub valhalla: valhalla::Client,
     pub trafic: Trafic,
+    pub meteo: Meteo,
     pub limiteur_calcul: RateLimiter,
     pub limiteur_recherche: RateLimiter,
+    pub limiteur_carte: RateLimiter,
 }
 
 #[derive(Clone)]
@@ -54,8 +57,10 @@ impl AppState {
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
             trafic: Trafic::new(&cfg.reglages.tomtom_url, &cfg.reglages.tomtom_cle),
+            meteo: Meteo::new(&cfg.reglages.meteo_url),
             limiteur_calcul: RateLimiter::default(),
             limiteur_recherche: RateLimiter::default(),
+            limiteur_carte: RateLimiter::default(),
             http,
             cfg,
             pool,

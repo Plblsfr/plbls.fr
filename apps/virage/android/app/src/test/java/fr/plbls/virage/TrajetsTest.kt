@@ -45,10 +45,10 @@ class TrajetsTest {
   @Test
   fun litBouchonsEtLimites() {
     val reponse = ressource("trajets.json")
-    reponse.getJSONArray("trajets").getJSONObject(0).put("retard_s", 600).put("limites", JSONArray("[[0,50],[1,null]]"))
+    reponse.getJSONArray("trajets").getJSONObject(0).put("retard_s", 600).put("limites", JSONArray("[[0,90,true],[1,null]]"))
     val trajet = lireTrajets(reponse).first()
     assertEquals(600, trajet.totalS - trajet.dureeS)
-    assertEquals(listOf(0 to 50, 1 to null), trajet.limites)
+    assertEquals(listOf(0 to Limite(90, true), 1 to Limite(null)), trajet.limites)
     assertFalse(trajet.fermeture)
   }
 

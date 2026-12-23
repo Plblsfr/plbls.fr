@@ -1,23 +1,46 @@
 package fr.plbls.virage
 
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+
+const val ATTENTE_MS = 70_000
 
 class Reponse(val statut: Int, val corps: String)
 
 fun formulaire(vararg champs: Pair<String, String>) =
   champs.joinToString("&") { (nom, valeur) -> "$nom=${URLEncoder.encode(valeur, "UTF-8")}" }
 
+private fun connecter(adresse: String, jeton: String?, attenteMs: Int) = (URL(adresse).openConnection() as HttpURLConnection).apply {
+  connectTimeout = 10_000
+  readTimeout = attenteMs
+  instanceFollowRedirects = false
+  jeton?.let { setRequestProperty("Authorization", "Bearer $it") }
+}
+
 @Throws(IOException::class)
-fun requete(adresse: String, corps: String? = null, type: String = "application/json", jeton: String? = null): Reponse {
-  val connexion = URL(adresse).openConnection() as HttpURLConnection
+fun recevoir(adresse: String, vers: File, jeton: String): Int {
+  val connexion = connecter(adresse, jeton, ATTENTE_MS)
   try {
-    connexion.connectTimeout = 10_000
-    connexion.readTimeout = 70_000
-    connexion.instanceFollowRedirects = false
-    jeton?.let { connexion.setRequestProperty("Authorization", "Bearer $it") }
+    val statut = connexion.responseCode
+    if (statut == 200) {
+      vers.parentFile?.mkdirs()
+      val partiel = File(vers.path + ".partiel")
+      connexion.inputStream.use { recu -> partiel.outputStream().use(recu::copyTo) }
+      if (!partiel.renameTo(vers)) throw IOException("tuile non enregistrée")
+    }
+    return statut
+  } finally {
+    connexion.disconnect()
+  }
+}
+
+@Throws(IOException::class)
+fun requete(adresse: String, corps: String? = null, type: String = "application/json", jeton: String? = null, attenteMs: Int = ATTENTE_MS): Reponse {
+  val connexion = connecter(adresse, jeton, attenteMs)
+  try {
     if (corps != null) {
       connexion.requestMethod = "POST"
       connexion.doOutput = true

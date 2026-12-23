@@ -19,7 +19,7 @@ private const val AFFICHAGE_M = 2000.0
 private const val PRECISION_M = 200.0
 private const val OUBLI_MS = 5 * 60_000L
 const val ZONE = "zone_danger"
-private val DISCRETS = setOf("travaux", "voie_fermee")
+private val DISCRETS = setOf("travaux", "voie_fermee", "limitation")
 
 data class Alerte(
   val id: String,
@@ -28,6 +28,7 @@ data class Alerte(
   val points: List<Point>,
   val cap: Int? = null,
   val retardS: Int = 0,
+  val kmh: Int? = null,
 )
 
 data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
@@ -71,7 +72,7 @@ fun lireAlertes(reponse: JSONObject, recu: Long): Bulletin {
     if (points.isEmpty()) return@mapNotNull null
     Alerte(
       p.getString("id"), p.getString("genre"), p.getString("titre"), points,
-      if (p.isNull("cap")) null else p.getInt("cap"), if (p.isNull("retard_s")) 0 else p.getInt("retard_s"),
+      if (p.isNull("cap")) null else p.getInt("cap"), p.optInt("retard_s"), p.optInt("kmh").takeIf { it in LIMITES_KMH },
     )
   }
   return Bulletin(alertes, manquantes, recu)

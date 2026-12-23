@@ -14,28 +14,26 @@ use crate::{
     garde::Personne,
     geo::{Point, Trace, decoder_polyline6, distance_m, en_france},
     import::{self, Source},
-    outils::{bd, horodatage, rfc3339, write_err, write_json},
+    outils::{RateLimiter, bd, horodatage, rfc3339, write_err, write_json},
     trafic::Etat,
 };
 
 const COTE_MAX: f64 = 1.5;
 const ALERTES_MAX: usize = 3000;
 const LIEUX_MAX: i64 = 60;
-const REQUETES_PAR_MINUTE: usize = 60;
+pub const REQUETES_PAR_MINUTE: usize = 60;
+const MARGE_LIGNES: f64 = 0.2;
 const DOUBLON_M: f64 = 500.0;
 
-type Reponse = Result<Response, Response>;
-type Params = Query<Vec<(String, String)>>;
+pub type Reponse = Result<Response, Response>;
+pub type Params = Query<Vec<(String, String)>>;
 
-fn param<'a>(params: &'a [(String, String)], nom: &str) -> Option<&'a str> {
+pub fn param<'a>(params: &'a [(String, String)], nom: &str) -> Option<&'a str> {
     params.iter().find(|(k, _)| k == nom).map(|(_, v)| v.trim())
 }
 
-fn limiter(state: &AppState, p: &Personne) -> Result<(), Response> {
-    if state
-        .limiteur_recherche
-        .allow(p.sub(), REQUETES_PAR_MINUTE, Duration::from_secs(60))
-    {
+pub fn limiter(limiteur: &RateLimiter, p: &Personne, par_minute: usize) -> Result<(), Response> {
+    if limiteur.allow(p.sub(), par_minute, Duration::from_secs(60)) {
         return Ok(());
     }
     let mut r = write_err(
@@ -125,13 +123,9 @@ async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::
     Ok(lignes
         .into_iter()
         .filter_map(|(id, longueur, geometrie)| {
-            let points: Vec<[f64; 2]> = decoder_polyline6(&geometrie)?
-                .iter()
-                .map(|p| [p.lon, p.lat])
-                .collect();
             Some(json!({
                 "type": "Feature",
-                "geometry": {"type": "LineString", "coordinates": points},
+                "geometry": ligne(&geometrie)?,
                 "properties": {"id": format!("z-{id}"), "genre": "zone_danger", "titre": "Zone de danger",
                     "longueur_m": longueur, "source": "zones"},
             }))
@@ -139,10 +133,19 @@ async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::
         .collect())
 }
 
+fn ligne(geometrie: &str) -> Option<Value> {
+    let points: Vec<[f64; 2]> = decoder_polyline6(geometrie)?
+        .iter()
+        .map(|p| [p.lon, p.lat])
+        .collect();
+    Some(json!({"type": "LineString", "coordinates": points}))
+}
+
 async fn incidents(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::Error> {
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT id, genre, titre, route, lat, lon, cap, longueur_m, {}, {} FROM alerte_incidents
-         WHERE lat BETWEEN $1 AND $2 AND lon BETWEEN $3 AND $4
+        "SELECT id, genre, titre, route, lat, lon, cap, longueur_m, {}, {}, kmh, geometrie FROM alerte_incidents,
+            LATERAL (SELECT CASE WHEN geometrie IS NULL THEN 0 ELSE {MARGE_LIGNES} END AS marge) m
+         WHERE lat BETWEEN $1 - marge AND $2 + marge AND lon BETWEEN $3 - marge AND $4 + marge
            AND debut_at <= now() AND (fin_at IS NULL OR fin_at > now()) ORDER BY id",
         horodatage("debut_at"),
         horodatage("fin_at")
@@ -156,10 +159,14 @@ async fn incidents(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sq
     lignes
         .iter()
         .map(|r| {
+            let (lat, lon): (f64, f64) = (r.try_get(4)?, r.try_get(5)?);
+            let geometrie = r
+                .try_get::<Option<String>, _>(11)?
+                .and_then(|g| ligne(&g))
+                .unwrap_or_else(|| json!({"type": "Point", "coordinates": [lon, lat]}));
             Ok(json!({
                 "type": "Feature",
-                "geometry": {"type": "Point",
-                    "coordinates": [r.try_get::<f64, _>(5)?, r.try_get::<f64, _>(4)?]},
+                "geometry": geometrie,
                 "properties": {
                     "id": format!("b-{}", r.try_get::<String, _>(0)?),
                     "genre": r.try_get::<String, _>(1)?,
@@ -169,6 +176,7 @@ async fn incidents(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sq
                     "longueur_m": r.try_get::<Option<i32>, _>(7)?,
                     "debut_at": rfc3339(&r.try_get::<String, _>(8)?),
                     "fin_at": r.try_get::<Option<String>, _>(9)?.map(|t| rfc3339(&t)),
+                    "kmh": r.try_get::<Option<i16>, _>(10)?,
                     "source": "bison_fute",
                 },
             }))
@@ -184,7 +192,7 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
             "bbox attendue : ouest,sud,est,nord, 1,5° de côté au plus",
         ));
     };
-    limiter(&state, &p)?;
+    limiter(&state.limiteur_recherche, &p, REQUETES_PAR_MINUTE)?;
     let pool = state.pool();
     let avec_trafic = param(&params, "trafic") != Some("non");
     let (etat_trafic, trafic) = if avec_trafic {
@@ -244,7 +252,7 @@ pub async fn lieux(State(state): State<AppState>, p: Personne, Query(params): Pa
             ));
         }
     };
-    limiter(&state, &p)?;
+    limiter(&state.limiteur_recherche, &p, REQUETES_PAR_MINUTE)?;
     let pool = state.pool();
     let table = if genre == "carburant" {
         let prix: Vec<String> = CARBURANTS.iter().map(|c| format!("'{c}', {c}")).collect();

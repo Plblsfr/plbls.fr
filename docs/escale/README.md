@@ -119,7 +119,7 @@ indice du point de départ dans le tracé, durée, rue, panneau et consignes éc
 de proposer un demi-tour quand la voiture roule déjà. `etape` ajoute un arrêt, `eviter_peages` écarte les péages. Rien n'est enregistré ni écrit dans les logs.
 
 - **Limitations** : `limites` donne la vitesse autorisée le long du tracé (`edge.speed_limit` de `/trace_attributes`, soit le `maxspeed` d'OpenStreetMap), par morceaux de
-  100 km au plus. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.
+  100 km au plus, et dit si la route est à double sens sans séparation. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.
 - **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons TomTom des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
   fermée, un second calcul exclut ces tronçons (`exclude_locations`, 50 points au plus) et donne `sans_bouchon` s'il fait gagner au moins 2 min.
 
@@ -138,11 +138,18 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   appareil déjà couvert par une zone n'en crée pas de seconde.
 - **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
   commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
-  24 h est ignoré.
+  24 h est ignoré. Les limitations temporaires (`limitation`, avec `kmh`) sont tracées du début à la fin par Valhalla ; si le tracé fait un détour, seul le début est gardé.
 - **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
   mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
   signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
   utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
+
+### Météo et carte routière
+
+- `GET /meteo?lat=&lon=` dit s'il pleut (ou neige) en ce moment, pour les limitations par temps de pluie. Open-Meteo est interrogé pour un point arrondi au dixième de degré, et la réponse
+  gardée 10 min en mémoire. `pluie: null` si la source ne répond pas.
+- `GET /carte-routiere` et `GET /carte-routiere/{version}/{niveau}/{tuile}` donnent les tuiles de Valhalla, lues dans son archive `valhalla_tiles.tar` par un montage en lecture seule du volume
+  `valhalla-data`. Virage s'en sert pour recalculer un trajet sans réseau. La version est la date de l'archive : une tuile d'une autre version est refusée, car deux constructions ne se mélangent pas.
 
 ### Lieux proches
 
@@ -210,6 +217,7 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
 | Radars fixes (zones de danger) | Ministère de l'Intérieur, data.gouv.fr | Licence Ouverte | `ESCALE_RADARS_URL`, toutes les semaines |
 | Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
+| Pluie en cours | Open-Meteo | CC BY 4.0, usage non commercial sans clé | aucun, lu à la demande par `ESCALE_METEO_URL` |
 | Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
 | Bornes de recharge | base nationale des IRVE, data.gouv.fr | Licence Ouverte | `ESCALE_BORNES_URL`, tous les jours |
 | Parkings hors voirie (environ 800, non exhaustif) | base nationale des lieux de stationnement, transport.data.gouv.fr | ODbL | `ESCALE_PARKINGS_URL`, toutes les semaines |
@@ -256,6 +264,8 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `AEGIS_TOKEN_ESCALE` | Vault `secret/escale` | — | tout refusé |
 | `AEGIS_TOKEN_VIRAGE` | Vault `secret/virage` ([`deploy/virage/.env.example`](../../deploy/virage/.env.example)) | — | routes de Virage refusées |
 | `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
+| `ESCALE_VALHALLA_TUILES` | `deploy/dev.env` | `/valhalla/valhalla_tiles.tar` | pas de carte routière à télécharger (503) |
+| `ESCALE_METEO_URL` | — | `https://api.open-meteo.com` | pluie inconnue |
 | `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
 | `ESCALE_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
@@ -274,7 +284,7 @@ Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` 
 
 ## Valhalla
 
-Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`), non exposé, joint par `escale-api` seul,
+Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`, monté aussi en lecture seule dans `escale-api`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
 Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.

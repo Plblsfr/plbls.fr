@@ -4,21 +4,27 @@ use sqlx::PgPool;
 
 use super::{LOT, carburants::instant};
 use crate::{
-    geo::{Point, cap, distance_m, en_france},
+    geo::{Point, cap, distance_m, en_france, encoder_polyline6, simplifier},
     heure,
+    valhalla::{Client, Lieu, Options},
 };
 
 const EPHEMERE_H: i64 = 24;
+const LIMITES_KMH: std::ops::RangeInclusive<f64> = 10.0..=130.0;
+const DETOUR_MAX: f64 = 1.5;
 
 #[derive(Debug, PartialEq)]
 pub struct Incident {
     pub id: String,
     pub genre: &'static str,
-    pub titre: &'static str,
+    pub titre: String,
     pub route: String,
     pub point: Point,
+    pub fin_point: Option<Point>,
     pub cap: Option<i16>,
     pub longueur_m: Option<i32>,
+    pub kmh: Option<i16>,
+    pub geometrie: Option<String>,
     pub debut: DateTime<Utc>,
     pub fin: Option<DateTime<Utc>>,
 }
@@ -39,6 +45,8 @@ struct Brut {
     valeur: String,
     route: String,
     longueur: Option<i32>,
+    kmh: Option<i16>,
+    deux_sens: bool,
 }
 
 fn nature(b: &Brut) -> Option<(&'static str, &'static str)> {
@@ -72,6 +80,7 @@ fn nature(b: &Brut) -> Option<(&'static str, &'static str)> {
         ("WeatherRelatedRoadConditions" | "PoorEnvironmentConditions", _) => {
             ("meteo", "Chaussée dangereuse")
         }
+        ("SpeedManagement", _) if b.kmh.is_some() => ("limitation", "Limitation temporaire"),
         _ => return None,
     })
 }
@@ -91,13 +100,21 @@ fn nettoyer(b: Brut, maintenant: DateTime<Utc>) -> Option<Incident> {
     Some(Incident {
         id: b.id,
         genre,
-        titre,
+        titre: b
+            .kmh
+            .filter(|_| genre == "limitation")
+            .map_or_else(|| titre.to_string(), |k| format!("Limitation à {k} km/h")),
         route: b.route.chars().take(40).collect(),
         point,
-        cap: suite.map(|v| cap(point, v).round() as i16 % 360),
+        fin_point: suite,
+        cap: suite
+            .filter(|_| !b.deux_sens)
+            .map(|v| cap(point, v).round() as i16 % 360),
         longueur_m: b
             .longueur
             .or(suite.map(|v| distance_m(point, v).round() as i32)),
+        kmh: b.kmh,
+        geometrie: None,
         debut,
         fin: b.fin,
     })
@@ -165,6 +182,14 @@ fn ranger(b: &mut Brut, pile: &[String], nom: &str, texte: &str) {
         "overallStartTime" => b.debut = instant(texte),
         "overallEndTime" => b.fin = instant(texte),
         "situationRecordVersionTime" => b.version = instant(texte),
+        "temporarySpeedLimit" => {
+            b.kmh = texte
+                .parse::<f64>()
+                .ok()
+                .filter(|k| LIMITES_KMH.contains(k))
+                .map(|k| k.round() as i16);
+        }
+        "tpegDirection" => b.deux_sens = texte == "bothWays",
         "queueLength" => b.longueur = texte.parse::<f64>().ok().map(|l| l.round() as i32),
         "latitude" => b.lat = texte.parse().ok(),
         "longitude" => {
@@ -197,6 +222,20 @@ fn ranger(b: &mut Brut, pile: &[String], nom: &str, texte: &str) {
     }
 }
 
+pub async fn tracer(valhalla: &Client, liste: &mut [Incident]) {
+    for i in liste.iter_mut().filter(|i| i.genre == "limitation") {
+        let Some(fin) = i.fin_point else { continue };
+        let lieux = [i.point, fin].map(|point| Lieu { point, arret: true });
+        let Ok(it) = valhalla.itineraire(&lieux, &Options::default()).await else {
+            continue;
+        };
+        if it.distance_m() <= distance_m(i.point, fin) * DETOUR_MAX + 200.0 {
+            i.longueur_m = Some(it.distance_m().round() as i32);
+            i.geometrie = Some(encoder_polyline6(&simplifier(&it.points, 5.0)));
+        }
+    }
+}
+
 pub async fn enregistrer(pool: &PgPool, liste: Vec<Incident>) -> Result<usize, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query("DELETE FROM alerte_incidents")
@@ -204,16 +243,16 @@ pub async fn enregistrer(pool: &PgPool, liste: Vec<Incident>) -> Result<usize, s
         .await?;
     for lot in liste.chunks(LOT) {
         sqlx::query(
-            "INSERT INTO alerte_incidents (id, genre, titre, route, lat, lon, cap, longueur_m, debut_at, fin_at)
-             SELECT id, genre, titre, route, lat, lon, cap, longueur, debut::timestamptz, fin::timestamptz
+            "INSERT INTO alerte_incidents (id, genre, titre, route, lat, lon, cap, longueur_m, debut_at, fin_at, kmh, geometrie)
+             SELECT id, genre, titre, route, lat, lon, cap, longueur, debut::timestamptz, fin::timestamptz, kmh, geometrie
              FROM UNNEST($1::text[], $2::text[], $3::text[], $4::text[], $5::float8[], $6::float8[],
-                         $7::smallint[], $8::int[], $9::text[], $10::text[])
-                  AS t(id, genre, titre, route, lat, lon, cap, longueur, debut, fin)
+                         $7::smallint[], $8::int[], $9::text[], $10::text[], $11::smallint[], $12::text[])
+                  AS t(id, genre, titre, route, lat, lon, cap, longueur, debut, fin, kmh, geometrie)
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(lot.iter().map(|i| i.id.clone()).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| i.genre).collect::<Vec<_>>())
-        .bind(lot.iter().map(|i| i.titre).collect::<Vec<_>>())
+        .bind(lot.iter().map(|i| i.titre.clone()).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| i.route.clone()).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| i.point.lat).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| i.point.lon).collect::<Vec<_>>())
@@ -221,6 +260,8 @@ pub async fn enregistrer(pool: &PgPool, liste: Vec<Incident>) -> Result<usize, s
         .bind(lot.iter().map(|i| i.longueur_m).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| heure::rfc3339(i.debut)).collect::<Vec<_>>())
         .bind(lot.iter().map(|i| i.fin.map(heure::rfc3339)).collect::<Vec<_>>())
+        .bind(lot.iter().map(|i| i.kmh).collect::<Vec<_>>())
+        .bind(lot.iter().map(|i| i.geometrie.clone()).collect::<Vec<_>>())
         .execute(&mut *tx)
         .await?;
     }
@@ -272,6 +313,9 @@ pub mod tests {
             evenement("fini", "MaintenanceWorks", termine, &point, ""),
             evenement("poids", "RoadOrCarriagewayOrLaneManagement", "", &point,
                 "<ns2:roadOrCarriagewayOrLaneManagementType>weightRestrictionInOperation</ns2:roadOrCarriagewayOrLaneManagementType>"),
+            evenement("vitesse", "SpeedManagement", "",
+                &troncon.replace("<ns2:tpegLinearLocation>", "<ns2:tpegLinearLocation><ns2:tpegDirection>bothWays</ns2:tpegDirection>"),
+                "<ns2:speedManagementType>speedRestrictionInOperation</ns2:speedManagementType><ns2:temporarySpeedLimit>70.0</ns2:temporarySpeedLimit>"),
             evenement("police", "AuthorityOperation", "", &point,
                 "<ns2:authorityOperationType>policeCheckPoint</ns2:authorityOperationType>"),
             "</soap:Body></soap:Envelope>".to_string(),
@@ -282,17 +326,26 @@ pub mod tests {
     #[test]
     fn seuls_les_evenements_utiles_et_en_cours() {
         let l = lire(flux().as_bytes(), Utc::now()).unwrap();
-        assert_eq!(l.len(), 2);
+        assert_eq!(l.len(), 3);
         assert_eq!(
-            (l[0].genre, l[0].titre, l[0].route.as_str()),
+            (l[0].genre, l[0].titre.as_str(), l[0].route.as_str()),
             ("bouchon", "Bouchon", "A43")
         );
         assert_eq!(l[0].point, Point::new(45.725224, 4.9230633));
         assert_eq!((l[0].cap, l[0].longueur_m), (Some(282), Some(1820)));
         assert_eq!((l[1].genre, l[1].cap), ("accident", None));
+        assert_eq!(
+            (l[2].genre, l[2].titre.as_str(), l[2].kmh, l[2].cap),
+            ("limitation", "Limitation à 70 km/h", Some(70), None)
+        );
+        assert!(l[2].fin_point.is_some());
         assert!(!format!("{l:?}").contains("gendarmerie"));
         assert!(lire(b"<vide/>", Utc::now()).is_err());
         let vieux = Utc::now() + TimeDelta::hours(30);
-        assert!(lire(flux().as_bytes(), vieux).unwrap().is_empty());
+        let restants = lire(flux().as_bytes(), vieux).unwrap();
+        assert_eq!(
+            restants.iter().map(|i| i.genre).collect::<Vec<_>>(),
+            ["limitation"]
+        );
     }
 }

@@ -372,9 +372,9 @@ impl Planificateur {
             }
             Source::BisonFute => {
                 let octets = self.telecharger(source).await?;
-                bison_fute::enregistrer(pool, bison_fute::lire(&octets, chrono::Utc::now())?)
-                    .await
-                    .map_err(base)?
+                let mut liste = bison_fute::lire(&octets, chrono::Utc::now())?;
+                bison_fute::tracer(&self.state.valhalla, &mut liste).await;
+                bison_fute::enregistrer(pool, liste).await.map_err(base)?
             }
             Source::Radars => {
                 let octets = self.telecharger(source).await?;

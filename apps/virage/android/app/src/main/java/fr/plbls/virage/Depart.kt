@@ -131,7 +131,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
     courant.value = Etat.Choix(arrivee)
     tache = viewModelScope.launch {
-      val essai = tenter { demanderTrajets(virage.session, depart, EnRoute(arrivee)) }
+      val essai = virage.trajets(depart, EnRoute(arrivee))
       val trajets = essai.valeur.orEmpty()
       courant.value = Etat.Choix(arrivee, trajets, meilleur(trajets), essai.raison, essai.connexion)
     }
