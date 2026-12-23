@@ -117,7 +117,7 @@ suspend fun Virage.limiter(voix: Voix) = coroutineScope {
     }
     val temporaire = limitationIci(bulletin.value?.alertes.orEmpty(), point, position.bearing.toDouble())
     val retenue = retenir(if (guide != null) guide.limite else ici?.limite, temporaire, pluie)
-    val (etat, texte) = compteur.avancer(retenue, position.speed * 3.6, douteuse = guide?.bretelle == true)
+    val (etat, texte) = compteur.avancer(retenue, if (position.estimee) 0.0 else position.speed * 3.6, douteuse = guide?.bretelle == true)
     vitesse.value = etat
     rue.value = if (guide != null) guide.rue else ici?.rue.orEmpty()
     texte?.takeIf { reglages[Reglage.DIRE_EXCES] }?.let(voix::dire)

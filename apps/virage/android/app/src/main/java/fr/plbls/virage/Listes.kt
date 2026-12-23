@@ -114,10 +114,7 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
     if (reprise == null || reprise.jusqua < System.currentTimeMillis()) return emptyList()
     return listOf(
       ligne(carContext.getString(R.string.reprendre_vers, reprise.route.arrivee.nom), "", R.drawable.ic_trajet) {
-        lancer {
-          val position = carContext.virage.positions.replayCache.lastOrNull()
-          if (position == null) R.string.position_attendue else carContext.virage.reprendre(reprise.route, position).raison
-        }
+        lancer { carContext.virage.reprendre(reprise.route).raison }
       },
     )
   }
@@ -133,8 +130,7 @@ class EcranTrajets(contexte: CarContext, private val arrivee: Lieu) : EcranListe
 
   init {
     lifecycleScope.launch {
-      val position = contexte.virage.positions.replayCache.lastOrNull()
-      essai = if (position == null) Essai(raison = R.string.position_attendue) else contexte.virage.trajets(position, contexte.virage.vers(arrivee))
+      essai = contexte.virage.trajets(contexte.virage.vers(arrivee))
       invalidate()
     }
   }
@@ -205,8 +201,5 @@ class EcranStations(contexte: CarContext) : EcranListe(contexte) {
     }
   }
 
-  private fun passer(etape: Lieu?) = lancer {
-    val position = carContext.virage.positions.replayCache.lastOrNull()
-    if (position == null) R.string.position_attendue else carContext.virage.passerPar(etape, position)
-  }
+  private fun passer(etape: Lieu?) = lancer { carContext.virage.passerPar(etape) }
 }

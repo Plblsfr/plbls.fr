@@ -46,7 +46,7 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
 
   fun montrer(position: Location, etat: Vitesse?) {
     limiter(etat)
-    vitesse.text = SpannableStringBuilder("${kmh(position)}\n")
+    vitesse.text = SpannableStringBuilder("${if (position.estimee) "–" else kmh(position)}\n")
       .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
@@ -64,10 +64,11 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     limite.isVisible = etat?.limite != null
     limite.text = etat?.limite?.toString()
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
-    motif.isVisible = etat?.motif != null
+    val perdu = context.virage.gpsPerdu.value
+    motif.isVisible = perdu || etat?.motif != null
     motif.backgroundTintList = context.getColorStateList(R.color.encre)
     motif.setTextColor(context.getColor(R.color.encre_inverse))
-    etat?.motif?.let { motif.setText(it.titre) }
+    (if (perdu) R.string.gps_perdu else etat?.motif?.titre)?.let(motif::setText)
   }
 
   private fun rond(taille: Float, graisse: Int) = TextView(context).apply {

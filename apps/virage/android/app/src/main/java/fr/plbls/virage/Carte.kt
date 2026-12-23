@@ -16,6 +16,7 @@ import androidx.core.view.postDelayed
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,19 +30,25 @@ import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
+import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.color
 import org.maplibre.android.style.expressions.Expression.get
+import org.maplibre.android.style.expressions.Expression.interpolate
+import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.switchCase
+import org.maplibre.android.style.expressions.Expression.zoom
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
@@ -68,6 +75,11 @@ private const val LARGEUR_RUE_DP = 120
 private const val HAUSSE_RUE_DP = 28
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
+private const val FAIT = "fait"
+private const val PALIER_M = 5_000.0
+private const val BORD_DP = 4f
+private const val PALEUR_PERDU = 0.45f
+private val LARGEURS = listOf(12 to 6f, 14 to 8f, 15 to 10f, 16 to 14f, 17 to 20f)
 private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
 private const val ARRIVEE = "arrivee"
@@ -77,6 +89,9 @@ private const val PAS_DEGRES = 3
 private val FRANCE = LatLng(46.6, 2.4)
 
 private class Dessin(val fleche: Fleche, val cap: Int, val inclinaison: Int, val image: Bitmap)
+
+private fun largeur(facteur: Float = 1f, ajout: Float = 0f) =
+  lineWidth(interpolate(linear(), zoom(), *LARGEURS.map { (zoom, dp) -> stop(zoom, dp * facteur + ajout) }.toTypedArray()))
 
 private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES % 360
 
@@ -109,6 +124,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
   private var guide = false
+  private var suivie: Ligne? = null
+  private var palier = 0.0
+  private var fait: List<Point> = emptyList()
+  private var perdue = false
   private var arrivee: Lieu? = null
   private var alertes: List<Alerte> = emptyList()
   private var reserve: String? = null
@@ -135,6 +154,17 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       moteur = it
       it.uiSettings.isCompassEnabled = false
       it.addOnCameraMoveListener(::redessiner)
+      it.addOnScaleListener(
+        object : MapLibreMap.OnScaleListener {
+          override fun onScaleBegin(geste: StandardScaleGestureDetector) {
+            zoomChoisi = true
+          }
+
+          override fun onScale(geste: StandardScaleGestureDetector) = Unit
+
+          override fun onScaleEnd(geste: StandardScaleGestureDetector) = Unit
+        },
+      )
       appliquerStyle(sombre)
     }
     cycle.addObserver(this)
@@ -202,9 +232,14 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       iconRotationAlignment(if (aPlat) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
       iconPitchAlignment(if (aPlat) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
     )
+    palir(style)
     position.forceLocationUpdate(connue)
     if (suivi) recentrer()
     redessiner()
+  }
+
+  private fun palir(style: Style) {
+    style.getLayer(LocationComponentConstants.FOREGROUND_LAYER)?.setProperties(iconOpacity(if (perdue) PALEUR_PERDU else 1f))
   }
 
   private fun redessiner() {
@@ -229,14 +264,23 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (!nouveaux && choisi == this.choisi) return false
     this.trajets = trajets
     this.choisi = choisi
-    moteur?.style?.let(::dessinerTrajets)
+    suivie = null
+    palier = 0.0
+    fait = emptyList()
+    moteur?.style?.let { style ->
+      dessinerTrajets(style)
+      style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
+    }
     return nouveaux
   }
 
   private fun dessinerTrajets(style: Style) {
     val lignes = FeatureCollection.fromFeatures(
-      trajets.withIndex().sortedBy { it.index == choisi }.map { (indice, trajet) ->
-        Feature.fromGeometry(LineString.fromLngLats(trajet.trace)).apply { addBooleanProperty(CHOISI, indice == choisi) }
+      trajets.withIndex().sortedBy { it.index == choisi }.flatMap { (indice, trajet) ->
+        val ligne = suivie.takeIf { indice == choisi && palier > 0 }
+        val traces = if (ligne == null) listOf(trajet.trace to (indice == choisi))
+        else listOf(ligne.entre(0.0, palier) to false, ligne.entre(palier, ligne.longueur) to true)
+        traces.map { (trace, rose) -> Feature.fromGeometry(LineString.fromLngLats(trace)).apply { addBooleanProperty(CHOISI, rose) } }
       },
     )
     style.getSourceAs<GeoJsonSource>(TRAJETS)?.let {
@@ -247,15 +291,30 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val couleurs = if (sombre) listOf(0xFF1D1A2E, 0xFFE9849F, 0xFFA9A097) else listOf(0xFFFFFDFB, 0xFFD0688A, 0xFF8C837B)
     val (bord, rose, gris) = couleurs.map { it.toInt() }
     val textes = style.layers.first { it is SymbolLayer }.id
-    listOf("$TRAJETS-bord" to 11f, TRAJETS to 7f).forEach { (nom, largeur) ->
+    listOf("$TRAJETS-bord" to BORD_DP, TRAJETS to 0f).forEach { (nom, ajout) ->
       val couleur = if (nom == TRAJETS) switchCase(get(CHOISI), color(rose), color(gris)) else color(bord)
       style.addLayerBelow(
         LineLayer(nom, TRAJETS).withProperties(
-          lineColor(couleur), lineWidth(largeur), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+          lineColor(couleur), largeur(ajout = ajout), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ),
         textes,
       )
     }
+    style.addSource(GeoJsonSource(FAIT, LineString.fromLngLats(fait)))
+    style.addLayerBelow(LineLayer(FAIT, FAIT).withProperties(lineColor(gris), largeur(), lineJoin(Property.LINE_JOIN_ROUND)), textes)
+  }
+
+  fun parcourir(ligne: Ligne?, metres: Double) {
+    val suivie = ligne?.takeIf { guide && it.points === trajets.getOrNull(choisi)?.trace }
+    val palier = if (suivie == null) 0.0 else floor(metres / PALIER_M) * PALIER_M
+    val change = suivie !== this.suivie || palier != this.palier
+    if (suivie == null && !change) return
+    this.suivie = suivie
+    this.palier = palier
+    fait = suivie?.entre(palier, metres).orEmpty()
+    val style = moteur?.style ?: return
+    if (change) dessinerTrajets(style)
+    style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
   }
 
   fun arriver(lieu: Lieu?) {
@@ -318,7 +377,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val textes = style.layers.first { it is SymbolLayer }.id
     style.addLayerBelow(
       LineLayer(ALERTES, ALERTES).withProperties(
-        lineColor(contexte.getColor(R.color.signal)), lineWidth(5f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        lineColor(contexte.getColor(R.color.signal)), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
       ),
       textes,
     )
@@ -337,6 +396,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun placer(position: Location) {
     derniere = position
+    if (perdue != contexte.virage.gpsPerdu.value) {
+      perdue = !perdue
+      moteur?.style?.let(::palir)
+    }
     if (grandsNoms != contexte.virage.reglages[Reglage.GRANDS_NOMS]) appliquerStyle(sombre)
     redessiner()
     val composant = moteur?.locationComponent ?: return
