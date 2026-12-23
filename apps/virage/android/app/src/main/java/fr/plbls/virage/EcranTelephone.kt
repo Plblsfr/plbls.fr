@@ -356,7 +356,7 @@ class EcranTelephone : ComponentActivity() {
     afficherOffre(virage.proposition.value)
     afficherLimite(virage.vitesse.value)
     findViewById<View>(R.id.barre).isVisible = !visible && depart.etat.value !is Etat.Choix
-    if (guidage != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    if (guidage != null && !virage.enVoiture) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     if (guidage == null || !visible) return
     findViewById<ImageView>(R.id.signe).run {
