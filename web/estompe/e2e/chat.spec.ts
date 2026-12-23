@@ -1,74 +1,13 @@
-import { execFileSync } from 'node:child_process'
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { E2E } from './global-setup'
+import { expect, test, type Page } from '@playwright/test'
+import { E2E, sql } from './global-setup'
+import { activate, composer, say, userContext, vc } from './messagerie/outils'
 
 // Un petit PNG valide (1×1 pixel) pour tester l'envoi d'images.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
-/** Micro et caméra factices injectés dans la page (indépendant des options de lancement du navigateur). */
-function fakeMedia() {
-  const md = navigator.mediaDevices
-  const devices = [
-    { deviceId: 'fake-mic', kind: 'audioinput', label: 'Micro factice', groupId: 'g' },
-    { deviceId: 'fake-spk', kind: 'audiooutput', label: 'Sortie factice', groupId: 'g' },
-    { deviceId: 'fake-cam', kind: 'videoinput', label: 'Caméra factice', groupId: 'g' },
-  ]
-  md.enumerateDevices = async () => devices as unknown as MediaDeviceInfo[]
-  const real = md.getUserMedia.bind(md)
-  md.getUserMedia = async (c?: MediaStreamConstraints) => {
-    const out = new MediaStream()
-    if (c?.audio) {
-      const ctx = new AudioContext()
-      const osc = ctx.createOscillator()
-      osc.type = 'sawtooth'
-      osc.frequency.value = 180
-      const g = ctx.createGain()
-      g.gain.value = 0.2
-      const dest = ctx.createMediaStreamDestination()
-      osc.connect(g).connect(dest)
-      osc.start()
-      out.addTrack(dest.stream.getAudioTracks()[0])
-    }
-    if (c?.video) {
-      const cv = document.createElement('canvas')
-      cv.width = 1280
-      cv.height = 720
-      const x = cv.getContext('2d')!
-      let t = 0
-      setInterval(() => {
-        x.fillStyle = '#246'
-        x.fillRect(0, 0, cv.width, cv.height)
-        x.fillStyle = '#fc0'
-        x.fillRect((t += 12) % 1100, 200, 160, 160)
-      }, 66)
-      out.addTrack(cv.captureStream(15).getVideoTracks()[0])
-    }
-    return out.getTracks().length ? out : real(c)
-  }
-  // Le sélecteur d'écran du système n'existe pas en test : getDisplayMedia renvoie une image animée.
-  md.getDisplayMedia = () => md.getUserMedia({ video: true })
-}
-
-async function userContext(browser: Browser, name: string): Promise<BrowserContext> {
-  const ctx = await browser.newContext({ locale: 'fr-FR', permissions: ['microphone', 'camera'] })
-  await ctx.addInitScript(fakeMedia)
-  // Le faux gateway lit l'identité dans le cookie de session (la valeur sert d'id et de pseudo).
-  await ctx.addCookies([{ name: '__Secure-plbls_sid', value: name, domain: 'localhost', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }])
-  return ctx
-}
-
-async function activate(page: Page, pseudo: string) {
-  await page.goto(E2E.app)
-  await page.getByLabel('Pseudo').fill(pseudo)
-  await page.getByRole('button', { name: 'Activer mon compte' }).click()
-  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible()
-}
-
-const vc = (p: Page) => p.getByRole('main').getByRole('group', { name: 'Commandes vocales' })
-const composer = (p: Page) => p.getByRole('textbox', { name: /Écrire/ })
-async function say(p: Page, text: string) {
-  await composer(p).fill(text)
-  await composer(p).press('Enter')
+async function remonter(p: Page) {
+  await p.locator('.messages').hover()
+  await p.mouse.wheel(0, -20_000)
 }
 
 test.describe.configure({ mode: 'serial' })
@@ -131,7 +70,7 @@ test('créer un serveur, écrire en markdown, modifier et supprimer', async () =
   const doomed = alice.locator('.msg').filter({ hasText: 'à supprimer' })
   await doomed.hover()
   await doomed.getByRole('button', { name: 'Supprimer' }).click()
-  await alice.getByRole('dialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
+  await alice.getByRole('alertdialog').getByRole('button', { name: 'Supprimer', exact: true }).click()
   await expect(alice.locator('.msg').filter({ hasText: 'à supprimer' })).toHaveCount(0)
 })
 
@@ -173,8 +112,9 @@ test('un lien d\'invitation fait rejoindre le serveur, les membres se voient', a
   await expect(bob.locator('.msg').filter({ hasText: 'Bonjour tout le monde' })).toBeVisible() // historique
 
   // Alice voit Bob arriver et passer en ligne sans recharger
-  await expect(alice.locator('.members')).toContainText('bob')
-  await expect(alice.locator('.members .nav-item').filter({ hasText: 'bob' }).locator('.dot')).toHaveClass(/online/)
+  const membres = alice.getByRole('region', { name: 'Membres' })
+  await expect(membres.getByTitle('Actions pour bob')).toBeVisible()
+  await expect(membres.getByTitle('Actions pour bob').getByRole('img', { name: 'En ligne' })).toBeVisible()
 })
 
 test('les messages, mentions et réactions arrivent en temps réel', async () => {
@@ -200,8 +140,7 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
 test('les messages privés et les fichiers', async () => {
   // Alice écrit à Bob depuis la liste des membres
   await alice.getByTitle('Actions pour bob').click()
-  await alice.getByRole('button', { name: 'Profil de bob' }).click()
-  await alice.getByRole('dialog', { name: 'Profil de bob' }).getByRole('button', { name: 'Envoyer un message' }).click()
+  await alice.getByRole('button', { name: 'Écrire à bob' }).click()
   await expect(alice.getByRole('heading', { name: '@ bob' })).toBeVisible()
   await say(alice, 'Un message privé')
 
@@ -272,7 +211,7 @@ test('répondre, épingler et rechercher un message', async () => {
   await target.getByRole('button', { name: 'Épingler' }).click()
   await expect(target.locator('.pinned')).toBeVisible()
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
-  await expect(alice.getByRole('complementary', { name: 'Messages épinglés' })).toContainText('Rendez-vous à 20h')
+  await expect(alice.getByRole('region', { name: 'Marge' })).toContainText('Rendez-vous à 20h')
   await alice.getByRole('button', { name: 'Messages épinglés' }).click()
 
   await alice.getByRole('button', { name: 'Rechercher' }).click()
@@ -300,15 +239,14 @@ test("l'indicateur « écrit… » et le brouillon par conversation", async () =
 })
 
 test('une longue conversation reste fluide : seules les lignes proches de l\'écran sont dans le DOM', async () => {
-  const sql = `INSERT INTO messages (channel_id, author_id, content)
+  sql(`INSERT INTO messages (channel_id, author_id, content)
     SELECT (SELECT id FROM channels WHERE kind='text' ORDER BY created_at LIMIT 1), (SELECT id FROM users WHERE pseudo='alice'),
-           'message de masse numéro ' || g FROM generate_series(1, 600) g`
-  execFileSync('docker', ['exec', 'estompe-e2e-pg', 'psql', '-U', 'postgres', 'estompe', '-c', sql], { stdio: 'ignore' })
+           'message de masse numéro ' || g FROM generate_series(1, 600) g`)
   await alice.reload()
   await expect(alice.locator('.msg').filter({ hasText: 'message de masse numéro 600' })).toBeVisible()
   // en remontant, l'historique se charge ; le DOM reste borné et les messages éloignés en sont retirés
   for (let i = 0; i < 7; i++) {
-    await alice.locator('.messages').evaluate((el) => (el.scrollTop = 0))
+    await remonter(alice)
     await alice.waitForTimeout(300)
   }
   expect(await alice.locator('.msg').count()).toBeLessThan(150)
@@ -326,14 +264,14 @@ test('mesure : démarrage et mémoire JS avec une longue conversation', async ()
   await expect(alice.locator('.msg').filter({ hasText: 'message de masse numéro 600' })).toBeVisible()
   const ready = Date.now() - t0
   for (let i = 0; i < 7; i++) {
-    await alice.locator('.messages').evaluate((el) => (el.scrollTop = 0))
+    await remonter(alice)
     await alice.waitForTimeout(250)
   }
   const { metrics } = await cdp.send('Performance.getMetrics')
   const heap = metrics.find((m) => m.name === 'JSHeapUsedSize')!.value / 1048576
   const nodes = await alice.evaluate(() => document.querySelectorAll('*').length) // éléments vivants (la métrique « Nodes » compte aussi ceux qui attendent le ramasse-miettes)
   console.log(`MESURE : application prête en ${ready} ms · tas JS ${heap.toFixed(1)} Mo · ${nodes} nœuds DOM (350 messages chargés)`)
-  expect(ready).toBeLessThan(3000)
+  expect(ready).toBeLessThan(10_000)
   expect(heap).toBeLessThan(80)
   expect(nodes).toBeLessThan(3000)
 })

@@ -29,7 +29,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | Groupe | Chemins | Jobs |
 |---|---|---|
 | `rust` | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`, tout `Dockerfile`, `api/**` (membres du workspace) | `rust-lint` |
-| `estompe_api` | `api/estompe/**`, `deploy/estompe/.env.example`, `docs/estompe/openapi.yaml`, `scripts/estompe/paquets-cargo.sh`, fichiers Cargo racine, `.dockerignore` | `rust-test` (Estompe), `estompe-api-image` ; sur `main` : image `:edge` de l'API |
+| `estompe_api` | `api/estompe/**`, `deploy/estompe/.env.example`, `docs/estompe/openapi.yaml`, `scripts/estompe/paquets-cargo.sh`, fichiers Cargo racine, `.dockerignore` | `rust-test` (Estompe), `estompe-e2e`, `estompe-api-image` ; sur `main` : image `:edge` de l'API |
 | `catalogue_permissions` | `api/estompe/core/src/catalogue.rs`, `docs/aegis/fonctionnalites.md` (générée, vérifiée par un test) | `rust-test` (Estompe) |
 | `aegis_server` | `api/aegis/**`, `api/commun/**`, fichiers Cargo racine | `rust-test` (aegis, avec PostgreSQL et Redis ; commun) |
 | `security_server` | `api/security/**`, `api/commun/**`, fichiers Cargo racine | `rust-test` (security avec Redis et un faux Keycloak ; commun) |
@@ -65,6 +65,8 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
   (PostgreSQL 17, ffmpeg installé par apt), de Sablier (PostgreSQL 17 et Redis : consommation de la file d'évènements)
   de Tirelire et de Griffon (PostgreSQL 17), de Pellicule (PostgreSQL 17, ffmpeg et exiftool installés par apt, S3 simulé) et de Régie (sans base), chacun selon son groupe ; ceux de `commun` publient dans le même Redis (émission des évènements).
   Les services tournent à côté du runner : joignables par `localhost` et leur port publié. Une base par test sur un seul serveur.
+- `estompe-e2e` : messagerie et vocal de bout en bout (`npm run e2e`) avec la vraie API, PostgreSQL et LiveKit dans Docker, le build du front et
+  Chromium ; lancé si l'API ou le front d'Estompe est touché. Cache Cargo propre (`estompe-e2e-v1`).
 - `estompe-tauri` : tests des apps Tauri (GTK/WebKit), dont ceux des features `overlay-natif` et `instant-replay` (logique sans GPU ; l'éditeur de clips y exporte un clip de synthèse avec le ffmpeg installé par apt), `cargo check` de l'app Android,
   ffmpeg épinglé, puis `cargo check` de l'app Windows pour la cible `x86_64-pc-windows-gnu` avec `instant-replay` (seul contrôle du code Windows du moteur : il n'est jamais exécuté en CI).
 - `estompe-api-image` : construit l'image de l'API sans la publier (cache `:buildcache` du registre en lecture), la démarre à côté d'un
