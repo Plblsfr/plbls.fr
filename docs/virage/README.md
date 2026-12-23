@@ -20,7 +20,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
-- **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
+- **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs. Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
+  sinon l'appli en attend une 10 s, puis prend la dernière reçue depuis son ouverture, ou affiche « Position en attente ».
+- **GPS perdu** : sans position depuis 3 s (10 s à l'arrêt), l'étiquette au-dessus du compteur dit « GPS perdu », la vitesse devient « – » et la flèche pâlit. Pendant un trajet, la voiture avance alors sur le tracé à sa
+  dernière vitesse, 3 min au plus, et les consignes continuent. Cette estimation ne lance ni recalcul, ni détour, ni arrivée (elle s'arrête à 100 m du but), et n'avance pas une voiture qui était à l'arrêt.
 - **Recherche** (`Recherche.kt`) : les adresses viennent du géocodage de la Géoplateforme, interrogé dans le département de la voiture puis partout, avec le texte saisi et la position arrondie au
   centième de degré. Les magasins et services, que l'IGN connaît mal, viennent d'OpenStreetMap par [`GET /recherche`](../escale/README.md#recherche-de-magasins) d'Escale : il faut être connecté.
   Les résultats sont ceux à moins de 30 km, sinon 100 km, sinon toute la France, du plus proche au plus loin. Un lieu lointain s'affiche quand la recherche le précise : nom exact d'une commune (« Lyon ») ou
@@ -45,8 +48,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Arrivée** : à moins de 30 m du bout, ou à moins de 100 m après 2 min à l'arrêt. Une étape est oubliée à moins de 150 m, ou 1 km après l'avoir dépassée sur le trajet.
 - **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
   sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux. « Quittez le rond-point » est dit 25 m avant la sortie, et pas du tout si l'entrée est à moins de 50 m.
-- **Cadrage dans la voiture** (`Cadrage.kt`) : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
-  manœuvre (500 m au plus), hors du panneau. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage. Le téléphone garde une vue fixe.
+- **Cadrage** (`Cadrage.kt`), sur le téléphone et dans la voiture : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
+  manœuvre, hors du panneau, et se resserre à son approche. Elle montre 22 s de route au plus, entre 500 m et 900 m : 800 m à 130 km/h. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage.
+- **Téléphone à l'horizontale** : la consigne et le panneau sont dans une colonne à gauche, la carte à droite.
+- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la

@@ -9,6 +9,7 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.location.LocationListenerCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.location.LocationRequestCompat
@@ -17,14 +18,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 
 private const val DEPLACEMENT_M = 5
+private const val ESTIME = "estime"
+private const val PERTE_MS = 3_000L
+private const val PERTE_ARRET_MS = 10_000L
+private const val ESTIME_MAX_MS = 3 * 60_000L
+private const val FRAICHE_MS = 30_000L
+private const val ATTENTE_POSITION_MS = 10_000L
 
 class Virage : Application() {
   val session by lazy { Session(this) }
@@ -36,6 +47,7 @@ class Virage : Application() {
   val bulletin = MutableStateFlow<Bulletin?>(null)
   val vitesse = MutableStateFlow<Vitesse?>(null)
   val rue = MutableStateFlow("")
+  val gpsPerdu = MutableStateFlow(false)
   val proche = MutableStateFlow<Proche?>(null)
   val retardS = MutableStateFlow(0)
   val fermeture = MutableStateFlow(false)
@@ -43,6 +55,7 @@ class Virage : Application() {
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
   var parcouru = 0.0
+  val horizon = Horizon()
   var enVoiture = false
   var etapeRestante: Lieu? = null
     set(etape) {
@@ -69,9 +82,23 @@ class Virage : Application() {
     val service = getSystemService(LocationManager::class.java)
     val fournisseur = fournisseur(service.allProviders)
     var precedente: Location? = null
+    var recue = 0L
     val ecouteur = LocationListenerCompat {
+      if (precedente != null && suivie != null && !it.hasSpeed() && it.accuracy > IMPRECIS_M) return@LocationListenerCompat
       precedente = it.apply { precedente?.let(::garderLeCap) }
+      recue = SystemClock.elapsedRealtime()
+      gpsPerdu.value = false
       trySend(it)
+    }
+    launch {
+      while (true) {
+        delay(1000)
+        val derniere = precedente ?: continue
+        val age = SystemClock.elapsedRealtime() - recue
+        if (!perdu(age, derniere.speed.toDouble())) continue
+        gpsPerdu.value = true
+        trySend(estimer(derniere, age))
+      }
     }
     if (positionAutorisee() && fournisseur != null) {
       LocationManagerCompat.requestLocationUpdates(
@@ -82,9 +109,33 @@ class Virage : Application() {
         Looper.getMainLooper(),
       )
     }
-    awaitClose { LocationManagerCompat.removeUpdates(service, ecouteur) }
+    awaitClose {
+      LocationManagerCompat.removeUpdates(service, ecouteur)
+      gpsPerdu.value = false
+    }
   }
+
+  private fun estimer(derniere: Location, age: Long) = Location(derniere).apply {
+    provider = ESTIME
+    val ligne = suivie?.takeIf { guidage.value?.horsRoute == false }
+    if (ligne != null) {
+      val point = ligne.point(parcouru)
+      latitude = point.latitude()
+      longitude = point.longitude()
+      bearing = ligne.cap(parcouru).toFloat()
+    }
+    if (ligne != null && speed >= ARRET_VITESSE && age <= ESTIME_MAX_MS) elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+    else speed = 0f
+  }
+
+  suspend fun positionFraiche(): Location? = withTimeoutOrNull(ATTENTE_POSITION_MS) {
+    positions.first { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < FRAICHE_MS * 1_000_000 }
+  } ?: positions.replayCache.lastOrNull()
 }
+
+fun perdu(age: Long, vitesse: Double) = age > if (vitesse < ARRET_VITESSE) PERTE_ARRET_MS else PERTE_MS
+
+val Location.estimee get() = provider == ESTIME
 
 private fun Location.garderLeCap(precedente: Location) {
   if (hasBearing()) return

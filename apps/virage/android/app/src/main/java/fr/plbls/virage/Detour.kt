@@ -1,6 +1,5 @@
 package fr.plbls.virage
 
-import android.location.Location
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +33,7 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
   delay(PREMIER_ESSAI_MS)
   while (true) {
     val fermeture = fermeture.value
-    if ((retardS.value >= RETARD_MIN_S || fermeture) && guidage.value?.horsRoute == false) {
+    if ((retardS.value >= RETARD_MIN_S || fermeture) && guidage.value?.horsRoute == false && !gpsPerdu.value) {
       val position = positions.first()
       val suite = route.copy(etape = etapeRestante)
       val trajets = tenter { demanderTrajets(session, position, suite) }.valeur.orEmpty()
@@ -82,7 +81,7 @@ fun Virage.aReprendre(): Flow<EnRoute?> = combine(enRoute, carnet.reprise) { _, 
     emit(null)
   }
 
-suspend fun Virage.reprendre(route: EnRoute, position: Location): Essai<List<Trajet>> = trajets(position, route).also { essai ->
+suspend fun Virage.reprendre(route: EnRoute): Essai<List<Trajet>> = trajets(route).also { essai ->
   essai.valeur?.let { partir(route.copy(trajet = it[meilleur(it)])) }
 }
 
@@ -101,10 +100,10 @@ fun Virage.arreterLeTrajet() {
 fun meilleur(trajets: List<Trajet>): Int =
   trajets.indices.filterNot { trajets[it].sansPeage || trajets[it].fermeture }.minByOrNull { trajets[it].totalS } ?: 0
 
-suspend fun Virage.passerPar(etape: Lieu?, position: Location): Int? {
+suspend fun Virage.passerPar(etape: Lieu?): Int? {
   val route = enRoute.value ?: return R.string.trajet_fini
   val avecEtape = route.copy(etape = etape)
-  val essai = trajets(position, avecEtape)
+  val essai = trajets(avecEtape)
   val trajets = essai.valeur ?: return essai.raison
   if (enRoute.value?.arrivee != route.arrivee) return R.string.trajet_fini
   enRoute.value = avecEtape.copy(trajet = retrouver(trajets, route.trajet))

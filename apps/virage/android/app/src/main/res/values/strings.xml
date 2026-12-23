@@ -25,6 +25,7 @@
   <string name="position_coupee">Position non autorisée</string>
   <string name="position_coupee_detail">Sans elle, Virage ne peut pas te placer sur la carte.</string>
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
+  <string name="gps_perdu">GPS perdu</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
   <string name="point_carte">Point sur la carte</string>

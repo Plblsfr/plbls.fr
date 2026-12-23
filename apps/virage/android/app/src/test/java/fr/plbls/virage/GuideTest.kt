@@ -231,6 +231,52 @@ class GuideTest {
   }
 
   @Test
+  fun avanceSansGpsSansRecalculerNiArriver() {
+    val guide = Guide(trajet)
+    guide.rouler(3700..3900 step 20, 20.0)
+    val (premiere) = guide.estimer(20.0, 14_000)
+    assertEquals(3980.0, guide.parcouru, 0.1)
+    assertFalse(premiere.horsRoute || premiere.arrive)
+    val suite = (15..200).map { guide.estimer(20.0, it * 1000L) }
+    assertEquals(4900.0, guide.parcouru, 0.1)
+    assertFalse(suite.any { it.first.horsRoute || it.first.arrive })
+    assertFalse(suite.any { it.second?.urgente == true && "fin" in it.second!!.texte })
+    assertEquals(4700.0, guide.apply { a(4700.0) }.parcouru, 0.1)
+  }
+
+  @Test
+  fun annonceSansGpsMaisPasALArret() {
+    val guide = Guide(trajet)
+    guide.rouler(500..700 step 20, 20.0)
+    val arret = (14..60).map { guide.estimer(0.0, it * 1000L) }
+    assertEquals(700.0, guide.parcouru, 0.1)
+    assertTrue(arret.all { it.second == null })
+    assertTrue((61..90).any { guide.estimer(20.0, it * 1000L).second?.urgente == true })
+  }
+
+  @Test
+  fun neDevinePasHorsDuTrajet() {
+    val guide = Guide(trajet)
+    guide.a(500.0)
+    guide.a(520.0, longitude = 3.002)
+    guide.estimer(20.0, 60_000)
+    assertEquals(500.0, guide.parcouru, 0.1)
+  }
+
+  @Test
+  fun attendPlusLongtempsALArretPourDireGpsPerdu() {
+    assertEquals(listOf(false, true, false, true), listOf(perdu(3_000, 20.0), perdu(3_100, 20.0), perdu(9_000, 0.0), perdu(10_100, 0.0)))
+  }
+
+  @Test
+  fun coupeLeTraceSansTrou() {
+    val ligne = Guide(trajet).ligne
+    val (fait, reste) = ligne.entre(0.0, 1500.0) to ligne.entre(1500.0, ligne.longueur)
+    assertEquals(fait.last(), reste.first())
+    assertEquals(ligne.longueur, Ligne(fait).longueur + Ligne(reste).longueur, 0.1)
+  }
+
+  @Test
   fun arriveQuandLaVoitureEstGareePresDuBut() {
     fun garer(reste: Double, vitesse: Double) = Guide(trajet).let { guide -> (0..130).map { guide.avancer(nord(5000 - reste), 3.0, 5.0, vitesse, it * 1000L).first.arrive } }
     assertEquals(120, garer(40.0, 0.0).indexOf(true))

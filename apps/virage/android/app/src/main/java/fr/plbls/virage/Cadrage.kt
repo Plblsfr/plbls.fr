@@ -17,7 +17,10 @@ private const val BORD_SUITE = 0.2
 private const val BORD_HAUT = 0.06
 private const val DISTANCE_CAMERA = 1.5
 private const val PIXELS_DU_MONDE = 512.0
-private const val SUITE_MAX_M = 500.0
+private const val SUITE_MIN_M = 500.0
+private const val SUITE_MAX_M = 900.0
+private const val SUITE_S = 22
+private const val ECART_SUITE_M = 75.0
 private const val APRES_M = 100.0
 private const val PAS_SUITE_M = 20
 private const val ECART_VISIBLE = 0.05
@@ -32,11 +35,21 @@ data class Vue(val zoom: Double, val x: Double, val y: Double) {
   )
 }
 
-fun suite(ligne: Ligne, parcouru: Double, distanceM: Int): List<Pair<Double, Double>> {
+class Horizon {
+  private var metres = SUITE_MIN_M
+
+  fun voir(vitesse: Double): Double {
+    val vise = (vitesse * SUITE_S).coerceIn(SUITE_MIN_M, SUITE_MAX_M)
+    if (abs(vise - metres) > ECART_SUITE_M) metres = vise
+    return metres
+  }
+}
+
+fun suite(ligne: Ligne, parcouru: Double, distanceM: Int, horizonM: Double): List<Pair<Double, Double>> {
   val depart = ligne.point(parcouru)
   val cap = ligne.cap(parcouru) * PI / 180
   val est = cos(depart.latitude() * PI / 180) * METRES_PAR_DEGRE
-  return (0..(distanceM + APRES_M).coerceAtMost(SUITE_MAX_M).toInt() step PAS_SUITE_M).map {
+  return (0..(distanceM + APRES_M).coerceAtMost(horizonM).toInt() step PAS_SUITE_M).map {
     val point = ligne.point((parcouru + it).coerceAtMost(ligne.longueur))
     val x = (point.longitude() - depart.longitude()) * est
     val y = (point.latitude() - depart.latitude()) * METRES_PAR_DEGRE

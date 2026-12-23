@@ -80,7 +80,7 @@ class Reglages(private val contexte: Context) {
   }
 }
 
-fun Virage.cadranVisible() = (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
+fun Virage.cadranVisible() = gpsPerdu.value || (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
   (enRoute.value != null || reglages[Reglage.SANS_DESTINATION])
 
 fun Virage.rueVisible() = rue.value.takeIf { reglages[Reglage.NOM_RUE] }.orEmpty()

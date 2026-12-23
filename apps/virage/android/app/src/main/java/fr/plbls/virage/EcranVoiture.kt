@@ -51,9 +51,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SIGNAL_M = 1500
 private const val SIGNAL_MS = 8_000L
@@ -62,7 +60,6 @@ private const val OFFRE = 1
 private const val VISEE = 2
 private const val REPRISE = 3
 private const val OFFRE_MS = 30_000L
-private const val ATTENTE_POSITION_MS = 10_000L
 private const val MARGE_DP = 12
 
 class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
@@ -140,7 +137,8 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(carContext.virage.surLaRoute(position))
-    carte.montrerLaSuite(carContext.virage.suiteDuTrajet())
+    carte.parcourir(carContext.virage.suivie, carContext.virage.parcouru)
+    carte.montrerLaSuite(carContext.virage.suiteDuTrajet(position.speed))
     carte.nommerRue(carContext.virage.rueVisible())
     cadran.montrer(position, carContext.virage.vitesse.value)
     cadran.isVisible = carContext.virage.cadranVisible()
@@ -211,8 +209,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     val virage = carContext.virage
     val reprendre = Action.Builder().setTitle(carContext.getString(R.string.reprendre)).setFlags(Action.FLAG_PRIMARY).setOnClickListener {
       lifecycleScope.launch {
-        val position = withTimeoutOrNull(ATTENTE_POSITION_MS) { virage.positions.first() }
-        val raison = if (position == null) R.string.position_attendue else virage.reprendre(route, position).raison
+        val raison = virage.reprendre(route).raison
         if (raison != null) CarToast.makeText(carContext, raison, CarToast.LENGTH_LONG).show()
       }
     }.build()
