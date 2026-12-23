@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { filmsApi } from '../../lib/api'
+import { ApiError, filmsApi } from '../../lib/api'
 import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
-import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -163,9 +163,27 @@ const memoire = (depart: Record<string, string> = {}) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
 }
 
+describe('erreurs de lecture', () => {
+  it('ne réessaie seul que les pannes passagères', () => {
+    for (const e of [new TypeError('Failed to fetch'), new ApiError(0, 'timeout', ''), new ApiError(502, 'http_502', 'Bad Gateway'), new ApiError(503, 'aegis_unavailable', ''), new ApiError(503, 'serveur_charge', ''), new ApiError(504, 'http_504', '')]) expect(transientFailure(e)).toBe(true)
+    for (const e of [new ApiError(404, 'not_found', ''), new ApiError(403, 'forbidden', ''), new ApiError(429, 'too_many_streams', ''), new ApiError(502, 'transcode_failed', ''), new ApiError(401, 'stream_expired', ''), new ApiError(500, 'http_500', '')]) expect(transientFailure(e)).toBe(false)
+  })
+
+  it('dit la cause en français, jamais le texte brut du serveur ou du relais', () => {
+    expect(playError(new ApiError(502, 'http_502', 'Bad Gateway'))).toBe('Le serveur ne répond pas. Vérifie ta connexion, puis réessaie.')
+    expect(playError(new ApiError(404, 'not_found', 'introuvable'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(404, 'http_404', 'Not Found'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(429, 'too_many_streams', 'x'))).toContain('Trop de lectures')
+    expect(playError(new ApiError(503, 'aegis_unavailable', 'x'))).toContain('droits d’accès')
+    expect(playError(new ApiError(400, 'http_400', 'Bad Request'))).toBe('La lecture n’a pas pu démarrer.')
+    expect(retryMessage(new TypeError('x'))).toBe('Connexion perdue, nouvelle tentative…')
+    expect(retryMessage(new ApiError(503, 'serveur_charge', ''))).toBe('Le serveur est très sollicité, nouvelle tentative…')
+  })
+})
+
 describe('préférences de lecture', () => {
   it('part des valeurs par défaut et ignore un contenu invalide', () => {
-    const defauts = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false }
+    const defauts = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false, autoNext: true }
     expect(playPrefs(null)).toEqual(defauts)
     expect(playPrefs(memoire({ 'entracte.lecture': 'pas du json' }))).toEqual(defauts)
     expect(playPrefs(memoire({ 'entracte.lecture': '{"audio":"klingon","subtitles":7,"volume":"fort","muted":"oui","buffer":"infini","wifiOnly":"oui","captions":"oui"}' }))).toEqual(defauts)
@@ -175,8 +193,8 @@ describe('préférences de lecture', () => {
   it('garde le volume et les choix d’une lecture à l’autre', () => {
     const m = memoire()
     savePlayPrefs(m, { volume: 35, muted: true })
-    savePlayPrefs(m, { audio: 'vff', subtitles: 'forced', buffer: 'all', wifiOnly: true, captions: true })
-    expect(playPrefs(m)).toEqual({ audio: 'vff', subtitles: 'forced', volume: 35, muted: true, buffer: 'all', wifiOnly: true, captions: true })
+    savePlayPrefs(m, { audio: 'vff', subtitles: 'forced', buffer: 'all', wifiOnly: true, captions: true, autoNext: false })
+    expect(playPrefs(m)).toEqual({ audio: 'vff', subtitles: 'forced', volume: 35, muted: true, buffer: 'all', wifiOnly: true, captions: true, autoNext: false })
   })
 
   it('ramène le préchargement au réglage normal en données mobiles quand il est réservé au Wi-Fi', () => {

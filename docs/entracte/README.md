@@ -163,6 +163,10 @@ Le lecteur propose « Passer l'intro » (bouton, ou touche S) tant que la positi
 et le signale à Entracte (`POST /titles/{id}/intro-skipped`, échec ignoré) pour les [statistiques](#statistiques-sablier) et les
 [badges](#badges). « Épisode suivant » apparaît dès le début du générique de fin détecté (`outro` de la réponse de lecture), à défaut
 dans les deux dernières minutes, et le signale de même (`POST /titles/{id}/outro-skipped`).
+Dans « Regarder seul », l'épisode suivant se lance seul après un décompte de 10 s (« Lire maintenant », « Annuler » pour l'épisode en cours),
+pendant le générique détecté ou, s'il est inconnu, à la vraie fin de l'épisode. La pause suspend le décompte ; il n'existe ni en erreur, ni
+panneau des pistes ou choix de salon ouvert, ni pendant une diffusion. Il ne signale pas de générique passé : personne n'a appuyé. La case
+« Enchaîner les épisodes » du panneau des pistes le coupe (retenu sur l'appareil).
 Les bornes de l'intro et du générique viennent d'une comparaison audio entre les épisodes d'une même saison : les fichiers n'ont pas
 besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie manuelle). Dans le salon cinéma d'Estompe, le bouton
 (ou la touche S) est proposé à qui peut piloter la lecture et déplace la séance de tous les participants à `fin`.

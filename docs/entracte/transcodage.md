@@ -101,6 +101,14 @@ ou une autre piste en lance un autre. Rouvrir sa propre lecture à une position 
   la durée produite, la vitesse (× temps réel) et le nombre de lecteurs au plus. Si ffmpeg échoue, ses 10 dernières lignes d'erreur
   (4 Ko au plus) ; elles ne sont jamais renvoyées au client.
 
+## Pannes
+
+Dans « Regarder seul », une panne passagère (réseau coupé, `502`, `503`, `504`, sauf `transcode_failed`) rouvre seule un flux à la position
+atteinte, après 1, 2, 4, 8, 15 puis 15 s ; le compte repart à zéro dès que la lecture reprend. Une erreur définitive (`403`, `404`,
+`too_many_streams`, `transcode_failed` après l'essai en HLS) ou la dernière tentative manquée affiche la cause, « Réessayer » (même
+position) et « Retour à la fiche ». Au salon cinéma, l'erreur est montrée aussitôt, avec « Recharger ». Dans les deux cas, un flux fermé
+ou des segments effacés (`401 stream_expired`) sont rouverts une fois, à la position visée si la personne se déplaçait.
+
 ## Préchargement
 
 Le lecteur charge la suite du titre en avance et le montre : sur la barre de position, la partie déjà chargée par l'appareil est plus claire

@@ -126,12 +126,12 @@ export function saveQuality(store: Pick<Storage, 'setItem'> | null, q: Quality) 
 export type AudioPref = 'auto' | 'vf' | 'vff' | 'vfq' | 'en'
 export type SubtitlePref = 'none' | 'forced' | 'fr' | 'en'
 export type BufferPref = 'normal' | 'long' | 'all'
-export interface PlayPrefs { audio: AudioPref; subtitles: SubtitlePref; volume: number; muted: boolean; buffer: BufferPref; wifiOnly: boolean; captions: boolean }
+export interface PlayPrefs { audio: AudioPref; subtitles: SubtitlePref; volume: number; muted: boolean; buffer: BufferPref; wifiOnly: boolean; captions: boolean; autoNext: boolean }
 export const BUFFER_PREFS: [BufferPref, string][] = [['normal', 'Normal (1 à 3 min)'], ['long', 'Long (15 min)'], ['all', 'Tout le film']]
 export const AUDIO_PREFS: [AudioPref, string][] = [['auto', 'Piste du fichier'], ['vf', 'Français (VF)'], ['vff', 'Français de France (VFF)'], ['vfq', 'Français du Québec (VFQ)'], ['en', 'Anglais']]
 export const SUBTITLE_PREFS: [SubtitlePref, string][] = [['none', 'Aucun'], ['forced', 'Forcés seulement'], ['fr', 'Français'], ['en', 'Anglais']]
 const PLAY_KEY = 'entracte.lecture'
-const PLAY_DEFAULTS: PlayPrefs = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false }
+const PLAY_DEFAULTS: PlayPrefs = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false, autoNext: true }
 
 export function playPrefs(store: Pick<Storage, 'getItem'> | null): PlayPrefs {
   let p: Partial<PlayPrefs> = {}
@@ -144,6 +144,7 @@ export function playPrefs(store: Pick<Storage, 'getItem'> | null): PlayPrefs {
     buffer: BUFFER_PREFS.some(([id]) => id === p.buffer) ? p.buffer! : PLAY_DEFAULTS.buffer,
     wifiOnly: p.wifiOnly === true,
     captions: p.captions === true,
+    autoNext: p.autoNext !== false,
   }
 }
 
@@ -308,6 +309,40 @@ export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
   const lisibles = episodes.filter((e) => e.available !== false)
   return lisibles.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? lisibles.find((e) => !e.progress?.seen) ?? lisibles[0]
 }
+
+export const RETRY_DELAYS = [1000, 2000, 4000, 8000, 15_000, 15_000]
+
+const failure = (e: unknown): { status: number; code: string; message: string } => {
+  const { status, code, message } = (e ?? {}) as { status?: unknown; code?: unknown; message?: unknown }
+  return { status: typeof status === 'number' ? status : 0, code: typeof code === 'string' ? code : '', message: typeof message === 'string' ? message : '' }
+}
+
+export function transientFailure(e: unknown): boolean {
+  const { status, code } = failure(e)
+  return code !== 'transcode_failed' && [0, 502, 503, 504].includes(status)
+}
+
+const PLAY_ERRORS: Record<string, string> = {
+  serveur_charge: 'Le serveur prépare déjà trop de vidéos. Réessaie dans quelques minutes.',
+  too_many_streams: 'Trop de lectures sont en cours sur ton compte. Arrêtes-en une sur un autre appareil, puis réessaie.',
+  stream_expired: 'Cette lecture a expiré. Réessaie pour la reprendre où tu en étais.',
+  aegis_unavailable: 'Tes droits d’accès n’ont pas pu être vérifiés. Réessaie dans un instant.',
+  transcode_failed: 'Le serveur n’a pas réussi à préparer cette vidéo.',
+  not_found: 'Ce titre n’est plus disponible.',
+}
+
+export function playError(e: unknown): string {
+  const { status, code, message } = failure(e)
+  if (PLAY_ERRORS[code]) return PLAY_ERRORS[code]
+  if (status === 404) return PLAY_ERRORS.not_found
+  if (status === 403) return 'Tu n’as pas accès à ce titre.'
+  if (transientFailure(e)) return 'Le serveur ne répond pas. Vérifie ta connexion, puis réessaie.'
+  return code && !code.startsWith('http_') && message ? message : 'La lecture n’a pas pu démarrer.'
+}
+
+export const retryMessage = (e: unknown): string => failure(e).code === 'serveur_charge' ? 'Le serveur est très sollicité, nouvelle tentative…' : 'Connexion perdue, nouvelle tentative…'
+
+export const NEXT_COUNTDOWN = 10
 
 export const NEXT_BEFORE_END = 120
 
