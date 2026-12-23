@@ -143,6 +143,16 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun reprendre(route: EnRoute, depart: Location?) {
+    if (depart == null) return aller(route.arrivee, null)
+    tache?.cancel()
+    courant.value = Etat.Choix(route.arrivee)
+    tache = viewModelScope.launch {
+      val essai = virage.reprendre(route, depart)
+      courant.value = if (essai.valeur != null) Etat.Accueil else Etat.Choix(route.arrivee, message = essai.raison, connexion = essai.connexion)
+    }
+  }
+
   fun viser(latitude: Double, longitude: Double, depart: Location?) {
     tache?.cancel()
     val point = virage.pointSurLaCarte(latitude, longitude)

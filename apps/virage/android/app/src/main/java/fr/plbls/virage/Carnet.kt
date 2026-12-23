@@ -10,6 +10,9 @@ import org.json.JSONObject
 
 private const val DERNIERS = "derniers"
 private const val DERNIERS_MAX = 8
+private const val REPRISE = "reprise"
+private const val GARDE_MS = 4 * 3_600_000L
+private const val REPENTIR_MS = 10_000L
 
 enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: Int, val icone: Int) {
   MAISON(R.string.maison, R.string.maisons, R.string.choisir_maison, R.string.ajouter_maison, R.drawable.ic_maison),
@@ -17,10 +20,14 @@ enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: I
   FAVORI(R.string.favori, R.string.favoris, R.string.choisir_favori, R.string.ajouter_favori, R.drawable.ic_favori),
 }
 
+data class Reprise(val route: EnRoute, val jusqua: Long)
+
 class Carnet(private val contexte: Context) {
   private val memoire = contexte.getSharedPreferences("carnet", Context.MODE_PRIVATE)
   private val liste = MutableStateFlow(relire(memoire.getString(DERNIERS, null)))
   val derniers: StateFlow<List<Lieu>> = liste.asStateFlow()
+  private val gardee = MutableStateFlow(relireReprise(memoire.getString(REPRISE, null)))
+  val reprise: StateFlow<Reprise?> = gardee.asStateFlow()
 
   fun lieux(repere: Repere): List<Lieu> = memoire.getString(cle(repere), null)?.let(::relire)
     ?: relire(memoire.getString(repere.name, null)).map { etiqueter(it, contexte.getString(repere.nom), emptyList()) }
@@ -46,7 +53,28 @@ class Carnet(private val contexte: Context) {
     changer(ajouter(liste.value, lieu.copy(valeur = "", distanceM = null)))
   }
 
-  fun oublier() = changer(emptyList())
+  fun oublier() {
+    changer(emptyList())
+    finir()
+  }
+
+  fun retenir(route: EnRoute, maintenant: Long = System.currentTimeMillis()) =
+    garderReprise(Reprise(route.copy(trajet = null), maintenant + (route.trajet?.totalS ?: 0) * 1000L + GARDE_MS))
+
+  fun retenirEtape(etape: Lieu?) {
+    gardee.value?.let { if (it.route.etape != etape) garderReprise(it.copy(route = it.route.copy(etape = etape))) }
+  }
+
+  fun arreter(maintenant: Long = System.currentTimeMillis()) {
+    gardee.value?.let { garderReprise(it.copy(jusqua = maintenant + REPENTIR_MS)) }
+  }
+
+  fun finir() = garderReprise(null)
+
+  private fun garderReprise(reprise: Reprise?) {
+    gardee.value = reprise
+    memoire.edit { putString(REPRISE, reprise?.let(::ecrireReprise)) }
+  }
 
   private fun changer(lieux: List<Lieu>) {
     liste.value = lieux
@@ -70,4 +98,21 @@ fun ecrireLieux(lieux: List<Lieu>): String = JSONArray(
 
 fun relire(texte: String?): List<Lieu> = texte?.let(::JSONArray).objets().map {
   Lieu(it.getString("nom"), it.getString("detail"), it.getDouble("lat"), it.getDouble("lon"))
+}
+
+fun ecrireReprise(reprise: Reprise): String = reprise.route.run {
+  JSONObject().put("lieux", JSONArray(ecrireLieux(listOfNotNull(arrivee, etape)))).put("jusqua", reprise.jusqua)
+    .put("eviter_peages", eviterPeages).put("eviter_autoroutes", eviterAutoroutes).put("eviter_ferries", eviterFerries).toString()
+}
+
+fun relireReprise(texte: String?): Reprise? = texte?.let(::JSONObject)?.run {
+  val lieux = relire(getJSONArray("lieux").toString())
+  val route = EnRoute(
+    lieux.first(),
+    eviterPeages = getBoolean("eviter_peages"),
+    etape = lieux.getOrNull(1),
+    eviterAutoroutes = getBoolean("eviter_autoroutes"),
+    eviterFerries = getBoolean("eviter_ferries"),
+  )
+  Reprise(route, getLong("jusqua"))
 }
