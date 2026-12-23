@@ -14,7 +14,7 @@
   import { films } from './films.svelte'
   import EntracteActivite from './EntracteActivite.svelte'
   import EntracteIntros from './EntracteIntros.svelte'
-  import { failedSends, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
+  import { failedSends, folderKept, seasonsLabel, sourceLabel, stateLabel, stateTone, type EntracteRequest, type EntracteStatus, type RequestState } from './entracte'
 
   let tab = $state<'requests' | 'downloads' | 'missing' | 'catalog' | 'rejected' | 'intros' | 'activity'>('requests')
   let filtre = $state<'' | RequestState>('en_attente')
@@ -107,6 +107,7 @@
 
   function accepted(out: EntracteRequest) {
     if (out.send_error) notify.fail(`Acceptée, mais l’envoi a échoué : ${out.send_error}`)
+    else if (out.folder_kept) notify.fail(folderKept(out.title, out.kind === 'movie' ? 'Radarr' : 'Sonarr'))
     else notify.ok(`« ${out.title} » envoyé à ${out.kind === 'movie' ? 'Radarr' : 'Sonarr'}.`)
     void loadRequests()
   }

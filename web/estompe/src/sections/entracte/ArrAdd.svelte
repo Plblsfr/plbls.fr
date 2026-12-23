@@ -3,12 +3,13 @@
   import { entracteApi } from '../../lib/api'
   import { messageOf, notify } from '../../lib/ui'
   import { serviceName, serviceOf } from './arr'
-  import { freeSpace, initialChoice, type RequestKind, type SendChoice, type SendOptions } from './entracte'
+  import { changedChoice, folderKept, freeSpace, initialChoice, type RequestKind, type SendChoice, type SendOptions } from './entracte'
 
   let { kind, tmdbId, title, onclose, ondone }: { kind: RequestKind; tmdbId: number; title: string; onclose: () => void; ondone: () => void } = $props()
 
   let options = $state<SendOptions | null>(null)
   let choice = $state<SendChoice | null>(null)
+  let initial: SendChoice | null = null
   let seasons = $state<{ number: number; title: string }[]>([])
   let chosen = $state<number[]>([])
   let search = $state(true)
@@ -24,6 +25,7 @@
     void entracteApi.sendOptions(kind).then((o) => {
       if (gone) return
       options = o
+      initial = initialChoice(o)
       choice = initialChoice(o)
       if (!choice) unavailable = `${nom} ne déclare aucun emplacement ou aucun profil de qualité.`
     }).catch((e) => { if (!gone) unavailable = messageOf(e, `Les réglages de ${nom} sont indisponibles.`) })
@@ -45,8 +47,9 @@
     error = ''
     try {
       const partielle = kind === 'series' && seasons.length > 0 && chosen.length < seasons.length
-      await entracteApi.arrAdd(service, { tmdb_id: tmdbId, ...(choice ?? {}), ...(partielle ? { seasons: [...chosen].sort((a, b) => a - b) } : {}), search })
-      notify.ok(`« ${title} » ajouté à ${nom}${search ? ', recherche lancée' : ''}.`)
+      const r = await entracteApi.arrAdd(service, { tmdb_id: tmdbId, ...changedChoice(initial, choice), ...(partielle ? { seasons: [...chosen].sort((a, b) => a - b) } : {}), search })
+      if (r.folder_kept) notify.fail(folderKept(title, nom))
+      else notify.ok(`« ${title} » ajouté à ${nom}${search ? ', recherche lancée' : ''}.`)
       ondone()
       onclose()
     } catch (e) {

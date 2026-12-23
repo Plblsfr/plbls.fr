@@ -589,7 +589,7 @@ pub async fn options_envoi(
     }
 }
 
-pub async fn envoyer(state: &AppState, id: Uuid, choix: &arr::Reglages) -> Result<(), Response> {
+pub async fn envoyer(state: &AppState, id: Uuid, choix: &arr::Reglages) -> Result<bool, Response> {
     let l = lire_demande(state, id).await?;
     let genre: String = l.get("genre");
     let tmdb_id: i64 = l.get("tmdb_id");
@@ -618,6 +618,7 @@ pub async fn envoyer(state: &AppState, id: Uuid, choix: &arr::Reglages) -> Resul
             }
         }
     };
+    let garde = resultat == Ok(true);
     let erreur = resultat.err();
     if let Some(e) = &erreur {
         tracing::warn!("envoi de la demande {id} : {e}");
@@ -629,7 +630,7 @@ pub async fn envoyer(state: &AppState, id: Uuid, choix: &arr::Reglages) -> Resul
         .execute(state.pool())
         .await
         .map_err(bd)?;
-    Ok(())
+    Ok(garde)
 }
 
 pub async fn accepter(
@@ -668,12 +669,12 @@ pub async fn accepter(
             ));
         }
     }
-    envoyer(&state, id, &choix).await?;
+    let garde = envoyer(&state, id, &choix).await?;
     marquer_disponibles(&state).await;
-    Ok(ok(&demande_publique(
-        &lire_demande(&state, id).await?,
-        true,
-    )))
+    let l = lire_demande(&state, id).await?;
+    let mut v = demande_publique(&l, true);
+    v["folder_kept"] = json!(garde);
+    Ok(ok(&v))
 }
 
 pub async fn refuser(

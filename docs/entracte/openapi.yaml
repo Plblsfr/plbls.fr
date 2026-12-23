@@ -347,9 +347,11 @@ paths:
         Corps facultatif `{folder, profile, tags: [id]}` : dossier racine, profil de qualité et tags du titre ajouté, parmi ceux de
         `GET /admin/requests/options`. Absents : les `defaults` de cette route (`tags: []` pour n'en poser aucun).
         Une valeur inconnue de Radarr/Sonarr laisse la demande acceptée avec `send_error`.
+        Titre déjà connu de Radarr/Sonarr : un réglage absent garde celui du titre ; `folder` n'est appliqué que si le titre n'a
+        aucun fichier, sinon `folder_kept: true`.
       responses:
         "400": { description: réglage mal formé }
-        "200": { description: Demande (`send_error` si l'envoi a échoué) }
+        "200": { description: "Demande, plus `folder_kept` (`send_error` si l'envoi a échoué)" }
         "403": { $ref: "#/components/responses/403" }
         "409": { description: "`invalid_state`" }
   /admin/requests/{id}/refuse:
@@ -466,8 +468,8 @@ paths:
         Les routes `/admin/arr/…` pilotent Radarr et Sonarr pour l'administrateur : elles portent leurs identifiants (`id`,
         `title_id`), leurs dossiers racines et les noms de release, jamais leur adresse ni leur clé. Un service en erreur
         n'empêche pas l'autre de répondre : il est listé dans `errors`.
-        Film : `{service, id, tmdb_id, title, year, monitored, profile, folder, status, has_file, available, size, file: {quality, size}}`.
-        Série : `{service, id, tmdb_id, title, year, monitored, profile, folder, status, episodes, episode_files, size, monitor_new,
+        Film : `{service, id, tmdb_id, title, year, monitored, profile, folder, tags, status, has_file, available, size, file: {quality, size}}`.
+        Série : `{service, id, tmdb_id, title, year, monitored, profile, folder, tags, status, episodes, episode_files, size, monitor_new,
         seasons: [{number, monitored, episodes, episode_files, size}]}`.
       responses:
         "200": { description: "`{items, errors: [{service, message}], services: {radarr, sonarr}}`" }
@@ -481,7 +483,7 @@ paths:
         `POST /admin/requests/{id}/accept`. `seasons` (Sonarr) : saisons surveillées, absent pour toutes. `search: false`
         ajoute sans lancer de recherche. Un titre déjà présent est remis sous surveillance.
       responses:
-        "204": { description: ajouté }
+        "200": { description: "`{folder_kept}` : `true` si le titre, déjà présent avec des fichiers, garde son emplacement" }
         "400": { description: "corps mal formé, réglage ou titre inconnu du service" }
         "403": { $ref: "#/components/responses/403" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }

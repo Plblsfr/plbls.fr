@@ -205,6 +205,10 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   utilisés par les titres de sa bibliothèque, les tags que porte plus de la moitié d'entre eux et, pour Radarr, la disponibilité minimale
   la plus utilisée (`released` à défaut) ; sans bibliothèque, les premiers déclarés. Un titre ajouté sans les tags habituels peut n'être
   cherché par aucun indexeur : dans Radarr/Sonarr, un indexeur qui porte des tags ne sert qu'aux titres qui en partagent un.
+  Un titre déjà connu de Radarr/Sonarr garde ses réglages, sauf ceux que l'administrateur modifie : l'écran part de ses réglages actuels
+  et n'envoie que les changements. Le profil et les tags sont toujours appliqués ; l'emplacement seulement si le titre n'a aucun fichier
+  (`moveFiles=true`, le dossier éventuel suit). Avec des fichiers, il est gardé et l'écran le dit (`folder_kept`) : le changer
+  déplacerait les fichiers, ou les ferait perdre de vue par Radarr/Sonarr.
   Un envoi en échec laisse la demande « acceptée » avec l'erreur, et « Renvoyer » rouvre le choix.
 - « Disponible » : quand la synchronisation voit arriver le fichier (film), ou tous les épisodes annoncés par TMDB des saisons demandées.
   Une série demandée entière se ferme quand toutes les saisons dont TMDB annonce des épisodes sont complètes ; une saison annoncée plus
@@ -234,7 +238,7 @@ interfaces ne servent plus qu'aux réglages (indexeurs, profils de qualité, cli
   l'emplacement, le profil, les tags et les saisons surveillées.
 - Un service injoignable n'empêche pas l'autre de répondre : il est signalé dans la vue. Sans `ENTRACTE_RADARR_*` ni
   `ENTRACTE_SONARR_*`, ces rubriques ne s'affichent pas.
-- Non couvert : changer le dossier d'un titre (déplacement de fichiers), renommer des fichiers, les réglages de Radarr/Sonarr,
+- Non couvert : changer le dossier d'un titre qui a des fichiers (déplacement), renommer des fichiers, les réglages de Radarr/Sonarr,
   l'état des indexeurs et le client de téléchargement lui-même (voir [Régie](../regie/README.md)).
 
 ## Notifications

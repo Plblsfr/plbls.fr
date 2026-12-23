@@ -3,7 +3,7 @@ import { entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
-import { failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
+import { changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
 const serie = (seasons: Partial<RequestableSeries['seasons'][number]>[]): RequestableSeries => ({
   tmdb_id: 201, title: 'La Série', year: 2019, poster_url: null,
@@ -97,6 +97,15 @@ describe('réglages d’envoi à Radarr ou Sonarr', () => {
 
   it('part des réglages habituels du service', () => {
     expect(initialChoice(options({ folder: '/films-4k', profile: 6, tags: [3], availability: 'released' }))).toEqual({ folder: '/films-4k', profile: 6, tags: [3] })
+  })
+
+  it('part des réglages du titre déjà présent, et ne garde que les changements', () => {
+    const o = options({ folder: '/films-4k', profile: 6, tags: [3], availability: null })
+    const actuel = initialChoice(o, { folder: '/films', profile: 1, tags: [] })!
+    expect(actuel).toEqual({ folder: '/films', profile: 1, tags: [] })
+    expect(changedChoice(actuel, { ...actuel })).toEqual({})
+    expect(changedChoice(actuel, { folder: '/films-4k', profile: 1, tags: [3] })).toEqual({ folder: '/films-4k', tags: [3] })
+    expect(changedChoice(null, null)).toEqual({})
   })
 
   it('se rabat sur les premiers proposés et ignore un tag disparu', () => {

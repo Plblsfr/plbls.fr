@@ -2404,6 +2404,54 @@ async fn recherche_demandes_administration_et_notifications() {
     }
 }
 
+async fn demander(e: &Env, qui: &str, corps: Value) -> Rep {
+    appel(e, Some(qui), "POST", "/requests", Some(corps)).await
+}
+
+#[tokio::test]
+async fn acceptation_d_un_titre_deja_dans_radarr() {
+    let Some(e) = env().await else { return };
+    let mut film = film_radarr(103, "Film C", None);
+    film["hasFile"] = json!(true);
+    film["qualityProfileId"] = json!(7);
+    film["tags"] = json!([]);
+    film["path"] = json!("/movies/Film C (2022)");
+    film["rootFolderPath"] = json!("/movies");
+    e.monde.lock().unwrap().films.push(film);
+    let r = demander(&e, "alice", json!({"kind": "movie", "tmdb_id": 103})).await;
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let r = appel(
+        &e,
+        Some("admin"),
+        "POST",
+        &format!("/admin/requests/{id}/accept"),
+        Some(json!({"folder": "/movies-4k", "profile": 9, "tags": [2]})),
+    )
+    .await;
+    assert_eq!(
+        (r.json()["sent"].clone(), r.json()["folder_kept"].clone()),
+        (json!(true), json!(true)),
+        "{}",
+        r.texte()
+    );
+    let maj = e
+        .radarr
+        .requetes()
+        .into_iter()
+        .find(|r| r.methode == "PUT")
+        .unwrap();
+    assert_eq!(maj.query, "");
+    let maj = maj.json();
+    assert_eq!(
+        (
+            maj["qualityProfileId"].clone(),
+            maj["tags"].clone(),
+            maj["path"].clone()
+        ),
+        (json!(9), json!([2]), json!("/movies/Film C (2022)"))
+    );
+}
+
 #[tokio::test]
 async fn titre_pour_le_salon_cinema_d_estompe() {
     let Some(e) = env().await else { return };
