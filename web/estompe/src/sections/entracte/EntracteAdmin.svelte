@@ -99,6 +99,12 @@
     { valeur: 'intros', label: 'Intros' },
     { valeur: 'activity', label: 'Activité' },
   ])
+  let page = $state<HTMLElement>()
+  $effect(() => {
+    tab
+    rubriques.length
+    page?.querySelector('.adm-onglets [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  })
   const FILTRES: ['' | RequestState, string][] = [['en_attente', 'En attente'], ['acceptee', 'Acceptées'], ['refusee', 'Refusées'], ['disponible', 'Disponibles'], ['', 'Toutes']]
   const visibles = $derived((requests ?? []).filter((r) => !failed.some((f) => f.id === r.id)))
   $effect(() => { if (tab === 'requests') { filtre; requester; void loadRequests() } })
@@ -129,7 +135,7 @@
 {:else if sheet}
   <ArrSheet service={sheet.service} id={sheet.id} queue={queue ?? []} onclose={() => (sheet = null)} onreleases={openReleases} onchanged={reloadArr} />
 {:else}
-<div class="film-page">
+<div class="film-page" bind:this={page}>
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Administration d’Entracte</h2>
     {#if arrOn}<Bouton variante="contour" compact onclick={() => (tab = 'catalog')}><Icon name="plus" size={14} /> Ajouter un titre</Bouton>{/if}

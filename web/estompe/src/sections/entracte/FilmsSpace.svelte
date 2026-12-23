@@ -29,6 +29,13 @@
     avant = demandes
   })
   $effect(() => { if (section !== 'watch') void films.refresh(!!droits?.admin).catch(() => {}) })
+
+  let barre = $state<HTMLElement>()
+  $effect(() => {
+    section
+    links.length
+    barre?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  })
 </script>
 
 {#if section === 'watch' && id}
@@ -39,7 +46,7 @@
     <h1>Entracte</h1>
     <ChampRecherche class="film-search film-search--tete" label="Rechercher un film ou une série" placeholder="Un film, une série, même absent du serveur…" maxlength={100} valeur={films.query} oninput={chercher} />
   </header>
-  <nav class="film-rubriques" aria-label="Rubriques d’Entracte">
+  <nav bind:this={barre} class="film-rubriques" aria-label="Rubriques d’Entracte">
     {#each links as l (l.label)}
       {@const actif = rubriqueActive(l.id, section)}
       <a class="film-rubrique" class:active={actif} href={hrefs.films(l.id)} aria-current={actif ? 'page' : undefined}>{l.label}{#if l.alerte}<span class="film-rubrique-n">{l.count}</span>{/if}</a>
