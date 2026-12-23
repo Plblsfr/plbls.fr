@@ -1024,6 +1024,18 @@ describe('rôles et permissions', () => {
     expect(s.unread['c:c2']).toBeUndefined()
     expect(s.convs['c:c1']).toBeDefined()
   })
+  it('charge les présents d\'un salon vocal devenu visible au rechargement du serveur', async () => {
+    const det = await api.server('s1')
+    vi.spyOn(api, 'server').mockResolvedValueOnce({ ...det, channels: [...det.channels, { id: 'v9', name: 'privé', kind: 'voice', position: 9 }] })
+    const presents = vi.spyOn(s, 'refreshVoice').mockResolvedValue()
+    ev('roles.updated', { server_id: 's1' })
+    await vi.waitFor(() => expect(presents).toHaveBeenCalledWith('s1'))
+    presents.mockClear()
+    ev('roles.updated', { server_id: 's1' })
+    await vi.waitFor(() => expect(s.details.s1.channels.some((c) => c.id === 'v9')).toBe(false))
+    expect(presents).not.toHaveBeenCalled()
+    presents.mockRestore()
+  })
   it('recharge le serveur quand ses rôles changent, sans reconnexion', async () => {
     ev('roles.updated', { server_id: 's1' })
     await vi.waitFor(() => expect(s.details.s1.permissions).toEqual(['view_channel']))

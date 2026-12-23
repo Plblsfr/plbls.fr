@@ -166,6 +166,39 @@ pub(super) async fn depart(pool: &PgPool, user: &str, salon: &str) -> Result<(),
     fermer_session(pool, user, salon).await
 }
 
+pub(super) async fn inviter(pool: &PgPool, user: &str, salon: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO voice_guests (user_id, channel_id) VALUES ($1::uuid,$2::uuid)
+         ON CONFLICT (user_id) DO UPDATE SET channel_id = EXCLUDED.channel_id, since = now()",
+    )
+    .bind(user)
+    .bind(salon)
+    .execute(pool)
+    .await
+    .map(|_| ())
+}
+
+pub(super) async fn retirer_invitation(
+    pool: &PgPool,
+    user: &str,
+    salon: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("DELETE FROM voice_guests WHERE user_id=$1::uuid AND channel_id=$2::uuid")
+        .bind(user)
+        .bind(salon)
+        .execute(pool)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}
+
+pub(super) fn recharger_acces(state: &AppState, serveur: &str, user: &str) {
+    state.publier(
+        &[user.to_string()],
+        "roles.updated",
+        &json!({ "server_id": serveur, "user_id": user }),
+    );
+}
+
 pub(super) async fn depuis(
     pool: &PgPool,
     salons: &[String],
