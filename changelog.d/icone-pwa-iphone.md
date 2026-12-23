@@ -1,0 +1,1 @@
+- [x] iPhone et iPad : l'app ajoutée à l'écran d'accueil affiche de nouveau le logo Plbls au lieu d'une lettre « P ». iOS ignore les icônes SVG, une icône PNG de 180 px lui est maintenant fournie. Non fait : une app déjà installée garde son ancienne icône, il faut la supprimer puis l'ajouter de nouveau. Non vérifié : rendu sur un vrai iPhone.
