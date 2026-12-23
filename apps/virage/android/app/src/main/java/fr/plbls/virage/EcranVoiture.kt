@@ -6,9 +6,11 @@ import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.location.Location
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -42,17 +44,25 @@ import androidx.car.app.versioning.CarAppApiLevels
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import java.util.TimeZone
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val SIGNAL_M = 1500
 private const val SIGNAL_MS = 8_000L
+private const val SIGNAL_OUBLI_MS = 5 * 60_000L
 private const val OFFRE = 1
 private const val VISEE = 2
+private const val REPRISE = 3
 private const val OFFRE_MS = 30_000L
+private const val ATTENTE_POSITION_MS = 10_000L
 private const val MARGE_DP = 12
 
 class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
@@ -64,30 +74,66 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var suivi: Job? = null
   private var localise = false
   private var visee: Job? = null
+  private var acces: Job? = null
   private var navigue = false
-  private val signalees = mutableSetOf<String>()
+  private var ecarte = false
+  private var offerte: EnRoute? = null
+  private val signalees = mutableMapOf<String, Long>()
   private val cadran = Cadran(contexte)
+  private val zone = contexte.pilule().apply {
+    backgroundTintList = contexte.getColorStateList(R.color.signal)
+    setTextColor(contexte.getColor(R.color.encre_signal))
+  }
+  private val coin = LinearLayout(contexte).apply {
+    orientation = LinearLayout.VERTICAL
+    clipChildren = false
+    addView(zone, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = (MARGE_DP * resources.displayMetrics.density).roundToInt() })
+    addView(cadran, LinearLayout.LayoutParams(-2, -2))
+  }
 
   init {
-    carte.vue.addView(cadran, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+    carte.vue.addView(coin, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
     lifecycle.addObserver(this)
     contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
     contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
       object : NavigationManagerCallback {
-        override fun onStopNavigation() = ServiceTrajet.arreter(carContext)
+        override fun onStopNavigation() {
+          ecarte = true
+          ServiceTrajet.arreter(carContext)
+        }
       },
     )
   }
 
-  override fun onStart(owner: LifecycleOwner) = suivre()
+  override fun onStart(owner: LifecycleOwner) {
+    ecarte = false
+    if (suivi != null) veiller()
+    suivre()
+    if (acces != null) return
+    acces = lifecycleScope.launch {
+      carContext.virage.acces.collect {
+        if (suivi != null) veiller()
+        suivre()
+        invalidate()
+      }
+    }
+  }
+
+  private fun veiller() {
+    if (!ecarte && carContext.virage.session.connecte.value && !ServiceTrajet.enCours.value) ServiceTrajet.demarrer(carContext)
+  }
 
   private fun suivre() {
-    if (suivi != null || !carContext.positionAutorisee()) return
+    if (suivi != null || !carContext.positionAutorisee() || !carContext.virage.accessible()) return
     carContext.virage.enVoiture = true
     suivi = lifecycleScope.launch {
-      launch { ServiceTrajet.enCours.collect { if (!it) ServiceTrajet.demarrer(carContext) } }
+      launch { ServiceTrajet.enCours.collect { veiller() } }
+      launch { ServiceTrajet.refus.collect { invalidate() } }
+      launch { carContext.virage.voix.absente.collect { if (it) CarToast.makeText(carContext, R.string.voix_absente, CarToast.LENGTH_LONG).show() } }
+      launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.aReprendre().collect(::offrirReprise) } }
       launch {
         carContext.virage.enRoute.collect {
+          if (it != null) ecarte = false
           carte.tracer(listOfNotNull(it?.trajet))
           carte.arriver(it?.arrivee)
           carte.guider(it != null)
@@ -125,7 +171,12 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   fun alerter(proche: Proche?) {
-    if (proche == null || proche.distanceM > SIGNAL_M || !signalees.add(proche.alerte.id)) return
+    zone.isVisible = proche != null && proche.distanceM <= SIGNAL_M
+    if (proche == null || proche.distanceM > SIGNAL_M) return
+    zone.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
+    val maintenant = SystemClock.elapsedRealtime()
+    signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
+    if (signalees.put(proche.alerte.id, maintenant) != null) return
     if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
       CarToast.makeText(carContext, "${proche.alerte.titre}, ${carContext.texteProche(proche)}", CarToast.LENGTH_LONG).show()
       return
@@ -153,6 +204,33 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         .setSubtitle(CarText.create(texte))
         .setIcon(icone(R.drawable.ic_trajet))
         .addAction(prendre)
+        .addAction(ignorer)
+        .build(),
+    )
+  }
+
+  fun offrirReprise(route: EnRoute?) {
+    if (route == null) {
+      if (offerte != null) carContext.getCarService(AppManager::class.java).dismissAlert(REPRISE)
+      offerte = null
+      return
+    }
+    if (route == offerte || ServiceTrajet.refus.value || carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) return
+    offerte = route
+    val virage = carContext.virage
+    val reprendre = Action.Builder().setTitle(carContext.getString(R.string.reprendre)).setFlags(Action.FLAG_PRIMARY).setOnClickListener {
+      lifecycleScope.launch {
+        val position = withTimeoutOrNull(ATTENTE_POSITION_MS) { virage.positions.first() }
+        val raison = if (position == null) R.string.position_attendue else virage.reprendre(route, position).raison
+        if (raison != null) CarToast.makeText(carContext, raison, CarToast.LENGTH_LONG).show()
+      }
+    }.build()
+    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer)).setOnClickListener { virage.carnet.finir() }.build()
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(REPRISE, CarText.create(carContext.getString(R.string.reprendre_trajet)), OFFRE_MS)
+        .setSubtitle(CarText.create(route.arrivee.nom))
+        .setIcon(icone(R.drawable.ic_trajet))
+        .addAction(reprendre)
         .addAction(ignorer)
         .build(),
     )
@@ -232,12 +310,12 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     detacher()
   }
 
-  override fun onStableAreaChanged(zone: Rect) {
-    if (zone.isEmpty) return
-    carte.marges(zone, largeur, hauteur)
+  override fun onStableAreaChanged(libre: Rect) {
+    if (libre.isEmpty) return
+    carte.marges(libre, largeur, hauteur)
     val marge = MARGE_DP * carContext.resources.displayMetrics.density
-    cadran.translationX = zone.left + marge
-    cadran.translationY = zone.bottom - hauteur - 3 * marge
+    coin.translationX = libre.left + marge
+    coin.translationY = libre.bottom - hauteur - 3 * marge
   }
 
   override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)
@@ -254,13 +332,8 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun confirmer(lieu: Lieu) {
     val virage = carContext.virage
-    val aller = Action.Builder().setTitle(carContext.getString(R.string.y_aller)).setFlags(Action.FLAG_PRIMARY).setOnClickListener {
-      lifecycleScope.launch {
-        val position = virage.positions.replayCache.lastOrNull()
-        val raison = if (position == null) R.string.position_attendue else virage.partirVers(lieu, position)
-        if (raison != null) CarToast.makeText(carContext, raison, CarToast.LENGTH_LONG).show()
-      }
-    }.build()
+    val aller = Action.Builder().setTitle(carContext.getString(R.string.y_aller)).setFlags(Action.FLAG_PRIMARY)
+      .setOnClickListener { screenManager.push(EcranTrajets(carContext, lieu)) }.build()
     val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer)).setOnClickListener {}.build()
     carContext.getCarService(AppManager::class.java).showAlert(
       Alert.Builder(VISEE, CarText.create(carContext.getString(R.string.aller_ici)), OFFRE_MS)
@@ -282,6 +355,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onScale(x: Float, y: Float, facteur: Float) = carte.zoomer(Math.log(facteur.toDouble()) / Math.log(2.0))
 
   override fun onGetTemplate(): Template {
+    if (!carContext.virage.accessible()) return demanderConnexion()
     if (!carContext.positionAutorisee()) return demanderPosition()
     val guidage = carContext.virage.guidage.value
     val modele = NavigationTemplate.Builder()
@@ -302,6 +376,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
           .build(),
       )
     }
+    if (guidage == null && ServiceTrajet.refus.value) {
+      modele.setNavigationInfo(
+        MessageInfo.Builder(carContext.getString(R.string.suivi_refuse)).setText(carContext.getString(R.string.suivi_refuse_detail)).build(),
+      )
+    }
     if (guidage != null) {
       modele.setNavigationInfo(consigne(guidage))
       if (!guidage.arrive) modele.setDestinationTravelEstimate(estimation(guidage))
@@ -317,11 +396,17 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     }
     val voix = carContext.virage.voix
     return ActionStrip.Builder()
+      .addAction(action(R.drawable.ic_aller) { screenManager.push(EcranDestinations(carContext)) })
       .addAction(action(R.drawable.ic_carburant) { screenManager.push(EcranStations(carContext)) })
       .addAction(action(if (voix.muette.value) R.drawable.ic_muet else R.drawable.ic_son, voix::basculer))
-      .addAction(action(R.drawable.ic_effacer) { ServiceTrajet.arreter(carContext) })
+      .addAction(action(R.drawable.ic_effacer) { carContext.virage.arreterLeTrajet() })
       .build()
   }
+
+  private fun demanderConnexion(): Template = MessageTemplate.Builder(carContext.getString(R.string.connexion_voiture))
+    .setTitle(carContext.getString(R.string.nom))
+    .setHeaderAction(Action.APP_ICON)
+    .build()
 
   private fun demanderPosition(): Template {
     val autoriser = Action.Builder()

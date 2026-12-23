@@ -143,6 +143,16 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun reprendre(route: EnRoute, depart: Location?) {
+    if (depart == null) return aller(route.arrivee, null)
+    tache?.cancel()
+    courant.value = Etat.Choix(route.arrivee)
+    tache = viewModelScope.launch {
+      val essai = virage.reprendre(route, depart)
+      courant.value = if (essai.valeur != null) Etat.Accueil else Etat.Choix(route.arrivee, message = essai.raison, connexion = essai.connexion)
+    }
+  }
+
   fun viser(latitude: Double, longitude: Double, depart: Location?) {
     tache?.cancel()
     val point = virage.pointSurLaCarte(latitude, longitude)
@@ -158,7 +168,9 @@ class Depart(application: Application) : AndroidViewModel(application) {
     val avant = courant.value
     tache?.cancel()
     tache = viewModelScope.launch {
-      val connecte = tenter { virage.session.terminerConnexion(retour) }.valeur == true
+      val essai = tenter { virage.session.terminerConnexion(retour) }
+      val connecte = essai.valeur == true
+      if (!virage.session.connecte.value) Toast.makeText(virage, essai.raison ?: R.string.connexion_echouee, Toast.LENGTH_LONG).show()
       when {
         avant is Etat.Choix && connecte -> aller(avant.arrivee, depart)
         avant is Etat.Choix -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)

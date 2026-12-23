@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.shareIn
 import org.maplibre.android.MapLibre
 
@@ -45,6 +47,10 @@ class Virage : Application() {
   var parcouru = 0.0
   var enVoiture = false
   var etapeRestante: Lieu? = null
+    set(etape) {
+      field = etape
+      carnet.retenirEtape(etape)
+    }
   val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }
   val positions: SharedFlow<Location> by lazy {
@@ -54,6 +60,10 @@ class Virage : Application() {
       replay = 1,
     )
   }
+
+  val acces by lazy { combine(session.connecte, ServiceTrajet.enCours, ::ouvert).distinctUntilChanged() }
+
+  fun accessible() = ouvert(session.connecte.value, ServiceTrajet.enCours.value)
 
   override fun onCreate() {
     super.onCreate()
@@ -81,6 +91,8 @@ class Virage : Application() {
     awaitClose { LocationManagerCompat.removeUpdates(service, ecouteur) }
   }
 }
+
+fun ouvert(connecte: Boolean, trajetEnCours: Boolean) = connecte || trajetEnCours
 
 private fun Location.garderLeCap(precedente: Location) {
   if (hasBearing()) return
