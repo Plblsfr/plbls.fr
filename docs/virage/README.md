@@ -48,6 +48,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Cadrage dans la voiture** (`Cadrage.kt`) : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre (500 m au plus), hors du panneau. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage. Le téléphone garde une vue fixe.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
+- **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. L'écran du téléphone reste allumé pendant un
+  trajet, sauf si la voiture affiche déjà la carte. `CadenceTest` compte les images dessinées en route et à l'arrêt.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture

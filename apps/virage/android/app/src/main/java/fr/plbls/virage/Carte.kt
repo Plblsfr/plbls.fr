@@ -60,6 +60,8 @@ import org.maplibre.geojson.Point
 private const val ZOOM_SUIVI = 15.0
 private const val TRANSITION_MS = 500L
 private const val CADRAGE_MS = 1_000L
+private const val IMAGES_PAR_S = 34
+private const val IMMOBILE_M = 3f
 private const val MARGE_CADRAGE_DP = 40
 private const val SOURCES_MS = 10_000L
 private const val AGRANDI = 1.5f
@@ -120,6 +122,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var fleche: Fleche? = null
   private var dessin: Dessin? = null
   private var enDessin = false
+  private var posee: Location? = null
   var derniere: Location? = null
     private set
 
@@ -190,10 +193,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
             .maxZoomIconScale(taille)
             .minZoomIconScale(taille * 0.6f)
             .accuracyColor(fleche.teinte.couleur)
+            .enableStaleState(false)
             .build(),
         )
         .build(),
     )
+    position.setMaxAnimationFps(IMAGES_PAR_S)
     position.isLocationComponentEnabled = true
     position.renderMode = RenderMode.GPS
     val aPlat = fleche.forme == Forme.IMAGE
@@ -203,6 +208,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       iconPitchAlignment(if (aPlat) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
     )
     position.forceLocationUpdate(connue)
+    posee = connue
     if (suivi) recentrer()
     redessiner()
   }
@@ -340,8 +346,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (grandsNoms != contexte.virage.reglages[Reglage.GRANDS_NOMS]) appliquerStyle(sombre)
     redessiner()
     val composant = moteur?.locationComponent ?: return
-    if (composant.isLocationComponentActivated && fleche == contexte.virage.reglages.fleche) composant.forceLocationUpdate(position)
-    else moteur?.style?.let(::activerPosition)
+    if (!composant.isLocationComponentActivated || fleche != contexte.virage.reglages.fleche) {
+      moteur?.style?.let(::activerPosition)
+    } else if (position.speed >= ARRET_VITESSE || posee?.let { it.distanceTo(position) < IMMOBILE_M } != true) {
+      composant.forceLocationUpdate(position)
+      posee = position
+    }
   }
 
   fun guider(actif: Boolean) {
