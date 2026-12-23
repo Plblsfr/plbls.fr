@@ -3,9 +3,13 @@ package fr.plbls.virage
 import android.location.Location
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.transformLatest
 import org.maplibre.geojson.Point
 
 private const val PREMIER_ESSAI_MS = 60_000L
@@ -61,28 +65,43 @@ fun Virage.pointSurLaCarte(latitude: Double, longitude: Double) =
 
 suspend fun Virage.nommer(point: Lieu): Lieu = tenter { nommerPoint(point.latitude, point.longitude) }.valeur ?: point
 
-suspend fun Virage.partirVers(arrivee: Lieu, position: Location): Int? {
-  val essai = trajets(position, vers(arrivee))
-  val trajets = essai.valeur ?: return essai.raison
-  partir(vers(arrivee, trajets[meilleur(trajets)]))
-  return null
+@OptIn(ExperimentalCoroutinesApi::class)
+fun Virage.aReprendre(): Flow<EnRoute?> = combine(enRoute, carnet.reprise) { _, _ -> carnet.reprise.value.takeIf { enRoute.value == null } }
+  .transformLatest { reprise ->
+    val reste = (reprise?.jusqua ?: 0) - System.currentTimeMillis()
+    if (reste > 0) {
+      emit(reprise?.route)
+      delay(reste)
+    }
+    emit(null)
+  }
+
+suspend fun Virage.reprendre(route: EnRoute, position: Location): Essai<List<Trajet>> = trajets(position, route).also { essai ->
+  essai.valeur?.let { partir(route.copy(trajet = it[meilleur(it)])) }
 }
 
 fun Virage.partir(route: EnRoute) {
   carnet.noter(route.arrivee)
   enRoute.value = route
+  carnet.retenir(route)
   ServiceTrajet.demarrer(this)
+}
+
+fun Virage.arreterLeTrajet() {
+  if (enRoute.value != null) carnet.arreter()
+  ServiceTrajet.arreter(this)
 }
 
 fun meilleur(trajets: List<Trajet>): Int =
   trajets.indices.filterNot { trajets[it].sansPeage || trajets[it].fermeture }.minByOrNull { trajets[it].totalS } ?: 0
 
-suspend fun Virage.passerPar(etape: Lieu, position: Location): Int? {
+suspend fun Virage.passerPar(etape: Lieu?, position: Location): Int? {
   val route = enRoute.value ?: return R.string.trajet_fini
   val avecEtape = route.copy(etape = etape)
   val essai = trajets(position, avecEtape)
   val trajets = essai.valeur ?: return essai.raison
-  enRoute.compareAndSet(route, avecEtape.copy(trajet = retrouver(trajets, route.trajet)))
+  if (enRoute.value?.arrivee != route.arrivee) return R.string.trajet_fini
+  enRoute.value = avecEtape.copy(trajet = retrouver(trajets, route.trajet))
   return null
 }
 
