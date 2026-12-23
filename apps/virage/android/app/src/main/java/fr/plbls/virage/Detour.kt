@@ -3,9 +3,11 @@ package fr.plbls.virage
 import android.location.Location
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import org.maplibre.geojson.Point
 
 private const val PREMIER_ESSAI_MS = 60_000L
@@ -16,8 +18,8 @@ private const val GAIN_MIN_S = 120
 
 data class Proposition(val route: EnRoute, val gainS: Int, val fermeture: Boolean)
 
-fun choisirDetour(trajets: List<Trajet>, resteS: Int, fermeture: Boolean): Pair<Trajet, Int>? {
-  val meilleur = trajets.filterNot(Trajet::fermeture).minByOrNull(Trajet::totalS) ?: return null
+fun choisirDetour(trajets: List<Trajet>, resteS: Int, fermeture: Boolean, alertes: List<Alerte>): Pair<Trajet, Int>? {
+  val meilleur = trajets.filterNot { it.fermeture || reperer(alertes, Ligne(it.trace)).any(Reperee::fermee) }.minByOrNull(Trajet::totalS) ?: return null
   val gain = resteS - meilleur.totalS
   return (meilleur to gain).takeIf { fermeture || gain >= GAIN_MIN_S }
 }
@@ -33,7 +35,11 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
       val suite = route.copy(etape = etapeRestante)
       val trajets = tenter { demanderTrajets(session, position, suite) }.valeur.orEmpty()
       val reste = guidage.value?.resteS
-      val detour = reste?.let { choisirDetour(trajets.filter { t -> route.eviterPeages || !t.sansPeage }, it, fermeture) }
+      val detour = reste?.let {
+        withContext(Dispatchers.Default) {
+          choisirDetour(trajets.filter { t -> route.eviterPeages || !t.sansPeage }, it, fermeture, bulletin.value?.alertes.orEmpty())
+        }
+      }
       if (detour != null) {
         val (trajet, gain) = detour
         val offre = Proposition(suite.copy(trajet = trajet), gain, fermeture)

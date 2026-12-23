@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Bouton } from '@plbls/ui-svelte'
   import Ciel from './connexion/Ciel.svelte'
+  import LiensLegaux from '../components/LiensLegaux.svelte'
   import { loginUrl, registerUrl } from '../lib/auth'
   import { app } from '../lib/store.svelte'
   import { platform } from '../lib/platform'
@@ -58,6 +59,10 @@
           <Downloads />
         </div>
       {/if}
+      <div class="legal">
+        <p class="v-note">En continuant, tu acceptes les conditions d’utilisation.</p>
+        <LiensLegaux />
+      </div>
     </div>
   </section>
 </div>
@@ -77,6 +82,8 @@
   .attente .v-wave { height: 18px; padding-top: 2px; }
   .attente-texte { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
   .applis { display: flex; flex-direction: column; gap: 10px; }
+  .legal { display: flex; flex-direction: column; gap: 4px; }
+  .legal p { margin: 0; }
   @media (max-width: 900px) {
     .connexion { flex-direction: column; flex-wrap: nowrap; }
     .entree { flex: 1 0 auto; align-items: flex-start; padding: 32px 16px 40px; }

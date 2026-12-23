@@ -15,7 +15,6 @@ private const val REPRISE_MS = 30_000L
 private const val HORIZON_M = 50_000.0
 private const val AUTOUR = 0.2
 private const val DEVANT_M = 800.0
-private const val FERMETURE = "fermeture"
 private const val ANCIEN_MS = 6 * 60_000L
 
 suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
@@ -34,9 +33,8 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
         reperees = withContext(Dispatchers.Default) { reperer(alertes?.alertes.orEmpty(), ligne) }
       }
       val metres = if (ligne == null) 0.0 else parcouru
-      val devant = if (ligne == null) emptyList() else reperees.filter { it.debut > metres }
-      retardS.value = devant.sumOf { it.alerte.retardS }
-      fermeture.value = devant.any { it.alerte.genre == FERMETURE && it.fin > it.debut }
+      retardS.value = if (ligne == null) 0 else reperees.sumOf { it.retardS(metres) }
+      fermeture.value = ligne != null && reperees.any { it.fermee && it.debut > metres }
       val (prochaine, texte) = veille.avancer(reperees, metres, position.speed.toDouble(), System.currentTimeMillis())
       proche.value = prochaine.takeUnless { guidage.value?.horsRoute == true }
       if (texte != null && guidage.value?.horsRoute != true) voix.dire(texte)
