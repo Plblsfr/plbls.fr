@@ -1,0 +1,1 @@
+- [x] Virage : connexion à plbls.fr obligatoire. Sans elle, le téléphone n'affiche que « Se connecter » et la voiture renvoie au téléphone ; une session gardée marche sans réseau et un trajet en cours n'est pas coupé. Le bouton « Ouvrir dans Waze » est retiré. Non vérifié : connexion réelle à Keycloak, vrai téléphone, vraie voiture.

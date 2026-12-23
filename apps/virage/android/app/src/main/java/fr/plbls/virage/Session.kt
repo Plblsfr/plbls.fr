@@ -16,6 +16,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
 private const val CLIENT = "plbls-virage"
@@ -35,6 +36,7 @@ class Session(contexte: Context) {
   private val reserve = contexte.getSharedPreferences("session", Context.MODE_PRIVATE)
   private var acces: String? = null
   private var expiration = 0L
+  val connecte = MutableStateFlow(reserve.contains(RENOUVELLEMENT))
 
   fun adresseConnexion(): Uri {
     val etat = hasard()
@@ -68,7 +70,11 @@ class Session(contexte: Context) {
   @Throws(IOException::class)
   fun jeton(): String? {
     if (acces != null && System.currentTimeMillis() < expiration - MARGE_MS) return acces
-    val renouvellement = reserve.getString(RENOUVELLEMENT, null)?.let(::dechiffrer) ?: return null
+    val renouvellement = reserve.getString(RENOUVELLEMENT, null)?.let(::dechiffrer)
+    if (renouvellement == null) {
+      connecte.value = false
+      return null
+    }
     return if (jetons("grant_type" to "refresh_token", "refresh_token" to renouvellement)) acces else null
   }
 
@@ -81,6 +87,7 @@ class Session(contexte: Context) {
     if (reponse.statut == 400 || reponse.statut == 401) {
       acces = null
       reserve.edit { remove(RENOUVELLEMENT) }
+      connecte.value = false
       return false
     }
     if (reponse.statut != 200) throw IOException("connexion ${reponse.statut}")
@@ -90,6 +97,7 @@ class Session(contexte: Context) {
     corps.optString("refresh_token").takeIf(String::isNotEmpty)?.let { recu ->
       reserve.edit { putString(RENOUVELLEMENT, chiffrer(recu)) }
     }
+    connecte.value = true
     return true
   }
 

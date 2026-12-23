@@ -94,10 +94,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   reste utilisée jusqu'à ce que toutes les tuiles voulues de la nouvelle soient sur le téléphone, puis elle est effacée.
   Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
-- **Waze** : un bouton ouvre la destination dans Waze par son lien public. Aucune donnée n'en vient.
 - **Voix** : une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce de distance qui attend plus de 4 s est jetée, une alerte au bout de 10 s (`FileVocale.kt`). Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
-- **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
+- **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture. Elle est obligatoire : sans elle, le téléphone
+  n'affiche que « Se connecter » et la voiture renvoie au téléphone. Une session gardée ouvre l'appli même sans réseau, et une session refusée en route ne coupe rien tant que le service de trajet tourne. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
   `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
@@ -199,7 +199,7 @@ Android Auto n'affiche dans une voiture que les applis de navigation installées
 
 À l'arrêt :
 
-1. Ouvrir Virage une fois sur le téléphone et autoriser la position **précise**, puis les notifications.
+1. Ouvrir Virage une fois sur le téléphone, se connecter et autoriser la position **précise**, puis les notifications.
 2. Brancher le téléphone, ouvrir Android Auto et chercher Virage dans les applis.
 3. Vérifier la carte, la position, le zoom, le déplacement de la carte et le recentrage.
 4. Allumer les feux : la carte doit passer en sombre.
