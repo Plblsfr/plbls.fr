@@ -1,0 +1,1 @@
+- [x] Virage : dans la voiture, la vitesse et la limitation passent en bas à droite, à gauche des boutons de zoom. Les alertes affichées au-dessus suivent. Non fait : le téléphone, où les boutons occupent déjà la droite. Non vérifié : vraie voiture.
