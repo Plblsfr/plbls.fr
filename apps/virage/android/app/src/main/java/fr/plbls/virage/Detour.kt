@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.location.Location
+import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -54,6 +55,11 @@ fun Virage.texteOffre(offre: Proposition): String {
 fun Virage.accepterDetour() {
   proposition.value?.let { enRoute.compareAndSet(enRoute.value, it.route) }
 }
+
+fun Virage.pointSurLaCarte(latitude: Double, longitude: Double) =
+  Lieu(getString(R.string.point_carte), String.format(Locale.ROOT, "%.5f, %.5f", latitude, longitude), latitude, longitude)
+
+suspend fun Virage.nommer(point: Lieu): Lieu = tenter { nommerPoint(point.latitude, point.longitude) }.valeur ?: point
 
 suspend fun Virage.partirVers(arrivee: Lieu, position: Location): Int? {
   val essai = trajets(position, EnRoute(arrivee))

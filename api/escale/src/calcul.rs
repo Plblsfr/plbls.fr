@@ -245,14 +245,25 @@ async fn contourner(
     (duree(&autre, &restant) + GAIN_MIN_S <= duree(rapide, &genes)).then_some(autre)
 }
 
+pub struct Demande<'a> {
+    pub points: &'a [Point],
+    pub cap: Option<u16>,
+    pub eviter_peages: bool,
+    pub recalcul: bool,
+}
+
 pub async fn trajets(
     v: &AppState,
     pool: &PgPool,
-    points: &[Point],
-    cap: Option<u16>,
-    eviter_peages: bool,
+    demande: &Demande<'_>,
     vehicule: Option<&Vehicule>,
 ) -> Result<Value, ErreurCalcul> {
+    let Demande {
+        points,
+        cap,
+        eviter_peages,
+        recalcul,
+    } = *demande;
     let lieux: Vec<Lieu> = points
         .iter()
         .map(|point| Lieu {
@@ -268,7 +279,7 @@ pub async fn trajets(
     };
     let rapide = v.valhalla.itineraire(&lieux, &options).await?;
     let sans_bouchon = contourner(v, &lieux, &options, &rapide).await;
-    let sans_peage = if rapide.a_peage && !eviter_peages {
+    let sans_peage = if rapide.a_peage && !eviter_peages && !recalcul {
         let options = Options {
             exclure_peages: true,
             ..options
@@ -287,6 +298,7 @@ pub async fn trajets(
         |x| (x.carburant.as_str(), x.conso_l_100),
     );
     let national = prix_national(pool, carburant).await?;
+    let detour = sans_bouchon.is_some();
     let mut sortie = Vec::new();
     let premier = if eviter_peages {
         "sans_peage"
@@ -299,9 +311,12 @@ pub async fn trajets(
         ("sans_peage", sans_peage),
     ] {
         let Some(it) = it else { continue };
+        if recalcul && genre == premier && detour {
+            continue;
+        }
         let chrono = chronologie(&it);
         let simple = simplifier(&it.points, 5.0);
-        let peage = if it.a_peage && genre != "sans_peage" {
+        let peage = if it.a_peage && genre != "sans_peage" && !recalcul {
             let segments = match v.valhalla.peages(&simple).await {
                 Ok(s) => s,
                 Err(_) => segments_par_manoeuvres(&it, &chrono.trace),

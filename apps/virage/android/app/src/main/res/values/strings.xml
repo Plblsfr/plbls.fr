@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="nom" translatable="false">Virage</string>
-  <string name="attribution" translatable="false">© IGN – Plan IGN</string>
-  <string name="attribution_trajet" translatable="false">© IGN – Plan IGN · trajet © OpenStreetMap · météo Open-Meteo</string>
+  <string name="attribution" translatable="false">© IGN – Plan IGN · trajets © OpenStreetMap · météo Open-Meteo</string>
+  <string name="sources">Sources et licences</string>
+  <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
+  <string name="fermer">Fermer</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="recentrer">Recentrer</string>
@@ -11,13 +13,16 @@
   <string name="autoriser">Autoriser</string>
   <string name="position_refusee">Virage a besoin de ta position. À l\'arrêt, touche Autoriser puis réponds sur le téléphone.</string>
   <string name="pret">Prêt à partir</string>
-  <string name="pret_detail">Démarre le trajet pour garder ta position écran éteint.</string>
+  <string name="pret_detail">Cherche un lieu, ou appuie longtemps sur la carte.</string>
   <string name="en_route_detail">Ta position suit la route, même écran éteint.</string>
   <string name="position_coupee">Position non autorisée</string>
   <string name="position_coupee_detail">Sans elle, Virage ne peut pas te placer sur la carte.</string>
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
+  <string name="point_carte">Point sur la carte</string>
+  <string name="aller_ici">Aller ici ?</string>
+  <string name="y_aller">Y aller</string>
   <string name="ou_aller">Où va-t-on ?</string>
   <string name="effacer">Effacer</string>
   <string name="retour">Retour</string>

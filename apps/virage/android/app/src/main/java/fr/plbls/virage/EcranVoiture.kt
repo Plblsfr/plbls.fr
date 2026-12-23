@@ -19,6 +19,7 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.Alert
+import androidx.car.app.model.AlertCallback
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.CarText
 import androidx.car.app.model.DateTimeWithZone
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 private const val SIGNAL_M = 1500
 private const val SIGNAL_MS = 8_000L
 private const val OFFRE = 1
+private const val VISEE = 2
 private const val OFFRE_MS = 30_000L
 private const val MARGE_DP = 12
 
@@ -60,6 +62,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var hauteur = 0
   private var suivi: Job? = null
   private var localise = false
+  private var visee: Job? = null
   private var navigue = false
   private val signalees = mutableSetOf<String>()
   private val cadran = Cadran(contexte)
@@ -84,6 +87,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       launch {
         carContext.virage.enRoute.collect {
           carte.tracer(listOfNotNull(it?.trajet))
+          carte.arriver(it?.arrivee)
           carte.guider(it != null)
         }
       }
@@ -96,7 +100,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   fun placer(position: Location) {
-    carte.placer(position)
+    carte.placer(carContext.virage.surLaRoute(position))
     cadran.montrer(position, carContext.virage.vitesse.value)
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
@@ -182,7 +186,10 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       .build()
   }
 
-  fun changerTheme() = carte.appliquerStyle(carContext.isDarkMode)
+  fun changerTheme() {
+    carte.appliquerStyle(carContext.isDarkMode)
+    cadran.limiter(carContext.virage.vitesse.value)
+  }
 
   override fun onSurfaceAvailable(conteneur: SurfaceContainer) {
     detacher()
@@ -224,6 +231,43 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)
+
+  override fun onClick(x: Float, y: Float) {
+    val virage = carContext.virage
+    if (virage.enRoute.value != null || carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) return
+    val touche = carte.lieuEn(x, y) ?: return
+    val point = virage.pointSurLaCarte(touche.latitude, touche.longitude)
+    carte.arriver(point)
+    visee?.cancel()
+    visee = lifecycleScope.launch { confirmer(virage.nommer(point)) }
+  }
+
+  fun confirmer(lieu: Lieu) {
+    val virage = carContext.virage
+    val aller = Action.Builder().setTitle(carContext.getString(R.string.y_aller)).setFlags(Action.FLAG_PRIMARY).setOnClickListener {
+      lifecycleScope.launch {
+        val position = virage.positions.replayCache.lastOrNull()
+        val raison = if (position == null) R.string.position_attendue else virage.partirVers(lieu, position)
+        if (raison != null) CarToast.makeText(carContext, raison, CarToast.LENGTH_LONG).show()
+      }
+    }.build()
+    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer)).setOnClickListener {}.build()
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(VISEE, CarText.create(carContext.getString(R.string.aller_ici)), OFFRE_MS)
+        .setSubtitle(CarText.create(lieu.nom))
+        .setIcon(icone(R.drawable.ic_lieu))
+        .addAction(aller)
+        .addAction(ignorer)
+        .setCallback(
+          object : AlertCallback {
+            override fun onCancel(raison: Int) = Unit
+
+            override fun onDismiss() = carte.arriver(virage.enRoute.value?.arrivee)
+          },
+        )
+        .build(),
+    )
+  }
 
   override fun onScale(x: Float, y: Float, facteur: Float) = carte.zoomer(Math.log(facteur.toDouble()) / Math.log(2.0))
 

@@ -137,6 +137,13 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun viser(latitude: Double, longitude: Double, depart: Location?) {
+    tache?.cancel()
+    val point = virage.pointSurLaCarte(latitude, longitude)
+    courant.value = Etat.Choix(point)
+    tache = viewModelScope.launch { aller(virage.nommer(point), depart) }
+  }
+
   fun choisir(indice: Int) {
     (courant.value as? Etat.Choix)?.let { courant.value = it.copy(choisi = indice) }
   }

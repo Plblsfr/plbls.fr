@@ -2,7 +2,6 @@ package fr.plbls.virage
 
 import java.io.IOException
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -109,7 +108,7 @@ private fun placer(alerte: Alerte, route: Ligne, de: Double, a: Double): Reperee
   fun projeter(p: Point) = route.projeter(p.latitude(), p.longitude(), de, a, de)
   if (alerte.points.size < 2) {
     val (ecart, lieu) = projeter(alerte.points.first())
-    val oppose = alerte.cap?.let { abs((route.cap(lieu) - it + 540).mod(360.0) - 180) > 90 } ?: false
+    val oppose = alerte.cap?.let { ecartDeCap(route.cap(lieu), it.toDouble()) > 90 } ?: false
     return if (ecart > COULOIR_POINT_M || oppose) null else Reperee(alerte, lieu, lieu)
   }
   val trace = Ligne(alerte.points)

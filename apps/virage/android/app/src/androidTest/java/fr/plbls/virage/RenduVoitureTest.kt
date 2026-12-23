@@ -99,6 +99,7 @@ class RenduVoitureTest {
       assertEquals(480L, modele.destinationTravelEstimate?.remainingTimeSeconds)
       ecran.alerter(Proche(Alerte("z", ZONE, "Zone de danger", listOf(Point.fromLngLat(2.34, 48.86))), 800, 300))
       ecran.proposer(Proposition(EnRoute(Lieu("Lyon", "", 45.76, 4.84)), 480, false))
+      ecran.confirmer(Lieu("12 Rue Gay-Lussac", "75005, Paris", 48.8456, 2.3413))
       val destinations = EcranDestinations(voiture).onGetTemplate() as SearchTemplate
       assertEquals(listOf("Maison", "Travail"), destinations.itemList!!.items.take(2).map { (it as Row).title.toString() })
       val stations = EcranStations(voiture).onGetTemplate() as ListTemplate
