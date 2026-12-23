@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,8 @@ class ServiceTrajet : LifecycleService() {
   }
 
   override fun onDestroy() {
+    lifecycleScope.cancel()
+    getSystemService(NotificationManager::class.java).cancel(1)
     etat.value = false
     virage.enRoute.value = null
     virage.guidage.value = null
