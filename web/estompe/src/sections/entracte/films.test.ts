@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, filmsApi } from '../../lib/api'
+import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -38,6 +40,9 @@ describe('formatage', () => {
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
     expect(reasonLabel('double_extension')).toBe('Double extension')
     expect(reasonLabel('inconnue')).toBe('inconnue')
+    expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
+    expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
+    expect(imageSubtitles(2)).toBe('2 pistes de sous-titres image non prises en charge')
   })
   it('filtre des années', () => {
     const o = yearOptions(2026)
@@ -71,11 +76,22 @@ describe('progression', () => {
     expect(pickEpisode([e1])?.id).toBe('1')
     expect(pickEpisode([])).toBeUndefined()
   })
+  it('ne propose jamais un épisode absent du serveur', () => {
+    const absent = (over: Partial<FilmItem>) => item({ available: false, ...over })
+    const vu = item({ id: 'vu', progress: seen })
+    const libre = item({ id: 'libre' })
+    expect(pickEpisode([absent({ progress: started }), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({}), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({ progress: seen }), vu])?.id).toBe('vu')
+    expect(pickEpisode([absent({}), absent({ progress: started })])).toBeUndefined()
+  })
   it('épisode suivant : le premier disponible après celui en cours, puis la saison suivante', () => {
     const liste = [item({ id: '1' }), item({ id: '2', available: false }), item({ id: '3' })]
     expect(episodeAfter(liste, '1')?.id).toBe('3')
     expect(episodeAfter(liste, '3')).toBeUndefined()
     expect(episodeAfter(liste, 'absent')).toBeUndefined()
+    const double = [item({ id: '1', file_id: 'f1' }), item({ id: '2', file_id: 'f1' }), item({ id: '3', file_id: 'f2' })]
+    expect(episodeAfter(double, '1')?.id).toBe('3')
     const saisons = [item({ id: 's·3', kind: 'season', season: 3 }), item({ id: 's·0', kind: 'season', season: 0 }), item({ id: 's·2', kind: 'season', season: 2, available: false }), item({ id: 's·1', kind: 'season', season: 1 })]
     expect(seasonAfter(saisons, 1)?.id).toBe('s·3')
     expect(seasonAfter(saisons, 0)?.id).toBe('s·1')
@@ -147,9 +163,27 @@ const memoire = (depart: Record<string, string> = {}) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) } }
 }
 
+describe('erreurs de lecture', () => {
+  it('ne réessaie seul que les pannes passagères', () => {
+    for (const e of [new TypeError('Failed to fetch'), new ApiError(0, 'timeout', ''), new ApiError(502, 'http_502', 'Bad Gateway'), new ApiError(503, 'aegis_unavailable', ''), new ApiError(503, 'serveur_charge', ''), new ApiError(504, 'http_504', '')]) expect(transientFailure(e)).toBe(true)
+    for (const e of [new ApiError(404, 'not_found', ''), new ApiError(403, 'forbidden', ''), new ApiError(429, 'too_many_streams', ''), new ApiError(502, 'transcode_failed', ''), new ApiError(401, 'stream_expired', ''), new ApiError(500, 'http_500', '')]) expect(transientFailure(e)).toBe(false)
+  })
+
+  it('dit la cause en français, jamais le texte brut du serveur ou du relais', () => {
+    expect(playError(new ApiError(502, 'http_502', 'Bad Gateway'))).toBe('Le serveur ne répond pas. Vérifie ta connexion, puis réessaie.')
+    expect(playError(new ApiError(404, 'not_found', 'introuvable'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(404, 'http_404', 'Not Found'))).toBe('Ce titre n’est plus disponible.')
+    expect(playError(new ApiError(429, 'too_many_streams', 'x'))).toContain('Trop de lectures')
+    expect(playError(new ApiError(503, 'aegis_unavailable', 'x'))).toContain('droits d’accès')
+    expect(playError(new ApiError(400, 'http_400', 'Bad Request'))).toBe('La lecture n’a pas pu démarrer.')
+    expect(retryMessage(new TypeError('x'))).toBe('Connexion perdue, nouvelle tentative…')
+    expect(retryMessage(new ApiError(503, 'serveur_charge', ''))).toBe('Le serveur est très sollicité, nouvelle tentative…')
+  })
+})
+
 describe('préférences de lecture', () => {
   it('part des valeurs par défaut et ignore un contenu invalide', () => {
-    const defauts = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false }
+    const defauts = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false, autoNext: true }
     expect(playPrefs(null)).toEqual(defauts)
     expect(playPrefs(memoire({ 'entracte.lecture': 'pas du json' }))).toEqual(defauts)
     expect(playPrefs(memoire({ 'entracte.lecture': '{"audio":"klingon","subtitles":7,"volume":"fort","muted":"oui","buffer":"infini","wifiOnly":"oui","captions":"oui"}' }))).toEqual(defauts)
@@ -159,8 +193,8 @@ describe('préférences de lecture', () => {
   it('garde le volume et les choix d’une lecture à l’autre', () => {
     const m = memoire()
     savePlayPrefs(m, { volume: 35, muted: true })
-    savePlayPrefs(m, { audio: 'vff', subtitles: 'forced', buffer: 'all', wifiOnly: true, captions: true })
-    expect(playPrefs(m)).toEqual({ audio: 'vff', subtitles: 'forced', volume: 35, muted: true, buffer: 'all', wifiOnly: true, captions: true })
+    savePlayPrefs(m, { audio: 'vff', subtitles: 'forced', buffer: 'all', wifiOnly: true, captions: true, autoNext: false })
+    expect(playPrefs(m)).toEqual({ audio: 'vff', subtitles: 'forced', volume: 35, muted: true, buffer: 'all', wifiOnly: true, captions: true, autoNext: false })
   })
 
   it('ramène le préchargement au réglage normal en données mobiles quand il est réservé au Wi-Fi', () => {
@@ -328,5 +362,61 @@ describe('historique', () => {
     ])
     expect(jours[0].entries[0].seen_at).toBe(le(25, 21))
     expect(historyDays([], maintenant)).toEqual([])
+  })
+})
+
+describe('état partagé des rubriques', () => {
+  const vide = { items: [], total: 0 }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 10_000_000 })
+    vi.spyOn(filmsApi, 'library').mockResolvedValue(vide)
+    vi.spyOn(filmsApi, 'seen').mockResolvedValue(vide)
+    vi.spyOn(filmsApi, 'resume').mockResolvedValue(vide)
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  const etape = (section?: string, admin = false) => ({ section, admin })
+  const relectures = () => vi.mocked(filmsApi.library).mock.calls.length / 2
+
+  it('ne relit pas tout à chaque rubrique, seulement après une lecture ou quand c’est ancien', async () => {
+    await films.naviguer(null, etape())
+    await films.naviguer(etape(), etape('movies'))
+    await films.naviguer(etape('movies'), etape('seen'))
+    expect(relectures()).toBe(1)
+    await films.naviguer(etape('seen'), etape('watch'))
+    expect(relectures()).toBe(1)
+    await films.naviguer(etape('watch'), etape('item'))
+    expect(relectures()).toBe(2)
+    vi.setSystemTime(Date.now() + RELECTURE_MS)
+    await films.naviguer(etape('item'), etape())
+    expect(relectures()).toBe(3)
+  })
+  it('relit à chaque rubrique pendant deux minutes après l’administration', async () => {
+    await films.naviguer(null, etape('admin'))
+    await films.naviguer(etape('admin'), etape('movies'))
+    await films.naviguer(etape('movies'), etape('series'))
+    expect(relectures()).toBe(3)
+    vi.setSystemTime(Date.now() + SUIVI_ADMIN_MS)
+    await films.naviguer(etape('series'), etape('movies'))
+    await films.naviguer(etape('movies'), etape('series'))
+    expect(relectures()).toBe(4)
+  })
+  it('relit à la navigation suivante après un échec', async () => {
+    vi.mocked(filmsApi.seen).mockRejectedValueOnce(new Error('réseau'))
+    await expect(films.naviguer(null, etape())).rejects.toThrow('réseau')
+    await films.naviguer(etape(), etape('movies'))
+    expect(relectures()).toBe(2)
+  })
+  it('retire toute la série de Reprendre, et la remet si l’appel échoue', async () => {
+    const [e1, e2, film] = [item({ id: 'e1' }), item({ id: 'e2' }), item({ id: 'f', kind: 'movie', series_id: null })]
+    films.resume = [e1, film, e2]
+    const ids = () => films.resume.map((i) => i.id)
+    vi.spyOn(filmsApi, 'removeResume').mockRejectedValueOnce(new Error('réseau')).mockResolvedValue()
+    const echec = films.retirerReprise(e2)
+    expect(ids()).toEqual(['f'])
+    await expect(echec).rejects.toThrow('réseau')
+    expect(ids()).toEqual(['e1', 'f', 'e2'])
+    vi.mocked(filmsApi.resume).mockResolvedValue({ items: [film], total: 1 })
+    await films.retirerReprise(e2)
+    expect(ids()).toEqual(['f'])
   })
 })

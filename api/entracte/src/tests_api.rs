@@ -173,6 +173,9 @@ struct Monde {
     radarr_ajouts_refuses: bool,
     episodes: Vec<(i64, i64, bool)>,
     sonarr_en_panne: bool,
+    dans_le_fichier_precedent: Vec<(i64, i64)>,
+    autres_series: Vec<Value>,
+    series_en_panne: Vec<i64>,
 }
 
 struct Env {
@@ -182,6 +185,7 @@ struct Env {
     monde: Arc<Mutex<Monde>>,
     droits: Arc<Mutex<HashMap<String, Vec<&'static str>>>>,
     tmdb_en_panne: Arc<AtomicBool>,
+    aegis_en_panne: Arc<AtomicBool>,
     radarr: Faux,
     sonarr: Faux,
     tmdb: Faux,
@@ -298,21 +302,35 @@ fn reponse_sonarr(r: &Requete, m: &Mutex<Monde>) -> (u16, Vec<u8>) {
         return (500, vec![]);
     }
     let corps = |v: Value| (200, v.to_string().into_bytes());
+    if let Some(id) = r.query.strip_prefix("seriesId=") {
+        if m.series_en_panne.iter().any(|s| s.to_string() == id) {
+            return (500, vec![]);
+        }
+        if id != SONARR_ID.to_string() {
+            return corps(json!([]));
+        }
+    }
+    let fichier =
+        |s: i64, e: i64| s * 100 + e - i64::from(m.dans_le_fichier_precedent.contains(&(s, e)));
     let serie = json!({"id": SONARR_ID, "tmdbId": 201, "tvdbId": 3201, "title": "La Serie", "year": 2019,
         "seasons": [{"seasonNumber": 1, "monitored": true}, {"seasonNumber": 2, "monitored": false}]});
     match (r.methode.as_str(), r.chemin.as_str()) {
-        ("GET", "/api/v3/series") => corps(json!([serie])),
+        ("GET", "/api/v3/series") => {
+            let mut series = m.autres_series.clone();
+            series.push(serie);
+            corps(json!(series))
+        }
         ("GET", p) if p == format!("/api/v3/series/{SONARR_ID}") => corps(serie),
         ("PUT", _) | ("POST", "/api/v3/command") => (200, b"{}".to_vec()),
         ("GET", "/api/v3/episode") => corps(json!(m
             .episodes
             .iter()
-            .map(|(s, e, f)| json!({"seasonNumber": s, "episodeNumber": e, "hasFile": f, "episodeFileId": s * 100 + e, "title": format!("Ep {e}")}))
+            .map(|(s, e, f)| json!({"seasonNumber": s, "episodeNumber": e, "hasFile": f, "episodeFileId": fichier(*s, *e), "title": format!("Ep {e}")}))
             .collect::<Vec<_>>())),
         ("GET", "/api/v3/episodefile") => corps(json!(m
             .episodes
             .iter()
-            .filter(|(_, _, f)| *f)
+            .filter(|(s, e, f)| *f && fichier(*s, *e) == s * 100 + e)
             .map(|(s, e, _)| json!({"id": s * 100 + e, "path": format!("/tv/La Serie/S0{s}E0{e}.mkv"), "size": 10}))
             .collect::<Vec<_>>())),
         _ => (404, vec![]),
@@ -370,9 +388,36 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
     })
     .await;
     let d = droits.clone();
+    let aegis_en_panne = Arc::new(AtomicBool::new(false));
+    let p = aegis_en_panne.clone();
     let aegis = faux_avec_entetes(move |r| {
+        if p.load(Ordering::SeqCst) {
+            return (503, vec![], vec![]);
+        }
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
+        }
+        if r.chemin == "/v1/check/batch" {
+            let d = d.lock().unwrap();
+            if d.contains_key("panne") {
+                return (503, vec![], vec![]);
+            }
+            let demande = r.json();
+            let permission = demande["permission"].as_str().unwrap_or_default();
+            let permis: Vec<&Value> = demande["subs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| {
+                    d.get(s.as_str().unwrap())
+                        .is_some_and(|l| l.iter().any(|p| format!("entracte:{p}") == permission))
+                })
+                .collect();
+            return (
+                200,
+                vec![],
+                json!({ "allowed": permis }).to_string().into_bytes(),
+            );
         }
         let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
         let perms: serde_json::Map<String, Value> = d
@@ -455,6 +500,7 @@ async fn env_avec(regler: impl FnOnce(&mut Config)) -> Option<Env> {
         monde,
         droits,
         tmdb_en_panne: panne,
+        aegis_en_panne,
         radarr,
         sonarr,
         tmdb,
@@ -1065,11 +1111,6 @@ async fn lecture_directe_hls_jetons_et_limites() {
         st.texte()
     );
 
-    let charge = ouvrir(&e, "bob", &c, json!({})).await;
-    assert_eq!(
-        (charge.statut, charge.json()["error"].clone()),
-        (StatusCode::SERVICE_UNAVAILABLE, json!("serveur_charge"))
-    );
     let pid = e.state.transcodeur().pid(&flux_a).unwrap();
     assert_eq!(
         appel(
@@ -1257,13 +1298,177 @@ async fn changer_de_palier_ou_de_piste_reprend_a_la_meme_position() {
     );
 }
 
+async fn films_longs<const N: usize>(e: &Env, noms: [&str; N]) -> [String; N] {
+    static SOURCE: OnceLock<std::path::PathBuf> = OnceLock::new();
+    let source = SOURCE.get_or_init(|| {
+        let dest = medias().join("films/source-longue.mkv");
+        generer(
+            &dest,
+            &[
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=1280x720:rate=5:duration=300",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=300",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-g",
+                "10",
+                "-c:a",
+                "aac",
+            ],
+        );
+        dest
+    });
+    for (n, nom) in noms.iter().enumerate() {
+        let chemin = format!("films/{nom}/{nom}.mkv");
+        let dest = medias().join(&chemin);
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        let _ = std::fs::hard_link(source, &dest);
+        e.monde.lock().unwrap().films.push(film_radarr(
+            300 + n as i64,
+            nom,
+            Some(&chemin.replacen("films", "/movies", 1)),
+        ));
+    }
+    synchro(e).await;
+    let mut ids = noms.map(String::from);
+    for id in &mut ids {
+        *id = id_de(e, id).await;
+    }
+    ids
+}
+
+fn recopie() -> Value {
+    json!({"support": {"containers": [], "video": ["h264"], "audio": []}})
+}
+
 #[tokio::test]
-async fn un_transcodage_partage_entre_les_spectateurs_d_un_titre() {
-    let Some(e) = env_avec(|c| c.max_transcodages = 1).await else {
+async fn trois_recopies_demarrent_avec_une_limite_de_deux_reencodages() {
+    let Some(e) = env_avec(|c| c.max_transcodages = 2).await else {
         return;
     };
+    let ids = films_longs(&e, ["Long 1", "Long 2", "Long 3"]).await;
+    let mut lectures = Vec::new();
+    for (qui, id) in ["alice", "bob", "carole"].into_iter().zip(&ids) {
+        let r = ouvrir(&e, qui, id, recopie()).await;
+        assert_eq!(r.statut, StatusCode::OK, "{qui} : {}", r.texte());
+        let r = r.json();
+        assert_eq!(r["video"], json!({"codec": "h264", "copy": true}));
+        lectures.push(r["url"].as_str().unwrap().to_string());
+    }
+    assert_eq!(e.state.transcodeur().nombre(), 3);
+    for url in lectures {
+        let playlist = appel(&e, None, "GET", &url, None).await;
+        assert_eq!(playlist.statut, StatusCode::OK, "{}", playlist.texte());
+        assert!(
+            playlist
+                .texte()
+                .starts_with("#EXTM3U\n#EXT-X-START:TIME-OFFSET=0.000,PRECISE=YES\n"),
+            "la lecture part du début même si la suite est déjà recopiée : {}",
+            playlist.texte()
+        );
+        let segment = url.replace("hls.m3u8", "seg00000.ts");
+        assert_eq!(
+            appel(&e, None, "GET", &segment, None).await.statut,
+            StatusCode::OK
+        );
+    }
+}
+
+#[tokio::test]
+async fn reencodages_en_cours_refuses_au_dela_de_la_limite() {
+    let Some(e) = env_avec(|c| {
+        c.max_transcodages = 2;
+        c.transcodage_vitesse = 1.0;
+    })
+    .await
+    else {
+        return;
+    };
+    let ids = films_longs(&e, ["Long 1", "Long 2", "Long 3"]).await;
+    let petit = json!({"quality": "480p"});
+    let mut flux = String::new();
+    for (qui, id) in ["alice", "bob"].into_iter().zip(&ids) {
+        let r = ouvrir(&e, qui, id, petit.clone()).await;
+        assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+        flux = r.json()["stream_id"].as_str().unwrap().to_string();
+    }
+    let charge = ouvrir(&e, "carole", &ids[2], petit.clone()).await;
+    assert_eq!(
+        (charge.statut, charge.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("serveur_charge"))
+    );
+    assert!(
+        charge.json()["message"]
+            .as_str()
+            .unwrap()
+            .contains("convertit déjà trop de films")
+    );
+    let copie = ouvrir(&e, "carole", &ids[2], recopie()).await;
+    assert_eq!(copie.statut, StatusCode::OK, "{}", copie.texte());
+    e.state.transcodeur().arreter(&flux).await;
+    let r = ouvrir(&e, "carole", &ids[2], petit).await;
+    assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+}
+
+#[tokio::test]
+async fn aegis_en_panne_les_flux_en_cours_continuent_dix_minutes() {
+    let Some(e) = env().await else { return };
     synchro(&e).await;
     let a = id_de(&e, "Film A").await;
+    let r = ouvrir(&e, "alice", &a, json!({"support": navigateur()})).await;
+    let url = r.json()["url"].as_str().unwrap().to_string();
+    let flux = || async { appel(&e, None, "GET", &url, None).await };
+    assert_eq!(flux().await.statut, StatusCode::OK);
+
+    let aegis = e.state.aegis().unwrap();
+    e.aegis_en_panne.store(true, Ordering::SeqCst);
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(flux().await.statut, StatusCode::OK);
+    let autre = get(&e, "alice", "/library").await;
+    assert_eq!(
+        (autre.statut, autre.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("aegis_unavailable")),
+        "les autres routes restent fermées"
+    );
+    aegis.vieillir(Duration::from_secs(600));
+    let r = flux().await;
+    assert_eq!(
+        (r.statut, r.json()["error"].clone()),
+        (StatusCode::SERVICE_UNAVAILABLE, json!("aegis_unavailable"))
+    );
+
+    e.aegis_en_panne.store(false, Ordering::SeqCst);
+    assert_eq!(flux().await.statut, StatusCode::OK);
+    e.droits.lock().unwrap().remove("sub-alice");
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(flux().await.statut, StatusCode::FORBIDDEN);
+    e.aegis_en_panne.store(true, Ordering::SeqCst);
+    aegis.vieillir(Duration::from_secs(60));
+    assert_eq!(
+        flux().await.statut,
+        StatusCode::FORBIDDEN,
+        "un refus connu reste un refus pendant la panne"
+    );
+}
+
+#[tokio::test]
+async fn un_transcodage_partage_entre_les_spectateurs_d_un_titre() {
+    let Some(e) = env_avec(|c| {
+        c.max_transcodages = 1;
+        c.transcodage_vitesse = 1.0;
+    })
+    .await
+    else {
+        return;
+    };
+    let [a] = films_longs(&e, ["Long 1"]).await;
     let demande = |debut: f64| json!({"quality": "480p", "start": debut});
     let alice = ouvrir(&e, "alice", &a, demande(0.0)).await;
     assert_eq!(alice.statut, StatusCode::OK, "{}", alice.texte());
@@ -1803,6 +2008,381 @@ async fn progression_reprise_et_historique() {
 }
 
 #[tokio::test]
+async fn vu_a_la_main_sans_badge_ni_statistique() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let serie = id_de(&e, "La Série").await;
+    sqlx::query("DELETE FROM titres WHERE serie_id = $1::uuid AND saison > 1")
+        .bind(&serie)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    for (saison, episode) in [(2, 1), (2, 2), (3, 1), (3, 2)] {
+        sqlx::query(
+            "INSERT INTO titres (genre, tmdb_id, serie_id, saison, episode, titre, duree, present)
+             VALUES ('episode', 201, $1::uuid, $2, $3, 'x', 40, true)",
+        )
+        .bind(&serie)
+        .bind(saison)
+        .bind(episode)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    }
+    let ecrire = |qui: &'static str, methode: &'static str, chemin: String, corps: Value| {
+        let e = &e;
+        async move {
+            appel(e, Some(qui), methode, &chemin, Some(corps))
+                .await
+                .statut
+        }
+    };
+    let ids = |v: Value| -> Vec<String> {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["id"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let saison = |n: i32| {
+        let e = &e;
+        let serie = &serie;
+        async move {
+            get(e, "alice", &format!("/titles/{serie}/seasons/{n}/episodes"))
+                .await
+                .json()
+        }
+    };
+    let vus = |v: Value| -> Vec<bool> {
+        v["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["progress"]["seen"] == json!(true))
+            .collect()
+    };
+    let (s2, s3) = (ids(saison(2).await), ids(saison(3).await));
+    let ok = StatusCode::NO_CONTENT;
+
+    for n in [1, 2] {
+        assert_eq!(
+            ecrire(
+                "alice",
+                "PUT",
+                format!("/titles/{serie}/seasons/{n}/seen"),
+                json!({"seen": true})
+            )
+            .await,
+            ok
+        );
+    }
+    assert_eq!(vus(saison(1).await), [true, true]);
+    assert_eq!(vus(saison(2).await), [true, true]);
+    assert_eq!(vus(saison(3).await), [false, false]);
+    assert_eq!(
+        ids(get(&e, "alice", "/continue").await.json()),
+        [s3[0].clone()],
+        "premier épisode non vu après deux saisons"
+    );
+    assert_eq!(
+        get(&e, "alice", "/history").await.json(),
+        json!({"items": [], "total": 0}),
+        "l'historique ne liste que ce qui a été regardé"
+    );
+    assert!(ids(get(&e, "bob", "/continue").await.json()).is_empty());
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{serie}/seen"),
+            json!({"seen": true})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(vus(saison(3).await), [true, true]);
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{film}/progress"),
+        json!({"position": 30, "duration": 100}),
+    )
+    .await;
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{film}/seen"),
+            json!({"seen": true})
+        )
+        .await,
+        ok
+    );
+    assert!(ids(get(&e, "alice", "/continue").await.json()).is_empty());
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["progress"]["seen"],
+        true
+    );
+    assert_eq!(
+        get(&e, "bob", &format!("/titles/{film}")).await.json()["progress"],
+        json!(null)
+    );
+    assert!(
+        crate::badges::attribuer(e.state.pool(), None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(compte(&e, "SELECT count(*) FROM regardes").await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM vus").await, 0);
+    assert!(
+        crate::sablier::abandons(e.state.pool(), 0)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let importes = crate::sablier::historique(e.state.pool()).await.unwrap();
+    assert_eq!(
+        importes.iter().map(|e| e.donnees.nom()).collect::<Vec<_>>(),
+        ["entracte.lecture"],
+        "seules les 30 secondes lues du film"
+    );
+
+    let lectures = crate::sablier::Lectures::default();
+    let regarder = |position: f64| {
+        let e = &e;
+        let (film, lectures) = (film.parse().unwrap(), &lectures);
+        async move {
+            crate::progression::rapporter(
+                e.state.pool(),
+                lectures,
+                "sub-alice",
+                film,
+                position,
+                100.0,
+                Instant::now(),
+                0.0,
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .iter()
+            .map(|e| e.donnees.nom())
+            .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(regarder(95.0).await, ["entracte.vu"], "vraiment regardé");
+    assert_eq!(
+        ids(get(&e, "alice", "/history").await.json()),
+        [film.as_str()]
+    );
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{film}/seen"),
+            json!({"seen": false})
+        )
+        .await,
+        ok
+    );
+    let fiche = get(&e, "alice", &format!("/titles/{film}")).await.json();
+    assert_eq!(
+        (fiche["progress"].clone(), fiche["seen_at"].clone()),
+        (json!(null), json!(null))
+    );
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 0);
+    regarder(20.0).await;
+    let fiche = get(&e, "alice", &format!("/titles/{film}")).await.json();
+    assert_eq!(
+        (
+            fiche["progress"]["position"].clone(),
+            fiche["progress"]["seen"].clone()
+        ),
+        (json!(20.0), json!(false))
+    );
+    assert!(
+        !regarder(95.0).await.contains(&"entracte.vu"),
+        "un titre n'est compté vu qu'une fois"
+    );
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 1);
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "PUT",
+            format!("/titles/{}/seen", s2[1]),
+            json!({"seen": false})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(vus(saison(2).await), [true, false]);
+
+    let absent = "00000000-0000-0000-0000-000000000001";
+    for (chemin, corps, statut) in [
+        (
+            format!("/titles/{absent}/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{serie}/seasons/9/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{film}/seasons/1/seen"),
+            json!({"seen": true}),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            format!("/titles/{film}/seen"),
+            json!({}),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        assert_eq!(
+            ecrire("alice", "PUT", chemin.clone(), corps).await,
+            statut,
+            "{chemin}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn retirer_de_reprendre_et_de_l_historique() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let serie = id_de(&e, "La Série").await;
+    let episodes = get(&e, "alice", &format!("/titles/{serie}/seasons/1/episodes"))
+        .await
+        .json();
+    let e1 = episodes["items"][0]["id"].as_str().unwrap().to_string();
+    let e2 = episodes["items"][1]["id"].as_str().unwrap().to_string();
+    let ecrire = |qui: &'static str, methode: &'static str, chemin: String, corps: Value| {
+        let e = &e;
+        async move {
+            appel(e, Some(qui), methode, &chemin, Some(corps))
+                .await
+                .statut
+        }
+    };
+    let liste = |qui: &'static str, chemin: &'static str| {
+        let e = &e;
+        async move {
+            get(e, qui, chemin).await.json()["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["id"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        }
+    };
+    let ok = StatusCode::NO_CONTENT;
+    for qui in ["alice", "bob"] {
+        for (id, position) in [(&film, 10), (&e1, 39)] {
+            ecrire(
+                qui,
+                "PUT",
+                format!("/titles/{id}/progress"),
+                json!({"position": position, "duration": 40}),
+            )
+            .await;
+        }
+        assert_eq!(liste(qui, "/continue").await, [e2.clone(), film.clone()]);
+    }
+    for id in [&film, &e2] {
+        assert_eq!(
+            ecrire(
+                "alice",
+                "DELETE",
+                format!("/titles/{id}/continue"),
+                json!({})
+            )
+            .await,
+            ok
+        );
+    }
+    assert!(liste("alice", "/continue").await.is_empty());
+    assert_eq!(liste("bob", "/continue").await.len(), 2);
+    assert_eq!(liste("alice", "/history").await, [e1.as_str()]);
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["progress"]["position"],
+        10.0
+    );
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{e2}/progress"),
+        json!({"position": 12, "duration": 40}),
+    )
+    .await;
+    assert_eq!(
+        liste("alice", "/continue").await,
+        [e2.as_str()],
+        "une nouvelle lecture remet la série dans Reprendre"
+    );
+
+    assert_eq!(
+        ecrire(
+            "alice",
+            "DELETE",
+            "/history".into(),
+            json!({"titles": [e1]})
+        )
+        .await,
+        ok
+    );
+    assert_eq!(
+        get(&e, "alice", "/history").await.json(),
+        json!({"items": [], "total": 0})
+    );
+    assert_eq!(liste("bob", "/history").await, [e1.as_str()]);
+    assert_eq!(
+        get(&e, "alice", &format!("/titles/{e1}")).await.json()["progress"]["seen"],
+        true,
+        "retiré de l'historique mais toujours vu"
+    );
+    ecrire(
+        "alice",
+        "PUT",
+        format!("/titles/{e1}/progress"),
+        json!({"position": 39, "duration": 40}),
+    )
+    .await;
+    assert_eq!(liste("alice", "/history").await, [e1.as_str()]);
+
+    for corps in [
+        json!({}),
+        json!({"titles": []}),
+        json!({"titles": ["x"]}),
+        json!({"titles": [1]}),
+    ] {
+        assert_eq!(
+            ecrire("alice", "DELETE", "/history".into(), corps.clone()).await,
+            StatusCode::BAD_REQUEST,
+            "{corps}"
+        );
+    }
+    let absent = "00000000-0000-0000-0000-000000000001";
+    assert_eq!(
+        ecrire(
+            "alice",
+            "DELETE",
+            format!("/titles/{absent}/continue"),
+            json!({})
+        )
+        .await,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
 async fn reponses_identiques_sans_redis_ou_avec_redis_arrete() {
     let Some(e) = env().await else { return };
     synchro(&e).await;
@@ -2258,6 +2838,18 @@ async fn recherche_demandes_administration_et_notifications() {
         json!({"name": "SeasonSearch", "seriesId": SONARR_ID, "seasonNumber": 2})
     );
 
+    let recus = |chemin: &str| {
+        push.requetes()
+            .iter()
+            .filter(|r| r.chemin == chemin)
+            .count()
+    };
+    attendre(
+        || recus("/alice") == 2 && recus("/bob") == 1,
+        "push d'acceptation",
+    )
+    .await;
+
     let entiere = get(&e, "admin", "/admin/requests?state=en_attente")
         .await
         .json()["items"][0]["id"]
@@ -2285,17 +2877,8 @@ async fn recherche_demandes_administration_et_notifications() {
         .unwrap()
         .clone();
     assert_eq!(refusee["reason"], "Saisons déjà demandées");
-    attendre(
-        || push.requetes().iter().any(|r| r.chemin == "/alice"),
-        "push de refus",
-    )
-    .await;
-    assert!(
-        !push
-            .requetes()
-            .iter()
-            .any(|r| r.chemin == "/bob" || r.chemin == "/carole")
-    );
+    attendre(|| recus("/alice") == 3, "push de refus").await;
+    assert_eq!((recus("/bob"), recus("/carole")), (1, 0));
     let limite = Instant::now() + Duration::from_secs(20);
     let restants = loop {
         let restants: Vec<String> =
@@ -2402,6 +2985,292 @@ async fn recherche_demandes_administration_et_notifications() {
             .unwrap();
         assert_eq!(r.entete("content-encoding"), "aes128gcm");
     }
+}
+
+async fn env_notifie() -> Option<(Env, Faux)> {
+    let (privee, publique) = cles_vapid();
+    let e = env_avec(move |c| {
+        c.vapid_privee = privee;
+        c.vapid_publique = publique;
+    })
+    .await?;
+    e.droits
+        .lock()
+        .unwrap()
+        .insert("sub-chef".into(), vec!["access", "request", "admin"]);
+    let push = faux_avec_entetes(|_| (201, vec![], vec![])).await;
+    let (p256dh, auth) = cles_navigateur();
+    for qui in ["alice", "bob", "carole", "admin", "chef"] {
+        let r = appel(&e, Some(qui), "PUT", "/push/subscription", Some(json!({"endpoint": format!("{}/{qui}", push.url), "keys": {"p256dh": p256dh, "auth": auth}}))).await;
+        assert_eq!(r.statut, StatusCode::NO_CONTENT, "{}", r.texte());
+    }
+    Some((e, push))
+}
+
+async fn demander(e: &Env, qui: &str, corps: Value) -> Rep {
+    appel(e, Some(qui), "POST", "/requests", Some(corps)).await
+}
+
+async fn prevenus(e: &Env, nombre: usize) -> Vec<(String, String)> {
+    let limite = Instant::now() + Duration::from_secs(20);
+    loop {
+        let l: Vec<(String, String)> =
+            sqlx::query_as("SELECT genre, sub FROM notifications ORDER BY genre, sub")
+                .fetch_all(e.state.pool())
+                .await
+                .unwrap();
+        if l.len() >= nombre {
+            return l;
+        }
+        assert!(Instant::now() < limite, "{nombre} attendues : {l:?}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+fn paires(l: &[(&str, &str)]) -> Vec<(String, String)> {
+    l.iter()
+        .map(|(g, s)| (g.to_string(), format!("sub-{s}")))
+        .collect()
+}
+
+#[tokio::test]
+async fn nouvelle_demande_annoncee_aux_seuls_administrateurs_confirmes() {
+    let Some((e, push)) = env_notifie().await else {
+        return;
+    };
+    e.droits.lock().unwrap().insert("panne".into(), vec![]);
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let r = demander(&e, "alice", film.clone()).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    let verifications = || {
+        e._aegis
+            .requetes()
+            .iter()
+            .filter(|r| r.chemin == "/v1/check/batch")
+            .count()
+    };
+    attendre(|| verifications() == 1, "droits demandés à aegis").await;
+    e.droits.lock().unwrap().remove("panne");
+    assert_eq!(demander(&e, "bob", film).await.statut, StatusCode::OK);
+
+    let r = demander(
+        &e,
+        "alice",
+        json!({"kind": "series", "tmdb_id": 201, "seasons": [2]}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        prevenus(&e, 2).await,
+        paires(&[("nouvelle", "admin"), ("nouvelle", "chef")]),
+        "ni l'auteur, ni une personne sans le droit, ni la demande faite quand aegis était en panne"
+    );
+    attendre(|| push.appels() == 2, "push aux administrateurs").await;
+    let notifs = get(&e, "chef", "/notifications").await.json();
+    assert_eq!(
+        (
+            notifs["items"][0]["title"].clone(),
+            notifs["items"][0]["body"].clone()
+        ),
+        (
+            json!("Nouvelle demande : La Série"),
+            json!("Demandé par alice")
+        )
+    );
+
+    assert_eq!(
+        get(&e, "bob", "/me").await.json()["permissions"]["admin"],
+        false
+    );
+    {
+        let mut d = e.droits.lock().unwrap();
+        d.insert("sub-chef".into(), vec!["access"]);
+        d.insert("sub-bob".into(), vec!["access", "request", "admin"]);
+    }
+    let r = demander(&e, "admin", json!({"kind": "series", "tmdb_id": 201})).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        prevenus(&e, 3).await,
+        paires(&[
+            ("nouvelle", "admin"),
+            ("nouvelle", "bob"),
+            ("nouvelle", "chef")
+        ]),
+        "le droit est relu à chaque demande et l'administrateur auteur n'est pas prévenu"
+    );
+    attendre(|| push.appels() == 3, "push au nouvel administrateur").await;
+}
+
+#[tokio::test]
+async fn acceptation_annoncee_une_seule_fois_aux_demandeurs() {
+    let Some((e, _push)) = env_notifie().await else {
+        return;
+    };
+    e.droits.lock().unwrap().insert("panne".into(), vec![]);
+    let accepter = |id: String| {
+        let e = &e;
+        async move {
+            let r = appel(
+                e,
+                Some("admin"),
+                "POST",
+                &format!("/admin/requests/{id}/accept"),
+                None,
+            )
+            .await;
+            assert_eq!(r.statut, StatusCode::OK, "{}", r.texte());
+            r.json()
+        }
+    };
+    let creer = |qui: &'static str, corps: Value| {
+        let e = &e;
+        async move {
+            let r = demander(e, qui, corps).await;
+            assert!(r.statut.is_success(), "{}", r.texte());
+            r.json()["id"].as_str().unwrap().to_string()
+        }
+    };
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let id = creer("alice", film.clone()).await;
+    for qui in ["bob", "admin"] {
+        creer(qui, film.clone()).await;
+    }
+    e.monde.lock().unwrap().radarr_ajouts_refuses = true;
+    assert_eq!(accepter(id.clone()).await["sent"], false);
+    let attendues = paires(&[("acceptee", "alice"), ("acceptee", "bob")]);
+    assert_eq!(prevenus(&e, 2).await, attendues);
+    e.monde.lock().unwrap().radarr_ajouts_refuses = false;
+    assert_eq!(accepter(id).await["sent"], true);
+
+    let deja_la = creer("chef", film.clone()).await;
+    sqlx::query("UPDATE demandes SET etat = 'en_attente' WHERE id = $1::uuid")
+        .bind(&deja_la)
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM demandeurs WHERE sub <> 'sub-chef'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    synchro(&e).await;
+    sqlx::query("UPDATE titres SET tmdb_id = 103 WHERE genre = 'film' AND tmdb_id = 101")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(accepter(deja_la).await["state"], "disponible");
+    let mut toutes = attendues;
+    toutes.extend(paires(&[("disponible", "chef")]));
+    assert_eq!(
+        prevenus(&e, 3).await,
+        toutes,
+        "ni renvoi, ni acceptation en plus de la disponibilité"
+    );
+}
+
+#[tokio::test]
+async fn vingt_demandes_en_attente_au_plus_par_personne() {
+    let Some(e) = env().await else { return };
+    let remplir = |sub: &'static str, base: i64, nombre: i64| {
+        let pool = e.state.pool().clone();
+        async move {
+            sqlx::query(
+                "WITH d AS (INSERT INTO demandes (genre, tmdb_id, titre)
+                   SELECT 'film', $2 + n, 'Film' FROM generate_series(1, $3) n RETURNING id)
+                 INSERT INTO demandeurs (demande_id, sub) SELECT id, $1 FROM d",
+            )
+            .bind(sub)
+            .bind(base)
+            .bind(nombre)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    };
+    remplir("sub-alice", 10_000, 19).await;
+    remplir("sub-admin", 20_000, 25).await;
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let saison = json!({"kind": "series", "tmdb_id": 201, "seasons": [2]});
+    let (a, b) = tokio::join!(
+        demander(&e, "alice", film.clone()),
+        demander(&e, "alice", saison.clone())
+    );
+    let mut statuts = [a.statut, b.statut];
+    statuts.sort();
+    assert_eq!(statuts, [StatusCode::CREATED, StatusCode::CONFLICT]);
+    let (acceptee, refus, corps) = if a.statut == StatusCode::CREATED {
+        (film, b, saison)
+    } else {
+        (saison, a, film)
+    };
+    assert_eq!(refus.json()["error"], "too_many_pending");
+    assert!(refus.texte().contains("20 demandes en attente"));
+    assert_eq!(
+        demander(&e, "alice", acceptee).await.statut,
+        StatusCode::OK,
+        "redemander un titre déjà demandé reste possible"
+    );
+    let en_attente = compte(
+        &e,
+        "SELECT count(*) FROM demandes WHERE tmdb_id IN (103, 201)",
+    )
+    .await;
+    assert_eq!(en_attente, 1, "la demande refusée n'est pas gardée");
+
+    let r = demander(&e, "admin", corps.clone()).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        demander(&e, "alice", corps.clone()).await.statut,
+        StatusCode::CONFLICT
+    );
+    sqlx::query("UPDATE demandes SET etat = 'acceptee' WHERE tmdb_id = 10001")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(demander(&e, "alice", corps).await.statut, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn acceptation_d_un_titre_deja_dans_radarr() {
+    let Some(e) = env().await else { return };
+    let mut film = film_radarr(103, "Film C", None);
+    film["hasFile"] = json!(true);
+    film["qualityProfileId"] = json!(7);
+    film["tags"] = json!([]);
+    film["path"] = json!("/movies/Film C (2022)");
+    film["rootFolderPath"] = json!("/movies");
+    e.monde.lock().unwrap().films.push(film);
+    let r = demander(&e, "alice", json!({"kind": "movie", "tmdb_id": 103})).await;
+    let id = r.json()["id"].as_str().unwrap().to_string();
+    let r = appel(
+        &e,
+        Some("admin"),
+        "POST",
+        &format!("/admin/requests/{id}/accept"),
+        Some(json!({"folder": "/movies-4k", "profile": 9, "tags": [2]})),
+    )
+    .await;
+    assert_eq!(
+        (r.json()["sent"].clone(), r.json()["folder_kept"].clone()),
+        (json!(true), json!(true)),
+        "{}",
+        r.texte()
+    );
+    let maj = e
+        .radarr
+        .requetes()
+        .into_iter()
+        .find(|r| r.methode == "PUT")
+        .unwrap();
+    assert_eq!(maj.query, "");
+    let maj = maj.json();
+    assert_eq!(
+        (
+            maj["qualityProfileId"].clone(),
+            maj["tags"].clone(),
+            maj["path"].clone()
+        ),
+        (json!(9), json!([2]), json!("/movies/Film C (2022)"))
+    );
 }
 
 #[tokio::test]
@@ -3660,5 +4529,389 @@ async fn activite_lectures_transcodages_telechargements_et_systeme() {
     assert_eq!(
         get(&e, "admin", "/admin/activity/history").await.json()["items"],
         json!([])
+    );
+}
+
+fn progres_de(e: &Env, qui: &'static str, id: &str, position: f64) -> impl Future<Output = Rep> {
+    let (app, chemin) = (e.app.clone(), format!("/titles/{id}/progress"));
+    async move {
+        let corps = json!({"position": position, "duration": 4.0}).to_string();
+        let r = Request::builder()
+            .method("PUT")
+            .uri(chemin)
+            .header("authorization", format!("Bearer {qui}"))
+            .header("content-type", "application/json");
+        requete(&app, r.body(Body::from(corps)).unwrap()).await
+    }
+}
+
+#[tokio::test]
+async fn fichier_double_sert_ses_deux_episodes() {
+    let Some(e) = env().await else { return };
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.episodes = vec![(1, 1, true), (1, 2, true), (2, 1, true)];
+        m.dans_le_fichier_precedent = vec![(1, 2)];
+    }
+    std::fs::copy(
+        medias().join("series/La Serie/S01E02.mkv"),
+        medias().join("series/La Serie/S02E01.mkv"),
+    )
+    .unwrap();
+    synchro(&e).await;
+    let (serie, episodes) = serie_et_episodes(&e, 1).await;
+    let (_, saison2) = serie_et_episodes(&e, 2).await;
+    let lire = || async {
+        get(&e, "alice", &format!("/titles/{serie}/seasons/1/episodes"))
+            .await
+            .json()["items"]
+            .clone()
+    };
+    for episode in lire().await.as_array().unwrap() {
+        assert_eq!(episode["available"], true, "{episode}");
+        assert_eq!(episode["duration"].as_f64().map(f64::round), Some(4.0));
+        assert!(episode["file_id"].is_string());
+        assert_eq!(episode["file_id"], lire().await[0]["file_id"]);
+    }
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin LIKE '%S01%'"
+        )
+        .await,
+        1
+    );
+    let suite = appel_avec(
+        &e,
+        None,
+        "GET",
+        &format!("/internal/titles/{}?sub=sub-alice", episodes[0]),
+        None,
+        &[("authorization", "Bearer jeton-service-estompe")],
+    )
+    .await
+    .json();
+    assert_eq!(suite["next"].as_array().unwrap().len(), 1, "{suite}");
+    assert_eq!(suite["next"][0]["id"], json!(saison2[0]));
+
+    sqlx::query("INSERT INTO progression (sub, titre_id, position, duree, secondes_vues) VALUES ('sub-alice', $1::uuid, 1, 4, 4)")
+        .bind(&episodes[0])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(
+        progres_de(&e, "alice", &episodes[0], 2.0).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(lire().await[1]["progress"], Value::Null);
+    progres_de(&e, "alice", &episodes[0], 4.0).await;
+    for episode in lire().await.as_array().unwrap() {
+        assert_eq!(episode["progress"]["seen"], true, "{episode}");
+    }
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 2);
+    let reprise = get(&e, "alice", "/continue").await.json();
+    assert_eq!(reprise["items"].as_array().unwrap().len(), 1, "{reprise}");
+    assert_eq!(reprise["items"][0]["id"], json!(saison2[0]));
+    let badges = get(&e, "alice", "/badges").await.json();
+    assert_eq!(badges["items"][0]["kind"], "season", "{badges}");
+    assert_eq!(badges["items"][0]["season"], 1);
+    assert_eq!(
+        badges["items"][0]["duration"].as_f64().map(f64::round),
+        Some(4.0)
+    );
+
+    sqlx::query("UPDATE fichiers SET titre_id = $1::uuid WHERE chemin LIKE '%S01E01%'")
+        .bind(&episodes[1])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    synchro(&e).await;
+    assert!(
+        lire()
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["available"] == true)
+    );
+    e.monde.lock().unwrap().episodes = vec![(2, 1, true)];
+    synchro(&e).await;
+    assert!(
+        lire()
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["available"] == false)
+    );
+}
+
+#[tokio::test]
+async fn intros_d_un_fichier_double_lie_apres_coup() {
+    let Some(e) = env_intros().await else { return };
+    let dossier = medias().join("series/La Serie");
+    for (n, source) in [(1, 0), (3, 1), (4, 2)] {
+        std::fs::copy(
+            &episodes_avec_intro()[source],
+            dossier.join(format!("S05E0{n}.mkv")),
+        )
+        .unwrap();
+    }
+    let presents = |liste: &[i64]| liste.iter().map(|n| (5, *n, true)).collect::<Vec<_>>();
+    e.monde.lock().unwrap().episodes = presents(&[1, 3, 4]);
+    synchro(&e).await;
+    crate::intros::mettre_en_file(e.state.pool(), None, None, true)
+        .await
+        .unwrap();
+    crate::intros::traiter_file(&e.state).await;
+    assert_eq!(etat_de_saison(&e, 5).await.as_deref(), Some("trouvee"));
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.episodes = presents(&[1, 2, 3, 4]);
+        m.dans_le_fichier_precedent = vec![(5, 2)];
+    }
+    synchro(&e).await;
+    assert_eq!(
+        etat_de_saison(&e, 5).await.as_deref(),
+        Some("trouvee"),
+        "mêmes fichiers : rien à comparer de nouveau"
+    );
+    let bornes = "SELECT count(*) FROM intros i JOIN generiques g USING (titre_id)";
+    assert_eq!(compte(&e, bornes).await, 4);
+    crate::intros::mettre_en_file(e.state.pool(), None, None, true)
+        .await
+        .unwrap();
+    crate::intros::traiter_file(&e.state).await;
+    assert_eq!(compte(&e, bornes).await, 4);
+    let (_, episodes) = serie_et_episodes(&e, 5).await;
+    for (id, source) in episodes.iter().zip([0, 0, 1, 2]) {
+        intro_plausible(&intro_lue(&e, id).await, source);
+        generique_plausible(&generique_lu(&e, id).await, source);
+    }
+}
+
+fn autre_etat(e: &Env, ffprobe: &Path) -> AppState {
+    let mut cfg = e.state.config().clone();
+    cfg.ffprobe = ffprobe.to_string_lossy().into_owned();
+    AppState::new(cfg, e.state.pool().clone())
+}
+
+#[tokio::test]
+async fn sous_titres_image_comptes_apres_une_nouvelle_analyse() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let nombre = || async {
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["image_subtitles"].clone()
+    };
+    assert_eq!(nombre().await, json!(0));
+    sqlx::query("UPDATE fichiers SET infos = infos - 'sous_titres_image'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO empreintes (fichier_id, taille, modifie_le, points) SELECT id, taille, modifie_le, '' FROM fichiers")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(nombre().await, Value::Null);
+    let d = tempfile::tempdir().unwrap();
+    crate::catalogue::synchroniser(&autre_etat(&e, &d.path().join("absent"))).await;
+    assert_eq!(nombre().await, Value::Null, "analyse gardée après un échec");
+    assert_eq!(get(&e, "alice", "/library").await.json()["total"], 2);
+    let faux = d.path().join("ffprobe");
+    let sortie = json!({
+        "format": {"format_name": "mov,mp4", "duration": "8"},
+        "streams": [
+            {"index": 0, "codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720},
+            {"index": 1, "codec_type": "audio", "codec_name": "aac"},
+            {"index": 2, "codec_type": "subtitle", "codec_name": "hdmv_pgs_subtitle", "tags": {"language": "fre"}},
+            {"index": 3, "codec_type": "subtitle", "codec_name": "dvb_subtitle"}
+        ]
+    });
+    std::fs::write(&faux, format!("#!/bin/sh\ncat <<'FIN'\n{sortie}\nFIN\n")).unwrap();
+    std::fs::set_permissions(&faux, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::catalogue::synchroniser(&autre_etat(&e, &faux)).await;
+    assert_eq!(nombre().await, json!(2));
+    let r = ouvrir(&e, "alice", &film, json!({ "support": navigateur() })).await;
+    assert_eq!(r.json()["image_subtitles"], json!(2), "{}", r.texte());
+    assert_eq!(
+        compte(&e, "SELECT count(*) FROM empreintes").await,
+        compte(&e, "SELECT count(*) FROM fichiers").await,
+        "les empreintes audio restent"
+    );
+}
+
+#[tokio::test]
+async fn sous_titres_voisins_suivis_sans_nouvelle_analyse() {
+    let Some(e) = env().await else { return };
+    let dossier = medias().join("films/Film S");
+    std::fs::create_dir_all(&dossier).unwrap();
+    std::fs::copy(
+        medias().join("films/Film A (2020)/Film.A.mp4"),
+        dossier.join("Film.S.mp4"),
+    )
+    .unwrap();
+    e.monde.lock().unwrap().films = vec![film_radarr(
+        104,
+        "Film S",
+        Some("/movies/Film S/Film.S.mp4"),
+    )];
+    synchro(&e).await;
+    let film = id_de(&e, "Film S").await;
+    let sans_ffprobe = autre_etat(&e, Path::new("/absent/ffprobe"));
+    let pistes = || async {
+        crate::catalogue::synchroniser(&sans_ffprobe).await;
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["subtitles"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    let fichier: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM fichiers WHERE chemin LIKE '%Film.S.mp4'")
+            .fetch_one(e.state.pool())
+            .await
+            .unwrap();
+    let texte = || async {
+        crate::lecture::vtt_de(&e.state, fichier, 0)
+            .await
+            .unwrap_or_else(|r| panic!("sous-titre refusé : {}", r.status()))
+    };
+    assert_eq!(pistes().await, 0);
+    let srt = dossier.join("Film.S.fr.srt");
+    let cue = |t: &str| format!("1\n00:00:01,000 --> 00:00:02,000\n{t}\n");
+    std::fs::write(&srt, cue("Premier")).unwrap();
+    assert_eq!(pistes().await, 1);
+    assert!(texte().await.contains("Premier"));
+    assert_eq!(pistes().await, 1);
+    assert_eq!(compte(&e, "SELECT count(*) FROM sous_titres").await, 1);
+    std::fs::write(&srt, cue("Second texte")).unwrap();
+    assert_eq!(pistes().await, 1);
+    assert!(texte().await.contains("Second texte"));
+    std::fs::remove_file(&srt).unwrap();
+    assert_eq!(pistes().await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM sous_titres").await, 0);
+}
+
+#[tokio::test]
+async fn series_illisibles_ou_sans_tmdb_n_arretent_pas_la_passe() {
+    let Some(e) = env().await else { return };
+    e.monde.lock().unwrap().autres_series = vec![
+        json!({"id": 5, "tmdbId": 205, "title": "En Panne", "year": 2021}),
+        json!({"id": 6, "title": "Sans Fiche", "year": 2021}),
+    ];
+    e.monde.lock().unwrap().series_en_panne = vec![5];
+    synchro(&e).await;
+    id_de(&e, "La Série").await;
+    let erreur = || async {
+        get(&e, "admin", "/admin/status").await.json()["sync"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["source"] == "sonarr")
+            .unwrap()["error"]
+            .clone()
+    };
+    let lue = erreur().await;
+    assert!(
+        lue.as_str()
+            .is_some_and(|m| m.contains("En Panne (HTTP 500)")),
+        "{lue}"
+    );
+    let ecartees = || async {
+        get(&e, "admin", "/admin/rejected").await.json()["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["reason"] == "serie_sans_tmdb")
+            .map(|f| f["name"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ecartees().await, [json!("Sans Fiche")]);
+
+    sqlx::query(
+        "WITH s AS (INSERT INTO titres (genre, tmdb_id, titre, sonarr_id) VALUES ('serie', 206, 'Vidée', 7) RETURNING id),
+              e AS (INSERT INTO titres (genre, tmdb_id, titre, serie_id, saison, episode)
+                    SELECT 'episode', 206, 'Vidé', id, 1, 1 FROM s RETURNING id)
+         INSERT INTO fichiers (titre_id, chemin, taille, infos, vu_le) SELECT id, '/vide.mkv', 1, '{}', now() - interval '1 hour' FROM e",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.autres_series = vec![json!({"id": 7, "tmdbId": 206, "title": "Vidée", "year": 2021})];
+        m.series_en_panne = vec![SONARR_ID];
+    }
+    synchro(&e).await;
+    id_de(&e, "La Série").await;
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin LIKE '%La Serie%'"
+        )
+        .await,
+        2,
+        "rien n'est retiré d'une série non lue"
+    );
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin = '/vide.mkv'"
+        )
+        .await,
+        0,
+        "une série lue est bien purgée"
+    );
+    assert!(ecartees().await.is_empty());
+    e.monde.lock().unwrap().series_en_panne.clear();
+    synchro(&e).await;
+    assert_eq!(erreur().await, Value::Null);
+}
+
+#[tokio::test]
+async fn images_inutiles_effacees_par_le_menage() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    sqlx::query(
+        "INSERT INTO images (cle, mime, octets, lu_le)
+         SELECT cle, 'image/jpeg', '', now() - make_interval(days => jours) FROM (VALUES
+           ('342/orpheline.jpg', 31), ('342/recente.jpg', 29), ('342/demandee.jpg', 31), ('1280/f101.jpg', 31)) v(cle, jours)",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO demandes (genre, tmdb_id, titre, affiche) VALUES ('film', 9, 'Voulu', '/demandee.jpg')")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE images SET lu_le = now() - interval '31 days' WHERE cle = '342/a101.jpg'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    crate::activite::menage(&e.state).await;
+    let restantes: Vec<String> =
+        sqlx::query_scalar("SELECT cle FROM images ORDER BY cle COLLATE \"C\"")
+            .fetch_all(e.state.pool())
+            .await
+            .unwrap();
+    for (cle, gardee) in [
+        ("342/orpheline.jpg", false),
+        ("342/recente.jpg", true),
+        ("342/demandee.jpg", true),
+        ("1280/f101.jpg", true),
+        ("342/a101.jpg", true),
+    ] {
+        assert_eq!(
+            restantes.iter().any(|c| c == cle),
+            gardee,
+            "{cle} : {restantes:?}"
+        );
+    }
+    let film = id_de(&e, "Film A").await;
+    get(&e, "alice", &format!("/titles/{film}/image")).await;
+    assert_eq!(
+        compte(&e, "SELECT count(*) FROM images WHERE cle = '342/a101.jpg' AND lu_le > now() - interval '1 hour'").await,
+        1
     );
 }

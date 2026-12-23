@@ -180,8 +180,8 @@ pub async fn ajouter(
                 .await
         }
     };
-    resultat.map_err(|e| amont(s, e))?;
-    Ok(sans_contenu())
+    let garde = resultat.map_err(|e| amont(s, e))?;
+    Ok(ok(&json!({ "folder_kept": garde })))
 }
 
 pub async fn fiche(
