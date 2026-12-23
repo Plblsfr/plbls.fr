@@ -336,7 +336,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.oublier).isVisible = derniers && recherche.pour == null
     findViewById<View>(R.id.filtre).isVisible = proches?.genre == Genre.CARBURANT
     if (proches?.genre != Genre.CARBURANT) return
-    findViewById<LinearLayout>(R.id.essences).puces(proches.essence) { depart.montrer(Genre.CARBURANT, carte.derniere, it, proches.surTrajet) }
+    findViewById<LinearLayout>(R.id.essences).puces(Essence.entries, proches.essence, Essence::nom) { depart.montrer(Genre.CARBURANT, carte.derniere, it, proches.surTrajet) }
   }
 
   private fun afficherSon(muette: Boolean) = findViewById<ImageButton>(R.id.son).run {

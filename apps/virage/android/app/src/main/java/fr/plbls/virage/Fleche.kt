@@ -3,24 +3,36 @@ package fr.plbls.virage
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.net.Uri
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
 import androidx.core.graphics.createBitmap
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private const val COTE = 64f
-private const val FLECHE_DP = 48
-private const val BORD = 7f
+private const val EPAISSEUR = 9f
+private const val PART_FORME = 0.75f
+private const val OMBRE = 0x59000000
+private const val DIRECTIONS = 24
+private const val INCLINAISON_MIN = 40f
 private const val BLANC = 0xFFFFFDFB.toInt()
 private const val IMAGE_PX = 256
+private const val TEXTURE_PX = 1024
+const val APERCU_CAP = -35f
+const val APERCU_INCLINAISON = 58f
 
 enum class Forme(val titre: Int, val corps: String, val relief: String) {
   FLECHE(R.string.forme_fleche, "M32,7 L53,55 L32,45 L11,55 Z", "M32,7 L53,55 L32,45 Z"),
@@ -45,7 +57,11 @@ enum class Forme(val titre: Int, val corps: String, val relief: String) {
     "M12,3.5 L26,12.5 L38,12.5 L52,3.5 L53.5,23 L59.5,34 L52.5,35.5 L54.5,44.5 L44,49.5 L32,60 L20,49.5 L9.5,44.5 L11.5,35.5 L4.5,34 L10.5,23 Z",
     "M16,31 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z M41,31 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z M27,47 H37 L32,53 Z",
   ),
+  MODELE(R.string.forme_modele, "", ""),
   IMAGE(R.string.forme_image, "", ""),
+  ;
+
+  val importee get() = this == MODELE || this == IMAGE
 }
 
 enum class Teinte(val titre: Int, val couleur: Int, val relief: Int) {
@@ -57,35 +73,144 @@ enum class Teinte(val titre: Int, val couleur: Int, val relief: Int) {
   NOIR(R.string.teinte_noir, 0xFF2B2724.toInt(), 0xFF8C837B.toInt()),
 }
 
-data class Fleche(val forme: Forme, val teinte: Teinte, val image: Long = 0)
+enum class Taille(val titre: Int, val dp: Int) {
+  PETITE(R.string.taille_petite, 52),
+  MOYENNE(R.string.taille_moyenne, 72),
+  GRANDE(R.string.taille_grande, 96),
+}
 
-fun Context.dessiner(fleche: Fleche): Bitmap {
-  val cote = (FLECHE_DP * resources.displayMetrics.density).roundToInt()
+enum class Contour(val titre: Int, val dp: Float) {
+  AUCUN(R.string.contour_aucun, 0f),
+  FIN(R.string.contour_fin, 1.5f),
+  EPAIS(R.string.contour_epais, 3.5f),
+}
+
+data class Fleche(
+  val forme: Forme,
+  val teinte: Teinte,
+  val taille: Taille = Taille.MOYENNE,
+  val contour: Contour = Contour.FIN,
+  val quarts: Int = 0,
+  val fichier: Long = 0,
+)
+
+fun Context.dessiner(fleche: Fleche, cap: Float, inclinaison: Float): Bitmap {
+  val densite = resources.displayMetrics.density
+  val cote = (fleche.taille.dp * densite).roundToInt()
+  val vue = inclinaison.coerceAtLeast(INCLINAISON_MIN)
+  val image = if (fleche.forme == Forme.IMAGE) BitmapFactory.decodeFile(virage.reglages.image.path) else null
+  val modele = when (fleche.forme) {
+    Forme.VOITURE -> virage.modeles.voiture
+    Forme.MODELE -> virage.modeles.importe(fleche.fichier)
+    else -> null
+  }
+  val corps = createBitmap(cote, cote)
+  val ombre = createBitmap(cote, cote)
+  val forme = fleche.forme.takeUnless(Forme::importee) ?: Forme.FLECHE
+  if (image != null) {
+    poser(image, corps)
+  } else if (modele != null) {
+    val marge = (cote * 0.08f).roundToInt()
+    val utile = cote - 2 * marge
+    val oriente = cap + 90 * fleche.quarts
+    corps.setPixels(rendre(modele, utile, oriente, vue, fleche.teinte.couleur), 0, utile, marge, marge, utile, utile)
+    ombre.setPixels(rendre(modele, utile, oriente, vue, 0, aPlat = true), 0, utile, marge, marge, utile, utile)
+  } else {
+    extruder(forme, fleche.teinte, corps, ombre, cap, vue)
+  }
   val dessin = createBitmap(cote, cote)
   val toile = Canvas(dessin)
-  val image = if (fleche.forme == Forme.IMAGE) BitmapFactory.decodeFile(virage.reglages.image.path) else null
-  if (image != null) {
-    val echelle = cote.toFloat() / max(image.width, image.height)
-    val (x, y) = (cote - image.width * echelle) / 2 to (cote - image.height * echelle) / 2
-    toile.drawBitmap(image, null, RectF(x, y, cote - x, cote - y), Paint(Paint.FILTER_BITMAP_FLAG))
-    return dessin
+  val decalage = IntArray(2)
+  val floue = ombre.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(cote * 0.06f, BlurMaskFilter.Blur.NORMAL) }, decalage)
+  toile.drawBitmap(floue, decalage[0] + cote * 0.02f, decalage[1] + cote * 0.03f, Paint().apply { color = OMBRE })
+  if (fleche.contour != Contour.AUCUN) {
+    val bord = corps.extractAlpha()
+    val blanc = Paint(Paint.FILTER_BITMAP_FLAG).apply { color = BLANC }
+    repeat(DIRECTIONS) {
+      val angle = 2 * PI * it / DIRECTIONS
+      toile.drawBitmap(bord, (cos(angle) * fleche.contour.dp * densite).toFloat(), (sin(angle) * fleche.contour.dp * densite).toFloat(), blanc)
+    }
   }
-  val forme = fleche.forme.takeUnless { it == Forme.IMAGE } ?: Forme.FLECHE
-  toile.scale(cote / COTE, cote / COTE)
-  val corps = PathParser.createPathFromPathData(forme.corps)
-  val pinceau = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = BLANC
-    style = Paint.Style.STROKE
-    strokeWidth = BORD
-    strokeJoin = Paint.Join.ROUND
-  }
-  toile.drawPath(corps, pinceau)
-  pinceau.style = Paint.Style.FILL
-  pinceau.color = fleche.teinte.couleur
-  toile.drawPath(corps, pinceau)
-  pinceau.color = fleche.teinte.relief
-  toile.drawPath(PathParser.createPathFromPathData(forme.relief), pinceau)
+  toile.drawBitmap(corps, 0f, 0f, null)
   return dessin
+}
+
+private fun poser(image: Bitmap, sur: Bitmap) {
+  val cote = sur.width * PART_FORME
+  val echelle = cote / max(image.width, image.height)
+  val (x, y) = (sur.width - image.width * echelle) / 2 to (sur.height - image.height * echelle) / 2
+  Canvas(sur).drawBitmap(image, null, RectF(x, y, sur.width - x, sur.height - y), Paint(Paint.FILTER_BITMAP_FLAG))
+}
+
+private fun extruder(forme: Forme, teinte: Teinte, corps: Bitmap, ombre: Bitmap, cap: Float, inclinaison: Float) {
+  val contour = PathParser.createPathFromPathData(forme.corps)
+  val echelle = corps.width * PART_FORME / COTE
+  val vue = Math.toRadians(inclinaison.toDouble())
+  val hauteur = EPAISSEUR * echelle * sin(vue).toFloat()
+  val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
+  fun etage(sur: Bitmap, leve: Float, trace: Path, couleur: Int) {
+    pinceau.color = couleur
+    Canvas(sur).apply {
+      translate(sur.width / 2f, sur.height / 2f - leve)
+      scale(1f, cos(vue).toFloat())
+      rotate(cap)
+      scale(echelle, echelle)
+      translate(-COTE / 2, -COTE / 2)
+      drawPath(trace, pinceau)
+    }
+  }
+  etage(ombre, 0f, contour, BLANC)
+  val flanc = ColorUtils.blendARGB(teinte.relief, 0xFF000000.toInt(), 0.3f)
+  for (leve in 0..hauteur.toInt()) etage(corps, leve.toFloat(), contour, flanc)
+  etage(corps, hauteur, contour, teinte.couleur)
+  etage(corps, hauteur, PathParser.createPathFromPathData(forme.relief), teinte.relief)
+}
+
+class Modeles(private val contexte: Context, private val fichier: File) {
+  private var garde: Pair<Long, Modele?>? = null
+  val voiture by lazy { lireModele(contexte.assets.open("voiture.glb").use { it.readBytes() }, ::lireTexture) }
+
+  @Synchronized
+  fun importe(version: Long): Modele? {
+    garde?.takeIf { it.first == version }?.let { return it.second }
+    val modele = try {
+      lireModele(fichier.readBytes(), ::lireTexture)
+    } catch (_: IOException) {
+      null
+    }
+    garde = version to modele
+    return modele
+  }
+}
+
+fun lireTexture(octets: ByteArray): Texture? {
+  val infos = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  BitmapFactory.decodeByteArray(octets, 0, octets.size, infos)
+  val reglages = BitmapFactory.Options().apply {
+    inPremultiplied = false
+    inSampleSize = (max(infos.outWidth, infos.outHeight) / TEXTURE_PX).coerceAtLeast(1)
+  }
+  val image = BitmapFactory.decodeByteArray(octets, 0, octets.size, reglages) ?: return null
+  val points = IntArray(image.width * image.height)
+  image.getPixels(points, 0, image.width, 0, 0, image.width, image.height)
+  return Texture(image.width, image.height, points)
+}
+
+@Throws(IOException::class)
+fun copierModele(contexte: Context, adresse: Uri, vers: File) {
+  val octets = contexte.contentResolver.openInputStream(adresse)?.use { entree ->
+    ByteArrayOutputStream().also { sortie ->
+      val bloc = ByteArray(1 shl 16)
+      while (true) {
+        val lus = entree.read(bloc)
+        if (lus < 0) break
+        sortie.write(bloc, 0, lus)
+        if (sortie.size() > MODELE_OCTETS_MAX) throw IOException("modèle trop lourd")
+      }
+    }.toByteArray()
+  } ?: throw IOException("modèle introuvable")
+  lireModele(octets, ::lireTexture)
+  vers.writeBytes(octets)
 }
 
 @Throws(IOException::class)

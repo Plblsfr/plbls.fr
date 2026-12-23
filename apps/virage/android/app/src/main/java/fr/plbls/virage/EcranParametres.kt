@@ -25,18 +25,22 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val AJOUTER = "ajouter"
 
 class EcranParametres : ComponentActivity() {
-  private val choixImage = registerForActivityResult(PickVisualMedia()) { it?.let(::importer) }
+  private val choixImage = registerForActivityResult(PickVisualMedia()) { importer(it, Forme.IMAGE) }
+  private val choixModele = registerForActivityResult(OpenDocument()) { importer(it, Forme.MODELE) }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -59,23 +63,45 @@ class EcranParametres : ComponentActivity() {
     val fleche = virage.reglages.fleche
     remplir(R.id.formes) {
       Forme.entries.forEach { forme ->
-        val absente = forme == Forme.IMAGE && !virage.reglages.image.exists()
+        val absente = when (forme) {
+          Forme.IMAGE -> !virage.reglages.image.exists()
+          Forme.MODELE -> !virage.reglages.modele.exists()
+          else -> false
+        }
         addView(
           case(R.layout.forme, forme.titre, forme == fleche.forme) {
-            if (forme == Forme.IMAGE) choixImage.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) else changer(fleche.copy(forme = forme))
+            when {
+              !absente && forme != fleche.forme -> changer(fleche.copy(forme = forme))
+              forme == Forme.IMAGE -> choixImage.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+              forme == Forme.MODELE -> choixModele.launch(arrayOf("*/*"))
+            }
           }.apply {
             if (absente) {
+              scaleType = ImageView.ScaleType.CENTER
               setImageResource(R.drawable.ic_plus)
               imageTintList = getColorStateList(R.color.encre)
             } else {
-              setImageBitmap(dessiner(fleche.copy(forme = forme)))
+              montrer(virage.reglages.fleche.copy(forme = forme, taille = Taille.MOYENNE, fichier = virage.reglages.fichier(forme)))
             }
           },
         )
       }
     }
-    findViewById<TextView>(R.id.forme).setText(if (fleche.forme == Forme.IMAGE) R.string.forme_image_detail else fleche.forme.titre)
-    findViewById<View>(R.id.teintes).isVisible = fleche.forme != Forme.IMAGE
+    findViewById<ImageView>(R.id.apercu).montrer(fleche)
+    findViewById<TextView>(R.id.forme).setText(
+      when (fleche.forme) {
+        Forme.IMAGE -> R.string.forme_image_detail
+        Forme.MODELE -> R.string.forme_modele_detail
+        else -> fleche.forme.titre
+      },
+    )
+    findViewById<View>(R.id.tourner).run {
+      isVisible = fleche.forme == Forme.MODELE
+      setOnClickListener { changer(fleche.copy(quarts = (fleche.quarts + 1) % 4)) }
+    }
+    findViewById<LinearLayout>(R.id.tailles).puces(Taille.entries, fleche.taille, { getString(it.titre) }) { changer(fleche.copy(taille = it)) }
+    findViewById<LinearLayout>(R.id.contours).puces(Contour.entries, fleche.contour, { getString(it.titre) }) { changer(fleche.copy(contour = it)) }
+    findViewById<View>(R.id.teintes).isVisible = !fleche.forme.importee
     remplir(R.id.teintes) {
       Teinte.entries.forEach { teinte ->
         addView(
@@ -101,10 +127,17 @@ class EcranParametres : ComponentActivity() {
     afficherFleche()
   }
 
-  private fun importer(adresse: Uri) {
+  private fun ImageView.montrer(fleche: Fleche) {
     lifecycleScope.launch {
-      if (tenter { virage.reglages.importer(adresse) }.raison != null) {
-        Toast.makeText(this@EcranParametres, R.string.image_illisible, Toast.LENGTH_LONG).show()
+      setImageBitmap(withContext(Dispatchers.Default) { dessiner(fleche, APERCU_CAP, APERCU_INCLINAISON) })
+    }
+  }
+
+  private fun importer(adresse: Uri?, forme: Forme) {
+    if (adresse == null) return
+    lifecycleScope.launch {
+      if (tenter { virage.reglages.importer(adresse, forme) }.raison != null) {
+        Toast.makeText(this@EcranParametres, if (forme == Forme.MODELE) R.string.modele_illisible else R.string.image_illisible, Toast.LENGTH_LONG).show()
       }
       afficherFleche()
     }
@@ -134,7 +167,7 @@ class EcranParametres : ComponentActivity() {
       setOnCheckedChangeListener { _, valeur -> changer(valeur) }
     }
 
-  private fun afficherEssences(): Unit = findViewById<LinearLayout>(R.id.essences).puces(virage.reglages.essence) {
+  private fun afficherEssences(): Unit = findViewById<LinearLayout>(R.id.essences).puces(Essence.entries, virage.reglages.essence, Essence::nom) {
     virage.reglages.essence = it
     afficherEssences()
   }
@@ -188,14 +221,14 @@ class EcranParametres : ComponentActivity() {
   }
 }
 
-fun LinearLayout.puces(choisie: Essence, choisir: (Essence) -> Unit) {
+fun <T> LinearLayout.puces(choix: List<T>, choisi: T, nom: (T) -> String, choisir: (T) -> Unit) {
   removeAllViews()
-  Essence.entries.forEach { essence ->
+  choix.forEach { valeur ->
     val puce = LayoutInflater.from(context).inflate(R.layout.puce, this, false) as Button
-    puce.text = essence.nom
-    puce.isSelected = essence == choisie
+    puce.text = nom(valeur)
+    puce.isSelected = valeur == choisi
     puce.backgroundTintList = context.getColorStateList(if (puce.isSelected) R.color.choix else R.color.papier_3)
-    puce.setOnClickListener { choisir(essence) }
+    puce.setOnClickListener { choisir(valeur) }
     addView(puce)
   }
 }
