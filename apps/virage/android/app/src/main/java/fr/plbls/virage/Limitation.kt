@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.location.Location
+import android.os.SystemClock
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -19,6 +20,7 @@ private const val ANGLE_MAX = 60.0
 private const val SUIVIES = 8
 private const val ECART_MIN_M = 15.0
 private const val SAUT_M = 300.0
+private const val RELECTURE_MS = 5_000L
 private const val PLUIE_MS = 5 * 60_000L
 private const val PLUIE_OUBLI_MS = 30 * 60_000L
 
@@ -31,6 +33,8 @@ data class Limite(val kmh: Int?, val doubleSens: Boolean = false) {
       else -> kmh
     }
 }
+
+data class Ici(val limite: Limite, val rue: String)
 
 enum class Motif(val titre: Int, val voix: String) {
   TEMPORAIRE(R.string.limite_temporaire, ", limitation temporaire"),
@@ -63,6 +67,7 @@ class Compteur {
 
 class Sillage {
   private val points = ArrayDeque<Point>()
+  val suivies get() = points.toList()
 
   fun ajouter(point: Point): List<Point>? {
     val pas = points.lastOrNull()?.let { ecart(it, point) } ?: Double.MAX_VALUE
@@ -70,7 +75,7 @@ class Sillage {
     if (pas > SAUT_M) points.clear()
     points += point
     if (points.size > SUIVIES) points.removeFirst()
-    return points.toList()
+    return suivies
   }
 
   fun vider() = points.clear()
@@ -95,7 +100,8 @@ suspend fun Virage.limiter(voix: Voix) = coroutineScope {
   launch { suivreLaPluie { pluie = it } }
   val compteur = Compteur()
   val sillage = Sillage()
-  var ici: Limite? = null
+  var ici: Ici? = null
+  var lecture = 0L
   positions.conflate().collect { position ->
     val point = Point.fromLngLat(position.longitude, position.latitude)
     val guide = guidage.value?.takeUnless(Guidage::horsRoute)
@@ -103,11 +109,16 @@ suspend fun Virage.limiter(voix: Voix) = coroutineScope {
       sillage.vider()
       ici = null
     } else {
-      sillage.ajouter(point)?.let { ici = if (it.size < 2) null else withContext(Dispatchers.IO) { secours.limite(it) } }
+      val suivies = sillage.ajouter(point) ?: sillage.suivies.takeIf { ici == null && SystemClock.elapsedRealtime() - lecture > RELECTURE_MS }
+      if (suivies != null) {
+        lecture = SystemClock.elapsedRealtime()
+        ici = withContext(Dispatchers.IO) { secours.ici(suivies) }
+      }
     }
     val temporaire = limitationIci(bulletin.value?.alertes.orEmpty(), point, position.bearing.toDouble())
-    val (etat, texte) = compteur.avancer(retenir(if (guide != null) guide.limite else ici, temporaire, pluie), position.speed * 3.6)
+    val (etat, texte) = compteur.avancer(retenir(if (guide != null) guide.limite else ici?.limite, temporaire, pluie), position.speed * 3.6)
     vitesse.value = etat
+    rue.value = if (guide != null) guide.rue else ici?.rue.orEmpty()
     texte?.takeIf { reglages[Reglage.DIRE_EXCES] }?.let(voix::dire)
   }
 }

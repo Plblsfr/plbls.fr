@@ -34,13 +34,17 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après deux positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), ou à plus de 20 m si la voiture roule dans une autre
   direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe. Le trajet s'arrête seul à l'arrivée.
+- **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
+  sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux.
+- **Cadrage dans la voiture** (`Cadrage.kt`) : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
+  manœuvre (500 m au plus), hors du panneau. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage. Le téléphone garde une vue fixe.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
   une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
-  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
   - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
   - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré
@@ -54,7 +58,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
   par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
-  le panneau de limitation, leur affichage sans destination, la voix, le carburant, les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
+  le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant, les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
 - **Flèche** (`Fleche.kt`) : six formes dessinées en code et six couleurs, ou une image choisie avec le sélecteur de photos d'Android, sans autorisation. Elle est réduite à 256 px, arrondie si elle n'a pas de
   transparence, et reste sur le téléphone. Son haut pointe vers l'avant.
@@ -79,7 +83,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
   `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
-  déconnexion, par le bouton ou par la notification.
+  déconnexion, par le bouton ou par la notification. Tant que la voiture est branchée, il repart après la fin d'un trajet, pour garder la limitation et les alertes.
 
 ## Compiler
 

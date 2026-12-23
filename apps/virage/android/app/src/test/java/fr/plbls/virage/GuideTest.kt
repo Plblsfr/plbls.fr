@@ -111,6 +111,34 @@ class GuideTest {
     assertEquals("demi-tour", (0..150 step 10).map { guide.a(it.toDouble()).first }.last().prochaine.nom)
   }
 
+  private fun rond(sortie: Int, vararg suite: Pair<Double, Double>): List<Manoeuvre> {
+    val points = (listOf(0.0 to -200.0, 0.0 to -20.0, 20.0 to 0.0) + suite).map { (est, nord) -> decaler(Point.fromLngLat(3.0, nord(nord)), 90.0, est) }
+    val sortir = manoeuvre(27, points.lastIndex - 1, 20.0, "Rue de Siam").copy(texte = "Quittez le rond-point.")
+    return decrireRonds(listOf(manoeuvre(1, 0, 20.0, "départ"), manoeuvre(26, 1, 5.0, "Rond-point").copy(sortie = sortie), sortir, manoeuvre(4, points.lastIndex, 0.0, "fin")), points)
+  }
+
+  @Test
+  fun montreLaBrancheDuRondPoint() {
+    val nord = arrayOf(0.0 to 20.0)
+    val ouest = nord + (-20.0 to 0.0)
+    val angles = listOf(rond(1, 200.0 to 0.0), rond(2, *nord, 0.0 to 200.0), rond(3, *ouest, -200.0 to 0.0), rond(4, *ouest, -5.0 to -20.0, -5.0 to -200.0)).map { it[1].angle }
+    assertEquals(listOf(90, 180, 270, 360), angles)
+    assertEquals(45, rond(2, 25.0 to -200.0)[1].angle)
+    assertNull(rond(0, 200.0 to 0.0)[1].angle)
+    assertNull(rond(1, 40.0 to 0.0)[1].angle)
+  }
+
+  @Test
+  fun annonceLaSortieEtSaRue() {
+    val manoeuvres = rond(2, 0.0 to 20.0, 0.0 to 200.0)
+    val points = listOf(-200.0, -20.0, 0.0, 20.0, 200.0).map { Point.fromLngLat(3.0, nord(it)) }
+    assertEquals(listOf("Rue de Siam" to 2, "Rue de Siam" to 2), manoeuvres.subList(1, 3).map { it.nom to it.sortie })
+    val (etape) = Guide(trajet.copy(trace = points, manoeuvres = manoeuvres)).a(-150.0)
+    assertEquals(listOf(26, 4), listOf(etape.prochaine.type, etape.suivante?.type))
+    val sansNom = decrireRonds(manoeuvres.map { if (it.type == 27) it.copy(nom = it.texte) else it }, points)
+    assertEquals("", sansNom[1].nom)
+  }
+
   @Test
   fun ecritLesDistancesParlees() {
     assertEquals(

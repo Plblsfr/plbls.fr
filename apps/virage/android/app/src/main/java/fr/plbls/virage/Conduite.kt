@@ -75,6 +75,12 @@ fun Virage.surLaRoute(position: Location): Location {
   }
 }
 
+fun Virage.suiteDuTrajet(): List<Pair<Double, Double>> {
+  val ligne = suivie ?: return emptyList()
+  val etape = guidage.value?.takeUnless { it.horsRoute || it.arrive } ?: return emptyList()
+  return suite(ligne, parcouru, etape.distanceM)
+}
+
 private suspend fun Virage.recalculer(route: EnRoute, position: Location): EnRoute? {
   val serveur = portee.async { tenter { demanderTrajets(session, position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
   val telephone = portee.async(Dispatchers.IO) { secours.trajet(position, route) }

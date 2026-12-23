@@ -52,7 +52,7 @@
   <string name="arrive">Tu es arrivé</string>
   <string name="hors_route">Hors du trajet</string>
   <string name="recalcul">Recalcul en cours…</string>
-  <string name="sortie">Sortie %1$d, %2$s</string>
+  <string name="sortie">%1$s sortie</string>
   <string name="puis">Puis</string>
   <string name="kmh">km/h</string>
   <string name="couper_voix">Couper la voix</string>
@@ -145,6 +145,10 @@
   <string name="sans_destination_detail">Garde le compteur et le panneau quand aucun trajet n\'est choisi</string>
   <string name="dire_exces">Prévenir si tu roules trop vite</string>
   <string name="dire_exces_detail">Dit la limitation une fois, après 4 s à plus de 5 km/h de trop</string>
+  <string name="grands_noms">Grands noms de rues</string>
+  <string name="grands_noms_detail">Écrit les rues et les routes plus gros sur la carte</string>
+  <string name="nom_rue">Rue où tu roules</string>
+  <string name="nom_rue_detail">Son nom en bas de la carte</string>
   <string name="eviter_peages">Éviter les péages</string>
   <string name="eviter_peages_detail">Aucun trajet à péage n\'est proposé</string>
   <string name="eviter_autoroutes">Éviter les autoroutes</string>

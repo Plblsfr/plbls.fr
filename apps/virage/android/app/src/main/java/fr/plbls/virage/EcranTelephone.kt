@@ -95,6 +95,7 @@ class EcranTelephone : ComponentActivity() {
         if (autorisee) {
           virage.positions.collect {
             carte.placer(virage.surLaRoute(it))
+            carte.nommerRue(virage.rueVisible())
             afficherVitesse(it)
             afficherAlertes()
           }
@@ -280,16 +281,16 @@ class EcranTelephone : ComponentActivity() {
     if (guidage != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     if (guidage == null || !visible) return
-    findViewById<ImageView>(R.id.signe).setImageResource(
-      if (guidage.horsRoute) R.drawable.ic_recentrer else signe(guidage.prochaine.type).icone,
-    )
+    findViewById<ImageView>(R.id.signe).run {
+      if (guidage.horsRoute) setImageResource(R.drawable.ic_recentrer) else setImageIcon(image(guidage.prochaine).toIcon(context))
+    }
     findViewById<TextView>(R.id.dans).text = titreConsigne(guidage)
     findViewById<TextView>(R.id.rue).text = texteConsigne(guidage)
     val suivante = guidage.suivante.takeUnless { guidage.horsRoute || guidage.arrive }
     findViewById<View>(R.id.ensuite).isVisible = suivante != null
     suivante?.let {
-      findViewById<ImageView>(R.id.signe_ensuite).setImageResource(signe(it.type).icone)
-      findViewById<TextView>(R.id.rue_ensuite).text = it.nom
+      findViewById<ImageView>(R.id.signe_ensuite).setImageIcon(image(it).toIcon(this))
+      findViewById<TextView>(R.id.rue_ensuite).text = texteManoeuvre(it)
     }
     ecrire(texteHeure(guidage.heure), detailTrajet(guidage))
   }

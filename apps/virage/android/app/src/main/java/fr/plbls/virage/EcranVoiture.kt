@@ -83,8 +83,8 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   private fun suivre() {
     if (suivi != null || !carContext.positionAutorisee()) return
-    ServiceTrajet.demarrer(carContext)
     suivi = lifecycleScope.launch {
+      launch { ServiceTrajet.enCours.collect { if (!it) ServiceTrajet.demarrer(carContext) } }
       launch {
         carContext.virage.enRoute.collect {
           carte.tracer(listOfNotNull(it?.trajet))
@@ -102,6 +102,8 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(carContext.virage.surLaRoute(position))
+    carte.montrerLaSuite(carContext.virage.suiteDuTrajet())
+    carte.nommerRue(carContext.virage.rueVisible())
     cadran.montrer(position, carContext.virage.vitesse.value)
     cadran.isVisible = carContext.virage.cadranVisible()
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
@@ -173,9 +175,13 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     else Distance.create(metres / 1000.0, if (metres < 10_000) Distance.UNIT_KILOMETERS_P1 else Distance.UNIT_KILOMETERS)
 
   private fun pas(manoeuvre: Manoeuvre): Step {
-    val signe = signe(manoeuvre.type)
-    return Step.Builder(manoeuvre.nom)
-      .setManeuver(Maneuver.Builder(signe.voiture).setIcon(icone(signe.icone)).build())
+    val texte = CarText.Builder(carContext.texteManoeuvre(manoeuvre))
+    if (manoeuvre.sortie > 0 && manoeuvre.nom.isNotEmpty()) texte.addVariant(carContext.texteSortie(manoeuvre.sortie))
+    val signe = manoeuvre.angle?.let {
+      Maneuver.Builder(Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW_WITH_ANGLE).setRoundaboutExitNumber(manoeuvre.sortie).setRoundaboutExitAngle(it)
+    } ?: Maneuver.Builder(signe(manoeuvre.type).voiture)
+    return Step.Builder(texte.build())
+      .setManeuver(signe.setIcon(CarIcon.Builder(carContext.image(manoeuvre)).build()).build())
       .build()
   }
 

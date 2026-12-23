@@ -53,6 +53,7 @@ class ServiceTrajet : LifecycleService() {
     virage.suivie = null
     virage.bulletin.value = null
     virage.vitesse.value = null
+    virage.rue.value = ""
     virage.proche.value = null
     virage.proposition.value = null
     virage.voix.fermer()

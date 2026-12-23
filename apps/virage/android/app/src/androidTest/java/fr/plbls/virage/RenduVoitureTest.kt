@@ -34,6 +34,14 @@ private const val LARGEUR = 800
 private const val HAUTEUR = 480
 private const val DENSITE = 160
 private const val DESSIN_ATTENDU = 25
+private const val BREST_LON = -4.479738
+private const val BREST_LAT = 48.407814
+private val TRAJET_BREST = listOf(
+  -4.479774 to 48.408118, -4.47982 to 48.408289, -4.480102 to 48.408753, -4.480196 to 48.40889, -4.480326 to 48.409034,
+  -4.480468 to 48.40913, -4.480658 to 48.409208, -4.480897 to 48.409276, -4.482246 to 48.409299, -4.482447 to 48.409339,
+  -4.482612 to 48.409454, -4.482613 to 48.409589, -4.482208 to 48.410242, -4.481975 to 48.410657, -4.481864 to 48.410818,
+  -4.480897 to 48.412258, -4.480776 to 48.412438, -4.480546 to 48.412724, -4.480392 to 48.412949, -4.480294 to 48.413089,
+)
 private const val STABILISATION_MS = 20_000L
 
 @RunWith(AndroidJUnit4::class)
@@ -109,6 +117,56 @@ class RenduVoitureTest {
       contexte.virage.guidage.value = null
       ecran.annoncer(null)
       controle.moveToState(Lifecycle.State.DESTROYED)
+    }
+  }
+
+  @Test
+  fun leCadrageMontreLeRondPoint() {
+    instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
+    val points = listOf(BREST_LON to BREST_LAT) + TRAJET_BREST
+    val ligne = Ligne(points.map { (longitude, latitude) -> Point.fromLngLat(longitude, latitude) })
+    val entrer = Manoeuvre(26, 1, 60.0, 1, "Avenue Georges Pompidou", "", "", "", "", "Rue Jules Lesven", 60)
+    val trajet = Trajet("rapide", ligne.points, 800, 90, emptyList(), 0, false, 0)
+    val lecteur = ImageReader.newInstance(1200, 600, PixelFormat.RGBA_8888, 3)
+    val virage = contexte.virage
+    lateinit var ecran: EcranVoiture
+    lateinit var controle: ScreenController
+    fun placer() = instrumentation.runOnMainSync {
+      virage.enRoute.value = EnRoute(Lieu("Rennes", "", 48.11, -1.68), trajet)
+      virage.suivie = ligne
+      virage.parcouru = 0.0
+      virage.guidage.value = Guidage(entrer, null, 290, 278_800, 10_920, 1_798_000_000_000, horsRoute = false, arrive = false)
+      virage.rue.value = "Rue Jules Lesven"
+      virage.vitesse.value = Vitesse(30)
+      ecran.placer(paris().apply { latitude = BREST_LAT; longitude = BREST_LON; bearing = 355f })
+    }
+    listOf(Reglage.GRANDS_NOMS, Reglage.NOM_RUE).forEach { virage.reglages[it] = true }
+    instrumentation.runOnMainSync {
+      val densite = Configuration().apply { densityDpi = 240 }
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(densite)))
+      controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, 1200, 600, 240))
+      ecran.onStableAreaChanged(Rect(498, 0, 1090, 600))
+    }
+    repeat(60) {
+      placer()
+      SystemClock.sleep(3_000)
+    }
+    lecteur.acquireLatestImage()?.use { image ->
+      val plan = image.planes[0]
+      val rendu = Bitmap.createBitmap(plan.rowStride / plan.pixelStride, 600, Bitmap.Config.ARGB_8888)
+      rendu.copyPixelsFromBuffer(plan.buffer)
+      File(contexte.getExternalFilesDir(null), "cadrage.png").outputStream().use { rendu.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    listOf(Reglage.GRANDS_NOMS, Reglage.NOM_RUE).forEach { virage.reglages[it] = false }
+    instrumentation.runOnMainSync {
+      val etape = ((ecran.onGetTemplate() as NavigationTemplate).navigationInfo as RoutingInfo).currentStep!!
+      assertEquals("1re sortie, Avenue Georges Pompidou", etape.cue.toString())
+      assertEquals(1, etape.maneuver!!.roundaboutExitNumber)
+      assertEquals(60, etape.maneuver!!.roundaboutExitAngle)
+      controle.moveToState(Lifecycle.State.DESTROYED)
+      ServiceTrajet.arreter(contexte)
     }
   }
 

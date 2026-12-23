@@ -34,6 +34,7 @@ class Virage : Application() {
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)
   val vitesse = MutableStateFlow<Vitesse?>(null)
+  val rue = MutableStateFlow("")
   val proche = MutableStateFlow<Proche?>(null)
   val retardS = MutableStateFlow(0)
   val fermeture = MutableStateFlow(false)

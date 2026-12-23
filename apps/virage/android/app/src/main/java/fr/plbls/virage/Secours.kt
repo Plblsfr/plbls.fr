@@ -137,10 +137,11 @@ class Secours(private val racine: File) {
       .fold(mutableListOf()) { liste, l -> liste.apply { if (lastOrNull()?.second != l.second) add(l) } }
   }
 
-  fun limite(suivies: List<Point>): Limite? {
-    val points = suivies.map { JSONObject().put("lat", it.latitude()).put("lon", it.longitude()) }
-    val demande = demandeAttributs("map_snap").put("shape", JSONArray(points))
-    return demander { it.traceAttributesRaw(demande.toString()) }?.optJSONArray("edges").objets().lastOrNull()?.let(::lireLimite)
+  fun ici(suivies: List<Point>): Ici? {
+    val points = (if (suivies.size == 1) suivies + suivies else suivies).map { JSONObject().put("lat", it.latitude()).put("lon", it.longitude()) }
+    val demande = demandeAttributs("map_snap", "edge.names").put("shape", JSONArray(points))
+    return demander { it.traceAttributesRaw(demande.toString()) }?.optJSONArray("edges").objets().lastOrNull()
+      ?.let { Ici(lireLimite(it), it.optJSONArray("names")?.optString(0).orEmpty()) }
   }
 }
 
@@ -179,7 +180,7 @@ fun lireItineraire(reponse: JSONObject): Trajet? {
   val resume = trajet.getJSONObject("summary")
   return Trajet(
     HORS_RESEAU, trace, (resume.getDouble("length") * 1000).roundToInt(), resume.getDouble("time").roundToInt(),
-    emptyList(), 0, false, 0, manoeuvres,
+    emptyList(), 0, false, 0, decrireRonds(manoeuvres, trace),
   )
 }
 
