@@ -1,44 +1,77 @@
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
-    sync::Arc,
+    sync::{Arc, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 
 use futures_util::future::join_all;
 use serde_json::{Value, json};
-use tokio::sync::Mutex;
+use tokio::sync::watch;
 
 use crate::geo::{Point, Trace, cap, distance_m};
 
 const VALIDITE: Duration = Duration::from_secs(120);
 const PEREMPTION: Duration = Duration::from_secs(900);
+const REPOS_APRES_ECHEC: Duration = Duration::from_secs(60);
 const REPONSE_MAX: usize = 32 << 20;
 const PORTEE_M: f64 = 200_000.0;
 const COULOIR_M: f64 = 30.0;
+const COULOIR_POINT_M: f64 = 15.0;
+const COMMUN_M: f64 = 150.0;
 const PAS_M: f64 = 100.0;
 const FERMETURE_S: i64 = 3600;
 const EXCLUSIONS_MAX: usize = 50;
 const ABORDS_M: f64 = 500.0;
 const CHAMPS: &str = "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,magnitudeOfDelay,startTime,endTime,length,delay,roadNumbers,probabilityOfOccurrence}}}";
 
-#[derive(Clone)]
+#[derive(Default)]
 struct Carreau {
-    lu: Instant,
-    incidents: Arc<Vec<Value>>,
+    lu: Option<(Instant, Arc<Vec<Value>>)>,
+    echec: Option<Instant>,
+    en_cours: Option<watch::Receiver<()>>,
 }
 
+impl Carreau {
+    fn age(&self) -> Duration {
+        self.lu
+            .as_ref()
+            .map_or(Duration::MAX, |(quand, _)| quand.elapsed())
+    }
+
+    fn en_echec(&self) -> bool {
+        self.echec.is_some_and(|e| e.elapsed() < REPOS_APRES_ECHEC)
+    }
+
+    fn telechargement(&self) -> Option<watch::Receiver<()>> {
+        self.en_cours
+            .clone()
+            .filter(|fin| fin.has_changed().is_ok())
+    }
+}
+
+#[derive(Clone)]
 pub struct Trafic {
     url: String,
     cle: String,
     http: reqwest::Client,
-    carreaux: Mutex<HashMap<(i32, i32), Carreau>>,
+    carreaux: Arc<Mutex<HashMap<(i32, i32), Carreau>>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Etat {
     Absent,
     Ancien,
     Frais,
+}
+
+impl Etat {
+    pub fn code(self) -> &'static str {
+        match self {
+            Etat::Frais => "fraiche",
+            Etat::Ancien => "ancienne",
+            Etat::Absent => "absente",
+        }
+    }
 }
 
 fn nature(categorie: u64) -> Option<(&'static str, &'static str)> {
@@ -130,6 +163,19 @@ fn gene(incident: &Value, route: &Trace) -> Option<Gene> {
         Some(retard) => retard,
         None => return None,
     };
+    if incident["geometry"]["type"] == "Point" {
+        let (m, ecart) = route.projeter(sommet(&incident["geometry"]["coordinates"])?);
+        let sens = cap(route.point_a(m - 10.0), route.point_a(m + 10.0));
+        let oppose = p["cap"]
+            .as_f64()
+            .is_some_and(|c| (c - sens).to_radians().cos() < 0.0);
+        return (fermee && !oppose && ecart <= COULOIR_POINT_M).then_some(Gene {
+            debut_m: m - 1.0,
+            fin_m: m + 1.0,
+            retard_s,
+            fermee,
+        });
+    }
     let ligne = Trace::new(
         incident["geometry"]["coordinates"]
             .as_array()?
@@ -147,8 +193,16 @@ fn gene(incident: &Value, route: &Trace) -> Option<Gene> {
         .filter(|(_, ecart)| *ecart <= COULOIR_M)
         .map(|(m, _)| m)
         .collect();
-    let (debut_m, fin_m) = (*lieux.first()?, *lieux.last()?);
-    (fin_m - debut_m >= 0.4 * longueur).then_some(Gene {
+    let (mut debut_m, mut fin_m) = (*lieux.first()?, *lieux.last()?);
+    if fermee && p["cap"].is_null() && fin_m < debut_m {
+        (debut_m, fin_m) = (fin_m, debut_m);
+    }
+    let commun = if fermee {
+        COMMUN_M.min(0.4 * longueur)
+    } else {
+        0.4 * longueur
+    };
+    (fin_m - debut_m >= commun).then_some(Gene {
         debut_m,
         fin_m,
         retard_s,
@@ -175,7 +229,12 @@ pub fn exclusions(genes: &[Gene], route: &Trace) -> Vec<Point> {
 }
 
 impl Trafic {
-    pub async fn genes(&self, route: &Trace) -> Vec<Gene> {
+    pub async fn genes(
+        &self,
+        route: &Trace,
+        fermetures: &[Value],
+        patience: &mut Duration,
+    ) -> (Etat, Vec<Gene>) {
         let proche = Trace::new(route.couper(0.0, PORTEE_M));
         let carreaux: BTreeSet<(i32, i32)> = proche
             .points
@@ -183,8 +242,8 @@ impl Trafic {
             .map(|p| (p.lon.floor() as i32, p.lat.floor() as i32))
             .collect();
         let (so, ne) = proche.bbox(COULOIR_M);
-        let (_, listes) = self.carreaux(carreaux).await;
-        listes
+        let (etat, listes) = self.carreaux(carreaux, Some(patience)).await;
+        let genes = listes
             .iter()
             .flat_map(|l| l.iter())
             .filter(|i| i["geometry"]["type"] == "LineString")
@@ -202,7 +261,9 @@ impl Trafic {
             .collect::<BTreeMap<_, _>>()
             .into_values()
             .filter_map(|i| gene(i, &proche))
-            .collect()
+            .chain(fermetures.iter().filter_map(|f| gene(f, route)))
+            .collect();
+        (etat, genes)
     }
 
     pub fn new(url: &str, cle: &str) -> Self {
@@ -210,8 +271,16 @@ impl Trafic {
             url: url.trim_end_matches('/').to_string(),
             cle: cle.to_string(),
             http: commun::http::client(Duration::from_secs(8)),
-            carreaux: Mutex::default(),
+            carreaux: Arc::default(),
         }
+    }
+
+    pub fn json(&self, etat: Etat) -> Value {
+        json!({"etat": etat.code(), "active": self.actif()})
+    }
+
+    fn verrou(&self) -> MutexGuard<'_, HashMap<(i32, i32), Carreau>> {
+        self.carreaux.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn actif(&self) -> bool {
@@ -247,58 +316,176 @@ impl Trafic {
         let lignes = so.lat.floor() as i32..=ne.lat.floor() as i32;
         self.carreaux(
             (so.lon.floor() as i32..=ne.lon.floor() as i32)
-                .flat_map(|x| lignes.clone().map(move |y| (x, y))),
+                .flat_map(|x| lignes.clone().map(move |y| (x, y)))
+                .collect(),
+            None,
         )
         .await
     }
 
+    async fn rafraichir(&self, lieu: (i32, i32)) {
+        let lu = self.telecharger(lieu).await;
+        let mut carreaux = self.verrou();
+        let carreau = carreaux.entry(lieu).or_default();
+        match lu {
+            Ok(liste) => {
+                carreau.lu = Some((Instant::now(), Arc::new(liste)));
+                carreau.echec = None;
+            }
+            Err(e) => {
+                tracing::warn!("escale : trafic TomTom : {e}");
+                carreau.echec = Some(Instant::now());
+            }
+        }
+    }
+
+    fn demander(&self, voulus: &BTreeSet<(i32, i32)>) -> Vec<watch::Receiver<()>> {
+        let mut carreaux = self.verrou();
+        carreaux
+            .retain(|_, c| c.age() < PEREMPTION || c.en_echec() || c.telechargement().is_some());
+        let mut attentes = Vec::new();
+        for lieu in voulus {
+            let carreau = carreaux.entry(*lieu).or_default();
+            if carreau.age() < VALIDITE || carreau.en_echec() {
+                continue;
+            }
+            attentes.push(carreau.telechargement().unwrap_or_else(|| {
+                let (fin, attente) = watch::channel(());
+                let (trafic, lieu) = (self.clone(), *lieu);
+                tokio::spawn(async move {
+                    trafic.rafraichir(lieu).await;
+                    drop(fin);
+                });
+                carreau.en_cours = Some(attente.clone());
+                attente
+            }));
+        }
+        attentes
+    }
+
     async fn carreaux(
         &self,
-        voulus: impl IntoIterator<Item = (i32, i32)>,
+        voulus: BTreeSet<(i32, i32)>,
+        patience: Option<&mut Duration>,
     ) -> (Etat, Vec<Arc<Vec<Value>>>) {
         if !self.actif() {
             return (Etat::Absent, Vec::new());
         }
+        let attentes = self.demander(&voulus);
+        let tous = join_all(attentes.into_iter().map(|mut fin| async move {
+            fin.changed().await.ok();
+        }));
+        if let Some(patience) = patience {
+            let debut = Instant::now();
+            tokio::time::timeout(*patience, tous).await.ok();
+            *patience = patience.saturating_sub(debut.elapsed());
+        } else {
+            tous.await;
+        }
+        let carreaux = self.verrou();
         let mut etat = Etat::Frais;
         let mut sortie = Vec::new();
-        let mut carreaux = self.carreaux.lock().await;
-        carreaux.retain(|_, c| c.lu.elapsed() < PEREMPTION);
-        let mut perimes = Vec::new();
-        for lieu in voulus {
-            match carreaux.get(&lieu).filter(|c| c.lu.elapsed() < VALIDITE) {
-                Some(c) => sortie.push(c.incidents.clone()),
-                None => perimes.push(lieu),
-            }
-        }
-        let lus = join_all(perimes.iter().map(|lieu| self.telecharger(*lieu))).await;
-        for (lieu, lu) in perimes.into_iter().zip(lus) {
-            let ancien = carreaux.get(&lieu).cloned();
-            match lu {
-                Ok(liste) => {
-                    let incidents = Arc::new(liste);
-                    sortie.push(incidents.clone());
-                    carreaux.insert(
-                        lieu,
-                        Carreau {
-                            lu: Instant::now(),
-                            incidents,
-                        },
-                    );
-                }
-                Err(e) => {
-                    tracing::warn!("escale : trafic TomTom : {e}");
-                    match ancien {
-                        Some(c) => {
-                            sortie.push(c.incidents);
-                            if etat == Etat::Frais {
-                                etat = Etat::Ancien;
-                            }
-                        }
-                        None => etat = Etat::Absent,
-                    }
-                }
-            }
+        for lieu in &voulus {
+            let lu = carreaux
+                .get(lieu)
+                .and_then(|c| c.lu.as_ref())
+                .filter(|(quand, _)| quand.elapsed() < PEREMPTION);
+            etat = etat.min(match lu {
+                Some((quand, _)) if quand.elapsed() < VALIDITE => Etat::Frais,
+                Some(_) => Etat::Ancien,
+                None => Etat::Absent,
+            });
+            sortie.extend(lu.map(|(_, incidents)| incidents.clone()));
         }
         (etat, sortie)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::{Router, http::StatusCode};
+
+    use super::*;
+
+    async fn serveur(attente: Duration, statut: StatusCode) -> (Trafic, Arc<AtomicUsize>) {
+        let appels = Arc::new(AtomicUsize::new(0));
+        let compteur = appels.clone();
+        let app = Router::new().fallback(move || {
+            compteur.fetch_add(1, Ordering::SeqCst);
+            async move {
+                tokio::time::sleep(attente).await;
+                (statut, r#"{"incidents": []}"#)
+            }
+        });
+        let ecoute = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", ecoute.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(ecoute, app).await.ok() });
+        (Trafic::new(&url, "cle"), appels)
+    }
+
+    fn route() -> Trace {
+        Trace::new(
+            (0..=200)
+                .map(|i| Point::new(46.1 + f64::from(i) * 0.001, 3.5))
+                .collect(),
+        )
+    }
+
+    #[tokio::test]
+    async fn tomtom_lent_n_attend_pas_et_finit_en_cache() {
+        let (trafic, appels) = serveur(Duration::from_millis(400), StatusCode::OK).await;
+        let mut patience = Duration::from_millis(50);
+        let debut = Instant::now();
+        for _ in 0..3 {
+            let (etat, _) = trafic.genes(&route(), &[], &mut patience).await;
+            assert_eq!(etat, Etat::Absent);
+        }
+        assert!(debut.elapsed() < Duration::from_millis(300));
+        assert_eq!(patience, Duration::ZERO);
+        let p = Point::new(46.1, 3.5);
+        assert_eq!(trafic.dans(p, p).await.0, Etat::Frais);
+        assert_eq!(
+            trafic.genes(&route(), &[], &mut patience).await.0,
+            Etat::Frais
+        );
+        assert_eq!(appels.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn echec_retenu() {
+        let (trafic, appels) = serveur(Duration::ZERO, StatusCode::INTERNAL_SERVER_ERROR).await;
+        let p = Point::new(46.1, 3.5);
+        for _ in 0..3 {
+            assert_eq!(trafic.dans(p, p).await.0, Etat::Absent);
+        }
+        assert_eq!(appels.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn fermetures_sur_le_trajet() {
+        let route = route();
+        let fermeture = |genre: &str, cap: Value, coordonnees: Value| {
+            gene(
+                &json!({"geometry": {"type": genre, "coordinates": coordonnees},
+                    "properties": {"genre": "fermeture", "cap": cap}}),
+                &route,
+            )
+        };
+        let nord = json!([[3.5, 46.2], [3.5, 46.21]]);
+        let sud = json!([[3.5, 46.21], [3.5, 46.2]]);
+        assert!(fermeture("LineString", json!(0), nord).is_some_and(|g| g.fermee));
+        assert!(fermeture("LineString", json!(180), sud.clone()).is_none());
+        assert!(fermeture("LineString", Value::Null, sud).is_some());
+        let bout = json!([[3.5, 46.297], [3.5, 46.4]]);
+        assert!(fermeture("LineString", json!(0), bout).is_some());
+        let dessus = json!([3.5001, 46.2]);
+        assert!(fermeture("Point", json!(10), dessus.clone()).is_some());
+        assert!(fermeture("Point", json!(180), dessus.clone()).is_none());
+        assert!(fermeture("Point", json!(null), json!([3.5004, 46.2])).is_none());
+        let g = fermeture("Point", Value::Null, dessus).unwrap();
+        let exclus = exclusions(&[g], &route);
+        assert!(exclus.len() == 1 && distance_m(exclus[0], Point::new(46.2, 3.5)) < 5.0);
     }
 }
