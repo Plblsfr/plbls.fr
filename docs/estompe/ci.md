@@ -42,7 +42,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 | `vigie_server` | `api/vigie/**`, `api/commun/**`, `docs/vigie/openapi.yaml` (vérifié par un test), fichiers Cargo racine | `rust-test` (Vigie, avec PostgreSQL ; commun) |
 | `estompe_tauri` | `apps/estompe/**` (`windows`, `android`, `crates/core`) | `estompe-tauri` |
 | `estompe` | `{api,web,apps,docs,deploy,scripts}/estompe/**`, `.version`, `CHANGELOG.md`, `changelog.d/**`, `agents/**` | `changelog` |
-| `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**` | `front` (`just lint`, dont les liens Markdown internes) |
+| `lint` | JS, TS, Svelte, CSS, JSON, shell, Python, Markdown, configs des linters, `scripts/**`, `deploy/docker-compose.yml` et les `.env.example` | `front` (`just lint`, dont les liens Markdown internes) |
 | `npm`, `front_*` | fichiers npm racine, `scripts/*` ; chaque projet npm (`web/estompe` compte aussi le TS des apps natives et `scripts/estompe/*.mjs`) | `front` : check, test, build des projets touchés (tous si les fichiers npm racine changent) |
 | `image_*` | dossier du projet (et `api/commun/**` pour les images Rust qui en dépendent), fichiers npm et Cargo racine selon l'image | `image-<projet>` (PR : étape de test du Dockerfile et build à blanc ; `main` : `:edge`) |
 | `estompe_ci_image` | `deploy/estompe/ci/**` | `livraison.yml` : `estompe-ci-image` |
