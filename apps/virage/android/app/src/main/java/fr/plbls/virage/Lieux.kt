@@ -9,9 +9,8 @@ import org.json.JSONObject
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
-private const val GEOCODAGE = "https://data.geopf.fr/geocodage"
+const val GEOCODAGE = "https://data.geopf.fr/geocodage"
 private const val VOISIN_M = 100
-private val NUMERO = Regex("^\\d{1,4}(?=\\s|,|bis|ter)")
 
 data class Lieu(val nom: String, val detail: String, val latitude: Double, val longitude: Double, val valeur: String = "", val distanceM: Int? = null)
 
@@ -31,14 +30,6 @@ enum class Essence(val code: String, val nom: String) {
 }
 
 @Throws(IOException::class)
-fun chercherLieux(texte: String, pres: Location?): List<Lieu> {
-  val zone = pres?.let { arrayOf("lat" to approche(it.latitude), "lon" to approche(it.longitude)) }.orEmpty()
-  val reponse = requete("$GEOCODAGE/search?" + formulaire("q" to texte, "index" to "address,poi", "autocomplete" to "1", "limit" to "8", *zone))
-  if (reponse.statut != 200) throw IOException("géocodage ${reponse.statut}")
-  return lireLieux(JSONObject(reponse.corps), NUMERO.find(texte)?.value)
-}
-
-@Throws(IOException::class)
 fun nommerPoint(latitude: Double, longitude: Double): Lieu? {
   val reponse = requete("$GEOCODAGE/reverse?" + formulaire("lat" to latitude.toString(), "lon" to longitude.toString(), "index" to "address", "limit" to "1"))
   return if (reponse.statut == 200) lireVoisin(JSONObject(reponse.corps), latitude, longitude) else null
@@ -52,7 +43,9 @@ fun lireVoisin(reponse: JSONObject, latitude: Double, longitude: Double): Lieu? 
 
 fun approche(degres: Double) = String.format(Locale.ROOT, "%.2f", degres)
 
-fun lireLieux(reponse: JSONObject, numero: String? = null): List<Lieu> =
+fun lireLieux(reponse: JSONObject, numero: String? = null): List<Lieu> = lireTrouves(reponse, numero).map { it.lieu }
+
+fun lireTrouves(reponse: JSONObject, numero: String? = null): List<Trouve> =
   reponse.optJSONArray("features").objets().mapNotNull { element ->
     val point = element.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null
     val p = element.optJSONObject("properties") ?: return@mapNotNull null
@@ -66,8 +59,9 @@ fun lireLieux(reponse: JSONObject, numero: String? = null): List<Lieu> =
     }.plus(if (p.optString("type") == "street" && numero != null && numero !in nom) "n° $numero introuvable, milieu de la rue" else "")
       .filter(String::isNotEmpty).joinToString(", ")
     val (longitude, latitude) = point.optDouble(0) to point.optDouble(1)
-    if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) null else Lieu(nom, detail, latitude, longitude)
-  }.distinctBy { it.nom to it.detail }
+    if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) null
+    else Trouve(Lieu(nom, detail, latitude, longitude), "${p.premier("postcode")} $ville", commune)
+  }.distinctBy { it.lieu.nom to it.lieu.detail }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
 fun demanderProches(session: Session, genre: Genre, essence: Essence, ici: Location): List<Lieu> = lireProches(

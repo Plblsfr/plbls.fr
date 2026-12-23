@@ -3,7 +3,7 @@
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN · trajets © OpenStreetMap · météo Open-Meteo</string>
   <string name="sources">Sources et licences</string>
-  <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
+  <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services : © les contributeurs d\'OpenStreetMap (ODbL), recherche <a href="https://photon.komoot.io/">Photon</a>\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
   <string name="fermer">Fermer</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
@@ -27,7 +27,7 @@
   <string name="effacer">Effacer</string>
   <string name="retour">Retour</string>
   <string name="aucun_lieu">Aucun lieu trouvé. Ajoute la ville ou vérifie l\'orthographe.</string>
-  <string name="recherche_impossible">Recherche impossible. Vérifie ta connexion à Internet.</string>
+  <string name="recherche_impossible">Recherche impossible pour le moment. Vérifie ta connexion ou ajoute la ville.</string>
   <string name="calcul">Calcul du trajet…</string>
   <string name="deux_trajets">Choisis ton trajet.</string>
   <string name="un_trajet">Aucun péage sur ce trajet.</string>

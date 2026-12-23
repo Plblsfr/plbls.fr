@@ -104,7 +104,8 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
     return reperes + carnet.derniers.value.map(::lieu)
   }
 
-  private fun lieu(lieu: Lieu) = ligne(lieu.nom, lieu.detail, R.drawable.ic_lieu) { aller(lieu) }
+  private fun lieu(lieu: Lieu) =
+    ligne(lieu.nom, listOfNotNull(lieu.distanceM?.let(::texteDistance), lieu.detail).joinToString(", "), R.drawable.ic_lieu) { aller(lieu) }
 
   private fun aller(lieu: Lieu?) = lancer {
     val position = carContext.virage.positions.replayCache.lastOrNull()
