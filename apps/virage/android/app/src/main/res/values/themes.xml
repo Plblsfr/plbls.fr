@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Virage" parent="android:Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionBar">false</item>
+    <item name="android:windowBackground">@color/papier</item>
+    <item name="android:colorAccent">@color/rose_fonce</item>
+    <item name="android:fontFamily">@font/instrument</item>
+    <item name="android:textColor">@color/encre</item>
+  </style>
+
+  <style name="Theme.Virage.Voiture" parent="">
+    <item name="carColorPrimary">@color/violet</item>
+    <item name="carColorPrimaryDark">@color/violet_nuit</item>
+  </style>
+
+  <style name="Pilule">
+    <item name="android:background">@drawable/pilule</item>
+    <item name="android:fontFamily">@font/instrument</item>
+    <item name="android:gravity">center</item>
+    <item name="android:minHeight">52dp</item>
+    <item name="android:paddingHorizontal">20dp</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">17sp</item>
+  </style>
+
+  <style name="Puce">
+    <item name="android:background">@drawable/pilule</item>
+    <item name="android:fontFamily">@font/instrument</item>
+    <item name="android:gravity">center</item>
+    <item name="android:minHeight">44dp</item>
+    <item name="android:minWidth">0dp</item>
+    <item name="android:paddingHorizontal">14dp</item>
+    <item name="android:stateListAnimator">@null</item>
+    <item name="android:textAllCaps">false</item>
+    <item name="android:textColor">@color/encre</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">15sp</item>
+  </style>
+
+  <style name="Rond">
+    <item name="android:background">@drawable/pilule</item>
+    <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:tint">@color/encre</item>
+  </style>
+</resources>

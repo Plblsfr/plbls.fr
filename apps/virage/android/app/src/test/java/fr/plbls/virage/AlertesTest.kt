@@ -1,0 +1,118 @@
+package fr.plbls.virage
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.maplibre.geojson.Point
+
+class AlertesTest {
+  private val origine = Point.fromLngLat(3.0, 46.0)
+  private val route = Ligne((0..10).map { nord(it * 1000.0) })
+
+  private fun nord(metres: Double, est: Double = 0.0) = decaler(decaler(origine, 0.0, metres), 90.0, est)
+
+  private fun zone(id: String, vararg points: Point) = Alerte(id, ZONE, "Zone de danger", points.toList())
+
+  private fun point(id: String, genre: String, ou: Point, cap: Int? = null) = Alerte(id, genre, genre, listOf(ou), cap)
+
+  @Test
+  fun seulesLesAlertesDuTrajetSontReperees() {
+    val reperees = reperer(
+      listOf(
+        point("sens", "accident", nord(4000.0, 10.0), cap = 350),
+        point("contresens", "accident", nord(4000.0, -15.0), cap = 180),
+        point("loin", "accident", nord(4000.0, 300.0)),
+        zone("longe", nord(1500.0, 8.0), nord(3500.0, 8.0)),
+        zone("coupe", nord(6000.0, -1000.0), nord(6000.0, 1000.0)),
+        zone("deborde", nord(9000.0), nord(10_000.0), nord(10_000.0, 1000.0)),
+        Alerte("retour", "bouchon", "Bouchon", listOf(nord(3000.0), nord(2000.0)), 180),
+      ),
+      route,
+    )
+    assertEquals(listOf("longe", "sens", "deborde"), reperees.map { it.alerte.id })
+    assertEquals(1500.0, reperees[0].debut, 5.0)
+    assertEquals(3500.0, reperees[0].fin, 5.0)
+    assertTrue(reperer(emptyList(), route).isEmpty())
+  }
+
+  @Test
+  fun uneAlerteEstAnnonceeUneFoisPuisSuivie() {
+    val veille = Veille()
+    val zone = Reperee(zone("z", origine), 2000.0, 4000.0)
+    val bouchon = Reperee(Alerte("b", "bouchon", "Bouchon", listOf(origine), retardS = 250), 5000.0, 6000.0)
+    val liste = listOf(zone, bouchon)
+    assertEquals(null to null, veille.avancer(liste, -100.0, 25.0, 0))
+    val (loin, rien) = veille.avancer(liste, 200.0, 25.0, 0)
+    assertEquals(1800, loin?.distanceM)
+    assertNull(rien)
+    assertEquals("Zone de danger dans 1,5 kilomètre", veille.avancer(liste, 500.0, 25.0, 0).second)
+    assertNull(veille.avancer(liste, 600.0, 25.0, 1000).second)
+    val (dedans, _) = veille.avancer(liste, 3000.0, 25.0, 60_000)
+    assertTrue(dedans!!.dedans)
+    assertEquals(1000, dedans.resteM)
+    val (apres, texte) = veille.avancer(liste, 4100.0, 25.0, 90_000)
+    assertEquals("bouchon", apres?.alerte?.genre)
+    assertEquals("Bouchon dans 900 mètres, 4 minutes d'attente", texte)
+    assertNull(veille.avancer(liste, 6100.0, 25.0, 100_000).first)
+  }
+
+  @Test
+  fun lesZonesQuiSeSuiventNeSontPasRepetees() {
+    val veille = Veille()
+    val travaux = Reperee(Alerte("t", "travaux", "Travaux", listOf(origine)), 0.0, 9000.0)
+    val zones = listOf(travaux, Reperee(zone("a", origine), 100.0, 2000.0), Reperee(zone("b", origine), 1800.0, 3000.0))
+    assertEquals("Zone de danger dans 100 mètres", veille.avancer(zones, 0.0, 10.0, 0).second)
+    assertNull(veille.avancer(zones, 1500.0, 10.0, 0).second)
+    val (proche, _) = veille.avancer(zones, 1900.0, 10.0, 0)
+    assertEquals(1100, proche?.resteM)
+  }
+
+  @Test
+  fun lectureDuBulletin() {
+    val bulletin = lireAlertes(
+      JSONObject(
+        """{"type":"FeatureCollection","features":[
+          {"type":"Feature","geometry":{"type":"LineString","coordinates":[[3.0,46.0],[3.0,46.01]]},
+           "properties":{"id":"t-1","genre":"bouchon","titre":"Bouchon","cap":0,"retard_s":240}},
+          {"type":"Feature","geometry":{"type":"Point","coordinates":[3.1,46.1]},
+           "properties":{"id":"b-1","genre":"accident","titre":"Accident","cap":null}}],
+          "sources":{"zones":{"etat":"fraiche"},"incidents":{"etat":"ancienne"},"trafic":{"etat":"absente","active":false}}}""",
+      ),
+      42,
+    )
+    assertEquals(setOf("incidents"), bulletin.manquantes)
+    assertEquals(listOf(2, 1), bulletin.alertes.map { it.points.size })
+    assertEquals(240, bulletin.alertes[0].retardS)
+    assertNull(bulletin.alertes[1].cap)
+    assertEquals("2.99,45.99,3.01,46.02", cadre(bulletin.alertes[0].points).texte())
+  }
+
+  @Test
+  fun lieuxProches() {
+    val stations = JSONObject(
+      """{"lieux":[
+        {"id":"1","nom":"","adresse":"1 rue A","lat":46.0,"lon":3.0,"distance_m":900,"details":{"prix_mil":{"e10":1789,"gazole":1700}}},
+        {"id":"2","nom":"","adresse":"2 rue B","lat":46.0,"lon":3.0,"distance_m":2900,"details":{"prix_mil":{"e10":1689}}}]}""",
+    )
+    assertEquals(listOf("1,689 €", "1,789 €"), lireProches(stations, Genre.CARBURANT, Essence.E10).map(Lieu::valeur))
+    assertEquals(listOf("1 rue A"), lireProches(stations, Genre.CARBURANT, Essence.GAZOLE).map(Lieu::nom))
+    val parking = JSONObject(
+      """{"lieux":[{"id":"1","nom":"Gare","adresse":"","lat":46.0,"lon":3.0,"distance_m":900,
+        "details":{"places":222,"hauteur_cm":190,"gratuit":false,"tarif_1h_cents":250}}]}""",
+    )
+    val lu = lireProches(parking, Genre.PARKING, Essence.E10).single()
+    assertEquals("222 places, 1,90 m max" to "2,50 €/h", lu.detail to lu.valeur)
+    assertFalse(lu.nom.isEmpty())
+  }
+
+  @Test
+  fun completeAvecLesAlertesLointaines() {
+    fun alerte(id: String, latitude: Double) = Alerte(id, ZONE, "Zone de danger", listOf(Point.fromLngLat(3.0, latitude)))
+    val recu = Bulletin(listOf(alerte("a", 46.1)), emptySet(), 1)
+    val loin = listOf(alerte("a", 46.1), alerte("disparue", 46.2), alerte("loin", 47.0))
+    assertEquals(listOf("a", "loin"), completer(recu, Cadre(2.9, 46.0, 3.1, 46.5), loin).alertes.map(Alerte::id))
+  }
+}

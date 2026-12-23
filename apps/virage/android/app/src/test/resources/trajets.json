@@ -1,0 +1,54 @@
+{
+  "trajets": [
+    {
+      "type": "rapide",
+      "geometrie": "qj`|uAidehJmbiJu|}@qvgHummI",
+      "distance_m": 49200,
+      "duree_s": 2460,
+      "routes": [
+        "A41"
+      ],
+      "peage": {
+        "montant_cents": 590,
+        "statut": "estime",
+        "km_peage": 0,
+        "troncons": [],
+        "calcule_cents": 590
+      },
+      "carburant": {
+        "litres": 3.2,
+        "prix_litre_mil": 1700,
+        "source": "trajet",
+        "montant_cents": 544,
+        "conso_l_100": 6.5,
+        "par_defaut": true
+      },
+      "total_cents": 1134
+    },
+    {
+      "type": "sans_peage",
+      "geometrie": "qj`|uAidehJmmgGuq_DqkiKuxkF",
+      "distance_m": 47100,
+      "duree_s": 3840,
+      "routes": [
+        "N201"
+      ],
+      "peage": {
+        "montant_cents": 0,
+        "statut": "aucun",
+        "km_peage": 0,
+        "troncons": [],
+        "calcule_cents": 0
+      },
+      "carburant": {
+        "litres": 3.2,
+        "prix_litre_mil": 1700,
+        "source": "trajet",
+        "montant_cents": 520,
+        "conso_l_100": 6.5,
+        "par_defaut": true
+      },
+      "total_cents": 520
+    }
+  ]
+}

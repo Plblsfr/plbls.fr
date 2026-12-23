@@ -113,6 +113,12 @@ est refusée. Voir [docs/griffon](../griffon/README.md).
 et lit les droits comme Entracte. Le partage d'un voyage passe par un message d'Estompe, vérifié par Estompe, pas chez aegis. Sans aegis,
 sa permission est refusée. Voir [docs/escale](../escale/README.md).
 
+## Virage
+
+`AEGIS_URL` et `AEGIS_TOKEN_VIRAGE` (application `virage` chez aegis) : `escale-api`, qui sert les routes de l'appli Virage, envoie aussi le
+manifeste de Virage (`virage:access`, fermée par défaut) et lit ses droits avec ce second jeton. `escale:access` n'ouvre pas Virage, et
+inversement. Voir [docs/virage](../virage/README.md).
+
 ## Pellicule
 
 `AEGIS_URL` et `AEGIS_TOKEN_PELLICULE` (application `pellicule` chez aegis) : Pellicule envoie son manifeste (`pellicule:access`, fermée par
@@ -126,7 +132,7 @@ les droits comme Entracte. La page d'état publique ne demande aucun droit. Voir
 
 ## Mise en service
 
-1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale, de Pellicule et de Vigie.
+1. Déployer aegis (base, Redis, route de la passerelle), avec les jetons d'Estompe, d'Entracte, de Régie, de Sablier, de Tirelire, de Griffon, d'Escale, de Virage, de Pellicule et de Vigie.
 2. Donner le rôle Keycloak `aegis-admin` (et `user`) aux administrateurs.
 3. Démarrer Estompe pour qu'il envoie son manifeste, puis configurer dans Administration › accès : un rôle `Membre` avec
-   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `griffon:access`, `escale:access` et `pellicule:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.
+   `estompe:access` (ou l'ajouter à « Tout le monde »), `entracte:access`, `sablier:access`, `tirelire:access`, `griffon:access`, `escale:access`, `virage:access` et `pellicule:access` aux bons comptes, les permissions `estompe:admin.*` aux administrateurs.

@@ -1,0 +1,299 @@
+package fr.plbls.virage
+
+import android.Manifest
+import android.app.Presentation
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.location.Location
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.car.app.AppManager
+import androidx.car.app.CarContext
+import androidx.car.app.CarToast
+import androidx.car.app.Screen
+import androidx.car.app.SurfaceCallback
+import androidx.car.app.SurfaceContainer
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
+import androidx.car.app.model.Alert
+import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
+import androidx.car.app.model.DateTimeWithZone
+import androidx.car.app.model.Distance
+import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.ParkedOnlyOnClickListener
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.NavigationManager
+import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.navigation.model.Destination
+import androidx.car.app.navigation.model.Maneuver
+import androidx.car.app.navigation.model.MessageInfo
+import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.NavigationTemplate.NavigationInfo
+import androidx.car.app.navigation.model.RoutingInfo
+import androidx.car.app.navigation.model.Step
+import androidx.car.app.navigation.model.TravelEstimate
+import androidx.car.app.navigation.model.Trip
+import androidx.car.app.versioning.CarAppApiLevels
+import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import java.util.TimeZone
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+private const val SIGNAL_M = 1500
+private const val SIGNAL_MS = 8_000L
+private const val OFFRE = 1
+private const val OFFRE_MS = 30_000L
+private const val MARGE_DP = 12
+
+class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
+  private val carte = Carte(contexte, lifecycle, contexte.isDarkMode)
+  private var affichage: VirtualDisplay? = null
+  private var fenetre: Presentation? = null
+  private var largeur = 0
+  private var hauteur = 0
+  private var suivi: Job? = null
+  private var localise = false
+  private var navigue = false
+  private val signalees = mutableSetOf<String>()
+  private val cadran = Cadran(contexte)
+
+  init {
+    carte.vue.addView(cadran, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+    lifecycle.addObserver(this)
+    contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
+    contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
+      object : NavigationManagerCallback {
+        override fun onStopNavigation() = ServiceTrajet.arreter(carContext)
+      },
+    )
+  }
+
+  override fun onStart(owner: LifecycleOwner) = suivre()
+
+  private fun suivre() {
+    if (suivi != null || !carContext.positionAutorisee()) return
+    ServiceTrajet.demarrer(carContext)
+    suivi = lifecycleScope.launch {
+      launch {
+        carContext.virage.enRoute.collect {
+          carte.tracer(listOfNotNull(it?.trajet))
+          carte.guider(it != null)
+        }
+      }
+      launch { carContext.virage.guidage.collect(::annoncer) }
+      launch { carContext.virage.proche.collect(::alerter) }
+      launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
+      launch { carContext.virage.voix.muette.collect { invalidate() } }
+      carContext.virage.positions.collect(::placer)
+    }
+  }
+
+  fun placer(position: Location) {
+    carte.placer(position)
+    cadran.montrer(position, carContext.virage.vitesse.value)
+    carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
+    if (!localise) {
+      localise = true
+      invalidate()
+    }
+  }
+
+  fun annoncer(guidage: Guidage?) {
+    val navigation = carContext.getCarService(NavigationManager::class.java)
+    if ((guidage != null) != navigue) {
+      navigue = guidage != null
+      if (navigue) navigation.navigationStarted() else navigation.navigationEnded()
+    }
+    if (guidage != null) navigation.updateTrip(voyage(guidage))
+    invalidate()
+  }
+
+  fun alerter(proche: Proche?) {
+    if (proche == null || proche.distanceM > SIGNAL_M || !signalees.add(proche.alerte.id)) return
+    if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
+      CarToast.makeText(carContext, "${proche.alerte.titre}, ${carContext.texteProche(proche)}", CarToast.LENGTH_LONG).show()
+      return
+    }
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
+        .setSubtitle(CarText.create(carContext.texteProche(proche)))
+        .setIcon(icone(R.drawable.ic_alerte))
+        .build(),
+    )
+  }
+
+  fun proposer(offre: Proposition) {
+    val texte = carContext.virage.texteOffre(offre)
+    if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
+      CarToast.makeText(carContext, "${carContext.getString(R.string.autre_trajet)}, $texte", CarToast.LENGTH_LONG).show()
+      return
+    }
+    val prendre = Action.Builder().setTitle(carContext.getString(R.string.prendre)).setFlags(Action.FLAG_PRIMARY)
+      .setOnClickListener { carContext.virage.accepterDetour() }.build()
+    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer))
+      .setOnClickListener { carContext.virage.proposition.value = null }.build()
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(OFFRE, CarText.create(carContext.getString(R.string.autre_trajet)), OFFRE_MS)
+        .setSubtitle(CarText.create(texte))
+        .setIcon(icone(R.drawable.ic_trajet))
+        .addAction(prendre)
+        .addAction(ignorer)
+        .build(),
+    )
+  }
+
+  private fun voyage(guidage: Guidage): Trip {
+    val nom = carContext.virage.enRoute.value?.arrivee?.nom ?: carContext.getString(R.string.nom)
+    val trajet = Trip.Builder().addDestination(Destination.Builder().setName(nom).build(), estimation(guidage))
+    if (guidage.horsRoute) return trajet.setLoading(true).build()
+    val etape = TravelEstimate.Builder(distance(guidage.distanceM), heure(guidage)).build()
+    return trajet.addStep(pas(guidage.prochaine), etape).build()
+  }
+
+  private fun estimation(guidage: Guidage) =
+    TravelEstimate.Builder(distance(guidage.resteM), heure(guidage)).setRemainingTimeSeconds(guidage.resteS.toLong()).build()
+
+  private fun heure(guidage: Guidage) = DateTimeWithZone.create(guidage.heure, TimeZone.getDefault())
+
+  private fun distance(metres: Int) =
+    if (metres < 1000) Distance.create(metres.toDouble(), Distance.UNIT_METERS)
+    else Distance.create(metres / 1000.0, if (metres < 10_000) Distance.UNIT_KILOMETERS_P1 else Distance.UNIT_KILOMETERS)
+
+  private fun pas(manoeuvre: Manoeuvre): Step {
+    val signe = signe(manoeuvre.type)
+    return Step.Builder(manoeuvre.nom)
+      .setManeuver(Maneuver.Builder(signe.voiture).setIcon(icone(signe.icone)).build())
+      .build()
+  }
+
+  private fun consigne(guidage: Guidage): NavigationInfo = when {
+    guidage.arrive -> MessageInfo.Builder(carContext.getString(R.string.arrive)).setText(carContext.texteConsigne(guidage)).build()
+    guidage.horsRoute -> RoutingInfo.Builder().setLoading(true).build()
+    else -> RoutingInfo.Builder()
+      .setCurrentStep(pas(guidage.prochaine), distance(guidage.distanceM))
+      .apply { guidage.suivante?.let { setNextStep(pas(it)) } }
+      .build()
+  }
+
+  fun changerTheme() = carte.appliquerStyle(carContext.isDarkMode)
+
+  override fun onSurfaceAvailable(conteneur: SurfaceContainer) {
+    detacher()
+    val surface = conteneur.surface ?: return
+    largeur = conteneur.width
+    hauteur = conteneur.height
+    val ecran = carContext.getSystemService(DisplayManager::class.java).createVirtualDisplay(
+      "virage", largeur, hauteur, conteneur.dpi, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY,
+    )
+    affichage = ecran
+    fenetre = Presentation(carContext, ecran.display).apply {
+      setContentView(carte.vue)
+      show()
+    }
+  }
+
+  override fun onSurfaceDestroyed(conteneur: SurfaceContainer) = detacher()
+
+  private fun detacher() {
+    fenetre?.dismiss()
+    fenetre = null
+    (carte.vue.parent as? ViewGroup)?.removeView(carte.vue)
+    affichage?.release()
+    affichage = null
+  }
+
+  override fun onDestroy(owner: LifecycleOwner) {
+    if (navigue) carContext.getCarService(NavigationManager::class.java).navigationEnded()
+    navigue = false
+    detacher()
+  }
+
+  override fun onStableAreaChanged(zone: Rect) {
+    if (zone.isEmpty) return
+    carte.marges(zone, largeur, hauteur)
+    val marge = MARGE_DP * carContext.resources.displayMetrics.density
+    cadran.translationX = zone.left + marge
+    cadran.translationY = zone.bottom - hauteur - 3 * marge
+  }
+
+  override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)
+
+  override fun onScale(x: Float, y: Float, facteur: Float) = carte.zoomer(Math.log(facteur.toDouble()) / Math.log(2.0))
+
+  override fun onGetTemplate(): Template {
+    if (!carContext.positionAutorisee()) return demanderPosition()
+    val guidage = carContext.virage.guidage.value
+    val modele = NavigationTemplate.Builder()
+      .setBackgroundColor(CarColor.PRIMARY)
+      .setActionStrip(actions(guidage))
+      .setMapActionStrip(
+        ActionStrip.Builder()
+          .addAction(Action.PAN)
+          .addAction(action(R.drawable.ic_plus) { carte.zoomer(1.0) })
+          .addAction(action(R.drawable.ic_moins) { carte.zoomer(-1.0) })
+          .addAction(action(R.drawable.ic_recentrer) { carte.recentrer() })
+          .build(),
+      )
+    if (!localise) {
+      modele.setNavigationInfo(
+        MessageInfo.Builder(carContext.getString(R.string.position_attendue))
+          .setText(carContext.getString(R.string.position_attendue_detail))
+          .build(),
+      )
+    }
+    if (guidage != null) {
+      modele.setNavigationInfo(consigne(guidage))
+      if (!guidage.arrive) modele.setDestinationTravelEstimate(estimation(guidage))
+    }
+    return modele.build()
+  }
+
+  private fun actions(guidage: Guidage?): ActionStrip {
+    if (guidage == null) {
+      val aller = Action.Builder().setTitle(carContext.getString(R.string.aller)).setIcon(icone(R.drawable.ic_aller))
+        .setOnClickListener { screenManager.push(EcranDestinations(carContext)) }.build()
+      return ActionStrip.Builder().addAction(aller).build()
+    }
+    val voix = carContext.virage.voix
+    return ActionStrip.Builder()
+      .addAction(action(R.drawable.ic_carburant) { screenManager.push(EcranStations(carContext)) })
+      .addAction(action(if (voix.muette.value) R.drawable.ic_muet else R.drawable.ic_son, voix::basculer))
+      .addAction(action(R.drawable.ic_effacer) { ServiceTrajet.arreter(carContext) })
+      .build()
+  }
+
+  private fun demanderPosition(): Template {
+    val autoriser = Action.Builder()
+      .setTitle(carContext.getString(R.string.autoriser))
+      .setOnClickListener(
+        ParkedOnlyOnClickListener.create {
+          carContext.requestPermissions(
+            listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+          ) { _, _ ->
+            suivre()
+            invalidate()
+          }
+        },
+      )
+      .build()
+    return MessageTemplate.Builder(carContext.getString(R.string.position_refusee))
+      .setTitle(carContext.getString(R.string.nom))
+      .setHeaderAction(Action.APP_ICON)
+      .addAction(autoriser)
+      .build()
+  }
+
+  private fun action(icone: Int, faire: () -> Unit) = Action.Builder()
+    .setIcon(icone(icone))
+    .setOnClickListener(faire)
+    .build()
+
+  private fun icone(icone: Int) = CarIcon.Builder(IconCompat.createWithResource(carContext, icone)).build()
+}

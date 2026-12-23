@@ -1,0 +1,64 @@
+package fr.plbls.virage
+
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import org.maplibre.geojson.Point
+
+const val METRES_PAR_DEGRE = 6_371_008.8 * PI / 180
+private const val PRUDENCE = 0.02
+
+class Ligne(val points: List<Point>) {
+  val cumul = DoubleArray(points.size).also { for (i in 1 until it.size) it[i] = it[i - 1] + ecart(points[i - 1], points[i]) }
+  val longueur get() = cumul.last()
+
+  fun projeter(latitude: Double, longitude: Double, de: Double, a: Double, depuis: Double): Pair<Double, Double> {
+    val ouest = cos(latitude * PI / 180) * METRES_PAR_DEGRE
+    var note = Double.MAX_VALUE
+    var retenu = Double.MAX_VALUE to depuis
+    for (i in 1 until points.size) {
+      if (cumul[i] < de) continue
+      if (cumul[i - 1] > a) break
+      val x = (points[i - 1].longitude() - longitude) * ouest
+      val y = (points[i - 1].latitude() - latitude) * METRES_PAR_DEGRE
+      val dx = (points[i].longitude() - longitude) * ouest - x
+      val dy = (points[i].latitude() - latitude) * METRES_PAR_DEGRE - y
+      val carre = dx * dx + dy * dy
+      val part = if (carre > 0) (-(x * dx + y * dy) / carre).coerceIn(0.0, 1.0) else 0.0
+      val ecart = hypot(x + part * dx, y + part * dy)
+      val lieu = cumul[i - 1] + part * (cumul[i] - cumul[i - 1])
+      val candidate = ecart + PRUDENCE * (lieu - depuis).coerceAtLeast(0.0)
+      if (candidate < note) {
+        note = candidate
+        retenu = ecart to lieu
+      }
+    }
+    return retenu
+  }
+
+  fun point(metres: Double): Point {
+    val i = cumul.indexOfFirst { it >= metres }.let { if (it < 0) cumul.lastIndex else it.coerceAtLeast(1) }
+    val part = if (cumul[i] > cumul[i - 1]) ((metres - cumul[i - 1]) / (cumul[i] - cumul[i - 1])).coerceIn(0.0, 1.0) else 0.0
+    val (a, b) = points[i - 1] to points[i]
+    return Point.fromLngLat(a.longitude() + part * (b.longitude() - a.longitude()), a.latitude() + part * (b.latitude() - a.latitude()))
+  }
+
+  fun cap(metres: Double): Double {
+    val a = point((metres - 25).coerceAtLeast(0.0))
+    val b = point((metres + 25).coerceAtMost(longueur))
+    val est = (b.longitude() - a.longitude()) * cos(a.latitude() * PI / 180)
+    return (atan2(est, b.latitude() - a.latitude()) * 180 / PI).mod(360.0)
+  }
+}
+
+fun ecart(a: Point, b: Point) = hypot(
+  (b.longitude() - a.longitude()) * cos((a.latitude() + b.latitude()) / 2 * PI / 180),
+  b.latitude() - a.latitude(),
+) * METRES_PAR_DEGRE
+
+fun decaler(depuis: Point, cap: Double, metres: Double): Point = Point.fromLngLat(
+  depuis.longitude() + metres * sin(cap * PI / 180) / (METRES_PAR_DEGRE * cos(depuis.latitude() * PI / 180)),
+  depuis.latitude() + metres * cos(cap * PI / 180) / METRES_PAR_DEGRE,
+)

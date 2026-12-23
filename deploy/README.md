@@ -53,7 +53,7 @@ Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 `plbls.env`) et n'a pas de domaine. Au premier démarrage, il télécharge le PBF de `VALHALLA_TILE_URLS` (France de Geofabrik par défaut)
 dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
 10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `escale-api` ne l'attend pas : le calcul
-d'itinéraire répond 502 tant qu'il n'est pas prêt. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
+d'itinéraire répond 502 tant qu'il n'est pas prêt. `escale-api` monte ce volume en lecture seule pour donner les tuiles à Virage. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
 Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
 
