@@ -27,6 +27,21 @@ test('C1 : sans sablier:access, pas de section Stats ; un lien direct ramène à
   await expect(page.getByRole('heading', { name: 'Accueil', level: 1 })).toBeVisible()
 })
 
+test('Sablier muet : la messagerie s’ouvre sans l’attendre, un lien direct attend sa réponse', async ({ page }) => {
+  await simuler(page, {}, toutVu())
+  let repondre = () => {}
+  const attente = new Promise<void>((r) => (repondre = r))
+  await page.route(`${SABLIER}/me`, async (route) => { await attente; await route.fallback() })
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Le Salon' })).toBeVisible()
+  await expect(stats(page)).toHaveCount(0)
+  await page.goto('/#/stats')
+  await expect(page.getByRole('main').getByText('Ouverture du service…').first()).toBeVisible()
+  repondre()
+  await expect(page.getByRole('heading', { name: 'Ta vitrine', level: 1 })).toBeVisible()
+  await expect(stats(page).first()).toBeVisible()
+})
+
 test('C1 : avec sablier:access, la section s’ouvre sur le jeu et les trophées', async ({ page }) => {
   await simuler(page, {}, toutVu())
   await page.goto('/')

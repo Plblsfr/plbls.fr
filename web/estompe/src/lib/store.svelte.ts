@@ -76,6 +76,8 @@ export class AppStore {
   adminSections = $derived(adminSections(this.vigie ? [...this.rights, 'vigie'] : this.rights, this.capacites))
   peut = (nom: string, ressource = '*') => autorise(this.capacites, `estompe:${nom}`, ressource)
   movies = $state(false)
+  servicesEnCours = $state(false)
+  private servicesDemandes: Promise<unknown> | null = null
   /** Salon cinéma disponible (Entracte branché côté API) ; annoncé par `GET /me`. */
   cinemaOn = $state(false)
   /** Identité et permissions annoncées par Entracte (`null` : Entracte absent, injoignable ou sans session). */
@@ -149,9 +151,11 @@ export class AppStore {
 
   /** Entracte connaît la personne et lui ouvre sa section ? (sans Entracte configuré : non) */
   private async loadEntracte(): Promise<boolean> {
-    if (!entracteOn()) { this.entracteMe = null; return false }
+    if (!entracteOn()) { this.entracteMe = null; this.movies = false; return false }
     try { this.entracteMe = await entracteApi.me() } catch { this.entracteMe = null }
-    return !!this.entracteMe?.permissions.access
+    this.movies = !!this.entracteMe?.permissions.access
+    if (this.movies && this.phase === 'ready') void entracte.start()
+    return this.movies
   }
 
   private async loadSablier() {
@@ -197,13 +201,16 @@ export class AppStore {
     try { this.regie = (await regieApi.me()).permissions.admin } catch { this.regie = false }
   }
 
-  private async loadSections(): Promise<boolean> {
-    const [films] = await Promise.all([this.loadEntracte(), this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale(), this.loadVigie()])
-    return films
+  private loadSections() {
+    const films = this.loadEntracte()
+    const tous = Promise.all([films, this.loadRegie(), this.loadSablier(), this.loadTirelire(), this.loadGriffon(), this.loadPellicule(), this.loadEscale(), this.loadVigie()])
+    this.servicesDemandes = tous
+    this.servicesEnCours = true
+    void tous.finally(() => { if (this.servicesDemandes === tous) this.servicesEnCours = false })
+    return { films, tous }
   }
 
   private openSectionsOnly() {
-    this.movies = !!this.entracteMe?.permissions.access
     this.stopRealtime()
     const ici = (this.movies && location.hash.startsWith('#/films')) || (this.stats && location.hash.startsWith('#/stats')) || (this.tirelire && location.hash.startsWith('#/tirelire')) || (this.griffon && location.hash.startsWith('#/griffon')) || (this.pellicule && location.hash.startsWith('#/pellicule')) || (this.escale && location.hash.startsWith('#/voyages'))
     if (!ici) {
@@ -224,22 +231,28 @@ export class AppStore {
   async boot() {
     if (!this.reconnexion) this.phase = 'loading'
     let joint = false
-    const avecSections = this.loadSections()
+    const services = this.loadSections()
+    const sansMessagerie = async () => {
+      if (!await services.films) return false
+      await services.tous
+      this.openSectionsOnly()
+      return true
+    }
     try {
       let me: Me
       try { me = await api.me() } catch (e) {
-        if (await avecSections) { this.openSectionsOnly(); return }
+        if (await sansMessagerie()) return
         throw e
       }
       joint = true
       this.rights = rightsOf(me)
       this.capacites = me.capabilities ?? null
       if (!me.allowed) {
-        if (await avecSections) { this.openSectionsOnly(); return }
+        if (await sansMessagerie()) return
+        if (!this.adminSections.length) await services.tous
         this.phase = this.adminSections.length ? 'admin' : 'denied'
         return
       }
-      await avecSections
       if (!me.activated) {
         this.phase = 'activate'
         return
@@ -257,7 +270,7 @@ export class AppStore {
       this.startRealtime()
       void platform.notifications.push?.refresh() // abonnement push à jour (jeton FCM, Web Push)
       void setupNotifications()
-      if (this.entracteMe?.permissions.access) void entracte.start()
+      if (this.movies) void entracte.start()
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) this.phase = 'login'
       else if ((!(e instanceof ApiError) || e.status === 0) && (!joint || feuillesHorsLigne().length)) this.openOffline()
@@ -286,7 +299,6 @@ export class AppStore {
     this.limits = mergeLimits(DEFAULT_LIMITS, { ...(me.max_video_size ? { video: me.max_video_size } : {}), ...me.limits })
     this.transcription = me.transcription ?? ''
     this.blocks = me.blocks
-    this.movies = !!this.entracteMe?.permissions.access
     this.cinemaOn = me.cinema === true
   }
 
