@@ -975,7 +975,7 @@ dependencies = [
 
 [[package]]
 name = "entracte"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -988,6 +988,7 @@ dependencies = [
  "regex",
  "reqwest",
  "ring",
+ "rustix",
  "serde",
  "serde_json",
  "serde_norway",

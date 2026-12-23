@@ -68,7 +68,7 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
   val oubli = route.etape?.let { oubliEtape(guide.ligne, it) } ?: Double.MAX_VALUE
   coroutineScope {
     positions.takeWhile { !arrive }.collect { position ->
-      val (etape, consigne) = guide.avancer(
+      val (etape, consigne) = if (position.estimee) guide.estimer(position.speed.toDouble(), System.currentTimeMillis()) else guide.avancer(
         position.latitude, position.longitude, position.accuracy.toDouble(), position.speed.toDouble(), System.currentTimeMillis(),
         position.capUtile(),
       )
@@ -80,7 +80,7 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
       guidage.value = etape.copy(rejoindre = relances.loin).avecRetard(retardS.value)
       arrive = etape.arrive
       consigne?.let { voix.dire(it.texte, if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) }
-      if (etape.horsRoute && recalcul?.isActive != true && relances.demander(SystemClock.elapsedRealtime())) {
+      if (etape.horsRoute && !position.estimee && recalcul?.isActive != true && relances.demander(SystemClock.elapsedRealtime())) {
         recalcul = launch {
           val nouvelle = recalculer(route.copy(etape = etapeRestante), position) ?: return@launch
           relances.aboutir()
@@ -112,14 +112,14 @@ fun Virage.surLaRoute(position: Location): Location {
   }
 }
 
-fun Virage.suiteDuTrajet(): List<Pair<Double, Double>> {
+fun Virage.suiteDuTrajet(vitesse: Float): List<Pair<Double, Double>> {
   val ligne = suivie ?: return emptyList()
   val etape = guidage.value?.takeUnless { it.horsRoute || it.arrive } ?: return emptyList()
-  return suite(ligne, parcouru, etape.distanceM)
+  return suite(ligne, parcouru, etape.distanceM, horizon.voir(vitesse.toDouble()))
 }
 
 private suspend fun Virage.recalculer(route: EnRoute, position: Location): EnRoute? {
-  val serveur = portee.async { tenter { demanderTrajets(session, position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
+  val serveur = portee.async { tenter { demanderTrajets(position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
   val telephone = portee.async(Dispatchers.IO) { secours.trajet(position, route) }
   val trajet = auPlusVite(serveur, telephone, PATIENCE_MS) { retrouver(it, route.trajet) } ?: return null
   return route.copy(trajet = trajet.copy(genre = if (trajet.genre == HORS_RESEAU) route.trajet?.genre ?: HORS_RESEAU else trajet.genre))

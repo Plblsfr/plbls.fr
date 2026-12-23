@@ -47,7 +47,7 @@ components:
     "404":
       description: "`not_found`"
     stream401:
-      description: "`stream_expired` : jeton expiré, falsifié ou inconnu"
+      description: "`stream_expired` : jeton expiré, falsifié ou inconnu, ou segment recopié déjà effacé du serveur (rouvrir une lecture à cette position)"
 security:
   - session: []
   - bearer: []
@@ -90,7 +90,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       summary: "Fiche d'un film, d'une série ou d'un épisode"
-      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language}]`), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
+      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language}]`), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`), `image_subtitles` (nombre de pistes de sous-titres image, PGS, VobSub ou DVB, non prises en charge ; `null` tant que le fichier n'a pas été analysé de nouveau) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
       responses:
         "200": { description: Titre }
         "403": { $ref: "#/components/responses/403" }
@@ -109,7 +109,7 @@ paths:
     get:
       summary: "Épisodes connus d'une saison (présents ou absents)"
       responses:
-        "200": { description: "`{items: [Titre]}`" }
+        "200": { description: "`{items: [Titre]}`, chaque titre portant en plus `file_id` (`null` si absent), identique pour les épisodes d'un même fichier" }
   /titles/{id}/seasons/{n}/image:
     parameters:
       - { $ref: "#/components/parameters/id" }
@@ -139,6 +139,34 @@ paths:
         "204": { description: ok }
         "400": { description: position ou durée hors bornes }
         "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/seen:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: "Marquer vu ou non vu un film, un épisode ou une série entière"
+      description: "`{seen: true|false}`, pour la personne de la session. Une série marque tous ses épisodes connus. Ne donne ni badge, ni temps regardé, ni évènement de statistiques, ni entrée d'historique. `false` remet la position à zéro et masque le titre de l'historique."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`seen` absent ou non booléen" }
+        "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/seasons/{n}/seen:
+    parameters:
+      - { $ref: "#/components/parameters/id" }
+      - { name: n, in: path, required: true, schema: { type: integer } }
+    put:
+      summary: "Marquer vus ou non vus les épisodes connus d'une saison"
+      description: "`{seen: true|false}`, mêmes règles que `/titles/{id}/seen`."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`seen` absent ou non booléen" }
+        "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/continue:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: "Retirer un film ou une série de « Reprendre »"
+      description: "Un épisode retire toute sa série. La position et l'historique restent ; une nouvelle lecture remet le titre dans « Reprendre »."
+      responses:
+        "204": { description: ok }
+        "404": { $ref: "#/components/responses/404" }
   /titles/{id}/intro-skipped:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -166,7 +194,7 @@ paths:
         Lecture directe si le fichier est lisible tel quel par le client (qualité originale, conteneur et codecs annoncés,
         première piste audio), sinon HLS transcodé par ffmpeg (un transcodage partagé par les flux de même fichier, qualité et piste
         audio ; rouvrir le même titre remplace l'ancien flux). `support.video` : `h264`, `hevc` (8 bits), `hevc10` (10 bits), `vp9`, `av1`.
-        Réponse : `{stream_id, mode: direct|hls, url, start, offset, duration, quality, qualities, audio, audio_n, subtitles: [{n, label, language, forced, url}], intro, video: {codec, copy}, cache}`.
+        Réponse : `{stream_id, mode: direct|hls, url, start, offset, duration, quality, qualities, audio, audio_n, subtitles: [{n, label, language, forced, url}], image_subtitles, intro, video: {codec, copy}, cache}`.
         `video.copy` : la vidéo est recopiée sans réencodage. `cache` (HLS, sinon `null`) : deux flux de même valeur ont les mêmes segments sous les mêmes noms.
         `intro` : `{debut, fin}` en secondes du titre quand l'intro de l'épisode a été détectée (voir `/admin/intros`), sinon `null` (toujours `null` pour un film).
         En HLS, la position réelle vaut `offset` + le temps du lecteur ; `offset` est au plus `start` (image clé qui précède quand la vidéo est recopiée, multiple de 4 s qui précède quand elle est réencodée sur le CPU) et le lecteur avance jusqu'à `start`.
@@ -174,9 +202,9 @@ paths:
         "200": { description: flux ouvert }
         "400": { description: piste, qualité ou position invalide }
         "404": { $ref: "#/components/responses/404" }
-        "429": { description: "`too_many_streams`" }
+        "429": { description: "`too_many_streams` : limite de lectures de la personne atteinte, toutes actives depuis moins de 60 s" }
         "502": { description: "`transcode_failed`" }
-        "503": { description: "`serveur_charge` : limite de transcodages ou dossier temporaire plein" }
+        "503": { description: "`serveur_charge` : limite de réencodages ou de recopies en cours, ou dossier temporaire plein" }
   /titles/{id}/download:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -213,6 +241,12 @@ paths:
       description: "Une entrée par titre, liée au titre et non au fichier ; un titre dont le fichier a disparu y reste avec `available=false`."
       responses:
         "200": { description: "`{items: [Titre], total}`" }
+    delete:
+      summary: "Retirer des titres de son historique"
+      description: "`{titles: [id]}`, 1 à 1000 identifiants de films ou d'épisodes. Les titres restent vus ; badges et statistiques ne changent pas."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`titles` absent, vide, trop long ou invalide" }
   /badges:
     get:
       summary: "Badges de la personne, du plus récent au plus ancien"
@@ -252,6 +286,7 @@ paths:
         "200": { description: playlist }
         "401": { $ref: "#/components/responses/stream401" }
         "502": { description: "`transcode_failed` ou `transcode_timeout`" }
+        "503": { description: "`serveur_charge` : relancer le transcodage sur le CPU dépasserait `ENTRACTE_MAX_TRANSCODAGES` ; `aegis_unavailable`" }
   /stream/{jeton}/sub/{n}:
     parameters:
       - { $ref: "#/components/parameters/jeton" }
@@ -310,7 +345,7 @@ paths:
         "200": { description: rattachée à une demande existante }
         "400": { description: corps invalide ou saison inconnue }
         "403": { $ref: "#/components/responses/403" }
-        "409": { description: "`already_available`" }
+        "409": { description: "`already_available`, ou `too_many_pending` (20 demandes en attente au plus par personne, administrateurs exemptés)" }
         "502": { description: "`tmdb_unavailable`" }
   /requests/mine:
     get:
@@ -347,9 +382,11 @@ paths:
         Corps facultatif `{folder, profile, tags: [id]}` : dossier racine, profil de qualité et tags du titre ajouté, parmi ceux de
         `GET /admin/requests/options`. Absents : les `defaults` de cette route (`tags: []` pour n'en poser aucun).
         Une valeur inconnue de Radarr/Sonarr laisse la demande acceptée avec `send_error`.
+        Titre déjà connu de Radarr/Sonarr : un réglage absent garde celui du titre ; `folder` n'est appliqué que si le titre n'a
+        aucun fichier, sinon `folder_kept: true`. Prévient les demandeurs, une seule fois.
       responses:
         "400": { description: réglage mal formé }
-        "200": { description: Demande (`send_error` si l'envoi a échoué) }
+        "200": { description: "Demande, plus `folder_kept` (`send_error` si l'envoi a échoué)" }
         "403": { $ref: "#/components/responses/403" }
         "409": { description: "`invalid_state`" }
   /admin/requests/{id}/refuse:
@@ -363,7 +400,7 @@ paths:
         "409": { description: "`invalid_state`" }
   /admin/rejected:
     get:
-      summary: "Fichiers écartés par le filtre (nom et raison, jamais le chemin)"
+      summary: "Fichiers écartés par le filtre et séries Sonarr sans identifiant TMDB (`serie_sans_tmdb`) : nom et raison, jamais le chemin"
       responses:
         "200": { description: "`{items: [{name, reason, seen_at}]}`" }
         "403": { $ref: "#/components/responses/403" }
@@ -466,8 +503,8 @@ paths:
         Les routes `/admin/arr/…` pilotent Radarr et Sonarr pour l'administrateur : elles portent leurs identifiants (`id`,
         `title_id`), leurs dossiers racines et les noms de release, jamais leur adresse ni leur clé. Un service en erreur
         n'empêche pas l'autre de répondre : il est listé dans `errors`.
-        Film : `{service, id, tmdb_id, title, year, monitored, profile, folder, status, has_file, available, size, file: {quality, size}}`.
-        Série : `{service, id, tmdb_id, title, year, monitored, profile, folder, status, episodes, episode_files, size, monitor_new,
+        Film : `{service, id, tmdb_id, title, year, monitored, profile, folder, tags, status, has_file, available, size, file: {quality, size}}`.
+        Série : `{service, id, tmdb_id, title, year, monitored, profile, folder, tags, status, episodes, episode_files, size, monitor_new,
         seasons: [{number, monitored, episodes, episode_files, size}]}`.
       responses:
         "200": { description: "`{items, errors: [{service, message}], services: {radarr, sonarr}}`" }
@@ -481,7 +518,7 @@ paths:
         `POST /admin/requests/{id}/accept`. `seasons` (Sonarr) : saisons surveillées, absent pour toutes. `search: false`
         ajoute sans lancer de recherche. Un titre déjà présent est remis sous surveillance.
       responses:
-        "204": { description: ajouté }
+        "200": { description: "`{folder_kept}` : `true` si le titre, déjà présent avec des fichiers, garde son emplacement" }
         "400": { description: "corps mal formé, réglage ou titre inconnu du service" }
         "403": { $ref: "#/components/responses/403" }
         "502": { description: "`arr_unavailable` : Radarr ou Sonarr non configuré, injoignable ou en erreur" }
@@ -669,7 +706,7 @@ paths:
     get:
       summary: "Notifications de la personne après `after` (app Windows, qui les affiche elle-même)"
       responses:
-        "200": { description: "`{items: [{id, kind, request_id, title, body, created_at}], last_id}`" }
+        "200": { description: "`{items: [{id, kind, request_id, title, body, created_at}], last_id}` ; `kind` : `nouvelle` (administrateurs), `acceptee`, `refusee`, `disponible`" }
   /webhooks/radarr:
     post:
       summary: "Webhook Radarr, lance une synchronisation. Jeton `ENTRACTE_WEBHOOK_TOKEN` en mot de passe Basic, en Bearer ou en `?token=`"
@@ -692,7 +729,7 @@ paths:
       summary: "Titre jouable pour le salon cinéma d'Estompe (`?sub=`), de serveur à serveur"
       security: [{ service: [] }]
       responses:
-        "200": { description: "`{id, title, duration, allowed, next: [{id, title, duration}]}`" }
+        "200": { description: "`{id, title, duration, allowed, next: [{id, title, duration}]}` ; `next` : épisodes suivants, un seul par fichier" }
         "401": { description: jeton de service invalide }
         "404": { description: titre inconnu, absent ou sans fichier ; route coupée sans `ENTRACTE_SERVICE_TOKEN` }
         "503": { description: "`aegis_unavailable`" }

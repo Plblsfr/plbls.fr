@@ -49,6 +49,8 @@ class Ligne(val points: List<Point>) {
     return Point.fromLngLat(a.longitude() + part * (b.longitude() - a.longitude()), a.latitude() + part * (b.latitude() - a.latitude()))
   }
 
+  fun entre(de: Double, a: Double): List<Point> = listOf(point(de)) + points.filterIndexed { i, _ -> cumul[i] > de && cumul[i] < a } + point(a)
+
   fun cap(metres: Double): Double {
     val a = point((metres - 25).coerceAtLeast(0.0))
     val b = point((metres + 25).coerceAtMost(longueur))
