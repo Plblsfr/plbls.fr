@@ -51,6 +51,9 @@ video.preview { width: 100%; max-width: none; aspect-ratio: 16 / 9; background: 
 
 /* Membres, vocal */
 .conn-banner { background: var(--noir); color: var(--creme); text-align: center; padding: 6px; font-size: 13px; }
+.conn-vocal { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--espace-2) var(--espace-3); padding: 8px 12px; }
+.conn-vocal .v-btn { background: transparent; color: var(--creme); border-color: currentColor; }
+@media (pointer: coarse) { .conn-vocal .v-btn { min-height: 44px; } }
 
 /* Tableau admin */
 .table-wrap { overflow-x: auto; }

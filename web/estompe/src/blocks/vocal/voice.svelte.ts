@@ -72,10 +72,19 @@ export type Quality = 'excellent' | 'good' | 'poor' | 'lost' | 'unknown'
 /** Micro toujours en mono : un micro stéréo dont la voix n'est que sur le canal gauche serait sinon publié tel quel (EST-86). */
 export function audioConstraints(): AudioCaptureOptions {
   const on = prefs.noise !== 'off'
-  return { deviceId: prefs.micId || undefined, channelCount: 1, echoCancellation: on, noiseSuppression: on, autoGainControl: on }
+  return { deviceId: prefs.micId || undefined, channelCount: 1, echoCancellation: true, noiseSuppression: on, autoGainControl: true }
 }
 
 export type VoiceState = 'idle' | 'connecting' | 'connected'
+
+export interface VocalPerdu { channelId: string; muted: boolean; deafened: boolean; motif: string }
+
+const RETOURS_MS = [0, 3_000, 8_000, 15_000, 30_000]
+const SORTIES_VOULUES = new Set(['CLIENT_INITIATED', 'PARTICIPANT_REMOVED', 'ROOM_DELETED'])
+
+const TOUCHES_DE_SAISIE = new Set(['Enter', 'Backspace', 'Delete', 'Tab', 'Escape', 'Shift', 'AltGraph', 'Dead', 'Process', 'Unidentified', 'Home', 'End', 'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
+export const sertALaSaisie = (key: string) => key.length === 1 || TOUCHES_DE_SAISIE.has(key)
 
 /** Piste vidéo affichable : caméra ou partage d'écran, de soi ou d'un autre participant. */
 export interface VideoTile {
@@ -191,23 +200,30 @@ class VoiceController {
   private audio: HTMLElement[] = []
   /** Dernier salon quitté : le retrait par le serveur peut précéder l'évènement de déplacement. */
   dropped: { id: string; at: number } | null = null
+  reconnexion = $state(false)
+  perdu = $state.raw<VocalPerdu | null>(null)
+  retourAuto = $state(false)
+  private retour: ReturnType<typeof setTimeout> | undefined
+  private refuse = false
   private offKeys: (() => void) | null = null
   private processor: { setGain(v: number): void; setGate(open: boolean): void; level(): number } | null = null
   private poll: ReturnType<typeof setInterval> | null = null
   private lastAbove = 0
 
-  async join(channelId: string, opts: { camera?: boolean; swap?: boolean } = {}) {
+  async join(channelId: string, opts: { camera?: boolean; swap?: boolean; retour?: boolean } = {}) {
     if (this.channelId === channelId && this.state !== 'idle') return
+    if (!opts.retour) this.oublierPerdu()
+    this.refuse = false
     // déplacement : l'ancienne salle n'est quittée qu'une fois la nouvelle connectée (jamais « déconnecté » entre les deux)
     const old = opts.swap ? this.room : null
     if (old) this.quittees.add(old)
-    else await this.leave()
+    else await this.quitter()
     this.error = ''
     this.state = 'connecting'
     this.channelId = channelId
     let attempt: Room | undefined
     try {
-      const [{ Room, RoomEvent, Track }, t] = await Promise.all([import('livekit-client'), api.voiceToken(channelId)])
+      const [{ Room, RoomEvent, Track, DisconnectReason }, t] = await Promise.all([import('livekit-client'), api.voiceToken(channelId)])
       const room = new Room({
         adaptiveStream: true, // la résolution reçue suit la taille de la tuile (grande tuile = haute qualité)
         dynacast: true, // les couches que personne ne regarde ne sont pas encodées
@@ -275,11 +291,24 @@ class VoiceController {
           this.syncTiles()
         })
         .on(RoomEvent.TrackUnmuted, () => this.syncTiles())
-        .on(RoomEvent.Disconnected, () => { if (this.room === room && !this.quittees.has(room)) this.reset() }) // une salle quittée (déplacement, nouvelle connexion) ne coupe pas la suivante
+        .on(RoomEvent.Disconnected, (reason) => {
+          if (this.room !== room || this.quittees.has(room)) return
+          const etabli = this.state === 'connected'
+          const { muted, deafened } = this
+          this.reset()
+          const nom = reason === undefined ? '' : DisconnectReason[reason]
+          if (!etabli || SORTIES_VOULUES.has(nom)) return
+          const ailleurs = nom === 'DUPLICATE_IDENTITY'
+          this.perdu = { channelId, muted, deafened, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
+          if (!ailleurs) this.programmerRetour(0)
+        }) // une salle quittée (déplacement, nouvelle connexion) ne coupe pas la suivante
       this.limits = { fps: t.screen_max_fps ?? 60, height: t.screen_max_height ?? 2160 }
       debug.log('info', 'vocal', `connexion au salon ${channelId}`)
       room
-        .on(RoomEvent.ConnectionStateChanged, (st) => debug.log('info', 'vocal', `état de connexion : ${st}`))
+        .on(RoomEvent.ConnectionStateChanged, (st) => {
+          debug.log('info', 'vocal', `état de connexion : ${st}`)
+          if (this.room === room) this.reconnexion = st === 'reconnecting' || st === 'signalReconnecting'
+        })
         .on(RoomEvent.SignalConnected, () => debug.log('info', 'vocal', 'signalisation établie'))
         .on(RoomEvent.Reconnecting, () => {
           debug.log('warn', 'vocal', 'reconnexion en cours')
@@ -321,12 +350,36 @@ class VoiceController {
       if (attempt && this.room !== attempt) return // tentative périmée (une autre a pris le relais) : ne pas couper la nouvelle salle
       console.warn('connexion au vocal impossible', e)
       debug.log('error', 'vocal', `connexion impossible : ${errText(e)}`)
-      await this.leave()
+      await this.quitter()
+      this.refuse = e instanceof ApiError && e.status >= 400 && e.status < 500
       this.error =
         e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).'
         : e instanceof ApiError ? e.message
         : 'Connexion au vocal impossible.'
     }
+  }
+
+  oublierPerdu() {
+    clearTimeout(this.retour)
+    this.perdu = null
+    this.retourAuto = false
+  }
+
+  private programmerRetour(essai: number) {
+    this.retourAuto = essai < RETOURS_MS.length
+    if (this.retourAuto) this.retour = setTimeout(() => void this.revenir(essai + 1), RETOURS_MS[essai])
+  }
+
+  async revenir(essai = RETOURS_MS.length) {
+    const p = this.perdu
+    if (!p || this.state !== 'idle') return
+    clearTimeout(this.retour)
+    await this.join(p.channelId, { retour: true })
+    if (this.perdu !== p) return
+    if (this.channelId !== p.channelId) return this.programmerRetour(this.refuse ? RETOURS_MS.length : essai)
+    this.oublierPerdu()
+    if (p.deafened) await this.toggleDeafen(false)
+    else if (p.muted) await this.toggleMute(false)
   }
 
   /** Rejoint un autre salon (déplacé par un modérateur) en gardant son état micro et son. */
@@ -565,8 +618,9 @@ class VoiceController {
       void this.applyMic()
     }
     const down = (e: KeyboardEvent) => {
-      if (typing(e)) return
-      if (e.code === prefs.pttKey) set(true)
+      const saisie = typing(e)
+      if (e.code === prefs.pttKey && !(saisie && sertALaSaisie(e.key))) set(true)
+      if (saisie) return
       if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return
       const act = { KeyM: () => this.toggleMute(), KeyD: () => this.toggleDeafen(), KeyV: () => this.requestCamera(), KeyS: () => this.requestScreen() }[e.code]
       if (act) { e.preventDefault(); void act() }
@@ -578,14 +632,20 @@ class VoiceController {
     // Sinon, app Windows : raccourci global, pour parler depuis un jeu ou une autre fenêtre.
     const blur = () => { set(false); void this.syncGlobalPtt(set) }
     const focus = () => void this.syncGlobalPtt(set)
+    const horsLigne = () => { this.reconnexion = true }
+    const enLigne = () => { this.reconnexion = !!this.room && String(this.room.state) !== 'connected' }
     addEventListener('keydown', down)
     addEventListener('keyup', up)
     addEventListener('blur', blur)
     addEventListener('focus', focus)
+    addEventListener('offline', horsLigne)
+    addEventListener('online', enLigne)
     this.setGlobalPtt = () => this.syncGlobalPtt(set)
     void this.syncGlobalPtt(set)
     this.offKeys = () => {
       removeEventListener('focus', focus)
+      removeEventListener('offline', horsLigne)
+      removeEventListener('online', enLigne)
       this.setGlobalPtt = null
       void this.syncGlobalPtt(set, true)
       removeEventListener('keydown', down)
@@ -1016,6 +1076,11 @@ class VoiceController {
   }
 
   async leave() {
+    this.oublierPerdu()
+    await this.quitter()
+  }
+
+  private async quitter() {
     const room = this.room
     this.room = null
     if (room) {
@@ -1045,6 +1110,7 @@ class VoiceController {
     this.audio = []
     this.room = null
     this.state = 'idle'
+    this.reconnexion = false
     this.channelId = null
     this.meters.forEach((stop) => stop())
     this.speaking = {}

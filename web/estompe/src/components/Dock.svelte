@@ -48,9 +48,9 @@
       {#if enVocal && voiceChannel}
         <div class="voice-bar" role="region" aria-label="Vocal">
           <div class="voice-head">
-            <span class="live-dot" class:wait={voice.state === 'connecting'} aria-hidden="true"></span>
+            <span class="live-dot" class:wait={voice.state === 'connecting' || voice.reconnexion} aria-hidden="true"></span>
             <a class="voice-where" href={hrefs.channel(voiceChannel.server.id, voiceChannel.channel.id)}>
-              <strong>{voice.state === 'connecting' ? 'Connexion…' : 'Vocal connecté'}</strong>
+              <strong>{voice.state === 'connecting' ? 'Connexion…' : voice.reconnexion ? 'Reconnexion…' : 'Vocal connecté'}</strong>
               <span class="v-ell">{voiceChannel.channel.name} · {voiceChannel.server.name}</span>
             </a>
             <Quality q={app.meId ? voice.quality[app.meId] : undefined} />

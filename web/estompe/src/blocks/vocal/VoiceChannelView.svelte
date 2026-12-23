@@ -163,7 +163,7 @@
         <h2>{channel.name}</h2>
         <p class="v-mute">{people.length ? `${people.length} / 10 participant${people.length > 1 ? 's' : ''}` : 'Personne pour le moment.'}</p>
       </div>
-      {#if voice.error}<Alerte ton="danger">{voice.error}</Alerte>{/if}
+      {#if voice.error && !voice.perdu}<Alerte ton="danger">{voice.error}</Alerte>{/if}
       {#if connecting}
         <Loader label="Connexion au vocal" />
       {:else if app.can(serverId, 'connect', channel.id)}

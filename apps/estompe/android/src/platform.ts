@@ -54,5 +54,5 @@ export const platform: Platform = {
   micHelp: " Autorisez-le dans les réglages d'Android › Applications › Plbls › Autorisations.",
   label: () => 'app Android',
   dictee: dicteeAndroid(() => { const b = nativeBridge(); return b?.dicteeDisponible ? (b as PontDictee) : undefined }),
-  pttNote: "La touche ne fonctionne que lorsque l'onglet Plbls est actif et qu'aucun champ de saisie n'a le focus. Pour parler depuis un jeu ou une autre fenêtre, utilise l'application PC.",
+  pttNote: "La touche ne fonctionne que lorsque l'onglet Plbls est actif. Dans le champ de message, choisis une touche qui n'écrit rien, comme F8. Pour parler depuis un jeu ou une autre fenêtre, utilise l'application PC.",
 }
