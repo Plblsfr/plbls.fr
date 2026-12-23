@@ -24,6 +24,7 @@ sealed interface Etat {
     val message: Int? = null,
     val derniers: Boolean = false,
     val pour: Repere? = null,
+    val liste: Repere? = null,
   ) : Etat
 
   data class Proches(
@@ -62,7 +63,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
       courant.value = Etat.Recherche(virage.carnet.derniers.value, derniers = true, pour = avant?.pour)
       return
     }
-    val attente = Etat.Recherche(avant?.lieux.orEmpty().takeUnless { avant?.derniers == true }.orEmpty(), pour = avant?.pour)
+    val attente = Etat.Recherche(avant?.lieux.orEmpty().takeUnless { avant?.derniers == true || avant?.liste != null }.orEmpty(), pour = avant?.pour)
     courant.value = attente
     tache = viewModelScope.launch {
       delay(PAUSE_DE_FRAPPE_MS)
@@ -80,14 +81,19 @@ class Depart(application: Application) : AndroidViewModel(application) {
     courant.value = Etat.Recherche(virage.carnet.derniers.value, derniers = true, pour = repere)
   }
 
+  fun lister(repere: Repere) {
+    tache?.cancel()
+    courant.value = Etat.Recherche(virage.carnet.lieux(repere), liste = repere)
+  }
+
   fun oublier() {
     virage.carnet.oublier()
     (courant.value as? Etat.Recherche)?.let { if (it.derniers) courant.value = it.copy(lieux = emptyList()) }
   }
 
-  fun montrer(genre: Genre, ici: Location?, essence: Essence = virage.essence, surTrajet: Boolean = false) {
+  fun montrer(genre: Genre, ici: Location?, essence: Essence = virage.reglages.essence, surTrajet: Boolean = false) {
     tache?.cancel()
-    virage.essence = essence
+    virage.reglages.essence = essence
     val attente = Etat.Proches(genre, essence, surTrajet = surTrajet)
     courant.value = attente
     if (ici == null) {
@@ -131,7 +137,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
     courant.value = Etat.Choix(arrivee)
     tache = viewModelScope.launch {
-      val essai = virage.trajets(depart, EnRoute(arrivee))
+      val essai = virage.trajets(depart, virage.vers(arrivee))
       val trajets = essai.valeur.orEmpty()
       courant.value = Etat.Choix(arrivee, trajets, meilleur(trajets), essai.raison, essai.connexion)
     }

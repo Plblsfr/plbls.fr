@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/page"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@color/papier"
+  android:orientation="vertical">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
+
+    <ImageButton
+      android:id="@+id/retour"
+      style="@style/Rond"
+      android:layout_width="52dp"
+      android:layout_height="52dp"
+      android:contentDescription="@string/retour"
+      android:src="@drawable/ic_retour" />
+
+    <TextView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="4dp"
+      android:layout_weight="1"
+      android:accessibilityHeading="true"
+      android:fontFamily="@font/bricolage"
+      android:text="@string/parametres"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="26sp" />
+  </LinearLayout>
+
+  <ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="20dp"
+      android:paddingBottom="24dp">
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/ta_fleche" />
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/formes"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <TextView
+        android:id="@+id/forme"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingVertical="10dp"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/teintes"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/pendant_conduite" />
+
+      <LinearLayout
+        android:id="@+id/conduite"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/preferences_trajet" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/preferences_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/preferences"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/carburants" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/carburant_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/essences"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/mes_lieux" />
+
+      <LinearLayout
+        android:id="@+id/lieux"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    </LinearLayout>
+  </ScrollView>
+</LinearLayout>

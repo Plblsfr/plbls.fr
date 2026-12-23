@@ -161,7 +161,8 @@ private fun demandeItineraire(position: Location, route: EnRoute): JSONObject {
     route.etape?.let { lieu(it.latitude, it.longitude) },
     lieu(route.arrivee.latitude, route.arrivee.longitude),
   )
-  val options = JSONObject().put("use_tolls", if (route.eviterPeages) 0.0 else 0.5).put("exclude_tolls", route.eviterPeages).put("use_highways", 1.0)
+  val options = JSONObject().put("use_tolls", if (route.eviterPeages) 0.0 else 0.5).put("exclude_tolls", route.eviterPeages)
+    .put("use_highways", if (route.eviterAutoroutes) 0.0 else 1.0).put("use_ferry", if (route.eviterFerries) 0.0 else 0.5)
   return JSONObject().put("locations", JSONArray(lieux)).put("costing", "auto")
     .put("costing_options", JSONObject().put("auto", options)).put("units", "kilometers").put("language", "fr-FR")
 }

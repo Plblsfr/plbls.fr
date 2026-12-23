@@ -40,6 +40,7 @@ import androidx.car.app.navigation.model.TravelEstimate
 import androidx.car.app.navigation.model.Trip
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -102,6 +103,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   fun placer(position: Location) {
     carte.placer(carContext.virage.surLaRoute(position))
     cadran.montrer(position, carContext.virage.vitesse.value)
+    cadran.isVisible = carContext.virage.cadranVisible()
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
       localise = true

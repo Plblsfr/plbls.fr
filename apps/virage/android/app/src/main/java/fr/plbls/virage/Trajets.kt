@@ -33,7 +33,14 @@ data class Trajet(
   val totalS get() = dureeS + retardS
 }
 
-data class EnRoute(val arrivee: Lieu, val trajet: Trajet? = null, val eviterPeages: Boolean = trajet?.sansPeage == true, val etape: Lieu? = null)
+data class EnRoute(
+  val arrivee: Lieu,
+  val trajet: Trajet? = null,
+  val eviterPeages: Boolean = trajet?.sansPeage == true,
+  val etape: Lieu? = null,
+  val eviterAutoroutes: Boolean = false,
+  val eviterFerries: Boolean = false,
+)
 
 fun retrouver(trajets: List<Trajet>, ancien: Trajet?) = trajets.firstOrNull { it.genre == ancien?.genre } ?: trajets.first()
 
@@ -50,6 +57,8 @@ fun demanderTrajets(session: Session, position: Location, route: EnRoute, attent
     .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
     .put("arrivee", lieu(route.arrivee.latitude, route.arrivee.longitude))
     .put("eviter_peages", route.eviterPeages)
+    .put("eviter_autoroutes", route.eviterAutoroutes)
+    .put("eviter_ferries", route.eviterFerries)
     .put("recalcul", recalcul)
     .putOpt("etape", route.etape?.let { lieu(it.latitude, it.longitude) })
   return lireTrajets(envoyerEscale(session, "trajets", corps, attenteMs)).ifEmpty { throw Refus(R.string.sans_trajet) }

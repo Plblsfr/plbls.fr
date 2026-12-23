@@ -93,6 +93,18 @@ class TrajetsTest {
   }
 
   @Test
+  fun nommeLesMaisonsSansDoublon() {
+    val ecole = Lieu("3 Rue de l'École", "29200, Brest", 48.39, -4.48)
+    val premiere = etiqueter(ecole, "Maison", emptyList())
+    assertEquals("Maison" to "3 Rue de l'École, 29200, Brest", premiere.nom to premiere.detail)
+    val seconde = etiqueter(ecole.copy(latitude = 47.0), "Maison", listOf(premiere))
+    assertEquals("Maison 2", seconde.nom)
+    assertEquals("Maison", etiqueter(ecole, "Maison", listOf(seconde)).nom)
+    assertTrue(premiere.memeEndroit(ecole))
+    assertFalse(seconde.memeEndroit(ecole))
+  }
+
+  @Test
   fun litLesStationsDuTrajet() {
     val (loin, pres) = lireStations(
       JSONObject(
