@@ -575,7 +575,8 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
         .filter(|c| *c < 360)
         .map(|c| c as u16);
     let mut points = vec![depart, arrivee];
-    if !champ(&o, "etape").is_none_or(Value::is_null) {
+    let donne = |cle: &str| !champ(&o, cle).is_none_or(Value::is_null);
+    if donne("etape") {
         points.insert(1, position(champ(&o, "etape"), "etape")?);
     }
     let vrai = |cle: &str| champ(&o, cle) == Some(&Value::Bool(true));
@@ -587,6 +588,14 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
         cap,
         ..Options::default()
     };
+    let carburant = donne("carburant")
+        .then(|| modele::lire_carburant(&o))
+        .transpose()
+        .map_err(|m| refus("invalid_fuel", &m))?;
+    let conso_l_100 = donne("conso_l_100")
+        .then(|| modele::lire_conso(&o))
+        .transpose()
+        .map_err(|m| refus("invalid_consumption", &m))?;
     let pool = state.pool();
     let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
         Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
@@ -602,6 +611,8 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
         points: &points,
         options,
         recalcul: vrai("recalcul"),
+        carburant,
+        conso_l_100,
     };
     let resultat = calcul::trajets(&state, pool, demande, vehicule.as_ref())
         .await
@@ -2379,6 +2390,16 @@ mod tests {
         assert_eq!(r["trajets"][0]["carburant"]["conso_l_100"], 6.0);
         assert_eq!(r["trajets"][0]["carburant"]["par_defaut"], false);
 
+        avec["carburant"] = json!("e85");
+        avec["conso_l_100"] = json!(8.5);
+        let r = ok(&e, "alice", "POST", "/trajets", avec.clone()).await;
+        let c = &r["trajets"][0]["carburant"];
+        assert_eq!(
+            (&c["carburant"], &c["conso_l_100"], &c["par_defaut"]),
+            (&json!("e85"), &json!(8.5), &json!(false)),
+            "les valeurs envoyées passent avant le véhicule"
+        );
+
         let refus = async |qui: &str, corps: Value| {
             let (s, v) = appel(&e, qui, "POST", "/trajets", corps).await;
             (
@@ -2392,6 +2413,15 @@ mod tests {
             attendu(400, "invalid_vehicle"),
             "véhicule d'un autre compte"
         );
+        for (cle, valeur, code) in [
+            ("carburant", json!("kerosene"), "invalid_fuel"),
+            ("conso_l_100", json!(0), "invalid_consumption"),
+            ("conso_l_100", json!("6"), "invalid_consumption"),
+        ] {
+            let mut corps = demande(250.0);
+            corps[cle] = valeur;
+            assert_eq!(refus("alice", corps).await, attendu(400, code));
+        }
         assert_eq!(
             refus("alice", json!({"depart": lieu(0.0)})).await,
             attendu(400, "invalid_position")
@@ -2448,6 +2478,9 @@ mod tests {
             [("rapide", 900), ("sans_bouchon", 0), ("sans_peage", 900)]
         );
         assert_eq!(t[0]["fermeture"], false);
+        for x in t {
+            assert_eq!(x["trafic"], json!({"etat": "fraiche", "active": true}));
+        }
         assert_eq!(
             t[0]["limites"].as_array().unwrap()[..3],
             [
@@ -2482,8 +2515,48 @@ mod tests {
             assert_eq!(envoye["costing_options"]["auto"]["use_ferry"], 0.5);
             assert_eq!(envoye["locations"][1]["lat"], nord(50.0));
         }
-        let r = ok(&e, "alice", "POST", "/trajets", demande).await;
+        let r = ok(&e, "alice", "POST", "/trajets", demande.clone()).await;
         assert_eq!(r["trajets"].as_array().unwrap().len(), 2, "sans clé TomTom");
+        assert_eq!(
+            r["trajets"][0]["trafic"],
+            json!({"etat": "absente", "active": false})
+        );
+
+        let ligne = encoder_polyline6(&[220.0, 222.0].map(|k| Point::new(nord(k), 3.0)));
+        for geometrie in [Some(ligne), None] {
+            sqlx::query("DELETE FROM alerte_incidents")
+                .execute(&e.pool)
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO alerte_incidents (id, genre, titre, lat, lon, debut_at, geometrie)
+                 VALUES ('f', 'fermeture', 'Route fermée', $1, 3.0, now() - interval '1 hour', $2)",
+            )
+            .bind(nord(220.0))
+            .bind(geometrie)
+            .execute(&e.pool)
+            .await
+            .unwrap();
+            let avant = e.routes_valhalla().len();
+            let r = ok(&e, "alice", "POST", "/trajets", demande.clone()).await;
+            assert_eq!(
+                r["trajets"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| (x["type"].as_str().unwrap(), x["fermeture"] == true))
+                    .collect::<Vec<_>>(),
+                [
+                    ("rapide", true),
+                    ("sans_bouchon", false),
+                    ("sans_peage", true)
+                ]
+            );
+            assert_eq!(r["trajets"][0]["retard_s"], 0);
+            let exclus = &e.routes_valhalla()[avant + 1]["exclude_locations"][0];
+            let lat = exclus["lat"].as_f64().unwrap();
+            assert!(lat > nord(219.9) && lat < nord(222.1), "{exclus}");
+        }
     }
 
     #[tokio::test]

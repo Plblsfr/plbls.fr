@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LiensLegaux from './LiensLegaux.svelte'
   import { evenements } from '../lib/evenement.svelte'
   import { Icon, Interrupteur, surcoucheOuverte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
@@ -200,7 +201,7 @@
         <p class="v-note p-vide">Aucun réglage ne correspond.</p>
       {/each}
     </div>
-    {#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}
+    <div class="p-legal"><LiensLegaux />{#if updater.version}<span class="p-version v-mono">Plbls {updater.version}</span>{/if}</div>
   </nav>
 
   <div class="p-page">
