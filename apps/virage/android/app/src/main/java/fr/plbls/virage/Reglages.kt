@@ -9,6 +9,9 @@ import java.io.IOException
 private const val ESSENCE = "essence"
 private const val FORME = "fleche_forme"
 private const val TEINTE = "fleche_teinte"
+private const val TAILLE = "fleche_taille"
+private const val CONTOUR = "fleche_contour"
+private const val QUARTS = "fleche_quarts"
 
 enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   VITESSE(R.string.montrer_vitesse, R.string.montrer_vitesse_detail, true),
@@ -26,6 +29,7 @@ val PREFERENCES = listOf(Reglage.EVITER_PEAGES, Reglage.EVITER_AUTOROUTES, Regla
 class Reglages(private val contexte: Context) {
   private val memoire = contexte.getSharedPreferences("reglages", Context.MODE_PRIVATE)
   val image = File(contexte.filesDir, "fleche.png")
+  val modele = File(contexte.filesDir, "fleche.glb")
 
   operator fun get(reglage: Reglage) = memoire.getBoolean(reglage.name, reglage.defaut)
 
@@ -37,21 +41,40 @@ class Reglages(private val contexte: Context) {
 
   var fleche: Fleche
     get() {
-      val forme = Forme.entries.find { it.name == memoire.getString(FORME, null) } ?: Forme.FLECHE
-      val teinte = Teinte.entries.find { it.name == memoire.getString(TEINTE, null) } ?: Teinte.ROSE
-      return Fleche(forme, teinte, if (forme == Forme.IMAGE) image.lastModified() else 0)
+      val forme = choix(FORME, Forme.FLECHE)
+      return Fleche(
+        forme,
+        choix(TEINTE, Teinte.ROSE),
+        choix(TAILLE, Taille.MOYENNE),
+        choix(CONTOUR, Contour.FIN),
+        memoire.getInt(QUARTS, 0),
+        fichier(forme),
+      )
     }
     set(valeur) = memoire.edit {
       putString(FORME, valeur.forme.name)
       putString(TEINTE, valeur.teinte.name)
+      putString(TAILLE, valeur.taille.name)
+      putString(CONTOUR, valeur.contour.name)
+      putInt(QUARTS, valeur.quarts)
     }
 
+  fun fichier(forme: Forme) = when (forme) {
+    Forme.IMAGE -> image.lastModified()
+    Forme.MODELE -> modele.lastModified()
+    else -> 0
+  }
+
+  private inline fun <reified T : Enum<T>> choix(cle: String, defaut: T) =
+    enumValues<T>().find { it.name == memoire.getString(cle, null) } ?: defaut
+
   @Throws(IOException::class)
-  fun importer(adresse: Uri) {
-    val nouvelle = File(contexte.cacheDir, image.name)
-    lireImage(contexte, adresse, nouvelle)
-    if (!nouvelle.renameTo(image)) throw IOException("image non enregistrée")
-    fleche = fleche.copy(forme = Forme.IMAGE)
+  fun importer(adresse: Uri, forme: Forme) {
+    val cible = if (forme == Forme.MODELE) modele else image
+    val nouveau = File(contexte.cacheDir, cible.name)
+    if (forme == Forme.MODELE) copierModele(contexte, adresse, nouveau) else lireImage(contexte, adresse, nouveau)
+    if (!nouveau.renameTo(cible)) throw IOException("fichier non enregistré")
+    fleche = fleche.copy(forme = forme, quarts = 0)
   }
 }
 
