@@ -41,8 +41,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
-  vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
-  une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
+  vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
+  une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
+  dans un bouchon, il baisse avec la longueur qui reste.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
   téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
@@ -52,7 +53,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
-  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
+  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
   Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part

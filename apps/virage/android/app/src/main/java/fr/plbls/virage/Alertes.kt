@@ -18,6 +18,10 @@ private const val AFFICHAGE_M = 2000.0
 private const val PRECISION_M = 200.0
 private const val OUBLI_MS = 5 * 60_000L
 const val ZONE = "zone_danger"
+private const val FERMETURE = "fermeture"
+private const val BOUCHON = "bouchon"
+private const val TOMTOM = "tomtom"
+private const val ATTENTE_MIN_S = 120
 private val DISCRETS = setOf("travaux", "voie_fermee", "limitation")
 
 data class Alerte(
@@ -28,11 +32,24 @@ data class Alerte(
   val cap: Int? = null,
   val retardS: Int = 0,
   val kmh: Int? = null,
+  val source: String = "",
 )
 
 data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
 
-data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double)
+data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double) {
+  private val longueur by lazy { Ligne(alerte.points).longueur }
+  val fermee get() = alerte.genre == FERMETURE && fin > debut
+
+  fun retardS(parcouru: Double): Int = when {
+    fin <= parcouru -> 0
+    longueur <= 0 -> alerte.retardS
+    else -> (alerte.retardS * ((fin - max(debut, parcouru)) / longueur).coerceAtMost(1.0)).roundToInt()
+  }
+
+  fun discrete(parcouru: Double) =
+    alerte.genre in DISCRETS || alerte.genre == BOUCHON && alerte.source == TOMTOM && retardS(parcouru) < ATTENTE_MIN_S
+}
 
 data class Proche(val alerte: Alerte, val distanceM: Int, val resteM: Int) {
   val dedans get() = distanceM == 0
@@ -72,6 +89,7 @@ fun lireAlertes(reponse: JSONObject, recu: Long): Bulletin {
     Alerte(
       p.getString("id"), p.getString("genre"), p.getString("titre"), points,
       if (p.isNull("cap")) null else p.getInt("cap"), p.optInt("retard_s"), p.optInt("kmh").takeIf { it in LIMITES_KMH },
+      p.optString("source"),
     )
   }
   return Bulletin(alertes, manquantes, recu)
@@ -129,22 +147,22 @@ class Veille {
     val dedans = devant.filter { it.debut <= parcouru }
     val couverte = dedans.filter { it.alerte.genre == ZONE }.maxOfOrNull(Reperee::fin) ?: -1.0
     val affichee = dedans.firstOrNull { it.alerte.genre == ZONE }
-      ?: devant.firstOrNull { it.debut - parcouru in 0.0..AFFICHAGE_M && it.alerte.genre !in DISCRETS }
+      ?: devant.firstOrNull { it.debut - parcouru in 0.0..AFFICHAGE_M && !it.discrete(parcouru) }
       ?: premiere
     val distance = (affichee.debut - parcouru).coerceAtLeast(0.0)
     val proche = Proche(affichee.alerte, distance.arrondi(), ((if (distance > 0) affichee.fin else max(couverte, affichee.fin)) - parcouru).arrondi())
     vues.values.removeAll { maintenant - it > OUBLI_MS }
-    val nouvelles = devant.filter { it.debut - parcouru <= seuil(vitesse) && vues.put(it.alerte.id, maintenant) == null }
-      .filterNot { it.alerte.genre in DISCRETS || it.alerte.genre == ZONE && it.debut > parcouru && it.debut <= couverte }
+    val nouvelles = devant.filter { it.debut - parcouru <= seuil(vitesse) && !it.discrete(parcouru) && vues.put(it.alerte.id, maintenant) == null }
+      .filterNot { it.alerte.genre == ZONE && it.debut > parcouru && it.debut <= couverte }
       .distinctBy { it.alerte.titre }
-    return proche to nouvelles.joinToString(". ") { annonce(it, it.debut - parcouru) }.ifEmpty { null }
+    return proche to nouvelles.joinToString(". ") { annonce(it, parcouru) }.ifEmpty { null }
   }
 
-  private fun annonce(reperee: Reperee, distance: Double): String {
-    val alerte = reperee.alerte
-    val attente = (alerte.retardS / 60.0).roundToInt()
+  private fun annonce(reperee: Reperee, parcouru: Double): String {
+    val distance = reperee.debut - parcouru
+    val attente = (reperee.retardS(parcouru) / 60.0).roundToInt()
     val ou = if (distance < PAS_M) "" else " dans ${distanceParlee(distance)}"
-    return alerte.titre + ou + if (attente > 0) ", $attente minute${if (attente > 1) "s" else ""} d'attente" else ""
+    return reperee.alerte.titre + ou + if (attente > 0) ", $attente minute${if (attente > 1) "s" else ""} d'attente" else ""
   }
 
   private fun seuil(vitesse: Double) = when {
