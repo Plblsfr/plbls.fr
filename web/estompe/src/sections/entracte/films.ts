@@ -124,12 +124,12 @@ export function saveQuality(store: Pick<Storage, 'setItem'> | null, q: Quality) 
 export type AudioPref = 'auto' | 'vf' | 'vff' | 'vfq' | 'en'
 export type SubtitlePref = 'none' | 'forced' | 'fr' | 'en'
 export type BufferPref = 'normal' | 'long' | 'all'
-export interface PlayPrefs { audio: AudioPref; subtitles: SubtitlePref; volume: number; muted: boolean; buffer: BufferPref; wifiOnly: boolean; captions: boolean }
+export interface PlayPrefs { audio: AudioPref; subtitles: SubtitlePref; volume: number; muted: boolean; buffer: BufferPref; wifiOnly: boolean; captions: boolean; autoNext: boolean }
 export const BUFFER_PREFS: [BufferPref, string][] = [['normal', 'Normal (1 à 3 min)'], ['long', 'Long (15 min)'], ['all', 'Tout le film']]
 export const AUDIO_PREFS: [AudioPref, string][] = [['auto', 'Piste du fichier'], ['vf', 'Français (VF)'], ['vff', 'Français de France (VFF)'], ['vfq', 'Français du Québec (VFQ)'], ['en', 'Anglais']]
 export const SUBTITLE_PREFS: [SubtitlePref, string][] = [['none', 'Aucun'], ['forced', 'Forcés seulement'], ['fr', 'Français'], ['en', 'Anglais']]
 const PLAY_KEY = 'entracte.lecture'
-const PLAY_DEFAULTS: PlayPrefs = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false }
+const PLAY_DEFAULTS: PlayPrefs = { audio: 'auto', subtitles: 'none', volume: 100, muted: false, buffer: 'normal', wifiOnly: false, captions: false, autoNext: true }
 
 export function playPrefs(store: Pick<Storage, 'getItem'> | null): PlayPrefs {
   let p: Partial<PlayPrefs> = {}
@@ -142,6 +142,7 @@ export function playPrefs(store: Pick<Storage, 'getItem'> | null): PlayPrefs {
     buffer: BUFFER_PREFS.some(([id]) => id === p.buffer) ? p.buffer! : PLAY_DEFAULTS.buffer,
     wifiOnly: p.wifiOnly === true,
     captions: p.captions === true,
+    autoNext: p.autoNext !== false,
   }
 }
 
@@ -331,6 +332,8 @@ export function playError(e: unknown): string {
 }
 
 export const retryMessage = (e: unknown): string => failure(e).code === 'serveur_charge' ? 'Le serveur est très sollicité, nouvelle tentative…' : 'Connexion perdue, nouvelle tentative…'
+
+export const NEXT_COUNTDOWN = 10
 
 export const NEXT_BEFORE_END = 120
 

@@ -10,7 +10,7 @@
   import { RACCOURCIS } from '../../lib/lecteur'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
-  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, clock, episodeAfter, fullTitle, inIntro, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, clock, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -39,6 +39,9 @@
   let rechargement = $state(0)
   let cast = $state<CastState | null>(null)
   let next = $state<FilmItem | null>(null)
+  let autoNext = $state(saved.autoNext)
+  let enchainementAnnule = $state(false)
+  let compte = $state<number | null>(null)
 
   const playing = $derived(st === 'playing' || st === 'buffering')
   const back = $derived(item?.series_id ? hrefs.films('item', item.series_id) : hrefs.films('item', id))
@@ -58,11 +61,27 @@
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(id)}/intro-skipped`).catch(() => {})
   }
   const nextDue = $derived(!!next && !error && !reprise && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
+  const ouvrirSuivant = () => { if (next) router.go(hrefs.films('watch', next.id)) }
   const playNext = () => {
     if (!next) return
     void filmsApi.outroSkipped(id).catch(() => {})
-    router.go(hrefs.films('watch', next.id))
+    ouvrirSuivant()
   }
+  const enchainable = $derived(!!next && autoNext && !enchainementAnnule && !error && !reprise && !panel && !picker && (cast ?? 'disconnected') === 'disconnected' && (st === 'ended' || inIntro(position, tracks?.outro)))
+  const decompte = $derived(enchainable && (st === 'ended' || st === 'playing'))
+  $effect(() => { if (!enchainable) compte = null })
+  $effect(() => {
+    if (!decompte) return
+    let reste = untrack(() => compte) ?? NEXT_COUNTDOWN
+    compte = reste
+    const t = setInterval(() => {
+      compte = --reste
+      if (reste > 0) return
+      clearInterval(t)
+      ouvrirSuivant()
+    }, 1000)
+    return () => clearInterval(t)
+  })
   const findNext = async (it: FilmDetail): Promise<FilmItem | null> => {
     if (it.kind !== 'episode' || !it.series_id || it.season == null) return null
     const seasons = (await filmsApi.seasons(it.series_id)).items
@@ -109,6 +128,11 @@
     player?.setWifiOnly?.(on)
   }
 
+  const preferNext = (on: boolean) => {
+    autoNext = on
+    savePlayPrefs(store(), { autoNext: on })
+  }
+
   $effect(() => { const v = muted ? 0 : volume; player?.setVolume?.(v) })
 
   onMount(() => {
@@ -140,6 +164,7 @@
     item = null
     tracks = null
     next = null
+    enchainementAnnule = false
     error = ''
     reprise = ''
     st = 'unstarted'
@@ -189,6 +214,15 @@
   {/if}
   {#if skippable && !panel}
     <Bouton class="lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</Bouton>
+  {:else if compte !== null && next}
+    <div class="lecteur-saut film-suite" role="group" aria-label="Épisode suivant">
+      <span class="v-sr" role="status">Épisode suivant dans {NEXT_COUNTDOWN} secondes : {fullTitle(next)}</span>
+      <p aria-hidden="true"><strong>Épisode suivant dans {compte} s</strong><span class="v-ell">{fullTitle(next)}</span></p>
+      <div class="film-suite-actions">
+        <Bouton variante="rose" onclick={playNext}>Lire maintenant</Bouton>
+        <button class="lecteur-pastille" onclick={() => (enchainementAnnule = true)}>Annuler</button>
+      </div>
+    </div>
   {:else if nextDue && next && !panel}
     <Bouton class="lecteur-saut" onclick={playNext} title={fullTitle(next)}><Icon name="suivant" size={16} /> Épisode suivant</Bouton>
   {/if}
@@ -232,6 +266,7 @@
         <label class="film-pref-check"><input type="checkbox" checked={wifiOnly} onchange={(e) => preferWifi(e.currentTarget.checked)} /> Préchargement long en Wi-Fi seulement</label>
       {/if}
       <p class="film-pref-note">Garde la suite du film sur cet appareil jusqu'à la fermeture du titre. Sans effet quand le fichier est lu tel quel : le navigateur décide alors seul.</p>
+      <label class="film-pref-check"><input type="checkbox" checked={autoNext} onchange={(e) => preferNext(e.currentTarget.checked)} /> Enchaîner les épisodes</label>
     </section>
   {/if}
 {/snippet}

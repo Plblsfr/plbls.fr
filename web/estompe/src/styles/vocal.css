@@ -472,8 +472,11 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .film-player-sub { font-size: 11.5px; opacity: 0.7; }
 .film-to-voice { min-height: 44px; }
 .watch-wait { display: flex; align-items: center; gap: 10px; }
-.film-erreur-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.film-erreur-actions, .film-suite-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .film-erreur-actions { margin-top: 10px; }
+.film-suite { display: flex; flex-direction: column; gap: 10px; width: max-content; max-width: min(360px, calc(100% - 28px)); padding: 14px; border-radius: var(--r); background: #1e1b19; box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 12px 28px rgb(0 0 0 / 45%); }
+.film-suite p { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; }
+.film-suite p span { color: #d5cec6; font-size: 13px; }
 .film-cast { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--r); background: #1e1b19; }
 .film-tracks-panel { position: absolute; right: 14px; bottom: var(--lecteur-bas); z-index: 2; display: flex; flex-direction: column; gap: 1px; width: min(260px, calc(100% - 28px)); max-height: calc(100% - var(--lecteur-bas) - 80px); overflow-y: auto; padding: 6px; border-radius: var(--r); background: #1e1b19; box-shadow: 0 0 0 1px rgb(255 255 255 / 10%), 0 12px 28px rgb(0 0 0 / 45%); }
 .film-mh { padding: 8px 10px 4px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #a9a097; }
