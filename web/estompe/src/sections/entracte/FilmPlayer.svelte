@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { filmsApi, requestAt } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -10,7 +10,7 @@
   import { RACCOURCIS } from '../../lib/lecteur'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
-  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, clock, episodeAfter, fullTitle, inIntro, pickAudio, pickSubtitle, playPrefs, QUALITY_LABEL, resumeAt, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, clock, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -35,26 +35,53 @@
   let panel = $state(false)
   let picker = $state(false)
   let error = $state('')
+  let reprise = $state('')
+  let rechargement = $state(0)
   let cast = $state<CastState | null>(null)
   let next = $state<FilmItem | null>(null)
+  let autoNext = $state(saved.autoNext)
+  let enchainementAnnule = $state(false)
+  let compte = $state<number | null>(null)
 
   const playing = $derived(st === 'playing' || st === 'buffering')
   const back = $derived(item?.series_id ? hrefs.films('item', item.series_id) : hrefs.films('item', id))
-  const toggle = () => (playing ? player?.pause() : player?.play())
+  const reessayer = () => {
+    error = ''
+    if (!player) location.reload()
+    else if (item) player.retry?.()
+    else rechargement++
+  }
+  const toggle = () => (error ? reessayer() : playing ? player?.pause() : player?.play())
   const seek = (s: number) => { player?.seek(s); position = s }
   const intro = $derived(tracks?.intro ?? null)
-  const skippable = $derived(!error && inIntro(position, intro))
+  const skippable = $derived(!error && !reprise && inIntro(position, intro))
   const skip = () => {
     if (!intro || !skippable) return
     seek(intro.fin)
     void requestAt<void>(filmsApi.base, 'POST', `/titles/${encodeURIComponent(id)}/intro-skipped`).catch(() => {})
   }
-  const nextDue = $derived(!!next && !error && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
+  const nextDue = $derived(!!next && !error && !reprise && (st === 'ended' || atCredits(position, duration, tracks?.outro)))
+  const ouvrirSuivant = () => { if (next) router.go(hrefs.films('watch', next.id)) }
   const playNext = () => {
     if (!next) return
     void filmsApi.outroSkipped(id).catch(() => {})
-    router.go(hrefs.films('watch', next.id))
+    ouvrirSuivant()
   }
+  const enchainable = $derived(!!next && autoNext && !enchainementAnnule && !error && !reprise && !panel && !picker && (cast ?? 'disconnected') === 'disconnected' && (st === 'ended' || inIntro(position, tracks?.outro)))
+  const decompte = $derived(enchainable && (st === 'ended' || st === 'playing'))
+  $effect(() => { if (!enchainable) compte = null })
+  $effect(() => {
+    if (!decompte) return
+    let reste = untrack(() => compte) ?? NEXT_COUNTDOWN
+    compte = reste
+    const t = setInterval(() => {
+      compte = --reste
+      if (reste > 0) return
+      clearInterval(t)
+      ouvrirSuivant()
+    }, 1000)
+    return () => clearInterval(t)
+  })
   const findNext = async (it: FilmDetail): Promise<FilmItem | null> => {
     if (it.kind !== 'episode' || !it.series_id || it.season == null) return null
     const seasons = (await filmsApi.seasons(it.series_id)).items
@@ -101,6 +128,11 @@
     player?.setWifiOnly?.(on)
   }
 
+  const preferNext = (on: boolean) => {
+    autoNext = on
+    savePlayPrefs(store(), { autoNext: on })
+  }
+
   $effect(() => { const v = muted ? 0 : volume; player?.setVolume?.(v) })
 
   onMount(() => {
@@ -109,40 +141,54 @@
     void (async () => {
       const a = await providers.film(host!, {
         onState: (s) => { st = s; if (s === 'playing') error = '' },
-        onError: (m) => { error = m },
-        onTracks: (t) => { tracks = t; audioVoulu = null },
+        onError: (m) => { error = m; reprise = ''; player?.pause() },
+        onRetry: (m) => { error = ''; reprise = m },
+        onTracks: (t) => { tracks = t; audioVoulu = null; error = ''; reprise = '' },
         onCast: (s) => { cast = s },
       })
       if (gone) { a.destroy(); return }
       player = a
       poll = setInterval(() => { position = a.time(); duration = a.duration?.() || item?.duration || 0; buffered = a.buffered?.() ?? [] }, 500)
-    })().catch((e) => { if (!gone) notify.error(e, 'La lecture n’a pas pu démarrer'); error = 'La lecture n’a pas pu démarrer.' })
+    })().catch((e) => { error = playError(e) })
     return () => { gone = true; clearInterval(poll); player?.destroy(); player = null }
   })
 
   $effect(() => {
     const wanted = id
     const a = player
+    void rechargement
     if (!a) return
     let gone = false
+    let relance: ReturnType<typeof setTimeout> | undefined
+    if (untrack(() => st) !== 'unstarted') a.pause()
     item = null
     tracks = null
     next = null
+    enchainementAnnule = false
     error = ''
+    reprise = ''
     st = 'unstarted'
     position = 0
     duration = 0
     buffered = []
     panel = false
-    void (async () => {
+    const ouvrir = (essai: number) => void (async () => {
       const it = await filmsApi.item(wanted)
       if (gone) return
       item = it
+      reprise = ''
       a.load(wanted, resumeAt(it), true)
       const n = await findNext(it).catch(() => null)
       if (!gone) next = n
-    })().catch((e) => { if (!gone) { notify.error(e, 'La lecture n’a pas pu démarrer'); error = 'La lecture n’a pas pu démarrer.' } })
-    return () => { gone = true }
+    })().catch((e) => {
+      if (gone) return
+      const delai = RETRY_DELAYS[essai]
+      if (delai === undefined || !transientFailure(e)) { reprise = ''; error = playError(e); return }
+      reprise = retryMessage(e)
+      relance = setTimeout(() => ouvrir(essai + 1), delai)
+    })
+    ouvrir(0)
+    return () => { gone = true; clearTimeout(relance) }
   })
 </script>
 
@@ -153,13 +199,30 @@
 {/snippet}
 {#snippet calques()}
   {#if error}
-    <div class="lecteur-msg plbls-alert plbls-alert--erreur" role="alert"><p class="plbls-alert__corps">{error}</p></div>
+    <div class="lecteur-msg plbls-alert plbls-alert--erreur" role="alert">
+      <p class="plbls-alert__corps">{error}</p>
+      <div class="film-erreur-actions">
+        <Bouton compact onclick={reessayer}>Réessayer</Bouton>
+        <a class="plbls-button plbls-button--compact plbls-button--contour" href={back}>Retour à la fiche</a>
+      </div>
+    </div>
+  {:else if reprise}
+    <div class="lecteur-msg watch-wait plbls-alert" role="status"><span class="plbls-spinner plbls-spinner--sm" aria-hidden="true"></span><p class="plbls-alert__corps">{reprise}</p></div>
   {/if}
   {#if cast === 'connected' && !error}
     <div class="lecteur-msg film-cast" role="status"><Icon name="diffuser" size={18} /> Diffusion sur un autre appareil</div>
   {/if}
   {#if skippable && !panel}
     <Bouton class="lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</Bouton>
+  {:else if compte !== null && next}
+    <div class="lecteur-saut film-suite" role="group" aria-label="Épisode suivant">
+      <span class="v-sr" role="status">Épisode suivant dans {NEXT_COUNTDOWN} secondes : {fullTitle(next)}</span>
+      <p aria-hidden="true"><strong>Épisode suivant dans {compte} s</strong><span class="v-ell">{fullTitle(next)}</span></p>
+      <div class="film-suite-actions">
+        <Bouton variante="rose" onclick={playNext}>Lire maintenant</Bouton>
+        <button class="lecteur-pastille" onclick={() => (enchainementAnnule = true)}>Annuler</button>
+      </div>
+    </div>
   {:else if nextDue && next && !panel}
     <Bouton class="lecteur-saut" onclick={playNext} title={fullTitle(next)}><Icon name="suivant" size={16} /> Épisode suivant</Bouton>
   {/if}
@@ -203,6 +266,7 @@
         <label class="film-pref-check"><input type="checkbox" checked={wifiOnly} onchange={(e) => preferWifi(e.currentTarget.checked)} /> Préchargement long en Wi-Fi seulement</label>
       {/if}
       <p class="film-pref-note">Garde la suite du film sur cet appareil jusqu'à la fermeture du titre. Sans effet quand le fichier est lu tel quel : le navigateur décide alors seul.</p>
+      <label class="film-pref-check"><input type="checkbox" checked={autoNext} onchange={(e) => preferNext(e.currentTarget.checked)} /> Enchaîner les épisodes</label>
     </section>
   {/if}
 {/snippet}
@@ -212,7 +276,7 @@
 {/snippet}
 <Lecteur classe="film-player" label="Lecteur" lecture={playing} {position} duree={duration} tampon={buffered} bind:volume bind:muet={muted} onson={setSound}
   ontoggle={toggle} onseek={seek} onsaut={skip} sautable={skippable} sauts avance raccourcis={!!player && !picker} globaux={RACCOURCIS}
-  garder={cast === 'connected' || panel || picker} centre={error ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
+  garder={cast === 'connected' || panel || picker} centre={error || reprise ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
   {haut} {calques} {options}>
   <div class="watch-video" bind:this={host}></div>
 </Lecteur>

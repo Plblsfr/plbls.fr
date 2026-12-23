@@ -124,7 +124,9 @@ const ATTRIBUTION: &str = "WITH attendus AS (
     RETURNING sub, genre, titre_id, saison, obtenu_le";
 
 const REGARDES: &str = "INSERT INTO regardes (sub, titre_id)
-     SELECT p.sub, p.titre_id FROM progression p LEFT JOIN generiques g ON g.titre_id = p.titre_id
+     SELECT p.sub, x.titre FROM progression p LEFT JOIN generiques g ON g.titre_id = p.titre_id
+     CROSS JOIN LATERAL (SELECT p.titre_id UNION ALL
+                         SELECT j.jumeau FROM titres_jumeaux j WHERE j.titre_id = p.titre_id) x(titre)
      WHERE ($1::text IS NULL OR p.sub = $1) AND ($2::uuid IS NULL OR p.titre_id = $2)
        AND p.secondes_vues >= CASE WHEN g.debut > p.duree / 2 THEN LEAST(p.duree, g.debut) ELSE p.duree END * $3
      ON CONFLICT DO NOTHING RETURNING titre_id";
@@ -145,17 +147,16 @@ pub async fn attribuer(pool: &PgPool, sub: Option<&str>) -> Result<Vec<Badge>, s
 }
 
 pub async fn regarder(pool: &PgPool, sub: &str, titre: Uuid) -> Result<Vec<Badge>, sqlx::Error> {
-    let nouveau = sqlx::query(REGARDES)
+    let nouveaux = sqlx::query(REGARDES)
         .bind(Some(sub))
         .bind(titre)
         .bind(SEUIL_REGARDE)
-        .fetch_optional(pool)
-        .await?
-        .is_some();
-    if nouveau {
-        attribuer(pool, Some(sub)).await
-    } else {
+        .fetch_all(pool)
+        .await?;
+    if nouveaux.is_empty() {
         Ok(Vec::new())
+    } else {
+        attribuer(pool, Some(sub)).await
     }
 }
 
@@ -228,8 +229,12 @@ pub async fn sauter_fin(
         return Ok(None);
     };
     let saute = credit_fin(position, duree, generique);
-    if creditee || saute <= 0.0 {
+    if saute <= 0.0 {
         return Ok(Some(Vec::new()));
+    }
+    if creditee {
+        return progression::rapporter(pool, lectures, sub, titre, duree, duree, maintenant, 0.0)
+            .await;
     }
     let reserve = sqlx::query(
         "UPDATE progression SET fin_creditee = true WHERE sub = $1 AND titre_id = $2 AND NOT fin_creditee",
@@ -309,7 +314,8 @@ pub async fn badges_de(
            e.episodes, e.secondes
          FROM badges b JOIN titres t ON t.id = b.titre_id
          LEFT JOIN saisons sa ON sa.serie_id = b.titre_id AND sa.numero = b.saison
-         LEFT JOIN LATERAL (SELECT count(*) AS episodes, sum(x.duree) AS secondes FROM titres x
+         LEFT JOIN LATERAL (SELECT count(*) AS episodes,
+             sum(x.duree / (1 + (SELECT count(*) FROM titres_jumeaux j WHERE j.titre_id = x.id))) AS secondes FROM titres x
            WHERE b.genre <> 'film' AND x.serie_id = b.titre_id AND x.genre = 'episode'
              AND x.saison > 0 AND (b.saison IS NULL OR x.saison = b.saison)) e ON true
          WHERE b.sub = $1 AND ($2::text IS NULL OR (b.genre = $2 AND b.titre_id = $3
@@ -650,6 +656,25 @@ mod tests {
                         .is_empty(),
                     "la fin ne se crédite qu'une fois"
                 );
+                sqlx::query("INSERT INTO marques (sub, titre_id, vu) VALUES ('alice', $1, false)")
+                    .bind(e)
+                    .execute(&pool)
+                    .await
+                    .unwrap();
+                l.horloge += 60;
+                l.regarder("alice", e, 1050.0, 1050.0, 1200.0).await;
+                assert!(
+                    sauter_fin(&pool, &l.lectures, "alice", e, l.maintenant())
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .is_empty()
+                );
+                let marques: i64 = sqlx::query_scalar("SELECT count(*) FROM marques")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+                assert_eq!(marques, 0, "revu jusqu'au bout, le titre redevient vu");
             } else {
                 assert_eq!(
                     noms,

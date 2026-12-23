@@ -12,7 +12,7 @@
   const service = $derived(route.name === 'films' && route.section === 'watch' && route.id ? undefined : ongletsService(route))
 
   const notifier = async () => {
-    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée de tes demandes.')
+    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée des demandes.')
     else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')
   }
 </script>
@@ -23,8 +23,8 @@
       <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
       <span class="svc-ico" aria-hidden="true"><Icon name={service.icon} size={17} /></span>
       <p class="svc-titre v-ell">{service.titre}</p>
-      {#if route.name === 'films' && app.entracteMe?.permissions.request && entracte.push === 'off'}
-        <BoutonIcone icone="cloche" label="Être prévenu de mes demandes" onclick={() => void notifier()} />
+      {#if route.name === 'films' && (app.entracteMe?.permissions.request || app.entracteMe?.permissions.admin) && entracte.push === 'off'}
+        <BoutonIcone icone="cloche" label="Être prévenu des demandes" onclick={() => void notifier()} />
       {/if}
     </div>
   </header>

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Loader, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Loader, EtatVide, Etiquette, Bouton, BoutonIcone, confirmer } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import FilmPoster from './FilmPoster.svelte'
+  import { films } from './films.svelte'
   import { episodeLabel, episodesLabel, historyDays, shortDuration, type FilmItem, type HistoryEntry } from './films'
 
   let items = $state<FilmItem[]>([])
@@ -34,10 +35,30 @@
     } catch (e) { if (mine === turn) notify.error(e, 'L’historique est indisponible') } finally { if (mine === turn) loading = false }
   }
 
+  let page: HTMLElement
+  async function retirer(e: HistoryEntry) {
+    const quoi = groupe(e) ? `${titre(e)} · ${episodesLabel(e.episodes)}` : serie(e) ? `${titre(e)} · ${episodeLabel(e.item)}` : titre(e)
+    if (!(await confirmer({ titre: 'Retirer de l’historique ?', message: `« ${quoi} » reste marqué comme vu. Tes badges et tes statistiques ne changent pas.`, action: 'Retirer' }))) return
+    const ids = new Set(e.episodes.map((x) => x.id))
+    const retires = items.filter((i) => ids.has(i.id))
+    items = items.filter((i) => !ids.has(i.id))
+    total -= retires.length
+    page.focus({ preventScroll: true })
+    try {
+      await filmsApi.removeHistory([...ids])
+      films.seen = total
+      notify.ok('Retiré de l’historique.')
+    } catch (err) {
+      items = [...items.filter((i) => !ids.has(i.id)), ...retires].sort((a, b) => (b.seen_at ?? '').localeCompare(a.seen_at ?? ''))
+      total += retires.length
+      notify.error(err, 'L’historique n’a pas pu être modifié')
+    }
+  }
+
   $effect(() => { void load(0) })
 </script>
 
-<div class="film-page">
+<div class="film-page" bind:this={page} tabindex="-1">
   <div class="film-filters">
     <h2 class="v-titre film-filters-title">Historique</h2>
     {#if total > 0}<span class="v-note">{total} {total > 1 ? 'titres vus' : 'titre vu'}</span>{/if}
@@ -52,7 +73,7 @@
         <h3 class="v-titre film-jour-titre">{d.label}</h3>
         <ul class="film-jour-liste">
           {#each d.entries as e (e.key)}
-            <li>
+            <li class="film-vu-ligne">
               <a class="film-vu" href={cible(e)}>
                 <span class="film-vu-art"><FilmPoster id={serie(e) ? e.item.series_id! : e.item.id} title={titre(e)} image={serie(e) || e.item.poster} /></span>
                 <span class="film-vu-texte">
@@ -62,6 +83,7 @@
                 {#if e.episodes.every((x) => x.available === false)}<Etiquette>Indisponible</Etiquette>{/if}
                 <span class="v-mono v-mute film-vu-heure">{heure(e)}</span>
               </a>
+              <BoutonIcone class="film-vu-retirer" icone="x" label="Retirer {titre(e)} de l’historique" titre="Retirer de l’historique" onclick={() => void retirer(e)} />
             </li>
           {/each}
         </ul>
@@ -74,6 +96,10 @@
 </div>
 
 <style>
+  .film-page:focus { outline: none; }
+  .film-vu-ligne { position: relative; }
+  .film-vu-ligne > .film-vu { padding-right: 60px; }
+  .film-vu-ligne > :global(.film-vu-retirer) { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); }
   .film-jour { display: flex; flex-direction: column; gap: 10px; }
   .film-jour-titre { font-size: 15px; color: var(--gris); }
   .film-jour-liste { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }

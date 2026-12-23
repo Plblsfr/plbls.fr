@@ -298,6 +298,7 @@ pub fn titre(service: Service, v: &Value) -> Option<Value> {
         "monitored": v["monitored"] == true,
         "profile": positif(v, "qualityProfileId"),
         "folder": texte(v, "rootFolderPath"),
+        "tags": v["tags"].as_array().cloned().unwrap_or_default(),
         "status": texte(v, "status"),
     });
     match service {

@@ -1,7 +1,7 @@
 import { filmsApi, ApiError } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { debug } from '../../lib/debuglog.svelte'
-import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playPrefs, saveDue, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
+import { absolute, castRefusal, castType, mergeRanges, shiftCues, needsReopen, pickAudio, pickSubtitle, playError, playPrefs, RETRY_DELAYS, retryMessage, saveDue, transientFailure, bufferedAhead, savedQuality, savePlayPrefs, saveQuality, support, effectiveBuffer, refuseCodec, refusedCodecs, type BufferPref, type CastState, type FilmPlayback, type FilmTracks, type Quality, type Range } from '../../sections/entracte/films'
 import { playerError } from './watch'
 
 import type Hls from 'hls.js'
@@ -15,7 +15,8 @@ export type PState = 'unstarted' | 'playing' | 'paused' | 'buffering' | 'ended' 
 export interface Handlers {
   onState(s: PState): void
   /** `media` : l'appareil n'a pas su décoder le flux (et non une erreur de réseau ou d'accès). */
-  onError(msg: string, media?: boolean): void
+  onError(msg: string, media?: boolean, coupure?: ApiError): void
+  onRetry?(msg: string): void
   /** Le navigateur ou la webview a refusé la lecture automatique. */
   onBlocked?(): void
   onTracks?(t: FilmTracks): void
@@ -47,6 +48,7 @@ export interface Adapter {
   /** Ouvre le choix de l'appareil du navigateur ; renvoie le message à afficher si la diffusion n'a pas pu être proposée. */
   cast?(): Promise<string | null>
   load(ref: string, start: number, play: boolean): void
+  retry?(): void
   play(): void
   pause(): void
   seek(s: number): void
@@ -176,6 +178,16 @@ const isHls = (u: string) => /\.m3u8(\?|#|$)/i.test(u)
 const HLS_MIME = 'application/vnd.apple.mpegurl'
 const AVANCE_PRETE = 5
 
+function coupureReseau(statut = 0, requete?: unknown): ApiError {
+  let code = statut >= 400 && statut < 500 ? 'stream_expired' : `http_${statut}`
+  try {
+    const corps = (requete as { response: string | ArrayBuffer }).response
+    const lu: unknown = JSON.parse(typeof corps === 'string' ? corps : new TextDecoder().decode(corps)).error
+    if (typeof lu === 'string') code = lu
+  } catch { return new ApiError(statut, code, '') }
+  return new ApiError(statut, code, '')
+}
+
 interface Prechargement { budget: () => Budget | null; depot: () => Depot | undefined }
 
 function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls: () => boolean = () => false, hlsConfig: Partial<HlsConfig> = {}, prechargement?: Prechargement): { adapter: Adapter; video: HTMLVideoElement; wake: () => void } {
@@ -198,7 +210,7 @@ function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls:
   for (const ev of ['playing', 'canplay', 'pause', 'ended', 'seeked']) v.addEventListener(ev, () => { if (ev !== 'pause' || !v.seeking) { buffering = false; emit() } })
   v.addEventListener('error', () => {
     debug.log('warn', 'lecteur', `erreur vidéo ${v.error?.code ?? '?'} : ${v.error?.message || 'sans détail'}`)
-    h.onError('Cette vidéo ne peut pas être lue (format ou accès refusé par le site qui l\'héberge).', v.error?.code === 3 || v.error?.code === 4)
+    h.onError('Cette vidéo ne peut pas être lue (format ou accès refusé par le site qui l\'héberge).', v.error?.code === 3 || v.error?.code === 4, v.error?.code === 2 ? coupureReseau() : undefined)
   })
   const detach = () => { hls?.destroy(); hls = null; avance?.destroy(); avance = null }
   const ranges = () => { const r: Range[] = []; for (let i = 0; i < v.buffered.length; i++) r.push([v.buffered.start(i), v.buffered.end(i)]); return r }
@@ -232,12 +244,12 @@ function htmlVideo(el: HTMLElement, h: Handlers, crossOrigin = false, nativeHls:
           l.on(Hls.Events.ERROR, (_, d) => {
             if (!d.fatal) return
             debug.log('warn', 'lecteur', `HLS ${d.type} : ${d.details}${d.response ? ` (HTTP ${d.response.code})` : ''}`)
-            h.onError('Le flux vidéo ne peut pas être lu (réseau ou accès refusé).', d.type === 'mediaError')
+            h.onError('Le flux vidéo ne peut pas être lu (réseau ou accès refusé).', d.type === 'mediaError', d.type === 'networkError' ? coupureReseau(d.response?.code, d.networkDetails) : undefined)
           })
           l.on(Hls.Events.MANIFEST_PARSED, go)
           l.loadSource(ref)
           l.attachMedia(v)
-        }).catch(() => v.canPlayType(HLS_MIME) ? native() : h.onError("Le lecteur HLS n'a pas pu être chargé."))
+        }).catch(() => v.canPlayType(HLS_MIME) ? native() : h.onError("Le lecteur HLS n'a pas pu être chargé.", false, coupureReseau()))
         return
       }
       native()
@@ -272,6 +284,12 @@ const film: Factory = async (el, h) => {
   let savedAt = 0
   let position = 0
   let guet: ReturnType<typeof setTimeout> | undefined
+  let relance: ReturnType<typeof setTimeout> | undefined
+  let essais = 0
+  let panne = false
+  let lance = false
+  let charge = false
+  let duree = 0
   let tele = false
   let audioPending = false
   let subPending = false
@@ -287,7 +305,7 @@ const film: Factory = async (el, h) => {
   void racine.then((r) => purgerRestes(r))
 
   const close = () => { if (stream) void filmsApi.close(stream.stream_id).catch(() => {}); stream = null }
-  const total = () => stream?.duration || (Number.isFinite(video.duration) ? video.duration + offset : 0)
+  const total = () => stream?.duration || duree || (charge && Number.isFinite(video.duration) ? video.duration + offset : 0)
   const save = () => {
     const duration = total()
     if (!ref || position <= 0 || !Number.isFinite(duration) || duration <= 0) return
@@ -303,13 +321,16 @@ const film: Factory = async (el, h) => {
   const open = async (start: number, play: boolean) => {
     const turn = ++opening
     clearTimeout(guet)
+    clearTimeout(relance)
+    relance = undefined
+    lance = play
     close()
     if (audioPending) {
       const pref = playPrefs(store()).audio
-      const tracks = pref === 'auto' ? [] : await filmsApi.item(ref).then((i) => i.audio ?? [], () => [])
+      const tracks = pref === 'auto' ? [] : await filmsApi.item(ref).then((i) => i.audio ?? [], () => null)
       if (gone || turn !== opening) return
-      if (audioPending) audio = pickAudio(tracks, pref)
-      audioPending = false
+      if (audioPending) audio = pickAudio(tracks ?? [], pref)
+      audioPending &&= tracks === null
     }
     const ask = (q: Quality) => filmsApi.playback(ref, {
       direct: !forceHls,
@@ -336,6 +357,8 @@ const film: Factory = async (el, h) => {
         }
       }
       stream = p
+      panne = false
+      duree = p.duration
       debug.log('info', 'lecteur', `flux ${p.mode}, qualité ${p.quality ?? quality}`)
       if (p.mode === 'direct' && play) guet = setTimeout(() => { if (stream === p && video.readyState < 2) repli(`aucune image après ${ATTENTE_DIRECT_MS / 1000} s en lecture directe`) }, ATTENTE_DIRECT_MS)
       offset = p.offset ?? 0
@@ -353,15 +376,32 @@ const film: Factory = async (el, h) => {
       }
       showSubtitle()
       h.onTracks?.({ audio: p.audio, subtitles: p.subtitles, audioN: audio, subN: sub, qualities: p.qualities, quality: p.quality ?? quality, intro: p.intro ?? null, outro: p.outro ?? null })
+      charge = true
       adapter.load(filmsApi.base + p.url, Math.max(0, start - offset), play && !distant)
       if (distant) void envoyer(p, start, play)
     } catch (e) {
-      if (!gone) h.onError(e instanceof ApiError ? e.message : 'La lecture n’a pas pu démarrer.')
+      if (!gone && turn === opening) echouer(e)
     }
   }
-  const repli = (m: string, media = false) => {
+  const reprendre = (e: unknown): boolean => {
+    const delai = RETRY_DELAYS[essais]
+    if (!h.onRetry || delai === undefined || !transientFailure(e)) return false
+    essais++
+    panne = true
+    close()
+    debug.log('info', 'lecteur', `nouvelle tentative ${essais} dans ${delai / 1000} s`)
+    h.onRetry(retryMessage(e))
+    h.onState(lance ? 'buffering' : 'paused')
+    relance = setTimeout(() => void open(position, lance), delai)
+    return true
+  }
+  const abandonner = (m: string) => { panne = true; close(); h.onError(m) }
+  const echouer = (e: unknown) => { if (!reprendre(e)) abandonner(playError(e)) }
+  const repli = (m: string, media = false, coupure?: ApiError) => {
     clearTimeout(guet)
-    if (gone) return
+    if (gone || panne) return
+    if (charge && !distant && video.seeking) position = now()
+    if (ref && coupure && reprendre(coupure)) return
     const copied = stream?.mode === 'hls' && stream.video?.copy ? stream.video.codec : null
     if (ref && media && copied && copied !== 'h264' && !refusedCodecs(store()).includes(copied)) {
       refuseCodec(store(), copied)
@@ -369,15 +409,15 @@ const film: Factory = async (el, h) => {
       void open(position, true)
       return
     }
-    if (!ref || retried) { h.onError(m); return }
+    if (!ref || retried) { abandonner(coupure ? playError(coupure) : m); return }
     retried = true
     forceHls = true
     debug.log('info', 'lecteur', 'repli sur le flux transcodé (HLS)')
-    void open(position, true)
+    void open(position, coupure ? lance : true)
   }
   const { adapter, video, wake } = htmlVideo(el, {
     ...h,
-    onState: (s) => { if (s === 'playing') { retried = false; clearTimeout(guet) } if (!distant) h.onState(s) },
+    onState: (s) => { if (s === 'playing' && !panne) { retried = false; essais = 0; clearTimeout(guet) } if (!distant && !relance) h.onState(s) },
     onError: repli,
   }, true, () => tele, TAMPON_FILM, {
     budget: () => BUDGETS[effectiveBuffer(playPrefs(store()), platform.network?.kind() ?? 'unknown')],
@@ -392,7 +432,7 @@ const film: Factory = async (el, h) => {
       return castRefusal(name)
     }
   }
-  const now = () => (distant ? position : absolute(video.currentTime, offset))
+  const now = () => (distant || panne ? position : absolute(video.currentTime, offset))
   const envoyer = async (p: FilmPlayback, start: number, play: boolean) => {
     const titre = await filmsApi.item(ref).then((i) => i.title, () => '')
     if (gone || stream !== p || !natif) return
@@ -479,25 +519,28 @@ const film: Factory = async (el, h) => {
     }
   })
   video.addEventListener('timeupdate', () => {
-    if (!distant && video.currentTime > 0) position = absolute(video.currentTime, offset)
+    if (!distant && charge && video.currentTime > 0) position = absolute(video.currentTime, offset)
     if (stream && saveDue(savedAt, Date.now())) save()
   })
   video.addEventListener('pause', () => { if (stream && !video.seeking) save() })
   video.textTracks.addEventListener('change', showSubtitle)
   const leave = () => { if (stream) filmsApi.closeOnExit(stream.stream_id) }
   window.addEventListener('pagehide', leave)
+  const enLecture = () => (distant ? distantLecture : panne ? lance : !video.paused)
+  const vouloir = (v: boolean) => { lance = v; if (relance) h.onState(v ? 'buffering' : 'paused') }
   return {
     ...adapter,
-    play: () => (distant ? natif?.commande('play') : adapter.play()),
-    pause: () => (distant ? natif?.commande('pause') : adapter.pause()),
+    play: () => { vouloir(true); if (distant) natif?.commande('play'); else adapter.play() },
+    pause: () => { vouloir(false); if (distant) natif?.commande('pause'); else adapter.pause() },
     state: () => (distant ? (distantFini ? 'ended' : distantLecture ? 'playing' : 'paused') : adapter.state()),
     ready: () => distant || adapter.ready!(),
     time: now,
     duration: total,
     buffered: () => adapter.buffered!().map(([a, b]): Range => [absolute(a, offset), absolute(b, offset)]),
     seek: (s) => {
+      if (panne) { position = s; charge = false; video.pause(); return }
       const ready = Number.isFinite(video.duration) ? video.duration : 0
-      if (stream?.mode === 'hls' && stream.offset !== undefined && (tele || distant || needsReopen(s, offset, ready))) { position = s; void open(s, distant ? distantLecture : !video.paused); return }
+      if (stream?.mode === 'hls' && stream.offset !== undefined && (tele || distant || needsReopen(s, offset, ready))) { position = s; void open(s, enLecture()); return }
       if (distant) { position = s; natif?.commande('seek', Math.max(0, s - offset)); return }
       adapter.seek(Math.max(0, s - offset))
     },
@@ -514,15 +557,20 @@ const film: Factory = async (el, h) => {
       forceHls = false
       retried = false
       tele = false
+      essais = 0
+      panne = false
+      charge = false
+      duree = 0
       void open(start, play)
     },
-    setAudio: (n) => { audio = n; audioPending = false; void open(now(), distant ? distantLecture : !video.paused) },
+    retry: () => { essais = 0; retried = false; void open(position, true) },
+    setAudio: (n) => { audio = n; audioPending = false; void open(now(), enLecture()) },
     setSubtitle: (n) => { sub = n; subPending = false; showSubtitle(); if (distant && stream) void open(now(), distantLecture) },
-    setQuality: (q) => { quality = q; saveQuality(store(), q); void open(now(), distant ? distantLecture : !video.paused) },
+    setQuality: (q) => { quality = q; saveQuality(store(), q); void open(now(), enLecture()) },
     setBuffer: (b) => { savePlayPrefs(store(), { buffer: b }); wake() },
     setWifiOnly: (on) => { savePlayPrefs(store(), { wifiOnly: on }); wake() },
     ...(natif ? { cast: versTele } : remote ? { cast } : {}),
-    destroy: () => { gone = true; suivre?.(); if (distant) natif?.commande('stop'); clearTimeout(guet); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
+    destroy: () => { gone = true; suivre?.(); if (distant) natif?.commande('stop'); clearTimeout(guet); clearTimeout(relance); unwatch?.(); window.removeEventListener('pagehide', leave); save(); close(); adapter.destroy(); void depot?.close(true); depot = undefined },
   }
 }
 

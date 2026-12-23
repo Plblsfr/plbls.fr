@@ -1,3 +1,4 @@
+import type { ArrTitle } from './arr'
 import type { FilmItem } from './films'
 
 export interface EntracteMe {
@@ -27,6 +28,7 @@ export interface EntracteRequest {
   joined_existing?: boolean
   sent?: boolean
   send_error?: string | null
+  folder_kept?: boolean
   requesters?: { name: string; joined_at: string }[]
 }
 
@@ -40,12 +42,25 @@ export interface SendOptions {
 export interface SendChoice { folder: string; profile: number; tags: number[] }
 
 /** Choix présenté à l'ouverture : les réglages habituels de Radarr/Sonarr, à défaut les premiers proposés ; rien s'il manque un dossier ou un profil. */
-export function initialChoice(o: SendOptions): SendChoice | null {
-  const folder = o.folders.find((f) => f.path === o.defaults.folder) ?? o.folders[0]
-  const profile = o.profiles.find((p) => p.id === o.defaults.profile) ?? o.profiles[0]
+export function initialChoice(o: SendOptions, existing?: Pick<ArrTitle, 'folder' | 'profile' | 'tags'> | null): SendChoice | null {
+  const d = existing ?? o.defaults
+  const folder = o.folders.find((f) => f.path === d.folder) ?? o.folders[0]
+  const profile = o.profiles.find((p) => p.id === d.profile) ?? o.profiles[0]
   if (!folder || !profile) return null
-  return { folder: folder.path, profile: profile.id, tags: o.defaults.tags.filter((t) => o.tags.some((x) => x.id === t)) }
+  return { folder: folder.path, profile: profile.id, tags: (d.tags ?? []).filter((t) => o.tags.some((x) => x.id === t)) }
 }
+
+export function changedChoice(initial: SendChoice | null, choice: SendChoice | null): Partial<SendChoice> {
+  if (!initial || !choice) return {}
+  const tags = (l: number[]) => [...l].sort((a, b) => a - b).join()
+  return {
+    ...(choice.folder !== initial.folder ? { folder: choice.folder } : {}),
+    ...(choice.profile !== initial.profile ? { profile: choice.profile } : {}),
+    ...(tags(choice.tags) !== tags(initial.tags) ? { tags: choice.tags } : {}),
+  }
+}
+
+export const folderKept = (title: string, service: string) => `« ${title} » était déjà dans ${service} : son emplacement n’a pas été changé, pour ne déplacer aucun fichier. Change-le dans ${service} si besoin.`
 
 export function freeSpace(octets: number | null): string {
   if (octets === null || octets < 0) return ''

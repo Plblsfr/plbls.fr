@@ -58,7 +58,13 @@
 
   const aller = (s: number) => { if (pilotable) onseek(borne(s, d)) }
   const regler = (v: { volume: number; muet: boolean }) => { volume = v.volume; muet = v.muet; onson?.(v.volume, v.muet) }
-  const basculerPlein = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void racine?.requestFullscreen?.()?.catch(() => {}) }
+  type VideoIos = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
+  const pleinPossible = 'requestFullscreen' in Element.prototype || 'webkitEnterFullscreen' in HTMLVideoElement.prototype
+  const basculerPlein = () => {
+    if (document.fullscreenElement) return void document.exitFullscreen()
+    if (racine?.requestFullscreen) return void racine.requestFullscreen().catch(() => {})
+    try { racine?.querySelector<VideoIos>('video')?.webkitEnterFullscreen?.() } catch { return }
+  }
 
   const wake = () => {
     idle = false
@@ -129,8 +135,8 @@
       {#if !compact}{@render piste()}{/if}
       <button class="lecteur-btn" disabled={!pilotable} onclick={ontoggle} aria-label={lecture ? 'Pause' : 'Lecture'} title={raccourcis ? 'Espace ou K' : undefined} aria-keyshortcuts={raccourcis ? 'Space K' : undefined}><Icon name={lecture ? 'pause' : 'lecture'} size={22} /></button>
       {#if sauts}
-        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position - 10)} aria-label="Reculer de 10 secondes" title={raccourcis ? 'Flèche gauche ou J' : undefined} aria-keyshortcuts={raccourcis ? 'ArrowLeft J' : undefined}>−10 s</button>
-        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position + 30)} aria-label="Avancer de 30 secondes">+30 s</button>
+        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position - SEEK_STEP)} aria-label="Reculer de 10 secondes" title={raccourcis ? 'Flèche gauche ou J' : undefined} aria-keyshortcuts={raccourcis ? 'ArrowLeft J' : undefined}>−10 s</button>
+        <button class="lecteur-pastille" disabled={!pilotable || !d} onclick={() => aller(position + SEEK_STEP)} aria-label="Avancer de 10 secondes" title={raccourcis ? 'Flèche droite ou L' : undefined} aria-keyshortcuts={raccourcis ? 'ArrowRight L' : undefined}>+10 s</button>
       {/if}
       <span class="lecteur-temps v-mono">{clock(affiche)}{d ? ` / ${clock(d)}` : ''}</span>
       {#if compact}{@render piste()}{/if}
@@ -140,7 +146,7 @@
       <input class="lecteur-range lecteur-volume" style="--p:{muet ? 0 : volume}%" type="range" min="0" max="100" value={muet ? 0 : volume} aria-label="Volume" title={raccourcis ? 'Flèches haut et bas' : undefined}
         oninput={(e) => { const v = Number(e.currentTarget.value); regler({ volume: v, muet: v === 0 }) }} />
       {#if options}<div class="lecteur-options">{@render options()}</div>{/if}
-      {#if pleinEcran}<button class="lecteur-btn" onclick={basculerPlein} aria-label="Plein écran" title={raccourcis ? 'F' : undefined} aria-keyshortcuts={raccourcis ? 'F' : undefined}><Icon name="agrandir" size={20} /></button>{/if}
+      {#if pleinEcran && pleinPossible}<button class="lecteur-btn" onclick={basculerPlein} aria-label="Plein écran" title={raccourcis ? 'F' : undefined} aria-keyshortcuts={raccourcis ? 'F' : undefined}><Icon name="agrandir" size={20} /></button>{/if}
       {#if fin}<div class="lecteur-fin">{@render fin()}</div>{/if}
     </div>
   {/if}
