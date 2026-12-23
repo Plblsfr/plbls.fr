@@ -64,14 +64,13 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
   fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
   une fermeture en un seul point compte à moins de 15 m du tracé. Rien ne change sans accord.
-  Sans clé TomTom sur le serveur, il n'y a rien à éviter.
-  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, seules les fermetures de Bison Futé sont évitées.
+  Si TomTom ne répond pas, l'écran de choix indique « Bouchons inconnus », et en route un tel trajet n'est proposé que pour éviter une fermeture.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
   Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
   par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
-  le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant, les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
+  le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
 - **Flèche** (`Fleche.kt`, `Modele.kt`) : une voiture en 3D, cinq autres formes en relief, six couleurs, trois tailles et trois contours. Le téléphone calcule lui-même le dessin, ombre comprise, selon
   l'inclinaison de la carte et le cap, et le refait quand l'un des deux change de 3° ; il garde au moins 40° d'inclinaison pour que le relief se voie aussi sur une carte à plat. La voiture (`assets/voiture.glb`) est produite

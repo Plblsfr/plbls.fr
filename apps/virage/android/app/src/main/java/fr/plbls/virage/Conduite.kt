@@ -119,7 +119,7 @@ fun Virage.suiteDuTrajet(): List<Pair<Double, Double>> {
 }
 
 private suspend fun Virage.recalculer(route: EnRoute, position: Location): EnRoute? {
-  val serveur = portee.async { tenter { demanderTrajets(session, position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
+  val serveur = portee.async { tenter { demanderTrajets(position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
   val telephone = portee.async(Dispatchers.IO) { secours.trajet(position, route) }
   val trajet = auPlusVite(serveur, telephone, PATIENCE_MS) { retrouver(it, route.trajet) } ?: return null
   return route.copy(trajet = trajet.copy(genre = if (trajet.genre == HORS_RESEAU) route.trajet?.genre ?: HORS_RESEAU else trajet.genre))

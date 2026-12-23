@@ -23,7 +23,7 @@ private const val GAIN_MIN_S = 120
 data class Proposition(val route: EnRoute, val gainS: Int, val fermeture: Boolean)
 
 fun choisirDetour(trajets: List<Trajet>, resteS: Int, fermeture: Boolean, alertes: List<Alerte>): Pair<Trajet, Int>? {
-  val meilleur = trajets.filterNot { it.fermeture || reperer(alertes, Ligne(it.trace)).any(Reperee::fermee) }.minByOrNull(Trajet::totalS) ?: return null
+  val meilleur = trajets.filterNot { it.fermeture || it.bouchonsInconnus && !fermeture || reperer(alertes, Ligne(it.trace)).any(Reperee::fermee) }.minByOrNull(Trajet::totalS) ?: return null
   val gain = resteS - meilleur.totalS
   return (meilleur to gain).takeIf { fermeture || gain >= GAIN_MIN_S }
 }
@@ -37,7 +37,7 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
     if ((retardS.value >= RETARD_MIN_S || fermeture) && guidage.value?.horsRoute == false) {
       val position = positions.first()
       val suite = route.copy(etape = etapeRestante)
-      val trajets = tenter { demanderTrajets(session, position, suite) }.valeur.orEmpty()
+      val trajets = tenter { demanderTrajets(position, suite) }.valeur.orEmpty()
       val reste = guidage.value?.resteS
       val detour = reste?.let {
         withContext(Dispatchers.Default) {

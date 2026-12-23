@@ -203,6 +203,14 @@
           android:orientation="horizontal" />
       </HorizontalScrollView>
 
+      <Button
+        android:id="@+id/consommation"
+        style="@style/Puce"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:backgroundTint="@color/papier_3" />
+
       <TextView
         style="@style/Rubrique"
         android:layout_width="match_parent"
