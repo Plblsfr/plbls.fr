@@ -33,6 +33,7 @@ class PerteGpsTest {
   @After
   fun ranger() {
     ServiceTrajet.arreter(contexte)
+    contexte.virage.carnet.oublier()
     service.removeTestProvider(source)
   }
 
