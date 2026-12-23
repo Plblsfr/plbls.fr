@@ -170,8 +170,10 @@ class EcranTelephone : ComponentActivity() {
     listOf(tete, panneau).forEach { (it.parent as ViewGroup).removeView(it) }
     val defile = ScrollView(this).apply {
       isVerticalScrollBarEnabled = false
-      addView(panneau, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+      isFillViewport = true
+      addView(FrameLayout(context).apply { addView(panneau, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) })
     }
+    tete.updatePadding(bottom = resources.getDimensionPixelSize(R.dimen.marge_panneau) / 2)
     colonne.orientation = LinearLayout.VERTICAL
     colonne.addView(tete)
     colonne.addView(defile, LinearLayout.LayoutParams(-1, 0, 1f))
