@@ -1,5 +1,5 @@
 // Versions de chaque élément, stockées dans .version à la racine et montées une fois par livraison (fusion de la PR de version) :
-//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, ui) ;
+//  - éléments d'Estompe (api, app) et services (security, aegis, entracte, sablier, regie, tirelire, griffon, escale, pellicule, vigie, ui), et Virage (virage) ;
 //  - les éléments concernés sont ceux dont un dossier a changé dans la fusion (ELEMENTS) ; pour un service, un fichier .md ne compte pas ;
 //  - fusions en attente (depuis le dernier commit de main qui a modifié .version) comptées ensemble : minor +1 (patch remis à 0) si au moins une
 //    branche feat/… a touché l'élément, sinon patch +1, quel que soit le nombre de fusions ; release/… (notes de version) ne compte pas.
@@ -22,6 +22,7 @@ const ELEMENTS = [
   ['apps/estompe/crates/', ['app']],
   ['apps/estompe/windows/', ['app']],
   ['apps/estompe/android/', ['app']],
+  ['apps/virage/', ['virage']],
 ]
 
 /** @param {string[]} files chemins modifiés par la fusion @returns {string[]} */

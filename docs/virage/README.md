@@ -8,7 +8,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 | Où | Quoi |
 |---|---|
 | `apps/virage/android` | application Kotlin native : écran du téléphone et service Android Auto |
-| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, lancé à la main |
+| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, sur un tag `virage-v*` ou à la main |
 
 ## Fonctionnement
 
@@ -116,8 +116,16 @@ Dans GitHub, environnement `livraison`, deux secrets :
 - `VIRAGE_KEYSTORE_B64` : résultat de `base64 -w0 virage.jks` ;
 - `VIRAGE_KEYSTORE_PASSWORD` : mot de passe choisi à la création.
 
-Le workflow `virage-livraison` produit ensuite `app-release.aab` (Google Play) et `app-release.apk` (téléphone seul). Le numéro de version Android est
-celui de l'exécution, donc toujours croissant.
+## Livrer une version
+
+Deux numéros, tous deux automatiques :
+
+- la version affichée (`versionName`) est `virage` dans [`.version`](../../.version). La PR de version la monte d'après les fusions en attente : `feat/` donne une mineure, le reste un correctif
+  ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
+- le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow.
+
+Pour livrer : fusionner la PR `chore(version)`, puis pousser le tag `virage-vX.Y.Z` à cette version (`scripts/creer-tags.bat` le propose). Le workflow `virage-livraison` produit alors
+`app-release.aab` (Google Play) et `app-release.apk` (téléphone seul), à récupérer dans ses Artifacts. Un tag différent de `.version` est refusé. Le lancer à la main donne un build d'essai de la branche choisie.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.
 

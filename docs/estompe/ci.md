@@ -51,7 +51,7 @@ documentation seule ne lance que `conventions`, ce `front` léger (et `changelog
 
 - `version-seule` : seul job de la PR de version (branche `ci/version`, `changements` et donc tous les autres jobs sont ignorés) ; échoue si un
   autre fichier que `.version`, les manifestes des services (`bump-version.mjs --fichiers`) et `CHANGELOG.md` change (hors suppression d'entrées de `changelog.d/`, regroupées par `scripts/estompe/changelog.mjs`), si `CHANGELOG.md` perd une ligne, si `.version` n'a pas les éléments `api` et `app`,
-  `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `ui` (et aucun autre) au format `x.y.z`,
+  `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`, `griffon`, `escale`, `pellicule`, `vigie`, `ui`, `virage` (et aucun autre) au format `x.y.z`,
   ou si un manifeste ne reprend pas la version de `.version` (`bump-version.mjs --manifestes` ne doit rien changer).
 - `changelog` : exige un nouveau `changelog.d/*.md` ; exempté pour `ci/`, `docs/`, `release/` et Dependabot.
 - `front` : job générique des projets npm (un seul `npm ci` du `package-lock.json` racine) : version de Node, copies de `@plbls/ui`,
