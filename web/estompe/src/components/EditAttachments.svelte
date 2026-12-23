@@ -65,7 +65,7 @@
         <button class="edit-att-x" onclick={() => items.splice(i, 1)} aria-label="Retirer {it.name}"><Icon name="x" size={14} /></button>
       </span>
     {/each}
-    {#if !items.length}<span class="edit-att-empty">Aucune pièce jointe : glissez ou collez un fichier.</span>{/if}
+    {#if !items.length}<span class="edit-att-empty">Aucune pièce jointe : glisse ou colle un fichier.</span>{/if}
   </div>
 {/if}
 

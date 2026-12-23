@@ -242,7 +242,7 @@ pub fn decider(reglages: &Reglages, e: &Evenement, user: &str, ou: &str) -> Opti
         return Some(n);
     }
     n.title = if mention {
-        format!("{auteur} vous a mentionné")
+        format!("{auteur} t'a mentionné")
     } else if !ou.is_empty() && lieu.dm.is_none() {
         format!("{auteur} · {ou}")
     } else {
@@ -348,7 +348,7 @@ mod tests {
                 "salon mentionné",
                 defaut(),
                 mentionne(salon()),
-                Some("alice vous a mentionné"),
+                Some("alice t'a mentionné"),
             ),
             (
                 "salon en tout",
@@ -401,7 +401,7 @@ mod tests {
                 "message privé coupé mais mentionné",
                 avec(|s| s.types.dm = false),
                 mentionne(mp()),
-                Some("alice vous a mentionné"),
+                Some("alice t'a mentionné"),
             ),
             (
                 "aperçu masqué",
@@ -655,7 +655,7 @@ mod tests {
         let n = decider(&Reglages::default(), &mentionne(salon()), "u", "général").unwrap();
         assert_eq!(
             serde_json::to_string(&n).unwrap(),
-            r##"{"title":"alice vous a mentionné","body":"salut","tag":"msg-7","url":"/#/s/s1/c1/7","conv":"c:c1","msg":"7","kind":"mention","silent":false,"sender":"alice","room":"général","text":"salut"}"##
+            r##"{"title":"alice t'a mentionné","body":"salut","tag":"msg-7","url":"/#/s/s1/c1/7","conv":"c:c1","msg":"7","kind":"mention","silent":false,"sender":"alice","room":"général","text":"salut"}"##
         );
     }
 

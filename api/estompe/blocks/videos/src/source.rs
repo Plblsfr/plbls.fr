@@ -306,7 +306,7 @@ mod tests {
 
     #[test]
     fn premier_lien_retire_la_ponctuation_et_limite_a_trois() {
-        let s = premier_lien("regardez https://youtu.be/dQw4w9WgXcQ, super").unwrap();
+        let s = premier_lien("regarde https://youtu.be/dQw4w9WgXcQ, super").unwrap();
         assert_eq!(s.reference, "dQw4w9WgXcQ");
         assert!(premier_lien("rien ici").is_none());
         let sans = "http://a http://b http://c https://youtu.be/dQw4w9WgXcQ";

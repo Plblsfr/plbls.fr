@@ -146,6 +146,7 @@
     if (files.length) ready = true
     else void restoreFiles(convKey).then((fs) => { if (!files.length && fs.length) void addFiles(fs); ready = true })
   })
+  const ENVOIS_SIMULTANES = 3
   const release = (f: Pending) => f.preview && URL.revokeObjectURL(f.preview)
   const drop = (f: Pending) => { release(f); files = files.filter((x) => x.key !== f.key); keepSession(convKey, files) }
   // Les aperçus restent valides tant que le brouillon existe : ils ne sont libérés qu'à l'envoi ou à la suppression.
@@ -187,20 +188,28 @@
 
   async function addFiles(list: Iterable<File>) {
     if (!canAttach) return
-    for (const file of list) {
+    const attente = [...list].map((file) => {
       const media = /^(image\/(png|jpe?g|gif|webp)|video\/(mp4|webm))$/.test(file.type)
       files.push({ key: ++seq, file, name: file.name, size: file.size, preview: media ? URL.createObjectURL(file) : undefined, video: file.type.startsWith('video/') })
-      const entry = files[files.length - 1] // proxy réactif de l'élément ajouté
-      try {
-        const a = await uploadAttachment(file)
-        entry.id = a.id
-        entry.name = a.name
-        entry.size = a.size
-      } catch (e) {
-        entry.failed = true
-        notify.error(e instanceof ApiError ? e : new Error(), `Envoi de « ${file.name} » impossible`)
-        if (!(e instanceof ApiError) && e instanceof Error && e.message) notify.info(e.message)
-      }
+      return files[files.length - 1]
+    })
+    await Promise.all(Array.from({ length: ENVOIS_SIMULTANES }, async () => {
+      for (let f = attente.shift(); f; f = attente.shift()) if (files.some((x) => x.key === f!.key)) await televerser(f)
+    }))
+  }
+
+  async function televerser(entry: Pending) {
+    const file = entry.file!
+    entry.failed = false
+    try {
+      const a = await uploadAttachment(file)
+      entry.id = a.id
+      entry.name = a.name
+      entry.size = a.size
+    } catch (e) {
+      entry.failed = true
+      notify.error(e instanceof ApiError ? e : new Error(), `Envoi de « ${file.name} » impossible`)
+      if (!(e instanceof ApiError) && e instanceof Error && e.message) notify.info(e.message)
     }
   }
 
@@ -378,12 +387,12 @@
               <span class="thumb" class:failed={f.failed} title="{f.name} · {octets(f.size)}">
                 {#if f.video}<video src={f.preview + '#t=0.1'} muted preload="metadata"></video>{:else}<img src={f.preview} alt={f.name} />{/if}
                 {#if f.video}<span class="thumb-badge"><Icon name="film" size={12} /></span>{/if}
-                {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<span class="thumb-wait thumb-failed">échec</span>{/if}
+                {#if !f.id && !f.failed}<span class="thumb-wait"><Loader size="sm" label="Envoi de {f.name}" /></span>{:else if f.failed}<button class="thumb-wait thumb-failed" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{/if}
                 <button class="thumb-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
               </span>
             {:else}
               <span class="file-chip" class:expired={f.failed}>
-                <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> <span class="file-chip-size">{f.failed ? 'échec' : f.id ? octets(f.size) : 'envoi…'}</span>
+                <Icon name="trombone" size={15} /> <span class="v-ell">{f.name}</span> {#if f.failed}<button class="file-chip-retry" onclick={() => void televerser(f)} aria-label="Réessayer l'envoi de {f.name}" title="Envoi impossible : réessayer">Réessayer</button>{:else}<span class="file-chip-size">{f.id ? octets(f.size) : 'envoi…'}</span>{/if}
                 <button class="file-chip-x" onclick={() => drop(f)} aria-label="Retirer {f.name}"><Icon name="x" size={13} /></button>
               </span>
             {/if}

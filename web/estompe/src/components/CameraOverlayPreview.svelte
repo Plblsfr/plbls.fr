@@ -45,7 +45,7 @@
       ctx.fillRect(0, 0, w, h)
       ctx.fillStyle = 'rgba(255,255,255,.35)'
       ctx.font = '20px sans-serif'
-      ctx.fillText("Votre partage d'écran", 24, 40)
+      ctx.fillText("Ton partage d'écran", 24, 40)
       c.draw(ctx, w, h)
       raf = requestAnimationFrame(loop)
     }

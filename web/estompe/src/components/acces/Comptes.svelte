@@ -42,12 +42,12 @@
           <p class="v-note">{recherche ? 'Aucun compte trouvé.' : "L'annuaire est vide : les comptes y entrent à leur première connexion ou par la synchronisation Keycloak."}</p>
         {/each}
       </div>
-      {#if page.data.total > page.data.accounts.length}<p class="v-note">{page.data.accounts.length} sur {page.data.total} : affinez la recherche.</p>{/if}
+      {#if page.data.total > page.data.accounts.length}<p class="v-note">{page.data.accounts.length} sur {page.data.total} : affine la recherche.</p>{/if}
     {/if}
   </section>
   {#if choisi}
     {#key choisi}<FicheCompte sub={choisi} {catalogue} onChange={page.reload} onBack={() => (choisi = null)} />{/key}
   {:else}
-    <section class="v-card perm-carte perm-vide"><p class="v-note">Choisissez un compte pour voir et régler ses droits.</p></section>
+    <section class="v-card perm-carte perm-vide"><p class="v-note">Choisis un compte pour voir et régler ses droits.</p></section>
   {/if}
 </div>

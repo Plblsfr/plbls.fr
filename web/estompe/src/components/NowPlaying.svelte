@@ -179,7 +179,7 @@
           {/each}
         </ol>
       {:else}
-        <p class="small np-act">La file est vide : ajoutez un morceau, un album ou une playlist.</p>
+        <p class="small np-act">La file est vide : ajoute un morceau, un album ou une playlist.</p>
       {/if}
     {/if}
 

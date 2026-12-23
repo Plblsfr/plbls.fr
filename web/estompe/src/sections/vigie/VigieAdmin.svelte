@@ -64,7 +64,7 @@
 {#if !liste}
   {#if !erreurListe}<Squelette forme="bloc" nombre={3} hauteur="72px" label="Chargement des surveillances" />{/if}
 {:else if !liste.length}
-  <EtatVide icone="cible" titre="Aucune surveillance" texte="Ajoutez un site ou un port : il sera vérifié aussitôt." />
+  <EtatVide icone="cible" titre="Aucune surveillance" texte="Ajoute un site ou un port : il sera vérifié aussitôt." />
 {/if}
 {#each groupes as groupe (groupe)}
   <section>

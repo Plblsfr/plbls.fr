@@ -15,7 +15,7 @@ export function raisonNuit(raison: RaisonNuit, etape?: Pick<Etape, 'nuit'>): str
   if (raison === 'heure_limite') return r?.heure_limite ? `l’heure limite ${r.heure_limite}` : 'l’heure limite'
   if (raison === 'duree_conduite') return r?.conduite_max_min ? `${duree(r.conduite_max_min * 60)} de route` : 'la durée de conduite'
   if (raison === 'distance') return r?.distance_max_km ? `${r.distance_max_km} km` : 'la distance'
-  if (raison === 'point_manuel') return 'votre point'
+  if (raison === 'point_manuel') return 'ton point'
   if (raison === 'fixee') return 'le lieu choisi'
   return 'la fin du trajet'
 }

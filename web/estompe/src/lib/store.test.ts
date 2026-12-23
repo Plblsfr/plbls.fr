@@ -457,6 +457,16 @@ describe('messages', () => {
     await s.deleteMessage('c:c1', '1')
     expect(s.convs['c:c1'].messages).toHaveLength(0)
   })
+  it('met à jour puis retire la citation d\'un message modifié puis supprimé', () => {
+    const reply_to = { id: '1', author: { id: 'bob', pseudo: 'bob' }, content: 'avant' }
+    s.convs['c:c1'].messages = [msg({ id: '1' }), msg({ id: '2', reply_to })]
+    s.reply = { key: 'c:c1', message: s.convs['c:c1'].messages[0] }
+    ev('message.updated', msg({ id: '1', content: 'é'.repeat(130) }))
+    expect(s.convs['c:c1'].messages[1].reply_to?.content).toBe('é'.repeat(120))
+    ev('message.deleted', { id: '1', channel_id: 'c1' })
+    expect(s.convs['c:c1'].messages[0].reply_to).toBeNull()
+    expect(s.reply).toBeNull()
+  })
   it('retire un message supprimé et ses mentions', () => {
     s.convs['c:c1'].messages = [msg()]
     s.mentions = [{ message_id: '1', channel_id: 'c1', author: { id: 'bob', pseudo: 'bob' }, content: '', created_at: '' }]
@@ -678,7 +688,7 @@ describe('serveurs, membres et présence', () => {
     const ui = await import('./ui')
     const fail = vi.spyOn(ui.notify, 'fail').mockImplementation(() => 0)
     ev('member.left', { server_id: 's1', user_id: 'me', kind: 'ban', reason: 'spam', until: null })
-    expect(fail).toHaveBeenCalledWith('Vous avez été banni de « Amis » : spam')
+    expect(fail).toHaveBeenCalledWith('Tu as été banni de « Amis » : spam')
     expect(s.details.s1).toBeUndefined()
     fail.mockRestore()
   })

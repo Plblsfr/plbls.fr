@@ -95,7 +95,7 @@ describe('administration des notes de version', () => {
 
     await fireEvent.input(screen.getByLabelText('Texte à importer'), { target: { value: '# Estompe 0.170.0\nAttention : relancez l\'app.\n## À la une\n- Télé : diffusez\n## Corrections\n- Vocal : le son revient' } })
     await fireEvent.click(screen.getByRole('button', { name: 'Remplacer le contenu' }))
-    await screen.findByText('Texte importé : relisez puis enregistrez.')
+    await screen.findByText('Texte importé : relis puis enregistre.')
     expect(api.createChangelog).not.toHaveBeenCalled()
     expect((screen.getByLabelText('Version') as HTMLInputElement).value).toBe('0.170.0')
     expect((screen.getByLabelText('Sujet de la ligne 1') as HTMLInputElement).value).toBe('Vocal')

@@ -76,7 +76,7 @@ pub(super) fn echec(e: Echec, fichiers_msg: &str) -> Response {
 }
 
 pub(super) const FICHIERS_INTROUVABLES: &str =
-    "fichier introuvable, déjà utilisé ou non envoyé par vous";
+    "fichier introuvable, déjà utilisé ou non envoyé par toi";
 
 pub(crate) fn contenu_valide(s: &str, avec_fichiers: bool) -> Option<String> {
     let s = s.trim();
@@ -128,7 +128,7 @@ pub(crate) fn trop_de_requetes(secondes: u64) -> Response {
         write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "trop de requêtes, patientez avant de réessayer",
+            "trop de requêtes, patiente avant de réessayer",
         ),
         secondes,
     )
@@ -152,7 +152,7 @@ pub(super) async fn envoyer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas écrire dans ce salon",
+            "tu ne peux pas écrire dans ce salon",
         ));
     }
     if conv.slowmode > 0
@@ -176,7 +176,7 @@ pub(super) async fn envoyer(
                 write_err(
                     StatusCode::TOO_MANY_REQUESTS,
                     "slowmode",
-                    "mode lent : patientez avant d'écrire à nouveau",
+                    "mode lent : patiente avant d'écrire à nouveau",
                 ),
                 reste as u64 + 1,
             ));
@@ -187,7 +187,7 @@ pub(super) async fn envoyer(
             write_err(
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_messages",
-                "trop de messages envoyés, patientez quelques secondes",
+                "trop de messages envoyés, patiente quelques secondes",
             ),
             10,
         ));

@@ -240,7 +240,10 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
 .thumb-x:focus-visible, .file-chip-x:focus-visible { outline: none; box-shadow: var(--anneau); }
 .thumb-badge { position: absolute; left: 4px; bottom: 4px; display: inline-flex; padding: 2px 5px; border-radius: var(--r-p); background: rgb(0 0 0 / 60%); color: #fff; }
 .thumb-wait { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 26px; height: 26px; }
-.thumb-failed { width: auto; height: auto; color: var(--danger); font-family: var(--f-mono); font-size: 11px; font-weight: 600; }
+.thumb-failed { width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; color: var(--danger); font-family: var(--f-mono); font-size: 11px; font-weight: 600; }
+.file-chip-retry { flex: none; padding: 0; border: 0; background: transparent; color: var(--danger); font: 600 12px var(--f-mono); cursor: pointer; }
+.thumb-failed:is(:hover, :focus-visible), .file-chip-retry:is(:hover, :focus-visible) { text-decoration: underline; }
+.thumb-failed:focus-visible, .file-chip-retry:focus-visible { outline: none; box-shadow: var(--anneau); }
 .file-chip-x { display: grid; place-items: center; width: 24px; height: 24px; margin-right: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--gris); cursor: pointer; }
 .file-chip-x:hover { background: var(--rose); color: var(--encre); }
 
@@ -359,6 +362,7 @@ a.lien-apercu:focus-visible, .lien-apercu a:focus-visible { outline: none; box-s
   .react, .react-add { height: 36px; }
   .thumb-x { width: 32px; height: 32px; }
   .file-chip-x { width: 36px; height: 36px; }
+  .file-chip-retry { min-height: 44px; }
   .ep .ep-tabs button { width: 40px; height: 40px; }
   .ep .ep-grid button { height: 44px; }
 }

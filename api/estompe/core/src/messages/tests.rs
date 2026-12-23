@@ -1166,7 +1166,7 @@ async fn envoi_valide() {
         .await;
     assert_eq!(
         (s, v["message"].as_str()),
-        (403, Some("vous ne pouvez pas écrire dans ce salon"))
+        (403, Some("tu ne peux pas écrire dans ce salon"))
     );
 }
 

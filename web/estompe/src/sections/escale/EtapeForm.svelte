@@ -48,13 +48,13 @@
   function valider(e: SubmitEvent) {
     e.preventDefault()
     erreur = ''
-    if (type !== 'nuit' && !position) return void (erreur = 'Choisissez un lieu ou touchez la carte.')
+    if (type !== 'nuit' && !position) return void (erreur = 'Choisis un lieu ou touche la carte.')
     if (position && !enFrance(position)) return void (erreur = 'Ce lieu est hors de France.')
-    if (type === 'depart' && !vers(depart)) return void (erreur = 'Indiquez la date et l’heure du départ.')
+    if (type === 'depart' && !vers(depart)) return void (erreur = 'Indique la date et l’heure du départ.')
     if (nom.length > 120) return void (erreur = '120 caractères au plus.')
     const nuitLibre = type === 'nuit' && !position
     const regles = edition?.nuit ?? NUIT_DEFAUT
-    if (nuitLibre && !arrivee && !regles.conduite_max_min && !regles.distance_max_km && !regles.point) return void (erreur = 'Indiquez l’heure d’arrivée à l’hôtel.')
+    if (nuitLibre && !arrivee && !regles.conduite_max_min && !regles.distance_max_km && !regles.point) return void (erreur = 'Indique l’heure d’arrivée à l’hôtel.')
     const base = edition ? versEntree(edition) : nouvelleEtape(type, null)
     const etape: EtapeEntree = versEntree({ ...base, type, nom: nom.trim(), lat: position?.lat ?? null, lon: position?.lon ?? null, depart_at: type === 'depart' ? vers(depart) : null, duree_min: dureeMin, nuit: nuitLibre ? { ...(base.nuit ?? NUIT_DEFAUT), heure_limite: arrivee || null } : (base.nuit ?? NUIT_DEFAUT), hotel: base.hotel ?? { prix_nuit_cents: null, nuits: 1, lien: '' } })
     const liste = etapes.map(versEntree)
@@ -82,7 +82,7 @@
   {/if}
   <div class="voy-champ">
     <span>Lieu{type === 'nuit' ? ' (facultatif)' : ''}</span>
-    <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? `Point : ${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} · touchez la carte pour le déplacer` : 'ou touchez la carte pour poser un point'} />
+    <RechercheLieu valeur={position?.nom ?? ''} placeholder="Ville, adresse…" onchoix={(l) => onlieu(l)} note={position ? `Point : ${position.lat.toFixed(4)}, ${position.lon.toFixed(4)} · touche la carte pour le déplacer` : 'ou touche la carte pour poser un point'} />
     {#if type === 'nuit' && position}<Bouton variante="lien" onclick={() => onlieu(null)}>Placer plutôt d’après l’heure d’arrivée</Bouton>{/if}
   </div>
   <label class="voy-champ">Nom affiché<input class="plbls-input" maxlength="120" placeholder={TYPES[type]} bind:value={nom} /></label>
@@ -94,7 +94,7 @@
     <p class="voy-lab">Un point de passage oriente l’itinéraire sans arrêt.</p>
   {:else if type === 'nuit' && !position}
     <label class="voy-champ">Arriver à l’hôtel vers<ChampDate type="time" bind:value={arrivee} /></label>
-    <p class="voy-lab">La nuit se place là où vous serez à cette heure ; l’app propose ensuite les hôtels autour. Durée de conduite et distance maximales se règlent après l’ajout.</p>
+    <p class="voy-lab">La nuit se place là où tu seras à cette heure ; l’app propose ensuite les hôtels autour. Durée de conduite et distance maximales se règlent après l’ajout.</p>
   {/if}
   {#if erreur}<p class="voy-erreur" role="alert">{erreur}</p>{/if}
   <div class="voy-actions">

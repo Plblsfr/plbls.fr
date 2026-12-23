@@ -51,7 +51,7 @@ it('garde le prix du carburant saisi sans véhicule et le propose à la saisie s
   await fireEvent.input(vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)'), { target: { value: '1,799' } })
   await fireEvent.click(vue.getByRole('button', { name: 'OK' }))
   expect(modifier).toHaveBeenCalledWith(ID_VOYAGE, { prix_litre_manuel_mil: 1799 })
-  expect((await vue.findAllByText(/1,799 €\/L · saisi, choisissez un véhicule/)).length).toBeGreaterThan(0)
+  expect((await vue.findAllByText(/1,799 €\/L · saisi, choisis un véhicule/)).length).toBeGreaterThan(0)
   await fireEvent.click(vue.getAllByRole('button', { name: 'Modifier le prix du carburant' })[0])
   expect((vue.getByLabelText('Prix du carburant pour tout le voyage (€/L)') as HTMLInputElement).value).toBe('1,799')
 })

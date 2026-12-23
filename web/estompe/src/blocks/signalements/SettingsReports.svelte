@@ -13,7 +13,7 @@
 
 <section class="p-section">
   <div class="p-carte p-carte-pleine">
-    <p class="v-note">Un problème ? Décrivez-le, joignez une capture : les administrateurs le verront. Raccourci : <kbd>Ctrl+Alt+B</kbd> (PC).</p>
+    <p class="v-note">Un problème ? Décris-le, joins une capture : les administrateurs le verront. Raccourci : <kbd>Ctrl+Alt+B</kbd> (PC).</p>
     <button class="plbls-button rep-signaler" onclick={() => void openReport()}><Icon name="bug" size={16} />Signaler un bug</button>
   </div>
 </section>

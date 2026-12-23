@@ -38,7 +38,7 @@
     e.preventDefault()
     const c = Number(conso.replace(',', '.'))
     const a = Number(autonomie)
-    if (!nom.trim() || nom.length > 60) return void (erreur = 'Donnez un nom de 1 à 60 caractères.')
+    if (!nom.trim() || nom.length > 60) return void (erreur = 'Donne un nom de 1 à 60 caractères.')
     if (!(c > 0 && c <= 40)) return void (erreur = 'La consommation va de 0,1 à 40 L/100 km.')
     if (!Number.isInteger(a) || a < 50 || a > 3000) return void (erreur = 'L’autonomie va de 50 à 3 000 km.')
     envoi = true
@@ -102,7 +102,7 @@
           </div>
         </form>
       {:else}
-        <p class="v-note">Ajoutez un véhicule pour estimer le carburant et les pleins.</p>
+        <p class="v-note">Ajoute un véhicule pour estimer le carburant et les pleins.</p>
       {/if}
     </div>
   </div>

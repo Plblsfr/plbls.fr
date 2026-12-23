@@ -202,7 +202,7 @@
     {/if}
 
     {#if app.servers.length > 0}
-      <EtatVide icone="bulle" titre="Choisis une conversation" texte="Sélectionne un serveur à gauche, ou ouvre un message privé." />
+      <EtatVide icone="bulle" titre="Choisis une conversation" texte="Sélectionne un serveur, ou ouvre un message privé." />
     {/if}
   </div>
 </div>

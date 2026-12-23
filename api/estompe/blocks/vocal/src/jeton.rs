@@ -12,7 +12,7 @@ pub(super) async fn jeton(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas rejoindre ce salon vocal",
+            "tu ne peux pas rejoindre ce salon vocal",
         ));
     }
     let lk = Lk::new(&state.config().livekit);
@@ -21,7 +21,7 @@ pub(super) async fn jeton(
             return Ok(write_err(
                 StatusCode::FORBIDDEN,
                 "forbidden",
-                "vous ne pouvez pas partager votre écran dans ce salon",
+                "tu ne peux pas partager ton écran dans ce salon",
             ));
         }
         match lk.participants(&salon.id).await {
@@ -30,7 +30,7 @@ pub(super) async fn jeton(
                 return Ok(write_err(
                     StatusCode::CONFLICT,
                     "voice_not_joined",
-                    "rejoignez d'abord le salon vocal pour partager votre écran",
+                    "rejoins d'abord le salon vocal pour partager ton écran",
                 ));
             }
             Err(_) => return Ok(injoignable()),

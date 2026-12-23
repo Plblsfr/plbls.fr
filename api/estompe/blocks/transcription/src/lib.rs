@@ -272,14 +272,14 @@ async fn transcrire_fichier(
         return write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "trop de transcriptions, réessayez plus tard",
+            "trop de transcriptions, réessaie plus tard",
         );
     }
     let Ok(_place) = service.places.try_acquire() else {
         return write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "transcription_busy",
-            "transcription occupée, réessayez dans un instant",
+            "transcription occupée, réessaie dans un instant",
         );
     };
     let Ok(mut source) = Disque::new(&config.data_dir).ouvrir(&fichier.cle).await else {

@@ -60,7 +60,7 @@
   </section>
 
   {#if !choisi}
-    <section class="v-card perm-carte perm-vide"><p class="v-note">Choisissez un groupe.</p></section>
+    <section class="v-card perm-carte perm-vide"><p class="v-note">Choisis un groupe.</p></section>
   {:else if detail.data === null}
     <section class="v-card perm-carte"><Attente error={detail.error} retry={detail.reload} /></section>
   {:else}

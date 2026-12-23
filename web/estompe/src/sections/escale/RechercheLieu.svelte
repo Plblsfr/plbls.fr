@@ -26,7 +26,7 @@
       const r = await chercherLieux(q, c.signal)
       if (controle === c) { lieux = r; ouvert = true }
     } catch (e) {
-      if (controle === c && !(e instanceof DOMException && e.name === 'AbortError')) { lieux = []; erreur = 'Recherche de lieux indisponible : touchez la carte pour poser un point.' }
+      if (controle === c && !(e instanceof DOMException && e.name === 'AbortError')) { lieux = []; erreur = 'Recherche de lieux indisponible : touche la carte pour poser un point.' }
     }
   }
 

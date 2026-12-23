@@ -103,7 +103,7 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Put,
         "/servers/{id}/roles-order",
-        "Réordonner les rôles (permission `manage_roles`) ; les rôles au niveau du vôtre ou au-dessus ne bougent pas",
+        "Réordonner les rôles (permission `manage_roles`) ; les rôles au niveau du tien ou au-dessus ne bougent pas",
         &[("204", "ok"), ("400", "invalid_order"), ("403", "Refusé")],
     ),
     (
@@ -238,7 +238,7 @@ fn role_au_dessus() -> Response {
     write_err(
         StatusCode::FORBIDDEN,
         "forbidden",
-        "ce rôle est au-dessus du vôtre",
+        "ce rôle est au-dessus du tien",
     )
 }
 
@@ -305,7 +305,7 @@ async fn creer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez accorder que des permissions que vous avez",
+            "tu ne peux accorder que des permissions que tu as",
         ));
     }
     let ligne = creer_role(pool, &sv.id, &entree).await.map_err(erreur)?;
@@ -375,7 +375,7 @@ async fn modifier(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez modifier que des permissions que vous avez",
+            "tu ne peux modifier que des permissions que tu as",
         ));
     }
     ligne.name = entree.name.clone();
@@ -485,7 +485,7 @@ async fn ordonner(
             return Ok(write_err(
                 StatusCode::FORBIDDEN,
                 "forbidden",
-                "vous ne pouvez pas déplacer un rôle au niveau du vôtre ou au-dessus",
+                "tu ne peux pas déplacer un rôle au niveau du tien ou au-dessus",
             ));
         }
     }
@@ -568,7 +568,7 @@ async fn role_membre(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "ce rôle ou ce membre est au-dessus de votre rôle",
+            "ce rôle ou ce membre est au-dessus de ton rôle",
         ));
     }
     if changer_role(pool, &sv.id, uid, &ligne.id, on)
@@ -670,7 +670,7 @@ async fn definir_surcharge(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez modifier que des permissions que vous avez",
+            "tu ne peux modifier que des permissions que tu as",
         ));
     }
     enregistrer_surcharge(pool, &sv.id, &cid, rid, allow, deny)

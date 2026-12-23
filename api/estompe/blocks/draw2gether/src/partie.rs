@@ -286,7 +286,7 @@ impl Etat {
 
     pub fn rejoindre(&mut self, u: &Utilisateur) -> Result<(), Refus> {
         if self.kicked.iter().any(|k| k == u.id) {
-            return Err(refus(StatusCode::FORBIDDEN, "vous avez été exclu"));
+            return Err(refus(StatusCode::FORBIDDEN, "tu as été exclu"));
         }
         if let Some(j) = self.joueur_mut(u.id) {
             j.connected = true;
@@ -529,7 +529,7 @@ impl Etat {
         now: i64,
     ) -> Result<(Vec<Diffusion>, bool), Refus> {
         let Some(p) = self.joueur(uid) else {
-            return Err(refus(StatusCode::FORBIDDEN, "vous ne jouez pas"));
+            return Err(refus(StatusCode::FORBIDDEN, "tu ne joues pas"));
         };
         if p.spectator {
             return Err(refus(
@@ -706,7 +706,7 @@ impl Etat {
         now: i64,
     ) -> Result<(), Refus> {
         let Some(p) = self.joueur(uid) else {
-            return Err(refus(StatusCode::FORBIDDEN, "vous ne jouez pas"));
+            return Err(refus(StatusCode::FORBIDDEN, "tu ne joues pas"));
         };
         if p.spectator {
             return Err(refus(StatusCode::FORBIDDEN, "spectateur"));

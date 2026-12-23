@@ -90,14 +90,14 @@ export interface VideoTile {
 /** Salon vocal : connexion à LiveKit (chargé à la demande pour ne pas alourdir le démarrage). */
 /** Message affiché quand le micro ne peut pas être ouvert : l'utilisateur reste dans le salon en écoute seule. */
 export function micError(e: unknown): string {
-  return `${micCause(e)} Vous êtes en écoute seule.`
+  return `${micCause(e)} Tu es en écoute seule.`
 }
 
 /** Cause lisible d'un échec d'ouverture du micro (sans la suite propre au salon vocal). */
 export function micCause(e: unknown): string {
   const name = e instanceof DOMException ? e.name : ''
   return name === 'NotAllowedError' || name === 'SecurityError' ? `Accès au micro refusé.${platform.micHelp}`
-    : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Aucun micro disponible (vérifiez le micro choisi dans les Paramètres).'
+    : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'Aucun micro disponible (vérifie le micro choisi dans les Paramètres).'
     : 'Le micro est inutilisable.'
 }
 

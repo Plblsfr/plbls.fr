@@ -107,7 +107,7 @@ describe('salon cinéma : attente d’un participant qui charge', () => {
     expect(waitingText(undefined, 'a', people)).toBe('')
     expect(waitingText([], 'a', people)).toBe('')
     expect(waitingText(['b'], 'a', people)).toBe('Lecture en pause : Bob charge la vidéo. Elle reprendra toute seule.')
-    expect(waitingText(['a', 'b'], 'a', people)).toBe('Lecture en pause : votre appareil et Bob chargent la vidéo. Elle reprendra toute seule.')
+    expect(waitingText(['a', 'b'], 'a', people)).toBe('Lecture en pause : ton appareil et Bob chargent la vidéo. Elle reprendra toute seule.')
     expect(waitingText(['z'], 'a', people)).toBe('Lecture en pause : quelqu’un charge la vidéo. Elle reprendra toute seule.')
     expect(lastAction({ act: 'wait', by: 'Bob' })).toBe('Lecture en pause : Bob charge la vidéo')
     expect(lastAction({ act: 'resume', by: 'Bob' })).toBe('')

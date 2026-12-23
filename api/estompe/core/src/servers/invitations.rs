@@ -127,7 +127,7 @@ pub(super) async fn rejoindre(
         Err(Echec::Banni) => Ok(write_err(
             StatusCode::FORBIDDEN,
             "banned",
-            "vous êtes banni de ce serveur",
+            "tu es banni de ce serveur",
         )),
         Err(e) => Err(echec_interne(e)),
         Ok((sv, nouveau)) => {

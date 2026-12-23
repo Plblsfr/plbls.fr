@@ -157,7 +157,7 @@ fn non_modifiable() -> Response {
     write_err(
         StatusCode::NOT_FOUND,
         "not_found",
-        "son introuvable ou non modifiable par vous",
+        "son introuvable ou non modifiable par toi",
     )
 }
 
@@ -397,7 +397,7 @@ async fn jouer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas parler dans ce salon",
+            "tu ne peux pas parler dans ce salon",
         ));
     }
     let pool = pool(&state)?;
@@ -413,7 +413,7 @@ async fn jouer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "muted",
-            "votre micro a été coupé par la modération",
+            "ton micro a été coupé par la modération",
         ));
     }
     let sid = param(&p, "sid");
@@ -449,14 +449,14 @@ async fn jouer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "not_in_voice",
-            "rejoignez le salon vocal pour jouer un son",
+            "rejoins le salon vocal pour jouer un son",
         ));
     }
     if !ctx.lectures.allow(&u.id, LECTURES_MAX, FENETRE) {
         let mut r = write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "trop de sons, patientez un instant",
+            "trop de sons, patiente un instant",
         );
         r.headers_mut()
             .insert(header::RETRY_AFTER, HeaderValue::from(FENETRE.as_secs()));

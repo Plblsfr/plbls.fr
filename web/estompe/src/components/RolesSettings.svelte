@@ -24,7 +24,7 @@
   let dragId = $state<string | null>(null)
 
   const selected = $derived(roles.find((r) => r.id === selectedId))
-  // Un rôle au niveau du vôtre ou au-dessus se consulte sans se modifier (« @tout le monde » : seulement ses permissions).
+  // Un rôle au niveau du tien ou au-dessus se consulte sans se modifier (« @tout le monde » : seulement ses permissions).
   const editable = $derived(!!selected && (selected.is_default || owner || selected.position < myTop))
   const movable = (r: Role) => owner || r.position < myTop
 
@@ -124,7 +124,7 @@
 
   {#if selected && draft}
     <form class="role-edit" onsubmit={(e) => { e.preventDefault(); void save() }}>
-      {#if !editable}<Alerte ton="attention" icone="cadenas" class="role-ro">Ce rôle est au niveau du vôtre ou au-dessus : lecture seule.</Alerte>{/if}
+      {#if !editable}<Alerte ton="attention" icone="cadenas" class="role-ro">Ce rôle est au niveau du tien ou au-dessus : lecture seule.</Alerte>{/if}
       <fieldset class="role-fs" disabled={!editable}>
         {#if !selected.is_default}
           <div class="role-id">
