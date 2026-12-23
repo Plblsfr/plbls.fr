@@ -11,11 +11,11 @@ vi.mock('./api', () => ({
   entracteOn: () => entracteMock.on,
   entracteApi: { me: vi.fn(async () => { if (!entracteMock.me) throw new Error('sans session'); return entracteMock.me }), fcmSubscribe: vi.fn(async () => {}), pushSubscribe: vi.fn(async () => {}), notifications: vi.fn(async () => ({ items: [], last_id: 0 })) },
 }))
-const sablierMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; admin: boolean }; sections: string[] }, nonVus: 0 }))
+const sablierMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean; admin: boolean }; sections: string[] }, nonVus: 0, attente: Promise.resolve() }))
 vi.mock('../sections/sablier/sablier', async (orig) => ({
   ...(await orig<typeof import('../sections/sablier/sablier')>()),
   sablierOn: () => sablierMock.on,
-  sablierApi: { me: vi.fn(async () => { if (!sablierMock.me) throw new TypeError('Failed to fetch'); return sablierMock.me }), nonVus: vi.fn(async () => ({ trophies: sablierMock.nonVus, recaps: 0 })) },
+  sablierApi: { me: vi.fn(async () => { await sablierMock.attente; if (!sablierMock.me) throw new TypeError('Failed to fetch'); return sablierMock.me }), nonVus: vi.fn(async () => ({ trophies: sablierMock.nonVus, recaps: 0 })) },
 }))
 const tirelireMock = vi.hoisted(() => ({ on: false, me: null as null | { sub: string; name: string; email: string; permissions: { access: boolean } } }))
 vi.mock('../sections/tirelire/api', async (orig) => ({
@@ -180,6 +180,19 @@ describe('section Stats selon les permissions (Sablier)', () => {
     sablierMock.nonVus = 2
     await boot(sablierMe(true))
     await vi.waitFor(() => expect(etatSablier.pastille).toBe(true))
+  })
+
+  it('un service qui ne répond pas ne retarde pas la messagerie, et s’ajoute quand il répond', async () => {
+    let repondre = () => {}
+    sablierMock.attente = new Promise<void>((r) => (repondre = r))
+    await boot(sablierMe(true))
+    expect(s.phase).toBe('ready')
+    expect(s.stats).toBe(false)
+    expect(s.servicesEnCours).toBe(true)
+    repondre()
+    await vi.waitFor(() => expect(s.servicesEnCours).toBe(false))
+    expect(s.stats).toBe(true)
+    sablierMock.attente = Promise.resolve()
   })
 
   it('C7 : Sablier arrêté ou non configuré, l’app démarre sans la section', async () => {

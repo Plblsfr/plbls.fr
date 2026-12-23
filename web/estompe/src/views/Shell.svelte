@@ -1,6 +1,6 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
-  import { Icon, menuFrom } from '@plbls/ui-svelte'
+  import { Icon, Loader, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { notify } from '../lib/ui'
@@ -128,15 +128,16 @@
   })
 
   // Espace réservé aux admins : retour à l'accueil sinon (le serveur refuse de toute façon).
-  $effect(() => { if (route.name === 'admin' && !app.adminSections.length) router.go('#/') })
-  $effect(() => { if (route.name === 'films' && !app.movies) router.go('#/') })
-  $effect(() => { if (route.name === 'regie' && !app.regie) router.go('#/') })
-  $effect(() => { if (route.name === 'stats' && !app.stats) router.go('#/') })
-  $effect(() => { if (route.name === 'tirelire' && !app.tirelire) router.go('#/') })
-  $effect(() => { if (route.name === 'griffon' && !app.griffon) router.go('#/') })
-  $effect(() => { if (route.name === 'pellicule' && !app.pellicule) router.go('#/') })
-  $effect(() => { if (route.name === 'voyages' && !voyagesActifs()) router.go('#/') })
+  $effect(() => { if (route.name === 'admin' && !app.servicesEnCours && !app.adminSections.length) router.go('#/') })
+  $effect(() => { if (route.name === 'films' && !app.servicesEnCours && !app.movies) router.go('#/') })
+  $effect(() => { if (route.name === 'regie' && !app.servicesEnCours && !app.regie) router.go('#/') })
+  $effect(() => { if (route.name === 'stats' && !app.servicesEnCours && !app.stats) router.go('#/') })
+  $effect(() => { if (route.name === 'tirelire' && !app.servicesEnCours && !app.tirelire) router.go('#/') })
+  $effect(() => { if (route.name === 'griffon' && !app.servicesEnCours && !app.griffon) router.go('#/') })
+  $effect(() => { if (route.name === 'pellicule' && !app.servicesEnCours && !app.pellicule) router.go('#/') })
+  $effect(() => { if (route.name === 'voyages' && !app.servicesEnCours && !voyagesActifs()) router.go('#/') })
   $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
+  const SERVICES = ['films', 'regie', 'stats', 'tirelire', 'griffon', 'pellicule', 'voyages', 'admin']
   const space = $derived(route.name === 'space' ? platform.spaces.find((s) => s.id === route.space) : undefined)
   $effect(() => { if (route.name === 'space' && !space?.visible()) router.go('#/') })
 
@@ -227,6 +228,8 @@
       <VoiceChannelView {channel} onmenu={() => (nav = true)} />
     {:else if channel?.kind === 'videos' || channel?.kind === 'music'}
       {#key channel.id}<VideosView {channel} {serverId} onmenu={() => (nav = true)} />{/key}
+    {:else if app.servicesEnCours && SERVICES.includes(route.name)}
+      <div class="acces-attente"><Loader size="lg" text="Ouverture du service…" /></div>
     {:else}
       <HomeView onmenu={() => (nav = true)} oncreate={() => ouvrir('create')} />
     {/if}
