@@ -3662,3 +3662,50 @@ async fn activite_lectures_transcodages_telechargements_et_systeme() {
         json!([])
     );
 }
+
+#[tokio::test]
+async fn images_inutiles_effacees_par_le_menage() {
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    sqlx::query(
+        "INSERT INTO images (cle, mime, octets, lu_le)
+         SELECT cle, 'image/jpeg', '', now() - make_interval(days => jours) FROM (VALUES
+           ('342/orpheline.jpg', 31), ('342/recente.jpg', 29), ('342/demandee.jpg', 31), ('1280/f101.jpg', 31)) v(cle, jours)",
+    )
+    .execute(e.state.pool())
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO demandes (genre, tmdb_id, titre, affiche) VALUES ('film', 9, 'Voulu', '/demandee.jpg')")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE images SET lu_le = now() - interval '31 days' WHERE cle = '342/a101.jpg'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    crate::activite::menage(&e.state).await;
+    let restantes: Vec<String> =
+        sqlx::query_scalar("SELECT cle FROM images ORDER BY cle COLLATE \"C\"")
+            .fetch_all(e.state.pool())
+            .await
+            .unwrap();
+    for (cle, gardee) in [
+        ("342/orpheline.jpg", false),
+        ("342/recente.jpg", true),
+        ("342/demandee.jpg", true),
+        ("1280/f101.jpg", true),
+        ("342/a101.jpg", true),
+    ] {
+        assert_eq!(
+            restantes.iter().any(|c| c == cle),
+            gardee,
+            "{cle} : {restantes:?}"
+        );
+    }
+    let film = id_de(&e, "Film A").await;
+    get(&e, "alice", &format!("/titles/{film}/image")).await;
+    assert_eq!(
+        compte(&e, "SELECT count(*) FROM images WHERE cle = '342/a101.jpg' AND lu_le > now() - interval '1 hour'").await,
+        1
+    );
+}
