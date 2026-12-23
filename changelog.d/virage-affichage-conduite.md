@@ -1,1 +1,0 @@
-- [x] Virage : vitesse et sources plus lisibles en conduite. Le rond de vitesse est clair, avec « km/h » en voiture aussi, et le panneau de limitation mord dessus. La mention IGN, OpenStreetMap et Open-Meteo disparaît après 10 s et reste dans « Sources et licences », sur le téléphone. Non fait : écran des sources dans la voiture. Non vérifié : écran d'une vraie voiture.
