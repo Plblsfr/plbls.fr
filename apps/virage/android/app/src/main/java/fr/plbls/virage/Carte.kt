@@ -3,6 +3,7 @@ package fr.plbls.virage
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
@@ -15,11 +16,16 @@ import androidx.core.view.postDelayed
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.LocationComponentConstants
 import org.maplibre.android.location.LocationComponentOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
@@ -36,6 +42,9 @@ import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconPitchAlignment
+import org.maplibre.android.style.layers.PropertyFactory.iconRotate
+import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
@@ -63,7 +72,13 @@ private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
 private const val ARRIVEE = "arrivee"
 private const val FLECHE = "fleche"
+private const val CAP_GPS = "mapbox-property-gps-bearing"
+private const val PAS_DEGRES = 3
 private val FRANCE = LatLng(46.6, 2.4)
+
+private class Dessin(val fleche: Fleche, val cap: Int, val inclinaison: Int, val image: Bitmap)
+
+private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES % 360
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
 
@@ -103,6 +118,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var cadrage: Vue? = null
   private var zoomChoisi = false
   private var fleche: Fleche? = null
+  private var dessin: Dessin? = null
+  private var enDessin = false
   var derniere: Location? = null
     private set
 
@@ -117,6 +134,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     carte.getMapAsync {
       moteur = it
       it.uiSettings.isCompassEnabled = false
+      it.addOnCameraMoveListener(::redessiner)
       appliquerStyle(sombre)
     }
     cycle.addObserver(this)
@@ -161,7 +179,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val suivi = !position.isLocationComponentActivated || position.cameraMode != CameraMode.NONE
     val fleche = contexte.virage.reglages.fleche
     this.fleche = fleche
-    style.addImage(FLECHE, contexte.dessiner(fleche))
+    dessin?.takeIf { it.fleche == fleche }?.let { style.addImage(FLECHE, it.image) }
     val taille = Resources.getSystem().displayMetrics.density / contexte.resources.displayMetrics.density
     position.activateLocationComponent(
       LocationComponentActivationOptions.builder(contexte, style)
@@ -178,8 +196,32 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     )
     position.isLocationComponentEnabled = true
     position.renderMode = RenderMode.GPS
+    val aPlat = fleche.forme == Forme.IMAGE
+    style.getLayer(LocationComponentConstants.FOREGROUND_LAYER)?.setProperties(
+      if (aPlat) iconRotate(get(CAP_GPS)) else iconRotate(0f),
+      iconRotationAlignment(if (aPlat) Property.ICON_ROTATION_ALIGNMENT_MAP else Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+      iconPitchAlignment(if (aPlat) Property.ICON_PITCH_ALIGNMENT_MAP else Property.ICON_PITCH_ALIGNMENT_VIEWPORT),
+    )
     position.forceLocationUpdate(connue)
     if (suivi) recentrer()
+    redessiner()
+  }
+
+  private fun redessiner() {
+    val fleche = fleche ?: return
+    val camera = moteur?.cameraPosition ?: return
+    val aPlat = fleche.forme == Forme.IMAGE
+    val cap = if (aPlat || suit()) 0 else pas((derniere?.bearing ?: 0f) - camera.bearing.toFloat())
+    val inclinaison = if (aPlat) 0 else pas(camera.tilt.toFloat())
+    if (enDessin || dessin?.let { it.fleche == fleche && it.cap == cap && it.inclinaison == inclinaison } == true) return
+    enDessin = true
+    contexte.virage.portee.launch {
+      val image = withContext(Dispatchers.Default) { contexte.dessiner(fleche, cap.toFloat(), inclinaison.toFloat()) }
+      enDessin = false
+      dessin = Dessin(fleche, cap, inclinaison, image)
+      moteur?.style?.takeIf { fleche == this@Carte.fleche }?.addImage(FLECHE, image)
+      redessiner()
+    }
   }
 
   fun tracer(trajets: List<Trajet>, choisi: Int = 0): Boolean {
@@ -296,6 +338,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun placer(position: Location) {
     derniere = position
     if (grandsNoms != contexte.virage.reglages[Reglage.GRANDS_NOMS]) appliquerStyle(sombre)
+    redessiner()
     val composant = moteur?.locationComponent ?: return
     if (composant.isLocationComponentActivated && fleche == contexte.virage.reglages.fleche) composant.forceLocationUpdate(position)
     else moteur?.style?.let(::activerPosition)

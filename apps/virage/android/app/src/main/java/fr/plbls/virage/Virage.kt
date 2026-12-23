@@ -29,6 +29,7 @@ private const val DEPLACEMENT_M = 5
 class Virage : Application() {
   val session by lazy { Session(this) }
   val reglages by lazy { Reglages(this) }
+  val modeles by lazy { Modeles(this, reglages.modele) }
   val carnet by lazy { Carnet(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
   val guidage = MutableStateFlow<Guidage?>(null)

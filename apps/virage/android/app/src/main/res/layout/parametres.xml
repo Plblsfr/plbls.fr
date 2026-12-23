@@ -52,6 +52,16 @@
         android:layout_height="wrap_content"
         android:text="@string/ta_fleche" />
 
+      <ImageView
+        android:id="@+id/apercu"
+        android:layout_width="match_parent"
+        android:layout_height="128dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/carre"
+        android:backgroundTint="@color/papier_3"
+        android:importantForAccessibility="no"
+        android:scaleType="center" />
+
       <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -92,6 +102,44 @@
           android:layout_height="wrap_content"
           android:orientation="horizontal" />
       </HorizontalScrollView>
+
+      <Button
+        android:id="@+id/tourner"
+        style="@style/Puce"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:backgroundTint="@color/papier_3"
+        android:text="@string/tourner_modele" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
+        android:text="@string/taille_fleche"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/tailles"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="14dp"
+        android:paddingBottom="8dp"
+        android:text="@string/contour_fleche"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/contours"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
 
       <TextView
         style="@style/Rubrique"

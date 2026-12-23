@@ -60,8 +60,12 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
   le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant, les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
-- **Flèche** (`Fleche.kt`) : six formes dessinées en code et six couleurs, ou une image choisie avec le sélecteur de photos d'Android, sans autorisation. Elle est réduite à 256 px, arrondie si elle n'a pas de
-  transparence, et reste sur le téléphone. Son haut pointe vers l'avant.
+- **Flèche** (`Fleche.kt`, `Modele.kt`) : une voiture en 3D, cinq autres formes en relief, six couleurs, trois tailles et trois contours. Le téléphone calcule lui-même le dessin, ombre comprise, selon
+  l'inclinaison de la carte et le cap, et le refait quand l'un des deux change de 3° ; il garde au moins 40° d'inclinaison pour que le relief se voie aussi sur une carte à plat. La voiture (`assets/voiture.glb`) est produite
+  par `node scripts/virage/voiture.mjs`.
+  - **Modèle 3D importé** : un fichier `.glb` de 20 Mo et 150 000 triangles au plus, gardé sur le téléphone. Ses couleurs et ses textures de base sont reprises ; un bouton le tourne d'un quart de tour s'il est de travers. Les
+    fichiers compressés (Draco, Meshopt), `.gltf`, `.obj` et `.stl` sont refusés, et les animations ignorées.
+  - **Image importée** : choisie avec le sélecteur de photos d'Android, sans autorisation, elle reste à plat sur la carte. Elle est réduite à 256 px, arrondie si elle n'a pas de transparence. Son haut pointe vers l'avant.
 - **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
