@@ -86,6 +86,15 @@ pub async fn decode(body: Body) -> Result<Map<String, Value>, Response> {
     premier_objet(&octets).ok_or_else(invalide)
 }
 
+pub async fn decode_facultatif(body: Body) -> Result<Map<String, Value>, Response> {
+    let invalide = || write_err(StatusCode::BAD_REQUEST, "bad_request", "JSON invalide");
+    let octets = to_bytes(body, CORPS_MAX).await.map_err(|_| invalide())?;
+    if octets.is_empty() {
+        return Ok(Map::new());
+    }
+    premier_objet(&octets).ok_or_else(invalide)
+}
+
 pub async fn lire_corps(mut reponse: reqwest::Response) -> Option<Vec<u8>> {
     let mut corps = Vec::new();
     while let Some(morceau) = reponse.chunk().await.ok()? {

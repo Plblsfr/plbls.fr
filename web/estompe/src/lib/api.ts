@@ -289,7 +289,7 @@ export const api = {
   unreact: (id: string, emoji: string) => send<void>('DELETE', `/messages/${id}/reactions/${enc(emoji)}`),
 
   unread: () => get<{ channels: string[]; dms: string[]; counts: Record<string, number>; last_read?: Record<string, string> }>('/unread'),
-  markRead: (key: string) => post<void>(key.startsWith('c:') ? `/channels/${key.slice(2)}/read` : `/dms/${key.slice(2)}/read`),
+  markRead: (key: string, dernier?: string) => post<void>(`${convPath(key)}/read`, dernier ? { last_id: dernier } : {}),
 
   notifications: () => get<Mention[]>('/notifications'),
   readNotifications: (messageIds: string[] = []) => post<void>('/notifications/read', { message_ids: messageIds }),

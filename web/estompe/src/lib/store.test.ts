@@ -335,6 +335,62 @@ describe('loadFrom', () => {
   })
 })
 
+describe('messages reçus pendant un chargement', () => {
+  const page = (ids: string[], has_more = false) => ({ messages: ids.map((id) => msg({ id })), has_more })
+  const ids = () => s.convs['c:c1'].messages.map((m) => m.id)
+  let repondre: ((v: unknown) => void) | undefined
+  const enCours = () => vi.mocked(api.channelMessages).mockImplementationOnce((() => new Promise((r) => (repondre = r))) as never)
+  beforeEach(() => { repondre = undefined; vi.mocked(api.markRead).mockClear(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it('un message arrivé pendant l\'ouverture du salon s\'affiche, et la lecture va jusqu\'à lui', async () => {
+    s.convs = {}
+    enCours()
+    const ouvert = s.open('c:c1')
+    ev('message.created', msg({ id: '10' }))
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).not.toHaveBeenCalled()
+    repondre!(page(['8', '9']))
+    await ouvert
+    expect(ids()).toEqual(['8', '9', '10'])
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).toHaveBeenLastCalledWith('c:c1', '10')
+  })
+  it('une suppression et une modification arrivées pendant l\'ouverture sont appliquées', async () => {
+    s.convs = {}
+    enCours()
+    const ouvert = s.open('c:c1')
+    ev('message.deleted', { id: '8', channel_id: 'c1' })
+    ev('message.updated', msg({ id: '9', content: 'corrigé' }))
+    repondre!(page(['8', '9']))
+    await ouvert
+    expect(s.convs['c:c1'].messages.map((m) => [m.id, m.content])).toEqual([['9', 'corrigé']])
+  })
+  it('après une longue coupure, un message reçu pendant la relecture ne cache pas le trou', async () => {
+    s.convs['c:c1'].messages = [msg({ id: '10' })]
+    enCours()
+    const relu = (s as unknown as { rattraperMessages(): Promise<void> }).rattraperMessages()
+    await vi.waitFor(() => expect(repondre).toBeDefined())
+    ev('message.created', msg({ id: '90' }))
+    repondre!(page(['80', '81'], true))
+    await relu
+    expect(ids()).toEqual(['80', '81', '90'])
+    expect(s.convs['c:c1'].hasMore).toBe(true)
+  })
+  it('range un message arrivé en retard à sa place', () => {
+    ev('message.created', msg({ id: '9' }))
+    ev('message.created', msg({ id: '11' }))
+    ev('message.created', msg({ id: '10' }))
+    expect(ids()).toEqual(['9', '10', '11'])
+  })
+  it('« Marquer comme lu » vaut pour toute la conversation', () => {
+    s.convs['c:c1'].messages = [msg({ id: '10' })]
+    s.readConv('c:c1')
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).toHaveBeenLastCalledWith('c:c1', undefined)
+  })
+})
+
 describe('resynchronisation après une reconnexion', () => {
   const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id, content: 'frais ' + id })), has_more })
   beforeEach(() => { Object.assign(api, { me: vi.fn(async () => null) }) })
