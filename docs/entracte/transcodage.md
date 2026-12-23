@@ -32,7 +32,8 @@ Changer de piste audio, de palier ou de sous-titres rouvre un flux à la positio
 transcodage arrêté. En HLS, la position réelle vaut `offset` (renvoyé par l'API) plus le temps du lecteur.
 
 Sous-titres texte (SRT, WebVTT, ASS, SSA), intégrés au fichier ou à côté (`Film.fr.srt`), convertis en WebVTT par ffmpeg puis nettoyés
-(balises, scripts et liens retirés), mis en cache en base. Les sous-titres image (PGS, VobSub) ne sont pas proposés.
+(balises, scripts et liens retirés), mis en cache en base. Un sous-titre voisin ajouté, modifié ou retiré est pris en compte à la synchronisation suivante, sans
+relancer ffprobe. Les sous-titres image (PGS, VobSub, DVB) ne sont pas proposés : l'analyse retient leur index, leur codec et leur langue, et la fiche en affiche le nombre.
 Une piste n'est extraite qu'une fois à la fois : les requêtes simultanées sur la même piste attendent le même ffmpeg, deux extractions
 au plus tournent en même temps sur le serveur, et un échec est renvoyé tel quel pendant 60 s sans relancer ffmpeg.
 

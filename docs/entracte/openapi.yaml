@@ -90,7 +90,7 @@ paths:
     parameters: [{ $ref: "#/components/parameters/id" }]
     get:
       summary: "Fiche d'un film, d'une série ou d'un épisode"
-      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language}]`), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
+      description: "Titre, plus pour un fichier présent : `audio` (`[{n, label, language}]`), `subtitles` (`[{n, label, language, forced}]`, `forced` : piste marquée forcée dans le fichier ou fichier voisin `.forced.`), `image_subtitles` (nombre de pistes de sous-titres image, PGS, VobSub ou DVB, non prises en charge ; `null` tant que le fichier n'a pas été analysé de nouveau) et `qualities` (`original`, `1080p`, `720p`, `480p` sous la résolution de la source)."
       responses:
         "200": { description: Titre }
         "403": { $ref: "#/components/responses/403" }
@@ -166,7 +166,7 @@ paths:
         Lecture directe si le fichier est lisible tel quel par le client (qualité originale, conteneur et codecs annoncés,
         première piste audio), sinon HLS transcodé par ffmpeg (un transcodage partagé par les flux de même fichier, qualité et piste
         audio ; rouvrir le même titre remplace l'ancien flux). `support.video` : `h264`, `hevc` (8 bits), `hevc10` (10 bits), `vp9`, `av1`.
-        Réponse : `{stream_id, mode: direct|hls, url, start, offset, duration, quality, qualities, audio, audio_n, subtitles: [{n, label, language, forced, url}], intro, video: {codec, copy}, cache}`.
+        Réponse : `{stream_id, mode: direct|hls, url, start, offset, duration, quality, qualities, audio, audio_n, subtitles: [{n, label, language, forced, url}], image_subtitles, intro, video: {codec, copy}, cache}`.
         `video.copy` : la vidéo est recopiée sans réencodage. `cache` (HLS, sinon `null`) : deux flux de même valeur ont les mêmes segments sous les mêmes noms.
         `intro` : `{debut, fin}` en secondes du titre quand l'intro de l'épisode a été détectée (voir `/admin/intros`), sinon `null` (toujours `null` pour un film).
         En HLS, la position réelle vaut `offset` + le temps du lecteur ; `offset` est au plus `start` (image clé qui précède quand la vidéo est recopiée, multiple de 4 s qui précède quand elle est réencodée sur le CPU) et le lecteur avance jusqu'à `start`.
@@ -363,7 +363,7 @@ paths:
         "409": { description: "`invalid_state`" }
   /admin/rejected:
     get:
-      summary: "Fichiers écartés par le filtre (nom et raison, jamais le chemin)"
+      summary: "Fichiers écartés par le filtre et séries Sonarr sans identifiant TMDB (`serie_sans_tmdb`) : nom et raison, jamais le chemin"
       responses:
         "200": { description: "`{items: [{name, reason, seen_at}]}`" }
         "403": { $ref: "#/components/responses/403" }
@@ -692,7 +692,7 @@ paths:
       summary: "Titre jouable pour le salon cinéma d'Estompe (`?sub=`), de serveur à serveur"
       security: [{ service: [] }]
       responses:
-        "200": { description: "`{id, title, duration, allowed, next: [{id, title, duration}]}`" }
+        "200": { description: "`{id, title, duration, allowed, next: [{id, title, duration}]}` ; `next` : épisodes suivants, un seul par fichier" }
         "401": { description: jeton de service invalide }
         "404": { description: titre inconnu, absent ou sans fichier ; route coupée sans `ENTRACTE_SERVICE_TOKEN` }
         "503": { description: "`aegis_unavailable`" }
