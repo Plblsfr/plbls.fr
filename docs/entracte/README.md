@@ -56,6 +56,16 @@ Attribution : l'app affiche « Données et images fournies par TMDB » (conditio
 Position enregistrée par personne et par titre. Au-delà de 90 % de la durée, ou dès le début du générique de fin détecté s'il commence
 plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
 fichier. Chacun ne lit et n'écrit que les siens (la personne est celle de la session, jamais un paramètre).
+
+- **Marquer vu ou non vu** (`PUT /titles/{id}/seen`, `PUT /titles/{id}/seasons/{n}/seen`) : un film, un épisode, une saison ou une série
+  (épisodes connus d'Entracte à ce moment). La marque est dans la table `marques`, à part de `vus` qui ne contient que les visionnages
+  mesurés : elle ne donne ni badge, ni temps regardé, ni évènement Sablier, et un titre marqué à la main n'entre pas dans l'historique.
+  « Non vu » remet la position à zéro et masque le titre de l'historique, sans toucher au temps regardé ni aux badges ; revoir le titre
+  jusqu'au bout efface la marque, sans second `entracte.vu`.
+- **Retirer de « Reprendre »** (`DELETE /titles/{id}/continue`) : retire le film ou toute la série, garde la position et l'historique ;
+  une nouvelle lecture ou un nouvel épisode marqué vu l'y remet.
+- **Retirer de l'historique** (`DELETE /history`) : le titre reste vu, badges et statistiques ne changent pas ; le revoir l'y remet.
+
 Dans l'app, l'historique est une liste par jour (« Aujourd'hui », « Hier », puis la date) : les épisodes d'une même série vus le même
 jour tiennent sur une ligne (`S1 · E5 à E8 · 4 épisodes`), qui ouvre la fiche de la série ; il se charge par pages de 100 titres.
 

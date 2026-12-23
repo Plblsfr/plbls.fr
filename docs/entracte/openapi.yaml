@@ -139,6 +139,34 @@ paths:
         "204": { description: ok }
         "400": { description: position ou durée hors bornes }
         "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/seen:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    put:
+      summary: "Marquer vu ou non vu un film, un épisode ou une série entière"
+      description: "`{seen: true|false}`, pour la personne de la session. Une série marque tous ses épisodes connus. Ne donne ni badge, ni temps regardé, ni évènement de statistiques, ni entrée d'historique. `false` remet la position à zéro et masque le titre de l'historique."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`seen` absent ou non booléen" }
+        "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/seasons/{n}/seen:
+    parameters:
+      - { $ref: "#/components/parameters/id" }
+      - { name: n, in: path, required: true, schema: { type: integer } }
+    put:
+      summary: "Marquer vus ou non vus les épisodes connus d'une saison"
+      description: "`{seen: true|false}`, mêmes règles que `/titles/{id}/seen`."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`seen` absent ou non booléen" }
+        "404": { $ref: "#/components/responses/404" }
+  /titles/{id}/continue:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    delete:
+      summary: "Retirer un film ou une série de « Reprendre »"
+      description: "Un épisode retire toute sa série. La position et l'historique restent ; une nouvelle lecture remet le titre dans « Reprendre »."
+      responses:
+        "204": { description: ok }
+        "404": { $ref: "#/components/responses/404" }
   /titles/{id}/intro-skipped:
     parameters: [{ $ref: "#/components/parameters/id" }]
     post:
@@ -213,6 +241,12 @@ paths:
       description: "Une entrée par titre, liée au titre et non au fichier ; un titre dont le fichier a disparu y reste avec `available=false`."
       responses:
         "200": { description: "`{items: [Titre], total}`" }
+    delete:
+      summary: "Retirer des titres de son historique"
+      description: "`{titles: [id]}`, 1 à 1000 identifiants de films ou d'épisodes. Les titres restent vus ; badges et statistiques ne changent pas."
+      responses:
+        "204": { description: ok }
+        "400": { description: "`titles` absent, vide, trop long ou invalide" }
   /badges:
     get:
       summary: "Badges de la personne, du plus récent au plus ancien"

@@ -271,7 +271,8 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .adm-carte.erreur strong { color: var(--danger); }
 .adm-carte-note { font-size: 13px; overflow-wrap: anywhere; }
 .adm-point { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
-.adm-onglets { align-self: flex-start; }
+.adm-onglets { flex: none; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.adm-onglets > * { flex: none; }
 .adm-filtres { flex-wrap: wrap; border-radius: var(--r-l); }
 .adm-body { display: flex; flex-direction: column; min-width: 0; }
 .adm-intro { display: flex; flex-direction: column; gap: var(--espace-2); padding: var(--espace-3) var(--espace-4); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
@@ -502,7 +503,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   .film-filter, .film-select { width: 100%; min-width: 0; }
   .film-hero-art::after { background: linear-gradient(rgb(22 19 15 / 45%), rgb(22 19 15 / 88%) 35%, #16130f 75%); }
   .film-head .film-search { margin-left: 0; }
-  .film-rubriques { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; background: var(--papier); }
+  .film-rubriques { flex: none; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; background: var(--papier); }
   .film-rubrique { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: var(--r-p); background: var(--papier-2); color: var(--encre-2); text-decoration: none; }
   .film-rubrique.active { background: var(--encre); color: var(--papier); font-weight: 600; }
   .film-rubrique:focus-visible { outline: none; box-shadow: var(--anneau-in); }

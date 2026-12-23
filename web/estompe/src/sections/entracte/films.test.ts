@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { filmsApi } from '../../lib/api'
+import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
 import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
@@ -70,6 +72,15 @@ describe('progression', () => {
     expect(pickEpisode([e1, e2])?.id).toBe('2')
     expect(pickEpisode([e1])?.id).toBe('1')
     expect(pickEpisode([])).toBeUndefined()
+  })
+  it('ne propose jamais un épisode absent du serveur', () => {
+    const absent = (over: Partial<FilmItem>) => item({ available: false, ...over })
+    const vu = item({ id: 'vu', progress: seen })
+    const libre = item({ id: 'libre' })
+    expect(pickEpisode([absent({ progress: started }), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({}), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({ progress: seen }), vu])?.id).toBe('vu')
+    expect(pickEpisode([absent({}), absent({ progress: started })])).toBeUndefined()
   })
   it('épisode suivant : le premier disponible après celui en cours, puis la saison suivante', () => {
     const liste = [item({ id: '1' }), item({ id: '2', available: false }), item({ id: '3' })]
@@ -328,5 +339,61 @@ describe('historique', () => {
     ])
     expect(jours[0].entries[0].seen_at).toBe(le(25, 21))
     expect(historyDays([], maintenant)).toEqual([])
+  })
+})
+
+describe('état partagé des rubriques', () => {
+  const vide = { items: [], total: 0 }
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: 10_000_000 })
+    vi.spyOn(filmsApi, 'library').mockResolvedValue(vide)
+    vi.spyOn(filmsApi, 'seen').mockResolvedValue(vide)
+    vi.spyOn(filmsApi, 'resume').mockResolvedValue(vide)
+  })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  const etape = (section?: string, admin = false) => ({ section, admin })
+  const relectures = () => vi.mocked(filmsApi.library).mock.calls.length / 2
+
+  it('ne relit pas tout à chaque rubrique, seulement après une lecture ou quand c’est ancien', async () => {
+    await films.naviguer(null, etape())
+    await films.naviguer(etape(), etape('movies'))
+    await films.naviguer(etape('movies'), etape('seen'))
+    expect(relectures()).toBe(1)
+    await films.naviguer(etape('seen'), etape('watch'))
+    expect(relectures()).toBe(1)
+    await films.naviguer(etape('watch'), etape('item'))
+    expect(relectures()).toBe(2)
+    vi.setSystemTime(Date.now() + RELECTURE_MS)
+    await films.naviguer(etape('item'), etape())
+    expect(relectures()).toBe(3)
+  })
+  it('relit à chaque rubrique pendant deux minutes après l’administration', async () => {
+    await films.naviguer(null, etape('admin'))
+    await films.naviguer(etape('admin'), etape('movies'))
+    await films.naviguer(etape('movies'), etape('series'))
+    expect(relectures()).toBe(3)
+    vi.setSystemTime(Date.now() + SUIVI_ADMIN_MS)
+    await films.naviguer(etape('series'), etape('movies'))
+    await films.naviguer(etape('movies'), etape('series'))
+    expect(relectures()).toBe(4)
+  })
+  it('relit à la navigation suivante après un échec', async () => {
+    vi.mocked(filmsApi.seen).mockRejectedValueOnce(new Error('réseau'))
+    await expect(films.naviguer(null, etape())).rejects.toThrow('réseau')
+    await films.naviguer(etape(), etape('movies'))
+    expect(relectures()).toBe(2)
+  })
+  it('retire toute la série de Reprendre, et la remet si l’appel échoue', async () => {
+    const [e1, e2, film] = [item({ id: 'e1' }), item({ id: 'e2' }), item({ id: 'f', kind: 'movie', series_id: null })]
+    films.resume = [e1, film, e2]
+    const ids = () => films.resume.map((i) => i.id)
+    vi.spyOn(filmsApi, 'removeResume').mockRejectedValueOnce(new Error('réseau')).mockResolvedValue()
+    const echec = films.retirerReprise(e2)
+    expect(ids()).toEqual(['f'])
+    await expect(echec).rejects.toThrow('réseau')
+    expect(ids()).toEqual(['e1', 'f', 'e2'])
+    vi.mocked(filmsApi.resume).mockResolvedValue({ items: [film], total: 1 })
+    await films.retirerReprise(e2)
+    expect(ids()).toEqual(['f'])
   })
 })
