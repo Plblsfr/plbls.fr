@@ -314,9 +314,16 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onStableAreaChanged(libre: Rect) {
     if (libre.isEmpty) return
     carte.marges(libre, largeur, hauteur)
-    val marge = MARGE_DP * carContext.resources.displayMetrics.density
-    coin.translationX = libre.right - largeur - marge
-    coin.translationY = libre.bottom - hauteur - 2 * marge
+    if (coin.translationX == 0f) collerADroite(libre)
+    coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
+  }
+
+  override fun onVisibleAreaChanged(visible: Rect) {
+    if (!visible.isEmpty) collerADroite(visible)
+  }
+
+  private fun collerADroite(zone: Rect) {
+    coin.translationX = zone.right - largeur - MARGE_DP * carContext.resources.displayMetrics.density
   }
 
   override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)

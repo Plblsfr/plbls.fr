@@ -37,9 +37,9 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     val ronds = FrameLayout(context).apply {
       clipChildren = false
       addView(vitesse, FrameLayout.LayoutParams(CADRAN_DP.dp, CADRAN_DP.dp, Gravity.BOTTOM or Gravity.LEFT))
-      addView(limite, FrameLayout.LayoutParams(PANNEAU_DP.dp, PANNEAU_DP.dp, Gravity.TOP or Gravity.RIGHT))
+      addView(limite, FrameLayout.LayoutParams(PANNEAU_DP.dp, PANNEAU_DP.dp, Gravity.TOP or Gravity.LEFT))
     }
-    addView(ronds, LayoutParams((CADRAN_DP + DEBORD_DP).dp, (CADRAN_DP + HAUSSE_DP).dp))
+    addView(ronds, LayoutParams(-2, (CADRAN_DP + HAUSSE_DP).dp))
     vitesse.setLineSpacing(0f, 0.85f)
     limiter(null)
   }
@@ -55,7 +55,8 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     val etat = recu.takeIf { reglages[Reglage.LIMITATION] }
     vitesse.isVisible = reglages[Reglage.VITESSE]
     limite.updateLayoutParams<FrameLayout.LayoutParams> {
-      gravity = if (vitesse.isVisible) Gravity.TOP or Gravity.RIGHT else Gravity.BOTTOM or Gravity.LEFT
+      gravity = if (vitesse.isVisible) Gravity.TOP or Gravity.LEFT else Gravity.BOTTOM or Gravity.LEFT
+      leftMargin = if (vitesse.isVisible) (CADRAN_DP + DEBORD_DP - PANNEAU_DP).dp else 0
     }
     val exces = etat?.exces == true
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
