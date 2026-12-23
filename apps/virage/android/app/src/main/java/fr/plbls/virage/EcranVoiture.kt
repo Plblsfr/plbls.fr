@@ -46,6 +46,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import java.util.TimeZone
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 private const val SIGNAL_M = 1500
@@ -64,6 +65,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var suivi: Job? = null
   private var localise = false
   private var visee: Job? = null
+  private var acces: Job? = null
   private var navigue = false
   private val signalees = mutableSetOf<String>()
   private val cadran = Cadran(contexte)
@@ -79,13 +81,25 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     )
   }
 
-  override fun onStart(owner: LifecycleOwner) = suivre()
+  override fun onStart(owner: LifecycleOwner) {
+    suivre()
+    if (acces != null) return
+    acces = lifecycleScope.launch {
+      carContext.virage.acces.collect {
+        suivre()
+        invalidate()
+      }
+    }
+  }
 
   private fun suivre() {
-    if (suivi != null || !carContext.positionAutorisee()) return
+    if (suivi != null || !carContext.positionAutorisee() || !carContext.virage.accessible()) return
     carContext.virage.enVoiture = true
     suivi = lifecycleScope.launch {
-      launch { ServiceTrajet.enCours.collect { if (!it) ServiceTrajet.demarrer(carContext) } }
+      launch {
+        combine(ServiceTrajet.enCours, carContext.virage.session.connecte) { actif, connecte -> !actif && connecte }
+          .collect { if (it) ServiceTrajet.demarrer(carContext) }
+      }
       launch {
         carContext.virage.enRoute.collect {
           carte.tracer(listOfNotNull(it?.trajet))
@@ -282,6 +296,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onScale(x: Float, y: Float, facteur: Float) = carte.zoomer(Math.log(facteur.toDouble()) / Math.log(2.0))
 
   override fun onGetTemplate(): Template {
+    if (!carContext.virage.accessible()) return demanderConnexion()
     if (!carContext.positionAutorisee()) return demanderPosition()
     val guidage = carContext.virage.guidage.value
     val modele = NavigationTemplate.Builder()
@@ -322,6 +337,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       .addAction(action(R.drawable.ic_effacer) { ServiceTrajet.arreter(carContext) })
       .build()
   }
+
+  private fun demanderConnexion(): Template = MessageTemplate.Builder(carContext.getString(R.string.connexion_voiture))
+    .setTitle(carContext.getString(R.string.nom))
+    .setHeaderAction(Action.APP_ICON)
+    .build()
 
   private fun demanderPosition(): Template {
     val autoriser = Action.Builder()
