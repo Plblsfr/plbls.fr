@@ -6,6 +6,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## api 1.2.1 / applis 1.13.0 - 2026-12-23
 
+- [x] Virage : nouveau logo. Le loup de plbls.fr, vu de face, porte une route qui tourne sur le museau. Il remplace l'icône de l'appli, sa version monochrome et le logo de l'écran du téléphone, posé sur une pastille rose pour rester lisible la nuit. Sources dans `docs/virage/logo/`. Non fait : l'icône de la fiche Play Store, à déposer à la main dans la Play Console. Non vérifié : le rendu sur un vrai téléphone et dans le lanceur Android Auto.
+- [x] Virage : version montée automatiquement. La PR de version compte aussi `apps/virage/` (feat/ : mineure, le reste : correctif), l'appli lit sa version dans `.version`, et le tag `virage-vX.Y.Z` construit l'AAB et l'APK signés. Non fait : envoi automatique à Google Play. Non vérifié : un vrai build lancé par un tag.
+
+## api 1.2.1 / applis 1.13.0 - 2026-12-23
+
 - [x] Virage : rechercher une destination depuis l'écran de voiture. « Où aller » a maintenant un champ de recherche au-dessus de Maison, Travail et des derniers trajets ; en roulant, Android Auto ne laisse que la dictée. Non fait : choisir entre plusieurs trajets dans la voiture. Non vérifié : clavier et dictée dans une vraie voiture.
 - [x] Déplacer un membre vers un salon vocal privé. Avec « Déplacer des membres », on peut envoyer quelqu'un dans un salon vocal auquel il n'a pas accès, si on peut soi-même s'y connecter. Le membre voit et rejoint le salon le temps de sa présence, puis l'accès disparaît à sa sortie. Un membre exclu temporairement ou privé du vocal reste refusé. Non vérifié : déplacement réel avec un serveur LiveKit et deux comptes.
 - [x] iPhone et iPad : l'app ajoutée à l'écran d'accueil affiche de nouveau le logo Plbls au lieu d'une lettre « P ». iOS ignore les icônes SVG, une icône PNG de 180 px lui est maintenant fournie. Non fait : une app déjà installée garde son ancienne icône, il faut la supprimer puis l'ajouter de nouveau. Non vérifié : rendu sur un vrai iPhone.
