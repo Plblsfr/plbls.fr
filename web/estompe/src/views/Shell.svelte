@@ -1,7 +1,5 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
-  import EspaceDiffere from '../components/EspaceDiffere.svelte'
-  import { ESPACES } from '../lib/espaces'
   import { Icon, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -23,6 +21,8 @@
   import VideosView from '../blocks/videos/VideosView.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
+  import EspaceDiffere from '../components/EspaceDiffere.svelte'
+  import { ESPACES } from '../lib/espaces'
   import { voyages, voyagesActifs } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
