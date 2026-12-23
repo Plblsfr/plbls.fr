@@ -3,6 +3,7 @@ package fr.plbls.virage
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import org.maplibre.geojson.Point
 
 const val RETOUR_M = 50.0
 const val AVANCE_M = 1500.0
@@ -12,6 +13,10 @@ private const val ANGLE_TOURNE = 60.0
 private const val ECARTS_AVANT_RECALCUL = 2
 private const val ARRIVEE_M = 30.0
 private const val MINUTE_MS = 60_000L
+private const val ENTREE_ROND = 26
+private const val SORTIE_ROND = 27
+private const val ABORDS_M = 30.0
+private const val ANGLE_MIN = 45
 
 data class Manoeuvre(
   val type: Int,
@@ -23,6 +28,8 @@ data class Manoeuvre(
   val alerte: String,
   val avant: String,
   val apres: String,
+  val rue: String = "",
+  val angle: Int? = null,
 )
 
 data class Guidage(
@@ -35,6 +42,7 @@ data class Guidage(
   val horsRoute: Boolean,
   val arrive: Boolean,
   val limite: Limite? = null,
+  val rue: String = "",
 )
 
 class Guide(private val trajet: Trajet) {
@@ -74,10 +82,13 @@ class Guide(private val trajet: Trajet) {
     val limite = if (ecarts > 0) null else limites.lastOrNull { it.first <= parcouru }?.second
     val secondes = resteS(rang, distance)
     return Guidage(
-      manoeuvres[rang], manoeuvres.getOrNull(rang + 1), arrondir(distance), arrondir(reste), secondes,
+      manoeuvres[rang], manoeuvres.getOrNull(rang + if (sortDuRond(rang + 1)) 2 else 1), arrondir(distance), arrondir(reste), secondes,
       (maintenant + secondes * 1000L) / MINUTE_MS * MINUTE_MS, horsRoute, arrive, limite,
+      manoeuvres[(rang - 1).coerceAtLeast(0)].rue,
     ) to voix
   }
+
+  private fun sortDuRond(rang: Int) = manoeuvres.getOrNull(rang)?.type == SORTIE_ROND && manoeuvres[rang - 1].type == ENTREE_ROND
 
   private fun franchir(rang: Int, distance: Double, vitesse: Double): String? {
     val franchie = manoeuvres[(rang - 1).coerceAtLeast(0)]
@@ -116,6 +127,27 @@ class Guide(private val trajet: Trajet) {
     val longueur = departs[rang] - departs[rang - 1]
     return (ensuite + if (longueur > 0) manoeuvres[rang - 1].dureeS * distance / longueur else 0.0).roundToInt()
   }
+}
+
+fun decrireRonds(manoeuvres: List<Manoeuvre>, trace: List<Point>): List<Manoeuvre> {
+  if (manoeuvres.none { it.type == ENTREE_ROND }) return manoeuvres
+  val ligne = Ligne(trace)
+  val decrites = manoeuvres.toMutableList()
+  manoeuvres.zipWithNext().forEachIndexed { i, (entree, sortie) ->
+    if (entree.type != ENTREE_ROND || sortie.type != SORTIE_ROND || entree.sortie == 0) return@forEachIndexed
+    val angle = angleDeSortie(ligne, ligne.cumul[entree.debut], ligne.cumul[sortie.debut])
+    val nom = sortie.nom.takeIf { it != sortie.texte }.orEmpty()
+    decrites[i] = entree.copy(nom = nom, angle = angle)
+    decrites[i + 1] = sortie.copy(nom = nom, angle = angle, sortie = entree.sortie)
+  }
+  return decrites
+}
+
+private fun angleDeSortie(ligne: Ligne, entree: Double, sortie: Double): Int? {
+  if (entree < ABORDS_M || ligne.longueur - sortie < ABORDS_M) return null
+  val angle = (180 - ligne.cap(sortie + ABORDS_M) + ligne.cap(entree - ABORDS_M)).mod(360.0).roundToInt()
+  val tourComplet = sortie - entree > 2 * ecart(ligne.point(entree), ligne.point(sortie))
+  return if (angle in ANGLE_MIN..360 - ANGLE_MIN) angle else if (tourComplet) 360 else ANGLE_MIN
 }
 
 fun Ligne.tolerance(lieu: Double, precision: Double, cap: Int?): Double {

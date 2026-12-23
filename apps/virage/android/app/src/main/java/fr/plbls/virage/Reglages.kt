@@ -18,12 +18,14 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   LIMITATION(R.string.montrer_limitation, R.string.montrer_limitation_detail, true),
   SANS_DESTINATION(R.string.sans_destination, R.string.sans_destination_detail, true),
   DIRE_EXCES(R.string.dire_exces, R.string.dire_exces_detail, true),
+  GRANDS_NOMS(R.string.grands_noms, R.string.grands_noms_detail, false),
+  NOM_RUE(R.string.nom_rue, R.string.nom_rue_detail, false),
   EVITER_PEAGES(R.string.eviter_peages, R.string.eviter_peages_detail, false),
   EVITER_AUTOROUTES(R.string.eviter_autoroutes, R.string.eviter_autoroutes_detail, false),
   EVITER_FERRIES(R.string.eviter_ferries, R.string.eviter_ferries_detail, false),
 }
 
-val CONDUITE = listOf(Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES)
+val CONDUITE = listOf(Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES, Reglage.GRANDS_NOMS, Reglage.NOM_RUE)
 val PREFERENCES = listOf(Reglage.EVITER_PEAGES, Reglage.EVITER_AUTOROUTES, Reglage.EVITER_FERRIES)
 
 class Reglages(private val contexte: Context) {
@@ -80,6 +82,8 @@ class Reglages(private val contexte: Context) {
 
 fun Virage.cadranVisible() = (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
   (enRoute.value != null || reglages[Reglage.SANS_DESTINATION])
+
+fun Virage.rueVisible() = rue.value.takeIf { reglages[Reglage.NOM_RUE] }.orEmpty()
 
 fun Virage.vers(arrivee: Lieu, trajet: Trajet? = null) = EnRoute(
   arrivee, trajet,

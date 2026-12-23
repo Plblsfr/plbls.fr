@@ -35,6 +35,7 @@ class Virage : Application() {
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)
   val vitesse = MutableStateFlow<Vitesse?>(null)
+  val rue = MutableStateFlow("")
   val proche = MutableStateFlow<Proche?>(null)
   val retardS = MutableStateFlow(0)
   val fermeture = MutableStateFlow(false)
@@ -42,6 +43,7 @@ class Virage : Application() {
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
   var parcouru = 0.0
+  var enVoiture = false
   var etapeRestante: Lieu? = null
   val secours by lazy { Secours(File(noBackupFilesDir, "carte-routiere")) }
   val voix by lazy { Voix(this) }

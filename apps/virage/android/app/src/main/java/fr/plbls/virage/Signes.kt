@@ -1,7 +1,23 @@
 package fr.plbls.virage
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.car.app.navigation.model.Maneuver
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.graphics.withRotation
+import kotlin.math.roundToInt
+
+private const val COTE_SIGNE = 24f
+private const val SIGNE_DP = 64
+private const val CENTRE = 12f
+private const val RAYON = 4.5f
+private const val POINTE = 1.8f
+private const val PALE = 110
+private const val ECART_BRANCHES = 60
 
 class Signe(val icone: Int, val voiture: Int)
 
@@ -39,8 +55,45 @@ fun Context.titreConsigne(guidage: Guidage) = when {
 fun Context.texteConsigne(guidage: Guidage) = when {
   guidage.arrive -> virage.enRoute.value?.arrivee?.nom.orEmpty()
   guidage.horsRoute -> getString(R.string.recalcul)
-  guidage.prochaine.sortie > 0 -> getString(R.string.sortie, guidage.prochaine.sortie, guidage.prochaine.nom)
-  else -> guidage.prochaine.nom
+  else -> texteManoeuvre(guidage.prochaine)
+}
+
+fun Context.texteManoeuvre(manoeuvre: Manoeuvre): String {
+  if (manoeuvre.sortie == 0) return manoeuvre.nom
+  val sortie = texteSortie(manoeuvre.sortie)
+  return if (manoeuvre.nom.isEmpty()) sortie else "$sortie, ${manoeuvre.nom}"
+}
+
+fun Context.texteSortie(numero: Int) = getString(R.string.sortie, if (numero == 1) "1re" else "${numero}e")
+
+fun Context.image(manoeuvre: Manoeuvre): IconCompat =
+  manoeuvre.angle?.let { IconCompat.createWithBitmap(dessinerRond(it)) } ?: IconCompat.createWithResource(this, signe(manoeuvre.type).icone)
+
+private fun Context.dessinerRond(angle: Int): Bitmap {
+  val cote = (SIGNE_DP * resources.displayMetrics.density).roundToInt()
+  val dessin = createBitmap(cote, cote)
+  val pinceau = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = Color.WHITE
+    style = Paint.Style.STROKE
+    strokeWidth = 2.4f
+    strokeCap = Paint.Cap.ROUND
+    strokeJoin = Paint.Join.ROUND
+  }
+  val tourne = angle.coerceIn(ECART_BRANCHES, 360 - ECART_BRANCHES).toFloat()
+  Canvas(dessin).apply {
+    scale(cote / COTE_SIGNE, cote / COTE_SIGNE)
+    pinceau.alpha = PALE
+    drawArc(CENTRE - RAYON, CENTRE - RAYON, CENTRE + RAYON, CENTRE + RAYON, 90f, 360 - tourne, false, pinceau)
+    pinceau.alpha = 255
+    drawArc(CENTRE - RAYON, CENTRE - RAYON, CENTRE + RAYON, CENTRE + RAYON, 90f, -tourne, false, pinceau)
+    drawLine(CENTRE, CENTRE + RAYON, CENTRE, COTE_SIGNE - 1.5f, pinceau)
+    withRotation(180 - tourne, CENTRE, CENTRE) {
+      drawLine(CENTRE, CENTRE - RAYON, CENTRE, 1.5f, pinceau)
+      drawLine(CENTRE - POINTE, 1.5f + POINTE, CENTRE, 1.5f, pinceau)
+      drawLine(CENTRE + POINTE, 1.5f + POINTE, CENTRE, 1.5f, pinceau)
+    }
+  }
+  return dessin
 }
 
 fun Context.texteProche(proche: Proche) = when {

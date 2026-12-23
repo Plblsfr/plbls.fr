@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
+import android.text.TextUtils
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -48,6 +49,7 @@ import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
+import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
@@ -56,11 +58,14 @@ import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 private const val ZOOM_SUIVI = 15.0
-private const val ZOOM_GUIDE = 16.5
-private const val INCLINAISON = 50.0
 private const val TRANSITION_MS = 500L
+private const val CADRAGE_MS = 1_000L
 private const val MARGE_CADRAGE_DP = 40
 private const val SOURCES_MS = 10_000L
+private const val AGRANDI = 1.5f
+private const val COTES_RUE_DP = 116
+private const val LARGEUR_RUE_DP = 120
+private const val HAUSSE_RUE_DP = 28
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
 private const val ALERTES = "alertes"
@@ -90,6 +95,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     textSize = 11f
     setPadding(12, 4, 12, 4)
   }
+  private val rue = TextView(contexte).apply {
+    textSize = 18f
+    typeface = contexte.resources.getFont(R.font.bricolage)
+    maxLines = 1
+    ellipsize = TextUtils.TruncateAt.END
+    setBackgroundResource(R.drawable.pilule)
+    setPadding(16.dp, 6.dp, 16.dp, 6.dp)
+    isVisible = false
+  }
+  private var grandsNoms = false
   private var moteur: MapLibreMap? = null
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
@@ -99,6 +114,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var reserve: String? = null
   private var sources: String? = contexte.getString(R.string.attribution)
   private var marges = Rect()
+  private var suite: List<Pair<Double, Double>> = emptyList()
+  private var cadrage: Vue? = null
+  private var zoomChoisi = false
   private var fleche: Fleche? = null
   private var dessin: Dessin? = null
   private var enDessin = false
@@ -108,6 +126,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   val vue = FrameLayout(contexte).apply {
     addView(carte)
     addView(attribution, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+    addView(rue, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
   }
 
   init {
@@ -128,15 +147,29 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun appliquerStyle(sombre: Boolean) {
     this.sombre = sombre
+    grandsNoms = contexte.virage.reglages[Reglage.GRANDS_NOMS]
     attribution.setTextColor(if (sombre) 0xFFF1ECE6.toInt() else 0xFF3D3833.toInt())
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
+      if (grandsNoms) agrandirLesNoms(style)
       dessinerTrajets(style)
       dessinerAlertes(style)
       dessinerArrivee(style)
       activerPosition(style)
     }
   }
+
+  private fun agrandirLesNoms(style: Style) = style.layers.filterIsInstance<SymbolLayer>().filter { it.sourceLayer.startsWith("toponyme_routier") }
+    .forEach { couche -> couche.textSize.value?.let { couche.setProperties(textSize(it * AGRANDI)) } }
+
+  fun nommerRue(nom: String) {
+    rue.isVisible = nom.isNotEmpty()
+    rue.text = nom
+    rue.setTextColor(contexte.getColor(R.color.encre_inverse))
+    rue.backgroundTintList = contexte.getColorStateList(R.color.encre)
+  }
+
+  private val Int.dp get() = (this * contexte.resources.displayMetrics.density).toInt()
 
   @SuppressLint("MissingPermission")
   private fun activerPosition(style: Style) {
@@ -304,6 +337,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun placer(position: Location) {
     derniere = position
+    if (grandsNoms != contexte.virage.reglages[Reglage.GRANDS_NOMS]) appliquerStyle(sombre)
     redessiner()
     val composant = moteur?.locationComponent ?: return
     if (composant.isLocationComponentActivated && fleche == contexte.virage.reglages.fleche) composant.forceLocationUpdate(position)
@@ -318,17 +352,36 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   private fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
 
+  private fun calculerVue(): Vue? {
+    val position = derniere?.takeIf { guide && suite.isNotEmpty() && vue.height > 0 } ?: return null
+    val zone = Zone(marges.left, marges.top, vue.width - marges.right, vue.height - marges.bottom)
+    return cadrer(suite, zone, vue.height, position.latitude, contexte.resources.displayMetrics.density)
+  }
+
+  fun montrerLaSuite(suite: List<Pair<Double, Double>>) {
+    this.suite = suite
+    if (zoomChoisi || !suit()) return
+    val nouveau = calculerVue()?.takeIf { it.differe(cadrage, vue.width) } ?: return
+    cadrage = nouveau
+    val composant = moteur?.locationComponent ?: return
+    composant.zoomWhileTracking(nouveau.zoom, CADRAGE_MS)
+    composant.paddingWhileTracking(nouveau.marges(vue.width, vue.height), CADRAGE_MS)
+  }
+
   fun recentrer() {
     val composant = moteur?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
+    zoomChoisi = false
+    cadrage = calculerVue()
     appliquerMarges()
     composant.cameraMode = CameraMode.NONE
-    composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
+    composant.setCameraMode(CameraMode.TRACKING_GPS, TRANSITION_MS, cadrage?.zoom ?: if (guide) ZOOM_GUIDE else ZOOM_SUIVI, null, if (guide) INCLINAISON else 0.0, null)
   }
 
   fun zoomer(pas: Double) {
     val moteur = moteur ?: return
     val composant = moteur.locationComponent
     if (suit()) {
+      zoomChoisi = true
       composant.zoomWhileTracking(moteur.cameraPosition.zoom + pas)
     } else {
       moteur.animateCamera(CameraUpdateFactory.zoomBy(pas))
@@ -342,9 +395,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   private fun appliquerMarges() {
-    moteur?.moveCamera(
-      CameraUpdateFactory.paddingTo(marges.left.toDouble(), marges.top.toDouble(), marges.right.toDouble(), marges.bottom.toDouble()),
-    )
+    val (gauche, haut, droite, bas) = cadrage?.marges(vue.width, vue.height)
+      ?: doubleArrayOf(marges.left.toDouble(), marges.top.toDouble(), marges.right.toDouble(), marges.bottom.toDouble())
+    moteur?.moveCamera(CameraUpdateFactory.paddingTo(gauche, haut, droite, bas))
   }
 
   fun marges(zone: Rect, largeur: Int, hauteur: Int) {
@@ -354,6 +407,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         marges = nouvelles
         carte.getMapAsync { if (suit()) recentrer() else appliquerMarges() }
       }
+      rue.maxWidth = (zone.width() - 2 * COTES_RUE_DP.dp).coerceAtLeast(LARGEUR_RUE_DP.dp)
+      rue.translationX = zone.exactCenterX() - largeur / 2f
+      rue.translationY = (zone.bottom - hauteur - HAUSSE_RUE_DP.dp).toFloat()
       attribution.translationX = zone.left.toFloat()
       attribution.translationY = (zone.bottom - hauteur).toFloat()
     }
