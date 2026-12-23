@@ -98,6 +98,8 @@
   <string name="trajet_fini">Aucun trajet en cours.</string>
   <string name="sans_bouchon">Sans bouchon</string>
   <string name="bouchons">%s de bouchons</string>
+  <string name="bouchons_inconnus">Bouchons inconnus</string>
+  <string name="bouchons_partiels">Bouchons inconnus par endroits</string>
   <string name="route_fermee">Route fermée en chemin</string>
   <string name="autre_trajet">Autre trajet</string>
   <string name="detour_ferme">Évite une route fermée</string>
@@ -130,7 +132,12 @@
   <string name="pendant_conduite">Pendant la conduite</string>
   <string name="preferences_trajet">Préférences de trajet</string>
   <string name="preferences_detail">Elles comptent à partir du prochain trajet.</string>
-  <string name="carburant_detail">Celui qu\'on cherche en premier dans les stations.</string>
+  <string name="carburant_detail">Celui de ta voiture, pour les stations et le coût du trajet.</string>
+  <string name="consommation">%s L/100 km</string>
+  <string name="consommation_absente">Régler ta consommation</string>
+  <string name="consommation_titre">Consommation en L/100 km</string>
+  <string name="consommation_detail">Elle sert au coût du trajet. Sans elle, Virage compte 6,5 L/100 km.</string>
+  <string name="consommation_refusee">Entre un nombre entre 0 et 40.</string>
   <string name="mes_lieux">Tes lieux</string>
   <string name="forme_fleche">Flèche</string>
   <string name="forme_goutte">Goutte</string>
