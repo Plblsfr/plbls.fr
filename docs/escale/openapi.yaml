@@ -8,7 +8,7 @@ info:
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
     vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, ou
-    `virage:access` pour les routes de l'appli Virage (`/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`) ; les deux sont fermées par défaut.
+    `virage:access` pour les routes de l'appli Virage (`/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/recherche`) ; les deux sont fermées par défaut.
     Requêtes modifiantes avec cookie : `Origin` dans `ESCALE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Un voyage d'une autre personne répond 404.
 servers:
@@ -220,6 +220,21 @@ paths:
         "401": {$ref: "#/components/responses/401"}
         "403": {$ref: "#/components/responses/403"}
         "429": {description: too_many_requests (en-tête Retry-After)}
+  /recherche:
+    get:
+      summary: "Magasins, services et lieux nommés de France dont le nom ressemble à q, en GeoJSON tel que Photon le donne ; 20 au plus. Rues, communes et arrêts sont écartés. 120 requêtes par minute"
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}
+        - {name: lat, in: query, description: "avec lon, favorise les lieux proches", schema: {type: number}}
+        - {name: lon, in: query, schema: {type: number}}
+        - {name: rayon_km, in: query, description: "demi-côté du carré de recherche ; absent = toute la France", schema: {type: number, minimum: 1, maximum: 200}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_query ou invalid_position, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "502": {description: search_unavailable (Photon absent ou pas encore prêt)}
   /virage/invitation:
     get:
       summary: "Lien d'installation de l'appli Virage : {url}, null si `VIRAGE_INVITATION_URL` est vide"
