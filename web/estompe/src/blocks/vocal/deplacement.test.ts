@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { voice } from './voice.svelte'
-import { api } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
+import { prefs } from '../../lib/prefs.svelte'
 
 const salles: FausseSalle[] = []
 
@@ -15,7 +16,7 @@ class FausseSalle {
   }
   constructor() { salles.push(this) }
   on(evt: string, f: (...a: unknown[]) => void) { this.ecouteurs.set(evt, [...(this.ecouteurs.get(evt) ?? []), f]); return this }
-  emettre(evt: string) { for (const f of this.ecouteurs.get(evt) ?? []) f() }
+  emettre(evt: string, ...a: unknown[]) { for (const f of this.ecouteurs.get(evt) ?? []) f(...a) }
   async connect() {}
   async disconnect() { this.emettre('disconnected') }
 }
@@ -23,6 +24,7 @@ class FausseSalle {
 vi.mock('livekit-client', () => ({
   Room: FausseSalle,
   RoomEvent: new Proxy({}, { get: (_, k) => String(k).toLowerCase() }),
+  DisconnectReason: { 1: 'CLIENT_INITIATED', 2: 'DUPLICATE_IDENTITY', 4: 'PARTICIPANT_REMOVED' },
   Track: { Kind: { Audio: 'audio', Video: 'video' }, Source: { Microphone: 'microphone', ScreenShare: 'screen_share', Camera: 'camera' } },
 }))
 
@@ -44,5 +46,90 @@ describe('déplacement par un modérateur', () => {
     await deplacement
     expect(voice.state).toBe('connected')
     expect(voice.channelId).toBe('cinema')
+  })
+})
+
+describe('coupure du vocal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(api, 'voiceToken').mockResolvedValue({ url: 'wss://lk', token: 't' } as never)
+  })
+  afterEach(async () => { await voice.leave(); vi.restoreAllMocks(); vi.useRealTimers(); salles.length = 0 })
+
+  it('annonce la reconnexion dès que la liaison est perdue', async () => {
+    await voice.join('vocal')
+    salles[0].emettre('connectionstatechanged', 'signalReconnecting')
+    expect(voice.reconnexion).toBe(true)
+    salles[0].emettre('connectionstatechanged', 'connected')
+    expect(voice.reconnexion).toBe(false)
+  })
+  it('après une coupure subie, revient seul dans le salon avec le son comme avant', async () => {
+    await voice.join('vocal')
+    await voice.toggleDeafen(false)
+    salles[0].emettre('disconnected')
+    expect(voice.state).toBe('idle')
+    expect(voice.perdu?.motif).toContain('coupé')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(voice.channelId).toBe('vocal')
+    expect(voice.deafened).toBe(true)
+    expect(voice.perdu).toBeNull()
+  })
+  it('s\'arrête après cinq essais et laisse « Rejoindre »', async () => {
+    await voice.join('vocal')
+    vi.mocked(api.voiceToken).mockClear().mockRejectedValue(new TypeError('Failed to fetch'))
+    salles[0].emettre('disconnected')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(api.voiceToken).toHaveBeenCalledTimes(5)
+    expect(voice.retourAuto).toBe(false)
+    expect(voice.perdu?.channelId).toBe('vocal')
+    vi.mocked(api.voiceToken).mockResolvedValue({ url: 'wss://lk', token: 't' } as never)
+    await voice.revenir()
+    expect(voice.state).toBe('connected')
+    expect(voice.perdu).toBeNull()
+  })
+  it('n\'insiste pas quand le serveur refuse l\'accès', async () => {
+    await voice.join('vocal')
+    vi.mocked(api.voiceToken).mockClear().mockRejectedValue(new ApiError(403, 'forbidden', 'non'))
+    salles[0].emettre('disconnected')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(api.voiceToken).toHaveBeenCalledTimes(1)
+    expect(voice.retourAuto).toBe(false)
+  })
+  it('ne revient ni après un départ voulu, ni après une exclusion, ni quand un autre appareil a pris la place', async () => {
+    await voice.join('vocal')
+    salles[0].emettre('disconnected', 4)
+    expect(voice.perdu).toBeNull()
+    await voice.join('vocal')
+    salles[1].emettre('disconnected', 2)
+    expect(voice.perdu?.motif).toContain('autre appareil')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(voice.state).toBe('idle')
+    await voice.join('autre')
+    expect(voice.perdu).toBeNull()
+  })
+})
+
+describe('push-to-talk dans un champ de texte', () => {
+  const champ = document.createElement('textarea')
+  const touche = (type: string, code: string, key: string) => champ.dispatchEvent(new KeyboardEvent(type, { code, key, bubbles: true }))
+  beforeEach(async () => {
+    document.body.append(champ)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(api, 'voiceToken').mockResolvedValue({ url: 'wss://lk', token: 't' } as never)
+    prefs.ptt = true
+    await voice.join('vocal')
+  })
+  afterEach(async () => { await voice.leave(); prefs.ptt = false; prefs.pttKey = 'KeyV'; champ.remove(); vi.restoreAllMocks(); salles.length = 0 })
+
+  it('une touche qui n\'écrit rien ouvre le micro, une lettre reste du texte', () => {
+    prefs.pttKey = 'F8'
+    touche('keydown', 'F8', 'F8')
+    expect(voice.talking).toBe(true)
+    touche('keyup', 'F8', 'F8')
+    expect(voice.talking).toBe(false)
+    prefs.pttKey = 'KeyV'
+    touche('keydown', 'KeyV', 'v')
+    expect(voice.talking).toBe(false)
   })
 })

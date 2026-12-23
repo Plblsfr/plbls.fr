@@ -16,6 +16,7 @@
   import MusicDock from '../blocks/musique/MusicDock.svelte'
   import SoloDock from '../blocks/videos/SoloDock.svelte'
   import ChatView from '../components/ChatView.svelte'
+  import { voice } from '../blocks/vocal/voice.svelte'
   import VoiceChannelView from '../blocks/vocal/VoiceChannelView.svelte'
   import ScreenMini from '../blocks/vocal/ScreenMini.svelte'
   import VideosView from '../blocks/videos/VideosView.svelte'
@@ -182,6 +183,14 @@
     <Particules />
     {#if app.coupure}
       <div class="conn-banner" role="status">Reconnexion en cours…</div>
+    {:else if voice.reconnexion}
+      <div class="conn-banner" role="status">Vocal : reconnexion en cours…</div>
+    {:else if voice.perdu}
+      <div class="conn-banner conn-vocal" role="alert">
+        <span>{voice.perdu.motif}{voice.retourAuto ? ' Retour automatique en cours…' : ''}</span>
+        <button class="v-btn sm" disabled={voice.state !== 'idle'} onclick={() => void voice.revenir()}>Rejoindre</button>
+        <button class="v-btn sm" onclick={() => (voice.state === 'idle' ? voice.oublierPerdu() : void voice.leave())}>Quitter</button>
+      </div>
     {/if}
     {#if !page}<ServiceBande onmenu={() => (nav = true)} />{/if}
     {#if modal === 'settings'}

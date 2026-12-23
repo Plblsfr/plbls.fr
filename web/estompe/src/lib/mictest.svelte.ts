@@ -34,7 +34,7 @@ class MicTest {
 
   private async build(mode: NoiseMode, record: boolean) {
     const on = mode !== 'off'
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), echoCancellation: on, noiseSuppression: on, autoGainControl: on } })
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...audioConstraints(), noiseSuppression: on } })
     const track = stream.getAudioTracks()[0]
     const proc = new MicProcessor(mode === 'strong', prefs.micGain / 100)
     await proc.init({ kind: 'audio' as Track.Kind.Audio, track, audioContext: this.ctx! } as AudioProcessorOptions)
