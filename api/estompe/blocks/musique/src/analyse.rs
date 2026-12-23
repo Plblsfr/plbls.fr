@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn cas_de_reference_du_go() {
+    fn cas_de_reference() {
         for (entree, attendu) in [
             (
                 "https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=x",

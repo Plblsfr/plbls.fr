@@ -1460,7 +1460,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn session_complete_comme_le_go() {
+    async fn session_complete() {
         let Some(e) = env(true).await else { return };
         let (_c, mut rx, _) = e.state.hub().register(
             &e.bob,

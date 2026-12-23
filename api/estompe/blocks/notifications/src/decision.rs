@@ -651,7 +651,7 @@ mod tests {
     }
 
     #[test]
-    fn json_comme_le_go() {
+    fn json_envoye() {
         let n = decider(&Reglages::default(), &mentionne(salon()), "u", "général").unwrap();
         assert_eq!(
             serde_json::to_string(&n).unwrap(),

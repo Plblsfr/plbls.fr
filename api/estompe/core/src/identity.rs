@@ -270,7 +270,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn json_lu_comme_le_go() {
+    async fn json_lu() {
         let g = faux(|_| (200, br#"{"ID":"u1","Name":null} {"autre":1}"#.to_vec())).await;
         let id = Resolver::new(&g.url)
             .resolve(Some(&bearer("ok")))
