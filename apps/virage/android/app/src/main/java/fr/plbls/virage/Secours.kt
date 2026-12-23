@@ -22,6 +22,7 @@ import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
 const val HORS_RESEAU = "hors_reseau"
+private const val EN_COURS = ".en-cours"
 private const val REPRISE_MS = 60_000L
 private const val MARGE_M = 3000.0
 private const val PAS_M = 1000.0
@@ -63,30 +64,40 @@ class Secours(private val racine: File) {
     moteur = null
   }
 
+  @Synchronized
+  private fun basculer(recue: File, dossier: File) {
+    fermer()
+    if (recue != dossier && !recue.renameTo(dossier)) throw IOException("carte routière non enregistrée")
+    racine.listFiles().orEmpty().filter { it.isDirectory && it != dossier }.forEach(File::deleteRecursively)
+  }
+
+  fun completer(session: Session, voulues: Set<Tuile>) = completer(
+    voulues,
+    { lireEscale(session, "carte-routiere").getString("version") },
+    { version, tuile, fichier -> recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier) },
+  )
+
   @Throws(IOException::class, Refus::class, NonConnecte::class)
-  fun completer(session: Session, voulues: Set<Tuile>) = synchronized(depot) {
-    val version = lireEscale(session, "carte-routiere").getString("version")
+  fun completer(voulues: Set<Tuile>, lireVersion: () -> String, recevoir: (String, Tuile, File) -> Boolean) = synchronized(depot) {
+    val version = lireVersion()
     if (version.isEmpty() || !version.all(Char::isDigit)) throw Refus(R.string.service_indisponible)
     val dossier = File(racine, version)
-    if (!dossier.isDirectory) {
-      fermer()
-      racine.deleteRecursively()
-      absentes.clear()
-      dossier.mkdirs()
-    }
+    if (!dossier.isDirectory) absentes.clear()
+    val recue = if (dossier.isDirectory || active() == null) dossier else File(racine, version + EN_COURS)
     var nouvelle = false
     (voulues - absentes).forEach { tuile ->
-      val fichier = File(dossier, tuile.chemin)
+      val fichier = File(recue, tuile.chemin)
       if (fichier.exists()) {
         fichier.setLastModified(System.currentTimeMillis())
-      } else if (recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier)) {
+      } else if (recevoir(version, tuile, fichier)) {
         nouvelle = true
       } else {
         absentes += tuile
       }
     }
-    if (nouvelle) {
-      fermer()
+    if (recue != dossier && lireVersion() != version) throw IOException("carte routière remplacée pendant le téléchargement")
+    if (nouvelle || (recue != dossier && recue.isDirectory)) {
+      basculer(recue, dossier)
       elaguer(dossier, voulues.mapTo(mutableSetOf()) { File(dossier, it.chemin) })
     }
   }
@@ -102,9 +113,11 @@ class Secours(private val racine: File) {
     }
   }
 
+  fun active() = racine.listFiles()?.firstOrNull { it.isDirectory && !it.name.endsWith(EN_COURS) }
+
   private fun ouvrir(): Valhalla? {
     moteur?.let { return it }
-    val dossier = racine.listFiles()?.firstOrNull(File::isDirectory) ?: return null
+    val dossier = active() ?: return null
     val reglages = JSONObject(Valhalla::class.java.getResource("/com/valhalla/valhalla/default.json")!!.readText())
     reglages.getJSONObject("mjolnir").put("tile_dir", dossier.path).put("max_cache_size", CACHE_OCTETS)
     reglages.getJSONObject("loki").put("use_connectivity", false)

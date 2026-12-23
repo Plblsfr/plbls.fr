@@ -1,14 +1,78 @@
 package fr.plbls.virage
 
+import java.io.File
+import java.io.IOException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
 class SecoursTest {
+  @get:Rule
+  val temporaire = TemporaryFolder()
+
+  private val voulues = setOf(Tuile(2, 818_660), Tuile(1, 51_305), Tuile(0, 3196))
+
+  private fun ecrire(fichier: File): Boolean {
+    fichier.parentFile!!.mkdirs()
+    fichier.writeText("tuile")
+    return true
+  }
+
+  private fun tuilesGardees(secours: Secours) = secours.active()!!.walk().count(File::isFile)
+
+  @Test
+  fun gardeLAncienneCarteTantQueLaNouvelleEstIncomplete() {
+    val racine = temporaire.root
+    val secours = Secours(racine)
+    secours.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
+    var recues = 0
+    assertThrows(IOException::class.java) {
+      secours.completer(voulues, { "2" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
+    }
+    assertEquals("1", secours.active()!!.name)
+    assertEquals(3, tuilesGardees(secours))
+    var reprises = 0
+    Secours(racine).completer(voulues, { "2" }) { _, _, fichier -> reprises++; ecrire(fichier) }
+    assertEquals(1, reprises)
+    assertEquals(listOf("2"), racine.list()!!.toList())
+    assertEquals(3, tuilesGardees(secours))
+  }
+
+  @Test
+  fun utiliseLaPremiereCarteMemeIncomplete() {
+    val secours = Secours(temporaire.root)
+    var recues = 0
+    assertThrows(IOException::class.java) {
+      secours.completer(voulues, { "1" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
+    }
+    assertEquals("1", secours.active()!!.name)
+    assertEquals(2, tuilesGardees(secours))
+  }
+
+  @Test
+  fun gardeLAncienneCarteSiLaNouvelleNeCouvreRienOuChangeEnRoute() {
+    val secours = Secours(temporaire.root)
+    secours.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
+    secours.completer(voulues, { "2" }) { _, _, _ -> false }
+    assertEquals("1", secours.active()!!.name)
+    val versions = mutableListOf("2", "3")
+    var recues = 0
+    assertThrows(IOException::class.java) {
+      secours.completer(voulues, { versions.removeAt(0) }) { _, _, fichier -> recues++ == 0 && ecrire(fichier) }
+    }
+    assertEquals("1", secours.active()!!.name)
+    secours.completer(voulues, { "3" }) { _, _, fichier -> ecrire(fichier) }
+    assertEquals(listOf("3"), temporaire.root.list()!!.toList())
+    assertEquals(3, tuilesGardees(secours))
+  }
+
   @Test
   fun nommeLesTuilesCommeValhalla() {
     val utrecht = tuiles(listOf(Point.fromLngLat(5.12, 52.12)), 10.0)
