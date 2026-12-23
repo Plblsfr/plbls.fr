@@ -139,7 +139,7 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
 - **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
   commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
   24 h est ignoré. Les limitations temporaires (`limitation`, avec `kmh`) sont tracées du début à la fin par Valhalla ; si le tracé fait un détour, seul le début est gardé.
-- **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
+- **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 5 min en
   mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
   signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
   utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.

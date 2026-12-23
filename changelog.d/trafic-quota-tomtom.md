@@ -1,0 +1,1 @@
+- [x] Virage : le trafic TomTom est gardé 5 min au lieu de 2 sur le serveur, soit environ trois fois moins d'appels pour le quota gratuit de 2 500 par mois. Non fait : lire les tuiles vectorielles d'incidents, au quota plus large. Non vérifié : nombre d'appels réel avec une vraie clé.

@@ -9,7 +9,7 @@ use tokio::sync::Mutex;
 
 use crate::geo::{Point, Trace, cap, distance_m};
 
-const VALIDITE: Duration = Duration::from_secs(120);
+const VALIDITE: Duration = Duration::from_secs(300);
 const PEREMPTION: Duration = Duration::from_secs(900);
 const REPONSE_MAX: usize = 32 << 20;
 const PORTEE_M: f64 = 200_000.0;
