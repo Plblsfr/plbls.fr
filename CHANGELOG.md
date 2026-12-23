@@ -4,6 +4,11 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
+## api 1.2.1 / applis 1.12.1 - 2026-12-23
+
+- [x] Virage : rechercher une destination depuis l'écran de voiture. « Où aller » a maintenant un champ de recherche au-dessus de Maison, Travail et des derniers trajets ; en roulant, Android Auto ne laisse que la dictée. Non fait : choisir entre plusieurs trajets dans la voiture. Non vérifié : clavier et dictée dans une vraie voiture.
+- [x] Déplacer un membre vers un salon vocal privé. Avec « Déplacer des membres », on peut envoyer quelqu'un dans un salon vocal auquel il n'a pas accès, si on peut soi-même s'y connecter. Le membre voit et rejoint le salon le temps de sa présence, puis l'accès disparaît à sa sortie. Un membre exclu temporairement ou privé du vocal reste refusé. Non vérifié : déplacement réel avec un serveur LiveKit et deux comptes.
+
 ## api 1.2.0 / applis 1.12.0 - 2026-12-23
 
 - [x] Nouvel écran hors ligne. Quand le serveur est injoignable, l'app affiche une vraie page : état et bouton « Se reconnecter » d'un côté, voyages enregistrés (tracé, distance, durée) et IA locale de l'autre. La reconnexion se fait sans quitter la page et dit quand elle échoue. La page s'affiche aussi sans feuille de route enregistrée, à la place de « Oups ». Non fait : notes consultables hors ligne. Non vérifié : app Windows et téléphone réels.
