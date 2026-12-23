@@ -8,7 +8,10 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use reqwest::StatusCode;
 use sha2::{Digest, Sha256};
 
-use crate::http::{champ, champ_texte, lire_corps, premier_objet};
+use crate::{
+    http::{champ, champ_texte, lire_corps, premier_objet},
+    permission::{NOUVEL_ESSAI, SECOURS},
+};
 
 pub const COOKIE_NAME: &str = "__Secure-plbls_sid";
 const CACHE_TTL: Duration = Duration::from_secs(30);
@@ -65,13 +68,19 @@ pub fn cred_of(headers: &HeaderMap) -> Option<Cred> {
         })
 }
 
+struct Entree {
+    identite: Identity,
+    fraiche: Instant,
+    secours: Instant,
+}
+
 type Horloge = Arc<dyn Fn() -> Instant + Send + Sync>;
 
 struct Inner {
     base_url: String,
     client: reqwest::Client,
     now: Horloge,
-    cache: Mutex<HashMap<[u8; 32], (Identity, Instant)>>,
+    cache: Mutex<HashMap<[u8; 32], Entree>>,
 }
 
 #[derive(Clone)]
@@ -111,10 +120,10 @@ impl Resolver {
         let inner = &self.0;
         if cache {
             let c = inner.cache.lock().unwrap();
-            if let Some((id, exp)) = c.get(&cle)
-                && (inner.now)() < *exp
+            if let Some(e) = c.get(&cle)
+                && (inner.now)() < e.fraiche
             {
-                return Ok(id.clone());
+                return Ok(e.identite.clone());
             }
         }
         let requete = inner.client.get(format!("{}/auth/me", inner.base_url));
@@ -129,13 +138,16 @@ impl Resolver {
             header::AUTHORIZATION
         };
         let valeur = HeaderValue::from_str(&valeur).map_err(|_| Erreur::Unavailable)?;
-        let reponse = requete
-            .header(entete, valeur)
-            .send()
-            .await
-            .map_err(|_| Erreur::Unavailable)?;
+        let reponse = match requete.header(entete, valeur).send().await {
+            Ok(r) if !r.status().is_server_error() => r,
+            _ if cache => return self.secours(&cle).ok_or(Erreur::Unavailable),
+            _ => return Err(Erreur::Unavailable),
+        };
         match reponse.status() {
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(Erreur::Invalid),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+                inner.cache.lock().unwrap().remove(&cle);
+                return Err(Erreur::Invalid);
+            }
             StatusCode::OK => {}
             _ => return Err(Erreur::Unavailable),
         }
@@ -161,13 +173,30 @@ impl Resolver {
         let mut c = inner.cache.lock().unwrap();
         if c.len() >= CACHE_MAX {
             let maintenant = (inner.now)();
-            c.retain(|_, (_, exp)| maintenant < *exp);
+            c.retain(|_, e| maintenant < e.fraiche);
             if c.len() >= CACHE_MAX {
                 c.clear();
             }
         }
-        c.insert(cle, (id.clone(), (inner.now)() + CACHE_TTL));
+        let maintenant = (inner.now)();
+        c.insert(
+            cle,
+            Entree {
+                identite: id.clone(),
+                fraiche: maintenant + CACHE_TTL,
+                secours: maintenant + SECOURS,
+            },
+        );
         Ok(id)
+    }
+
+    fn secours(&self, cle: &[u8; 32]) -> Option<Identity> {
+        let maintenant = (self.0.now)();
+        let mut c = self.0.cache.lock().unwrap();
+        let e = c.get_mut(cle).filter(|e| maintenant < e.secours)?;
+        e.fraiche = (maintenant + NOUVEL_ESSAI).min(e.secours);
+        tracing::warn!("gateway injoignable, dernière identité connue gardée");
+        Some(e.identite.clone())
     }
 }
 
@@ -295,6 +324,36 @@ mod tests {
         v.resolve(Some(&bearer("faux"))).await.unwrap_err();
         v.resolve(Some(&bearer("faux"))).await.unwrap_err();
         assert_eq!(g.appels(), 5);
+    }
+
+    #[tokio::test]
+    async fn panne_du_gateway_garde_la_session_dix_minutes() {
+        let panne = Arc::new(Mutex::new(false));
+        let p2 = panne.clone();
+        let g = faux(move |r| {
+            if *p2.lock().unwrap() {
+                (502, vec![])
+            } else {
+                gateway(r)
+            }
+        })
+        .await;
+        let (now, t) = horloge();
+        let v = Resolver::with_now(&g.url, now);
+        let ok = bearer("ok");
+        v.resolve(Some(&ok)).await.unwrap();
+        *panne.lock().unwrap() = true;
+        *t.lock().unwrap() += Duration::from_secs(60);
+        assert_eq!(v.resolve(Some(&ok)).await.unwrap().sub, "u1");
+        v.resolve(Some(&ok)).await.unwrap();
+        assert_eq!(g.appels(), 2, "un seul essai pendant NOUVEL_ESSAI");
+        assert_eq!(v.revalidate(Some(&ok)).await, Err(Erreur::Unavailable));
+        assert_eq!(
+            v.resolve(Some(&bearer("inconnu"))).await,
+            Err(Erreur::Unavailable)
+        );
+        *t.lock().unwrap() += SECOURS;
+        assert_eq!(v.resolve(Some(&ok)).await, Err(Erreur::Unavailable));
     }
 
     #[tokio::test]

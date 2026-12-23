@@ -87,6 +87,8 @@ administration ─► aegis ─► PostgreSQL (vérité)
 - Expirations : une tâche par minute journalise `expire` et publie l'invalidation ; `valid_until` garantit déjà qu'aucun cache ne sert un droit expiré.
 - Applications : cache mémoire par compte (30 s, borné par `valid_until`), vidé à réception d'un message ; abonnement perdu :
   cache vidé et durée ramenée à 5 s jusqu'à la reconnexion. aegis injoignable et cache vide : **refus**.
+  Estompe garde dix minutes les derniers droits et la dernière identité connus d'un compte quand aegis ou le gateway ne répond pas (panne
+  réseau ou 5xx, jamais un refus), sans dépasser `valid_until` ni survivre à une invalidation.
 
 ## Décisions
 
