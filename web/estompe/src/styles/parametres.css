@@ -43,6 +43,7 @@ legend.p-sec { margin-bottom: 14px; }
 .p-carte > p { margin: 0 0 10px; }
 .p-carte > .plbls-button { align-self: flex-start; margin: 8px 0; }
 .p-aide { margin-top: -6px; }
+.p-qr { width: 200px; max-width: 100%; border-radius: 8px; background: #fff; fill: #000; }
 
 .p-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-width: 0; }
 .p-ligne > label, .p-ligne .p-grow > label { font-size: 14.5px; color: var(--encre); }

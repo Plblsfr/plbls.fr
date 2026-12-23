@@ -23,6 +23,7 @@
   import SettingsDebug from './SettingsDebug.svelte'
   import SettingsSons from './SettingsSons.svelte'
   import SettingsTelechargements from './SettingsTelechargements.svelte'
+  import SettingsVirage from './SettingsVirage.svelte'
   import SettingsReports from '../blocks/signalements/SettingsReports.svelte'
   import SettingsNouveautes from './nouveautes/SettingsNouveautes.svelte'
   import { nouveautes } from '../lib/nouveautes.svelte'
@@ -512,6 +513,7 @@
           </div>
         {/if}
         <SettingsTelechargements />
+        <SettingsVirage />
       {/if}
     </div>
   </div>

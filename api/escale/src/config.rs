@@ -9,6 +9,7 @@ pub struct Config {
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
     pub aegis_virage: Option<(String, String)>,
+    pub invitation_virage: Option<String>,
     pub estompe: Option<(String, String)>,
     pub origines: Vec<String>,
     pub reglages: Reglages,
@@ -40,6 +41,7 @@ impl Config {
             aegis_virage: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_VIRAGE")),
+            invitation_virage: env("VIRAGE_INVITATION_URL").filter(|u| u.starts_with("https://")),
             estompe: env("ESCALE_ESTOMPE_URL")
                 .map(sans_slash)
                 .zip(env("ESCALE_ESTOMPE_TOKEN")),
@@ -97,6 +99,7 @@ mod tests {
             ("AEGIS_TOKEN_ESCALE", "\"tok\""),
             ("AEGIS_TOKEN_GRIFFON", "autre"),
             ("AEGIS_TOKEN_VIRAGE", "gps"),
+            ("VIRAGE_INVITATION_URL", "https://play.google.com/x"),
             ("ESCALE_ESTOMPE_URL", "http://estompe-api:8080/"),
             ("ESCALE_ESTOMPE_TOKEN", "jeton"),
             ("ESCALE_PORT", "9000"),
@@ -115,6 +118,15 @@ mod tests {
             c.aegis_virage,
             Some(("http://aegis:8080".into(), "gps".into()))
         );
+        assert_eq!(
+            c.invitation_virage.as_deref(),
+            Some("https://play.google.com/x")
+        );
+        let refusee = charge(&[
+            ("DATABASE_URL", "postgres://x"),
+            ("VIRAGE_INVITATION_URL", "javascript:alert(1)"),
+        ]);
+        assert!(refusee.unwrap().invitation_virage.is_none());
         assert_eq!(
             c.estompe,
             Some(("http://estompe-api:8080".into(), "jeton".into()))

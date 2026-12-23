@@ -143,6 +143,12 @@ pub fn table() -> Vec<Entree> {
             v(),
             post(voyages::carburant_du_trajet),
         ),
+        entree(
+            Method::GET,
+            "/virage/invitation",
+            v(),
+            get(interne::invitation_virage),
+        ),
         entree(Method::GET, "/alertes", v(), get(alertes::lister)),
         entree(Method::GET, "/lieux", v(), get(alertes::lieux)),
         entree(Method::GET, "/meteo", v(), get(meteo::pluie)),
