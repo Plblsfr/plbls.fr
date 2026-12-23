@@ -67,7 +67,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
     courant.value = attente
     tache = viewModelScope.launch {
       delay(PAUSE_DE_FRAPPE_MS)
-      val essai = tenter { chercherLieux(texte.trim(), pres) }
+      val essai = tenter { chercherLieux(virage.session, texte.trim(), pres) }
       val lieux = essai.valeur
       courant.value = attente.copy(
         lieux = lieux.orEmpty(),

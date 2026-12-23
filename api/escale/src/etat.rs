@@ -9,6 +9,7 @@ use crate::{
     import::Planificateur,
     meteo::Meteo,
     outils::RateLimiter,
+    recherche::Photon,
     trafic::Trafic,
     valhalla,
 };
@@ -24,8 +25,10 @@ pub struct Inner {
     pub valhalla: valhalla::Client,
     pub trafic: Trafic,
     pub meteo: Meteo,
+    pub photon: Photon,
     pub limiteur_calcul: RateLimiter,
     pub limiteur_recherche: RateLimiter,
+    pub limiteur_photon: RateLimiter,
     pub limiteur_carte: RateLimiter,
 }
 
@@ -58,8 +61,10 @@ impl AppState {
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
             trafic: Trafic::new(&cfg.reglages.tomtom_url, &cfg.reglages.tomtom_cle),
             meteo: Meteo::new(&cfg.reglages.meteo_url),
+            photon: Photon::new(&cfg.reglages.photon_url),
             limiteur_calcul: RateLimiter::default(),
             limiteur_recherche: RateLimiter::default(),
+            limiteur_photon: RateLimiter::default(),
             limiteur_carte: RateLimiter::default(),
             http,
             cfg,

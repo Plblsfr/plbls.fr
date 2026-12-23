@@ -1,0 +1,197 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "N",
+        "osm_id": 4783070152,
+        "osm_key": "shop",
+        "osm_value": "supermarket",
+        "type": "house",
+        "housenumber": "256",
+        "name": "Super U",
+        "street": "Rue de Nantes",
+        "locality": "Les Champs Manceaux",
+        "district": "Bréquigny",
+        "city": "Rennes",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35136",
+        "countrycode": "FR"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.691993,
+          48.0925259
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 80830147,
+        "osm_key": "shop",
+        "osm_value": "supermarket",
+        "type": "house",
+        "housenumber": "7",
+        "name": "Super U",
+        "street": "Boulevard de l'Yser",
+        "locality": "Les Chalais",
+        "district": "Bréquigny",
+        "city": "Rennes",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35200",
+        "countrycode": "FR",
+        "extent": [
+          -1.6802137,
+          48.0922533,
+          -1.6793137,
+          48.0915649
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.6797273,
+          48.0920118
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 62773912,
+        "osm_key": "shop",
+        "osm_value": "supermarket",
+        "type": "house",
+        "housenumber": "98",
+        "name": "Super U",
+        "street": "Rue de Rennes",
+        "district": "La Baillée du Chêne Sec",
+        "city": "Liffré",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35340",
+        "countrycode": "FR",
+        "extent": [
+          -1.516875,
+          48.2124578,
+          -1.515421,
+          48.2113176
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -1.5161367,
+          48.2118911
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 98583257,
+        "osm_key": "shop",
+        "osm_value": "supermarket",
+        "type": "house",
+        "name": "Super U",
+        "street": "Rue Henri Letort",
+        "district": "Launay",
+        "city": "Saint-Méen-le-Grand",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35290",
+        "countrycode": "FR",
+        "extent": [
+          -2.204414,
+          48.191719,
+          -2.202838,
+          48.190859
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.2036653,
+          48.191275
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 85070599,
+        "osm_key": "amenity",
+        "osm_value": "fuel",
+        "type": "house",
+        "name": "Super U",
+        "street": "Rue de l'Osier",
+        "district": "La Croix des Champs",
+        "city": "Plélan-le-Grand",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35380",
+        "countrycode": "FR",
+        "extent": [
+          -2.0924636,
+          48.0054685,
+          -2.0922648,
+          48.0053531
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.0923646,
+          48.0054091
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "osm_type": "W",
+        "osm_id": 85070604,
+        "osm_key": "shop",
+        "osm_value": "supermarket",
+        "type": "house",
+        "name": "Super U",
+        "street": "Rue des Elfes",
+        "locality": "Zone d'Activités de La Pointe",
+        "district": "La Croix des Champs",
+        "city": "Plélan-le-Grand",
+        "county": "Ille-et-Vilaine",
+        "state": "Bretagne",
+        "country": "France",
+        "postcode": "35380",
+        "countrycode": "FR",
+        "extent": [
+          -2.0921854,
+          48.0070829,
+          -2.0909369,
+          48.006347
+        ]
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -2.0914986,
+          48.0066649
+        ]
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ indépendantes : l'une n'ouvre pas l'autre.
 | Permission | Jeton | Ouvre |
 |---|---|---|
 | `escale:access` | `AEGIS_TOKEN_ESCALE` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
-| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/virage/invitation` |
+| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/recherche`, `/virage/invitation` |
 
 Chaque route relève d'une de ces permissions ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
 (`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce `escale:access`.
@@ -152,6 +152,11 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
 - `GET /carte-routiere` et `GET /carte-routiere/{version}/{niveau}/{tuile}` donnent les tuiles de Valhalla, lues dans son archive `valhalla_tiles.tar` par un montage en lecture seule du volume
   `valhalla-data`. Virage s'en sert pour recalculer un trajet sans réseau. La version est la date de l'archive : une tuile d'une autre version est refusée, car deux constructions ne se mélangent pas.
 
+### Recherche de magasins
+
+`GET /recherche?q=&lat=&lon=&rayon_km=` interroge [Photon](https://github.com/komoot/photon) (données OpenStreetMap), hébergé dans la stack et joint par Escale seul. Le texte cherché et la position ne sont
+ni enregistrés, ni écrits dans les logs, ni envoyés hors du serveur.
+
 ### Lieux proches
 
 `GET /lieux?genre=carburant|recharge|parking&lat=&lon=&rayon_km=` : stations (prix de moins de 7 jours), bornes de recharge en accès libre
@@ -267,6 +272,7 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `VIRAGE_INVITATION_URL` | `plbls.env` | — | pas de carte Virage dans les Paramètres de plbls.fr |
 | `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
 | `ESCALE_VALHALLA_TUILES` | `deploy/dev.env` | `/valhalla/valhalla_tiles.tar` | pas de carte routière à télécharger (503) |
+| `ESCALE_PHOTON_URL` | `plbls.env` (`http://photon:2322`) | `http://photon:2322` | pas de magasins dans la recherche de Virage (502) |
 | `ESCALE_METEO_URL` | — | `https://api.open-meteo.com` | pluie inconnue |
 | `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |

@@ -21,7 +21,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
-- **Recherche** : géocodage de la Géoplateforme (adresses et lieux). Il reçoit le texte saisi et la position arrondie au centième de degré.
+- **Recherche** (`Recherche.kt`) : les adresses viennent du géocodage de la Géoplateforme, interrogé dans le département de la voiture puis partout, avec le texte saisi et la position arrondie au
+  centième de degré. Les magasins et services, que l'IGN connaît mal, viennent d'OpenStreetMap par [`GET /recherche`](../escale/README.md#recherche-de-magasins) d'Escale : il faut être connecté.
+  Les résultats sont ceux à moins de 30 km, sinon 100 km, sinon toute la France, du plus proche au plus loin. Un lieu lointain s'affiche quand la recherche le précise : nom exact d'une commune (« Lyon ») ou
+  ville ajoutée (« Super U Rennes »). Si Escale ne répond pas, les adresses proches ou précises restent, et l'appli dit que la recherche est impossible plutôt que d'en montrer un lointain.
   Quand le numéro demandé est inconnu, le résultat le dit : le point est alors au milieu de la rue.
 - **Point sur la carte** : un appui long sur le téléphone, ou une touche dans la voiture (Android Auto récent, sans trajet en cours, avec confirmation), choisit la
   destination. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,

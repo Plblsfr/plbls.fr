@@ -14,7 +14,7 @@ fun formulaire(vararg champs: Pair<String, String>) =
   champs.joinToString("&") { (nom, valeur) -> "$nom=${URLEncoder.encode(valeur, "UTF-8")}" }
 
 private fun connecter(adresse: String, jeton: String?, attenteMs: Int) = (URL(adresse).openConnection() as HttpURLConnection).apply {
-  connectTimeout = 10_000
+  connectTimeout = minOf(10_000, attenteMs)
   readTimeout = attenteMs
   instanceFollowRedirects = false
   jeton?.let { setRequestProperty("Authorization", "Bearer $it") }

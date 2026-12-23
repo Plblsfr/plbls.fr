@@ -71,9 +71,9 @@ fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun lireEscale(session: Session, chemin: String): JSONObject {
+fun lireEscale(session: Session, chemin: String, attenteMs: Int = ATTENTE_MS): JSONObject {
   val jeton = session.jeton() ?: throw NonConnecte()
-  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton))
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton, attenteMs = attenteMs))
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)

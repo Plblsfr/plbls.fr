@@ -34,7 +34,7 @@ après avoir vidé `.dev/valhalla` (fichiers écrits par root dans le conteneur)
 ## Production
 
 Une seule stack Compose avec [`docker-compose.yml`](docker-compose.yml) : `auth-gateway`, `redis`, `aegis`,
-`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `livekit`, `cdn`.
+`entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `regie-api`, `web`, `estompe-api`, `transcribe`, `valhalla`, `photon`, `livekit`, `cdn`.
 Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie` et `estompe-api` rejoignent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
@@ -57,6 +57,11 @@ d'itinéraire répond 502 tant qu'il n'est pas prêt. `escale-api` monte ce volu
 Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
 
+`photon` (recherche de magasins de Virage, image non officielle `photon-docker`) n'est joint que par `escale-api` (`ESCALE_PHOTON_URL=http://photon:2322`, `plbls.env`) et n'a pas de domaine.
+Au premier démarrage, il télécharge l'index de la France publié par GraphHopper (5,2 Go téléchargés, 7 Go décompressés en décembre 2026) dans le volume `photon-data`. `escale-api` ne l'attend pas :
+`GET /recherche` répond 502 tant qu'il n'est pas prêt. Il se met à jour seul tous les 30 jours, sans coupure (`PHOTON_MISE_A_JOUR=PARALLEL`), ce qui demande environ 20 Go le temps de l'échange ; sur un disque juste, `SEQUENTIAL` efface l'ancien index d'abord et
+coupe la recherche de magasins pendant ce temps. `PHOTON_MEMOIRE` (`1g`) limite la mémoire de Java ; le service en occupe alors environ 1 Go.
+
 ### Variables
 
 Trois sources, de la moins prioritaire à la plus prioritaire :
@@ -71,7 +76,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    (`auth-gateway`, `aegis`, `entracte-api`, `sablier-api`, `tirelire-api`, `griffon-api`, `escale-api`, `pellicule-api`, `vigie`, `regie-api`, `estompe-api`) le chargent en entier (`env_file: .env`) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
-   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose) ; `transcribe` et
+   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là).
 
 Variables communes, de même nom et de même sens partout :
@@ -101,7 +106,7 @@ Variables communes, de même nom et de même sens partout :
 Domaines : deux hôtes, `plbls.fr` pour le web (`web` 8080, qui sert aussi `/updates/` des apps) et `api.plbls.fr` pour les API, un chemin
 par service retiré avant de transmettre (« strip path ») : `/security` (`auth-gateway`), `/estompe` (`estompe-api`), `/entracte`, `/regie`,
 `/sablier`, `/tirelire`, `/griffon`, `/escale`, `/pellicule` (`<service>-api`), tous sur 8080. Restent sur leur propre domaine : `vigie` 8080 (`status.plbls.fr`, page d'état et son API), `livekit` 7880 (`voice.plbls.fr`) et `cdn` 8080 ;
-aucun pour `aegis` (joint par le gateway) ni `valhalla`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
+aucun pour `aegis` (joint par le gateway) ni `valhalla` et `photon`, internes à la stack. Ports ouverts sur l'hôte : 7881/tcp et 50000-50100/udp (WebRTC de LiveKit).
 Changer un domaine : les variables de `plbls.env` (ou des variables de la stack pour le web et les backends, sans rebuild). Les apps Windows et Android les lisent au build :
 URL du front (Vite), adresses de `native_fetch` (`build.rs` de `apps/estompe/crates/core`), CSP et adresse de mise à jour des `tauri.conf.json`, réécrites par
 `node scripts/estompe/tauri-adresses.mjs --apply` (un test du front échoue tant qu'elles ne suivent pas `plbls.env`).
@@ -113,9 +118,9 @@ sur `nginxinc/nginx-unprivileged` (utilisateur 101, port 8080) ; le volume `cdn-
 (`docker run --rm -v <projet>_cdn-data:/srv alpine chown -R 101:0 /srv`, une fois, pour un volume écrit par l'ancienne image).
 Redis a un healthcheck, et les clients qui en dépendent pour fonctionner (`auth-gateway`, `aegis`, `estompe-api`) attendent `service_healthy`. Tous les services ont
 `no-new-privileges`. `cap_drop: [ALL]` sur ceux qui tournent sans root ou n'ont besoin d'aucune capacité (backends, nginx, LiveKit) ;
-pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe` ni `valhalla` (root, son entrypoint prépare `/custom_files`).
+pas sur Redis (son entrypoint change de propriétaire puis d'utilisateur), `transcribe`, `valhalla` ni `photon` (root, leur entrypoint prépare leur volume).
 `read_only` avec un `tmpfs` sur `/tmp` pour les backends distroless (`auth-gateway`, `aegis`, `estompe-api`) et pour `regie-api`, `sablier-api`, `tirelire-api`, `escale-api` et `vigie`, qui n'écrivent rien, et pour `griffon-api`, qui n'écrit que dans son volume `griffon-fichiers`, et pour `pellicule-api`, qui n'écrit que dans son volume `pellicule-envois` (fichiers reçus en attente de traitement ; les photos sont dans le stockage S3) ;
-pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`).
+pas pour ce qui écrit ailleurs au démarrage (nginx, `entracte-api` et ffmpeg, Redis, LiveKit, `transcribe`, `valhalla`, `photon`).
 
 ### Ajouter une variable
 
@@ -128,7 +133,7 @@ Pour un backend Rust le compose ne change pas ; pour un autre service, ajouter `
 ### Volumes
 
 Les volumes prennent le nom du projet Compose (`name: plbls`, ou le nom que l'outil de déploiement passe à `docker compose -p`) :
-`<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data` (`docker volume ls` pour les noms).
+`<projet>_redis-data`, `_estompe-data`, `_cdn-data`, `_transcribe-models`, `_entracte-transcodage`, `_valhalla-data`, `_photon-data` (`docker volume ls` pour les noms).
 Pour reprendre le contenu d'un autre volume : `docker run --rm -v <ancien>:/de -v <nouveau>:/vers alpine cp -a /de/. /vers/`.
 
 ### Retour arrière

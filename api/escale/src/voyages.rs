@@ -1085,6 +1085,7 @@ mod tests {
             ("GET", "/alertes?bbox=2.5,46.0,3.0,46.5", Value::Null),
             ("GET", lieux.as_str(), Value::Null),
             ("GET", "/meteo?lat=46.0&lon=3.0", Value::Null),
+            ("GET", "/recherche?q=super+u", Value::Null),
             ("GET", "/virage/invitation", Value::Null),
             ("GET", "/carte-routiere", Value::Null),
             ("GET", "/carte-routiere/1/2/818660", Value::Null),
@@ -1859,6 +1860,41 @@ mod tests {
         assert_eq!(meteo.appels(), 1, "météo gardée dix minutes");
         let v = ok(&e, "alice", "GET", "/meteo?lat=45.7&lon=4.9", Value::Null).await;
         assert_eq!(v, json!({"pluie": null}));
+
+        let photon = faux(|r| {
+            assert!(r.query.starts_with(
+                "q=super+u+%26+co&lang=fr&countrycode=FR&limit=20&osm_tag=%21highway&"
+            ));
+            assert!(
+                r.query
+                    .ends_with("&lat=48.39&lon=-4.49&bbox=-4.8963%2C48.1202%2C-4.0837%2C48.6598")
+            );
+            (200, b"{\"features\": []}".to_vec())
+        })
+        .await;
+        let (base, url) = (e.state.config().clone(), photon.url.clone());
+        let avec_photon = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages.photon_url = url;
+        }));
+        let cherche = "/recherche?q=super+u+%26+co&lat=48.39&lon=-4.49&rayon_km=30";
+        let r = appel_sur(&avec_photon, "alice", "GET", cherche, Value::Null).await;
+        assert_eq!(r, (StatusCode::OK, json!({"features": []})));
+        for (requete, statut, code) in [
+            ("lat=48.39&lon=-4.49", 400, "invalid_query"),
+            ("q=ikea&lat=48.39", 400, "invalid_position"),
+            ("q=ikea&lat=10&lon=10", 400, "invalid_position"),
+            ("q=ikea&rayon_km=0", 400, "invalid_position"),
+            ("q=ikea", 502, "search_unavailable"),
+        ] {
+            let chemin = format!("/recherche?{requete}");
+            let (s, r) = appel(&e, "alice", "GET", &chemin, Value::Null).await;
+            assert_eq!(
+                (s.as_u16(), &r["error"]),
+                (statut, &json!(code)),
+                "{requete}"
+            );
+        }
 
         for mauvaise in ["", "?bbox=1,2,3", "?bbox=2,45,5,46", "?bbox=3,46,2,45"] {
             let (s, r) = appel(
