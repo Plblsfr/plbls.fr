@@ -186,7 +186,12 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
     };
     limiter(&state, &p)?;
     let pool = state.pool();
-    let (etat_trafic, trafic) = state.trafic.dans(so, ne).await;
+    let avec_trafic = param(&params, "trafic") != Some("non");
+    let (etat_trafic, trafic) = if avec_trafic {
+        state.trafic.dans(so, ne).await
+    } else {
+        (Etat::Absent, Vec::new())
+    };
     let mut alertes = zones(pool, so, ne).await.map_err(bd)?;
     let routiers = incidents(pool, so, ne).await.map_err(bd)?;
     alertes.extend(fusionner(routiers, &trafic, so, ne));
@@ -206,7 +211,7 @@ pub async fn lister(State(state): State<AppState>, p: Personne, Query(params): P
     }
     sources.insert(
         "trafic".into(),
-        json!({"etat": etat(etat_trafic), "active": state.trafic.actif()}),
+        json!({"etat": etat(etat_trafic), "active": avec_trafic && state.trafic.actif()}),
     );
     Ok(write_json(
         StatusCode::OK,

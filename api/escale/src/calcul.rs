@@ -14,7 +14,10 @@ use crate::{
     modele::{Etape, TypeEtape, Vehicule, Voyage, valider, vehicule},
     nuit::{Regles, placer},
     peage::{Gare, Peage, peage_du_jour},
-    valhalla::{ErreurRoutage, Lieu, Manoeuvre, Options, SegmentPeage, segments_par_manoeuvres},
+    trafic::{Gene, exclusions},
+    valhalla::{
+        ErreurRoutage, Itineraire, Lieu, Manoeuvre, Options, SegmentPeage, segments_par_manoeuvres,
+    },
 };
 
 pub enum ErreurCalcul {
@@ -36,6 +39,12 @@ impl From<ErreurRoutage> for ErreurCalcul {
 }
 
 const RETOUR_MATIN_MIN: u32 = 240;
+const RETARD_MIN_S: i64 = 180;
+const GAIN_MIN_S: f64 = 120.0;
+const STATIONS_ESSAYEES: usize = 20;
+const STATIONS_PROPOSEES: usize = 6;
+const ABORDS_STATION_M: f64 = 10_000.0;
+const DETOUR_MAX_S: f64 = 480.0;
 
 fn arrondi1(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
@@ -47,7 +56,7 @@ fn frais(colonne: &str) -> String {
     )
 }
 
-async fn stations(
+pub async fn stations(
     pool: &PgPool,
     carburant: &str,
     (so, ne): (Point, Point),
@@ -208,22 +217,58 @@ fn manoeuvre_json(m: &Manoeuvre) -> Value {
     })
 }
 
+fn retard_s(genes: &[Gene]) -> i64 {
+    genes.iter().map(|g| g.retard_s).sum()
+}
+
+async fn contourner(
+    v: &AppState,
+    lieux: &[Lieu],
+    options: &Options,
+    rapide: &Itineraire,
+) -> Option<Itineraire> {
+    let trace = Trace::new(rapide.points.clone());
+    let genes = v.trafic.genes(&trace).await;
+    if retard_s(&genes) < RETARD_MIN_S {
+        return None;
+    }
+    let options = Options {
+        exclusions: exclusions(&genes, &trace),
+        ..options.clone()
+    };
+    if options.exclusions.is_empty() {
+        return None;
+    }
+    let autre = v.valhalla.itineraire(lieux, &options).await.ok()?;
+    let restant = v.trafic.genes(&Trace::new(autre.points.clone())).await;
+    let duree = |it: &Itineraire, g: &[Gene]| chronologie(it).total_s() + retard_s(g) as f64;
+    (duree(&autre, &restant) + GAIN_MIN_S <= duree(rapide, &genes)).then_some(autre)
+}
+
 pub async fn trajets(
     v: &AppState,
     pool: &PgPool,
-    depart: Point,
-    arrivee: Point,
+    points: &[Point],
     cap: Option<u16>,
+    eviter_peages: bool,
     vehicule: Option<&Vehicule>,
 ) -> Result<Value, ErreurCalcul> {
-    let lieux = [depart, arrivee].map(|point| Lieu { point, arret: true });
+    let lieux: Vec<Lieu> = points
+        .iter()
+        .map(|point| Lieu {
+            point: *point,
+            arret: true,
+        })
+        .collect();
     let options = Options {
         guidage: true,
+        exclure_peages: eviter_peages,
         cap,
         ..Options::default()
     };
     let rapide = v.valhalla.itineraire(&lieux, &options).await?;
-    let sans_peage = if rapide.a_peage {
+    let sans_bouchon = contourner(v, &lieux, &options, &rapide).await;
+    let sans_peage = if rapide.a_peage && !eviter_peages {
         let options = Options {
             exclure_peages: true,
             ..options
@@ -243,11 +288,20 @@ pub async fn trajets(
     );
     let national = prix_national(pool, carburant).await?;
     let mut sortie = Vec::new();
-    for (genre, it) in [("rapide", Some(rapide)), ("sans_peage", sans_peage)] {
+    let premier = if eviter_peages {
+        "sans_peage"
+    } else {
+        "rapide"
+    };
+    for (genre, it) in [
+        (premier, Some(rapide)),
+        ("sans_bouchon", sans_bouchon),
+        ("sans_peage", sans_peage),
+    ] {
         let Some(it) = it else { continue };
         let chrono = chronologie(&it);
         let simple = simplifier(&it.points, 5.0);
-        let peage = if it.a_peage && genre == "rapide" {
+        let peage = if it.a_peage && genre != "sans_peage" {
             let segments = match v.valhalla.peages(&simple).await {
                 Ok(s) => s,
                 Err(_) => segments_par_manoeuvres(&it, &chrono.trace),
@@ -269,8 +323,13 @@ pub async fn trajets(
                 routes.push(r);
             }
         }
+        let genes = v.trafic.genes(&chrono.trace).await;
+        let limites = v.valhalla.limites(&it).await;
         sortie.push(json!({
             "type": genre,
+            "retard_s": genes.iter().filter(|g| !g.fermee).map(|g| g.retard_s).sum::<i64>(),
+            "fermeture": genes.iter().any(|g| g.fermee),
+            "limites": limites.iter().map(|l| json!([l.debut, l.kmh])).collect::<Vec<_>>(),
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
             "duree_s": chrono.total_s().round() as i64,
@@ -285,6 +344,63 @@ pub async fn trajets(
         }));
     }
     Ok(json!({"trajets": sortie}))
+}
+
+pub async fn stations_du_trajet(
+    v: &AppState,
+    carburant: &str,
+    points: Vec<Point>,
+) -> Result<Vec<Value>, ErreurCalcul> {
+    let trace = Trace::new(simplifier(&points, 5.0));
+    let mut proches: Vec<(f64, Station)> = stations(v.pool(), carburant, trace.bbox(COULOIR_M))
+        .await?
+        .into_iter()
+        .filter_map(|s| {
+            let (m, ecart) = trace.projeter(s.point);
+            (ecart <= COULOIR_M && m > 0.0 && m < trace.longueur_m()).then_some((m, s))
+        })
+        .collect();
+    proches.sort_by_key(|(_, s)| s.prix_mil);
+    let mut sortie = Vec::new();
+    for (m, s) in proches.into_iter().take(STATIONS_ESSAYEES) {
+        let duree = async |points: &[Point]| {
+            let lieux: Vec<Lieu> = points
+                .iter()
+                .map(|point| Lieu {
+                    point: *point,
+                    arret: true,
+                })
+                .collect();
+            let it = v.valhalla.itineraire(&lieux, &Options::default()).await?;
+            Ok::<f64, ErreurRoutage>(it.legs.iter().map(|l| l.temps_s).sum())
+        };
+        let (avant, apres) = (
+            trace.point_a(m - ABORDS_STATION_M),
+            trace.point_a(m + ABORDS_STATION_M),
+        );
+        let detour = match (
+            duree(&[avant, s.point, apres]).await,
+            duree(&[avant, apres]).await,
+        ) {
+            (Ok(avec), Ok(sans)) => (avec - sans).max(0.0),
+            (Err(ErreurRoutage::SansItineraire), _) | (_, Err(ErreurRoutage::SansItineraire)) => {
+                continue;
+            }
+            (Err(e), _) | (_, Err(e)) => return Err(e.into()),
+        };
+        if detour > DETOUR_MAX_S {
+            continue;
+        }
+        sortie.push(json!({
+            "id": s.id.to_string(), "adresse": s.adresse, "ville": s.ville,
+            "lat": s.point.lat, "lon": s.point.lon, "prix_mil": s.prix_mil,
+            "distance_m": m.round() as i64, "detour_s": detour.round() as i64,
+        }));
+        if sortie.len() == STATIONS_PROPOSEES {
+            break;
+        }
+    }
+    Ok(sortie)
 }
 
 fn lieu_json(e: &Etape, p: Point, heure: DateTime<Utc>) -> Value {

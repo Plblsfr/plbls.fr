@@ -136,6 +136,12 @@ pub fn table() -> Vec<Entree> {
             a(),
             post(voyages::calculer_trajets),
         ),
+        entree(
+            Method::POST,
+            "/trajets/carburant",
+            a(),
+            post(voyages::carburant_du_trajet),
+        ),
         entree(Method::GET, "/alertes", a(), get(alertes::lister)),
         entree(Method::GET, "/lieux", a(), get(alertes::lieux)),
     ]

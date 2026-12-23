@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use crate::geo::{Point, Trace, decoder_polyline6, distance_m, encoder_polyline6};
 
 const REPONSE_MAX: usize = 32 << 20;
+const MORCEAU_M: f64 = 100_000.0;
+const MORCEAU_POINTS: usize = 8000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lieu {
@@ -12,7 +14,7 @@ pub struct Lieu {
     pub arret: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub eviter_peages: bool,
     pub eviter_autoroutes: bool,
@@ -20,6 +22,7 @@ pub struct Options {
     pub exclure_peages: bool,
     pub guidage: bool,
     pub cap: Option<u16>,
+    pub exclusions: Vec<Point>,
 }
 
 #[derive(Clone, Debug)]
@@ -282,6 +285,41 @@ pub fn lire_peages(v: &Value, entree: &[Point]) -> Option<Vec<SegmentPeage>> {
     Some(sortie)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limite {
+    pub debut: usize,
+    pub kmh: Option<u64>,
+}
+
+pub fn lire_limites(v: &Value, decalage: usize) -> Vec<Limite> {
+    v["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|a| Limite {
+            debut: decalage + indice(&a["begin_shape_index"]),
+            kmh: a["speed_limit"].as_u64().filter(|l| (5..=130).contains(l)),
+        })
+        .collect()
+}
+
+fn morceaux(it: &Itineraire) -> Vec<(usize, usize)> {
+    let trace = Trace::new(it.points.clone());
+    let mut sortie = Vec::new();
+    let mut debut = 0;
+    for i in 1..it.points.len() {
+        if i == it.points.len() - 1
+            || i - debut >= MORCEAU_POINTS
+            || trace.cumul_m[i] - trace.cumul_m[debut] >= MORCEAU_M
+            || it.legs.iter().any(|l| l.fin == i)
+        {
+            sortie.push((debut, i));
+            debut = i;
+        }
+    }
+    sortie
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Arete {
     pub point: Point,
@@ -366,7 +404,7 @@ impl Client {
         if let (Some(cap), Some(depart)) = (o.cap, positions.first_mut()) {
             depart["heading"] = json!(cap);
         }
-        json!({
+        let mut corps = json!({
             "locations": positions,
             "costing": "auto",
             "costing_options": {"auto": {
@@ -378,7 +416,15 @@ impl Client {
             "units": "kilometers",
             "language": "fr-FR",
             "directions_type": if o.guidage { "instructions" } else { "maneuvers" },
-        })
+        });
+        if !o.exclusions.is_empty() {
+            corps["exclude_locations"] = o
+                .exclusions
+                .iter()
+                .map(|p| json!({"lat": p.lat, "lon": p.lon}))
+                .collect();
+        }
+        corps
     }
 
     pub async fn itineraire(
@@ -423,6 +469,31 @@ impl Client {
         corps["locations"][1]["heading"] = json!(cap.round() as i64 % 360);
         let v = self.poster("/route", &corps).await?;
         lire_itineraire(&v).ok_or(ErreurRoutage::Injoignable)
+    }
+
+    pub async fn limites(&self, it: &Itineraire) -> Vec<Limite> {
+        let mut sortie: Vec<Limite> = Vec::new();
+        for (debut, fin) in morceaux(it) {
+            let corps = json!({
+                "encoded_polyline": encoder_polyline6(&it.points[debut..=fin]),
+                "shape_match": "edge_walk",
+                "costing": "auto",
+                "filters": {
+                    "attributes": ["edge.speed_limit", "edge.begin_shape_index", "edge.end_shape_index"],
+                    "action": "include",
+                },
+            });
+            let lues = match self.poster("/trace_attributes", &corps).await {
+                Ok(v) => lire_limites(&v, debut),
+                Err(_) => vec![Limite { debut, kmh: None }],
+            };
+            for l in lues {
+                if sortie.last().map(|p| p.kmh) != Some(l.kmh) {
+                    sortie.push(l);
+                }
+            }
+        }
+        sortie
     }
 
     pub async fn peages(&self, points: &[Point]) -> Result<Vec<SegmentPeage>, ErreurRoutage> {

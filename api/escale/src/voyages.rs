@@ -11,6 +11,7 @@ use sqlx::PgPool;
 
 use crate::{
     calcul::{self, ErreurCalcul},
+    carburant::CARBURANTS,
     etat::AppState,
     garde::Personne,
     geo::{Point, en_france},
@@ -573,6 +574,11 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
         .and_then(|l| l["cap"].as_u64())
         .filter(|c| *c < 360)
         .map(|c| c as u16);
+    let mut points = vec![depart, arrivee];
+    if !champ(&o, "etape").is_none_or(Value::is_null) {
+        points.insert(1, position(champ(&o, "etape"), "etape")?);
+    }
+    let eviter_peages = champ(&o, "eviter_peages") == Some(&Value::Bool(true));
     let pool = state.pool();
     let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
         Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
@@ -584,10 +590,37 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     {
         return Err(trop_de_requetes());
     }
-    let resultat = calcul::trajets(&state, pool, depart, arrivee, cap, vehicule.as_ref())
+    let resultat = calcul::trajets(&state, pool, &points, cap, eviter_peages, vehicule.as_ref())
         .await
         .map_err(erreur_calcul)?;
     Ok(write_json(StatusCode::OK, &resultat))
+}
+
+pub async fn carburant_du_trajet(
+    State(state): State<AppState>,
+    p: Personne,
+    corps: Body,
+) -> Reponse {
+    let o = decode(corps).await?;
+    let points = champ(&o, "geometrie")
+        .and_then(Value::as_str)
+        .and_then(crate::geo::decoder_polyline6)
+        .filter(|l| l.len() > 1 && l.iter().all(|p| en_france(*p)))
+        .ok_or_else(|| refus("invalid_geometry", "geometrie attendue en polyline6"))?;
+    let carburant = champ(&o, "carburant")
+        .and_then(Value::as_str)
+        .filter(|c| CARBURANTS.contains(c))
+        .ok_or_else(|| refus("invalid_fuel", "carburant inconnu"))?;
+    if !state
+        .limiteur_calcul
+        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
+    {
+        return Err(trop_de_requetes());
+    }
+    let lieux = calcul::stations_du_trajet(&state, carburant, points)
+        .await
+        .map_err(erreur_calcul)?;
+    Ok(write_json(StatusCode::OK, &json!({"lieux": lieux})))
 }
 
 pub async fn calculer(
@@ -737,7 +770,11 @@ mod tests {
     }
 
     fn route_factice(corps: &Value, peage: bool) -> (u16, Value) {
-        let l = lieux(corps);
+        let mut l = lieux(corps);
+        if corps["exclude_locations"].is_array() {
+            let milieu = Point::new((l[0].0.lat + l[1].0.lat) / 2.0, l[0].0.lon + 0.2);
+            l.insert(1, (milieu, false));
+        }
         if l.iter().any(|(p, _)| p.lat >= 51.0) {
             return (
                 400,
@@ -804,7 +841,7 @@ mod tests {
             "shape": encoder_polyline6(&forme),
             "edges": [
                 {"toll": false, "begin_shape_index": 0, "end_shape_index": 1, "end_node": {"type": "toll_booth"}},
-                {"toll": true, "begin_shape_index": 1, "end_shape_index": 2, "end_node": {"type": "toll_booth"}},
+                {"toll": true, "speed_limit": 130, "begin_shape_index": 1, "end_shape_index": 2, "end_node": {"type": "toll_booth"}},
                 {"toll": false, "begin_shape_index": 2, "end_shape_index": 3, "end_node": {"type": "street_intersection"}}
             ]
         })
@@ -2230,6 +2267,115 @@ mod tests {
             attendu(422, "no_route")
         );
         assert_eq!(refus("personne", demande(250.0)).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn trajet_sans_bouchon_et_limites() {
+        let Some(e) = env(true).await else { return };
+        let ligne = |km: [f64; 3]| km.map(|k| [3.0, nord(k)]);
+        let incident = |id: &str, categorie: u32, retard: Value, l: [[f64; 2]; 3]| {
+            json!({"geometry": {"type": "LineString", "coordinates": l},
+                "properties": {"id": id, "iconCategory": categorie, "delay": retard}})
+        };
+        let incidents = json!({"incidents": [
+            incident("devant", 6, json!(900), ligne([100.0, 101.0, 103.0])),
+            incident("en-face", 6, json!(900), ligne([103.0, 101.0, 100.0])),
+            incident("ailleurs", 6, json!(900), ligne([100.0, 101.0, 103.0]).map(|[x, y]| [x + 0.01, y])),
+        ]});
+        let tomtom = faux(move |_| (200, incidents.to_string().into_bytes())).await;
+        let base = e.state.config().clone();
+        let (va, tt) = (e.valhalla.url.clone(), tomtom.url.clone());
+        let app = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages = Reglages::depuis(|k| match k {
+                "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                "ESCALE_TOMTOM_URL" => Some(tt.clone()),
+                "ESCALE_TOMTOM_CLE" => Some("cle".into()),
+                _ => None,
+            });
+        }));
+        let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
+        let demande = json!({"depart": lieu(0.0), "arrivee": lieu(250.0)});
+        let (s, r) = appel_sur(&app, "alice", "POST", "/trajets", demande.clone()).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+        let t = r["trajets"].as_array().unwrap();
+        assert_eq!(
+            t.iter()
+                .map(|x| (x["type"].as_str().unwrap(), x["retard_s"].as_i64().unwrap()))
+                .collect::<Vec<_>>(),
+            [("rapide", 900), ("sans_bouchon", 0), ("sans_peage", 900)]
+        );
+        assert_eq!(t[0]["fermeture"], false);
+        assert_eq!(
+            t[0]["limites"].as_array().unwrap()[..3],
+            [json!([0, null]), json!([1, 130]), json!([2, null])]
+        );
+        let exclus = &e.routes_valhalla()[1]["exclude_locations"];
+        for p in exclus.as_array().unwrap() {
+            let lat = p["lat"].as_f64().unwrap();
+            assert!(lat > nord(100.0) && lat < nord(103.1) && p["lon"] == 3.0);
+        }
+
+        let mut sans_peage = demande.clone();
+        sans_peage["eviter_peages"] = json!(true);
+        sans_peage["etape"] = lieu(50.0);
+        let avant = e.routes_valhalla().len();
+        let (_, r) = appel_sur(&app, "alice", "POST", "/trajets", sans_peage).await;
+        assert_eq!(r["trajets"][0]["type"], "sans_peage");
+        assert_eq!(r["trajets"][0]["peage"]["montant_cents"], 0);
+        for envoye in &e.routes_valhalla()[avant..] {
+            assert_eq!(envoye["costing_options"]["auto"]["exclude_tolls"], true);
+            assert_eq!(envoye["locations"][1]["lat"], nord(50.0));
+        }
+        let r = ok(&e, "alice", "POST", "/trajets", demande).await;
+        assert_eq!(r["trajets"].as_array().unwrap().len(), 2, "sans clé TomTom");
+    }
+
+    #[tokio::test]
+    async fn stations_du_trajet_par_prix() {
+        let Some(e) = env(false).await else { return };
+        for (id, km, lon, prix) in [
+            (1_i64, 60.0, 3.001, 1800),
+            (2, 120.0, 3.01, 1700),
+            (3, 130.0, 3.2, 1000),
+        ] {
+            sqlx::query(
+                "INSERT INTO voyage_stations (id, adresse, cp, ville, lat, lon, e10, prix_maj_at)
+                 VALUES ($1, 'Rue', '03000', 'Moulins', $2, $3, $4, now())",
+            )
+            .bind(id)
+            .bind(nord(km))
+            .bind(lon)
+            .bind(prix)
+            .execute(&e.pool)
+            .await
+            .unwrap();
+        }
+        let trace: Vec<Point> = (0..=250)
+            .map(|k| Point::new(nord(f64::from(k)), 3.0))
+            .collect();
+        let corps = |carburant: &str| json!({"geometrie": encoder_polyline6(&trace), "carburant": carburant});
+        let r = ok(&e, "alice", "POST", "/trajets/carburant", corps("e10")).await;
+        let l = r["lieux"].as_array().unwrap();
+        assert_eq!(
+            l.iter()
+                .map(|x| (x["id"].as_str().unwrap(), x["prix_mil"].as_i64().unwrap()))
+                .collect::<Vec<_>>(),
+            [("2", 1700), ("1", 1800)]
+        );
+        assert!(proche(
+            l[0]["distance_m"].as_f64().unwrap(),
+            120_000.0,
+            200.0
+        ));
+        assert!(l[0]["detour_s"].as_i64().unwrap() < 60);
+        for (corps, code) in [
+            (corps("eau"), "invalid_fuel"),
+            (json!({"carburant": "e10"}), "invalid_geometry"),
+        ] {
+            let (s, r) = appel(&e, "alice", "POST", "/trajets/carburant", corps).await;
+            assert_eq!((s.as_u16(), r["error"].as_str()), (400, Some(code)));
+        }
     }
 
     #[tokio::test]
