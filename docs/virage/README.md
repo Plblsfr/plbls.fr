@@ -33,7 +33,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
   une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
-  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau s'affiche à côté de la vitesse, qui passe
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
   - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
   - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré
@@ -51,8 +51,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
-  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
+  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. En bas de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
   manque, ou « Alertes indisponibles ».
+- **Sources** : la mention des sources s'affiche 10 s à l'ouverture de la carte, puis disparaît, comme l'admettent les [règles d'OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). La
+  liste complète reste sur le téléphone, dans la recherche, sous « Sources et licences ».
 - **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le
   trajet est calculé sur le téléphone par [valhalla-mobile](https://github.com/Rallista/valhalla-mobile), avec les mêmes consignes et les mêmes limitations, mais sans péage, carburant ni bouchons ; il
   s'appelle « Sans réseau ». Les tuiles viennent de `GET /carte-routiere` d'Escale, 1 Go au plus, les plus anciennes effacées d'abord, et toutes remplacées quand le serveur reconstruit sa carte.
