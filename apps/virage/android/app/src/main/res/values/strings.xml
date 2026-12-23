@@ -2,6 +2,7 @@
 <resources>
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN</string>
+  <string name="attribution_trajet" translatable="false">© IGN – Plan IGN · trajet © OpenStreetMap</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="recentrer">Recentrer</string>
@@ -66,4 +67,30 @@
   <string name="connexion_lieux">Connecte-toi à plbls.fr pour voir les lieux proches.</string>
   <string name="ouvrir_waze">Ouvrir dans Waze</string>
   <string name="sans_waze">Impossible d\'ouvrir Waze.</string>
+  <string name="maison">Maison</string>
+  <string name="travail">Travail</string>
+  <string name="choisir_maison">Où est ta maison ?</string>
+  <string name="choisir_travail">Où travailles-tu ?</string>
+  <string name="derniers">Derniers trajets</string>
+  <string name="oublier">Effacer les derniers trajets</string>
+  <string name="repere_absent">Règle d\'abord cette adresse sur le téléphone, à l\'arrêt.</string>
+  <string name="aller">Où aller</string>
+  <string name="aucun_dernier">Tes derniers trajets apparaîtront ici.</string>
+  <string name="stations_trajet">Carburant sur le trajet</string>
+  <string name="aucune_station">Aucune station à moins de 8 min de détour.</string>
+  <string name="trajet_fini">Aucun trajet en cours.</string>
+  <string name="sans_bouchon">Sans bouchon</string>
+  <string name="bouchons">%s de bouchons</string>
+  <string name="route_fermee">Route fermée en chemin</string>
+  <string name="autre_trajet">Autre trajet</string>
+  <string name="detour_ferme">Évite une route fermée</string>
+  <string name="detour_voix">Un autre trajet est possible. %s.</string>
+  <plurals name="detour_gain">
+    <item quantity="one">%d minute de moins</item>
+    <item quantity="many">%d minutes de moins</item>
+    <item quantity="other">%d minutes de moins</item>
+  </plurals>
+  <string name="prendre">Prendre</string>
+  <string name="ignorer">Ignorer</string>
+  <string name="limite">Vitesse limitée à %d</string>
 </resources>

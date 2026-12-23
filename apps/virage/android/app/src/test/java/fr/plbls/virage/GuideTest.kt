@@ -16,7 +16,7 @@ class GuideTest {
     Manoeuvre(type, debut, dureeS, 0, nom, nom, "Tournez vers $nom.", "Tournez maintenant vers $nom.", "Continuez après $nom.")
 
   private val trajet = Trajet(
-    false, listOf(0.0, 1000.0, 4000.0, 5000.0).map { Point.fromLngLat(3.0, nord(it)) }, 5000, 500, emptyList(), 0, false, 0,
+    "rapide", listOf(0.0, 1000.0, 4000.0, 5000.0).map { Point.fromLngLat(3.0, nord(it)) }, 5000, 500, emptyList(), 0, false, 0,
     listOf(manoeuvre(1, 0, 100.0, "départ"), manoeuvre(10, 1, 300.0, "A"), manoeuvre(15, 2, 100.0, "B"), manoeuvre(4, 3, 0.0, "fin")),
   )
 
@@ -42,6 +42,22 @@ class GuideTest {
     guide.a(1010.0, 30.0)
     val dites = (1020..4000 step 30).mapNotNull { metres -> guide.a(metres.toDouble(), 30.0).second }
     assertEquals(listOf("Dans 2 kilomètres, tournez vers B.", "Dans 650 mètres, tournez vers B.", "Tournez maintenant vers B."), dites)
+  }
+
+  @Test
+  fun afficheLaLimiteEtPrevientUneFoisParDepassement() {
+    val guide = Guide(trajet.copy(limites = listOf(0 to 50, 1 to null, 2 to 80)))
+    fun rouler(metres: IntRange, kmh: Double) = metres.step(10).map { guide.a(it.toDouble(), kmh / 3.6) }
+    guide.a(320.0, 13.0)
+    val lent = rouler(330..400, 54.0)
+    assertTrue(lent.all { it.first.limite == 50 && !it.first.exces })
+    val vite = rouler(410..600, 60.0)
+    assertTrue(vite.all { it.first.exces })
+    assertEquals(listOf("Vitesse limitée à 50"), vite.mapNotNull { it.second })
+    rouler(610..620, 45.0)
+    assertEquals(1, rouler(630..700, 60.0).count { it.second == "Vitesse limitée à 50" })
+    assertNull(guide.a(1500.0, 40.0).first.limite)
+    assertEquals(80, guide.a(4100.0, 20.0).first.limite)
   }
 
   @Test

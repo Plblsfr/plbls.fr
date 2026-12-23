@@ -1,10 +1,13 @@
 package fr.plbls.virage
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.maplibre.geojson.Point
 
 class TrajetsTest {
   private fun ressource(nom: String) = JSONObject(javaClass.getResource("/$nom")!!.readText())
@@ -37,6 +40,58 @@ class TrajetsTest {
     assertEquals(3, rapide.trace.size)
     assertEquals(45.564601, rapide.trace[0].latitude(), 1e-6)
     assertEquals(5.917781, rapide.trace[0].longitude(), 1e-6)
+  }
+
+  @Test
+  fun litBouchonsEtLimites() {
+    val reponse = ressource("trajets.json")
+    reponse.getJSONArray("trajets").getJSONObject(0).put("retard_s", 600).put("limites", JSONArray("[[0,50],[1,null]]"))
+    val trajet = lireTrajets(reponse).first()
+    assertEquals(600, trajet.totalS - trajet.dureeS)
+    assertEquals(listOf(0 to 50, 1 to null), trajet.limites)
+    assertFalse(trajet.fermeture)
+  }
+
+  @Test
+  fun choisitUnDetourQuiEnVautLaPeine() {
+    val base = lireTrajets(ressource("trajets.json")).first().copy(dureeS = 1000)
+    val bouche = base.copy(retardS = 600)
+    val detour = base.copy(genre = "sans_bouchon", dureeS = 1200)
+    assertEquals(detour to 400, choisirDetour(listOf(bouche, detour), 1600, false))
+    assertNull(choisirDetour(listOf(bouche, detour), 1300, false))
+    assertEquals(detour to -200, choisirDetour(listOf(base.copy(fermeture = true), detour), 1000, true))
+    assertEquals(1, meilleur(listOf(bouche, detour, base.copy(genre = "sans_peage"))))
+    assertEquals(0, meilleur(emptyList()))
+  }
+
+  @Test
+  fun gardeLesHuitDerniersLieux() {
+    val lieux = (1..10).map { Lieu("Lieu $it", "Ville", 46.0 + it, 3.0) }.fold(emptyList<Lieu>(), ::ajouter)
+    assertEquals((10 downTo 3).map { "Lieu $it" }, lieux.map(Lieu::nom))
+    assertEquals("Lieu 5", ajouter(lieux, lieux[5]).first().nom)
+    assertEquals(8, ajouter(lieux, lieux[5]).size)
+    assertEquals(lieux, relire(ecrireLieux(lieux)))
+    assertTrue(relire(null).isEmpty())
+  }
+
+  @Test
+  fun litLesStationsDuTrajet() {
+    val (loin, pres) = lireStations(
+      JSONObject(
+        """{"lieux":[{"adresse":"Rue A","ville":"Moulins","lat":46.5,"lon":3.3,"prix_mil":1689,"distance_m":84000,"detour_s":170},
+        {"adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"distance_m":900,"detour_s":0}]}""",
+      ),
+    )
+    assertEquals(Lieu("Rue A", "Moulins, détour de 3 min", 46.5, 3.3, "1,689 €", 84000), loin)
+    assertEquals("Nevers, sans détour", pres.detail)
+  }
+
+  @Test
+  fun entoureLeTrajetPourLaCarteHorsLigne() {
+    val trace = listOf(Point.fromLngLat(3.0, 46.0), Point.fromLngLat(3.0, 46.05))
+    val (gauche, milieu, droite) = couloir(Ligne(trace)).lineStrings()
+    assertEquals(600.0, ecart(gauche.coordinates()[3], milieu.coordinates()[3]), 5.0)
+    assertEquals(1200.0, ecart(gauche.coordinates()[3], droite.coordinates()[3]), 5.0)
   }
 
   @Test

@@ -71,6 +71,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var choisi = 0
   private var guide = false
   private var alertes: List<Alerte> = emptyList()
+  private var reserve: String? = null
   private var marges = Rect()
   var derniere: Location? = null
     private set
@@ -131,6 +132,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val nouveaux = trajets != this.trajets
     if (!nouveaux && choisi == this.choisi) return false
     this.trajets = trajets
+    ecrireSources()
     this.choisi = choisi
     moteur?.style?.let(::dessinerTrajets)
     return nouveaux
@@ -162,10 +164,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   fun signaler(alertes: List<Alerte>, reserve: String?) {
-    attribution.text = listOfNotNull(contexte.getString(R.string.attribution), reserve).joinToString(" · ")
+    this.reserve = reserve
+    ecrireSources()
     if (alertes == this.alertes) return
     this.alertes = alertes
     moteur?.style?.let(::dessinerAlertes)
+  }
+
+  private fun ecrireSources() {
+    val sources = contexte.getString(if (trajets.isEmpty()) R.string.attribution else R.string.attribution_trajet)
+    attribution.text = listOfNotNull(sources, reserve).joinToString(" · ")
   }
 
   private fun dessinerAlertes(style: Style) {

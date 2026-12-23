@@ -6,7 +6,9 @@ import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.location.Location
+import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -46,6 +48,9 @@ import kotlinx.coroutines.launch
 
 private const val SIGNAL_M = 1500
 private const val SIGNAL_MS = 8_000L
+private const val OFFRE = 1
+private const val OFFRE_MS = 30_000L
+private const val MARGE_DP = 12
 
 class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
   private val carte = Carte(contexte, lifecycle, contexte.isDarkMode)
@@ -57,8 +62,10 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var localise = false
   private var navigue = false
   private val signalees = mutableSetOf<String>()
+  private val cadran = Cadran(contexte)
 
   init {
+    carte.vue.addView(cadran, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
     lifecycle.addObserver(this)
     contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
     contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
@@ -82,6 +89,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       }
       launch { carContext.virage.guidage.collect(::annoncer) }
       launch { carContext.virage.proche.collect(::alerter) }
+      launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
       launch { carContext.virage.voix.muette.collect { invalidate() } }
       carContext.virage.positions.collect(::placer)
     }
@@ -89,6 +97,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(position)
+    cadran.montrer(position, carContext.virage.guidage.value)
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
       localise = true
@@ -116,6 +125,26 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
         .setSubtitle(CarText.create(carContext.texteProche(proche)))
         .setIcon(icone(R.drawable.ic_alerte))
+        .build(),
+    )
+  }
+
+  fun proposer(offre: Proposition) {
+    val texte = carContext.virage.texteOffre(offre)
+    if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
+      CarToast.makeText(carContext, "${carContext.getString(R.string.autre_trajet)}, $texte", CarToast.LENGTH_LONG).show()
+      return
+    }
+    val prendre = Action.Builder().setTitle(carContext.getString(R.string.prendre)).setFlags(Action.FLAG_PRIMARY)
+      .setOnClickListener { carContext.virage.accepterDetour() }.build()
+    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer))
+      .setOnClickListener { carContext.virage.proposition.value = null }.build()
+    carContext.getCarService(AppManager::class.java).showAlert(
+      Alert.Builder(OFFRE, CarText.create(carContext.getString(R.string.autre_trajet)), OFFRE_MS)
+        .setSubtitle(CarText.create(texte))
+        .setIcon(icone(R.drawable.ic_trajet))
+        .addAction(prendre)
+        .addAction(ignorer)
         .build(),
     )
   }
@@ -187,7 +216,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   override fun onStableAreaChanged(zone: Rect) {
-    if (!zone.isEmpty) carte.marges(zone, largeur, hauteur)
+    if (zone.isEmpty) return
+    carte.marges(zone, largeur, hauteur)
+    val marge = MARGE_DP * carContext.resources.displayMetrics.density
+    cadran.translationX = zone.left + marge
+    cadran.translationY = zone.bottom - hauteur - 3 * marge
   }
 
   override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)
@@ -223,9 +256,14 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   private fun actions(guidage: Guidage?): ActionStrip {
-    if (guidage == null) return ActionStrip.Builder().addAction(Action.APP_ICON).build()
+    if (guidage == null) {
+      val aller = Action.Builder().setTitle(carContext.getString(R.string.aller)).setIcon(icone(R.drawable.ic_aller))
+        .setOnClickListener { screenManager.push(EcranDestinations(carContext)) }.build()
+      return ActionStrip.Builder().addAction(aller).build()
+    }
     val voix = carContext.virage.voix
     return ActionStrip.Builder()
+      .addAction(action(R.drawable.ic_carburant) { screenManager.push(EcranStations(carContext)) })
       .addAction(action(if (voix.muette.value) R.drawable.ic_muet else R.drawable.ic_son, voix::basculer))
       .addAction(action(R.drawable.ic_effacer) { ServiceTrajet.arreter(carContext) })
       .build()

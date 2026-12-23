@@ -37,6 +37,21 @@
         android:textSize="26sp"
         android:visibility="gone" />
 
+      <TextView
+        android:id="@+id/limite"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/limite"
+        android:elevation="6dp"
+        android:fontFamily="@font/bricolage"
+        android:gravity="center"
+        android:textColor="@color/encre_signal"
+        android:textFontWeight="700"
+        android:textSize="22sp"
+        android:visibility="gone" />
+
       <Space
         android:layout_width="0dp"
         android:layout_height="0dp"
@@ -47,6 +62,20 @@
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:orientation="vertical">
+
+        <ImageButton
+          android:id="@+id/stations"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:layout_marginBottom="12dp"
+          android:backgroundTint="@color/surface"
+          android:contentDescription="@string/stations_trajet"
+          android:elevation="6dp"
+          android:padding="13dp"
+          android:scaleType="fitCenter"
+          android:src="@drawable/ic_carburant"
+          android:visibility="gone" />
 
         <ImageButton
           android:id="@+id/son"
@@ -249,6 +278,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
+
+      <Button
+        android:id="@+id/oublier"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/papier_3"
+        android:text="@string/oublier"
+        android:textColor="@color/encre"
+        android:visibility="gone" />
 
       <Button
         android:id="@+id/connexion"
@@ -460,6 +500,63 @@
         android:textSize="19sp" />
     </LinearLayout>
 
+    <LinearLayout
+      android:id="@+id/offre"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginHorizontal="12dp"
+      android:layout_marginTop="8dp"
+      android:accessibilityLiveRegion="polite"
+      android:background="@drawable/carte_trajet"
+      android:backgroundTint="@color/surface"
+      android:elevation="6dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal"
+      android:paddingStart="18dp"
+      android:paddingEnd="8dp"
+      android:paddingVertical="8dp"
+      android:visibility="gone">
+
+      <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:text="@string/autre_trajet"
+          android:textColor="@color/encre"
+          android:textFontWeight="600"
+          android:textSize="17sp" />
+
+        <TextView
+          android:id="@+id/offre_gain"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:textColor="@color/gris"
+          android:textSize="15sp" />
+      </LinearLayout>
+
+      <Button
+        android:id="@+id/prendre"
+        style="@style/Pilule"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:backgroundTint="@color/encre"
+        android:text="@string/prendre"
+        android:textColor="@color/encre_inverse" />
+
+      <ImageButton
+        android:id="@+id/ignorer"
+        style="@style/Rond"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:contentDescription="@string/ignorer"
+        android:src="@drawable/ic_effacer" />
+    </LinearLayout>
+
     <HorizontalScrollView
       android:id="@+id/puces"
       android:layout_width="match_parent"
@@ -475,6 +572,32 @@
         android:layout_height="wrap_content"
         android:clipChildren="false"
         android:orientation="horizontal">
+
+        <Button
+          android:id="@+id/maison"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="44dp"
+          android:layout_marginEnd="8dp"
+          android:backgroundTint="@color/surface"
+          android:drawableStart="@drawable/ic_maison"
+          android:drawablePadding="6dp"
+          android:drawableTint="@color/encre"
+          android:elevation="3dp"
+          android:text="@string/maison" />
+
+        <Button
+          android:id="@+id/travail"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="44dp"
+          android:layout_marginEnd="8dp"
+          android:backgroundTint="@color/surface"
+          android:drawableStart="@drawable/ic_travail"
+          android:drawablePadding="6dp"
+          android:drawableTint="@color/encre"
+          android:elevation="3dp"
+          android:text="@string/travail" />
 
         <Button
           android:id="@+id/carburant"

@@ -1,7 +1,6 @@
 package fr.plbls.virage
 
 import android.location.Location
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -9,7 +8,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONException
 import org.maplibre.geojson.Point
 
 private const val PERIODE_MS = 120_000L
@@ -17,6 +15,7 @@ private const val REPRISE_MS = 30_000L
 private const val HORIZON_M = 50_000.0
 private const val AUTOUR = 0.2
 private const val DEVANT_M = 800.0
+private const val FERMETURE = "fermeture"
 private const val ANCIEN_MS = 6 * 60_000L
 
 suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
@@ -35,7 +34,9 @@ suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
         reperees = withContext(Dispatchers.Default) { reperer(alertes?.alertes.orEmpty(), ligne) }
       }
       val metres = if (ligne == null) 0.0 else parcouru
-      retardS.value = if (ligne == null) 0 else reperees.filter { it.debut > metres }.sumOf { it.alerte.retardS }
+      val devant = if (ligne == null) emptyList() else reperees.filter { it.debut > metres }
+      retardS.value = devant.sumOf { it.alerte.retardS }
+      fermeture.value = devant.any { it.alerte.genre == FERMETURE && it.fin > it.debut }
       val (prochaine, texte) = veille.avancer(reperees, metres, position.speed.toDouble(), System.currentTimeMillis())
       proche.value = prochaine.takeUnless { guidage.value?.horsRoute == true }
       if (texte != null && guidage.value?.horsRoute != true) voix.dire(texte)
@@ -49,27 +50,27 @@ private fun devant(position: Location): Ligne {
 }
 
 private suspend fun Virage.actualiser() {
+  var loin: List<Alerte>? = null
   while (true) {
     val position = positions.first()
     val trace = enRoute.value?.trajet?.trace?.takeIf { it.size > 1 }
-    val cadre = trace?.let(::Ligne)?.let { ligne ->
-      cadre(ligne.points.filterIndexed { i, _ -> ligne.cumul[i] in parcouru - 1000..parcouru + HORIZON_M } + ligne.point(parcouru))
-    } ?: cadre(listOf(Point.fromLngLat(position.longitude, position.latitude)), AUTOUR)
-    val recu = try {
-      withContext(Dispatchers.IO) { demanderAlertes(session, cadre) }
-    } catch (_: IOException) {
-      null
-    } catch (_: JSONException) {
-      null
-    } catch (_: Refus) {
-      null
-    } catch (_: NonConnecte) {
-      null
-    }
+    val ligne = trace?.let(::Ligne)
+    val cadre = ligne?.let { troncon(it, parcouru - 1000, parcouru + HORIZON_M) } ?: cadre(listOf(Point.fromLngLat(position.longitude, position.latitude)), AUTOUR)
+    val essai = tenter { demanderAlertes(session, cadre) }.valeur
+    if (essai != null && loin == null && ligne != null) loin = tenter { alertesLointaines(session, ligne, parcouru + HORIZON_M) }.valeur
+    val recu = essai?.let { completer(it, cadre, loin.orEmpty()) }
     bulletin.value = recu ?: bulletin.value?.copy(echec = true) ?: Bulletin(emptyList(), emptySet(), 0, echec = true)
     delay(if (recu != null) PERIODE_MS else REPRISE_MS)
   }
 }
+
+private fun alertesLointaines(session: Session, ligne: Ligne, debut: Double): List<Alerte> =
+  generateSequence(debut) { it + HORIZON_M }.takeWhile { it < ligne.longueur }
+    .flatMap { demanderAlertes(session, troncon(ligne, it, it + HORIZON_M), trafic = false).alertes }
+    .distinctBy(Alerte::id).toList()
+
+private fun troncon(ligne: Ligne, de: Double, a: Double) =
+  cadre(ligne.points.filterIndexed { i, _ -> ligne.cumul[i] in de..a } + ligne.point(de.coerceAtLeast(0.0)) + ligne.point(a))
 
 fun Virage.reserveAlertes(maintenant: Long = System.currentTimeMillis()): String? {
   val recu = bulletin.value ?: return null

@@ -3,8 +3,11 @@ package fr.plbls.virage
 import android.location.Location
 import java.io.IOException
 import java.util.Locale
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
+import org.maplibre.geojson.Point
+import org.maplibre.geojson.utils.PolylineUtils
 
 private const val GEOCODAGE = "https://data.geopf.fr/geocodage/search"
 
@@ -67,7 +70,7 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
     val prix = d.optJSONObject("prix_mil")?.optInt(essence.code)?.takeIf { it > 0 }
     val adresse = lieu.getString("adresse")
     val (nom, detail, valeur) = when (genre) {
-      Genre.CARBURANT -> Triple(adresse.substringBeforeLast(", "), adresse.substringAfterLast(", ", ""), prix?.let { String.format(Locale.FRANCE, "%.3f €", it / 1000.0) } ?: return@mapNotNull null)
+      Genre.CARBURANT -> Triple(adresse.substringBeforeLast(", "), adresse.substringAfterLast(", ", ""), prix?.let(::texteLitre) ?: return@mapNotNull null)
       Genre.PARKING -> Triple(
         lieu.getString("nom"),
         listOfNotNull(nombre("places")?.let { "$it places" }, nombre("hauteur_cm")?.let { String.format(Locale.FRANCE, "%.2f m max", it / 100.0) }).joinToString(", "),
@@ -84,7 +87,24 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
   return (if (genre == Genre.CARBURANT) lieux.sortedBy { it.second } else lieux).map { it.first }
 }
 
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun demanderStations(session: Session, essence: Essence, reste: List<Point>): List<Lieu> = lireStations(
+  envoyerEscale(session, "trajets/carburant", JSONObject().put("geometrie", PolylineUtils.encode(reste, 6)).put("carburant", essence.code)),
+)
+
+fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux").objets().map {
+  val minutes = (it.getInt("detour_s") / 60.0).roundToInt()
+  Lieu(
+    it.getString("adresse"), "${it.getString("ville")}, ${if (minutes < 1) "sans détour" else "détour de $minutes min"}",
+    it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"),
+  )
+}
+
+private fun texteLitre(prixMil: Int) = String.format(Locale.FRANCE, "%.3f €", prixMil / 1000.0)
+
 private fun JSONObject.premier(cle: String): String =
   optJSONArray(cle)?.optString(0) ?: optString(cle)
+
+fun JSONArray?.tableaux(): List<JSONArray> = this?.let { liste -> (0 until liste.length()).mapNotNull(liste::optJSONArray) }.orEmpty()
 
 fun JSONArray?.objets(): List<JSONObject> = this?.let { liste -> (0 until liste.length()).mapNotNull(liste::optJSONObject) }.orEmpty()

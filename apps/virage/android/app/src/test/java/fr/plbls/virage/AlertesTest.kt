@@ -107,4 +107,12 @@ class AlertesTest {
     assertEquals("222 places, 1,90 m max" to "2,50 €/h", lu.detail to lu.valeur)
     assertFalse(lu.nom.isEmpty())
   }
+
+  @Test
+  fun completeAvecLesAlertesLointaines() {
+    fun alerte(id: String, latitude: Double) = Alerte(id, ZONE, "Zone de danger", listOf(Point.fromLngLat(3.0, latitude)))
+    val recu = Bulletin(listOf(alerte("a", 46.1)), emptySet(), 1)
+    val loin = listOf(alerte("a", 46.1), alerte("disparue", 46.2), alerte("loin", 47.0))
+    assertEquals(listOf("a", "loin"), completer(recu, Cadre(2.9, 46.0, 3.1, 46.5), loin).alertes.map(Alerte::id))
+  }
 }

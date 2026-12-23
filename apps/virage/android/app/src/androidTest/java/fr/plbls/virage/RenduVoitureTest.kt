@@ -4,12 +4,15 @@ import android.Manifest
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.location.Location
 import android.location.LocationManager
 import android.media.ImageReader
 import android.os.SystemClock
 import androidx.car.app.HandshakeInfo
 import androidx.car.app.SurfaceContainer
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.ScreenController
@@ -53,9 +56,15 @@ class RenduVoitureTest {
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       assertTrue(ecran.onGetTemplate() is NavigationTemplate)
     }
-    instrumentation.runOnMainSync { ecran.placer(paris()) }
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
+    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false, limite = 50, exces = true)
+    instrumentation.runOnMainSync {
+      ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
+      ecran.placer(paris().apply { speed = 17f })
+    }
     val dessin = attendre(lecteur, 240_000)
     instrumentation.runOnMainSync { controle.moveToState(Lifecycle.State.DESTROYED) }
+    contexte.virage.guidage.value = null
     assertTrue("Carte absente : $dessin % de la surface dessinée", dessin >= DESSIN_ATTENDU)
   }
 
@@ -83,6 +92,10 @@ class RenduVoitureTest {
       assertEquals("Arrivée", route.nextStep?.cue.toString())
       assertEquals(480L, modele.destinationTravelEstimate?.remainingTimeSeconds)
       ecran.alerter(Proche(Alerte("z", ZONE, "Zone de danger", listOf(Point.fromLngLat(2.34, 48.86))), 800, 300))
+      ecran.proposer(Proposition(EnRoute(Lieu("Lyon", "", 45.76, 4.84)), 480, false))
+      val destinations = EcranDestinations(voiture).onGetTemplate() as ListTemplate
+      assertEquals(listOf("Maison", "Travail"), destinations.singleList!!.items.take(2).map { (it as Row).title.toString() })
+      assertTrue((EcranStations(voiture).onGetTemplate() as ListTemplate).isLoading)
       contexte.virage.guidage.value = etape.copy(horsRoute = true)
       assertTrue((consigne() as RoutingInfo).isLoading)
       contexte.virage.guidage.value = null

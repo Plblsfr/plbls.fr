@@ -39,6 +39,8 @@ data class Proche(val alerte: Alerte, val distanceM: Int, val resteM: Int) {
 }
 
 data class Cadre(val ouest: Double, val sud: Double, val est: Double, val nord: Double) {
+  fun contient(p: Point) = p.longitude() in ouest..est && p.latitude() in sud..nord
+
   fun texte(): String = String.format(Locale.ROOT, "%.2f,%.2f,%.2f,%.2f", ouest - 0.01, sud - 0.01, est + 0.01, nord + 0.01)
 }
 
@@ -48,8 +50,14 @@ fun cadre(points: List<Point>, marge: Double = 0.0) = Cadre(
 )
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderAlertes(session: Session, cadre: Cadre): Bulletin =
-  lireAlertes(lireEscale(session, "alertes?" + formulaire("bbox" to cadre.texte())), System.currentTimeMillis())
+fun demanderAlertes(session: Session, cadre: Cadre, trafic: Boolean = true): Bulletin = lireAlertes(
+  lireEscale(session, "alertes?" + formulaire("bbox" to cadre.texte(), "trafic" to if (trafic) "oui" else "non")), System.currentTimeMillis(),
+)
+
+fun completer(recu: Bulletin, cadre: Cadre, loin: List<Alerte>): Bulletin {
+  val connues = recu.alertes.mapTo(mutableSetOf(), Alerte::id)
+  return recu.copy(alertes = recu.alertes + loin.filter { it.id !in connues && it.points.none(cadre::contient) })
+}
 
 fun lireAlertes(reponse: JSONObject, recu: Long): Bulletin {
   val sources = reponse.getJSONObject("sources")

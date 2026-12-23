@@ -10,6 +10,8 @@ private const val ECART_M = 45.0
 private const val ECARTS_AVANT_RECALCUL = 3
 private const val ARRIVEE_M = 30.0
 private const val MINUTE_MS = 60_000L
+private const val EXCES_KMH = 5
+private const val EXCES_AVANT_VOIX = 4
 
 data class Manoeuvre(
   val type: Int,
@@ -32,17 +34,22 @@ data class Guidage(
   val heure: Long,
   val horsRoute: Boolean,
   val arrive: Boolean,
+  val limite: Int? = null,
+  val exces: Boolean = false,
 )
 
 class Guide(private val trajet: Trajet) {
   private val ligne = Ligne(trajet.trace)
   private val manoeuvres = trajet.manoeuvres
+  private val limites = trajet.limites.map { (debut, kmh) -> ligne.cumul[debut] to kmh }
   private val departs = manoeuvres.map { ligne.cumul[it.debut] }
   var parcouru = 0.0
     private set
   private var ecarts = 0
   private var prochaine = 0
   private var annonce = Double.MAX_VALUE
+  private var exces = 0
+  private var limiteDite: Int? = null
 
   fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long): Pair<Guidage, String?> {
     val tolerance = max(ECART_M, 2 * precision)
@@ -68,11 +75,19 @@ class Guide(private val trajet: Trajet) {
       rang != prochaine -> franchir(rang, distance, vitesse) ?: annoncer(rang, distance, vitesse, arrive)
       else -> annoncer(rang, distance, vitesse, arrive)
     }
+    val limite = if (ecarts > 0) null else limites.lastOrNull { it.first <= parcouru }?.second
+    val rappel = surveillerVitesse(limite, vitesse * 3.6)
     val secondes = resteS(rang, distance)
     return Guidage(
       manoeuvres[rang], manoeuvres.getOrNull(rang + 1), arrondir(distance), arrondir(reste), secondes,
-      (maintenant + secondes * 1000L) / MINUTE_MS * MINUTE_MS, horsRoute, arrive,
-    ) to voix
+      (maintenant + secondes * 1000L) / MINUTE_MS * MINUTE_MS, horsRoute, arrive, limite, exces > 0,
+    ) to (voix ?: rappel.takeIf { exces >= EXCES_AVANT_VOIX && limite != limiteDite }?.also { limiteDite = limite })
+  }
+
+  private fun surveillerVitesse(limite: Int?, kmh: Double): String? {
+    if (limite == null || kmh <= limite) limiteDite = null
+    exces = if (limite != null && kmh > limite + EXCES_KMH) exces + 1 else 0
+    return limite?.let { "Vitesse limitée à $it" }
   }
 
   private fun franchir(rang: Int, distance: Double, vitesse: Double): String? {
