@@ -541,7 +541,7 @@ pub async fn direct(
     let garde = state.flux().lecture(&a.flux);
     let flux = ReaderStream::new(f.take(longueur));
     *r.body_mut() = Body::from_stream(futures_util::StreamExt::map(flux, move |m| {
-        let _ = &garde;
+        garde.avancer();
         m
     }));
     Ok(r)

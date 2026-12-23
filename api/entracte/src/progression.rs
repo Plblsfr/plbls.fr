@@ -150,6 +150,7 @@ pub async fn progression(
         corps.get("duration").and_then(Value::as_f64),
     )
     .map_err(invalide)?;
+    state.flux().signaler(p.sub(), id, Instant::now());
     rapporter(
         state.pool(),
         state.lectures(),
