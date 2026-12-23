@@ -297,7 +297,8 @@ export function resumeAt(i: Pick<FilmItem, 'progress'>): number {
 }
 
 export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
-  return episodes.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? episodes.find((e) => !e.progress?.seen) ?? episodes[0]
+  const lisibles = episodes.filter((e) => e.available !== false)
+  return lisibles.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? lisibles.find((e) => !e.progress?.seen) ?? lisibles[0]
 }
 
 export const NEXT_BEFORE_END = 120

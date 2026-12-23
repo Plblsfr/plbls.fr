@@ -71,6 +71,15 @@ describe('progression', () => {
     expect(pickEpisode([e1])?.id).toBe('1')
     expect(pickEpisode([])).toBeUndefined()
   })
+  it('ne propose jamais un épisode absent du serveur', () => {
+    const absent = (over: Partial<FilmItem>) => item({ available: false, ...over })
+    const vu = item({ id: 'vu', progress: seen })
+    const libre = item({ id: 'libre' })
+    expect(pickEpisode([absent({ progress: started }), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({}), vu, libre])?.id).toBe('libre')
+    expect(pickEpisode([absent({ progress: seen }), vu])?.id).toBe('vu')
+    expect(pickEpisode([absent({}), absent({ progress: started })])).toBeUndefined()
+  })
   it('épisode suivant : le premier disponible après celui en cours, puis la saison suivante', () => {
     const liste = [item({ id: '1' }), item({ id: '2', available: false }), item({ id: '3' })]
     expect(episodeAfter(liste, '1')?.id).toBe('3')
