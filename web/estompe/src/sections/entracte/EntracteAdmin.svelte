@@ -253,7 +253,7 @@
       <EtatVide icone="ok">Aucun fichier écarté.</EtatVide>
     {:else}
       <ul class="adm-list">
-        {#each rejected as f (f.name + f.reason)}
+        {#each rejected as f, i (i)}
           <li class="adm-item"><span class="grow adm-body"><strong class="v-ell">{f.name}</strong><span class="v-note">{reasonLabel(f.reason)} · {date(f.seen_at)}</span></span></li>
         {/each}
       </ul>

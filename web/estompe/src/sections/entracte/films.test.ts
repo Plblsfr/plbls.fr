@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { filmsApi } from '../../lib/api'
 import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
-import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -40,6 +40,9 @@ describe('formatage', () => {
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
     expect(reasonLabel('double_extension')).toBe('Double extension')
     expect(reasonLabel('inconnue')).toBe('inconnue')
+    expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
+    expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
+    expect(imageSubtitles(2)).toBe('2 pistes de sous-titres image non prises en charge')
   })
   it('filtre des années', () => {
     const o = yearOptions(2026)
@@ -87,6 +90,8 @@ describe('progression', () => {
     expect(episodeAfter(liste, '1')?.id).toBe('3')
     expect(episodeAfter(liste, '3')).toBeUndefined()
     expect(episodeAfter(liste, 'absent')).toBeUndefined()
+    const double = [item({ id: '1', file_id: 'f1' }), item({ id: '2', file_id: 'f1' }), item({ id: '3', file_id: 'f2' })]
+    expect(episodeAfter(double, '1')?.id).toBe('3')
     const saisons = [item({ id: 's·3', kind: 'season', season: 3 }), item({ id: 's·0', kind: 'season', season: 0 }), item({ id: 's·2', kind: 'season', season: 2, available: false }), item({ id: 's·1', kind: 'season', season: 1 })]
     expect(seasonAfter(saisons, 1)?.id).toBe('s·3')
     expect(seasonAfter(saisons, 0)?.id).toBe('s·1')

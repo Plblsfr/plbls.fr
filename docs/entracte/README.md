@@ -36,15 +36,21 @@ la table des routes l'impose (`api/entracte/src/routes.rs`) et un test parcourt 
   du Basic auth (champs Username/Password du webhook, nom libre), en `Authorization: Bearer` ou, à éviter car journalisé, en `?token=…` ;
   type « Webhook », évènements import, renommage et suppression) et par le bouton d'administration. Une seule à la fois ; une demande reçue pendant une synchronisation en relance une à la fin.
 - Seuls les fichiers connus de Radarr (films) et Sonarr (épisodes) entrent dans le catalogue ; un fichier présent sur le disque mais inconnu
-  de Radarr/Sonarr est ignoré. Une série sans identifiant TMDB dans Sonarr est ignorée.
-  Le chemin d'un fichier (traduit par `ENTRACTE_CHEMINS`) doit rester sous `ENTRACTE_MEDIAS` une fois les liens symboliques résolus,
+  de Radarr/Sonarr est ignoré. Une série sans identifiant TMDB dans Sonarr n'est pas synchronisée : elle apparaît dans « fichiers écartés »,
+  et ses fichiers déjà connus sont gardés.
+- Un fichier qui contient plusieurs épisodes (`S01E01-E02.mkv`) sert chacun d'eux : `fichiers.titre_id` porte le premier, `fichiers_episodes` les suivants ;
+  toute lecture passe par la vue `fichiers_titres`. Chaque épisode affiche la durée du fichier entier.
+- Le chemin d'un fichier (traduit par `ENTRACTE_CHEMINS`) doit rester sous `ENTRACTE_MEDIAS` une fois les liens symboliques résolus,
   sinon il est ignoré et compté comme inaccessible.
 - Chaque fichier passe le filtre (extensions autorisées, double extension, conteneur incohérent, absence de flux vidéo, nom suspect) puis
-  ffprobe ; un fichier refusé va dans « fichiers écartés » avec sa raison (nom seul, jamais le chemin).
+  ffprobe ; un fichier refusé va dans « fichiers écartés » avec sa raison (nom seul, jamais le chemin). Un fichier inchangé n'est pas réanalysé, sauf si
+  son analyse date d'avant le relevé des sous-titres image : 50 fichiers au plus par synchronisation, sans toucher aux intros.
 - Métadonnées et affiches TMDB gardées en base : un titre dont le fichier disparaît passe « absent » sans perdre son titre, son affiche ni
-  son historique. Les images sont servies par Entracte depuis son cache, jamais par une URL tierce.
+  son historique. Les images sont servies par Entracte depuis son cache, jamais par une URL tierce ;
+  une image qui ne sert plus à aucun titre ni demande et n'a pas été lue depuis 30 jours est effacée (ménage toutes les heures).
 - Radarr, Sonarr ou TMDB injoignable, ou dossier des médias inaccessible (aucun fichier lisible) : rien n'est retiré, la bibliothèque déjà synchronisée reste servie et l'erreur s'affiche dans
-  l’en-tête d’Administration (état des services) (`GET /admin/status`).
+  l’en-tête d’Administration (état des services) (`GET /admin/status`). Une série que Sonarr ne sait pas lire n'arrête pas la synchronisation : les autres sont traitées,
+  ses fichiers sont gardés et l'erreur la nomme ; après 2 minutes perdues en erreurs, les séries restantes attendent la synchronisation suivante.
 - Identifiants publics propres à Entracte (UUID) : aucune réponse ne contient de chemin de fichier, d'identifiant Radarr/Sonarr ni d'URL TMDB.
   L'identifiant TMDB d'un titre, lui, est public (recherche et demandes). Seules les routes `/admin/arr/…`, réservées à l'administrateur,
   portent les identifiants et les dossiers racines de Radarr/Sonarr (voir « Pilotage de Radarr et Sonarr »).
@@ -54,7 +60,7 @@ Attribution : l'app affiche « Données et images fournies par TMDB » (conditio
 ## Progression et historique
 
 Position enregistrée par personne et par titre. Au-delà de 90 % de la durée, ou dès le début du générique de fin détecté s'il commence
-plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
+plus tôt (et après la moitié du titre), le titre est vu : une entrée datée par titre, que revoir le titre met à jour ; les autres épisodes du même fichier sont vus avec lui. « Reprendre » liste les titres commencés et l'épisode suivant d'une série en cours. L'historique est lié au titre, pas au
 fichier. Chacun ne lit et n'écrit que les siens (la personne est celle de la session, jamais un paramètre).
 
 - **Marquer vu ou non vu** (`PUT /titles/{id}/seen`, `PUT /titles/{id}/seasons/{n}/seen`) : un film, un épisode, une saison ou une série

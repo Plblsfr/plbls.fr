@@ -195,7 +195,8 @@ pub async fn fichier_de(
     titre: Uuid,
 ) -> Result<Option<(Uuid, String, Analyse)>, Response> {
     let l = sqlx::query(
-        "SELECT id, chemin, infos FROM fichiers WHERE titre_id = $1 ORDER BY taille DESC LIMIT 1",
+        "SELECT f.id, f.chemin, f.infos FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+         WHERE l.titre_id = $1 ORDER BY f.taille DESC, f.id LIMIT 1",
     )
     .bind(titre)
     .fetch_optional(state.pool())
@@ -256,6 +257,7 @@ pub fn pistes(a: &Analyse) -> Value {
         "subtitles": a.sous_titres.iter().enumerate().map(|(n, s)| json!({
             "n": n, "label": libelle_sous_titre(s), "language": s.langue, "forced": s.force,
         })).collect::<Vec<_>>(),
+        "image_subtitles": a.sous_titres_image.as_ref().map(Vec::len),
         "qualities": paliers(a),
     })
 }
@@ -326,7 +328,9 @@ pub async fn episodes(
 ) -> Result<Response, Response> {
     let id = uuid(&id)?;
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLONNES} {} WHERE t.serie_id = $2 AND t.saison = $3 ORDER BY t.episode",
+        "SELECT {COLONNES}, (SELECT f.id FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+           WHERE l.titre_id = t.id ORDER BY f.taille DESC, f.id LIMIT 1) AS fichier
+         {} WHERE t.serie_id = $2 AND t.saison = $3 ORDER BY t.episode",
         jointures("$1")
     )))
     .bind(p.sub())
@@ -335,9 +339,15 @@ pub async fn episodes(
     .fetch_all(state.pool())
     .await
     .map_err(bd)?;
-    Ok(ok(
-        &json!({ "items": lignes.iter().map(public).collect::<Vec<_>>() }),
-    ))
+    let items: Vec<Value> = lignes
+        .iter()
+        .map(|l| {
+            let mut v = public(l);
+            v["file_id"] = json!(l.get::<Option<Uuid>, _>("fichier"));
+            v
+        })
+        .collect();
+    Ok(ok(&json!({ "items": items })))
 }
 
 pub async fn image(

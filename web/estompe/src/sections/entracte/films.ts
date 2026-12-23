@@ -7,11 +7,13 @@ export interface FilmItem {
   poster: boolean; backdrop: boolean; progress: FilmProgress | null
   /** Entracte : fichier présent sur le serveur (un titre vu dont le fichier a disparu reste dans l'historique). */
   available?: boolean
+  /** Entracte, liste des épisodes : même valeur pour les épisodes d'un même fichier. */
+  file_id?: string | null
   /** Entracte : date du dernier visionnage complet. */
   seen_at?: string | null
 }
 export interface FilmTrack { n: number; label: string | null; language: string | null; forced?: boolean }
-export interface FilmDetail extends FilmItem { audio: FilmTrack[]; subtitles: FilmTrack[]; qualities?: Quality[] }
+export interface FilmDetail extends FilmItem { audio: FilmTrack[]; subtitles: FilmTrack[]; qualities?: Quality[]; image_subtitles?: number | null }
 export type Quality = 'original' | '1080p' | '720p' | '480p'
 /** Formats que le client sait lire tels quels, annoncés à Entracte (lecture directe ou HLS). */
 export interface Support { containers: string[]; video: string[]; audio: string[] }
@@ -316,7 +318,8 @@ export const atCredits = (position: number, duration: number, outro: Intro | nul
 
 export function episodeAfter(episodes: FilmItem[], id: string): FilmItem | undefined {
   const i = episodes.findIndex((e) => e.id === id)
-  return i < 0 ? undefined : episodes.slice(i + 1).find((e) => e.available !== false)
+  const fichier = episodes[i]?.file_id
+  return i < 0 ? undefined : episodes.slice(i + 1).find((e) => e.available !== false && (!fichier || e.file_id !== fichier))
 }
 
 export function seasonAfter(seasons: FilmItem[], n: number): FilmItem | undefined {
@@ -325,12 +328,15 @@ export function seasonAfter(seasons: FilmItem[], n: number): FilmItem | undefine
 
 export const trackName = (t: FilmTrack) => t.label ?? t.language ?? `Piste ${t.n + 1}`
 
+export const imageSubtitles = (n: number) => n > 1 ? `${n} pistes de sous-titres image non prises en charge` : `${n} piste de sous-titres image non prise en charge`
+
 const REASONS: Record<string, string> = {
   extension_interdite: 'Extension interdite',
   double_extension: 'Double extension',
   conteneur_incoherent: 'Conteneur incohérent avec l’extension',
   sans_flux_video: 'Aucun flux vidéo',
   nom_suspect: 'Nom suspect',
+  serie_sans_tmdb: 'Série ignorée : aucun identifiant TMDB dans Sonarr',
 }
 export const reasonLabel = (code: string) => REASONS[code] ?? code
 

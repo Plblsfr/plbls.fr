@@ -53,7 +53,7 @@ pub async fn enregistrer(
     position: f64,
     duree: f64,
     regarde: f64,
-) -> Result<bool, sqlx::Error> {
+) -> Result<Vec<Uuid>, sqlx::Error> {
     let generique: Option<f64> =
         sqlx::query_scalar("SELECT debut FROM generiques WHERE titre_id = $1")
             .bind(titre)
@@ -76,18 +76,35 @@ pub async fn enregistrer(
     .execute(pool)
     .await?;
     if !termine {
-        return Ok(false);
+        return Ok(Vec::new());
     }
-    sqlx::query_scalar(
-        "WITH efface AS (DELETE FROM marques WHERE sub = $1 AND titre_id = $2)
-         INSERT INTO vus (sub, titre_id) VALUES ($1, $2)
-         ON CONFLICT (sub, titre_id) DO UPDATE SET vu_le = now(), historique = true
-         RETURNING xmax = 0",
+    sqlx::query(
+        "INSERT INTO progression (sub, titre_id, position, duree, termine)
+         SELECT $1, jumeau, $3, $4, true FROM titres_jumeaux WHERE titre_id = $2
+         ON CONFLICT (sub, titre_id) DO UPDATE SET position = EXCLUDED.position, duree = EXCLUDED.duree,
+           termine = true, maj = now()",
     )
     .bind(sub)
     .bind(titre)
-    .fetch_one(pool)
-    .await
+    .bind(position)
+    .bind(duree)
+    .execute(pool)
+    .await?;
+    let vus: Vec<(Uuid, bool)> = sqlx::query_as(
+        "WITH cibles AS (SELECT $2::uuid AS id UNION SELECT jumeau FROM titres_jumeaux WHERE titre_id = $2),
+         efface AS (DELETE FROM marques WHERE sub = $1 AND titre_id IN (SELECT id FROM cibles))
+         INSERT INTO vus (sub, titre_id) SELECT $1, id FROM cibles
+         ON CONFLICT (sub, titre_id) DO UPDATE SET vu_le = now(), historique = true
+         RETURNING titre_id, xmax = 0",
+    )
+    .bind(sub)
+    .bind(titre)
+    .fetch_all(pool)
+    .await?;
+    Ok(vus
+        .into_iter()
+        .filter_map(|(id, nouveau)| nouveau.then_some(id))
+        .collect())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -105,7 +122,7 @@ pub async fn rapporter(
         return Ok(None);
     };
     let secondes = lectures.crediter(sub, id, position, maintenant);
-    let vu = enregistrer(
+    let vus = enregistrer(
         pool,
         sub,
         id,
@@ -118,18 +135,21 @@ pub async fn rapporter(
     if secondes > 0 {
         evenements.push(Evenement::nouveau(sub, titre.lecture(secondes)));
     }
-    if vu {
-        evenements.push(Evenement::nouveau(sub, titre.vu()));
-        if let Some(serie) = titre.serie
-            && sablier::serie_terminee(pool, sub, serie).await?
-        {
-            evenements.push(Evenement::nouveau(
-                sub,
-                Donnees::EntracteSerieTerminee {
-                    serie: serie.to_string(),
-                },
-            ));
+    for vu in &vus {
+        if let Some(t) = sablier::titre(pool, *vu).await? {
+            evenements.push(Evenement::nouveau(sub, t.vu()));
         }
+    }
+    if !vus.is_empty()
+        && let Some(serie) = titre.serie
+        && sablier::serie_terminee(pool, sub, serie).await?
+    {
+        evenements.push(Evenement::nouveau(
+            sub,
+            Donnees::EntracteSerieTerminee {
+                serie: serie.to_string(),
+            },
+        ));
     }
     evenements.extend(
         badges::regarder(pool, sub, id)
@@ -233,7 +253,7 @@ pub async fn historique(
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {COLONNES}, count(*) OVER () AS total {} JOIN vus h ON h.titre_id = t.id AND h.sub = $1
          WHERE h.historique AND m.vu IS NOT FALSE
-         ORDER BY h.vu_le DESC OFFSET $2 LIMIT $3",
+         ORDER BY h.vu_le DESC, t.saison DESC, t.episode DESC, t.id OFFSET $2 LIMIT $3",
         jointures("$1")
     )))
     .bind(p.sub())

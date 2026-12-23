@@ -8,7 +8,7 @@
   import FilmPoster from './FilmPoster.svelte'
   import FilmDownload from './FilmDownload.svelte'
   import { films } from './films.svelte'
-  import { markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
+  import { imageSubtitles, markedProgress, percent, pickEpisode, remaining, resumeAt, shortDuration, trackName, type FilmDetail, type FilmItem } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -108,10 +108,11 @@
           {#if item.available === false && item.kind !== 'series'}
             <p class="v-note film-absent"><Etiquette>Indisponible</Etiquette> Le fichier de ce titre n’est plus sur le serveur.{#if item.progress?.seen && item.seen_at} Il reste dans ton historique.{/if}</p>
           {/if}
-          {#if item.audio?.length || item.subtitles?.length}
+          {#if item.audio?.length || item.subtitles?.length || item.image_subtitles}
             <dl class="film-tracks v-note">
               {#if item.audio?.length}<div><dt>Audio</dt><dd>{item.audio.map(trackName).join(' · ')}</dd></div>{/if}
               {#if item.subtitles?.length}<div><dt>Sous-titres</dt><dd>{item.subtitles.map(trackName).join(' · ')}</dd></div>{/if}
+              {#if item.image_subtitles}<div><dt>Non lisibles</dt><dd>{imageSubtitles(item.image_subtitles)}</dd></div>{/if}
             </dl>
           {/if}
         </div>
