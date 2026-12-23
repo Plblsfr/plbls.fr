@@ -233,6 +233,17 @@ test.describe('grand écran', () => {
     await expect.poll(pleinEcran).toBe(false)
   })
 
+  for (const estompe of [true, false]) test(`Lecteur seul : le menu de gauche laisse sa place au film et revient ensuite (${estompe ? 'avec' : 'sans'} messagerie)`, async ({ page }) => {
+    await simuler(page, { estompe, entracte: true })
+    await page.goto(`/#/films/watch/${film.id}`)
+    const menu = page.locator('.nav-drawer .side')
+    await expect(page.locator('.film-player')).toBeVisible()
+    await expect(menu).toBeHidden()
+    expect((await page.locator('.film-player').boundingBox())!.width).toBe(ecran.width)
+    await page.getByRole('link', { name: 'Fermer le lecteur' }).click()
+    await expect(menu).toBeVisible()
+  })
+
   test('Lecteur seul : le volume reste à droite, à côté des pistes et du plein écran', async ({ page }) => {
     await simuler(page, { estompe: true, entracte: true })
     await page.goto(`/#/films/watch/${film.id}`)
