@@ -250,14 +250,14 @@ export const api = {
 
   channelMessages: (cid: string, before?: string, limit = 50, after?: string) =>
     get<MessagePage>(`/channels/${cid}/messages?limit=${limit}${before ? `&before=${before}` : ''}${after ? `&after=${after}` : ''}`),
-  sendChannelMessage: (cid: string, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll) =>
-    post<Message>(`/channels/${cid}/messages`, { content, file_ids: fileIds, ...(replyTo ? { reply_to: replyTo } : {}), ...(poll ? { poll } : {}) }),
+  sendChannelMessage: (cid: string, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll, envoi?: string) =>
+    post<Message>(`/channels/${cid}/messages`, { content, file_ids: fileIds, envoi_id: envoi, ...(replyTo ? { reply_to: replyTo } : {}), ...(poll ? { poll } : {}) }),
   dms: () => get<DM[]>('/dms'),
   openDM: (pseudo: string) => post<DM>('/dms', { pseudo }),
   dmMessages: (id: string, before?: string, limit = 50, after?: string) =>
     get<MessagePage>(`/dms/${id}/messages?limit=${limit}${before ? `&before=${before}` : ''}${after ? `&after=${after}` : ''}`),
-  sendDMMessage: (id: string, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll) =>
-    post<Message>(`/dms/${id}/messages`, { content, file_ids: fileIds, ...(replyTo ? { reply_to: replyTo } : {}), ...(poll ? { poll } : {}) }),
+  sendDMMessage: (id: string, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll, envoi?: string) =>
+    post<Message>(`/dms/${id}/messages`, { content, file_ids: fileIds, envoi_id: envoi, ...(replyTo ? { reply_to: replyTo } : {}), ...(poll ? { poll } : {}) }),
   pins: (key: string) => get<{ messages: Message[] }>(`${convPath(key)}/pins`),
   /** Recherche de messages ; `scope` : un seul de server_id, channel_id, dm_id (rien : partout). */
   search: (q: string, scope: { server_id?: string; channel_id?: string; dm_id?: string }, sort: 'relevance' | 'date', offset: number) =>

@@ -67,6 +67,8 @@ import org.maplibre.geojson.Point
 private const val ZOOM_SUIVI = 15.0
 private const val TRANSITION_MS = 500L
 private const val CADRAGE_MS = 1_000L
+private const val IMAGES_PAR_S = 34
+private const val IMMOBILE_M = 3f
 private const val MARGE_CADRAGE_DP = 40
 private const val SOURCES_MS = 10_000L
 private const val AGRANDI = 1.5f
@@ -139,6 +141,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var fleche: Fleche? = null
   private var dessin: Dessin? = null
   private var enDessin = false
+  private var posee: Location? = null
   var derniere: Location? = null
     private set
 
@@ -220,10 +223,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
             .maxZoomIconScale(taille)
             .minZoomIconScale(taille * 0.6f)
             .accuracyColor(fleche.teinte.couleur)
+            .enableStaleState(false)
             .build(),
         )
         .build(),
     )
+    position.setMaxAnimationFps(IMAGES_PAR_S)
     position.isLocationComponentEnabled = true
     position.renderMode = RenderMode.GPS
     val aPlat = fleche.forme == Forme.IMAGE
@@ -234,6 +239,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     )
     palir(style)
     position.forceLocationUpdate(connue)
+    posee = connue
     if (suivi) recentrer()
     redessiner()
   }
@@ -311,7 +317,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (suivie == null && !change) return
     this.suivie = suivie
     this.palier = palier
-    fait = suivie?.entre(palier, metres).orEmpty()
+    val fait = suivie?.entre(palier, metres).orEmpty()
+    if (!change && fait == this.fait) return
+    this.fait = fait
     val style = moteur?.style ?: return
     if (change) dessinerTrajets(style)
     style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
@@ -403,8 +411,12 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (grandsNoms != contexte.virage.reglages[Reglage.GRANDS_NOMS]) appliquerStyle(sombre)
     redessiner()
     val composant = moteur?.locationComponent ?: return
-    if (composant.isLocationComponentActivated && fleche == contexte.virage.reglages.fleche) composant.forceLocationUpdate(position)
-    else moteur?.style?.let(::activerPosition)
+    if (!composant.isLocationComponentActivated || fleche != contexte.virage.reglages.fleche) {
+      moteur?.style?.let(::activerPosition)
+    } else if (position.speed >= ARRET_VITESSE || posee?.let { it.distanceTo(position) < IMMOBILE_M } != true) {
+      composant.forceLocationUpdate(position)
+      posee = position
+    }
   }
 
   fun guider(actif: Boolean) {

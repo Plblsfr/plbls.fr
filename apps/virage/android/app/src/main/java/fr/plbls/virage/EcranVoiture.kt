@@ -76,20 +76,21 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var ecarte = false
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
-  private val cadran = Cadran(contexte)
+  private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
   private val zone = contexte.pilule().apply {
     backgroundTintList = contexte.getColorStateList(R.color.signal)
     setTextColor(contexte.getColor(R.color.encre_signal))
   }
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
+    gravity = Gravity.END
     clipChildren = false
     addView(zone, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = (MARGE_DP * resources.displayMetrics.density).roundToInt() })
     addView(cadran, LinearLayout.LayoutParams(-2, -2))
   }
 
   init {
-    carte.vue.addView(coin, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+    carte.vue.addView(coin, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
     lifecycle.addObserver(this)
     contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
     contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
@@ -310,9 +311,16 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onStableAreaChanged(libre: Rect) {
     if (libre.isEmpty) return
     carte.marges(libre, largeur, hauteur)
-    val marge = MARGE_DP * carContext.resources.displayMetrics.density
-    coin.translationX = libre.left + marge
-    coin.translationY = libre.bottom - hauteur - 3 * marge
+    if (coin.translationX == 0f) collerADroite(libre)
+    coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
+  }
+
+  override fun onVisibleAreaChanged(visible: Rect) {
+    if (!visible.isEmpty) collerADroite(visible)
+  }
+
+  private fun collerADroite(zone: Rect) {
+    coin.translationX = zone.right - largeur - MARGE_DP * carContext.resources.displayMetrics.density
   }
 
   override fun onScroll(x: Float, y: Float) = carte.glisser(x, y)

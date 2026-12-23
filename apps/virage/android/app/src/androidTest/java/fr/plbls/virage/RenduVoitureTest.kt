@@ -170,6 +170,7 @@ class RenduVoitureTest {
       controle.moveToState(Lifecycle.State.RESUMED)
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       ecran.onStableAreaChanged(Rect(LARGEUR * 2 / 5, 0, LARGEUR * 9 / 10, HAUTEUR))
+      ecran.onVisibleAreaChanged(Rect(LARGEUR * 2 / 5, 0, LARGEUR, HAUTEUR))
     }
     placer()
     val dessin = attendre(lecteur, 240_000)

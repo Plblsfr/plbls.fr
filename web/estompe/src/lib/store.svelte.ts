@@ -33,7 +33,10 @@ import { blockOn } from '../blocks/registry'
 import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
 import { clockOffset, stale } from '../blocks/regarder-ensemble/watch'
-import { notify } from './ui'
+import { messageOf, notify } from './ui'
+import { Envois, type Envoi } from './envois.svelte'
+import { uploadAttachment } from '../blocks/videos/video'
+import type { DraftFile } from './drafts.svelte'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
@@ -132,6 +135,9 @@ export class AppStore {
   mentionDemandee = $state<{ key: ConvKey; pseudo: string } | null>(null)
   /** Conversation actuellement affichée. */
   current = $state<ConvKey | null>(null)
+
+  envois = new Envois((e) => this.poster(e), (e, erreur) => this.envoiEchoue(e, erreur))
+  private clesEnvoi = new Map<string, string>()
 
   private rt: Realtime | null = null
   private readTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -247,6 +253,7 @@ export class AppStore {
       this.meId = me.id!
       this.pseudo = me.pseudo!
       this.applyMe(me)
+      this.envois.restaurer(this.meId)
       await this.loadAll()
       const fromNotification = platform.openFromNotification()
       if (fromNotification) router.current = parseHash(location.hash) // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
@@ -426,6 +433,7 @@ export class AppStore {
       for (const [key, c] of Object.entries(this.convs)) if (c.loaded) await this.rafraichir(key)
       for (const cid of Object.keys(videos.boards)) void videos.load(cid)
       draw.reloadAll()
+      this.envois.relancerReseau()
     } catch { /* la prochaine reconnexion réessaiera */ }
   }
 
@@ -720,6 +728,7 @@ export class AppStore {
 
   private async fetchFirstPage(key: ConvKey, recue?: MessagePage) {
     const page = recue ?? (key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE))
+    this.envois.confirmer(page.messages)
     this.convs[key] = { messages: page.messages, hasMore: page.has_more, loading: false, loaded: true }
     void api.reads(key).then((l) => (this.reads[key] = Object.fromEntries(l.map((r) => [r.user_id, r]))), () => {})
   }
@@ -730,6 +739,7 @@ export class AppStore {
     const premier = page.messages[0]?.id
     const dernier = c?.messages.at(-1)?.id
     if (!c || !premier || !dernier || (page.has_more && idAfter(premier, dernier))) return this.fetchFirstPage(key, page)
+    this.envois.confirmer(page.messages)
     const fin = page.messages.at(-1)!.id
     const connus = new Map(c.messages.map((m) => [m.id, m]))
     const memes = (m: Message) => {
@@ -828,10 +838,39 @@ export class AppStore {
     flushSync()
   }
 
-  async send(key: ConvKey, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll) {
-    const m = key.startsWith('c:') ? await api.sendChannelMessage(key.slice(2), content, fileIds, replyTo, poll) : await api.sendDMMessage(key.slice(2), content, fileIds, replyTo, poll)
+  async send(key: ConvKey, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll, envoi?: string) {
+    const signature = JSON.stringify([key, content, fileIds, replyTo, poll?.options, poll?.multiple])
+    const cle = envoi ?? this.clesEnvoi.get(signature) ?? crypto.randomUUID()
+    if (!envoi) this.clesEnvoi.set(signature, cle)
+    const m = key.startsWith('c:') ? await api.sendChannelMessage(key.slice(2), content, fileIds, replyTo, poll, cle) : await api.sendDMMessage(key.slice(2), content, fileIds, replyTo, poll, cle)
+    this.clesEnvoi.delete(signature)
+    this.envois.confirmer([m])
     this.appendMessage(key, m) // sans attendre l'évènement du WebSocket (dédoublonné ensuite)
     return m
+  }
+
+  envoyer(key: ConvKey, content: string, fichiers: DraftFile[] = [], reponse?: Message) {
+    return this.envois.ajouter({
+      id: crypto.randomUUID(), key, content, fichiers, created_at: new Date().toISOString(),
+      ...(reponse ? { reponse: { id: reponse.id, author: reponse.author, content: reponse.content.slice(0, 120) } } : {}),
+    })
+  }
+
+  private async poster(e: Envoi) {
+    const envoyer = () => this.send(e.key, e.content, e.fichiers.map((f) => f.id!), e.reponse?.id, undefined, e.id)
+    try {
+      await envoyer()
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'invalid_files' || !e.fichiers.every((f) => f.file)) throw err
+      for (const f of e.fichiers) f.id = (await uploadAttachment(f.file!)).id
+      await envoyer()
+    }
+  }
+
+  private envoiEchoue(e: Envoi, erreur: unknown) {
+    e.reseau = !(erreur instanceof ApiError) || erreur.status === 0
+    e.erreur = e.reseau ? 'Connexion au serveur impossible.' : messageOf(erreur, 'Le serveur a rencontré une erreur.')
+    if (this.current !== e.key) notify.error(erreur, "Un message n'a pas pu être envoyé")
   }
 
   private appendMessage(key: ConvKey, m: Message) {
@@ -841,6 +880,7 @@ export class AppStore {
 
   private onMessageCreated(m: Message) {
     const key = convKeyOf(m)
+    this.envois.confirmer([m])
     if (key.startsWith('d:') && !this.dms.some((d) => d.id === m.dm_id)) void api.dms().then((l) => { this.dms = l; for (const d of l) if (d.online) this.online[d.other.id] = true; this.loadPeople() })
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
