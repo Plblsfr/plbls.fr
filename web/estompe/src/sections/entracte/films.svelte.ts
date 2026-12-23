@@ -1,5 +1,5 @@
 import { entracteApi, filmsApi } from '../../lib/api'
-import type { FilmItem } from './films'
+import { resumeKey, type FilmItem } from './films'
 
 export const RELECTURE_MS = 60_000
 export const SUIVI_ADMIN_MS = 120_000
@@ -47,6 +47,19 @@ class FilmsState {
     if (avant?.section === 'admin' && vers.section !== 'admin') this.suiviJusque = maintenant + SUIVI_ADMIN_MS
     const perime = maintenant < this.suiviJusque || maintenant - this.luLe >= RELECTURE_MS
     if (!avant || avant.section === 'watch' || avant.admin !== vers.admin || perime) await this.refresh(vers.admin)
+  }
+
+  async retirerReprise(item: FilmItem) {
+    const cle = resumeKey(item)
+    const avant = this.resume
+    this.tour++
+    this.resume = avant.filter((i) => resumeKey(i) !== cle)
+    try { await filmsApi.removeResume(item.id) } catch (e) {
+      const restants = new Set(this.resume.map((i) => i.id))
+      this.resume = avant.filter((i) => resumeKey(i) === cle || restants.has(i.id))
+      throw e
+    }
+    void this.relireReprise().catch(() => {})
   }
 }
 

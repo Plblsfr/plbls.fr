@@ -296,6 +296,12 @@ export function resumeAt(i: Pick<FilmItem, 'progress'>): number {
   return i.progress && !i.progress.seen ? i.progress.position : 0
 }
 
+export function markedProgress(i: Pick<FilmItem, 'progress' | 'duration'>, seen: boolean): FilmProgress | null {
+  return seen ? { position: i.progress?.position ?? 0, duration: i.progress?.duration ?? i.duration, seen } : null
+}
+
+export const resumeKey = (i: Pick<FilmItem, 'id' | 'series_id'>): string => i.series_id ?? i.id
+
 export function pickEpisode(episodes: FilmItem[]): FilmItem | undefined {
   const lisibles = episodes.filter((e) => e.available !== false)
   return lisibles.find((e) => e.progress && !e.progress.seen && e.progress.position > 0) ?? lisibles.find((e) => !e.progress?.seen) ?? lisibles[0]

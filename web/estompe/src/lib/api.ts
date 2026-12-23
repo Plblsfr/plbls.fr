@@ -410,12 +410,20 @@ const liste = async (p: Promise<{ items: FilmItem[]; total?: number }>) => {
   return { ...r, items: r.items.map(normalise), total: r.total ?? r.items.length }
 }
 
+let positionEnvoyee: Promise<void> = Promise.resolve()
+
 /** Bibliothèque de l'onglet films et du salon cinéma, servie par l'API d'Entracte. */
 export const filmsApi = {
   library: (f: Record<string, string>) => liste(eget(`/library?${new URLSearchParams(f)}`)),
   genres: () => eget<{ genres: string[] }>('/genres'),
-  resume: () => liste(eget('/continue')),
-  seen: (start = 0) => liste(eget(`/history?start=${start}&limit=100`)),
+  resume: async () => { await positionEnvoyee; return liste(eget('/continue')) },
+  seen: async (start = 0) => { await positionEnvoyee; return liste(eget(`/history?start=${start}&limit=100`)) },
+  markSeen: (id: string, seen: boolean) => {
+    const [titre, saison] = id.split(SEP)
+    return esend<void>('PUT', `/titles/${enc(titre)}${saison === undefined ? '' : `/seasons/${enc(saison)}`}/seen`, { seen })
+  },
+  removeResume: (id: string) => esend<void>('DELETE', `/titles/${enc(id)}/continue`),
+  removeHistory: (titles: string[]) => esend<void>('DELETE', '/history', { titles }),
   item: async (id: string) => normalise(await eget<FilmDetail>(`/titles/${enc(id)}`)) as FilmDetail,
   seasons: async (id: string) => {
     const r = await eget<{ items: SaisonEntracte[] }>(`/titles/${enc(id)}/seasons`)
@@ -436,7 +444,11 @@ export const filmsApi = {
     if (saison !== undefined) return blobAt(ENTRACTE_URL, `/titles/${enc(titre)}/seasons/${enc(saison)}/image`)
     return blobAt(ENTRACTE_URL, `/titles/${enc(id)}/image?type=${type === 'fond' ? 'backdrop' : 'poster'}&w=${width(w)}`)
   },
-  progress: (id: string, position: number, duration: number) => esend<void>('PUT', `/titles/${enc(id)}/progress`, { position, duration }),
+  progress: (id: string, position: number, duration: number) => {
+    const envoi = esend<void>('PUT', `/titles/${enc(id)}/progress`, { position, duration })
+    positionEnvoyee = envoi.catch(() => {})
+    return envoi
+  },
   outroSkipped: (id: string) => esend<void>('POST', `/titles/${enc(id)}/outro-skipped`),
   badges: () => eget<{ items: FilmBadge[] }>('/badges'),
   playback: (id: string, b: PlaybackRequest) => esend<FilmPlayback>('POST', `/titles/${enc(id)}/playback`, {

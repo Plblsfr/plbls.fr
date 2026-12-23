@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, EtatVide, Bouton, Squelette } from '@plbls/ui-svelte'
+  import { Icon, EtatVide, Bouton, BoutonIcone, Squelette } from '@plbls/ui-svelte'
   import { filmsApi } from '../../lib/api'
   import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
@@ -24,6 +24,7 @@
   const fromList = $derived(section === 'continue')
   const accueil = $derived(!section)
   const heading = $derived(({ movies: 'Films', series: 'Séries', continue: 'Reprendre' } as Record<string, string>)[section ?? ''] ?? '')
+  const affiches = $derived(fromList ? films.resume : items)
   const filtering = $derived(!!(genre || year))
   const gridHeading = $derived(accueil ? (filtering ? genre || 'Résultats' : 'Ajouts récents') : '')
   const showResume = $derived(accueil && !filtering && films.resume.length > 0)
@@ -51,10 +52,7 @@
     loading = true
     try {
       if (fromList) {
-        const r = await filmsApi.resume()
-        if (mine !== turn) return
-        items = r.items
-        total = r.items.length
+        await films.relireReprise()
       } else {
         const r = await filmsApi.library(params(start))
         if (mine !== turn) return
@@ -64,11 +62,21 @@
     } catch (e) { if (mine === turn) fail(e) } finally { if (mine === turn) loading = false }
   }
 
+  let page: HTMLElement
+  async function retirer(i: FilmItem) {
+    const titre = i.series_title ?? i.title
+    page.focus({ preventScroll: true })
+    try {
+      await films.retirerReprise(i)
+      notify.ok(`« ${titre} » n’est plus dans Reprendre.`)
+    } catch (e) { notify.error(e, `« ${titre} » n’a pas pu être retiré de Reprendre`) }
+  }
+
   $effect(() => { section; genre; year; sort; void load(0) })
   $effect(() => { void filmsApi.genres().then((g) => (genres = g.genres)).catch(() => {}) })
 </script>
 
-<div class="film-page">
+<div class="film-page" bind:this={page} tabindex="-1">
   {#if !accueil}
     <div class="film-filters">
       <h2 class="v-titre film-filters-title">{heading}</h2>
@@ -100,20 +108,24 @@
             <div class="film-une-actions">
               <a class="plbls-button film-btn-rose" href={hrefs.films('watch', une.id)}><Icon name="lecture" size={18} /> Reprendre</a>
               <a class="plbls-button film-btn-clair" href={fiche(une)}>Voir la fiche</a>
+              <Bouton class="film-btn-clair" onclick={() => void retirer(une)}>Retirer de Reprendre</Bouton>
             </div>
           </div>
         </article>
         {#if suite.length}
           <div class="film-une-suite">
             {#each suite as r (r.id)}
-              <a class="film-reprise" href={hrefs.films('watch', r.id)}>
-                <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
-                <span class="film-reprise-meta">
-                  <strong class="v-ell">{r.series_title ?? r.title}{episodeLabel(r) ? ` · ${episodeLabel(r)}` : ''}</strong>
-                  {#if r.progress}<span class="v-mono v-mute">{remaining(r.progress)}</span>{/if}
-                  <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
-                </span>
-              </a>
+              <div class="film-retirable">
+                <a class="film-reprise" href={hrefs.films('watch', r.id)}>
+                  <span class="film-reprise-art"><FilmPoster id={r.id} title={r.series_title ?? r.title} image={r.backdrop} type="fond" width={480} /><span class="film-reprise-play" aria-hidden="true"><Icon name="lecture" size={14} /></span></span>
+                  <span class="film-reprise-meta">
+                    <strong class="v-ell">{r.series_title ?? r.title}</strong>
+                    {#if episodeLabel(r) || r.progress}<span class="v-mono v-mute">{[episodeLabel(r), r.progress ? remaining(r.progress) : ''].filter(Boolean).join(' · ')}</span>{/if}
+                    <span class="film-bar"><span style="width:{percent(r.progress)}"></span></span>
+                  </span>
+                </a>
+                <BoutonIcone class="film-retirer" icone="x" label="Retirer {r.series_title ?? r.title} de Reprendre" titre="Retirer de Reprendre" onclick={() => void retirer(r)} />
+              </div>
             {/each}
           </div>
         {/if}
@@ -128,25 +140,28 @@
         {:else}<a class="v-note film-all" href={hrefs.films('movies')}>Tous les films</a><a class="v-note film-all" href={hrefs.films('series')}>Toutes les séries</a>{/if}
       </div>
     {/if}
-    {#if loading && !items.length}
+    {#if loading && !affiches.length}
       <div class="film-grid" role="status" aria-label="Chargement des titres">
         {#each { length: 12 }, i (i)}<span class="film-card" aria-hidden="true"><span class="film-card-art"><Squelette forme="bloc" /></span><Squelette nombre={2} /></span>{/each}
       </div>
-    {:else if !items.length}
+    {:else if !affiches.length}
       <EtatVide icone="film">{fromList ? 'Rien pour l’instant.' : 'Aucun titre ne correspond.'}</EtatVide>
     {:else}
       <div class="film-grid">
-        {#each items as i (i.id)}
-          <a class="film-card" href={target(i)}>
-            <span class="film-card-art">
-              <FilmPoster id={fromSeries(i) ? i.series_id! : i.id} title={i.series_title ?? i.title} image={fromSeries(i) || i.poster} />
-              {#if i.available === false}<span class="film-card-vu film-card-absent">Indisponible</span>
-              {:else if i.progress?.seen}<span class="film-card-vu"><Icon name="ok" size={14} /> Vu</span>{/if}
-            </span>
-            <strong class="v-ell">{i.series_title ?? i.title}</strong>
-            <span class="v-mono v-mute v-ell">{episodeLabel(i) || meta(i)}</span>
-            {#if i.progress && !i.progress.seen}<span class="v-mono film-left">{remaining(i.progress)}</span><span class="film-bar"><span style="width:{percent(i.progress)}"></span></span>{/if}
-          </a>
+        {#each affiches as i (i.id)}
+          <div class="film-retirable">
+            <a class="film-card" href={target(i)}>
+              <span class="film-card-art">
+                <FilmPoster id={fromSeries(i) ? i.series_id! : i.id} title={i.series_title ?? i.title} image={fromSeries(i) || i.poster} />
+                {#if i.available === false}<span class="film-card-vu film-card-absent">Indisponible</span>
+                {:else if i.progress?.seen}<span class="film-card-vu"><Icon name="ok" size={14} /> Vu</span>{/if}
+              </span>
+              <strong class="v-ell">{i.series_title ?? i.title}</strong>
+              <span class="v-mono v-mute v-ell">{episodeLabel(i) || meta(i)}</span>
+              {#if i.progress && !i.progress.seen}<span class="v-mono film-left">{remaining(i.progress)}</span><span class="film-bar"><span style="width:{percent(i.progress)}"></span></span>{/if}
+            </a>
+            {#if fromList}<BoutonIcone class="film-retirer" icone="x" label="Retirer {i.series_title ?? i.title} de Reprendre" titre="Retirer de Reprendre" onclick={() => void retirer(i)} />{/if}
+          </div>
         {/each}
       </div>
       {#if !fromList && (!accueil || filtering) && items.length < total}
@@ -166,5 +181,10 @@
 </div>
 
 <style>
+  .film-page:focus { outline: none; }
+  .film-retirable { position: relative; min-width: 0; }
+  .film-retirable > .film-reprise { padding-right: 64px; }
+  .film-retirable > .film-reprise ~ :global(.film-retirer) { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); }
+  .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: 6px; left: 6px; border-radius: 50%; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
   .film-card-absent { background: var(--papier); color: var(--encre-douce, inherit); }
 </style>
