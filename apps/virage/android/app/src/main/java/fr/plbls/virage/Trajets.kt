@@ -3,6 +3,8 @@ package fr.plbls.virage
 import android.location.Location
 import java.io.File
 import java.io.IOException
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -14,6 +16,7 @@ import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
 private const val VITESSE_AVEC_CAP = 2f
+private const val CONSO_MAX_L_100 = 40.0
 
 data class Trajet(
   val genre: String,
@@ -27,6 +30,7 @@ data class Trajet(
   val manoeuvres: List<Manoeuvre> = emptyList(),
   val retardS: Int = 0,
   val fermeture: Boolean = false,
+  val bouchonsInconnus: Boolean = false,
   val limites: List<Pair<Int, Limite>> = emptyList(),
 ) {
   val sansPeage get() = genre == "sans_peage"
@@ -51,7 +55,7 @@ class NonConnecte : Exception()
 fun Location.capUtile() = bearing.toInt().mod(360).takeIf { hasBearing() && speed > VITESSE_AVEC_CAP }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderTrajets(session: Session, position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS, recalcul: Boolean = false): List<Trajet> {
+fun Virage.demanderTrajets(position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS, recalcul: Boolean = false): List<Trajet> {
   fun lieu(latitude: Double, longitude: Double) = JSONObject().put("lat", latitude).put("lon", longitude)
   val corps = JSONObject()
     .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
@@ -60,6 +64,8 @@ fun demanderTrajets(session: Session, position: Location, route: EnRoute, attent
     .put("eviter_autoroutes", route.eviterAutoroutes)
     .put("eviter_ferries", route.eviterFerries)
     .put("recalcul", recalcul)
+    .put("carburant", reglages.essence.code)
+    .putOpt("conso_l_100", reglages.consommation)
     .putOpt("etape", route.etape?.let { lieu(it.latitude, it.longitude) })
   return lireTrajets(envoyerEscale(session, "trajets", corps, attenteMs)).ifEmpty { throw Refus(R.string.sans_trajet) }
 }
@@ -87,7 +93,7 @@ fun recevoirEscale(session: Session, chemin: String, vers: File): Boolean {
 private fun accepter(reponse: Reponse): JSONObject = when (reponse.statut) {
   200 -> JSONObject(reponse.corps)
   401 -> throw NonConnecte()
-  400 -> throw Refus(R.string.hors_de_france)
+  400 -> throw Refus(if (reponse.corps.contains("invalid_position")) R.string.hors_de_france else R.string.service_indisponible)
   403 -> throw Refus(R.string.acces_refuse)
   422 -> throw Refus(R.string.sans_trajet)
   429 -> throw Refus(R.string.trop_de_demandes)
@@ -110,6 +116,7 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
     manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) }.let { liste -> decrire(liste, trace) },
     retardS = it.optInt("retard_s"),
     fermeture = it.optBoolean("fermeture"),
+    bouchonsInconnus = it.optJSONObject("trafic")?.run { optBoolean("active") && optString("etat") == "absente" } == true,
     limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },
   )
 }
@@ -143,5 +150,9 @@ fun texteDistance(metres: Int): String = when {
   metres < 9950 -> String.format(Locale.FRANCE, "%.1f km", metres / 1000.0)
   else -> "${(metres / 1000.0).roundToLong()} km"
 }
+
+fun lireConso(texte: String): Double? = texte.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= CONSO_MAX_L_100 }
+
+fun texteConso(litres: Double): String = DecimalFormat("0.##", DecimalFormatSymbols(Locale.FRANCE)).format(litres)
 
 fun textePrix(cents: Int): String = String.format(Locale.FRANCE, "%.2f €", cents / 100.0)

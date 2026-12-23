@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
@@ -71,6 +73,10 @@ class Virage : Application() {
       replay = 1,
     )
   }
+
+  val acces by lazy { combine(session.connecte, ServiceTrajet.enCours, ::ouvert).distinctUntilChanged() }
+
+  fun accessible() = ouvert(session.connecte.value, ServiceTrajet.enCours.value)
 
   override fun onCreate() {
     super.onCreate()
@@ -136,6 +142,8 @@ class Virage : Application() {
 fun perdu(age: Long, vitesse: Double) = age > if (vitesse < ARRET_VITESSE) PERTE_ARRET_MS else PERTE_MS
 
 val Location.estimee get() = provider == ESTIME
+
+fun ouvert(connecte: Boolean, trajetEnCours: Boolean) = connecte || trajetEnCours
 
 private fun Location.garderLeCap(precedente: Location) {
   if (hasBearing()) return

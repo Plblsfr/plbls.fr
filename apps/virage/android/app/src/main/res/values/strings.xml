@@ -49,6 +49,9 @@
   <string name="partir">Démarrer</string>
   <string name="reessayer">Réessayer</string>
   <string name="se_connecter">Se connecter</string>
+  <string name="acces_titre">Connecte-toi pour utiliser Virage</string>
+  <string name="acces_detail">Virage est réservé aux comptes plbls.fr.</string>
+  <string name="connexion_voiture">Connecte-toi à plbls.fr dans Virage sur le téléphone, à l\'arrêt.</string>
   <string name="connexion_requise">Connecte-toi à plbls.fr pour calculer un trajet.</string>
   <string name="connexion_echouee">La connexion n\'a pas abouti. Réessaie.</string>
   <string name="sans_navigateur">Aucun navigateur pour ouvrir la connexion.</string>
@@ -80,8 +83,6 @@
   <string name="recherche_en_cours">Recherche autour de toi…</string>
   <string name="aucun_proche">Rien à moins de 15 km.</string>
   <string name="connexion_lieux">Connecte-toi à plbls.fr pour voir les lieux proches.</string>
-  <string name="ouvrir_waze">Ouvrir dans Waze</string>
-  <string name="sans_waze">Impossible d\'ouvrir Waze.</string>
   <string name="maison">Maison</string>
   <string name="travail">Travail</string>
   <string name="choisir_maison">Où est ta maison ?</string>
@@ -99,6 +100,8 @@
   <string name="trajet_fini">Aucun trajet en cours.</string>
   <string name="sans_bouchon">Sans bouchon</string>
   <string name="bouchons">%s de bouchons</string>
+  <string name="bouchons_inconnus">Bouchons inconnus</string>
+  <string name="bouchons_partiels">Bouchons inconnus par endroits</string>
   <string name="route_fermee">Route fermée en chemin</string>
   <string name="autre_trajet">Autre trajet</string>
   <string name="detour_ferme">Évite une route fermée</string>
@@ -131,7 +134,12 @@
   <string name="pendant_conduite">Pendant la conduite</string>
   <string name="preferences_trajet">Préférences de trajet</string>
   <string name="preferences_detail">Elles comptent à partir du prochain trajet.</string>
-  <string name="carburant_detail">Celui qu\'on cherche en premier dans les stations.</string>
+  <string name="carburant_detail">Celui de ta voiture, pour les stations et le coût du trajet.</string>
+  <string name="consommation">%s L/100 km</string>
+  <string name="consommation_absente">Régler ta consommation</string>
+  <string name="consommation_titre">Consommation en L/100 km</string>
+  <string name="consommation_detail">Elle sert au coût du trajet. Sans elle, Virage compte 6,5 L/100 km.</string>
+  <string name="consommation_refusee">Entre un nombre entre 0 et 40.</string>
   <string name="mes_lieux">Tes lieux</string>
   <string name="forme_fleche">Flèche</string>
   <string name="forme_goutte">Goutte</string>

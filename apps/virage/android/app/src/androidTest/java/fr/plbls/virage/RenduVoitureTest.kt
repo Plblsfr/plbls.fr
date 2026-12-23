@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.car.app.HandshakeInfo
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -60,6 +61,7 @@ class RenduVoitureTest {
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
     instrumentation.runOnMainSync {
+      contexte.virage.session.connecte.value = true
       ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture)))
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
@@ -83,12 +85,32 @@ class RenduVoitureTest {
   }
 
   @Test
+  fun laVoitureRenvoieAuTelephoneSansConnexion() {
+    instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
+    instrumentation.runOnMainSync { ServiceTrajet.arreter(contexte) }
+    val fin = SystemClock.uptimeMillis() + 60_000
+    while (SystemClock.uptimeMillis() < fin && ServiceTrajet.enCours.value) SystemClock.sleep(200)
+    instrumentation.runOnMainSync {
+      val connecte = contexte.virage.session.connecte
+      connecte.value = false
+      val ecran = EcranVoiture(TestCarContext.createCarContext(contexte))
+      val controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      assertEquals(contexte.getString(R.string.connexion_voiture), (ecran.onGetTemplate() as MessageTemplate).message.toString())
+      connecte.value = true
+      assertTrue(ecran.onGetTemplate() is NavigationTemplate)
+      controle.moveToState(Lifecycle.State.DESTROYED)
+    }
+  }
+
+  @Test
   fun leGuidageSAfficheDansLaVoiture() {
     instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
     val finir = virer.copy(type = 4, nom = "Arrivée")
     val etape = Guidage(virer, finir, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
     instrumentation.runOnMainSync {
+      contexte.virage.session.connecte.value = true
       val voiture = TestCarContext.createCarContext(contexte)
       voiture.updateHandshakeInfo(HandshakeInfo(contexte.packageName, CarAppApiLevels.LEVEL_5))
       val ecran = EcranVoiture(voiture)
@@ -142,6 +164,7 @@ class RenduVoitureTest {
     }
     listOf(Reglage.GRANDS_NOMS, Reglage.NOM_RUE).forEach { virage.reglages[it] = true }
     instrumentation.runOnMainSync {
+      contexte.virage.session.connecte.value = true
       ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(ecranDeVoiture)))
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)

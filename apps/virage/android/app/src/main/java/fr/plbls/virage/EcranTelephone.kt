@@ -33,10 +33,10 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestMultiple
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
 import androidx.core.graphics.Insets
-import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -71,6 +71,7 @@ class EcranTelephone : ComponentActivity() {
     poserLesMarges()
     ecouterLesBoutons()
     ecouterLaRecherche()
+    afficherAcces(virage.accessible())
     if (savedInstanceState == null) {
       demande.launch(
         listOfNotNull(
@@ -84,6 +85,8 @@ class EcranTelephone : ComponentActivity() {
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
         autorisee = positionAutorisee()
+        launch { virage.acces.collect(::afficherAcces) }
+        launch { tenter { virage.session.jeton() } }
         launch {
           combine(depart.etat, ServiceTrajet.enCours, virage.enRoute, ::Triple).collect { (etat, actif, enRoute) ->
             afficher(etat, actif, enRoute)
@@ -127,6 +130,7 @@ class EcranTelephone : ComponentActivity() {
     val bas = findViewById<View>(R.id.bas)
     val panneau = findViewById<View>(R.id.panneau)
     val resultats = findViewById<View>(R.id.resultats)
+    val acces = findViewById<View>(R.id.acces)
     val hauteurBarre = resources.getDimensionPixelSize(R.dimen.hauteur_barre)
     val basPanneau = resources.getDimensionPixelSize(R.dimen.marge_panneau)
     val tete = findViewById<View>(R.id.tete)
@@ -139,6 +143,7 @@ class EcranTelephone : ComponentActivity() {
       val barres = marges.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       val clavier = marges.getInsets(WindowInsetsCompat.Type.ime())
       bords = barres
+      acces.updatePadding(top = barres.top, bottom = barres.bottom)
       if (colonne != null) {
         val cote = barres.left + resources.getDimensionPixelSize(R.dimen.colonne)
         colonne.updateLayoutParams { width = cote }
@@ -223,8 +228,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.oublier).setOnClickListener { depart.oublier() }
     findViewById<View>(R.id.prendre).setOnClickListener { virage.accepterDetour() }
     findViewById<View>(R.id.ignorer).setOnClickListener { virage.proposition.value = null }
-    findViewById<View>(R.id.connexion).setOnClickListener { connecter() }
-    findViewById<View>(R.id.waze).setOnClickListener { (depart.etat.value as? Etat.Choix)?.let { ouvrirWaze(it.arrivee) } }
+    listOf(R.id.connexion, R.id.entrer).forEach { bouton -> findViewById<View>(bouton).setOnClickListener { connecter() } }
     findViewById<View>(R.id.quitter).setOnClickListener { quitter() }
     findViewById<View>(R.id.trajet).setOnClickListener {
       val choix = depart.etat.value as? Etat.Choix
@@ -290,19 +294,19 @@ class EcranTelephone : ComponentActivity() {
     }
   }
 
-  private fun ouvrirWaze(arrivee: Lieu) {
-    val adresse = "https://waze.com/ul?ll=${arrivee.latitude}%2C${arrivee.longitude}&navigate=yes"
-    try {
-      startActivity(Intent(Intent.ACTION_VIEW, adresse.toUri()))
-    } catch (_: ActivityNotFoundException) {
-      Toast.makeText(this, R.string.sans_waze, Toast.LENGTH_LONG).show()
-    }
-  }
-
   private fun partir(choix: Etat.Choix) {
     virage.partir(virage.vers(choix.arrivee, choix.trajets[choix.choisi]))
     depart.accueil()
     carte.recentrer()
+  }
+
+  private fun afficherAcces(ouvert: Boolean) {
+    val acces = findViewById<View>(R.id.acces)
+    acces.isVisible = !ouvert
+    findViewById<ViewGroup>(R.id.racine).children.filter { it != acces }.forEach {
+      it.importantForAccessibility = if (ouvert) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
+    if (!ouvert) clavier().hide(WindowInsetsCompat.Type.ime())
   }
 
   private fun afficher(etat: Etat, actif: Boolean, enRoute: EnRoute?) {
@@ -325,7 +329,6 @@ class EcranTelephone : ComponentActivity() {
       }
     }
     findViewById<View>(R.id.puces).isVisible = etat == Etat.Accueil && virage.guidage.value == null
-    findViewById<View>(R.id.waze).isVisible = choix != null
     if (etat is Etat.Recherche) afficherLieux(etat.lieux, etat.message)
     if (proches != null) afficherLieux(proches.lieux, proches.message)
     afficherFiltre(etat)
