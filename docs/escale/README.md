@@ -114,8 +114,15 @@ premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_st
 `POST /trajets` calcule le trajet entre deux points pour l'appli GPS Virage : le plus rapide et, s'il a un péage, le même sans péage, chacun
 avec son tracé complet, sa durée, son péage, son carburant (mêmes règles que ci-dessous) et ses manœuvres : numéro de type de Valhalla,
 indice du point de départ dans le tracé, durée, rue, panneau et consignes écrites et parlées en français. `depart.cap` (degrés, facultatif) évite
-de proposer un demi-tour quand la voiture roule déjà. Rien n'est enregistré ni écrit dans les logs. Pas de
-trafic : la durée est celle de Valhalla.
+de proposer un demi-tour quand la voiture roule déjà. `etape` ajoute un arrêt, `eviter_peages` écarte les péages. Rien n'est enregistré ni écrit dans les logs.
+
+- **Limitations** : `limites` donne la vitesse autorisée le long du tracé (`edge.speed_limit` de `/trace_attributes`, soit le `maxspeed` d'OpenStreetMap), par morceaux de
+  100 km au plus. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.
+- **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons TomTom des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
+  fermée, un second calcul exclut ces tronçons (`exclude_locations`, 50 points au plus) et donne `sans_bouchon` s'il fait gagner au moins 2 min.
+
+`POST /trajets/carburant` prend un tracé et un carburant, et donne les stations les moins chères à moins de 3 km. Le détour est mesuré par Valhalla entre 10 km avant et
+10 km après chacune des 20 moins chères ; six sont gardées, à moins de 8 min.
 
 ### Alertes routières
 
@@ -132,7 +139,7 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   24 h est ignoré.
 - **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
   mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
-  signalé par Bison Futé à moins de 500 m n'est pas doublé. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
+  signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
   utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
 
 ### Lieux proches

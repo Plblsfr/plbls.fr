@@ -2,7 +2,7 @@
 
 Appli GPS Android privée, sur le téléphone et dans Android Auto. Aucune publication publique sur le Play Store.
 
-État : carte, position, recherche d'un lieu, choix du trajet, guidage vocal, alertes et lieux proches. L'affichage en
+État : carte, position, recherche d'un lieu, choix du trajet, guidage vocal, limitation de vitesse, alertes, détour, favoris et lieux proches. L'affichage en
 voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
 | Où | Quoi |
@@ -23,16 +23,28 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
 - **Recherche** : géocodage de la Géoplateforme (adresses et lieux). Il reçoit le texte saisi et la position arrondie au centième de degré.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
-  péage. Le trajet choisi est tracé sur le téléphone et dans la voiture, puis oublié à l'arrêt.
+  péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture, puis oublié à l'arrêt.
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après trois positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), le trajet est recalculé, au plus toutes les 15 s. Le trajet
   s'arrête seul à l'arrivée.
 - **Alertes** : pendant un trajet, `GET /alertes` d'Escale est relu toutes les 2 min (30 s après un échec) pour les 50 prochains kilomètres, ou
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
-  une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée ; le trajet, lui, ne les contourne pas.
+  une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
+- **Limitation de vitesse** : elle vient des données OpenStreetMap de Valhalla, envoyées avec le trajet. Le panneau s'affiche à côté de la vitesse, qui passe
+  au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue, hors du trajet ou sans
+  destination. Les limites temporaires, de chantier ou de pluie ne sont pas connues : le panneau de la route fait foi.
+- **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
+  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
+  Sans clé TomTom sur le serveur, il n'y a rien à éviter.
+- **Favoris** : Maison, Travail et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée), effaçables depuis la recherche. Un appui long
+  sur Maison ou Travail change l'adresse. Dans la voiture, « Où aller » les liste et part par le trajet le plus rapide.
+- **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
+  puis le guidage reprend vers la destination.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
-- **Sans réseau** : la carte déjà chargée et les dernières alertes restent. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
+- **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
+  zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
+  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
   manque, ou « Alertes indisponibles ».
 - **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
 - **Waze** : un bouton ouvre la destination dans Waze par son lien public. Aucune donnée n'en vient.
@@ -134,6 +146,6 @@ adb shell pm list packages -i fr.plbls.virage
 ## Limites
 
 - Le Plan IGN couvre la France : hors des frontières, la carte est peu ou pas détaillée.
-- Sans réseau, seule la partie déjà chargée de la carte reste affichée, et un trajet ne peut pas être recalculé.
-- La limitation de vitesse n'est pas affichée ; ni favoris, ni lieux récents.
+- Sans réseau, la carte est moins détaillée et un trajet ne peut pas être recalculé.
+- Dans une voiture dont Android Auto est antérieur à l'API 5, le détour est signalé mais ne s'accepte que sur le téléphone.
 - Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.

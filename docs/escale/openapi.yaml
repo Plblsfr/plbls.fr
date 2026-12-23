@@ -200,6 +200,7 @@ paths:
       summary: "Alertes routières d'un rectangle, en GeoJSON : {type: FeatureCollection, features: [{type: Feature, geometry (LineString ou Point), properties: {id, genre: zone_danger|accident|bouchon|vehicule|obstacle|travaux|fermeture|voie_fermee|meteo, titre, route?, cap? (degrés, sens de circulation), longueur_m?, retard_s?, debut_at?, fin_at?, source: zones|bison_fute|tomtom}}], sources: {zones, incidents: {etat: fraiche|ancienne|absente, maj_at}, trafic: {etat, active}}}. Une zone de danger ne porte ni position, ni numéro, ni type d'appareil. 3000 alertes au plus ; 60 requêtes par minute"
       parameters:
         - {name: bbox, in: query, required: true, description: "ouest,sud,est,nord en degrés, 1,5 de côté au plus", schema: {type: string}}
+        - {name: trafic, in: query, required: false, description: "non : ne pas interroger TomTom", schema: {type: string, enum: [oui, non]}}
       responses:
         "200": {description: "ok, même si une source manque (voir sources)"}
         "400": {description: invalid_bbox, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
