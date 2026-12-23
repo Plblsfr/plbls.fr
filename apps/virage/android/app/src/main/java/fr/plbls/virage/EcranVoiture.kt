@@ -74,6 +74,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var suivi: Job? = null
   private var localise = false
   private var visee: Job? = null
+  private var acces: Job? = null
   private var navigue = false
   private var ecarte = false
   private var offerte: EnRoute? = null
@@ -108,14 +109,22 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     ecarte = false
     if (suivi != null) veiller()
     suivre()
+    if (acces != null) return
+    acces = lifecycleScope.launch {
+      carContext.virage.acces.collect {
+        if (suivi != null) veiller()
+        suivre()
+        invalidate()
+      }
+    }
   }
 
   private fun veiller() {
-    if (!ecarte && !ServiceTrajet.enCours.value) ServiceTrajet.demarrer(carContext)
+    if (!ecarte && carContext.virage.session.connecte.value && !ServiceTrajet.enCours.value) ServiceTrajet.demarrer(carContext)
   }
 
   private fun suivre() {
-    if (suivi != null || !carContext.positionAutorisee()) return
+    if (suivi != null || !carContext.positionAutorisee() || !carContext.virage.accessible()) return
     carContext.virage.enVoiture = true
     suivi = lifecycleScope.launch {
       launch { ServiceTrajet.enCours.collect { veiller() } }
@@ -346,6 +355,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onScale(x: Float, y: Float, facteur: Float) = carte.zoomer(Math.log(facteur.toDouble()) / Math.log(2.0))
 
   override fun onGetTemplate(): Template {
+    if (!carContext.virage.accessible()) return demanderConnexion()
     if (!carContext.positionAutorisee()) return demanderPosition()
     val guidage = carContext.virage.guidage.value
     val modele = NavigationTemplate.Builder()
@@ -392,6 +402,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       .addAction(action(R.drawable.ic_effacer) { carContext.virage.arreterLeTrajet() })
       .build()
   }
+
+  private fun demanderConnexion(): Template = MessageTemplate.Builder(carContext.getString(R.string.connexion_voiture))
+    .setTitle(carContext.getString(R.string.nom))
+    .setHeaderAction(Action.APP_ICON)
+    .build()
 
   private fun demanderPosition(): Template {
     val autoriser = Action.Builder()

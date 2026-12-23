@@ -168,7 +168,9 @@ class Depart(application: Application) : AndroidViewModel(application) {
     val avant = courant.value
     tache?.cancel()
     tache = viewModelScope.launch {
-      val connecte = tenter { virage.session.terminerConnexion(retour) }.valeur == true
+      val essai = tenter { virage.session.terminerConnexion(retour) }
+      val connecte = essai.valeur == true
+      if (!virage.session.connecte.value) Toast.makeText(virage, essai.raison ?: R.string.connexion_echouee, Toast.LENGTH_LONG).show()
       when {
         avant is Etat.Choix && connecte -> aller(avant.arrivee, depart)
         avant is Etat.Choix -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
