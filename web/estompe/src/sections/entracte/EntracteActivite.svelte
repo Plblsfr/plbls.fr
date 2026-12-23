@@ -2,7 +2,7 @@
   import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { notify } from '../../lib/ui'
-  import { ago, coverage, cpuLabel, gauges, octets, personName, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
+  import { ago, coverage, cpuLabel, gauges, octets, personName, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
   import { clock } from './films'
 
   const RAFRAICHIR = 5_000
@@ -65,7 +65,7 @@
 <section class="film-section">
   <div class="film-section-head">
     <h2 class="v-titre">En cours</h2>
-    {#if tasks}<span class="v-note">Transcodages : {tasks.transcodes.length}/{tasks.limits.transcodes} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
+    {#if tasks}<span class="v-note">Réencodages en cours : {runningEncodes(tasks.transcodes)}/{tasks.limits.transcodes} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
   </div>
   {#if !tasks}
     <Loader />

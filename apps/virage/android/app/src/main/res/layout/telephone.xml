@@ -40,6 +40,20 @@
         android:orientation="vertical">
 
         <ImageButton
+          android:id="@+id/chercher"
+          style="@style/Rond"
+          android:layout_width="52dp"
+          android:layout_height="52dp"
+          android:layout_marginBottom="12dp"
+          android:backgroundTint="@color/surface"
+          android:contentDescription="@string/changer_destination"
+          android:elevation="6dp"
+          android:padding="13dp"
+          android:scaleType="fitCenter"
+          android:src="@drawable/ic_aller"
+          android:visibility="gone" />
+
+        <ImageButton
           android:id="@+id/stations"
           style="@style/Rond"
           android:layout_width="52dp"
@@ -172,22 +186,35 @@
         android:visibility="gone" />
 
       <Button
+        android:id="@+id/reprendre"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/rose"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/encre_signal"
+        android:visibility="gone" />
+
+      <Button
+        android:id="@+id/etape"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:backgroundTint="@color/papier_3"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/encre"
+        android:visibility="gone" />
+
+      <Button
         android:id="@+id/trajet"
         style="@style/Pilule"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp" />
-
-      <Button
-        android:id="@+id/waze"
-        style="@style/Pilule"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:backgroundTint="@color/papier_3"
-        android:text="@string/ouvrir_waze"
-        android:textColor="@color/encre"
-        android:visibility="gone" />
     </LinearLayout>
   </LinearLayout>
 
@@ -658,4 +685,61 @@
       </LinearLayout>
     </HorizontalScrollView>
   </LinearLayout>
+
+  <ScrollView
+    android:id="@+id/acces"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/papier"
+    android:clickable="true"
+    android:elevation="24dp"
+    android:fillViewport="true"
+    android:paddingHorizontal="20dp"
+    android:visibility="gone">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center"
+      android:orientation="vertical"
+      android:paddingVertical="24dp">
+
+      <ImageView
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/logo" />
+
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:accessibilityHeading="true"
+        android:fontFamily="@font/bricolage"
+        android:gravity="center"
+        android:text="@string/acces_titre"
+        android:textColor="@color/encre"
+        android:textFontWeight="600"
+        android:textSize="26sp" />
+
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:text="@string/acces_detail"
+        android:textColor="@color/gris"
+        android:textSize="16sp" />
+
+      <Button
+        android:id="@+id/entrer"
+        style="@style/Pilule"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:backgroundTint="@color/encre"
+        android:text="@string/se_connecter"
+        android:textColor="@color/encre_inverse" />
+    </LinearLayout>
+  </ScrollView>
 </FrameLayout>

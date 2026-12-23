@@ -335,6 +335,62 @@ describe('loadFrom', () => {
   })
 })
 
+describe('messages reçus pendant un chargement', () => {
+  const page = (ids: string[], has_more = false) => ({ messages: ids.map((id) => msg({ id })), has_more })
+  const ids = () => s.convs['c:c1'].messages.map((m) => m.id)
+  let repondre: ((v: unknown) => void) | undefined
+  const enCours = () => vi.mocked(api.channelMessages).mockImplementationOnce((() => new Promise((r) => (repondre = r))) as never)
+  beforeEach(() => { repondre = undefined; vi.mocked(api.markRead).mockClear(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it('un message arrivé pendant l\'ouverture du salon s\'affiche, et la lecture va jusqu\'à lui', async () => {
+    s.convs = {}
+    enCours()
+    const ouvert = s.open('c:c1')
+    ev('message.created', msg({ id: '10' }))
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).not.toHaveBeenCalled()
+    repondre!(page(['8', '9']))
+    await ouvert
+    expect(ids()).toEqual(['8', '9', '10'])
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).toHaveBeenLastCalledWith('c:c1', '10')
+  })
+  it('une suppression et une modification arrivées pendant l\'ouverture sont appliquées', async () => {
+    s.convs = {}
+    enCours()
+    const ouvert = s.open('c:c1')
+    ev('message.deleted', { id: '8', channel_id: 'c1' })
+    ev('message.updated', msg({ id: '9', content: 'corrigé' }))
+    repondre!(page(['8', '9']))
+    await ouvert
+    expect(s.convs['c:c1'].messages.map((m) => [m.id, m.content])).toEqual([['9', 'corrigé']])
+  })
+  it('après une longue coupure, un message reçu pendant la relecture ne cache pas le trou', async () => {
+    s.convs['c:c1'].messages = [msg({ id: '10' })]
+    enCours()
+    const relu = (s as unknown as { rattraperMessages(): Promise<void> }).rattraperMessages()
+    await vi.waitFor(() => expect(repondre).toBeDefined())
+    ev('message.created', msg({ id: '90' }))
+    repondre!(page(['80', '81'], true))
+    await relu
+    expect(ids()).toEqual(['80', '81', '90'])
+    expect(s.convs['c:c1'].hasMore).toBe(true)
+  })
+  it('range un message arrivé en retard à sa place', () => {
+    ev('message.created', msg({ id: '9' }))
+    ev('message.created', msg({ id: '11' }))
+    ev('message.created', msg({ id: '10' }))
+    expect(ids()).toEqual(['9', '10', '11'])
+  })
+  it('« Marquer comme lu » vaut pour toute la conversation', () => {
+    s.convs['c:c1'].messages = [msg({ id: '10' })]
+    s.readConv('c:c1')
+    vi.advanceTimersByTime(1000)
+    expect(api.markRead).toHaveBeenLastCalledWith('c:c1', undefined)
+  })
+})
+
 describe('resynchronisation après une reconnexion', () => {
   const page = (ids: string[], has_more: boolean) => ({ messages: ids.map((id) => msg({ id, content: 'frais ' + id })), has_more })
   beforeEach(() => { Object.assign(api, { me: vi.fn(async () => null) }) })
@@ -394,6 +450,81 @@ describe('ligne « Nouveaux messages » à l\'ouverture', () => {
     await s.open('c:c1')
     s.oublierNouveaux('c:c1')
     expect(s.nouveaux['c:c1']).toBeUndefined()
+  })
+})
+
+describe('envoi d\'un message', () => {
+  const page = (messages: Message[]) => ({ messages, has_more: false })
+  const poster = vi.fn()
+  const coupure = () => new TypeError('Failed to fetch')
+  beforeEach(() => {
+    poster.mockReset()
+    Object.assign(api, { sendChannelMessage: poster })
+    s.current = 'c:c1'
+    localStorage.clear()
+  })
+  const reponse = (id: string, envoi: string) => msg({ id, envoi_id: envoi, author: { id: 'me', pseudo: 'moi' } })
+
+  it('affiche le message en attente, puis le remplace par celui du serveur', async () => {
+    poster.mockImplementation(async (...a: unknown[]) => reponse('7', a[5] as string))
+    const fini = s.envoyer('c:c1', 'salut')
+    expect(s.envois.de('c:c1').map((e) => [e.content, e.erreur])).toEqual([['salut', undefined]])
+    await fini
+    expect(s.envois.de('c:c1')).toEqual([])
+    expect(s.convs['c:c1'].messages.map((m) => m.id)).toEqual(['7'])
+  })
+  it('après une coupure, « Réessayer » reprend le même identifiant d\'envoi', async () => {
+    poster.mockRejectedValueOnce(coupure())
+    await s.envoyer('c:c1', 'salut')
+    const [e] = s.envois.de('c:c1')
+    expect(e.erreur).toBe('Connexion au serveur impossible.')
+    poster.mockImplementation(async (...a: unknown[]) => reponse('7', a[5] as string))
+    await s.envois.relancer(e.id)
+    expect(poster.mock.calls[1][5]).toBe(poster.mock.calls[0][5])
+    expect(s.envois.liste).toEqual([])
+  })
+  it('un message enregistré malgré la coupure retire son envoi en attente', async () => {
+    poster.mockRejectedValueOnce(coupure())
+    await s.envoyer('c:c1', 'salut')
+    ev('message.created', reponse('7', s.envois.liste[0].id))
+    expect(s.envois.liste).toEqual([])
+    expect(s.convs['c:c1'].messages).toHaveLength(1)
+    poster.mockRejectedValueOnce(coupure())
+    await s.envoyer('c:c1', 'encore')
+    delete s.convs['c:c1']
+    vi.mocked(api.channelMessages).mockResolvedValueOnce(page([reponse('8', s.envois.liste[0].id)]))
+    await s.open('c:c1')
+    expect(s.envois.liste).toEqual([])
+  })
+  it('les messages d\'une conversation partent un par un, dans l\'ordre', async () => {
+    const attente: (() => void)[] = []
+    poster.mockImplementation((...a: unknown[]) => new Promise((r) => attente.push(() => r(reponse(String(attente.length), a[5] as string)))))
+    void s.envoyer('c:c1', 'un')
+    const fin = s.envoyer('c:c1', 'deux')
+    await vi.waitFor(() => expect(poster).toHaveBeenCalledTimes(1))
+    expect(poster.mock.calls[0][1]).toBe('un')
+    attente[0]()
+    await vi.waitFor(() => expect(poster).toHaveBeenCalledTimes(2))
+    attente[1]()
+    await fin
+    expect(s.envois.liste).toEqual([])
+  })
+  it('un envoi non abouti survit au rechargement de l\'app', async () => {
+    s.envois.restaurer('me')
+    poster.mockRejectedValueOnce(coupure())
+    await s.envoyer('c:c1', 'dans le métro')
+    const apres = new AppStore()
+    apres.envois.restaurer('me')
+    expect(apres.envois.de('c:c1')).toMatchObject([{ content: 'dans le métro', erreur: 'Connexion au serveur impossible.' }])
+  })
+  it('renvoie une pièce jointe que le serveur a effacée entre-temps', async () => {
+    const upload = vi.fn(async () => ({ id: 'f2' }))
+    Object.assign(api, { upload })
+    poster.mockRejectedValueOnce(Object.assign(new ApiError(400, 'invalid_files', ''), { status: 400, code: 'invalid_files' }))
+    poster.mockImplementationOnce(async (...a: unknown[]) => reponse('7', a[5] as string))
+    await s.envoyer('c:c1', '', [{ key: 1, id: 'f1', name: 'a.txt', size: 1, file: new File(['a'], 'a.txt', { type: 'text/plain' }) }])
+    expect(poster.mock.calls.map((c) => c[2])).toEqual([['f1'], ['f2']])
+    expect(s.envois.liste).toEqual([])
   })
 })
 

@@ -13,7 +13,7 @@ npm run dev          # http://localhost:5173
 npm run check        # svelte-check (TypeScript 6 : svelte-check n'est pas encore compatible avec TypeScript 7)
 npm test             # tests unitaires (vitest) : markdown/XSS, API, WebSocket, store, jetons PKCE…
 npm run build
-npm run e2e          # bout en bout : vrai navigateur + vrai backend (Docker et Rust requis)
+npm run e2e          # bout en bout : vrai navigateur + vrai backend (Rust requis, Docker ou variables E2E_)
 npm run e2e:entracte # sections selon les permissions (Entracte seul, Estompe seul, les deux) : API simulées, sans Docker
 npm run e2e:cinema   # mode cinéma du salon cinéma sur un écran de téléphone (portrait et paysage) : API simulées, serveur de dev
 npm run e2e:defilement # défilement rapide d'une longue conversation (historique, liste fenêtrée, avec et sans ancrage du navigateur) : API simulée, serveur de dev
@@ -22,7 +22,7 @@ npm run e2e:tirelire # section Tirelire : permission, import, liaison bancaire, 
 npm run e2e:pellicule # section Pellicule : permission, planche par jour, visionneuse, favoris, archive, albums et partage, corbeille, import par morceaux : API simulée
 ```
 
-`npm run e2e` compile le backend, lance PostgreSQL dans Docker, un faux auth-gateway qui sert aussi de faux aegis
+`npm run e2e` compile le backend, lance PostgreSQL et LiveKit, un faux auth-gateway qui sert aussi de faux aegis
 (`e2e/fake-gateway.mjs` : `PUT /v1/manifest` accepté, `POST /v1/effective` accorde tout le catalogue d'Estompe, sauf à `mallory`,
 qui est refusé) et deux utilisateurs dans deux navigateurs (Chromium via Playwright : `npx playwright install chromium`, puis les bibliothèques
 système de Chromium doivent être présentes).
@@ -229,7 +229,10 @@ système de Chromium doivent être présentes).
 
 ## Tests de bout en bout
 
-`npm run e2e` (Docker et Rust requis) démarre PostgreSQL, un vrai LiveKit, le vrai backend et le build du front, puis pilote Chromium.
+`npm run e2e` (Rust requis) démarre PostgreSQL, un vrai LiveKit, le vrai backend et le build du front, puis pilote Chromium
+(`e2e/chat.spec.ts` et `e2e/messagerie/*.spec.ts`). PostgreSQL et LiveKit tournent dans Docker ; sans Docker, donner
+`E2E_DATABASE_URL=postgres://…/estompe` (base jetable, recréée à chaque lancement, `psql` requis) et `E2E_LIVEKIT_BIN=<binaire livekit-server>`.
+`CHROMIUM_PATH` choisit le navigateur, `E2E_LOGS=1` affiche les journaux du backend.
 Le micro et la caméra sont factices (injectés dans la page). Si Chromium ne démarre pas faute de bibliothèques système, lancer un
 navigateur dans Docker : `docker run --network host -v ~/.cache/ms-playwright:/ms -e PLAYWRIGHT_BROWSERS_PATH=/ms mcr.microsoft.com/playwright:v1.50.0-noble sh -c "cd /tmp && npm i playwright-core@<version> && npx playwright-core run-server --port 3111 --host 127.0.0.1"`
 puis `PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:3111/ npm run e2e`.

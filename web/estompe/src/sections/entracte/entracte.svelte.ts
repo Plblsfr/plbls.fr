@@ -86,7 +86,7 @@ class EntracteState {
       const r = await entracteApi.notifications(last ?? 0)
       if (last === null) { writeLast(r.last_id); return }
       for (const n of freshNotifications(r.items, last)) {
-        void platform.notifications.show({ title: n.title, body: n.body, href: '#/films/requests', conv: '', tag: `entracte-${n.id}`, icon: '' }).catch(() => {})
+        void platform.notifications.show({ title: n.title, body: n.body, href: n.kind === 'nouvelle' ? '#/films/admin' : '#/films/requests', conv: '', tag: `entracte-${n.id}`, icon: '' }).catch(() => {})
       }
       if (r.last_id > last) writeLast(r.last_id)
     } catch { /* hors ligne : le prochain relevé rattrapera */ }

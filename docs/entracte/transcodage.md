@@ -32,7 +32,8 @@ Changer de piste audio, de palier ou de sous-titres rouvre un flux à la positio
 transcodage arrêté. En HLS, la position réelle vaut `offset` (renvoyé par l'API) plus le temps du lecteur.
 
 Sous-titres texte (SRT, WebVTT, ASS, SSA), intégrés au fichier ou à côté (`Film.fr.srt`), convertis en WebVTT par ffmpeg puis nettoyés
-(balises, scripts et liens retirés), mis en cache en base. Les sous-titres image (PGS, VobSub) ne sont pas proposés.
+(balises, scripts et liens retirés), mis en cache en base. Un sous-titre voisin ajouté, modifié ou retiré est pris en compte à la synchronisation suivante, sans
+relancer ffprobe. Les sous-titres image (PGS, VobSub, DVB) ne sont pas proposés : l'analyse retient leur index, leur codec et leur langue, et la fiche en affiche le nombre.
 Une piste n'est extraite qu'une fois à la fois : les requêtes simultanées sur la même piste attendent le même ffmpeg, deux extractions
 au plus tournent en même temps sur le serveur, et un échec est renvoyé tel quel pendant 60 s sans relancer ffmpeg.
 
@@ -53,6 +54,7 @@ avec la même piste audio produisent donc les mêmes segments.
 - Une demande de préchargement (`?avance=1`, envoyée par le lecteur pour ce qu'il charge en avance) ne déplace jamais un transcodage : elle
   reçoit `404` et le lecteur réessaie plus tard. Seule la lecture décide où ffmpeg travaille.
 - La recopie et les modes matériels gardent une liste écrite par ffmpeg au fil du transcodage, dont les segments dépendent du point de départ.
+  Entracte y ajoute `#EXT-X-START` à la position demandée : sans lui, un lecteur prendrait cette liste ouverte pour un direct et partirait de sa fin.
 
 ## Charge du processeur
 
@@ -61,11 +63,27 @@ la liste HLS est complète dès l'ouverture et le processeur reste à plus de 90
 
 - `ENTRACTE_TRANSCODE_VITESSE` (2 par défaut, `0` pour supprimer la bride) : ffmpeg lit la source à ce multiple du temps réel (`-readrate`,
   avec 30 s lues d'emblée pour remplir le premier segment et le tampon du lecteur). Le réencodage garde de l'avance sur la lecture sans
-  occuper le processeur en continu. Une lecture qui saute plus loin repart de là, comme avant. Ne concerne ni la recopie ni les
-  segments déjà écrits ; le préchargement « Tout le film » avance donc à cette vitesse au plus.
+  occuper le processeur en continu. Une lecture qui saute plus loin repart de là, comme avant. Ne concerne ni la recopie (voir « Place
+  sur le disque ») ni les segments déjà écrits ; le préchargement « Tout le film » avance donc à cette vitesse au plus.
 - `ENTRACTE_TRANSCODE_THREADS` (0 par défaut = tous les cœurs) : `-threads` de libx264, pour laisser des cœurs à Keycloak, aux API et
   à la base. Sans effet sur les modes matériels.
 - Une limite `cpus:` sur le service `entracte-api` du compose borne en plus l'ensemble des ffmpeg.
+- `ENTRACTE_MAX_TRANSCODAGES` compte les réencodages dont ffmpeg tourne encore, suspendus compris. Un réencodage fini ne prend plus de place.
+  Les recopies, qui n'occupent presque pas le processeur, ont leur propre limite (20 en cours). Tout lancement de ffmpeg est compté :
+  ouverture, saut, relance sur le CPU.
+
+## Place sur le disque
+
+Une recopie écrit aussi vite que le disque le permet : sans frein, un film entier serait sur le disque en quelques secondes.
+
+- Chaque seconde, ffmpeg est suspendu (`SIGSTOP`) pour toute recopie qui a 5 min d'avance sur le dernier segment servi à son lecteur le plus
+  avancé (préchargement compris). Il reprend (`SIGCONT`) dès qu'un lecteur demande un segment à moins de 3 min de la fin de ce qui est
+  écrit, ou attend un segment ou une liste. Un saut plus loin rouvre un flux, comme un saut hors de la partie écrite.
+- Quand le dossier temporaire dépasse les trois quarts de `ENTRACTE_TRANSCODE_MAX_GO` (vérifié toutes les 10 s), les réencodages sont suspendus
+  de la même façon, et les segments à plus de 5 min derrière la lecture de tous les lecteurs du transcodage sont effacés. Revenir dans la partie
+  effacée relance ffmpeg à cette position (réencodage sur le CPU) ou répond `401 stream_expired` (recopie, mode matériel) : le lecteur rouvre un flux.
+- Si le dossier dépasse quand même la limite, le transcodage le plus lourd parmi ceux qui n'ont aucun lecteur récent (rien reçu depuis 60 s) est
+  arrêté, ses fichiers supprimés et ses flux fermés ; à défaut, le plus lourd de tous. Chaque lecteur reçoit `401` et doit rouvrir une lecture.
 
 ## Transcodage partagé
 
@@ -76,11 +94,20 @@ ou une autre piste en lance un autre. Rouvrir sa propre lecture à une position 
 
 - Chaque flux garde son jeton, lié à sa personne et vérifié à chaque requête : seul le dossier de segments est commun.
 - ffmpeg est arrêté et ses fichiers supprimés quand son dernier flux est fermé ou expire.
-- `ENTRACTE_MAX_TRANSCODAGES` compte les ffmpeg, pas les flux ; la limite de lectures par personne ne change pas.
+- `ENTRACTE_MAX_TRANSCODAGES` compte les ffmpeg en cours de réencodage, pas les flux ; la limite de lectures par personne ne change pas.
 - La réponse de lecture porte `cache` : deux flux de même valeur ont les mêmes noms de segments pour le même contenu (fichier, qualité,
   piste audio, et point de départ quand le découpage en dépend).
 - Journaux : au démarrage et à l'arrêt de chaque transcodage, le codec de la source, recopie ou réencodage (et son mode), le palier,
-  la durée produite, la vitesse (× temps réel) et le nombre de lecteurs au plus.
+  la durée produite, la vitesse (× temps réel) et le nombre de lecteurs au plus. Si ffmpeg échoue, ses 10 dernières lignes d'erreur
+  (4 Ko au plus) ; elles ne sont jamais renvoyées au client.
+
+## Pannes
+
+Dans « Regarder seul », une panne passagère (réseau coupé, `502`, `503`, `504`, sauf `transcode_failed`) rouvre seule un flux à la position
+atteinte, après 1, 2, 4, 8, 15 puis 15 s ; le compte repart à zéro dès que la lecture reprend. Une erreur définitive (`403`, `404`,
+`too_many_streams`, `transcode_failed` après l'essai en HLS) ou la dernière tentative manquée affiche la cause, « Réessayer » (même
+position) et « Retour à la fiche ». Au salon cinéma, l'erreur est montrée aussitôt, avec « Recharger ». Dans les deux cas, un flux fermé
+ou des segments effacés (`401 stream_expired`) sont rouverts une fois, à la position visée si la personne se déplaçait.
 
 ## Préchargement
 
@@ -122,12 +149,16 @@ a quitté le salon. Une lecture ou une pause demandée par l'hôte annule l'atte
 Le jeton d'un flux (dans l'URL) est signé (HMAC, `ENTRACTE_STREAM_SECRET`), lié à la personne et vérifié à chaque requête contre ses
 droits ; une requête qui porte la session d'une autre personne est refusée. Aucune URL ne contient de chemin de fichier.
 
-- `ENTRACTE_MAX_FLUX` lectures par personne, `ENTRACTE_MAX_TRANSCODAGES` transcodages (ffmpeg) au total, dossier temporaire limité à
+- `ENTRACTE_MAX_FLUX` lectures par personne, `ENTRACTE_MAX_TRANSCODAGES` réencodages en cours au total, dossier temporaire limité à
   `ENTRACTE_TRANSCODE_MAX_GO` : au-delà, `503 serveur_charge`. Fermer un flux (`DELETE /streams/{id}`) libère sa place.
-- La taille du dossier temporaire est revérifiée toutes les 10 s : tant qu'elle dépasse `ENTRACTE_TRANSCODE_MAX_GO`, le transcodage
-  démarré le plus tôt est arrêté, ses fichiers supprimés et ses flux fermés (chaque lecteur reçoit `401` et doit rouvrir une lecture).
-- Un flux sans requête depuis `ENTRACTE_INACTIVITE_SECONDES` (300) est fermé : ffmpeg est arrêté et ses fichiers supprimés.
-  Le dossier temporaire est vidé au démarrage.
+- Un flux sans signe de vie depuis `ENTRACTE_INACTIVITE_SECONDES` (300) est fermé : ffmpeg est arrêté et ses fichiers supprimés. Un signe de vie
+  est une requête sur le flux (liste, segment, octets d'une lecture directe) ou la progression du titre, que le lecteur envoie toutes les
+  15 s pendant la lecture, même quand il vit sur ce qu'il a déjà chargé. Le dossier temporaire est vidé au démarrage.
+- Quand une personne qui a atteint `ENTRACTE_MAX_FLUX` ouvre un autre titre, sa lecture muette depuis le plus longtemps est fermée si elle n'a donné
+  aucun signe de vie depuis 60 s (appareil éteint, longue pause) ; sinon `429 too_many_streams`.
+- Si aegis est injoignable, les routes `/stream/…` gardent les derniers droits connus de la personne, 10 min au plus après la dernière réponse
+  d'aegis, qui est réinterrogé toutes les 5 s. Un accès refusé par aegis, une personne sans droits connus et toutes les autres routes restent
+  fermés (`503 aegis_unavailable`).
 
 ## Diffusion sur une télé
 

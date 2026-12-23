@@ -33,7 +33,10 @@ import { blockOn } from '../blocks/registry'
 import { videos } from '../blocks/videos/videos.svelte'
 import { draw } from '../blocks/draw2gether/draw.svelte'
 import { clockOffset, stale } from '../blocks/regarder-ensemble/watch'
-import { notify } from './ui'
+import { messageOf, notify } from './ui'
+import { Envois, type Envoi } from './envois.svelte'
+import { uploadAttachment } from '../blocks/videos/video'
+import type { DraftFile } from './drafts.svelte'
 import { adminSections, autorise, rightsOf, type Right } from './admin'
 import { convKeyOf, channelKey, dmKey, defaultNotifySettings, isVoiceKind } from './types'
 import { sonde } from './sonde'
@@ -133,7 +136,11 @@ export class AppStore {
   /** Conversation actuellement affichée. */
   current = $state<ConvKey | null>(null)
 
+  envois = new Envois((e) => this.poster(e), (e, erreur) => this.envoiEchoue(e, erreur))
+  private clesEnvoi = new Map<string, string>()
+
   private rt: Realtime | null = null
+  private chargements = new Map<ConvKey, { fini: Promise<void>; rejeu: (() => void)[] }>()
   private readTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private typingTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -247,6 +254,7 @@ export class AppStore {
       this.meId = me.id!
       this.pseudo = me.pseudo!
       this.applyMe(me)
+      this.envois.restaurer(this.meId)
       await this.loadAll()
       const fromNotification = platform.openFromNotification()
       if (fromNotification) router.current = parseHash(location.hash) // hashchange est asynchrone : sans cela, la dernière vue écraserait la cible
@@ -365,6 +373,17 @@ export class AppStore {
     await Promise.all(this.servers.map((sv) => this.refreshVoice(sv.id)))
   }
 
+  private derniersRecus(): Map<ConvKey, string | undefined> {
+    return new Map(Object.entries(this.convs).map(([key, c]) => [key, c.messages.at(-1)?.id]))
+  }
+
+  private async rattraperMessages(derniers = this.derniersRecus()) {
+    for (const key of Object.keys(this.convs)) {
+      await this.chargements.get(key)?.fini.catch(() => {})
+      if (this.convs[key]?.loaded) await this.rafraichir(key, derniers.get(key))
+    }
+  }
+
   setWatch(channelId: string, v: WatchView, fresh = false, kind: SessionKind = 'watch') {
     const sessions = this[kind]
     if (v.state && !fresh && stale(sessions[channelId]?.state, v.state)) return
@@ -381,7 +400,7 @@ export class AppStore {
       url: `${wsUrl(API_URL)}?platform=${platform.id()}&v=${encodeURIComponent(__APP_VERSION__)}`,
       onEvent: (e) => this.handleEvent(e),
       onStatus: (s) => { this.connection = s; this.signalerCoupure(s) },
-      onOpened: () => void this.rattraperVocal(),
+      onOpened: () => { void this.rattraperVocal(); this.rattraperMessages().catch(() => {}) },
       onReconnected: () => void this.resync(),
       onSessionExpired: () => void this.recheckSession(),
       onAccessRevoked: () => { this.phase = 'denied'; this.stopRealtime(); void voice.leave() },
@@ -420,12 +439,14 @@ export class AppStore {
 
   /** Après une coupure, des évènements ont pu être manqués : on recharge l'état et les conversations ouvertes. */
   async resync() {
+    const derniers = this.derniersRecus()
     try {
       const [me] = await Promise.all([api.me().catch(() => null), this.loadAll()])
       if (me) this.applyMe(me)
-      for (const [key, c] of Object.entries(this.convs)) if (c.loaded) await this.rafraichir(key)
+      await this.rattraperMessages(derniers)
       for (const cid of Object.keys(videos.boards)) void videos.load(cid)
       draw.reloadAll()
+      this.envois.relancerReseau()
     } catch { /* la prochaine reconnexion réessaiera */ }
   }
 
@@ -718,18 +739,33 @@ export class AppStore {
     return this.convs[key] ?? emptyConv()
   }
 
+  private charger(key: ConvKey, travail: () => Promise<void>): Promise<void> {
+    const rejeu: (() => void)[] = []
+    const fini = travail().finally(() => {
+      if (this.chargements.get(key)?.rejeu === rejeu) this.chargements.delete(key)
+      if (this.convs[key]?.loaded) for (const f of rejeu) f()
+    })
+    this.chargements.set(key, { fini, rejeu })
+    return fini
+  }
+
   private async fetchFirstPage(key: ConvKey, recue?: MessagePage) {
     const page = recue ?? (key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE))
+    this.envois.confirmer(page.messages)
     this.convs[key] = { messages: page.messages, hasMore: page.has_more, loading: false, loaded: true }
     void api.reads(key).then((l) => (this.reads[key] = Object.fromEntries(l.map((r) => [r.user_id, r]))), () => {})
   }
 
-  private async rafraichir(key: ConvKey) {
+  private rafraichir(key: ConvKey, dernier?: string) {
+    return this.charger(key, () => this.relire(key, dernier))
+  }
+
+  private async relire(key: ConvKey, dernier?: string) {
     const page = key.startsWith('c:') ? await api.channelMessages(key.slice(2), undefined, PAGE) : await api.dmMessages(key.slice(2), undefined, PAGE)
     const c = this.convs[key]
     const premier = page.messages[0]?.id
-    const dernier = c?.messages.at(-1)?.id
     if (!c || !premier || !dernier || (page.has_more && idAfter(premier, dernier))) return this.fetchFirstPage(key, page)
+    this.envois.confirmer(page.messages)
     const fin = page.messages.at(-1)!.id
     const connus = new Map(c.messages.map((m) => [m.id, m]))
     const memes = (m: Message) => {
@@ -769,11 +805,15 @@ export class AppStore {
     else if (key !== avant) delete this.nouveaux[key]
     delete this.unread[key]
     this.markMentionsRead(key)
-    if (document.hasFocus()) this.markRead(key)
-    if (this.convs[key]?.loaded || this.convs[key]?.loading) return
+    if (this.convs[key]?.loaded) {
+      if (document.hasFocus()) this.markRead(key)
+      return
+    }
+    if (this.convs[key]?.loading) return
     this.convs[key] = { ...emptyConv(), loading: true }
     try {
-      await this.fetchFirstPage(key)
+      await this.charger(key, () => this.fetchFirstPage(key))
+      if (this.current === key && document.hasFocus()) this.markRead(key)
     } catch (e) {
       delete this.convs[key]
       throw e
@@ -828,19 +868,52 @@ export class AppStore {
     flushSync()
   }
 
-  async send(key: ConvKey, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll) {
-    const m = key.startsWith('c:') ? await api.sendChannelMessage(key.slice(2), content, fileIds, replyTo, poll) : await api.sendDMMessage(key.slice(2), content, fileIds, replyTo, poll)
+  async send(key: ConvKey, content: string, fileIds: string[] = [], replyTo?: string, poll?: NewPoll, envoi?: string) {
+    const signature = JSON.stringify([key, content, fileIds, replyTo, poll?.options, poll?.multiple])
+    const cle = envoi ?? this.clesEnvoi.get(signature) ?? crypto.randomUUID()
+    if (!envoi) this.clesEnvoi.set(signature, cle)
+    const m = key.startsWith('c:') ? await api.sendChannelMessage(key.slice(2), content, fileIds, replyTo, poll, cle) : await api.sendDMMessage(key.slice(2), content, fileIds, replyTo, poll, cle)
+    this.clesEnvoi.delete(signature)
+    this.envois.confirmer([m])
     this.appendMessage(key, m) // sans attendre l'évènement du WebSocket (dédoublonné ensuite)
     return m
   }
 
+  envoyer(key: ConvKey, content: string, fichiers: DraftFile[] = [], reponse?: Message) {
+    return this.envois.ajouter({
+      id: crypto.randomUUID(), key, content, fichiers, created_at: new Date().toISOString(),
+      ...(reponse ? { reponse: { id: reponse.id, author: reponse.author, content: reponse.content.slice(0, 120) } } : {}),
+    })
+  }
+
+  private async poster(e: Envoi) {
+    const envoyer = () => this.send(e.key, e.content, e.fichiers.map((f) => f.id!), e.reponse?.id, undefined, e.id)
+    try {
+      await envoyer()
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'invalid_files' || !e.fichiers.every((f) => f.file)) throw err
+      for (const f of e.fichiers) f.id = (await uploadAttachment(f.file!)).id
+      await envoyer()
+    }
+  }
+
+  private envoiEchoue(e: Envoi, erreur: unknown) {
+    e.reseau = !(erreur instanceof ApiError) || erreur.status === 0
+    e.erreur = e.reseau ? 'Connexion au serveur impossible.' : messageOf(erreur, 'Le serveur a rencontré une erreur.')
+    if (this.current !== e.key) notify.error(erreur, "Un message n'a pas pu être envoyé")
+  }
+
   private appendMessage(key: ConvKey, m: Message) {
+    this.chargements.get(key)?.rejeu.push(() => this.appendMessage(key, m))
     const c = this.convs[key]
-    if (c?.loaded && !c.messages.some((x) => x.id === m.id)) c.messages.push(m)
+    if (!c?.loaded || c.messages.some((x) => x.id === m.id)) return
+    const apres = c.messages.findLastIndex((x) => idAfter(m.id, x.id))
+    c.messages.splice(apres + 1, 0, m)
   }
 
   private onMessageCreated(m: Message) {
     const key = convKeyOf(m)
+    this.envois.confirmer([m])
     if (key.startsWith('d:') && !this.dms.some((d) => d.id === m.dm_id)) void api.dms().then((l) => { this.dms = l; for (const d of l) if (d.online) this.online[d.other.id] = true; this.loadPeople() })
     this.appendMessage(key, m)
     const mine = m.author.id === this.meId
@@ -873,6 +946,7 @@ export class AppStore {
   }
 
   private onMessageUpdated(m: Message) {
+    this.chargements.get(convKeyOf(m))?.rejeu.push(() => this.onMessageUpdated(m))
     const c = this.convs[convKeyOf(m)]
     const i = c?.messages.findIndex((x) => x.id === m.id) ?? -1
     if (!c || i < 0) return
@@ -887,6 +961,7 @@ export class AppStore {
   }
 
   private removeMessage(key: ConvKey, id: string) {
+    this.chargements.get(key)?.rejeu.push(() => this.removeMessage(key, id))
     const c = this.convs[key]
     if (c) c.messages = c.messages.filter((m) => m.id !== id)
     this.mentions = this.mentions.filter((x) => x.message_id !== id)
@@ -986,15 +1061,19 @@ export class AppStore {
   readConv(key: ConvKey) {
     delete this.unread[key]
     this.markMentionsRead(key)
-    this.markRead(key)
+    this.markRead(key, true)
   }
 
   /** Mémorise côté serveur que la conversation est lue (échec ignoré : la pastille reviendra au prochain chargement). */
-  private markRead(key: ConvKey) {
+  private markRead(key: ConvKey, tout = false) {
     delete this.notifs[key]
     platform.cancelNotification(key)
     clearTimeout(this.readTimers.get(key))
-    this.readTimers.set(key, setTimeout(() => api.markRead(key).catch(() => {}), 300)) // regroupe les rafales de messages
+    this.readTimers.set(key, setTimeout(() => {
+      const c = this.convs[key]
+      const dernier = c?.loaded ? c.messages.at(-1)?.id : undefined
+      if (tout || dernier) api.markRead(key, tout ? undefined : dernier).catch(() => {})
+    }, 300)) // regroupe les rafales de messages
   }
 
   /** Lecture faite depuis un autre appareil : efface pastille et mentions sans rappeler le serveur. */

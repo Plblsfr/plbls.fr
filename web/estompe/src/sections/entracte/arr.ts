@@ -15,6 +15,7 @@ export interface ArrTitle {
   monitored: boolean
   profile: number | null
   folder: string | null
+  tags?: number[]
   status: string | null
   size: number
   has_file?: boolean

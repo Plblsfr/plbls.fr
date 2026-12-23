@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --papier: #f7f3ee; --surface: #fffdfb; --encre: #16130f; --encre-2: #3d3833; --gris: #6a635c; --trait: #e2dad2; --lien: #a3304f; --marque: #f6c6d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --papier: #131110; --surface: #1e1b19; --encre: #f1ece6; --encre-2: #d5cec6; --gris: #a9a097; --trait: #2f2b28; --lien: #f5aec4; --marque: #5e2b40; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papier); color: var(--encre-2); font: 1rem/1.65 system-ui, sans-serif; overflow-wrap: break-word; }
+header, main, footer { max-width: 46rem; margin: 0 auto; padding: 0 1rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; padding-block: 1.25rem; border-bottom: 1px solid var(--trait); }
+header > a { margin-right: auto; color: var(--encre); font-weight: 700; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
+nav a { padding-block: .25rem; }
+a { color: var(--lien); text-underline-offset: .15em; }
+a:focus-visible { outline: 2px solid currentcolor; outline-offset: 3px; border-radius: 2px; }
+[aria-current] { color: var(--encre); font-weight: 600; text-decoration-color: var(--marque); text-decoration-thickness: 3px; }
+h1, h2, h3 { color: var(--encre); line-height: 1.25; text-wrap: balance; }
+h1 { margin: 2.5rem 0 .5rem; font-size: 2rem; letter-spacing: -.02em; }
+h2 { margin: 2.5rem 0 .75rem; font-size: 1.35rem; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1.05rem; }
+p, ul { margin: .5rem 0; text-wrap: pretty; }
+ul { padding-left: 1.25rem; }
+li { margin: .35rem 0; }
+.date { color: var(--gris); }
+.tableau { overflow-x: auto; border: 1px solid var(--trait); border-radius: 10px; background: var(--surface); }
+table { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: .95rem; line-height: 1.5; }
+th, td { padding: .65rem .85rem; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: top; }
+tr:last-child > * { border-bottom: 0; }
+th { color: var(--encre); }
+tbody th { width: 32%; font-weight: 600; }
+footer { margin-top: 3rem; padding-block: 1.25rem 2.5rem; border-top: 1px solid var(--trait); color: var(--gris); }

@@ -48,6 +48,9 @@
 @keyframes flash { from { background: var(--rose); } to { background: transparent; } }
 
 .msg-body { max-width: 100%; color: var(--encre-2); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.envoi:not(.envoi--echec) :is(.msg-body, .attachments) { opacity: 0.6; }
+.envoi-etat { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 24px; color: var(--gris); font-size: 12px; }
+.envoi--echec .envoi-etat { color: var(--danger); }
 .msg-body p { margin: 0; }
 .msg-body p + p, .msg-body ul, .msg-body ol, .msg-body blockquote, .msg-body pre { margin-top: 4px; }
 .msg-body ul, .msg-body ol { margin-bottom: 0; padding-left: 24px; list-style: revert; }

@@ -14,7 +14,13 @@ const pistes = {
   subtitles: [{ n: 0, label: 'English', language: 'eng', forced: false }, { n: 1, label: 'Français', language: 'fre', forced: false }, { n: 2, label: 'Français forcés', language: 'fre', forced: true }],
 }
 
-type Profil = { estompe: boolean; entracte: boolean; admin?: boolean; historique?: unknown[] }
+type Titre = Omit<typeof film, 'season' | 'episode' | 'series_id' | 'series_title' | 'progress'> & { season: number | null; episode: number | null; series_id: string | null; series_title: string | null; progress: { position: number; duration: number; seen: boolean } | null; seen_at?: string }
+type Profil = { estompe: boolean; entracte: boolean; admin?: boolean; telechargement?: boolean; historique?: Titre[]; reprise?: Titre[]; episodes?: Titre[]; refuser?: boolean }
+
+const SERIE = '66666666-6666-6666-6666-666666666666'
+const serie = { ...film, id: SERIE, kind: 'series', title: 'Les Veilleurs', overview: 'Dans un port coupé du monde, une équipe de nuit surveille ce que la mer rapporte.', duration: 0 }
+const episodeDe = (saison: number, n: number, over: Partial<Titre> = {}): Titre => ({ ...film, id: `77777777-7777-7777-7777-0000000${saison}000${n}`, kind: 'episode', title: `Épisode ${n}`, duration: 3000, season: saison, episode: n, series_id: SERIE, series_title: serie.title, ...over })
+const vuPar = (e: Titre, vu: boolean): Titre => ({ ...e, progress: vu ? { position: 0, duration: 3000, seen: true } : null })
 
 const demandeAcceptee = { id: '22222222-2222-2222-2222-222222222222', kind: 'movie', tmdb_id: 501, seasons: null, title: 'Le Règne animal', year: 2023, poster_url: null, state: 'acceptee', reason: null, created_at: '2026-11-18T21:00:00.000Z', updated_at: '2026-11-18T21:00:00.000Z', sent: true, send_error: null, requesters: [{ name: 'camille', joined_at: '2026-11-18T21:00:00.000Z' }] }
 const demandeEnCours = { ...demandeAcceptee, id: '33333333-3333-3333-3333-333333333333', tmdb_id: 502, title: 'Dune : Deuxième partie', year: 2024 }
@@ -64,6 +70,8 @@ async function simuler(page: Page, p: Profil) {
   const appelsEstompe: string[] = []
   const ouvertures: { audio: number }[] = []
   const ecrituresAdmin: string[] = []
+  const ecritures: string[] = []
+  const lectures: string[] = []
   await page.route(`${ESTOMPE}/**`, (route) => {
     const url = new URL(route.request().url())
     appelsEstompe.push(url.pathname)
@@ -92,11 +100,28 @@ async function simuler(page: Page, p: Profil) {
       const corps = administration(url.pathname, methode)
       return corps === null ? json(route, { error: 'not_found', message: 'introuvable' }, 404) : json(route, corps)
     }
+    const methode = route.request().method()
+    const [, , titre, sous, numero] = url.pathname.split('/')
+    if (methode === 'GET') lectures.push(url.pathname + url.search)
+    else if (/\/(seen|continue|history)$/.test(url.pathname)) {
+      ecritures.push(`${methode} ${url.pathname} ${route.request().postData() ?? ''}`.trim())
+      if (p.refuser) return json(route, { error: 'internal', message: 'erreur interne' }, 500)
+      const corps = route.request().postDataJSON()
+      if (url.pathname === '/history') p.historique = p.historique?.filter((i) => !corps.titles.includes(i.id))
+      else if (sous === 'continue') p.reprise = p.reprise?.filter((i) => i.id !== titre)
+      else p.episodes = p.episodes?.map((e) => (titre === e.id || (titre === SERIE && (sous === 'seen' || Number(numero) === e.season)) ? vuPar(e, corps.seen) : e))
+      return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': 'http://localhost:4174', 'access-control-allow-credentials': 'true' } })
+    }
+    if (p.episodes && titre === SERIE) {
+      if (!sous) return json(route, serie)
+      if (numero) return json(route, { items: p.episodes.filter((e) => e.season === Number(numero)) })
+      return json(route, { items: [...new Set(p.episodes.map((e) => e.season))].map((n) => ({ number: n, title: `Saison ${n}`, episode_count: 3, available_count: 3, available: true, poster: false })) })
+    }
     switch (url.pathname) {
-      case '/me': return json(route, { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: p.entracte, request: p.entracte, admin: !!p.admin }, push: { web: false, fcm: false } })
+      case '/me': return json(route, { sub: 'kc-moi', name: 'moi', email: '', permissions: { access: p.entracte, request: p.entracte, admin: !!p.admin, download: !!p.telechargement }, push: { web: false, fcm: false } })
       case '/library': return json(route, { items: [film], total: 1 })
       case '/genres': return json(route, { genres: ['Drame'] })
-      case '/continue': return json(route, { items: [], total: 0 })
+      case '/continue': return json(route, { items: p.reprise ?? [] })
       case '/history': return json(route, { items: p.historique ?? [], total: (p.historique ?? []).length })
       case '/notifications': return json(route, { items: [], last_id: 0 })
       case '/requests/mine': return json(route, { items: [] })
@@ -107,7 +132,7 @@ async function simuler(page: Page, p: Profil) {
       default: return json(route, { error: 'not_found', message: 'introuvable' }, 404)
     }
   })
-  return { erreursEstompe, appelsEstompe, ouvertures, ecrituresAdmin }
+  return { erreursEstompe, appelsEstompe, ouvertures, ecrituresAdmin, ecritures, lectures }
 }
 
 test('Entracte seul : la section Entracte, sans messagerie', async ({ page }) => {
@@ -208,6 +233,39 @@ test('Lecteur : langue, sous-titres et volume retenus, commandes au clavier', as
   await expect.poll(modes).toEqual(['disabled', 'disabled', 'showing'])
 })
 
+const refuserLecture = async (page: Page, refus: (n: number) => { status: number; corps: string } | null) => {
+  let n = 0
+  await page.route(`${ENTRACTE}/titles/${film.id}/playback`, (route) => {
+    const r = route.request().method() === 'POST' ? refus(++n) : null
+    return r ? route.fulfill({ status: r.status, body: r.corps, headers: { 'access-control-allow-origin': 'http://localhost:4174', 'access-control-allow-credentials': 'true' } }) : route.fallback()
+  })
+}
+
+test('Lecteur : une ouverture coupée deux fois reprend toute seule', async ({ page }) => {
+  const s = await simuler(page, { estompe: false, entracte: true })
+  await refuserLecture(page, (n) => (n <= 2 ? { status: 502, corps: '<html>Bad Gateway</html>' } : null))
+  await page.goto(`/#/films/watch/${film.id}`)
+  await expect(page.getByText('Connexion perdue, nouvelle tentative…')).toBeVisible()
+  await expect(page.getByText('Bad Gateway')).toHaveCount(0)
+  expect(s.ouvertures).toHaveLength(0)
+  await expect(page.getByRole('button', { name: 'Audio et sous-titres' })).toBeVisible()
+  await expect(page.getByText('Connexion perdue, nouvelle tentative…')).toHaveCount(0)
+})
+
+test('Lecteur : une erreur définitive propose de réessayer ou de revenir à la fiche', async ({ page }) => {
+  let ouvertures = 0
+  await simuler(page, { estompe: false, entracte: true })
+  await refuserLecture(page, (n) => { ouvertures = n; return { status: 404, corps: '{"error":"not_found","message":"introuvable"}' } })
+  await page.goto(`/#/films/watch/${film.id}`)
+  const alerte = page.getByRole('alert').filter({ hasText: 'Ce titre n’est plus disponible.' })
+  await expect(alerte).toBeVisible()
+  expect(ouvertures).toBe(1)
+  await alerte.getByRole('button', { name: 'Réessayer' }).click()
+  await expect.poll(() => ouvertures).toBe(2)
+  await alerte.getByRole('link', { name: 'Retour à la fiche' }).click()
+  await expect(page).toHaveURL(new RegExp(`#/films/item/${film.id}$`))
+})
+
 test.describe('grand écran', () => {
   const ecran = { width: 1600, height: 900 }
   test.use({ viewport: ecran, screen: ecran })
@@ -231,6 +289,17 @@ test.describe('grand écran', () => {
     await expect.poll(() => ecranPlein(page, '.film-player')).toMatchObject(attendu)
     await page.evaluate(() => document.exitFullscreen())
     await expect.poll(pleinEcran).toBe(false)
+  })
+
+  for (const estompe of [true, false]) test(`Lecteur seul : le menu de gauche laisse sa place au film et revient ensuite (${estompe ? 'avec' : 'sans'} messagerie)`, async ({ page }) => {
+    await simuler(page, { estompe, entracte: true })
+    await page.goto(`/#/films/watch/${film.id}`)
+    const menu = page.locator('.nav-drawer .side')
+    await expect(page.locator('.film-player')).toBeVisible()
+    await expect(menu).toBeHidden()
+    expect((await page.locator('.film-player').boundingBox())!.width).toBe(ecran.width)
+    await page.getByRole('link', { name: 'Fermer le lecteur' }).click()
+    await expect(menu).toBeVisible()
   })
 
   test('Lecteur seul : le volume reste à droite, à côté des pistes et du plein écran', async ({ page }) => {
@@ -285,4 +354,136 @@ test('Administration : suivi des demandes, recherche interactive, file, manquant
 
   await page.getByRole('button', { name: 'Catalogue' }).click()
   await expect(page.locator('li', { hasText: 'Andor (2022)' })).toContainText('20 épisodes sur 24 En cours')
+})
+
+const TELEPHONE = { width: 390, height: 844 }
+const capturer = async (page: Page, nom: string) => {
+  if (!process.env.CAPTURES) return
+  await page.screenshot({ path: `${process.env.CAPTURES}/${nom}-ordinateur.png`, animations: 'disabled' })
+  await page.setViewportSize(TELEPHONE)
+  await page.screenshot({ path: `${process.env.CAPTURES}/${nom}-telephone.png`, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 720 })
+}
+
+test('Fiche d’une série : le bouton saute les épisodes absents et suit ce qui est marqué vu', async ({ page }) => {
+  const s = await simuler(page, { estompe: false, entracte: true, episodes: [
+    episodeDe(1, 1, { available: false }), episodeDe(1, 2), episodeDe(1, 3, { progress: { position: 900, duration: 3000, seen: false } }),
+    episodeDe(2, 1), episodeDe(2, 2), episodeDe(3, 1, { available: false }), episodeDe(3, 2), episodeDe(3, 3),
+  ] })
+  await page.goto(`/#/films/item/${SERIE}`)
+  const bouton = page.locator('.film-actions a')
+  await expect(bouton).toContainText('Reprendre seul · S1E3')
+  await capturer(page, 'fiche-serie')
+  await page.getByRole('button', { name: 'Vu : S1E3, Épisode 3' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Vu : S1E3, Épisode 3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bouton).toContainText('Regarder seul · S1E2')
+  await expect.poll(() => s.ecritures).toEqual([`PUT /titles/${episodeDe(1, 3).id}/seen {"seen":true}`])
+  await page.getByRole('button', { name: 'Marquer la saison comme vue' }).click()
+  await expect(page.getByText('3 vus sur 3')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Marquer la saison comme non vue' })).toBeVisible()
+  await page.getByRole('button', { name: 'Saison 2' }).click()
+  await page.getByRole('button', { name: 'Marquer la saison comme vue' }).click()
+  await expect(bouton).toContainText('Regarder seul · S3E2')
+  expect(s.ecritures.slice(1)).toEqual([1, 2].map((n) => `PUT /titles/${SERIE}/seasons/${n}/seen {"seen":true}`))
+  await page.getByRole('button', { name: 'Saison 1' }).click()
+  await capturer(page, 'fiche-serie-saison-vue')
+  await page.getByRole('button', { name: 'Marquer la série comme vue' }).click()
+  await expect(page.getByRole('button', { name: 'Marquer la série comme non vue' })).toBeVisible()
+  await expect.poll(() => s.ecritures.at(-1)).toBe(`PUT /titles/${SERIE}/seen {"seen":true}`)
+})
+
+test('Fiche d’une série : aucun épisode disponible, aucun bouton de lecture ; un refus du serveur annule la marque', async ({ page }) => {
+  await simuler(page, { estompe: false, entracte: true, refuser: true, episodes: [episodeDe(1, 1, { available: false }), episodeDe(1, 2, { available: false })] })
+  await page.goto(`/#/films/item/${SERIE}`)
+  await expect(page.getByRole('button', { name: 'Marquer la série comme vue' })).toBeVisible()
+  await expect(page.locator('.film-actions a')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Vu : S1E1, Épisode 1' }).click()
+  await expect(page.getByText('Le titre n’a pas pu être marqué comme vu')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Vu : S1E1, Épisode 1' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+const enCours = { position: 1200, duration: 5400, seen: false }
+
+test('Reprendre : retirer un titre au clavier, et le retrouver si le serveur refuse', async ({ page }) => {
+  const profil: Profil = { estompe: false, entracte: true, reprise: [
+    { ...film, progress: enCours }, episodeDe(2, 1), { ...film, id: '88888888-8888-8888-8888-888888888888', title: 'La Traversée', progress: enCours },
+  ] }
+  const s = await simuler(page, profil)
+  await page.goto('/#/films')
+  await expect(page.getByRole('button', { name: 'Retirer Les Veilleurs de Reprendre' })).toBeVisible()
+  await capturer(page, 'reprendre')
+  await page.getByRole('button', { name: 'Retirer Les Veilleurs de Reprendre' }).press('Enter')
+  await expect(page.locator('.film-reprise')).toHaveCount(1)
+  await expect.poll(() => s.ecritures).toEqual([`DELETE /titles/${episodeDe(2, 1).id}/continue`])
+  await page.getByRole('button', { name: 'Retirer de Reprendre', exact: true }).click()
+  await expect(page.locator('.film-une-grand h3')).toHaveText('La Traversée')
+  await page.goto('/#/films/continue')
+  await expect(page.locator('.film-card')).toHaveCount(1)
+  await capturer(page, 'reprendre-tout')
+  profil.refuser = true
+  await page.getByRole('button', { name: 'Retirer La Traversée de Reprendre' }).click()
+  await expect(page.getByText('« La Traversée » n’a pas pu être retiré de Reprendre')).toBeVisible()
+  await expect(page.locator('.film-card')).toHaveCount(1)
+})
+
+test('Historique : retirer une ligne retire ses épisodes, après confirmation', async ({ page }) => {
+  const vu = { position: 3000, duration: 3000, seen: true }
+  const seen_at = new Date().toISOString()
+  const s = await simuler(page, { estompe: false, entracte: true, historique: [episodeDe(1, 2, { progress: vu, seen_at }), episodeDe(1, 1, { progress: vu, seen_at }), { ...film, progress: vu, seen_at }] })
+  await page.goto('/#/films/seen')
+  await expect(page.getByText('3 titres vus')).toBeVisible()
+  await capturer(page, 'historique')
+  await page.getByRole('button', { name: 'Retirer Les Veilleurs de l’historique' }).click()
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click()
+  await expect(page.locator('.film-vu')).toHaveCount(1)
+  await expect(page.getByText('1 titre vu')).toBeVisible()
+  await expect.poll(() => s.ecritures).toEqual([`DELETE /history {"titles":["${episodeDe(1, 2).id}","${episodeDe(1, 1).id}"]}`])
+})
+
+test('Rubriques : les compteurs ne sont pas relus à chaque navigation', async ({ page }) => {
+  const s = await simuler(page, { estompe: false, entracte: true })
+  const compteurs = () => s.lectures.filter((l) => l.startsWith('/library') && l.includes('limit=1&') || l.endsWith('limit=1')).length
+  await page.goto('/#/films')
+  await expect(page.locator('.film-card strong')).toBeVisible()
+  await expect.poll(compteurs).toBe(2)
+  for (const [rubrique, titre] of [['movies', 'Films'], ['series', 'Séries'], ['seen', 'Historique'], ['continue', 'Reprendre']]) {
+    await page.goto(`/#/films/${rubrique}`)
+    await expect(page.getByRole('heading', { name: titre, level: 2 })).toBeVisible()
+  }
+  expect(compteurs()).toBe(2)
+})
+
+test.describe('téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  const dansLaVue = (page: Page, selecteur: string) => page.locator(selecteur).evaluate((e) => {
+    const r = e.getBoundingClientRect()
+    return r.left >= 0 && r.right <= innerWidth
+  })
+
+  test('Fiche d’une série : le titre d’un épisode reste lisible à côté de ses deux boutons', async ({ page }) => {
+    await simuler(page, { estompe: false, entracte: true, telechargement: true, episodes: [episodeDe(1, 1, { title: 'La nuit des longues marées', poster: true }), episodeDe(1, 2)] })
+    await page.goto(`/#/films/item/${SERIE}`)
+    const titre = page.locator('.film-episode-body').first()
+    await expect(titre).toBeVisible()
+    expect((await titre.boundingBox())!.width).toBeGreaterThan(80)
+    await page.getByRole('button', { name: 'Vu : S1E1, La nuit des longues marées' }).tap()
+    await expect(page.getByText('1 vu sur 2')).toBeVisible()
+    if (process.env.CAPTURES) await page.screenshot({ path: `${process.env.CAPTURES}/fiche-serie-telechargement-telephone.png`, animations: 'disabled' })
+  })
+
+  test('Administration : l’onglet actif est amené dans la vue', async ({ page }) => {
+    await simuler(page, { estompe: false, entracte: true, admin: true })
+    await page.goto('/#/films/admin')
+    await expect(page.locator('.film-rubrique.active')).toContainText('Administration')
+    await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true)
+    await page.getByRole('button', { name: 'Ajouter un titre' }).click()
+    await expect(page.locator('.adm-onglets [aria-pressed="true"]')).toHaveText('Catalogue')
+    await expect.poll(() => dansLaVue(page, '.adm-onglets [aria-pressed="true"]')).toBe(true)
+    expect(await page.locator('.film-page').evaluate((e) => e.scrollLeft)).toBe(0)
+    expect((await page.locator('.adm-onglets').boundingBox())!.height).toBeGreaterThan(40)
+    await page.locator('.film-rubrique', { hasText: 'Films' }).click()
+    await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true)
+    if (process.env.CAPTURES) { await page.goto('/#/films/admin'); await expect.poll(() => dansLaVue(page, '.film-rubrique.active')).toBe(true); await page.screenshot({ path: `${process.env.CAPTURES}/administration-telephone.png`, animations: 'disabled' }) }
+  })
 })

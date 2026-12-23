@@ -2,24 +2,30 @@
   import { Modal, Loader, Icon, Alerte, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { messageOf } from '../../lib/ui'
-  import { freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'
+  import { titleOf, type ArrTitle } from './arr'
+  import { changedChoice, freeSpace, initialChoice, type EntracteRequest, type SendChoice, type SendOptions } from './entracte'
 
   let { request, onclose, ondone }: { request: EntracteRequest; onclose: () => void; ondone: (r: EntracteRequest) => void } = $props()
 
   let options = $state<SendOptions | null>(null)
   let choice = $state<SendChoice | null>(null)
+  let existing = $state<ArrTitle | null>(null)
+  let initial: SendChoice | null = null
   let unavailable = $state('')
   let error = $state('')
   let busy = $state(false)
 
+  const avecFichiers = $derived(!!existing && (existing.has_file || !!existing.episode_files))
   const service = $derived(request.kind === 'movie' ? 'Radarr' : 'Sonarr')
 
   $effect(() => {
     let gone = false
-    void entracteApi.sendOptions(request.kind).then((o) => {
+    void Promise.all([entracteApi.sendOptions(request.kind), entracteApi.arrTitles().catch(() => null)]).then(([o, titres]) => {
       if (gone) return
+      existing = titleOf(request, titres?.items ?? [])
       options = o
-      choice = initialChoice(o)
+      initial = initialChoice(o, existing)
+      choice = initialChoice(o, existing)
       if (!choice) unavailable = `${service} ne déclare aucun emplacement ou aucun profil de qualité.`
     }).catch((e) => { if (!gone) unavailable = messageOf(e, `Les réglages de ${service} sont indisponibles.`) })
     return () => { gone = true }
@@ -31,7 +37,7 @@
     busy = true
     error = ''
     try {
-      ondone(await entracteApi.accept(request.id, choice ?? undefined))
+      ondone(await entracteApi.accept(request.id, changedChoice(initial, choice)))
       onclose()
     } catch (e) {
       error = messageOf(e, 'La demande n’a pas pu être acceptée.')
@@ -48,12 +54,16 @@
     {:else if !options || !choice}
       <Loader />
     {:else}
-      <p class="v-note">Réglages repris de {service} : ceux que ses titres utilisent déjà le plus. Modifie-les pour ce titre si besoin.</p>
-      <label class="acc-field"><span>Emplacement</span>
-        <select class="plbls-select" bind:value={choice.folder}>
-          {#each options.folders as f (f.path)}<option value={f.path}>{f.path}{freeSpace(f.free) ? ` · ${freeSpace(f.free)}` : ''}</option>{/each}
-        </select>
-      </label>
+      <p class="v-note">{existing ? `Ce titre est déjà dans ${service} : voici ses réglages actuels. Ceux que tu modifies ici lui sont appliqués.` : `Réglages repris de ${service} : ceux que ses titres utilisent déjà le plus. Modifie-les pour ce titre si besoin.`}</p>
+      {#if avecFichiers}
+        <Alerte ton="info">Emplacement{existing?.folder ? ` : ${existing.folder}` : ''}. Ce titre a déjà des fichiers : son emplacement ne se change que dans {service}.</Alerte>
+      {:else}
+        <label class="acc-field"><span>Emplacement</span>
+          <select class="plbls-select" bind:value={choice.folder}>
+            {#each options.folders as f (f.path)}<option value={f.path}>{f.path}{freeSpace(f.free) ? ` · ${freeSpace(f.free)}` : ''}</option>{/each}
+          </select>
+        </label>
+      {/if}
       <label class="acc-field"><span>Profil de qualité</span>
         <select class="plbls-select" bind:value={choice.profile}>
           {#each options.profiles as p (p.id)}<option value={p.id}>{p.name || `Profil ${p.id}`}</option>{/each}

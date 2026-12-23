@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.method.DigitsKeyListener
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
@@ -56,6 +57,7 @@ class EcranParametres : ComponentActivity() {
     afficherFleche()
     afficherReglages()
     afficherEssences()
+    afficherConsommation()
     afficherLieux()
   }
 
@@ -171,6 +173,41 @@ class EcranParametres : ComponentActivity() {
     afficherEssences()
   }
 
+  private fun afficherConsommation() = findViewById<Button>(R.id.consommation).run {
+    text = virage.reglages.consommation?.let { getString(R.string.consommation, texteConso(it)) } ?: getString(R.string.consommation_absente)
+    setOnClickListener { modifierConsommation() }
+  }
+
+  private fun modifierConsommation() {
+    val champ = EditText(this).apply {
+      setText(virage.reglages.consommation?.let(::texteConso))
+      setSelection(length())
+      hint = getString(R.string.consommation_titre)
+      inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+      keyListener = DigitsKeyListener.getInstance("0123456789,.")
+    }
+    AlertDialog.Builder(this).setTitle(R.string.consommation_titre).setMessage(R.string.consommation_detail)
+      .setView(encadrer(champ))
+      .setPositiveButton(R.string.enregistrer) { _, _ ->
+        val litres = lireConso(champ.text.toString())
+        if (litres == null) Toast.makeText(this, R.string.consommation_refusee, Toast.LENGTH_LONG).show()
+        else virage.reglages.consommation = litres
+        afficherConsommation()
+      }
+      .setNeutralButton(R.string.effacer) { _, _ ->
+        virage.reglages.consommation = null
+        afficherConsommation()
+      }
+      .setNegativeButton(R.string.annuler, null)
+      .show()
+  }
+
+  private fun encadrer(champ: EditText) = FrameLayout(this).apply {
+    val marge = resources.getDimensionPixelSize(R.dimen.marge_panneau)
+    setPadding(marge, 0, marge, 0)
+    addView(champ)
+  }
+
   private fun afficherLieux(): Unit = remplir(R.id.lieux) {
     Repere.entries.forEach { repere ->
       virage.carnet.lieux(repere).forEach { lieu ->
@@ -198,9 +235,8 @@ class EcranParametres : ComponentActivity() {
       hint = getString(R.string.nom_lieu)
       inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
     }
-    val marge = resources.getDimensionPixelSize(R.dimen.marge_panneau)
     AlertDialog.Builder(this).setTitle(R.string.nom_lieu).setMessage(lieu.detail)
-      .setView(FrameLayout(this).apply { setPadding(marge, 0, marge, 0); addView(champ) })
+      .setView(encadrer(champ))
       .setPositiveButton(R.string.enregistrer) { _, _ ->
         val nom = champ.text.toString().trim()
         if (nom.isNotEmpty()) virage.carnet.renommer(repere, lieu, nom)

@@ -79,6 +79,7 @@ export interface NewPoll { options: string[]; multiple: boolean; closes_at?: str
 export interface PollOption { id: string; label: string; votes: number; me: boolean }
 export interface Message {
   id: string
+  envoi_id?: string
   channel_id?: string
   dm_id?: string
   author: Person

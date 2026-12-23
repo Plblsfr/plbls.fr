@@ -1,5 +1,6 @@
 package fr.plbls.virage
 
+import android.content.Context
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
@@ -102,21 +103,76 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
       if (lieux.isEmpty() && repere != Repere.FAVORI) listOf(ligne(carContext.getString(repere.nom), "", repere.icone) { aller(null) })
       else lieux.map { ligne(it.nom, it.detail, repere.icone) { aller(it) } }
     }
-    return reperes + carnet.derniers.value.map(::lieu)
+    return reprise() + reperes + carnet.derniers.value.map(::lieu)
   }
 
   private fun lieu(lieu: Lieu) =
     ligne(lieu.nom, listOfNotNull(lieu.distanceM?.let(::texteDistance), lieu.detail).joinToString(", "), R.drawable.ic_lieu) { aller(lieu) }
 
-  private fun aller(lieu: Lieu?) = lancer {
-    val position = carContext.virage.positions.replayCache.lastOrNull()
-    when {
-      lieu == null -> R.string.repere_absent
-      position == null -> R.string.position_attendue
-      else -> carContext.virage.partirVers(lieu, position)
+  private fun reprise(): List<Row> {
+    val reprise = carContext.virage.run { carnet.reprise.value.takeIf { enRoute.value == null } }
+    if (reprise == null || reprise.jusqua < System.currentTimeMillis()) return emptyList()
+    return listOf(
+      ligne(carContext.getString(R.string.reprendre_vers, reprise.route.arrivee.nom), "", R.drawable.ic_trajet) {
+        lancer { carContext.virage.reprendre(reprise.route).raison }
+      },
+    )
+  }
+
+  private fun aller(lieu: Lieu?) {
+    if (lieu == null) CarToast.makeText(carContext, R.string.repere_absent, CarToast.LENGTH_LONG).show()
+    else screenManager.push(EcranTrajets(carContext, lieu))
+  }
+}
+
+class EcranTrajets(contexte: CarContext, private val arrivee: Lieu) : EcranListe(contexte) {
+  private var essai: Essai<List<Trajet>>? = null
+
+  init {
+    lifecycleScope.launch {
+      essai = contexte.virage.trajets(contexte.virage.vers(arrivee))
+      invalidate()
+    }
+  }
+
+  override fun onGetTemplate(): Template {
+    val modele = ListTemplate.Builder().setHeader(Header.Builder().setTitle(arrivee.nom).setStartHeaderAction(Action.BACK).build())
+    return (if (essai == null) modele.setLoading(true) else modele.setSingleList(liste())).build()
+  }
+
+  override fun vide() = essai?.raison ?: R.string.sans_trajet
+
+  override fun lignes(): List<Row> {
+    val trajets = essai?.valeur.orEmpty()
+    val conseille = trajets.getOrNull(meilleur(trajets))
+    return trajets.sortedByDescending { it === conseille }.map { trajet ->
+      val titre = "${texteDuree(trajet.totalS)}, ${carContext.getString(titreTrajet(trajet))}"
+      ligne(titre, (listOf(texteDistance(trajet.distanceM)) + carContext.coutsTrajet(trajet)).joinToString(", "), R.drawable.ic_trajet) {
+        carContext.virage.run { partir(vers(arrivee, trajet)) }
+        screenManager.popToRoot()
+      }
     }
   }
 }
+
+fun titreTrajet(trajet: Trajet) = when (trajet.genre) {
+  "sans_peage" -> R.string.sans_peage
+  HORS_RESEAU -> R.string.hors_reseau
+  "sans_bouchon" -> R.string.sans_bouchon
+  else -> R.string.rapide
+}
+
+fun Context.coutsTrajet(trajet: Trajet): List<String> = if (trajet.genre == HORS_RESEAU) listOf(getString(R.string.couts_inconnus)) else listOfNotNull(
+  getString(R.string.route_fermee).takeIf { trajet.fermeture },
+  texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
+  getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
+  when {
+    trajet.peageCents == 0 -> getString(R.string.peage_aucun)
+    trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))
+    else -> getString(R.string.peage, textePrix(trajet.peageCents))
+  },
+  getString(R.string.carburant, textePrix(trajet.carburantCents)),
+)
 
 class EcranStations(contexte: CarContext) : EcranListe(contexte) {
   private var stations: Essai<List<Lieu>>? = null
@@ -136,13 +192,14 @@ class EcranStations(contexte: CarContext) : EcranListe(contexte) {
 
   override fun vide() = stations?.raison ?: R.string.aucune_station
 
-  override fun lignes() = stations?.valeur.orEmpty().map { station ->
-    val detail = listOfNotNull(station.distanceM?.let(::texteDistance), station.detail).joinToString(", ")
-    ligne("${station.valeur}, ${station.nom}", detail, R.drawable.ic_carburant) {
-      lancer {
-        val position = carContext.virage.positions.replayCache.lastOrNull()
-        if (position == null) R.string.position_attendue else carContext.virage.passerPar(station, position)
-      }
+  override fun lignes(): List<Row> {
+    val retrait = carContext.virage.run { etapeRestante.takeIf { enRoute.value != null } }
+      ?.let { ligne(carContext.getString(R.string.retirer_etape), it.nom, R.drawable.ic_effacer) { passer(null) } }
+    return listOfNotNull(retrait) + stations?.valeur.orEmpty().map { station ->
+      val detail = listOfNotNull(station.distanceM?.let(::texteDistance), station.detail).joinToString(", ")
+      ligne("${station.valeur}, ${station.nom}", detail, R.drawable.ic_carburant) { passer(station) }
     }
   }
+
+  private fun passer(etape: Lieu?) = lancer { carContext.virage.passerPar(etape) }
 }

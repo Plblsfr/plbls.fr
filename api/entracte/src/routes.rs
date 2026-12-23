@@ -109,6 +109,24 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             put(progression::progression),
         ),
         r(
+            Method::PUT,
+            "/titles/{id}/seen",
+            Garde::Droit(Acces),
+            put(progression::marquer_titre),
+        ),
+        r(
+            Method::PUT,
+            "/titles/{id}/seasons/{n}/seen",
+            Garde::Droit(Acces),
+            put(progression::marquer_saison),
+        ),
+        r(
+            Method::DELETE,
+            "/titles/{id}/continue",
+            Garde::Droit(Acces),
+            delete(progression::retirer_reprise),
+        ),
+        r(
             Method::POST,
             "/titles/{id}/intro-skipped",
             Garde::Droit(Acces),
@@ -143,6 +161,12 @@ pub fn table() -> Vec<(Route, MethodRouter<AppState>)> {
             "/history",
             Garde::Droit(Acces),
             get(progression::historique),
+        ),
+        r(
+            Method::DELETE,
+            "/history",
+            Garde::Droit(Acces),
+            delete(progression::retirer_historique),
         ),
         r(
             Method::DELETE,

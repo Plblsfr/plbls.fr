@@ -54,7 +54,36 @@ describe('Lecteur : raccourcis', () => {
   })
 })
 
+describe('Lecteur : plein écran et sauts', () => {
+  afterEach(() => { Reflect.deleteProperty(Element.prototype, 'requestFullscreen'); Reflect.deleteProperty(HTMLVideoElement.prototype, 'webkitEnterFullscreen') })
+
+  it('sur iPhone, met la vidéo elle-même en plein écran', async () => {
+    const entrer = vi.fn()
+    Object.defineProperty(HTMLVideoElement.prototype, 'webkitEnterFullscreen', { configurable: true, value: entrer })
+    const { vue } = monter({ children: createRawSnippet(() => ({ render: () => '<video></video>' })) })
+    await fireEvent.click(vue.getByLabelText('Plein écran'))
+    expect(entrer).toHaveBeenCalledTimes(1)
+    expect(entrer.mock.contexts[0]).toBe(vue.container.querySelector('video'))
+  })
+
+  it('cache le bouton quand l’appareil n’a aucun plein écran', () => {
+    expect(monter().vue.queryByLabelText('Plein écran')).toBeNull()
+  })
+
+  it('avance et recule du même pas avec les boutons et le clavier', async () => {
+    const { vue, onseek, racine } = monter({ sauts: true })
+    await fireEvent.click(vue.getByLabelText('Avancer de 10 secondes'))
+    expect(onseek).toHaveBeenLastCalledWith(40)
+    await fireEvent.keyDown(racine.querySelector('.essai-media')!, { key: 'ArrowRight' })
+    expect(onseek).toHaveBeenLastCalledWith(40)
+    await fireEvent.click(vue.getByLabelText('Reculer de 10 secondes'))
+    expect(onseek).toHaveBeenLastCalledWith(20)
+  })
+})
+
 describe('Lecteur : options', () => {
+  afterEach(() => { Reflect.deleteProperty(Element.prototype, 'requestFullscreen') })
+
   it('sans commandes (direct), ni barre ni bouton central', () => {
     const { vue } = monter({ commandes: false })
     expect(vue.container.querySelector('.lecteur-barre')).toBeNull()
@@ -62,6 +91,7 @@ describe('Lecteur : options', () => {
   })
 
   it('les sauts, la durée en avance et le plein écran ne s’affichent que demandés', async () => {
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true, value: vi.fn() })
     const { vue } = monter({ pleinEcran: false, tampon: [[0, 75]] })
     expect(vue.queryByLabelText('Reculer de 10 secondes')).toBeNull()
     expect(vue.queryByLabelText('Plein écran')).toBeNull()

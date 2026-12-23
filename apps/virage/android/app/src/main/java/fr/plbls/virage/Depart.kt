@@ -91,16 +91,17 @@ class Depart(application: Application) : AndroidViewModel(application) {
     (courant.value as? Etat.Recherche)?.let { if (it.derniers) courant.value = it.copy(lieux = emptyList()) }
   }
 
-  fun montrer(genre: Genre, ici: Location?, essence: Essence = virage.reglages.essence, surTrajet: Boolean = false) {
+  fun montrer(genre: Genre, essence: Essence = virage.reglages.essence, surTrajet: Boolean = false) {
     tache?.cancel()
     virage.reglages.essence = essence
     val attente = Etat.Proches(genre, essence, surTrajet = surTrajet)
     courant.value = attente
-    if (ici == null) {
-      courant.value = attente.copy(message = R.string.position_attendue)
-      return
-    }
     tache = viewModelScope.launch {
+      val ici = virage.positionFraiche()
+      if (ici == null) {
+        courant.value = attente.copy(message = R.string.position_attendue)
+        return@launch
+      }
       val essai = if (surTrajet) virage.stationsDuTrajet(essence)
       else tenter(R.string.connexion_lieux) { demanderProches(virage.session, genre, essence, ici) }
       val lieux = essai.valeur.orEmpty()
@@ -109,60 +110,67 @@ class Depart(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun toucher(lieu: Lieu, ici: Location?) {
+  fun toucher(lieu: Lieu) {
     val etat = courant.value
     when {
       etat is Etat.Recherche && etat.pour != null -> {
         virage.carnet.garder(etat.pour, lieu)
         accueil()
       }
-      etat is Etat.Proches && etat.surTrajet && ici != null -> {
+      etat is Etat.Proches && etat.surTrajet -> {
         tache?.cancel()
         courant.value = etat.copy(lieux = emptyList(), message = R.string.calcul)
         tache = viewModelScope.launch {
-          val raison = virage.passerPar(lieu, ici)
+          val raison = virage.passerPar(lieu)
           courant.value = if (raison == null) Etat.Accueil else etat.copy(message = raison)
           if (raison == null) Toast.makeText(virage, virage.getString(R.string.etape_ajoutee, lieu.nom), Toast.LENGTH_LONG).show()
         }
       }
-      else -> aller(lieu, ici)
+      else -> aller(lieu)
     }
   }
 
-  fun aller(arrivee: Lieu, depart: Location?) {
+  fun aller(arrivee: Lieu) {
     tache?.cancel()
-    if (depart == null) {
-      courant.value = Etat.Choix(arrivee, message = R.string.position_attendue)
-      return
-    }
     courant.value = Etat.Choix(arrivee)
     tache = viewModelScope.launch {
-      val essai = virage.trajets(depart, virage.vers(arrivee))
+      val essai = virage.trajets(virage.vers(arrivee))
       val trajets = essai.valeur.orEmpty()
       courant.value = Etat.Choix(arrivee, trajets, meilleur(trajets), essai.raison, essai.connexion)
     }
   }
 
-  fun viser(latitude: Double, longitude: Double, depart: Location?) {
+  fun reprendre(route: EnRoute) {
+    tache?.cancel()
+    courant.value = Etat.Choix(route.arrivee)
+    tache = viewModelScope.launch {
+      val essai = virage.reprendre(route)
+      courant.value = if (essai.valeur != null) Etat.Accueil else Etat.Choix(route.arrivee, message = essai.raison, connexion = essai.connexion)
+    }
+  }
+
+  fun viser(latitude: Double, longitude: Double) {
     tache?.cancel()
     val point = virage.pointSurLaCarte(latitude, longitude)
     courant.value = Etat.Choix(point)
-    tache = viewModelScope.launch { aller(virage.nommer(point), depart) }
+    tache = viewModelScope.launch { aller(virage.nommer(point)) }
   }
 
   fun choisir(indice: Int) {
     (courant.value as? Etat.Choix)?.let { courant.value = it.copy(choisi = indice) }
   }
 
-  fun connecter(retour: Uri, depart: Location?) {
+  fun connecter(retour: Uri) {
     val avant = courant.value
     tache?.cancel()
     tache = viewModelScope.launch {
-      val connecte = tenter { virage.session.terminerConnexion(retour) }.valeur == true
+      val essai = tenter { virage.session.terminerConnexion(retour) }
+      val connecte = essai.valeur == true
+      if (!virage.session.connecte.value) Toast.makeText(virage, essai.raison ?: R.string.connexion_echouee, Toast.LENGTH_LONG).show()
       when {
-        avant is Etat.Choix && connecte -> aller(avant.arrivee, depart)
+        avant is Etat.Choix && connecte -> aller(avant.arrivee)
         avant is Etat.Choix -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
-        avant is Etat.Proches && connecte -> montrer(avant.genre, depart, avant.essence, avant.surTrajet)
+        avant is Etat.Proches && connecte -> montrer(avant.genre, avant.essence, avant.surTrajet)
         avant is Etat.Proches -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
       }
     }

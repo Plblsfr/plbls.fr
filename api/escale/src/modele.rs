@@ -577,19 +577,26 @@ impl Vehicule {
     }
 }
 
+pub fn lire_carburant(o: &Map<String, Value>) -> R<&str> {
+    Ok(champ(o, "carburant")
+        .and_then(Value::as_str)
+        .filter(|c| CARBURANTS.contains(c))
+        .ok_or("carburant : gazole, sp95, sp98, e10, e85 ou gplc")?)
+}
+
+pub fn lire_conso(o: &Map<String, Value>) -> R<f64> {
+    Ok(reel(champ(o, "conso_l_100"))
+        .filter(|c| *c > 0.0 && *c <= 40.0)
+        .ok_or("conso_l_100 : de 0 à 40")?)
+}
+
 pub fn lire_vehicule(o: &Map<String, Value>) -> R<Vehicule> {
     let nom = texte_borne(o, "nom", 60)?.unwrap_or_default();
     if nom.is_empty() {
         return Err("nom : 1 à 60 caractères".into());
     }
-    let carburant = champ(o, "carburant")
-        .and_then(Value::as_str)
-        .filter(|c| CARBURANTS.contains(c))
-        .ok_or("carburant : gazole, sp95, sp98, e10, e85 ou gplc")?
-        .to_string();
-    let conso_l_100 = reel(champ(o, "conso_l_100"))
-        .filter(|c| *c > 0.0 && *c <= 40.0)
-        .ok_or("conso_l_100 : de 0 à 40")?;
+    let carburant = lire_carburant(o)?.to_string();
+    let conso_l_100 = lire_conso(o)?;
     let autonomie_km =
         entier_opt(o, "autonomie_km", (50, 3000))?.ok_or("autonomie_km : de 50 à 3000")? as i32;
     let classe_peage = entier_opt(o, "classe_peage", (1, 5))?.unwrap_or(1) as i16;

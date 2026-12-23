@@ -11,6 +11,7 @@ pub(crate) struct Ligne {
     edite: Option<String>,
     epingle: Option<String>,
     systeme: bool,
+    envoi: Option<String>,
     reponse_id: Option<String>,
     reponse_auteur: Option<String>,
     reponse_pseudo: Option<String>,
@@ -31,6 +32,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow> for Ligne {
             edite: r.try_get("edite")?,
             epingle: r.try_get("epingle")?,
             systeme: r.try_get("systeme")?,
+            envoi: r.try_get("envoi")?,
             reponse_id: r.try_get("reponse_id")?,
             reponse_auteur: r.try_get("reponse_auteur")?,
             reponse_pseudo: r.try_get("reponse_pseudo")?,
@@ -41,7 +43,7 @@ impl<'r> sqlx::FromRow<'r, sqlx::postgres::PgRow> for Ligne {
 
 pub(crate) fn selection() -> String {
     format!(
-        "SELECT m.id::text AS id, m.channel_id::text AS channel_id, m.dm_id::text AS dm_id, u.id::text AS auteur_id, u.pseudo, m.content AS contenu, {} AS cree, {} AS edite, {} AS epingle, m.system AS systeme,
+        "SELECT m.id::text AS id, m.channel_id::text AS channel_id, m.dm_id::text AS dm_id, u.id::text AS auteur_id, u.pseudo, m.content AS contenu, {} AS cree, {} AS edite, {} AS epingle, m.system AS systeme, m.envoi_id::text AS envoi,
          r.id::text AS reponse_id, ru.id::text AS reponse_auteur, ru.pseudo AS reponse_pseudo, left(r.content, 120) AS reponse_contenu
          FROM messages m JOIN users u ON u.id = m.author_id
          LEFT JOIN messages r ON r.id = m.reply_to LEFT JOIN users ru ON ru.id = r.author_id",
@@ -86,6 +88,9 @@ pub(crate) fn construire(lignes: Vec<Ligne>) -> Vec<Map<String, Value>> {
             m.insert("pinned_at".into(), date(l.epingle));
             m.insert("poll".into(), Value::Null);
             m.insert("system".into(), l.systeme.into());
+            if let Some(e) = l.envoi {
+                m.insert("envoi_id".into(), e.into());
+            }
             m
         })
         .collect()

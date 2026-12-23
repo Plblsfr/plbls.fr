@@ -10,11 +10,13 @@
   import { sonde } from '../lib/sonde'
   import type { Message } from '../lib/types'
   import MessageItem from './MessageItem.svelte'
+  import EnvoiEnAttente from './EnvoiEnAttente.svelte'
   import { prefs } from '../lib/prefs.svelte'
 
   let { convKey }: { convKey: string } = $props()
 
   const conv = $derived(app.conv(convKey))
+  const envois = $derived(app.envois.de(convKey))
   const pseudos = $derived([...app.pseudosOf(convKey), ...app.groupMentionsOf(convKey)])
   const readers = $derived(app.readers(convKey))
 
@@ -269,6 +271,13 @@
     seen = n
   })
   onDestroy(() => clearTimeout(freshTimer))
+  let enAttente = 0
+  $effect(() => {
+    const n = envois.length
+    if (n > enAttente) stick = true
+    enAttente = n
+    if (stick) tick().then(() => (el.scrollTop = el.scrollHeight))
+  })
 
   let positionne = false
   $effect(() => {
@@ -390,6 +399,7 @@
       {/each}
     </div>
     <div class="cale" style:height="{win.bottom}px"></div>
+    {#if envois.length}<div aria-live="off">{#each envois as e (e.id)}<EnvoiEnAttente envoi={e} {pseudos} />{/each}</div>{/if}
     {#if loin}<div class="bas-barre"><Bouton variante="contour" compact icone="bas" onclick={allerEnBas}>Revenir aux derniers messages</Bouton></div>{/if}
   {/if}
 </div>

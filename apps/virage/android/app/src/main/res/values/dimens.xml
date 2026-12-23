@@ -2,4 +2,5 @@
 <resources>
   <dimen name="marge_panneau">20dp</dimen>
   <dimen name="hauteur_barre">80dp</dimen>
+  <dimen name="colonne">340dp</dimen>
 </resources>

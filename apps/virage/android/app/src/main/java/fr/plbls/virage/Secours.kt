@@ -22,6 +22,7 @@ import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
 
 const val HORS_RESEAU = "hors_reseau"
+private const val EN_COURS = ".en-cours"
 private const val REPRISE_MS = 60_000L
 private const val MARGE_M = 3000.0
 private const val PAS_M = 1000.0
@@ -52,43 +53,40 @@ fun tuilesDuTrajet(trace: List<Point>): Set<Tuile> {
   return tuiles((0..(ligne.longueur / PAS_M).toInt()).map { ligne.point(it * PAS_M) } + trace.last())
 }
 
-class Secours(private val racine: File) {
-  private var moteur: Valhalla? = null
+class CarteGardee(private val racine: File, private val remplacer: (() -> Unit) -> Unit) {
   private val absentes = mutableSetOf<Tuile>()
-  private val depot = Any()
+
+  fun active() = racine.listFiles()?.firstOrNull { it.isDirectory && !it.name.endsWith(EN_COURS) }
 
   @Synchronized
-  private fun fermer() {
-    moteur?.close()
-    moteur = null
-  }
-
   @Throws(IOException::class, Refus::class, NonConnecte::class)
-  fun completer(session: Session, voulues: Set<Tuile>) = synchronized(depot) {
-    val version = lireEscale(session, "carte-routiere").getString("version")
+  fun completer(voulues: Set<Tuile>, lireVersion: () -> String, recevoir: (String, Tuile, File) -> Boolean) {
+    val version = lireVersion()
     if (version.isEmpty() || !version.all(Char::isDigit)) throw Refus(R.string.service_indisponible)
     val dossier = File(racine, version)
-    if (!dossier.isDirectory) {
-      fermer()
-      racine.deleteRecursively()
-      absentes.clear()
-      dossier.mkdirs()
-    }
+    if (!dossier.isDirectory) absentes.clear()
+    val recue = if (dossier.isDirectory || active() == null) dossier else File(racine, version + EN_COURS)
     var nouvelle = false
     (voulues - absentes).forEach { tuile ->
-      val fichier = File(dossier, tuile.chemin)
+      val fichier = File(recue, tuile.chemin)
       if (fichier.exists()) {
         fichier.setLastModified(System.currentTimeMillis())
-      } else if (recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier)) {
+      } else if (recevoir(version, tuile, fichier)) {
         nouvelle = true
       } else {
         absentes += tuile
       }
     }
-    if (nouvelle) {
-      fermer()
+    if (recue != dossier && lireVersion() != version) throw IOException("carte routière remplacée pendant le téléchargement")
+    if (nouvelle || (recue != dossier && recue.isDirectory)) {
+      remplacer { basculer(recue, dossier) }
       elaguer(dossier, voulues.mapTo(mutableSetOf()) { File(dossier, it.chemin) })
     }
+  }
+
+  private fun basculer(recue: File, dossier: File) {
+    if (recue != dossier && !recue.renameTo(dossier)) throw IOException("carte routière non enregistrée")
+    racine.listFiles().orEmpty().filter { it.isDirectory && it != dossier }.forEach(File::deleteRecursively)
   }
 
   private fun elaguer(dossier: File, gardees: Set<File>) {
@@ -101,10 +99,29 @@ class Secours(private val racine: File) {
       }
     }
   }
+}
+
+class Secours(private val racine: File) {
+  private var moteur: Valhalla? = null
+  private val carte = CarteGardee(racine, ::remplacer)
+
+  @Synchronized
+  private fun remplacer(bascule: () -> Unit) {
+    moteur?.close()
+    moteur = null
+    bascule()
+  }
+
+  @Throws(IOException::class, Refus::class, NonConnecte::class)
+  fun completer(session: Session, voulues: Set<Tuile>) = carte.completer(
+    voulues,
+    { lireEscale(session, "carte-routiere").getString("version") },
+    { version, tuile, fichier -> recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier) },
+  )
 
   private fun ouvrir(): Valhalla? {
     moteur?.let { return it }
-    val dossier = racine.listFiles()?.firstOrNull(File::isDirectory) ?: return null
+    val dossier = carte.active() ?: return null
     val reglages = JSONObject(Valhalla::class.java.getResource("/com/valhalla/valhalla/default.json")!!.readText())
     reglages.getJSONObject("mjolnir").put("tile_dir", dossier.path).put("max_cache_size", CACHE_OCTETS)
     reglages.getJSONObject("loki").put("use_connectivity", false)
@@ -180,7 +197,7 @@ fun lireItineraire(reponse: JSONObject): Trajet? {
   val resume = trajet.getJSONObject("summary")
   return Trajet(
     HORS_RESEAU, trace, (resume.getDouble("length") * 1000).roundToInt(), resume.getDouble("time").roundToInt(),
-    emptyList(), 0, false, 0, decrireRonds(manoeuvres, trace),
+    emptyList(), 0, false, 0, decrire(manoeuvres, trace),
   )
 }
 
@@ -196,8 +213,9 @@ private fun traduire(manoeuvre: JSONObject, decalage: Int) = JSONObject()
   .put("avant", manoeuvre.optString("verbal_pre_transition_instruction"))
   .put("apres", manoeuvre.optString("verbal_post_transition_instruction"))
 
-suspend fun Virage.trajets(position: Location, route: EnRoute): Essai<List<Trajet>> {
-  val essai = tenter { demanderTrajets(session, position, route) }
+suspend fun Virage.trajets(route: EnRoute): Essai<List<Trajet>> {
+  val position = positionFraiche() ?: return Essai(raison = R.string.position_attendue)
+  val essai = tenter { demanderTrajets(position, route) }
   if (essai.raison != R.string.sans_reseau && essai.raison != R.string.service_indisponible) return essai
   return withContext(Dispatchers.IO) { secours.trajet(position, route) }?.let { Essai(listOf(it)) } ?: essai
 }
