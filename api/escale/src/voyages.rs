@@ -590,7 +590,13 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     {
         return Err(trop_de_requetes());
     }
-    let resultat = calcul::trajets(&state, pool, &points, cap, eviter_peages, vehicule.as_ref())
+    let demande = calcul::Demande {
+        points: &points,
+        cap,
+        eviter_peages,
+        recalcul: champ(&o, "recalcul") == Some(&Value::Bool(true)),
+    };
+    let resultat = calcul::trajets(&state, pool, &demande, vehicule.as_ref())
         .await
         .map_err(erreur_calcul)?;
     Ok(write_json(StatusCode::OK, &resultat))
@@ -2307,6 +2313,15 @@ mod tests {
             .unwrap();
         assert_eq!(enregistres, 0);
 
+        let mut recalcul = demande(250.0);
+        recalcul["recalcul"] = json!(true);
+        let avant = e.routes_valhalla().len();
+        let r = ok(&e, "alice", "POST", "/trajets", recalcul).await;
+        assert_eq!(e.routes_valhalla().len(), avant + 1, "un seul calcul");
+        let seul = r["trajets"].as_array().unwrap();
+        assert_eq!((seul.len(), &seul[0]["type"]), (1, &json!("rapide")));
+        assert_eq!(seul[0]["geometrie"], t[0]["geometrie"]);
+
         let veh = ok(
             &e,
             "alice",
@@ -2398,6 +2413,12 @@ mod tests {
                 json!([2, null, false])
             ]
         );
+        let mut recalcul = demande.clone();
+        recalcul["recalcul"] = json!(true);
+        let (_, r) = appel_sur(&app, "alice", "POST", "/trajets", recalcul).await;
+        assert_eq!(r["trajets"].as_array().unwrap().len(), 1);
+        assert_eq!(r["trajets"][0]["type"], "sans_bouchon");
+
         let exclus = &e.routes_valhalla()[1]["exclude_locations"];
         for p in exclus.as_array().unwrap() {
             let lat = p["lat"].as_f64().unwrap();

@@ -194,8 +194,8 @@ private fun traduire(manoeuvre: JSONObject, decalage: Int) = JSONObject()
   .put("avant", manoeuvre.optString("verbal_pre_transition_instruction"))
   .put("apres", manoeuvre.optString("verbal_post_transition_instruction"))
 
-suspend fun Virage.trajets(position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS): Essai<List<Trajet>> {
-  val essai = tenter { demanderTrajets(session, position, route, attenteMs) }
+suspend fun Virage.trajets(position: Location, route: EnRoute): Essai<List<Trajet>> {
+  val essai = tenter { demanderTrajets(session, position, route) }
   if (essai.raison != R.string.sans_reseau && essai.raison != R.string.service_indisponible) return essai
   return withContext(Dispatchers.IO) { secours.trajet(position, route) }?.let { Essai(listOf(it)) } ?: essai
 }

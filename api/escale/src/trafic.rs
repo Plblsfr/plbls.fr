@@ -4,6 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use futures_util::future::join_all;
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
@@ -262,18 +263,22 @@ impl Trafic {
         let mut sortie = Vec::new();
         let mut carreaux = self.carreaux.lock().await;
         carreaux.retain(|_, c| c.lu.elapsed() < PEREMPTION);
-        for (x, y) in voulus {
-            let ancien = carreaux.get(&(x, y)).cloned();
-            if let Some(c) = ancien.as_ref().filter(|c| c.lu.elapsed() < VALIDITE) {
-                sortie.push(c.incidents.clone());
-                continue;
+        let mut perimes = Vec::new();
+        for lieu in voulus {
+            match carreaux.get(&lieu).filter(|c| c.lu.elapsed() < VALIDITE) {
+                Some(c) => sortie.push(c.incidents.clone()),
+                None => perimes.push(lieu),
             }
-            match self.telecharger((x, y)).await {
+        }
+        let lus = join_all(perimes.iter().map(|lieu| self.telecharger(*lieu))).await;
+        for (lieu, lu) in perimes.into_iter().zip(lus) {
+            let ancien = carreaux.get(&lieu).cloned();
+            match lu {
                 Ok(liste) => {
                     let incidents = Arc::new(liste);
                     sortie.push(incidents.clone());
                     carreaux.insert(
-                        (x, y),
+                        lieu,
                         Carreau {
                             lu: Instant::now(),
                             incidents,

@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -52,6 +53,8 @@ class Ligne(val points: List<Point>) {
     return (atan2(est, b.latitude() - a.latitude()) * 180 / PI).mod(360.0)
   }
 }
+
+fun ecartDeCap(a: Double, b: Double) = abs((a - b + 540).mod(360.0) - 180)
 
 fun ecart(a: Point, b: Point) = hypot(
   (b.longitude() - a.longitude()) * cos((a.latitude() + b.latitude()) / 2 * PI / 180),

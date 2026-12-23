@@ -1,5 +1,8 @@
 package fr.plbls.virage
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -63,13 +66,34 @@ class GuideTest {
   }
 
   @Test
-  fun signaleLaSortieDeRouteApresTroisPositions() {
+  fun signaleLaSortieDeRouteApresDeuxPositions() {
     val guide = Guide(trajet)
     guide.a(500.0)
-    val etapes = (1..3).map { guide.a(500.0, longitude = 3.002) }
-    assertEquals(listOf(false, false, true), etapes.map { it.first.horsRoute })
+    val etapes = (1..2).map { guide.a(500.0, longitude = 3.002) }
+    assertEquals(listOf(false, true), etapes.map { it.first.horsRoute })
     etapes.forEach { assertNull(it.second) }
     assertFalse(guide.a(520.0).first.horsRoute)
+  }
+
+  @Test
+  fun signalePlusTotUnVirageAilleurs() {
+    fun ecarts(cap: Int): List<Boolean> {
+      val guide = Guide(trajet)
+      guide.a(500.0)
+      return (1..2).map { guide.avancer(nord(500.0), 3.0004, 5.0, 10.0, 0, cap).first.horsRoute }
+    }
+    assertEquals(listOf(false, true), ecarts(90))
+    assertEquals(listOf(false, false), ecarts(10))
+  }
+
+  @Test
+  fun leTelephonePrendLaSuiteDUnServeurLent() = runBlocking {
+    fun <T> lent(valeur: T, ms: Long) = async { delay(ms); valeur }
+    assertEquals("serveur", auPlusVite(lent("serveur", 10), lent("telephone", 0), 300) { it })
+    assertEquals("telephone", auPlusVite(lent("serveur", 5_000), lent("telephone", 10), 50) { it })
+    assertEquals("telephone", auPlusVite(lent(null as String?, 0), lent("telephone", 10), 5_000) { it })
+    assertEquals("serveur", auPlusVite(lent("serveur", 200), lent(null as String?, 0), 50) { it })
+    assertNull(auPlusVite(lent(null as String?, 0), lent(null as String?, 0), 50) { it })
   }
 
   @Test

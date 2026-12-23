@@ -50,6 +50,7 @@ class ServiceTrajet : LifecycleService() {
     etat.value = false
     virage.enRoute.value = null
     virage.guidage.value = null
+    virage.suivie = null
     virage.bulletin.value = null
     virage.vitesse.value = null
     virage.proche.value = null
