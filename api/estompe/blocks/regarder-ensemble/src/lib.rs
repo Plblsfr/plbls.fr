@@ -249,7 +249,7 @@ async fn salon_ecriture(
         let mut r = write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "trop d'actions, patientez un instant",
+            "trop d'actions, patiente un instant",
         );
         r.headers_mut()
             .insert(header::RETRY_AFTER, HeaderValue::from_static("10"));
@@ -269,7 +269,7 @@ async fn salon_ecriture(
         Err(write_err(
             StatusCode::FORBIDDEN,
             "not_in_voice",
-            "rejoignez le salon vocal pour regarder ensemble",
+            "rejoins le salon vocal pour regarder ensemble",
         ))
     }
 }

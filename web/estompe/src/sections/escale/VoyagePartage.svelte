@@ -24,7 +24,7 @@
     voyage = null
     erreur = ''
     if (!message) { erreur = 'Ce lien de voyage n’indique pas de message.'; return }
-    untrack(() => voyages.partage(id, message)).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec vous.' })
+    untrack(() => voyages.partage(id, message)).then((v) => { if (cle === `${id}:${message}`) voyage = v }, () => { if (cle === `${id}:${message}`) erreur = 'Ce voyage n’est pas ou plus partagé avec toi.' })
   })
 
   const f = $derived(voyage ? feuilleDeRoute(voyage) : null)

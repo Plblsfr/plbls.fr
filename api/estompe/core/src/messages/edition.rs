@@ -13,14 +13,14 @@ pub(super) async fn modifier(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez modifier que vos messages",
+            "tu ne peux modifier que tes messages",
         ));
     }
     if !conv.peut(roles::SEND_MESSAGES) {
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas écrire dans ce salon",
+            "tu ne peux pas écrire dans ce salon",
         ));
     }
     let e = decode(body).await?;
@@ -172,7 +172,7 @@ pub(super) async fn supprimer(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez supprimer que vos messages",
+            "tu ne peux supprimer que tes messages",
         ));
     }
     let id_brut = param(&p.0, "id").to_string();

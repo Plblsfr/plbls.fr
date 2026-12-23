@@ -118,7 +118,7 @@
       <label class="plbls-checkbox rp-tech">
         <input class="plbls-checkbox__input" type="checkbox" bind:checked={withLogs} disabled={!debug.enabled || !debug.entries.length} />
         <span class="plbls-checkbox__case" aria-hidden="true"></span>
-        <span class="plbls-checkbox__texte v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — activez le mode debug dans les paramètres, reproduisez le bug, puis signalez-le.{/if}</span>
+        <span class="plbls-checkbox__texte v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — active le mode debug dans les paramètres, reproduis le bug, puis signale-le.{/if}</span>
       </label>
 
       <div class="v-actions">

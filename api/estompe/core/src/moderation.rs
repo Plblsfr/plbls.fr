@@ -739,7 +739,7 @@ async fn supprimer_en_masse(
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
             "invalid_bulk",
-            "indiquez 1 à 100 identifiants, ou les N derniers messages (1 à 100)",
+            "indique 1 à 100 identifiants, ou les N derniers messages (1 à 100)",
         ));
     }
     let supprimes: Vec<String> = if par_ids {
@@ -802,7 +802,7 @@ async fn transferer(
         write_err(
             StatusCode::BAD_REQUEST,
             "invalid_user",
-            "choisissez un autre membre du serveur",
+            "choisis un autre membre du serveur",
         )
     };
     if !uuid_valide(&vers) || vers == u.id {

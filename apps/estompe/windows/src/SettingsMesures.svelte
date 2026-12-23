@@ -27,7 +27,7 @@
 
 <div class="mes">
   <strong>Mesures de performance</strong>
-  <p class="v-note">Mémoire et CPU de Plbls et de tous ses processus WebView2 (overlays à part), fluidité et latences. Rien n'est envoyé : l'export est un fichier à partager si vous le souhaitez, sans contenu de message ni identifiant.</p>
+  <p class="v-note">Mémoire et CPU de Plbls et de tous ses processus WebView2 (overlays à part), fluidité et latences. Rien n'est envoyé : l'export est un fichier à partager si tu le souhaites, sans contenu de message ni identifiant.</p>
   {#if sobre !== null}
     <Interrupteur checked={sobre} onchange={(coche) => changerOptions(coche)} aria-describedby="mes-sobre">Options d'économie de mémoire de WebView2</Interrupteur>
     <p class="v-note" id="mes-sobre">Un seul processus de rendu, sans processus de réserve ni cache de navigation. Désactiver pour comparer les mesures ; effet au prochain démarrage.</p>

@@ -42,7 +42,7 @@ fn sans_partage() -> Response {
     write_err(
         StatusCode::CONFLICT,
         "not_sharing",
-        "vous ne partagez pas votre écran dans ce salon",
+        "tu ne partages pas ton écran dans ce salon",
     )
 }
 

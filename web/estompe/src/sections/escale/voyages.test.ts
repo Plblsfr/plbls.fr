@@ -94,7 +94,7 @@ describe('état des voyages hors ligne (C11)', () => {
     expect(messageCalcul(new ApiError(504, 'http_504', 'Gateway Timeout'))).toMatch(/trop de temps/)
     expect(messageCalcul(new TypeError('x'))).toMatch(/n’a pas pu être joint/)
     const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    expect(messageCalcul(new TypeError('x'))).toBe('Pas de réseau : réessayez une fois reconnecté.')
+    expect(messageCalcul(new TypeError('x'))).toBe('Pas de réseau : réessaie une fois reconnecté.')
     enLigne.mockRestore()
   })
 })

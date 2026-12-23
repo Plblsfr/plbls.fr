@@ -59,7 +59,7 @@ export const platform: Platform = {
   reportShortcut: true,
   toH264: async (file) => new Blob([await invoke<ArrayBuffer>('video_to_h264', new Uint8Array(await file.arrayBuffer()))], { type: 'video/mp4' }),
   async foregroundApp() { return (await invoke<{ name: string | null }>('foreground_info')).name },
-  micHelp: ' Autorisez-le dans Paramètres Windows › Confidentialité et sécurité › Microphone (applications de bureau).',
+  micHelp: ' Autorise-le dans Paramètres Windows › Confidentialité et sécurité › Microphone (applications de bureau).',
   label: () => 'app Windows',
   dictee: dicteeWindows((cmd, args) => invoke(cmd, args), async (nom, rappel) => (await import('@tauri-apps/api/event')).listen(nom, (e) => rappel(e.payload as Parameters<typeof rappel>[0]))),
   enregistrement: enregistrementWindows(invoke, async (nom, rappel) => (await import('@tauri-apps/api/event')).listen(nom, (e) => rappel(e.payload as Parameters<typeof rappel>[0]))),

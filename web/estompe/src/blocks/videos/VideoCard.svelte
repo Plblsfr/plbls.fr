@@ -52,7 +52,7 @@
   const editable = $derived(lists.filter((l) => l.collaborative || l.created_by === app.meId || app.can(serverId, 'manage_messages', channelId)))
   const listMenu = (btn: Element) => menuFrom(btn, editable.length
     ? editable.map((l) => ({ label: l.name, checked: l.items.includes(post.message_id), run: () => void toggleList(l) }))
-    : [{ label: 'Aucune liste : créez-en une dans l’onglet Listes', run: () => {} }])
+    : [{ label: 'Aucune liste : crée-en une dans l’onglet Listes', run: () => {} }])
 </script>
 
 <article class="vcard" class:seen={!!post.watched_at} class:compact>

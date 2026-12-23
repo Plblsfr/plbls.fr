@@ -1024,7 +1024,7 @@ mod tests {
             qui,
             "POST",
             &format!("/channels/{salon}/messages"),
-            Some(json!({ "content": format!("regardez {lien}") })),
+            Some(json!({ "content": format!("regarde {lien}") })),
         )
         .await;
         assert_eq!(s, StatusCode::CREATED, "{m}");

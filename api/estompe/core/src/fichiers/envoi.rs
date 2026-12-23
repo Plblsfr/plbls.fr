@@ -114,7 +114,7 @@ pub(super) async fn envoyer(State(state): State<AppState>, req: Request) -> Resp
                     return write_err(
                         StatusCode::TOO_MANY_REQUESTS,
                         "too_many_video_uploads",
-                        "trop de vidéos en cours d'envoi, réessayez dans un instant",
+                        "trop de vidéos en cours d'envoi, réessaie dans un instant",
                     );
                 }
                 Some(GardeVideo(state.clone()))
@@ -269,7 +269,7 @@ pub(super) async fn sauvegarder(
             return write_err(
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_pending_files",
-                "20 fichiers en attente maximum, envoyez d'abord un message",
+                "20 fichiers en attente maximum, envoye d'abord un message",
             );
         }
         Err(_) => return internal(),
@@ -310,7 +310,7 @@ pub async fn controle_quota(
         return Err(write_err(
             StatusCode::INSUFFICIENT_STORAGE,
             "storage_full",
-            "stockage plein, réessayez plus tard ou prévenez un administrateur",
+            "stockage plein, réessaie plus tard ou préviens un administrateur",
         ));
     }
     let (stocke, heure, jour): (i64, i64, i64) = sqlx::query_as(
@@ -327,7 +327,7 @@ pub async fn controle_quota(
         Err(write_err(
             StatusCode::PAYLOAD_TOO_LARGE,
             "quota_exceeded",
-            "quota de stockage atteint : supprimez des messages avec fichiers pour libérer de la place",
+            "quota de stockage atteint : supprime des messages avec fichiers pour libérer de la place",
         ))
     } else if heure + entrant > limites.de(Limite::EnvoiHeure)
         || jour + entrant > limites.de(Limite::EnvoiJour)
@@ -335,7 +335,7 @@ pub async fn controle_quota(
         Err(write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "upload_rate_limited",
-            "trop de fichiers envoyés récemment, réessayez plus tard",
+            "trop de fichiers envoyés récemment, réessaie plus tard",
         ))
     } else {
         Ok(())

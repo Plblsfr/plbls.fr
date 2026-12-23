@@ -75,7 +75,7 @@
       b = { ...n, version: n.version || b.version }
       importOuvert = false
       aImporter = ''
-      info = 'Texte importé : relisez puis enregistrez.'
+      info = 'Texte importé : relis puis enregistre.'
     } catch (e) { erreurImport = e instanceof Error ? e.message : String(e) }
   }
 
@@ -130,7 +130,7 @@
         <label class="plbls-field__label" for="ed-import">Texte à importer</label>
         <textarea id="ed-import" class="plbls-input plbls-textarea v-mono" rows="10" bind:value={aImporter} placeholder={'# Plbls 1.1.0 — Titre\nIntroduction en une ou deux phrases.\nAttention : avertissement éventuel.\n\n## À la une\n- Titre : description\n\n## Nouveautés\n- Entracte : …\n\n## Améliorations\n- …\n\n## Corrections\n- Voyages : …'}></textarea>
       </div>
-      <p class="v-note">Le texte proposé par <code>/estompe-release</code>, au format ci-dessus, ou le JSON d'une note. Il remplace le contenu de l'éditeur, rien n'est enregistré avant que vous le demandiez.</p>
+      <p class="v-note">Le texte proposé par <code>/estompe-release</code>, au format ci-dessus, ou le JSON d'une note. Il remplace le contenu de l'éditeur, rien n'est enregistré avant que tu le demandes.</p>
       {#if erreurImport}<Alerte ton="danger">{erreurImport}</Alerte>{/if}
       <div class="ed-actions">
         <span class="grow"></span>

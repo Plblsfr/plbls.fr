@@ -55,14 +55,14 @@ export function insertion(etapes: { type: TypeEtape }[], type: TypeEtape, jour: 
 
 export function manques(etapes: EtapeEntree[]): string[] {
   const m: string[] = []
-  if (!etapes.length || etapes[0].type !== 'depart') m.push('Ajoutez un départ.')
-  else if (!etapes[0].depart_at) m.push('Indiquez la date et l’heure du départ.')
-  if (etapes.length && etapes.at(-1)?.type !== 'destination') m.push('Ajoutez une arrivée.')
+  if (!etapes.length || etapes[0].type !== 'depart') m.push('Ajoute un départ.')
+  else if (!etapes[0].depart_at) m.push('Indique la date et l’heure du départ.')
+  if (etapes.length && etapes.at(-1)?.type !== 'destination') m.push('Ajoute une arrivée.')
   for (let i = 0; i < etapes.length; i++) {
     const e = etapes[i]
     const fixe = e.lat != null && e.lon != null
     if (fixe && !enFrance({ lat: e.lat!, lon: e.lon! })) m.push(`« ${e.nom || TYPES[e.type]} » est hors de France.`)
-    if (e.type !== 'nuit' && !fixe) m.push(`Placez « ${e.nom || TYPES[e.type]} » sur la carte.`)
+    if (e.type !== 'nuit' && !fixe) m.push(`Place « ${e.nom || TYPES[e.type]} » sur la carte.`)
     if (e.type === 'nuit' && !fixe && !e.nuit?.heure_limite && !e.nuit?.conduite_max_min && !e.nuit?.distance_max_km && !e.nuit?.point) m.push('Une nuit sans lieu a besoin d’au moins une règle.')
     if (e.type === 'nuit' && etapes[i + 1]?.type === 'nuit') m.push('Deux nuits ne peuvent pas se suivre.')
   }

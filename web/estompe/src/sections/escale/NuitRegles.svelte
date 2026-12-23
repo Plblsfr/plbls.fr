@@ -43,8 +43,8 @@
     {/each}
   </div>
   <p class="voy-lab" aria-live="polite">
-    {#if pose}Touchez la carte pour placer le point de la nuit.
-    {:else if aucune}Aucune règle : placez un point ou choisissez une limite.
+    {#if pose}Touche la carte pour placer le point de la nuit.
+    {:else if aucune}Aucune règle : place un point ou choisis une limite.
     {:else if raison}Arrêt fixé par <strong class="voy-rose">{raison}</strong>
     {:else}Le point sera placé au prochain calcul.{/if}
   </p>

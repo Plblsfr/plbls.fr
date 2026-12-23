@@ -56,7 +56,7 @@
   <div class="replay-att">
     {#if playing && videoSrc}
       <VideoPlayer src={videoSrc} poster={thumbSrc || undefined} autoplay onerror={onVideoError} />
-      {#if unplayable}<p class="ra-error">Cette vidéo ne peut pas être lue ici (codec non pris en charge ou fichier illisible). Utilisez le bouton de téléchargement.</p>{/if}
+      {#if unplayable}<p class="ra-error">Cette vidéo ne peut pas être lue ici (codec non pris en charge ou fichier illisible). Utilise le bouton de téléchargement.</p>{/if}
     {:else}
       <button class="ra-poster" onclick={() => (playing = true)} aria-label="Lire {a.name}" disabled={!videoSrc}>
         {#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{/if}

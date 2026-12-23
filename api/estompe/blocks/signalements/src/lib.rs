@@ -232,7 +232,7 @@ async fn creer(
             return Ok(write_err(
                 StatusCode::BAD_REQUEST,
                 "invalid_files",
-                "captures introuvables (images envoyées par vous, non déjà jointes)",
+                "captures introuvables (images envoyées par toi, non déjà jointes)",
             ));
         }
     }
@@ -396,8 +396,7 @@ async fn modifier(
         .await;
         if statut == "resolved" {
             let auteur = apres["author_id"].as_str().unwrap_or_default();
-            let message =
-                format!("Votre signalement « {titre} » est résolu. Merci de votre aide !");
+            let message = format!("Ton signalement « {titre} » est résolu. Merci de ton aide !");
             if let Err(e) = ecrire_bot(&state, pool, auteur, &message).await {
                 tracing::warn!("message de signalement résolu : {e}");
             }

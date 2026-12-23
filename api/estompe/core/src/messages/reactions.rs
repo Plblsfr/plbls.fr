@@ -41,7 +41,7 @@ pub(super) async fn reaction(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas réagir dans ce salon",
+            "tu ne peux pas réagir dans ce salon",
         ));
     }
     if ajout {

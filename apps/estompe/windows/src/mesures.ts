@@ -16,11 +16,11 @@ export interface Marqueur { nom: string; debut: number; fin: number }
 
 export interface Scenario { id: string; titre: string; duree: number; images: boolean; auto?: 'defilement' | 'reduire'; aide: string }
 export const SCENARIOS: Scenario[] = [
-  { id: 'repos', titre: 'Repos 5 min', duree: 300_000, images: false, aide: 'Ne touchez à rien pendant 5 minutes, Plbls ouvert sur un salon texte.' },
-  { id: 'gros-salon', titre: "Ouverture d'un gros salon", duree: 30_000, images: true, aide: 'Dans les 30 secondes, ouvrez un salon au long historique et remontez-y.' },
-  { id: 'defilement', titre: 'Défilement automatique 10 s', duree: 10_000, images: true, auto: 'defilement', aide: 'Fermez les paramètres : après 3 secondes, le salon ouvert défile seul pendant 10 secondes.' },
-  { id: 'flux', titre: 'Flux de messages', duree: 60_000, images: true, aide: 'Pendant 1 minute, laissez arriver des messages dans le salon ouvert.' },
-  { id: 'jeu', titre: 'Partie de jeu avec overlays', duree: 300_000, images: false, aide: 'Lancez un jeu et restez dans un salon vocal 5 minutes, overlays affichés.' },
+  { id: 'repos', titre: 'Repos 5 min', duree: 300_000, images: false, aide: 'Ne touche à rien pendant 5 minutes, Plbls ouvert sur un salon texte.' },
+  { id: 'gros-salon', titre: "Ouverture d'un gros salon", duree: 30_000, images: true, aide: 'Dans les 30 secondes, ouvre un salon au long historique et remontes-y.' },
+  { id: 'defilement', titre: 'Défilement automatique 10 s', duree: 10_000, images: true, auto: 'defilement', aide: 'Ferme les paramètres : après 3 secondes, le salon ouvert défile seul pendant 10 secondes.' },
+  { id: 'flux', titre: 'Flux de messages', duree: 60_000, images: true, aide: 'Pendant 1 minute, laisse arriver des messages dans le salon ouvert.' },
+  { id: 'jeu', titre: 'Partie de jeu avec overlays', duree: 300_000, images: false, aide: 'Lance un jeu et reste dans un salon vocal 5 minutes, overlays affichés.' },
   { id: 'reduite', titre: 'Fenêtre réduite', duree: 120_000, images: false, auto: 'reduire', aide: 'La fenêtre est réduite pendant 2 minutes, puis rouverte.' },
 ]
 

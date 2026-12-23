@@ -78,7 +78,7 @@ pub(super) async fn creer_salon(
         return Ok(write_err(
             StatusCode::FORBIDDEN,
             "forbidden",
-            "vous ne pouvez pas réserver un salon que vous ne voyez pas",
+            "tu ne peux pas réserver un salon que tu ne vois pas",
         ));
     }
     let mut roles_tries = roles_ids;

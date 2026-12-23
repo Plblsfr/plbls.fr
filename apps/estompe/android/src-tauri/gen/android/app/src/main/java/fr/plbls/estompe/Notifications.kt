@@ -76,7 +76,7 @@ class EstompeMessagingService : FirebaseMessagingService() {
         PendingIntent.FLAG_UPDATE_CURRENT or flags)
       // sémantiques et « sans interface » : Android Auto n'affiche et ne déclenche que ces actions, sans toucher le téléphone
       b.addAction(NotificationCompat.Action.Builder(0, "Répondre", action(REPLY, PendingIntent.FLAG_MUTABLE)) // mutable : Android y insère le texte saisi
-        .addRemoteInput(androidx.core.app.RemoteInput.Builder(REPLY).setLabel("Votre réponse…").build())
+        .addRemoteInput(androidx.core.app.RemoteInput.Builder(REPLY).setLabel("Ta réponse…").build())
         .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY).setShowsUserInterface(false).build())
       b.addAction(NotificationCompat.Action.Builder(0, "Marquer comme lu", action("read", PendingIntent.FLAG_IMMUTABLE))
         .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ).setShowsUserInterface(false).build())
@@ -96,7 +96,7 @@ private fun shown(nm: NotificationManagerCompat, tag: String) = nm.activeNotific
  */
 fun messagingStyle(nm: NotificationManagerCompat, tag: String, m: Incoming, body: String): NotificationCompat.MessagingStyle {
   val style = shown(nm, tag)?.let { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(it) }
-    ?: NotificationCompat.MessagingStyle(Person.Builder().setName("Vous").build()).also {
+    ?: NotificationCompat.MessagingStyle(Person.Builder().setName("Toi").build()).also {
       it.isGroupConversation = m.room.isNotEmpty()
       if (m.room.isNotEmpty()) it.conversationTitle = m.room
     }

@@ -272,11 +272,11 @@ class DriveService : Service() {
   }
 
   private fun dictate(m: Incoming) {
-    say("Je vous écoute.") {
+    say("Je t’écoute.") {
       listen(8000) { heard ->
         if (heard.isNullOrBlank()) return@listen finish("Je n'ai rien entendu.")
         val ask = if (settings.confirm) "Envoyer, annuler ou recommencer ?" else "Envoi dans quelques secondes. Dites annuler pour stopper."
-        say("Vous avez dit : $heard. $ask") {
+        say("Tu as dit : $heard. $ask") {
           listen(if (settings.confirm) 7000 else 3500) { answer ->
             when (parseAnswer(answer.orEmpty())) {
               Answer.SEND -> send(m, heard)

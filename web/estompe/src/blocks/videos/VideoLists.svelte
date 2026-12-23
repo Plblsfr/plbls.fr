@@ -88,11 +88,11 @@
             {/if}
           </li>
         {:else}
-          <li class="v-note">Liste vide : ajoutez des vidéos depuis leur carte (bouton liste).</li>
+          <li class="v-note">Liste vide : ajoute des vidéos depuis leur carte (bouton liste).</li>
         {/each}
       </ol>
     </section>
   {:else}
-    <EtatVide>Aucune liste. Créez-en une pour rassembler des vidéos et en faire la file d’une séance.</EtatVide>
+    <EtatVide>Aucune liste. Crée-en une pour rassembler des vidéos et en faire la file d’une séance.</EtatVide>
   {/each}
 </div>

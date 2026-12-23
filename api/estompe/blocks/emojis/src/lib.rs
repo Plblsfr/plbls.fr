@@ -123,7 +123,7 @@ fn non_modifiable() -> Response {
     write_err(
         StatusCode::NOT_FOUND,
         "not_found",
-        "emoji introuvable ou non modifiable par vous",
+        "emoji introuvable ou non modifiable par toi",
     )
 }
 

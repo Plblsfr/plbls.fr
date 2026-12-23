@@ -613,7 +613,7 @@ export class AppStore {
       }
       case 'member.left':
         if (d.user_id === this.meId) {
-          if (d.kind) notify.fail(`Vous avez été ${d.kind === 'ban' ? 'banni' : 'expulsé'} de « ${this.servers.find((s) => s.id === d.server_id)?.name ?? 'ce serveur'} »${d.reason ? ` : ${d.reason}` : ''}`)
+          if (d.kind) notify.fail(`Tu as été ${d.kind === 'ban' ? 'banni' : 'expulsé'} de « ${this.servers.find((s) => s.id === d.server_id)?.name ?? 'ce serveur'} »${d.reason ? ` : ${d.reason}` : ''}`)
           this.dropServer(d.server_id)
         } else if (this.details[d.server_id]) this.details[d.server_id].members = this.details[d.server_id].members.filter((m) => m.id !== d.user_id)
         break
@@ -625,8 +625,8 @@ export class AppStore {
         if (m) m.timeout_until = d.until
         if (d.user_id === this.meId) {
           void this.reloadServer(d.server_id)
-          if (d.until) notify.fail(`Vous êtes exclu temporairement${d.reason ? ` : ${d.reason}` : ''}`)
-          else notify.info('Votre exclusion temporaire est levée')
+          if (d.until) notify.fail(`Tu es exclu temporairement${d.reason ? ` : ${d.reason}` : ''}`)
+          else notify.info('Ton exclusion temporaire est levée')
         }
         break
       }
@@ -643,14 +643,14 @@ export class AppStore {
         break
       case 'voice.moved':
         if (voice.channelId === d.from || (voice.channelId === null && voice.dropped?.id === d.from && Date.now() - (voice.dropped?.at ?? 0) < 5000)) {
-          notify.info(`${d.by} vous a déplacé dans ${d.to_name}`)
+          notify.info(`${d.by} t'a déplacé dans ${d.to_name}`)
           const vue = router.current
           if (vue.name === 'channel' && vue.channelId === d.from) router.go(hrefs.channel(vue.serverId, d.to))
           void voice.move(d.to)
         }
         break
       case 'voice.disconnected':
-        notify.info('Vous avez été déconnecté du vocal par la modération')
+        notify.info('Tu as été déconnecté du vocal par la modération')
         break
       case 'voice.state': {
         const list = (this.voice[d.channel_id] ?? []).filter((p) => p.user_id !== d.user_id)
@@ -964,6 +964,7 @@ export class AppStore {
     if (!c || i < 0) return
     // Les réactions de l'évènement sont calculées pour l'auteur de la modification : on garde les nôtres.
     c.messages[i] = { ...m, reactions: c.messages[i].reactions }
+    for (const r of c.messages) if (r.reply_to?.id === m.id) r.reply_to.content = [...m.content].slice(0, 120).join('')
   }
 
   /** Supprime le message côté serveur puis l'ôte de l'affichage sans attendre l'évènement temps réel. */
@@ -975,7 +976,11 @@ export class AppStore {
   private removeMessage(key: ConvKey, id: string) {
     this.chargements.get(key)?.rejeu.push(() => this.removeMessage(key, id))
     const c = this.convs[key]
-    if (c) c.messages = c.messages.filter((m) => m.id !== id)
+    if (c) {
+      c.messages = c.messages.filter((m) => m.id !== id)
+      for (const r of c.messages) if (r.reply_to?.id === id) r.reply_to = null
+    }
+    if (this.reply?.message.id === id) this.reply = null
     this.mentions = this.mentions.filter((x) => x.message_id !== id)
   }
 

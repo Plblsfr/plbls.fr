@@ -103,7 +103,7 @@
 .dock .quality i { background: color-mix(in srgb, var(--dock-texte) 22%, transparent); }
 .dock .quality i.on { background: var(--dock-texte); }
 .dock .vctl { gap: 4px; }
-.dock .vsep { display: none; }
+.dock .vsep, body:has(.theater-bar .vctl) .dock :is(.vctl, .vwarn) { display: none; }
 .dock .vbtn { height: 36px; min-width: 32px; max-width: 40px; border-radius: var(--r-s); background: transparent; color: inherit; }
 .dock .vbtn:hover { background: color-mix(in srgb, var(--dock-texte) 14%, transparent); transform: none; }
 .dock .vbtn.on { background: var(--rose); color: var(--encre); box-shadow: none; }

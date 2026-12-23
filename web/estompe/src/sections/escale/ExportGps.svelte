@@ -22,7 +22,7 @@
 </script>
 
 {#if !jours.length}
-  <p class="v-note">Calculez l’itinéraire pour l’exporter.</p>
+  <p class="v-note">Calcule l’itinéraire pour l’exporter.</p>
 {:else}
   <div class="voy-gps">
     {#if jours.length > 1}

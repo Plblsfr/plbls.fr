@@ -41,13 +41,13 @@
     </div>
     {#if choisi.site_web}<a class="voy-lab" href={choisi.site_web} target="_blank" rel="noopener noreferrer">Site de l’hébergement</a>{/if}
   {:else if fixee}
-    <p class="voy-lab">Nuit à un lieu choisi : saisissez le prix de l’hébergement si vous le connaissez.</p>
+    <p class="voy-lab">Nuit à un lieu choisi : saisis le prix de l’hébergement si tu le connais.</p>
   {:else if chargement}
     <p class="voy-lab" role="status">Recherche des hébergements…</p>
   {:else if erreur}
     <p class="voy-lab" role="status">{erreur}</p>
   {:else if !liste.length}
-    <p class="voy-lab">Aucun hébergement connu dans ce rayon : élargissez-le ou placez la nuit à la main.</p>
+    <p class="voy-lab">Aucun hébergement connu dans ce rayon : élargis-le ou place la nuit à la main.</p>
   {:else}
     <ul class="voy-hotels-liste" aria-label="Hébergements proposés">
       {#each liste as h, i (h.id)}

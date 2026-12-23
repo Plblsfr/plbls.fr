@@ -40,7 +40,7 @@
     global = false
     formulaire = null
     untrack(() => {
-      void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à vous.' : 'Le voyage n’a pas pu être ouvert.' })
+      void voyages.ouvrir(cible).catch((e) => { erreur = e?.status === 404 ? 'Ce voyage n’existe pas ou n’est pas à toi.' : 'Le voyage n’a pas pu être ouvert.' })
       void voyages.chargerVehicules().catch(() => {})
     })
   })
@@ -254,7 +254,7 @@
           {/if}
 
           {#if !lecture && !global}
-            <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commencez par le départ : cherchez un lieu ou touchez la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoutez maintenant l’arrivée.' : ''} />
+            <RechercheLieu onchoix={(l) => (formulaire = { edition: null, lieu: l })} note={!v.etapes.length ? 'Commence par le départ : cherche un lieu ou touche la carte.' : typeParDefaut(v.etapes) === 'destination' ? 'Ajoute maintenant l’arrivée.' : ''} />
             {#if v.etapes.length}<Bouton variante="contour" compact onclick={() => (formulaire = { edition: null, lieu: null, type: 'nuit' })}><Icon name="lune" size={16} />Ajouter une nuit</Bouton>{/if}
           {/if}
 

@@ -76,7 +76,7 @@
       </div>
     {/each}
   {/each}
-  <p class="v-note cp-help">« Hériter » applique les permissions du rôle sur le serveur. Pour réserver un salon : refusez « Voir le salon » à « @tout le monde », puis autorisez-le au rôle voulu.</p>
+  <p class="v-note cp-help">« Hériter » applique les permissions du rôle sur le serveur. Pour réserver un salon : refuse « Voir le salon » à « @tout le monde », puis autorise-le au rôle voulu.</p>
 </div>
 
 <style>
