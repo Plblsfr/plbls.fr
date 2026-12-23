@@ -1308,3 +1308,15 @@ async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn reponses_distinguees_par_origine_dans_le_cache() {
+    let Some(e) = env().await else { return };
+    let sans = e.get("alice", "/me").await;
+    assert_eq!(sans.entetes["vary"], "Origin");
+    assert!(!sans.entetes.contains_key("access-control-allow-origin"));
+    let origine = "https://estompe.plbls.fr";
+    let avec = e.avec_entete("alice", "/me", "origin", origine).await;
+    assert_eq!(avec.entetes["access-control-allow-origin"], origine);
+    assert_eq!(avec.entetes.get_all("vary").iter().count(), 1);
+}

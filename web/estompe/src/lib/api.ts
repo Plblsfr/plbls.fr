@@ -53,13 +53,13 @@ const DELAI = 30_000
 const DELAI_ENVOI = 300_000
 const DELAI_RECHERCHE = 180_000
 
-export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal }
+export interface OptionsAppel { discret?: boolean; delai?: number; signal?: AbortSignal; cache?: RequestCache }
 
 async function call(base: string, method: string, path: string, body?: unknown, options: OptionsAppel = {}): Promise<Response> {
   const brut = body instanceof Blob
   const attempt = async () => {
     const h = await headers(body !== undefined && !brut && !(body instanceof FormData))
-    const init: RequestInit = { method, credentials: 'include', headers: h, signal: options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)) }
+    const init: RequestInit = { method, credentials: 'include', headers: h, cache: options.cache, signal: options.signal ?? AbortSignal.timeout(options.delai ?? (brut || body instanceof FormData ? DELAI_ENVOI : DELAI)) }
     if (brut) { h['Content-Type'] = body.type; init.body = body }
     else if (body instanceof FormData) init.body = body
     else if (body !== undefined) init.body = JSON.stringify(body)

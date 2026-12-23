@@ -506,7 +506,44 @@ describe('lecture depuis un autre appareil', () => {
     expect(s.unread['c:c1']).toBe(3)
     ev('read.updated', { channel_id: 'c1', user_id: 'me', pseudo: 'moi', last_id: '5', read_at: '' })
     expect(s.unread['c:c1']).toBeUndefined()
-    expect(s.totalMentions).toBe(0)
+    expect(s.totalNotifs).toBe(0)
+  })
+})
+
+describe('pastille de l\'icône', () => {
+  const notif = (o: object) => ev('notification', { title: 'bob', body: 'yo', tag: 't', url: '/#/', kind: 'dm', conv: 'd:d1', msg: '20', silent: true, ...o })
+  afterEach(() => vi.restoreAllMocks())
+  it('compte les messages notifiés jusqu\'à la lecture, sans compter deux fois une mention', () => {
+    notif({})
+    notif({ kind: 'channel', conv: 'c:c1', msg: '21' })
+    expect(s.totalNotifs).toBe(2)
+    ev('mention', msg({ id: '21', mentions: ['me'] }))
+    expect(s.totalNotifs).toBe(2)
+    s.readConv('c:c1')
+    expect(s.totalNotifs).toBe(1)
+    ev('read.updated', { dm_id: 'd1', user_id: 'me', pseudo: 'moi', last_id: '20', read_at: '' })
+    expect(s.totalNotifs).toBe(0)
+  })
+  it('compte la conversation affichée si la fenêtre n\'a pas le focus, et l\'efface au retour', () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    s.current = 'd:d1'
+    notif({})
+    expect(s.totalNotifs).toBe(1)
+    focus.mockReturnValue(true)
+    window.dispatchEvent(new Event('focus'))
+    expect(s.totalNotifs).toBe(0)
+    notif({ msg: '22' })
+    expect(s.totalNotifs).toBe(0)
+  })
+  it('ignore l\'activité vocale, qui ne se lit pas', () => {
+    notif({ kind: 'voice', conv: 'c:c1', msg: undefined })
+    expect(s.totalNotifs).toBe(0)
+  })
+  it('reprend au démarrage les messages privés non lus, sauf en sourdine', async () => {
+    vi.mocked(api.unread).mockResolvedValueOnce({ channels: ['c1'], dms: ['d1', 'd2'], counts: { c1: 4, d1: 2, d2: 5 } } as never)
+    await s.loadAll()
+    s.notifySettings.levels = { d2: 'none' }
+    expect(s.totalNotifs).toBe(2)
   })
 })
 
@@ -888,7 +925,7 @@ describe('mentions', () => {
     ev('mention', msg({ id: '7', mentions: ['me'] })) // doublon ignoré
     expect(s.mentionCount('c:c1')).toBe(1)
     expect(s.serverMentionCount('s1')).toBe(1)
-    expect(s.totalMentions).toBe(1)
+    expect(s.totalNotifs).toBe(1)
     await s.open('c:c1')
     expect(s.mentionCount('c:c1')).toBe(0)
   })
@@ -898,7 +935,7 @@ describe('mentions', () => {
     s.notifySettings.ignore_group = ['s1']
     expect(s.mentionCount('c:c1')).toBe(0)
     expect(s.serverMentionCount('s1')).toBe(0)
-    expect(s.totalMentions).toBe(0)
+    expect(s.totalNotifs).toBe(0)
     s.notifySettings.ignore_group = []
   })
   it('liste les pseudos d\'un salon pour l\'autocomplétion', () => {

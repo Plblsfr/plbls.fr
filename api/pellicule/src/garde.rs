@@ -141,7 +141,6 @@ fn avec_cors(mut r: Response, origine: &HeaderValue) -> Response {
             "Content-Disposition, Content-Range, Accept-Ranges, Content-Length",
         ),
     );
-    h.append(header::VARY, HeaderValue::from_static("Origin"));
     r
 }
 
@@ -169,6 +168,7 @@ pub async fn politique_origine(
     {
         let mut r = avec_cors(StatusCode::NO_CONTENT.into_response(), o);
         let h = r.headers_mut();
+        h.append(header::VARY, HeaderValue::from_static("Origin"));
         h.insert(
             header::ACCESS_CONTROL_ALLOW_METHODS,
             HeaderValue::from_static("GET, POST, PUT, PATCH, DELETE"),
@@ -191,8 +191,11 @@ pub async fn politique_origine(
     } else {
         next.run(req).await
     };
-    match &cors {
+    let mut r = match &cors {
         Some(o) => avec_cors(r, o),
         None => r,
-    }
+    };
+    r.headers_mut()
+        .append(header::VARY, HeaderValue::from_static("Origin"));
+    r
 }
