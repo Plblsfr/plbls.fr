@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -38,6 +38,8 @@ describe('formatage', () => {
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
     expect(reasonLabel('double_extension')).toBe('Double extension')
     expect(reasonLabel('inconnue')).toBe('inconnue')
+    expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
+    expect(imageSubtitles(2)).toBe('2 pistes de sous-titres image non prises en charge')
   })
   it('filtre des années', () => {
     const o = yearOptions(2026)

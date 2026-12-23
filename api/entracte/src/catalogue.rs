@@ -17,6 +17,7 @@ use crate::{
 };
 
 const FRAICHEUR_METADONNEES: chrono::Duration = chrono::Duration::days(7);
+const REANALYSES_PAR_PASSE: usize = 50;
 
 pub async fn noter(pool: &PgPool, source: &str, erreur: Option<&str>) {
     let r = sqlx::query(
@@ -43,6 +44,7 @@ struct Synchro<'a> {
     saisons: HashMap<(i64, i32), Vec<EpisodeTmdb>>,
     lus: usize,
     inaccessibles: usize,
+    reanalyses: usize,
 }
 
 fn perime(date: Option<DateTime<Utc>>) -> bool {
@@ -263,19 +265,21 @@ impl Synchro<'_> {
             .ok()
             .map(DateTime::<Utc>::from)
             .and_then(|d| DateTime::from_timestamp_micros(d.timestamp_micros()));
-        let connu = sqlx::query("SELECT taille, modifie_le FROM fichiers WHERE chemin = $1")
+        let connu = sqlx::query("SELECT taille, modifie_le, infos FROM fichiers WHERE chemin = $1")
             .bind(&local)
             .fetch_optional(self.pool())
             .await?;
         if let Some(l) = connu
             && l.get::<i64, _>(0) == taille
             && l.get::<Option<DateTime<Utc>>, _>(1) == modifie
+            && let Ok(infos) = l.try_get::<sqlx::types::Json<Analyse>, _>(2)
         {
             sqlx::query("UPDATE fichiers SET vu_le = now(), titre_id = $2 WHERE chemin = $1")
                 .bind(&local)
                 .bind(titre)
                 .execute(self.pool())
                 .await?;
+            self.rafraichir(&local, infos.0).await?;
             return Ok(true);
         }
         let chemin = PathBuf::from(&local);
@@ -298,6 +302,34 @@ impl Synchro<'_> {
             .execute(self.pool())
             .await?;
         Ok(true)
+    }
+
+    async fn rafraichir(&mut self, local: &str, infos: Analyse) -> Result<(), sqlx::Error> {
+        let chemin = Path::new(local);
+        let mut a = infos.clone();
+        if a.sous_titres_image.is_none() && self.reanalyses < REANALYSES_PAR_PASSE {
+            self.reanalyses += 1;
+            match ffprobe::analyser(&self.state.config().ffprobe, chemin).await {
+                Ok(nouvelle) if nouvelle.video.is_some() => a = nouvelle,
+                Ok(_) => tracing::warn!("ffprobe {local} : aucun flux vidéo, analyse gardée"),
+                Err(e) => tracing::warn!("ffprobe {local} : {e}, analyse gardée"),
+            }
+        }
+        a.sous_titres.retain(|s| s.externe.is_none());
+        a.sous_titres
+            .extend(ffprobe::sous_titres_externes(chemin).await);
+        if a == infos {
+            return Ok(());
+        }
+        sqlx::query("UPDATE fichiers SET infos = $2 WHERE chemin = $1")
+            .bind(local)
+            .bind(sqlx::types::Json(&a))
+            .execute(self.pool())
+            .await?;
+        if a.sous_titres != infos.sous_titres {
+            oublier_sous_titres(self.pool(), local).await?;
+        }
+        Ok(())
     }
 
     async fn radarr(&mut self) -> Result<(), String> {
@@ -365,6 +397,16 @@ impl Synchro<'_> {
     }
 }
 
+async fn oublier_sous_titres(pool: &PgPool, chemin: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM sous_titres WHERE fichier_id = (SELECT id FROM fichiers WHERE chemin = $1)",
+    )
+    .bind(chemin)
+    .execute(pool)
+    .await
+    .map(|_| ())
+}
+
 pub async fn enregistrer_fichier(
     pool: &PgPool,
     titre: Uuid,
@@ -386,12 +428,7 @@ pub async fn enregistrer_fichier(
     .bind(sqlx::types::Json(analyse))
     .execute(pool)
     .await?;
-    sqlx::query(
-        "DELETE FROM sous_titres WHERE fichier_id = (SELECT id FROM fichiers WHERE chemin = $1)",
-    )
-    .bind(chemin)
-    .execute(pool)
-    .await?;
+    oublier_sous_titres(pool, chemin).await?;
     sqlx::query("UPDATE titres SET duree = coalesce($2, duree) WHERE id = $1")
         .bind(titre)
         .bind(analyse.duree)
@@ -457,6 +494,7 @@ async fn passe(state: &AppState) {
         saisons: HashMap::new(),
         lus: 0,
         inaccessibles: 0,
+        reanalyses: 0,
     };
     if state.config().radarr.is_some() {
         let r = s.radarr().await;

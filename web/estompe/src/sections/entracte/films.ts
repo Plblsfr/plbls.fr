@@ -11,7 +11,7 @@ export interface FilmItem {
   seen_at?: string | null
 }
 export interface FilmTrack { n: number; label: string | null; language: string | null; forced?: boolean }
-export interface FilmDetail extends FilmItem { audio: FilmTrack[]; subtitles: FilmTrack[]; qualities?: Quality[] }
+export interface FilmDetail extends FilmItem { audio: FilmTrack[]; subtitles: FilmTrack[]; qualities?: Quality[]; image_subtitles?: number | null }
 export type Quality = 'original' | '1080p' | '720p' | '480p'
 /** Formats que le client sait lire tels quels, annoncés à Entracte (lecture directe ou HLS). */
 export interface Support { containers: string[]; video: string[]; audio: string[] }
@@ -317,6 +317,8 @@ export function seasonAfter(seasons: FilmItem[], n: number): FilmItem | undefine
 }
 
 export const trackName = (t: FilmTrack) => t.label ?? t.language ?? `Piste ${t.n + 1}`
+
+export const imageSubtitles = (n: number) => n > 1 ? `${n} pistes de sous-titres image non prises en charge` : `${n} piste de sous-titres image non prise en charge`
 
 const REASONS: Record<string, string> = {
   extension_interdite: 'Extension interdite',

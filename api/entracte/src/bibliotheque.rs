@@ -252,6 +252,7 @@ pub fn pistes(a: &Analyse) -> Value {
         "subtitles": a.sous_titres.iter().enumerate().map(|(n, s)| json!({
             "n": n, "label": libelle_sous_titre(s), "language": s.langue, "forced": s.force,
         })).collect::<Vec<_>>(),
+        "image_subtitles": a.sous_titres_image.as_ref().map(Vec::len),
         "qualities": paliers(a),
     })
 }

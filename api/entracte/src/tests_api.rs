@@ -3663,6 +3663,109 @@ async fn activite_lectures_transcodages_telechargements_et_systeme() {
     );
 }
 
+fn autre_etat(e: &Env, ffprobe: &Path) -> AppState {
+    let mut cfg = e.state.config().clone();
+    cfg.ffprobe = ffprobe.to_string_lossy().into_owned();
+    AppState::new(cfg, e.state.pool().clone())
+}
+
+#[tokio::test]
+async fn sous_titres_image_comptes_apres_une_nouvelle_analyse() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(e) = env().await else { return };
+    synchro(&e).await;
+    let film = id_de(&e, "Film A").await;
+    let nombre = || async {
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["image_subtitles"].clone()
+    };
+    assert_eq!(nombre().await, json!(0));
+    sqlx::query("UPDATE fichiers SET infos = infos - 'sous_titres_image'")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO empreintes (fichier_id, taille, modifie_le, points) SELECT id, taille, modifie_le, '' FROM fichiers")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(nombre().await, Value::Null);
+    let d = tempfile::tempdir().unwrap();
+    crate::catalogue::synchroniser(&autre_etat(&e, &d.path().join("absent"))).await;
+    assert_eq!(nombre().await, Value::Null, "analyse gardée après un échec");
+    assert_eq!(get(&e, "alice", "/library").await.json()["total"], 2);
+    let faux = d.path().join("ffprobe");
+    let sortie = json!({
+        "format": {"format_name": "mov,mp4", "duration": "8"},
+        "streams": [
+            {"index": 0, "codec_type": "video", "codec_name": "h264", "width": 1280, "height": 720},
+            {"index": 1, "codec_type": "audio", "codec_name": "aac"},
+            {"index": 2, "codec_type": "subtitle", "codec_name": "hdmv_pgs_subtitle", "tags": {"language": "fre"}},
+            {"index": 3, "codec_type": "subtitle", "codec_name": "dvb_subtitle"}
+        ]
+    });
+    std::fs::write(&faux, format!("#!/bin/sh\ncat <<'FIN'\n{sortie}\nFIN\n")).unwrap();
+    std::fs::set_permissions(&faux, std::fs::Permissions::from_mode(0o755)).unwrap();
+    crate::catalogue::synchroniser(&autre_etat(&e, &faux)).await;
+    assert_eq!(nombre().await, json!(2));
+    let r = ouvrir(&e, "alice", &film, json!({ "support": navigateur() })).await;
+    assert_eq!(r.json()["image_subtitles"], json!(2), "{}", r.texte());
+    assert_eq!(
+        compte(&e, "SELECT count(*) FROM empreintes").await,
+        compte(&e, "SELECT count(*) FROM fichiers").await,
+        "les empreintes audio restent"
+    );
+}
+
+#[tokio::test]
+async fn sous_titres_voisins_suivis_sans_nouvelle_analyse() {
+    let Some(e) = env().await else { return };
+    let dossier = medias().join("films/Film S");
+    std::fs::create_dir_all(&dossier).unwrap();
+    std::fs::copy(
+        medias().join("films/Film A (2020)/Film.A.mp4"),
+        dossier.join("Film.S.mp4"),
+    )
+    .unwrap();
+    e.monde.lock().unwrap().films = vec![film_radarr(
+        104,
+        "Film S",
+        Some("/movies/Film S/Film.S.mp4"),
+    )];
+    synchro(&e).await;
+    let film = id_de(&e, "Film S").await;
+    let sans_ffprobe = autre_etat(&e, Path::new("/absent/ffprobe"));
+    let pistes = || async {
+        crate::catalogue::synchroniser(&sans_ffprobe).await;
+        get(&e, "alice", &format!("/titles/{film}")).await.json()["subtitles"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    let fichier: uuid::Uuid =
+        sqlx::query_scalar("SELECT id FROM fichiers WHERE chemin LIKE '%Film.S.mp4'")
+            .fetch_one(e.state.pool())
+            .await
+            .unwrap();
+    let texte = || async {
+        crate::lecture::vtt_de(&e.state, fichier, 0)
+            .await
+            .unwrap_or_else(|r| panic!("sous-titre refusé : {}", r.status()))
+    };
+    assert_eq!(pistes().await, 0);
+    let srt = dossier.join("Film.S.fr.srt");
+    let cue = |t: &str| format!("1\n00:00:01,000 --> 00:00:02,000\n{t}\n");
+    std::fs::write(&srt, cue("Premier")).unwrap();
+    assert_eq!(pistes().await, 1);
+    assert!(texte().await.contains("Premier"));
+    assert_eq!(pistes().await, 1);
+    assert_eq!(compte(&e, "SELECT count(*) FROM sous_titres").await, 1);
+    std::fs::write(&srt, cue("Second texte")).unwrap();
+    assert_eq!(pistes().await, 1);
+    assert!(texte().await.contains("Second texte"));
+    std::fs::remove_file(&srt).unwrap();
+    assert_eq!(pistes().await, 0);
+    assert_eq!(compte(&e, "SELECT count(*) FROM sous_titres").await, 0);
+}
+
 #[tokio::test]
 async fn images_inutiles_effacees_par_le_menage() {
     let Some(e) = env().await else { return };

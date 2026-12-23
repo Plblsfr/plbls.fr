@@ -396,6 +396,7 @@ pub async fn ouvrir(
         "audio": pistes["audio"],
         "audio_n": audio,
         "subtitles": sous_titres,
+        "image_subtitles": pistes["image_subtitles"],
         "intro": crate::intros::en_json(intro),
         "outro": crate::intros::en_json(generique),
         "video": {"codec": video.codec, "copy": copie},
@@ -926,6 +927,7 @@ mod tests {
                 })
                 .collect(),
             sous_titres: vec![],
+            sous_titres_image: None,
         }
     }
 
