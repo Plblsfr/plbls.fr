@@ -53,32 +53,14 @@ fun tuilesDuTrajet(trace: List<Point>): Set<Tuile> {
   return tuiles((0..(ligne.longueur / PAS_M).toInt()).map { ligne.point(it * PAS_M) } + trace.last())
 }
 
-class Secours(private val racine: File) {
-  private var moteur: Valhalla? = null
+class CarteGardee(private val racine: File, private val remplacer: (() -> Unit) -> Unit) {
   private val absentes = mutableSetOf<Tuile>()
-  private val depot = Any()
+
+  fun active() = racine.listFiles()?.firstOrNull { it.isDirectory && !it.name.endsWith(EN_COURS) }
 
   @Synchronized
-  private fun fermer() {
-    moteur?.close()
-    moteur = null
-  }
-
-  @Synchronized
-  private fun basculer(recue: File, dossier: File) {
-    fermer()
-    if (recue != dossier && !recue.renameTo(dossier)) throw IOException("carte routière non enregistrée")
-    racine.listFiles().orEmpty().filter { it.isDirectory && it != dossier }.forEach(File::deleteRecursively)
-  }
-
-  fun completer(session: Session, voulues: Set<Tuile>) = completer(
-    voulues,
-    { lireEscale(session, "carte-routiere").getString("version") },
-    { version, tuile, fichier -> recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier) },
-  )
-
   @Throws(IOException::class, Refus::class, NonConnecte::class)
-  fun completer(voulues: Set<Tuile>, lireVersion: () -> String, recevoir: (String, Tuile, File) -> Boolean) = synchronized(depot) {
+  fun completer(voulues: Set<Tuile>, lireVersion: () -> String, recevoir: (String, Tuile, File) -> Boolean) {
     val version = lireVersion()
     if (version.isEmpty() || !version.all(Char::isDigit)) throw Refus(R.string.service_indisponible)
     val dossier = File(racine, version)
@@ -97,9 +79,14 @@ class Secours(private val racine: File) {
     }
     if (recue != dossier && lireVersion() != version) throw IOException("carte routière remplacée pendant le téléchargement")
     if (nouvelle || (recue != dossier && recue.isDirectory)) {
-      basculer(recue, dossier)
+      remplacer { basculer(recue, dossier) }
       elaguer(dossier, voulues.mapTo(mutableSetOf()) { File(dossier, it.chemin) })
     }
+  }
+
+  private fun basculer(recue: File, dossier: File) {
+    if (recue != dossier && !recue.renameTo(dossier)) throw IOException("carte routière non enregistrée")
+    racine.listFiles().orEmpty().filter { it.isDirectory && it != dossier }.forEach(File::deleteRecursively)
   }
 
   private fun elaguer(dossier: File, gardees: Set<File>) {
@@ -112,12 +99,29 @@ class Secours(private val racine: File) {
       }
     }
   }
+}
 
-  fun active() = racine.listFiles()?.firstOrNull { it.isDirectory && !it.name.endsWith(EN_COURS) }
+class Secours(private val racine: File) {
+  private var moteur: Valhalla? = null
+  private val carte = CarteGardee(racine, ::remplacer)
+
+  @Synchronized
+  private fun remplacer(bascule: () -> Unit) {
+    moteur?.close()
+    moteur = null
+    bascule()
+  }
+
+  @Throws(IOException::class, Refus::class, NonConnecte::class)
+  fun completer(session: Session, voulues: Set<Tuile>) = carte.completer(
+    voulues,
+    { lireEscale(session, "carte-routiere").getString("version") },
+    { version, tuile, fichier -> recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier) },
+  )
 
   private fun ouvrir(): Valhalla? {
     moteur?.let { return it }
-    val dossier = active() ?: return null
+    val dossier = carte.active() ?: return null
     val reglages = JSONObject(Valhalla::class.java.getResource("/com/valhalla/valhalla/default.json")!!.readText())
     reglages.getJSONObject("mjolnir").put("tile_dir", dossier.path).put("max_cache_size", CACHE_OCTETS)
     reglages.getJSONObject("loki").put("use_connectivity", false)

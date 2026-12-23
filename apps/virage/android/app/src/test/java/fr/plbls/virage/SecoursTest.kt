@@ -25,52 +25,53 @@ class SecoursTest {
     return true
   }
 
-  private fun tuilesGardees(secours: Secours) = secours.active()!!.walk().count(File::isFile)
+  private fun ouvrir() = CarteGardee(temporaire.root) { it() }
+
+  private fun tuilesGardees(carte: CarteGardee) = carte.active()!!.walk().count(File::isFile)
 
   @Test
   fun gardeLAncienneCarteTantQueLaNouvelleEstIncomplete() {
-    val racine = temporaire.root
-    val secours = Secours(racine)
-    secours.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
+    val carte = ouvrir()
+    carte.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
     var recues = 0
     assertThrows(IOException::class.java) {
-      secours.completer(voulues, { "2" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
+      carte.completer(voulues, { "2" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
     }
-    assertEquals("1", secours.active()!!.name)
-    assertEquals(3, tuilesGardees(secours))
+    assertEquals("1", carte.active()!!.name)
+    assertEquals(3, tuilesGardees(carte))
     var reprises = 0
-    Secours(racine).completer(voulues, { "2" }) { _, _, fichier -> reprises++; ecrire(fichier) }
+    ouvrir().completer(voulues, { "2" }) { _, _, fichier -> reprises++; ecrire(fichier) }
     assertEquals(1, reprises)
-    assertEquals(listOf("2"), racine.list()!!.toList())
-    assertEquals(3, tuilesGardees(secours))
+    assertEquals(listOf("2"), temporaire.root.list()!!.toList())
+    assertEquals(3, tuilesGardees(carte))
   }
 
   @Test
   fun utiliseLaPremiereCarteMemeIncomplete() {
-    val secours = Secours(temporaire.root)
+    val carte = ouvrir()
     var recues = 0
     assertThrows(IOException::class.java) {
-      secours.completer(voulues, { "1" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
+      carte.completer(voulues, { "1" }) { _, _, fichier -> if (recues++ < 2) ecrire(fichier) else throw IOException("coupure") }
     }
-    assertEquals("1", secours.active()!!.name)
-    assertEquals(2, tuilesGardees(secours))
+    assertEquals("1", carte.active()!!.name)
+    assertEquals(2, tuilesGardees(carte))
   }
 
   @Test
   fun gardeLAncienneCarteSiLaNouvelleNeCouvreRienOuChangeEnRoute() {
-    val secours = Secours(temporaire.root)
-    secours.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
-    secours.completer(voulues, { "2" }) { _, _, _ -> false }
-    assertEquals("1", secours.active()!!.name)
+    val carte = ouvrir()
+    carte.completer(voulues, { "1" }) { _, _, fichier -> ecrire(fichier) }
+    carte.completer(voulues, { "2" }) { _, _, _ -> false }
+    assertEquals("1", carte.active()!!.name)
     val versions = mutableListOf("2", "3")
     var recues = 0
     assertThrows(IOException::class.java) {
-      secours.completer(voulues, { versions.removeAt(0) }) { _, _, fichier -> recues++ == 0 && ecrire(fichier) }
+      carte.completer(voulues, { versions.removeAt(0) }) { _, _, fichier -> recues++ == 0 && ecrire(fichier) }
     }
-    assertEquals("1", secours.active()!!.name)
-    secours.completer(voulues, { "3" }) { _, _, fichier -> ecrire(fichier) }
+    assertEquals("1", carte.active()!!.name)
+    carte.completer(voulues, { "3" }) { _, _, fichier -> ecrire(fichier) }
     assertEquals(listOf("3"), temporaire.root.list()!!.toList())
-    assertEquals(3, tuilesGardees(secours))
+    assertEquals(3, tuilesGardees(carte))
   }
 
   @Test
