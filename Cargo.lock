@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "escale"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2744,7 +2744,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 
 [[package]]
 name = "pellicule"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "anyhow",
  "aws-lc-rs",

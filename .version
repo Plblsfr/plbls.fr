@@ -1,6 +1,6 @@
 {
   "api": "1.2.0",
-  "app": "1.11.0",
+  "app": "1.12.0",
   "security": "1.0.1",
   "aegis": "1.0.0",
   "entracte": "1.0.0",
@@ -9,7 +9,7 @@
   "ui": "2.0.2",
   "tirelire": "1.0.0",
   "griffon": "1.0.0",
-  "escale": "1.0.0",
-  "pellicule": "1.6.0",
+  "escale": "1.1.0",
+  "pellicule": "1.6.1",
   "vigie": "0.1.0"
 }

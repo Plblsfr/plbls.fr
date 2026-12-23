@@ -1,1 +1,0 @@
-- [x] Onglets défilables en navigation Espaces. Quand la fenêtre est trop étroite pour tous les onglets du haut, la molette les fait coulisser et une flèche apparaît du côté où il en reste. L'onglet ouvert reste visible quand on réduit la fenêtre. Non vérifié : app Windows et téléphone réels.

@@ -1,1 +1,0 @@
-- [x] Retoucher les photos sur le web. Dans Pellicule, « Retoucher » échouait dans le navigateur pour une photo déjà affichée : l'aperçu gardé en cache était refusé. L'éditeur recharge l'aperçu et l'API sépare les deux réponses dans le cache. Non fait : rien. Non vérifié : site de production, Brave.
