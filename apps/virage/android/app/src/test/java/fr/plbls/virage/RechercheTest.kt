@@ -82,9 +82,4 @@ class RechercheTest {
     assertEquals(listOf("56610 Arradon"), sansEtablissements("super u arradon", listOf(loin)))
     assertEquals(listOf("29200 Brest"), sansEtablissements("rue de siam", listOf(trouve("Rue de Siam", "29200 Brest", 0.01), trouve("Rue de Siam", "75116 Paris", 6.0))))
   }
-
-  @Test
-  fun cadreAutourDeLaPosition() {
-    assertEquals("-4.90,48.12,-4.08,48.66", cadre(brest, 30))
-  }
 }

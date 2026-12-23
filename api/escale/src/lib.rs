@@ -22,6 +22,7 @@ mod nuit;
 mod outils;
 mod partage;
 mod peage;
+mod recherche;
 pub mod reglages;
 pub mod routes;
 mod trafic;

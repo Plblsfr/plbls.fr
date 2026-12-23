@@ -4,8 +4,6 @@ import android.location.Location
 import java.io.IOException
 import java.text.Normalizer
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -14,9 +12,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import org.maplibre.geojson.Point
 
-private const val ETABLISSEMENTS = "https://photon.komoot.io/api"
-private const val ATTENTE_ETABLISSEMENTS_MS = 3_000
-private const val ESSAIS = 2
+private const val ATTENTE_ETABLISSEMENTS_MS = 6_000
 private const val LIEUX_MAX = 8
 private const val DOUBLON_M = 300
 private val PALIERS_KM = listOf(30, 100, null)
@@ -26,27 +22,26 @@ private val ACCENTS = Regex("\\p{M}+")
 private val SEPARATEURS = Regex("[^a-z0-9]+")
 private val VIDES = setOf("a", "au", "aux", "d", "de", "des", "du", "en", "l", "la", "le", "les")
 private val ABREGES = mapOf("st" to "saint", "ste" to "sainte", "bd" to "boulevard")
-private val ECARTES = listOf(
-  "highway", "public_transport", "place", "boundary", "landuse", "emergency", "information", "railway:platform", "railway:stop",
-  "railway:tram_stop", "shop:gas", "amenity:charging_station", "amenity:bicycle_rental", "amenity:bicycle_parking",
-).map { "osm_tag" to "!$it" }.toTypedArray()
 
 data class Trouve(val lieu: Lieu, val ville: String, val commune: Boolean = false)
 
 @Volatile private var dernierDepartement: Pair<List<Pair<String, String>>, String>? = null
 
 @Throws(IOException::class)
-fun chercherLieux(texte: String, pres: Location?): List<Lieu> {
+fun chercherLieux(session: Session, texte: String, pres: Location?): List<Lieu> {
   val ici = pres?.let { Point.fromLngLat(it.longitude, it.latitude) }
   val numero = NUMERO.find(texte)?.value
   var disponible = true
   fun etablissements(rayonKm: Int?): List<Trouve>? {
     if (numero != null) return emptyList()
-    repeat(ESSAIS) {
-      if (disponible) runCatching { return chercherEtablissements(texte, ici, rayonKm) }.onFailure { if (it !is IOException && it !is JSONException) throw it }
+    if (!disponible) return null
+    return try {
+      chercherEtablissements(session, texte, ici, rayonKm)
+    } catch (e: Exception) {
+      if (e !is IOException && e !is JSONException && e !is Refus && e !is NonConnecte) throw e
+      disponible = false
+      null
     }
-    disponible = false
-    return null
   }
   val paliers = if (ici == null) listOf(null) else PALIERS_KM
   return runBlocking(Dispatchers.IO) {
@@ -128,25 +123,16 @@ private fun geocoder(texte: String, numero: String?, ici: Point?, vararg filtre:
   return lireTrouves(JSONObject(reponse.corps), numero)
 }
 
-@Throws(IOException::class)
-private fun chercherEtablissements(texte: String, ici: Point?, rayonKm: Int?): List<Trouve> {
-  val reponse = requete(
-    "$ETABLISSEMENTS?" + formulaire(
-      "q" to texte.replace(VERS, " "), "lang" to "fr", "countrycode" to "FR", "limit" to "20", *ECARTES,
-      *ici?.let(::zone).orEmpty().toTypedArray(),
-      *(if (ici == null || rayonKm == null) emptyArray() else arrayOf("bbox" to cadre(ici, rayonKm))),
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+private fun chercherEtablissements(session: Session, texte: String, ici: Point?, rayonKm: Int?): List<Trouve> = lireEtablissements(
+  lireEscale(
+    session,
+    "recherche?" + formulaire(
+      "q" to texte.replace(VERS, " "), *ici?.let(::zone).orEmpty().toTypedArray(), *listOfNotNull(rayonKm?.let { "rayon_km" to "$it" }).toTypedArray(),
     ),
-    attenteMs = ATTENTE_ETABLISSEMENTS_MS,
-  )
-  if (reponse.statut != 200) throw IOException("établissements ${reponse.statut}")
-  return lireEtablissements(JSONObject(reponse.corps))
-}
-
-fun cadre(ici: Point, rayonKm: Int): String {
-  val nord = rayonKm * 1000 / METRES_PAR_DEGRE
-  val est = nord / cos(ici.latitude() * PI / 180)
-  return listOf(ici.longitude() - est, ici.latitude() - nord, ici.longitude() + est, ici.latitude() + nord).joinToString(",", transform = ::approche)
-}
+    ATTENTE_ETABLISSEMENTS_MS,
+  ),
+)
 
 fun lireEtablissements(reponse: JSONObject): List<Trouve> = reponse.optJSONArray("features").objets().mapNotNull { element ->
   val point = element.optJSONObject("geometry")?.optJSONArray("coordinates") ?: return@mapNotNull null

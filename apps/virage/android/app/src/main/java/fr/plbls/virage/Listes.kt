@@ -85,7 +85,7 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
     }
     tache = lifecycleScope.launch {
       delay(pause)
-      val lieux = tenter { chercherLieux(texte.trim(), carContext.virage.positions.replayCache.lastOrNull()) }.valeur
+      val lieux = tenter { chercherLieux(carContext.virage.session, texte.trim(), carContext.virage.positions.replayCache.lastOrNull()) }.valeur
       message = if (lieux == null) R.string.recherche_impossible else R.string.aucun_lieu
       trouves = lieux.orEmpty()
       invalidate()

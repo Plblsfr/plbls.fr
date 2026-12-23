@@ -10,6 +10,7 @@ pub const BORNES_DEFAUT: &str =
 pub const PARKINGS_DEFAUT: &str =
     "https://www.data.gouv.fr/api/1/datasets/r/e32f7675-913b-4e01-b8c8-0a29733e4407";
 pub const METEO_DEFAUT: &str = "https://api.open-meteo.com";
+pub const PHOTON_DEFAUT: &str = "http://photon:2322";
 pub const VALHALLA_TUILES_DEFAUT: &str = "/valhalla/valhalla_tiles.tar";
 pub const TOMTOM_DEFAUT: &str = "https://api.tomtom.com";
 
@@ -30,6 +31,7 @@ pub struct Reglages {
     pub bornes_url: String,
     pub parkings_url: String,
     pub meteo_url: String,
+    pub photon_url: String,
     pub tomtom_url: String,
     pub tomtom_cle: String,
     pub prives: bool,
@@ -76,6 +78,7 @@ impl Reglages {
             bornes_url: texte("ESCALE_BORNES_URL", BORNES_DEFAUT),
             parkings_url: texte("ESCALE_PARKINGS_URL", PARKINGS_DEFAUT),
             meteo_url: texte("ESCALE_METEO_URL", METEO_DEFAUT),
+            photon_url: texte("ESCALE_PHOTON_URL", PHOTON_DEFAUT),
             tomtom_url: texte("ESCALE_TOMTOM_URL", TOMTOM_DEFAUT),
             tomtom_cle: texte("ESCALE_TOMTOM_CLE", ""),
             prives: false,
