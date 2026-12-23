@@ -310,7 +310,7 @@ paths:
         "200": { description: rattachée à une demande existante }
         "400": { description: corps invalide ou saison inconnue }
         "403": { $ref: "#/components/responses/403" }
-        "409": { description: "`already_available`" }
+        "409": { description: "`already_available`, ou `too_many_pending` (20 demandes en attente au plus par personne, administrateurs exemptés)" }
         "502": { description: "`tmdb_unavailable`" }
   /requests/mine:
     get:

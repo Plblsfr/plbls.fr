@@ -14,6 +14,7 @@ use uuid::Uuid;
 use crate::{
     arr,
     bibliotheque::{COLONNES, jointures, public, uuid},
+    droits::Droit,
     etat::AppState,
     garde::Personne,
     http::{self, bd, erreur, horodatage, introuvable, invalide, objet, ok},
@@ -21,6 +22,8 @@ use crate::{
     tmdb::{Fiche, Tmdb, chemin_image_valide, correspond},
     tvmaze,
 };
+
+const EN_ATTENTE_MAX: i64 = 20;
 
 const COLONNES_DEMANDE: &str =
     "d.id, d.genre, d.tmdb_id, d.saisons, d.titre, d.annee, d.affiche, d.etat, d.motif,
@@ -399,6 +402,12 @@ pub async fn creer(
         }
         (f.titre, f.annee, f.affiche)
     };
+    let mut tx = state.pool().begin().await.map_err(bd)?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(p.sub())
+        .execute(&mut *tx)
+        .await
+        .map_err(bd)?;
     let cree: Option<Uuid> = sqlx::query_scalar(
         "INSERT INTO demandes (genre, tmdb_id, saisons, titre, annee, affiche) VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (genre, tmdb_id, coalesce(saisons, '{}')) WHERE etat IN ('en_attente', 'acceptee') DO NOTHING
@@ -410,7 +419,7 @@ pub async fn creer(
     .bind(&titre)
     .bind(annee)
     .bind(&affiche)
-    .fetch_optional(state.pool())
+    .fetch_optional(&mut *tx)
     .await
     .map_err(bd)?;
     let (id, nouvelle) = match cree {
@@ -423,21 +432,45 @@ pub async fn creer(
             .bind(genre)
             .bind(tmdb_id)
             .bind(&saisons)
-            .fetch_one(state.pool())
+            .fetch_one(&mut *tx)
             .await
             .map_err(bd)?,
             false,
         ),
     };
-    sqlx::query(
+    let rattachee = sqlx::query(
         "INSERT INTO demandeurs (demande_id, sub, nom) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
     )
     .bind(id)
     .bind(p.sub())
     .bind(&p.identite.nom)
-    .execute(state.pool())
+    .execute(&mut *tx)
     .await
-    .map_err(bd)?;
+    .map_err(bd)?
+    .rows_affected()
+        > 0;
+    if rattachee && !p.droits.a(Droit::Admin) {
+        let en_attente: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM demandeurs r JOIN demandes d ON d.id = r.demande_id
+             WHERE r.sub = $1 AND d.etat = 'en_attente'
+               AND EXISTS (SELECT 1 FROM demandes n WHERE n.id = $2 AND n.etat = 'en_attente')",
+        )
+        .bind(p.sub())
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(bd)?;
+        if en_attente > EN_ATTENTE_MAX {
+            return Err(erreur(
+                StatusCode::CONFLICT,
+                "too_many_pending",
+                &format!(
+                    "Tu as déjà {EN_ATTENTE_MAX} demandes en attente. Attends une réponse avant d’en faire une autre."
+                ),
+            ));
+        }
+    }
+    tx.commit().await.map_err(bd)?;
     let l = lire_demande(&state, id).await?;
     let mut v = demande_publique(&l, false);
     v["joined_existing"] = json!(!nouvelle);

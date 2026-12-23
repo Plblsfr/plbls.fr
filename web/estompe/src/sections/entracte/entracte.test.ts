@@ -1,8 +1,10 @@
+import { fireEvent, render } from '@testing-library/svelte'
 import { describe, expect, it, vi } from 'vitest'
-import { entracteApi } from '../../lib/api'
+import { ApiError, entracteApi } from '../../lib/api'
 import { platform } from '../../lib/platform'
 import { ago, coverage, cpuLabel, gauges, octets, personName, qualityLabel, transcodeQuality, type ActivitySystem } from './activite'
 import { entracte } from './entracte.svelte'
+import RequestForm from './RequestForm.svelte'
 import { changedChoice, failedSends, rubriqueActive, rubriques, requestSteps, sourceLabel, freeSpace, initialChoice, coverageTone, introAnalysed, introCoverage, introLabel, outroShare, introPending, introTone, freshNotifications, requestBody, requestableSeasons, seasonsLabel, sections, splitSearch, stateLabel, stateTone, type IntroSeason, type IntroSeries, type RequestableSeries, type SearchResult, type SendOptions } from './entracte'
 
 const serie = (seasons: Partial<RequestableSeries['seasons'][number]>[]): RequestableSeries => ({
@@ -63,6 +65,19 @@ describe('sections de l’app', () => {
     expect(sections(false, me(true))).toEqual({ messagerie: false, entracte: true })
     expect(sections(true, me(true))).toEqual({ messagerie: true, entracte: true })
     expect(sections(false, me(false))).toEqual({ messagerie: false, entracte: false })
+  })
+})
+
+describe('formulaire de demande', () => {
+  it('le refus au-delà de la limite s’affiche et le formulaire reste ouvert', async () => {
+    const message = 'Tu as déjà 20 demandes en attente. Attends une réponse avant d’en faire une autre.'
+    vi.spyOn(entracteApi, 'request').mockRejectedValue(new ApiError(409, 'too_many_pending', message))
+    const onclose = vi.fn()
+    const vue = render(RequestForm, { kind: 'movie', tmdbId: 1, title: 'Film', onclose, ondone: vi.fn() })
+    await fireEvent.click(vue.getByRole('button', { name: 'Envoyer la demande' }))
+    expect((await vue.findByRole('alert')).textContent).toContain(message)
+    expect(onclose).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
 })
 

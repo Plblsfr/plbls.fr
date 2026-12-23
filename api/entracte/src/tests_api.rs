@@ -2409,6 +2409,68 @@ async fn demander(e: &Env, qui: &str, corps: Value) -> Rep {
 }
 
 #[tokio::test]
+async fn vingt_demandes_en_attente_au_plus_par_personne() {
+    let Some(e) = env().await else { return };
+    let remplir = |sub: &'static str, base: i64, nombre: i64| {
+        let pool = e.state.pool().clone();
+        async move {
+            sqlx::query(
+                "WITH d AS (INSERT INTO demandes (genre, tmdb_id, titre)
+                   SELECT 'film', $2 + n, 'Film' FROM generate_series(1, $3) n RETURNING id)
+                 INSERT INTO demandeurs (demande_id, sub) SELECT id, $1 FROM d",
+            )
+            .bind(sub)
+            .bind(base)
+            .bind(nombre)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    };
+    remplir("sub-alice", 10_000, 19).await;
+    remplir("sub-admin", 20_000, 25).await;
+    let film = json!({"kind": "movie", "tmdb_id": 103});
+    let saison = json!({"kind": "series", "tmdb_id": 201, "seasons": [2]});
+    let (a, b) = tokio::join!(
+        demander(&e, "alice", film.clone()),
+        demander(&e, "alice", saison.clone())
+    );
+    let mut statuts = [a.statut, b.statut];
+    statuts.sort();
+    assert_eq!(statuts, [StatusCode::CREATED, StatusCode::CONFLICT]);
+    let (acceptee, refus, corps) = if a.statut == StatusCode::CREATED {
+        (film, b, saison)
+    } else {
+        (saison, a, film)
+    };
+    assert_eq!(refus.json()["error"], "too_many_pending");
+    assert!(refus.texte().contains("20 demandes en attente"));
+    assert_eq!(
+        demander(&e, "alice", acceptee).await.statut,
+        StatusCode::OK,
+        "redemander un titre déjà demandé reste possible"
+    );
+    let en_attente = compte(
+        &e,
+        "SELECT count(*) FROM demandes WHERE tmdb_id IN (103, 201)",
+    )
+    .await;
+    assert_eq!(en_attente, 1, "la demande refusée n'est pas gardée");
+
+    let r = demander(&e, "admin", corps.clone()).await;
+    assert_eq!(r.statut, StatusCode::CREATED, "{}", r.texte());
+    assert_eq!(
+        demander(&e, "alice", corps.clone()).await.statut,
+        StatusCode::CONFLICT
+    );
+    sqlx::query("UPDATE demandes SET etat = 'acceptee' WHERE tmdb_id = 10001")
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(demander(&e, "alice", corps).await.statut, StatusCode::OK);
+}
+
+#[tokio::test]
 async fn acceptation_d_un_titre_deja_dans_radarr() {
     let Some(e) = env().await else { return };
     let mut film = film_radarr(103, "Film C", None);

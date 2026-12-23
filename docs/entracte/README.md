@@ -197,6 +197,7 @@ besoin de chapitres. Seules les séries sont concernées (ni films, ni saisie ma
   injoignable, il est ignoré et la recherche reste celle de TMDB.
 - Demande (`entracte:request`) : un film, une série entière ou des saisons précises (y compris une saison manquante d'une série présente).
   Une même demande en cours n'est pas dupliquée : la personne y est rattachée et sera prévenue comme le premier demandeur.
+  Au plus 20 demandes en attente par personne, rattachements compris (409 `too_many_pending`) ; les administrateurs n'ont pas de limite.
 - États : `en_attente`, `acceptee`, `refusee` (motif obligatoire), `disponible`.
 - Accepter envoie le titre à Radarr (film surveillé, recherche lancée) ou à Sonarr (saisons demandées surveillées, recherche lancée).
   L'administrateur choisit l'emplacement (dossier racine), le profil de qualité et les tags parmi ceux de Radarr/Sonarr
