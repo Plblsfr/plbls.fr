@@ -10,12 +10,14 @@ import org.maplibre.geojson.Point
 
 const val METRES_PAR_DEGRE = 6_371_008.8 * PI / 180
 private const val PRUDENCE = 0.02
+private const val MAUVAIS_SENS_M = 5.0
+private const val ANGLE_CONTRESENS = 120.0
 
 class Ligne(val points: List<Point>) {
   val cumul = DoubleArray(points.size).also { for (i in 1 until it.size) it[i] = it[i - 1] + ecart(points[i - 1], points[i]) }
   val longueur get() = cumul.last()
 
-  fun projeter(latitude: Double, longitude: Double, de: Double, a: Double, depuis: Double): Pair<Double, Double> {
+  fun projeter(latitude: Double, longitude: Double, de: Double, a: Double, depuis: Double, cap: Int? = null): Pair<Double, Double> {
     val ouest = cos(latitude * PI / 180) * METRES_PAR_DEGRE
     var note = Double.MAX_VALUE
     var retenu = Double.MAX_VALUE to depuis
@@ -30,7 +32,8 @@ class Ligne(val points: List<Point>) {
       val part = if (carre > 0) (-(x * dx + y * dy) / carre).coerceIn(0.0, 1.0) else 0.0
       val ecart = hypot(x + part * dx, y + part * dy)
       val lieu = cumul[i - 1] + part * (cumul[i] - cumul[i - 1])
-      val candidate = ecart + PRUDENCE * (lieu - depuis).coerceAtLeast(0.0)
+      val aRebours = cap != null && ecartDeCap(cap.toDouble(), atan2(dx, dy) * 180 / PI) > ANGLE_CONTRESENS
+      val candidate = ecart + PRUDENCE * (lieu - depuis).coerceAtLeast(0.0) + if (aRebours) MAUVAIS_SENS_M else 0.0
       if (candidate < note) {
         note = candidate
         retenu = ecart to lieu
@@ -53,6 +56,8 @@ class Ligne(val points: List<Point>) {
     return (atan2(est, b.latitude() - a.latitude()) * 180 / PI).mod(360.0)
   }
 }
+
+fun Ligne.aContresens(lieu: Double, cap: Int?) = cap != null && ecartDeCap(cap.toDouble(), cap(lieu)) > ANGLE_CONTRESENS
 
 fun ecartDeCap(a: Double, b: Double) = abs((a - b + 540).mod(360.0) - 180)
 

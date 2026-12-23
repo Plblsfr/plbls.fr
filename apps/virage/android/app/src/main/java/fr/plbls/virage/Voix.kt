@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.edit
@@ -22,7 +23,9 @@ class Voix(private val contexte: Context) {
     .build()
   private val attention = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(usage).build()
   private var moteur: TextToSpeech? = null
-  private var enAttente: String? = null
+  private var enAttente: Pair<String, Parole>? = null
+  private val file = FileVocale()
+  private var numero = 0L
   val muette = MutableStateFlow(reglages.getBoolean(MUET, false))
   val absente = MutableStateFlow(false)
 
@@ -44,35 +47,55 @@ class Voix(private val contexte: Context) {
       object : UtteranceProgressListener() {
         override fun onStart(id: String?) = Unit
 
-        override fun onDone(id: String?) = rendreLeSon()
+        override fun onDone(id: String?) = finir(id)
 
-        override fun onStop(id: String?, interrompue: Boolean) = rendreLeSon()
+        override fun onStop(id: String?, interrompue: Boolean) = finir(id)
 
         @Deprecated("Deprecated in Java")
-        override fun onError(id: String?) = rendreLeSon()
+        override fun onError(id: String?) = finir(id)
       },
     )
     prete = true
-    enAttente?.let(::dire)
+    enAttente?.let { (texte, parole) -> dire(texte, parole) }
     enAttente = null
   }
 
   private var prete = false
 
-  fun dire(texte: String) {
+  fun dire(texte: String, parole: Parole = Parole.ALERTE) {
     if (muette.value) return
     if (!prete) {
-      enAttente = texte
+      enAttente = texte to parole
       return
     }
-    audio.requestAudioFocus(attention)
-    if (moteur?.speak(texte.replace(DECIMALE, "$1,$2"), TextToSpeech.QUEUE_ADD, null, "consigne") != TextToSpeech.SUCCESS) rendreLeSon()
+    file.ajouter(texte, parole, SystemClock.elapsedRealtime())
+    parler()
+  }
+
+  private fun parler() {
+    if (file.occupee(SystemClock.elapsedRealtime())) return
+    while (true) {
+      val message = file.suivant(SystemClock.elapsedRealtime()) ?: return rendreLeSon()
+      audio.requestAudioFocus(attention)
+      if (moteur?.speak(message.texte.replace(DECIMALE, "$1,$2"), TextToSpeech.QUEUE_FLUSH, null, "${++numero}") == TextToSpeech.SUCCESS) return
+      file.finir()
+    }
+  }
+
+  private fun finir(id: String?) = contexte.mainExecutor.execute {
+    if (id == "$numero") {
+      file.finir()
+      parler()
+    }
   }
 
   fun basculer() {
     muette.value = !muette.value
     reglages.edit { putBoolean(MUET, muette.value) }
-    if (muette.value) moteur?.stop()
+    if (muette.value) {
+      file.vider()
+      moteur?.stop()
+    }
   }
 
   fun fermer() {
@@ -80,10 +103,11 @@ class Voix(private val contexte: Context) {
     moteur = null
     prete = false
     enAttente = null
+    file.vider()
     rendreLeSon()
   }
 
   private fun rendreLeSon() {
-    if (moteur?.isSpeaking != true) audio.abandonAudioFocusRequest(attention)
+    audio.abandonAudioFocusRequest(attention)
   }
 }
