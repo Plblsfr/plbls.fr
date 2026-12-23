@@ -997,7 +997,7 @@ mod tests {
         e.utilisateur("alice").await;
         let mut w = e.connect_ready("alice").await;
         e.permission_hs.store(true, Ordering::SeqCst);
-        e.avancer(Duration::from_secs(31));
+        e.avancer(crate::permission::SECOURS + Duration::from_secs(31));
         let debut = Instant::now();
         assert_eq!(
             fermeture(&mut w).await,
@@ -1014,7 +1014,7 @@ mod tests {
         let a = e.utilisateur("alice").await;
         let mut w = e.connect_ready("alice").await;
         e.permission_hs.store(true, Ordering::SeqCst);
-        e.avancer(Duration::from_secs(31));
+        e.avancer(crate::permission::SECOURS + Duration::from_secs(31));
         let avant = e.permission.appels();
         jusqua(|| e.permission.appels() >= avant + 2).await;
         assert!(e.state.hub().online(&a));
