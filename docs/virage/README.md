@@ -53,7 +53,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
-  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé. Rien ne change sans accord.
+  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
+  une fermeture en un seul point compte à moins de 15 m du tracé. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, il n'y a rien à éviter.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
   Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part

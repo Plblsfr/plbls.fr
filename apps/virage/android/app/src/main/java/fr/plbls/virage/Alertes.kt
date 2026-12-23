@@ -12,6 +12,7 @@ import org.maplibre.geojson.Point
 private const val PAS_M = 25.0
 private const val COULOIR_M = 35.0
 private const val COULOIR_POINT_M = 60.0
+private const val COULOIR_FERMETURE_M = 15.0
 private const val PART_COMMUNE = 0.4
 private const val COMMUN_M = 150.0
 private const val AFFICHAGE_M = 2000.0
@@ -37,9 +38,9 @@ data class Alerte(
 
 data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
 
-data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double) {
+data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val ecart: Double = 0.0) {
   private val longueur by lazy { Ligne(alerte.points).longueur }
-  val fermee get() = alerte.genre == FERMETURE && fin > debut
+  val fermee get() = alerte.genre == FERMETURE && ecart <= COULOIR_FERMETURE_M
 
   fun retardS(parcouru: Double): Int = when {
     fin <= parcouru -> 0
@@ -127,7 +128,7 @@ private fun placer(alerte: Alerte, route: Ligne, de: Double, a: Double): Reperee
   if (alerte.points.size < 2) {
     val (ecart, lieu) = projeter(alerte.points.first())
     val oppose = alerte.cap?.let { ecartDeCap(route.cap(lieu), it.toDouble()) > 90 } ?: false
-    return if (ecart > COULOIR_POINT_M || oppose) null else Reperee(alerte, lieu, lieu)
+    return if (ecart > COULOIR_POINT_M || oppose) null else Reperee(alerte, lieu, lieu, ecart)
   }
   val trace = Ligne(alerte.points)
   val pas = (trace.longueur / PAS_M).roundToInt().coerceIn(1, 400)

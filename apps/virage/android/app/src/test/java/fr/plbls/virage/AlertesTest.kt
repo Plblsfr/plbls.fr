@@ -91,6 +91,8 @@ class AlertesTest {
     val autre = trajet(nord(0.0), nord(0.0, 2000.0), nord(10_000.0, 2000.0), nord(10_000.0)).copy(dureeS = 900)
     assertNull(choisirDetour(listOf(meme), 600, true, listOf(fermee)))
     assertEquals(autre to -300, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee)))
+    assertEquals(autre to -300, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(points = listOf(nord(4000.0, 10.0))))))
+    assertEquals(meme to 0, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(points = listOf(nord(4000.0, 40.0))))))
     assertEquals(meme to 0, choisirDetour(listOf(meme, autre), 600, true, listOf(fermee.copy(cap = 180, points = fermee.points.reversed()))))
   }
 
