@@ -11,7 +11,19 @@ private const val ECART_M = 45.0
 private const val ECART_TOURNE_M = 20.0
 private const val ANGLE_TOURNE = 60.0
 private const val ECARTS_AVANT_RECALCUL = 2
+private const val CONTRESENS_AVANT_RECALCUL = 3
 private const val ARRIVEE_M = 30.0
+private const val ARRIVEE_ARRET_M = 100.0
+private const val ARRET_MS = 2 * 60_000L
+const val ARRET_VITESSE = 1.0
+private const val RECUL_M = 30.0
+private val BRETELLES = 17..24
+private val ARRIVEES = 4..6
+private const val BRETELLE_M = 300.0
+private const val ECART_BRETELLE_M = 20.0
+private const val ELOIGNEMENT_M = 1.0
+private const val SORTIE_ROND_M = 25.0
+const val IMPRECIS_M = 50.0
 private const val MINUTE_MS = 60_000L
 private const val ENTREE_ROND = 26
 private const val SORTIE_ROND = 27
@@ -43,7 +55,11 @@ data class Guidage(
   val arrive: Boolean,
   val limite: Limite? = null,
   val rue: String = "",
+  val bretelle: Boolean = false,
+  val rejoindre: Boolean = false,
 )
+
+data class Consigne(val texte: String, val urgente: Boolean)
 
 class Guide(private val trajet: Trajet) {
   val ligne = Ligne(trajet.trace)
@@ -53,66 +69,120 @@ class Guide(private val trajet: Trajet) {
   var parcouru = 0.0
     private set
   private var ecarts = 0
+  private var dernierEcart = 0.0
+  private var contresens = 0
+  private var limite: Limite? = null
+  private var vue: Long? = null
+  private var arret: Long? = null
   private var prochaine = 0
   private var annonce = Double.MAX_VALUE
 
-  fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long, cap: Int? = null): Pair<Guidage, String?> {
-    var (ecart, lieu) = ligne.projeter(latitude, longitude, parcouru - RETOUR_M, parcouru + AVANCE_M, parcouru)
-    if (ecart > ligne.tolerance(lieu, precision, cap)) {
-      val partout = ligne.projeter(latitude, longitude, 0.0, ligne.longueur, parcouru)
+  val surLeTrajet get() = ecarts == 0 && contresens == 0
+
+  fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long, cap: Int? = null): Pair<Guidage, Consigne?> {
+    val imprecise = precision > IMPRECIS_M
+    val sens = cap.takeUnless { imprecise }
+    var (ecart, lieu) = ligne.projeter(latitude, longitude, parcouru - RETOUR_M, parcouru + AVANCE_M, parcouru, sens)
+    if (!suit(ecart, lieu, precision, sens)) {
+      val partout = ligne.projeter(latitude, longitude, 0.0, ligne.longueur, parcouru, sens)
       ecart = partout.first
       lieu = partout.second
     }
-    if (ecart <= ligne.tolerance(lieu, precision, cap)) {
+    if (suit(ecart, lieu, precision, sens)) {
       ecarts = 0
-      parcouru = lieu
+      contresens = if (ligne.aContresens(lieu, sens)) contresens + 1 else 0
+      parcouru = if (imprecise) lieu.coerceIn(parcouru, parcouru + vitesse * secondesDepuis(vue, maintenant)) else lieu
+      vue = maintenant
     } else {
       ecarts++
     }
-    val horsRoute = ecarts >= ECARTS_AVANT_RECALCUL
-    val rang = departs.indexOfFirst { it > parcouru }.let { if (it < 0) manoeuvres.lastIndex else it }
+    dernierEcart = ecart
+    return situer(vitesse, maintenant)
+  }
+
+  fun estimer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
+    if (surLeTrajet) {
+      val devant = (parcouru + vitesse * secondesDepuis(vue, maintenant)).coerceAtMost(ligne.longueur - ARRIVEE_ARRET_M)
+      parcouru = max(parcouru, devant)
+      vue = maintenant
+    }
+    val (guidage, consigne) = situer(vitesse, maintenant)
+    return guidage.copy(arrive = false) to consigne.takeIf { vitesse > 0 }
+  }
+
+  private fun situer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
+    arret = if (vitesse < ARRET_VITESSE) arret ?: maintenant else null
+    val horsRoute = ecarts >= ECARTS_AVANT_RECALCUL || contresens >= CONTRESENS_AVANT_RECALCUL
+    val rang = rang(vitesse)
     val distance = (departs[rang] - parcouru).coerceAtLeast(0.0)
     val reste = ligne.longueur - parcouru
-    val arrive = !horsRoute && reste < ARRIVEE_M
+    val gare = reste < ARRIVEE_ARRET_M && secondesDepuis(arret, maintenant) * 1000 >= ARRET_MS
+    val arrive = !horsRoute && (reste < ARRIVEE_M || gare)
     val voix = when {
-      ecarts > 0 -> null
+      !surLeTrajet -> null
       rang != prochaine -> franchir(rang, distance, vitesse) ?: annoncer(rang, distance, vitesse, arrive)
       else -> annoncer(rang, distance, vitesse, arrive)
     }
-    val limite = if (ecarts > 0) null else limites.lastOrNull { it.first <= parcouru }?.second
+    if (ecarts == 0) limite = limites.lastOrNull { it.first <= parcouru }?.second
     val secondes = resteS(rang, distance)
     return Guidage(
       manoeuvres[rang], manoeuvres.getOrNull(rang + if (sortDuRond(rang + 1)) 2 else 1), arrondir(distance), arrondir(reste), secondes,
       (maintenant + secondes * 1000L) / MINUTE_MS * MINUTE_MS, horsRoute, arrive, limite,
-      manoeuvres[(rang - 1).coerceAtLeast(0)].rue,
+      manoeuvres[(rang - 1).coerceAtLeast(0)].rue, bretelle = surBretelle(parcouru),
     ) to voix
+  }
+
+  private fun secondesDepuis(debut: Long?, maintenant: Long) = if (debut == null) 0.0 else (maintenant - debut).coerceAtLeast(0) / 1000.0
+
+  private fun suit(ecart: Double, lieu: Double, precision: Double, cap: Int?): Boolean {
+    val seSepare = surBretelle(lieu) && ecart > max(ECART_BRETELLE_M, 2 * precision) && ecart > dernierEcart + ELOIGNEMENT_M
+    return !seSepare && ecart <= ligne.tolerance(lieu, precision, cap)
+  }
+
+  private fun surBretelle(lieu: Double): Boolean {
+    val derniere = departs.indexOfLast { it <= lieu }
+    return derniere >= 0 && manoeuvres[derniere].type in BRETELLES && lieu - departs[derniere] < BRETELLE_M
+  }
+
+  private fun rang(vitesse: Double): Int {
+    val rang = departs.indexOfFirst { it > parcouru }.let { if (it < 0) manoeuvres.lastIndex else it }
+    val tremble = when {
+      prochaine == 0 -> false
+      rang < prochaine -> parcouru > departs[prochaine - 1] - RECUL_M
+      rang > prochaine -> vitesse < ARRET_VITESSE && parcouru < departs[prochaine] + RECUL_M
+      else -> false
+    }
+    return if (tremble) prochaine else rang
   }
 
   private fun sortDuRond(rang: Int) = manoeuvres.getOrNull(rang)?.type == SORTIE_ROND && manoeuvres[rang - 1].type == ENTREE_ROND
 
-  private fun franchir(rang: Int, distance: Double, vitesse: Double): String? {
+  private fun franchir(rang: Int, distance: Double, vitesse: Double): Consigne? {
     val franchie = manoeuvres[(rang - 1).coerceAtLeast(0)]
     val depart = prochaine == 0
     prochaine = rang
     annonce = Double.MAX_VALUE
     val texte = if (depart && rang == 1) franchie.avant else franchie.apres
-    return texte.takeIf { it.isNotEmpty() && distance > 1.3 * seuils(vitesse).first() }
+    return Consigne(texte, false).takeIf { texte.isNotEmpty() && distance > 1.3 * seuils(vitesse).first() }
   }
 
-  private fun annoncer(rang: Int, distance: Double, vitesse: Double, arrive: Boolean): String? {
+  private fun annoncer(rang: Int, distance: Double, vitesse: Double, arrive: Boolean): Consigne? {
     val manoeuvre = manoeuvres[rang]
     val derniere = rang == manoeuvres.lastIndex
-    val proche = if (derniere) ARRIVEE_M else max(ECART_M, vitesse * 7)
+    val sortie = sortDuRond(rang)
+    if (sortie && departs[rang] - departs[rang - 1] < 2 * SORTIE_ROND_M) return null
+    val proche = if (derniere) ARRIVEE_M else if (sortie) SORTIE_ROND_M else max(ECART_M, vitesse * 7)
     if (arrive || distance <= proche) {
       if (annonce == 0.0) return null
       annonce = 0.0
-      return manoeuvre.avant.ifEmpty { manoeuvre.texte }
+      return Consigne(manoeuvre.avant.ifEmpty { manoeuvre.texte }, true)
     }
+    if (sortie) return null
     val seuil = seuils(vitesse).lastOrNull { distance <= it } ?: return null
     if (seuil >= annonce || distance < 1.8 * proche) return null
     annonce = seuil
     val alerte = manoeuvre.alerte.ifEmpty { manoeuvre.texte }
-    return "Dans ${distanceParlee(distance)}, ${alerte.replaceFirstChar(Char::lowercase)}"
+    return Consigne("Dans ${distanceParlee(distance)}, ${alerte.replaceFirstChar(Char::lowercase)}", false)
   }
 
   private fun seuils(vitesse: Double) = when {
@@ -127,6 +197,20 @@ class Guide(private val trajet: Trajet) {
     val longueur = departs[rang] - departs[rang - 1]
     return (ensuite + if (longueur > 0) manoeuvres[rang - 1].dureeS * distance / longueur else 0.0).roundToInt()
   }
+}
+
+fun decrire(manoeuvres: List<Manoeuvre>, trace: List<Point>) =
+  decrireRonds(manoeuvres, trace).mapIndexed { i, m -> if (m.type in ARRIVEES) decrireArrivee(m, etape = i < manoeuvres.lastIndex) else m }
+
+private fun decrireArrivee(manoeuvre: Manoeuvre, etape: Boolean): Manoeuvre {
+  val cote = when (manoeuvre.type) {
+    5 -> " à droite"
+    6 -> " à gauche"
+    else -> ""
+  }
+  val lieu = if (etape) "ton étape" else "destination"
+  val fin = "à $lieu${if (cote.isEmpty()) "" else ",$cote"}."
+  return manoeuvre.copy(nom = (if (etape) "Étape" else "Arrivée") + cote, texte = "Tu es $fin", avant = "Tu es $fin", alerte = "Tu seras $fin", apres = "")
 }
 
 fun decrireRonds(manoeuvres: List<Manoeuvre>, trace: List<Point>): List<Manoeuvre> {

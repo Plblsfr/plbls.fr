@@ -71,13 +71,36 @@ class TrajetsTest {
   }
 
   @Test
+  fun signaleLesBouchonsInconnus() {
+    fun inconnus(trafic: String?) = ressource("trajets.json").let { reponse ->
+      trafic?.let { reponse.getJSONArray("trajets").getJSONObject(0).put("trafic", JSONObject(it)) }
+      lireTrajets(reponse).first().bouchonsInconnus
+    }
+    assertTrue(inconnus("""{"etat":"absente","active":true}"""))
+    assertFalse(inconnus("""{"etat":"absente","active":false}"""))
+    assertFalse(inconnus("""{"etat":"fraiche","active":true}"""))
+    assertFalse(inconnus("""{"etat":"ancienne","active":true}"""))
+    assertFalse(inconnus(null))
+  }
+
+  @Test
+  fun litEtEcritLaConsommation() {
+    assertEquals(listOf(6.5, 7.0, 40.0), listOf(" 6,5", "7", "40.0").map(::lireConso))
+    listOf("", "0", "40,1", "-3", "1,2,3", "abc").forEach { assertNull(lireConso(it)) }
+    assertEquals(listOf("6,5", "7"), listOf(6.5, 7.0).map(::texteConso))
+  }
+
+  @Test
   fun choisitUnDetourQuiEnVautLaPeine() {
     val base = lireTrajets(ressource("trajets.json")).first().copy(dureeS = 1000)
     val bouche = base.copy(retardS = 600)
     val detour = base.copy(genre = "sans_bouchon", dureeS = 1200)
-    assertEquals(detour to 400, choisirDetour(listOf(bouche, detour), 1600, false))
-    assertNull(choisirDetour(listOf(bouche, detour), 1300, false))
-    assertEquals(detour to -200, choisirDetour(listOf(base.copy(fermeture = true), detour), 1000, true))
+    assertEquals(detour to 400, choisirDetour(listOf(bouche, detour), 1600, false, emptyList()))
+    assertNull(choisirDetour(listOf(bouche, detour), 1300, false, emptyList()))
+    assertEquals(detour to -200, choisirDetour(listOf(base.copy(fermeture = true), detour), 1000, true, emptyList()))
+    val inconnu = base.copy(dureeS = 1000, bouchonsInconnus = true)
+    assertNull(choisirDetour(listOf(inconnu), 1600, false, emptyList()))
+    assertEquals(inconnu to 600, choisirDetour(listOf(inconnu), 1600, true, emptyList()))
     assertEquals(1, meilleur(listOf(bouche, detour, base.copy(genre = "sans_peage"))))
     assertEquals(0, meilleur(emptyList()))
   }

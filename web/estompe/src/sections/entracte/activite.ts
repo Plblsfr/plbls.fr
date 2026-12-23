@@ -84,6 +84,8 @@ export function gauges(s: ActivitySystem): Gauge[] {
   return liste
 }
 
+export const runningEncodes = (list: Pick<ActivityTranscode, 'copy' | 'memory'>[]) => list.filter((t) => !t.copy && t.memory != null).length
+
 export function coverage(t: Pick<ActivityTranscode, 'covered' | 'duration'>): number | null {
   if (!t.duration || t.duration <= 0) return null
   return Math.min(100, Math.max(0, Math.round((t.covered / t.duration) * 100)))

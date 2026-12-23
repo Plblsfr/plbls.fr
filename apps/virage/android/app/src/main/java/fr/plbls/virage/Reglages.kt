@@ -7,6 +7,7 @@ import java.io.File
 import java.io.IOException
 
 private const val ESSENCE = "essence"
+private const val CONSOMMATION = "consommation"
 private const val FORME = "fleche_forme"
 private const val TEINTE = "fleche_teinte"
 private const val TAILLE = "fleche_taille"
@@ -40,6 +41,10 @@ class Reglages(private val contexte: Context) {
   var essence: Essence
     get() = Essence.entries.find { it.name == memoire.getString(ESSENCE, null) } ?: Essence.E10
     set(valeur) = memoire.edit { putString(ESSENCE, valeur.name) }
+
+  var consommation: Double?
+    get() = memoire.getString(CONSOMMATION, null)?.let(::lireConso)
+    set(valeur) = memoire.edit { putString(CONSOMMATION, valeur?.toString()) }
 
   var fleche: Fleche
     get() {
@@ -80,7 +85,7 @@ class Reglages(private val contexte: Context) {
   }
 }
 
-fun Virage.cadranVisible() = (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
+fun Virage.cadranVisible() = gpsPerdu.value || (reglages[Reglage.VITESSE] || reglages[Reglage.LIMITATION]) &&
   (enRoute.value != null || reglages[Reglage.SANS_DESTINATION])
 
 fun Virage.rueVisible() = rue.value.takeIf { reglages[Reglage.NOM_RUE] }.orEmpty()

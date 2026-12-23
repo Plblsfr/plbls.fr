@@ -1,6 +1,8 @@
 const VIDEOS: [&str; 6] = ["mkv", "mp4", "m4v", "webm", "mov", "avi"];
 const SOUS_TITRES: [&str; 4] = ["srt", "vtt", "ass", "ssa"];
 const CODECS_SOUS_TITRES: [&str; 6] = ["srt", "subrip", "vtt", "webvtt", "ass", "ssa"];
+const CODECS_SOUS_TITRES_IMAGE: [&str; 4] =
+    ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"];
 const INTERDITES: [&str; 17] = [
     "exe", "bat", "cmd", "scr", "ps1", "sh", "lnk", "msi", "zip", "rar", "7z", "iso", "nfo", "txt",
     "url", "html", "htm",
@@ -108,6 +110,10 @@ pub fn sous_titre_autorise(codec: &str, chemin: Option<&str>) -> bool {
             VIDEOS.contains(&s.as_str()) || INTERDITES.contains(&s.as_str())
         })
         && SOUS_TITRES.contains(&segments[segments.len() - 1].to_ascii_lowercase().as_str())
+}
+
+pub fn sous_titre_image(codec: &str) -> bool {
+    CODECS_SOUS_TITRES_IMAGE.contains(&codec)
 }
 
 #[cfg(test)]

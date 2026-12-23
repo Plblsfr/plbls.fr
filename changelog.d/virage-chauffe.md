@@ -1,0 +1,1 @@
+- [x] Virage : moins de chauffe du téléphone. En suivant la voiture, la carte est redessinée environ 30 fois par seconde au lieu de suivre la fréquence de l'écran, et plus du tout à l'arrêt. Branché à la voiture, le téléphone laisse son écran s'éteindre au lieu d'afficher la carte une seconde fois. Non vérifié : température et batterie sur un vrai téléphone, vraie voiture.

@@ -3,11 +3,12 @@ use axum::{
     http::{HeaderValue, header},
     response::Response,
 };
-use sqlx::Row;
+use sqlx::{PgPool, Row};
 
 use crate::{etat::AppState, http, tmdb::Tmdb};
 
 pub const LARGEURS: [u32; 3] = [342, 500, 1280];
+const CONSERVATION_JOURS: i32 = 30;
 
 fn cle(chemin: &str, largeur: u32) -> String {
     format!("{largeur}{chemin}")
@@ -19,12 +20,21 @@ pub async fn lire(
     largeur: u32,
 ) -> Result<Option<(String, Vec<u8>)>, Response> {
     let c = cle(chemin, largeur);
-    if let Some(l) = sqlx::query("SELECT mime, octets FROM images WHERE cle = $1")
-        .bind(&c)
-        .fetch_optional(state.pool())
-        .await
-        .map_err(http::bd)?
+    if let Some(l) = sqlx::query(
+        "SELECT mime, octets, lu_le < now() - interval '1 day' FROM images WHERE cle = $1",
+    )
+    .bind(&c)
+    .fetch_optional(state.pool())
+    .await
+    .map_err(http::bd)?
     {
+        if l.get(2) {
+            sqlx::query("UPDATE images SET lu_le = now() WHERE cle = $1")
+                .bind(&c)
+                .execute(state.pool())
+                .await
+                .map_err(http::bd)?;
+        }
         return Ok(Some((l.get(0), l.get(1))));
     }
     match Tmdb::new(state.config(), state.http())
@@ -52,6 +62,21 @@ pub async fn lire(
             ))
         }
     }
+}
+
+pub async fn nettoyer(pool: &PgPool) -> Result<u64, sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM images i WHERE i.lu_le < now() - make_interval(days => $1)
+           AND NOT EXISTS (
+             SELECT 1 FROM (
+               SELECT affiche AS chemin FROM titres UNION ALL SELECT fond FROM titres
+               UNION ALL SELECT affiche FROM saisons UNION ALL SELECT affiche FROM demandes
+             ) u WHERE u.chemin = regexp_replace(i.cle, '^[0-9]+', ''))",
+    )
+    .bind(CONSERVATION_JOURS)
+    .execute(pool)
+    .await
+    .map(|r| r.rows_affected())
 }
 
 pub async fn precharger(state: &AppState, chemin: &str) {

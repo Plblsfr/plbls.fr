@@ -12,7 +12,7 @@
   const droits = $derived(app.entracteMe?.permissions)
   const links = $derived(rubriques(droits, films))
   const notifier = async () => {
-    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée de tes demandes.')
+    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée des demandes.')
     else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')
   }
 </script>
@@ -30,8 +30,8 @@
       {:else if l.count}<span class="v-mono v-mute">{l.count}</span>{/if}
     </a>
   {/each}
-  {#if droits?.request && entracte.push === 'off'}
-    <button class="plbls-button plbls-button--compact plbls-button--contour film-notif" onclick={() => void notifier()}><Icon name="cloche" size={16} /> Être prévenu de mes demandes</button>
+  {#if (droits?.request || droits?.admin) && entracte.push === 'off'}
+    <button class="plbls-button plbls-button--compact plbls-button--contour film-notif" onclick={() => void notifier()}><Icon name="cloche" size={16} /> Être prévenu des demandes</button>
   {/if}
   {#if app.phase !== 'sections'}<p class="v-well v-note film-hint">Rejoins un salon cinéma pour lancer une séance à plusieurs.</p>{/if}
   <p class="v-note film-tmdb">{TMDB_ATTRIBUTION}</p>

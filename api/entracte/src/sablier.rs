@@ -126,6 +126,7 @@ pub async fn abandons(pool: &PgPool, jours: i32) -> Result<Vec<Evenement>, sqlx:
          WHERE t.id = p.titre_id AND p.abandon_le IS NULL AND NOT p.termine AND p.position > 0
            AND p.maj < now() - make_interval(days => $1)
            AND NOT EXISTS (SELECT 1 FROM vus v WHERE v.sub = p.sub AND v.titre_id = p.titre_id)
+           AND NOT EXISTS (SELECT 1 FROM marques m WHERE m.sub = p.sub AND m.titre_id = p.titre_id AND m.vu)
          RETURNING p.sub, p.titre_id, t.genre, t.serie_id, p.maj + make_interval(days => $1)",
     )
     .bind(jours)
@@ -181,7 +182,8 @@ impl fmt::Display for Rapport {
 pub async fn historique(pool: &PgPool) -> Result<Vec<Evenement>, sqlx::Error> {
     let mut evenements = Vec::new();
     let lignes = sqlx::query(
-        "SELECT sub, titre_id, t.genre, t.serie_id, v.vu_le, p.position, p.maj, coalesce(p.duree, t.duree)
+        "SELECT sub, titre_id, t.genre, t.serie_id, v.vu_le, p.position, p.maj,
+           coalesce(p.duree, t.duree) / (1 + (SELECT count(*) FROM titres_jumeaux j WHERE j.titre_id = t.id))
          FROM progression p FULL JOIN vus v USING (sub, titre_id) JOIN titres t ON t.id = titre_id
          ORDER BY sub, titre_id",
     )

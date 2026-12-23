@@ -23,13 +23,16 @@ pub const PALIERS: [(&str, i64); 3] = [("1080p", 1080), ("720p", 720), ("480p", 
 pub const COLONNES: &str = "t.id, t.genre, t.titre, t.titre_original, t.annee, t.resume, t.genres, t.saison, t.episode,
     t.serie_id, s.titre AS serie_titre, (t.affiche IS NOT NULL OR s.affiche IS NOT NULL) AS a_affiche,
     (t.fond IS NOT NULL OR s.fond IS NOT NULL) AS a_fond, t.duree, t.present,
-    p.position, p.duree AS p_duree, v.vu_le";
+    CASE WHEN m.vu IS FALSE THEN nullif(p.position, 0) ELSE p.position END AS position,
+    coalesce(p.duree, t.duree, 0) AS p_duree, coalesce(m.vu, v.vu_le IS NOT NULL) AS vu,
+    CASE WHEN m.vu IS FALSE OR NOT v.historique THEN NULL ELSE v.vu_le END AS vu_le";
 
 pub fn jointures(sub_param: &str) -> String {
     format!(
         "FROM titres t LEFT JOIN titres s ON s.id = t.serie_id
          LEFT JOIN progression p ON p.titre_id = t.id AND p.sub = {sub_param}
-         LEFT JOIN vus v ON v.titre_id = t.id AND v.sub = {sub_param}"
+         LEFT JOIN vus v ON v.titre_id = t.id AND v.sub = {sub_param}
+         LEFT JOIN marques m ON m.titre_id = t.id AND m.sub = {sub_param}"
     )
 }
 
@@ -43,7 +46,8 @@ pub fn genre_public(g: &str) -> &'static str {
 
 pub fn public(l: &PgRow) -> Value {
     let position: Option<f64> = l.get("position");
-    let vu: Option<DateTime<Utc>> = l.get("vu_le");
+    let vu: bool = l.get("vu");
+    let vu_le: Option<DateTime<Utc>> = l.get("vu_le");
     json!({
         "id": l.get::<Uuid, _>("id"),
         "kind": genre_public(l.get::<String, _>("genre").as_str()),
@@ -60,12 +64,12 @@ pub fn public(l: &PgRow) -> Value {
         "backdrop": l.get::<bool, _>("a_fond"),
         "duration": l.get::<Option<f64>, _>("duree"),
         "available": l.get::<bool, _>("present"),
-        "progress": position.map(|p| json!({
+        "progress": position.or(vu.then_some(0.0)).map(|p| json!({
             "position": p,
-            "duration": l.get::<Option<f64>, _>("p_duree"),
-            "seen": vu.is_some(),
+            "duration": l.get::<f64, _>("p_duree"),
+            "seen": vu,
         })),
-        "seen_at": vu.as_ref().map(horodatage),
+        "seen_at": vu_le.as_ref().map(horodatage),
     })
 }
 
@@ -191,7 +195,8 @@ pub async fn fichier_de(
     titre: Uuid,
 ) -> Result<Option<(Uuid, String, Analyse)>, Response> {
     let l = sqlx::query(
-        "SELECT id, chemin, infos FROM fichiers WHERE titre_id = $1 ORDER BY taille DESC LIMIT 1",
+        "SELECT f.id, f.chemin, f.infos FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+         WHERE l.titre_id = $1 ORDER BY f.taille DESC, f.id LIMIT 1",
     )
     .bind(titre)
     .fetch_optional(state.pool())
@@ -252,6 +257,7 @@ pub fn pistes(a: &Analyse) -> Value {
         "subtitles": a.sous_titres.iter().enumerate().map(|(n, s)| json!({
             "n": n, "label": libelle_sous_titre(s), "language": s.langue, "forced": s.force,
         })).collect::<Vec<_>>(),
+        "image_subtitles": a.sous_titres_image.as_ref().map(Vec::len),
         "qualities": paliers(a),
     })
 }
@@ -322,7 +328,9 @@ pub async fn episodes(
 ) -> Result<Response, Response> {
     let id = uuid(&id)?;
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLONNES} {} WHERE t.serie_id = $2 AND t.saison = $3 ORDER BY t.episode",
+        "SELECT {COLONNES}, (SELECT f.id FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+           WHERE l.titre_id = t.id ORDER BY f.taille DESC, f.id LIMIT 1) AS fichier
+         {} WHERE t.serie_id = $2 AND t.saison = $3 ORDER BY t.episode",
         jointures("$1")
     )))
     .bind(p.sub())
@@ -331,9 +339,15 @@ pub async fn episodes(
     .fetch_all(state.pool())
     .await
     .map_err(bd)?;
-    Ok(ok(
-        &json!({ "items": lignes.iter().map(public).collect::<Vec<_>>() }),
-    ))
+    let items: Vec<Value> = lignes
+        .iter()
+        .map(|l| {
+            let mut v = public(l);
+            v["file_id"] = json!(l.get::<Option<Uuid>, _>("fichier"));
+            v
+        })
+        .collect();
+    Ok(ok(&json!({ "items": items })))
 }
 
 pub async fn image(

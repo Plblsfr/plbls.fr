@@ -29,9 +29,10 @@ const CLE_MODE: &str = "intros_mode";
 const EXTENSIONS: [&str; 6] = ["mkv", "mp4", "m4v", "webm", "avi", "mov"];
 
 const SIGNATURES: &str = "SELECT t.serie_id, t.saison,
-       md5(string_agg(f.id::text || ':' || f.taille::text || ':' || coalesce(extract(epoch FROM f.modifie_le)::text, ''), ',' ORDER BY f.id)) AS signature,
+       md5(coalesce(string_agg(f.id::text || ':' || f.taille::text || ':' || coalesce(extract(epoch FROM f.modifie_le)::text, ''), ',' ORDER BY f.id)
+         FILTER (WHERE f.titre_id = t.id), '')) AS signature,
        count(DISTINCT t.id) AS episodes
-     FROM titres t JOIN fichiers f ON f.titre_id = t.id
+     FROM titres t JOIN fichiers_titres l ON l.titre_id = t.id JOIN fichiers f ON f.id = l.fichier_id
      WHERE t.genre = 'episode'
      GROUP BY t.serie_id, t.saison";
 
@@ -308,7 +309,7 @@ pub fn apres_intro(generique: Option<Segment>, intro: Option<Segment>) -> Option
 async fn comparer_partie(
     state: &AppState,
     outil: Outil,
-    episodes: &[Episode],
+    episodes: &[&Episode],
     partie: Partie,
 ) -> Result<Vec<Option<Segment>>, String> {
     let mut lus: Vec<(usize, f64, Vec<u32>)> = Vec::new();
@@ -360,9 +361,9 @@ async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<V
         "SELECT titre, fichier, chemin, taille, modifie_le, duree FROM (
            SELECT DISTINCT ON (t.id) t.id AS titre, t.episode, f.id AS fichier, f.chemin, f.taille, f.modifie_le,
              coalesce(CASE WHEN jsonb_typeof(f.infos->'duree') = 'number' THEN (f.infos->>'duree')::double precision END, t.duree) AS duree
-           FROM titres t JOIN fichiers f ON f.titre_id = t.id
+           FROM titres t JOIN fichiers_titres l ON l.titre_id = t.id JOIN fichiers f ON f.id = l.fichier_id
            WHERE t.genre = 'episode' AND t.serie_id = $1 AND t.saison = $2
-           ORDER BY t.id, f.taille DESC) e
+           ORDER BY t.id, f.taille DESC, f.id) e
          ORDER BY episode",
     )
     .bind(serie)
@@ -381,26 +382,38 @@ async fn analyser_saison(state: &AppState, serie: Uuid, saison: i32) -> Result<V
             duree: l.get(5),
         })
         .collect();
-    if episodes.len() < 2 {
+    let mut uniques: Vec<&Episode> = Vec::new();
+    for e in &episodes {
+        if uniques.iter().all(|u| u.fichier != e.fichier) {
+            uniques.push(e);
+        }
+    }
+    if uniques.len() < 2 {
         return Ok(Verdict::Rien);
     }
     let outil = state
         .outil_empreinte()
         .await
         .ok_or("Chromaprint indisponible : ni muxer chromaprint dans ffmpeg, ni fpcalc")?;
-    let intros = comparer_partie(state, outil, &episodes, Partie::Debut).await?;
-    let generiques = match comparer_partie(state, outil, &episodes, Partie::Fin).await {
+    let intros = comparer_partie(state, outil, &uniques, Partie::Debut).await?;
+    let generiques = match comparer_partie(state, outil, &uniques, Partie::Fin).await {
         Ok(g) => g,
         Err(m) => {
             tracing::warn!("génériques de la saison {saison} : {m}");
-            vec![None; episodes.len()]
+            vec![None; uniques.len()]
         }
     };
     let bornes = |segments: Vec<Option<Segment>>| -> Bornes {
-        episodes
+        uniques
             .iter()
             .zip(segments)
-            .filter_map(|(e, s)| s.map(|s| (e.titre, e.fichier, s)))
+            .filter_map(|(u, s)| Some((u.fichier, s?)))
+            .flat_map(|(fichier, s)| {
+                episodes
+                    .iter()
+                    .filter(move |e| e.fichier == fichier)
+                    .map(move |e| (e.titre, fichier, s))
+            })
             .collect()
     };
     let generiques: Vec<Option<Segment>> = generiques
@@ -456,7 +469,7 @@ async fn enregistrer(
             for (titre, fichier, s) in trouves {
                 sqlx::query(sqlx::AssertSqlSafe(format!(
                     "INSERT INTO {table} (titre_id, fichier_id, debut, fin)
-                     SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM fichiers WHERE id = $2 AND titre_id = $1)"
+                     SELECT $1, $2, $3, $4 WHERE EXISTS (SELECT 1 FROM fichiers_titres WHERE fichier_id = $2 AND titre_id = $1)"
                 )))
                 .bind(titre)
                 .bind(fichier)
@@ -599,12 +612,13 @@ pub async fn detail(
     let lignes = sqlx::query(
         "SELECT t.id, t.saison, t.episode, t.titre,
            (SELECT coalesce(CASE WHEN jsonb_typeof(f.infos->'duree') = 'number' THEN (f.infos->>'duree')::double precision END, t.duree)
-            FROM fichiers f WHERE f.titre_id = t.id ORDER BY f.taille DESC LIMIT 1) AS duree,
+            FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+            WHERE l.titre_id = t.id ORDER BY f.taille DESC, f.id LIMIT 1) AS duree,
            i.debut, i.fin, g.debut, g.fin
          FROM titres t
          LEFT JOIN intros i ON i.titre_id = t.id
          LEFT JOIN generiques g ON g.titre_id = t.id
-         WHERE t.genre = 'episode' AND t.serie_id = $1 AND EXISTS (SELECT 1 FROM fichiers f WHERE f.titre_id = t.id)
+         WHERE t.genre = 'episode' AND t.serie_id = $1 AND EXISTS (SELECT 1 FROM fichiers_titres f WHERE f.titre_id = t.id)
          ORDER BY t.saison, t.episode",
     )
     .bind(id)
@@ -706,10 +720,10 @@ pub async fn effacer(
     for requete in [
         "DELETE FROM intros i USING titres t WHERE i.titre_id = t.id AND t.serie_id = $1",
         "DELETE FROM generiques g USING titres t WHERE g.titre_id = t.id AND t.serie_id = $1",
-        "DELETE FROM empreintes e USING fichiers f, titres t
-         WHERE e.fichier_id = f.id AND f.titre_id = t.id AND t.serie_id = $1",
-        "DELETE FROM empreintes_fin e USING fichiers f, titres t
-         WHERE e.fichier_id = f.id AND f.titre_id = t.id AND t.serie_id = $1",
+        "DELETE FROM empreintes e USING fichiers_titres f, titres t
+         WHERE e.fichier_id = f.fichier_id AND f.titre_id = t.id AND t.serie_id = $1",
+        "DELETE FROM empreintes_fin e USING fichiers_titres f, titres t
+         WHERE e.fichier_id = f.fichier_id AND f.titre_id = t.id AND t.serie_id = $1",
         "DELETE FROM intros_saisons WHERE serie_id = $1",
     ] {
         sqlx::query(requete)
