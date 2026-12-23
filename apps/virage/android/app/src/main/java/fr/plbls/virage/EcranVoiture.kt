@@ -88,7 +88,6 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         }
       }
       launch { carContext.virage.guidage.collect(::annoncer) }
-      launch { carContext.virage.vitesse.collect(cadran::limiter) }
       launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
       launch { carContext.virage.voix.muette.collect { invalidate() } }
@@ -98,7 +97,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   fun placer(position: Location) {
     carte.placer(position)
-    cadran.montrer(position)
+    cadran.montrer(position, carContext.virage.vitesse.value)
     carte.signaler(carContext.virage.bulletin.value?.alertes.orEmpty(), carContext.virage.reserveAlertes())
     if (!localise) {
       localise = true

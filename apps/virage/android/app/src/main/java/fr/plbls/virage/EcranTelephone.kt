@@ -329,7 +329,7 @@ class EcranTelephone : ComponentActivity() {
     contentDescription = getString(if (muette) R.string.remettre_voix else R.string.couper_voix)
   }
 
-  private fun afficherVitesse(position: Location) = findViewById<Cadran>(R.id.cadran).montrer(position)
+  private fun afficherVitesse(position: Location) = findViewById<Cadran>(R.id.cadran).montrer(position, virage.vitesse.value)
 
   private fun montrerSources() {
     val texte = AlertDialog.Builder(this).setTitle(R.string.sources).setMessage(getText(R.string.sources_detail))

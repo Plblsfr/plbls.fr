@@ -48,7 +48,8 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     limiter(null)
   }
 
-  fun montrer(position: Location) {
+  fun montrer(position: Location, etat: Vitesse?) {
+    limiter(etat)
     vitesse.text = SpannableStringBuilder("${kmh(position)}\n")
       .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
