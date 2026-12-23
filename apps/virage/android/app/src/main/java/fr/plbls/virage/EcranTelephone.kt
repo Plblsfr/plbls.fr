@@ -1,0 +1,463 @@
+package fr.plbls.virage
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Rect
+import android.location.Location
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.activity.viewModels
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+class EcranTelephone : ComponentActivity() {
+  private lateinit var carte: Carte
+  private val depart: Depart by viewModels()
+  private lateinit var retourSysteme: OnBackPressedCallback
+  private var autorisee = false
+
+  private val demande = registerForActivityResult(RequestMultiplePermissions()) {}
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    window.isNavigationBarContrastEnforced = false
+    val nuit = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    carte = Carte(this, lifecycle, nuit)
+    setContentView(R.layout.telephone)
+    findViewById<FrameLayout>(R.id.racine).addView(carte.vue, 0)
+    poserLesMarges()
+    ecouterLesBoutons()
+    ecouterLaRecherche()
+    if (savedInstanceState == null) {
+      demande.launch(
+        listOfNotNull(
+          Manifest.permission.ACCESS_FINE_LOCATION,
+          Manifest.permission.ACCESS_COARSE_LOCATION,
+          Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
+        ).toTypedArray(),
+      )
+      intent?.data?.let { depart.connecter(it, carte.derniere) }
+    }
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        autorisee = positionAutorisee()
+        launch {
+          combine(depart.etat, ServiceTrajet.enCours, virage.enRoute, ::Triple).collect { (etat, actif, enRoute) ->
+            afficher(etat, actif, enRoute)
+            afficherGuidage(virage.guidage.value)
+          }
+        }
+        launch { virage.guidage.collect(::afficherGuidage) }
+        launch { virage.vitesse.collect(::afficherLimite) }
+        launch { virage.proche.collect(::afficherAlerte) }
+        launch { virage.proposition.collect(::afficherOffre) }
+        launch { virage.bulletin.collect { afficherAlertes() } }
+        launch { virage.voix.muette.collect(::afficherSon) }
+        launch { virage.voix.absente.collect { if (it) Toast.makeText(this@EcranTelephone, R.string.voix_absente, Toast.LENGTH_LONG).show() } }
+        if (autorisee) {
+          virage.positions.collect {
+            carte.placer(it)
+            afficherVitesse(it)
+            afficherAlertes()
+          }
+        }
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    intent.data?.let { depart.connecter(it, carte.derniere) }
+  }
+
+  private fun poserLesMarges() {
+    val racine = findViewById<FrameLayout>(R.id.racine)
+    val bas = findViewById<View>(R.id.bas)
+    val panneau = findViewById<View>(R.id.panneau)
+    val resultats = findViewById<View>(R.id.resultats)
+    val hauteurBarre = resources.getDimensionPixelSize(R.dimen.hauteur_barre)
+    val basPanneau = resources.getDimensionPixelSize(R.dimen.marge_panneau)
+    val tete = findViewById<View>(R.id.tete)
+    val consigne = findViewById<View>(R.id.consigne).apply { clipToOutline = true }
+    val flottants = listOf(R.id.tete, R.id.retour).map { findViewById<View>(it) }
+    var haut = 0
+    ViewCompat.setOnApplyWindowInsetsListener(racine) { _, marges ->
+      val barres = marges.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      val clavier = marges.getInsets(WindowInsetsCompat.Type.ime())
+      haut = barres.top + hauteurBarre
+      flottants.forEach { it.translationY = barres.top.toFloat() }
+      panneau.updatePadding(bottom = basPanneau + barres.bottom)
+      resultats.updatePadding(top = haut, bottom = maxOf(barres.bottom, clavier.bottom))
+      marges
+    }
+    racine.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+      val plancher = bas.top + panneau.top
+      val plafond = if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut
+      val sommet = if (consigne.isVisible) plafond + (plancher - plafond) / 2 else plafond
+      carte.marges(Rect(0, sommet, racine.width, plancher), racine.width, racine.height)
+    }
+  }
+
+  private fun ecouterLesBoutons() {
+    findViewById<View>(R.id.recentrer).setOnClickListener { carte.recentrer() }
+    findViewById<View>(R.id.son).setOnClickListener { virage.voix.basculer() }
+    findViewById<View>(R.id.refus).setOnClickListener {
+      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+    findViewById<View>(R.id.retour).setOnClickListener { quitter() }
+    mapOf(R.id.carburant to Genre.CARBURANT, R.id.parking to Genre.PARKING, R.id.recharge to Genre.RECHARGE).forEach { (puce, genre) ->
+      findViewById<View>(puce).setOnClickListener { depart.montrer(genre, carte.derniere) }
+    }
+    mapOf(R.id.maison to Repere.MAISON, R.id.travail to Repere.TRAVAIL).forEach { (puce, repere) ->
+      findViewById<View>(puce).run {
+        setOnClickListener { virage.carnet.lieu(repere)?.let { depart.aller(it, carte.derniere) } ?: definir(repere) }
+        setOnLongClickListener {
+          definir(repere)
+          true
+        }
+      }
+    }
+    findViewById<View>(R.id.stations).setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, surTrajet = true) }
+    findViewById<View>(R.id.oublier).setOnClickListener { depart.oublier() }
+    findViewById<View>(R.id.prendre).setOnClickListener { virage.accepterDetour() }
+    findViewById<View>(R.id.ignorer).setOnClickListener { virage.proposition.value = null }
+    findViewById<View>(R.id.connexion).setOnClickListener { connecter() }
+    findViewById<View>(R.id.waze).setOnClickListener { (depart.etat.value as? Etat.Choix)?.let { ouvrirWaze(it.arrivee) } }
+    findViewById<View>(R.id.quitter).setOnClickListener { quitter() }
+    findViewById<View>(R.id.trajet).setOnClickListener {
+      val choix = depart.etat.value as? Etat.Choix
+      when {
+        choix == null -> if (ServiceTrajet.enCours.value) ServiceTrajet.arreter(this) else ServiceTrajet.demarrer(this)
+        choix.connexion -> connecter()
+        choix.trajets.isEmpty() -> depart.aller(choix.arrivee, carte.derniere)
+        else -> partir(choix)
+      }
+    }
+    retourSysteme = onBackPressedDispatcher.addCallback(this, false) { quitter() }
+  }
+
+  private fun definir(repere: Repere) {
+    depart.definir(repere)
+    findViewById<EditText>(R.id.recherche).requestFocus()
+    clavier().show(WindowInsetsCompat.Type.ime())
+  }
+
+  private fun ecouterLaRecherche() {
+    val champ = findViewById<EditText>(R.id.recherche)
+    champ.setOnFocusChangeListener { _, actif -> if (actif) depart.chercher(champ.text.toString(), carte.derniere) }
+    champ.doAfterTextChanged { if (champ.hasFocus()) depart.chercher(it.toString(), carte.derniere) }
+    champ.setOnEditorActionListener { _, _, _ ->
+      clavier().hide(WindowInsetsCompat.Type.ime())
+      true
+    }
+    findViewById<View>(R.id.effacer).setOnClickListener { champ.text.clear() }
+  }
+
+  private fun clavier() = WindowCompat.getInsetsController(window, window.decorView)
+
+  private fun quitter() {
+    depart.accueil()
+    carte.recentrer()
+  }
+
+  private fun connecter() {
+    try {
+      startActivity(Intent(Intent.ACTION_VIEW, virage.session.adresseConnexion()))
+    } catch (_: ActivityNotFoundException) {
+      Toast.makeText(this, R.string.sans_navigateur, Toast.LENGTH_LONG).show()
+    }
+  }
+
+  private fun ouvrirWaze(arrivee: Lieu) {
+    val adresse = "https://waze.com/ul?ll=${arrivee.latitude}%2C${arrivee.longitude}&navigate=yes"
+    try {
+      startActivity(Intent(Intent.ACTION_VIEW, adresse.toUri()))
+    } catch (_: ActivityNotFoundException) {
+      Toast.makeText(this, R.string.sans_waze, Toast.LENGTH_LONG).show()
+    }
+  }
+
+  private fun partir(choix: Etat.Choix) {
+    virage.partir(EnRoute(choix.arrivee, choix.trajets[choix.choisi]))
+    depart.accueil()
+    carte.recentrer()
+  }
+
+  private fun afficher(etat: Etat, actif: Boolean, enRoute: EnRoute?) {
+    val proches = etat as? Etat.Proches
+    val recherche = etat is Etat.Recherche || proches != null
+    val choix = etat as? Etat.Choix
+    retourSysteme.isEnabled = etat != Etat.Accueil
+    listOf(R.id.resultats, R.id.quitter).forEach { findViewById<View>(it).isVisible = recherche }
+    findViewById<View>(R.id.marque).isVisible = !recherche
+    findViewById<View>(R.id.barre).isVisible = choix == null
+    findViewById<View>(R.id.retour).isVisible = choix != null
+    findViewById<View>(R.id.recentrer).isVisible = choix?.trajets.isNullOrEmpty()
+    findViewById<EditText>(R.id.recherche).let { champ ->
+      findViewById<View>(R.id.effacer).isVisible = recherche && champ.text.isNotEmpty()
+      if (!recherche && (champ.hasFocus() || champ.text.isNotEmpty())) {
+        champ.clearFocus()
+        champ.text.clear()
+        clavier().hide(WindowInsetsCompat.Type.ime())
+      }
+    }
+    findViewById<View>(R.id.puces).isVisible = etat == Etat.Accueil && virage.guidage.value == null
+    findViewById<View>(R.id.waze).isVisible = choix != null
+    if (etat is Etat.Recherche) afficherLieux(etat.lieux, etat.message)
+    if (proches != null) afficherLieux(proches.lieux, proches.message)
+    afficherFiltre(etat)
+    if (choix != null) afficherChoix(choix) else afficherAccueil(actif, enRoute)
+  }
+
+  private fun afficherGuidage(guidage: Guidage?) {
+    val visible = guidage != null && depart.etat.value == Etat.Accueil
+    listOf(R.id.consigne, R.id.son, R.id.stations).forEach { findViewById<View>(it).isVisible = visible }
+    findViewById<View>(R.id.vitesse).isVisible = visible || depart.etat.value == Etat.Accueil && ServiceTrajet.enCours.value
+    findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
+    afficherAlerte(virage.proche.value)
+    afficherOffre(virage.proposition.value)
+    afficherLimite(virage.vitesse.value)
+    findViewById<View>(R.id.barre).isVisible = !visible && depart.etat.value !is Etat.Choix
+    if (guidage != null) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    if (guidage == null || !visible) return
+    findViewById<ImageView>(R.id.signe).setImageResource(
+      if (guidage.horsRoute) R.drawable.ic_recentrer else signe(guidage.prochaine.type).icone,
+    )
+    findViewById<TextView>(R.id.dans).text = titreConsigne(guidage)
+    findViewById<TextView>(R.id.rue).text = texteConsigne(guidage)
+    val suivante = guidage.suivante.takeUnless { guidage.horsRoute || guidage.arrive }
+    findViewById<View>(R.id.ensuite).isVisible = suivante != null
+    suivante?.let {
+      findViewById<ImageView>(R.id.signe_ensuite).setImageResource(signe(it.type).icone)
+      findViewById<TextView>(R.id.rue_ensuite).text = it.nom
+    }
+    ecrire(texteHeure(guidage.heure), detailTrajet(guidage))
+  }
+
+  private fun detailTrajet(guidage: Guidage): String {
+    val reste = "${texteDuree(guidage.resteS)}, ${texteDistance(guidage.resteM)}"
+    val retard = virage.retardS.value
+    return if (retard < 60) reste else getString(R.string.retard_trafic, reste, texteDuree(retard))
+  }
+
+  private fun afficherAlerte(proche: Proche?) {
+    findViewById<View>(R.id.alerte).isVisible = proche != null && depart.etat.value == Etat.Accueil
+    if (proche == null) return
+    findViewById<TextView>(R.id.alerte_titre).text = proche.alerte.titre
+    findViewById<TextView>(R.id.alerte_distance).text = texteProche(proche)
+  }
+
+  private fun afficherOffre(offre: Proposition?) {
+    findViewById<View>(R.id.offre).isVisible = offre != null && depart.etat.value == Etat.Accueil
+    offre?.let { findViewById<TextView>(R.id.offre_gain).text = virage.texteOffre(it) }
+  }
+
+  private fun afficherLimite(etat: Vitesse?) {
+    findViewById<View>(R.id.vitesse).backgroundTintList = getColorStateList(if (etat?.exces == true) R.color.danger else R.color.encre)
+    val limite = etat?.limite.takeIf { depart.etat.value == Etat.Accueil }
+    findViewById<TextView>(R.id.motif).apply {
+      isVisible = limite != null && etat?.motif != null
+      etat?.motif?.let { setText(it.titre) }
+    }
+    findViewById<TextView>(R.id.limite).apply {
+      isVisible = limite != null
+      if (limite == null) return
+      text = limite.toString()
+      contentDescription = getString(R.string.limite, limite)
+    }
+  }
+
+  private fun afficherAlertes() {
+    carte.signaler(virage.bulletin.value?.alertes.orEmpty(), virage.reserveAlertes())
+  }
+
+  private fun afficherFiltre(etat: Etat) {
+    val proches = etat as? Etat.Proches
+    val recherche = etat as? Etat.Recherche
+    val derniers = recherche?.derniers == true && recherche.lieux.isNotEmpty()
+    findViewById<View>(R.id.connexion).isVisible = proches?.connexion == true
+    findViewById<TextView>(R.id.titre_proches).apply {
+      val titre = when {
+        proches != null -> if (proches.surTrajet) R.string.stations_trajet else proches.genre.titre
+        recherche?.pour != null -> recherche.pour.demande
+        else -> R.string.derniers.takeIf { derniers }
+      }
+      isVisible = titre != null
+      titre?.let(::setText)
+    }
+    findViewById<View>(R.id.oublier).isVisible = derniers && recherche.pour == null
+    findViewById<View>(R.id.filtre).isVisible = proches?.genre == Genre.CARBURANT
+    if (proches?.genre != Genre.CARBURANT) return
+    findViewById<LinearLayout>(R.id.essences).apply {
+      removeAllViews()
+      Essence.entries.forEach { essence ->
+        val puce = layoutInflater.inflate(R.layout.puce, this, false) as Button
+        puce.text = essence.nom
+        puce.isSelected = essence == proches.essence
+        puce.backgroundTintList = getColorStateList(if (puce.isSelected) R.color.choix else R.color.papier_3)
+        puce.setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, essence, proches.surTrajet) }
+        addView(puce)
+      }
+    }
+  }
+
+  private fun afficherSon(muette: Boolean) = findViewById<ImageButton>(R.id.son).run {
+    setImageResource(if (muette) R.drawable.ic_muet else R.drawable.ic_son)
+    contentDescription = getString(if (muette) R.string.remettre_voix else R.string.couper_voix)
+  }
+
+  private fun afficherVitesse(position: Location) {
+    val unite = getString(R.string.kmh)
+    findViewById<TextView>(R.id.vitesse).text = SpannableStringBuilder("${kmh(position)}\n")
+      .append(unite, RelativeSizeSpan(0.45f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+  }
+
+  private fun afficherLieux(lieux: List<Lieu>, message: Int?) {
+    findViewById<TextView>(R.id.message).apply {
+      isVisible = message != null
+      message?.let(::setText)
+    }
+    findViewById<LinearLayout>(R.id.lieux).apply {
+      removeAllViews()
+      lieux.forEach { lieu ->
+        val ligne = layoutInflater.inflate(R.layout.lieu, this, false)
+        ligne.findViewById<TextView>(R.id.nom).text = lieu.nom
+        ligne.findViewById<TextView>(R.id.precision).apply {
+          text = lieu.detail
+          isVisible = lieu.detail.isNotEmpty()
+        }
+        ligne.findViewById<TextView>(R.id.valeur).text = lieu.valeur
+        ligne.findViewById<TextView>(R.id.eloignement).text = lieu.distanceM?.let(::texteDistance)
+        ligne.setOnClickListener { depart.toucher(lieu, carte.derniere) }
+        addView(ligne)
+      }
+    }
+  }
+
+  private fun afficherAccueil(actif: Boolean, enRoute: EnRoute?) {
+    carte.tracer(listOfNotNull(enRoute?.trajet))
+    carte.guider(enRoute != null)
+    findViewById<View>(R.id.attente).isVisible = false
+    findViewById<View>(R.id.trajets).isVisible = false
+    val (titre, detail) = when {
+      !autorisee -> getString(R.string.position_coupee) to getString(R.string.position_coupee_detail)
+      enRoute?.trajet != null -> getString(R.string.vers, enRoute.arrivee.nom) to enRoute.trajet.run { "${texteDuree(totalS)}, ${texteDistance(distanceM)}" }
+      actif -> getString(R.string.trajet) to getString(R.string.en_route_detail)
+      else -> getString(R.string.pret) to getString(R.string.pret_detail)
+    }
+    ecrire(titre, detail)
+    findViewById<View>(R.id.refus).isVisible = !autorisee
+    bouton(if (actif) R.string.arreter else R.string.demarrer, autorisee, arret = actif)
+  }
+
+  private fun afficherChoix(choix: Etat.Choix) {
+    val calcul = choix.trajets.isEmpty() && choix.message == null
+    val detail = choix.message ?: when {
+      calcul -> R.string.calcul
+      choix.trajets.size > 1 -> R.string.deux_trajets
+      choix.trajets.first().genre == HORS_RESEAU -> R.string.trajet_hors_reseau
+      else -> R.string.un_trajet
+    }
+    ecrire(choix.arrivee.nom, getString(detail))
+    findViewById<View>(R.id.refus).isVisible = false
+    findViewById<View>(R.id.attente).isVisible = calcul
+    bouton(
+      when {
+        choix.connexion -> R.string.se_connecter
+        choix.message != null -> R.string.reessayer
+        else -> R.string.partir
+      },
+      !calcul,
+    )
+    findViewById<LinearLayout>(R.id.trajets).apply {
+      isVisible = choix.trajets.isNotEmpty()
+      removeAllViews()
+      choix.trajets.forEachIndexed { indice, trajet -> addView(ligneTrajet(this, trajet, indice, indice == choix.choisi)) }
+    }
+    carte.guider(false)
+    val nouveaux = carte.tracer(choix.trajets, choix.choisi)
+    if (nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post(carte::cadrer) }
+  }
+
+  private fun ligneTrajet(liste: ViewGroup, trajet: Trajet, indice: Int, choisi: Boolean) =
+    layoutInflater.inflate(R.layout.trajet, liste, false).apply {
+      val peage = when {
+        trajet.peageCents == 0 -> getString(R.string.peage_aucun)
+        trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))
+        else -> getString(R.string.peage, textePrix(trajet.peageCents))
+      }
+      findViewById<TextView>(R.id.genre).apply {
+        setText(
+          when (trajet.genre) {
+            "sans_peage" -> R.string.sans_peage
+            HORS_RESEAU -> R.string.hors_reseau
+            "sans_bouchon" -> R.string.sans_bouchon
+            else -> R.string.rapide
+          },
+        )
+        if (choisi) {
+          setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
+          compoundDrawableTintList = getColorStateList(R.color.encre)
+        }
+      }
+      findViewById<TextView>(R.id.couts).text = if (trajet.genre == HORS_RESEAU) getString(R.string.couts_inconnus) else listOfNotNull(
+        getString(R.string.route_fermee).takeIf { trajet.fermeture },
+        texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
+        peage,
+        getString(R.string.carburant, textePrix(trajet.carburantCents)),
+      ).joinToString("\n")
+      findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)
+      findViewById<TextView>(R.id.distance).text = texteDistance(trajet.distanceM)
+      backgroundTintList = getColorStateList(if (choisi) R.color.choix else R.color.papier_2)
+      isSelected = choisi
+      setOnClickListener { depart.choisir(indice) }
+    }
+
+  private fun ecrire(titre: String, detail: String) {
+    findViewById<TextView>(R.id.titre).text = titre
+    findViewById<TextView>(R.id.detail).text = detail
+  }
+
+  private fun bouton(texte: Int, visible: Boolean, arret: Boolean = false) = findViewById<Button>(R.id.trajet).run {
+    isVisible = visible
+    setText(texte)
+    setTextColor(getColor(if (arret) R.color.danger else R.color.encre_inverse))
+    backgroundTintList = getColorStateList(if (arret) R.color.danger_doux else R.color.encre)
+  }
+}

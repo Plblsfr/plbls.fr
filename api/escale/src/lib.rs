@@ -1,7 +1,9 @@
 #![allow(clippy::result_large_err)]
 
+mod alertes;
 mod calcul;
 mod carburant;
+mod carte_routiere;
 mod chronologie;
 pub mod config;
 pub mod droits;
@@ -14,6 +16,7 @@ pub mod http;
 pub mod identite;
 mod import;
 pub mod interne;
+mod meteo;
 mod modele;
 mod nuit;
 mod outils;
@@ -21,6 +24,7 @@ mod partage;
 mod peage;
 pub mod reglages;
 pub mod routes;
+mod trafic;
 mod valhalla;
 mod voyages;
 

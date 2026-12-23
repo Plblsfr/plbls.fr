@@ -7,7 +7,8 @@ info:
     dans Estompe. Ce document suit le code : chaque route de `api/escale/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
-    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, fermée par défaut.
+    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, ou
+    `virage:access` pour les routes de l'appli Virage (`/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`) ; les deux sont fermées par défaut.
     Requêtes modifiantes avec cookie : `Origin` dans `ESCALE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Un voyage d'une autre personne répond 404.
 servers:
@@ -31,7 +32,7 @@ components:
     "401":
       description: "`unauthorized` : connexion requise"
     "403":
-      description: "`forbidden` : permission `escale:access` manquante ; `bad_origin` : origine non autorisée"
+      description: "`forbidden` : permission de la route manquante (`escale:access` ou `virage:access`, nommée dans `message`) ; `bad_origin` : origine non autorisée"
     "404":
       description: "`not_found` : introuvable ou voyage d'une autre personne"
     "502":
@@ -192,6 +193,90 @@ paths:
         "403": {$ref: "#/components/responses/403"}
         "404": {$ref: "#/components/responses/404"}
         "422": {description: "invalid_steps (voyage incomplet) / no_route (aucun itinéraire)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
+        "502": {description: routing_unavailable (Valhalla injoignable)}
+  /alertes:
+    get:
+      summary: "Alertes routières d'un rectangle, en GeoJSON : {type: FeatureCollection, features: [{type: Feature, geometry (LineString ou Point), properties: {id, genre: zone_danger|accident|bouchon|vehicule|obstacle|travaux|fermeture|voie_fermee|meteo|limitation, titre, route?, cap? (degrés, sens de circulation ; absent si les deux sens sont concernés), longueur_m?, retard_s?, kmh? (limitation temporaire), debut_at?, fin_at?, source: zones|bison_fute|tomtom}}], sources: {zones, incidents: {etat: fraiche|ancienne|absente, maj_at}, trafic: {etat, active}}}. Une zone de danger ne porte ni position, ni numéro, ni type d'appareil. 3000 alertes au plus ; 60 requêtes par minute"
+      parameters:
+        - {name: bbox, in: query, required: true, description: "ouest,sud,est,nord en degrés, 1,5 de côté au plus", schema: {type: string}}
+        - {name: trafic, in: query, required: false, description: "non : ne pas interroger TomTom", schema: {type: string, enum: [oui, non]}}
+      responses:
+        "200": {description: "ok, même si une source manque (voir sources)"}
+        "400": {description: invalid_bbox, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /meteo:
+    get:
+      summary: "Précipitations en ce moment autour d'un point : {pluie: bool ou null si la source ne répond pas}. Position arrondie au dixième de degré avant d'interroger la source, réponse gardée 10 min. 60 requêtes par minute, partagées avec /alertes"
+      parameters:
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: lon, in: query, required: true, schema: {type: number}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_position, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /carte-routiere:
+    get:
+      summary: "Version de la carte routière de Valhalla : {version}. Elle change à chaque reconstruction des tuiles. 300 requêtes par minute, partagées avec les tuiles"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "503": {description: road_map_unavailable (archive de tuiles absente)}
+  /carte-routiere/{version}/{niveau}/{tuile}:
+    get:
+      summary: "Une tuile du graphe routier de Valhalla, pour calculer un trajet sur le téléphone sans réseau"
+      parameters:
+        - {name: version, in: path, required: true, schema: {type: string}}
+        - {name: niveau, in: path, required: true, description: "0 : 4°, 1 : 1°, 2 : 0,25°", schema: {type: integer, minimum: 0, maximum: 2}}
+        - {name: tuile, in: path, required: true, description: "ligne × colonnes du niveau + colonne, depuis −180, −90", schema: {type: integer}}
+      responses:
+        "200": {description: "fichier .gph, Content-Encoding: gzip", content: {application/octet-stream: {}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "404": {description: not_found (tuile absente ou autre version)}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "503": {description: road_map_unavailable (archive de tuiles absente)}
+  /lieux:
+    get:
+      summary: "Stations, bornes ou parkings autour d'un point, triés par distance, 60 au plus : {genre, maj_at, lieux: [{id, nom, adresse, lat, lon, distance_m, details}]}. details : carburant {prix_mil: {gazole?, sp95?, sp98?, e10?, e85?, gplc?}, prix_maj_at} ; recharge {prises, puissance_kw, types: [type_2|ccs|chademo|ef], gratuit} ; parking {places, hauteur_cm, gratuit, tarif_1h_cents}. 60 requêtes par minute, partagées avec /alertes"
+      parameters:
+        - {name: genre, in: query, required: true, schema: {type: string, enum: [carburant, recharge, parking]}}
+        - {name: lat, in: query, required: true, schema: {type: number}}
+        - {name: lon, in: query, required: true, schema: {type: number}}
+        - {name: rayon_km, in: query, required: false, schema: {type: number, minimum: 1, maximum: 50, default: 10}}
+      responses:
+        "200": {description: ok}
+        "400": {description: invalid_kind / invalid_position, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+  /trajets/carburant:
+    post:
+      summary: "Six stations au plus sur un trajet, de la moins chère à la plus chère, à moins de 3 km du tracé et de 8 min de détour, sans rien enregistrer : {geometrie (polyline6 du trajet restant), carburant: gazole|sp95|sp98|e10|e85|gplc}. Réponse {lieux: [{id, adresse, ville, lat, lon, prix_mil, distance_m (depuis le début du tracé), detour_s}]}. Partage la limite du calcul d'un voyage : 10 par minute"
+      responses:
+        "200": {description: ok}
+        "400": {description: "invalid_geometry / invalid_fuel", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
+        "502": {description: routing_unavailable (Valhalla injoignable)}
+  /trajets:
+    post:
+      summary: "Trajets immédiats entre deux points, sans rien enregistrer : {depart: {lat, lon, cap?: 0 à 359}, arrivee: {lat, lon}, etape?: {lat, lon}|null (arrêt en chemin), eviter_peages?: bool, vehicule_id?: uuid|null}. Réponse {trajets: [{type: rapide|sans_bouchon|sans_peage, retard_s (bouchons), fermeture (route fermée sur le trajet), limites: [[indice dans geometrie, km/h ou null si inconnue, route à double sens sans séparation : bool]], geometrie (polyline6), distance_m, duree_s, routes, manoeuvres: [{type (Valhalla), debut (indice dans geometrie), duree_s, sortie, rue, panneau, texte, alerte, avant, apres}], peage, carburant, total_cents}]} ; sans_bouchon seulement avec une clé TomTom et si le détour fait gagner au moins 2 min ; sans_peage seulement si le trajet rapide a un péage, ou à la place du rapide avec eviter_peages. duree_s ne compte pas retard_s. Partage la limite du calcul d'un voyage : 10 par minute"
+      responses:
+        "200": {description: ok}
+        "400": {description: "invalid_position (absente, ou hors de la France métropolitaine et de la Corse) / invalid_vehicle", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "422": {description: no_route (aucun itinéraire), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {description: too_many_requests (en-tête Retry-After)}
         "501": {description: no_routing (ESCALE_VALHALLA_URL vide)}
         "502": {description: routing_unavailable (Valhalla injoignable)}

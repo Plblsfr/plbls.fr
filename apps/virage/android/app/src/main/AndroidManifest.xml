@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+  <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
+  <application
+    android:name=".Virage"
+    android:allowBackup="false"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/nom"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Virage">
+    <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+    <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="2" />
+    <meta-data android:name="androidx.car.app.theme" android:resource="@style/Theme.Virage.Voiture" />
+
+    <activity android:name=".EcranTelephone" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="fr.plbls.virage" />
+      </intent-filter>
+    </activity>
+
+    <service android:name=".ServiceVoiture" android:exported="true">
+      <intent-filter>
+        <action android:name="androidx.car.app.CarAppService" />
+        <category android:name="androidx.car.app.category.NAVIGATION" />
+      </intent-filter>
+    </service>
+
+    <service android:name=".ServiceTrajet" android:exported="false" android:foregroundServiceType="location" />
+  </application>
+</manifest>

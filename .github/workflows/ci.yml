@@ -346,6 +346,25 @@ jobs:
             apps/estompe/android/src-tauri/target
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
+  virage-android:
+    needs: changements
+    if: needs.changements.outputs.virage_android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platforms;android-37.0 build-tools;36.0.0 ndk;28.2.13676358
+      - name: Lint, tests et compilation (téléphone, voiture et test de rendu)
+        working-directory: apps/virage/android
+        run: ./gradlew lint testDebugUnitTest assembleRelease assembleDebugAndroidTest
+
   estompe-api-image:
     needs: changements
     if: needs.changements.outputs.estompe_api == 'true'
@@ -666,7 +685,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-tauri, estompe-api-image, entracte-image, sablier-image, regie-image, tirelire-image, griffon-image, pellicule-image, vigie-image, escale-image, image-aegis, image-security, image-ui]
+    needs: [changements, version-seule, changelog, front, rust-lint, rust-test, estompe-tauri, virage-android, estompe-api-image, entracte-image, sablier-image, regie-image, tirelire-image, griffon-image, pellicule-image, vigie-image, escale-image, image-aegis, image-security, image-ui]
     runs-on: ubuntu-latest
     steps:
       - name: Aucun job en échec ni annulé

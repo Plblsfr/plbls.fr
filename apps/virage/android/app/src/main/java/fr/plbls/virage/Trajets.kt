@@ -1,0 +1,136 @@
+package fr.plbls.virage
+
+import android.location.Location
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import org.json.JSONObject
+import org.maplibre.geojson.Point
+import org.maplibre.geojson.utils.PolylineUtils
+
+private const val VITESSE_AVEC_CAP = 2f
+
+data class Trajet(
+  val genre: String,
+  val trace: List<Point>,
+  val distanceM: Int,
+  val dureeS: Int,
+  val routes: List<String>,
+  val peageCents: Int,
+  val peageEstime: Boolean,
+  val carburantCents: Int,
+  val manoeuvres: List<Manoeuvre> = emptyList(),
+  val retardS: Int = 0,
+  val fermeture: Boolean = false,
+  val limites: List<Pair<Int, Limite>> = emptyList(),
+) {
+  val sansPeage get() = genre == "sans_peage"
+  val totalS get() = dureeS + retardS
+}
+
+data class EnRoute(val arrivee: Lieu, val trajet: Trajet? = null, val eviterPeages: Boolean = trajet?.sansPeage == true, val etape: Lieu? = null)
+
+fun retrouver(trajets: List<Trajet>, ancien: Trajet?) = trajets.firstOrNull { it.genre == ancien?.genre } ?: trajets.first()
+
+class Refus(val raison: Int) : Exception()
+
+class NonConnecte : Exception()
+
+fun Location.capUtile() = bearing.toInt().mod(360).takeIf { hasBearing() && speed > VITESSE_AVEC_CAP }
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun demanderTrajets(session: Session, position: Location, route: EnRoute, attenteMs: Int = ATTENTE_MS): List<Trajet> {
+  fun lieu(latitude: Double, longitude: Double) = JSONObject().put("lat", latitude).put("lon", longitude)
+  val corps = JSONObject()
+    .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
+    .put("arrivee", lieu(route.arrivee.latitude, route.arrivee.longitude))
+    .put("eviter_peages", route.eviterPeages)
+    .putOpt("etape", route.etape?.let { lieu(it.latitude, it.longitude) })
+  return lireTrajets(envoyerEscale(session, "trajets", corps, attenteMs)).ifEmpty { throw Refus(R.string.sans_trajet) }
+}
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs: Int = ATTENTE_MS): JSONObject {
+  val jeton = session.jeton() ?: throw NonConnecte()
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps.toString(), jeton = jeton, attenteMs = attenteMs))
+}
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun lireEscale(session: Session, chemin: String): JSONObject {
+  val jeton = session.jeton() ?: throw NonConnecte()
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton))
+}
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun recevoirEscale(session: Session, chemin: String, vers: File): Boolean {
+  val jeton = session.jeton() ?: throw NonConnecte()
+  val statut = recevoir("${BuildConfig.ESCALE_URL}/$chemin", vers, jeton)
+  if (statut !in listOf(200, 404)) accepter(Reponse(statut, ""))
+  return statut == 200
+}
+
+private fun accepter(reponse: Reponse): JSONObject = when (reponse.statut) {
+  200 -> JSONObject(reponse.corps)
+  401 -> throw NonConnecte()
+  400 -> throw Refus(R.string.hors_de_france)
+  403 -> throw Refus(R.string.acces_refuse)
+  422 -> throw Refus(R.string.sans_trajet)
+  429 -> throw Refus(R.string.trop_de_demandes)
+  else -> throw Refus(R.string.service_indisponible)
+}
+
+fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("trajets").objets().map {
+  val peage = it.getJSONObject("peage")
+  val routes = it.getJSONArray("routes")
+  val trace = PolylineUtils.decode(it.getString("geometrie"), 6)
+  Trajet(
+    genre = it.getString("type"),
+    trace = trace,
+    distanceM = it.getInt("distance_m"),
+    dureeS = it.getInt("duree_s"),
+    routes = (0 until routes.length()).map(routes::getString),
+    peageCents = peage.getInt("montant_cents"),
+    peageEstime = peage.getString("statut") == "estime",
+    carburantCents = it.getJSONObject("carburant").getInt("montant_cents"),
+    manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) },
+    retardS = it.optInt("retard_s"),
+    fermeture = it.optBoolean("fermeture"),
+    limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },
+  )
+}
+
+fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
+  fun texte(cle: String) = if (manoeuvre.isNull(cle)) "" else manoeuvre.getString(cle)
+  return Manoeuvre(
+    type = manoeuvre.getInt("type"),
+    debut = manoeuvre.getInt("debut").coerceIn(0, fin),
+    dureeS = manoeuvre.getDouble("duree_s"),
+    sortie = manoeuvre.optInt("sortie"),
+    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { texte("texte") },
+    texte = texte("texte"),
+    alerte = texte("alerte"),
+    avant = texte("avant"),
+    apres = texte("apres"),
+  )
+}
+
+fun texteHeure(heure: Long, fuseau: ZoneId = ZoneId.systemDefault()): String =
+  DateTimeFormatter.ofPattern("H 'h' mm").format(Instant.ofEpochMilli(heure).atZone(fuseau))
+
+fun texteDuree(secondes: Int): String {
+  val minutes = (secondes / 60.0).roundToInt().coerceAtLeast(1)
+  return if (minutes < 60) "$minutes min" else String.format(Locale.ROOT, "%d h %02d", minutes / 60, minutes % 60)
+}
+
+fun texteDistance(metres: Int): String = when {
+  metres < 1000 -> "${(metres / 10.0).roundToInt() * 10} m"
+  metres < 9950 -> String.format(Locale.FRANCE, "%.1f km", metres / 1000.0)
+  else -> "${(metres / 1000.0).roundToLong()} km"
+}
+
+fun textePrix(cents: Int): String = String.format(Locale.FRANCE, "%.2f €", cents / 100.0)

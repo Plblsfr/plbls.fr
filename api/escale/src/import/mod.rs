@@ -1,7 +1,10 @@
+mod bison_fute;
 mod carburants;
 pub mod csv;
 mod datatourisme;
+mod lieux;
 mod peages;
+mod radars;
 
 use std::{
     io::{self, BufRead, BufReader, Cursor, Read},
@@ -12,7 +15,7 @@ use std::{
 use crate::etat::AppState;
 use sqlx::PgPool;
 
-use crate::reglages::Reglages;
+use crate::{reglages::Reglages, trafic::Etat};
 
 const PERIODE: Duration = Duration::from_secs(300);
 const NOUVEL_ESSAI_S: f64 = 900.0;
@@ -134,13 +137,21 @@ pub enum Source {
     Datatourisme,
     PeagesGares,
     PeagesTarifs,
+    BisonFute,
+    Parkings,
+    Bornes,
+    Radars,
 }
 
-pub const SOURCES: [Source; 4] = [
+pub const SOURCES: [Source; 8] = [
+    Source::BisonFute,
     Source::Carburants,
     Source::Datatourisme,
     Source::PeagesGares,
     Source::PeagesTarifs,
+    Source::Parkings,
+    Source::Bornes,
+    Source::Radars,
 ];
 
 impl Source {
@@ -150,6 +161,10 @@ impl Source {
             Source::Datatourisme => "datatourisme",
             Source::PeagesGares => "peages_gares",
             Source::PeagesTarifs => "peages_tarifs",
+            Source::BisonFute => "bison_fute",
+            Source::Parkings => "parkings",
+            Source::Bornes => "bornes",
+            Source::Radars => "radars",
         }
     }
 
@@ -159,6 +174,10 @@ impl Source {
             Source::Datatourisme => &r.datatourisme_url,
             Source::PeagesGares => &r.peages_gares_url,
             Source::PeagesTarifs => &r.peages_tarifs_url,
+            Source::BisonFute => &r.bison_fute_url,
+            Source::Parkings => &r.parkings_url,
+            Source::Bornes => &r.bornes_url,
+            Source::Radars => &r.radars_url,
         }
     }
 
@@ -167,6 +186,9 @@ impl Source {
             Source::Carburants => r.carburants_periode,
             Source::Datatourisme => r.datatourisme_periode,
             Source::PeagesGares | Source::PeagesTarifs => r.peages_periode,
+            Source::BisonFute => PERIODE.mul_f64(0.8),
+            Source::Bornes => Duration::from_secs(24 * 3600),
+            Source::Parkings | Source::Radars => Duration::from_secs(7 * 24 * 3600),
         }
     }
 
@@ -174,7 +196,12 @@ impl Source {
         match self {
             Source::Carburants => 64 << 20,
             Source::Datatourisme => 2048 << 20,
-            Source::PeagesGares | Source::PeagesTarifs => 32 << 20,
+            Source::Bornes => 512 << 20,
+            Source::PeagesGares
+            | Source::PeagesTarifs
+            | Source::BisonFute
+            | Source::Parkings
+            | Source::Radars => 32 << 20,
         }
     }
 }
@@ -266,8 +293,11 @@ impl Planificateur {
         decompresser(octets, source.max())
     }
 
-    async fn hebergements(&self) -> Result<Vec<datatourisme::Ligne>, String> {
-        let source = Source::Datatourisme;
+    async fn au_fil_de_l_eau<T: Send + 'static>(
+        &self,
+        source: Source,
+        lire: impl FnOnce(LecteurCanal, usize) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
         let mut reponse = self
             .client
             .get(source.url(&self.reglages))
@@ -284,7 +314,7 @@ impl Planificateur {
         let max = source.max();
         let (envoi, canal) = tokio::sync::mpsc::channel(32);
         let analyse = tokio::task::spawn_blocking(move || {
-            lire_hebergements(
+            lire(
                 LecteurCanal {
                     canal,
                     morceau: Vec::new(),
@@ -321,9 +351,38 @@ impl Planificateur {
     async fn importer(&self, pool: &PgPool, source: Source) -> Result<usize, String> {
         let base = |e: sqlx::Error| format!("base : {e}");
         let n = match source {
-            Source::Datatourisme => datatourisme::enregistrer(pool, self.hebergements().await?)
-                .await
-                .map_err(base)?,
+            Source::Datatourisme => {
+                let lignes = self.au_fil_de_l_eau(source, lire_hebergements).await?;
+                datatourisme::enregistrer(pool, lignes)
+                    .await
+                    .map_err(base)?
+            }
+            Source::Bornes => {
+                let lire = |canal, _| lieux::lire_bornes(BufReader::with_capacity(1 << 16, canal));
+                let bornes = self.au_fil_de_l_eau(source, lire).await?;
+                lieux::enregistrer(pool, "recharge", bornes)
+                    .await
+                    .map_err(base)?
+            }
+            Source::Parkings => {
+                let octets = self.telecharger(source).await?;
+                lieux::enregistrer(pool, "parking", lieux::lire_parkings(&octets)?)
+                    .await
+                    .map_err(base)?
+            }
+            Source::BisonFute => {
+                let octets = self.telecharger(source).await?;
+                let mut liste = bison_fute::lire(&octets, chrono::Utc::now())?;
+                bison_fute::tracer(&self.state.valhalla, &mut liste).await;
+                bison_fute::enregistrer(pool, liste).await.map_err(base)?
+            }
+            Source::Radars => {
+                let octets = self.telecharger(source).await?;
+                let secret = radars::secret(pool).await.map_err(base)?;
+                let zones =
+                    radars::zones(&self.state.valhalla, &secret, &radars::lire(&octets)?).await?;
+                radars::enregistrer(pool, zones).await.map_err(base)?
+            }
             Source::Carburants => {
                 let octets = self.telecharger(source).await?;
                 carburants::enregistrer(pool, carburants::lire(&octets)?)
@@ -355,7 +414,7 @@ async fn a_faire(pool: &PgPool, source: Source, periode: Duration) -> Result<boo
     )
     .bind(source.code())
     .bind(periode.as_secs_f64())
-    .bind(NOUVEL_ESSAI_S)
+    .bind(NOUVEL_ESSAI_S.min(periode.as_secs_f64()))
     .fetch_optional(pool)
     .await?;
     if du == Some(false) {
@@ -382,6 +441,24 @@ pub async fn maj(pool: &PgPool, sources: &[Source]) -> Result<Option<String>, sq
     .await?;
     Ok(t.map(|t| crate::outils::rfc3339(&t)))
 }
+
+pub async fn fraicheur(
+    pool: &PgPool,
+    source: Source,
+    r: &Reglages,
+) -> Result<(Etat, Option<String>), sqlx::Error> {
+    let maj = maj(pool, &[source]).await?;
+    let limite = chrono::Utc::now() - source.periode(r) * 4;
+    let etat = match maj.as_deref().and_then(carburants::instant) {
+        None => Etat::Absent,
+        Some(t) if t < limite => Etat::Ancien,
+        Some(_) => Etat::Frais,
+    };
+    Ok((etat, maj))
+}
+
+#[cfg(test)]
+pub use bison_fute::tests::flux as bison_factice;
 
 #[cfg(test)]
 pub mod tests {

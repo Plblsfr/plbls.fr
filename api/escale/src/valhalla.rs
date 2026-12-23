@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use crate::geo::{Point, Trace, decoder_polyline6, distance_m, encoder_polyline6};
 
 const REPONSE_MAX: usize = 32 << 20;
+const MORCEAU_M: f64 = 100_000.0;
+const MORCEAU_POINTS: usize = 8000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lieu {
@@ -12,12 +14,15 @@ pub struct Lieu {
     pub arret: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub eviter_peages: bool,
     pub eviter_autoroutes: bool,
     pub eviter_ferries: bool,
     pub exclure_peages: bool,
+    pub guidage: bool,
+    pub cap: Option<u16>,
+    pub exclusions: Vec<Point>,
 }
 
 #[derive(Clone, Debug)]
@@ -28,6 +33,40 @@ pub struct Manoeuvre {
     pub fin: usize,
     pub peage: bool,
     pub rues: Vec<String>,
+    pub consigne: Consigne,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Consigne {
+    pub genre: u64,
+    pub sortie: u64,
+    pub panneau: String,
+    pub texte: String,
+    pub alerte: String,
+    pub avant: String,
+    pub apres: String,
+}
+
+fn lire_consigne(m: &Value) -> Consigne {
+    let texte = |cle: &str| m[cle].as_str().unwrap_or_default().to_string();
+    Consigne {
+        genre: m["type"].as_u64().unwrap_or(0),
+        sortie: m["roundabout_exit_count"].as_u64().unwrap_or(0),
+        panneau: m["sign"]["exit_toward_elements"]
+            .as_array()
+            .map(|l| {
+                l.iter()
+                    .filter_map(|e| e["text"].as_str())
+                    .take(2)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .unwrap_or_default(),
+        texte: texte("instruction"),
+        alerte: texte("verbal_transition_alert_instruction"),
+        avant: texte("verbal_pre_transition_instruction"),
+        apres: texte("verbal_post_transition_instruction"),
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -149,6 +188,7 @@ pub fn lire_itineraire(v: &Value) -> Option<Itineraire> {
                             .collect()
                     })
                     .unwrap_or_default(),
+                consigne: lire_consigne(m),
             };
             temps += man.temps_s;
             longueur += man.longueur_m;
@@ -245,6 +285,75 @@ pub fn lire_peages(v: &Value, entree: &[Point]) -> Option<Vec<SegmentPeage>> {
     Some(sortie)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limite {
+    pub debut: usize,
+    pub kmh: Option<u64>,
+    pub double_sens: bool,
+}
+
+pub fn lire_limites(v: &Value, decalage: usize) -> Vec<Limite> {
+    v["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|a| Limite {
+            debut: decalage + indice(&a["begin_shape_index"]),
+            kmh: a["speed_limit"].as_u64().filter(|l| (5..=130).contains(l)),
+            double_sens: a["traversability"] == "both",
+        })
+        .collect()
+}
+
+fn morceaux(it: &Itineraire) -> Vec<(usize, usize)> {
+    let trace = Trace::new(it.points.clone());
+    let mut sortie = Vec::new();
+    let mut debut = 0;
+    for i in 1..it.points.len() {
+        if i == it.points.len() - 1
+            || i - debut >= MORCEAU_POINTS
+            || trace.cumul_m[i] - trace.cumul_m[debut] >= MORCEAU_M
+            || it.legs.iter().any(|l| l.fin == i)
+        {
+            sortie.push((debut, i));
+            debut = i;
+        }
+    }
+    sortie
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Arete {
+    pub point: Point,
+    pub cap: f64,
+    pub ecart_m: f64,
+    pub classe: String,
+    pub bretelle: bool,
+    pub vitesse: u32,
+}
+
+pub fn lire_aretes(v: &Value) -> Vec<Arete> {
+    v[0]["edges"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|a| {
+            let nature = &a["edge"]["classification"];
+            let limite = a["edge_info"]["speed_limit"].as_u64().filter(|l| *l > 0);
+            Some(Arete {
+                point: Point::new(a["correlated_lat"].as_f64()?, a["correlated_lon"].as_f64()?),
+                cap: a["heading"].as_f64()?,
+                ecart_m: a["distance"].as_f64()?,
+                classe: nature["classification"].as_str()?.to_string(),
+                bretelle: nature["link"].as_bool().unwrap_or(false),
+                vitesse: limite
+                    .or(a["edge"]["speeds"]["default"].as_u64())
+                    .unwrap_or(0) as u32,
+            })
+        })
+        .collect()
+}
+
 impl Client {
     pub fn new(url: &str) -> Self {
         Self {
@@ -285,11 +394,20 @@ impl Client {
 
     pub fn requete_itineraire(lieux: &[Lieu], o: &Options) -> Value {
         let preference = |eviter: bool, defaut: f64| if eviter { 0.0 } else { defaut };
-        json!({
-            "locations": lieux.iter().map(|l| json!({
-                "lat": l.point.lat, "lon": l.point.lon,
-                "type": if l.arret { "break" } else { "through" },
-            })).collect::<Vec<_>>(),
+        let mut positions = lieux
+            .iter()
+            .map(|l| {
+                json!({
+                    "lat": l.point.lat, "lon": l.point.lon,
+                    "type": if l.arret { "break" } else { "through" },
+                })
+            })
+            .collect::<Vec<_>>();
+        if let (Some(cap), Some(depart)) = (o.cap, positions.first_mut()) {
+            depart["heading"] = json!(cap);
+        }
+        let mut corps = json!({
+            "locations": positions,
             "costing": "auto",
             "costing_options": {"auto": {
                 "use_tolls": preference(o.eviter_peages || o.exclure_peages, 0.5),
@@ -299,8 +417,16 @@ impl Client {
             }},
             "units": "kilometers",
             "language": "fr-FR",
-            "directions_type": "maneuvers",
-        })
+            "directions_type": if o.guidage { "instructions" } else { "maneuvers" },
+        });
+        if !o.exclusions.is_empty() {
+            corps["exclude_locations"] = o
+                .exclusions
+                .iter()
+                .map(|p| json!({"lat": p.lat, "lon": p.lon}))
+                .collect();
+        }
+        corps
     }
 
     pub async fn itineraire(
@@ -318,6 +444,62 @@ impl Client {
             .poster("/route", &Self::requete_itineraire(lieux, o))
             .await?;
         lire_itineraire(&v).ok_or(ErreurRoutage::Injoignable)
+    }
+
+    pub async fn aretes(&self, p: Point, rayon_m: u32) -> Result<Vec<Arete>, ErreurRoutage> {
+        let corps = json!({
+            "locations": [{"lat": p.lat, "lon": p.lon, "radius": rayon_m,
+                "search_filter": {"min_road_class": "residential"}}],
+            "costing": "auto",
+            "verbose": true,
+        });
+        Ok(lire_aretes(&self.poster("/locate", &corps).await?))
+    }
+
+    pub async fn passage(
+        &self,
+        avant: Point,
+        milieu: Point,
+        cap: f64,
+        apres: Point,
+    ) -> Result<Itineraire, ErreurRoutage> {
+        let lieu = |point, arret| Lieu { point, arret };
+        let mut corps = Self::requete_itineraire(
+            &[lieu(avant, true), lieu(milieu, false), lieu(apres, true)],
+            &Options::default(),
+        );
+        corps["locations"][1]["heading"] = json!(cap.round() as i64 % 360);
+        let v = self.poster("/route", &corps).await?;
+        lire_itineraire(&v).ok_or(ErreurRoutage::Injoignable)
+    }
+
+    pub async fn limites(&self, it: &Itineraire) -> Vec<Limite> {
+        let mut sortie: Vec<Limite> = Vec::new();
+        for (debut, fin) in morceaux(it) {
+            let corps = json!({
+                "encoded_polyline": encoder_polyline6(&it.points[debut..=fin]),
+                "shape_match": "edge_walk",
+                "costing": "auto",
+                "filters": {
+                    "attributes": ["edge.speed_limit", "edge.traversability", "edge.begin_shape_index", "edge.end_shape_index"],
+                    "action": "include",
+                },
+            });
+            let lues = match self.poster("/trace_attributes", &corps).await {
+                Ok(v) => lire_limites(&v, debut),
+                Err(_) => vec![Limite {
+                    debut,
+                    kmh: None,
+                    double_sens: false,
+                }],
+            };
+            for l in lues {
+                if sortie.last().map(|p| (p.kmh, p.double_sens)) != Some((l.kmh, l.double_sens)) {
+                    sortie.push(l);
+                }
+            }
+        }
+        sortie
     }
 
     pub async fn peages(&self, points: &[Point]) -> Result<Vec<SegmentPeage>, ErreurRoutage> {
@@ -353,7 +535,10 @@ mod tests {
         let v = json!({"trip": {"summary": {"has_toll": false}, "legs": [
             {"shape": encoder_polyline6(&a), "summary": {"length": 15.4, "time": 600},
              "maneuvers": [{"time": 400, "length": 7.7, "begin_shape_index": 0, "end_shape_index": 1, "street_names": ["A6"]},
-                           {"time": 200, "length": 7.7, "begin_shape_index": 1, "end_shape_index": 2, "toll": true}]},
+                           {"time": 200, "length": 7.7, "begin_shape_index": 1, "end_shape_index": 2, "toll": true,
+                            "type": 26, "roundabout_exit_count": 2, "instruction": "Entrez dans le rond-point.",
+                            "verbal_pre_transition_instruction": "Prenez la 2e sortie.",
+                            "sign": {"exit_toward_elements": [{"text": "Lyon"}, {"text": "Moulins"}, {"text": "Nevers"}]}}]},
             {"shape": encoder_polyline6(&b), "summary": {"length": 7.7},
              "maneuvers": [{"time": 300, "length": 7.7, "begin_shape_index": 0, "end_shape_index": 1}]}
         ]}});
@@ -365,6 +550,18 @@ mod tests {
         assert_eq!((it.manoeuvres[2].debut, it.manoeuvres[2].fin), (2, 3));
         assert!(it.a_peage);
         assert_eq!(it.manoeuvres[0].rues, ["A6"]);
+        assert_eq!(it.manoeuvres[0].consigne, Consigne::default());
+        assert_eq!(
+            it.manoeuvres[1].consigne,
+            Consigne {
+                genre: 26,
+                sortie: 2,
+                panneau: "Lyon, Moulins".into(),
+                texte: "Entrez dans le rond-point.".into(),
+                avant: "Prenez la 2e sortie.".into(),
+                ..Consigne::default()
+            }
+        );
         let segments = segments_par_manoeuvres(&it, &Trace::new(it.points.clone()));
         assert_eq!(segments.len(), 1);
         assert!(segments[0].noeuds.is_empty() && segments[0].debut_m > 7_000.0);

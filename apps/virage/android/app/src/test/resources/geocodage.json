@@ -1,0 +1,108 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6.121871,
+          45.899247
+        ]
+      },
+      "properties": {
+        "label": "Rue de la Gare 74000 Annecy",
+        "score": 0.6985845454545454,
+        "id": "74010_1050",
+        "banId": "3abedbd3-2a2f-4d94-847f-c136ed8f9612",
+        "name": "Rue de la Gare",
+        "postcode": "74000",
+        "citycode": "74010",
+        "oldcitycode": "74010",
+        "x": 941990.1,
+        "y": 6538069.5,
+        "city": "Annecy",
+        "oldcity": "Annecy",
+        "context": "74, Haute-Savoie, Auvergne-Rhône-Alpes",
+        "type": "street",
+        "importance": 0.68443,
+        "depcode": "74",
+        "street": "Rue de la Gare",
+        "_type": "address"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6.121243,
+          45.901929
+        ]
+      },
+      "properties": {
+        "name": [
+          "Gare d'Annecy"
+        ],
+        "toponym": "Gare d'Annecy",
+        "category": [
+          "gare voyageurs et fret",
+          "transport",
+          "équipement de transport"
+        ],
+        "postcode": [
+          "74000",
+          "74370",
+          "74600",
+          "74940",
+          "74960"
+        ],
+        "citycode": [
+          "74010"
+        ],
+        "depcode": [
+          "74"
+        ],
+        "city": [
+          "Annecy"
+        ],
+        "extrafields": {
+          "cleabs": "EQ_RESEA0000000067337394"
+        },
+        "classification": 7,
+        "territory": "METROPOLE",
+        "score": 0.36363636363636365,
+        "_type": "poi"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          6.125296,
+          45.901584
+        ]
+      },
+      "properties": {
+        "label": "Annecy",
+        "score": 0.9576945454545454,
+        "id": "74010",
+        "banId": "1df219cd-f24b-4dee-82c2-112cfeae9ec0",
+        "type": "municipality",
+        "name": "Annecy",
+        "postcode": "74000",
+        "citycode": "74010",
+        "x": 942245.18,
+        "y": 6538339.33,
+        "population": 132117,
+        "city": "Annecy",
+        "context": "74, Haute-Savoie, Auvergne-Rhône-Alpes",
+        "importance": 0.53464,
+        "depcode": "74",
+        "municipality": "Annecy",
+        "_type": "address"
+      }
+    }
+  ]
+}

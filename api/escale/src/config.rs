@@ -8,6 +8,7 @@ pub struct Config {
     pub database_url: String,
     pub gateway_url: String,
     pub aegis: Option<(String, String)>,
+    pub aegis_virage: Option<(String, String)>,
     pub estompe: Option<(String, String)>,
     pub origines: Vec<String>,
     pub reglages: Reglages,
@@ -36,6 +37,9 @@ impl Config {
             aegis: env("AEGIS_URL")
                 .map(sans_slash)
                 .zip(env("AEGIS_TOKEN_ESCALE")),
+            aegis_virage: env("AEGIS_URL")
+                .map(sans_slash)
+                .zip(env("AEGIS_TOKEN_VIRAGE")),
             estompe: env("ESCALE_ESTOMPE_URL")
                 .map(sans_slash)
                 .zip(env("ESCALE_ESTOMPE_TOKEN")),
@@ -78,7 +82,7 @@ mod tests {
         assert_eq!(c.port, 8080);
         assert_eq!(c.database_url, "postgres://x/escale");
         assert_eq!(c.gateway_url, "https://api.plbls.fr/security");
-        assert!(c.aegis.is_none() && c.estompe.is_none());
+        assert!(c.aegis.is_none() && c.aegis_virage.is_none() && c.estompe.is_none());
         assert!(c.origines.is_empty());
         assert_eq!(c.reglages.valhalla_url, crate::reglages::VALHALLA_DEFAUT);
     }
@@ -92,6 +96,7 @@ mod tests {
             ("AEGIS_URL", "http://aegis:8080/"),
             ("AEGIS_TOKEN_ESCALE", "\"tok\""),
             ("AEGIS_TOKEN_GRIFFON", "autre"),
+            ("AEGIS_TOKEN_VIRAGE", "gps"),
             ("ESCALE_ESTOMPE_URL", "http://estompe-api:8080/"),
             ("ESCALE_ESTOMPE_TOKEN", "jeton"),
             ("ESCALE_PORT", "9000"),
@@ -106,6 +111,10 @@ mod tests {
         assert_eq!(c.database_url, "postgres://plbls@postgres-main:5432/escale");
         assert_eq!(c.gateway_url, "http://auth-gateway:8080");
         assert_eq!(c.aegis, Some(("http://aegis:8080".into(), "tok".into())));
+        assert_eq!(
+            c.aegis_virage,
+            Some(("http://aegis:8080".into(), "gps".into()))
+        );
         assert_eq!(
             c.estompe,
             Some(("http://estompe-api:8080".into(), "jeton".into()))

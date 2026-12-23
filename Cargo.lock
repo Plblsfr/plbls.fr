@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "escale"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1032,6 +1032,7 @@ dependencies = [
  "commun",
  "csv",
  "flate2",
+ "quick-xml",
  "reqwest",
  "serde",
  "serde_json",

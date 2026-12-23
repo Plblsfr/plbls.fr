@@ -16,17 +16,19 @@ Le service `valhalla` du compose ([`deploy/README.md`](../../deploy/README.md)) 
 
 ## Permission
 
-Escale se déclare à aegis par un manifeste (application `escale`, renvoyé toutes les 10 minutes). Sa permission est fermée par défaut :
+Le service sert deux applications, déclarées séparément à aegis par un manifeste renvoyé toutes les 10 minutes. Leurs permissions sont fermées par défaut et
+indépendantes : l'une n'ouvre pas l'autre.
 
-| Permission | Ouvre |
-|---|---|
-| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
+| Permission | Jeton | Ouvre |
+|---|---|---|
+| `escale:access` | `AEGIS_TOKEN_ESCALE` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
+| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux` |
 
-Chaque route relève de cette permission ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
-(`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce cette permission.
+Chaque route relève d'une de ces permissions ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
+(`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce `escale:access`.
 
 - Si aegis est injoignable, les routes soumises à la permission répondent 503 `aegis_unavailable`.
-- Sans `AEGIS_TOKEN_ESCALE`, tout est refusé.
+- Sans son jeton, les routes d'une application sont refusées.
 
 Authentification : cookie de session du gateway ou `Authorization: Bearer` (apps natives), vérifié par `GET /auth/me` du gateway. Une
 requête modifiante avec cookie doit porter une `Origin` de `ESCALE_ALLOWED_ORIGINS`.
@@ -109,6 +111,51 @@ Un calcul enchaîne plusieurs appels à Valhalla par jour (itinéraire, péages,
 Erreurs : 501 `no_routing` si `ESCALE_VALHALLA_URL` est vide, 502 `routing_unavailable` si Valhalla ne répond pas (dont pendant son
 premier build), 422 `no_route` s'il ne trouve pas d'itinéraire, 422 `invalid_steps` pour un voyage incomplet.
 
+### Trajets immédiats
+
+`POST /trajets` calcule le trajet entre deux points pour l'appli GPS Virage : le plus rapide et, s'il a un péage, le même sans péage, chacun
+avec son tracé complet, sa durée, son péage, son carburant (mêmes règles que ci-dessous) et ses manœuvres : numéro de type de Valhalla,
+indice du point de départ dans le tracé, durée, rue, panneau et consignes écrites et parlées en français. `depart.cap` (degrés, facultatif) évite
+de proposer un demi-tour quand la voiture roule déjà. `etape` ajoute un arrêt, `eviter_peages` écarte les péages. Rien n'est enregistré ni écrit dans les logs.
+
+- **Limitations** : `limites` donne la vitesse autorisée le long du tracé (`edge.speed_limit` de `/trace_attributes`, soit le `maxspeed` d'OpenStreetMap), par morceaux de
+  100 km au plus, et dit si la route est à double sens sans séparation. `null` quand OpenStreetMap ne la connaît pas : elle n'est jamais devinée.
+- **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons TomTom des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
+  fermée, un second calcul exclut ces tronçons (`exclude_locations`, 50 points au plus) et donne `sans_bouchon` s'il fait gagner au moins 2 min.
+
+`POST /trajets/carburant` prend un tracé et un carburant, et donne les stations les moins chères à moins de 3 km. Le détour est mesuré par Valhalla entre 10 km avant et
+10 km après chacune des 20 moins chères ; six sont gardées, à moins de 8 min.
+
+### Alertes routières
+
+`GET /alertes?bbox=ouest,sud,est,nord` (1,5° de côté au plus) renvoie en GeoJSON les alertes que Virage affiche et annonce, et l'état de
+chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque pas les autres.
+
+- **Zones de danger** : le fichier public des radars fixes ne sert qu'à l'import. Chaque appareil est rattaché à une route par Valhalla
+  (`/locate`, puis un `/route` qui y passe), et seul un tronçon de 4 km (autoroute), 2 km (hors agglomération) ou 300 m (agglomération : 50 km/h ou moins)
+  est enregistré. L'appareil est entre 15 et 40 % ou entre 60 et 85 % du tronçon, à une place tirée d'un secret créé par la migration :
+  stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés, ni renvoyés, ni écrits dans les logs ; un
+  appareil déjà couvert par une zone n'en crée pas de seconde.
+- **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
+  commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
+  24 h est ignoré. Les limitations temporaires (`limitation`, avec `kmh`) sont tracées du début à la fin par Valhalla ; si le tracé fait un détour, seul le début est gardé.
+- **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
+  mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
+  signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
+  utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
+
+### Météo et carte routière
+
+- `GET /meteo?lat=&lon=` dit s'il pleut (ou neige) en ce moment, pour les limitations par temps de pluie. Open-Meteo est interrogé pour un point arrondi au dixième de degré, et la réponse
+  gardée 10 min en mémoire. `pluie: null` si la source ne répond pas.
+- `GET /carte-routiere` et `GET /carte-routiere/{version}/{niveau}/{tuile}` donnent les tuiles de Valhalla, lues dans son archive `valhalla_tiles.tar` par un montage en lecture seule du volume
+  `valhalla-data`. Virage s'en sert pour recalculer un trajet sans réseau. La version est la date de l'archive : une tuile d'une autre version est refusée, car deux constructions ne se mélangent pas.
+
+### Lieux proches
+
+`GET /lieux?genre=carburant|recharge|parking&lat=&lon=&rayon_km=` : stations (prix de moins de 7 jours), bornes de recharge en accès libre
+regroupées par emplacement, et parkings ouverts à tous, du plus proche au plus loin.
+
 ## Péage
 
 Tronçons à péage repérés par `/trace_attributes` de Valhalla (arêtes `toll`, nœuds `toll_booth` ou `toll_gantry`) ; si la réponse
@@ -168,12 +215,18 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Hébergements | DATAtourisme, export quotidien `datatourisme-place.csv` sur data.gouv.fr | Licence Ouverte Etalab 2.0 | `ESCALE_DATATOURISME_URL`, toutes les semaines |
 | Tarifs gare à gare | APRR, data.gouv.fr | à confirmer avec le jeu de données | `ESCALE_PEAGES_TARIFS_URL`, tous les 30 jours |
 | Gares de péage | OpenStreetMap (Overpass) | ODbL | `ESCALE_PEAGES_GARES_URL`, tous les 30 jours |
+| Radars fixes (zones de danger) | Ministère de l'Intérieur, data.gouv.fr | Licence Ouverte | `ESCALE_RADARS_URL`, toutes les semaines |
+| Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
+| Pluie en cours | Open-Meteo | CC BY 4.0, usage non commercial sans clé | aucun, lu à la demande par `ESCALE_METEO_URL` |
+| Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
+| Bornes de recharge | base nationale des IRVE, data.gouv.fr | Licence Ouverte | `ESCALE_BORNES_URL`, tous les jours |
+| Parkings hors voirie (environ 800, non exhaustif) | base nationale des lieux de stationnement, transport.data.gouv.fr | ODbL | `ESCALE_PARKINGS_URL`, toutes les semaines |
 
 Imports (`import/`) : un planificateur lancé par `brancher` passe toutes les 5 min ; une source configurée est importée quand son
-dernier succès date de plus que sa période et son dernier essai de plus de 15 min. Chaque import remplace toute la table dans une
+dernier succès date de plus que sa période et son dernier essai de plus de 15 min (ou de sa période si elle est plus courte). Chaque import remplace toute la table dans une
 transaction ; un import sans aucune ligne valide échoue et garde les anciennes données (`voyage_imports.erreur`). Corps bornés
-(carburants 64 Mo, DATAtourisme 2 Go, CSV de péage 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
-DATAtourisme (environ 500 Mo) est lu en flux pendant le téléchargement (30 min au plus) : seuls les hébergements restent en mémoire,
+(carburants 64 Mo, DATAtourisme 2 Go, bornes 512 Mo, les autres 32 Mo), gzip et ZIP (première entrée `.csv`) reconnus, redirections publiques suivies.
+DATAtourisme (environ 500 Mo) et les bornes (environ 120 Mo) sont lus en flux pendant le téléchargement (30 min au plus) : seules les lignes utiles restent en mémoire,
 et une coupure fait échouer l'import au lieu d'enregistrer une table partielle.
 
 - **Carburants** : tableau JSON ; position `geom.lat`/`geom.lon` ou `latitude`/`longitude` divisés par 100 000 ; `<carburant>_prix`
@@ -209,7 +262,10 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_ESTOMPE_URL` | `plbls.env` (`http://estompe-api:8080`), `deploy/dev.env` | — | voyages partagés introuvables |
 | `ESCALE_ESTOMPE_TOKEN` | Vault `secret/escale` ([`deploy/escale/.env.example`](../../deploy/escale/.env.example)), lu aussi par `estompe-api` | — | voyages partagés introuvables |
 | `AEGIS_TOKEN_ESCALE` | Vault `secret/escale` | — | tout refusé |
+| `AEGIS_TOKEN_VIRAGE` | Vault `secret/virage` ([`deploy/virage/.env.example`](../../deploy/virage/.env.example)) | — | routes de Virage refusées |
 | `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
+| `ESCALE_VALHALLA_TUILES` | `deploy/dev.env` | `/valhalla/valhalla_tiles.tar` | pas de carte routière à télécharger (503) |
+| `ESCALE_METEO_URL` | — | `https://api.open-meteo.com` | pluie inconnue |
 | `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |
 | `ESCALE_DATATOURISME_URL` | `plbls.env` | lien stable data.gouv.fr de `datatourisme-place.csv` | pas d'hébergements |
@@ -217,13 +273,18 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_PEAGES_TARIFS_URL`, `ESCALE_PEAGES_GARES_URL` | `plbls.env` | vides | péages estimés |
 | `ESCALE_PEAGES_HEURES` | `plbls.env` | `720` | — |
 | `ESCALE_PEAGE_CENTS_KM` | `plbls.env` | `9` | — |
+| `ESCALE_RADARS_URL` | — | fichier des radars fixes, lien stable data.gouv.fr | pas de zones de danger |
+| `ESCALE_BISON_FUTE_URL` | — | évènements du réseau national | pas d'incidents |
+| `ESCALE_BORNES_URL`, `ESCALE_PARKINGS_URL` | — | liens stables data.gouv.fr | pas de bornes, pas de parkings |
+| `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
+| `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
 
 Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
 `VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
 
 ## Valhalla
 
-Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`), non exposé, joint par `escale-api` seul,
+Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`, monté aussi en lecture seule dans `escale-api`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
 Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.
@@ -244,6 +305,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 - Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
+- Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
@@ -252,6 +314,8 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 
 - France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
   co-édition, de lien public ni de partage des coûts.
+- Le trafic TomTom est lu d'après sa documentation, sans essai avec une vraie clé.
+- Une zone de danger vaut pour les deux sens : le fichier public ne donne pas le sens contrôlé.
 - La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
   les péages estimés.
 - Le repérage des gares par le nom est approximatif ; les coefficients des classes 2 à 5 sont des hypothèses.

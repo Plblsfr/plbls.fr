@@ -124,6 +124,7 @@ services:
     restart: unless-stopped
     <<: [*durci, *lecture-seule]
     env_file: .env
+    volumes: [valhalla-data:/valhalla:ro]
     expose: ["8080"]
     networks: [default, postgres-net]
 

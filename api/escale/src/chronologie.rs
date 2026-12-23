@@ -238,6 +238,7 @@ pub mod tests {
                 fin: i + 1,
                 peage: false,
                 rues: Vec::new(),
+                consigne: Default::default(),
             })
             .collect();
         Itineraire {

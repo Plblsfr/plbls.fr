@@ -9,33 +9,38 @@ use serde_json::{Value, json};
 
 use crate::identite::Identite;
 
-pub const APPLICATION: &str = "escale";
 const TTL_MAX: Duration = Duration::from_secs(30);
 const CACHE_MAX: usize = 2000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Droit {
-    Acces,
+    Escale,
+    Virage,
 }
 
 impl Droit {
-    pub const TOUS: [Droit; 1] = [Droit::Acces];
-
-    pub fn cle(self) -> &'static str {
+    pub fn application(self) -> &'static str {
         match self {
-            Droit::Acces => "access",
+            Droit::Escale => "escale",
+            Droit::Virage => "virage",
         }
     }
 
     pub fn nom(self) -> String {
-        format!("{APPLICATION}:{}", self.cle())
+        format!("{}:access", self.application())
     }
 
-    fn libelle(self) -> (&'static str, &'static str) {
+    fn textes(self) -> (&'static str, &'static str, &'static str) {
         match self {
-            Droit::Acces => (
-                "Accès à Escale",
+            Droit::Escale => (
+                "Escale",
+                "Voyages en voiture",
                 "Préparer ses voyages en voiture (étapes, nuits, coûts) et ouvrir ceux qu'on lui partage par message",
+            ),
+            Droit::Virage => (
+                "Virage",
+                "GPS sur le téléphone et dans la voiture",
+                "Calculer un trajet, être guidé, voir les alertes routières et les lieux proches",
             ),
         }
     }
@@ -46,52 +51,39 @@ pub struct Droits {
     pub access: bool,
 }
 
-impl Droits {
-    pub fn a(&self, d: Droit) -> bool {
-        match d {
-            Droit::Acces => self.access,
-        }
-    }
-}
-
-pub fn manifeste() -> Value {
+pub fn manifeste(droit: Droit) -> Value {
+    let (nom, description, ouvre) = droit.textes();
     json!({
-        "app": APPLICATION,
-        "name": "Escale",
-        "description": "Voyages en voiture",
-        "permissions": Droit::TOUS.iter().map(|d| {
-            let (label, description) = d.libelle();
-            json!({
-                "key": d.cle(),
-                "category": "Escale",
-                "label": label,
-                "description": description,
-                "open_default": false,
-            })
-        }).collect::<Vec<_>>(),
+        "app": droit.application(),
+        "name": nom,
+        "description": description,
+        "permissions": [{
+            "key": "access",
+            "category": nom,
+            "label": format!("Accès à {nom}"),
+            "description": ouvre,
+            "open_default": false,
+        }],
     })
 }
 
-pub fn lire_effectifs(v: &Value) -> Droits {
-    let accorde = |d: Droit| {
-        v["permissions"][d.nom()].as_object().is_some_and(|o| {
-            let contient = |k: &str| {
-                o.get(k)
-                    .and_then(Value::as_array)
-                    .is_some_and(|a| a.iter().any(|x| x == "*"))
-            };
-            contient("allow") && !contient("deny")
-        })
-    };
-    Droits {
-        access: accorde(Droit::Acces),
-    }
+pub fn lire_effectifs(v: &Value, droit: Droit) -> Droits {
+    let access = v["permissions"][droit.nom()].as_object().is_some_and(|o| {
+        let contient = |k: &str| {
+            o.get(k)
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|x| x == "*"))
+        };
+        contient("allow") && !contient("deny")
+    });
+    Droits { access }
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Injoignable;
 
 pub struct Aegis {
+    droit: Droit,
     url: String,
     jeton: String,
     http: reqwest::Client,
@@ -99,8 +91,9 @@ pub struct Aegis {
 }
 
 impl Aegis {
-    pub fn new(url: &str, jeton: &str, http: reqwest::Client) -> Self {
+    pub fn new(droit: Droit, url: &str, jeton: &str, http: reqwest::Client) -> Self {
         Self {
+            droit,
             url: url.trim_end_matches('/').to_string(),
             jeton: jeton.to_string(),
             http,
@@ -109,7 +102,9 @@ impl Aegis {
     }
 
     pub async fn envoyer_manifeste(&self) -> Result<(), String> {
-        commun::aegis::envoyer_manifeste(&self.http, &self.url, &self.jeton, &manifeste()).await
+        commun::aegis::envoyer_manifeste(&self.http, &self.url, &self.jeton, &manifeste(self.droit))
+            .await
+            .map_err(|e| format!("{} : {e}", self.droit.application()))
     }
 
     pub async fn droits(&self, id: &Identite) -> Result<Droits, Injoignable> {
@@ -131,7 +126,7 @@ impl Aegis {
             return Err(Injoignable);
         }
         let v: Value = r.json().await.map_err(|_| Injoignable)?;
-        let d = lire_effectifs(&v);
+        let d = lire_effectifs(&v, self.droit);
         let ttl = v["valid_until"]
             .as_str()
             .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
@@ -155,31 +150,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn manifeste_ferme_par_defaut() {
-        let m = manifeste();
-        assert_eq!(m["app"], "escale");
-        let p = m["permissions"].as_array().unwrap();
-        let cles: Vec<&str> = p.iter().map(|x| x["key"].as_str().unwrap()).collect();
-        assert_eq!(cles, ["access"]);
-        assert!(p.iter().all(|x| x["open_default"] == false));
-        assert!(p.iter().all(|x| !x["label"].as_str().unwrap().is_empty()
-            && !x["description"].as_str().unwrap().is_empty()));
-        assert_eq!(Droit::Acces.nom(), "escale:access");
+    fn manifestes_separes_et_fermes_par_defaut() {
+        for (droit, app, nom) in [
+            (Droit::Escale, "escale", "escale:access"),
+            (Droit::Virage, "virage", "virage:access"),
+        ] {
+            let m = manifeste(droit);
+            assert_eq!(m["app"], app);
+            assert_eq!(droit.nom(), nom);
+            let p = m["permissions"].as_array().unwrap();
+            assert_eq!(p.len(), 1);
+            assert_eq!(p[0]["key"], "access");
+            assert_eq!(p[0]["open_default"], false);
+        }
     }
 
     #[test]
     fn effectifs() {
         let accorde = |allow: Value, deny: Value| {
-            lire_effectifs(&json!({"permissions": {
-                "escale:access": {"allow": allow, "deny": deny},
-            }}))
-            .access
+            let v = json!({"permissions": {"escale:access": {"allow": allow, "deny": deny}}});
+            assert!(!lire_effectifs(&v, Droit::Virage).access);
+            lire_effectifs(&v, Droit::Escale).access
         };
         assert!(accorde(json!(["*"]), json!([])));
         assert!(!accorde(json!(["*"]), json!(["*"])));
         assert!(!accorde(json!([]), json!([])));
-        let ailleurs = json!({"permissions": {"entracte:admin": {"allow": ["*"], "deny": []}}});
-        assert_eq!(lire_effectifs(&ailleurs), Droits::default());
-        assert_eq!(lire_effectifs(&json!({})), Droits::default());
+        assert!(!lire_effectifs(&json!({}), Droit::Escale).access);
     }
 }

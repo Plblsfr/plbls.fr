@@ -2,10 +2,21 @@ use std::time::Duration;
 
 pub const VALHALLA_DEFAUT: &str = "http://valhalla:8002";
 pub const CARBURANTS_DEFAUT: &str = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/exports/json";
+pub const BISON_FUTE_DEFAUT: &str = "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml";
+pub const RADARS_DEFAUT: &str =
+    "https://www.data.gouv.fr/api/1/datasets/r/17f7cfd9-a5fe-4b6a-9f5d-3625feaa396e";
+pub const BORNES_DEFAUT: &str =
+    "https://www.data.gouv.fr/api/1/datasets/r/eb76d20a-8501-400e-b336-d85724de5435";
+pub const PARKINGS_DEFAUT: &str =
+    "https://www.data.gouv.fr/api/1/datasets/r/e32f7675-913b-4e01-b8c8-0a29733e4407";
+pub const METEO_DEFAUT: &str = "https://api.open-meteo.com";
+pub const VALHALLA_TUILES_DEFAUT: &str = "/valhalla/valhalla_tiles.tar";
+pub const TOMTOM_DEFAUT: &str = "https://api.tomtom.com";
 
 #[derive(Clone, Debug)]
 pub struct Reglages {
     pub valhalla_url: String,
+    pub valhalla_tuiles: String,
     pub carburants_url: String,
     pub carburants_periode: Duration,
     pub datatourisme_url: String,
@@ -14,6 +25,13 @@ pub struct Reglages {
     pub peages_gares_url: String,
     pub peages_periode: Duration,
     pub peage_cents_km: u32,
+    pub bison_fute_url: String,
+    pub radars_url: String,
+    pub bornes_url: String,
+    pub parkings_url: String,
+    pub meteo_url: String,
+    pub tomtom_url: String,
+    pub tomtom_cle: String,
     pub prives: bool,
 }
 
@@ -39,6 +57,7 @@ impl Reglages {
         };
         Self {
             valhalla_url: texte("ESCALE_VALHALLA_URL", VALHALLA_DEFAUT),
+            valhalla_tuiles: texte("ESCALE_VALHALLA_TUILES", VALHALLA_TUILES_DEFAUT),
             carburants_url: texte("ESCALE_CARBURANTS_URL", CARBURANTS_DEFAUT),
             carburants_periode: Duration::from_secs(nombre("ESCALE_CARBURANTS_MINUTES", 60) * 60),
             datatourisme_url: texte("ESCALE_DATATOURISME_URL", ""),
@@ -52,6 +71,13 @@ impl Reglages {
                 .and_then(|v| v.trim().parse::<u32>().ok())
                 .filter(|n| *n <= 1000)
                 .unwrap_or(9),
+            bison_fute_url: texte("ESCALE_BISON_FUTE_URL", BISON_FUTE_DEFAUT),
+            radars_url: texte("ESCALE_RADARS_URL", RADARS_DEFAUT),
+            bornes_url: texte("ESCALE_BORNES_URL", BORNES_DEFAUT),
+            parkings_url: texte("ESCALE_PARKINGS_URL", PARKINGS_DEFAUT),
+            meteo_url: texte("ESCALE_METEO_URL", METEO_DEFAUT),
+            tomtom_url: texte("ESCALE_TOMTOM_URL", TOMTOM_DEFAUT),
+            tomtom_cle: texte("ESCALE_TOMTOM_CLE", ""),
             prives: false,
         }
     }

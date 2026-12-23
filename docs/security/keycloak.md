@@ -8,11 +8,12 @@ Un client par type d'application, tous dans le même realm, et un scope commun q
 | `plbls-mobile` | Public | `fr.plbls.app:/oauth2redirect` | PKCE S256 obligatoire |
 | `plbls-desktop` | Public | `http://127.0.0.1/*` | Loopback, port dynamique (RFC 8252) |
 | `plbls-extension` | Public | `https://<extension-id>.chromiumapp.org/` | PKCE S256, une entrée par navigateur |
+| `plbls-virage` | Public | `fr.plbls.virage:/callback` | PKCE S256, appli [Virage](../virage/README.md) |
 
 
 ## À faire
 
-- [ ] Créer le client scope `plbls-api` avec un mapper *Audience* (included custom audience `plbls-api`, ajouté à l'access token), et l'ajouter en *Default* aux quatre clients.
+- [ ] Créer le client scope `plbls-api` avec un mapper *Audience* (included custom audience `plbls-api`, ajouté à l'access token), et l'ajouter en *Default* à tous ces clients.
 - [ ] Activer *Revoke Refresh Token* (rotation) dans les réglages du realm.
 - [ ] Access token à 5 min ; SSO Session Idle selon le confort voulu (le gateway cale le TTL Redis sur `refresh_expires_in`).
 - [ ] Pour chaque client public : *Proof Key for Code Exchange Code Challenge Method* = `S256`, *Direct access grants* désactivé.

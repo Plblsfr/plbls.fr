@@ -11,6 +11,7 @@ use sqlx::PgPool;
 
 use crate::{
     calcul::{self, ErreurCalcul},
+    carburant::CARBURANTS,
     etat::AppState,
     garde::Personne,
     geo::{Point, en_france},
@@ -526,6 +527,102 @@ pub async fn modifier_etape(
     rendre(pool, &v.id, StatusCode::OK).await
 }
 
+fn erreur_calcul(e: ErreurCalcul) -> Response {
+    match e {
+        ErreurCalcul::Incomplet(m) => {
+            write_err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_steps", &m)
+        }
+        ErreurCalcul::Routage(ErreurRoutage::NonConfigure) => write_err(
+            StatusCode::NOT_IMPLEMENTED,
+            "no_routing",
+            "calcul d'itinéraire non configuré",
+        ),
+        ErreurCalcul::Routage(ErreurRoutage::SansItineraire) => write_err(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "no_route",
+            "aucun itinéraire entre ces étapes",
+        ),
+        ErreurCalcul::Routage(ErreurRoutage::Injoignable) => write_err(
+            StatusCode::BAD_GATEWAY,
+            "routing_unavailable",
+            "calcul d'itinéraire injoignable",
+        ),
+        ErreurCalcul::Base(e) => bd(e),
+    }
+}
+
+fn position(v: Option<&Value>, nom: &str) -> Result<Point, Response> {
+    let reel = |cle: &str| v.and_then(|l| l.get(cle)).and_then(Value::as_f64);
+    match (reel("lat"), reel("lon")) {
+        (Some(lat), Some(lon)) if en_france(Point::new(lat, lon)) => Ok(Point::new(lat, lon)),
+        (Some(_), Some(_)) => Err(refus(
+            "invalid_position",
+            &format!("{nom} : position hors de France"),
+        )),
+        _ => Err(refus(
+            "invalid_position",
+            &format!("{nom} : lat et lon attendus"),
+        )),
+    }
+}
+
+pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps: Body) -> Reponse {
+    let o = decode(corps).await?;
+    let depart = position(champ(&o, "depart"), "depart")?;
+    let arrivee = position(champ(&o, "arrivee"), "arrivee")?;
+    let cap = champ(&o, "depart")
+        .and_then(|l| l["cap"].as_u64())
+        .filter(|c| *c < 360)
+        .map(|c| c as u16);
+    let mut points = vec![depart, arrivee];
+    if !champ(&o, "etape").is_none_or(Value::is_null) {
+        points.insert(1, position(champ(&o, "etape"), "etape")?);
+    }
+    let eviter_peages = champ(&o, "eviter_peages") == Some(&Value::Bool(true));
+    let pool = state.pool();
+    let vehicule = match vehicule_choisi(pool, &o, p.sub()).await?.flatten() {
+        Some(id) => modele::vehicule(pool, &id, p.sub()).await.map_err(bd)?,
+        None => None,
+    };
+    if !state
+        .limiteur_calcul
+        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
+    {
+        return Err(trop_de_requetes());
+    }
+    let resultat = calcul::trajets(&state, pool, &points, cap, eviter_peages, vehicule.as_ref())
+        .await
+        .map_err(erreur_calcul)?;
+    Ok(write_json(StatusCode::OK, &resultat))
+}
+
+pub async fn carburant_du_trajet(
+    State(state): State<AppState>,
+    p: Personne,
+    corps: Body,
+) -> Reponse {
+    let o = decode(corps).await?;
+    let points = champ(&o, "geometrie")
+        .and_then(Value::as_str)
+        .and_then(crate::geo::decoder_polyline6)
+        .filter(|l| l.len() > 1 && l.iter().all(|p| en_france(*p)))
+        .ok_or_else(|| refus("invalid_geometry", "geometrie attendue en polyline6"))?;
+    let carburant = champ(&o, "carburant")
+        .and_then(Value::as_str)
+        .filter(|c| CARBURANTS.contains(c))
+        .ok_or_else(|| refus("invalid_fuel", "carburant inconnu"))?;
+    if !state
+        .limiteur_calcul
+        .allow(p.sub(), CALCULS_PAR_MINUTE, Duration::from_secs(60))
+    {
+        return Err(trop_de_requetes());
+    }
+    let lieux = calcul::stations_du_trajet(&state, carburant, points)
+        .await
+        .map_err(erreur_calcul)?;
+    Ok(write_json(StatusCode::OK, &json!({"lieux": lieux})))
+}
+
 pub async fn calculer(
     State(state): State<AppState>,
     p: Personne,
@@ -542,27 +639,7 @@ pub async fn calculer(
     let etapes = modele::charger_etapes(pool, &v.id).await.map_err(bd)?;
     let resultat = calcul::calculer(&state, pool, &v, &etapes)
         .await
-        .map_err(|e| match e {
-            ErreurCalcul::Incomplet(m) => {
-                write_err(StatusCode::UNPROCESSABLE_ENTITY, "invalid_steps", &m)
-            }
-            ErreurCalcul::Routage(ErreurRoutage::NonConfigure) => write_err(
-                StatusCode::NOT_IMPLEMENTED,
-                "no_routing",
-                "calcul d'itinéraire non configuré",
-            ),
-            ErreurCalcul::Routage(ErreurRoutage::SansItineraire) => write_err(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "no_route",
-                "aucun itinéraire entre ces étapes",
-            ),
-            ErreurCalcul::Routage(ErreurRoutage::Injoignable) => write_err(
-                StatusCode::BAD_GATEWAY,
-                "routing_unavailable",
-                "calcul d'itinéraire injoignable",
-            ),
-            ErreurCalcul::Base(e) => bd(e),
-        })?;
+        .map_err(erreur_calcul)?;
     sqlx::query("UPDATE voyages SET calcul=$2, calcule_at=now() WHERE id=$1::uuid")
         .bind(&v.id)
         .bind(&resultat)
@@ -693,7 +770,11 @@ mod tests {
     }
 
     fn route_factice(corps: &Value, peage: bool) -> (u16, Value) {
-        let l = lieux(corps);
+        let mut l = lieux(corps);
+        if corps["exclude_locations"].is_array() {
+            let milieu = Point::new((l[0].0.lat + l[1].0.lat) / 2.0, l[0].0.lon + 0.2);
+            l.insert(1, (milieu, false));
+        }
         if l.iter().any(|(p, _)| p.lat >= 51.0) {
             return (
                 400,
@@ -760,10 +841,17 @@ mod tests {
             "shape": encoder_polyline6(&forme),
             "edges": [
                 {"toll": false, "begin_shape_index": 0, "end_shape_index": 1, "end_node": {"type": "toll_booth"}},
-                {"toll": true, "begin_shape_index": 1, "end_shape_index": 2, "end_node": {"type": "toll_booth"}},
+                {"toll": true, "speed_limit": 130, "begin_shape_index": 1, "end_shape_index": 2, "end_node": {"type": "toll_booth"}},
                 {"toll": false, "begin_shape_index": 2, "end_shape_index": 3, "end_node": {"type": "street_intersection"}}
             ]
         })
+    }
+
+    fn autoroute_factice(corps: &Value) -> Value {
+        let l = &corps["locations"][0];
+        json!([{"edges": [{"correlated_lat": l["lat"], "correlated_lon": l["lon"], "distance": 3.0, "heading": 0.0,
+            "edge": {"classification": {"classification": "motorway", "link": false}},
+            "edge_info": {"speed_limit": 130}}]}])
     }
 
     struct Env {
@@ -826,6 +914,7 @@ mod tests {
                     (s, v.to_string().into_bytes())
                 }
                 "/trace_attributes" => (200, peages_factices(&corps).to_string().into_bytes()),
+                "/locate" => (200, autoroute_factice(&corps).to_string().into_bytes()),
                 _ => (404, vec![]),
             }
         })
@@ -841,9 +930,14 @@ mod tests {
         );
         let state = etat(&url, pool.clone(), move |c| {
             c.gateway_url = g;
-            c.aegis = Some((a, "jeton-aegis".into()));
+            c.aegis = Some((a.clone(), "jeton-aegis".into()));
+            c.aegis_virage = Some((a, "jeton-virage".into()));
             c.estompe = Some((es, "jeton-estompe".into()));
-            c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+            c.reglages = Reglages::depuis(|k| match k {
+                "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                "ESCALE_METEO_URL" => Some(String::new()),
+                _ => None,
+            });
         });
         Some(Env {
             app: routes::routeur(state.clone()),
@@ -863,7 +957,11 @@ mod tests {
             let va = valhalla_url.to_string();
             routes::routeur(etat(&self.url, self.pool.clone(), move |c| {
                 *c = base;
-                c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
+                c.reglages = Reglages::depuis(|k| match k {
+                    "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                    "ESCALE_METEO_URL" => Some(String::new()),
+                    _ => None,
+                });
             }))
         }
 
@@ -872,7 +970,8 @@ mod tests {
                 .requetes()
                 .into_iter()
                 .filter(|r| r.chemin == "/route")
-                .map(|r| serde_json::from_slice(&r.corps).unwrap())
+                .map(|r| serde_json::from_slice::<Value>(&r.corps).unwrap())
+                .filter(|v| v["locations"][1]["heading"].is_null())
                 .collect()
         }
 
@@ -960,6 +1059,37 @@ mod tests {
 
     fn proche(a: f64, b: f64, tolerance: f64) -> bool {
         (a - b).abs() <= tolerance
+    }
+
+    #[tokio::test]
+    async fn droits_escale_et_virage_separes() {
+        let Some(e) = env(false).await else { return };
+        let trajet = json!({"depart": {"lat": nord(0.0), "lon": 3.0}, "arrivee": {"lat": nord(250.0), "lon": 3.0}});
+        let lieux = format!("/lieux?genre=parking&lat={}&lon=3.0", nord(110.0));
+        let virage = [
+            ("POST", "/trajets", trajet),
+            ("POST", "/trajets/carburant", json!({})),
+            ("GET", "/alertes?bbox=2.5,46.0,3.0,46.5", Value::Null),
+            ("GET", lieux.as_str(), Value::Null),
+            ("GET", "/meteo?lat=46.0&lon=3.0", Value::Null),
+            ("GET", "/carte-routiere", Value::Null),
+            ("GET", "/carte-routiere/1/2/818660", Value::Null),
+        ];
+        for (methode, chemin, corps) in virage {
+            let (s, r) = appel(&e, "voyageur", methode, chemin, corps.clone()).await;
+            assert_eq!(s, StatusCode::FORBIDDEN, "{chemin}");
+            assert_eq!(r["message"], "permission virage:access requise");
+            let (s, _) = appel(&e, "pilote", methode, chemin, corps).await;
+            assert_ne!(s, StatusCode::FORBIDDEN, "{chemin}");
+        }
+        let (s, r) = appel(&e, "pilote", "GET", "/voyages", Value::Null).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        assert_eq!(r["message"], "permission escale:access requise");
+        ok(&e, "voyageur", "GET", "/voyages", Value::Null).await;
+        for (qui, acces) in [("voyageur", true), ("pilote", false)] {
+            let moi = ok(&e, qui, "GET", "/me", Value::Null).await;
+            assert_eq!(moi["permissions"]["access"], acces);
+        }
     }
 
     #[tokio::test]
@@ -1476,7 +1606,28 @@ mod tests {
             nord(500.0)
         );
         let tarifs = "Entrée;Sortie;Classe 1;Classe 2\nA;B;20,00;30,00\n".to_string();
+        let radars = format!(
+            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n9001;ETF;14/01/2006 00:00;130;+{};+3.0\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
+            nord(200.0)
+        );
+        let radars: Vec<u8> = radars.chars().map(|c| c as u8).collect();
+        let bornes = format!(
+            "nom_enseigne,nom_station,adresse_station,id_pdc_itinerance,puissance_nominale,prise_type_ef,prise_type_2,prise_type_combo_ccs,prise_type_chademo,gratuit,condition_acces,station_deux_roues,consolidated_longitude,consolidated_latitude\n\
+             Rapide,Aire,\"A75, Aire\",P1,150000,false,true,TRUE,false,False,Accès libre,false,3.0,{0}\n\
+             Rapide,Aire,\"A75, Aire\",P1,150000,false,true,TRUE,false,False,Accès libre,false,3.0,{0}\n\
+             Rapide,Aire,\"A75, Aire\",P2,22,false,true,false,false,False,Accès libre,false,3.0,{0}\n\
+             Privée,Garage,,P3,22,false,true,false,false,,Accès réservé,false,3.0,{0}\n",
+            nord(201.0)
+        );
+        let parkings = format!(
+            "id;nom;adresse;type_usagers;gratuit;nb_places;hauteur_max;Xlong;Ylat;tarif_1h\r\nP-1;Gare;1 rue;tous;0;222;190;3.0;{0};2.50\r\nP-2;Privé;;abonnés;0;11;200;3.0;{0};\r\n",
+            nord(202.0)
+        );
         faux(move |r| match r.chemin.as_str() {
+            "/radars" => (200, radars.clone()),
+            "/bornes" => (200, bornes.clone().into_bytes()),
+            "/parkings" => (200, parkings.clone().into_bytes()),
+            "/bison" => (200, crate::import::bison_factice().into_bytes()),
             "/carburants" => (200, carburants.clone()),
             "/hebergements" => (200, hebergements.clone()),
             "/gares" => (200, gares.clone().into_bytes()),
@@ -1494,6 +1645,10 @@ mod tests {
                 "ESCALE_DATATOURISME_URL" => format!("{base}/hebergements"),
                 "ESCALE_PEAGES_GARES_URL" => format!("{base}/gares"),
                 "ESCALE_PEAGES_TARIFS_URL" => format!("{base}/tarifs"),
+                "ESCALE_BISON_FUTE_URL" => format!("{base}/bison"),
+                "ESCALE_RADARS_URL" => format!("{base}/radars"),
+                "ESCALE_BORNES_URL" => format!("{base}/bornes"),
+                "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
                 _ => return None,
             })
         });
@@ -1523,10 +1678,14 @@ mod tests {
         assert_eq!(
             etat,
             [
+                ("bison_fute".to_string(), 3, String::new(), true),
+                ("bornes".to_string(), 1, String::new(), true),
                 ("carburants".to_string(), 3, String::new(), true),
                 ("datatourisme".to_string(), 3, String::new(), true),
+                ("parkings".to_string(), 1, String::new(), true),
                 ("peages_gares".to_string(), 3, String::new(), true),
                 ("peages_tarifs".to_string(), 2, String::new(), true),
+                ("radars".to_string(), 1, String::new(), true),
             ]
         );
         let prix: Vec<(i64, Option<i32>, Option<String>)> =
@@ -1567,6 +1726,193 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn alertes_et_lieux_autour_de_soi() {
+        let Some(e) = env(false).await else { return };
+        let bbox = format!("/alertes?bbox=2.5,{},3.5,{}", nord(150.0), nord(300.0));
+        let v = ok(&e, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(v["features"], json!([]));
+        for source in ["zones", "incidents", "trafic"] {
+            assert_eq!(v["sources"][source]["etat"], "absente", "{v}");
+        }
+        assert_eq!(v["sources"]["trafic"]["active"], false);
+
+        let donnees = serveur_de_donnees().await;
+        importer(&e, &donnees).await;
+        let tomtom = faux(|r| {
+            if !r.query.contains("key=secrete") {
+                return (403, vec![]);
+            }
+            let y = nord(200.5);
+            let bouchon = |id: &str, lon: f64, genre: u32| json!({"type": "Feature",
+                "geometry": {"type": "LineString", "coordinates": [[lon, y], [lon, y + 0.01]]},
+                "properties": {"id": id, "iconCategory": genre, "length": 1100.4, "delay": 240, "roadNumbers": ["A75"],
+                    "startTime": "2026-12-22T10:00:00Z", "endTime": null, "probabilityOfOccurrence": "certain"}});
+            let doublon = bouchon("deja-connu", 3.2, 1);
+            (200, json!({"incidents": [bouchon("jam", 3.0, 6), doublon, bouchon("flou", 3.0, 0)]}).to_string().into_bytes())
+        })
+        .await;
+        let avec_trafic = |cle: &str| {
+            let (base, url, cle) = (
+                e.state.config().clone(),
+                tomtom.url.clone(),
+                cle.to_string(),
+            );
+            routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+                *c = base;
+                c.reglages.tomtom_url = url;
+                c.reglages.tomtom_cle = cle;
+            }))
+        };
+        let app = avec_trafic("secrete");
+        let (s, v) = appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+        for source in ["zones", "incidents", "trafic"] {
+            assert_eq!(v["sources"][source]["etat"], "fraiche", "{v}");
+        }
+        let genres: Vec<&str> = v["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["properties"]["genre"].as_str().unwrap())
+            .collect();
+        assert_eq!(genres, ["zone_danger", "accident", "bouchon"]);
+        let bouchon = &v["features"][2]["properties"];
+        assert_eq!(
+            (bouchon["retard_s"].as_i64(), bouchon["cap"].as_i64()),
+            (Some(240), Some(0))
+        );
+        let zone = &v["features"][0];
+        let sommets: Vec<Point> = zone["geometry"]["coordinates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| Point::new(c[1].as_f64().unwrap(), c[0].as_f64().unwrap()))
+            .collect();
+        let trace = crate::geo::Trace::new(sommets.clone());
+        let radar = Point::new(nord(200.0), 3.0);
+        let (m, ecart) = trace.projeter(radar);
+        assert!(proche(trace.longueur_m(), 4000.0, 5.0) && ecart < 2.0);
+        assert!((m / 4000.0 - 0.5).abs() > 0.09, "radar au centre : {m}");
+        assert!(sommets.iter().all(|s| distance_m(*s, radar) > 500.0));
+        assert!(!v.to_string().contains("9001"));
+        let appels = tomtom.appels();
+        appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(tomtom.appels(), appels, "trafic gardé deux minutes");
+        let (_, v) = appel_sur(&avec_trafic("fausse"), "alice", "GET", &bbox, Value::Null).await;
+        assert_eq!(
+            v["sources"]["trafic"],
+            json!({"etat": "absente", "active": true})
+        );
+        assert_eq!(v["features"].as_array().unwrap().len(), 2);
+
+        let v = ok(
+            &e,
+            "alice",
+            "GET",
+            "/alertes?bbox=4.0,45.65,4.88,46.0",
+            Value::Null,
+        )
+        .await;
+        let limitation = v["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["properties"]["genre"] == "limitation")
+            .expect("limitation dont le début est hors du rectangle");
+        assert_eq!(limitation["properties"]["kmh"], 70);
+        assert_eq!(limitation["geometry"]["type"], "LineString");
+
+        let meteo = faux(|r| {
+            assert_eq!(r.query, "latitude=45.7&longitude=4.9&current=precipitation");
+            (
+                200,
+                json!({"current": {"precipitation": 0.4}})
+                    .to_string()
+                    .into_bytes(),
+            )
+        })
+        .await;
+        let (base, url) = (e.state.config().clone(), meteo.url.clone());
+        let sous_la_pluie = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages.meteo_url = url;
+        }));
+        for lieu in ["lat=45.7252&lon=4.9231", "lat=45.7411&lon=4.8999"] {
+            let chemin = format!("/meteo?{lieu}");
+            let (_, v) = appel_sur(&sous_la_pluie, "alice", "GET", &chemin, Value::Null).await;
+            assert_eq!(v, json!({"pluie": true}));
+        }
+        assert_eq!(meteo.appels(), 1, "météo gardée dix minutes");
+        let v = ok(&e, "alice", "GET", "/meteo?lat=45.7&lon=4.9", Value::Null).await;
+        assert_eq!(v, json!({"pluie": null}));
+
+        for mauvaise in ["", "?bbox=1,2,3", "?bbox=2,45,5,46", "?bbox=3,46,2,45"] {
+            let (s, r) = appel(
+                &e,
+                "alice",
+                "GET",
+                &format!("/alertes{mauvaise}"),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(
+                (s, r["error"].as_str()),
+                (StatusCode::BAD_REQUEST, Some("invalid_bbox")),
+                "{mauvaise}"
+            );
+        }
+
+        let autour = |genre: &str| {
+            format!(
+                "/lieux?genre={genre}&lat={}&lon=3.0&rayon_km=50",
+                nord(200.0)
+            )
+        };
+        let v = ok(&e, "alice", "GET", &autour("recharge"), Value::Null).await;
+        assert_eq!(v["lieux"].as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(v["lieux"][0]["nom"], "Rapide");
+        assert_eq!(
+            v["lieux"][0]["details"],
+            json!({"prises": 2, "puissance_kw": 150, "types": ["type_2", "ccs"], "gratuit": false})
+        );
+        let v = ok(&e, "alice", "GET", &autour("parking"), Value::Null).await;
+        assert_eq!(
+            v["lieux"][0]["details"],
+            json!({"places": 222, "hauteur_cm": 190, "gratuit": false, "tarif_1h_cents": 250})
+        );
+        let v = ok(
+            &e,
+            "alice",
+            "GET",
+            &format!("/lieux?genre=carburant&lat={}&lon=3.0", nord(110.0)),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(v["lieux"].as_array().unwrap().len(), 1, "{v}");
+        assert_eq!(
+            v["lieux"][0]["details"]["prix_mil"],
+            json!({"gazole": 1800})
+        );
+        assert!(
+            v["lieux"][0]["details"]["prix_maj_at"]
+                .as_str()
+                .unwrap()
+                .ends_with('Z')
+        );
+        for mauvais in ["genre=police&lat=46&lon=3", "genre=parking&lat=20&lon=3"] {
+            let (s, _) = appel(
+                &e,
+                "alice",
+                "GET",
+                &format!("/lieux?{mauvais}"),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(s, StatusCode::BAD_REQUEST);
+        }
+    }
+
+    #[tokio::test]
     async fn nuit_a_regles_puis_hebergement_choisi() {
         let Some(e) = env(false).await else { return };
         let donnees = serveur_de_donnees().await;
@@ -1579,6 +1925,7 @@ mod tests {
         .await;
         let id = v["id"].as_str().unwrap().to_string();
         let nuit = v["etapes"][1]["id"].as_str().unwrap().to_string();
+        let avant = e.routes_valhalla().len();
         let c = calcul(&e, &id).await;
         assert_eq!(c["jours"].as_array().unwrap().len(), 2);
         let n = &c["jours"][0]["nuit"];
@@ -1590,7 +1937,7 @@ mod tests {
         assert_eq!(c["jours"][0]["hotel"]["montant_cents"], 8000);
         assert_eq!(c["jours"][1]["depart"]["heure"], "2027-07-15T06:00:00Z");
         assert_eq!(c["jours"][1]["date"], "2027-07-15");
-        let routes = e.routes_valhalla();
+        let routes = e.routes_valhalla().split_off(avant);
         assert_eq!(routes.len(), 2);
         assert!(proche(lieux(&routes[0])[1].0.lat, nord(500.0), 1e-9));
         assert!(proche(lieux(&routes[1])[0].0.lat, nord(300.0), 1e-4));
@@ -1671,7 +2018,7 @@ mod tests {
             ),
             (Some("fixee"), Some(true), Some("h1"))
         );
-        let routes = e.routes_valhalla();
+        let routes = e.routes_valhalla().split_off(avant);
         assert_eq!(lieux(&routes[2])[1].0.lat, hotel_lat);
         assert_eq!(
             lieux(&routes[3])[0].0.lat,
@@ -1908,6 +2255,229 @@ mod tests {
             depuis_a[0]["costing_options"]["auto"]["exclude_tolls"],
             true
         );
+    }
+
+    #[tokio::test]
+    async fn trajets_rapide_et_sans_peage() {
+        let Some(e) = env(true).await else { return };
+        let donnees = serveur_de_donnees().await;
+        importer(&e, &donnees).await;
+        let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
+        let demande = |km: f64| json!({"depart": lieu(0.0), "arrivee": lieu(km)});
+        let mut avec_cap = demande(250.0);
+        avec_cap["depart"]["cap"] = json!(359);
+        let avant = e.routes_valhalla().len();
+        let r = ok(&e, "alice", "POST", "/trajets", avec_cap).await;
+        for envoye in e.routes_valhalla().split_off(avant) {
+            assert_eq!(envoye["directions_type"], "instructions");
+            assert_eq!(envoye["locations"][0]["heading"], 359);
+            assert_eq!(envoye["locations"][1]["heading"], Value::Null);
+        }
+        let t = r["trajets"].as_array().unwrap();
+        assert_eq!(
+            t.iter().map(|x| x["type"].as_str()).collect::<Vec<_>>(),
+            [Some("rapide"), Some("sans_peage")]
+        );
+        assert_eq!(
+            (&t[0]["peage"]["statut"], &t[0]["peage"]["montant_cents"]),
+            (&json!("exact"), &json!(2000))
+        );
+        assert_eq!(t[1]["peage"]["montant_cents"], 0);
+        assert!(t[1]["duree_s"].as_i64() > t[0]["duree_s"].as_i64());
+        assert_eq!(t[0]["routes"], json!(["A75"]));
+        assert_eq!(t[0]["carburant"]["par_defaut"], true);
+        let points = decoder_polyline6(t[0]["geometrie"].as_str().unwrap()).unwrap();
+        assert!(proche(points[0].lat, nord(0.0), 1e-5));
+        assert!(proche(points.last().unwrap().lat, nord(250.0), 1e-5));
+        let manoeuvres = t[0]["manoeuvres"].as_array().unwrap();
+        assert_eq!(manoeuvres.len(), 25);
+        assert_eq!(manoeuvres[1]["debut"], 1);
+        assert_eq!(manoeuvres[1]["rue"], "A75");
+        for x in t {
+            assert_eq!(
+                x["total_cents"].as_i64().unwrap(),
+                x["peage"]["montant_cents"].as_i64().unwrap()
+                    + x["carburant"]["montant_cents"].as_i64().unwrap()
+            );
+        }
+        let enregistres: i64 = sqlx::query_scalar("SELECT count(*) FROM voyages")
+            .fetch_one(&e.pool)
+            .await
+            .unwrap();
+        assert_eq!(enregistres, 0);
+
+        let veh = ok(
+            &e,
+            "alice",
+            "POST",
+            "/voyages/vehicules",
+            json!({"nom": "Break", "carburant": "gazole", "conso_l_100": 6.0, "autonomie_km": 900}),
+        )
+        .await;
+        let mut avec = demande(250.0);
+        avec["vehicule_id"] = veh["id"].clone();
+        let r = ok(&e, "alice", "POST", "/trajets", avec.clone()).await;
+        assert_eq!(r["trajets"][0]["carburant"]["conso_l_100"], 6.0);
+        assert_eq!(r["trajets"][0]["carburant"]["par_defaut"], false);
+
+        let refus = async |qui: &str, corps: Value| {
+            let (s, v) = appel(&e, qui, "POST", "/trajets", corps).await;
+            (
+                s.as_u16(),
+                v["error"].as_str().unwrap_or_default().to_string(),
+            )
+        };
+        let attendu = |s: u16, code: &str| (s, code.to_string());
+        assert_eq!(
+            refus("bob", avec).await,
+            attendu(400, "invalid_vehicle"),
+            "véhicule d'un autre compte"
+        );
+        assert_eq!(
+            refus("alice", json!({"depart": lieu(0.0)})).await,
+            attendu(400, "invalid_position")
+        );
+        assert_eq!(
+            refus(
+                "alice",
+                json!({"depart": lieu(0.0), "arrivee": {"lat": 40.0, "lon": 3.0}})
+            )
+            .await,
+            attendu(400, "invalid_position")
+        );
+        assert_eq!(
+            refus("alice", demande(900.0)).await,
+            attendu(422, "no_route")
+        );
+        assert_eq!(refus("personne", demande(250.0)).await.0, 403);
+    }
+
+    #[tokio::test]
+    async fn trajet_sans_bouchon_et_limites() {
+        let Some(e) = env(true).await else { return };
+        let ligne = |km: [f64; 3]| km.map(|k| [3.0, nord(k)]);
+        let incident = |id: &str, categorie: u32, retard: Value, l: [[f64; 2]; 3]| {
+            json!({"geometry": {"type": "LineString", "coordinates": l},
+                "properties": {"id": id, "iconCategory": categorie, "delay": retard}})
+        };
+        let incidents = json!({"incidents": [
+            incident("devant", 6, json!(900), ligne([100.0, 101.0, 103.0])),
+            incident("en-face", 6, json!(900), ligne([103.0, 101.0, 100.0])),
+            incident("ailleurs", 6, json!(900), ligne([100.0, 101.0, 103.0]).map(|[x, y]| [x + 0.01, y])),
+        ]});
+        let tomtom = faux(move |_| (200, incidents.to_string().into_bytes())).await;
+        let base = e.state.config().clone();
+        let (va, tt) = (e.valhalla.url.clone(), tomtom.url.clone());
+        let app = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+            *c = base;
+            c.reglages = Reglages::depuis(|k| match k {
+                "ESCALE_VALHALLA_URL" => Some(va.clone()),
+                "ESCALE_TOMTOM_URL" => Some(tt.clone()),
+                "ESCALE_TOMTOM_CLE" => Some("cle".into()),
+                _ => None,
+            });
+        }));
+        let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
+        let demande = json!({"depart": lieu(0.0), "arrivee": lieu(250.0)});
+        let (s, r) = appel_sur(&app, "alice", "POST", "/trajets", demande.clone()).await;
+        assert_eq!(s, StatusCode::OK, "{r}");
+        let t = r["trajets"].as_array().unwrap();
+        assert_eq!(
+            t.iter()
+                .map(|x| (x["type"].as_str().unwrap(), x["retard_s"].as_i64().unwrap()))
+                .collect::<Vec<_>>(),
+            [("rapide", 900), ("sans_bouchon", 0), ("sans_peage", 900)]
+        );
+        assert_eq!(t[0]["fermeture"], false);
+        assert_eq!(
+            t[0]["limites"].as_array().unwrap()[..3],
+            [
+                json!([0, null, false]),
+                json!([1, 130, false]),
+                json!([2, null, false])
+            ]
+        );
+        let exclus = &e.routes_valhalla()[1]["exclude_locations"];
+        for p in exclus.as_array().unwrap() {
+            let lat = p["lat"].as_f64().unwrap();
+            assert!(lat > nord(100.0) && lat < nord(103.1) && p["lon"] == 3.0);
+        }
+
+        let mut sans_peage = demande.clone();
+        sans_peage["eviter_peages"] = json!(true);
+        sans_peage["etape"] = lieu(50.0);
+        let avant = e.routes_valhalla().len();
+        let (_, r) = appel_sur(&app, "alice", "POST", "/trajets", sans_peage).await;
+        assert_eq!(r["trajets"][0]["type"], "sans_peage");
+        assert_eq!(r["trajets"][0]["peage"]["montant_cents"], 0);
+        for envoye in &e.routes_valhalla()[avant..] {
+            assert_eq!(envoye["costing_options"]["auto"]["exclude_tolls"], true);
+            assert_eq!(envoye["locations"][1]["lat"], nord(50.0));
+        }
+        let r = ok(&e, "alice", "POST", "/trajets", demande).await;
+        assert_eq!(r["trajets"].as_array().unwrap().len(), 2, "sans clé TomTom");
+    }
+
+    #[tokio::test]
+    async fn stations_du_trajet_par_prix() {
+        let Some(e) = env(false).await else { return };
+        for (id, km, lon, prix) in [
+            (1_i64, 60.0, 3.001, 1800),
+            (2, 120.0, 3.01, 1700),
+            (3, 130.0, 3.2, 1000),
+        ] {
+            sqlx::query(
+                "INSERT INTO voyage_stations (id, adresse, cp, ville, lat, lon, e10, prix_maj_at)
+                 VALUES ($1, 'Rue', '03000', 'Moulins', $2, $3, $4, now())",
+            )
+            .bind(id)
+            .bind(nord(km))
+            .bind(lon)
+            .bind(prix)
+            .execute(&e.pool)
+            .await
+            .unwrap();
+        }
+        let trace: Vec<Point> = (0..=250)
+            .map(|k| Point::new(nord(f64::from(k)), 3.0))
+            .collect();
+        let corps = |carburant: &str| json!({"geometrie": encoder_polyline6(&trace), "carburant": carburant});
+        let r = ok(&e, "alice", "POST", "/trajets/carburant", corps("e10")).await;
+        let l = r["lieux"].as_array().unwrap();
+        assert_eq!(
+            l.iter()
+                .map(|x| (x["id"].as_str().unwrap(), x["prix_mil"].as_i64().unwrap()))
+                .collect::<Vec<_>>(),
+            [("2", 1700), ("1", 1800)]
+        );
+        assert!(proche(
+            l[0]["distance_m"].as_f64().unwrap(),
+            120_000.0,
+            200.0
+        ));
+        assert!(l[0]["detour_s"].as_i64().unwrap() < 60);
+        for (corps, code) in [
+            (corps("eau"), "invalid_fuel"),
+            (json!({"carburant": "e10"}), "invalid_geometry"),
+        ] {
+            let (s, r) = appel(&e, "alice", "POST", "/trajets/carburant", corps).await;
+            assert_eq!((s.as_u16(), r["error"].as_str()), (400, Some(code)));
+        }
+    }
+
+    #[tokio::test]
+    async fn trajet_unique_sans_peage() {
+        let Some(e) = env(false).await else { return };
+        let r = ok(
+            &e,
+            "alice",
+            "POST",
+            "/trajets",
+            json!({"depart": {"lat": nord(0.0), "lon": 3.0}, "arrivee": {"lat": nord(50.0), "lon": 3.0}}),
+        )
+        .await;
+        assert_eq!(r["trajets"].as_array().unwrap().len(), 1);
+        assert_eq!(e.routes_valhalla().len(), 1);
     }
 
     #[tokio::test]
