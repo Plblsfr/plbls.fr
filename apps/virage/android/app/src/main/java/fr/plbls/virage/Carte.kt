@@ -8,6 +8,8 @@ import android.location.Location
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.view.isVisible
+import androidx.core.view.postDelayed
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -44,6 +46,7 @@ private const val ZOOM_GUIDE = 16.5
 private const val INCLINAISON = 50.0
 private const val TRANSITION_MS = 500L
 private const val MARGE_CADRAGE_DP = 40
+private const val SOURCES_MS = 10_000L
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
 private const val ALERTES = "alertes"
@@ -62,7 +65,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       .camera(CameraPosition.Builder().target(FRANCE).zoom(5.0).build()),
   )
   private val attribution = TextView(contexte).apply {
-    setText(R.string.attribution)
     textSize = 11f
     setPadding(12, 4, 12, 4)
   }
@@ -72,6 +74,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var guide = false
   private var alertes: List<Alerte> = emptyList()
   private var reserve: String? = null
+  private var sources: String? = contexte.getString(R.string.attribution)
   private var marges = Rect()
   var derniere: Location? = null
     private set
@@ -89,6 +92,11 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       appliquerStyle(sombre)
     }
     cycle.addObserver(this)
+    ecrireMentions()
+    attribution.postDelayed(SOURCES_MS) {
+      sources = null
+      ecrireMentions()
+    }
   }
 
   fun appliquerStyle(sombre: Boolean) {
@@ -132,7 +140,6 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val nouveaux = trajets != this.trajets
     if (!nouveaux && choisi == this.choisi) return false
     this.trajets = trajets
-    ecrireSources()
     this.choisi = choisi
     moteur?.style?.let(::dessinerTrajets)
     return nouveaux
@@ -165,15 +172,16 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun signaler(alertes: List<Alerte>, reserve: String?) {
     this.reserve = reserve
-    ecrireSources()
+    ecrireMentions()
     if (alertes == this.alertes) return
     this.alertes = alertes
     moteur?.style?.let(::dessinerAlertes)
   }
 
-  private fun ecrireSources() {
-    val sources = contexte.getString(if (trajets.isEmpty()) R.string.attribution else R.string.attribution_trajet)
-    attribution.text = listOfNotNull(sources, reserve).joinToString(" · ")
+  private fun ecrireMentions() {
+    val mentions = listOfNotNull(sources, reserve)
+    attribution.isVisible = mentions.isNotEmpty()
+    attribution.text = mentions.joinToString(" · ")
   }
 
   private fun dessinerAlertes(style: Style) {

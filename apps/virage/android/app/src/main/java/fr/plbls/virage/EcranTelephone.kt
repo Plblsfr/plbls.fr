@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
@@ -10,9 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.RelativeSizeSpan
+import android.text.method.LinkMovementMethod
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -135,6 +134,7 @@ class EcranTelephone : ComponentActivity() {
 
   private fun ecouterLesBoutons() {
     findViewById<View>(R.id.recentrer).setOnClickListener { carte.recentrer() }
+    findViewById<View>(R.id.sources).setOnClickListener { montrerSources() }
     findViewById<View>(R.id.son).setOnClickListener { virage.voix.basculer() }
     findViewById<View>(R.id.refus).setOnClickListener {
       startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -247,7 +247,7 @@ class EcranTelephone : ComponentActivity() {
   private fun afficherGuidage(guidage: Guidage?) {
     val visible = guidage != null && depart.etat.value == Etat.Accueil
     listOf(R.id.consigne, R.id.son, R.id.stations).forEach { findViewById<View>(it).isVisible = visible }
-    findViewById<View>(R.id.vitesse).isVisible = visible || depart.etat.value == Etat.Accueil && ServiceTrajet.enCours.value
+    findViewById<View>(R.id.cadran).isVisible = visible || depart.etat.value == Etat.Accueil && ServiceTrajet.enCours.value
     findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
     afficherAlerte(virage.proche.value)
     afficherOffre(virage.proposition.value)
@@ -288,20 +288,7 @@ class EcranTelephone : ComponentActivity() {
     offre?.let { findViewById<TextView>(R.id.offre_gain).text = virage.texteOffre(it) }
   }
 
-  private fun afficherLimite(etat: Vitesse?) {
-    findViewById<View>(R.id.vitesse).backgroundTintList = getColorStateList(if (etat?.exces == true) R.color.danger else R.color.encre)
-    val limite = etat?.limite.takeIf { depart.etat.value == Etat.Accueil }
-    findViewById<TextView>(R.id.motif).apply {
-      isVisible = limite != null && etat?.motif != null
-      etat?.motif?.let { setText(it.titre) }
-    }
-    findViewById<TextView>(R.id.limite).apply {
-      isVisible = limite != null
-      if (limite == null) return
-      text = limite.toString()
-      contentDescription = getString(R.string.limite, limite)
-    }
-  }
+  private fun afficherLimite(etat: Vitesse?) = findViewById<Cadran>(R.id.cadran).limiter(etat)
 
   private fun afficherAlertes() {
     carte.signaler(virage.bulletin.value?.alertes.orEmpty(), virage.reserveAlertes())
@@ -342,10 +329,12 @@ class EcranTelephone : ComponentActivity() {
     contentDescription = getString(if (muette) R.string.remettre_voix else R.string.couper_voix)
   }
 
-  private fun afficherVitesse(position: Location) {
-    val unite = getString(R.string.kmh)
-    findViewById<TextView>(R.id.vitesse).text = SpannableStringBuilder("${kmh(position)}\n")
-      .append(unite, RelativeSizeSpan(0.45f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+  private fun afficherVitesse(position: Location) = findViewById<Cadran>(R.id.cadran).montrer(position, virage.vitesse.value)
+
+  private fun montrerSources() {
+    val texte = AlertDialog.Builder(this).setTitle(R.string.sources).setMessage(getText(R.string.sources_detail))
+      .setPositiveButton(R.string.fermer, null).show().findViewById<TextView>(android.R.id.message)
+    texte?.movementMethod = LinkMovementMethod.getInstance()
   }
 
   private fun afficherLieux(lieux: List<Lieu>, message: Int?) {
