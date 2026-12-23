@@ -75,7 +75,6 @@
   <string name="oublier">Effacer les derniers trajets</string>
   <string name="repere_absent">Règle d\'abord cette adresse sur le téléphone, à l\'arrêt.</string>
   <string name="aller">Où aller</string>
-  <string name="aucun_dernier">Tes derniers trajets apparaîtront ici.</string>
   <string name="stations_trajet">Carburant sur le trajet</string>
   <string name="aucune_station">Aucune station à moins de 8 min de détour.</string>
   <string name="etape_ajoutee">Étape ajoutée : %s</string>

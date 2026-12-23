@@ -1,0 +1,1 @@
+- [x] Virage : rechercher une destination depuis l'écran de voiture. « Où aller » a maintenant un champ de recherche au-dessus de Maison, Travail et des derniers trajets ; en roulant, Android Auto ne laisse que la dictée. Non fait : choisir entre plusieurs trajets dans la voiture. Non vérifié : clavier et dictée dans une vraie voiture.
