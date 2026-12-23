@@ -97,6 +97,20 @@ class Guide(private val trajet: Trajet) {
       ecarts++
     }
     dernierEcart = ecart
+    return situer(vitesse, maintenant)
+  }
+
+  fun estimer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
+    if (surLeTrajet) {
+      val devant = (parcouru + vitesse * secondesDepuis(vue, maintenant)).coerceAtMost(ligne.longueur - ARRIVEE_ARRET_M)
+      parcouru = max(parcouru, devant)
+      vue = maintenant
+    }
+    val (guidage, consigne) = situer(vitesse, maintenant)
+    return guidage.copy(arrive = false) to consigne.takeIf { vitesse > 0 }
+  }
+
+  private fun situer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
     arret = if (vitesse < ARRET_VITESSE) arret ?: maintenant else null
     val horsRoute = ecarts >= ECARTS_AVANT_RECALCUL || contresens >= CONTRESENS_AVANT_RECALCUL
     val rang = rang(vitesse)

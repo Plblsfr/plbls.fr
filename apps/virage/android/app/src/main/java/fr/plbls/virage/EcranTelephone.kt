@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.method.LinkMovementMethod
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -21,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -30,12 +32,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
@@ -76,7 +80,7 @@ class EcranTelephone : ComponentActivity() {
           Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
         ).toTypedArray(),
       )
-      intent?.data?.let { depart.connecter(it, carte.derniere) }
+      intent?.data?.let(depart::connecter)
     }
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -105,6 +109,8 @@ class EcranTelephone : ComponentActivity() {
         if (autorisee) {
           virage.positions.collect {
             carte.placer(virage.surLaRoute(it))
+            carte.parcourir(virage.suivie, virage.parcouru)
+            carte.montrerLaSuite(virage.suiteDuTrajet(it.speed))
             carte.nommerRue(virage.rueVisible())
             afficherVitesse(it)
             afficherAlertes()
@@ -116,7 +122,7 @@ class EcranTelephone : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    intent.data?.let { depart.connecter(it, carte.derniere) }
+    intent.data?.let(depart::connecter)
   }
 
   private fun poserLesMarges() {
@@ -130,23 +136,53 @@ class EcranTelephone : ComponentActivity() {
     val tete = findViewById<View>(R.id.tete)
     val consigne = findViewById<View>(R.id.consigne).apply { clipToOutline = true }
     val flottants = listOf(R.id.tete, R.id.retour).map { findViewById<View>(it) }
+    val colonne = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) mettreEnColonne(racine, tete, panneau) else null
     var haut = 0
+    var bords = Insets.NONE
     ViewCompat.setOnApplyWindowInsetsListener(racine) { _, marges ->
       val barres = marges.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       val clavier = marges.getInsets(WindowInsetsCompat.Type.ime())
+      bords = barres
+      acces.updatePadding(top = barres.top, bottom = barres.bottom)
+      if (colonne != null) {
+        val cote = barres.left + resources.getDimensionPixelSize(R.dimen.colonne)
+        colonne.updateLayoutParams { width = cote }
+        colonne.updatePadding(left = barres.left, top = barres.top)
+        panneau.updatePadding(bottom = basPanneau + barres.bottom)
+        listOf(bas, resultats).forEach { vue -> vue.updateLayoutParams<ViewGroup.MarginLayoutParams> { marginStart = cote } }
+        findViewById<View>(R.id.retour).run {
+          translationX = cote.toFloat()
+          translationY = barres.top.toFloat()
+        }
+        bas.updatePadding(right = barres.right, bottom = barres.bottom)
+        resultats.updatePadding(top = barres.top, right = barres.right + basPanneau, bottom = maxOf(barres.bottom, clavier.bottom))
+        return@setOnApplyWindowInsetsListener marges
+      }
       haut = barres.top + hauteurBarre
       flottants.forEach { it.translationY = barres.top.toFloat() }
       panneau.updatePadding(bottom = basPanneau + barres.bottom)
       resultats.updatePadding(top = haut, bottom = maxOf(barres.bottom, clavier.bottom))
-      acces.updatePadding(top = barres.top, bottom = barres.bottom)
       marges
     }
     racine.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-      val plancher = bas.top + panneau.top
-      val plafond = if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut
-      val sommet = if (consigne.isVisible) plafond + (plancher - plafond) / 2 else plafond
-      carte.marges(Rect(0, sommet, racine.width, plancher), racine.width, racine.height)
+      val zone = if (colonne == null) Rect(0, if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut, racine.width, bas.top + panneau.top)
+      else Rect(colonne.width, bords.top, racine.width - bords.right, racine.height - bords.bottom)
+      carte.marges(zone, racine.width, racine.height)
     }
+  }
+
+  private fun mettreEnColonne(racine: FrameLayout, tete: View, panneau: View) = LinearLayout(this).also { colonne ->
+    listOf(tete, panneau).forEach { (it.parent as ViewGroup).removeView(it) }
+    val defile = ScrollView(this).apply {
+      isVerticalScrollBarEnabled = false
+      isFillViewport = true
+      addView(FrameLayout(context).apply { addView(panneau, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)) })
+    }
+    tete.updatePadding(bottom = resources.getDimensionPixelSize(R.dimen.marge_panneau) / 2)
+    colonne.orientation = LinearLayout.VERTICAL
+    colonne.addView(tete)
+    colonne.addView(defile, LinearLayout.LayoutParams(-1, 0, 1f))
+    racine.addView(colonne, racine.indexOfChild(findViewById(R.id.resultats)) + 1, FrameLayout.LayoutParams(-2, -1))
   }
 
   private fun ecouterLesBoutons() {
@@ -158,7 +194,7 @@ class EcranTelephone : ComponentActivity() {
     }
     findViewById<View>(R.id.retour).setOnClickListener { quitter() }
     mapOf(R.id.carburant to Genre.CARBURANT, R.id.parking to Genre.PARKING, R.id.recharge to Genre.RECHARGE).forEach { (puce, genre) ->
-      findViewById<View>(puce).setOnClickListener { depart.montrer(genre, carte.derniere) }
+      findViewById<View>(puce).setOnClickListener { depart.montrer(genre) }
     }
     mapOf(R.id.maison to Repere.MAISON, R.id.travail to Repere.TRAVAIL, R.id.favoris to Repere.FAVORI).forEach { (puce, repere) ->
       findViewById<View>(puce).run {
@@ -166,7 +202,7 @@ class EcranTelephone : ComponentActivity() {
           val lieux = virage.carnet.lieux(repere)
           when {
             lieux.isEmpty() -> definir(repere)
-            lieux.size == 1 && repere != Repere.FAVORI -> depart.aller(lieux.first(), carte.derniere)
+            lieux.size == 1 && repere != Repere.FAVORI -> depart.aller(lieux.first())
             else -> depart.lister(repere)
           }
         }
@@ -186,9 +222,9 @@ class EcranTelephone : ComponentActivity() {
       findViewById<View>(R.id.barre).isVisible = true
       ouvrirClavier()
     }
-    findViewById<View>(R.id.reprendre).setOnClickListener { reprise?.let { depart.reprendre(it, carte.derniere) } }
+    findViewById<View>(R.id.reprendre).setOnClickListener { reprise?.let(depart::reprendre) }
     findViewById<View>(R.id.etape).setOnClickListener { retirerEtape() }
-    findViewById<View>(R.id.stations).setOnClickListener { depart.montrer(Genre.CARBURANT, carte.derniere, surTrajet = true) }
+    findViewById<View>(R.id.stations).setOnClickListener { depart.montrer(Genre.CARBURANT, surTrajet = true) }
     findViewById<View>(R.id.oublier).setOnClickListener { depart.oublier() }
     findViewById<View>(R.id.prendre).setOnClickListener { virage.accepterDetour() }
     findViewById<View>(R.id.ignorer).setOnClickListener { virage.proposition.value = null }
@@ -199,13 +235,13 @@ class EcranTelephone : ComponentActivity() {
       when {
         choix == null -> if (ServiceTrajet.enCours.value) virage.arreterLeTrajet() else ServiceTrajet.demarrer(this)
         choix.connexion -> connecter()
-        choix.trajets.isEmpty() -> depart.aller(choix.arrivee, carte.derniere)
+        choix.trajets.isEmpty() -> depart.aller(choix.arrivee)
         else -> partir(choix)
       }
     }
     carte.auAppuiLong {
       val etat = depart.etat.value
-      if (virage.guidage.value == null && (etat == Etat.Accueil || etat is Etat.Choix)) depart.viser(it.latitude, it.longitude, carte.derniere)
+      if (virage.guidage.value == null && (etat == Etat.Accueil || etat is Etat.Choix)) depart.viser(it.latitude, it.longitude)
     }
     retourSysteme = onBackPressedDispatcher.addCallback(this, false) { quitter() }
   }
@@ -223,11 +259,10 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun retirerEtape() {
-    val ici = carte.derniere ?: return
     val bouton = findViewById<View>(R.id.etape)
     bouton.isEnabled = false
     lifecycleScope.launch {
-      val raison = virage.passerPar(null, ici)
+      val raison = virage.passerPar(null)
       bouton.isEnabled = true
       if (raison != null) Toast.makeText(this@EcranTelephone, raison, Toast.LENGTH_LONG).show()
     }
@@ -380,7 +415,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.oublier).isVisible = derniers && recherche.pour == null
     findViewById<View>(R.id.filtre).isVisible = proches?.genre == Genre.CARBURANT
     if (proches?.genre != Genre.CARBURANT) return
-    findViewById<LinearLayout>(R.id.essences).puces(Essence.entries, proches.essence, Essence::nom) { depart.montrer(Genre.CARBURANT, carte.derniere, it, proches.surTrajet) }
+    findViewById<LinearLayout>(R.id.essences).puces(Essence.entries, proches.essence, Essence::nom) { depart.montrer(Genre.CARBURANT, it, proches.surTrajet) }
   }
 
   private fun afficherSon(muette: Boolean) = findViewById<ImageButton>(R.id.son).run {
@@ -427,7 +462,7 @@ class EcranTelephone : ComponentActivity() {
         ligne.findViewById<TextView>(R.id.eloignement).text = lieu.distanceM?.let(::texteDistance)
         ligne.setOnClickListener {
           val ajout = (depart.etat.value as? Etat.Recherche)?.pour != null
-          depart.toucher(lieu, carte.derniere)
+          depart.toucher(lieu)
           if (ajout) ouvrirParametres()
         }
         addView(ligne)
