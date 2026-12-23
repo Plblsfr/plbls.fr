@@ -6,6 +6,13 @@ test('vigie monte avec son API et son front', () => {
   assert.deepEqual(concerned(['api/vigie/src/sondes.rs', 'web/vigie/src/App.svelte']), ['vigie'])
 })
 
+test('virage monte avec son appli, depuis 0.0.0 s il manque à .version', () => {
+  const appli = ['apps/virage/android/app/build.gradle.kts']
+  assert.deepEqual(concerned([...appli, 'docs/virage/README.md']), ['virage'])
+  assert.deepEqual(nextVersions({ app: '1.0.0' }, 'Merge pull request #4 from Plblsfr/feat/virage-voix', appli), { app: '1.0.0', virage: '0.1.0' })
+  assert.deepEqual(nextVersions({ virage: '0.1.0' }, 'Merge pull request #5 from Plblsfr/fix/virage-voix', appli), { virage: '0.1.1' })
+})
+
 test('griffon est un service : api/griffon monte sa version, depuis 0.0.0 s il manque à .version', () => {
   assert.deepEqual(concerned(['api/griffon/src/notes.rs']), ['griffon'])
   assert.ok(concerned(['api/commun/src/lib.rs']).includes('griffon'))

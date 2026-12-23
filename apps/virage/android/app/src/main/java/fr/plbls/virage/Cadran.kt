@@ -1,52 +1,80 @@
 package fr.plbls.virage
 
 import android.content.Context
+import android.graphics.Typeface
 import android.location.Location
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
+import android.util.AttributeSet
 import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
 import kotlin.math.roundToInt
 
-private const val TAILLE_DP = 52
+private const val CADRAN_DP = 68
+private const val PANNEAU_DP = 46
+private const val DEBORD_DP = 24
+private const val HAUSSE_DP = 16
 private const val MARGE_DP = 10
 
-class Cadran(contexte: Context) : LinearLayout(contexte) {
-  private val vitesse = rond(R.drawable.rond, R.color.encre_inverse)
-  private val limite = rond(R.drawable.limite, R.color.encre_signal)
-
+class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(contexte, attributs) {
   private val motif = TextView(context).apply {
     setBackgroundResource(R.drawable.pilule)
-    backgroundTintList = context.getColorStateList(R.color.encre)
-    setTextColor(context.getColor(R.color.encre_inverse))
     textSize = 14f
-    val marge = (MARGE_DP * context.resources.displayMetrics.density).toInt()
-    setPadding(marge, marge / 2, marge, marge / 2)
-    this@Cadran.addView(this)
+    setPadding(MARGE_DP.dp, MARGE_DP.dp / 2, MARGE_DP.dp, MARGE_DP.dp / 2)
+    isVisible = false
+  }
+  private val vitesse = rond(26f, 600)
+  private val limite = rond(19f, 700).apply {
+    setBackgroundResource(R.drawable.limite)
+    setTextColor(context.getColor(R.color.encre_signal))
+    isVisible = false
   }
 
   init {
-    gravity = Gravity.CENTER_VERTICAL
+    orientation = VERTICAL
+    clipChildren = false
+    addView(motif, LayoutParams(-2, -2).apply { bottomMargin = MARGE_DP.dp / 2 })
+    val ronds = FrameLayout(context).apply {
+      clipChildren = false
+      addView(vitesse, FrameLayout.LayoutParams(CADRAN_DP.dp, CADRAN_DP.dp, Gravity.BOTTOM or Gravity.LEFT))
+      addView(limite, FrameLayout.LayoutParams(PANNEAU_DP.dp, PANNEAU_DP.dp, Gravity.TOP or Gravity.RIGHT))
+    }
+    addView(ronds, LayoutParams((CADRAN_DP + DEBORD_DP).dp, (CADRAN_DP + HAUSSE_DP).dp))
+    vitesse.setLineSpacing(0f, 0.85f)
+    limiter(null)
   }
 
   fun montrer(position: Location, etat: Vitesse?) {
-    vitesse.text = kmh(position).toString()
-    vitesse.backgroundTintList = context.getColorStateList(if (etat?.exces == true) R.color.danger else R.color.encre)
+    limiter(etat)
+    vitesse.text = SpannableStringBuilder("${kmh(position)}\n")
+      .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+  }
+
+  fun limiter(etat: Vitesse?) {
+    val exces = etat?.exces == true
+    vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
+    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
     limite.isVisible = etat?.limite != null
     limite.text = etat?.limite?.toString()
+    limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
     motif.isVisible = etat?.motif != null
+    motif.backgroundTintList = context.getColorStateList(R.color.encre)
+    motif.setTextColor(context.getColor(R.color.encre_inverse))
     etat?.motif?.let { motif.setText(it.titre) }
   }
 
-  private fun rond(fond: Int, couleur: Int) = TextView(context).apply {
-    setBackgroundResource(fond)
-    setTextColor(context.getColor(couleur))
-    textSize = 20f
-    typeface = context.resources.getFont(R.font.bricolage)
+  private fun rond(taille: Float, graisse: Int) = TextView(context).apply {
+    textSize = taille
+    typeface = Typeface.create(context.resources.getFont(R.font.bricolage), graisse, false)
     gravity = Gravity.CENTER
-    val taille = (TAILLE_DP * context.resources.displayMetrics.density).toInt()
-    this@Cadran.addView(this, LayoutParams(taille, taille).apply { marginEnd = taille / 8 })
+    elevation = 6.dp.toFloat()
   }
+
+  private val Int.dp get() = (this * context.resources.displayMetrics.density).roundToInt()
 }
 
 fun kmh(position: Location) = (position.speed * 3.6).roundToInt()

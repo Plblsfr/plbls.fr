@@ -186,7 +186,10 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       .build()
   }
 
-  fun changerTheme() = carte.appliquerStyle(carContext.isDarkMode)
+  fun changerTheme() {
+    carte.appliquerStyle(carContext.isDarkMode)
+    cadran.limiter(carContext.virage.vitesse.value)
+  }
 
   override fun onSurfaceAvailable(conteneur: SurfaceContainer) {
     detacher()

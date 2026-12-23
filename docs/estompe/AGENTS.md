@@ -58,7 +58,7 @@ Règles du cycle :
 ## Version montée à la livraison
 
 La version de chaque élément (`api` et `app` pour Estompe ; `security`, `aegis`, `entracte`, `sablier`, `regie`, `tirelire`,
-`griffon`, `escale`, `pellicule`, `vigie`, `ui` pour les services), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
+`griffon`, `escale`, `pellicule`, `vigie`, `ui` pour les services ; `virage` pour l'appli GPS), stockée dans `.version`, monte **une seule fois par livraison**, quand on fusionne la PR de version
 (`ci/version`, tenue à jour par le job `estompe-version` de `livraison.yml` avec `scripts/estompe/bump-version.mjs`). Pour chaque élément touché
 par les fusions en attente depuis la précédente PR de version :
 
@@ -79,6 +79,7 @@ Détails :
   Les fichiers `.md` de ces dossiers ne comptent pas pour un service.
   La CI recopie leur version dans `api/<service>/Cargo.toml`, `Cargo.lock`, `packages/ui/package.json` et `package-lock.json` : ne plus y modifier
   la version à la main (pour une majeure, modifier `.version`). Le tag `<service>-vX.Y.Z` doit reprendre la version fusionnée par la PR de version.
+- Virage : `apps/virage/` → virage, lue dans `.version` par Gradle au build ([`docs/virage`](../virage/README.md#livrer-une-version)).
   Une fusion qui ne touche que `docs/`, `scripts/`, la CI… ne change rien.
 - À chaque fusion, la CI recalcule `.version` (toutes les fusions depuis la dernière modification de `.version` sur `main`) et met à jour une PR
   unique `ci/version` (« chore(version) ») : `main` est protégée, la CI n'y pousse pas. Cette PR ne modifie que `.version` et les manifestes des services, et regroupe les entrées de `changelog.d/` dans une section de `CHANGELOG.md` à ses versions (une section par PR de version fusionnée ; les notes de version des utilisateurs se publient dans l'administration d'Estompe, voir `docs/estompe/release.md`) :

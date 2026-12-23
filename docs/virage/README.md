@@ -8,7 +8,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 | Où | Quoi |
 |---|---|
 | `apps/virage/android` | application Kotlin native : écran du téléphone et service Android Auto |
-| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, lancé à la main |
+| [`.github/workflows/virage-livraison.yml`](../../.github/workflows/virage-livraison.yml) | AAB et APK signés, sur un tag `virage-v*` ou à la main |
 
 ## Fonctionnement
 
@@ -36,7 +36,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   vitesse ; les travaux et les voies fermées s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
   une alerte Android Auto (un message court avant l'API 5). Le retard des bouchons s'ajoute à l'heure d'arrivée.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
-  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau s'affiche à côté de la vitesse, qui passe
+  téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
   - **Temporaire** : limitation de chantier publiée par Bison Futé, sur son tronçon et dans son sens. Elle ne couvre que les routes nationales non concédées ;
   - **Pluie** : 110 au lieu de 130, 100 au lieu de 110, 80 au lieu de 90 sur une route à double sens. `GET /meteo` d'Escale est relu toutes les 5 min avec la position arrondie au dixième de degré
@@ -54,8 +54,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
-  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
+  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. En bas de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
   manque, ou « Alertes indisponibles ».
+- **Sources** : la mention des sources s'affiche 10 s à l'ouverture de la carte, puis disparaît, comme l'admettent les [règles d'OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). La
+  liste complète reste sur le téléphone, dans la recherche, sous « Sources et licences ».
 - **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le
   trajet est calculé sur le téléphone par [valhalla-mobile](https://github.com/Rallista/valhalla-mobile), avec les mêmes consignes et les mêmes limitations, mais sans péage, carburant ni bouchons ; il
   s'appelle « Sans réseau ». Les tuiles viennent de `GET /carte-routiere` d'Escale, 1 Go au plus, les plus anciennes effacées d'abord, et toutes remplacées quand le serveur reconstruit sa carte.
@@ -119,8 +121,16 @@ Dans GitHub, environnement `livraison`, deux secrets :
 - `VIRAGE_KEYSTORE_B64` : résultat de `base64 -w0 virage.jks` ;
 - `VIRAGE_KEYSTORE_PASSWORD` : mot de passe choisi à la création.
 
-Le workflow `virage-livraison` produit ensuite `app-release.aab` (Google Play) et `app-release.apk` (téléphone seul). Le numéro de version Android est
-celui de l'exécution, donc toujours croissant.
+## Livrer une version
+
+Deux numéros, tous deux automatiques :
+
+- la version affichée (`versionName`) est `virage` dans [`.version`](../../.version). La PR de version la monte d'après les fusions en attente : `feat/` donne une mineure, le reste un correctif
+  ([règles](../estompe/AGENTS.md#version-montée-à-la-livraison)) ;
+- le numéro interne (`versionCode`), que Google Play exige toujours plus grand, est celui de l'exécution du workflow.
+
+Pour livrer : fusionner la PR `chore(version)`, puis pousser le tag `virage-vX.Y.Z` à cette version (`scripts/creer-tags.bat` le propose). Le workflow `virage-livraison` produit alors
+`app-release.aab` (Google Play) et `app-release.apk` (téléphone seul), à récupérer dans ses Artifacts. Un tag différent de `.version` est refusé. Le lancer à la main donne un build d'essai de la branche choisie.
 
 En local : `VIRAGE_KEYSTORE=/chemin/virage.jks VIRAGE_KEYSTORE_PASSWORD=… ./gradlew bundleRelease assembleRelease -PversionCode=2`.
 
