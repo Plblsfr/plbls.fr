@@ -16,17 +16,19 @@ Le service `valhalla` du compose ([`deploy/README.md`](../../deploy/README.md)) 
 
 ## Permission
 
-Escale se déclare à aegis par un manifeste (application `escale`, renvoyé toutes les 10 minutes). Sa permission est fermée par défaut :
+Le service sert deux applications, déclarées séparément à aegis par un manifeste renvoyé toutes les 10 minutes. Leurs permissions sont fermées par défaut et
+indépendantes : l'une n'ouvre pas l'autre.
 
-| Permission | Ouvre |
-|---|---|
-| `escale:access` | tout Escale : ses voyages, ses véhicules, le calcul, les trajets immédiats, les alertes routières, les lieux proches, la recherche d'hébergements et la lecture des voyages partagés |
+| Permission | Jeton | Ouvre |
+|---|---|---|
+| `escale:access` | `AEGIS_TOKEN_ESCALE` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
+| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux` |
 
-Chaque route relève de cette permission ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
-(`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce cette permission.
+Chaque route relève d'une de ces permissions ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
+(`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce `escale:access`.
 
 - Si aegis est injoignable, les routes soumises à la permission répondent 503 `aegis_unavailable`.
-- Sans `AEGIS_TOKEN_ESCALE`, tout est refusé.
+- Sans son jeton, les routes d'une application sont refusées.
 
 Authentification : cookie de session du gateway ou `Authorization: Bearer` (apps natives), vérifié par `GET /auth/me` du gateway. Une
 requête modifiante avec cookie doit porter une `Origin` de `ESCALE_ALLOWED_ORIGINS`.
@@ -252,6 +254,7 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_ESTOMPE_URL` | `plbls.env` (`http://estompe-api:8080`), `deploy/dev.env` | — | voyages partagés introuvables |
 | `ESCALE_ESTOMPE_TOKEN` | Vault `secret/escale` ([`deploy/escale/.env.example`](../../deploy/escale/.env.example)), lu aussi par `estompe-api` | — | voyages partagés introuvables |
 | `AEGIS_TOKEN_ESCALE` | Vault `secret/escale` | — | tout refusé |
+| `AEGIS_TOKEN_VIRAGE` | Vault `secret/virage` ([`deploy/virage/.env.example`](../../deploy/virage/.env.example)) | — | routes de Virage refusées |
 | `ESCALE_VALHALLA_URL` | `plbls.env` (`http://valhalla:8002`), `deploy/dev.env` (`http://127.0.0.1:8002`) | `http://valhalla:8002` | calcul en 501 `no_routing` |
 | `ESCALE_CARBURANTS_URL` | `plbls.env` | flux instantané v2 de data.economie.gouv.fr | pas d'import des prix (source `aucune` sans données) |
 | `ESCALE_CARBURANTS_MINUTES` | `plbls.env` | `60` | — |

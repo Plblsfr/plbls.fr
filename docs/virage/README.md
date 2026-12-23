@@ -51,7 +51,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Voix** : synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture, demandée au premier calcul de trajet. Le jeton de
-  renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission `escale:access`.
+  renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
+  `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
   déconnexion, par le bouton ou par la notification.
 
@@ -70,6 +71,16 @@ vérifie que la carte y est dessinée. L'image obtenue est dans `Android/data/fr
 
 Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.
+
+## Droits et serveur
+
+Les routes de Virage sont servies par `escale-api`, qui a déjà Valhalla et les imports : déployer Virage revient à déployer Escale. Les droits sont ceux d'une
+application à part, `virage`, chez aegis. À faire une fois, avant le déploiement :
+
+1. Créer `secret/virage` dans Vault avec `AEGIS_TOKEN_VIRAGE` (`openssl rand -hex 32`).
+2. Ajouter aux variables de la stack le contenu de [`deploy/virage/.env.example`](../../deploy/virage/.env.example).
+3. Déployer aegis et `escale-api` : la permission apparaît dans Administration › accès au premier manifeste.
+4. Donner `virage:access` aux comptes voulus.
 
 ## Client Keycloak
 

@@ -206,9 +206,20 @@ pub type DroitsFaux = Arc<Mutex<HashMap<String, Vec<&'static str>>>>;
 pub fn droits_par_defaut() -> DroitsFaux {
     Arc::new(Mutex::new(HashMap::from([
         ("sub-personne".to_string(), vec![]),
-        ("sub-alice".to_string(), vec!["access"]),
-        ("sub-bob".to_string(), vec!["access"]),
-        ("sub-carole".to_string(), vec!["access"]),
+        (
+            "sub-alice".to_string(),
+            vec!["escale:access", "virage:access"],
+        ),
+        (
+            "sub-bob".to_string(),
+            vec!["escale:access", "virage:access"],
+        ),
+        (
+            "sub-carole".to_string(),
+            vec!["escale:access", "virage:access"],
+        ),
+        ("sub-voyageur".to_string(), vec!["escale:access"]),
+        ("sub-pilote".to_string(), vec!["virage:access"]),
     ])))
 }
 
@@ -249,6 +260,11 @@ pub async fn faux_aegis(droits: DroitsFaux) -> Faux {
         if r.chemin == "/v1/manifest" {
             return (200, vec![], b"{}".to_vec());
         }
+        let app = match r.entete("authorization").as_str() {
+            "Bearer jeton-aegis" => "escale:",
+            "Bearer jeton-virage" => "virage:",
+            _ => return (401, vec![], vec![]),
+        };
         let sub = r.json()["sub"].as_str().unwrap_or_default().to_string();
         let perms: serde_json::Map<String, Value> = droits
             .lock()
@@ -257,7 +273,8 @@ pub async fn faux_aegis(droits: DroitsFaux) -> Faux {
             .cloned()
             .unwrap_or_default()
             .iter()
-            .map(|p| (format!("escale:{p}"), json!({"allow": ["*"], "deny": []})))
+            .filter(|p| p.starts_with(app))
+            .map(|p| (p.to_string(), json!({"allow": ["*"], "deny": []})))
             .collect();
         (
             200,

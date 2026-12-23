@@ -38,7 +38,7 @@
   <string name="connexion_requise">Connecte-toi à plbls.fr pour calculer un trajet.</string>
   <string name="connexion_echouee">La connexion n\'a pas abouti. Réessaie.</string>
   <string name="sans_navigateur">Aucun navigateur pour ouvrir la connexion.</string>
-  <string name="acces_refuse">Ton compte n\'a pas accès aux trajets. Il lui faut le droit escale:access.</string>
+  <string name="acces_refuse">Ton compte n\'a pas accès aux trajets. Il lui faut le droit virage:access.</string>
   <string name="hors_de_france">Virage calcule seulement les trajets en France métropolitaine et en Corse.</string>
   <string name="sans_trajet">Aucune route trouvée vers ce lieu.</string>
   <string name="trop_de_demandes">Trop de calculs à la suite. Attends une minute.</string>

@@ -930,7 +930,8 @@ mod tests {
         );
         let state = etat(&url, pool.clone(), move |c| {
             c.gateway_url = g;
-            c.aegis = Some((a, "jeton-aegis".into()));
+            c.aegis = Some((a.clone(), "jeton-aegis".into()));
+            c.aegis_virage = Some((a, "jeton-virage".into()));
             c.estompe = Some((es, "jeton-estompe".into()));
             c.reglages = Reglages::depuis(|k| (k == "ESCALE_VALHALLA_URL").then(|| va.clone()));
         });
@@ -1050,6 +1051,34 @@ mod tests {
 
     fn proche(a: f64, b: f64, tolerance: f64) -> bool {
         (a - b).abs() <= tolerance
+    }
+
+    #[tokio::test]
+    async fn droits_escale_et_virage_separes() {
+        let Some(e) = env(false).await else { return };
+        let trajet = json!({"depart": {"lat": nord(0.0), "lon": 3.0}, "arrivee": {"lat": nord(250.0), "lon": 3.0}});
+        let lieux = format!("/lieux?genre=parking&lat={}&lon=3.0", nord(110.0));
+        let virage = [
+            ("POST", "/trajets", trajet),
+            ("POST", "/trajets/carburant", json!({})),
+            ("GET", "/alertes?bbox=2.5,46.0,3.0,46.5", Value::Null),
+            ("GET", lieux.as_str(), Value::Null),
+        ];
+        for (methode, chemin, corps) in virage {
+            let (s, r) = appel(&e, "voyageur", methode, chemin, corps.clone()).await;
+            assert_eq!(s, StatusCode::FORBIDDEN, "{chemin}");
+            assert_eq!(r["message"], "permission virage:access requise");
+            let (s, _) = appel(&e, "pilote", methode, chemin, corps).await;
+            assert_ne!(s, StatusCode::FORBIDDEN, "{chemin}");
+        }
+        let (s, r) = appel(&e, "pilote", "GET", "/voyages", Value::Null).await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        assert_eq!(r["message"], "permission escale:access requise");
+        ok(&e, "voyageur", "GET", "/voyages", Value::Null).await;
+        for (qui, acces) in [("voyageur", true), ("pilote", false)] {
+            let moi = ok(&e, qui, "GET", "/me", Value::Null).await;
+            assert_eq!(moi["permissions"]["access"], acces);
+        }
     }
 
     #[tokio::test]

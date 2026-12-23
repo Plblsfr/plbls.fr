@@ -87,10 +87,11 @@ pub async fn identifier(state: &AppState, entetes: &HeaderMap) -> Result<Identit
 pub async fn personne(
     state: &AppState,
     entetes: &HeaderMap,
+    droit: Droit,
     strict: bool,
 ) -> Result<Personne, Response> {
     let identite = identifier(state, entetes).await?;
-    let droits = match state.droits_de(&identite).await {
+    let droits = match state.droits_de(&identite, droit).await {
         Ok(d) => d,
         Err(_) if !strict => Droits::default(),
         Err(_) => {
@@ -110,14 +111,14 @@ pub async fn garder(
     next: Next,
 ) -> Response {
     match garde {
-        Garde::Droit(d) => match personne(&state, req.headers(), true).await {
-            Ok(p) if p.droits.a(d) => {
+        Garde::Droit(d) => match personne(&state, req.headers(), d, true).await {
+            Ok(p) if p.droits.access => {
                 req.extensions_mut().insert(p);
             }
             Ok(_) => return interdit(d),
             Err(r) => return r,
         },
-        Garde::Session(_) => match personne(&state, req.headers(), false).await {
+        Garde::Session(_) => match personne(&state, req.headers(), Droit::Escale, false).await {
             Ok(p) => {
                 req.extensions_mut().insert(p);
             }

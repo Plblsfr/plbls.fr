@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use crate::{
     config::Config,
-    droits::{Aegis, Droits, Injoignable},
+    droits::{Aegis, Droit, Droits, Injoignable},
     identite::{Identite, Resolveur},
     import::Planificateur,
     outils::RateLimiter,
@@ -18,7 +18,7 @@ pub struct Inner {
     cfg: Config,
     pool: PgPool,
     identites: Resolveur,
-    aegis: Option<Aegis>,
+    aegis: Vec<(Droit, Aegis)>,
     http: reqwest::Client,
     pub valhalla: valhalla::Client,
     pub trafic: Trafic,
@@ -40,10 +40,16 @@ impl std::ops::Deref for AppState {
 impl AppState {
     pub fn new(cfg: Config, pool: PgPool) -> Self {
         let http = commun::http::client(Duration::from_secs(15));
-        let aegis = cfg
-            .aegis
-            .as_ref()
-            .map(|(url, jeton)| Aegis::new(url, jeton, http.clone()));
+        let aegis = [
+            (Droit::Escale, &cfg.aegis),
+            (Droit::Virage, &cfg.aegis_virage),
+        ]
+        .into_iter()
+        .filter_map(|(d, acces)| {
+            let (url, jeton) = acces.as_ref()?;
+            Some((d, Aegis::new(d, url, jeton, http.clone())))
+        })
+        .collect();
         Self(Arc::new(Inner {
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
@@ -73,13 +79,9 @@ impl AppState {
         &self.0.identites
     }
 
-    pub fn aegis(&self) -> Option<&Aegis> {
-        self.0.aegis.as_ref()
-    }
-
-    pub async fn droits_de(&self, id: &Identite) -> Result<Droits, Injoignable> {
-        match &self.0.aegis {
-            Some(a) => a.droits(id).await,
+    pub async fn droits_de(&self, id: &Identite, droit: Droit) -> Result<Droits, Injoignable> {
+        match self.0.aegis.iter().find(|(d, _)| *d == droit) {
+            Some((_, a)) => a.droits(id).await,
             None => Ok(Droits::default()),
         }
     }
@@ -90,7 +92,7 @@ impl AppState {
             Arc::new(self.config().reglages.clone()),
         ))
         .lancer();
-        if self.aegis().is_none() {
+        if self.0.aegis.is_empty() {
             return;
         }
         let etat = self.clone();
@@ -98,10 +100,10 @@ impl AppState {
             let mut t = tokio::time::interval(PERIODE_MANIFESTE);
             loop {
                 t.tick().await;
-                if let Some(a) = etat.aegis()
-                    && let Err(e) = a.envoyer_manifeste().await
-                {
-                    tracing::warn!("manifeste non envoyé à aegis : {e}");
+                for (_, a) in &etat.0.aegis {
+                    if let Err(e) = a.envoyer_manifeste().await {
+                        tracing::warn!("manifeste non envoyé à aegis : {e}");
+                    }
                 }
             }
         });

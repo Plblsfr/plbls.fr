@@ -39,7 +39,8 @@ pub fn entree(
 }
 
 pub fn table() -> Vec<Entree> {
-    let a = || Garde::Droit(Droit::Acces);
+    let a = || Garde::Droit(Droit::Escale);
+    let v = || Garde::Droit(Droit::Virage);
     vec![
         entree(
             Method::GET,
@@ -133,17 +134,17 @@ pub fn table() -> Vec<Entree> {
         entree(
             Method::POST,
             "/trajets",
-            a(),
+            v(),
             post(voyages::calculer_trajets),
         ),
         entree(
             Method::POST,
             "/trajets/carburant",
-            a(),
+            v(),
             post(voyages::carburant_du_trajet),
         ),
-        entree(Method::GET, "/alertes", a(), get(alertes::lister)),
-        entree(Method::GET, "/lieux", a(), get(alertes::lieux)),
+        entree(Method::GET, "/alertes", v(), get(alertes::lister)),
+        entree(Method::GET, "/lieux", v(), get(alertes::lieux)),
     ]
 }
 

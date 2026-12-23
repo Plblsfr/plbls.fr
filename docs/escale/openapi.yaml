@@ -7,7 +7,8 @@ info:
     dans Estompe. Ce document suit le code : chaque route de `api/escale/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
 
     Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer` (apps natives),
-    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, fermée par défaut.
+    vérifié par `GET /auth/me` du gateway. Droits : permission aegis `escale:access`, ou
+    `virage:access` pour les routes de l'appli Virage (`/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`) ; les deux sont fermées par défaut.
     Requêtes modifiantes avec cookie : `Origin` dans `ESCALE_ALLOWED_ORIGINS`, sinon 403 `bad_origin`.
     Erreurs : `{"error": "<code>", "message": "…"}`. Un voyage d'une autre personne répond 404.
 servers:
@@ -31,7 +32,7 @@ components:
     "401":
       description: "`unauthorized` : connexion requise"
     "403":
-      description: "`forbidden` : permission `escale:access` manquante ; `bad_origin` : origine non autorisée"
+      description: "`forbidden` : permission de la route manquante (`escale:access` ou `virage:access`, nommée dans `message`) ; `bad_origin` : origine non autorisée"
     "404":
       description: "`not_found` : introuvable ou voyage d'une autre personne"
     "502":
