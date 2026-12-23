@@ -220,6 +220,15 @@ paths:
         "401": {$ref: "#/components/responses/401"}
         "403": {$ref: "#/components/responses/403"}
         "429": {description: too_many_requests (en-tête Retry-After)}
+  /virage/invitation:
+    get:
+      summary: "Lien d'installation de l'appli Virage : {url}, null si `VIRAGE_INVITATION_URL` est vide"
+      responses:
+        "200": {description: ok}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "502": {$ref: "#/components/responses/502"}
+        "503": {$ref: "#/components/responses/503"}
   /carte-routiere:
     get:
       summary: "Version de la carte routière de Valhalla : {version}. Elle change à chaque reconstruction des tuiles. 300 requêtes par minute, partagées avec les tuiles"

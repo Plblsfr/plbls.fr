@@ -1072,6 +1072,7 @@ mod tests {
             ("GET", "/alertes?bbox=2.5,46.0,3.0,46.5", Value::Null),
             ("GET", lieux.as_str(), Value::Null),
             ("GET", "/meteo?lat=46.0&lon=3.0", Value::Null),
+            ("GET", "/virage/invitation", Value::Null),
             ("GET", "/carte-routiere", Value::Null),
             ("GET", "/carte-routiere/1/2/818660", Value::Null),
         ];

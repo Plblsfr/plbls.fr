@@ -28,7 +28,7 @@ export const SETTINGS_INDEX: Record<SettingsTab, readonly string[]> = {
   sons: ['Sons du vocal', 'Volume des sons', 'Micro coupé', 'Micro réactivé', 'Casque coupé', 'Casque réactivé', 'Push-to-talk', "Sons d'arrivée et de départ",
     "Quelqu'un arrive", "Quelqu'un part", "Partage d'écran", 'Connexion perdue', 'Son des messages', 'Feutré', 'Classique', 'Mon fichier', 'Seulement mes actions', 'Ne pas déranger'],
   appearance: ['Thème', 'Clair', 'Sombre', 'Densité des messages', 'Aperçu des liens', 'Transcrire automatiquement', 'Réduire les animations'],
-  app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android', 'Téléchargements', 'Demander où enregistrer', 'Dossier de téléchargement'],
+  app: ['Mise à jour', 'Version installée', 'Télécharger', 'Windows', 'Android', 'Téléchargements', 'Demander où enregistrer', 'Dossier de téléchargement', 'Virage', 'GPS'],
   debug: ['Mode debug', 'Journal', 'Copier', 'Exporter', 'Vider'],
   reports: ['Signaler un bug', 'Mes signalements'],
   nouveautes: ['Notes de version', 'Quoi de neuf', 'Améliorations', 'Corrections', 'Historique des mises à jour'],

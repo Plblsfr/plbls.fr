@@ -124,6 +124,7 @@ const appel = <T>(methode: string, chemin: string, corps?: unknown, delai?: numb
 
 export const voyagesApi = {
   me: () => appel<EscaleMe>('GET', '/me'),
+  invitationVirage: () => requestAt<{ url: string | null }>(ESCALE_URL, 'GET', '/virage/invitation', undefined, { discret: true }),
   vehicules: () => appel<Vehicule[]>('GET', '/voyages/vehicules'),
   creerVehicule: (v: VehiculeEntree) => appel<Vehicule>('POST', '/voyages/vehicules', v),
   modifierVehicule: (id: string, v: VehiculeEntree) => appel<Vehicule>('PUT', `/voyages/vehicules/${enc(id)}`, v),

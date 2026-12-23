@@ -132,6 +132,8 @@ Android Auto n'affiche dans une voiture que les applis de navigation installées
    sinon Google en crée une autre, et l'APK et la version du Play Store ne peuvent plus se remplacer sans désinstaller.
 3. Onglet Testeurs : ajouter à une liste l'adresse du compte Google utilisé sur le téléphone, puis copier le lien d'invitation.
 4. Sur le téléphone, ouvrir le lien, accepter, puis installer depuis le Play Store.
+5. Mettre ce lien dans `VIRAGE_INVITATION_URL` ([`plbls.env`](../../plbls.env) ou variables de la stack) et redéployer `escale-api` : plbls.fr le montre alors dans
+   Paramètres › Application aux comptes `virage:access`, en bouton sur Android et en QR code ailleurs (`GET /virage/invitation`). Le lien n'inscrit pas la personne comme testeur : l'étape 3 reste à faire pour chacune.
 
 ### Partage interne d'application (essai rapide)
 
