@@ -41,7 +41,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
   fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Rien ne change sans accord.
-  Sans clé TomTom sur le serveur, il n'y a rien à éviter.
+  Sans TomTom, seules les routes fermées signalées par HERE sont évitées, si sa clé est sur le serveur.
 - **Favoris** : Maison, Travail et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée), effaçables depuis la recherche. Un appui long
   sur Maison ou Travail change l'adresse. Dans la voiture, « Où aller » les liste sous un champ de recherche et part par le trajet le plus rapide ;
   en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
@@ -49,8 +49,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   puis le guidage reprend vers la destination.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
-  zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
-  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source
+  zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic (TomTom, HERE en secours) n'est lu que pour les 50 prochains kilomètres,
+  car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. À côté de l'attribution de la carte, l'appli indique le fournisseur du trafic affiché, « Alertes d'il y a N min », « Alertes incomplètes » si une source
   manque, ou « Alertes indisponibles ».
 - **Recalcul sans réseau** (`Secours.kt`) : au départ, le téléphone garde les tuiles routières de Valhalla à 3 km autour du trajet, ou autour de la voiture sans destination. Si le serveur ne répond pas, le
   trajet est calculé sur le téléphone par [valhalla-mobile](https://github.com/Rallista/valhalla-mobile), avec les mêmes consignes et les mêmes limitations, mais sans péage, carburant ni bouchons ; il

@@ -1804,6 +1804,80 @@ mod tests {
             json!({"etat": "absente", "active": true})
         );
         assert_eq!(v["features"].as_array().unwrap().len(), 2);
+        let here = faux(|r| {
+            if !r.query.contains("apiKey=relais") {
+                return (401, vec![]);
+            }
+            let points = |km: [f64; 2]| json!(km.map(|k| json!({"lat": nord(k), "lng": 3.0})));
+            let incident = |id: &str, genre: &str, plus: Value| {
+                let mut d = json!({"id": format!("{id}-v2"), "originalId": id, "type": genre, "roadClosed": false,
+                    "startTime": "2020-01-01T00:00:00Z", "endTime": "2099-01-01T00:00:00Z"});
+                d.as_object_mut().unwrap().extend(plus.as_object().unwrap().clone());
+                json!({"incidentDetails": d, "location": {"length": 1000.4, "shape": {"links": [
+                    {"points": points([200.0, 200.5]), "length": 500.0},
+                    {"points": points([200.5, 201.0]), "length": 500.4},
+                    {"points": points([230.0, 231.0]), "length": 1000.0}]}}})
+            };
+            (200, json!({"sourceUpdated": "2026-12-22T10:00:00Z", "results": [
+                incident("jam", "congestion", json!({})),
+                incident("ferme", "plannedEvent", json!({"roadClosed": true})),
+                incident("concert", "plannedEvent", json!({})),
+                incident("demain", "accident", json!({"startTime": "2098-01-01T00:00:00Z"})),
+                incident("poids-lourds", "roadClosure", json!({"roadClosed": true, "vehicleRestrictions": [{"vehicleType": "lorry"}]})),
+            ]}).to_string().into_bytes())
+        })
+        .await;
+        for (cle_tomtom, genres) in [
+            ("", vec!["bouchon", "fermeture"]),
+            ("fausse", vec!["bouchon", "fermeture"]),
+            ("secrete", vec!["bouchon"]),
+        ] {
+            let (base, tt, he) = (
+                e.state.config().clone(),
+                tomtom.url.clone(),
+                here.url.clone(),
+            );
+            let app = routes::routeur(etat(&e.url, e.pool.clone(), move |c| {
+                *c = base;
+                c.reglages.tomtom_url = tt;
+                c.reglages.tomtom_cle = cle_tomtom.into();
+                c.reglages.here_url = he;
+                c.reglages.here_cle = "relais".into();
+            }));
+            let (_, v) = appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
+            assert_eq!(v["sources"]["trafic"]["etat"], "fraiche", "{v}");
+            let source = if cle_tomtom == "secrete" {
+                "tomtom"
+            } else {
+                "here"
+            };
+            let lus: Vec<&Value> = v["features"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|f| {
+                    ["tomtom", "here"].contains(&f["properties"]["source"].as_str().unwrap())
+                })
+                .collect();
+            assert!(
+                lus.iter().all(|f| f["properties"]["source"] == source),
+                "{v}"
+            );
+            assert_eq!(
+                lus.iter()
+                    .map(|f| f["properties"]["genre"].as_str().unwrap())
+                    .collect::<Vec<_>>(),
+                genres
+            );
+            if source == "here" {
+                assert_eq!(
+                    lus[0]["geometry"]["coordinates"].as_array().unwrap().len(),
+                    3
+                );
+                assert_eq!(lus[0]["properties"]["cap"], 0);
+                assert!(lus[0]["properties"]["retard_s"].is_null());
+            }
+        }
 
         let v = ok(
             &e,

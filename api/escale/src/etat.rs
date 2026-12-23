@@ -56,7 +56,7 @@ impl AppState {
         Self(Arc::new(Inner {
             identites: Resolveur::new(&cfg.gateway_url, http.clone()),
             valhalla: valhalla::Client::new(&cfg.reglages.valhalla_url),
-            trafic: Trafic::new(&cfg.reglages.tomtom_url, &cfg.reglages.tomtom_cle),
+            trafic: Trafic::new(&cfg.reglages),
             meteo: Meteo::new(&cfg.reglages.meteo_url),
             limiteur_calcul: RateLimiter::default(),
             limiteur_recherche: RateLimiter::default(),

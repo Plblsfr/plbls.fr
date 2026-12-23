@@ -140,7 +140,9 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
   24 h est ignoré. Les limitations temporaires (`limitation`, avec `kmh`) sont tracées du début à la fin par Valhalla ; si le tracé fait un détour, seul le début est gardé.
 - **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
-  mémoire (15 min si TomTom ne répond plus, source `ancienne`). TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
+  mémoire (15 min si plus rien ne répond, source `ancienne`). Si TomTom ne répond pas, a épuisé son quota ou n'a pas de clé, le même carreau est demandé à HERE (`/v7/incidents`) quand
+  `ESCALE_HERE_CLE` est renseignée ; HERE ne donne pas de retard, donc pas de détour anti-bouchon, mais ses routes fermées sont évitées. Les restrictions propres à certains véhicules sont ignorées.
+  TomTom et HERE ne reçoivent que ces carreaux, jamais la position. Un incident déjà
   signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
   utilisateurs : à revoir avant d'ouvrir Virage à d'autres personnes.
 
@@ -219,6 +221,7 @@ grandes routes, coûts) consultable hors ligne : chaque voyage calculé est gard
 | Incidents | Bison Futé, `tipi.bison-fute.gouv.fr`, DATEX II | Licence Ouverte | `ESCALE_BISON_FUTE_URL`, toutes les 5 min |
 | Pluie en cours | Open-Meteo | CC BY 4.0, usage non commercial sans clé | aucun, lu à la demande par `ESCALE_METEO_URL` |
 | Trafic | TomTom Traffic API | conditions TomTom | aucun, lu à la demande avec `ESCALE_TOMTOM_CLE` |
+| Trafic, en secours | HERE Traffic API v7 | conditions HERE | aucun, lu avec `ESCALE_HERE_CLE` si TomTom ne répond pas |
 | Bornes de recharge | base nationale des IRVE, data.gouv.fr | Licence Ouverte | `ESCALE_BORNES_URL`, tous les jours |
 | Parkings hors voirie (environ 800, non exhaustif) | base nationale des lieux de stationnement, transport.data.gouv.fr | ODbL | `ESCALE_PARKINGS_URL`, toutes les semaines |
 
@@ -278,6 +281,8 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_BORNES_URL`, `ESCALE_PARKINGS_URL` | — | liens stables data.gouv.fr | pas de bornes, pas de parkings |
 | `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
 | `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
+| `ESCALE_HERE_CLE` | Vault `secret/escale`, facultative | — | pas de secours quand TomTom ne répond pas |
+| `ESCALE_HERE_URL` | — | `https://data.traffic.hereapi.com` | pas de secours |
 
 Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
 `VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
@@ -305,7 +310,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 - Créer `secret/escale` dans Vault (`AEGIS_TOKEN_ESCALE`, `ESCALE_ESTOMPE_TOKEN`), le jeton `escale` chez aegis, le domaine
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
-- Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
+- Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`. Pour le secours : une clé API sur platform.here.com, dans `ESCALE_HERE_CLE`.
 - Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
@@ -314,7 +319,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
 
 - France seulement ; pas de prix d'hôtel automatique ni de réservation ; pas de guidage pas à pas ni de carte hors ligne ; pas de
   co-édition, de lien public ni de partage des coûts.
-- Le trafic TomTom est lu d'après sa documentation, sans essai avec une vraie clé.
+- Le trafic HERE est lu d'après sa documentation, sans essai avec une vraie clé. Ses conditions limitent, comme celles de TomTom, l'usage intégré à un véhicule.
 - Une zone de danger vaut pour les deux sens : le fichier public ne donne pas le sens contrôlé.
 - La forme de la réponse `trace_attributes` n'est vérifiée que contre un faux Valhalla ; en cas d'écart, le repli par manœuvres rend
   les péages estimés.

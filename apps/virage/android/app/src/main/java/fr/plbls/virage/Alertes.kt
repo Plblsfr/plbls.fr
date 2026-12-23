@@ -29,6 +29,7 @@ data class Alerte(
   val cap: Int? = null,
   val retardS: Int = 0,
   val kmh: Int? = null,
+  val source: String = "",
 )
 
 data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
@@ -55,6 +56,9 @@ fun demanderAlertes(session: Session, cadre: Cadre, trafic: Boolean = true): Bul
   lireEscale(session, "alertes?" + formulaire("bbox" to cadre.texte(), "trafic" to if (trafic) "oui" else "non")), System.currentTimeMillis(),
 )
 
+fun fournisseurs(alertes: List<Alerte>): List<String> =
+  listOf("tomtom" to "TomTom", "here" to "HERE").filter { (source) -> alertes.any { it.source == source } }.map { it.second }
+
 fun completer(recu: Bulletin, cadre: Cadre, loin: List<Alerte>): Bulletin {
   val connues = recu.alertes.mapTo(mutableSetOf(), Alerte::id)
   return recu.copy(alertes = recu.alertes + loin.filter { it.id !in connues && it.points.none(cadre::contient) })
@@ -73,6 +77,7 @@ fun lireAlertes(reponse: JSONObject, recu: Long): Bulletin {
     Alerte(
       p.getString("id"), p.getString("genre"), p.getString("titre"), points,
       if (p.isNull("cap")) null else p.getInt("cap"), p.optInt("retard_s"), p.optInt("kmh").takeIf { it in LIMITES_KMH },
+      p.optString("source"),
     )
   }
   return Bulletin(alertes, manquantes, recu)

@@ -76,7 +76,7 @@ class AlertesTest {
       JSONObject(
         """{"type":"FeatureCollection","features":[
           {"type":"Feature","geometry":{"type":"LineString","coordinates":[[3.0,46.0],[3.0,46.01]]},
-           "properties":{"id":"t-1","genre":"bouchon","titre":"Bouchon","cap":0,"retard_s":240}},
+           "properties":{"id":"t-1","genre":"bouchon","titre":"Bouchon","cap":0,"retard_s":240,"source":"here"}},
           {"type":"Feature","geometry":{"type":"Point","coordinates":[3.1,46.1]},
            "properties":{"id":"b-1","genre":"accident","titre":"Accident","cap":null}}],
           "sources":{"zones":{"etat":"fraiche"},"incidents":{"etat":"ancienne"},"trafic":{"etat":"absente","active":false}}}""",
@@ -87,6 +87,7 @@ class AlertesTest {
     assertEquals(listOf(2, 1), bulletin.alertes.map { it.points.size })
     assertEquals(240, bulletin.alertes[0].retardS)
     assertNull(bulletin.alertes[1].cap)
+    assertEquals(listOf("HERE"), fournisseurs(bulletin.alertes))
     assertEquals("2.99,45.99,3.01,46.02", cadre(bulletin.alertes[0].points).texte())
   }
 

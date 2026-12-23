@@ -165,15 +165,18 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun signaler(alertes: List<Alerte>, reserve: String?) {
     this.reserve = reserve
-    ecrireSources()
-    if (alertes == this.alertes) return
+    val changees = alertes != this.alertes
     this.alertes = alertes
+    ecrireSources()
+    if (!changees) return
     moteur?.style?.let(::dessinerAlertes)
   }
 
   private fun ecrireSources() {
     val sources = contexte.getString(if (trajets.isEmpty()) R.string.attribution else R.string.attribution_trajet)
-    attribution.text = listOfNotNull(sources, reserve).joinToString(" · ")
+    val trafic = fournisseurs(alertes).takeIf { it.isNotEmpty() }
+      ?.let { contexte.getString(R.string.attribution_trafic, it.joinToString(", ")) }
+    attribution.text = listOfNotNull(sources, trafic, reserve).joinToString(" · ")
   }
 
   private fun dessinerAlertes(style: Style) {

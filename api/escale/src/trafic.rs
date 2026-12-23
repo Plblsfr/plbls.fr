@@ -7,7 +7,10 @@ use std::{
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use crate::geo::{Point, Trace, cap, distance_m};
+use crate::{
+    geo::{Point, Trace, cap, distance_m},
+    reglages::Reglages,
+};
 
 const VALIDITE: Duration = Duration::from_secs(120);
 const PEREMPTION: Duration = Duration::from_secs(900);
@@ -29,6 +32,8 @@ struct Carreau {
 pub struct Trafic {
     url: String,
     cle: String,
+    here_url: String,
+    here_cle: String,
     http: reqwest::Client,
     carreaux: Mutex<HashMap<(i32, i32), Carreau>>,
 }
@@ -106,6 +111,86 @@ pub fn lire(v: &Value) -> Option<Vec<Value>> {
                         "debut_at": p["startTime"],
                         "fin_at": p["endTime"],
                         "source": "tomtom",
+                    },
+                }))
+            })
+            .collect(),
+    )
+}
+
+fn nature_here(genre: &str, ferme: bool) -> Option<(&'static str, &'static str)> {
+    Some(match genre {
+        _ if ferme => ("fermeture", "Route fermée"),
+        "accident" => ("accident", "Accident"),
+        "congestion" => ("bouchon", "Bouchon"),
+        "construction" => ("travaux", "Travaux"),
+        "disabledVehicle" => ("vehicule", "Véhicule en panne"),
+        "laneRestriction" => ("voie_fermee", "Voie fermée"),
+        "roadClosure" => ("fermeture", "Route fermée"),
+        "roadHazard" => ("obstacle", "Danger sur la route"),
+        "weather" => ("meteo", "Météo dangereuse"),
+        _ => return None,
+    })
+}
+
+fn trace_here(liens: &Value) -> Option<Vec<Point>> {
+    let mut sommets: Vec<Point> = Vec::new();
+    for lien in liens.as_array()? {
+        let points: Vec<Point> = lien["points"]
+            .as_array()?
+            .iter()
+            .map(|p| Some(Point::new(p["lat"].as_f64()?, p["lng"].as_f64()?)))
+            .collect::<Option<_>>()?;
+        let debut = *points.first()?;
+        match sommets.last() {
+            Some(fin) if distance_m(*fin, debut) > COULOIR_M => break,
+            Some(fin) if *fin == debut => sommets.extend(&points[1..]),
+            _ => sommets.extend(&points),
+        }
+    }
+    (sommets.len() > 1).then_some(sommets)
+}
+
+pub fn lire_here(v: &Value, maintenant: &str) -> Option<Vec<Value>> {
+    let liste = v.get("results")?.as_array()?;
+    Some(
+        liste
+            .iter()
+            .filter_map(|i| {
+                let d = &i["incidentDetails"];
+                let restreint = d["vehicleRestrictions"]
+                    .as_array()
+                    .is_some_and(|r| !r.is_empty());
+                let a_venir = d["startTime"].as_str().is_some_and(|t| t > maintenant);
+                let fini = d["endTime"].as_str().is_some_and(|t| t < maintenant);
+                if restreint || a_venir || fini {
+                    return None;
+                }
+                let (genre, titre) = nature_here(d["type"].as_str()?, d["roadClosed"] == true)?;
+                let sommets = trace_here(&i["location"]["shape"]["links"])?;
+                let debut = sommets[0];
+                let suite = sommets
+                    .iter()
+                    .find(|s| distance_m(debut, **s) > 50.0)
+                    .or(sommets.last())
+                    .filter(|s| **s != debut);
+                Some(json!({
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "LineString",
+                        "coordinates": sommets.iter().map(|p| [p.lon, p.lat]).collect::<Vec<_>>(),
+                    },
+                    "properties": {
+                        "id": format!("h-{}", d["originalId"].as_str().or(d["id"].as_str())?),
+                        "genre": genre,
+                        "titre": titre,
+                        "route": "",
+                        "cap": suite.map(|s| cap(debut, *s).round() as i64 % 360),
+                        "longueur_m": i["location"]["length"].as_f64().map(|l| l.round() as i64),
+                        "retard_s": null,
+                        "debut_at": d["startTime"],
+                        "fin_at": d["endTime"],
+                        "source": "here",
                     },
                 }))
             })
@@ -204,31 +289,51 @@ impl Trafic {
             .collect()
     }
 
-    pub fn new(url: &str, cle: &str) -> Self {
+    pub fn new(reglages: &Reglages) -> Self {
         Self {
-            url: url.trim_end_matches('/').to_string(),
-            cle: cle.to_string(),
+            url: reglages.tomtom_url.trim_end_matches('/').to_string(),
+            cle: reglages.tomtom_cle.clone(),
+            here_url: reglages.here_url.trim_end_matches('/').to_string(),
+            here_cle: reglages.here_cle.clone(),
             http: commun::http::client(Duration::from_secs(8)),
             carreaux: Mutex::default(),
         }
     }
 
     pub fn actif(&self) -> bool {
+        self.tomtom() || self.here()
+    }
+
+    fn tomtom(&self) -> bool {
         !self.cle.is_empty() && !self.url.is_empty()
     }
 
-    async fn telecharger(&self, (x, y): (i32, i32)) -> Result<Vec<Value>, String> {
-        let bbox = format!("{x},{y},{},{}", x + 1, y + 1);
-        let reponse = self
-            .http
-            .get(format!("{}/traffic/services/5/incidentDetails", self.url))
-            .query(&[
-                ("key", self.cle.as_str()),
-                ("bbox", &bbox),
-                ("fields", CHAMPS),
-                ("language", "fr-FR"),
-                ("timeValidityFilter", "present"),
-            ])
+    fn here(&self) -> bool {
+        !self.here_cle.is_empty() && !self.here_url.is_empty()
+    }
+
+    async fn telecharger(&self, carreau: (i32, i32)) -> Result<Vec<Value>, String> {
+        let erreur = if self.tomtom() {
+            match self.lire_tomtom(carreau).await {
+                Ok(liste) => return Ok(liste),
+                Err(e) => format!("TomTom : {e}"),
+            }
+        } else {
+            String::new()
+        };
+        if !self.here() {
+            return Err(erreur);
+        }
+        if !erreur.is_empty() {
+            tracing::warn!("escale : trafic {erreur}, relais par HERE");
+        }
+        self.lire_here(carreau)
+            .await
+            .map_err(|e| format!("HERE : {e}"))
+    }
+
+    async fn json(&self, requete: reqwest::RequestBuilder) -> Result<Value, String> {
+        let reponse = requete
             .send()
             .await
             .map_err(|e| e.without_url().to_string())?;
@@ -238,7 +343,41 @@ impl Trafic {
         let octets = crate::import::lire_borne(reponse, REPONSE_MAX)
             .await
             .ok_or("réponse interrompue ou trop lourde")?;
-        let v: Value = serde_json::from_slice(&octets).map_err(|_| "JSON illisible")?;
+        serde_json::from_slice(&octets).map_err(|_| "JSON illisible".into())
+    }
+
+    async fn lire_here(&self, (x, y): (i32, i32)) -> Result<Vec<Value>, String> {
+        let zone = format!("bbox:{x},{y},{},{}", x + 1, y + 1);
+        let v = self
+            .json(
+                self.http
+                    .get(format!("{}/v7/incidents", self.here_url))
+                    .query(&[
+                        ("apiKey", self.here_cle.as_str()),
+                        ("in", &zone),
+                        ("locationReferencing", "shape"),
+                    ]),
+            )
+            .await?;
+        let maintenant = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+        lire_here(&v, &maintenant).ok_or_else(|| "réponse inattendue".into())
+    }
+
+    async fn lire_tomtom(&self, (x, y): (i32, i32)) -> Result<Vec<Value>, String> {
+        let bbox = format!("{x},{y},{},{}", x + 1, y + 1);
+        let v = self
+            .json(
+                self.http
+                    .get(format!("{}/traffic/services/5/incidentDetails", self.url))
+                    .query(&[
+                        ("key", self.cle.as_str()),
+                        ("bbox", &bbox),
+                        ("fields", CHAMPS),
+                        ("language", "fr-FR"),
+                        ("timeValidityFilter", "present"),
+                    ]),
+            )
+            .await?;
         lire(&v).ok_or_else(|| "réponse inattendue".into())
     }
 
@@ -281,7 +420,7 @@ impl Trafic {
                     );
                 }
                 Err(e) => {
-                    tracing::warn!("escale : trafic TomTom : {e}");
+                    tracing::warn!("escale : trafic {e}");
                     match ancien {
                         Some(c) => {
                             sortie.push(c.incidents);

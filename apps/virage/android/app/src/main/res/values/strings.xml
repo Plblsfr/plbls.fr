@@ -3,6 +3,7 @@
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN</string>
   <string name="attribution_trajet" translatable="false">© IGN – Plan IGN · trajet © OpenStreetMap · météo Open-Meteo</string>
+  <string name="attribution_trafic" translatable="false">trafic %1$s</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
   <string name="recentrer">Recentrer</string>

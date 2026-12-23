@@ -12,6 +12,7 @@ pub const PARKINGS_DEFAUT: &str =
 pub const METEO_DEFAUT: &str = "https://api.open-meteo.com";
 pub const VALHALLA_TUILES_DEFAUT: &str = "/valhalla/valhalla_tiles.tar";
 pub const TOMTOM_DEFAUT: &str = "https://api.tomtom.com";
+pub const HERE_DEFAUT: &str = "https://data.traffic.hereapi.com";
 
 #[derive(Clone, Debug)]
 pub struct Reglages {
@@ -32,6 +33,8 @@ pub struct Reglages {
     pub meteo_url: String,
     pub tomtom_url: String,
     pub tomtom_cle: String,
+    pub here_url: String,
+    pub here_cle: String,
     pub prives: bool,
 }
 
@@ -78,6 +81,8 @@ impl Reglages {
             meteo_url: texte("ESCALE_METEO_URL", METEO_DEFAUT),
             tomtom_url: texte("ESCALE_TOMTOM_URL", TOMTOM_DEFAUT),
             tomtom_cle: texte("ESCALE_TOMTOM_CLE", ""),
+            here_url: texte("ESCALE_HERE_URL", HERE_DEFAUT),
+            here_cle: texte("ESCALE_HERE_CLE", ""),
             prives: false,
         }
     }
