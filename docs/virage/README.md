@@ -22,6 +22,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs.
 - **Recherche** : géocodage de la Géoplateforme (adresses et lieux). Il reçoit le texte saisi et la position arrondie au centième de degré.
+  Quand le numéro demandé est inconnu, le résultat le dit : le point est alors au milieu de la rue.
+- **Point sur la carte** : un appui long sur le téléphone, ou une touche dans la voiture (Android Auto récent, sans trajet en cours, avec confirmation), choisit la
+  destination. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,
+  alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
   péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture, puis oublié à l'arrêt.
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes

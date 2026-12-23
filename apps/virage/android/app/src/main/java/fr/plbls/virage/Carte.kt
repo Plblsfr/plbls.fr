@@ -3,6 +3,7 @@ package fr.plbls.virage
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.PointF
 import android.graphics.Rect
 import android.location.Location
 import android.view.Gravity
@@ -30,6 +31,9 @@ import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
+import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
+import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
@@ -40,6 +44,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
 
 private const val ZOOM_SUIVI = 15.0
 private const val ZOOM_GUIDE = 16.5
@@ -51,6 +56,7 @@ private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
 private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
+private const val ARRIVEE = "arrivee"
 private val FRANCE = LatLng(46.6, 2.4)
 
 fun adresseStyle(sombre: Boolean) = if (sombre) "asset://virage-nuit.json" else "asset://virage-jour.json"
@@ -72,6 +78,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
   private var guide = false
+  private var arrivee: Lieu? = null
   private var alertes: List<Alerte> = emptyList()
   private var reserve: String? = null
   private var sources: String? = contexte.getString(R.string.attribution)
@@ -106,6 +113,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
       dessinerTrajets(style)
       dessinerAlertes(style)
+      dessinerArrivee(style)
       activerPosition(style)
     }
   }
@@ -169,6 +177,36 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       )
     }
   }
+
+  fun arriver(lieu: Lieu?) {
+    if (lieu == arrivee) return
+    arrivee = lieu
+    moteur?.style?.let(::dessinerArrivee)
+  }
+
+  private fun dessinerArrivee(style: Style) {
+    val points = FeatureCollection.fromFeatures(listOfNotNull(arrivee).map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) })
+    style.getSourceAs<GeoJsonSource>(ARRIVEE)?.let {
+      it.setGeoJson(points)
+      return
+    }
+    style.addSource(GeoJsonSource(ARRIVEE, points))
+    contexte.getDrawable(R.drawable.arrivee)?.let { style.addImage(ARRIVEE, it) }
+    style.addLayer(
+      SymbolLayer(ARRIVEE, ARRIVEE).withProperties(
+        iconImage(ARRIVEE), iconAnchor(Property.ICON_ANCHOR_BOTTOM), iconAllowOverlap(true), iconIgnorePlacement(true),
+      ),
+    )
+  }
+
+  fun auAppuiLong(faire: (LatLng) -> Unit) = carte.getMapAsync {
+    it.addOnMapLongClickListener { point ->
+      faire(point)
+      true
+    }
+  }
+
+  fun lieuEn(x: Float, y: Float): LatLng? = moteur?.projection?.fromScreenLocation(PointF(x, y))
 
   fun signaler(alertes: List<Alerte>, reserve: String?) {
     this.reserve = reserve
