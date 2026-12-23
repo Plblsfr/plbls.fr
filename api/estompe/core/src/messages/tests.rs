@@ -498,6 +498,7 @@ async fn mention_sans_second_acces_au_pool() {
         &[],
         None,
         None,
+        None,
     )
     .await
     .ok()
@@ -510,6 +511,7 @@ async fn mention_sans_second_acces_au_pool() {
         &c.alice,
         "sans",
         &[],
+        None,
         None,
         None,
     )
@@ -983,6 +985,67 @@ async fn limiteur_d_envoi() {
     assert_eq!((s, v["error"].as_str()), (429, Some("too_many_messages")));
     assert_eq!(h[header::RETRY_AFTER], "10");
     c.poster("alice", "autre auteur").await;
+}
+
+#[tokio::test]
+async fn envoi_rejoue() {
+    let Some(c) = cadre().await else { return };
+    let chemin = c.chemin();
+    let cle = "0b7f2f0e-2c3e-4a57-9a53-6a1a4d1c9e01";
+    let fichier = c.fichier("bob", "file").await;
+    let corps = json!({ "content": "une fois", "file_ids": [fichier], "envoi_id": cle });
+    c.sql(&format!(
+        "UPDATE channels SET slowmode=60 WHERE id='{}'",
+        c.salon
+    ))
+    .await;
+    let mut rx = c.ecouter(&c.alice);
+    let (s, premier) = c.api("bob", "POST", &chemin, corps.clone()).await;
+    assert_eq!(s, 201, "{premier}");
+    assert_eq!(premier["envoi_id"], cle);
+    assert_eq!(recus(&mut rx)[0].1["envoi_id"], cle);
+    let (s, second) = c.api("bob", "POST", &chemin, corps.clone()).await;
+    assert_eq!(s, 200, "{second}");
+    assert_eq!(second["id"], premier["id"]);
+    assert_eq!(second["attachments"], premier["attachments"]);
+    assert!(recus(&mut rx).is_empty());
+
+    let (s, autre) = c
+        .api(
+            "alice",
+            "POST",
+            &chemin,
+            json!({ "content": "à moi", "envoi_id": cle }),
+        )
+        .await;
+    assert_eq!(s, 201, "{autre}");
+    assert_ne!(autre["id"], premier["id"]);
+
+    let dm = c.ouvrir_dm("bob", "alice").await;
+    let (s, r) = c
+        .api(
+            "bob",
+            "POST",
+            &format!("/dms/{dm}/messages"),
+            json!({ "content": "ailleurs", "envoi_id": cle }),
+        )
+        .await;
+    assert_eq!((s, r["error"].as_str()), (409, Some("envoi_id_used")));
+    let (s, _) = c
+        .api(
+            "alice",
+            "POST",
+            &chemin,
+            json!({ "content": "x", "envoi_id": "pas-un-uuid" }),
+        )
+        .await;
+    assert_eq!(s, 400);
+
+    let sondage = json!({ "content": "on y va ?", "poll": { "options": ["oui", "non"], "multiple": false }, "envoi_id": "0b7f2f0e-2c3e-4a57-9a53-6a1a4d1c9e02" });
+    let (s, a) = c.api("alice", "POST", &chemin, sondage.clone()).await;
+    assert_eq!(s, 201, "{a}");
+    let (s, b) = c.api("alice", "POST", &chemin, sondage).await;
+    assert_eq!((s, &b["id"]), (200, &a["id"]));
 }
 
 #[tokio::test]

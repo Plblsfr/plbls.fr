@@ -2431,6 +2431,7 @@ components:
             properties:
               content: {type: string, maxLength: 4000, description: "Markdown brut ; vide accepté s'il y a des fichiers. Le client doit le sanitiser (DOMPurify)."}
               file_ids: {type: array, maxItems: 10, items: {type: string, format: uuid}}
+              envoi_id: {type: string, format: uuid, description: "Identifiant créé par le client, unique par auteur : un second envoi avec le même identifiant renvoie le message existant (200) au lieu d'en créer un autre ; déjà utilisé dans une autre conversation : 409 envoi_id_used"}
               reply_to: {type: string, description: "Id d'un message de la même conversation (400 invalid_reply sinon)"}
   responses:
     Unauthorized: {description: Identité absente ou invalide, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -2551,6 +2552,7 @@ components:
         id: {type: string}
         channel_id: {type: string, format: uuid, description: Présent pour un salon}
         dm_id: {type: string, format: uuid, description: Présent pour un message privé}
+        envoi_id: {type: string, format: uuid, description: "Identifiant d'envoi fourni par le client à la création (absent sinon)"}
         author: {$ref: "#/components/schemas/Person"}
         content: {type: string}
         created_at: {type: string, format: date-time}

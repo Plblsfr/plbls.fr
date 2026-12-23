@@ -48,7 +48,6 @@
   keepSession(convKey, files)
   let warned = false
   let ready = $state(false) // pas d'enregistrement avant la lecture du brouillon de fichiers
-  let sending = $state(false)
   let dragging = $state(false)
   let emoji = $state(false)
   let emojiAuDoigt = $state(false)
@@ -78,7 +77,7 @@
   const code = $derived(codeAt(text, caret))
   const codeOptions = $derived(code && rows.length ? searchEmojis(rows, code.query, 8) : [])
   const uploading = $derived(files.some((f) => !f.id && !f.failed))
-  const canSend = $derived(!sending && !uploading && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
+  const canSend = $derived(!uploading && !files.some((f) => f.failed) && (text.trim().length > 0 || files.length > 0))
 
   $effect(() => { void options; void codeOptions; sel = 0 })
 
@@ -178,7 +177,7 @@
     closeGif()
     try {
       const a = await api.gifImport(g.url)
-      await app.send(convKey, '', [a.id], reply?.id)
+      void app.envoyer(convKey, '', [{ key: 0, id: a.id, name: a.name, size: a.size }], reply ?? undefined)
       app.reply = null
     } catch (e) {
       notify.error(e, "Le GIF n'a pas pu être envoyé")
@@ -235,25 +234,17 @@
       const touches = Math.max(0, ...groupesCites(text).map((g) => app.groupCountOf(convKey, g) ?? 0))
       if (touches > SEUIL_CONFIRMATION && !(await confirmer({ titre: 'Mentionner beaucoup de monde', message: `Ce message notifie ${touches} personnes. L'envoyer ?`, action: 'Envoyer' }))) return
     }
-    sending = true
-    try {
-      await app.send(convKey, text.trim(), files.map((f) => f.id!), reply?.id)
-      text = ''
-      saveDraft('')
-      app.reply = null
-      emoji = false
-      files.forEach(release)
-      files = []
-      clearDraft(convKey)
-      keepSession(convKey, files)
-      await tick()
-      resize()
-    } catch (e) {
-      notify.error(e, "Le message n'a pas pu être envoyé")
-    } finally {
-      sending = false
-      ta.focus()
-    }
+    void app.envoyer(convKey, text.trim(), files.map((f) => ({ ...f })), reply ?? undefined)
+    text = ''
+    saveDraft('')
+    app.reply = null
+    emoji = false
+    files = []
+    clearDraft(convKey)
+    keepSession(convKey, files)
+    await tick()
+    resize()
+    ta.focus()
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -422,7 +413,7 @@
     </div>
     {#if !voiceOn}
       {#if text.trim() || files.length}
-        <button class="composer-send" class:is-busy={sending} disabled={!canSend} onclick={send} aria-label="Envoyer" title="Envoyer"><Icon name="envoi" size={18} /></button>
+        <button class="composer-send" disabled={!canSend} onclick={send} aria-label="Envoyer" title="Envoyer"><Icon name="envoi" size={18} /></button>
       {:else if canAttach}
         <button class="composer-send" onpointerdown={voicePress} onclick={voiceClick} aria-label="Message vocal" title="Message vocal"><Icon name="mic" size={18} /></button>
       {/if}

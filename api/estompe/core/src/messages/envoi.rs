@@ -6,6 +6,7 @@ pub(crate) enum Echec {
     Vocal,
     Interdit,
     Debit,
+    DejaEnvoye,
     Base(sqlx::Error),
 }
 
@@ -71,8 +72,34 @@ pub(super) fn echec(e: Echec, fichiers_msg: &str) -> Response {
             "rate_limited",
             "une mention @everyone ou @here par salon toutes les 2 minutes",
         ),
+        Echec::DejaEnvoye => write_err(
+            StatusCode::CONFLICT,
+            "envoi_id_used",
+            "cet identifiant d'envoi a déjà servi dans une autre conversation",
+        ),
         Echec::Base(e) => bd(e),
     }
+}
+
+async fn deja_envoye(
+    pool: &PgPool,
+    conv: &Conv,
+    auteur: &str,
+    envoi: &str,
+) -> Result<Option<Response>, Response> {
+    let id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM messages WHERE author_id=$1::uuid AND envoi_id=$2::uuid AND channel_id IS NOT DISTINCT FROM $3::uuid AND dm_id IS NOT DISTINCT FROM $4::uuid",
+    )
+    .bind(auteur)
+    .bind(envoi)
+    .bind(&conv.channel_id)
+    .bind(&conv.dm_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(bd)?;
+    let Some(id) = id else { return Ok(None) };
+    let message = message_complet(pool, id, auteur).await.map_err(bd)?;
+    Ok(Some(write_json(StatusCode::OK, &message)))
 }
 
 pub(super) const FICHIERS_INTROUVABLES: &str =
@@ -155,6 +182,21 @@ pub(super) async fn envoyer(
             "vous ne pouvez pas écrire dans ce salon",
         ));
     }
+    let e = decode(body).await?;
+    let envoi = texte_strict(&e, "envoi_id").ok_or_else(mauvais)?;
+    if !envoi.is_empty() && !uuid_valide(&envoi) {
+        return Err(mauvais());
+    }
+    let envoi = (!envoi.is_empty()).then_some(envoi);
+    let signataire = match e.get("poll") {
+        None | Some(Value::Null) => u.id.as_str(),
+        Some(_) => SYSTEME,
+    };
+    if let Some(cle) = &envoi
+        && let Some(r) = deja_envoye(pool, &conv, signataire, cle).await?
+    {
+        return Ok(r);
+    }
     if conv.slowmode > 0
         && !conv.peut(roles::MANAGE_MESSAGES)
         && let Some(salon) = &conv.channel_id
@@ -192,7 +234,6 @@ pub(super) async fn envoyer(
             10,
         ));
     }
-    let e = decode(body).await?;
     let contenu_brut = texte_strict(&e, "content").ok_or_else(mauvais)?;
     let fichiers = liste_stricte(&e, "file_ids")
         .map_err(|()| mauvais())?
@@ -271,10 +312,21 @@ pub(super) async fn envoyer(
         &fichiers,
         reponse_id,
         nouveau_sondage,
+        envoi.as_deref(),
     )
     .await
     {
         Ok(r) => r,
+        Err(Echec::DejaEnvoye) => {
+            return Ok(deja_envoye(
+                pool,
+                &conv,
+                signataire,
+                envoi.as_deref().unwrap_or_default(),
+            )
+            .await?
+            .unwrap_or_else(|| echec(Echec::DejaEnvoye, "")));
+        }
         Err(x) => return Ok(echec(x, FICHIERS_INTROUVABLES)),
     };
     if auteur == u.id {
@@ -353,6 +405,7 @@ pub(super) async fn creer(
     fichiers: &[String],
     reponse: Option<i64>,
     sondage: Option<sondages::NouveauSondage>,
+    envoi: Option<&str>,
 ) -> Result<(i64, Vec<(String, bool)>), Echec> {
     let voyeurs = voyeurs_des_mentions(pool, conv, contenu).await?;
     if debit_groupe_depasse(pool, conv, auteur, contenu, 0).await? {
@@ -373,16 +426,19 @@ pub(super) async fn creer(
             return Err(Echec::Reponse);
         }
     }
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO messages (channel_id, dm_id, author_id, content, reply_to) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5) RETURNING id",
+    let id: Option<i64> = sqlx::query_scalar(
+        "INSERT INTO messages (channel_id, dm_id, author_id, content, reply_to, envoi_id) VALUES ($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::uuid)
+         ON CONFLICT (author_id, envoi_id) WHERE envoi_id IS NOT NULL DO NOTHING RETURNING id",
     )
     .bind(&conv.channel_id)
     .bind(&conv.dm_id)
     .bind(auteur)
     .bind(contenu)
     .bind(reponse)
-    .fetch_one(&mut *tx)
+    .bind(envoi)
+    .fetch_optional(&mut *tx)
     .await?;
+    let id = id.ok_or(Echec::DejaEnvoye)?;
     attacher_fichiers(&mut tx, id, auteur, contenu, fichiers).await?;
     if let Some(s) = sondage {
         sondages::inserer(&mut tx, id, &s).await?;
@@ -418,7 +474,19 @@ pub(crate) async fn envoyer_systeme(
         user_limit: 0,
         perms: 0,
     };
-    let (id, _) = match creer(pool, state.hub(), &conv, SYSTEME, contenu, &[], None, None).await {
+    let (id, _) = match creer(
+        pool,
+        state.hub(),
+        &conv,
+        SYSTEME,
+        contenu,
+        &[],
+        None,
+        None,
+        None,
+    )
+    .await
+    {
         Ok(r) => r,
         Err(Echec::Base(e)) => return Err(e),
         Err(_) => {
