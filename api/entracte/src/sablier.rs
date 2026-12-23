@@ -181,7 +181,8 @@ impl fmt::Display for Rapport {
 pub async fn historique(pool: &PgPool) -> Result<Vec<Evenement>, sqlx::Error> {
     let mut evenements = Vec::new();
     let lignes = sqlx::query(
-        "SELECT sub, titre_id, t.genre, t.serie_id, v.vu_le, p.position, p.maj, coalesce(p.duree, t.duree)
+        "SELECT sub, titre_id, t.genre, t.serie_id, v.vu_le, p.position, p.maj,
+           coalesce(p.duree, t.duree) / (1 + (SELECT count(*) FROM titres_jumeaux j WHERE j.titre_id = t.id))
          FROM progression p FULL JOIN vus v USING (sub, titre_id) JOIN titres t ON t.id = titre_id
          ORDER BY sub, titre_id",
     )

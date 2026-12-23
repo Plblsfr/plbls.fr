@@ -173,6 +173,7 @@ struct Monde {
     radarr_ajouts_refuses: bool,
     episodes: Vec<(i64, i64, bool)>,
     sonarr_en_panne: bool,
+    dans_le_fichier_precedent: Vec<(i64, i64)>,
 }
 
 struct Env {
@@ -298,21 +299,25 @@ fn reponse_sonarr(r: &Requete, m: &Mutex<Monde>) -> (u16, Vec<u8>) {
         return (500, vec![]);
     }
     let corps = |v: Value| (200, v.to_string().into_bytes());
+    let fichier =
+        |s: i64, e: i64| s * 100 + e - i64::from(m.dans_le_fichier_precedent.contains(&(s, e)));
     let serie = json!({"id": SONARR_ID, "tmdbId": 201, "tvdbId": 3201, "title": "La Serie", "year": 2019,
         "seasons": [{"seasonNumber": 1, "monitored": true}, {"seasonNumber": 2, "monitored": false}]});
     match (r.methode.as_str(), r.chemin.as_str()) {
-        ("GET", "/api/v3/series") => corps(json!([serie])),
+        ("GET", "/api/v3/series") => {
+            corps(json!([serie]))
+        }
         ("GET", p) if p == format!("/api/v3/series/{SONARR_ID}") => corps(serie),
         ("PUT", _) | ("POST", "/api/v3/command") => (200, b"{}".to_vec()),
         ("GET", "/api/v3/episode") => corps(json!(m
             .episodes
             .iter()
-            .map(|(s, e, f)| json!({"seasonNumber": s, "episodeNumber": e, "hasFile": f, "episodeFileId": s * 100 + e, "title": format!("Ep {e}")}))
+            .map(|(s, e, f)| json!({"seasonNumber": s, "episodeNumber": e, "hasFile": f, "episodeFileId": fichier(*s, *e), "title": format!("Ep {e}")}))
             .collect::<Vec<_>>())),
         ("GET", "/api/v3/episodefile") => corps(json!(m
             .episodes
             .iter()
-            .filter(|(_, _, f)| *f)
+            .filter(|(s, e, f)| *f && fichier(*s, *e) == s * 100 + e)
             .map(|(s, e, _)| json!({"id": s * 100 + e, "path": format!("/tv/La Serie/S0{s}E0{e}.mkv"), "size": 10}))
             .collect::<Vec<_>>())),
         _ => (404, vec![]),
@@ -3661,6 +3666,162 @@ async fn activite_lectures_transcodages_telechargements_et_systeme() {
         get(&e, "admin", "/admin/activity/history").await.json()["items"],
         json!([])
     );
+}
+
+fn progres_de(e: &Env, qui: &'static str, id: &str, position: f64) -> impl Future<Output = Rep> {
+    let (app, chemin) = (e.app.clone(), format!("/titles/{id}/progress"));
+    async move {
+        let corps = json!({"position": position, "duration": 4.0}).to_string();
+        let r = Request::builder()
+            .method("PUT")
+            .uri(chemin)
+            .header("authorization", format!("Bearer {qui}"))
+            .header("content-type", "application/json");
+        requete(&app, r.body(Body::from(corps)).unwrap()).await
+    }
+}
+
+#[tokio::test]
+async fn fichier_double_sert_ses_deux_episodes() {
+    let Some(e) = env().await else { return };
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.episodes = vec![(1, 1, true), (1, 2, true), (2, 1, true)];
+        m.dans_le_fichier_precedent = vec![(1, 2)];
+    }
+    std::fs::copy(
+        medias().join("series/La Serie/S01E02.mkv"),
+        medias().join("series/La Serie/S02E01.mkv"),
+    )
+    .unwrap();
+    synchro(&e).await;
+    let (serie, episodes) = serie_et_episodes(&e, 1).await;
+    let (_, saison2) = serie_et_episodes(&e, 2).await;
+    let lire = || async {
+        get(&e, "alice", &format!("/titles/{serie}/seasons/1/episodes"))
+            .await
+            .json()["items"]
+            .clone()
+    };
+    for episode in lire().await.as_array().unwrap() {
+        assert_eq!(episode["available"], true, "{episode}");
+        assert_eq!(episode["duration"].as_f64().map(f64::round), Some(4.0));
+    }
+    assert_eq!(
+        compte(
+            &e,
+            "SELECT count(*) FROM fichiers WHERE chemin LIKE '%S01%'"
+        )
+        .await,
+        1
+    );
+    let suite = appel_avec(
+        &e,
+        None,
+        "GET",
+        &format!("/internal/titles/{}?sub=sub-alice", episodes[0]),
+        None,
+        &[("authorization", "Bearer jeton-service-estompe")],
+    )
+    .await
+    .json();
+    assert_eq!(suite["next"].as_array().unwrap().len(), 1, "{suite}");
+    assert_eq!(suite["next"][0]["id"], json!(saison2[0]));
+
+    sqlx::query("INSERT INTO progression (sub, titre_id, position, duree, secondes_vues) VALUES ('sub-alice', $1::uuid, 1, 4, 4)")
+        .bind(&episodes[0])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(
+        progres_de(&e, "alice", &episodes[0], 2.0).await.statut,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(lire().await[1]["progress"], Value::Null);
+    progres_de(&e, "alice", &episodes[0], 4.0).await;
+    for episode in lire().await.as_array().unwrap() {
+        assert_eq!(episode["progress"]["seen"], true, "{episode}");
+    }
+    assert_eq!(get(&e, "alice", "/history").await.json()["total"], 2);
+    let reprise = get(&e, "alice", "/continue").await.json();
+    assert_eq!(reprise["items"].as_array().unwrap().len(), 1, "{reprise}");
+    assert_eq!(reprise["items"][0]["id"], json!(saison2[0]));
+    let badges = get(&e, "alice", "/badges").await.json();
+    assert_eq!(badges["items"][0]["kind"], "season", "{badges}");
+    assert_eq!(badges["items"][0]["season"], 1);
+    assert_eq!(
+        badges["items"][0]["duration"].as_f64().map(f64::round),
+        Some(4.0)
+    );
+
+    sqlx::query("UPDATE fichiers SET titre_id = $1::uuid WHERE chemin LIKE '%S01E01%'")
+        .bind(&episodes[1])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    synchro(&e).await;
+    assert!(
+        lire()
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["available"] == true)
+    );
+    e.monde.lock().unwrap().episodes = vec![(2, 1, true)];
+    synchro(&e).await;
+    assert!(
+        lire()
+            .await
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|x| x["available"] == false)
+    );
+}
+
+#[tokio::test]
+async fn intros_d_un_fichier_double_lie_apres_coup() {
+    let Some(e) = env_intros().await else { return };
+    let dossier = medias().join("series/La Serie");
+    for (n, source) in [(1, 0), (3, 1), (4, 2)] {
+        std::fs::copy(
+            &episodes_avec_intro()[source],
+            dossier.join(format!("S05E0{n}.mkv")),
+        )
+        .unwrap();
+    }
+    let presents = |liste: &[i64]| liste.iter().map(|n| (5, *n, true)).collect::<Vec<_>>();
+    e.monde.lock().unwrap().episodes = presents(&[1, 3, 4]);
+    synchro(&e).await;
+    crate::intros::mettre_en_file(e.state.pool(), None, None, true)
+        .await
+        .unwrap();
+    crate::intros::traiter_file(&e.state).await;
+    assert_eq!(etat_de_saison(&e, 5).await.as_deref(), Some("trouvee"));
+    {
+        let mut m = e.monde.lock().unwrap();
+        m.episodes = presents(&[1, 2, 3, 4]);
+        m.dans_le_fichier_precedent = vec![(5, 2)];
+    }
+    synchro(&e).await;
+    assert_eq!(
+        etat_de_saison(&e, 5).await.as_deref(),
+        Some("trouvee"),
+        "mêmes fichiers : rien à comparer de nouveau"
+    );
+    let bornes = "SELECT count(*) FROM intros i JOIN generiques g USING (titre_id)";
+    assert_eq!(compte(&e, bornes).await, 4);
+    crate::intros::mettre_en_file(e.state.pool(), None, None, true)
+        .await
+        .unwrap();
+    crate::intros::traiter_file(&e.state).await;
+    assert_eq!(compte(&e, bornes).await, 4);
+    let (_, episodes) = serie_et_episodes(&e, 5).await;
+    for (id, source) in episodes.iter().zip([0, 0, 1, 2]) {
+        intro_plausible(&intro_lue(&e, id).await, source);
+        generique_plausible(&generique_lu(&e, id).await, source);
+    }
 }
 
 fn autre_etat(e: &Env, ffprobe: &Path) -> AppState {

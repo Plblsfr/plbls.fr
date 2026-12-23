@@ -191,7 +191,8 @@ pub async fn fichier_de(
     titre: Uuid,
 ) -> Result<Option<(Uuid, String, Analyse)>, Response> {
     let l = sqlx::query(
-        "SELECT id, chemin, infos FROM fichiers WHERE titre_id = $1 ORDER BY taille DESC LIMIT 1",
+        "SELECT f.id, f.chemin, f.infos FROM fichiers f JOIN fichiers_titres l ON l.fichier_id = f.id
+         WHERE l.titre_id = $1 ORDER BY f.taille DESC, f.id LIMIT 1",
     )
     .bind(titre)
     .fetch_optional(state.pool())

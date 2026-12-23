@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -217,7 +217,7 @@ impl Synchro<'_> {
         Ok(())
     }
 
-    async fn fichier(&mut self, titre: Uuid, f: &FichierArr) -> Result<bool, sqlx::Error> {
+    async fn fichier(&mut self, titres: &[Uuid], f: &FichierArr) -> Result<bool, sqlx::Error> {
         let config = self.state.config();
         let Some(local) = chemin_local(&config.chemins, &config.medias, &f.chemin) else {
             tracing::warn!("fichier hors de ENTRACTE_MEDIAS ignoré : {}", f.chemin);
@@ -265,20 +265,26 @@ impl Synchro<'_> {
             .ok()
             .map(DateTime::<Utc>::from)
             .and_then(|d| DateTime::from_timestamp_micros(d.timestamp_micros()));
-        let connu = sqlx::query("SELECT taille, modifie_le, infos FROM fichiers WHERE chemin = $1")
-            .bind(&local)
-            .fetch_optional(self.pool())
-            .await?;
+        let connu = sqlx::query(
+            "SELECT taille, modifie_le, infos, ARRAY(SELECT titre_id FROM fichiers_titres WHERE fichier_id = f.id)
+             FROM fichiers f WHERE chemin = $1",
+        )
+        .bind(&local)
+        .fetch_optional(self.pool())
+        .await?;
         if let Some(l) = connu
             && l.get::<i64, _>(0) == taille
             && l.get::<Option<DateTime<Utc>>, _>(1) == modifie
             && let Ok(infos) = l.try_get::<sqlx::types::Json<Analyse>, _>(2)
         {
-            sqlx::query("UPDATE fichiers SET vu_le = now(), titre_id = $2 WHERE chemin = $1")
+            sqlx::query("UPDATE fichiers SET vu_le = now() WHERE chemin = $1")
                 .bind(&local)
-                .bind(titre)
                 .execute(self.pool())
                 .await?;
+            let lies: HashSet<Uuid> = l.get::<Vec<Uuid>, _>(3).into_iter().collect();
+            if lies != titres.iter().copied().collect() {
+                lier(self.pool(), titres, &local).await?;
+            }
             self.rafraichir(&local, infos.0).await?;
             return Ok(true);
         }
@@ -296,7 +302,7 @@ impl Synchro<'_> {
         analyse
             .sous_titres
             .extend(ffprobe::sous_titres_externes(Path::new(&local)).await);
-        enregistrer_fichier(self.pool(), titre, &local, taille, modifie, &analyse).await?;
+        enregistrer_fichier(self.pool(), titres, &local, taille, modifie, &analyse).await?;
         sqlx::query("DELETE FROM fichiers_ecartes WHERE chemin = $1")
             .bind(&local)
             .execute(self.pool())
@@ -344,7 +350,7 @@ impl Synchro<'_> {
                 let id = self
                     .titre_principal("film", f.tmdb_id, &f.titre, f.annee, f.id)
                     .await?;
-                self.fichier(id, fichier).await?;
+                self.fichier(&[id], fichier).await?;
                 Ok(())
             }
             .await;
@@ -370,7 +376,8 @@ impl Synchro<'_> {
                 );
                 continue;
             };
-            let episodes = client.episodes(s.id).await?;
+            let mut episodes = client.episodes(s.id).await?;
+            episodes.sort_by_key(|e| (e.saison, e.episode));
             if episodes.iter().all(|e| e.fichier.is_none()) {
                 continue;
             }
@@ -378,12 +385,19 @@ impl Synchro<'_> {
                 let serie = self
                     .titre_principal("serie", tmdb_id, &s.titre, s.annee, s.id)
                     .await?;
+                let mut fichiers: Vec<(&FichierArr, Vec<Uuid>)> = Vec::new();
                 for e in episodes.iter().filter(|e| e.saison > 0) {
                     let Some(f) = &e.fichier else { continue };
                     let id = self
                         .episode(serie, tmdb_id, e.saison, e.episode, &e.titre)
                         .await?;
-                    self.fichier(id, f).await?;
+                    match fichiers.iter_mut().find(|(g, _)| g.chemin == f.chemin) {
+                        Some((_, titres)) => titres.push(id),
+                        None => fichiers.push((f, vec![id])),
+                    }
+                }
+                for (f, titres) in fichiers {
+                    self.fichier(&titres, f).await?;
                 }
                 Ok(())
             }
@@ -407,9 +421,36 @@ async fn oublier_sous_titres(pool: &PgPool, chemin: &str) -> Result<(), sqlx::Er
     .map(|_| ())
 }
 
+async fn lier(pool: &PgPool, titres: &[Uuid], chemin: &str) -> Result<(), sqlx::Error> {
+    for requete in [
+        "UPDATE titres t SET duree = coalesce((f.infos->>'duree')::double precision, t.duree) FROM fichiers f
+         WHERE f.chemin = $1 AND t.id = ANY($2)
+           AND NOT EXISTS (SELECT 1 FROM fichiers_titres l WHERE l.fichier_id = f.id AND l.titre_id = t.id)",
+        "UPDATE fichiers SET titre_id = ($2::uuid[])[1] WHERE chemin = $1",
+        "DELETE FROM fichiers_episodes l USING fichiers f
+         WHERE f.id = l.fichier_id AND f.chemin = $1 AND (l.titre_id = f.titre_id OR l.titre_id <> ALL($2))",
+        "INSERT INTO fichiers_episodes (fichier_id, titre_id)
+         SELECT f.id, x FROM fichiers f, unnest($2::uuid[]) x WHERE f.chemin = $1 AND x <> f.titre_id
+         ON CONFLICT DO NOTHING",
+        "INSERT INTO intros (titre_id, fichier_id, debut, fin)
+         SELECT x, i.fichier_id, i.debut, i.fin FROM fichiers f JOIN intros i ON i.fichier_id = f.id, unnest($2::uuid[]) x
+         WHERE f.chemin = $1 ON CONFLICT DO NOTHING",
+        "INSERT INTO generiques (titre_id, fichier_id, debut, fin)
+         SELECT x, g.fichier_id, g.debut, g.fin FROM fichiers f JOIN generiques g ON g.fichier_id = f.id, unnest($2::uuid[]) x
+         WHERE f.chemin = $1 ON CONFLICT DO NOTHING",
+    ] {
+        sqlx::query(requete)
+            .bind(chemin)
+            .bind(titres)
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
 pub async fn enregistrer_fichier(
     pool: &PgPool,
-    titre: Uuid,
+    titres: &[Uuid],
     chemin: &str,
     taille: i64,
     modifie: Option<DateTime<Utc>>,
@@ -417,20 +458,21 @@ pub async fn enregistrer_fichier(
 ) -> Result<(), sqlx::Error> {
     crate::intros::oublier_si_change(pool, chemin, taille, modifie).await?;
     sqlx::query(
-        "INSERT INTO fichiers (titre_id, chemin, taille, modifie_le, infos) VALUES ($1, $2, $3, $4, $5)
+        "INSERT INTO fichiers (titre_id, chemin, taille, modifie_le, infos) VALUES (($1::uuid[])[1], $2, $3, $4, $5)
          ON CONFLICT (chemin) DO UPDATE SET titre_id = EXCLUDED.titre_id, taille = EXCLUDED.taille,
            modifie_le = EXCLUDED.modifie_le, infos = EXCLUDED.infos, vu_le = now()",
     )
-    .bind(titre)
+    .bind(titres)
     .bind(chemin)
     .bind(taille)
     .bind(modifie)
     .bind(sqlx::types::Json(analyse))
     .execute(pool)
     .await?;
+    lier(pool, titres, chemin).await?;
     oublier_sous_titres(pool, chemin).await?;
-    sqlx::query("UPDATE titres SET duree = coalesce($2, duree) WHERE id = $1")
-        .bind(titre)
+    sqlx::query("UPDATE titres SET duree = coalesce($2, duree) WHERE id = ANY($1)")
+        .bind(titres)
         .bind(analyse.duree)
         .execute(pool)
         .await?;
@@ -455,7 +497,7 @@ async fn purger(pool: &PgPool, genre: &str, debut: DateTime<Utc>) -> Result<(), 
 pub async fn recalculer_presence(pool: &PgPool) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE titres t SET present = p.present, present_le = CASE WHEN p.present AND NOT t.present THEN now() ELSE t.present_le END
-         FROM (SELECT id, EXISTS (SELECT 1 FROM fichiers f WHERE f.titre_id = titres.id) AS present
+         FROM (SELECT id, EXISTS (SELECT 1 FROM fichiers_titres f WHERE f.titre_id = titres.id) AS present
                FROM titres WHERE genre <> 'serie') p
          WHERE t.id = p.id AND t.present IS DISTINCT FROM p.present",
     )
