@@ -103,7 +103,7 @@ class SecoursTest {
     assertEquals(HORS_RESEAU, trajet.genre)
     assertEquals(listOf(4, 3200, 245), listOf(trajet.trace.size, trajet.distanceM, trajet.dureeS))
     assertEquals(listOf(0, 2, 2, 3), trajet.manoeuvres.map(Manoeuvre::debut))
-    assertEquals(listOf("Conduisez vers le nord.", "Étape.", "Lyon, Vichy", "Arrivée."), trajet.manoeuvres.map(Manoeuvre::nom))
+    assertEquals(listOf("Conduisez vers le nord.", "Étape", "Lyon, Vichy", "Arrivée"), trajet.manoeuvres.map(Manoeuvre::nom))
     assertNull(lireItineraire(JSONObject("{}")))
   }
 }

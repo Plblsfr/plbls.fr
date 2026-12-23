@@ -197,7 +197,7 @@ fun lireItineraire(reponse: JSONObject): Trajet? {
   val resume = trajet.getJSONObject("summary")
   return Trajet(
     HORS_RESEAU, trace, (resume.getDouble("length") * 1000).roundToInt(), resume.getDouble("time").roundToInt(),
-    emptyList(), 0, false, 0, decrireRonds(manoeuvres, trace),
+    emptyList(), 0, false, 0, decrire(manoeuvres, trace),
   )
 }
 

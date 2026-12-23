@@ -54,7 +54,7 @@ fun Context.titreConsigne(guidage: Guidage) = when {
 
 fun Context.texteConsigne(guidage: Guidage) = when {
   guidage.arrive -> virage.enRoute.value?.arrivee?.nom.orEmpty()
-  guidage.horsRoute -> getString(R.string.recalcul)
+  guidage.horsRoute -> getString(if (guidage.rejoindre) R.string.rejoindre else R.string.recalcul)
   else -> texteManoeuvre(guidage.prochaine)
 }
 

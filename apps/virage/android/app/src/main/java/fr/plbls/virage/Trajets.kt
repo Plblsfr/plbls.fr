@@ -107,7 +107,7 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
     peageCents = peage.getInt("montant_cents"),
     peageEstime = peage.getString("statut") == "estime",
     carburantCents = it.getJSONObject("carburant").getInt("montant_cents"),
-    manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) }.let { liste -> decrireRonds(liste, trace) },
+    manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) }.let { liste -> decrire(liste, trace) },
     retardS = it.optInt("retard_s"),
     fermeture = it.optBoolean("fermeture"),
     limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },

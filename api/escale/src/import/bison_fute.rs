@@ -223,7 +223,10 @@ fn ranger(b: &mut Brut, pile: &[String], nom: &str, texte: &str) {
 }
 
 pub async fn tracer(valhalla: &Client, liste: &mut [Incident]) {
-    for i in liste.iter_mut().filter(|i| i.genre == "limitation") {
+    for i in liste
+        .iter_mut()
+        .filter(|i| matches!(i.genre, "limitation" | "fermeture"))
+    {
         let Some(fin) = i.fin_point else { continue };
         let lieux = [i.point, fin].map(|point| Lieu { point, arret: true });
         let Ok(it) = valhalla.itineraire(&lieux, &Options::default()).await else {
