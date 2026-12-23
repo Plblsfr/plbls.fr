@@ -77,11 +77,10 @@ class EcranParametres : ComponentActivity() {
             }
           }.apply {
             if (absente) {
-              scaleType = ImageView.ScaleType.CENTER
               setImageResource(R.drawable.ic_plus)
               imageTintList = getColorStateList(R.color.encre)
             } else {
-              montrer(virage.reglages.fleche.copy(forme = forme, taille = Taille.MOYENNE, fichier = virage.reglages.fichier(forme)))
+              montrer(virage.reglages.fleche.copy(forme = forme, taille = Taille.PETITE, fichier = virage.reglages.fichier(forme)))
             }
           },
         )

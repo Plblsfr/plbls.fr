@@ -3,11 +3,9 @@ package fr.plbls.virage
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -131,7 +129,9 @@ private class Lecture(octets: ByteArray, private val decoder: (ByteArray) -> Tex
     for (coin in 0 until nombre * 3) {
       val i = indices?.get(coin)?.toInt() ?: coin
       val s = coin * PAR_SOMMET
-      val (x, y, z) = Triple(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])
+      val x = positions[i * 3]
+      val y = positions[i * 3 + 1]
+      val z = positions[i * 3 + 2]
       for (axe in 0..2) sortie[s + axe] = place[axe] * x + place[4 + axe] * y + place[8 + axe] * z + place[12 + axe]
       if (normales != null) {
         for (axe in 0..2) {
@@ -278,7 +278,8 @@ fun rendre(modele: Modele, cote: Int, cap: Float, inclinaison: Float, peinture: 
     val lignes = max(0, floor(y.min()).toInt())..min(grand - 1, ceil(y.max()).toInt())
     val colonnes = max(0, floor(x.min()).toInt())..min(grand - 1, ceil(x.max()).toInt())
     for (ligne in lignes) for (colonne in colonnes) {
-      val (px, py) = colonne + 0.5f to ligne + 0.5f
+      val px = colonne + 0.5f
+      val py = ligne + 0.5f
       val b = ((px - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (py - y[0])) / aire
       val c = ((x[1] - x[0]) * (py - y[0]) - (px - x[0]) * (y[1] - y[0])) / aire
       val a = 1 - b - c
@@ -331,7 +332,10 @@ private fun lineaire(valeur: Int) = LINEAIRES[valeur]
 private fun encoder(clarte: Float) = (255 * clarte.coerceIn(0f, 1f).pow(1 / 2.2f)).roundToInt()
 
 private fun reduire(image: IntArray, cote: Int) = IntArray(cote * cote) { ou ->
-  var (alpha, rouge, vert, bleu) = listOf(0, 0, 0, 0)
+  var alpha = 0
+  var rouge = 0
+  var vert = 0
+  var bleu = 0
   for (i in 0 until LISSAGE) for (j in 0 until LISSAGE) {
     val point = image[(ou / cote * LISSAGE + i) * cote * LISSAGE + ou % cote * LISSAGE + j]
     if (point == 0) continue

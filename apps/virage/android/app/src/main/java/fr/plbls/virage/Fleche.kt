@@ -24,7 +24,7 @@ import kotlin.math.sin
 
 private const val COTE = 64f
 private const val EPAISSEUR = 9f
-private const val PART_FORME = 0.75f
+private const val PART_FORME = 0.5f
 private const val OMBRE = 0x59000000
 private const val DIRECTIONS = 24
 private const val INCLINAISON_MIN = 40f
@@ -74,9 +74,9 @@ enum class Teinte(val titre: Int, val couleur: Int, val relief: Int) {
 }
 
 enum class Taille(val titre: Int, val dp: Int) {
-  PETITE(R.string.taille_petite, 52),
-  MOYENNE(R.string.taille_moyenne, 72),
-  GRANDE(R.string.taille_grande, 96),
+  PETITE(R.string.taille_petite, 84),
+  MOYENNE(R.string.taille_moyenne, 120),
+  GRANDE(R.string.taille_grande, 160),
 }
 
 enum class Contour(val titre: Int, val dp: Float) {
