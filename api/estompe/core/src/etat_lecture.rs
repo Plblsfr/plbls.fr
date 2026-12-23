@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use axum::{
+    body::Body,
     extract::State,
     http::StatusCode,
     response::Response,
@@ -13,11 +14,11 @@ use utoipa_axum::router::OpenApiRouter;
 
 use crate::{
     api::ActiveUser,
-    http::write_json,
+    http::{decode_facultatif, write_err, write_json},
     messages::{Conv, conv_du_dm, conv_du_salon, publier},
     openapi,
     recherche::salons_visibles,
-    servers::{Params, bd, horodatage, param, pool, rfc3339, sans_contenu},
+    servers::{Params, TYPES_VOCAUX, bd, horodatage, param, pool, rfc3339, sans_contenu},
     state::AppState,
 };
 
@@ -28,7 +29,7 @@ const SQL_SALONS: &str = "SELECT id, n, COALESCE(lu,
             WHERE m.channel_id = ch.id AND m.author_id <> $1::uuid AND m.created_at > sm.joined_at
               AND m.id > COALESCE(r.last_id, 0)) AS n
         FROM server_members sm
-        JOIN channels ch ON ch.server_id = sm.server_id AND ch.kind = 'text'
+        JOIN channels ch ON ch.server_id = sm.server_id AND ch.kind <> ALL($2)
         LEFT JOIN read_states r ON r.user_id = $1::uuid AND r.channel_id = ch.id
         WHERE sm.user_id = $1::uuid) t WHERE n > 0";
 
@@ -64,6 +65,7 @@ async fn non_lus(pool: &PgPool, user: &str) -> Result<Value, sqlx::Error> {
     let mut lus = Map::new();
     let salons = sqlx::query_as::<_, (String, i64, String)>(SQL_SALONS)
         .bind(user)
+        .bind(&TYPES_VOCAUX[..])
         .fetch_all(pool)
         .await?;
     let visibles: HashSet<String> = if salons.is_empty() {
@@ -103,19 +105,21 @@ async fn marquer_lu(
     pool: &PgPool,
     user: &str,
     conv: &Conv,
+    jusqu_a: Option<i64>,
 ) -> Result<Option<Lecture>, sqlx::Error> {
     let (col, id) = colonne(conv);
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE message_mentions mm SET read_at = now() FROM messages m
-         WHERE mm.message_id = m.id AND mm.user_id = $1::uuid AND mm.read_at IS NULL AND m.{col} = $2::uuid"
+         WHERE mm.message_id = m.id AND mm.user_id = $1::uuid AND mm.read_at IS NULL AND m.{col} = $2::uuid AND ($3::bigint IS NULL OR m.id <= $3)"
     )))
     .bind(user)
     .bind(&id)
+    .bind(jusqu_a)
     .execute(pool)
     .await?;
     let ligne = sqlx::query_as::<_, (String, String, Option<String>)>(sqlx::AssertSqlSafe(format!(
         "INSERT INTO read_states (user_id, {col}, last_id)
-         SELECT $1::uuid, $2::uuid, max(id) FROM messages WHERE {col} = $2::uuid HAVING max(id) IS NOT NULL
+         SELECT $1::uuid, $2::uuid, max(id) FROM messages WHERE {col} = $2::uuid AND ($3::bigint IS NULL OR id <= $3) HAVING max(id) IS NOT NULL
          ON CONFLICT (user_id, {col}) WHERE {col} IS NOT NULL DO UPDATE SET last_id = EXCLUDED.last_id, read_at = now()
              WHERE EXCLUDED.last_id > read_states.last_id
          RETURNING last_id::text, {}, (SELECT pseudo FROM users WHERE id = $1::uuid)",
@@ -123,6 +127,7 @@ async fn marquer_lu(
     )))
     .bind(user)
     .bind(&id)
+    .bind(jusqu_a)
     .fetch_optional(pool)
     .await?;
     Ok(ligne.map(|(last_id, read_at, pseudo)| Lecture {
@@ -182,10 +187,26 @@ async fn conversation(
     }
 }
 
-async fn marquer(state: &AppState, p: &Params, user: &str, dm: bool) -> Result<Response, Response> {
+async fn marquer(
+    state: &AppState,
+    p: &Params,
+    user: &str,
+    dm: bool,
+    body: Body,
+) -> Result<Response, Response> {
     let conv = conversation(state, p, user, dm).await?;
+    let jusqu_a = match decode_facultatif(body).await?.get("last_id") {
+        None | Some(Value::Null) => None,
+        Some(v) => Some(
+            v.as_str()
+                .and_then(|s| s.parse::<i64>().ok())
+                .ok_or_else(|| {
+                    write_err(StatusCode::BAD_REQUEST, "bad_request", "last_id invalide")
+                })?,
+        ),
+    };
     let pool = pool(state)?;
-    if let Some(lecture) = marquer_lu(pool, user, &conv).await.map_err(bd)? {
+    if let Some(lecture) = marquer_lu(pool, user, &conv, jusqu_a).await.map_err(bd)? {
         let mut data = match lecture.json() {
             Value::Object(m) => m,
             _ => Map::new(),
@@ -228,16 +249,18 @@ async fn marquer_salon(
     State(state): State<AppState>,
     ActiveUser(u): ActiveUser,
     p: Params,
+    body: Body,
 ) -> Result<Response, Response> {
-    marquer(&state, &p, &u.id, false).await
+    marquer(&state, &p, &u.id, false, body).await
 }
 
 async fn marquer_dm(
     State(state): State<AppState>,
     ActiveUser(u): ActiveUser,
     p: Params,
+    body: Body,
 ) -> Result<Response, Response> {
-    marquer(&state, &p, &u.id, true).await
+    marquer(&state, &p, &u.id, true, body).await
 }
 
 async fn lectures_salon(
@@ -276,14 +299,22 @@ const DOC: &[Doc] = &[
     (
         HttpMethod::Post,
         "/channels/{cid}/read",
-        "Marquer un salon texte comme lu (ses mentions sont lues avec lui)",
-        &[("204", "ok"), ("404", "introuvable")],
+        "Marquer un salon comme lu, jusqu'au message `last_id` du corps s'il est donné (ses mentions sont lues avec lui)",
+        &[
+            ("204", "ok"),
+            ("400", "last_id invalide"),
+            ("404", "introuvable"),
+        ],
     ),
     (
         HttpMethod::Post,
         "/dms/{id}/read",
-        "Marquer une conversation privée comme lue (ses mentions sont lues avec elle)",
-        &[("204", "ok"), ("404", "introuvable")],
+        "Marquer une conversation privée comme lue, jusqu'au message `last_id` du corps s'il est donné (ses mentions sont lues avec elle)",
+        &[
+            ("204", "ok"),
+            ("400", "last_id invalide"),
+            ("404", "introuvable"),
+        ],
     ),
     (
         HttpMethod::Get,
@@ -413,6 +444,44 @@ mod tests {
                 .0,
             404
         );
+    }
+
+    #[tokio::test]
+    async fn lu_jusqu_au_dernier_message_affiche() {
+        let Some(c) = cadre().await else { return };
+        let lu = format!("/channels/{}/read", c.salon);
+        let un = c.poster("alice", "un @bob").await["id"].clone();
+        c.poster("alice", "deux @bob").await;
+        let (s, _) = c.api("bob", "POST", &lu, json!({ "last_id": un })).await;
+        assert_eq!(s, 204);
+        let v = non_lus_de(&c, "bob").await;
+        assert_eq!(v["counts"][&c.salon], 1);
+        assert_eq!(v["last_read"][&c.salon], un);
+        let (_, mentions) = c.api("bob", "GET", "/notifications", Value::Null).await;
+        assert_eq!(mentions.as_array().unwrap().len(), 1);
+        for faux in [json!("x"), json!(12)] {
+            let (s, _) = c.api("bob", "POST", &lu, json!({ "last_id": faux })).await;
+            assert_eq!(s, 400);
+        }
+        assert_eq!(c.api("bob", "POST", &lu, json!({})).await.0, 204);
+        assert_eq!(non_lus_de(&c, "bob").await, vide());
+    }
+
+    #[tokio::test]
+    async fn non_lus_des_salons_videos_et_musique() {
+        let Some(c) = cadre().await else { return };
+        for kind in ["videos", "music"] {
+            c.sql(&format!(
+                "UPDATE channels SET kind='{kind}' WHERE id='{}'::uuid",
+                c.salon
+            ))
+            .await;
+            c.sql(&format!("INSERT INTO messages (channel_id, author_id, content) VALUES ('{}', '{}', 'https://youtu.be/x')", c.salon, c.alice)).await;
+            assert_eq!(non_lus_de(&c, "bob").await["counts"][&c.salon], 1, "{kind}");
+            let lu = format!("/channels/{}/read", c.salon);
+            assert_eq!(c.api("bob", "POST", &lu, Value::Null).await.0, 204);
+            assert_eq!(non_lus_de(&c, "bob").await, vide());
+        }
     }
 
     #[tokio::test]

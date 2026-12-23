@@ -120,8 +120,11 @@ paths:
   /channels/{cid}/read:
     post:
       tags: [messages]
-      summary: Marquer un salon texte comme lu (ses mentions sont lues avec lui)
+      summary: Marquer un salon comme lu (ses mentions sont lues avec lui)
       parameters: [{name: cid, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, properties: {last_id: {type: string, description: "Dernier message affiché : la lecture s'arrête là. Absent : jusqu'au dernier message de la conversation"}}}}}
       responses:
         "204": {description: ok}
         "404": {description: introuvable}
@@ -130,6 +133,9 @@ paths:
       tags: [messages]
       summary: Marquer une conversation privée comme lue (ses mentions sont lues avec elle)
       parameters: [{name: id, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, properties: {last_id: {type: string, description: "Dernier message affiché : la lecture s'arrête là. Absent : jusqu'au dernier message de la conversation"}}}}}
       responses:
         "204": {description: ok}
         "404": {description: introuvable}
