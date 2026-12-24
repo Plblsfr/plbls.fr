@@ -108,6 +108,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   n'affiche que « Se connecter » et la voiture renvoie au téléphone. Une session gardée ouvre l'appli même sans réseau, et une session refusée en route ne coupe rien tant que le service de trajet tourne. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
   `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
+  - **Renouvellement** (`Jetons.kt`) : un seul à la fois, 30 s au plus. Un appel n'attend que son propre délai ; le renouvellement continue sans lui et sert au suivant. Une réponse perdue est redemandée avec le même jeton,
+    ce que Keycloak n'accepte qu'avec [*Refresh Token Max Reuse* à 1](../security/keycloak.md#réponse-perdue). Seul un refus de Keycloak ferme la session : une panne du serveur ou du Keystore la garde.
+  - **Se déconnecter** : en bas des paramètres. Le trajet s'arrête, le jeton est effacé du téléphone et la session est fermée chez Keycloak s'il y a du réseau ; sinon elle y reste jusqu'à son expiration.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
   déconnexion, par le bouton ou par la notification. Tant que la voiture est branchée, il repart après la fin d'un trajet, pour garder la limitation et les alertes : la notification le dit et n'a alors pas de bouton d'arrêt.
   Il ne repart pas quand Android Auto l'arrête parce qu'une autre appli guide : il attend que Virage revienne à l'écran ou qu'une destination soit choisie. Pendant un trajet, la notification porte aussi la consigne pour l'écran de la

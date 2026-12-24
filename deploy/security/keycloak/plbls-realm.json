@@ -14,7 +14,7 @@
   },
   "accessTokenLifespan": 300,
   "revokeRefreshToken": true,
-  "refreshTokenMaxReuse": 0,
+  "refreshTokenMaxReuse": 1,
   "roles": {
     "realm": [
       {
