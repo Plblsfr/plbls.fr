@@ -15,6 +15,7 @@ import { notifications } from './notifications'
 import SettingsDrive from './SettingsDrive.svelte'
 import SettingsPellicule from './SettingsPellicule.svelte'
 import { parseEtat } from './pellicule'
+import { photosRecues } from './recues'
 import { setupBgAudio } from './bgaudio.svelte'
 import SettingsBgAudio from './SettingsBgAudio.svelte'
 import { setupPip } from './pip.svelte'
@@ -49,6 +50,7 @@ export const platform: Platform = {
   restoresLastView: () => true,
   openFromNotification,
   cancelNotification: (conv) => nativeBridge()?.cancelConv(conv),
+  photosRecues,
   network: reseauDuNavigateur,
   reportShortcut: false,
   micHelp: " Autorise-le dans les réglages d'Android › Applications › Plbls › Autorisations.",
