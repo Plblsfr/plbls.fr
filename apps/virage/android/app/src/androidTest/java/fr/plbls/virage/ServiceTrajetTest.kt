@@ -46,8 +46,8 @@ class ServiceTrajetTest {
   @Test
   fun laNotificationMontreLaManoeuvreEtLArrivee() {
     rouler()
+    attendre { notifications.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE) == "250 m, Rue de Rivoli" }
     val notification = notifications.activeNotifications.single().notification
-    assertEquals("250 m, Rue de Rivoli", notification.extras.getString(Notification.EXTRA_TITLE))
     assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8 min · 3,2 km", notification.extras.getString(Notification.EXTRA_TEXT))
     val dessin = (notification.getLargeIcon().loadDrawable(contexte) as BitmapDrawable).bitmap
     val rose = contexte.getColor(R.color.rose_signe)
@@ -91,7 +91,7 @@ class ServiceTrajetTest {
     instrumentation.runOnMainSync { ServiceTrajet.demarrer(contexte) }
     attendre { ServiceTrajet.enCours.value && notifications.activeNotifications.size == 1 }
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
+    instrumentation.runOnMainSync { contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false) }
     SystemClock.sleep(STABILISATION_MS)
   }
 
