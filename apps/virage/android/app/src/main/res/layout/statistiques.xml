@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/page"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@color/papier"
+  android:orientation="vertical">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="64dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingHorizontal="8dp">
+
+    <ImageButton
+      android:id="@+id/retour"
+      style="@style/Rond"
+      android:layout_width="52dp"
+      android:layout_height="52dp"
+      android:contentDescription="@string/retour"
+      android:src="@drawable/ic_retour" />
+
+    <TextView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="4dp"
+      android:layout_weight="1"
+      android:accessibilityHeading="true"
+      android:fontFamily="@font/bricolage"
+      android:text="@string/statistiques"
+      android:textColor="@color/encre"
+      android:textFontWeight="600"
+      android:textSize="26sp" />
+  </LinearLayout>
+
+  <ScrollView
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1">
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:paddingHorizontal="20dp"
+      android:paddingBottom="24dp">
+
+      <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="-20dp"
+        android:layout_marginEnd="-20dp"
+        android:clipToPadding="false"
+        android:paddingHorizontal="20dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+          android:id="@+id/periodes"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:orientation="horizontal" />
+      </HorizontalScrollView>
+
+      <LinearLayout
+        android:id="@+id/dates"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <Button
+          android:id="@+id/du"
+          style="@style/Puce"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_marginEnd="8dp"
+          android:layout_weight="1"
+          android:backgroundTint="@color/papier_3"
+          android:minHeight="48dp" />
+
+        <Button
+          android:id="@+id/au"
+          style="@style/Puce"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:backgroundTint="@color/papier_3"
+          android:minHeight="48dp" />
+      </LinearLayout>
+
+      <TextView
+        android:id="@+id/distance"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/bricolage"
+        android:paddingTop="20dp"
+        android:paddingBottom="8dp"
+        android:textColor="@color/encre"
+        android:textFontWeight="700"
+        android:textSize="40sp" />
+
+      <TextView
+        android:id="@+id/message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:paddingVertical="24dp"
+        android:textColor="@color/gris"
+        android:textSize="16sp" />
+
+      <Button
+        android:id="@+id/reessayer"
+        style="@style/Puce"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:backgroundTint="@color/papier_3"
+        android:text="@string/reessayer"
+        android:visibility="gone" />
+
+      <LinearLayout
+        android:id="@+id/mesures"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+      <TextView
+        android:id="@+id/attente"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="12dp"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/stats_reglage" />
+
+      <Switch
+        android:id="@+id/accord"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/instrument"
+        android:minHeight="56dp"
+        android:switchPadding="16dp"
+        android:text="@string/stats_accord"
+        android:textColor="@color/encre"
+        android:textFontWeight="600"
+        android:textSize="16sp" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="12dp"
+        android:text="@string/stats_accord_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <Button
+        android:id="@+id/effacer"
+        style="@style/Puce"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:backgroundTint="@color/papier_3"
+        android:text="@string/effacer_stats" />
+    </LinearLayout>
+  </ScrollView>
+</LinearLayout>

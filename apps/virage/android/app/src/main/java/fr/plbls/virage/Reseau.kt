@@ -38,11 +38,11 @@ fun recevoir(adresse: String, vers: File, jeton: String): Int {
 }
 
 @Throws(IOException::class)
-fun requete(adresse: String, corps: String? = null, type: String = "application/json", jeton: String? = null, attenteMs: Int = ATTENTE_MS): Reponse {
+fun requete(adresse: String, corps: String? = null, type: String = "application/json", jeton: String? = null, attenteMs: Int = ATTENTE_MS, methode: String = if (corps == null) "GET" else "POST"): Reponse {
   val connexion = connecter(adresse, jeton, attenteMs)
   try {
+    connexion.requestMethod = methode
     if (corps != null) {
-      connexion.requestMethod = "POST"
       connexion.doOutput = true
       connexion.setRequestProperty("Content-Type", type)
       connexion.outputStream.use { it.write(corps.toByteArray()) }

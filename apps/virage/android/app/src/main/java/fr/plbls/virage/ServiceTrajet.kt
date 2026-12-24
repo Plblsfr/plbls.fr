@@ -45,6 +45,7 @@ class ServiceTrajet : LifecycleService() {
         lifecycleScope.launch { virage.garderLaCarte() }
         lifecycleScope.launch { virage.garderLesRoutes() }
         lifecycleScope.launch { virage.limiter(virage.voix) }
+        lifecycleScope.launch { virage.compter() }
         lifecycleScope.launch {
           virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
         }
@@ -87,6 +88,7 @@ class ServiceTrajet : LifecycleService() {
     getSystemService(NotificationManager::class.java).cancel(1)
     etat.value = false
     if (virage.guidage.value?.let { it.arrive || it.resteM < PRES_DU_BUT_M } == true) virage.carnet.finir()
+    virage.statistiques.finir()
     virage.enRoute.value = null
     virage.circulation.suivre(null, 0)
     virage.guidage.value = null

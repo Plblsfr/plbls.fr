@@ -80,6 +80,21 @@ fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs
 fun lireEscale(session: Session, chemin: String, attenteMs: Int = ATTENTE_MS): JSONObject =
   interroger(session, chemin, null, attenteMs)
 
+@Throws(IOException::class, NonConnecte::class)
+fun statutEscale(session: Session, methode: String, chemin: String, corps: String? = null): Int =
+  requete("${BuildConfig.ESCALE_URL}/$chemin", corps, jeton = session.jeton() ?: throw NonConnecte(), methode = methode).statut
+
+@Throws(IOException::class, Refus::class, NonConnecte::class)
+fun lireSablier(session: Session, chemin: String): JSONObject {
+  val reponse = requete("${BuildConfig.SABLIER_URL}/$chemin", jeton = session.jeton() ?: throw NonConnecte())
+  return when (reponse.statut) {
+    200 -> JSONObject(reponse.corps)
+    401 -> throw NonConnecte()
+    403 -> throw Refus(R.string.stats_acces_refuse)
+    else -> throw Refus(R.string.stats_indisponibles)
+  }
+}
+
 private fun interroger(session: Session, chemin: String, corps: String?, attenteMs: Int): JSONObject {
   val debut = System.nanoTime()
   val jeton = session.jeton(attenteMs) ?: throw NonConnecte()
