@@ -40,6 +40,7 @@ private const val FRAICHE_MS = 30_000L
 private const val ATTENTE_POSITION_MS = 10_000L
 
 class Virage : Application() {
+  val journal by lazy { Journal(File(noBackupFilesDir, "journal")) }
   val session by lazy { Session(this) }
   val reglages by lazy { Reglages(this) }
   val modeles by lazy { Modeles(this, reglages.modele) }
@@ -81,6 +82,14 @@ class Virage : Application() {
   override fun onCreate() {
     super.onCreate()
     MapLibre.getInstance(this)
+    val precedent = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { fil, panne ->
+      try {
+        journal.planter(panne)
+      } finally {
+        precedent?.uncaughtException(fil, panne)
+      }
+    }
   }
 
   @SuppressLint("MissingPermission")

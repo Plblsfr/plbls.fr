@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.ByteArrayOutputStream
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -51,6 +53,17 @@ class ServiceTrajetTest {
     assertNull(contexte.virage.enRoute.value)
     assertEquals(route, contexte.virage.carnet.reprise.value?.route)
     contexte.virage.carnet.oublier()
+  }
+
+  @Test
+  fun leJournalRaconteLaConduite() {
+    contexte.virage.journal.effacer()
+    rouler()
+    instrumentation.runOnMainSync { ServiceTrajet.arreter(contexte) }
+    verifierLArret()
+    val lignes = ByteArrayOutputStream().also(contexte.virage.journal::copier).toString("UTF-8").trim().lines().map(::JSONObject)
+    assertEquals("debut", lignes.first().getString("quoi"))
+    assertEquals("fin", lignes.last().getString("quoi"))
   }
 
   private fun rouler() {

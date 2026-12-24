@@ -94,7 +94,11 @@ fun Virage.texteOffre(offre: Proposition): String {
 }
 
 fun Virage.accepterDetour() {
-  proposition.value?.let { if (enRoute.compareAndSet(enRoute.value, it.route)) statistiques.roulage?.detourner(it.gainS) }
+  proposition.value?.let {
+    if (!enRoute.compareAndSet(enRoute.value, it.route)) return
+    statistiques.roulage?.detourner(it.gainS)
+    journal.noter("detour_accepte", "gain_s" to it.gainS)
+  }
 }
 
 fun Virage.pointSurLaCarte(latitude: Double, longitude: Double) =

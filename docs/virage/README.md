@@ -20,7 +20,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
-- **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs. Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
+- **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs, sauf dans le journal des trajets avec le réglage « Garder les positions ». Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
   sinon l'appli en attend une 10 s, puis prend la dernière reçue depuis son ouverture, ou affiche « Position en attente ».
 - **GPS perdu** : sans position depuis 3 s (10 s à l'arrêt), l'étiquette au-dessus du compteur dit « GPS perdu », la vitesse devient « – » et la flèche pâlit. Pendant un trajet, la voiture avance alors sur le tracé à sa
   dernière vitesse, 3 min au plus, et les consignes continuent. Cette estimation ne lance ni recalcul, ni détour, ni arrivée (elle s'arrête à 100 m du but), et n'avance pas une voiture qui était à l'arrêt.
@@ -89,6 +89,23 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
   le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
+- **Télécharger en Wi-Fi seulement** : réglage éteint par défaut. Allumé, la carte du trajet et les tuiles routières gardées pour rouler sans réseau ne se téléchargent que sur un réseau qu'Android ne tient pas pour limité :
+  le partage de connexion d'un autre téléphone compte en général comme limité. Un téléchargement commencé s'arrête en quittant le Wi-Fi et reprend au suivant. La carte affichée, les trajets et les alertes passent toujours par le réseau mobile.
+- **Journal des trajets** (`Journal.kt`) : un fichier par conduite, avec ou sans destination, sur le téléphone seulement. Les 20 derniers sont gardés, 5 Mo au plus chacun. Les paramètres permettent de l'enregistrer dans un fichier ou de
+  l'effacer. Par défaut, il ne contient ni position, ni adresse, ni nom de rue, ni texte dit par la voix : seulement l'heure du départ, puis une ligne JSON par évènement, avec `t` en millisecondes depuis ce départ.
+  - `calcul` : durée d'un recalcul, sur le serveur et sur le téléphone (`par`), et son résultat. `trajet` dit lequel est suivi, `hors_route` pourquoi il a été demandé.
+  - `voix` : chaque message ajouté, dit, fini, reporté (son refusé), périmé ou inutile. `consigne` donne la distance de la manœuvre au moment où elle est dite.
+  - `appel` : service d'Escale ou de Keycloak, sans ses paramètres, code de réponse ou type d'erreur, durée. `routes_gardees` : téléchargement des tuiles routières.
+  - `gps`, `sources_manquantes`, `detour_propose`, `detour_accepte`, `arrivee`, `fin`. Sans `fin`, l'appli a été coupée ; `sortie_precedente`, au départ suivant, donne l'heure et le
+    [motif d'Android](https://developer.android.com/reference/android/app/ApplicationExitInfo#constants_1) (4 : plantage, 5 : plantage du moteur de carte ou de trajet, 3 : manque de mémoire).
+  - `plantage` : types d'erreur et lignes de code, sans leur message, qui peut contenir une adresse.
+  - `trace`, `position` : seulement avec le réglage « Garder les positions », éteint par défaut, et avec une destination. Le tracé et ses consignes, puis chaque position du GPS et ce que `Guide.kt` en a fait. L'éteindre arrête aussitôt l'écriture ; ce
+    qui est déjà écrit reste jusqu'à « Effacer » ou jusqu'à 20 conduites plus tard. Un tel journal montre où la voiture est passée : ne pas le joindre à une issue ni à une PR.
+  - **Rejouer** : l'ordre des messages vocaux d'un journal enregistré est refait par la vraie file vocale, et le guidage par `Guide.kt` si les positions y sont. Le test échoue s'ils diffèrent de ce qui s'est passé en voiture.
+
+    ```sh
+    VIRAGE_JOURNAL=/chemin/virage-journal.txt ./gradlew testDebugUnitTest --rerun --tests '*JournalTest*'
+    ```
 - **Flèche** (`Fleche.kt`, `Modele.kt`) : une voiture en 3D, cinq autres formes en relief, six couleurs, trois tailles et trois contours. Le téléphone calcule lui-même le dessin, ombre comprise, selon
   l'inclinaison de la carte et le cap, et le refait quand l'un des deux change de 3° ; il garde au moins 40° d'inclinaison pour que le relief se voie aussi sur une carte à plat. La voiture (`assets/voiture.glb`) est produite
   par `node scripts/virage/voiture.mjs`.

@@ -37,6 +37,7 @@ private const val DELAI_CONNEXION_MS = 10 * 60_000
 private const val ATTENTE_SESSION_MS = 30_000
 
 class Session(contexte: Context) {
+  val journal = contexte.virage.journal
   private val reserve = contexte.getSharedPreferences("session", Context.MODE_PRIVATE)
   private val jetons = Jetons(CoffreAndroid(reserve)) { champs -> interroger("token", *champs) }
   val connecte get() = jetons.connecte
@@ -76,12 +77,14 @@ class Session(contexte: Context) {
     portee.launch { tenter { interroger("logout", "refresh_token" to renouvellement) } }
   }
 
-  private fun interroger(service: String, vararg champs: Pair<String, String>) = requete(
-    "${BuildConfig.KEYCLOAK_ISSUER}/protocol/openid-connect/$service",
-    formulaire("client_id" to CLIENT, *champs),
-    "application/x-www-form-urlencoded",
-    attenteMs = ATTENTE_SESSION_MS,
-  )
+  private fun interroger(service: String, vararg champs: Pair<String, String>) = journal.appeler(service) {
+    requete(
+      "${BuildConfig.KEYCLOAK_ISSUER}/protocol/openid-connect/$service",
+      formulaire("client_id" to CLIENT, *champs),
+      "application/x-www-form-urlencoded",
+      attenteMs = ATTENTE_SESSION_MS,
+    )
+  }
 }
 
 private class CoffreAndroid(private val reserve: SharedPreferences) : Coffre {

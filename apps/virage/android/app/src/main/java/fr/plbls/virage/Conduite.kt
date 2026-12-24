@@ -2,6 +2,7 @@ package fr.plbls.virage
 
 import android.location.Location
 import android.os.SystemClock
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +69,11 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
     guidage.value = null
     return
   }
+  journal.noter(
+    "trajet", "par" to if (trajet.duTelephone) "telephone" else "serveur", "km" to trajet.distanceM / 1000, "duree_s" to trajet.dureeS,
+    "retard_s" to trajet.retardS, "fermeture" to trajet.fermeture, "bouchons_inconnus" to trajet.bouchonsInconnus,
+  )
+  if (reglages[Reglage.JOURNAL_POSITIONS]) journal.noterTrace(trajet)
   var arrive = false
   val guide = Guide(trajet)
   suivie = guide.ligne
@@ -75,28 +81,46 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
   var recalcul: Job? = null
   val oubli = route.etape?.let { oubliEtape(guide.ligne, it) } ?: Double.MAX_VALUE
   positions.takeWhile { !arrive }.collect { position ->
-    val (etape, consigne) = if (position.estimee) guide.estimer(position.speed.toDouble(), System.currentTimeMillis()) else guide.avancer(
-      position.latitude, position.longitude, position.accuracy.toDouble(), position.speed.toDouble(), System.currentTimeMillis(),
+    val maintenant = System.currentTimeMillis()
+    val (etape, consigne) = if (position.estimee) guide.estimer(position.speed.toDouble(), maintenant) else guide.avancer(
+      position.latitude, position.longitude, position.accuracy.toDouble(), position.speed.toDouble(), maintenant,
       position.capUtile(),
     )
     parcouru = guide.parcouru
+    if (reglages[Reglage.JOURNAL_POSITIONS]) {
+      journal.noter(
+        "position", "lat" to position.latitude, "lon" to position.longitude, "precision_m" to position.accuracy.toDouble(),
+        "vitesse" to position.speed.toDouble(), "cap" to position.capUtile(), "estimee" to position.estimee, "maintenant" to maintenant,
+        "parcouru" to parcouru.toInt(), "hors_route" to etape.horsRoute, "consigne" to consigne?.texte,
+      )
+    }
     if (etapeRestante?.let { ecart(Point.fromLngLat(it.longitude, it.latitude), Point.fromLngLat(position.longitude, position.latitude)) < ETAPE_M } == true || parcouru > oubli) {
       etapeRestante = null
     }
     if (guide.surLeTrajet) relances.revenir()
     guidage.value = etape.copy(rejoindre = relances.loin).avecRetard(circulation.retardS.value)
     arrive = etape.arrive
-    consigne?.let { voix.dire(if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) { if (suivie === guide.ligne) it.redire() else null } }
+    consigne?.let { voix.dire(if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) { if (suivie === guide.ligne) redire(it) else null } }
     if (etape.horsRoute && !position.estimee && recalcul?.isActive != true && relances.demander(SystemClock.elapsedRealtime(), position.point())) {
       relances.enCours?.cancel()
+      journal.noter("hors_route", "precision_m" to position.accuracy.toInt(), "kmh" to position.speed.kmh())
       recalcul = recalculs.launch { recalculer(route, position, relances) }
       relances.enCours = recalcul
     }
   }
   relances.enCours?.cancel()
+  journal.noter("arrivee")
   delay(ADIEU_MS)
   arriver()
 }
+
+private fun Virage.redire(consigne: Consigne) = consigne.redire()?.also {
+  journal.noter(
+    "consigne", "urgente" to consigne.urgente, "m" to guidage.value?.distanceM, "kmh" to positions.replayCache.lastOrNull()?.speed?.kmh(),
+  )
+}
+
+private fun Float.kmh() = (this * 3.6).roundToInt()
 
 fun Guidage.avecRetard(secondes: Int) = copy(resteS = resteS + secondes, heure = heure + secondes / 60 * 60_000L)
 
@@ -126,8 +150,10 @@ private fun Location.point(): Point = Point.fromLngLat(longitude, latitude)
 
 private suspend fun Virage.recalculer(depart: EnRoute, position: Location, relances: Relances) {
   val route = depart.copy(etape = etapeRestante)
-  val serveur = portee.async { tenter { demanderTrajets(position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur }
-  val telephone = portee.async(Dispatchers.IO) { secours.trajet(position, route)?.copy(genre = route.trajet?.genre ?: HORS_RESEAU, secouru = true) }
+  val serveur = portee.async { journal.chronometrer("serveur") { tenter { demanderTrajets(position, route, ATTENTE_RECALCUL_MS, recalcul = true) }.valeur } }
+  val telephone = portee.async(Dispatchers.IO) {
+    journal.chronometrer("telephone") { secours.trajet(position, route)?.copy(genre = route.trajet?.genre ?: HORS_RESEAU, secouru = true) }
+  }
   var posee = depart
   relais(serveur, telephone, PATIENCE_MS) { retrouver(it, route.trajet) }.collect { trajet ->
     when {
