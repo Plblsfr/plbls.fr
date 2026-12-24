@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.text.method.LinkMovementMethod
 import android.transition.AutoTransition
 import android.transition.TransitionManager
+import android.transition.TransitionSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -450,7 +451,7 @@ class EcranTelephone : ComponentActivity() {
     if (oui == deplie) return
     deplie = oui
     val ouvert = findViewById<View>(R.id.ouvert)
-    TransitionManager.beginDelayedTransition(ouvert.parent as ViewGroup, AutoTransition().setDuration(OUVERTURE_MS))
+    TransitionManager.beginDelayedTransition(ouvert.parent as ViewGroup, AutoTransition().setOrdering(TransitionSet.ORDERING_TOGETHER).setDuration(OUVERTURE_MS))
     ouvert.removeCallbacks(replier)
     if (oui) ouvert.postDelayed(replier, getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(REPLI_MS, FLAG_CONTENT_CONTROLS).toLong())
     retourSysteme.isEnabled = oui || depart.etat.value != Etat.Accueil
