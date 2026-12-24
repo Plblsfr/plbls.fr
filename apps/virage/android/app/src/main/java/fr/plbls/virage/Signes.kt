@@ -109,6 +109,7 @@ fun signe(type: Int) = when (type) {
 fun Context.titreConsigne(guidage: Guidage) = when {
   guidage.arrive -> getString(R.string.arrive)
   guidage.horsRoute -> getString(R.string.hors_route)
+  virage.gpsPerdu.value -> getString(R.string.environ, texteDistance(guidage.distanceM))
   else -> texteDistance(guidage.distanceM)
 }
 
@@ -117,6 +118,8 @@ fun Context.texteConsigne(guidage: Guidage) = when {
   guidage.horsRoute -> getString(if (guidage.rejoindre) R.string.rejoindre else R.string.recalcul)
   else -> texteManoeuvre(guidage.prochaine)
 }
+
+fun texteReste(guidage: Guidage) = "${texteDuree(guidage.resteS)} · ${texteDistance(guidage.resteM)}"
 
 fun Context.texteManoeuvre(manoeuvre: Manoeuvre): String {
   val sortie = texteSortie(manoeuvre) ?: return manoeuvre.nom

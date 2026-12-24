@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.SystemClock
@@ -10,6 +11,7 @@ import java.io.ByteArrayOutputStream
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -39,6 +41,15 @@ class ServiceTrajetTest {
     rouler()
     notifications.activeNotifications.single().notification.actions.single().actionIntent.send()
     verifierLArret()
+  }
+
+  @Test
+  fun laNotificationMontreLaManoeuvreEtLArrivee() {
+    rouler()
+    val notification = notifications.activeNotifications.single().notification
+    assertEquals("250 m, Rue de Rivoli", notification.extras.getString(Notification.EXTRA_TITLE))
+    assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8 min · 3,2 km", notification.extras.getString(Notification.EXTRA_TEXT))
+    assertNotNull(notification.getLargeIcon())
   }
 
   @Test

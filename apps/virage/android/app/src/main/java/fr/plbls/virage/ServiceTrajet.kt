@@ -17,6 +17,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.launch
 
 private const val CANAL = "trajet"
@@ -49,7 +51,8 @@ class ServiceTrajet : LifecycleService() {
         lifecycleScope.launch { virage.limiter(virage.voix) }
         lifecycleScope.launch { virage.compter() }
         lifecycleScope.launch {
-          virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
+          combine(virage.guidage, virage.gpsPerdu) { guidage, _ -> guidage }.distinctUntilChangedBy { it?.prochaine to contenu(it) }
+            .collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
         }
         interrompue?.let { route -> lifecycleScope.launch { if (virage.reprendre(route).valeur == null) interrompre() } }
       } catch (_: SecurityException) {
@@ -105,15 +108,23 @@ class ServiceTrajet : LifecycleService() {
     super.onDestroy()
   }
 
+  private fun veille(guidage: Guidage?) = virage.enVoiture && guidage == null
+
+  private fun contenu(guidage: Guidage?): Pair<String, String> = when {
+    veille(guidage) -> getString(R.string.veille_voiture) to getString(R.string.veille_voiture_detail)
+    guidage == null -> getString(R.string.trajet) to getString(R.string.trajet_detail)
+    guidage.suit -> "${titreConsigne(guidage)}, ${texteConsigne(guidage)}" to
+      if (virage.gpsPerdu.value) getString(R.string.gps_perdu_estime) else getString(R.string.arrivee_a, texteHeure(guidage.heure), texteReste(guidage))
+    else -> titreConsigne(guidage) to texteConsigne(guidage)
+  }
+
   private fun notification(guidage: Guidage? = null): Notification {
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(CANAL, getString(R.string.trajet), NotificationManager.IMPORTANCE_LOW))
     val arreter = PendingIntent.getService(
       this, 0, Intent(this, ServiceTrajet::class.java).setAction(ARRETER), PendingIntent.FLAG_IMMUTABLE,
     )
-    val veille = virage.enVoiture && guidage == null
-    val titre = guidage?.let { titreConsigne(it) } ?: getString(if (veille) R.string.veille_voiture else R.string.trajet)
-    val texte = guidage?.let { texteConsigne(it) } ?: getString(if (veille) R.string.veille_voiture_detail else R.string.trajet_detail)
+    val (titre, texte) = contenu(guidage)
     return NotificationCompat.Builder(this, CANAL)
       .setSmallIcon(R.drawable.ic_trajet)
       .setContentTitle(titre)
@@ -123,8 +134,10 @@ class ServiceTrajet : LifecycleService() {
       .setOngoing(true)
       .setContentIntent(ouvrir())
       .apply {
-        if (!veille) addAction(R.drawable.ic_trajet, getString(R.string.arreter), arreter)
-        if (guidage != null) extend(pourLaVoiture(titre, texte))
+        if (!veille(guidage)) addAction(R.drawable.ic_trajet, getString(R.string.arreter), arreter)
+        if (guidage == null) return@apply
+        if (guidage.suit) setLargeIcon(image(guidage.prochaine).setTint(getColor(R.color.rose_signe)).toIcon(this@ServiceTrajet))
+        extend(pourLaVoiture(titreConsigne(guidage), texteConsigne(guidage)))
       }
       .build()
   }

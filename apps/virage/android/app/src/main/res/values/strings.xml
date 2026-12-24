@@ -28,6 +28,8 @@
   <string name="position_coupee_detail">Sans elle, Virage ne peut pas te placer sur la carte.</string>
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="gps_perdu">GPS perdu</string>
+  <string name="gps_perdu_estime">GPS perdu, position estimée</string>
+  <string name="environ">Environ %s</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, démarre le trajet sur le téléphone, à l\'arrêt.</string>
   <string name="point_carte">Point sur la carte</string>
@@ -64,6 +66,7 @@
   <string name="service_indisponible">Le calcul des trajets ne répond pas. Réessaie plus tard.</string>
   <string name="sans_reseau">Pas de réponse. Vérifie ta connexion à Internet.</string>
   <string name="arrive">Tu es arrivé</string>
+  <string name="arrivee_a">Arrivée %1$s · %2$s</string>
   <string name="hors_route">Hors du trajet</string>
   <string name="recalcul">Recalcul en cours…</string>
   <string name="rejoindre">Rejoins la route tracée</string>
