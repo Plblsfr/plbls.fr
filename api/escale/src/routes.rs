@@ -11,7 +11,7 @@ use crate::{
     droits::Droit,
     etat::AppState,
     garde::{self, Garde},
-    interne, meteo, recherche, voyages,
+    interne, meteo, recherche, statistiques, voyages,
 };
 
 pub struct Route {
@@ -148,6 +148,18 @@ pub fn table() -> Vec<Entree> {
             "/virage/invitation",
             v(),
             get(interne::invitation_virage),
+        ),
+        entree(
+            Method::POST,
+            "/virage/statistiques",
+            v(),
+            post(statistiques::recevoir),
+        ),
+        entree(
+            Method::DELETE,
+            "/virage/statistiques",
+            v(),
+            delete(statistiques::effacer),
         ),
         entree(Method::GET, "/alertes", v(), get(alertes::lister)),
         entree(Method::GET, "/lieux", v(), get(alertes::lieux)),

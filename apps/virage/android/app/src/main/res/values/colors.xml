@@ -22,4 +22,7 @@
   <color name="encre_signal">#16130F</color>
   <color name="zone">#1F5FD6</color>
   <color name="encre_zone">#FFFDFB</color>
+  <color name="bandeau">#232428</color>
+  <color name="encre_bandeau">#FFFFFF</color>
+  <color name="gris_bandeau">#C9C5D3</color>
 </resources>

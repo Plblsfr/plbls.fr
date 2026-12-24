@@ -3,6 +3,7 @@
   import { jourLong, jourMoyen, majuscule, nomMois, valeur } from './formats'
   import { sablierApi, type Profil, type ValeurPublique } from './sablier'
   import SablierMedaille from './SablierMedaille.svelte'
+  import { NOM_DOMAINE } from './stats'
   import FilmBadgeLigne from '../entracte/FilmBadgeLigne.svelte'
 
   let { id, mien = false, onregler }: { id: string; mien?: boolean; onregler?: () => void } = $props()
@@ -24,7 +25,7 @@
   const visible = $derived(!!profil && (stats || profil.trophies.length > 0 || badges.length > 0))
   const onglet = $derived<'mois' | 'total'>(profil && !profil.month.length ? 'total' : profil && !profil.total.length && !profil.first_day ? 'mois' : choix)
   const liste = $derived<ValeurPublique[]>(profil ? (onglet === 'mois' ? profil.month : profil.total) : [])
-  const libelle = (v: ValeurPublique) => (v.domain === 'entracte' ? `${v.label} · Entracte` : v.label)
+  const libelle = (v: ValeurPublique) => (v.domain === 'entracte' || v.domain === 'virage' ? `${v.label} · ${NOM_DOMAINE[v.domain]}` : v.label)
 </script>
 
 {#if profil && visible}

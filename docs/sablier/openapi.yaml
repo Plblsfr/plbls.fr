@@ -3,7 +3,7 @@ info:
   title: Sablier
   version: 0.1.0
   description: |
-    Service de statistiques de plbls.fr : temps d'utilisation de l'app, statistiques d'Entracte et de la messagerie,
+    Service de statistiques de plbls.fr : temps d'utilisation de l'app, statistiques d'Entracte, de la messagerie et de Virage,
     trophées, séries de jours, récaps, partage sur le profil, export et effacement de ses données, administration
     (vue par personne, totaux, journal des consultations).
     Ce document suit le code : chaque route de `api/sablier/src/routes.rs` y figure, et rien d'autre (vérifié par un test).
@@ -27,12 +27,22 @@ components:
     period:
       name: period
       in: query
-      description: "Période lue : jour, semaine (du lundi au dimanche), mois, année civile, ou tout"
-      schema: { type: string, enum: [day, week, month, year, all], default: month }
+      description: "Période lue : jour, semaine (du lundi au dimanche), mois, année civile, tout, ou les dates `from` et `to` (`custom`)"
+      schema: { type: string, enum: [day, week, month, year, all, custom], default: month }
     date:
       name: date
       in: query
-      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `SABLIER_FUSEAU`"
+      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `SABLIER_FUSEAU` ; ignoré avec `custom`"
+      schema: { type: string, format: date }
+    from:
+      name: from
+      in: query
+      description: "Premier jour, avec `period=custom` seulement (obligatoire alors)"
+      schema: { type: string, format: date }
+    to:
+      name: to
+      in: query
+      description: "Dernier jour compris, avec `period=custom` seulement (obligatoire alors), pas avant `from`"
       schema: { type: string, format: date }
     sub:
       name: sub
@@ -72,11 +82,11 @@ paths:
       description: |
         `sections` liste ce que la personne peut ouvrir, dans cet ordre : `stats` (`sablier:access`), `admin` (`sablier:admin`) ;
         vide sans aucune permission Sablier : la section n'est pas à afficher. `permissions.entracte` dit
-        si la personne a `entracte:access` (statistiques d'Entracte à proposer).
+        si la personne a `entracte:access` (statistiques d'Entracte à proposer), `permissions.virage` si elle a `virage:access`.
         `heartbeat_seconds` : intervalle auquel envoyer `POST /heartbeat`.
         aegis injoignable : permissions toutes fausses, sections vides.
       responses:
-        "200": { description: "`{sub, name, email, permissions: {access, admin, entracte}, sections: [string], heartbeat_seconds}`" }
+        "200": { description: "`{sub, name, email, permissions: {access, admin, entracte, virage}, sections: [string], heartbeat_seconds}`" }
         "401": { $ref: "#/components/responses/401" }
         "502": { $ref: "#/components/responses/502" }
   /heartbeat:
@@ -114,6 +124,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, seconds, by_day: [{day, seconds}], by_section: [{section, seconds}], by_platform: [{platform, seconds}], longest_day: {day, seconds}|null, active_days, first_day: date|null}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -136,6 +148,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{access: false}` ou `{access: true, period, from, to, seconds, movies_watched, episodes_watched, series_completed, longest_session, biggest_day: {day, seconds}|null, most_episodes_in_a_row, abandoned, intros_skipped, cinema_seconds, cinema_sessions}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -158,8 +172,32 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, total, private, by_channel: [{server, channel, messages}], top_channel: {server, channel, messages}|null, busiest_day: {day, messages}|null, reactions_given, reactions_received, top_emoji: {emoji, count}|null, files, voice_seconds, private_voice_seconds, longest_call, top_voice_channel: {server, channel, seconds}|null, screen_share_seconds}`" }
+        "400": { description: "`invalid` : période ou date illisible" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /virage:
+    get:
+      summary: "Ses statistiques de conduite sur une période (`sablier:access`, et `virage:access` pour avoir des valeurs)"
+      description: |
+        Sans `virage:access`, la réponse est `200 {"access": false}`. Seules les conduites envoyées par Virage avec l'accord de la personne
+        sont comptées, avec ou sans destination (`trips`, dont `trips_without_destination`), au jour où elles finissent. Distances en
+        mètres, durées en secondes, montants estimés en centimes. `driving_seconds` : temps passé à rouler, sans `stopped_seconds` ;
+        `average_speed_kmh` : distance divisée par ce temps, `null` sans conduite ; `top_speed_kmh`, `longest_trip_meters` et
+        `longest_drive_seconds` (plus longue conduite sans pause) : maximums de la période. Aucun lieu n'est connu de Sablier.
+        Pour `all`, `from` et `to` comme `GET /usage`.
+      parameters:
+        - { $ref: "#/components/parameters/period" }
+        - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200": { description: "`{access: false}` ou `{access: true, period, from, to, trips, trips_without_destination, meters, driving_seconds, stopped_seconds, traffic_seconds, night_seconds, average_speed_kmh: int|null, top_speed_kmh, detours, saved_seconds, reroutes, fuel_cents, toll_cents, longest_trip_meters, longest_drive_seconds, biggest_day: {day, meters}|null}`" }
         "400": { description: "`invalid` : période ou date illisible" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -174,7 +212,7 @@ paths:
         (`unlocked_at`, jour où le seuil a été atteint d'après les agrégats), `seen`, `shared`, et `progress` s'il reste un palier.
         `in_progress` : progression vers le palier suivant (`tier` : palier déjà atteint, 0 si aucun) ; un trophée à plusieurs paliers
         partiellement atteint figure dans les deux listes. `value` porte sur la période du trophée (cumul, mois en cours…) ; pour une
-        série de jours, c'est la série en cours. `unit` : `count`, `seconds` ou `days`. Un trophée caché non débloqué ne figure dans
+        série de jours, c'est la série en cours. `unit` : `count`, `seconds`, `meters` ou `days`. Un trophée caché non débloqué ne figure dans
         aucune liste : il n'est compté que dans `hidden_remaining`. Les déblocages de la personne sont mis à jour avant la réponse.
       responses:
         "200": { description: "`{unlocked: [{id, key, name, description, icon, hidden, tier, tiers, unlocked_at, seen, shared, progress?: {value, next_threshold, unit}}], in_progress: [{id, key, name, description, icon, tier, tiers, value, next_threshold, unit}], hidden_remaining}`" }
@@ -245,7 +283,7 @@ paths:
       summary: "Contenu figé d'un de ses récaps (`sablier:access`)"
       description: |
         Le contenu est celui enregistré à la création : il ne change plus. `usage`, `entracte` et `messaging` ont la forme de
-        `GET /usage`, `GET /entracte` et `GET /messaging` sur la période ; `entracte` est absent si la
+        `GET /usage`, `GET /entracte` et `GET /messaging` sur la période ; `virage` a celle de `GET /virage` (absent sans `virage:access`) ; `entracte` est absent si la
         personne n'avait pas l'accès au service à la création. `highlights` : records non nuls, sans texte, `kind` parmi `longest_day`,
         `biggest_day`, `longest_session`, `episodes_in_a_row`, `busiest_day`, `top_channel`, `top_emoji`, `longest_call`,
         `top_voice_channel`, avec `value` et selon le cas `day`, `server` et `channel`, ou `emoji`. `trophies` : paliers débloqués
@@ -253,7 +291,7 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, messaging}}`" }
+        "200": { description: "`{id, kind, period, from, to, usage: {…}, entracte?: {…}, virage?: {…}, messaging: {…}, highlights: [{kind, value, …}], trophies: [{name, description, icon, tier, unlocked_at}], streak: {global, entracte?, messaging}}`" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
         "404": { description: "`not_found` : récap inconnu ou d'une autre personne" }
@@ -297,8 +335,8 @@ paths:
       description: |
         Seule route `sablier:access` qui vise une autre personne ; elle ne sert que ce que cette personne a partagé. `month` : mois en
         cours ; `total` : depuis le premier jour ; les stats de valeur nulle sont omises. `first_day` : seulement si
-        `usage.first_day` est partagée. Une stat ou un trophée d'Entracte n'est servi que si le lecteur a
-        `entracte:access`. Avant de répondre, Sablier demande à Estompe, de serveur à serveur, si le lecteur peut
+        `usage.first_day` est partagée. Une stat ou un trophée d'Entracte ou de Virage n'est servi que si le lecteur a
+        `entracte:access` ou `virage:access`. Avant de répondre, Sablier demande à Estompe, de serveur à serveur, si le lecteur peut
         ouvrir le profil de la cible ; sans réponse positive (refus, Estompe injoignable ou non configuré), la réponse est celle d'un
         profil sans rien de public. C'est Estompe qui résout l'identifiant, y compris pour son propre profil ; le `sub` de la
         cible n'est jamais servi.
@@ -444,7 +482,7 @@ paths:
       summary: "Stats, exploits codés et périodes utilisables par un trophée (`sablier:admin`)"
       description: |
         `stats` : catalogue fermé ; `tiers` dit si la stat peut porter un trophée à paliers, `shareable` si elle peut paraître sur un
-        profil ; `domain` : `usage`, `entracte`, `messaging` ; `unit` : `count`, `seconds`, `days`, `date`.
+        profil ; `domain` : `usage`, `entracte`, `messaging`, `virage` ; `unit` : `count`, `seconds`, `meters`, `days`, `date`.
         `exploits` : registre fermé des conditions codées, avec leur paramètre par défaut (`null` : pas de paramètre).
       responses:
         "200": { description: "`{stats: [{key, label, domain, unit, shareable, tiers}], exploits: [{key, label, condition, domain, unit, default_parameter}], periods: [day, week, month, all]}`" }
@@ -481,6 +519,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /usage`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -496,6 +536,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /entracte`, toujours avec `access: true`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -511,8 +553,27 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /messaging`" }
+        "400": { description: "`invalid` : période ou date illisible" }
+        "401": { $ref: "#/components/responses/401" }
+        "403": { $ref: "#/components/responses/403" }
+        "502": { $ref: "#/components/responses/502" }
+        "503": { $ref: "#/components/responses/503" }
+  /admin/people/{sub}/virage:
+    get:
+      summary: "Statistiques de conduite d'une personne (`sablier:admin`)"
+      description: "Réponse de `GET /virage` pour la personne visée, sans filtre par `virage:access`. Consultation journalisée."
+      parameters:
+        - { $ref: "#/components/parameters/sub" }
+        - { $ref: "#/components/parameters/period" }
+        - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
+      responses:
+        "200": { description: "même forme que `GET /virage`, toujours avec `access: true`" }
         "400": { description: "`invalid` : période ou date illisible" }
         "401": { $ref: "#/components/responses/401" }
         "403": { $ref: "#/components/responses/403" }
@@ -606,6 +667,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, active_people, usage_seconds, watched_seconds, messages, by_day: [{day, active_people, usage_seconds, watched_seconds, messages}]}`" }
         "400": { description: "`invalid` : période ou date illisible" }

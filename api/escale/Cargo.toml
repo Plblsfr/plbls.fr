@@ -29,6 +29,7 @@ quick-xml.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+redis.workspace = true
 serde_norway.workspace = true
 testcontainers.workspace = true
 testcontainers-modules.workspace = true

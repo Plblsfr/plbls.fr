@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entracte, messagerie, recap, recaps, usage } from './essais'
+import { entracte, messagerie, recap, recaps, usage, virage, virageRempli } from './essais'
 import { ecransDuRecap, prochainRecap, rangerRecaps, titreRecap } from './recap'
 import type { NomSalon } from './stats'
 
@@ -24,6 +24,14 @@ describe('découpage du récap en écrans', () => {
     expect(texte(e[4].grand)).toBe('1 trophée')
     expect(texte(e[4].titre)).toBe('débloqué en octobre, et une série de 41 jours.')
     expect(e[4].trophees).toHaveLength(1)
+  })
+
+  it('raconte les conduites de Virage, sans la vitesse maximale', () => {
+    const e = ecransDuRecap(recap({ virage: virageRempli() }), nom).find((x) => x.cle === 'virage')!
+    expect(texte(e.grand)).toBe('842 km')
+    expect(texte(e.titre)).toBe('en 14 conduites.')
+    expect(e.texte).toBe('73 km/h de moyenne en roulant. Ta plus longue conduite : 312 km. 1 h 30 dans les bouchons.')
+    expect(ecransDuRecap(recap({ virage: virage() }), nom).map((x) => x.cle)).not.toContain('virage')
   })
 
   it('saute un écran sans rien à dire', () => {

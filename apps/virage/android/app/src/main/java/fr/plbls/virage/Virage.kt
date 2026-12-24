@@ -44,6 +44,7 @@ class Virage : Application() {
   val reglages by lazy { Reglages(this) }
   val modeles by lazy { Modeles(this, reglages.modele) }
   val carnet by lazy { Carnet(this) }
+  val statistiques by lazy { Statistiques(this) }
   val enRoute = MutableStateFlow<EnRoute?>(null)
   val guidage = MutableStateFlow<Guidage?>(null)
   val bulletin = MutableStateFlow<Bulletin?>(null)

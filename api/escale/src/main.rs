@@ -37,7 +37,8 @@ async fn main() -> anyhow::Result<()> {
     let listener =
         tokio::net::TcpListener::bind(SocketAddr::from((Ipv4Addr::UNSPECIFIED, port))).await?;
     tracing::info!("escale sur :{port}");
-    let etat = escale::AppState::new(cfg, pool);
+    let emetteur = commun::emission::Emetteur::depuis_env(|k| env.get(k));
+    let etat = escale::AppState::avec_emetteur(cfg, pool, emetteur);
     escale::serve(listener, etat, arret()).await?;
     Ok(())
 }

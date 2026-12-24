@@ -1553,7 +1553,7 @@ mod tests {
         assert_eq!(r.statut, StatusCode::OK);
         let c = r.json();
         assert_eq!(c["periods"], json!(["day", "week", "month", "all"]));
-        assert_eq!(c["stats"].as_array().unwrap().len(), 26);
+        assert_eq!(c["stats"].as_array().unwrap().len(), 33);
         assert_eq!(
             c["stats"][0],
             json!({

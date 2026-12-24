@@ -1,4 +1,4 @@
-import { duree, majuscule, nombre } from './formats'
+import { distance, duree, majuscule, nombre } from './formats'
 import type { Catalogue, EntreeJournal, ExploitCatalogue, GenreTrophee, GrainTrophee, Personne, SaisieTrophee, StatCatalogue, TropheeAdmin, Unite } from './sablier'
 
 export const ONGLETS = [
@@ -34,26 +34,30 @@ export function filtrerJournal(entrees: EntreeJournal[], recherche: string): Ent
 export const NOM_ACTION = { consultation: 'Consultation', effacement: 'Effacement des données' } as const
 export const NOM_GRAIN: Record<GrainTrophee, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', all: 'Tout (cumul depuis le début)' }
 const GRAIN_COURT: Record<GrainTrophee, string> = { day: 'Jour', week: 'Semaine', month: 'Mois', all: 'Tout' }
-export const NOM_DOMAINE_COURT = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie' } as const
-export const UNITE_SAISIE: Record<Unite, string> = { count: '', seconds: 'en heures', days: 'en jours', date: '' }
+export const NOM_DOMAINE_COURT = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie', virage: 'Virage' } as const
+export const UNITE_SAISIE: Record<Unite, string> = { count: '', seconds: 'en heures', meters: 'en kilomètres', days: 'en jours', date: '' }
 
-const HEURE = 3600
+const PAS: Partial<Record<Unite, number>> = { seconds: 3600, meters: 1000 }
+export const decimale = (unite: Unite): boolean => unite in PAS
+const NOM_PAS: Partial<Record<Unite, string>> = { seconds: 'd’heures', meters: 'de kilomètres' }
 export const MAX_PALIERS = 6
 
 export function enSaisie(valeur: number, unite: Unite): string {
-  if (unite !== 'seconds') return String(valeur)
-  return String(Math.round((valeur / HEURE) * 100) / 100).replace('.', ',')
+  const pas = PAS[unite]
+  if (!pas) return String(valeur)
+  return String(Math.round((valeur / pas) * 100) / 100).replace('.', ',')
 }
 
 export function depuisSaisie(texte: string, unite: Unite): number | null {
   const propre = texte.trim().replace(/\s/g, '').replace(',', '.')
   if (!/^\d+(\.\d+)?$/.test(propre)) return null
   const n = Number(propre)
-  if (unite === 'seconds') return Math.round(n * HEURE)
+  const pas = PAS[unite]
+  if (pas) return Math.round(n * pas)
   return Number.isInteger(n) ? n : null
 }
 
-export const texteSeuil = (valeur: number, unite: Unite): string => (unite === 'seconds' ? duree(valeur) : nombre(valeur))
+export const texteSeuil = (valeur: number, unite: Unite): string => (unite === 'seconds' ? duree(valeur) : unite === 'meters' ? distance(valeur) : nombre(valeur))
 
 export const estSerie = (stat: string | null | undefined): boolean => !!stat && stat.startsWith('streak.')
 export const statDe = (c: Catalogue | null, cle: string | null | undefined): StatCatalogue | undefined => c?.stats.find((s) => s.key === cle)
@@ -156,7 +160,7 @@ export function versRequete(f: Formulaire, c: Catalogue | null, icones: readonly
     if (!c?.periods.includes(f.periode)) erreurs.periode = 'Choisis une période.'
     const seuils = f.seuils.map((s) => depuisSaisie(s, stat?.unit ?? 'count'))
     if (seuils.length < 1 || seuils.length > MAX_PALIERS) erreurs.seuils = `De 1 à ${MAX_PALIERS} paliers.`
-    else if (seuils.some((v) => v === null || v < 1)) erreurs.seuils = stat?.unit === 'seconds' ? 'Chaque palier est un nombre d’heures supérieur à zéro.' : 'Chaque palier est un nombre entier supérieur à zéro.'
+    else if (seuils.some((v) => v === null || v < 1)) erreurs.seuils = stat && decimale(stat.unit) ? `Chaque palier est un nombre ${NOM_PAS[stat.unit]} supérieur à zéro.` : 'Chaque palier est un nombre entier supérieur à zéro.'
     else if (seuils.some((v, i) => i > 0 && (v as number) <= (seuils[i - 1] as number))) erreurs.seuils = 'Les paliers doivent être strictement croissants.'
     complet.stat = f.stat
     complet.period = f.periode
@@ -167,7 +171,7 @@ export function versRequete(f: Formulaire, c: Catalogue | null, icones: readonly
     complet.exploit = f.exploit
     if (exploit && exploit.default_parameter !== null) {
       const p = depuisSaisie(f.parametre, exploit.unit)
-      if (p === null || p < 1) erreurs.parametre = exploit.unit === 'seconds' ? 'Un nombre d’heures supérieur à zéro.' : 'Un nombre entier supérieur à zéro.'
+      if (p === null || p < 1) erreurs.parametre = decimale(exploit.unit) ? `Un nombre ${NOM_PAS[exploit.unit]} supérieur à zéro.` : 'Un nombre entier supérieur à zéro.'
       else complet.parameter = p
     }
   }
@@ -190,4 +194,4 @@ export function versRequete(f: Formulaire, c: Catalogue | null, icones: readonly
   return { ok: true, corps }
 }
 
-export const ICONES_SUGGEREES = ['trophee', 'film', 'tele', 'casque', 'note', 'bulle', 'flamme', 'etoile', 'horloge', 'calendar', 'mic', 'sourire'] as const
+export const ICONES_SUGGEREES = ['trophee', 'film', 'tele', 'casque', 'note', 'bulle', 'flamme', 'etoile', 'horloge', 'calendar', 'mic', 'sourire', 'voiture'] as const

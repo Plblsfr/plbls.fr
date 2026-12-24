@@ -77,6 +77,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private val signalees = mutableMapOf<String, Long>()
   private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
   private val etiquette = contexte.pilule()
+  private val bandeau = Bandeau(contexte)
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.END
@@ -87,6 +88,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   init {
     carte.vue.addView(coin, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
+    carte.vue.addView(bandeau, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
     lifecycle.addObserver(this)
     contexte.getCarService(AppManager::class.java).setSurfaceCallback(this)
     contexte.getCarService(NavigationManager::class.java).setNavigationManagerCallback(
@@ -133,6 +135,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
           carte.guider(it != null)
         }
       }
+      launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.suivreMusique(bandeau::montrer) } }
       launch { carContext.virage.guidage.collect(::annoncer) }
       launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
@@ -317,6 +320,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onStableAreaChanged(libre: Rect) {
     if (libre.isEmpty) return
     carte.marges(libre, largeur, hauteur)
+    bandeau.placer(libre, hauteur)
     if (coin.translationX == 0f) collerADroite(libre)
     coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
   }

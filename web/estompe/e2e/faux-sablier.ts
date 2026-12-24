@@ -16,6 +16,7 @@ export interface Profil {
   arrete?: boolean
   aucuneActivite?: boolean
   sectionEntracte?: boolean
+  virage?: boolean
   annuaireLocal?: boolean
 }
 
@@ -35,6 +36,7 @@ const NOVEMBRE = [40, 22, 55, 0, 30, 48, 70, 100, 35, 0, 28, 44, 61, 82, 38, 52,
 const usageVide = (periode: string, from: string, to: string, premier: string | null) => ({ period: periode, from, to, seconds: 0, by_day: [], by_section: [], by_platform: [], longest_day: null, active_days: 0, first_day: premier })
 const entracteVide = (periode: string, from: string, to: string) => ({ access: true, period: periode, from, to, seconds: 0, movies_watched: 0, episodes_watched: 0, series_completed: 0, longest_session: 0, biggest_day: null, most_episodes_in_a_row: 0, abandoned: 0, intros_skipped: 0, cinema_seconds: 0, cinema_sessions: 0 })
 const messagerieVide = (periode: string, from: string, to: string) => ({ period: periode, from, to, total: 0, private: 0, by_channel: [], top_channel: null, busiest_day: null, reactions_given: 0, reactions_received: 0, top_emoji: null, files: 0, voice_seconds: 0, private_voice_seconds: 0, longest_call: 0, top_voice_channel: null, screen_share_seconds: 0 })
+const conduites = (periode: string, from: string, to: string) => ({ access: true, period: periode, from, to, trips: 14, trips_without_destination: 5, meters: 842_300, driving_seconds: 41_400, stopped_seconds: 3900, traffic_seconds: 5400, night_seconds: 2700, average_speed_kmh: 73, top_speed_kmh: 131, detours: 2, saved_seconds: 1260, reroutes: 3, fuel_cents: 6840, toll_cents: 2310, longest_trip_meters: 312_000, longest_drive_seconds: 7500, biggest_day: { day: to, meters: 402_000 } })
 const salon = (channel: string, messages: number) => ({ server: SERVEUR, channel, messages })
 
 function jeu(cle: string, periode: string, from: string, to: string) {
@@ -290,6 +292,7 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
       case '/usage': return json(route, rien ? usageVide(periode, from, to, null) : j.usage)
       case '/entracte': return json(route, !entracteOuvert ? { access: false } : j.entracte)
       case '/messaging': return json(route, j.messaging)
+      case '/virage': return json(route, p.virage ? conduites(periode, from, to) : { access: false })
       case '/trophies': return json(route, { unlocked: debloques, in_progress: rien ? EN_COURS.filter((t) => t.tier === 0) : EN_COURS, hidden_remaining: 4 })
       case '/streaks': return json(route, rien ? { global: { current: 0, best: 0 }, entracte: null, messaging: { current: 0, best: 0 } } : { global: { current: 12, best: 41 }, entracte: !entracteOuvert ? null : { current: 0, best: 9 }, messaging: { current: 5, best: 41 } })
       case '/unseen': return json(route, { trophies: debloques.filter((t) => !t.seen).length, recaps: rien ? 0 : srv.recaps.filter((r) => !r.seen).length })
