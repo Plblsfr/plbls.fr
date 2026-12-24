@@ -125,6 +125,18 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Il ne repart pas quand Android Auto l'arrête parce qu'une autre appli guide : il attend que Virage revienne à l'écran ou qu'une destination soit choisie. Pendant un trajet, la notification porte aussi la consigne pour l'écran de la
   voiture. Si Android ferme l'appli faute de mémoire, le service redémarre et reprend le trajet ; s'il n'y arrive pas, une notification « Guidage interrompu » le dit. Si Android refuse le service, ou si la voix française manque, la voiture le dit.
 
+## Statistiques
+
+Paramètres › Statistiques (`EcranStatistiques.kt`) montre les conduites comptées par [Sablier](../sablier/README.md) : total, mois et semaine en cours, ou entre deux dates.
+L'écran lit `GET /virage` de Sablier (`SABLIER_PUBLIC_URL`), qui demande `sablier:access` en plus de `virage:access`.
+
+- **Accord** : éteint par défaut, donné sur cet écran, retiré à la déconnexion. Sans lui, rien n'est mesuré ni envoyé. Le retirer jette ce qui attend sur le téléphone et propose d'effacer ce qui a été envoyé.
+- **Conduite** : du départ à l'arrêt du service de trajet, avec ou sans destination, donc aussi en veille dans Android Auto. Moins de 200 m ne compte pas.
+- **Mesures** (`Roulage.kt`) : la distance vient de la vitesse, aucune position n'est lue. La vitesse maximale demande deux positions précises de suite et ne se compare jamais à la limitation. Un arrêt de 30 min ou plus
+  est un stationnement, pas du temps à l'arrêt ; 10 min d'arrêt font une pause. La nuit va de 22 h à 6 h. Le temps dans les bouchons, le carburant et les péages ne sont connus qu'avec une destination, au prorata du trajet suivi.
+- **Envoi** (`Statistiques.kt`) : un résumé par conduite, sans aucun lieu, à [Escale](../escale/README.md#statistiques-de-conduite). Sans réseau il attend, et repart à la fin de la conduite suivante ou à l'ouverture de l'écran.
+  La conduite en cours est sauvée chaque minute : si Android ferme l'appli, elle est comptée au redémarrage.
+
 ## Compiler
 
 JDK 17 au moins, SDK Android avec `platforms;android-37.0`, `build-tools;36.0.0` et `ndk;28.2.13676358` (il réduit le moteur Valhalla de 133 à 8 Mo), variable `ANDROID_HOME`.
@@ -139,7 +151,7 @@ La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle
 vérifie que la carte y est dessinée. Sur un émulateur, placer d'abord son GPS à Brest (`adb emu geo fix -4.479738 48.407814`), sinon il déplace la carte pendant l'essai du cadrage.
 Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel. Un échec, ou un test unitaire rouge, retient l'AAB et l'APK : si l'émulateur seul est en cause, relancer les jobs en échec. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
-Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
+Les adresses de Keycloak, d'Escale et de Sablier viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER`, `SABLIER_PUBLIC_URL` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.
 
 ## Droits et serveur

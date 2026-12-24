@@ -42,6 +42,7 @@ data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val 
 
 data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val ecart: Double = 0.0) {
   private val longueur by lazy { Ligne(alerte.points).longueur }
+  val bouchon get() = alerte.genre == BOUCHON
   val fermee get() = alerte.genre == FERMETURE && ecart <= COULOIR_FERMETURE_M
 
   fun retardS(parcouru: Double): Int = when {

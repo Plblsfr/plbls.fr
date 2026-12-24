@@ -137,7 +137,10 @@ private suspend fun Virage.recalculer(depart: EnRoute, position: Location, relan
       !rejoint(trajet) -> return@collect
     }
     val nouvelle = route.copy(trajet = trajet, etape = etapeRestante)
-    if (enRoute.compareAndSet(posee, nouvelle)) posee = nouvelle
+    if (enRoute.compareAndSet(posee, nouvelle)) {
+      if (posee === depart) statistiques.roulage?.recalculer()
+      posee = nouvelle
+    }
   }
 }
 

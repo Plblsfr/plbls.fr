@@ -24,6 +24,7 @@ class Circulation {
   var parcouru = 0.0
   var confirmee = true
     private set
+  val dansUnBouchon get() = reperees.any { it.bouchon && parcouru in it.debut..it.fin }
   private var route: EnRoute? = null
   private var depuis = 0L
   private var reperees = emptyList<Reperee>()

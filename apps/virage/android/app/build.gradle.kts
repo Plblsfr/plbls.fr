@@ -24,7 +24,7 @@ android {
     versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
     versionName = version
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    listOf("KEYCLOAK_ISSUER" to "KEYCLOAK_ISSUER", "ESCALE_URL" to "ESCALE_PUBLIC_URL").forEach { (nom, source) ->
+    listOf("KEYCLOAK_ISSUER" to "KEYCLOAK_ISSUER", "ESCALE_URL" to "ESCALE_PUBLIC_URL", "SABLIER_URL" to "SABLIER_PUBLIC_URL").forEach { (nom, source) ->
       buildConfigField("String", nom, "\"${adresse(source)}\"")
     }
     ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

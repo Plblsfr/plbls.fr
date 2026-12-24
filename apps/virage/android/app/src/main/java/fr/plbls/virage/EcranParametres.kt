@@ -59,6 +59,7 @@ class EcranParametres : ComponentActivity() {
     afficherEssences()
     afficherConsommation()
     afficherLieux()
+    findViewById<View>(R.id.statistiques).setOnClickListener { startActivity(Intent(this, EcranStatistiques::class.java)) }
     findViewById<View>(R.id.compte).isVisible = virage.session.connecte.value
     findViewById<View>(R.id.deconnexion).setOnClickListener { deconnecter() }
   }
@@ -66,6 +67,7 @@ class EcranParametres : ComponentActivity() {
   private fun deconnecter() {
     AlertDialog.Builder(this).setTitle(R.string.deconnexion_titre).setMessage(R.string.deconnexion_detail)
       .setPositiveButton(R.string.se_deconnecter) { _, _ ->
+        virage.statistiques.accord = false
         virage.session.deconnecter(virage.portee)
         virage.arreterLeTrajet()
         finish()

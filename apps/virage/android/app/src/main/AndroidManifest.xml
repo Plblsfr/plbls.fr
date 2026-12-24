@@ -44,6 +44,8 @@
 
     <activity android:name=".EcranParametres" android:exported="false" android:label="@string/parametres" />
 
+    <activity android:name=".EcranStatistiques" android:exported="false" android:label="@string/statistiques" />
+
     <service android:name=".ServiceVoiture" android:exported="true">
       <intent-filter>
         <action android:name="androidx.car.app.CarAppService" />

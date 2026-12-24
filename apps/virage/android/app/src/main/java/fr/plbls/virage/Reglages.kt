@@ -24,6 +24,7 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   EVITER_PEAGES(R.string.eviter_peages, R.string.eviter_peages_detail, false),
   EVITER_AUTOROUTES(R.string.eviter_autoroutes, R.string.eviter_autoroutes_detail, false),
   EVITER_FERRIES(R.string.eviter_ferries, R.string.eviter_ferries_detail, false),
+  STATISTIQUES(R.string.stats_accord, R.string.stats_accord_detail, false),
 }
 
 val CONDUITE = listOf(Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES, Reglage.GRANDS_NOMS, Reglage.NOM_RUE)
