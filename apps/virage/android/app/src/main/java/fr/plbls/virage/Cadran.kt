@@ -5,8 +5,9 @@ import android.graphics.Typeface
 import android.location.Location
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.RelativeSizeSpan
+import android.text.style.AbsoluteSizeSpan
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -27,8 +28,8 @@ private const val MARGE_DP = 10
 
 class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(contexte, attributs) {
   private val motif = contexte.pilule()
-  private val vitesse = rond(26f, 600)
-  private val limite = rond(19f, 700).apply {
+  private val vitesse = rond(600)
+  private val limite = rond(700).apply {
     setBackgroundResource(R.drawable.limite)
     setTextColor(context.getColor(R.color.encre_signal))
     isVisible = false
@@ -57,8 +58,9 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
 
   fun montrer(position: Location, etat: Vitesse?) {
     limiter(etat)
+    vitesse.calibrer(26f, kmh(position))
     vitesse.text = SpannableStringBuilder("${if (position.estimee) "–" else kmh(position)}\n")
-      .append(context.getString(R.string.kmh), RelativeSizeSpan(0.5f), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      .append(context.getString(R.string.kmh), AbsoluteSizeSpan(13, true), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
   }
 
   fun limiter(recu: Vitesse?) {
@@ -78,6 +80,7 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
     vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
     limite.text = etat?.limite?.toString()
+    limite.calibrer(19f, etat?.limite ?: 0)
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
     val perdu = context.virage.gpsPerdu.value
     motif.isVisible = perdu || etat?.motif != null
@@ -95,8 +98,10 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     }
   }
 
-  private fun rond(taille: Float, graisse: Int) = TextView(context).apply {
-    textSize = taille
+  private fun TextView.calibrer(taille: Float, nombre: Int) =
+    setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (nombre > 99) taille * 0.9f else taille)
+
+  private fun rond(graisse: Int) = TextView(context).apply {
     typeface = Typeface.create(context.resources.getFont(R.font.bricolage), graisse, false)
     gravity = Gravity.CENTER
     elevation = 6.dp.toFloat()
