@@ -245,6 +245,15 @@ test.describe('téléphone', () => {
     await expect(page.locator('.scrim')).toBeHidden()
   })
 
+  test('une notification ne bloque pas le toucher sur le menu ouvert', async ({ page }) => {
+    await salon(page, true, true)
+    await page.getByRole('button', { name: 'Menu', exact: false }).first().tap()
+    await expect.poll(() => bordDroit(page)).toBe(await largeurMenu(page))
+    await page.evaluate(async (module) => (await import(module)).notify.fail('Exemple de notification'), '/src/lib/ui.ts')
+    await expect(page.getByText('Exemple de notification')).toBeVisible()
+    expect(await page.evaluate(() => !!document.elementFromPoint(200, 400)?.closest('.nav-drawer'))).toBe(true)
+  })
+
   test('un petit glissement arrêté avant la moitié laisse le menu fermé', async ({ page }) => {
     await salon(page, true, true)
     const d = await doigt(page)
