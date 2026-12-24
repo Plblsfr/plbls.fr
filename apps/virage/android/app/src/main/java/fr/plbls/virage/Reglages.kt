@@ -23,6 +23,7 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   NOM_RUE(R.string.nom_rue, R.string.nom_rue_detail, false),
   WIFI_SEUL(R.string.wifi_seul, R.string.wifi_seul_detail, false),
   JOURNAL_POSITIONS(R.string.journal_positions, R.string.journal_positions_detail, false),
+  MUSIQUE(R.string.montrer_musique, R.string.montrer_musique_detail, false),
   EVITER_PEAGES(R.string.eviter_peages, R.string.eviter_peages_detail, false),
   EVITER_AUTOROUTES(R.string.eviter_autoroutes, R.string.eviter_autoroutes_detail, false),
   EVITER_FERRIES(R.string.eviter_ferries, R.string.eviter_ferries_detail, false),

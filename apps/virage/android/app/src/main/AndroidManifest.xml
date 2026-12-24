@@ -53,6 +53,18 @@
       </intent-filter>
     </service>
 
+    <service
+      android:name=".EcouteMusique"
+      android:exported="false"
+      android:label="@string/montrer_musique"
+      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.notification.NotificationListenerService" />
+      </intent-filter>
+      <meta-data android:name="android.service.notification.default_filter_types" android:value="" />
+      <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing|conversations|alerting|silent" />
+    </service>
+
     <service android:name=".ServiceTrajet" android:exported="false" android:foregroundServiceType="location" />
   </application>
 </manifest>

@@ -106,6 +106,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
     ```sh
     VIRAGE_JOURNAL=/chemin/virage-journal.txt ./gradlew testDebugUnitTest --rerun --tests '*JournalTest*'
     ```
+- **Musique en cours** (`Musique.kt`) : réglage éteint par défaut. Dans la voiture seulement, le titre et l'artiste de l'appli qui joue s'affichent sur une petite ligne au-dessus du panneau d'arrivée, ou en bas à gauche sans destination ; rien en pause. Android Auto ne donne pas la hauteur de ce panneau : `Bandeau.kt` la suppose de 84 dp. Le téléphone les lit dans la
+  session multimédia d'Android et ne les envoie ni ne les garde. Android réserve cette lecture aux applis qui ont l'accès aux notifications : le réglage ouvre la page où l'accorder. Virage déclare n'en vouloir aucune, et son écouteur est vide.
+  Si la page dit « paramètre restreint » (appli installée hors du Play Store), ouvrir Paramètres › Applications › Virage, menu ⋮, « Autoriser les paramètres restreints ».
+  La [règle NF-2 de Google](https://developer.android.com/docs/quality-guidelines/car-app-quality) réserve la carte à la conduite : ce réglage peut faire refuser une publication publique.
 - **Flèche** (`Fleche.kt`, `Modele.kt`) : une voiture en 3D, cinq autres formes en relief, six couleurs, trois tailles et trois contours. Le téléphone calcule lui-même le dessin, ombre comprise, selon
   l'inclinaison de la carte et le cap, et le refait quand l'un des deux change de 3° ; il garde au moins 40° d'inclinaison pour que le relief se voie aussi sur une carte à plat. La voiture (`assets/voiture.glb`) est produite
   par `node scripts/virage/voiture.mjs`.
