@@ -16,6 +16,7 @@ pub enum Periode {
     Mois,
     Annee,
     Tout,
+    Libre,
 }
 
 pub fn debut_des_temps() -> NaiveDate {
@@ -42,6 +43,7 @@ impl Periode {
             Periode::Mois => "month",
             Periode::Annee => "year",
             Periode::Tout => "all",
+            Periode::Libre => "custom",
         }
     }
 
@@ -51,7 +53,7 @@ impl Periode {
 
     pub fn bornes(self, date: NaiveDate) -> (NaiveDate, NaiveDate) {
         match self {
-            Periode::Jour => (date, date),
+            Periode::Jour | Periode::Libre => (date, date),
             Periode::Semaine => {
                 let lundi = date - Days::new(u64::from(date.weekday().num_days_from_monday()));
                 (lundi, lundi + Days::new(6))
@@ -107,30 +109,51 @@ impl Plage {
     }
 }
 
+fn jour(texte: &str) -> Option<NaiveDate> {
+    texte
+        .parse()
+        .ok()
+        .filter(|d| (debut_des_temps()..=fin_des_temps()).contains(d))
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Demande {
     pub period: Option<String>,
     pub date: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
 }
 
 impl Demande {
     pub fn lire(&self, aujourd_hui: NaiveDate) -> Result<Plage, &'static str> {
+        if self.period.as_deref() == Some(Periode::Libre.nom()) {
+            return self.libre().ok_or(
+                "period custom : from et to, AAAA-MM-JJ, from au plus tard le même jour que to",
+            );
+        }
         let periode = match self.period.as_deref() {
             None | Some("") => Periode::Mois,
-            Some(p) => Periode::lire(p).ok_or("period : day, week, month, year ou all")?,
+            Some(p) => Periode::lire(p).ok_or("period : day, week, month, year, all ou custom")?,
         };
         let date = match self.date.as_deref() {
             None | Some("") => aujourd_hui,
-            Some(d) => d
-                .parse::<NaiveDate>()
-                .ok()
-                .filter(|d| (debut_des_temps()..=fin_des_temps()).contains(d))
-                .ok_or("date : AAAA-MM-JJ")?,
+            Some(d) => jour(d).ok_or("date : AAAA-MM-JJ")?,
         };
         let (du, au) = periode.bornes(date);
         Ok(Plage {
             periode,
             date,
+            du,
+            au,
+        })
+    }
+
+    fn libre(&self) -> Option<Plage> {
+        let du = jour(self.from.as_deref()?)?;
+        let au = jour(self.to.as_deref()?)?;
+        (du <= au).then_some(Plage {
+            periode: Periode::Libre,
+            date: au,
             du,
             au,
         })
@@ -217,6 +240,7 @@ mod tests {
             Demande {
                 period: period.map(str::to_string),
                 date: date.map(str::to_string),
+                ..Demande::default()
             }
             .lire(aujourd_hui)
         };
@@ -247,5 +271,35 @@ mod tests {
         );
         let i = tout.intervalle(None);
         assert_eq!((i.from, i.to), (aujourd_hui, aujourd_hui));
+    }
+
+    #[test]
+    fn dates_au_choix() {
+        let d = |from: Option<&str>, to: Option<&str>| {
+            Demande {
+                period: Some("custom".into()),
+                from: from.map(str::to_string),
+                to: to.map(str::to_string),
+                ..Demande::default()
+            }
+            .lire(j("2026-11-18"))
+        };
+        let i = d(Some("2026-10-05"), Some("2026-11-02"))
+            .unwrap()
+            .intervalle(Some(j("2020-01-01")));
+        assert_eq!(
+            (i.period, i.from, i.to),
+            ("custom", j("2026-10-05"), j("2026-11-02"))
+        );
+        assert!(d(Some("2026-10-05"), Some("2026-10-05")).is_ok());
+        assert_eq!(Periode::lire("custom"), None);
+        for (from, to) in [
+            (None, Some("2026-10-05")),
+            (Some("2026-10-05"), None),
+            (Some("2026-10-06"), Some("2026-10-05")),
+            (Some("5 octobre"), Some("2026-10-05")),
+        ] {
+            assert!(d(from, to).unwrap_err().contains("custom"));
+        }
     }
 }

@@ -21,20 +21,23 @@ import kotlinx.coroutines.launch
 
 private const val CANAL = "trajet"
 private const val ARRETER = "fr.plbls.virage.ARRETER"
+private const val INTERRUPTION = "interruption"
 private const val PRES_DU_BUT_M = 300
 
 class ServiceTrajet : LifecycleService() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     super.onStartCommand(intent, flags, startId)
+    val interrompue = if (intent == null) virage.carnet.reprise.value?.takeIf { it.jusqua > System.currentTimeMillis() }?.route else null
     if (intent?.action == ARRETER) {
       virage.arreterLeTrajet()
-    } else if (!positionAutorisee()) {
+    } else if (!positionAutorisee() || intent == null && interrompue == null && !etat.value) {
       stopSelf()
     } else if (!etat.value) {
       try {
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         etat.value = true
         refuse.value = false
+        getSystemService(NotificationManager::class.java).cancel(2)
         virage.voix.ouvrir()
         lifecycleScope.launch { virage.guider(virage.voix) { stopSelf() } }
         lifecycleScope.launch { virage.surveiller(virage.voix) }
@@ -45,13 +48,14 @@ class ServiceTrajet : LifecycleService() {
         lifecycleScope.launch {
           virage.guidage.collect { getSystemService(NotificationManager::class.java).notify(1, notification(it)) }
         }
+        interrompue?.let { route -> lifecycleScope.launch { if (virage.reprendre(route).valeur == null) interrompre() } }
       } catch (_: SecurityException) {
-        refuser()
+        if (interrompue == null) refuser() else interrompre()
       } catch (_: IllegalStateException) {
-        refuser()
+        if (interrompue == null) refuser() else interrompre()
       }
     }
-    return START_NOT_STICKY
+    return START_STICKY
   }
 
   private fun refuser() {
@@ -59,12 +63,32 @@ class ServiceTrajet : LifecycleService() {
     stopSelf()
   }
 
+  private fun interrompre() {
+    getSystemService(NotificationManager::class.java).run {
+      createNotificationChannel(NotificationChannel(INTERRUPTION, getString(R.string.guidage_interrompu), NotificationManager.IMPORTANCE_HIGH))
+      notify(
+        2,
+        NotificationCompat.Builder(this@ServiceTrajet, INTERRUPTION)
+          .setSmallIcon(R.drawable.ic_trajet)
+          .setContentTitle(getString(R.string.guidage_interrompu))
+          .setContentText(getString(R.string.guidage_interrompu_detail))
+          .setContentIntent(ouvrir())
+          .setAutoCancel(true)
+          .build(),
+      )
+    }
+    stopSelf()
+  }
+
+  private fun ouvrir() = PendingIntent.getActivity(this, 0, Intent(this, EcranTelephone::class.java), PendingIntent.FLAG_IMMUTABLE)
+
   override fun onDestroy() {
     lifecycleScope.cancel()
     getSystemService(NotificationManager::class.java).cancel(1)
     etat.value = false
     if (virage.guidage.value?.let { it.arrive || it.resteM < PRES_DU_BUT_M } == true) virage.carnet.finir()
     virage.enRoute.value = null
+    virage.circulation.suivre(null, 0)
     virage.guidage.value = null
     virage.suivie = null
     virage.bulletin.value = null
@@ -79,7 +103,6 @@ class ServiceTrajet : LifecycleService() {
   private fun notification(guidage: Guidage? = null): Notification {
     getSystemService(NotificationManager::class.java)
       .createNotificationChannel(NotificationChannel(CANAL, getString(R.string.trajet), NotificationManager.IMPORTANCE_LOW))
-    val ouvrir = PendingIntent.getActivity(this, 0, Intent(this, EcranTelephone::class.java), PendingIntent.FLAG_IMMUTABLE)
     val arreter = PendingIntent.getService(
       this, 0, Intent(this, ServiceTrajet::class.java).setAction(ARRETER), PendingIntent.FLAG_IMMUTABLE,
     )
@@ -93,7 +116,7 @@ class ServiceTrajet : LifecycleService() {
       .setOnlyAlertOnce(true)
       .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
       .setOngoing(true)
-      .setContentIntent(ouvrir)
+      .setContentIntent(ouvrir())
       .apply {
         if (!veille) addAction(R.drawable.ic_trajet, getString(R.string.arreter), arreter)
         if (guidage != null) extend(pourLaVoiture(titre, texte))

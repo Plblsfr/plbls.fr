@@ -7,17 +7,23 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.json.JSONException
 import org.json.JSONObject
 import org.maplibre.geojson.Point
 
-private const val ATTENTE_ETABLISSEMENTS_MS = 6_000
+private const val ATTENTE_RECHERCHE_MS = 6_000
 private const val LIEUX_MAX = 8
 private const val DOUBLON_M = 300
 private val PALIERS_KM = listOf(30, 100, null)
 private val NUMERO = Regex("^\\d{1,4}(?=\\s|,|bis|ter)")
-private val VERS = Regex("\\s[àa]\\s", RegexOption.IGNORE_CASE)
+private val ADRESSE = Regex(
+  "^\\d{1,4}(\\s*(bis|ter|quater)|[\\s,]+(rue|r|ruelle|avenue|ave|av|boulevard|bld|bd|place|pl|chemin|ch|all[ée]e|all|impasse|imp|route|rte|quai|cours|square|sentier|" +
+    "passage|r[ée]sidence|lotissement|venelle|faubourg|esplanade|mont[ée]e|traverse|hameau|grande?[\\s-]rue))(?=\\W|$)",
+  RegexOption.IGNORE_CASE,
+)
+private val VERS = Regex("(?<!^\\d{1,4})\\s[àa]\\s", RegexOption.IGNORE_CASE)
 private val ACCENTS = Regex("\\p{M}+")
 private val SEPARATEURS = Regex("[^a-z0-9]+")
 private val VIDES = setOf("a", "au", "aux", "d", "de", "des", "du", "en", "l", "la", "le", "les")
@@ -31,29 +37,45 @@ data class Trouve(val lieu: Lieu, val ville: String, val commune: Boolean = fals
 fun chercherLieux(session: Session, texte: String, pres: Location?): List<Lieu> {
   val ici = pres?.let { Point.fromLngLat(it.longitude, it.latitude) }
   val numero = NUMERO.find(texte)?.value
-  var disponible = true
-  fun etablissements(rayonKm: Int?): List<Trouve>? {
-    if (numero != null) return emptyList()
-    if (!disponible) return null
-    return try {
-      chercherEtablissements(session, texte, ici, rayonKm)
-    } catch (e: Exception) {
-      if (e !is IOException && e !is JSONException && e !is Refus && e !is NonConnecte) throw e
-      disponible = false
-      null
-    }
-  }
-  val paliers = if (ici == null) listOf(null) else PALIERS_KM
-  return runBlocking(Dispatchers.IO) {
-    val proches = async { if (ici == null) emptyList() else departement(ici)?.let { geocoder(texte, numero, ici, "depcode" to it) }.orEmpty() }
-    val partout = async { geocoder(texte, numero, ici) }
-    val premiers = etablissements(paliers.first())
-    elargir(texte, ici, proches.await() + partout.await(), paliers) { if (it == paliers.first()) premiers else etablissements(it) }
-  }
+  return croiser(
+    texte, ici,
+    proches = { if (ici == null) emptyList() else departement(ici)?.let { geocoder(texte, numero, ici, "depcode" to it) }.orEmpty() },
+    partout = { geocoder(texte, numero, ici) },
+  ) { chercherEtablissements(session, texte, ici, it) }
 }
 
 @Throws(IOException::class)
-fun elargir(texte: String, ici: Point?, adresses: List<Trouve>, paliers: List<Int?>, etablissements: (Int?) -> List<Trouve>?): List<Lieu> {
+fun croiser(
+  texte: String, ici: Point?, proches: () -> List<Trouve>, partout: () -> List<Trouve>, etablissements: (Int?) -> List<Trouve>,
+): List<Lieu> {
+  val adresse = ADRESSE.containsMatchIn(texte)
+  var disponible = true
+  fun magasins(rayonKm: Int?): List<Trouve>? {
+    if (adresse) return emptyList()
+    if (!disponible) return null
+    return essayer { etablissements(rayonKm) }.also { disponible = it != null }
+  }
+  val paliers = if (ici == null) listOf(null) else PALIERS_KM
+  return runBlocking(Dispatchers.IO) {
+    val geocodages = listOf(proches, partout).map { async { essayer(it) } }
+    val premiers = magasins(paliers.first())
+    val adresses = geocodages.awaitAll()
+    elargir(texte, ici, adresses.filterNotNull().flatten(), paliers, null in adresses) { if (it == paliers.first()) premiers else magasins(it) }
+  }
+}
+
+private fun essayer(demande: () -> List<Trouve>): List<Trouve>? = try {
+  demande()
+} catch (e: Exception) {
+  if (e !is IOException && e !is JSONException && e !is Refus && e !is NonConnecte) throw e
+  null
+}
+
+@Throws(IOException::class)
+fun elargir(
+  texte: String, ici: Point?, adresses: List<Trouve>, paliers: List<Int?>, adressesEnPanne: Boolean = false, etablissements: (Int?) -> List<Trouve>?,
+): List<Lieu> {
+  val numero = NUMERO.find(texte)?.value?.takeUnless { ADRESSE.containsMatchIn(texte) }
   val voulu = mots(texte)
   val cles = mots(texte.replace(NUMERO, "")).filterNot(VIDES::contains)
   fun situer(trouve: Trouve) = trouve.copy(
@@ -64,18 +86,18 @@ fun elargir(texte: String, ici: Point?, adresses: List<Trouve>, paliers: List<In
   for (rayonKm in paliers) {
     val recus = etablissements(rayonKm).also { if (it == null) panne = true }.orEmpty()
     if (repli.isEmpty()) repli = recus
-    val trouves = (recus + adresses).filter { it.repondA(cles) }.map(::situer)
+    val trouves = (recus + adresses).filter { it.repondA(cles) && (numero == null || numero in mots(it.lieu.nom)) }.map(::situer)
     val communes = trouves.filter { it.commune && mots(it.lieu.nom) == voulu }
     val proches = trouves.filter { rayonKm == null || (it.lieu.distanceM ?: 0) <= rayonKm * 1000 }
     if (communes.isEmpty() && proches.isEmpty()) continue
     val precis = trouves.filterNot { trouve -> cles.all { commence(mots(trouve.lieu.nom), it) } }
     if (panne && rayonKm != paliers.first() && communes.isEmpty() && precis.isEmpty()) break
     return sansDoublons(communes + proches + precis)
-      .sortedWith(compareBy({ it !in communes }, { rayonKm == null && mots(it.lieu.nom) - VIDES != cles }, { it.lieu.distanceM ?: 0 }))
+      .sortedWith(compareBy({ it !in communes }, { rayonKm == null && mots(it.lieu.nom) - VIDES != listOfNotNull(numero) + cles }, { it.lieu.distanceM ?: 0 }))
       .map { it.lieu }.take(LIEUX_MAX)
   }
-  if (panne) throw IOException("établissements injoignables")
-  return sansDoublons((repli + adresses).map(::situer)).map { it.lieu }.take(LIEUX_MAX)
+  if (panne || adressesEnPanne) throw IOException("recherche incomplète")
+  return sansDoublons((adresses.filter { it.repondA(cles) } + repli + adresses).map(::situer)).map { it.lieu }.take(LIEUX_MAX)
 }
 
 private fun Trouve.repondA(cles: List<String>): Boolean {
@@ -99,7 +121,7 @@ private fun departement(ici: Point): String? {
   val zone = zone(ici)
   dernierDepartement?.let { (ou, code) -> if (ou == zone) return code }
   val reponse = try {
-    requete("$GEOCODAGE/reverse?" + formulaire(*zone.toTypedArray(), "index" to "address", "limit" to "1"))
+    requete("$GEOCODAGE/reverse?" + formulaire(*zone.toTypedArray(), "index" to "address", "limit" to "1"), attenteMs = ATTENTE_RECHERCHE_MS)
   } catch (_: IOException) {
     return null
   }
@@ -118,19 +140,22 @@ private fun geocoder(texte: String, numero: String?, ici: Point?, vararg filtre:
     "$GEOCODAGE/search?" + formulaire(
       "q" to texte, "index" to "address,poi", "autocomplete" to "1", "limit" to "10", *ici?.let(::zone).orEmpty().toTypedArray(), *filtre,
     ),
+    attenteMs = ATTENTE_RECHERCHE_MS,
   )
   if (reponse.statut != 200) throw IOException("géocodage ${reponse.statut}")
   return lireTrouves(JSONObject(reponse.corps), numero)
 }
+
+fun texteMagasins(texte: String) = texte.replace(VERS, " ")
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
 private fun chercherEtablissements(session: Session, texte: String, ici: Point?, rayonKm: Int?): List<Trouve> = lireEtablissements(
   lireEscale(
     session,
     "recherche?" + formulaire(
-      "q" to texte.replace(VERS, " "), *ici?.let(::zone).orEmpty().toTypedArray(), *listOfNotNull(rayonKm?.let { "rayon_km" to "$it" }).toTypedArray(),
+      "q" to texteMagasins(texte), *ici?.let(::zone).orEmpty().toTypedArray(), *listOfNotNull(rayonKm?.let { "rayon_km" to "$it" }).toTypedArray(),
     ),
-    ATTENTE_ETABLISSEMENTS_MS,
+    ATTENTE_RECHERCHE_MS,
   ),
 )
 

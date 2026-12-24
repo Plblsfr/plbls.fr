@@ -16,6 +16,7 @@
     { domaine: 'usage', titre: 'Utilisation et séries', note: '' },
     { domaine: 'messaging', titre: 'Messagerie et vocal', note: '' },
     { domaine: 'entracte', titre: 'Entracte', note: 'Vu seulement par qui a aussi accès à Entracte.' },
+    { domaine: 'virage', titre: 'Virage', note: 'Vu seulement par qui a aussi accès à Virage.' },
   ]
   let tous = $state(false)
   let envoi = $state('')
@@ -72,7 +73,7 @@
             </div>
           {/each}
         </div>
-        <p class="sab-note">Les records datés (plus longue session, journée la plus bavarde…), le détail par salon et par plateforme ne peuvent pas être rendus publics.</p>
+        <p class="sab-note">Les records datés (plus longue session, journée la plus bavarde…), les vitesses, le détail par salon et par plateforme ne peuvent pas être rendus publics.</p>
       </section>
 
       <section class="sab-sec" aria-label="Trophées affichés sur le profil">

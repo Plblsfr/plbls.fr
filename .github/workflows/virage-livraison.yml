@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   android:
+    needs: appareil
     runs-on: ubuntu-latest
     environment: livraison
     steps:
@@ -37,7 +38,7 @@ jobs:
           [ -n "$VIRAGE_KEYSTORE_B64" ] || { echo "::error::secret VIRAGE_KEYSTORE_B64 absent"; exit 1; }
           export VIRAGE_KEYSTORE="$RUNNER_TEMP/virage.jks"
           printf '%s' "$VIRAGE_KEYSTORE_B64" | base64 -d > "$VIRAGE_KEYSTORE"
-          ./gradlew bundleRelease assembleRelease "-PversionCode=$GITHUB_RUN_NUMBER"
+          ./gradlew testDebugUnitTest bundleRelease assembleRelease "-PversionCode=$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: virage-${{ github.run_number }}

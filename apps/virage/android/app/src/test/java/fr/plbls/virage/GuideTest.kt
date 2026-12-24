@@ -285,6 +285,40 @@ class GuideTest {
   }
 
   @Test
+  fun arriveQuandLaVoitureResteGareePlusLoin() {
+    fun garer(reste: Double) = Guide(trajet).let { guide -> (0..3600).indexOfFirst { guide.avancer(nord(5000 - reste), 3.0, 5.0, 0.0, it * 1000L).first.arrive } }
+    assertEquals(listOf(120, 300, 300, -1), listOf(40.0, 150.0, 290.0, 320.0).map(::garer))
+  }
+
+  @Test
+  fun reditLAnnonceAvecLaDistanceDuMoment() {
+    val guide = Guide(trajet)
+    guide.a(1010.0, 30.0)
+    val annonce = guide.a(2010.0, 30.0).second!!
+    assertEquals("Dans 2 kilomètres, tournez vers B.", annonce.texte)
+    guide.a(2250.0, 30.0)
+    assertEquals("Dans 1,8 kilomètre, tournez vers B.", annonce.redire())
+    guide.a(3700.0, 30.0)
+    assertNull(annonce.redire())
+    val urgente = guide.a(3800.0, 30.0).second!!
+    guide.a(3950.0, 30.0)
+    assertEquals("Tournez maintenant vers B.", urgente.redire())
+    guide.a(4040.0, 30.0)
+    assertNull(urgente.redire())
+  }
+
+  @Test
+  fun neReditRienHorsDeLaRoute() {
+    val guide = Guide(trajet)
+    guide.a(1010.0, 30.0)
+    val annonce = guide.a(2010.0, 30.0).second!!
+    guide.a(2040.0, longitude = 3.002)
+    assertEquals("Dans 2 kilomètres, tournez vers B.", annonce.redire())
+    guide.a(2040.0, longitude = 3.002)
+    assertNull(annonce.redire())
+  }
+
+  @Test
   fun gardeLaLimiteSurUneSeulePositionACote() {
     val guide = Guide(trajet.copy(limites = listOf(0 to Limite(50))))
     guide.a(500.0)
@@ -294,13 +328,14 @@ class GuideTest {
   @Test
   fun espaceLesRecalculsInutiles() {
     val relances = Relances()
-    val lances = (0..120).filter { s -> relances.demander(s * 1000L).also { if (it) relances.aboutir() } }
+    fun ici(secondes: Int) = Point.fromLngLat(3.0, nord(10.0 * secondes))
+    val lances = (0..120).filter { s -> ici(s).let { ici -> relances.demander(s * 1000L, ici).also { if (it) relances.aboutir(ici) } } }
     assertEquals(listOf(0, 17, 48, 79, 110), lances)
     assertTrue(relances.loin)
     relances.revenir()
     assertFalse(relances.loin)
-    assertTrue(relances.demander(121_000))
-    assertFalse(relances.demander(125_000))
+    assertTrue(relances.demander(121_000, ici(0)))
+    assertFalse(relances.demander(125_000, ici(0)))
   }
 
   @Test

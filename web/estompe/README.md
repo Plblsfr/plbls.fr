@@ -117,19 +117,19 @@ système de Chromium doivent être présentes).
     si c'est vide ou en échec. Le front ne connaît le `sub` d'aucune autre personne.
   - Logique pure, testée à part : `formats.ts` (durées, nombres, jours), `periodes.ts` (bornes et navigation : ni avant `first_day`, ni après
     la période en cours), `stats.ts` (ce qu'une carte affiche : une stat nulle n'a pas de ligne, `{access: false}` donne la carte courte au
-    cadenas, un domaine vide une carte qui renvoie vers une période plus large qui a des données ; noms des salons lus dans `app.details`,
+    cadenas (aucune carte pour Virage), un domaine vide une carte qui renvoie vers une période plus large qui a des données ; noms des salons lus dans `app.details`,
     « salon supprimé » sinon ; séries ; trophées ; `collection` et `matiereDe` pour la vitrine ; `grilleActivite` et `quatreSemaines` pour
     les deux calendriers), `recap.ts` (écrans du récap rédigés depuis les totaux et `highlights`, écran sans rien à
     dire sauté ; rangement de la liste), `admin.ts` (noms et filtres des listes, lignes du tableau des trophées, formulaire d'un trophée :
     `versRequete` valide comme le serveur et rend le corps du `POST`, ou les seuls champs changés pour le `PATCH` ; durées saisies en
-    heures et envoyées en secondes). `essais.ts` : jeux d'essai des tests.
+    heures et envoyées en secondes, distances en kilomètres et envoyées en mètres). `essais.ts` : jeux d'essai des tests.
   - `sablier.ts` : `sablierApi` (routes de la personne), `adminApi` (routes `sablier:admin`), `lecturesDe(sub)` (les lectures d'une
     personne par les routes d'administration, de même forme que celles de `sablierApi`).
   - `sablier.svelte.ts` : `NavigationPeriode` (période, date, bornes ; sert aussi aux totaux) et l'état (`sablier`, classe `EtatSablier`,
     client et horloge injectables ; troisième argument `consultation` pour la vue d'administration : ni annonce, ni `/unseen`, ni
     `POST /seen`). `admin.svelte.ts` : liste des personnes de l'administration (`admin`). `ouvrir` charge trophées, séries, activité par jour
     (`GET /usage?period=year` de l'année en cours, et de la précédente si le premier jour d'activité la précède ; pas en consultation ;
-    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent les quatre domaines ; `tropheeVu` et `lireRecap` envoient `POST /seen`
+    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines ; `tropheeVu` et `lireRecap` envoient `POST /seen`
     puis relisent `/unseen` (pastille du rail et de la navigation : `sablier.pastille`, `sablier.nonVus`) ; `chargerRecaps`,
     `chargerPartage`, `partager`. Sablier injoignable : `erreur` et l'écran `SablierErreur` avec « Réessayer », le reste de l'app continue.
   - Styles : `src/styles/sablier.css` (classes `sab-*`, jetons de l'app, requêtes de conteneur). Icônes des trophées : noms d'`Icon.svelte`,

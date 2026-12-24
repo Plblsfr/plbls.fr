@@ -1,6 +1,8 @@
 package fr.plbls.virage
 
 import java.util.Locale
+import kotlin.math.absoluteValue
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.geojson.Point
 
 private const val PREMIER_ESSAI_MS = 60_000L
@@ -18,6 +21,10 @@ private const val ENTRE_ESSAIS_MS = 5 * 60_000L
 private const val PROPOSITION_MS = 45_000L
 private const val RETARD_MIN_S = 180
 private const val GAIN_MIN_S = 120
+private const val PAS_M = 500.0
+private const val SAUT_M = 2000.0
+private const val COULOIR_M = 45.0
+private const val BOUT_M = 200.0
 
 data class Proposition(val route: EnRoute, val gainS: Int, val fermeture: Boolean)
 
@@ -27,17 +34,36 @@ fun choisirDetour(trajets: List<Trajet>, resteS: Int, fermeture: Boolean, alerte
   return (meilleur to gain).takeIf { fermeture || gain >= GAIN_MIN_S }
 }
 
+fun Ligne.memeRoute(depuis: Double, trace: List<Point>): Boolean {
+  val autre = Ligne(trace)
+  var lieu = depuis
+  for (i in 0..ceil(autre.longueur / PAS_M).toInt()) {
+    val point = autre.point((i * PAS_M).coerceAtMost(autre.longueur))
+    val (ecart, ici) = projeter(point.latitude(), point.longitude(), lieu - PAS_M, lieu + SAUT_M, lieu)
+    if (ecart > COULOIR_M) return false
+    lieu = ici
+  }
+  return longueur - lieu < BOUT_M
+}
+
 suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
   proposition.value = null
   if (route == null) return@collectLatest
   delay(PREMIER_ESSAI_MS)
+  var connues = emptyList<Point>()
   while (true) {
-    val fermeture = fermeture.value
-    if ((retardS.value >= RETARD_MIN_S || fermeture) && guidage.value?.horsRoute == false && !gpsPerdu.value) {
+    val fermetures = circulation.fermetures.value
+    val fermeture = fermetures.isNotEmpty()
+    if ((circulation.procheS >= RETARD_MIN_S || fermeture) && surLeTrajet()) {
+      connues = fermetures
+      val depuis = parcouru
       val position = positions.first()
       val suite = route.copy(etape = etapeRestante)
       val trajets = tenter { demanderTrajets(position, suite) }.valeur.orEmpty()
-      val reste = guidage.value?.resteS
+      val ligne = circulation.ligne
+      val actuel = withContext(Dispatchers.Default) { trajets.firstOrNull { ligne?.memeRoute(depuis, it.trace) == true } }
+      actuel?.let(circulation::confirmer)
+      val reste = actuel?.totalS ?: guidage.value?.let { it.resteS - circulation.retardS.value + circulation.procheS }
       val detour = reste?.let {
         withContext(Dispatchers.Default) {
           choisirDetour(trajets.filter { t -> route.eviterPeages || !t.sansPeage }, it, fermeture, bulletin.value?.alertes.orEmpty())
@@ -52,13 +78,19 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
         proposition.value = null
       }
     }
-    delay(ENTRE_ESSAIS_MS)
+    withTimeoutOrNull(ENTRE_ESSAIS_MS) {
+      combine(circulation.fermetures, guidage, gpsPerdu) { fermees, _, _ -> fermetureNouvelle(fermees, connues) && surLeTrajet() }.first { it }
+    }
   }
 }
 
+private fun Virage.surLeTrajet() = guidage.value?.horsRoute == false && !gpsPerdu.value
+
 fun Virage.texteOffre(offre: Proposition): String {
   val minutes = (offre.gainS / 60.0).roundToInt()
-  return if (offre.fermeture || minutes < 1) getString(R.string.detour_ferme) else resources.getQuantityString(R.plurals.detour_gain, minutes, minutes)
+  val duree = minutes.absoluteValue
+  val ecart = if (duree == 0) null else resources.getQuantityString(if (minutes > 0) R.plurals.detour_gain else R.plurals.detour_cout, duree, duree)
+  return listOfNotNull(getString(R.string.detour_ferme).takeIf { offre.fermeture || ecart == null }, ecart).joinToString(", ")
 }
 
 fun Virage.accepterDetour() {

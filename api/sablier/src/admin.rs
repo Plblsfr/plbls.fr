@@ -10,7 +10,7 @@ use sqlx::PgPool;
 
 use crate::{
     agregats::UTILISATION,
-    domaines::{entracte, messagerie},
+    domaines::{entracte, messagerie, virage},
     droits::Droits,
     effacement,
     etat::AppState,
@@ -25,6 +25,7 @@ pub const TOUT: Droits = Droits {
     access: true,
     admin: false,
     entracte: true,
+    virage: true,
 };
 
 async fn consulter(state: &AppState, admin: &Personne, cible: &str) -> Result<(), Response> {
@@ -69,6 +70,19 @@ pub async fn voir_messagerie(
     let plage = demande.plage(&state).await?;
     consulter(&state, &admin, &sub).await?;
     Ok(ok(&messagerie::lire(state.pool(), &sub, &plage)
+        .await
+        .map_err(bd)?))
+}
+
+pub async fn voir_virage(
+    State(state): State<AppState>,
+    admin: Personne,
+    Path(sub): Path<String>,
+    Query(demande): Query<Demande>,
+) -> Result<Response, Response> {
+    let plage = demande.plage(&state).await?;
+    consulter(&state, &admin, &sub).await?;
+    Ok(ok(&virage::lire(state.pool(), &sub, &plage)
         .await
         .map_err(bd)?))
 }
@@ -307,7 +321,7 @@ mod tests {
                 assert!(r.texte().contains("sablier:admin"), "{m} {chemin}");
             }
         }
-        assert_eq!(vues, 15);
+        assert_eq!(vues, 16);
         assert_eq!(e.lignes_de("sub-bruno").await, avant);
         let journal: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM consultations")
             .fetch_one(e.state.pool())

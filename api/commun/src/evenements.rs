@@ -9,6 +9,7 @@ pub const ID_MAX: usize = 200;
 pub enum Source {
     Entracte,
     Estompe,
+    Virage,
 }
 
 impl Source {
@@ -16,6 +17,7 @@ impl Source {
         match self {
             Source::Entracte => "entracte",
             Source::Estompe => "estompe",
+            Source::Virage => "virage",
         }
     }
 }
@@ -59,6 +61,24 @@ impl GenreBadge {
 pub enum Sens {
     Donnee,
     Recue,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Trajet {
+    pub sans_destination: bool,
+    pub distance_m: u32,
+    pub conduite_s: u32,
+    pub arret_s: u32,
+    pub bouchons_s: u32,
+    pub nuit_s: u32,
+    pub sans_pause_s: u32,
+    pub vitesse_max_kmh: u32,
+    pub detours: u32,
+    pub gagne_s: u32,
+    pub recalculs: u32,
+    pub carburant_cents: u32,
+    pub peage_cents: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +142,10 @@ pub enum Donnees {
     EstompeCinemaTemps { secondes: u32 },
     #[serde(rename = "estompe.cinema.seance")]
     EstompeCinemaSeance {},
+    #[serde(rename = "virage.trajet")]
+    VirageTrajet(Trajet),
+    #[serde(rename = "virage.effacement")]
+    VirageEffacement {},
 }
 
 impl Donnees {
@@ -141,6 +165,8 @@ impl Donnees {
             Donnees::EstompePartageEcran { .. } => "estompe.partage_ecran",
             Donnees::EstompeCinemaTemps { .. } => "estompe.cinema.temps",
             Donnees::EstompeCinemaSeance {} => "estompe.cinema.seance",
+            Donnees::VirageTrajet(_) => "virage.trajet",
+            Donnees::VirageEffacement {} => "virage.effacement",
         }
     }
 
@@ -160,6 +186,7 @@ impl Donnees {
             | Donnees::EstompePartageEcran { .. }
             | Donnees::EstompeCinemaTemps { .. }
             | Donnees::EstompeCinemaSeance {} => Source::Estompe,
+            Donnees::VirageTrajet(_) | Donnees::VirageEffacement {} => Source::Virage,
         }
     }
 
@@ -345,6 +372,11 @@ mod tests {
             Donnees::EstompePartageEcran { secondes: 6 },
             Donnees::EstompeCinemaTemps { secondes: 7 },
             Donnees::EstompeCinemaSeance {},
+            Donnees::VirageTrajet(Trajet {
+                distance_m: 8,
+                ..Trajet::default()
+            }),
+            Donnees::VirageEffacement {},
         ]
     }
 
@@ -368,6 +400,8 @@ mod tests {
                 "estompe.partage_ecran",
                 "estompe.cinema.temps",
                 "estompe.cinema.seance",
+                "virage.trajet",
+                "virage.effacement",
             ]
         );
         for d in toutes() {

@@ -45,6 +45,7 @@ const RETARD_MIN_S: i64 = 180;
 const GAIN_MIN_S: f64 = 120.0;
 const STATIONS_ESSAYEES: usize = 20;
 const STATIONS_PROPOSEES: usize = 6;
+const TRANCHE_MIN_M: f64 = 50_000.0;
 const ABORDS_STATION_M: f64 = 10_000.0;
 const DETOUR_MAX_S: f64 = 480.0;
 
@@ -293,11 +294,7 @@ pub async fn trajets(
             exclure_peages: true,
             ..options
         };
-        match v.valhalla.itineraire(&lieux, &options).await {
-            Ok(it) => Some(it),
-            Err(ErreurRoutage::SansItineraire) => None,
-            Err(e) => return Err(e.into()),
-        }
+        v.valhalla.itineraire(&lieux, &options).await.ok()
     } else {
         None
     };
@@ -357,7 +354,7 @@ pub async fn trajets(
             "type": genre,
             "retard_s": genes.iter().filter(|g| !g.fermee).map(|g| g.retard_s).sum::<i64>(),
             "fermeture": genes.iter().any(|g| g.fermee),
-            "trafic": v.trafic.json(etat),
+            "trafic": v.trafic.json(etat, chrono.trace.longueur_m()),
             "limites": limites.iter().map(|l| json!([l.debut, l.kmh, l.double_sens])).collect::<Vec<_>>(),
             "geometrie": encoder_polyline6(&it.points),
             "distance_m": distance_m.round() as i64,
@@ -379,6 +376,7 @@ pub async fn stations_du_trajet(
     v: &AppState,
     carburant: &str,
     points: Vec<Point>,
+    options: &Options,
 ) -> Result<Vec<Value>, ErreurCalcul> {
     let trace = Trace::new(simplifier(&points, 5.0));
     let mut proches: Vec<(f64, Station)> = stations(v.pool(), carburant, trace.bbox(COULOIR_M))
@@ -390,8 +388,19 @@ pub async fn stations_du_trajet(
         })
         .collect();
     proches.sort_by_key(|(_, s)| s.prix_mil);
+    let tranche_m = (trace.longueur_m() / STATIONS_PROPOSEES as f64).max(TRANCHE_MIN_M);
+    let mut vues: HashMap<usize, usize> = HashMap::new();
+    let mut essais: Vec<(usize, f64, Station)> = proches
+        .into_iter()
+        .map(|(m, s)| {
+            let rang = vues.entry((m / tranche_m) as usize).or_default();
+            *rang += 1;
+            (*rang, m, s)
+        })
+        .collect();
+    essais.sort_by_key(|(rang, _, _)| *rang);
     let mut sortie = Vec::new();
-    for (m, s) in proches.into_iter().take(STATIONS_ESSAYEES) {
+    for (_, m, s) in essais.into_iter().take(STATIONS_ESSAYEES) {
         let duree = async |points: &[Point]| {
             let lieux: Vec<Lieu> = points
                 .iter()
@@ -400,7 +409,7 @@ pub async fn stations_du_trajet(
                     arret: true,
                 })
                 .collect();
-            let it = v.valhalla.itineraire(&lieux, &Options::default()).await?;
+            let it = v.valhalla.itineraire(&lieux, options).await?;
             Ok::<f64, ErreurRoutage>(it.legs.iter().map(|l| l.temps_s).sum())
         };
         let (avant, apres) = (
@@ -420,16 +429,18 @@ pub async fn stations_du_trajet(
         if detour > DETOUR_MAX_S {
             continue;
         }
-        sortie.push(json!({
+        let station = json!({
             "id": s.id.to_string(), "adresse": s.adresse, "ville": s.ville,
             "lat": s.point.lat, "lon": s.point.lon, "prix_mil": s.prix_mil,
             "distance_m": m.round() as i64, "detour_s": detour.round() as i64,
-        }));
+        });
+        sortie.push((s.prix_mil, station));
         if sortie.len() == STATIONS_PROPOSEES {
             break;
         }
     }
-    Ok(sortie)
+    sortie.sort_by_key(|(prix, _)| *prix);
+    Ok(sortie.into_iter().map(|(_, station)| station).collect())
 }
 
 fn lieu_json(e: &Etape, p: Point, heure: DateTime<Utc>) -> Value {

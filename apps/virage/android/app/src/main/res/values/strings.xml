@@ -17,6 +17,8 @@
   <string name="veille_voiture_detail">Limitation et alertes jusqu\'au débranchement</string>
   <string name="suivi_refuse">Guidage et alertes arrêtés</string>
   <string name="suivi_refuse_detail">Android a refusé de suivre ta position. À l\'arrêt, ouvre Virage sur le téléphone et démarre le trajet.</string>
+  <string name="guidage_interrompu">Guidage interrompu</string>
+  <string name="guidage_interrompu_detail">Android a fermé Virage. À l\'arrêt, touche pour reprendre le trajet.</string>
   <string name="autoriser">Autoriser</string>
   <string name="position_refusee">Virage a besoin de ta position. À l\'arrêt, touche Autoriser puis réponds sur le téléphone.</string>
   <string name="pret">Prêt à partir</string>
@@ -111,6 +113,11 @@
     <item quantity="many">%d minutes de moins</item>
     <item quantity="other">%d minutes de moins</item>
   </plurals>
+  <plurals name="detour_cout">
+    <item quantity="one">%d minute de plus</item>
+    <item quantity="many">%d minutes de plus</item>
+    <item quantity="other">%d minutes de plus</item>
+  </plurals>
   <string name="prendre">Prendre</string>
   <string name="ignorer">Ignorer</string>
   <string name="limite_pluie">Pluie</string>
@@ -118,6 +125,7 @@
   <string name="hors_reseau">Sans réseau</string>
   <string name="trajet_hors_reseau">Calculé sur le téléphone, le serveur ne répond pas.</string>
   <string name="couts_inconnus">Péage, carburant et bouchons inconnus sans réseau</string>
+  <string name="trajet_du_telephone">Trajet du téléphone, sans bouchons ni fermetures</string>
   <string name="limite">Vitesse limitée à %d</string>
   <string name="maisons">Tes maisons</string>
   <string name="travails">Tes lieux de travail</string>
@@ -141,6 +149,10 @@
   <string name="consommation_detail">Elle sert au coût du trajet. Sans elle, Virage compte 6,5 L/100 km.</string>
   <string name="consommation_refusee">Entre un nombre entre 0 et 40.</string>
   <string name="mes_lieux">Tes lieux</string>
+  <string name="ton_compte">Ton compte</string>
+  <string name="se_deconnecter">Se déconnecter</string>
+  <string name="deconnexion_titre">Se déconnecter de Virage ?</string>
+  <string name="deconnexion_detail">Le trajet en cours s\'arrête. Tes lieux et tes réglages restent sur ce téléphone.</string>
   <string name="forme_fleche">Flèche</string>
   <string name="forme_goutte">Goutte</string>
   <string name="forme_voiture">Voiture</string>

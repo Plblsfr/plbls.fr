@@ -244,6 +244,26 @@ paths:
         "403": {$ref: "#/components/responses/403"}
         "502": {$ref: "#/components/responses/502"}
         "503": {$ref: "#/components/responses/503"}
+  /virage/statistiques:
+    post:
+      summary: "Résumé d'une conduite finie, transmis à Sablier. À n'appeler qu'avec l'accord de la personne : {id: uuid créé par le téléphone (renvoyé, il ne compte qu'une fois), fin: date RFC 3339 (un an au plus), distance_m, conduite_s (temps passé à rouler), sans_destination?: bool, arret_s?, bouchons_s?, nuit_s?, sans_pause_s?, vitesse_max_kmh?, detours?, gagne_s?, recalculs?, carburant_cents?, peage_cents?}. Entiers positifs, 0 par défaut. Tout autre champ est ignoré, jamais transmis ni écrit dans les logs. 60 par minute"
+      responses:
+        "202": {description: mis dans la file de Sablier}
+        "400": {description: invalid_trip (à ne pas renvoyer)}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "502": {$ref: "#/components/responses/502"}
+        "503": {description: "aegis_unavailable, ou statistics_unavailable : file des statistiques absente ou injoignable, à renvoyer plus tard"}
+    delete:
+      summary: "Efface de Sablier toutes les statistiques de conduite de la personne. 60 par minute"
+      responses:
+        "202": {description: mis dans la file de Sablier}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "502": {$ref: "#/components/responses/502"}
+        "503": {description: "aegis_unavailable, ou statistics_unavailable : file des statistiques absente ou injoignable, à renvoyer plus tard"}
   /carte-routiere:
     get:
       summary: "Version de la carte routière de Valhalla : {version}. Elle change à chaque reconstruction des tuiles. 300 requêtes par minute, partagées avec les tuiles"
@@ -283,7 +303,7 @@ paths:
         "429": {description: too_many_requests (en-tête Retry-After)}
   /trajets/carburant:
     post:
-      summary: "Six stations au plus sur un trajet, de la moins chère à la plus chère, à moins de 3 km du tracé et de 8 min de détour, sans rien enregistrer : {geometrie (polyline6 du trajet restant), carburant: gazole|sp95|sp98|e10|e85|gplc}. Réponse {lieux: [{id, adresse, ville, lat, lon, prix_mil, distance_m (depuis le début du tracé), detour_s}]}. Partage la limite du calcul d'un voyage : 10 par minute"
+      summary: "Six stations au plus, réparties le long d'un trajet, de la moins chère à la plus chère, à moins de 3 km du tracé et de 8 min de détour, sans rien enregistrer : {geometrie (polyline6 du trajet restant), carburant: gazole|sp95|sp98|e10|e85|gplc, eviter_peages?: bool, eviter_autoroutes?: bool, eviter_ferries?: bool (pour mesurer le détour)}. Réponse {lieux: [{id, adresse, ville, lat, lon, prix_mil, distance_m (depuis le début du tracé), detour_s}]}. Partage la limite du calcul d'un voyage : 10 par minute"
       responses:
         "200": {description: ok}
         "400": {description: "invalid_geometry / invalid_fuel", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -294,7 +314,7 @@ paths:
         "502": {description: routing_unavailable (Valhalla injoignable)}
   /trajets:
     post:
-      summary: "Trajets immédiats entre deux points, sans rien enregistrer : {depart: {lat, lon, cap?: 0 à 359}, arrivee: {lat, lon}, etape?: {lat, lon}|null (arrêt en chemin), eviter_peages?: bool, eviter_autoroutes?: bool, eviter_ferries?: bool, recalcul?: bool (un seul trajet, sans variante sans péage ni tarif de péage), vehicule_id?: uuid|null, carburant?: gazole|sp95|sp98|e10|e85|gplc|null, conso_l_100?: de 0 à 40|null (ces deux champs passent avant ceux du véhicule)}. Réponse {trajets: [{type: rapide|sans_bouchon|sans_peage, retard_s (bouchons), fermeture (route fermée sur le trajet, selon TomTom ou Bison Futé), trafic: {etat: fraiche|ancienne|absente, active (false sans clé TomTom)} (état des bouchons sur ce trajet), limites: [[indice dans geometrie, km/h ou null si inconnue, route à double sens sans séparation : bool]], geometrie (polyline6), distance_m, duree_s, routes, manoeuvres: [{type (Valhalla), debut (indice dans geometrie), duree_s, sortie, rue, panneau, texte, alerte, avant, apres}], peage, carburant: {carburant, litres, prix_litre_mil, source, montant_cents, conso_l_100, par_defaut}, total_cents}]} ; sans_bouchon seulement si le détour fait gagner au moins 2 min ; sans_peage seulement si le trajet rapide a un péage, ou à la place du rapide avec eviter_peages. duree_s ne compte pas retard_s. Partage la limite du calcul d'un voyage : 10 par minute"
+      summary: "Trajets immédiats entre deux points, sans rien enregistrer : {depart: {lat, lon, cap?: 0 à 359}, arrivee: {lat, lon}, etape?: {lat, lon}|null (arrêt en chemin), eviter_peages?: bool, eviter_autoroutes?: bool, eviter_ferries?: bool, recalcul?: bool (un seul trajet, sans variante sans péage ni tarif de péage), vehicule_id?: uuid|null, carburant?: gazole|sp95|sp98|e10|e85|gplc|null, conso_l_100?: de 0 à 40|null (ces deux champs passent avant ceux du véhicule)}. Réponse {trajets: [{type: rapide|sans_bouchon|sans_peage, retard_s (bouchons), fermeture (route fermée sur le trajet, selon TomTom ou Bison Futé), trafic: {etat: fraiche|ancienne|absente, active (false sans clé TomTom), verifie_m (longueur vérifiée depuis le départ, 200000 au plus, 0 si absente)} (état des bouchons sur ce trajet), limites: [[indice dans geometrie, km/h ou null si inconnue, route à double sens sans séparation : bool]], geometrie (polyline6), distance_m, duree_s, routes, manoeuvres: [{type (Valhalla), debut (indice dans geometrie), duree_s, sortie, rue, panneau, texte, alerte, avant, apres}], peage, carburant: {carburant, litres, prix_litre_mil, source, montant_cents, conso_l_100, par_defaut}, total_cents}]} ; sans_bouchon seulement si le détour fait gagner au moins 2 min ; sans_peage seulement si le trajet rapide a un péage, ou à la place du rapide avec eviter_peages. duree_s ne compte pas retard_s. Partage la limite du calcul d'un voyage : 10 par minute"
       responses:
         "200": {description: ok}
         "400": {description: "invalid_position (absente, ou hors de la France métropolitaine et de la Corse) / invalid_vehicle / invalid_fuel / invalid_consumption", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}

@@ -1,6 +1,6 @@
-import { ajouterJours, avancement, duree, jourCourt, jourLong, joursEntre, MOIS_COURTS, nombre, part, pluriel, versDate } from './formats'
+import { ajouterJours, avancement, distance, duree, euros, jourCourt, jourLong, joursEntre, MOIS_COURTS, nombre, part, pluriel, versDate } from './formats'
 import { contient, debutDe } from './periodes'
-import type { Domaine, Entracte, JourDuree, Messagerie, Periode, Salon, SansAcces, Serie, Series, Stats, TropheeDebloque, TropheeEnCours, Trophees, Usage } from './sablier'
+import type { Domaine, Entracte, JourDuree, Messagerie, Periode, Salon, SansAcces, Serie, Series, Stats, TropheeDebloque, TropheeEnCours, Trophees, Usage, Virage } from './sablier'
 
 export type NomSalon = (serveur: string, salon: string) => string | null
 
@@ -15,8 +15,8 @@ export const salonVocal = (s: Salon, nom: NomSalon, absent = SALON_SUPPRIME): st
   return n ? `salon « ${n} »` : absent
 }
 
-export const NOM_DOMAINE: Record<Domaine, string> = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie et vocal' }
-export const ICONE_DOMAINE = { usage: 'horloge', entracte: 'film', messaging: 'bulle' } as const
+export const NOM_DOMAINE: Record<Domaine, string> = { usage: 'Utilisation', entracte: 'Entracte', messaging: 'Messagerie et vocal', virage: 'Virage' }
+export const ICONE_DOMAINE = { usage: 'horloge', entracte: 'film', messaging: 'bulle', virage: 'voiture' } as const
 
 const NOM_SECTION: Record<string, string> = { messagerie: 'Messagerie', entracte: 'Entracte', regie: 'Régie', sablier: 'Stats', admin: 'Administration', autre: 'Autre' }
 const NOM_PLATEFORME: Record<string, string> = { web: 'Web', pwa: 'App web', windows: 'Windows', android: 'Android' }
@@ -135,8 +135,34 @@ export function carteMessagerie(m: Messagerie, nom: NomSalon, absent = SALON_SUP
   return c
 }
 
+export function carteVirage(v: Virage | SansAcces): Carte {
+  if (!v.access) return carte('virage', 'sans-acces')
+  if (v.trips <= 0) return carte('virage', 'vide')
+  const c = carte('virage', 'pleine')
+  c.chiffre = { valeur: distance(v.meters), unite: v.meters >= 2000 ? 'parcourus' : 'parcouru' }
+  c.tuiles = [
+    { label: v.trips >= 2 ? 'Conduites' : 'Conduite', valeur: nombre(v.trips) },
+    ...(v.average_speed_kmh ? [{ label: 'Vitesse moyenne', valeur: `${nombre(v.average_speed_kmh)} km/h` }] : []),
+    ...(v.top_speed_kmh > 0 ? [{ label: 'Vitesse maximale', valeur: `${nombre(v.top_speed_kmh)} km/h` }] : []),
+  ]
+  const ligne = (label: string, n: number, valeur: string) => { if (n > 0) c.lignes.push({ label, valeur }) }
+  ligne('Temps à rouler', v.driving_seconds, duree(v.driving_seconds))
+  ligne('Temps à l’arrêt', v.stopped_seconds, duree(v.stopped_seconds))
+  ligne('Dans les bouchons', v.traffic_seconds, duree(v.traffic_seconds))
+  ligne('De nuit', v.night_seconds, duree(v.night_seconds))
+  ligne('Sans destination', v.trips_without_destination, pluriel(v.trips_without_destination, 'conduite', 'conduites'))
+  if (v.trips >= 2) ligne('Plus longue conduite', v.longest_trip_meters, distance(v.longest_trip_meters))
+  ligne('Plus long moment sans pause', v.longest_drive_seconds, duree(v.longest_drive_seconds))
+  if (v.biggest_day && v.biggest_day.meters < v.meters) ligne('Plus grosse journée', v.biggest_day.meters, `${jourCourt(v.biggest_day.day)} · ${distance(v.biggest_day.meters)}`)
+  ligne('Détours acceptés', v.detours, `${nombre(v.detours)}${v.saved_seconds > 0 ? ` · ${duree(v.saved_seconds)} de gagné` : ''}`)
+  ligne('Recalculs', v.reroutes, nombre(v.reroutes))
+  ligne('Carburant estimé', v.fuel_cents, euros(v.fuel_cents))
+  ligne('Péages estimés', v.toll_cents, euros(v.toll_cents))
+  return c
+}
+
 export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent = SALON_SUPPRIME): Carte[] {
-  const liste = [carteUsage(stats.usage, aujourdhui), carteEntracte(stats.entracte), carteMessagerie(stats.messaging, nom, absent)]
+  const liste = [carteUsage(stats.usage, aujourdhui), carteEntracte(stats.entracte), carteMessagerie(stats.messaging, nom, absent), ...(stats.virage.access ? [carteVirage(stats.virage)] : [])]
   const rang = { pleine: 0, vide: 1, 'sans-acces': 2 }
   return liste.map((c, i) => ({ c, i })).sort((a, b) => rang[a.c.etat] - rang[b.c.etat] || a.i - b.i).map((x) => x.c)
 }
@@ -144,6 +170,7 @@ export function cartes(stats: Stats, nom: NomSalon, aujourdhui: string, absent =
 export const estVide = (stats: Stats, domaine: Domaine): boolean => {
   if (domaine === 'usage') return carteUsage(stats.usage, stats.usage.to).etat === 'vide'
   if (domaine === 'entracte') return carteEntracte(stats.entracte).etat === 'vide'
+  if (domaine === 'virage') return carteVirage(stats.virage).etat === 'vide'
   return carteMessagerie(stats.messaging, () => null).etat === 'vide'
 }
 
@@ -151,6 +178,7 @@ export const TEXTE_VIDE: Record<Domaine, { rien: string; jamais: string }> = {
   usage: { rien: 'Pas de temps actif', jamais: 'Pas encore de temps actif' },
   entracte: { rien: 'Rien regardé', jamais: 'Rien regardé pour l’instant' },
   messaging: { rien: 'Ni message ni vocal', jamais: 'Ni message ni vocal pour l’instant' },
+  virage: { rien: 'Aucune conduite', jamais: 'Aucune conduite pour l’instant' },
 }
 
 export const SANS_ACCES: Partial<Record<Domaine, { titre: string; texte: string }>> = {

@@ -39,11 +39,11 @@ Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `ent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
 le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
-seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
+seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
 Il porte aussi la file d'évènements des statistiques (Redis Stream `sablier:evenements`), sous un second utilisateur, `sablier`, créé par la
 ligne de commande du service (`--user`, mot de passe `SABLIER_REDIS_PASSWORD`) : son ACL ne lui laisse que les clés `sablier:*` et les
 commandes de la file (`XADD`, `XREADGROUP`, `XACK`, `XGROUP CREATE`, connexion). Le préfixe `sablier:` est réservé à cette file : aucun
-autre service n'y écrit. `entracte-api` et `estompe-api` y publient, `sablier-api` la consomme ; aucun n'attend Redis pour
+autre service n'y écrit. `entracte-api`, `estompe-api` et `escale-api` y publient, `sablier-api` la consomme ; aucun n'attend Redis pour
 démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission, consommation reprise au retour).
 `entracte-api` monte `ENTRACTE_MEDIAS` en lecture seule et garde ses transcodages dans le volume `entracte-transcodage`.
 `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
@@ -54,7 +54,8 @@ Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
 10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `escale-api` ne l'attend pas : le calcul
 d'itinéraire répond 502 tant qu'il n'est pas prêt. `escale-api` monte ce volume en lecture seule pour donner les tuiles à Virage. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
-Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
+Rafraîchir les données : `VALHALLA_RECONSTRUCTION_JOURS` (30 par défaut, 0 : jamais) reconstruit la carte à côté de l'ancienne, la nuit, dès qu'elle a cet âge
+([détail](../docs/escale/README.md#valhalla)). À la main, sans itinéraire pendant le build : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
 
 `photon` (recherche de magasins de Virage, image non officielle `photon-docker`) n'est joint que par `escale-api` (`ESCALE_PHOTON_URL=http://photon:2322`, `plbls.env`) et n'a pas de domaine.
@@ -77,7 +78,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
-   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
+   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
 
 Variables communes, de même nom et de même sens partout :
@@ -86,7 +87,7 @@ Variables communes, de même nom et de même sens partout :
 |---|---|---|
 | `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, vigie : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
-| `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte et Estompe (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
+| `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
 | `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale, pellicule, vigie (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |

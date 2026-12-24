@@ -1,5 +1,5 @@
 import type { IconName } from '@plbls/ui-svelte'
-import { fichierAt, requestAt } from '../../lib/api'
+import { ApiError, fichierAt, requestAt } from '../../lib/api'
 import type { GenreBadge } from '../entracte/badges'
 import { config } from '../../lib/config'
 import { telecharger } from '../../lib/telechargements.svelte'
@@ -17,14 +17,14 @@ export interface SablierMe {
   sub: string
   name: string
   email: string
-  permissions: { access: boolean; admin: boolean; entracte?: boolean }
+  permissions: { access: boolean; admin: boolean; entracte?: boolean; virage?: boolean }
   sections: string[]
   heartbeat_seconds?: number
 }
 
 export type Periode = 'week' | 'month' | 'year' | 'all'
-export type Domaine = 'usage' | 'entracte' | 'messaging'
-export type Unite = 'count' | 'seconds' | 'days' | 'date'
+export type Domaine = 'usage' | 'entracte' | 'messaging' | 'virage'
+export type Unite = 'count' | 'seconds' | 'meters' | 'days' | 'date'
 
 export interface JourDuree { day: string; seconds: number }
 export interface Plage { period: string; from: string; to: string }
@@ -75,10 +75,32 @@ export interface Messagerie extends Plage {
   screen_share_seconds: number
 }
 
+export interface Virage extends Plage {
+  access: true
+  trips: number
+  trips_without_destination: number
+  meters: number
+  driving_seconds: number
+  stopped_seconds: number
+  traffic_seconds: number
+  night_seconds: number
+  average_speed_kmh: number | null
+  top_speed_kmh: number
+  detours: number
+  saved_seconds: number
+  reroutes: number
+  fuel_cents: number
+  toll_cents: number
+  longest_trip_meters: number
+  longest_drive_seconds: number
+  biggest_day: { day: string; meters: number } | null
+}
+
 export interface Stats {
   usage: Usage
   entracte: Entracte | SansAcces
   messaging: Messagerie
+  virage: Virage | SansAcces
 }
 
 export interface Progres { value: number; next_threshold: number; unit: Unite }
@@ -130,6 +152,7 @@ export interface Recap {
   usage: Usage
   entracte?: Omit<Entracte, 'access'>
   messaging: Messagerie
+  virage?: Omit<Virage, 'access'>
   highlights: Fait[]
   trophies: TropheePublic[]
   streak: { global?: number; entracte?: number; messaging?: number }
@@ -201,10 +224,20 @@ const appel = <T>(methode: string, chemin: string, corps?: unknown) => requestAt
 const enc = encodeURIComponent
 const lire = <T>(chemin: string, periode: Periode, date: string) => appel<T>('GET', `${chemin}?period=${periode}&date=${enc(date)}`)
 
+async function lireVirage(chemin: string, periode: Periode, date: string): Promise<Virage | SansAcces> {
+  try {
+    return await lire<Virage | SansAcces>(chemin, periode, date)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return { access: false }
+    throw e
+  }
+}
+
 const lectures = (prefixe: string) => ({
   usage: (periode: Periode, date: string) => lire<Usage>(`${prefixe}/usage`, periode, date),
   entracte: (periode: Periode, date: string) => lire<Entracte | SansAcces>(`${prefixe}/entracte`, periode, date),
   messagerie: (periode: Periode, date: string) => lire<Messagerie>(`${prefixe}/messaging`, periode, date),
+  virage: (periode: Periode, date: string) => lireVirage(`${prefixe}/virage`, periode, date),
   trophees: () => appel<Trophees>('GET', `${prefixe}/trophies`),
   series: () => appel<Series>('GET', `${prefixe}/streaks`),
   recaps: () => appel<RecapResume[]>('GET', `${prefixe}/recaps`),

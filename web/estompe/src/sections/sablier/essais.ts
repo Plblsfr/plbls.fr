@@ -1,4 +1,4 @@
-import type { Catalogue, ClientSablier, Entracte, Journal, Personnes, TropheeAdmin, Messagerie, Partage, Profil, Recap, RecapResume, Series, Stats, Trophees, Usage } from './sablier'
+import type { Catalogue, ClientSablier, Entracte, Journal, Personnes, TropheeAdmin, Messagerie, Partage, Profil, Recap, RecapResume, Series, Stats, Trophees, Usage, Virage } from './sablier'
 
 export const AUJOURDHUI = '2026-11-18'
 export const SERVEUR = 's1'
@@ -6,13 +6,16 @@ export const SERVEUR = 's1'
 export const usage = (over: Partial<Usage> = {}): Usage => ({ period: 'month', from: '2026-11-01', to: '2026-11-30', seconds: 0, by_day: [], by_section: [], by_platform: [], longest_day: null, active_days: 0, first_day: '2026-09-03', ...over })
 export const entracte = (over: Partial<Entracte> = {}): Entracte => ({ access: true, period: 'month', from: '2026-11-01', to: '2026-11-30', seconds: 0, movies_watched: 0, episodes_watched: 0, series_completed: 0, longest_session: 0, biggest_day: null, most_episodes_in_a_row: 0, abandoned: 0, intros_skipped: 0, cinema_seconds: 0, cinema_sessions: 0, ...over })
 export const messagerie = (over: Partial<Messagerie> = {}): Messagerie => ({ period: 'month', from: '2026-11-01', to: '2026-11-30', total: 0, private: 0, by_channel: [], top_channel: null, busiest_day: null, reactions_given: 0, reactions_received: 0, top_emoji: null, files: 0, voice_seconds: 0, private_voice_seconds: 0, longest_call: 0, top_voice_channel: null, screen_share_seconds: 0, ...over })
+export const virage = (over: Partial<Virage> = {}): Virage => ({ access: true, period: 'month', from: '2026-11-01', to: '2026-11-30', trips: 0, trips_without_destination: 0, meters: 0, driving_seconds: 0, stopped_seconds: 0, traffic_seconds: 0, night_seconds: 0, average_speed_kmh: null, top_speed_kmh: 0, detours: 0, saved_seconds: 0, reroutes: 0, fuel_cents: 0, toll_cents: 0, longest_trip_meters: 0, longest_drive_seconds: 0, biggest_day: null, ...over })
+export const virageRempli = (): Virage => virage({ trips: 14, trips_without_destination: 5, meters: 842_300, driving_seconds: 41_400, stopped_seconds: 3900, traffic_seconds: 5400, night_seconds: 0, average_speed_kmh: 73, top_speed_kmh: 131, detours: 2, saved_seconds: 1260, reroutes: 3, fuel_cents: 6840, toll_cents: 2310, longest_trip_meters: 312_000, longest_drive_seconds: 7500, biggest_day: { day: '2026-11-08', meters: 402_000 } })
 
 export const statsPleines = (): Stats => ({
   usage: usage({ seconds: 112_800, active_days: 16, longest_day: { day: '2026-11-08', seconds: 15_000 }, by_day: [{ day: '2026-11-01', seconds: 3600 }, { day: '2026-11-08', seconds: 15_000 }], by_section: [{ section: 'entracte', seconds: 60_000 }, { section: 'messagerie', seconds: 52_800 }], by_platform: [{ platform: 'windows', seconds: 100_000 }, { platform: 'android', seconds: 12_800 }] }),
   entracte: entracte({ seconds: 79_500, movies_watched: 4, episodes_watched: 23, series_completed: 1, longest_session: 13_200, biggest_day: { day: '2026-11-08', seconds: 18_900 }, most_episodes_in_a_row: 5, abandoned: 2, intros_skipped: 0, cinema_seconds: 23_400, cinema_sessions: 3 }),
   messaging: messagerie({ total: 642, private: 118, by_channel: [{ server: SERVEUR, channel: 'c1', messages: 281 }, { server: SERVEUR, channel: 'disparu', messages: 139 }], top_channel: { server: SERVEUR, channel: 'c1', messages: 281 }, busiest_day: { day: '2026-11-14', messages: 96 }, reactions_given: 87, reactions_received: 112, top_emoji: { emoji: '🎉', count: 41 }, files: 28, voice_seconds: 33_600, longest_call: 9300, top_voice_channel: { server: SERVEUR, channel: 'v1', seconds: 20_000 }, screen_share_seconds: 6600 }),
+  virage: { access: false },
 })
-export const statsVides = (premier: string | null = '2026-09-03'): Stats => ({ usage: usage({ first_day: premier }), entracte: entracte(), messaging: messagerie() })
+export const statsVides = (premier: string | null = '2026-09-03'): Stats => ({ usage: usage({ first_day: premier }), entracte: entracte(), messaging: messagerie(), virage: { access: false } })
 
 export const trophees = (): Trophees => ({
   unlocked: [
@@ -56,6 +59,7 @@ export function fauxClient(over: Partial<ClientSablier> = {}): ClientSablier {
     usage: async () => statsPleines().usage,
     entracte: async () => statsPleines().entracte,
     messagerie: async () => statsPleines().messaging,
+    virage: async () => statsPleines().virage,
     trophees: async () => trophees(),
     series: async () => series(),
     nonVus: async () => ({ trophies: 0, recaps: 0 }),

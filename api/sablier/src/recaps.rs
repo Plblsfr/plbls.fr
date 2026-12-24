@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::{
-    domaines::{entracte, messagerie},
+    domaines::{entracte, messagerie, virage},
     droits::Droits,
     etat::AppState,
     garde::Personne,
@@ -155,6 +155,9 @@ pub async fn contenu(
     }
     if let Some(e) = entracte {
         c["entracte"] = json!(e);
+    }
+    if droits.virage {
+        c["virage"] = json!(virage::lire(pool, sub, &plage).await?);
     }
     Ok(c)
 }

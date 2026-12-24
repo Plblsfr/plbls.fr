@@ -17,6 +17,7 @@ private const val PART_COMMUNE = 0.4
 private const val COMMUN_M = 150.0
 private const val AFFICHAGE_M = 2000.0
 private const val PRECISION_M = 200.0
+private const val MEME_LIEU_M = 300.0
 private const val OUBLI_MS = 5 * 60_000L
 private const val SIGNAL_M = 1500
 const val ZONE = "zone_danger"
@@ -37,7 +38,7 @@ data class Alerte(
   val source: String = "",
 )
 
-data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
+data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false, val horizonM: Double = 0.0)
 
 data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val ecart: Double = 0.0) {
   private val longueur by lazy { Ligne(alerte.points).longueur }
@@ -158,7 +159,9 @@ class Veille {
     vues.values.removeAll { maintenant - it > OUBLI_MS }
     val nouvelles = devant.filter { it.debut - parcouru <= seuil(vitesse) && !it.discrete(parcouru) && vues.put(it.alerte.id, maintenant) == null }
       .filterNot { it.alerte.genre == ZONE && it.debut > parcouru && it.debut <= couverte }
-      .distinctBy { it.alerte.titre }
+      .fold(emptyList<Reperee>()) { dites, suivante ->
+        if (dites.any { it.alerte.titre == suivante.alerte.titre && suivante.debut <= it.fin + MEME_LIEU_M }) dites else dites + suivante
+      }
     return proche to nouvelles.joinToString(". ") { annonce(it, parcouru) }.ifEmpty { null }
   }
 
