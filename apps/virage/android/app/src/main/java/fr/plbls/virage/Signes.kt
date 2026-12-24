@@ -26,7 +26,7 @@ private const val MARGE_PASTILLE_DP = 7
 class Signe(val icone: Int, val voiture: Int)
 
 enum class Nature(val icone: Int, val fond: Int = R.color.signal, val encre: Int = R.color.encre_signal) {
-  ZONE_DANGER(R.drawable.ic_alerte, R.color.zone, R.color.encre_zone),
+  ZONE_DANGER(R.drawable.ic_gendarme, R.color.zone, R.color.encre_zone),
   ACCIDENT(R.drawable.ic_accident),
   BOUCHON(R.drawable.ic_bouchon),
   TRAVAUX(R.drawable.ic_travaux),
