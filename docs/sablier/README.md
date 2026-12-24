@@ -1,9 +1,9 @@
 # Sablier
 
-Service de statistiques de plbls.fr, à part d'Estompe et d'Entracte : il reçoit leurs évènements par une file, compte le temps
+Service de statistiques de plbls.fr, à part d'Estompe, d'Entracte et de Virage : il reçoit leurs évènements par une file, compte le temps
 d'utilisation de l'app et garde des agrégats par jour. Les statistiques viennent par lots ; ce document décrit ce qui existe aujourd'hui :
 le socle du service, la file d'évènements (format, émission, consommation, stockage, purge), le temps d'utilisation, les statistiques
-d'Entracte et de la messagerie, les trophées, les séries de jours, les récaps, le partage sur le profil, l'administration
+d'Entracte, de la messagerie et de Virage, les trophées, les séries de jours, les récaps, le partage sur le profil, l'administration
 (vue par personne, totaux, journal des consultations), l'export et l'effacement.
 
 | Où | Quoi |
@@ -19,7 +19,7 @@ Déclarées à aegis par manifeste (application `sablier`, renvoyé toutes les 1
 
 | Permission | Ouvre |
 |---|---|
-| `sablier:access` | ses statistiques (temps d'utilisation, Entracte, messagerie), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
+| `sablier:access` | ses statistiques (temps d'utilisation, Entracte, messagerie, Virage), ses trophées, ses badges d'Entracte, ses séries, ses récaps, ses réglages de partage, la liste des admins qui ont consulté ses stats (`GET /views`), l'export (`GET /export`) et l'effacement (`DELETE /data`) de ses données, et les stats et trophées publics d'une autre personne (`GET /profiles/{user}`) |
 | `sablier:admin` | configuration des trophées (`/admin/trophies`, `/admin/catalogue`), statistiques, trophées et récaps de n'importe qui (`/admin/people/{sub}/…`), totaux globaux (`/admin/totals`), journal des consultations (`/admin/audit`), effacement des données d'une personne |
 
 La personne visée n'est un paramètre que sur les routes `sablier:admin` (`/admin/people/{sub}/…`) : les routes `sablier:access` lisent
@@ -33,8 +33,8 @@ tout est refusé.
 
 `GET /me` répond à toute personne connectée, sans permission Sablier : identité, permissions, `sections` (ce qu'elle peut ouvrir :
 `stats` avec `sablier:access`, `admin` avec `sablier:admin` ; vide = section à ne pas afficher) et `heartbeat_seconds`, l'intervalle des
-battements. `permissions.entracte` dit si la personne a `entracte:access` : aegis ne rend
-à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier la demande donc par
+battements. `permissions.entracte` et `permissions.virage` disent si la personne a `entracte:access` et `virage:access` : aegis ne rend
+à Sablier, dans `POST /v1/effective`, que les permissions de l'application `sablier` ; Sablier les demande donc par
 `POST /v1/check` (même cache, 30 s au plus). aegis injoignable : `GET /me` répond quand même, permissions toutes fausses.
 
 Authentification : cookie de session du gateway (`__Secure-plbls_sid`) ou `Authorization: Bearer`, vérifié par `GET /auth/me` du gateway
@@ -49,7 +49,7 @@ Un évènement (`commun::evenements::Evenement`) est un objet JSON :
 |---|---|
 | `id` | identifiant unique, 1 à 200 caractères : unique et stable par fait : déterministe dès qu'une ligne d'origine existe (ex. `import:entracte:lecture:<id>`, le même pour l'évènement réel et pour l'import de cette ligne), UUID v4 seulement sans ligne d'origine |
 | `sub` | la personne |
-| `source` | `entracte` ou `estompe` ; doit correspondre au type |
+| `source` | `entracte`, `estompe` ou `virage` ; doit correspondre au type |
 | `date` | date de l'évènement (RFC 3339) |
 | `importe` | vrai pour un évènement repris d'un historique (faux par défaut) |
 | `type`, `donnees` | type et données propres au type |
@@ -72,6 +72,8 @@ Les identifiants des données sont des identifiants publics opaques (chaînes), 
 | `estompe.partage_ecran` | `secondes` |
 | `estompe.cinema.temps` | `secondes` |
 | `estompe.cinema.seance` | aucune : une séance à plusieurs |
+| `virage.trajet` | une conduite finie, avec ou sans destination : `sans_destination`, `distance_m`, `conduite_s` (à rouler), `arret_s`, `bouchons_s`, `nuit_s`, `sans_pause_s` (plus long moment sans pause), `vitesse_max_kmh`, `detours`, `gagne_s`, `recalculs`, `carburant_cents`, `peage_cents` ; un champ absent vaut 0 |
+| `virage.effacement` | aucune : la personne efface ses conduites (voir « Virage ») |
 
 ### Émission
 
@@ -142,6 +144,12 @@ de `domaines/`). Une statistique est une somme du jour, sauf « maximum » : plu
 | `messagerie.vocal_secondes` | `<serveur>/<salon>` ou `prive` | secondes en vocal à plusieurs |
 | `messagerie.appel_max` | | maximum : durée du plus long appel terminé ce jour |
 | `messagerie.partage_secondes` | | secondes de partage d'écran |
+| `virage.trajets`, `virage.sans_destination` | | conduites, dont celles sans destination |
+| `virage.metres` | | mètres parcourus |
+| `virage.conduite_secondes`, `virage.arret_secondes`, `virage.bouchons_secondes`, `virage.nuit_secondes` | | temps à rouler, à l'arrêt, dans les bouchons, de nuit |
+| `virage.detours`, `virage.gagne_secondes`, `virage.recalculs` | | détours acceptés, temps gagné, recalculs |
+| `virage.carburant_cents`, `virage.peage_cents` | | coûts estimés, en centimes |
+| `virage.trajet_max`, `virage.sans_pause_max`, `virage.vitesse_max` | | maximums : mètres d'une conduite, secondes sans pause, km/h |
 
 ## Temps d'utilisation
 
@@ -160,14 +168,14 @@ nombre de jours actifs et premier jour d'activité.
 
 ## Statistiques par domaine
 
-`GET /entracte` et `GET /messaging` (`sablier:access`) prennent les mêmes `period` et `date` que `GET /usage` et rendent
+`GET /entracte`, `GET /messaging` et `GET /virage` (`sablier:access`) prennent la même période que `GET /usage` et rendent
 toutes les statistiques du domaine pour la personne connectée, à 0 ou `null` sans activité : le front choisit ce qu'il affiche. La
 personne lue est toujours celle de la session.
 
 **Accès par domaine.** Les statistiques d'Entracte ne sont servies qu'avec `entracte:access`
 (le même droit que `permissions.entracte` de `GET /me`). Sans ce droit, la route répond `200` avec
 `{"access": false}` et rien d'autre : ce n'est pas une erreur, le front affiche une carte « pas d'accès ». Avec le droit, la réponse
-porte `"access": true`. Les évènements sont comptés pour tout le monde, avec ou sans ce droit.
+porte `"access": true`. Même règle pour Virage avec `virage:access`. Les évènements sont comptés pour tout le monde, avec ou sans ce droit.
 
 **Import.** Un évènement importé (`importe = true`) est daté de l'historique et compte pour le temps regardé, les films et épisodes vus,
 les séries terminées et la messagerie. Son identifiant est déterministe : rejoué, ou déjà reçu en réel sous le même identifiant, il est ignoré, les
@@ -203,6 +211,19 @@ préféré, temps en partage d'écran.
   de l'affichage dans ce que la personne peut voir. Un salon supprimé ou devenu inaccessible s'affiche « salon supprimé » et garde ses
   compteurs : Sablier ne purge rien quand un salon disparaît.
 
+### Virage
+
+Conduites envoyées par l'appli Virage, par Escale (`POST /virage/statistiques`), et seulement si la personne l'a accepté dans l'appli.
+Une conduite compte au jour où elle finit. La vitesse moyenne est la distance divisée par le temps à rouler, arrêts exclus.
+
+- Sablier ne reçoit ni position, ni tracé, ni adresse, ni nom de lieu ou de route, ni dépassement de la limitation.
+- Les vitesses et la plus longue conduite ne peuvent pas être affichées sur le profil. Un administrateur les lit, comme toutes les
+  statistiques, et sa consultation est journalisée.
+- **Effacement.** `virage.effacement` (`DELETE /virage/statistiques` d'Escale) supprime les évènements et les agrégats de Virage de la
+  personne, les réglages de partage et les déblocages de trophées qui portent sur une stat de Virage, et la partie Virage de ses récaps.
+  Le nom d'un trophée déjà cité dans un récap y reste. Les autres domaines ne changent pas.
+- Une conduite ne compte ni pour les séries de jours, ni pour le nombre de jours qui donne droit à un récap.
+
 ## Trophées
 
 Le catalogue des trophées est en base (`trophees`), configurable par les routes `sablier:admin`. Le jeu de départ (32 trophées) est
@@ -234,6 +255,8 @@ paraître sur le profil ; les records datés, les titres abandonnés et les intr
 | `entracte.cinema_seconds`, `entracte.cinema_sessions` | temps en salon cinéma, séances à plusieurs | sommes | oui |
 | `messaging.messages`, `messaging.reactions_given`, `messaging.reactions_received`, `messaging.files`, `messaging.voice_seconds`, `messaging.screen_share_seconds` | messages envoyés, réactions données et reçues, fichiers envoyés, temps en vocal, temps en partage d'écran | sommes | oui |
 | `messaging.busiest_day`, `messaging.longest_call` | journée la plus bavarde, plus long appel | maximum | non |
+| `virage.distance`, `virage.trips`, `virage.driving_seconds`, `virage.traffic_seconds`, `virage.detours`, `virage.saved_seconds` | distance, conduites, temps à rouler, temps dans les bouchons, détours acceptés, temps gagné | sommes | oui |
+| `virage.longest_trip` | plus longue conduite | maximum | non |
 | `streak.global`, `streak.entracte`, `streak.messaging` | séries de jours | plus longue suite de jours d'affilée | oui |
 
 **Exploits codés** (clé : condition, paramètre par défaut) : `premier_jour` (le premier jour d'activité existe ; daté de ce jour),
@@ -264,7 +287,7 @@ L'évaluation ne ralentit pas la consommation : chaque évènement traité et ch
 
 **Lecture.** `GET /trophies` rend les trophées débloqués (palier, date du dernier palier, vu, partagé), les trophées en cours
 (progression vers le palier suivant ; pour une série, la série en cours) et le nombre de trophées cachés restants. Un trophée dont la
-stat ou l'exploit relève d'Entracte n'est servi (et compté) qu'avec `entracte:access`, comme les
+stat ou l'exploit relève d'Entracte ou de Virage n'est servi (et compté) qu'avec `entracte:access` ou `virage:access`, comme les
 statistiques du domaine. `GET /unseen` donne le nombre de trophées et de récaps pas encore vus, `POST /seen` les marque vus.
 
 **Icônes.** `icon` est un nom d'icône du front d'Estompe (`Icon` de `packages/ui-svelte/src/composants/Icon.svelte`) ; le serveur n'en vérifie que la
@@ -292,7 +315,7 @@ l'année le 1er janvier. Au premier lancement, seuls le mois précédent et l'an
   seuil ne coûte rien de plus. Tant que le mois suivant (ou l'année suivante) n'est pas fini, une personne qui passe le seuil grâce à
   des évènements arrivés en retard reçoit son récap à la passe suivante.
 - **Domaines.** Le récap contient les totaux d'utilisation et de messagerie, et ceux d'Entracte seulement si la personne
-  a `entracte:access` au moment de la création (demandés à aegis par `POST /v1/check` avec son seul `sub`). aegis
+  a `entracte:access` (de même pour Virage et `virage:access`) au moment de la création (demandés à aegis par `POST /v1/check` avec son seul `sub`). aegis
   injoignable ou non configuré : la création est reportée à la passe suivante plutôt que de figer un récap amputé.
 - **Contenu.** Totaux (formes de `GET /usage`, `/entracte`, `/messaging` sur la période), faits marquants (`highlights` :
   records non nuls sous forme `{kind, value, …}`, sans texte, le front rédige), trophées débloqués pendant la période et plus longue
@@ -314,7 +337,7 @@ ses stats sur le mois en cours et au total (valeurs nulles omises), son premier 
 partagés et ses badges partagés (`badges`, sans `shared` ; Sablier ne connaît que les identifiants, le front lit les titres dans Entracte). Trois contrôles s'appliquent :
 
 1. une stat ou un trophée non partagé n'est jamais servi ;
-2. une stat ou un trophée d'Entracte n'est servi que si le **lecteur** a `entracte:access` ;
+2. une stat ou un trophée d'Entracte ou de Virage n'est servi que si le **lecteur** a `entracte:access` ou `virage:access` ;
 3. le lecteur doit pouvoir ouvrir le profil de la cible dans Estompe : Sablier le demande de serveur à serveur par
    `GET {SABLIER_ESTOMPE_URL}/internal/profile-visible?viewer=<sub du lecteur>&target_user=<user>` avec
    `Authorization: Bearer <SABLIER_ESTOMPE_TOKEN>`, réponse attendue `200 {"visible": true, "sub": "<sub de la cible>"}` (3 secondes
@@ -328,12 +351,12 @@ Lire son propre profil passe par le même appel et rend ce que les autres verrai
 
 Routes `sablier:admin`. La configuration des trophées est décrite plus haut ; le reste :
 
-**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging` (mêmes `period` et `date`), `/trophies`,
+**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging`, `/virage` (même période), `/trophies`,
 `/streaks`, `/recaps` et `/recaps/{id}` rendent pour n'importe quel `sub` ce que la personne lit elle-même par les routes du même nom,
 par les mêmes fonctions de lecture. Trois différences :
 
-- l'admin voit tout : les statistiques, les trophées et les séries d'Entracte sont toujours servis, sans regarder
-  `entracte:access` (ceux de l'admin comme ceux de la personne) ;
+- l'admin voit tout : les statistiques, les trophées et les séries d'Entracte et de Virage sont toujours servis, sans regarder
+  `entracte:access` ni `virage:access` (ceux de l'admin comme ceux de la personne) ;
 - ces routes ne modifient rien d'autre que le journal : rien n'est marqué vu, et les déblocages ne sont pas recalculés avant la
   réponse (la tâche de fond s'en charge, 10 secondes au plus) ;
 - un trophée caché non débloqué reste seulement compté (`hidden_remaining`) ; le catalogue complet est dans `GET /admin/trophies`.

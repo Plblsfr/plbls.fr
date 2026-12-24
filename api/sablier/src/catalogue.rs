@@ -4,7 +4,7 @@ use sqlx::PgPool;
 
 use crate::{
     agregats::{self, UTILISATION},
-    domaines::{entracte, messagerie},
+    domaines::{entracte, messagerie, virage},
     droits::Droits,
     periode::{Periode, debut_des_temps},
     series::{self, Serie},
@@ -18,12 +18,15 @@ pub enum Domaine {
     Entracte,
     #[serde(rename = "messaging")]
     Messagerie,
+    #[serde(rename = "virage")]
+    Virage,
 }
 
 impl Domaine {
     pub fn accessible(self, droits: &Droits) -> bool {
         match self {
             Domaine::Entracte => droits.entracte,
+            Domaine::Virage => droits.virage,
             Domaine::Utilisation | Domaine::Messagerie => true,
         }
     }
@@ -35,6 +38,8 @@ pub enum Unite {
     Nombre,
     #[serde(rename = "seconds")]
     Secondes,
+    #[serde(rename = "meters")]
+    Metres,
     #[serde(rename = "days")]
     Jours,
     #[serde(rename = "date")]
@@ -93,10 +98,10 @@ const fn stat(
 
 pub const PREMIER_JOUR: &str = "usage.first_day";
 
-pub const STATS: [Stat; 26] = {
+pub const STATS: [Stat; 33] = {
     use Calcul::{JoursActifs, MaxJour, PlusGrande, PremierJour, Somme};
-    use Domaine::{Entracte, Messagerie, Utilisation};
-    use Unite::{Date, Jours, Nombre, Secondes};
+    use Domaine::{Entracte, Messagerie, Utilisation, Virage};
+    use Unite::{Date, Jours, Metres, Nombre, Secondes};
     [
         stat(
             "usage.active_seconds",
@@ -283,6 +288,62 @@ pub const STATS: [Stat; 26] = {
             true,
         ),
         stat(
+            "virage.distance",
+            "Distance parcourue",
+            Virage,
+            Metres,
+            Somme(virage::METRES),
+            true,
+        ),
+        stat(
+            "virage.trips",
+            "Trajets",
+            Virage,
+            Nombre,
+            Somme(virage::TRAJETS),
+            true,
+        ),
+        stat(
+            "virage.driving_seconds",
+            "Temps de conduite",
+            Virage,
+            Secondes,
+            Somme(virage::CONDUITE),
+            true,
+        ),
+        stat(
+            "virage.traffic_seconds",
+            "Temps dans les bouchons",
+            Virage,
+            Secondes,
+            Somme(virage::BOUCHONS),
+            true,
+        ),
+        stat(
+            "virage.detours",
+            "Détours acceptés",
+            Virage,
+            Nombre,
+            Somme(virage::DETOURS),
+            true,
+        ),
+        stat(
+            "virage.saved_seconds",
+            "Temps gagné par les détours",
+            Virage,
+            Secondes,
+            Somme(virage::GAGNE),
+            true,
+        ),
+        stat(
+            "virage.longest_trip",
+            "Plus long trajet",
+            Virage,
+            Metres,
+            PlusGrande(virage::TRAJET_MAX),
+            false,
+        ),
+        stat(
             "streak.global",
             "Jours d'affilée",
             Utilisation,
@@ -444,7 +505,7 @@ mod tests {
             assert!(!s.libelle.is_empty());
             let prefixe = s.cle.split('.').next().unwrap();
             assert!(
-                ["usage", "entracte", "messaging", "streak"].contains(&prefixe),
+                ["usage", "entracte", "messaging", "virage", "streak"].contains(&prefixe),
                 "{}",
                 s.cle
             );
@@ -465,10 +526,11 @@ mod tests {
                 "entracte.intros_skipped",
                 "messaging.busiest_day",
                 "messaging.longest_call",
+                "virage.longest_trip",
             ]
         );
         assert!(!trouver(PREMIER_JOUR).unwrap().pour_paliers());
-        assert_eq!(STATS.iter().filter(|s| s.pour_paliers()).count(), 25);
+        assert_eq!(STATS.iter().filter(|s| s.pour_paliers()).count(), 32);
     }
 
     #[test]

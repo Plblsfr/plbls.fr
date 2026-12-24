@@ -18,6 +18,7 @@ describe('conversions d’unités des seuils', () => {
     expect(depuisSaisie('', 'count')).toBeNull()
     expect(depuisSaisie('-3', 'days')).toBeNull()
     expect(depuisSaisie('abc', 'seconds')).toBeNull()
+    expect([enSaisie(1500, 'meters'), depuisSaisie('1,5', 'meters')]).toEqual(['1,5', 1500])
   })
 })
 

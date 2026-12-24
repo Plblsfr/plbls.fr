@@ -222,7 +222,7 @@ mod tests {
             .filter(|(r, _)| r.chemin.starts_with("/admin/people/{sub}/") && r.methode == "GET")
             .map(|(r, _)| r.chemin)
             .collect();
-        assert_eq!(consultations.len(), 7);
+        assert_eq!(consultations.len(), 8);
         for (i, chemin) in consultations.iter().enumerate() {
             let cible = format!("sub-cible-{i}");
             let chemin = chemin.replace("{sub}", &cible).replace("{id}", "1");
