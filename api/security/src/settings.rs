@@ -171,11 +171,13 @@ mod tests {
             ("GATEWAY_INTERNE_TOKEN", "int"),
             ("GATEWAY__OIDC__ISSUER", "https://auth/realms/x"),
             ("GATEWAY__OIDC__CLIENT_SECRET", "cs"),
+            ("GATEWAY__INTERNAL__LIST_ALL", "true"),
         ]))
         .unwrap();
         assert_eq!(s.redis.url, "redis://:r@redis:6379");
         assert_eq!(s.identity.secret, "id");
         assert_eq!(s.internal.token, "int");
+        assert!(s.internal.list_all);
         assert_eq!(s.oidc.issuer, "https://auth/realms/x");
         assert!(Settings::depuis(&Env::depuis([("GATEWAY_IDENTITE_SECRET", "id")])).is_err());
     }
