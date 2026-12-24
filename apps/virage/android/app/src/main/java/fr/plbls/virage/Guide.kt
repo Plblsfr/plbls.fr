@@ -15,6 +15,8 @@ private const val CONTRESENS_AVANT_RECALCUL = 3
 private const val ARRIVEE_M = 30.0
 private const val ARRIVEE_ARRET_M = 100.0
 private const val ARRET_MS = 2 * 60_000L
+private const val GAREE_M = 300.0
+private const val GAREE_MS = 5 * 60_000L
 const val ARRET_VITESSE = 1.0
 private const val RECUL_M = 30.0
 private val BRETELLES = 17..24
@@ -59,7 +61,7 @@ data class Guidage(
   val rejoindre: Boolean = false,
 )
 
-data class Consigne(val texte: String, val urgente: Boolean)
+data class Consigne(val texte: String, val urgente: Boolean, val redire: () -> String?)
 
 class Guide(private val trajet: Trajet) {
   val ligne = Ligne(trajet.trace)
@@ -78,6 +80,7 @@ class Guide(private val trajet: Trajet) {
   private var annonce = Double.MAX_VALUE
 
   val surLeTrajet get() = ecarts == 0 && contresens == 0
+  private val horsRoute get() = ecarts >= ECARTS_AVANT_RECALCUL || contresens >= CONTRESENS_AVANT_RECALCUL
 
   fun avancer(latitude: Double, longitude: Double, precision: Double, vitesse: Double, maintenant: Long, cap: Int? = null): Pair<Guidage, Consigne?> {
     val imprecise = precision > IMPRECIS_M
@@ -112,15 +115,14 @@ class Guide(private val trajet: Trajet) {
 
   private fun situer(vitesse: Double, maintenant: Long): Pair<Guidage, Consigne?> {
     arret = if (vitesse < ARRET_VITESSE) arret ?: maintenant else null
-    val horsRoute = ecarts >= ECARTS_AVANT_RECALCUL || contresens >= CONTRESENS_AVANT_RECALCUL
     val rang = rang(vitesse)
     val distance = (departs[rang] - parcouru).coerceAtLeast(0.0)
     val reste = ligne.longueur - parcouru
-    val gare = reste < ARRIVEE_ARRET_M && secondesDepuis(arret, maintenant) * 1000 >= ARRET_MS
+    val gare = reste < GAREE_M && secondesDepuis(arret, maintenant) * 1000 >= if (reste < ARRIVEE_ARRET_M) ARRET_MS else GAREE_MS
     val arrive = !horsRoute && (reste < ARRIVEE_M || gare)
     val voix = when {
       !surLeTrajet -> null
-      rang != prochaine -> franchir(rang, distance, vitesse) ?: annoncer(rang, distance, vitesse, arrive)
+      rang != prochaine -> franchir(rang, vitesse) ?: annoncer(rang, distance, vitesse, arrive)
       else -> annoncer(rang, distance, vitesse, arrive)
     }
     if (ecarts == 0) limite = limites.lastOrNull { it.first <= parcouru }?.second
@@ -157,13 +159,18 @@ class Guide(private val trajet: Trajet) {
 
   private fun sortDuRond(rang: Int) = manoeuvres.getOrNull(rang)?.type == SORTIE_ROND && manoeuvres[rang - 1].type == ENTREE_ROND
 
-  private fun franchir(rang: Int, distance: Double, vitesse: Double): Consigne? {
+  private fun franchir(rang: Int, vitesse: Double): Consigne? {
     val franchie = manoeuvres[(rang - 1).coerceAtLeast(0)]
     val depart = prochaine == 0
     prochaine = rang
     annonce = Double.MAX_VALUE
     val texte = if (depart && rang == 1) franchie.avant else franchie.apres
-    return Consigne(texte, false).takeIf { texte.isNotEmpty() && distance > 1.3 * seuils(vitesse).first() }
+    return consigne(rang, urgente = false) { distance -> texte.takeIf { it.isNotEmpty() && distance > 1.3 * seuils(vitesse).first() } }
+  }
+
+  private fun consigne(rang: Int, urgente: Boolean, dire: (Double) -> String?): Consigne? {
+    fun texte() = dire((departs[rang] - parcouru).coerceAtLeast(0.0))
+    return texte()?.let { Consigne(it, urgente) { if (horsRoute || prochaine != rang) null else texte() } }
   }
 
   private fun annoncer(rang: Int, distance: Double, vitesse: Double, arrive: Boolean): Consigne? {
@@ -175,14 +182,16 @@ class Guide(private val trajet: Trajet) {
     if (arrive || distance <= proche) {
       if (annonce == 0.0) return null
       annonce = 0.0
-      return Consigne(manoeuvre.avant.ifEmpty { manoeuvre.texte }, true)
+      return consigne(rang, urgente = true) { manoeuvre.avant.ifEmpty { manoeuvre.texte } }
     }
     if (sortie) return null
     val seuil = seuils(vitesse).lastOrNull { distance <= it } ?: return null
     if (seuil >= annonce || distance < 1.8 * proche) return null
     annonce = seuil
     val alerte = manoeuvre.alerte.ifEmpty { manoeuvre.texte }
-    return Consigne("Dans ${distanceParlee(distance)}, ${alerte.replaceFirstChar(Char::lowercase)}", false)
+    return consigne(rang, urgente = false) { reste ->
+      if (reste < 1.8 * proche) null else "Dans ${distanceParlee(reste)}, ${alerte.replaceFirstChar(Char::lowercase)}"
+    }
   }
 
   private fun seuils(vitesse: Double) = when {

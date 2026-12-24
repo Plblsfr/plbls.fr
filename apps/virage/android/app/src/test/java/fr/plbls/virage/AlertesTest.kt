@@ -108,6 +108,17 @@ class AlertesTest {
   }
 
   @Test
+  fun deuxAccidentsEloignesSontTousDeuxAnnonces() {
+    fun annonces(vararg lieux: Double): List<String> {
+      val veille = Veille()
+      val accidents = lieux.mapIndexed { i, m -> Reperee(Alerte("a$i", "accident", "Accident", listOf(nord(m))), m, m) }
+      return (0..1500 step 30).mapNotNull { veille.avancer(accidents, it.toDouble(), 30.0, it * 33L).second }
+    }
+    assertEquals(listOf("Accident dans 300 mètres. Accident dans 1,4 kilomètre"), annonces(300.0, 1400.0))
+    assertEquals(listOf("Accident dans 300 mètres"), annonces(300.0, 400.0))
+  }
+
+  @Test
   fun lectureDuBulletin() {
     val bulletin = lireAlertes(
       JSONObject(
