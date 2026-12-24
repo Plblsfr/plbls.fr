@@ -14,7 +14,7 @@ routes dans [`openapi.yaml`](../../docs/sablier/openapi.yaml).
 | `file.rs` | consommation du Redis Stream (`consommer` : groupe, reprise des entrées non accusées, accusé après écriture) et traitement d'un évènement (`traiter`) |
 | `domaines/` | un fichier par domaine (`entracte.rs`, `messagerie.rs`, `virage.rs`) : noms des statistiques, agrégats par type d'évènement (`appliquer`), lecture (`lire`) et route (`voir`) ; `mod.rs` aiguille les évènements (`estompe.cinema.*` vers Entracte) |
 | `agregats.rs` | table `agregats_jour` : écritures (`ajouter`, `maximum`), lectures génériques, jour d'un instant dans le fuseau |
-| `periode.rs` | périodes de lecture (`day`, `week`, `month`, `year`, `all`), paramètres `period` et `date`, bornes, intervalle rendu (`period`, `from`, `to`) |
+| `periode.rs` | périodes de lecture (`day`, `week`, `month`, `year`, `all`, `custom`), paramètres `period`, `date`, `from` et `to`, bornes, intervalle rendu (`period`, `from`, `to`) |
 | `battement.rs` | `POST /heartbeat` : plateformes et sections acceptées, temps crédité (`enregistrer`, horloge en paramètre) |
 | `utilisation.rs` | `GET /usage` (`lire`, `voir`) |
 | `catalogue.rs` | catalogue fermé des stats (clé publique, libellé, domaine, unité, calcul, partageable), valeur sur une plage, progression vers des seuils avec la date où chacun est atteint |

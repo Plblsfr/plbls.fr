@@ -269,6 +269,21 @@ mod tests {
             .json();
         assert_eq!(vide["average_speed_kmh"], Value::Null);
         assert_eq!(vide["biggest_day"], Value::Null);
+        let choisie = e
+            .get(
+                "elsa",
+                "/virage?period=custom&from=2026-11-30&to=2026-12-10",
+            )
+            .await
+            .json();
+        assert_eq!(
+            (&choisie["period"], &choisie["from"], &choisie["to"]),
+            (&json!("custom"), &json!("2026-11-30"), &json!("2026-12-10"))
+        );
+        assert_eq!(choisie["meters"], 192_000);
+        assert_eq!(choisie["trips"], 2);
+        let refus = e.get("elsa", "/virage?period=custom&from=2026-12-10").await;
+        assert_eq!(refus.statut, 400);
         assert_eq!(
             e.get("diane", "/virage").await.json(),
             json!({"access": false})

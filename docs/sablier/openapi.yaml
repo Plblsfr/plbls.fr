@@ -27,12 +27,22 @@ components:
     period:
       name: period
       in: query
-      description: "Période lue : jour, semaine (du lundi au dimanche), mois, année civile, ou tout"
-      schema: { type: string, enum: [day, week, month, year, all], default: month }
+      description: "Période lue : jour, semaine (du lundi au dimanche), mois, année civile, tout, ou les dates `from` et `to` (`custom`)"
+      schema: { type: string, enum: [day, week, month, year, all, custom], default: month }
     date:
       name: date
       in: query
-      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `SABLIER_FUSEAU`"
+      description: "Un jour quelconque de la période ; par défaut aujourd'hui dans le fuseau `SABLIER_FUSEAU` ; ignoré avec `custom`"
+      schema: { type: string, format: date }
+    from:
+      name: from
+      in: query
+      description: "Premier jour, avec `period=custom` seulement (obligatoire alors)"
+      schema: { type: string, format: date }
+    to:
+      name: to
+      in: query
+      description: "Dernier jour compris, avec `period=custom` seulement (obligatoire alors), pas avant `from`"
       schema: { type: string, format: date }
     sub:
       name: sub
@@ -114,6 +124,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, seconds, by_day: [{day, seconds}], by_section: [{section, seconds}], by_platform: [{platform, seconds}], longest_day: {day, seconds}|null, active_days, first_day: date|null}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -136,6 +148,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{access: false}` ou `{access: true, period, from, to, seconds, movies_watched, episodes_watched, series_completed, longest_session, biggest_day: {day, seconds}|null, most_episodes_in_a_row, abandoned, intros_skipped, cinema_seconds, cinema_sessions}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -158,6 +172,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, total, private, by_channel: [{server, channel, messages}], top_channel: {server, channel, messages}|null, busiest_day: {day, messages}|null, reactions_given, reactions_received, top_emoji: {emoji, count}|null, files, voice_seconds, private_voice_seconds, longest_call, top_voice_channel: {server, channel, seconds}|null, screen_share_seconds}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -178,6 +194,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{access: false}` ou `{access: true, period, from, to, trips, trips_without_destination, meters, driving_seconds, stopped_seconds, traffic_seconds, night_seconds, average_speed_kmh: int|null, top_speed_kmh, detours, saved_seconds, reroutes, fuel_cents, toll_cents, longest_trip_meters, longest_drive_seconds, biggest_day: {day, meters}|null}`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -501,6 +519,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /usage`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -516,6 +536,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /entracte`, toujours avec `access: true`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -531,6 +553,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /messaging`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -546,6 +570,8 @@ paths:
         - { $ref: "#/components/parameters/sub" }
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "même forme que `GET /virage`, toujours avec `access: true`" }
         "400": { description: "`invalid` : période ou date illisible" }
@@ -641,6 +667,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/period" }
         - { $ref: "#/components/parameters/date" }
+        - { $ref: "#/components/parameters/from" }
+        - { $ref: "#/components/parameters/to" }
       responses:
         "200": { description: "`{period, from, to, active_people, usage_seconds, watched_seconds, messages, by_day: [{day, active_people, usage_seconds, watched_seconds, messages}]}`" }
         "400": { description: "`invalid` : période ou date illisible" }

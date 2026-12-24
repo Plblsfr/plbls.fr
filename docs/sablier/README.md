@@ -168,7 +168,7 @@ nombre de jours actifs et premier jour d'activité.
 
 ## Statistiques par domaine
 
-`GET /entracte`, `GET /messaging` et `GET /virage` (`sablier:access`) prennent les mêmes `period` et `date` que `GET /usage` et rendent
+`GET /entracte`, `GET /messaging` et `GET /virage` (`sablier:access`) prennent la même période que `GET /usage` et rendent
 toutes les statistiques du domaine pour la personne connectée, à 0 ou `null` sans activité : le front choisit ce qu'il affiche. La
 personne lue est toujours celle de la session.
 
@@ -351,7 +351,7 @@ Lire son propre profil passe par le même appel et rend ce que les autres verrai
 
 Routes `sablier:admin`. La configuration des trophées est décrite plus haut ; le reste :
 
-**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging`, `/virage` (mêmes `period` et `date`), `/trophies`,
+**Vue d'une personne.** `GET /admin/people/{sub}/usage`, `/entracte`, `/messaging`, `/virage` (même période), `/trophies`,
 `/streaks`, `/recaps` et `/recaps/{id}` rendent pour n'importe quel `sub` ce que la personne lit elle-même par les routes du même nom,
 par les mêmes fonctions de lecture. Trois différences :
 
