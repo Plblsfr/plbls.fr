@@ -4,7 +4,9 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.InputType
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -55,7 +57,6 @@ class EcranParametres : ComponentActivity() {
     }
     findViewById<View>(R.id.retour).setOnClickListener { finish() }
     afficherFleche()
-    afficherReglages()
     afficherEssences()
     afficherConsommation()
     afficherLieux()
@@ -74,6 +75,11 @@ class EcranParametres : ComponentActivity() {
       }
       .setNegativeButton(R.string.annuler, null)
       .show()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    afficherReglages()
   }
 
   private fun afficherFleche() {
@@ -163,9 +169,32 @@ class EcranParametres : ComponentActivity() {
     remplir(R.id.conduite) {
       addView(interrupteur(R.string.consignes_voix, R.string.consignes_voix_detail, !virage.voix.muette.value) { virage.voix.basculer() })
       CONDUITE.forEach { addView(interrupteur(it)) }
+      addView(interrupteur(Reglage.MUSIQUE.titre, Reglage.MUSIQUE.detail, virage.musiqueVisible(), ::reglerMusique))
     }
     remplir(R.id.preferences) { PREFERENCES.forEach { addView(interrupteur(it)) } }
   }
+
+  private fun reglerMusique(active: Boolean) {
+    virage.reglages[Reglage.MUSIQUE] = active
+    if (!active || musiqueAutorisee()) return
+    AlertDialog.Builder(this).setTitle(R.string.montrer_musique).setMessage(R.string.musique_acces)
+      .setPositiveButton(R.string.ouvrir_reglages) { _, _ -> demanderMusique() }
+      .setNegativeButton(R.string.annuler) { dialogue, _ -> dialogue.cancel() }
+      .setOnCancelListener {
+        virage.reglages[Reglage.MUSIQUE] = false
+        afficherReglages()
+      }
+      .show()
+  }
+
+  private fun demanderMusique() = startActivity(
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+        .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ecouteMusique().flattenToString())
+    } else {
+      Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+    },
+  )
 
   private fun LinearLayout.interrupteur(reglage: Reglage) =
     interrupteur(reglage.titre, reglage.detail, virage.reglages[reglage]) { virage.reglages[reglage] = it }

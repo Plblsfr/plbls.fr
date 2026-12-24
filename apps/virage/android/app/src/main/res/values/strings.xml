@@ -195,6 +195,9 @@
   <string name="grands_noms_detail">Écrit les rues et les routes plus gros sur la carte</string>
   <string name="nom_rue">Rue où tu roules</string>
   <string name="nom_rue_detail">Son nom en bas de la carte</string>
+  <string name="montrer_musique">Musique en cours</string>
+  <string name="montrer_musique_detail">Titre et artiste en petit, au-dessus de l\'heure d\'arrivée dans la voiture</string>
+  <string name="musique_acces">Android ne donne le titre et l\'artiste qu\'aux applis qui ont l\'accès aux notifications. Virage s\'en sert seulement pour la musique : il ne lit aucune notification.\n\nAutorise Virage dans la page qui va s\'ouvrir, puis reviens ici.</string>
   <string name="eviter_peages">Éviter les péages</string>
   <string name="eviter_peages_detail">Aucun trajet à péage n\'est proposé</string>
   <string name="eviter_autoroutes">Éviter les autoroutes</string>

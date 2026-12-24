@@ -21,6 +21,7 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   DIRE_EXCES(R.string.dire_exces, R.string.dire_exces_detail, true),
   GRANDS_NOMS(R.string.grands_noms, R.string.grands_noms_detail, false),
   NOM_RUE(R.string.nom_rue, R.string.nom_rue_detail, false),
+  MUSIQUE(R.string.montrer_musique, R.string.montrer_musique_detail, false),
   EVITER_PEAGES(R.string.eviter_peages, R.string.eviter_peages_detail, false),
   EVITER_AUTOROUTES(R.string.eviter_autoroutes, R.string.eviter_autoroutes_detail, false),
   EVITER_FERRIES(R.string.eviter_ferries, R.string.eviter_ferries_detail, false),
