@@ -3,6 +3,7 @@ package fr.plbls.virage
 import android.app.Application
 import android.location.Location
 import android.net.Uri
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,6 +16,18 @@ import kotlinx.coroutines.launch
 
 const val PAUSE_DE_FRAPPE_MS = 300L
 const val LETTRES_MIN = 3
+private const val ATTENTE_VISIBLE_MS = 500L
+private const val ANNULABLE_MS = 6_000
+
+data class Panne(val titre: Int, val detail: Int, val connexion: Boolean = false)
+
+fun expliquer(essai: Essai<*>, enLigne: Boolean) = when {
+  essai.connexion -> Panne(R.string.recherche_refusee, R.string.connexion_recherche, connexion = true)
+  !enLigne -> Panne(R.string.recherche_hors_ligne, R.string.recherche_hors_ligne_detail)
+  essai.raison == null || essai.raison == R.string.sans_reseau || essai.raison == R.string.service_indisponible ->
+    Panne(R.string.recherche_muette, R.string.recherche_muette_detail)
+  else -> Panne(R.string.recherche_refusee, essai.raison)
+}
 
 sealed interface Etat {
   data object Accueil : Etat
@@ -25,6 +38,9 @@ sealed interface Etat {
     val derniers: Boolean = false,
     val pour: Repere? = null,
     val liste: Repere? = null,
+    val attente: Boolean = false,
+    val panne: Panne? = null,
+    val annuler: (() -> Unit)? = null,
   ) : Etat
 
   data class Proches(
@@ -50,6 +66,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
   val etat: StateFlow<Etat> = courant.asStateFlow()
   private val virage = application.virage
   private var tache: Job? = null
+  private var cherche = ""
 
   fun accueil() {
     tache?.cancel()
@@ -58,37 +75,72 @@ class Depart(application: Application) : AndroidViewModel(application) {
 
   fun chercher(texte: String, pres: Location?) {
     tache?.cancel()
+    cherche = texte
     val avant = courant.value as? Etat.Recherche
     if (texte.trim().length < LETTRES_MIN) {
-      courant.value = Etat.Recherche(virage.carnet.derniers.value, derniers = true, pour = avant?.pour)
+      courant.value = derniers(avant?.pour)
       return
     }
-    val attente = Etat.Recherche(avant?.lieux.orEmpty().takeUnless { avant?.derniers == true || avant?.liste != null }.orEmpty(), pour = avant?.pour)
+    val attente = Etat.Recherche(
+      avant?.lieux.orEmpty().takeUnless { avant?.derniers == true || avant?.liste != null }.orEmpty(),
+      pour = avant?.pour,
+      attente = avant != null && (avant.attente || avant.panne != null),
+    )
     courant.value = attente
     tache = viewModelScope.launch {
       delay(PAUSE_DE_FRAPPE_MS)
+      val lenteur = launch {
+        delay(ATTENTE_VISIBLE_MS)
+        courant.value = attente.copy(lieux = emptyList(), attente = true)
+      }
       val essai = tenter { chercherLieux(virage.session, texte.trim(), pres) }
+      lenteur.cancel()
       val lieux = essai.valeur
-      courant.value = attente.copy(
-        lieux = lieux.orEmpty(),
-        message = if (lieux == null) R.string.recherche_impossible else R.string.aucun_lieu.takeIf { lieux.isEmpty() },
+      courant.value = Etat.Recherche(
+        lieux.orEmpty(),
+        message = R.string.aucun_lieu.takeIf { lieux?.isEmpty() == true },
+        pour = attente.pour,
+        panne = if (lieux == null) expliquer(essai, virage.enLigne()) else null,
       )
     }
   }
 
+  private fun ici() = virage.positions.replayCache.lastOrNull()
+
+  private fun derniers(pour: Repere?) = Etat.Recherche(virage.carnet.derniers.value.depuis(ici()), derniers = true, pour = pour)
+
   fun definir(repere: Repere) {
     tache?.cancel()
-    courant.value = Etat.Recherche(virage.carnet.derniers.value, derniers = true, pour = repere)
+    courant.value = derniers(repere)
   }
 
   fun lister(repere: Repere) {
     tache?.cancel()
-    courant.value = Etat.Recherche(virage.carnet.lieux(repere), liste = repere)
+    courant.value = Etat.Recherche(virage.carnet.lieux(repere).depuis(ici()), liste = repere)
+  }
+
+  fun oublier(lieu: Lieu) {
+    virage.carnet.oublier(lieu)
+    (courant.value as? Etat.Recherche)?.let { if (it.derniers) courant.value = derniers(it.pour) }
   }
 
   fun oublier() {
-    virage.carnet.oublier()
-    (courant.value as? Etat.Recherche)?.let { if (it.derniers) courant.value = it.copy(lieux = emptyList()) }
+    val pour = (courant.value as? Etat.Recherche)?.pour
+    tache?.cancel()
+    courant.value = derniers(pour).copy(lieux = emptyList(), message = R.string.derniers_effaces, annuler = virage.carnet.oublier())
+    val delai = virage.getSystemService(AccessibilityManager::class.java)
+      .getRecommendedTimeoutMillis(ANNULABLE_MS, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+    tache = viewModelScope.launch {
+      delay(delai.toLong())
+      courant.value = derniers(pour)
+    }
+  }
+
+  fun annuler() {
+    val etat = courant.value as? Etat.Recherche ?: return
+    tache?.cancel()
+    etat.annuler?.invoke()
+    courant.value = derniers(etat.pour)
   }
 
   fun montrer(genre: Genre, essence: Essence = virage.reglages.essence, surTrajet: Boolean = false) {
@@ -115,6 +167,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
     when {
       etat is Etat.Recherche && etat.pour != null -> {
         virage.carnet.garder(etat.pour, lieu)
+        Toast.makeText(virage, etat.pour.ajoute, Toast.LENGTH_SHORT).show()
         accueil()
       }
       etat is Etat.Proches && etat.surTrajet -> {
@@ -170,6 +223,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
       when {
         avant is Etat.Choix && connecte -> aller(avant.arrivee)
         avant is Etat.Choix -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
+        avant is Etat.Recherche && avant.panne != null && connecte -> chercher(cherche, ici())
         avant is Etat.Proches && connecte -> montrer(avant.genre, avant.essence, avant.surTrajet)
         avant is Etat.Proches -> courant.value = avant.copy(message = R.string.connexion_echouee, connexion = true)
       }

@@ -27,6 +27,7 @@ class RechercheTest {
     assertEquals("Super U" to "256 Rue de Nantes, 35136 Rennes", enseignes.first().lieu.run { nom to detail })
     val plelan = elargir("super u plélan", brest, emptyList(), paliers) { enseignes }
     assertEquals(listOf("Rue des Elfes, 35380 Plélan-le-Grand"), plelan.map { it.detail })
+    assertEquals(setOf(Sorte.COMMERCE, Sorte.CARBURANT), enseignes.map { it.lieu.sorte }.toSet())
   }
 
   @Test
@@ -87,6 +88,18 @@ class RechercheTest {
   private fun croiserPresDeBrest(
     texte: String, proches: () -> List<Trouve> = { emptyList() }, partout: () -> List<Trouve> = { emptyList() }, magasins: (Int?) -> List<Trouve> = { emptyList() },
   ) = croiser(texte, brest, proches, partout, magasins).map { "${it.nom}, ${it.detail}" }
+
+  @Test
+  fun ditPourquoiLaRechercheEchoue() {
+    val panne = { throw IOException("géocodage 503") }
+    assertEquals(R.string.acces_refuse, assertThrows(Refus::class.java) { croiserPresDeBrest("super u", panne, panne) { throw Refus(R.string.acces_refuse) } }.raison)
+    assertThrows(NonConnecte::class.java) { croiserPresDeBrest("super u") { throw NonConnecte() } }
+    fun titre(essai: Essai<Unit>, enLigne: Boolean = true) = expliquer(essai, enLigne).titre
+    assertEquals(R.string.recherche_hors_ligne, titre(Essai(raison = R.string.sans_reseau), enLigne = false))
+    listOf(R.string.sans_reseau, R.string.service_indisponible).forEach { assertEquals(R.string.recherche_muette, titre(Essai(raison = it))) }
+    assertEquals(Panne(R.string.recherche_refusee, R.string.trop_de_demandes), expliquer(Essai<Unit>(raison = R.string.trop_de_demandes), true))
+    assertEquals(true, expliquer(Essai<Unit>(raison = R.string.connexion_requise, connexion = true), true).connexion)
+  }
 
   @Test
   fun chercheLesEnseignesQuiCommencentParUnNombre() {

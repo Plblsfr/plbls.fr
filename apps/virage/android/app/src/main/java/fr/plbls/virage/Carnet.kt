@@ -14,10 +14,10 @@ private const val REPRISE = "reprise"
 private const val GARDE_MS = 4 * 3_600_000L
 private const val REPENTIR_MS = 10_000L
 
-enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: Int, val icone: Int) {
-  MAISON(R.string.maison, R.string.maisons, R.string.choisir_maison, R.string.ajouter_maison, R.drawable.ic_maison),
-  TRAVAIL(R.string.travail, R.string.travails, R.string.choisir_travail, R.string.ajouter_travail, R.drawable.ic_travail),
-  FAVORI(R.string.favori, R.string.favoris, R.string.choisir_favori, R.string.ajouter_favori, R.drawable.ic_favori),
+enum class Repere(val nom: Int, val liste: Int, val demande: Int, val ajouter: Int, val ajoute: Int, val icone: Int) {
+  MAISON(R.string.maison, R.string.maisons, R.string.choisir_maison, R.string.ajouter_maison, R.string.maison_ajoutee, R.drawable.ic_maison),
+  TRAVAIL(R.string.travail, R.string.travails, R.string.choisir_travail, R.string.ajouter_travail, R.string.travail_ajoute, R.drawable.ic_travail),
+  FAVORI(R.string.favori, R.string.favoris, R.string.choisir_favori, R.string.ajouter_favori, R.string.favori_ajoute, R.drawable.ic_favori),
 }
 
 data class Reprise(val route: EnRoute, val jusqua: Long)
@@ -53,9 +53,19 @@ class Carnet(private val contexte: Context) {
     changer(ajouter(liste.value, lieu.copy(valeur = "", distanceM = null)))
   }
 
-  fun oublier() {
+  fun oublier(lieu: Lieu) {
+    changer(liste.value.filterNot(lieu::memeEndroit))
+    if (gardee.value?.route?.arrivee?.memeEndroit(lieu) == true) finir()
+  }
+
+  fun oublier(): () -> Unit {
+    val (lieux, reprise) = liste.value to gardee.value
     changer(emptyList())
     finir()
+    return {
+      changer(lieux)
+      garderReprise(reprise)
+    }
   }
 
   fun retenir(route: EnRoute, maintenant: Long = System.currentTimeMillis()) =
@@ -93,11 +103,14 @@ fun Lieu.memeEndroit(autre: Lieu) =
   latitude == autre.latitude && longitude == autre.longitude || nom == autre.nom && detail == autre.detail
 
 fun ecrireLieux(lieux: List<Lieu>): String = JSONArray(
-  lieux.map { JSONObject().put("nom", it.nom).put("detail", it.detail).put("lat", it.latitude).put("lon", it.longitude) },
+  lieux.map { JSONObject().put("nom", it.nom).put("detail", it.detail).put("lat", it.latitude).put("lon", it.longitude).put("sorte", it.sorte.name) },
 ).toString()
 
 fun relire(texte: String?): List<Lieu> = texte?.let(::JSONArray).objets().map {
-  Lieu(it.getString("nom"), it.getString("detail"), it.getDouble("lat"), it.getDouble("lon"))
+  Lieu(
+    it.getString("nom"), it.getString("detail"), it.getDouble("lat"), it.getDouble("lon"),
+    sorte = Sorte.entries.find { sorte -> sorte.name == it.optString("sorte") } ?: Sorte.LIEU,
+  )
 }
 
 fun ecrireReprise(reprise: Reprise): String = reprise.route.run {

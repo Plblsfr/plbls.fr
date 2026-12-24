@@ -14,4 +14,11 @@ class CarnetTest {
     listOf(sansEtape, avecEtape).forEach { assertEquals(it, relireReprise(ecrireReprise(it))) }
     assertNull(relireReprise(null))
   }
+
+  @Test
+  fun relitLaSorteDUnLieu() {
+    val gare = lyon.copy(sorte = Sorte.GARE)
+    assertEquals(listOf(gare, lyon), relire(ecrireLieux(listOf(gare, lyon))))
+    assertEquals(listOf(lyon), relire("""[{"nom":"Lyon","detail":"Rhône","lat":45.76,"lon":4.84}]"""))
+  }
 }
