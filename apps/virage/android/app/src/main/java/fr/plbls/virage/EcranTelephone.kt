@@ -12,10 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.text.SpannableStringBuilder
-import android.text.Spanned
 import android.text.method.LinkMovementMethod
-import android.text.style.ImageSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -45,6 +42,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.setPadding
@@ -123,9 +121,9 @@ class EcranTelephone : ComponentActivity() {
         if (autorisee) {
           var situee = false
           virage.positions.collect {
+            carte.placer(virage.surLaRoute(it))
             if (!situee) afficherRecents()
             situee = true
-            carte.placer(virage.surLaRoute(it))
             carte.parcourir(virage.suivie, virage.parcouru)
             carte.montrerLaSuite(virage.suiteDuTrajet(it.speed))
             carte.nommerRue(virage.rueVisible())
@@ -153,7 +151,7 @@ class EcranTelephone : ComponentActivity() {
     val tete = findViewById<View>(R.id.tete)
     val consigne = findViewById<View>(R.id.consigne).apply { clipToOutline = true }
     val flottants = listOf(R.id.tete, R.id.retour, R.id.parametres).map { findViewById<View>(it) }
-    val colonne = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) mettreEnColonne(racine, tete, panneau) else null
+    val colonne = if (enPaysage()) mettreEnColonne(racine, tete, panneau) else null
     var haut = 0
     var bords = Insets.NONE
     ViewCompat.setOnApplyWindowInsetsListener(racine) { _, marges ->
@@ -192,6 +190,8 @@ class EcranTelephone : ComponentActivity() {
     }
   }
 
+  private fun enPaysage() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
   private fun mettreEnColonne(racine: FrameLayout, tete: View, panneau: View) = LinearLayout(this).also { colonne ->
     listOf(tete, panneau).forEach { (it.parent as ViewGroup).removeView(it) }
     val defile = ScrollView(this).apply {
@@ -208,7 +208,7 @@ class EcranTelephone : ComponentActivity() {
 
   private fun poserLesRaccourcis() = listOf(R.id.raccourcis, R.id.raccourcis_recherche).forEach { grille ->
     findViewById<GridLayout>(grille).run {
-      if (resources.configuration.fontScale > GROS_TEXTE) columnCount = 2
+      if (resources.configuration.fontScale > GROS_TEXTE || enPaysage() && grille == R.id.raccourcis) columnCount = 2
       Repere.entries.forEach { repere ->
         val raccourci = raccourci(this, if (repere == Repere.FAVORI) repere.liste else repere.nom, repere.icone) { ouvrir(repere) }
         raccourci.setOnLongClickListener { proposer(it, R.string.modifier, ::ouvrirParametres) }
@@ -217,23 +217,16 @@ class EcranTelephone : ComponentActivity() {
     }
   }
 
-  private fun raccourci(grille: GridLayout, nom: Int, icone: Int, toucher: () -> Unit): Button {
-    val bouton = layoutInflater.inflate(R.layout.raccourci, grille, false) as Button
-    val image = checkNotNull(getDrawable(icone)).apply {
-      setTint(getColor(R.color.encre))
-      setBounds(0, 0, intrinsicWidth, intrinsicHeight)
+  private fun raccourci(grille: GridLayout, nom: Int, icone: Int, toucher: () -> Unit): View =
+    layoutInflater.inflate(R.layout.raccourci, grille, false).apply {
+      findViewById<ImageView>(R.id.raccourci_image).setImageResource(icone)
+      findViewById<TextView>(R.id.raccourci_nom).setText(nom)
+      setOnClickListener {
+        fermerLaSaisie()
+        toucher()
+      }
+      grille.addView(this)
     }
-    bouton.contentDescription = getString(nom)
-    bouton.text = SpannableStringBuilder("  ").append(getString(nom)).apply {
-      setSpan(ImageSpan(image, ImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-    bouton.setOnClickListener {
-      fermerLaSaisie()
-      toucher()
-    }
-    grille.addView(bouton)
-    return bouton
-  }
 
   private fun ouvrir(repere: Repere) {
     val lieux = virage.carnet.lieux(repere)
@@ -245,7 +238,7 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun proposer(vue: View, action: Int, faire: () -> Unit): Boolean {
-    PopupMenu(this, vue, Gravity.END).run {
+    PopupMenu(this, vue).run {
       menu.add(action).setOnMenuItemClickListener {
         faire()
         true
@@ -413,6 +406,7 @@ class EcranTelephone : ComponentActivity() {
     val choix = etat as? Etat.Choix
     retourSysteme.isEnabled = etat != Etat.Accueil
     listOf(R.id.resultats, R.id.barre).forEach { findViewById<View>(it).isVisible = recherche }
+    findViewById<View>(R.id.panneau).isInvisible = recherche && !actif
     findViewById<View>(R.id.favori).isVisible = choix != null
     findViewById<View>(R.id.retour).isVisible = choix != null
     findViewById<View>(R.id.recentrer).isVisible = choix?.trajets.isNullOrEmpty()
@@ -524,7 +518,8 @@ class EcranTelephone : ComponentActivity() {
       isVisible = derniers && ouverture
       setText(if (annulable) R.string.annuler else R.string.oublier)
     }
-    listOf(R.id.raccourcis_recherche, R.id.sources).forEach { findViewById<View>(it).isVisible = ouverture }
+    findViewById<View>(R.id.raccourcis_recherche).isVisible = ouverture || recherche?.panne != null && recherche.pour == null
+    findViewById<View>(R.id.sources).isVisible = ouverture
     findViewById<View>(R.id.lignes_attente).isVisible = recherche?.attente == true
     afficherPanne(recherche?.panne)
     findViewById<View>(R.id.filtre).isVisible = proches?.genre == Genre.CARBURANT
@@ -577,7 +572,7 @@ class EcranTelephone : ComponentActivity() {
   private fun afficherRecents() {
     val derniers = virage.carnet.derniers.value
     findViewById<View>(R.id.astuce).isVisible = derniers.isEmpty()
-    remplir(R.id.recents, derniers.take(RECENTS).depuis(virage.positions.replayCache.lastOrNull()), retirables = true)
+    remplir(R.id.recents, derniers.take(RECENTS).depuis(carte.derniere), retirables = true)
   }
 
   private fun remplir(liste: Int, lieux: List<Lieu>, icone: Int? = null, retirables: Boolean) = findViewById<LinearLayout>(liste).run {

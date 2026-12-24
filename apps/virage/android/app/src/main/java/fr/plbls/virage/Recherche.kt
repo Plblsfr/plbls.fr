@@ -178,7 +178,7 @@ fun lireEtablissements(reponse: JSONObject): List<Trouve> = reponse.optJSONArray
   val sorte = when (val nature = p.optString("osm_value")) {
     "fuel" -> Sorte.CARBURANT
     "parking" -> Sorte.PARKING
-    "train_station" -> Sorte.GARE
+    "train_station", "bus_station" -> Sorte.GARE
     else -> if (p.optString("osm_key") == "shop" || nature in COMMERCES) Sorte.COMMERCE else Sorte.LIEU
   }
   (sorte == Sorte.CARBURANT) to Trouve(Lieu(nom, listOf(rue, ville).filter(String::isNotEmpty).joinToString(", "), latitude, longitude, sorte = sorte), ville)

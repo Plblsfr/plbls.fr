@@ -78,7 +78,7 @@ class Depart(application: Application) : AndroidViewModel(application) {
     cherche = texte
     val avant = courant.value as? Etat.Recherche
     if (texte.trim().length < LETTRES_MIN) {
-      courant.value = derniers(avant?.pour)
+      courant.value = derniers(avant?.pour, pres)
       return
     }
     val attente = Etat.Recherche(
@@ -107,7 +107,8 @@ class Depart(application: Application) : AndroidViewModel(application) {
 
   private fun ici() = virage.positions.replayCache.lastOrNull()
 
-  private fun derniers(pour: Repere?) = Etat.Recherche(virage.carnet.derniers.value.depuis(ici()), derniers = true, pour = pour)
+  private fun derniers(pour: Repere?, pres: Location? = ici()) =
+    Etat.Recherche(virage.carnet.derniers.value.depuis(pres), derniers = true, pour = pour)
 
   fun definir(repere: Repere) {
     tache?.cancel()

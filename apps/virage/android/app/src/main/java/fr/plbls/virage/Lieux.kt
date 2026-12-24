@@ -79,7 +79,7 @@ fun lireTrouves(reponse: JSONObject, numero: String? = null): List<Trouve> =
     val sorte = when {
       commune || "commune" in categories -> Sorte.VILLE
       p.optString("type") == "street" -> Sorte.RUE
-      categories.any { it.startsWith("gare") } -> Sorte.GARE
+      categories.any { it.startsWith("gare") || it == "station de métro" || it == "station de tramway" } -> Sorte.GARE
       "parking" in categories -> Sorte.PARKING
       else -> Sorte.LIEU
     }
