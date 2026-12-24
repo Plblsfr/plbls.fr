@@ -37,6 +37,30 @@ pub fn date_locale(utc: DateTime<Utc>) -> NaiveDate {
     local(utc).date_naive()
 }
 
+fn paques(annee: i32) -> NaiveDate {
+    let (a, b, c) = (annee % 19, annee / 100, annee % 100);
+    let h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+    let l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7;
+    let n = h + l - 7 * ((a + 11 * h + 22 * l) / 451) + 114;
+    NaiveDate::from_ymd_opt(annee, n as u32 / 31, n as u32 % 31 + 1).expect("date")
+}
+
+pub fn jour_de_repos(date: NaiveDate) -> bool {
+    const FIXES: [(u32, u32); 8] = [
+        (1, 1),
+        (5, 1),
+        (5, 8),
+        (7, 14),
+        (8, 15),
+        (11, 1),
+        (11, 11),
+        (12, 25),
+    ];
+    matches!(date.weekday(), Weekday::Sat | Weekday::Sun)
+        || FIXES.contains(&(date.month(), date.day()))
+        || [1, 39, 50].contains(&(date - paques(date.year())).num_days())
+}
+
 pub fn instant_local(date: NaiveDate, minutes: u32) -> DateTime<Utc> {
     let naive = date.and_hms_opt(0, 0, 0).expect("minuit") + Duration::minutes(i64::from(minutes));
     let hiver = Utc.from_utc_datetime(&naive) - Duration::hours(1);
@@ -112,6 +136,18 @@ mod tests {
             t("2027-10-31T01:00:00Z")
         );
         assert_eq!(date_locale(t("2027-07-14T22:30:00Z")), d("2027-07-15"));
+    }
+
+    #[test]
+    fn jours_de_repos() {
+        let d = |a, m, j| NaiveDate::from_ymd_opt(a, m, j).unwrap();
+        assert_eq!(paques(2024), d(2024, 3, 31));
+        assert_eq!(paques(2027), d(2027, 3, 28));
+        assert_eq!(paques(2038), d(2038, 4, 25));
+        for repos in [d(2027, 3, 29), d(2027, 5, 6), d(2027, 7, 14), d(2027, 1, 2)] {
+            assert!(jour_de_repos(repos), "{repos}");
+        }
+        assert!(!jour_de_repos(d(2027, 3, 30)) && !jour_de_repos(d(2026, 12, 24)));
     }
 
     #[test]
