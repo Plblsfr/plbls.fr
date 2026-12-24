@@ -37,9 +37,16 @@ updates:
     groups:
       estompe-tauri: { patterns: ["*"] }
 
+  # --- gradle : appli Android de Virage ---
+  - package-ecosystem: gradle
+    directory: /apps/virage/android
+    schedule: { interval: weekly }
+    groups:
+      virage-android: { patterns: ["*"] }
+
   # --- images Docker : une PR pour tous les Dockerfile, une pour tous les compose ---
   - package-ecosystem: docker
-    directories: [/api/security, /api/estompe, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
+    directories: [/api/aegis, /api/entracte, /api/escale, /api/estompe, /api/griffon, /api/pellicule, /api/regie, /api/sablier, /api/security, /api/tirelire, /api/vigie, /web/estompe/plateforme, /deploy/estompe/ci, /packages/ui]
     schedule: { interval: weekly }
     groups:
       dockerfiles: { patterns: ["*"] }

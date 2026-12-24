@@ -297,15 +297,19 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
 | `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
 
-Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
-`VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
+Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`,
+`VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
 
 ## Valhalla
 
 Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`, monté aussi en lecture seule dans `escale-api`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
-Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.
+Rafraîchir : `VALHALLA_RECONSTRUCTION_JOURS` donne l'âge, en jours, à partir duquel la carte est reconstruite, entre 1 h et 2 h UTC (0, le défaut : jamais). Le build se fait
+dans `/custom_files/reconstruction`, en priorité basse, pendant que l'ancienne carte sert encore ; à la fin, elle est remplacée et le conteneur redémarre (quelques secondes
+sans itinéraire). Il demande la même mémoire et le même disque que le premier build, en plus du service. Si la mémoire manque, il est tué en premier ; un échec garde
+l'ancienne carte et l'essai reprend la nuit suivante. Chaque reconstruction change la version de la carte : Virage retélécharge les tuiles gardées pour le recalcul sans réseau.
+À la main, avec coupure pendant tout le build : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre, remettre `False`.
 
 En dev : profil `escale` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lancé par `just escale-valhalla-dev` (port
 `127.0.0.1:8002`, tuiles dans `.dev/valhalla`) ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS`.
@@ -324,7 +328,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
 - Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
-- Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
+- Premier build Valhalla sur le serveur, puis `VALHALLA_RECONSTRUCTION_JOURS` si le serveur a assez de mémoire libre la nuit.
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
 
