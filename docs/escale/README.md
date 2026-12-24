@@ -305,7 +305,7 @@ Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` 
 Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`, monté aussi en lecture seule dans `escale-api`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
-Rafraîchir : `VALHALLA_RECONSTRUCTION_JOURS` donne l'âge, en jours, à partir duquel la carte est reconstruite, entre 1 h et 2 h UTC (0, le défaut : jamais). Le build se fait
+Rafraîchir : `VALHALLA_RECONSTRUCTION_JOURS` donne l'âge, en jours, à partir duquel la carte est reconstruite, entre 1 h et 2 h UTC (30 par défaut, 0 : jamais). Le build se fait
 dans `/custom_files/reconstruction`, en priorité basse, pendant que l'ancienne carte sert encore ; à la fin, elle est remplacée et le conteneur redémarre (quelques secondes
 sans itinéraire). Il demande la même mémoire et le même disque que le premier build, en plus du service. Si la mémoire manque, il est tué en premier ; un échec garde
 l'ancienne carte et l'essai reprend la nuit suivante. Chaque reconstruction change la version de la carte : Virage retélécharge les tuiles gardées pour le recalcul sans réseau.
@@ -328,7 +328,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
 - Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
-- Premier build Valhalla sur le serveur, puis `VALHALLA_RECONSTRUCTION_JOURS` si le serveur a assez de mémoire libre la nuit.
+- Premier build Valhalla sur le serveur, puis vérifier qu'il a assez de mémoire libre la nuit pour la reconstruction (sinon `VALHALLA_RECONSTRUCTION_JOURS=0`).
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
 

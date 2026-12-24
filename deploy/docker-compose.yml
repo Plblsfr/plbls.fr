@@ -285,7 +285,7 @@ services:
       build_transit: "False"
       serve_tiles: "True"
       server_threads: ${VALHALLA_THREADS:-2}
-      reconstruction_jours: ${VALHALLA_RECONSTRUCTION_JOURS:-0}
+      reconstruction_jours: ${VALHALLA_RECONSTRUCTION_JOURS:-30}
     init: true
     entrypoint: [bash, -euc]
     command:

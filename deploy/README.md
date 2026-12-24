@@ -54,7 +54,7 @@ Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
 10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `escale-api` ne l'attend pas : le calcul
 d'itinéraire répond 502 tant qu'il n'est pas prêt. `escale-api` monte ce volume en lecture seule pour donner les tuiles à Virage. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
-Rafraîchir les données : `VALHALLA_RECONSTRUCTION_JOURS` (0 par défaut, jamais) reconstruit la carte à côté de l'ancienne, la nuit, dès qu'elle a cet âge
+Rafraîchir les données : `VALHALLA_RECONSTRUCTION_JOURS` (30 par défaut, 0 : jamais) reconstruit la carte à côté de l'ancienne, la nuit, dès qu'elle a cet âge
 ([détail](../docs/escale/README.md#valhalla)). À la main, sans itinéraire pendant le build : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
 
