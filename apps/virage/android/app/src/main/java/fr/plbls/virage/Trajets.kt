@@ -32,8 +32,10 @@ data class Trajet(
   val fermeture: Boolean = false,
   val bouchonsInconnus: Boolean = false,
   val limites: List<Pair<Int, Limite>> = emptyList(),
+  val secouru: Boolean = false,
 ) {
   val sansPeage get() = genre == "sans_peage"
+  val duTelephone get() = secouru || genre == HORS_RESEAU
   val totalS get() = dureeS + retardS
 }
 
@@ -71,15 +73,18 @@ fun Virage.demanderTrajets(position: Location, route: EnRoute, attenteMs: Int = 
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs: Int = ATTENTE_MS): JSONObject {
-  val jeton = session.jeton() ?: throw NonConnecte()
-  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps.toString(), jeton = jeton, attenteMs = attenteMs))
-}
+fun envoyerEscale(session: Session, chemin: String, corps: JSONObject, attenteMs: Int = ATTENTE_MS): JSONObject =
+  interroger(session, chemin, corps.toString(), attenteMs)
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun lireEscale(session: Session, chemin: String, attenteMs: Int = ATTENTE_MS): JSONObject {
-  val jeton = session.jeton() ?: throw NonConnecte()
-  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", jeton = jeton, attenteMs = attenteMs))
+fun lireEscale(session: Session, chemin: String, attenteMs: Int = ATTENTE_MS): JSONObject =
+  interroger(session, chemin, null, attenteMs)
+
+private fun interroger(session: Session, chemin: String, corps: String?, attenteMs: Int): JSONObject {
+  val debut = System.nanoTime()
+  val jeton = session.jeton(attenteMs) ?: throw NonConnecte()
+  val reste = attenteMs - ((System.nanoTime() - debut) / 1_000_000).toInt()
+  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps, jeton = jeton, attenteMs = reste.coerceAtLeast(1)))
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)

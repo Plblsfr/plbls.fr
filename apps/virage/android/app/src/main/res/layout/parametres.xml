@@ -222,6 +222,27 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
+
+      <LinearLayout
+        android:id="@+id/compte"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+          style="@style/Rubrique"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:text="@string/ton_compte" />
+
+        <Button
+          android:id="@+id/deconnexion"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="48dp"
+          android:backgroundTint="@color/papier_3"
+          android:text="@string/se_deconnecter" />
+      </LinearLayout>
     </LinearLayout>
   </ScrollView>
 </LinearLayout>

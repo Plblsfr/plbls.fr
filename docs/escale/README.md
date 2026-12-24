@@ -124,13 +124,16 @@ trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de p�
 - **Trafic** : `duree_s` est celle de Valhalla ; `retard_s` additionne les bouchons TomTom des 200 premiers kilomètres qui suivent le tracé dans le bon sens. Au-delà de 3 min, ou si une route est
   fermée, un second calcul exclut ces tronçons (`exclude_locations`, 50 points au plus) et donne `sans_bouchon` s'il fait gagner au moins 2 min.
   Un calcul attend TomTom 1 s au plus en tout ; le téléchargement continue et sert au calcul suivant. `trafic` donne, pour chaque trajet, l'état des bouchons
-  (`fraiche`, `ancienne`, `absente`) et `active: false` sans clé TomTom : `retard_s` à 0 ne veut dire « pas de bouchon » que si l'état est `fraiche`.
+  (`fraiche`, `ancienne`, `absente`) et `active: false` sans clé TomTom : `retard_s` à 0 ne veut dire « pas de bouchon » que si l'état est `fraiche`, et seulement sur les
+  `verifie_m` premiers mètres du trajet (200 km au plus, 0 si l'état est `absente`).
 - **Fermetures** : celles de Bison Futé comptent comme celles de TomTom, sur tout le trajet et même sans clé TomTom. Une fermeture connue par un seul point ne compte que si
   le tracé y passe à moins de 15 m, pour ne pas prendre l'autre chaussée d'une route à deux fois deux voies.
+- **Sans péage** : si ce second calcul échoue, seul `sans_peage` manque.
 - **Carburant** : `carburant` et `conso_l_100` passent avant ceux du véhicule ; sans eux, E10 et 6,5 L/100 km. `par_defaut` dit que la consommation n'est pas connue.
 
-`POST /trajets/carburant` prend un tracé et un carburant, et donne les stations les moins chères à moins de 3 km. Le détour est mesuré par Valhalla entre 10 km avant et
-10 km après chacune des 20 moins chères ; six sont gardées, à moins de 8 min.
+`POST /trajets/carburant` prend un tracé et un carburant, et donne des stations peu chères à moins de 3 km, de la moins chère à la plus chère. Le tracé est coupé en six tranches
+égales (50 km au moins) : la moins chère de chaque tranche est essayée d'abord, puis les suivantes, 20 essais au plus. Le détour est mesuré par Valhalla entre 10 km avant et
+10 km après, avec `eviter_peages`, `eviter_autoroutes` et `eviter_ferries` s'ils sont donnés ; six stations sont gardées, à moins de 8 min.
 
 ### Statistiques de conduite
 
@@ -160,6 +163,9 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
 - **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
   commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis
   24 h est ignoré. Les limitations temporaires (`limitation`, avec `kmh`) et les fermetures sont tracées du début à la fin par Valhalla ; si le tracé fait un détour, seul le début est gardé.
+  Les mentions « Uniquement de jour », « Uniquement de nuit » et « week-end et jours fériés » (exception) sont appliquées : l'import n'enregistre que le créneau en cours ou le prochain,
+  dans `debut_at` et `fin_at`. Le flux ne donne pas les heures : ce sont celles du début et de la fin de l'évènement quand elles conviennent (20 h 30 à 6 h pour une nuit), sinon 21 h à 6 h ou 7 h à 20 h.
+  Une fermeture ou une limitation dont la période n'est pas comprise est ignorée. Une bretelle fermée est une `voie_fermee`, jamais une `fermeture`, et une limitation sur bretelle est ignorée.
 - **Trafic** : TomTom (`incidentDetails` v5), appelé par le serveur si `ESCALE_TOMTOM_CLE` est renseignée, par carreaux de 1° gardés 2 min en
   mémoire (15 min si TomTom ne répond plus, source `ancienne`). Un carreau n'est téléchargé qu'une fois à la fois, et pas redemandé dans la minute qui suit un échec. TomTom ne reçoit que ces carreaux, jamais la position. Un incident déjà
   signalé par Bison Futé à moins de 500 m n'est pas doublé. `trafic=non` évite cet appel. Ses conditions interdisent l'usage en voiture sans accord écrit et le cache pour plusieurs
@@ -308,15 +314,19 @@ Lues par `escale-api` dans son `.env`. **Absente** : valeur par défaut ; **vide
 | `ESCALE_TOMTOM_CLE` | Vault `secret/escale`, facultative | — | pas de trafic (source `absente`) |
 | `ESCALE_TOMTOM_URL` | — | `https://api.tomtom.com` | pas de trafic |
 
-Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et
-`VALHALLA_THREADS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
+Les périodes vides ou invalides reprennent leur défaut. Le service `valhalla` lit `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`,
+`VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS`, interpolées dans le compose avec leurs défauts ([`deploy/README.md`](../../deploy/README.md)).
 
 ## Valhalla
 
 Image `ghcr.io/valhalla/valhalla-scripted` 3.9.3, volume `valhalla-data` (`/custom_files`, monté aussi en lecture seule dans `escale-api`), non exposé, joint par `escale-api` seul,
 qui ne l'attend pas au démarrage. Premier démarrage : téléchargement du PBF France de Geofabrik puis build des tuiles, limites
 administratives et fuseaux horaires (1 à 3 h, 10 à 16 Go de RAM, environ 10 Go de disque ; healthcheck avec 6 h de démarrage).
-Rafraîchir : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre le build, remettre `False`.
+Rafraîchir : `VALHALLA_RECONSTRUCTION_JOURS` donne l'âge, en jours, à partir duquel la carte est reconstruite, entre 1 h et 2 h UTC (30 par défaut, 0 : jamais). Le build se fait
+dans `/custom_files/reconstruction`, en priorité basse, pendant que l'ancienne carte sert encore ; à la fin, elle est remplacée et le conteneur redémarre (quelques secondes
+sans itinéraire). Il demande la même mémoire et le même disque que le premier build, en plus du service. Si la mémoire manque, il est tué en premier ; un échec garde
+l'ancienne carte et l'essai reprend la nuit suivante. Chaque reconstruction change la version de la carte : Virage retélécharge les tuiles gardées pour le recalcul sans réseau.
+À la main, avec coupure pendant tout le build : supprimer le PBF du volume, `VALHALLA_FORCE_REBUILD=True`, redéployer, attendre, remettre `False`.
 
 En dev : profil `escale` de `deploy/docker-compose.dev.yml`, hors `dev-up`, lancé par `just escale-valhalla-dev` (port
 `127.0.0.1:8002`, tuiles dans `.dev/valhalla`) ; une région Geofabrik plus petite par `VALHALLA_TILE_URLS`.
@@ -335,7 +345,7 @@ just escale-valhalla-dev  # Valhalla sur 127.0.0.1:8002
   `api.plbls.fr/escale` dans le reverse proxy, puis donner `escale:access` aux personnes concernées.
 
 - Pour le trafic dans Virage : créer une clé sur developer.tomtom.com et ajouter `ESCALE_TOMTOM_CLE` à `secret/escale`.
-- Premier build Valhalla sur le serveur, puis choisir la fréquence de rafraîchissement.
+- Premier build Valhalla sur le serveur, puis vérifier qu'il a assez de mémoire libre la nuit pour la reconstruction (sinon `VALHALLA_RECONSTRUCTION_JOURS=0`).
 - Trouver l'URL du CSV des tarifs APRR, en vérifier les colonnes, et préparer le CSV des gares (requête Overpass ci-dessus).
 - Vérifier les conditions d'usage de la Géoplateforme IGN (volumétrie, attribution).
 

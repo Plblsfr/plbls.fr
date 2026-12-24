@@ -59,6 +59,19 @@ class EcranParametres : ComponentActivity() {
     afficherEssences()
     afficherConsommation()
     afficherLieux()
+    findViewById<View>(R.id.compte).isVisible = virage.session.connecte.value
+    findViewById<View>(R.id.deconnexion).setOnClickListener { deconnecter() }
+  }
+
+  private fun deconnecter() {
+    AlertDialog.Builder(this).setTitle(R.string.deconnexion_titre).setMessage(R.string.deconnexion_detail)
+      .setPositiveButton(R.string.se_deconnecter) { _, _ ->
+        virage.session.deconnecter(virage.portee)
+        virage.arreterLeTrajet()
+        finish()
+      }
+      .setNegativeButton(R.string.annuler, null)
+      .show()
   }
 
   private fun afficherFleche() {

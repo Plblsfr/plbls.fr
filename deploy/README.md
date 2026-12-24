@@ -54,7 +54,8 @@ Les sauvegardes de `postgres-main` sont faites hors de cette stack.
 dans le volume `valhalla-data`, puis construit les tuiles, les bases des limites administratives et des fuseaux horaires : 1 à 3 h,
 10 à 16 Go de RAM, environ 10 Go de disque. Le healthcheck (`/status`) laisse 6 h de démarrage. `escale-api` ne l'attend pas : le calcul
 d'itinéraire répond 502 tant qu'il n'est pas prêt. `escale-api` monte ce volume en lecture seule pour donner les tuiles à Virage. `VALHALLA_THREADS` (2 par défaut) fixe les fils du serveur et du build.
-Rafraîchir les données : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
+Rafraîchir les données : `VALHALLA_RECONSTRUCTION_JOURS` (30 par défaut, 0 : jamais) reconstruit la carte à côté de l'ancienne, la nuit, dès qu'elle a cet âge
+([détail](../docs/escale/README.md#valhalla)). À la main, sans itinéraire pendant le build : supprimer l'ancien PBF du volume (sinon il est réutilisé), mettre `VALHALLA_FORCE_REBUILD=True` dans l'onglet
 Environment, redéployer, attendre la fin du build, puis remettre `False` (sinon chaque redémarrage reconstruit tout).
 
 `photon` (recherche de magasins de Virage, image non officielle `photon-docker`) n'est joint que par `escale-api` (`ESCALE_PHOTON_URL=http://photon:2322`, `plbls.env`) et n'a pas de domaine.
@@ -77,7 +78,7 @@ Trois sources, de la moins prioritaire à la plus prioritaire :
    seulement les variables dont le nom est dans leur section `environment` (une variable absente de l'onglet n'est pas transmise) ; les autres
    services ne reçoivent que ce qu'ils lisent, par interpolation (`${VAR}` dans `environment:` ou `command:`, `${VAR:?}` si obligatoire) :
    `redis` `REDIS_PASSWORD` et `SABLIER_REDIS_PASSWORD`, `livekit` `LIVEKIT_API_SECRET` et `LIVEKIT_TURN_DOMAIN` (facultative), `web` ses URL publiques si l'onglet les redéfinit,
-   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD` et `VALHALLA_THREADS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
+   `valhalla` `VALHALLA_TILE_URLS`, `VALHALLA_FORCE_REBUILD`, `VALHALLA_THREADS` et `VALHALLA_RECONSTRUCTION_JOURS` (facultatives, défauts dans le compose), `photon` `PHOTON_REGION`, `PHOTON_MISE_A_JOUR` et `PHOTON_MEMOIRE` (de même) ; `transcribe` et
    `cdn` n'en reçoivent aucune. Une valeur de l'onglet l'emporte sur `plbls.env` (ex. `RUST_LOG=debug`, que tracing ne lit que là), à condition d'être listée dans le service qui la lit.
 
 Variables communes, de même nom et de même sens partout :

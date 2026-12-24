@@ -28,22 +28,28 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   centième de degré. Les magasins et services, que l'IGN connaît mal, viennent d'OpenStreetMap par [`GET /recherche`](../escale/README.md#recherche-de-magasins) d'Escale : il faut être connecté.
   Les résultats sont ceux à moins de 30 km, sinon 100 km, sinon toute la France, du plus proche au plus loin. Un lieu lointain s'affiche quand la recherche le précise : nom exact d'une commune (« Lyon ») ou
   ville ajoutée (« Super U Rennes »). Si Escale ne répond pas, les adresses proches ou précises restent, et l'appli dit que la recherche est impossible plutôt que d'en montrer un lointain.
+  Si la Géoplateforme ne répond pas, les magasins trouvés restent. Chaque service a 6 s pour répondre. Un numéro suivi d'un mot de rue (« 12 rue de Brest ») ou de « bis » est une adresse, sans recherche de magasins ;
+  les autres (« 5 à sec », « 4 Murs ») sont cherchés des deux côtés, et seuls les lieux dont le nom porte ce nombre sont retenus.
   Quand le numéro demandé est inconnu, le résultat le dit : le point est alors au milieu de la rue.
+- **« Où aller » dans la voiture** : la voiture limite le nombre de lignes (souvent 6). Les deux derniers lieux gardent toujours leur place ; ce sont les favoris en trop qui ne s'affichent pas.
 - **Point sur la carte** : un appui long sur le téléphone, ou une touche dans la voiture (Android Auto récent, sans trajet en cours, avec confirmation), choisit la
   destination. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,
   alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
   péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture. Dans la voiture, l'écran de choix donne
   la durée, le péage et le carburant de chaque trajet, le conseillé en premier. En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
+- **Départ sur un réseau faible** : le serveur a 8 s pour répondre, car lui seul donne les prix et les bouchons. Ensuite, le téléphone calcule aussi, s'il a gardé les routes, et la première réponse est prise. Un refus du serveur
+  (accès, hors de France, aucun trajet) reste un refus.
 - **Reprendre un trajet** : débrancher la voiture arrête le guidage, mais la destination, l'étape qui reste et les préférences du trajet sont gardées sur le téléphone seul (`Carnet.kt`), pour la durée du trajet plus 4 h. Le
   téléphone montre alors « Reprendre vers … », et la voiture le propose au rebranchement (Android Auto récent) et en haut de « Où aller ». Après un arrêt voulu, la reprise reste possible 10 s. Elle est oubliée à l'arrivée, ou à moins de 300 m
   du but, par « Ignorer » dans la voiture, et par « Effacer les derniers trajets ».
 - **Guidage** : `Guide.kt` place chaque position sur le tracé et décide quoi annoncer ; il ne dépend pas d'Android et se teste seul. Les consignes
   viennent de Valhalla. Après deux positions à plus de 45 m du tracé (ou deux fois l'imprécision du GPS), ou à plus de 20 m si la voiture roule dans une autre
-  direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe.
+  direction que lui, le trajet est recalculé, au plus toutes les 8 s. Le serveur a 1,5 s pour répondre ; ensuite, le trajet calculé sur le téléphone est pris s'il existe,
+  et le bas de la carte dit « Trajet du téléphone, sans bouchons ni fermetures ». La réponse du serveur le remplace si elle arrive après et passe par la voiture ; quand les deux trajets sont le même, seuls les bouchons sont repris, pour ne pas redire la consigne.
   - **Demi-tour** : trois positions de suite à plus de 120° du tracé, à plus de 7 km/h, lancent aussi un recalcul.
   - **Sortie ratée** : dans les 300 m après une bretelle ou une fourche, 20 m suffisent si la voiture s'éloigne encore du tracé. La voix n'y dit aucun dépassement de vitesse, car la limite peut être celle de l'autre route.
-  - **Loin de toute route** (parking, chemin) : quand un nouveau trajet n'y change rien, les recalculs s'espacent jusqu'à 30 s et le téléphone affiche « Rejoins la route tracée ».
+  - **Loin de toute route** (parking, chemin) : quand un nouveau trajet n'y change rien, les recalculs s'espacent jusqu'à 30 s et le téléphone affiche « Rejoins la route tracée ». Une voiture qui n'a pas bougé de 30 m n'en demande pas d'autre.
   - **GPS imprécis** (plus de 50 m) : la voiture n'avance sur le tracé que de ce que sa vitesse permet, et ne recule pas.
   - **Arrivée** : à moins de 30 m du bout, ou à moins de 100 m après 2 min à l'arrêt. Une étape est oubliée à moins de 150 m, ou 1 km après l'avoir dépassée sur le trajet.
 - **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
@@ -60,7 +66,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   autour de la voiture sans destination. `Alertes.kt` ne retient que celles du trajet et du bon sens, puis les annonce une seule fois, à 1500, 800 ou 400 m selon la
   vitesse ; les travaux, les voies fermées et les bouchons TomTom de moins de 2 min s'affichent sans voix. Sans destination, il regarde 800 m droit devant. Le téléphone montre un bandeau, la voiture
   une alerte Android Auto de 8 s (un message court avant l'API 5), puis une étiquette au-dessus du compteur tant que l'alerte est à moins de 1500 m ou en cours (« encore 2,3 km »). Le retard des bouchons s'ajoute à l'heure d'arrivée ;
-  dans un bouchon, il baisse avec la longueur qui reste.
+  dans un bouchon, il baisse avec la longueur qui reste. Dans la voiture, une alerte n'ouvre pas sa fenêtre tant qu'un détour est proposé : Android Auto n'en montre qu'une, et le bouton « Prendre » disparaîtrait.
+- **Retard au-delà de 50 km** (`Circulation.kt`, sans Android) : les bouchons en route ne sont lus que sur 50 km, alors qu'Escale les compte sur 200 km. L'appli part donc du retard donné par le serveur, retire celui des
+  bouchons déjà lus et garde le reste pour plus loin, jusqu'à ce que la lecture les atteigne. Aucun appel TomTom de plus. Un bouchon lointain qui se dissipe compte encore jusqu'à ce que la lecture dépasse ces 200 km, sauf si le serveur redonne le trajet entre-temps.
 - **Limitation de vitesse** (`Limitation.kt`) : elle vient des données OpenStreetMap de Valhalla. Avec une destination, elle arrive avec le trajet ; sans destination ou hors du trajet, le
   téléphone la lit lui-même dans la carte routière qu'il a gardée, à partir des huit dernières positions, qui ne sortent pas du téléphone ; à l'arrêt, une seule suffit. Le panneau mord sur le rond de la vitesse (`Cadran.kt`, commun au téléphone et à la voiture), qui passe
   au rouge au-delà de 5 km/h de trop ; au bout de 4 s, la voix le dit une fois. Pas de panneau quand la limite est inconnue. Deux cas l'abaissent, et une étiquette dit lequel :
@@ -70,13 +78,14 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
-  fermée devant, l'appli cherche mieux toutes les 5 min et propose l'autre trajet pendant 45 s, à l'écran et à la voix. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
+  fermée devant, l'appli cherche mieux toutes les 5 min, et aussitôt quand une nouvelle fermeture apparaît (après la première minute du trajet), puis propose l'autre trajet pendant 45 s, à l'écran et à la voix. Le gain compare des durées calculées en même temps par le serveur, sur la même distance ; si le trajet suivi n'est
+  pas dans sa réponse, il ne compte que les bouchons des 50 prochains kilomètres. Pour éviter une fermeture, le temps en plus est affiché et dit. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
   une fermeture en un seul point compte à moins de 15 m du tracé. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, seules les fermetures de Bison Futé sont évitées.
   Si TomTom ne répond pas, l'écran de choix indique « Bouchons inconnus », et en route un tel trajet n'est proposé que pour éviter une fermeture.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
-  Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
-  par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
+  Maison ouvre directement le choix des trajets s'il n'y en a qu'une, sinon l'appli les liste d'abord. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche, puis
+  demande de choisir le trajet, le conseillé en premier ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
   le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
@@ -108,10 +117,13 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   n'affiche que « Se connecter » et la voiture renvoie au téléphone. Une session gardée ouvre l'appli même sans réseau, et une session refusée en route ne coupe rien tant que le service de trajet tourne. Le jeton de
   renouvellement est chiffré par une clé du Keystore Android. Le compte doit avoir la permission
   `virage:access`, propre à Virage : `escale:access` ne suffit pas et n'est pas nécessaire.
+  - **Renouvellement** (`Jetons.kt`) : un seul à la fois, 30 s au plus. Un appel n'attend que son propre délai ; le renouvellement continue sans lui et sert au suivant. Une réponse perdue est redemandée avec le même jeton,
+    ce que Keycloak n'accepte qu'avec [*Refresh Token Max Reuse* à 1](../security/keycloak.md#réponse-perdue). Seul un refus de Keycloak ferme la session : une panne du serveur ou du Keystore la garde.
+  - **Se déconnecter** : en bas des paramètres. Le trajet s'arrête, le jeton est effacé du téléphone et la session est fermée chez Keycloak s'il y a du réseau ; sinon elle y reste jusqu'à son expiration.
 - **Service de trajet** : un service de premier plan garde la position écran éteint. Il démarre avec Android Auto ou par le bouton du téléphone, et s'arrête à la
   déconnexion, par le bouton ou par la notification. Tant que la voiture est branchée, il repart après la fin d'un trajet, pour garder la limitation et les alertes : la notification le dit et n'a alors pas de bouton d'arrêt.
   Il ne repart pas quand Android Auto l'arrête parce qu'une autre appli guide : il attend que Virage revienne à l'écran ou qu'une destination soit choisie. Pendant un trajet, la notification porte aussi la consigne pour l'écran de la
-  voiture. Si Android refuse le service, ou si la voix française manque, la voiture le dit.
+  voiture. Si Android ferme l'appli faute de mémoire, le service redémarre et reprend le trajet ; s'il n'y arrive pas, une notification « Guidage interrompu » le dit. Si Android refuse le service, ou si la voix française manque, la voiture le dit.
 
 ## Compiler
 
@@ -125,7 +137,7 @@ cd apps/virage/android
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
 vérifie que la carte y est dessinée. Sur un émulateur, placer d'abord son GPS à Brest (`adb emu geo fix -4.479738 48.407814`), sinon il déplace la carte pendant l'essai du cadrage.
-Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel ; un échec le met en rouge sans retenir l'AAB ni l'APK. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
+Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel. Un échec, ou un test unitaire rouge, retient l'AAB et l'APK : si l'émulateur seul est en cause, relancer les jobs en échec. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
 Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.

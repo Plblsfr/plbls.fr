@@ -18,23 +18,29 @@ private const val DEVANT_M = 800.0
 private const val ANCIEN_MS = 6 * 60_000L
 
 suspend fun Virage.surveiller(voix: Voix) = coroutineScope {
-  launch { enRoute.collectLatest { actualiser() } }
+  launch {
+    enRoute.collectLatest {
+      circulation.suivre(it, System.currentTimeMillis())
+      actualiser()
+    }
+  }
   val veille = Veille()
   enRoute.collectLatest { route ->
-    val ligne = route?.trajet?.trace?.takeIf { it.size > 1 }?.let(::Ligne)
+    circulation.suivre(route, System.currentTimeMillis())
+    val ligne = circulation.ligne
     var lu: Bulletin? = null
     var reperees = emptyList<Reperee>()
     positions.collect { position ->
       val alertes = bulletin.value
       if (ligne == null) {
         reperees = reperer(alertes?.alertes.orEmpty(), devant(position))
-      } else if (alertes?.recu != lu?.recu) {
+      } else if (alertes != null && alertes.recu != lu?.recu) {
         lu = alertes
-        reperees = withContext(Dispatchers.Default) { reperer(alertes?.alertes.orEmpty(), ligne) }
+        reperees = withContext(Dispatchers.Default) { reperer(alertes.alertes, ligne) }
+        circulation.lire(reperees, alertes)
       }
       val metres = if (ligne == null) 0.0 else parcouru
-      retardS.value = if (ligne == null) 0 else reperees.sumOf { it.retardS(metres) }
-      fermeture.value = ligne != null && reperees.any { it.fermee && it.debut > metres }
+      circulation.avancer()
       val (prochaine, texte) = veille.avancer(reperees, metres, position.speed.toDouble(), System.currentTimeMillis())
       proche.value = prochaine.takeUnless { guidage.value?.horsRoute == true }
       if (texte != null && guidage.value?.horsRoute != true) voix.dire(texte)
@@ -53,10 +59,11 @@ private suspend fun Virage.actualiser() {
     val position = positions.first()
     val trace = enRoute.value?.trajet?.trace?.takeIf { it.size > 1 }
     val ligne = trace?.let(::Ligne)
-    val cadre = ligne?.let { troncon(it, parcouru - 1000, parcouru + HORIZON_M) } ?: cadre(listOf(Point.fromLngLat(position.longitude, position.latitude)), AUTOUR)
+    val horizon = if (ligne == null) 0.0 else parcouru + HORIZON_M
+    val cadre = ligne?.let { troncon(it, parcouru - 1000, horizon) } ?: cadre(listOf(Point.fromLngLat(position.longitude, position.latitude)), AUTOUR)
     val essai = tenter { demanderAlertes(session, cadre) }.valeur
     if (essai != null && loin == null && ligne != null) loin = tenter { alertesLointaines(session, ligne, parcouru + HORIZON_M) }.valeur
-    val recu = essai?.let { completer(it, cadre, loin.orEmpty()) }
+    val recu = essai?.let { completer(it, cadre, loin.orEmpty()).copy(horizonM = horizon) }
     bulletin.value = recu ?: bulletin.value?.copy(echec = true) ?: Bulletin(emptyList(), emptySet(), 0, echec = true)
     delay(if (recu != null) PERIODE_MS else REPRISE_MS)
   }
@@ -71,7 +78,11 @@ private fun troncon(ligne: Ligne, de: Double, a: Double) =
   cadre(ligne.points.filterIndexed { i, _ -> ligne.cumul[i] in de..a } + ligne.point(de.coerceAtLeast(0.0)) + ligne.point(a))
 
 fun Virage.reserveAlertes(maintenant: Long = System.currentTimeMillis()): String? {
-  val recu = bulletin.value ?: return null
+  val trajet = getString(R.string.trajet_du_telephone).takeUnless { circulation.confirmee }
+  return listOfNotNull(trajet, bulletin.value?.let { reserve(it, maintenant) }).joinToString(" · ").ifEmpty { null }
+}
+
+private fun Virage.reserve(recu: Bulletin, maintenant: Long): String? {
   val age = maintenant - recu.recu
   return when {
     recu.recu == 0L -> getString(R.string.alertes_absentes)
