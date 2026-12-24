@@ -1,1 +1,0 @@
-- [x] Virage : grandes routes en lavande. Les autoroutes, voies express et routes principales passent de l'orange et du jaune au lavande, de jour et de nuit, pour ne plus ressembler aux alertes. Non vérifié : rendu sur un vrai téléphone et en voiture.

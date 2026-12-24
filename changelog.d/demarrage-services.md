@@ -1,1 +1,0 @@
-- [x] La messagerie s'ouvre sans attendre les autres services. Entracte, Stats, Tirelire, Griffon, Pellicule, Voyages et Régie s'ajoutent au menu dès qu'ils répondent : un service lent ou en panne ne retient plus l'écran d'ouverture. Un lien direct vers un service affiche « Ouverture du service… » le temps de sa réponse. Non vérifié : apps Windows et Android sur un appareil réel.
