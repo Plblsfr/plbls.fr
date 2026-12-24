@@ -70,6 +70,7 @@ class RenduVoitureTest {
       ecran = EcranVoiture(voiture)
       controle = ScreenController(ecran)
       controle.moveToState(Lifecycle.State.RESUMED)
+      voiture.lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
       ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
       assertTrue(ecran.onGetTemplate() is NavigationTemplate)
     }
@@ -78,12 +79,13 @@ class RenduVoitureTest {
       ecran.placer(paris())
     }
     attendre(lecteur, 240_000)
+    fun proposes() = ouAller(ecran, voiture).titres().also { voiture.getCarService(TestScreenManager::class.java).popToRoot() }
     instrumentation.runOnMainSync {
       ecran.onClick(LARGEUR / 2f, HAUTEUR / 2f)
-      assertEquals(listOf("Carburant", "Recharge"), ouAller(ecran, voiture).titres())
+      assertEquals(listOf("Carburant", "Recharge"), proposes())
       ecran.onScroll(30f, 0f)
       ecran.onClick(LARGEUR / 2f, HAUTEUR / 2f)
-      assertEquals(listOf(contexte.getString(R.string.point_carte), "Carburant", "Recharge"), ouAller(ecran, voiture).titres())
+      assertEquals(listOf(contexte.getString(R.string.point_carte), "Carburant", "Recharge"), proposes())
     }
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
     contexte.virage.guidage.value = Guidage(virer, null, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
