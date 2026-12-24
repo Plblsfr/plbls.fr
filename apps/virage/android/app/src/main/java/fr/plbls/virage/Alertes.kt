@@ -18,6 +18,7 @@ private const val COMMUN_M = 150.0
 private const val AFFICHAGE_M = 2000.0
 private const val PRECISION_M = 200.0
 private const val OUBLI_MS = 5 * 60_000L
+private const val SIGNAL_M = 1500
 const val ZONE = "zone_danger"
 private const val FERMETURE = "fermeture"
 private const val BOUCHON = "bouchon"
@@ -54,6 +55,8 @@ data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val e
 
 data class Proche(val alerte: Alerte, val distanceM: Int, val resteM: Int) {
   val dedans get() = distanceM == 0
+  val zone get() = alerte.genre == ZONE
+  val signalee get() = distanceM <= SIGNAL_M
 }
 
 data class Cadre(val ouest: Double, val sud: Double, val est: Double, val nord: Double) {

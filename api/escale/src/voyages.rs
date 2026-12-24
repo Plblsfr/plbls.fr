@@ -1633,7 +1633,7 @@ mod tests {
         );
         let tarifs = "Entrée;Sortie;Classe 1;Classe 2\nA;B;20,00;30,00\n".to_string();
         let radars = format!(
-            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n9001;ETF;14/01/2006 00:00;130;+{};+3.0\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
+            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n4248;ETF;14/01/2006 00:00;130;+{};+3.0000\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
             nord(200.0)
         );
         let radars: Vec<u8> = radars.chars().map(|c| c as u8).collect();
@@ -1820,7 +1820,8 @@ mod tests {
         assert!(proche(trace.longueur_m(), 4000.0, 5.0) && ecart < 2.0);
         assert!((m / 4000.0 - 0.5).abs() > 0.09, "radar au centre : {m}");
         assert!(sommets.iter().all(|s| distance_m(*s, radar) > 500.0));
-        assert!(!v.to_string().contains("9001"));
+        assert!(!v.to_string().contains("4248"));
+        assert_eq!(zone["properties"]["cap"], 0, "sens publié du radar");
         let appels = tomtom.appels();
         appel_sur(&app, "alice", "GET", &bbox, Value::Null).await;
         assert_eq!(tomtom.appels(), appels, "trafic gardé deux minutes");
