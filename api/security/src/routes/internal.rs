@@ -36,6 +36,10 @@ fn page_suivante(trouves: usize, first: u32, max: u32) -> Option<u32> {
         .flatten()
 }
 
+fn commence_par(email: Option<&str>, prefix: &str) -> bool {
+    prefix.is_empty() || email.is_some_and(|e| e.to_lowercase().starts_with(prefix))
+}
+
 #[derive(Deserialize)]
 struct Params {
     /// Début d'e-mail. Vide : tous les comptes, seulement si `GATEWAY__INTERNAL__LIST_ALL=true` (synchronisation d'aegis).
@@ -83,12 +87,8 @@ async fn users(
     let next = page_suivante(found.len(), p.first, max);
     let users: Vec<_> = found
         .into_iter()
-        .filter_map(|u| {
-            let nom = u.nom();
-            Some((u.id, u.email?, nom))
-        })
-        .filter(|(_, email, _)| email.to_lowercase().starts_with(&prefix))
-        .map(|(id, email, nom)| json!({"id": id, "email": email, "name": nom}))
+        .filter(|u| commence_par(u.email.as_deref(), &prefix))
+        .map(|u| json!({"id": u.id, "email": u.email, "name": u.nom()}))
         .collect();
     (
         [(header::CACHE_CONTROL, "no-store")],
@@ -100,6 +100,14 @@ async fn users(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compte_sans_email_seulement_dans_la_liste_complete() {
+        assert!(commence_par(None, ""));
+        assert!(!commence_par(None, "jean"));
+        assert!(commence_par(Some("Jean@plbls.fr"), "jean"));
+        assert!(!commence_par(Some("anne@plbls.fr"), "jean"));
+    }
 
     #[test]
     fn next_page_without_overflow() {
