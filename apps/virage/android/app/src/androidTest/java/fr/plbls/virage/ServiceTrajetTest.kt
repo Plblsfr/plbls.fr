@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,7 +12,6 @@ import java.io.ByteArrayOutputStream
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +49,9 @@ class ServiceTrajetTest {
     val notification = notifications.activeNotifications.single().notification
     assertEquals("250 m, Rue de Rivoli", notification.extras.getString(Notification.EXTRA_TITLE))
     assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8 min · 3,2 km", notification.extras.getString(Notification.EXTRA_TEXT))
-    assertNotNull(notification.getLargeIcon())
+    val dessin = (notification.getLargeIcon().loadDrawable(contexte) as BitmapDrawable).bitmap
+    val rose = contexte.getColor(R.color.rose_signe)
+    assertTrue((0 until dessin.width).any { x -> (0 until dessin.height).any { y -> dessin.getPixel(x, y) == rose } })
   }
 
   @Test

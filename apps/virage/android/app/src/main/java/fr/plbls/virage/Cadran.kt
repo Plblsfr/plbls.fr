@@ -26,6 +26,7 @@ private const val ECART_DP = 4
 private const val MARGE_DP = 10
 
 class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(contexte, attributs) {
+  var direGpsPerdu = true
   private val motif = contexte.pilule()
   private val vitesse = rond(26f, 600)
   private val limite = rond(19f, 700).apply {
@@ -79,7 +80,7 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
     limite.text = etat?.limite?.toString()
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
-    val perdu = context.virage.gpsPerdu.value
+    val perdu = direGpsPerdu && context.virage.gpsPerdu.value
     motif.isVisible = perdu || etat?.motif != null
     motif.backgroundTintList = context.getColorStateList(R.color.encre)
     motif.setTextColor(context.getColor(R.color.encre_inverse))

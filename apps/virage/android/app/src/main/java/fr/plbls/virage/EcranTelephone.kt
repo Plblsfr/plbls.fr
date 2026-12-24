@@ -56,6 +56,7 @@ import kotlinx.coroutines.launch
 
 private const val REPLI_MS = 10_000
 private const val OUVERTURE_MS = 200L
+private const val DOUBLE_APPUI_MS = 800L
 
 class EcranTelephone : ComponentActivity() {
   private lateinit var carte: Carte
@@ -184,7 +185,8 @@ class EcranTelephone : ComponentActivity() {
       marges
     }
     racine.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-      val zone = if (colonne == null) Rect(0, if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut, racine.width, listOf(panneau, ouvert, arrivee).first { it.isVisible || it === arrivee }.hautDans(racine))
+      val plancher = listOf(panneau, ouvert).firstOrNull { it.isVisible }?.hautDans(racine) ?: (arrivee.hautDans(racine) - basPanneau)
+      val zone = if (colonne == null) Rect(0, if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut, racine.width, plancher)
       else Rect(colonne.width, bords.top, racine.width - bords.right, racine.height - bords.bottom)
       carte.marges(zone, racine.width, racine.height)
     }
@@ -395,6 +397,7 @@ class EcranTelephone : ComponentActivity() {
     findViewById<View>(R.id.arrivee).isVisible = visible && !deplie
     findViewById<View>(R.id.ouvert).isVisible = visible && deplie
     poserLeBas()
+    findViewById<Cadran>(R.id.cadran).direGpsPerdu = !visible
     afficherCadran()
     findViewById<View>(R.id.puces).isVisible = !visible && depart.etat.value == Etat.Accueil
     afficherAlerte()
@@ -453,6 +456,10 @@ class EcranTelephone : ComponentActivity() {
     val ouvert = findViewById<View>(R.id.ouvert)
     TransitionManager.beginDelayedTransition(ouvert.parent as ViewGroup, AutoTransition().setOrdering(TransitionSet.ORDERING_TOGETHER).setDuration(OUVERTURE_MS))
     ouvert.removeCallbacks(replier)
+    findViewById<View>(R.id.arreter).run {
+      isEnabled = false
+      postDelayed({ isEnabled = true }, DOUBLE_APPUI_MS)
+    }
     if (oui) ouvert.postDelayed(replier, getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(REPLI_MS, FLAG_CONTENT_CONTROLS).toLong())
     retourSysteme.isEnabled = oui || depart.etat.value != Etat.Accueil
     val visible = virage.guidage.value != null && depart.etat.value == Etat.Accueil

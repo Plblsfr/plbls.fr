@@ -8,9 +8,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import androidx.car.app.notification.CarAppExtender
 import androidx.car.app.notification.CarPendingIntent
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.cancel
@@ -114,7 +116,7 @@ class ServiceTrajet : LifecycleService() {
     veille(guidage) -> getString(R.string.veille_voiture) to getString(R.string.veille_voiture_detail)
     guidage == null -> getString(R.string.trajet) to getString(R.string.trajet_detail)
     guidage.suit -> "${titreConsigne(guidage)}, ${texteConsigne(guidage)}" to
-      if (virage.gpsPerdu.value) getString(R.string.gps_perdu_estime) else getString(R.string.arrivee_a, texteHeure(guidage.heure), texteReste(guidage))
+      if (virage.gpsPerdu.value) getString(R.string.gps_estime) else getString(R.string.arrivee_a, texteHeure(guidage.heure), texteReste(guidage))
     else -> titreConsigne(guidage) to texteConsigne(guidage)
   }
 
@@ -136,10 +138,15 @@ class ServiceTrajet : LifecycleService() {
       .apply {
         if (!veille(guidage)) addAction(R.drawable.ic_trajet, getString(R.string.arreter), arreter)
         if (guidage == null) return@apply
-        if (guidage.suit) setLargeIcon(image(guidage.prochaine).setTint(getColor(R.color.rose_signe)).toIcon(this@ServiceTrajet))
+        if (guidage.suit) setLargeIcon(dessin(guidage.prochaine))
         extend(pourLaVoiture(titreConsigne(guidage), texteConsigne(guidage)))
       }
       .build()
+  }
+
+  private fun dessin(manoeuvre: Manoeuvre): Bitmap? {
+    val cote = resources.getDimensionPixelSize(android.R.dimen.notification_large_icon_width)
+    return image(manoeuvre).loadDrawable(this)?.mutate()?.apply { setTint(getColor(R.color.rose_signe)) }?.toBitmap(cote, cote)
   }
 
   private fun pourLaVoiture(titre: String, texte: String): CarAppExtender {
