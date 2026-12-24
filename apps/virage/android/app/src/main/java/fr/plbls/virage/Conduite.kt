@@ -86,7 +86,7 @@ private suspend fun Virage.suivre(route: EnRoute?, voix: Voix, relances: Relance
     if (guide.surLeTrajet) relances.revenir()
     guidage.value = etape.copy(rejoindre = relances.loin).avecRetard(circulation.retardS.value)
     arrive = etape.arrive
-    consigne?.let { voix.dire(it.texte, if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) }
+    consigne?.let { voix.dire(if (it.urgente) Parole.CONSIGNE else Parole.ANNONCE) { if (suivie === guide.ligne) it.redire() else null } }
     if (etape.horsRoute && !position.estimee && recalcul?.isActive != true && relances.demander(SystemClock.elapsedRealtime(), position.point())) {
       relances.enCours?.cancel()
       recalcul = recalculs.launch { recalculer(route, position, relances) }
