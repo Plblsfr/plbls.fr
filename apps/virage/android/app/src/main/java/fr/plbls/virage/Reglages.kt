@@ -21,6 +21,8 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   DIRE_EXCES(R.string.dire_exces, R.string.dire_exces_detail, true),
   GRANDS_NOMS(R.string.grands_noms, R.string.grands_noms_detail, false),
   NOM_RUE(R.string.nom_rue, R.string.nom_rue_detail, false),
+  WIFI_SEUL(R.string.wifi_seul, R.string.wifi_seul_detail, false),
+  JOURNAL_POSITIONS(R.string.journal_positions, R.string.journal_positions_detail, false),
   MUSIQUE(R.string.montrer_musique, R.string.montrer_musique_detail, false),
   EVITER_PEAGES(R.string.eviter_peages, R.string.eviter_peages_detail, false),
   EVITER_AUTOROUTES(R.string.eviter_autoroutes, R.string.eviter_autoroutes_detail, false),
@@ -28,7 +30,9 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   STATISTIQUES(R.string.stats_accord, R.string.stats_accord_detail, false),
 }
 
-val CONDUITE = listOf(Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES, Reglage.GRANDS_NOMS, Reglage.NOM_RUE)
+val CONDUITE = listOf(
+  Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES, Reglage.GRANDS_NOMS, Reglage.NOM_RUE, Reglage.WIFI_SEUL,
+)
 val PREFERENCES = listOf(Reglage.EVITER_PEAGES, Reglage.EVITER_AUTOROUTES, Reglage.EVITER_FERRIES)
 
 class Reglages(private val contexte: Context) {

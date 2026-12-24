@@ -103,7 +103,9 @@ private fun interroger(session: Session, chemin: String, corps: String?, attente
   val debut = System.nanoTime()
   val jeton = session.jeton(attenteMs) ?: throw NonConnecte()
   val reste = attenteMs - ((System.nanoTime() - debut) / 1_000_000).toInt()
-  return accepter(requete("${BuildConfig.ESCALE_URL}/$chemin", corps, jeton = jeton, attenteMs = reste.coerceAtLeast(1)))
+  return accepter(
+    session.journal.appeler(chemin) { requete("${BuildConfig.ESCALE_URL}/$chemin", corps, jeton = jeton, attenteMs = reste.coerceAtLeast(1)) },
+  )
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)

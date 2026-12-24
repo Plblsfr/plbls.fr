@@ -237,6 +237,49 @@
         android:backgroundTint="@color/papier_3"
         android:text="@string/voir_statistiques" />
 
+      <TextView
+        style="@style/Rubrique"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/journal" />
+
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/journal_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
+      <LinearLayout
+        android:id="@+id/journal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+      <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+          android:id="@+id/enregistrer_journal"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="48dp"
+          android:layout_marginEnd="8dp"
+          android:backgroundTint="@color/papier_3"
+          android:text="@string/journal_enregistrer" />
+
+        <Button
+          android:id="@+id/effacer_journal"
+          style="@style/Puce"
+          android:layout_width="wrap_content"
+          android:layout_height="48dp"
+          android:backgroundTint="@color/papier_3"
+          android:text="@string/effacer" />
+      </LinearLayout>
+
       <LinearLayout
         android:id="@+id/compte"
         android:layout_width="match_parent"

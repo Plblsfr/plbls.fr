@@ -38,7 +38,9 @@ class ServiceTrajet : LifecycleService() {
         etat.value = true
         refuse.value = false
         getSystemService(NotificationManager::class.java).cancel(2)
+        virage.ouvrirLeJournal()
         virage.voix.ouvrir()
+        lifecycleScope.launch { virage.journaliser() }
         lifecycleScope.launch { virage.guider(virage.voix) { stopSelf() } }
         lifecycleScope.launch { virage.surveiller(virage.voix) }
         lifecycleScope.launch { virage.contourner(virage.voix) }
@@ -99,6 +101,7 @@ class ServiceTrajet : LifecycleService() {
     virage.proche.value = null
     virage.proposition.value = null
     virage.voix.fermer()
+    virage.journal.fermer()
     super.onDestroy()
   }
 

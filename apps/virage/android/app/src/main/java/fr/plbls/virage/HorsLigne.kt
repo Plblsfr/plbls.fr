@@ -1,9 +1,15 @@
 package fr.plbls.virage
 
-import android.content.Context
+import android.net.ConnectivityManager
 import android.content.res.AssetManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,28 +25,46 @@ private const val ZOOM = 14.0
 private const val COULOIR_M = 600.0
 private const val PAS_COULOIR_M = 300.0
 private const val CACHE_OCTETS = 200L shl 20
+private const val RELECTURE_RESEAU_MS = 5_000L
+
+fun Virage.telechargeable() = !reglages[Reglage.WIFI_SEUL] || !getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
+
+fun Virage.telechargement(): Flow<Boolean> = flow {
+  while (true) {
+    emit(telechargeable())
+    delay(RELECTURE_RESEAU_MS)
+  }
+}.distinctUntilChanged()
 
 suspend fun Virage.garderLaCarte() {
   val manager = OfflineManager.getInstance(this)
   manager.setMaximumAmbientCacheSize(CACHE_OCTETS, null)
   enRoute.filterNotNull().map { Triple(it.arrivee, it.etape, it.trajet?.genre) to it.trajet?.trace.orEmpty() }
     .distinctUntilChanged { a, b -> a.first == b.first }
-    .collect { (_, trace) -> if (trace.size > 1) garderCouloir(manager, trace) }
+    .collectLatest { (_, trace) -> if (trace.size > 1) garderCouloir(manager, trace) }
 }
 
-private fun Context.garderCouloir(manager: OfflineManager, trace: List<Point>) {
+private suspend fun Virage.garderCouloir(manager: OfflineManager, trace: List<Point>) {
+  val region = MutableStateFlow<OfflineRegion?>(null)
   manager.putResourceWithUrl(STYLE, styleDuCouloir(assets).toByteArray(), 0, 0, null, false)
   val zone = OfflineGeometryRegionDefinition(STYLE, couloir(Ligne(trace)), ZOOM, ZOOM, 1f)
   manager.listOfflineRegions(
     object : OfflineManager.ListOfflineRegionsCallback {
       override fun onList(offlineRegions: Array<OfflineRegion>?) {
         offlineRegions?.forEach { it.delete(Oubli) }
-        manager.createOfflineRegion(zone, ByteArray(0), Lancement)
+        manager.createOfflineRegion(zone, ByteArray(0), Creation(region))
       }
 
       override fun onError(error: String) = Unit
     },
   )
+  try {
+    combine(region.filterNotNull(), telechargement(), ::Pair).collect { (couloir, permis) ->
+      couloir.setDownloadState(if (permis) OfflineRegion.STATE_ACTIVE else OfflineRegion.STATE_INACTIVE)
+    }
+  } finally {
+    if (reglages[Reglage.WIFI_SEUL]) region.value?.setDownloadState(OfflineRegion.STATE_INACTIVE)
+  }
 }
 
 private object Oubli : OfflineRegion.OfflineRegionDeleteCallback {
@@ -49,8 +73,10 @@ private object Oubli : OfflineRegion.OfflineRegionDeleteCallback {
   override fun onError(error: String) = Unit
 }
 
-private object Lancement : OfflineManager.CreateOfflineRegionCallback {
-  override fun onCreate(offlineRegion: OfflineRegion) = offlineRegion.setDownloadState(OfflineRegion.STATE_ACTIVE)
+private class Creation(private val region: MutableStateFlow<OfflineRegion?>) : OfflineManager.CreateOfflineRegionCallback {
+  override fun onCreate(offlineRegion: OfflineRegion) {
+    region.value = offlineRegion
+  }
 
   override fun onError(error: String) = Unit
 }

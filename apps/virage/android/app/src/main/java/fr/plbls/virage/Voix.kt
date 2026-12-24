@@ -27,7 +27,9 @@ class Voix(private val contexte: Context) {
     .setOnAudioFocusChangeListener(::changerLeSon)
     .build()
   private var moteur: TextToSpeech? = null
-  private val file = FileVocale()
+  private val file = FileVocale { geste, message ->
+    contexte.virage.journal.noter("voix", "geste" to geste, "n" to message.numero, "parole" to message.parole.name)
+  }
   private var numero = 0L
   val muette = MutableStateFlow(reglages.getBoolean(MUET, false))
   val absente = MutableStateFlow(false)

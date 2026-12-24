@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.location.Location
+import android.os.SystemClock
 import com.valhalla.valhalla.Valhalla
 import com.valhalla.valhalla.ValhallaException
 import java.io.File
@@ -17,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -119,10 +121,13 @@ class Secours(private val racine: File) {
   }
 
   @Throws(IOException::class, Refus::class, NonConnecte::class)
-  fun completer(session: Session, voulues: Set<Tuile>) = carte.completer(
+  fun completer(session: Session, voulues: Set<Tuile>, permis: () -> Boolean) = carte.completer(
     voulues,
     { lireEscale(session, "carte-routiere").getString("version") },
-    { version, tuile, fichier -> recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier) },
+    { version, tuile, fichier ->
+      if (!permis()) throw IOException("téléchargement réservé au Wi-Fi")
+      recevoirEscale(session, "carte-routiere/$version/${tuile.niveau}/${tuile.numero}", fichier)
+    },
   )
 
   private fun ouvrir(): Valhalla? {
@@ -242,18 +247,31 @@ suspend fun departager(serveur: Deferred<Essai<List<Trajet>>>, telephone: Deferr
   telephone.cancel()
 }
 
+private suspend fun Virage.garder(voulues: Set<Tuile>): Boolean {
+  val debut = SystemClock.elapsedRealtime()
+  val raison = tenter { secours.completer(session, voulues, ::telechargeable) }.raison
+  journal.noter(
+    "routes_gardees", "tuiles" to voulues.size, "ms" to SystemClock.elapsedRealtime() - debut, "echec" to raison?.let(resources::getResourceEntryName),
+  )
+  return raison == null
+}
+
 suspend fun Virage.garderLesRoutes() = enRoute.collectLatest { route ->
   val trace = route?.trajet?.trace?.takeIf { it.size > 1 }
   if (trace != null) {
     val voulues = withContext(Dispatchers.Default) { tuilesDuTrajet(trace) }
-    while (tenter { secours.completer(session, voulues) }.raison != null) delay(REPRISE_MS)
+    while (true) {
+      telechargement().first { it }
+      if (garder(voulues)) break
+      delay(REPRISE_MS)
+    }
     return@collectLatest
   }
   var gardees = emptySet<Tuile>()
   positions.conflate().collect { position ->
     val ici = Point.fromLngLat(position.longitude, position.latitude)
     val voulues = tuiles(listOf(ici, decaler(ici, position.bearing.toDouble(), DEVANT_M)))
-    if (gardees.containsAll(voulues)) return@collect
-    if (tenter { secours.completer(session, voulues) }.raison == null) gardees = voulues else delay(REPRISE_MS)
+    if (gardees.containsAll(voulues) || !telechargeable()) return@collect
+    if (garder(voulues)) gardees = voulues else delay(REPRISE_MS)
   }
 }

@@ -28,6 +28,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.core.view.ViewCompat
@@ -35,6 +36,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,6 +46,8 @@ const val AJOUTER = "ajouter"
 class EcranParametres : ComponentActivity() {
   private val choixImage = registerForActivityResult(PickVisualMedia()) { importer(it, Forme.IMAGE) }
   private val choixModele = registerForActivityResult(OpenDocument()) { importer(it, Forme.MODELE) }
+
+  private val choixJournal = registerForActivityResult(CreateDocument("text/plain"), ::enregistrerJournal)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -61,8 +65,32 @@ class EcranParametres : ComponentActivity() {
     afficherConsommation()
     afficherLieux()
     findViewById<View>(R.id.statistiques).setOnClickListener { startActivity(Intent(this, EcranStatistiques::class.java)) }
+    findViewById<View>(R.id.enregistrer_journal).setOnClickListener {
+      if (virage.journal.vide()) prevenir(R.string.journal_vide) else choixJournal.launch(getString(R.string.journal_fichier))
+    }
+    findViewById<View>(R.id.effacer_journal).setOnClickListener { effacerJournal() }
     findViewById<View>(R.id.compte).isVisible = virage.session.connecte.value
     findViewById<View>(R.id.deconnexion).setOnClickListener { deconnecter() }
+  }
+
+  private fun prevenir(texte: Int) = Toast.makeText(this, texte, Toast.LENGTH_LONG).show()
+
+  private fun enregistrerJournal(adresse: Uri?) {
+    if (adresse == null) return
+    lifecycleScope.launch {
+      val essai = tenter { contentResolver.openOutputStream(adresse, "wt")?.use(virage.journal::copier) ?: throw IOException("journal non enregistré") }
+      prevenir(if (essai.raison == null) R.string.journal_enregistre else R.string.journal_echec)
+    }
+  }
+
+  private fun effacerJournal() {
+    AlertDialog.Builder(this).setTitle(R.string.journal_effacer_titre)
+      .setPositiveButton(R.string.effacer) { _, _ ->
+        virage.journal.effacer()
+        prevenir(R.string.journal_efface)
+      }
+      .setNegativeButton(R.string.annuler, null)
+      .show()
   }
 
   private fun deconnecter() {
@@ -171,6 +199,7 @@ class EcranParametres : ComponentActivity() {
       CONDUITE.forEach { addView(interrupteur(it)) }
       addView(interrupteur(Reglage.MUSIQUE.titre, Reglage.MUSIQUE.detail, virage.musiqueVisible(), ::reglerMusique))
     }
+    remplir(R.id.journal) { addView(interrupteur(Reglage.JOURNAL_POSITIONS)) }
     remplir(R.id.preferences) { PREFERENCES.forEach { addView(interrupteur(it)) } }
   }
 
