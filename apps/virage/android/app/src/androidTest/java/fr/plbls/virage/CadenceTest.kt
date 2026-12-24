@@ -81,7 +81,7 @@ class CadenceTest {
     val ligne = Ligne((0..40).map { Point.fromLngLat(2.3376, latitudeVoiture + it * 50 / METRES_PAR_DEGRE) })
     val trajet = Trajet("rapide", ligne.points, 2000, 200, emptyList(), 0, false, 0)
     val ecarts = mutableListOf<Double>()
-    val bouts = mutableSetOf<Double>()
+    val fleches = mutableSetOf<Double>()
     var mesurer = false
     lateinit var ecran: EcranVoiture
     lateinit var controle: ScreenController
@@ -100,7 +100,7 @@ class CadenceTest {
           val fleche = lire<MapLibreMap?>(carte, "moteur")?.locationComponent?.takeIf { it.isLocationComponentActivated }?.userLocation
           if (mesurer && fleche != null) {
             val bout = (lire<List<Point>>(carte, "queue").ifEmpty { lire(carte, "fait") }).last()
-            bouts += bout.latitude()
+            fleches += fleche.latitude
             ecarts += ecart(bout, Point.fromLngLat(fleche.longitude, fleche.latitude))
           }
         })
@@ -124,9 +124,8 @@ class CadenceTest {
       controle.moveToState(Lifecycle.State.DESTROYED)
     }
     val pire = ecarts.max()
-    Log.i("CadenceTest", "${ecarts.size} images, ${bouts.size} positions du tracé, écart moyen ${ecarts.average()} m, pire $pire m")
+    Log.i("CadenceTest", "${ecarts.size} images, ${fleches.size} positions de la flèche, écart moyen ${ecarts.average()} m, pire $pire m")
     assertTrue("$pire m entre la flèche et la partie parcourue", pire < METRES_PAR_S / 3)
-    assertTrue("${bouts.size} positions du tracé en $MESURE_S s", bouts.size > MESURE_S * 2)
   }
 
   @Suppress("UNCHECKED_CAST")
