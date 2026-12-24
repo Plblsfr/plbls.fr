@@ -108,7 +108,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
     ```sh
     VIRAGE_JOURNAL=/chemin/virage-journal.txt ./gradlew testDebugUnitTest --rerun --tests '*JournalTest*'
     ```
-- **Musique en cours** (`Musique.kt`) : réglage éteint par défaut. Dans la voiture seulement, le titre et l'artiste de l'appli qui joue s'affichent sur une petite ligne au-dessus du panneau d'arrivée, ou en bas à gauche sans destination ; rien en pause. Android Auto ne donne pas la hauteur de ce panneau : `Bandeau.kt` la suppose de 84 dp. Le téléphone les lit dans la
+- **Musique en cours** (`Musique.kt`) : réglage éteint par défaut. Dans la voiture seulement, le titre et l'artiste de l'appli qui joue s'affichent sur deux lignes au-dessus du panneau d'arrivée, ou en bas à gauche sans destination, où le bandeau s'élargit jusqu'à 420 dp pour montrer le texte en entier ; rien en pause. Android Auto ne donne pas la hauteur de ce panneau : `Bandeau.kt` la suppose de 84 dp. Le téléphone les lit dans la
   session multimédia d'Android et ne les envoie ni ne les garde. Android réserve cette lecture aux applis qui ont l'accès aux notifications : le réglage ouvre la page où l'accorder. Virage déclare n'en vouloir aucune, et son écouteur est vide.
   Si la page dit « paramètre restreint » (appli installée hors du Play Store), ouvrir Paramètres › Applications › Virage, menu ⋮, « Autoriser les paramètres restreints ».
   La [règle NF-2 de Google](https://developer.android.com/docs/quality-guidelines/car-app-quality) réserve la carte à la conduite : ce réglage peut faire refuser une publication publique.

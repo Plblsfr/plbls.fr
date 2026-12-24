@@ -1,0 +1,1 @@
+- [x] Virage : dans la voiture, la musique en cours s'affiche en plus grand, le titre au-dessus de l'artiste. Sans destination, le bandeau s'élargit pour montrer le texte en entier. Non fait : élargir le bandeau pendant un trajet, où il garde la largeur du panneau d'arrivée. Non vérifié : vraie voiture.
