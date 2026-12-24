@@ -18,30 +18,40 @@ private const val ECART_DP = 8
 private const val PANNEAU_ARRIVEE_DP = 84
 private const val MENTIONS_DP = 24
 private const val COLONNE_MIN_DP = 160
-private const val LARGEUR_LIBRE_DP = 240
-private const val HAUTEUR_DP = 34
-private const val ICONE_DP = 16
-private const val PART_ARTISTE = 0.4
+private const val LARGEUR_MAX_DP = 420
+private const val LARGEUR_MIN_DP = 160
+private const val COMPTEUR_DP = 140
+private const val HAUTEUR_DP = 58
+private const val ICONE_DP = 24
+private const val BORD_DP = 18
+private const val ECART_ICONE_DP = 13
 
-data class PlaceBandeau(val gauche: Int, val bas: Int, val largeur: Int)
+data class PlaceBandeau(val gauche: Int, val bas: Int, val largeurs: IntRange)
 
-fun placeBandeau(gaucheLibre: Int, basLibre: Int) = if (gaucheLibre >= COLONNE_MIN_DP) {
-  PlaceBandeau(MARGE_DP, basLibre + MARGE_DP + PANNEAU_ARRIVEE_DP + ECART_DP, gaucheLibre - 2 * MARGE_DP)
+fun placeBandeau(gaucheLibre: Int, basLibre: Int, largeurLibre: Int) = if (gaucheLibre >= COLONNE_MIN_DP) {
+  val colonne = gaucheLibre - 2 * MARGE_DP
+  PlaceBandeau(MARGE_DP, basLibre + MARGE_DP + PANNEAU_ARRIVEE_DP + ECART_DP, colonne..colonne)
 } else {
-  PlaceBandeau(gaucheLibre + MARGE_DP, basLibre + MENTIONS_DP + ECART_DP, LARGEUR_LIBRE_DP)
+  val max = (largeurLibre - 2 * MARGE_DP - COMPTEUR_DP).coerceIn(LARGEUR_MIN_DP, LARGEUR_MAX_DP)
+  PlaceBandeau(gaucheLibre + MARGE_DP, basLibre + MENTIONS_DP + ECART_DP, 0..max)
 }
 
 class Bandeau(contexte: Context) : LinearLayout(contexte) {
-  private val titre = ligne(14f, 600, R.color.encre_bandeau)
-  private val artiste = ligne(12.5f, 400, R.color.gris_bandeau)
+  private val titre = ligne(19f, 600, R.color.encre_bandeau)
+  private val artiste = ligne(15f, 400, R.color.gris_bandeau)
 
   init {
     gravity = Gravity.CENTER_VERTICAL
     setBackgroundResource(R.drawable.bandeau)
-    setPadding(15.dp, 0, 15.dp, 0)
-    addView(ImageView(contexte).apply { setImageResource(R.drawable.ic_musique) }, LayoutParams(ICONE_DP.dp, ICONE_DP.dp).apply { marginEnd = 9.dp })
-    addView(titre, LayoutParams(0, -2, 1f))
-    addView(artiste, LayoutParams(-2, -2).apply { marginStart = 12.dp })
+    setPadding(BORD_DP.dp, 0, BORD_DP.dp, 0)
+    addView(ImageView(contexte).apply { setImageResource(R.drawable.ic_musique) }, LayoutParams(ICONE_DP.dp, ICONE_DP.dp).apply { marginEnd = ECART_ICONE_DP.dp })
+    addView(
+      LinearLayout(contexte).apply {
+        orientation = VERTICAL
+        addView(titre)
+        addView(artiste)
+      },
+    )
     isVisible = false
   }
 
@@ -55,12 +65,13 @@ class Bandeau(contexte: Context) : LinearLayout(contexte) {
 
   fun placer(libre: Rect, hauteur: Int) {
     val densite = resources.displayMetrics.density
-    val place = placeBandeau((libre.left / densite).roundToInt(), ((hauteur - libre.bottom) / densite).roundToInt())
-    updateLayoutParams<FrameLayout.LayoutParams> {
-      width = place.largeur.dp
-      height = HAUTEUR_DP.dp
-    }
-    artiste.maxWidth = (place.largeur.dp * PART_ARTISTE).roundToInt()
+    fun enDp(pixels: Int) = (pixels / densite).roundToInt()
+    val place = placeBandeau(enDp(libre.left), enDp(hauteur - libre.bottom), enDp(libre.width()))
+    minimumWidth = place.largeurs.first.dp
+    val texte = (place.largeurs.last - 2 * BORD_DP - ICONE_DP - ECART_ICONE_DP).dp
+    titre.maxWidth = texte
+    artiste.maxWidth = texte
+    updateLayoutParams<FrameLayout.LayoutParams> { height = HAUTEUR_DP.dp }
     translationX = place.gauche.dp.toFloat()
     translationY = -place.bas.dp.toFloat()
   }
@@ -70,6 +81,7 @@ class Bandeau(contexte: Context) : LinearLayout(contexte) {
     typeface = Typeface.create(context.resources.getFont(R.font.instrument), graisse, false)
     setTextColor(context.getColor(couleur))
     maxLines = 1
+    includeFontPadding = false
     ellipsize = TextUtils.TruncateAt.END
   }
 
