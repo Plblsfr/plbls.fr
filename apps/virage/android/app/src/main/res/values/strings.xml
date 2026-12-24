@@ -83,7 +83,10 @@
   <string name="alertes_anciennes">Alertes d\'il y a %d min</string>
   <string name="alertes_partielles">Alertes incomplètes</string>
   <string name="encore">encore %s</string>
-  <string name="retard_trafic">%1$s, dont %2$s de bouchons</string>
+  <string name="retard_trafic">dont %s de bouchons</string>
+  <string name="voir_trajet">Voir le trajet</string>
+  <string name="replier_trajet">Replier</string>
+  <string name="chercher">Chercher</string>
   <string name="carburants">Carburant</string>
   <string name="parkings">Parking</string>
   <string name="recharge">Recharge</string>
@@ -103,7 +106,7 @@
   <string name="aucune_station">Aucune station à moins de 8 min de détour.</string>
   <string name="etape_ajoutee">Étape ajoutée : %s</string>
   <string name="retirer_etape">Retirer l\'étape</string>
-  <string name="retirer_cette_etape">Retirer l\'étape : %s</string>
+  <string name="etape_a">Étape %s</string>
   <string name="trajet_fini">Aucun trajet en cours.</string>
   <string name="sans_bouchon">Sans bouchon</string>
   <string name="bouchons">%s de bouchons</string>
