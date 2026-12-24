@@ -51,7 +51,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Cadrage** (`Cadrage.kt`), sur le téléphone et dans la voiture : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre, hors du panneau, et se resserre à son approche. Elle montre 22 s de route au plus, entre 500 m et 900 m : 800 m à 130 km/h. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage.
 - **Téléphone à l'horizontale** : la consigne et le panneau sont dans une colonne à gauche, la carte à droite.
-- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise.
+- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise. Le gris avance avec la flèche, image par image : seul le dernier bout de route (quelques dizaines de mètres)
+  est alors redessiné, et rien à l'arrêt. `CadenceTest` mesure l'écart entre les deux.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. L'écran du téléphone reste allumé pendant un
   trajet, sauf si la voiture affiche déjà la carte. `CadenceTest` compte les images dessinées en route et à l'arrêt.
