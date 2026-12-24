@@ -380,8 +380,10 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun afficherAlerte(proche: Proche?) {
-    findViewById<View>(R.id.alerte).isVisible = proche != null && depart.etat.value == Etat.Accueil
-    if (proche == null) return
+    findViewById<View>(R.id.alerte).isVisible = proche != null && !proche.zone && depart.etat.value == Etat.Accueil
+    afficherLimite(virage.vitesse.value)
+    afficherCadran()
+    if (proche == null || proche.zone) return
     val nature = nature(proche.alerte.genre)
     findViewById<View>(R.id.alerte).backgroundTintList = getColorStateList(nature.fond)
     findViewById<ImageView>(R.id.alerte_signe).run {

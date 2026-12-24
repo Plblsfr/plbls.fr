@@ -21,7 +21,7 @@ private const val ECART_BRANCHES = 60
 
 private const val PASTILLE_DP = 34f
 private const val BORD_PASTILLE_DP = 2f
-private const val MARGE_PASTILLE_DP = 7
+private const val PART_MARGE = 0.2f
 
 class Signe(val icone: Int, val voiture: Int)
 
@@ -40,10 +40,10 @@ enum class Nature(val icone: Int, val fond: Int = R.color.signal, val encre: Int
 
 fun nature(genre: String) = Nature.entries.find { it.name.equals(genre, ignoreCase = true) } ?: Nature.OBSTACLE
 
-fun Context.pastille(nature: Nature): Bitmap {
+fun Context.pastille(nature: Nature, dp: Float = PASTILLE_DP): Bitmap {
   val densite = resources.displayMetrics.density
-  val cote = (PASTILLE_DP * densite).roundToInt()
-  val marge = (MARGE_PASTILLE_DP * densite).roundToInt()
+  val cote = (dp * densite).roundToInt()
+  val marge = (PART_MARGE * cote).roundToInt()
   val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
   val dessin = createBitmap(cote, cote).also { it.density = resources.displayMetrics.densityDpi }
   Canvas(dessin).apply {
