@@ -91,3 +91,42 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
   await page.setViewportSize({ width: 420, height: 700 })
   await expect(dernier).toBeInViewport({ ratio: 0.99 })
 })
+
+test('Salons vidéos et musique : ouvrir le salon ou « Marquer comme lu » efface sa pastille', async ({ page }) => {
+  const lus: string[] = []
+  await simuler(page, true)
+  await page.route(`${ESTOMPE}/**`, (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (route.request().method() === 'OPTIONS') return preflight(route)
+    if (pathname.endsWith('/read')) { lus.push(pathname); return route.fulfill({ status: 204, headers: cors }) }
+    if (pathname === '/servers') return json(route, [{ id: 's1', name: 'Amis', owner_id: 'u2', icon_version: 0 }])
+    if (pathname === '/servers/s1') return json(route, {
+      server: { id: 's1', name: 'Amis', owner_id: 'u2', icon_version: 0 }, roles: [], permissions: ['view_channel', 'send_messages'],
+      channels: [{ id: 'c1', name: 'général', kind: 'text', position: 0 }, { id: 'v1', name: 'clips', kind: 'videos', position: 1 }, { id: 'm1', name: 'sons', kind: 'music', position: 2 }],
+      members: [{ id: 'me', pseudo: 'moi', online: true }, { id: 'u2', pseudo: 'camille', online: true }],
+    })
+    if (pathname === '/unread') return json(route, { channels: ['v1', 'm1'], dms: [], counts: { v1: 2, m1: 3 }, last_read: { v1: '0', m1: '0' } })
+    if (/^\/channels\/\w+\/messages$/.test(pathname)) return json(route, { messages: [{ id: '42', channel_id: pathname.split('/')[2], author: { id: 'u2', pseudo: 'camille' }, content: 'https://youtu.be/x', created_at: '2026-01-01T08:00:00Z', edited_at: null, attachments: [], reactions: [], mentions: [] }], has_more: false })
+    if (/^\/channels\/\w+\/videos$/.test(pathname)) return json(route, { posts: [], lists: [], sessions: [] })
+    return route.fallback()
+  })
+  await page.goto('/#/s/s1/c1')
+  const clips = page.getByRole('link', { name: /clips/ })
+  const sons = page.getByRole('link', { name: /sons/ })
+  await expect(clips.getByLabel('2 nouveaux messages')).toBeVisible()
+  await expect(sons.getByLabel('3 nouveaux messages')).toBeVisible()
+
+  await clips.click()
+  await expect(clips.getByLabel(/nouveaux messages/)).toHaveCount(0)
+  await expect.poll(() => lus).toContain('/channels/v1/read')
+  await page.getByRole('tab', { name: 'Discussion' }).click()
+  await expect(page.getByText('https://youtu.be/x')).toBeVisible()
+
+  await sons.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Marquer comme lu' }).click()
+  await expect(sons.getByLabel(/nouveaux messages/)).toHaveCount(0)
+  await expect.poll(() => lus).toContain('/channels/m1/read')
+  await sons.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Copier le nom du salon' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Marquer comme lu' })).toHaveCount(0)
+})
