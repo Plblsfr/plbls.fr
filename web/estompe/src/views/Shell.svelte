@@ -84,8 +84,10 @@
     searchNav.serverId = serverId
   })
 
+  const convOuverte = $derived(convKey ?? (channel && !isVoiceKind(channel.kind) ? channelKey(channel.id) : null))
+
   $effect(() => {
-    const key = convKey
+    const key = convOuverte
     nav = false
     marge.fermerSuperposee()
     void app.open(key).catch(() => {})

@@ -40,7 +40,7 @@
   import { outranks } from '../lib/roles'
   import { api } from '../lib/api'
   import { channelMod } from '../lib/moderation.svelte'
-  import type { Channel, ChannelKind } from '../lib/types'
+  import type { Channel, ChannelKind, ConvKey } from '../lib/types'
   import { channelCreate, openNewChannel } from '../lib/channel-create.svelte'
   import { videos } from '../blocks/videos/videos.svelte'
   import { sessionPhase, when } from '../blocks/videos/videos'
@@ -90,7 +90,9 @@
   const SECTION: Record<ChannelKind, string> = { text: 'texte', voice: 'vocal', videos: 'vidéos ou musique', music: 'musique', cinema: 'cinéma' }
   let srvBtn = $state<HTMLElement>()
   const serverMenu = (): MenuItem[] => createItem('text')
+  const marquerLu = (k: ConvKey): MenuItem[] => (app.unread[k] || app.mentionCount(k) ? [{ label: 'Marquer comme lu', run: () => app.readConv(k) }] : [])
   const channelMenu = (c: Channel): MenuItem[] => [
+    ...marquerLu(channelKey(c.id)),
     ...copy('Copier le nom du salon', c.name),
     ...createItem(c.kind, c.id),
     ...(detail && !isVoiceKind(c.kind) && (app.can(detail.server.id, 'manage_channels') || app.can(detail.server.id, 'manage_messages', c.id)) ? [{ label: 'Modération du salon…', run: () => (channelMod.at = { serverId: detail.server.id, channelId: c.id }) }] : []),
