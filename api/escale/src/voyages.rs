@@ -566,6 +566,16 @@ fn position(v: Option<&Value>, nom: &str) -> Result<Point, Response> {
     }
 }
 
+fn preferences(o: &Map<String, Value>) -> Options {
+    let vrai = |cle: &str| champ(o, cle) == Some(&Value::Bool(true));
+    Options {
+        exclure_peages: vrai("eviter_peages"),
+        eviter_autoroutes: vrai("eviter_autoroutes"),
+        eviter_ferries: vrai("eviter_ferries"),
+        ..Options::default()
+    }
+}
+
 pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps: Body) -> Reponse {
     let o = decode(corps).await?;
     let depart = position(champ(&o, "depart"), "depart")?;
@@ -579,14 +589,10 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     if donne("etape") {
         points.insert(1, position(champ(&o, "etape"), "etape")?);
     }
-    let vrai = |cle: &str| champ(&o, cle) == Some(&Value::Bool(true));
     let options = Options {
         guidage: true,
-        exclure_peages: vrai("eviter_peages"),
-        eviter_autoroutes: vrai("eviter_autoroutes"),
-        eviter_ferries: vrai("eviter_ferries"),
         cap,
-        ..Options::default()
+        ..preferences(&o)
     };
     let carburant = donne("carburant")
         .then(|| modele::lire_carburant(&o))
@@ -610,7 +616,7 @@ pub async fn calculer_trajets(State(state): State<AppState>, p: Personne, corps:
     let demande = calcul::Demande {
         points: &points,
         options,
-        recalcul: vrai("recalcul"),
+        recalcul: champ(&o, "recalcul") == Some(&Value::Bool(true)),
         carburant,
         conso_l_100,
     };
@@ -641,7 +647,7 @@ pub async fn carburant_du_trajet(
     {
         return Err(trop_de_requetes());
     }
-    let lieux = calcul::stations_du_trajet(&state, carburant, points)
+    let lieux = calcul::stations_du_trajet(&state, carburant, points, &preferences(&o))
         .await
         .map_err(erreur_calcul)?;
     Ok(write_json(StatusCode::OK, &json!({"lieux": lieux})))
@@ -808,6 +814,9 @@ mod tests {
         let exclure = corps["costing_options"]["auto"]["exclude_tolls"]
             .as_bool()
             .unwrap_or(false);
+        if exclure && l.iter().any(|(p, _)| p.lat >= 50.0) {
+            return (500, Value::Null);
+        }
         let toll = peage && !exclure;
         let lent = if peage && exclure { 1.2 } else { 1.0 };
         let mut legs = Vec::new();
@@ -2480,7 +2489,10 @@ mod tests {
         );
         assert_eq!(t[0]["fermeture"], false);
         for x in t {
-            assert_eq!(x["trafic"], json!({"etat": "fraiche", "active": true}));
+            assert_eq!(
+                x["trafic"],
+                json!({"etat": "fraiche", "active": true, "verifie_m": 200_000})
+            );
         }
         assert_eq!(
             t[0]["limites"].as_array().unwrap()[..3],
@@ -2520,7 +2532,7 @@ mod tests {
         assert_eq!(r["trajets"].as_array().unwrap().len(), 2, "sans clé TomTom");
         assert_eq!(
             r["trajets"][0]["trafic"],
-            json!({"etat": "absente", "active": false})
+            json!({"etat": "absente", "active": false, "verifie_m": 0})
         );
 
         let ligne = encoder_polyline6(&[220.0, 222.0].map(|k| Point::new(nord(k), 3.0)));
@@ -2557,6 +2569,66 @@ mod tests {
             let exclus = &e.routes_valhalla()[avant + 1]["exclude_locations"][0];
             let lat = exclus["lat"].as_f64().unwrap();
             assert!(lat > nord(219.9) && lat < nord(222.1), "{exclus}");
+        }
+    }
+
+    #[tokio::test]
+    async fn sans_peage_en_panne_garde_le_rapide() {
+        let Some(e) = env(true).await else { return };
+        let lieu = |km: f64| json!({"lat": nord(km), "lon": 3.0});
+        let demande = json!({"depart": lieu(0.0), "arrivee": lieu(800.0)});
+        let r = ok(&e, "alice", "POST", "/trajets", demande).await;
+        let t = r["trajets"].as_array().unwrap();
+        assert_eq!((t.len(), &t[0]["type"]), (1, &json!("rapide")));
+        assert_eq!(e.routes_valhalla().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn stations_reparties_selon_les_preferences() {
+        let Some(e) = env(false).await else { return };
+        let loin = (0..25_i64).map(|i| (100 + i, 590.0 + i as f64 / 10.0, 1500));
+        for (id, km, prix) in [(1, 40.0, 1900), (2, 45.0, 1950), (3, 250.0, 1800)]
+            .into_iter()
+            .chain(loin)
+        {
+            sqlx::query(
+                "INSERT INTO voyage_stations (id, adresse, cp, ville, lat, lon, e10, prix_maj_at)
+                 VALUES ($1, 'Rue', '03000', 'Moulins', $2, 3.001, $3, now())",
+            )
+            .bind(id)
+            .bind(nord(km))
+            .bind(prix)
+            .execute(&e.pool)
+            .await
+            .unwrap();
+        }
+        let trace: Vec<Point> = (0..=600)
+            .map(|k| Point::new(nord(f64::from(k)), 3.0))
+            .collect();
+        let mut corps = json!({"geometrie": encoder_polyline6(&trace), "carburant": "e10"});
+        let r = ok(&e, "alice", "POST", "/trajets/carburant", corps.clone()).await;
+        let l = r["lieux"].as_array().unwrap();
+        assert_eq!(l.len(), 6);
+        let ids: Vec<&str> = l.iter().map(|x| x["id"].as_str().unwrap()).collect();
+        assert!(ids.contains(&"1") && ids.contains(&"3"), "{ids:?}");
+        assert!(l.is_sorted_by_key(|x| x["prix_mil"].as_i64()));
+        let auto = |r: &Value| r["costing_options"]["auto"].clone();
+        assert!(
+            e.routes_valhalla()
+                .iter()
+                .all(|r| auto(r)["exclude_tolls"] == false && auto(r)["use_highways"] == 1.0)
+        );
+        let avant = e.routes_valhalla().len();
+        for cle in ["eviter_peages", "eviter_autoroutes", "eviter_ferries"] {
+            corps[cle] = json!(true);
+        }
+        ok(&e, "alice", "POST", "/trajets/carburant", corps).await;
+        let envoyes = e.routes_valhalla().split_off(avant);
+        assert!(!envoyes.is_empty());
+        for r in &envoyes {
+            assert_eq!(auto(r)["exclude_tolls"], true);
+            assert_eq!(auto(r)["use_highways"], 0.0);
+            assert_eq!(auto(r)["use_ferry"], 0.0);
         }
     }
 
