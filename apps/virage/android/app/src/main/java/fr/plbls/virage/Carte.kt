@@ -138,6 +138,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       .textureMode(true)
       .attributionEnabled(false)
       .logoEnabled(false)
+      .foregroundLoadColor(contexte.getColor(if (sombre) R.color.violet_nuit else R.color.papier))
       .camera(CameraPosition.Builder().target(FRANCE).zoom(5.0).build()),
   )
   private val attribution = TextView(contexte).apply {
@@ -361,12 +362,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       )
     }
     listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) -> style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points))) }
-    listOf(bord to 1f, gris to FINE).forEach { (couleur, facteur) ->
-      listOf(FAIT, QUEUE).forEach { source ->
-        val nom = if (couleur == bord) "$source-bord" else source
-        style.addLayerBelow(LineLayer(nom, source).withProperties(lineColor(couleur), largeur(facteur), lineJoin(Property.LINE_JOIN_ROUND)), textes)
-      }
-    }
+    val bords = listOf(FAIT, QUEUE).map { LineLayer("$it-bord", it).withProperties(lineColor(bord), largeur(ajout = BORD_DP)) }
+    val traits = listOf(FAIT, QUEUE).map { LineLayer(it, it).withProperties(lineColor(gris), largeur(FINE)) }
+    (bords + traits).forEach { style.addLayerBelow(it.withProperties(lineJoin(Property.LINE_JOIN_ROUND)), textes) }
   }
 
   private fun dessinerFait() = moteur?.style?.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
@@ -482,8 +480,15 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val zone = eq(get(NATURE), literal(Nature.ZONE_DANGER.name))
     val couleur = switchCase(zone, color(contexte.getColor(R.color.zone)), color(contexte.getColor(R.color.signal)))
     val textes = style.layers.first { it is SymbolLayer }.id
-    listOf(LineLayer("$ALERTES-bord", ALERTES).withProperties(lineColor(bord), largeur(0.7f, BORD_ALERTE_DP)), LineLayer(ALERTES, ALERTES).withProperties(lineColor(couleur), largeur(0.7f)))
-      .forEach { style.addLayerBelow(it.withProperties(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), textes) }
+    val traits = listOf("$ALERTES-bord" to color(bord), ALERTES to couleur)
+    traits.forEach { (nom, teinte) ->
+      style.addLayerBelow(
+        LineLayer(nom, ALERTES).withProperties(
+          lineColor(teinte), largeur(0.7f, if (nom == ALERTES) 0f else BORD_ALERTE_DP), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+        textes,
+      )
+    }
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 

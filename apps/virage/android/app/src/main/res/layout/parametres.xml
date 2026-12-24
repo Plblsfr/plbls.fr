@@ -148,19 +148,19 @@
         android:layout_height="wrap_content"
         android:text="@string/pendant_conduite" />
 
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingBottom="8dp"
+        android:text="@string/apparence_detail"
+        android:textColor="@color/gris"
+        android:textSize="14sp" />
+
       <LinearLayout
         android:id="@+id/apparences"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal" />
-
-      <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingVertical="8dp"
-        android:text="@string/apparence_detail"
-        android:textColor="@color/gris"
-        android:textSize="14sp" />
 
       <LinearLayout
         android:id="@+id/conduite"
