@@ -375,7 +375,7 @@ class EcranTelephone : ComponentActivity() {
 
   private fun detailTrajet(guidage: Guidage): String {
     val reste = "${texteDuree(guidage.resteS)}, ${texteDistance(guidage.resteM)}"
-    val retard = virage.retardS.value
+    val retard = virage.circulation.retardS.value
     return if (retard < 60) reste else getString(R.string.retard_trafic, reste, texteDuree(retard))
   }
 

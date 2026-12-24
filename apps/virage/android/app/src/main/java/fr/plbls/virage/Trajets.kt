@@ -32,8 +32,10 @@ data class Trajet(
   val fermeture: Boolean = false,
   val bouchonsInconnus: Boolean = false,
   val limites: List<Pair<Int, Limite>> = emptyList(),
+  val secouru: Boolean = false,
 ) {
   val sansPeage get() = genre == "sans_peage"
+  val duTelephone get() = secouru || genre == HORS_RESEAU
   val totalS get() = dureeS + retardS
 }
 
