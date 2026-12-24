@@ -141,6 +141,10 @@
   <string name="consommation_detail">Elle sert au coût du trajet. Sans elle, Virage compte 6,5 L/100 km.</string>
   <string name="consommation_refusee">Entre un nombre entre 0 et 40.</string>
   <string name="mes_lieux">Tes lieux</string>
+  <string name="ton_compte">Ton compte</string>
+  <string name="se_deconnecter">Se déconnecter</string>
+  <string name="deconnexion_titre">Se déconnecter de Virage ?</string>
+  <string name="deconnexion_detail">Le trajet en cours s\'arrête. Tes lieux et tes réglages restent sur ce téléphone.</string>
   <string name="forme_fleche">Flèche</string>
   <string name="forme_goutte">Goutte</string>
   <string name="forme_voiture">Voiture</string>

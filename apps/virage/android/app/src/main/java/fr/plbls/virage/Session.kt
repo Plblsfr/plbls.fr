@@ -1,8 +1,10 @@
 package fr.plbls.virage
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.core.content.edit
@@ -11,13 +13,15 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.ProviderException
 import java.security.SecureRandom
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlinx.coroutines.flow.MutableStateFlow
-import org.json.JSONObject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 private const val CLIENT = "plbls-virage"
 private const val RETOUR = "fr.plbls.virage:/callback"
@@ -30,13 +34,12 @@ private const val ETAT = "etat"
 private const val VERIFICATEUR = "verificateur"
 private const val DEPUIS = "depuis"
 private const val DELAI_CONNEXION_MS = 10 * 60_000
-private const val MARGE_MS = 30_000
+private const val ATTENTE_SESSION_MS = 30_000
 
 class Session(contexte: Context) {
   private val reserve = contexte.getSharedPreferences("session", Context.MODE_PRIVATE)
-  private var acces: String? = null
-  private var expiration = 0L
-  val connecte = MutableStateFlow(reserve.contains(RENOUVELLEMENT))
+  private val jetons = Jetons(CoffreAndroid(reserve)) { champs -> interroger("token", *champs) }
+  val connecte get() = jetons.connecte
 
   fun adresseConnexion(): Uri {
     val etat = hasard()
@@ -54,7 +57,6 @@ class Session(contexte: Context) {
       ).toUri()
   }
 
-  @Synchronized
   @Throws(IOException::class)
   fun terminerConnexion(retour: Uri): Boolean {
     val etat = reserve.getString(ETAT, null)
@@ -63,43 +65,35 @@ class Session(contexte: Context) {
     reserve.edit { remove(ETAT).remove(VERIFICATEUR).remove(DEPUIS) }
     val code = retour.getQueryParameter("code")
     if (etat == null || verificateur == null || !recente || code == null || retour.getQueryParameter("state") != etat) return false
-    return jetons("grant_type" to "authorization_code", "code" to code, "code_verifier" to verificateur, "redirect_uri" to RETOUR)
+    return jetons.echanger("grant_type" to "authorization_code", "code" to code, "code_verifier" to verificateur, "redirect_uri" to RETOUR)
   }
 
-  @Synchronized
   @Throws(IOException::class)
-  fun jeton(): String? {
-    if (acces != null && System.currentTimeMillis() < expiration - MARGE_MS) return acces
-    val renouvellement = reserve.getString(RENOUVELLEMENT, null)?.let(::dechiffrer)
-    if (renouvellement == null) {
-      connecte.value = false
-      return null
-    }
-    return if (jetons("grant_type" to "refresh_token", "refresh_token" to renouvellement)) acces else null
+  fun jeton(attenteMs: Int = ATTENTE_MS): String? = jetons.acces(attenteMs)
+
+  fun deconnecter(portee: CoroutineScope) {
+    val renouvellement = jetons.oublier() ?: return
+    portee.launch { tenter { interroger("logout", "refresh_token" to renouvellement) } }
   }
 
-  private fun jetons(vararg champs: Pair<String, String>): Boolean {
-    val reponse = requete(
-      "${BuildConfig.KEYCLOAK_ISSUER}/protocol/openid-connect/token",
-      formulaire("client_id" to CLIENT, *champs),
-      "application/x-www-form-urlencoded",
-    )
-    if (reponse.statut == 400 || reponse.statut == 401) {
-      acces = null
-      reserve.edit { remove(RENOUVELLEMENT) }
-      connecte.value = false
-      return false
-    }
-    if (reponse.statut != 200) throw IOException("connexion ${reponse.statut}")
-    val corps = JSONObject(reponse.corps)
-    acces = corps.getString("access_token")
-    expiration = System.currentTimeMillis() + corps.getLong("expires_in") * 1000
-    corps.optString("refresh_token").takeIf(String::isNotEmpty)?.let { recu ->
-      reserve.edit { putString(RENOUVELLEMENT, chiffrer(recu)) }
-    }
-    connecte.value = true
-    return true
+  private fun interroger(service: String, vararg champs: Pair<String, String>) = requete(
+    "${BuildConfig.KEYCLOAK_ISSUER}/protocol/openid-connect/$service",
+    formulaire("client_id" to CLIENT, *champs),
+    "application/x-www-form-urlencoded",
+    attenteMs = ATTENTE_SESSION_MS,
+  )
+}
+
+private class CoffreAndroid(private val reserve: SharedPreferences) : Coffre {
+  override val plein get() = reserve.contains(RENOUVELLEMENT)
+
+  override fun lire() = reserve.getString(RENOUVELLEMENT, null)?.let(::dechiffrer)
+
+  override fun garder(jeton: String) {
+    chiffrer(jeton)?.let { reserve.edit { putString(RENOUVELLEMENT, it) } }
   }
+
+  override fun vider() = reserve.edit { remove(RENOUVELLEMENT) }
 
   private fun cle(): SecretKey {
     val coffre = KeyStore.getInstance(COFFRE).apply { load(null) }
@@ -121,14 +115,22 @@ class Session(contexte: Context) {
     Base64.encodeToString(chiffre.iv + chiffre.doFinal(texte.toByteArray()), Base64.NO_WRAP)
   } catch (_: GeneralSecurityException) {
     null
+  } catch (_: ProviderException) {
+    null
   }
 
   private fun dechiffrer(texte: String): String? = try {
     val octets = Base64.decode(texte, Base64.NO_WRAP)
     val chiffre = Cipher.getInstance(CHIFFREMENT).apply { init(Cipher.DECRYPT_MODE, cle(), GCMParameterSpec(128, octets, 0, IV)) }
     String(chiffre.doFinal(octets, IV, octets.size - IV))
-  } catch (_: GeneralSecurityException) {
+  } catch (_: AEADBadTagException) {
     null
+  } catch (_: KeyPermanentlyInvalidatedException) {
+    null
+  } catch (panne: GeneralSecurityException) {
+    throw IOException(panne)
+  } catch (panne: ProviderException) {
+    throw IOException(panne)
   }
 }
 
