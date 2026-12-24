@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ajouterJours, avancement, dateHeure, deMois, duree, ilYA, dureeRonde, jourCourt, jourLong, joursEntre, nombre, part, pluriel, valeur } from './formats'
+import { ajouterJours, avancement, dateHeure, deMois, distance, duree, ilYA, dureeRonde, jourCourt, jourLong, joursEntre, nombre, part, pluriel, valeur } from './formats'
 
 describe('formats de Sablier', () => {
   it('écrit les durées en heures et minutes', () => {
@@ -29,6 +29,8 @@ describe('formats de Sablier', () => {
     expect(avancement(38, 50, 'count')).toBe('38 / 50')
     expect(avancement(16, 20, 'days')).toBe('16 / 20 jours')
     expect(avancement(9300, 10_800, 'seconds')).toBe('2 h 35 / 3 h')
+    expect(['850', '1240', '312000'].map((m) => distance(Number(m)))).toEqual(['850 m', '1,2 km', '312 km'])
+    expect(avancement(842_300, 1_000_000, 'meters')).toBe('842 km / 1\u00a0000 km')
     expect(part(46, 100)).toBe(46)
     expect(part(1, 0)).toBe(0)
   })

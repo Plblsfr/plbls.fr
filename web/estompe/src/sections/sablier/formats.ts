@@ -67,16 +67,26 @@ export function dureeRonde(secondes: number): string {
   return `${nombre(Math.round(minutes / 60))} h`
 }
 
+export function distance(metres: number): string {
+  if (metres < 1000) return `${nombre(metres)} m`
+  if (metres < 10_000) return `${String(Math.round(metres / 100) / 10).replace('.', ',')} km`
+  return `${nombre(metres / 1000)} km`
+}
+
+export const euros = (cents: number): string => (cents < 100 ? 'moins de 1 €' : `${nombre(cents / 100)} €`)
+
 export const part = (valeur: number, total: number): number => (total > 0 ? Math.round((valeur / total) * 100) : 0)
 
 export function valeur(v: number, unite: Unite): string {
   if (unite === 'seconds') return duree(v)
+  if (unite === 'meters') return distance(v)
   if (unite === 'days') return pluriel(v, 'jour', 'jours')
   return nombre(v)
 }
 
 export function avancement(v: number, seuil: number, unite: Unite): string {
   if (unite === 'seconds') return `${duree(v)} / ${duree(seuil)}`
+  if (unite === 'meters') return `${distance(v)} / ${distance(seuil)}`
   if (unite === 'days') return `${nombre(v)} / ${nombre(seuil)} jours`
   return `${nombre(v)} / ${nombre(seuil)}`
 }

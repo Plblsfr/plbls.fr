@@ -22,7 +22,7 @@ indépendantes : l'une n'ouvre pas l'autre.
 | Permission | Jeton | Ouvre |
 |---|---|---|
 | `escale:access` | `AEGIS_TOKEN_ESCALE` | tout Escale : ses voyages, ses véhicules, le calcul, la recherche d'hébergements et la lecture des voyages partagés |
-| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/recherche`, `/virage/invitation` |
+| `virage:access` | `AEGIS_TOKEN_VIRAGE` | les routes de l'appli [Virage](../virage/README.md) : `/trajets`, `/trajets/carburant`, `/alertes`, `/lieux`, `/recherche`, `/virage/invitation`, `/virage/statistiques` |
 
 Chaque route relève d'une de ces permissions ou d'une exception motivée : la santé et `GET /me`. La table des routes l'impose
 (`api/escale/src/routes.rs`). Estompe n'affiche l'entrée Voyages que si `GET /me` d'Escale annonce `escale:access`.
@@ -131,6 +131,17 @@ trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de p�
 
 `POST /trajets/carburant` prend un tracé et un carburant, et donne les stations les moins chères à moins de 3 km. Le détour est mesuré par Valhalla entre 10 km avant et
 10 km après chacune des 20 moins chères ; six sont gardées, à moins de 8 min.
+
+### Statistiques de conduite
+
+`POST /virage/statistiques` reçoit le résumé d'une conduite finie, avec ou sans destination, et le met dans la file de
+[Sablier](../sablier/README.md) (`SABLIER_REDIS_URL`, `SABLIER_REDIS_PASSWORD`). Virage ne l'appelle qu'avec l'accord de la personne. Escale n'en
+garde rien, et ne transmet que les mesures connues : un lieu ajouté par erreur à la requête serait ignoré. `DELETE /virage/statistiques` efface
+de Sablier toutes les conduites de la personne.
+
+L'identifiant créé par le téléphone rend l'envoi rejouable : une conduite reçue deux fois ne compte qu'une fois. File absente ou injoignable :
+503 `statistics_unavailable`, le téléphone garde la conduite et la renvoie plus tard. Conduite invalide (400 `invalid_trip`) : ne pas la renvoyer.
+Sablier écarte un évènement qu'il ne connaît pas : le déployer avant Escale.
 
 ### Alertes routières
 

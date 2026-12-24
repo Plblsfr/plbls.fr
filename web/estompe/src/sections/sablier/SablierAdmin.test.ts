@@ -31,7 +31,7 @@ beforeEach(() => {
     appels.push(`${init.method} ${url}`)
     const chemin = url.replace(/\?.*$/, '')
     const s = statsPleines()
-    const corps = chemin.endsWith('/usage') ? s.usage : chemin.endsWith('/entracte') ? s.entracte : chemin.endsWith('/messaging') ? s.messaging : chemin.endsWith('/trophies') ? trophees() : chemin.endsWith('/streaks') ? { global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, messaging: { current: 5, best: 41 } } : []
+    const corps = chemin.endsWith('/usage') ? s.usage : chemin.endsWith('/entracte') ? s.entracte : chemin.endsWith('/messaging') ? s.messaging : chemin.endsWith('/virage') ? s.virage : chemin.endsWith('/trophies') ? trophees() : chemin.endsWith('/streaks') ? { global: { current: 12, best: 41 }, entracte: { current: 0, best: 9 }, messaging: { current: 5, best: 41 } } : []
     return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
 })

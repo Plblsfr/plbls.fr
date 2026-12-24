@@ -7,12 +7,12 @@ routes dans [`openapi.yaml`](../../docs/sablier/openapi.yaml).
 |---|---|
 | `config.rs` | variables `SABLIER_*` et communes (valeurs dans [`plbls.env`](../../plbls.env), secrets dans [`deploy/sablier/.env.example`](../../deploy/sablier/.env.example)) |
 | `routes.rs` | table des routes : chacune a une permission ou une exception motivée ; tests de couverture et de conformité à OpenAPI (dans les deux sens) |
-| `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`, `/v1/check` pour `entracte:access`), sections de `GET /me`, CORS et CSRF |
+| `garde.rs`, `identite.rs`, `droits.rs` | gateway (`/auth/me`, cookie ou Bearer), aegis (manifeste, `/v1/effective`, `/v1/check` pour `entracte:access` et `virage:access`), sections de `GET /me`, CORS et CSRF |
 | `etat.rs` | état partagé (configuration, base, client HTTP, aegis) et tâches de fond (manifeste, purge quotidienne, évaluation des trophées, création des récaps, consommation de la file) |
 | `interne.rs` | santé, disponibilité, `GET /me` |
 | `http.rs` | réponses JSON et erreurs `{error, message}` |
 | `file.rs` | consommation du Redis Stream (`consommer` : groupe, reprise des entrées non accusées, accusé après écriture) et traitement d'un évènement (`traiter`) |
-| `domaines/` | un fichier par domaine (`entracte.rs`, `messagerie.rs`) : noms des statistiques, agrégats par type d'évènement (`appliquer`), lecture (`lire`) et route (`voir`) ; `mod.rs` aiguille les évènements (`estompe.cinema.*` vers Entracte) |
+| `domaines/` | un fichier par domaine (`entracte.rs`, `messagerie.rs`, `virage.rs`) : noms des statistiques, agrégats par type d'évènement (`appliquer`), lecture (`lire`) et route (`voir`) ; `mod.rs` aiguille les évènements (`estompe.cinema.*` vers Entracte) |
 | `agregats.rs` | table `agregats_jour` : écritures (`ajouter`, `maximum`), lectures génériques, jour d'un instant dans le fuseau |
 | `periode.rs` | périodes de lecture (`day`, `week`, `month`, `year`, `all`), paramètres `period` et `date`, bornes, intervalle rendu (`period`, `from`, `to`) |
 | `battement.rs` | `POST /heartbeat` : plateformes et sections acceptées, temps crédité (`enregistrer`, horloge en paramètre) |
@@ -49,7 +49,7 @@ Le format des évènements et leur émission sont dans [`api/commun`](../commun/
   y faire un `match` sur `e.donnees` et écrire par `agregats`.
 - `domaines::<domaine>::lire(pool, sub, &Plage) -> Stats` (sérialisable : le corps de la réponse) : toutes les statistiques du domaine
   pour une personne, sans contrôle d'accès. Le gestionnaire `voir` prend le `sub` de la session et vérifie l'accès au domaine
-  (`Droits.entracte` ; sinon `domaines::sans_acces()`, `200 {"access": false}`).
+  (`Droits.entracte`, `Droits.virage` ; sinon `domaines::sans_acces()`, `200 {"access": false}`).
 - Noms des statistiques : constantes de chaque module de domaine (`entracte::SECONDES`, `messagerie::MESSAGES`…),
   listées dans [`docs/sablier`](../../docs/sablier/README.md).
 - `file::traiter(pool, fuseau, json) -> Issue` (`Applique`, `Doublon`, `Ecarte(motif)`) : chemin complet d'un évènement, sans Redis.

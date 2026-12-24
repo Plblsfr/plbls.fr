@@ -1035,6 +1035,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "quick-xml",
+ "redis",
  "reqwest",
  "serde",
  "serde_json",

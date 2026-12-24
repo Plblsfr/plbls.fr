@@ -244,6 +244,26 @@ paths:
         "403": {$ref: "#/components/responses/403"}
         "502": {$ref: "#/components/responses/502"}
         "503": {$ref: "#/components/responses/503"}
+  /virage/statistiques:
+    post:
+      summary: "Résumé d'une conduite finie, transmis à Sablier. À n'appeler qu'avec l'accord de la personne : {id: uuid créé par le téléphone (renvoyé, il ne compte qu'une fois), fin: date RFC 3339 (un an au plus), distance_m, conduite_s (temps passé à rouler), sans_destination?: bool, arret_s?, bouchons_s?, nuit_s?, sans_pause_s?, vitesse_max_kmh?, detours?, gagne_s?, recalculs?, carburant_cents?, peage_cents?}. Entiers positifs, 0 par défaut. Tout autre champ est ignoré, jamais transmis ni écrit dans les logs. 60 par minute"
+      responses:
+        "202": {description: mis dans la file de Sablier}
+        "400": {description: invalid_trip (à ne pas renvoyer)}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "502": {$ref: "#/components/responses/502"}
+        "503": {description: "aegis_unavailable, ou statistics_unavailable : file des statistiques absente ou injoignable, à renvoyer plus tard"}
+    delete:
+      summary: "Efface de Sablier toutes les statistiques de conduite de la personne. 60 par minute"
+      responses:
+        "202": {description: mis dans la file de Sablier}
+        "401": {$ref: "#/components/responses/401"}
+        "403": {$ref: "#/components/responses/403"}
+        "429": {description: too_many_requests (en-tête Retry-After)}
+        "502": {$ref: "#/components/responses/502"}
+        "503": {description: "aegis_unavailable, ou statistics_unavailable : file des statistiques absente ou injoignable, à renvoyer plus tard"}
   /carte-routiere:
     get:
       summary: "Version de la carte routière de Valhalla : {version}. Elle change à chaque reconstruction des tuiles. 300 requêtes par minute, partagées avec les tuiles"

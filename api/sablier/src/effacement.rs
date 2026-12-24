@@ -111,7 +111,7 @@ mod tests {
         }
         let remplie = e.lectures("alice").await;
         for ((chemin, _, avant), (_, _, apres)) in vierge.iter().zip(&remplie) {
-            let inchangees = ["/entracte"];
+            let inchangees = ["/entracte", "/virage"];
             assert!(
                 avant != apres || inchangees.contains(&chemin.as_str()),
                 "{chemin} ne montre pas les données d'alice"

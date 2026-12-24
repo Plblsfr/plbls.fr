@@ -1,11 +1,11 @@
-import { deMois, duree, dureeRonde, enMois, jourDeSemaine, jourEtMois, MOIS, nombre, pluriel, versDate } from './formats'
+import { deMois, distance, duree, dureeRonde, enMois, jourDeSemaine, jourEtMois, MOIS, nombre, pluriel, versDate } from './formats'
 import { libelleRecap } from './periodes'
 import type { Fait, Recap, RecapResume, TropheePublic } from './sablier'
 import { salonTexte, salonVocal, type NomSalon } from './stats'
 
 export interface Morceau { texte: string; fort?: boolean }
 export interface Ecran {
-  cle: 'ouverture' | 'usage' | 'entracte' | 'messaging' | 'trophees'
+  cle: 'ouverture' | 'usage' | 'entracte' | 'messaging' | 'virage' | 'trophees'
   surtitre: string
   grand: Morceau[]
   titre: Morceau[]
@@ -98,6 +98,17 @@ function messagerie(r: Recap, nom: NomSalon): Ecran | null {
   ])
 }
 
+function virage(r: Recap): Ecran | null {
+  const v = r.virage
+  if (!v || v.trips <= 0) return null
+  const titre: Morceau[] = [{ texte: 'en ' }, { texte: pluriel(v.trips, 'conduite', 'conduites'), fort: true }, { texte: '.' }]
+  return ecran('virage', 'Virage', [{ texte: distance(v.meters) }], titre, [
+    v.average_speed_kmh ? `${nombre(v.average_speed_kmh)} km/h de moyenne en roulant.` : '',
+    v.trips >= 2 && v.longest_trip_meters > 0 ? `Ta plus longue conduite : ${distance(v.longest_trip_meters)}.` : '',
+    v.traffic_seconds >= 60 ? `${duree(v.traffic_seconds)} dans les bouchons.` : '',
+  ])
+}
+
 function trophees(r: Recap): Ecran | null {
   const serie = r.streak.global ?? 0
   const quandDebloques = r.kind === 'year' ? `en ${r.period.slice(0, 4)}` : enMois(r.from)
@@ -121,7 +132,7 @@ export function titreRecap(r: Pick<Recap, 'kind' | 'period' | 'from'>): string {
 }
 
 export function ecransDuRecap(r: Recap, nom: NomSalon): Ecran[] {
-  const suite = [usage(r), entracte(r), messagerie(r, nom), trophees(r)].filter((e): e is Ecran => e !== null)
+  const suite = [usage(r), entracte(r), messagerie(r, nom), virage(r), trophees(r)].filter((e): e is Ecran => e !== null)
   const total = suite.length + 1
   const de = deMois(r.from)
   const coupe = de.startsWith('d’') ? 2 : 3

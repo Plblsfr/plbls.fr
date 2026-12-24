@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import { choisirExploit, choisirStat, cleDepuisNom, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
+  import { choisirExploit, choisirStat, cleDepuisNom, decimale, estSerie, exploitDe, formulaireDe, formulaireVide, ICONES_SUGGEREES, MAX_PALIERS, NOM_DOMAINE_COURT, NOM_GRAIN, statDe, UNITE_SAISIE, uniteDe, versRequete, type Erreurs, type Formulaire } from './admin'
   import { messageDe } from './admin.svelte'
   import { adminApi, type Catalogue, type GenreTrophee, type GrainTrophee, type TropheeAdmin } from './sablier'
   import SablierErreur from './SablierErreur.svelte'
@@ -138,7 +138,7 @@
                 {#each f.seuils as _, i (i)}
                   <div class="plbls-field">
                     <label class="plbls-field__label" for="sab-t-seuil-{i}">Palier {i + 1}</label>
-                    <input id="sab-t-seuil-{i}" class="plbls-input" class:plbls-input--error={erreurs.seuils} type="text" inputmode={unite === 'seconds' ? 'decimal' : 'numeric'} bind:value={f.seuils[i]} aria-invalid={!!erreurs.seuils} />
+                    <input id="sab-t-seuil-{i}" class="plbls-input" class:plbls-input--error={erreurs.seuils} type="text" inputmode={decimale(unite) ? 'decimal' : 'numeric'} bind:value={f.seuils[i]} aria-invalid={!!erreurs.seuils} />
                   </div>
                 {/each}
               </div>
@@ -161,7 +161,7 @@
             {#if exploit && exploit.default_parameter !== null}
               <div class="plbls-field">
                 <label class="plbls-field__label" for="sab-t-param">Paramètre{UNITE_SAISIE[exploit.unit] ? `, ${UNITE_SAISIE[exploit.unit]}` : ''}</label>
-                <input id="sab-t-param" class="plbls-input" class:plbls-input--error={erreurs.parametre} type="text" inputmode={exploit.unit === 'seconds' ? 'decimal' : 'numeric'} bind:value={f.parametre} aria-invalid={!!erreurs.parametre} />
+                <input id="sab-t-param" class="plbls-input" class:plbls-input--error={erreurs.parametre} type="text" inputmode={decimale(exploit.unit) ? 'decimal' : 'numeric'} bind:value={f.parametre} aria-invalid={!!erreurs.parametre} />
                 {#if erreurs.parametre}<p class="plbls-field__message" role="alert">{erreurs.parametre}</p>{/if}
               </div>
             {/if}

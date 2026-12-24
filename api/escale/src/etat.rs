@@ -1,5 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
+use commun::emission::Emetteur;
 use sqlx::PgPool;
 
 use crate::{
@@ -22,6 +23,7 @@ pub struct Inner {
     identites: Resolveur,
     aegis: Vec<(Droit, Aegis)>,
     http: reqwest::Client,
+    emetteur: Emetteur,
     pub valhalla: valhalla::Client,
     pub trafic: Trafic,
     pub meteo: Meteo,
@@ -30,6 +32,7 @@ pub struct Inner {
     pub limiteur_recherche: RateLimiter,
     pub limiteur_photon: RateLimiter,
     pub limiteur_carte: RateLimiter,
+    pub limiteur_statistiques: RateLimiter,
 }
 
 #[derive(Clone)]
@@ -45,6 +48,10 @@ impl std::ops::Deref for AppState {
 
 impl AppState {
     pub fn new(cfg: Config, pool: PgPool) -> Self {
+        Self::avec_emetteur(cfg, pool, Emetteur::inactif())
+    }
+
+    pub fn avec_emetteur(cfg: Config, pool: PgPool, emetteur: Emetteur) -> Self {
         let http = commun::http::client(Duration::from_secs(15));
         let aegis = [
             (Droit::Escale, &cfg.aegis),
@@ -66,7 +73,9 @@ impl AppState {
             limiteur_recherche: RateLimiter::default(),
             limiteur_photon: RateLimiter::default(),
             limiteur_carte: RateLimiter::default(),
+            limiteur_statistiques: RateLimiter::default(),
             http,
+            emetteur,
             cfg,
             pool,
             aegis,
@@ -83,6 +92,10 @@ impl AppState {
 
     pub fn http(&self) -> &reqwest::Client {
         &self.0.http
+    }
+
+    pub fn emetteur(&self) -> &Emetteur {
+        &self.0.emetteur
     }
 
     pub fn identites(&self) -> &Resolveur {

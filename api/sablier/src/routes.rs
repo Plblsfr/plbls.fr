@@ -8,7 +8,7 @@ use axum::{
 
 use crate::{
     admin, battement,
-    domaines::{entracte, messagerie},
+    domaines::{entracte, messagerie, virage},
     droits::Droit,
     effacement,
     etat::AppState,
@@ -88,6 +88,12 @@ pub fn table() -> Vec<Entree> {
             "/messaging",
             Garde::Droit(Droit::Acces),
             get(messagerie::voir),
+        ),
+        entree(
+            Method::GET,
+            "/virage",
+            Garde::Droit(Droit::Acces),
+            get(virage::voir),
         ),
         entree(
             Method::GET,
@@ -208,6 +214,12 @@ pub fn table() -> Vec<Entree> {
             "/admin/people/{sub}/messaging",
             Garde::Droit(Droit::Admin),
             get(admin::voir_messagerie),
+        ),
+        entree(
+            Method::GET,
+            "/admin/people/{sub}/virage",
+            Garde::Droit(Droit::Admin),
+            get(admin::voir_virage),
         ),
         entree(
             Method::GET,
@@ -422,6 +434,6 @@ mod tests {
             visant_une_personne += 1;
         }
         assert!(profil_public);
-        assert_eq!(visant_une_personne, 8);
+        assert_eq!(visant_une_personne, 9);
     }
 }
