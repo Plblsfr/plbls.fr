@@ -1,0 +1,1 @@
+- [x] Virage : la partie parcourue du trajet s'efface en continu, sous la flèche. Elle avançait d'un bond par seconde, avec jusqu'à une seconde de route de retard sur la flèche. Rien n'est redessiné à l'arrêt. Non vérifié : vrai téléphone, vraie voiture, température.

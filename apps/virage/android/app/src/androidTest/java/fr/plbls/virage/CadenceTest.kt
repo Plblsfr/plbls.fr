@@ -20,7 +20,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
+import org.maplibre.geojson.Point
 
 private const val LARGEUR = 800
 private const val HAUTEUR = 480
@@ -67,6 +69,68 @@ class CadenceTest {
     assertTrue("$enRoute images en $MESURE_S s en route", enRoute >= MESURE_S)
     assertTrue("$arret images en $MESURE_S s à l'arrêt", arret <= 2)
   }
+
+  @Test
+  fun laPartieParcourueSuitLaFleche() {
+    listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION).forEach {
+      instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, it)
+    }
+    val lecteur = ImageReader.newInstance(LARGEUR, HAUTEUR, PixelFormat.RGBA_8888, 3)
+    lecteur.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, Handler(contexte.mainLooper))
+    val virage = contexte.virage
+    val ligne = Ligne((0..40).map { Point.fromLngLat(2.3376, latitudeVoiture + it * 50 / METRES_PAR_DEGRE) })
+    val trajet = Trajet("rapide", ligne.points, 2000, 200, emptyList(), 0, false, 0)
+    val ecarts = mutableListOf<Double>()
+    val bouts = mutableSetOf<Double>()
+    var mesurer = false
+    lateinit var ecran: EcranVoiture
+    lateinit var controle: ScreenController
+    instrumentation.runOnMainSync {
+      virage.session.connecte.value = false
+      ecran = EcranVoiture(TestCarContext.createCarContext(contexte.createConfigurationContext(Configuration().apply { densityDpi = DENSITE })))
+      controle = ScreenController(ecran)
+      controle.moveToState(Lifecycle.State.RESUMED)
+      ecran.onSurfaceAvailable(SurfaceContainer(lecteur.surface, LARGEUR, HAUTEUR, DENSITE))
+      ecran.onStableAreaChanged(Rect(0, 0, LARGEUR, HAUTEUR))
+      val carte = lire<Carte>(ecran, "carte")
+      carte.tracer(listOf(trajet))
+      carte.guider(true)
+      carte.vue.children.filterIsInstance<MapView>().single()
+        .addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+          val fleche = lire<MapLibreMap?>(carte, "moteur")?.locationComponent?.takeIf { it.isLocationComponentActivated }?.userLocation
+          if (mesurer && fleche != null) {
+            val bout = (lire<List<Point>>(carte, "queue").ifEmpty { lire(carte, "fait") }).last()
+            bouts += bout.latitude()
+            ecarts += ecart(bout, Point.fromLngLat(fleche.longitude, fleche.latitude))
+          }
+        })
+    }
+    val depart = latitudeVoiture
+    fun rouler(secondes: Int, vitesse: Float) = repeat(secondes) {
+      latitudeVoiture += vitesse / METRES_PAR_DEGRE
+      instrumentation.runOnMainSync {
+        virage.suivie = ligne
+        virage.parcouru = (latitudeVoiture - depart) * METRES_PAR_DEGRE
+        ecran.placer(position(vitesse))
+      }
+      SystemClock.sleep(1000)
+    }
+    rouler(CHARGEMENT_S, METRES_PAR_S)
+    instrumentation.runOnMainSync { mesurer = true }
+    rouler(MESURE_S, METRES_PAR_S)
+    instrumentation.runOnMainSync {
+      mesurer = false
+      virage.suivie = null
+      controle.moveToState(Lifecycle.State.DESTROYED)
+    }
+    val pire = ecarts.max()
+    Log.i("CadenceTest", "${ecarts.size} images, ${bouts.size} positions du tracé, écart moyen ${ecarts.average()} m, pire $pire m")
+    assertTrue("$pire m entre la flèche et la partie parcourue", pire < METRES_PAR_S / 3)
+    assertTrue("${bouts.size} positions du tracé en $MESURE_S s", bouts.size > MESURE_S * 2)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <T> lire(objet: Any, champ: String) = objet.javaClass.getDeclaredField(champ).apply { isAccessible = true }.get(objet) as T
 
   private fun compter(ecran: EcranVoiture, secondes: Int, vitesse: Float): Int {
     val avant = images
