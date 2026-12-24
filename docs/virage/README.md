@@ -84,8 +84,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Sans clé TomTom sur le serveur, seules les fermetures de Bison Futé sont évitées.
   Si TomTom ne répond pas, l'écran de choix indique « Bouchons inconnus », et en route un tel trajet n'est proposé que pour éviter une fermeture.
 - **Lieux gardés** (`Carnet.kt`) : plusieurs maisons, plusieurs lieux de travail, des favoris et les 8 derniers lieux choisis, sur le téléphone seulement (sauvegarde Android coupée). Toucher
-  Maison part directement s'il n'y en a qu'une, sinon l'appli les liste. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche et part
-  par le trajet le plus rapide ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
+  Maison ouvre directement le choix des trajets s'il n'y en a qu'une, sinon l'appli les liste d'abord. Le cœur d'une destination l'ajoute aux favoris. Dans la voiture, « Où aller » les liste sous un champ de recherche, puis
+  demande de choisir le trajet, le conseillé en premier ; en roulant, Android Auto bloque le clavier et ne laisse que la dictée.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
   le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
@@ -137,7 +137,7 @@ cd apps/virage/android
 
 La seconde commande demande un émulateur ou un téléphone, et le réseau. Elle rend l'écran de la voiture sur une surface simulée de 800 × 480 et
 vérifie que la carte y est dessinée. Sur un émulateur, placer d'abord son GPS à Brest (`adb emu geo fix -4.479738 48.407814`), sinon il déplace la carte pendant l'essai du cadrage.
-Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel ; un échec le met en rouge sans retenir l'AAB ni l'APK. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
+Le workflow `virage-livraison` la lance dans un émulateur Android 17 à chaque livraison ou lancement manuel. Un échec, ou un test unitaire rouge, retient l'AAB et l'APK : si l'émulateur seul est en cause, relancer les jobs en échec. Elle n'est pas lancée sur les PR, qui ne font que compiler ces tests. L'image obtenue est dans `Android/data/fr.plbls.virage/files/voiture.png`.
 
 Les adresses de Keycloak et d'Escale viennent de [`plbls.env`](../../plbls.env) au moment de la compilation ; les variables `KEYCLOAK_ISSUER` et
 `ESCALE_PUBLIC_URL` les remplacent. La version de debug accepte le HTTP simple, pour un serveur local.

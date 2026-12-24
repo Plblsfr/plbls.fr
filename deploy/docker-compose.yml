@@ -285,6 +285,30 @@ services:
       build_transit: "False"
       serve_tiles: "True"
       server_threads: ${VALHALLA_THREADS:-2}
+      reconstruction_jours: ${VALHALLA_RECONSTRUCTION_JOURS:-30}
+    init: true
+    entrypoint: [bash, -euc]
+    command:
+      - |
+        lancer=/valhalla/scripts/docker-entrypoint.sh
+        if [ "$$reconstruction_jours" -gt 0 ] && [ "$$force_rebuild" != True ]; then
+          (
+            echo 1000 > /proc/self/oom_score_adj
+            while sleep 3600; do
+              [ "$$(date -u +%H)" = 01 ] || continue
+              [ -n "$$(find /custom_files/valhalla_tiles.tar -mtime +$$((reconstruction_jours - 1)))" ] || continue
+              rm -rf /custom_files/reconstruction
+              if path_extension=reconstruction serve_tiles=False nice -n 19 $$lancer build_tiles && mv -f /custom_files/reconstruction/valhalla_tiles.tar /custom_files/; then
+                rm -rf /custom_files/reconstruction
+                kill $$$$
+              else
+                echo "reconstruction ratée : ancienne carte gardée, nouvel essai la nuit prochaine" >&2
+                rm -rf /custom_files/reconstruction
+              fi
+            done
+          ) &
+        fi
+        exec $$lancer build_tiles
     volumes: [valhalla-data:/custom_files]
     expose: ["8002"]
     healthcheck:
