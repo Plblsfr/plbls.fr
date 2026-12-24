@@ -67,8 +67,12 @@ class UsageVoitureTest {
     val voiture = voiture()
     val ecrans = voiture.getCarService(TestScreenManager::class.java)
     val seance = SessionVoiture()
-    val controle = SessionController(seance, voiture, demander("geo:45.9019,6.1219?q=Gare+d%27Annecy"))
-    controle.moveToState(Lifecycle.State.RESUMED)
+    val demande = demander("geo:45.9019,6.1219?q=Gare+d%27Annecy")
+    SessionController(seance, voiture, demande)
+    val cycle = voiture.lifecycleOwner.registry
+    cycle.currentState = Lifecycle.State.CREATED
+    ecrans.push(seance.onCreateScreen(demande))
+    cycle.currentState = Lifecycle.State.RESUMED
     assertEquals(listOf(EcranVoiture::class, EcranTrajets::class), ecrans.screenStack.reversed().map { it::class })
     assertEquals("Gare d'Annecy", ((ecrans.top.onGetTemplate() as MapWithContentTemplate).contentTemplate as ListTemplate).header!!.title.toString())
     assertEquals("Gare d'Annecy", virage.apercu.value!!.arrivee.nom)
@@ -83,7 +87,7 @@ class UsageVoitureTest {
     virage.session.connecte.value = false
     seance.onNewIntent(demander("geo:45.9019,6.1219"))
     assertEquals(EcranDestinations::class, ecrans.top::class)
-    controle.moveToState(Lifecycle.State.DESTROYED)
+    cycle.currentState = Lifecycle.State.DESTROYED
   }
 
   @Test

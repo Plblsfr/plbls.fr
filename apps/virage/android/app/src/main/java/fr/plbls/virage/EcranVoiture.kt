@@ -150,6 +150,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     apercu = choix
     if (route != null) {
       ecarte = false
+      visee?.cancel()
       vise = null
     }
     carte.tracer(choix?.trajets ?: listOfNotNull(route?.trajet), choix?.choisi ?: 0)
