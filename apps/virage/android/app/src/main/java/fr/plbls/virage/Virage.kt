@@ -51,12 +51,11 @@ class Virage : Application() {
   val rue = MutableStateFlow("")
   val gpsPerdu = MutableStateFlow(false)
   val proche = MutableStateFlow<Proche?>(null)
-  val retardS = MutableStateFlow(0)
-  val fermeture = MutableStateFlow(false)
+  val circulation = Circulation()
   val proposition = MutableStateFlow<Proposition?>(null)
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
-  var parcouru = 0.0
+  var parcouru by circulation::parcouru
   val horizon = Horizon()
   var enVoiture = false
   var etapeRestante: Lieu? = null

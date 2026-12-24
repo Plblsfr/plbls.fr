@@ -174,6 +174,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     etiquette.backgroundTintList = carContext.getColorStateList(nature.fond)
     etiquette.setTextColor(carContext.getColor(nature.encre))
     etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
+    if (carContext.virage.proposition.value != null) return
     val maintenant = SystemClock.elapsedRealtime()
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
     if (signalees.put(proche.alerte.id, maintenant) != null) return
