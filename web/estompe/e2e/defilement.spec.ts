@@ -204,4 +204,83 @@ test.describe('téléphone', () => {
     await expect(page.locator('.reply-bar')).toBeVisible()
     await expect(page.locator('.composer textarea')).toBeFocused()
   })
+
+  async function doigt(page: Page) {
+    const cdp = await page.context().newCDPSession(page)
+    const envoyer = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    return {
+      poser: (x: number, y: number) => envoyer('touchStart', x, y),
+      lever: () => envoyer('touchEnd'),
+      async glisser(de: [number, number], a: [number, number], pas = 10) {
+        for (let i = 1; i <= pas; i++) await envoyer('touchMove', de[0] + ((a[0] - de[0]) * i) / pas, de[1] + ((a[1] - de[1]) * i) / pas)
+      },
+    }
+  }
+  const bordDroit = (page: Page) => page.locator('.nav-drawer').evaluate((el) => Math.round(el.getBoundingClientRect().right))
+  const largeurMenu = (page: Page) => page.locator('.nav-drawer').evaluate((el) => (el as HTMLElement).offsetWidth)
+
+  test('glisser vers la droite déplie le menu sous le doigt, glisser vers la gauche le referme', async ({ page }) => {
+    await salon(page, true, true)
+    const d = await doigt(page)
+    const largeur = await largeurMenu(page)
+    expect(await bordDroit(page)).toBe(0)
+
+    await d.poser(60, 400)
+    await d.glisser([60, 400], [200, 405])
+    const milieu = await bordDroit(page)
+    expect(milieu).toBeGreaterThan(90)
+    expect(milieu).toBeLessThanOrEqual(140)
+    await page.screenshot({ path: test.info().outputPath('menu-en-cours.png') })
+    await d.glisser([200, 405], [380, 405])
+    await d.lever()
+    await expect.poll(() => bordDroit(page)).toBe(largeur)
+    await expect(page.locator('.app')).toHaveAttribute('data-nav', 'open')
+    await expect(page.locator('.scrim')).toBeVisible()
+
+    await d.poser(350, 400)
+    await d.glisser([350, 400], [60, 400])
+    await d.lever()
+    await expect.poll(() => bordDroit(page)).toBe(0)
+    await expect(page.locator('.app')).toHaveAttribute('data-nav', 'closed')
+    await expect(page.locator('.scrim')).toBeHidden()
+  })
+
+  test('un petit glissement arrêté avant la moitié laisse le menu fermé', async ({ page }) => {
+    await salon(page, true, true)
+    const d = await doigt(page)
+    await d.poser(60, 400)
+    await d.glisser([60, 400], [160, 400])
+    expect(await bordDroit(page)).toBeGreaterThan(0)
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 150)))
+    await d.lever()
+    await expect.poll(() => bordDroit(page)).toBe(0)
+    await expect(page.locator('.app')).toHaveAttribute('data-nav', 'closed')
+  })
+
+  test('le menu ne vole pas le défilement : vertical dans les messages, horizontal dans un bloc de code', async ({ page }) => {
+    await salon(page, true, true)
+    const d = await doigt(page)
+    const defilement = () => page.locator('.messages').evaluate((el) => el.scrollTop)
+    const avant = await defilement()
+    await d.poser(200, 300)
+    await d.glisser([200, 300], [230, 500])
+    expect(await bordDroit(page)).toBe(0)
+    await d.lever()
+    await expect.poll(defilement).toBeLessThan(avant)
+
+    await page.locator('.main').evaluate((el) => {
+      const code = document.createElement('pre')
+      code.id = 'large'
+      code.style.cssText = 'position:absolute;z-index:9;left:0;top:300px;width:300px;height:80px;margin:0;overflow-x:auto'
+      code.innerHTML = '<div style="width:2000px;height:60px"></div>'
+      el.append(code)
+      code.scrollLeft = 500
+    })
+    await d.poser(60, 330)
+    await d.glisser([60, 330], [280, 330])
+    expect(await bordDroit(page)).toBe(0)
+    await d.lever()
+    await expect.poll(() => page.locator('#large').evaluate((el) => el.scrollLeft)).toBeLessThan(500)
+    await expect(page.locator('.app')).toHaveAttribute('data-nav', 'closed')
+  })
 })

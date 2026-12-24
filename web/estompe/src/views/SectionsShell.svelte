@@ -12,6 +12,7 @@
   import { logout } from '../lib/auth'
   import { app } from '../lib/store.svelte'
   import { tiroirParRetour } from '../lib/retour'
+  import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
@@ -24,7 +25,7 @@
   $effect(() => { if (!films && !stats && !comptes && !notes) router.go(!app.movies && app.griffon ? hrefs.griffon() : hrefs.films()) })
 </script>
 
-<div class="app sections-seules" data-nav={nav ? 'open' : 'closed'}>
+<div class="app sections-seules" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'}>
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
     <aside class="side">
       {#if stats}<SablierNav />{:else if comptes}<TirelireNav />{:else if notes}<GriffonNav />{:else}<FilmsNav />{/if}
