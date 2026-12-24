@@ -450,10 +450,9 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
-  fun cadrer() {
-    val moteur = moteur ?: return
+  fun cadrer() = carte.getMapAsync { moteur ->
     val points = trajets.flatMap(Trajet::trace).map { LatLng(it.latitude(), it.longitude()) }
-    if (points.size < 2) return
+    if (points.size < 2) return@getMapAsync
     if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
     val zone = LatLngBounds.Builder().includes(points).build()
     val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
@@ -485,7 +484,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     recentrer()
   }
 
-  private fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
+  fun suit() = moteur?.locationComponent?.run { isLocationComponentActivated && cameraMode != CameraMode.NONE } == true
 
   private fun calculerVue(): Vue? {
     val position = derniere?.takeIf { guide && suite.isNotEmpty() && vue.height > 0 } ?: return null

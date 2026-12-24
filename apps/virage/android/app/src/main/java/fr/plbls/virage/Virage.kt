@@ -55,6 +55,7 @@ class Virage : Application() {
   val proche = MutableStateFlow<Proche?>(null)
   val circulation = Circulation()
   val proposition = MutableStateFlow<Proposition?>(null)
+  val apercu = MutableStateFlow<Apercu?>(null)
   val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main)
   var suivie: Ligne? = null
   var parcouru by circulation::parcouru

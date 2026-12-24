@@ -80,7 +80,7 @@ class EcranTelephone : ComponentActivity() {
           Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU },
         ).toTypedArray(),
       )
-      intent?.data?.let(depart::connecter)
+      if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) intent.data?.let(::recevoir)
     }
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -122,7 +122,14 @@ class EcranTelephone : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    intent.data?.let(depart::connecter)
+    intent.data?.let(::recevoir)
+  }
+
+  private fun recevoir(adresse: Uri) {
+    if (!demandeDeTrajet(adresse.toString())) return depart.connecter(adresse)
+    val recue = lireDemande(adresse.toString())
+    if (recue == null) Toast.makeText(this, R.string.lieu_illisible, Toast.LENGTH_LONG).show() else depart.ouvrir(recue)
+    if (recue is Demande.Texte) findViewById<EditText>(R.id.recherche).setText(recue.texte)
   }
 
   private fun poserLesMarges() {
