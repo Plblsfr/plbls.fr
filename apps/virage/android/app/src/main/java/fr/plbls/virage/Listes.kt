@@ -21,18 +21,26 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val LIGNES = 6
+private const val DERNIERS_GARDES = 2
+
+fun <T> partager(premiers: List<T>, derniers: List<T>, limite: Int): List<T> {
+  val gardes = minOf(derniers.size, DERNIERS_GARDES)
+  return (premiers.take(limite - gardes) + derniers).take(limite)
+}
 
 abstract class EcranListe(contexte: CarContext) : Screen(contexte) {
   protected var occupe = false
     private set
+
+  protected val limite
+    get() = if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_2) LIGNES
+    else carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
 
   protected abstract fun lignes(): List<Row>
 
   protected abstract fun vide(): Int
 
   protected fun liste(): ItemList {
-    val limite = if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_2) LIGNES
-    else carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
     val liste = ItemList.Builder().setNoItemsMessage(carContext.getString(vide()))
     lignes().take(limite).forEach(liste::addItem)
     return liste.build()
@@ -103,7 +111,9 @@ class EcranDestinations(contexte: CarContext) : EcranListe(contexte), SearchTemp
       if (lieux.isEmpty() && repere != Repere.FAVORI) listOf(ligne(carContext.getString(repere.nom), "", repere.icone) { aller(null) })
       else lieux.map { ligne(it.nom, it.detail, repere.icone) { aller(it) } }
     }
-    return reprise() + reperes + carnet.derniers.value.map(::lieu)
+    val gardes = Repere.entries.flatMap(carnet::lieux)
+    val derniers = carnet.derniers.value.filterNot { dernier -> gardes.any(dernier::memeEndroit) }
+    return partager(reprise() + reperes, derniers.map(::lieu), limite)
   }
 
   private fun lieu(lieu: Lieu) =

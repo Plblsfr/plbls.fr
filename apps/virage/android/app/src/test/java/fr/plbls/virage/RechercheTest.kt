@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import java.io.IOException
+import org.json.JSONException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -81,5 +82,52 @@ class RechercheTest {
     assertThrows(IOException::class.java) { sansEtablissements("super u", listOf(trouve("Super U", "29920 Névez", 1.0))) }
     assertEquals(listOf("56610 Arradon"), sansEtablissements("super u arradon", listOf(loin)))
     assertEquals(listOf("29200 Brest"), sansEtablissements("rue de siam", listOf(trouve("Rue de Siam", "29200 Brest", 0.01), trouve("Rue de Siam", "75116 Paris", 6.0))))
+  }
+
+  private fun croiserPresDeBrest(
+    texte: String, proches: () -> List<Trouve> = { emptyList() }, partout: () -> List<Trouve> = { emptyList() }, magasins: (Int?) -> List<Trouve> = { emptyList() },
+  ) = croiser(texte, brest, proches, partout, magasins).map { "${it.nom}, ${it.detail}" }
+
+  @Test
+  fun chercheLesEnseignesQuiCommencentParUnNombre() {
+    listOf("5 à sec" to "5 à Sec", "4 murs" to "4 Murs", "3 brasseurs" to "3 Brasseurs", "24 heures" to "24 Heures", "8 à huit" to "8 à Huit").forEach { (texte, nom) ->
+      val rue = trouve("Rue ${nom.substringAfterLast(' ')}", "44000 Nantes", 0.01)
+      assertEquals(texte, listOf("$nom, 29200 Brest"), croiserPresDeBrest(texte, { listOf(rue) }) { listOf(trouve(nom, "29200 Brest", 0.03)) })
+    }
+  }
+
+  @Test
+  fun gardeLeNomDesEnseignesAChiffre() {
+    assertEquals(listOf("5 à sec", "8 à huit", "5 à sec Rennes", "super u rennes"), listOf("5 à sec", "8 à huit", "5 à sec à Rennes", "super u à rennes").map(::texteMagasins))
+  }
+
+  @Test
+  fun uneAdresseNumeroteeNeChercheAucunMagasin() {
+    listOf("12 rue de Brest", "12 bis avenue Foch", "12ter Kerhuon", "3, Grande Rue", "7 Allée des Pins", "4 bd Gambetta").forEach { texte ->
+      val adresse = trouve(texte, "29490 Guipavas", 0.1)
+      assertEquals(texte, listOf("$texte, 29490 Guipavas"), croiserPresDeBrest(texte, { listOf(adresse) }) { error("magasins demandés") })
+    }
+  }
+
+  @Test
+  fun unLieuDitNumeroteResteTrouve() {
+    val bourg = trouve("12 Le Bourg", "29860 Plabennec", 0.1)
+    assertEquals(listOf("12 Le Bourg, 29860 Plabennec"), croiserPresDeBrest("12 le bourg", { listOf(bourg) }))
+    val sansNumero = trouve("Kerhuon", "29670 Taulé", 0.5)
+    val flous = List(9) { trouve("Kerlouan $it", "29890 Kerlouan", 0.2) }
+    assertEquals("Kerhuon, 29670 Taulé", croiserPresDeBrest("12 kerhuon", { listOf(sansNumero) }) { flous }.first())
+  }
+
+  @Test
+  fun gardeLesMagasinsQuandLeGeocodageEchoue() {
+    val panne = { throw IOException("géocodage 503") }
+    val illisible = { throw JSONException("réponse coupée") }
+    val pres = trouve("Super U", "29200 Brest", 0.03)
+    val ikea = trouve("IKEA", "35740 Pacé", 2.7)
+    assertEquals(listOf("Super U, 29200 Brest"), croiserPresDeBrest("super u", panne, panne) { listOf(pres) })
+    assertEquals(listOf("Super U, 29200 Brest"), croiserPresDeBrest("super u", partout = illisible) { listOf(pres) })
+    assertEquals(listOf("IKEA, 35740 Pacé"), croiserPresDeBrest("ikea", panne, panne) { if (it == null) listOf(ikea) else emptyList() })
+    assertThrows(IOException::class.java) { croiserPresDeBrest("rue de siam", panne, panne) { listOf(pres) } }
+    assertThrows(IOException::class.java) { croiserPresDeBrest("12 rue de siam", panne, panne) }
   }
 }
