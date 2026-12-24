@@ -153,4 +153,20 @@ class AlertesTest {
     val loin = listOf(alerte("a", 46.1), alerte("disparue", 46.2), alerte("loin", 47.0))
     assertEquals(listOf("a", "loin"), completer(recu, Cadre(2.9, 46.0, 3.1, 46.5), loin).alertes.map(Alerte::id))
   }
+
+  @Test
+  fun uneZoneDuSensInverseEstIgnoree() {
+    fun zone(cap: Int?, vararg points: Point) = Alerte("z", ZONE, "Zone de danger", points.toList(), cap)
+    assertEquals(1, reperer(listOf(zone(0, nord(2000.0), nord(4000.0))), route).size)
+    assertEquals(0, reperer(listOf(zone(180, nord(4000.0), nord(2000.0))), route).size)
+    assertEquals(1, reperer(listOf(zone(null, nord(4000.0), nord(2000.0))), route).size)
+  }
+
+  @Test
+  fun chaqueGenreASonSigne() {
+    assertEquals(Nature.ZONE_DANGER, nature(ZONE))
+    assertEquals(Nature.VOIE_FERMEE, nature("voie_fermee"))
+    assertEquals(Nature.OBSTACLE, nature("genre inconnu"))
+    assertEquals(listOf(Nature.ZONE_DANGER), Nature.entries.filter { it.fond == R.color.zone })
+  }
 }

@@ -110,8 +110,8 @@ fn fusionner(
 }
 
 async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::Error> {
-    let lignes: Vec<(String, i32, String)> = sqlx::query_as(
-        "SELECT id, longueur_m, geometrie FROM alerte_zones
+    let lignes: Vec<(String, i32, Option<i16>, String)> = sqlx::query_as(
+        "SELECT id, longueur_m, cap, geometrie FROM alerte_zones
          WHERE lat_max >= $1 AND lat_min <= $2 AND lon_max >= $3 AND lon_min <= $4 ORDER BY id",
     )
     .bind(so.lat)
@@ -122,12 +122,12 @@ async fn zones(pool: &PgPool, so: Point, ne: Point) -> Result<Vec<Value>, sqlx::
     .await?;
     Ok(lignes
         .into_iter()
-        .filter_map(|(id, longueur, geometrie)| {
+        .filter_map(|(id, longueur, cap, geometrie)| {
             Some(json!({
                 "type": "Feature",
                 "geometry": ligne(&geometrie)?,
                 "properties": {"id": format!("z-{id}"), "genre": "zone_danger", "titre": "Zone de danger",
-                    "longueur_m": longueur, "source": "zones"},
+                    "longueur_m": longueur, "cap": cap, "source": "zones"},
             }))
         })
         .collect())

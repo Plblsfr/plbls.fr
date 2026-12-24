@@ -1,5 +1,6 @@
 package fr.plbls.virage
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
@@ -9,6 +10,7 @@ import android.graphics.Rect
 import android.location.Location
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -17,6 +19,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,9 +39,11 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.interpolate
 import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.zoom
@@ -61,6 +66,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Geometry
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
@@ -78,12 +84,15 @@ private const val HAUSSE_RUE_DP = 28
 private const val TRAJETS = "trajets"
 private const val CHOISI = "choisi"
 private const val FAIT = "fait"
+private const val QUEUE = "queue"
+private const val POSEE_M = 1.0
 private const val PALIER_M = 5_000.0
 private const val BORD_DP = 4f
 private const val PALEUR_PERDU = 0.45f
 private val LARGEURS = listOf(12 to 6f, 14 to 8f, 15 to 10f, 16 to 14f, 17 to 20f)
 private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
+private const val NATURE = "nature"
 private const val ARRIVEE = "arrivee"
 private const val FLECHE = "fleche"
 private const val CAP_GPS = "mapbox-property-gps-bearing"
@@ -129,6 +138,11 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var suivie: Ligne? = null
   private var palier = 0.0
   private var fait: List<Point> = emptyList()
+  private var queue: List<Point> = emptyList()
+  private var acquis = 0.0
+  private var montre = 0.0
+  private var avance = false
+  private var glissement: ValueAnimator? = null
   private var perdue = false
   private var arrivee: Lieu? = null
   private var alertes: List<Alerte> = emptyList()
@@ -240,6 +254,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     palir(style)
     position.forceLocationUpdate(connue)
     posee = connue
+    avance = true
     if (suivi) recentrer()
     redessiner()
   }
@@ -270,13 +285,14 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     if (!nouveaux && choisi == this.choisi) return false
     this.trajets = trajets
     this.choisi = choisi
+    glissement?.cancel()
     suivie = null
     palier = 0.0
     fait = emptyList()
-    moteur?.style?.let { style ->
-      dessinerTrajets(style)
-      style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
-    }
+    queue = emptyList()
+    moteur?.style?.let(::dessinerTrajets)
+    dessinerFait()
+    dessinerQueue()
     return nouveaux
   }
 
@@ -306,23 +322,63 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
         textes,
       )
     }
-    style.addSource(GeoJsonSource(FAIT, LineString.fromLngLats(fait)))
-    style.addLayerBelow(LineLayer(FAIT, FAIT).withProperties(lineColor(gris), largeur(), lineJoin(Property.LINE_JOIN_ROUND)), textes)
+    listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) ->
+      style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points)))
+      style.addLayerBelow(LineLayer(nom, nom).withProperties(lineColor(gris), largeur(), lineJoin(Property.LINE_JOIN_ROUND)), textes)
+    }
   }
 
-  fun parcourir(ligne: Ligne?, metres: Double) {
+  private fun dessinerFait() = moteur?.style?.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
+
+  private fun dessinerQueue() = moteur?.style?.getSourceAs<GeoJsonSource>(QUEUE)?.setGeoJson(LineString.fromLngLats(queue))
+
+  private fun Ligne.sousLaFleche(parcouru: Double): Double {
+    val fleche = derniere ?: return parcouru
+    val (ecart, lieu) = projeter(fleche.latitude, fleche.longitude, parcouru - RETOUR_M, parcouru + AVANCE_M, parcouru)
+    return if (ecart < POSEE_M) lieu else parcouru
+  }
+
+  fun parcourir(ligne: Ligne?, parcouru: Double) {
     val suivie = ligne?.takeIf { guide && it.points === trajets.getOrNull(choisi)?.trace }
-    val palier = if (suivie == null) 0.0 else floor(metres / PALIER_M) * PALIER_M
-    val change = suivie !== this.suivie || palier != this.palier
-    if (suivie == null && !change) return
+    val nouvelle = suivie !== this.suivie
+    if (!nouvelle && (suivie == null || !avance)) return
+    val metres = suivie?.sousLaFleche(parcouru) ?: 0.0
+    glissement?.cancel()
+    if (!nouvelle && metres == montre) return
+    if (nouvelle) montre = metres
+    val fin = min(montre, metres)
+    val debut = if (nouvelle) fin else min(acquis, fin)
+    val palier = if (suivie == null) 0.0 else floor(fin / PALIER_M) * PALIER_M
+    val change = nouvelle || palier != this.palier
     this.suivie = suivie
     this.palier = palier
-    val fait = suivie?.entre(palier, metres).orEmpty()
-    if (!change && fait == this.fait) return
-    this.fait = fait
-    val style = moteur?.style ?: return
-    if (change) dessinerTrajets(style)
-    style.getSourceAs<GeoJsonSource>(FAIT)?.setGeoJson(LineString.fromLngLats(fait))
+    acquis = fin
+    fait = suivie?.entre((palier - PALIER_M).coerceAtLeast(0.0), fin).orEmpty()
+    if (change) moteur?.style?.let(::dessinerTrajets)
+    dessinerFait()
+    if (suivie == null) {
+      queue = emptyList()
+      dessinerQueue()
+    } else {
+      allonger(Ligne(suivie.entre(debut, maxOf(montre, metres))), debut, metres)
+    }
+  }
+
+  private fun allonger(bout: Ligne, debut: Double, metres: Double) {
+    var dessine = 0L
+    glissement = ValueAnimator.ofFloat((montre - debut).toFloat(), (metres - debut).toFloat()).apply {
+      duration = moteur?.locationComponent?.takeIf { it.isLocationComponentActivated }?.userLocationAnimationDuration ?: 0
+      interpolator = LinearInterpolator()
+      addUpdateListener {
+        if (it.animatedFraction < 1f && it.currentPlayTime - dessine < 1000 / IMAGES_PAR_S) return@addUpdateListener
+        dessine = it.currentPlayTime
+        val atteint = it.animatedValue as Float
+        montre = if (it.animatedFraction < 1f) debut + atteint else metres
+        queue = bout.entre(0.0, atteint.toDouble())
+        dessinerQueue()
+      }
+      start()
+    }
   }
 
   fun arriver(lieu: Lieu?) {
@@ -370,10 +426,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   private fun dessinerAlertes(style: Style) {
-    val lignes = FeatureCollection.fromFeatures(
-      alertes.filter { it.points.size > 1 }.map { Feature.fromGeometry(LineString.fromLngLats(it.points)) },
-    )
-    val debuts = FeatureCollection.fromFeatures(alertes.map { Feature.fromGeometry(it.points.first()) })
+    val rangees = alertes.sortedBy { it.genre == ZONE }
+    fun marquer(alerte: Alerte, forme: Geometry) = Feature.fromGeometry(forme).apply { addStringProperty(NATURE, nature(alerte.genre).name) }
+    val lignes = FeatureCollection.fromFeatures(rangees.filter { it.points.size > 1 }.map { marquer(it, LineString.fromLngLats(it.points)) })
+    val debuts = FeatureCollection.fromFeatures(rangees.asReversed().map { marquer(it, it.points.first()) })
     style.getSourceAs<GeoJsonSource>(ALERTES)?.let {
       it.setGeoJson(lignes)
       style.getSourceAs<GeoJsonSource>(DEBUTS)?.setGeoJson(debuts)
@@ -381,15 +437,17 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     }
     style.addSource(GeoJsonSource(ALERTES, lignes))
     style.addSource(GeoJsonSource(DEBUTS, debuts))
-    contexte.getDrawable(R.drawable.signal)?.let { style.addImage(DEBUTS, it) }
+    Nature.entries.forEach { style.addImage(it.name, contexte.pastille(it)) }
+    val zone = eq(get(NATURE), literal(Nature.ZONE_DANGER.name))
+    val couleur = switchCase(zone, color(contexte.getColor(R.color.zone)), color(contexte.getColor(R.color.signal)))
     val textes = style.layers.first { it is SymbolLayer }.id
     style.addLayerBelow(
       LineLayer(ALERTES, ALERTES).withProperties(
-        lineColor(contexte.getColor(R.color.signal)), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        lineColor(couleur), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
       ),
       textes,
     )
-    style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(DEBUTS)).apply { minZoom = 9f })
+    style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
   fun cadrer() {
@@ -404,6 +462,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
 
   fun placer(position: Location) {
     derniere = position
+    avance = false
     if (perdue != contexte.virage.gpsPerdu.value) {
       perdue = !perdue
       moteur?.style?.let(::palir)
@@ -416,6 +475,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     } else if (position.speed >= ARRET_VITESSE || posee?.let { it.distanceTo(position) < IMMOBILE_M } != true) {
       composant.forceLocationUpdate(position)
       posee = position
+      avance = true
     }
   }
 

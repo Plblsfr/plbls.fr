@@ -172,6 +172,7 @@
   <string name="consignes_voix_detail">Virages, alertes et détours</string>
   <string name="montrer_vitesse">Ta vitesse</string>
   <string name="montrer_vitesse_detail">Le compteur en bas de la carte</string>
+  <string name="zone_danger">Zone de danger</string>
   <string name="montrer_limitation">Limitation de vitesse</string>
   <string name="montrer_limitation_detail">Le panneau de la route où tu roules</string>
   <string name="sans_destination">Même sans destination</string>

@@ -51,7 +51,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Cadrage** (`Cadrage.kt`), sur le téléphone et dans la voiture : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre, hors du panneau, et se resserre à son approche. Elle montre 22 s de route au plus, entre 500 m et 900 m : 800 m à 130 km/h. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage.
 - **Téléphone à l'horizontale** : la consigne et le panneau sont dans une colonne à gauche, la carte à droite.
-- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise.
+- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise. Le gris avance avec la flèche, image par image : seul le dernier bout de route (quelques dizaines de mètres)
+  est alors redessiné, et rien à l'arrêt. `CadenceTest` mesure l'écart entre les deux.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. L'écran du téléphone reste allumé pendant un
   trajet, sauf si la voiture affiche déjà la carte. `CadenceTest` compte les images dessinées en route et à l'arrêt.
@@ -87,7 +88,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Image importée** : choisie avec le sélecteur de photos d'Android, sans autorisation, elle reste à plat sur la carte. Elle est réduite à 256 px, arrondie si elle n'a pas de transparence. Son haut pointe vers l'avant.
 - **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination. L'étape se retire par un bouton sur le téléphone, et en haut de cette liste dans la voiture.
-- **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
+- **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Quand le serveur connaît leur sens, celles de l'autre sens sont ignorées. Elles sont en bleu, avec un gendarme, et un rond gendarme s'affiche au-dessus du compteur, à côté de la limitation, de 1500 m avant la zone jusqu'à sa fin, sans étiquette ni alerte Android Auto ;
+  les autres alertes sont ambre, avec un signe par type (`Nature`, dans `Signes.kt`) : accident, bouchon, travaux, obstacle ou véhicule arrêté, route ou voie fermée, météo, limitation. Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
   car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. En bas de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source

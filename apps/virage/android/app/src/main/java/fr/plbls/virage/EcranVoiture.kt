@@ -53,7 +53,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private const val SIGNAL_M = 1500
 private const val SIGNAL_MS = 8_000L
 private const val SIGNAL_OUBLI_MS = 5 * 60_000L
 private const val OFFRE = 1
@@ -77,15 +76,12 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
   private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
-  private val zone = contexte.pilule().apply {
-    backgroundTintList = contexte.getColorStateList(R.color.signal)
-    setTextColor(contexte.getColor(R.color.encre_signal))
-  }
+  private val etiquette = contexte.pilule()
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.END
     clipChildren = false
-    addView(zone, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = (MARGE_DP * resources.displayMetrics.density).roundToInt() })
+    addView(etiquette, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = (MARGE_DP * resources.displayMetrics.density).roundToInt() })
     addView(cadran, LinearLayout.LayoutParams(-2, -2))
   }
 
@@ -170,9 +166,14 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   }
 
   fun alerter(proche: Proche?) {
-    zone.isVisible = proche != null && proche.distanceM <= SIGNAL_M
-    if (proche == null || proche.distanceM > SIGNAL_M) return
-    zone.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
+    cadran.limiter(carContext.virage.vitesse.value)
+    cadran.isVisible = localise && carContext.virage.cadranVisible()
+    etiquette.isVisible = proche != null && proche.signalee && !proche.zone
+    if (proche == null || !etiquette.isVisible) return
+    val nature = nature(proche.alerte.genre)
+    etiquette.backgroundTintList = carContext.getColorStateList(nature.fond)
+    etiquette.setTextColor(carContext.getColor(nature.encre))
+    etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
     val maintenant = SystemClock.elapsedRealtime()
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
     if (signalees.put(proche.alerte.id, maintenant) != null) return
@@ -183,7 +184,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     carContext.getCarService(AppManager::class.java).showAlert(
       Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
         .setSubtitle(CarText.create(carContext.texteProche(proche)))
-        .setIcon(icone(R.drawable.ic_alerte))
+        .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(carContext.pastille(nature))).build())
         .build(),
     )
   }
