@@ -10,11 +10,16 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -24,6 +29,7 @@ import org.maplibre.geojson.utils.PolylineUtils
 const val HORS_RESEAU = "hors_reseau"
 private const val EN_COURS = ".en-cours"
 private const val REPRISE_MS = 60_000L
+private const val PATIENCE_DEPART_MS = 8_000L
 private const val MARGE_M = 3000.0
 private const val PAS_M = 1000.0
 private const val DEVANT_M = 10_000.0
@@ -215,9 +221,23 @@ private fun traduire(manoeuvre: JSONObject, decalage: Int) = JSONObject()
 
 suspend fun Virage.trajets(route: EnRoute): Essai<List<Trajet>> {
   val position = positionFraiche() ?: return Essai(raison = R.string.position_attendue)
-  val essai = tenter { demanderTrajets(position, route) }
-  if (essai.raison != R.string.sans_reseau && essai.raison != R.string.service_indisponible) return essai
-  return withContext(Dispatchers.IO) { secours.trajet(position, route) }?.let { Essai(listOf(it)) } ?: essai
+  return departager(
+    portee.async { tenter { demanderTrajets(position, route) } },
+    portee.async(Dispatchers.IO, CoroutineStart.LAZY) { secours.trajet(position, route) },
+    PATIENCE_DEPART_MS,
+  )
+}
+
+suspend fun departager(serveur: Deferred<Essai<List<Trajet>>>, telephone: Deferred<Trajet?>, patienceMs: Long): Essai<List<Trajet>> = try {
+  val premier = withTimeoutOrNull(patienceMs) { serveur.await() } ?: select {
+    serveur.onAwait { it }
+    telephone.onAwait { trajet -> trajet?.let { Essai(listOf(it)) } }
+  } ?: serveur.await()
+  if (premier.raison != R.string.sans_reseau && premier.raison != R.string.service_indisponible) premier
+  else telephone.await()?.let { Essai(listOf(it)) } ?: premier
+} finally {
+  serveur.cancel()
+  telephone.cancel()
 }
 
 suspend fun Virage.garderLesRoutes() = enRoute.collectLatest { route ->

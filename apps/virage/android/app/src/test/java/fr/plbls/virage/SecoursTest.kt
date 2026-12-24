@@ -2,6 +2,11 @@ package fr.plbls.virage
 
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -105,5 +110,27 @@ class SecoursTest {
     assertEquals(listOf(0, 2, 2, 3), trajet.manoeuvres.map(Manoeuvre::debut))
     assertEquals(listOf("Conduisez vers le nord.", "Étape", "Lyon, Vichy", "Arrivée"), trajet.manoeuvres.map(Manoeuvre::nom))
     assertNull(lireItineraire(JSONObject("{}")))
+  }
+
+  private fun trajet(genre: String) = Trajet(genre, emptyList(), 0, 0, emptyList(), 0, false, 0)
+
+  @Test
+  fun auDepartLeTelephoneNAttendPasUnServeurLent() = runBlocking {
+    fun <T> lent(valeur: T, ms: Long) = async { delay(ms); valeur }
+    val serveur = Essai(listOf(trajet("rapide")))
+    suspend fun genre(repond: Deferred<Essai<List<Trajet>>>, telephone: Deferred<Trajet?>, patienceMs: Long) =
+      departager(repond, telephone, patienceMs).run { valeur?.single()?.genre ?: raison }
+    assertEquals(HORS_RESEAU, genre(lent(serveur, 5_000), lent(trajet(HORS_RESEAU), 0), 50))
+    assertEquals("rapide", genre(lent(serveur, 100), lent(trajet(HORS_RESEAU), 5_000), 20))
+    assertEquals("rapide", genre(lent(serveur, 100), lent(null, 0), 20))
+    assertEquals(HORS_RESEAU, genre(lent(Essai(raison = R.string.sans_reseau), 100), lent(trajet(HORS_RESEAU), 200), 20))
+    assertEquals(R.string.service_indisponible, genre(lent(Essai(raison = R.string.service_indisponible), 0), lent(null, 0), 50))
+    var calculs = 0
+    val telephone = { async(start = CoroutineStart.LAZY) { calculs++; trajet(HORS_RESEAU) } }
+    assertEquals("rapide", genre(lent(serveur, 10), telephone(), 5_000))
+    assertEquals(R.string.acces_refuse, genre(lent(Essai(raison = R.string.acces_refuse), 0), telephone(), 5_000))
+    assertEquals(0, calculs)
+    assertEquals(HORS_RESEAU, genre(lent(serveur, 5_000), telephone(), 20))
+    assertEquals(1, calculs)
   }
 }
