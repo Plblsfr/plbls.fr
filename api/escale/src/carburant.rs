@@ -11,10 +11,12 @@ pub const CONSO_DEFAUT_L_100: f64 = 6.5;
 #[derive(Clone, Debug)]
 pub struct Station {
     pub id: i64,
+    pub nom: String,
     pub adresse: String,
     pub ville: String,
     pub point: Point,
     pub prix_mil: u32,
+    pub maj: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -116,10 +118,12 @@ mod tests {
     fn station(id: i64, km: f64, ecart_lon: f64, prix: u32) -> Station {
         Station {
             id,
+            nom: String::new(),
             adresse: String::new(),
             ville: String::new(),
             point: Point::new(44.0 + km / 111.195, 2.0 + ecart_lon),
             prix_mil: prix,
+            maj: None,
         }
     }
 
