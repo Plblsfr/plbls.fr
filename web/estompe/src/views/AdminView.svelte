@@ -7,6 +7,7 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { app } from '../lib/store.svelte'
   import { tiroirParRetour } from '../lib/retour'
+  import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
@@ -17,7 +18,7 @@
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && nav) nav = false }} />
-<div class="app adm-seule" data-nav={nav ? 'open' : 'closed'}>
+<div class="app adm-seule" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'}>
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
     <aside class="side">
       <div class="side-head"><h2>Administration</h2></div>

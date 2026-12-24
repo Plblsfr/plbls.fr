@@ -253,7 +253,7 @@ si la version de Playwright n'a pas le sien. `npm run e2e:cinema` (`playwright.c
 sur un écran de téléphone, en portrait et en paysage : il tourne sur le serveur de dev de Vite, parce que le vocal (LiveKit) n'est pas simulé et que le test
 marque le salon comme rejoint en important le module `voice.svelte.ts` dans la page. `npm run e2e:defilement` (`playwright.defilement.config.ts`,
 `e2e/defilement.spec.ts`) défile vite vers le haut dans un salon de 1 500 messages : chaque cran doit déplacer le texte lu d'exactement un cran
-(chargement de l'historique, passage en liste fenêtrée, ancrage du navigateur ou tenu par l'app) et l'historique doit arriver avant que la liste bute en haut. La CI les lance dans le job `front`.
+(chargement de l'historique, passage en liste fenêtrée, ancrage du navigateur ou tenu par l'app) et l'historique doit arriver avant que la liste bute en haut ; sur un écran de téléphone, il ouvre et ferme aussi le menu par glissement (`src/lib/tiroirtactile.ts`). La CI les lance dans le job `front`.
 
 ## Application Windows
 

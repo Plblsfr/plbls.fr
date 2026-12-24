@@ -261,7 +261,7 @@ select option:checked { background: var(--rose); color: var(--noir); }
 .cc-done { position: fixed; z-index: var(--z-notification); top: calc(72px + env(safe-area-inset-top)); right: 20px; display: flex; align-items: center; gap: var(--espace-3); max-width: calc(100vw - 32px); padding: var(--espace-2) var(--espace-2) var(--espace-2) var(--espace-4); background: var(--surface); color: var(--encre); border-radius: var(--rayon-pilule); box-shadow: var(--o3); animation: v-fondu var(--d) var(--sortie); }
 @media (max-width: 900px) {
   .cc-done { top: auto; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); justify-content: space-between; }
-  body:has(.app[data-onglets]) .plbls-toast-pile, body:has(.app[data-onglets]) .cc-done { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body:has(.app[data-onglets]):not(:has(.composer)) :is(.plbls-toast-pile, .cc-done) { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 body:has(.composer) :is(.plbls-toast-pile, .cc-done) { top: calc(72px + env(safe-area-inset-top)); bottom: auto; }
 body:has(.composer):has(.cc-done) .plbls-toast-pile { top: calc(132px + env(safe-area-inset-top)); }

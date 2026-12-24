@@ -49,6 +49,7 @@
   import { marge, ongletEffectif } from '../lib/marge.svelte'
   import { menuMoi } from '../components/SidePanel.svelte'
   import { tiroirParRetour } from '../lib/retour'
+  import { tiroirTactile } from '../lib/tiroirtactile'
 
   let nav = $state(false)
   let modal = $state<'' | 'create' | 'dm' | 'settings' | 'server'>('')
@@ -166,7 +167,7 @@
   />
 {/snippet}
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
-<div class="app" data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
+<div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
     <ServerRail onadd={() => (modal = 'create')} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />

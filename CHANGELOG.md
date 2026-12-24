@@ -4,7 +4,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.2.2 / applis 1.14.0 - 2026-12-24
+## api 1.2.2 / applis 1.15.0 - 2026-12-24
 
 - [x] Réception fiable des messages. Un message, une modification ou une suppression reçus pendant le chargement d'un salon ne se perdent plus, et les messages restent rangés dans l'ordre. La lecture est marquée jusqu'au dernier message affiché, plus au-delà (`last_id` facultatif sur `/channels/{cid}/read` et `/dms/{id}/read`). Les salons vidéo et musique ont leur pastille de messages non lus. Non vérifié : apps Windows et Android sur un appareil réel.
 - [x] La messagerie s'ouvre sans attendre les autres services. Entracte, Stats, Tirelire, Griffon, Pellicule, Voyages et Régie s'ajoutent au menu dès qu'ils répondent : un service lent ou en panne ne retient plus l'écran d'ouverture. Un lien direct vers un service affiche « Ouverture du service… » le temps de sa réponse. Non vérifié : apps Windows et Android sur un appareil réel.
@@ -16,6 +16,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Virage : grandes routes en lavande. Les autoroutes, voies express et routes principales passent de l'orange et du jaune au lavande, de jour et de nuit, pour ne plus ressembler aux alertes. Non vérifié : rendu sur un vrai téléphone et en voiture.
 - [x] Virage : la partie parcourue du trajet s'efface en continu, sous la flèche. Elle avançait d'un bond par seconde, avec jusqu'à une seconde de route de retard sur la flèche. Rien n'est redessiné à l'arrêt. Non vérifié : vrai téléphone, vraie voiture, température.
 - [x] Distinguer les zones de danger et ignorer celles de l'autre sens. Dans Virage, les zones de danger sont en bleu gendarme, avec un gendarme, un rond gendarme au compteur remplace leur étiquette, et chaque autre type d'alerte (accident, bouchon, travaux, obstacle, fermeture, météo, limitation) a son signe, sur la carte, le téléphone et la voiture. Escale donne le sens d'une zone quand la direction publiée en 2018 et la place de l'appareil concordent ; Virage n'alerte plus dans l'autre sens. Les radars dont la position publiée est arrondie, à plus de 60 m de leur route, ne sont plus perdus à l'import. Non fait : sens des tourelles et des radars récents, qu'aucune source ouverte trouvée ne donne ; ces zones valent toujours pour les deux sens. Non vérifié : import avec le Valhalla de production (essai fait sur les routes IGN d'Ille-et-Vilaine), vrai téléphone, vraie voiture.
+- [x] Le menu des serveurs et des salons s'ouvre au doigt sur téléphone. Glisser vers la droite n'importe où dans l'écran déplie le menu, qui suit le doigt ; glisser vers la gauche le referme. Un geste vif suffit, un geste lent rejoint le bord le plus proche. Une notification affichée pendant que le menu est ouvert depuis une conversation ne bloque plus le toucher sur le menu. Le fond assombri apparaît maintenant en fondu, aussi avec le bouton. Le défilement des messages, des blocs de code et des tableaux, les curseurs, la visionneuse de photos et les fenêtres ouvertes gardent leurs propres gestes. Non vérifié : vrais téléphones (iPhone et Android), app Android.
 
 ## api 1.2.2 / applis 1.14.0 - 2026-12-23
 
