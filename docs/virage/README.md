@@ -87,7 +87,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Image importée** : choisie avec le sélecteur de photos d'Android, sans autorisation, elle reste à plat sur la carte. Elle est réduite à 256 px, arrondie si elle n'a pas de transparence. Son haut pointe vers l'avant.
 - **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination. L'étape se retire par un bouton sur le téléphone, et en haut de cette liste dans la voiture.
-- **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Aucun contrôle routier n'est signalé.
+- **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Quand le serveur connaît leur sens, celles de l'autre sens sont ignorées. Elles sont rouges, avec un triangle ;
+  les autres alertes sont ambre, avec un signe par type (`Nature`, dans `Signes.kt`) : accident, bouchon, travaux, obstacle ou véhicule arrêté, route ou voie fermée, météo, limitation. Aucun contrôle routier n'est signalé.
 - **Sans réseau** : au départ, `HorsLigne.kt` enregistre le Plan IGN au zoom 14 sur 600 m de chaque côté du trajet, dans le cache de MapLibre (un seul trajet à la fois, environ 30 Mo pour 400 km). Les
   zones de danger et les incidents de tout le trajet sont lus d'avance et gardés en mémoire, sans être écrits sur le téléphone. Le trafic TomTom n'est lu que pour les 50 prochains kilomètres,
   car ses conditions limitent sa conservation. La carte et les dernières alertes restent donc. En bas de la carte, l'appli indique « Alertes d'il y a N min », « Alertes incomplètes » si une source

@@ -382,8 +382,18 @@ class EcranTelephone : ComponentActivity() {
   private fun afficherAlerte(proche: Proche?) {
     findViewById<View>(R.id.alerte).isVisible = proche != null && depart.etat.value == Etat.Accueil
     if (proche == null) return
-    findViewById<TextView>(R.id.alerte_titre).text = proche.alerte.titre
-    findViewById<TextView>(R.id.alerte_distance).text = texteProche(proche)
+    val nature = nature(proche.alerte.genre)
+    findViewById<View>(R.id.alerte).backgroundTintList = getColorStateList(nature.fond)
+    findViewById<ImageView>(R.id.alerte_signe).run {
+      setImageResource(nature.icone)
+      imageTintList = getColorStateList(nature.encre)
+    }
+    listOf(R.id.alerte_titre to proche.alerte.titre, R.id.alerte_distance to texteProche(proche)).forEach { (vue, texte) ->
+      findViewById<TextView>(vue).run {
+        text = texte
+        setTextColor(getColor(nature.encre))
+      }
+    }
   }
 
   private fun afficherOffre(offre: Proposition?) {

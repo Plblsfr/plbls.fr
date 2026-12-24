@@ -19,7 +19,46 @@ private const val POINTE = 1.8f
 private const val PALE = 110
 private const val ECART_BRANCHES = 60
 
+private const val PASTILLE_DP = 34f
+private const val BORD_PASTILLE_DP = 2f
+private const val MARGE_PASTILLE_DP = 7
+
 class Signe(val icone: Int, val voiture: Int)
+
+enum class Nature(val icone: Int, val fond: Int = R.color.signal, val encre: Int = R.color.encre_signal) {
+  ZONE_DANGER(R.drawable.ic_alerte, R.color.zone, R.color.encre_zone),
+  ACCIDENT(R.drawable.ic_accident),
+  BOUCHON(R.drawable.ic_bouchon),
+  TRAVAUX(R.drawable.ic_travaux),
+  OBSTACLE(R.drawable.ic_obstacle),
+  VEHICULE(R.drawable.ic_obstacle),
+  FERMETURE(R.drawable.ic_ferme),
+  VOIE_FERMEE(R.drawable.ic_ferme),
+  METEO(R.drawable.ic_meteo),
+  LIMITATION(R.drawable.ic_limitation),
+}
+
+fun nature(genre: String) = Nature.entries.find { it.name.equals(genre, ignoreCase = true) } ?: Nature.OBSTACLE
+
+fun Context.pastille(nature: Nature): Bitmap {
+  val densite = resources.displayMetrics.density
+  val cote = (PASTILLE_DP * densite).roundToInt()
+  val marge = (MARGE_PASTILLE_DP * densite).roundToInt()
+  val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
+  val dessin = createBitmap(cote, cote)
+  Canvas(dessin).apply {
+    pinceau.color = getColor(nature.encre)
+    drawCircle(cote / 2f, cote / 2f, cote / 2f, pinceau)
+    pinceau.color = getColor(nature.fond)
+    drawCircle(cote / 2f, cote / 2f, cote / 2f - BORD_PASTILLE_DP * densite, pinceau)
+    getDrawable(nature.icone)?.mutate()?.let {
+      it.setTint(getColor(nature.encre))
+      it.setBounds(marge, marge, cote - marge, cote - marge)
+      it.draw(this)
+    }
+  }
+  return dessin
+}
 
 fun signe(type: Int) = when (type) {
   in 4..6 -> Signe(R.drawable.ic_arrivee, Maneuver.TYPE_DESTINATION)

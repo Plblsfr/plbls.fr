@@ -1,9 +1,11 @@
+use std::collections::HashMap;
+
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 
 use super::{LOT, csv};
 use crate::{
-    geo::{Point, Trace, decaler, en_france, encoder_polyline6, simplifier},
+    geo::{Point, Trace, cap, decaler, en_france, encoder_polyline6, simplifier},
     valhalla::{Arete, Client, ErreurRoutage},
 };
 
@@ -11,6 +13,11 @@ const RAYON_M: u32 = 60;
 const DEVIATIONS: [f64; 5] = [0.0, 25.0, -25.0, 50.0, -50.0];
 const QUITTER: std::ops::RangeInclusive<u64> = 9..=21;
 const COUVERTURE_M: f64 = 30.0;
+const SENS: &str = include_str!("sens_radars.csv");
+const MEME_SENS: f64 = 60.0;
+const SENS_OPPOSE: f64 = 120.0;
+const MARGE_CHAUSSEE_M: f64 = 3.0;
+const MEME_CHAUSSEE_M: f64 = 1.0;
 
 #[derive(Debug, PartialEq)]
 pub struct Radar {
@@ -23,6 +30,7 @@ pub struct Radar {
 pub struct Zone {
     pub id: String,
     pub longueur_m: i32,
+    pub cap: Option<i16>,
     pub points: Vec<Point>,
 }
 
@@ -75,7 +83,36 @@ pub fn part_avant(secret: &str, numero: &str) -> f64 {
     }
 }
 
-pub fn choisir(aretes: Vec<Arete>) -> Option<Arete> {
+fn sens_publies() -> HashMap<&'static str, f64> {
+    SENS.lines()
+        .filter_map(|l| l.split_once(';'))
+        .filter_map(|(numero, cap)| Some((numero, cap.parse().ok()?)))
+        .collect()
+}
+
+fn ecart_de_cap(a: f64, b: f64) -> f64 {
+    ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs()
+}
+
+pub fn dans_le_sens(aretes: &[Arete], choisie: &Arete, radar: Point, sens: f64) -> Option<Arete> {
+    let voisines = |borne: std::ops::RangeInclusive<f64>| {
+        aretes
+            .iter()
+            .filter(|a| a.classe == choisie.classe && a.bretelle == choisie.bretelle)
+            .filter(move |a| borne.contains(&ecart_de_cap(a.cap, sens)))
+            .min_by(|a, b| a.ecart_m.total_cmp(&b.ecart_m))
+    };
+    let bonne = voisines(0.0..=MEME_SENS)?;
+    if bonne.ecart_m > choisie.ecart_m + MARGE_CHAUSSEE_M {
+        return None;
+    }
+    let double_sens = voisines(SENS_OPPOSE..=180.0)
+        .is_some_and(|a| (a.ecart_m - bonne.ecart_m).abs() <= MEME_CHAUSSEE_M);
+    let a_droite = (cap(bonne.point, radar) - bonne.cap).rem_euclid(360.0) < 180.0;
+    (!double_sens || a_droite).then(|| bonne.clone())
+}
+
+pub fn choisir(aretes: &[Arete]) -> Option<Arete> {
     let cout = |a: &Arete| {
         let classe = match a.classe.as_str() {
             "motorway" | "trunk" | "primary" => 0.0,
@@ -86,9 +123,10 @@ pub fn choisir(aretes: Vec<Arete>) -> Option<Arete> {
         a.ecart_m + classe + if a.bretelle { 25.0 } else { 0.0 }
     };
     aretes
-        .into_iter()
+        .iter()
         .filter(|a| a.ecart_m <= f64::from(RAYON_M))
         .min_by(|a, b| cout(a).total_cmp(&cout(b)))
+        .cloned()
 }
 
 pub fn longueur(vitesse: Option<u32>, route: &Arete) -> f64 {
@@ -163,11 +201,12 @@ async fn tracer(
     Ok(meilleur.map(|(_, points)| points))
 }
 
-fn deja_couvert(zones: &[(Trace, f64)], p: Point) -> bool {
-    zones.iter().any(|(t, l)| {
-        t.points
-            .first()
-            .is_some_and(|d| crate::geo::distance_m(*d, p) <= l + 100.0)
+fn deja_couvert(zones: &[(Trace, f64, Option<f64>)], p: Point, sens: Option<f64>) -> bool {
+    zones.iter().any(|(t, l, cap)| {
+        cap.is_none_or(|c| sens.is_some_and(|s| ecart_de_cap(c, s) <= MEME_SENS))
+            && t.points
+                .first()
+                .is_some_and(|d| crate::geo::distance_m(*d, p) <= l + 100.0)
             && {
                 let (m, ecart) = t.projeter(p);
                 let part = m / l;
@@ -180,31 +219,44 @@ fn deja_couvert(zones: &[(Trace, f64)], p: Point) -> bool {
 pub async fn zones(valhalla: &Client, secret: &str, radars: &[Radar]) -> Result<Vec<Zone>, String> {
     let injoignable = |_| "Valhalla injoignable".to_string();
     let mut sortie = Vec::new();
-    let mut traces: Vec<(Trace, f64)> = Vec::new();
+    let publies = sens_publies();
+    let mut traces: Vec<(Trace, f64, Option<f64>)> = Vec::new();
     let mut sans_route = 0usize;
     for r in radars {
-        if deja_couvert(&traces, r.point) {
+        if deja_couvert(&traces, r.point, None) {
             continue;
         }
         let aretes = match valhalla.aretes(r.point, RAYON_M).await {
             Err(ErreurRoutage::SansItineraire) => Vec::new(),
             a => a.map_err(injoignable)?,
         };
-        let Some(route) = choisir(aretes) else {
+        let Some(choisie) = choisir(&aretes) else {
             sans_route += 1;
             continue;
         };
+        let sens = publies
+            .get(r.numero.as_str())
+            .and_then(|s| dans_le_sens(&aretes, &choisie, r.point, *s));
+        let mut cap_zone = sens.as_ref().map(|a| a.cap);
+        if cap_zone.is_some() && deja_couvert(&traces, r.point, cap_zone) {
+            continue;
+        }
+        let route = sens.unwrap_or(choisie);
         let l = longueur(r.vitesse, &route);
         let Some(points) = tracer(valhalla, &route, l).await.map_err(injoignable)? else {
             sans_route += 1;
             continue;
         };
         let points = segment(points, route.point, l, part_avant(secret, &r.numero));
-        traces.push((Trace::new(points.clone()), l));
+        if let (Some(debut), Some(fin)) = (points.first(), points.last()) {
+            cap_zone = cap_zone.filter(|c| ecart_de_cap(cap(*debut, *fin), *c) <= MEME_SENS);
+        }
+        traces.push((Trace::new(points.clone()), l, cap_zone));
         let id = empreinte(secret, "identifiant", &r.numero);
         sortie.push(Zone {
             id: id[..8].iter().map(|o| format!("{o:02x}")).collect(),
             longueur_m: l as i32,
+            cap: cap_zone.map(|c| c.round() as i16 % 360),
             points,
         });
     }
@@ -235,11 +287,12 @@ pub async fn enregistrer(pool: &PgPool, zones: Vec<Zone>) -> Result<usize, sqlx:
         .await?;
     for (lot, boites) in zones.chunks(LOT).zip(boites.chunks(LOT)) {
         sqlx::query(
-            "INSERT INTO alerte_zones (id, longueur_m, geometrie, lat_min, lon_min, lat_max, lon_max)
-             SELECT * FROM UNNEST($1::text[], $2::int[], $3::text[], $4::float8[], $5::float8[], $6::float8[], $7::float8[])",
+            "INSERT INTO alerte_zones (id, longueur_m, cap, geometrie, lat_min, lon_min, lat_max, lon_max)
+             SELECT * FROM UNNEST($1::text[], $2::int[], $3::smallint[], $4::text[], $5::float8[], $6::float8[], $7::float8[], $8::float8[])",
         )
         .bind(lot.iter().map(|z| z.id.clone()).collect::<Vec<_>>())
         .bind(lot.iter().map(|z| z.longueur_m).collect::<Vec<_>>())
+        .bind(lot.iter().map(|z| z.cap).collect::<Vec<_>>())
         .bind(lot.iter().map(|z| encoder_polyline6(&z.points)).collect::<Vec<_>>())
         .bind(boites.iter().map(|b| b.0.lat).collect::<Vec<_>>())
         .bind(boites.iter().map(|b| b.0.lon).collect::<Vec<_>>())
@@ -283,7 +336,7 @@ mod tests {
 
     #[test]
     fn route_et_longueur_reglementaire() {
-        let r = choisir(vec![
+        let r = choisir(&[
             arete("residential", 4.0, false, 50),
             arete("motorway", 8.0, true, 90),
             arete("motorway", 12.0, false, 130),
@@ -297,7 +350,47 @@ mod tests {
             longueur(Some(80), &arete("primary", 1.0, false, 50)),
             2000.0
         );
-        assert!(choisir(vec![]).is_none());
+        assert!(choisir(&[]).is_none());
+    }
+
+    #[test]
+    fn sens_retenu_seulement_si_la_place_du_radar_le_confirme() {
+        let vers = |cap: f64, cote: f64, ecart_m: f64| Arete {
+            cap,
+            point: decaler(Point::new(46.0, 3.0), 90.0, cote * ecart_m),
+            ..arete("primary", ecart_m, false, 80)
+        };
+        let radar = Point::new(46.0, 3.0);
+        let sens = |aretes: &[Arete], publie: f64| {
+            dans_le_sens(aretes, &choisir(aretes).unwrap(), radar, publie).map(|a| a.cap)
+        };
+        let route = [vers(0.0, -1.0, 5.0), vers(180.0, -1.0, 5.0)];
+        assert_eq!(sens(&route, 20.0), Some(0.0));
+        assert_eq!(sens(&route, 200.0), None);
+        assert_eq!(sens(&route, 90.0), None);
+        let chaussees = [vers(0.0, -1.0, 6.0), vers(180.0, -1.0, 20.0)];
+        assert_eq!(sens(&chaussees, 10.0), Some(0.0));
+        assert_eq!(sens(&chaussees, 190.0), None);
+    }
+
+    #[test]
+    fn un_radar_du_sens_oppose_garde_sa_zone() {
+        let p = Point::new(46.0, 3.0);
+        let zone = |cap| {
+            let trace = vec![decaler(p, 180.0, 500.0), decaler(p, 0.0, 1500.0)];
+            vec![(Trace::new(trace), 2000.0, cap)]
+        };
+        assert!(deja_couvert(&zone(None), p, Some(180.0)));
+        assert!(deja_couvert(&zone(Some(0.0)), p, Some(10.0)));
+        assert!(!deja_couvert(&zone(Some(0.0)), p, Some(180.0)));
+        assert!(!deja_couvert(&zone(Some(0.0)), p, None));
+    }
+
+    #[test]
+    fn sens_publies_lisibles() {
+        let sens = sens_publies();
+        assert_eq!(sens.len(), SENS.lines().count());
+        assert!(sens.len() > 800 && sens.values().all(|c| (0.0..360.0).contains(c)));
     }
 
     #[test]

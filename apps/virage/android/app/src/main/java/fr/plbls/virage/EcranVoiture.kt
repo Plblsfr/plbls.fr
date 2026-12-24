@@ -77,10 +77,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
   private val cadran = Cadran(contexte).apply { gravity = Gravity.END }
-  private val zone = contexte.pilule().apply {
-    backgroundTintList = contexte.getColorStateList(R.color.signal)
-    setTextColor(contexte.getColor(R.color.encre_signal))
-  }
+  private val zone = contexte.pilule()
   private val coin = LinearLayout(contexte).apply {
     orientation = LinearLayout.VERTICAL
     gravity = Gravity.END
@@ -172,6 +169,9 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   fun alerter(proche: Proche?) {
     zone.isVisible = proche != null && proche.distanceM <= SIGNAL_M
     if (proche == null || proche.distanceM > SIGNAL_M) return
+    val nature = nature(proche.alerte.genre)
+    zone.backgroundTintList = carContext.getColorStateList(nature.fond)
+    zone.setTextColor(carContext.getColor(nature.encre))
     zone.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
     val maintenant = SystemClock.elapsedRealtime()
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
@@ -183,7 +183,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     carContext.getCarService(AppManager::class.java).showAlert(
       Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
         .setSubtitle(CarText.create(carContext.texteProche(proche)))
-        .setIcon(icone(R.drawable.ic_alerte))
+        .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(carContext.pastille(nature))).build())
         .build(),
     )
   }

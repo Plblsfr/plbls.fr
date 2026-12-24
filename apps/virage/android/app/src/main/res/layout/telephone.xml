@@ -507,6 +507,7 @@
       android:visibility="gone">
 
       <ImageView
+        android:id="@+id/alerte_signe"
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:importantForAccessibility="no"

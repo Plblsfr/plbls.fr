@@ -36,9 +36,11 @@ import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.color
+import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.interpolate
 import org.maplibre.android.style.expressions.Expression.linear
+import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.zoom
@@ -61,6 +63,7 @@ import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.Geometry
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
@@ -84,6 +87,7 @@ private const val PALEUR_PERDU = 0.45f
 private val LARGEURS = listOf(12 to 6f, 14 to 8f, 15 to 10f, 16 to 14f, 17 to 20f)
 private const val ALERTES = "alertes"
 private const val DEBUTS = "alertes-debuts"
+private const val NATURE = "nature"
 private const val ARRIVEE = "arrivee"
 private const val FLECHE = "fleche"
 private const val CAP_GPS = "mapbox-property-gps-bearing"
@@ -370,10 +374,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   private fun dessinerAlertes(style: Style) {
-    val lignes = FeatureCollection.fromFeatures(
-      alertes.filter { it.points.size > 1 }.map { Feature.fromGeometry(LineString.fromLngLats(it.points)) },
-    )
-    val debuts = FeatureCollection.fromFeatures(alertes.map { Feature.fromGeometry(it.points.first()) })
+    val rangees = alertes.sortedBy { it.genre == ZONE }
+    fun marquer(alerte: Alerte, forme: Geometry) = Feature.fromGeometry(forme).apply { addStringProperty(NATURE, nature(alerte.genre).name) }
+    val lignes = FeatureCollection.fromFeatures(rangees.filter { it.points.size > 1 }.map { marquer(it, LineString.fromLngLats(it.points)) })
+    val debuts = FeatureCollection.fromFeatures(rangees.asReversed().map { marquer(it, it.points.first()) })
     style.getSourceAs<GeoJsonSource>(ALERTES)?.let {
       it.setGeoJson(lignes)
       style.getSourceAs<GeoJsonSource>(DEBUTS)?.setGeoJson(debuts)
@@ -381,15 +385,17 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     }
     style.addSource(GeoJsonSource(ALERTES, lignes))
     style.addSource(GeoJsonSource(DEBUTS, debuts))
-    contexte.getDrawable(R.drawable.signal)?.let { style.addImage(DEBUTS, it) }
+    Nature.entries.forEach { style.addImage(it.name, contexte.pastille(it)) }
+    val zone = eq(get(NATURE), literal(Nature.ZONE_DANGER.name))
+    val couleur = switchCase(zone, color(contexte.getColor(R.color.zone)), color(contexte.getColor(R.color.signal)))
     val textes = style.layers.first { it is SymbolLayer }.id
     style.addLayerBelow(
       LineLayer(ALERTES, ALERTES).withProperties(
-        lineColor(contexte.getColor(R.color.signal)), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        lineColor(couleur), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
       ),
       textes,
     )
-    style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(DEBUTS)).apply { minZoom = 9f })
+    style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
   fun cadrer() {
