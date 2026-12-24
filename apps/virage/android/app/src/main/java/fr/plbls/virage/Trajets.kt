@@ -9,6 +9,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import org.json.JSONObject
@@ -40,6 +41,7 @@ data class Trajet(
   val sansPeage get() = genre == "sans_peage"
   val duTelephone get() = secouru || genre == HORS_RESEAU
   val totalS get() = dureeS + retardS
+  val totalCents get() = peageCents + carburantCents
 }
 
 data class EnRoute(
@@ -178,6 +180,16 @@ fun texteDuree(secondes: Int): String {
   val minutes = (secondes / 60.0).roundToInt().coerceAtLeast(1)
   return if (minutes < 60) "$minutes min" else String.format(Locale.ROOT, "%d h %02d", minutes / 60, minutes % 60)
 }
+
+fun texteEcart(trajet: Trajet, choisi: Trajet): String {
+  fun signe(ecart: Int) = if (ecart > 0) "+" else "−"
+  val minutes = ((trajet.totalS - choisi.totalS) / 60.0).roundToInt()
+  val euros = ((trajet.totalCents - choisi.totalCents) / 100.0).roundToInt()
+  val duree = if (minutes == 0) "même durée" else "${signe(minutes)} ${texteDuree(minutes.absoluteValue * 60)}"
+  return if (euros == 0) duree else "$duree, ${signe(euros)} ${euros.absoluteValue} €"
+}
+
+fun texteTotal(cents: Int): String = if (cents < 100) "moins de 1 €" else "environ ${(cents / 100.0).roundToInt()} €"
 
 fun texteDistance(metres: Int): String = when {
   metres < 1000 -> "${(metres / 10.0).roundToInt() * 10} m"

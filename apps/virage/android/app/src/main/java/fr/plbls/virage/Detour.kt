@@ -1,8 +1,10 @@
 package fr.plbls.virage
 
+import android.content.Context
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,7 +20,11 @@ import org.maplibre.geojson.Point
 
 private const val PREMIER_ESSAI_MS = 60_000L
 private const val ENTRE_ESSAIS_MS = 5 * 60_000L
-private const val PROPOSITION_MS = 45_000L
+const val PROPOSITION_MS = 45_000L
+private const val PATIENCE_CALME_MS = 2 * 60_000L
+private const val CALME_S = 40
+private const val CALME_COURT_S = 20
+private const val ALLURE_MIN = 8.0
 private const val RETARD_MIN_S = 180
 private const val GAIN_MIN_S = 120
 private const val PAS_M = 500.0
@@ -26,7 +32,20 @@ private const val SAUT_M = 2000.0
 private const val COULOIR_M = 45.0
 private const val BOUT_M = 200.0
 
-data class Proposition(val route: EnRoute, val gainS: Int, val fermeture: Boolean)
+data class Proposition(
+  val route: EnRoute,
+  val gainS: Int,
+  val fermeture: Boolean,
+  val actuel: Trajet? = null,
+  val quitte: List<Point> = emptyList(),
+  val faite: Long = System.currentTimeMillis(),
+) {
+  val jusqua get() = faite + PROPOSITION_MS
+  val minutes get() = (gainS / 60.0).roundToInt()
+  val ecartPeage get() = actuel?.let { avant -> route.trajet?.let { it.peageCents - avant.peageCents } }
+}
+
+fun calme(distanceM: Int, vitesse: Double, secondes: Int) = distanceM >= secondes * max(vitesse, ALLURE_MIN)
 
 fun choisirDetour(trajets: List<Trajet>, resteS: Int, fermeture: Boolean, alertes: List<Alerte>): Pair<Trajet, Int>? {
   val meilleur = trajets.filterNot { it.fermeture || it.bouchonsInconnus && !fermeture || reperer(alertes, Ligne(it.trace)).any(Reperee::fermee) }.minByOrNull(Trajet::totalS) ?: return null
@@ -52,10 +71,10 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
   delay(PREMIER_ESSAI_MS)
   var connues = emptyList<Point>()
   while (true) {
-    val fermetures = circulation.fermetures.value
-    val fermeture = fermetures.isNotEmpty()
-    if ((circulation.procheS >= RETARD_MIN_S || fermeture) && surLeTrajet()) {
-      connues = fermetures
+    if ((circulation.procheS >= RETARD_MIN_S || circulation.fermetures.value.isNotEmpty()) && surLeTrajet()) {
+      attendreLeCalme()
+      connues = circulation.fermetures.value
+      val fermeture = connues.isNotEmpty()
       val depuis = parcouru
       val position = positions.first()
       val suite = route.copy(etape = etapeRestante)
@@ -71,9 +90,10 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
       }
       if (detour != null) {
         val (trajet, gain) = detour
-        val offre = Proposition(suite.copy(trajet = trajet), gain, fermeture)
+        val quitte = withContext(Dispatchers.Default) { ecartee(trajet.trace, listOf(route.trajet?.trace.orEmpty())) }
+        val offre = Proposition(suite.copy(trajet = trajet), gain, fermeture, actuel, quitte)
         proposition.value = offre
-        voix.dire(getString(R.string.detour_voix, texteOffre(offre)))
+        voix.dire(getString(R.string.detour_voix, direOffre(offre)))
         delay(PROPOSITION_MS)
         proposition.value = null
       }
@@ -84,13 +104,48 @@ suspend fun Virage.contourner(voix: Voix) = enRoute.collectLatest { route ->
   }
 }
 
+private suspend fun Virage.attendreLeCalme() {
+  suspend fun attendre(secondes: Int) = guidage.first {
+    it != null && surLeTrajet() && calme(it.distanceM, positions.replayCache.lastOrNull()?.speed?.toDouble() ?: 0.0, secondes)
+  }
+  withTimeoutOrNull(PATIENCE_CALME_MS) { attendre(CALME_S) } ?: attendre(CALME_COURT_S)
+}
+
 private fun Virage.surLeTrajet() = guidage.value?.horsRoute == false && !gpsPerdu.value
 
-fun Virage.texteOffre(offre: Proposition): String {
-  val minutes = (offre.gainS / 60.0).roundToInt()
-  val duree = minutes.absoluteValue
-  val ecart = if (duree == 0) null else resources.getQuantityString(if (minutes > 0) R.plurals.detour_gain else R.plurals.detour_cout, duree, duree)
-  return listOfNotNull(getString(R.string.detour_ferme).takeIf { offre.fermeture || ecart == null }, ecart).joinToString(", ")
+private fun Context.ecartOffre(offre: Proposition): String {
+  val duree = texteDuree(offre.minutes.absoluteValue * 60)
+  return when {
+    offre.minutes == 0 -> getString(R.string.detour_meme_heure)
+    offre.minutes > 0 -> getString(R.string.detour_plus_tot, duree)
+    else -> getString(R.string.detour_plus_tard, duree)
+  }
+}
+
+fun Context.etiqueterOffre(offre: Proposition?): List<Etiquette> =
+  listOfNotNull(offre?.quitte?.let { it.getOrNull(it.size / 2) }?.let { Etiquette(ecartOffre(offre), it) })
+
+fun Context.texteOffre(offre: Proposition): String =
+  listOfNotNull(getString(R.string.detour_ferme).takeIf { offre.fermeture }, ecartOffre(offre), peageOffre(offre)).joinToString(", ")
+
+private fun Context.peageOffre(offre: Proposition): String? {
+  val trajet = offre.route.trajet ?: return null
+  val ecart = offre.ecartPeage
+  if (ecart == null || trajet.peageCents == 0 && ecart == 0) return textePeage(trajet).replaceFirstChar(Char::lowercase)
+  if (ecart == 0) return getString(R.string.detour_meme_peage)
+  val estime = trajet.peageEstime || offre.actuel?.peageEstime == true
+  return getString(if (estime) R.string.detour_peage_estime else R.string.detour_peage, if (ecart > 0) "+" else "−", textePrix(ecart.absoluteValue))
+}
+
+private fun Context.direOffre(offre: Proposition): String {
+  val duree = offre.minutes.absoluteValue
+  val ecart = if (duree == 0) null else resources.getQuantityString(if (offre.minutes > 0) R.plurals.detour_gain else R.plurals.detour_cout, duree, duree)
+  val peage = offre.ecartPeage ?: 0
+  return listOfNotNull(
+    getString(R.string.detour_ferme).takeIf { offre.fermeture || ecart == null },
+    ecart,
+    if (peage == 0) null else getString(if (peage > 0) R.string.detour_peage_en_plus else R.string.detour_peage_en_moins, textePrix(peage.absoluteValue)),
+  ).joinToString(", ")
 }
 
 fun Virage.accepterDetour() {

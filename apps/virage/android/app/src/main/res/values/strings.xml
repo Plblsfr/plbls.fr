@@ -3,7 +3,7 @@
   <string name="nom" translatable="false">Virage</string>
   <string name="attribution" translatable="false">© IGN – Plan IGN · trajets © OpenStreetMap · météo Open-Meteo</string>
   <string name="sources">Sources et licences</string>
-  <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services : © les contributeurs d\'OpenStreetMap (ODbL), recherche par <a href="https://github.com/komoot/photon">Photon</a>\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
+  <string name="sources_detail">Fond de carte et recherche : © IGN, Plan IGN et Géoplateforme (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence">Licence Ouverte 2.0</a>)\n\nTrajets, limitations et péages : © les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), calcul par Valhalla\n\nMagasins et services : © les contributeurs d\'OpenStreetMap (ODbL), recherche par <a href="https://github.com/komoot/photon">Photon</a>\n\nPluie : <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0)\n\nTrafic : © TomTom\n\nZones de danger, carburants et bornes : data.gouv.fr et data.economie.gouv.fr (Licence Ouverte)\n\nNoms et enseignes des stations : <a href="https://www.data.gouv.fr/datasets/referentiel-des-noms-et-enseignes-de-stations-service-enrichi-par-openstreetmap">Chiffrex</a>, d\'après OpenStreetMap, © les contributeurs d\'OpenStreetMap (<a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>)\n\nIncidents : Bison Futé (Licence Ouverte)\n\nParkings : transport.data.gouv.fr (ODbL)</string>
   <string name="fermer">Fermer</string>
   <string name="demarrer">Démarrer le trajet</string>
   <string name="arreter">Arrêter le trajet</string>
@@ -44,6 +44,8 @@
   <string name="un_trajet_peage">Un seul trajet possible, avec péage.</string>
   <string name="rapide">Le plus rapide</string>
   <string name="sans_peage">Sans péage</string>
+  <string name="arrivee_a">Arrivée %s</string>
+  <string name="genre_duree_distance">%1$s, %2$s, %3$s</string>
   <string name="peage">Péage %s</string>
   <string name="peage_aucun">Aucun péage</string>
   <string name="peage_estime">Péage environ %s</string>
@@ -110,7 +112,15 @@
   <string name="route_fermee">Route fermée en chemin</string>
   <string name="autre_trajet">Autre trajet</string>
   <string name="detour_ferme">Évite une route fermée</string>
+  <string name="detour_plus_tot">%s plus tôt</string>
+  <string name="detour_plus_tard">%s plus tard</string>
+  <string name="detour_meme_heure">même heure</string>
+  <string name="detour_peage">péage %1$s %2$s</string>
+  <string name="detour_peage_estime">péage %1$s %2$s environ</string>
+  <string name="detour_meme_peage">même péage</string>
   <string name="detour_voix">Un autre trajet est possible. %s.</string>
+  <string name="detour_peage_en_plus">%s de péage en plus</string>
+  <string name="detour_peage_en_moins">%s de péage en moins</string>
   <plurals name="detour_gain">
     <item quantity="one">%d minute de moins</item>
     <item quantity="many">%d minutes de moins</item>

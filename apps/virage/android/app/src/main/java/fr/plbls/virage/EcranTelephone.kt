@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -45,8 +46,13 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+
+private const val COMPTE_MS = 500L
+private const val PART_CARTE = 45
 
 class EcranTelephone : ComponentActivity() {
   private lateinit var carte: Carte
@@ -54,6 +60,7 @@ class EcranTelephone : ComponentActivity() {
   private lateinit var retourSysteme: OnBackPressedCallback
   private var autorisee = false
   private var reprise: EnRoute? = null
+  private var listeBasse = false
 
   private val demande = registerForActivityResult(RequestMultiplePermissions()) {}
   private val parametres = registerForActivityResult(StartActivityForResult()) { retour ->
@@ -102,7 +109,7 @@ class EcranTelephone : ComponentActivity() {
         }
         launch { virage.vitesse.collect(::afficherLimite) }
         launch { virage.proche.collect(::afficherAlerte) }
-        launch { virage.proposition.collect(::afficherOffre) }
+        launch { virage.proposition.collectLatest(::proposer) }
         launch { virage.bulletin.collect { afficherAlertes() } }
         launch { virage.voix.muette.collect(::afficherSon) }
         launch { virage.voix.absente.collect { if (it) Toast.makeText(this@EcranTelephone, R.string.voix_absente, Toast.LENGTH_LONG).show() } }
@@ -161,11 +168,11 @@ class EcranTelephone : ComponentActivity() {
       haut = barres.top + hauteurBarre
       flottants.forEach { it.translationY = barres.top.toFloat() }
       panneau.updatePadding(bottom = basPanneau + barres.bottom)
-      resultats.updatePadding(top = haut, bottom = maxOf(barres.bottom, clavier.bottom))
+      resultats.updatePadding(top = if (listeBasse) basPanneau else haut, bottom = maxOf(barres.bottom, clavier.bottom))
       marges
     }
     racine.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-      val zone = if (colonne == null) Rect(0, if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut, racine.width, bas.top + panneau.top)
+      val zone = if (colonne == null) Rect(0, if (consigne.isVisible) tete.y.toInt() + consigne.bottom else haut, racine.width, if (listeBasse) resultats.top else bas.top + panneau.top)
       else Rect(colonne.width, bords.top, racine.width - bords.right, racine.height - bords.bottom)
       carte.marges(zone, racine.width, racine.height)
     }
@@ -237,6 +244,13 @@ class EcranTelephone : ComponentActivity() {
         choix.connexion -> connecter()
         choix.trajets.isEmpty() -> depart.aller(choix.arrivee)
         else -> partir(choix)
+      }
+    }
+    carte.auToucher { rang ->
+      when (val etat = depart.etat.value) {
+        is Etat.Choix -> depart.choisir(rang)
+        is Etat.Proches -> etat.lieux.getOrNull(rang)?.let(depart::toucher)
+        else -> Unit
       }
     }
     carte.auAppuiLong {
@@ -333,6 +347,7 @@ class EcranTelephone : ComponentActivity() {
     if (proches != null) afficherLieux(proches.lieux, proches.message)
     afficherFiltre(etat)
     if (choix != null) afficherChoix(choix) else afficherAccueil(actif, enRoute)
+    afficherEtiquettes(etat)
     afficherReprise()
   }
 
@@ -406,7 +421,26 @@ class EcranTelephone : ComponentActivity() {
 
   private fun afficherOffre(offre: Proposition?) {
     findViewById<View>(R.id.offre).isVisible = offre != null && depart.etat.value == Etat.Accueil
-    offre?.let { findViewById<TextView>(R.id.offre_gain).text = virage.texteOffre(it) }
+    val trajet = offre?.route?.trajet ?: return
+    findViewById<TextView>(R.id.offre_arrivee).text = arriveeTrajet(trajet, offre.faite)
+    findViewById<TextView>(R.id.offre_gain).text = texteOffre(offre)
+  }
+
+  private suspend fun proposer(offre: Proposition?) {
+    afficherOffre(offre)
+    if (depart.etat.value == Etat.Accueil) {
+      carte.suivre(virage.enRoute.value, offre)
+      carte.etiqueter(etiqueterOffre(offre))
+    }
+    if (offre == null) return carte.comparer(null)
+    val carteOffre = findViewById<View>(R.id.offre)
+    if (carteOffre.isVisible) carteOffre.doOnNextLayout { it.post { carte.comparer(offre, findViewById<View>(R.id.tete).y.toInt() + it.bottom) } }
+    val temps = findViewById<ProgressBar>(R.id.offre_temps)
+    temps.max = PROPOSITION_MS.toInt()
+    while (true) {
+      temps.progress = (offre.jusqua - System.currentTimeMillis()).toInt().coerceAtLeast(0)
+      delay(COMPTE_MS)
+    }
   }
 
   private fun afficherLimite(etat: Vitesse?) = findViewById<Cadran>(R.id.cadran).limiter(etat)
@@ -473,8 +507,8 @@ class EcranTelephone : ComponentActivity() {
         val ligne = layoutInflater.inflate(R.layout.lieu, this, false)
         ligne.findViewById<TextView>(R.id.nom).text = lieu.nom
         ligne.findViewById<TextView>(R.id.precision).apply {
-          text = lieu.detail
-          isVisible = lieu.detail.isNotEmpty()
+          text = listOf(lieu.detail, lieu.note).filter(String::isNotEmpty).joinToString("\n")
+          isVisible = text.isNotEmpty()
         }
         ligne.findViewById<TextView>(R.id.valeur).text = lieu.valeur
         ligne.findViewById<TextView>(R.id.eloignement).text = lieu.distanceM?.let(::texteDistance)
@@ -489,9 +523,7 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun afficherAccueil(actif: Boolean, enRoute: EnRoute?) {
-    carte.tracer(listOfNotNull(enRoute?.trajet))
-    carte.arriver(enRoute?.arrivee)
-    carte.guider(enRoute != null)
+    carte.suivre(enRoute, virage.proposition.value)
     findViewById<View>(R.id.attente).isVisible = false
     findViewById<View>(R.id.trajets).isVisible = false
     val (titre, detail) = when {
@@ -533,23 +565,47 @@ class EcranTelephone : ComponentActivity() {
       choix.trajets.forEachIndexed { indice, trajet -> addView(ligneTrajet(this, trajet, indice, indice == choix.choisi)) }
     }
     carte.guider(false)
-    carte.arriver(choix.arrivee)
+    val vise = carte.viser(choix.arrivee)
     val nouveaux = carte.tracer(choix.trajets, choix.choisi)
-    if (nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post(carte::cadrer) }
+    if (vise || nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post { carte.cadrer() } }
+  }
+
+  private fun afficherEtiquettes(etat: Etat) {
+    val stations = (etat as? Etat.Proches)?.takeIf { it.genre == Genre.CARBURANT }?.lieux
+    val baisser = stations != null && resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+    val nouvelles = carte.etiqueter(
+      when (etat) {
+        is Etat.Choix -> etiqueter(etat.trajets, etat.choisi)
+        Etat.Accueil -> etiqueterOffre(virage.proposition.value)
+        else -> stations.orEmpty().etiqueter()
+      },
+    )
+    val racine = findViewById<View>(R.id.racine)
+    if (baisser != listeBasse) {
+      listeBasse = baisser
+      findViewById<View>(R.id.resultats).run {
+        setBackgroundResource(if (baisser) R.drawable.panneau else R.color.papier)
+        updateLayoutParams<ViewGroup.MarginLayoutParams> { topMargin = if (baisser) resources.displayMetrics.heightPixels * PART_CARTE / 100 else 0 }
+      }
+      ViewCompat.requestApplyInsets(racine)
+      if (!baisser && etat == Etat.Accueil) carte.recentrer()
+    }
+    if (baisser && nouvelles && stations.isNotEmpty()) racine.doOnNextLayout { it.post { carte.cadrer(carte.autour(stations.etiqueter().map(Etiquette::lieu))) } }
   }
 
   private fun ligneTrajet(liste: ViewGroup, trajet: Trajet, indice: Int, choisi: Boolean) =
     layoutInflater.inflate(R.layout.trajet, liste, false).apply {
-      findViewById<TextView>(R.id.genre).apply {
-        setText(titreTrajet(trajet))
+      val connu = trajet.genre != HORS_RESEAU
+      findViewById<TextView>(R.id.arrivee).apply {
+        text = arriveeTrajet(trajet)
         if (choisi) {
           setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
           compoundDrawableTintList = getColorStateList(R.color.encre)
         }
       }
-      findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
-      findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)
-      findViewById<TextView>(R.id.distance).text = texteDistance(trajet.distanceM)
+      findViewById<TextView>(R.id.total).text = if (connu) texteTotal(trajet.totalCents) else ""
+      findViewById<TextView>(R.id.genre).text = getString(R.string.genre_duree_distance, getString(titreTrajet(trajet)), texteDuree(trajet.totalS), texteDistance(trajet.distanceM))
+      findViewById<TextView>(R.id.couts).text = (if (connu) etatTrajet(trajet) + detailCouts(trajet) else coutsTrajet(trajet)).joinToString("\n")
       backgroundTintList = getColorStateList(if (choisi) R.color.choix else R.color.papier_2)
       isSelected = choisi
       setOnClickListener { depart.choisir(indice) }
