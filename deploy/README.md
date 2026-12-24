@@ -39,11 +39,11 @@ Les services se joignent par leur nom sur le réseau de la stack ; `aegis`, `ent
 aussi `postgres-net` (PostgreSQL partagé, `postgres-main`, une base par service), `auth-gateway` le réseau du reverse proxy (`PROXY_NETWORK`, où est aussi Keycloak),
 `entracte-api` et `regie-api` celui de la stack média (`MEDIAS_NETWORK` : Radarr, Sonarr, Lidarr, Prowlarr, qBittorrent ; obligatoire, le déploiement échoue sans lui plutôt que de joindre
 le réseau du reverse proxy). Le Redis partagé (`redis` : sessions du gateway, cache et invalidations d'aegis, persistance AOF dans `redis-data`) est
-seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
+seul sur son réseau `internal: true`, joint par `auth-gateway`, `aegis`, `estompe-api`, `entracte-api`, `escale-api` et `sablier-api`, et exige `REDIS_PASSWORD` (`requirepass`).
 Il porte aussi la file d'évènements des statistiques (Redis Stream `sablier:evenements`), sous un second utilisateur, `sablier`, créé par la
 ligne de commande du service (`--user`, mot de passe `SABLIER_REDIS_PASSWORD`) : son ACL ne lui laisse que les clés `sablier:*` et les
 commandes de la file (`XADD`, `XREADGROUP`, `XACK`, `XGROUP CREATE`, connexion). Le préfixe `sablier:` est réservé à cette file : aucun
-autre service n'y écrit. `entracte-api` et `estompe-api` y publient, `sablier-api` la consomme ; aucun n'attend Redis pour
+autre service n'y écrit. `entracte-api`, `estompe-api` et `escale-api` y publient, `sablier-api` la consomme ; aucun n'attend Redis pour
 démarrer ni ne tombe s'il est arrêté (évènements abandonnés à l'émission, consommation reprise au retour).
 `entracte-api` monte `ENTRACTE_MEDIAS` en lecture seule et garde ses transcodages dans le volume `entracte-transcodage`.
 `regie-api` n'a pas de base : il monte `REGIE_DEPOTS` en écriture, sous le groupe `REGIE_GID`.
@@ -87,7 +87,7 @@ Variables communes, de même nom et de même sens partout :
 |---|---|---|
 | `DATABASE_URL`, `DATABASE_USER` / `DATABASE_PASSWORD` | `plbls.env` / Vault `secret/commun` | aegis, entracte, estompe, sablier, tirelire, griffon, escale, pellicule, vigie : chacun ajoute sa base (son nom) au serveur `DATABASE_URL` |
 | `REDIS_URL` / `REDIS_PASSWORD` | `plbls.env` / Vault `secret/commun` | `redis` (mot de passe), auth-gateway, aegis, estompe (URL avec le mot de passe) |
-| `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte et Estompe (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
+| `SABLIER_REDIS_URL` / `SABLIER_REDIS_PASSWORD`, `SABLIER_FILE_MAX` | `plbls.env` / Vault `secret/commun` | file d'évènements des statistiques : `redis` (mot de passe de l'utilisateur ACL `sablier`), Sablier (lecture), Entracte, Estompe et Escale (émission) ; URL avec l'utilisateur, le mot de passe y est ajouté ; plafond de la file |
 | `GATEWAY_URL`, `GATEWAY_INTERNE_URL` | `plbls.env` | gateway public (navigateurs) ; le même par le réseau Docker pour aegis, entracte, estompe, regie, sablier, tirelire, griffon, escale, pellicule, vigie (aucun appel entre services ne sort du VPS) |
 | `GATEWAY_IDENTITE_SECRET`, `GATEWAY_INTERNE_TOKEN` | Vault `secret/commun` | en-têtes d'identité signés (gateway, aegis) ; Bearer des routes `/internal/*` du gateway (gateway, aegis) |
 | `AEGIS_URL`, `AEGIS_ADMIN_ROLE`, `AEGIS_REDIS_PREFIX` | `plbls.env` | aegis et ses clients |

@@ -123,7 +123,7 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
             "sub": "sub-personne",
             "name": "personne",
             "email": "personne@x.fr",
-            "permissions": {"access": false, "admin": false, "entracte": false},
+            "permissions": {"access": false, "admin": false, "entracte": false, "virage": false},
             "sections": [],
             "heartbeat_seconds": 30,
         })
@@ -131,7 +131,7 @@ async fn me_sans_permission_sablier_dit_si_la_section_est_a_afficher() {
     let r = e.get("alice", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": true, "admin": false, "entracte": false})
+        json!({"access": true, "admin": false, "entracte": false, "virage": false})
     );
     assert_eq!(r["sections"], json!(["stats"]));
     assert_eq!(
@@ -220,7 +220,7 @@ async fn permissions_des_autres_applications_lues_dans_effective_ou_demandees() 
     let r = e.get("chloe", "/me").await.json();
     assert_eq!(
         r["permissions"],
-        json!({"access": false, "admin": false, "entracte": true})
+        json!({"access": false, "admin": false, "entracte": true, "virage": false})
     );
     let demandes: Vec<String> = e
         .aegis
@@ -233,7 +233,7 @@ async fn permissions_des_autres_applications_lues_dans_effective_ou_demandees() 
             r.json()["permission"].as_str().unwrap().to_string()
         })
         .collect();
-    assert_eq!(demandes, ["entracte:access"]);
+    assert_eq!(demandes, ["entracte:access", "virage:access"]);
     let avant = e.aegis.appels();
     e.get("chloe", "/me").await;
     assert_eq!(e.aegis.appels(), avant);
@@ -249,7 +249,7 @@ async fn aegis_injoignable_me_repond_et_les_permissions_sont_refusees() {
     assert_eq!(r.statut, StatusCode::OK);
     assert_eq!(
         r.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false})
+        json!({"access": false, "admin": false, "entracte": false, "virage": false})
     );
     assert_eq!(r.json()["sections"], json!([]));
     let (app, _) = avec_sondes(&e);
@@ -274,7 +274,7 @@ async fn sans_aegis_configure_tout_est_ferme() {
     };
     assert_eq!(
         e.get("admin", "/me").await.json()["permissions"],
-        json!({"access": false, "admin": false, "entracte": false})
+        json!({"access": false, "admin": false, "entracte": false, "virage": false})
     );
     let (app, _) = avec_sondes(&e);
     let r = appel_sur(&app, Some("admin"), "GET", "/sondes/admin", None, &[]).await;

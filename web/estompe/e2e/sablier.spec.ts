@@ -459,3 +459,16 @@ test('accessibilité : aucune violation axe sur la section, le récap, le partag
   const res = await new AxeBuilder({ page }).include('.sab-story').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
   expect(res.violations.map((v) => `${v.id} : ${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary}`).join(', ')}`)).toEqual([])
 })
+
+test('Virage : la carte des conduites ne paraît qu’avec l’accès, vitesses comprises', async ({ page }) => {
+  await simuler(page, { virage: true }, toutVu())
+  await page.goto('/#/stats')
+  const carte = page.locator('[data-domaine="virage"]')
+  await expect(carte.getByText('842 km')).toBeVisible()
+  await expect(carte.getByText('131 km/h')).toBeVisible()
+  await expect(carte.getByText('Sans destination')).toBeVisible()
+  await simuler(page, {}, toutVu())
+  await page.reload()
+  await expect(page.locator('[data-domaine="usage"]')).toBeVisible()
+  await expect(carte).toHaveCount(0)
+})

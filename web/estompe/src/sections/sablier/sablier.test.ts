@@ -45,6 +45,7 @@ describe('routes lues par la section', () => {
     await sablierApi.usage('week', '2026-11-18')
     await sablierApi.entracte('month', '2026-11-18')
     await sablierApi.messagerie('all', '2026-11-18')
+    await sablierApi.virage('month', '2026-11-18')
     await sablierApi.trophees()
     await sablierApi.series()
     await sablierApi.nonVus()
@@ -54,8 +55,15 @@ describe('routes lues par la section', () => {
     await sablierApi.profil('u/autre')
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
       '/usage?period=week&date=2026-11-18', '/entracte?period=month&date=2026-11-18', '/messaging?period=all&date=2026-11-18',
-      '/trophies', '/streaks', '/unseen', '/recaps', '/recaps/12', '/sharing', '/profiles/u%2Fautre',
+      '/virage?period=month&date=2026-11-18', '/trophies', '/streaks', '/unseen', '/recaps', '/recaps/12', '/sharing', '/profiles/u%2Fautre',
     ])
+  })
+
+  it('un Sablier sans la route de Virage vaut « sans accès », une panne reste une erreur', async () => {
+    fetchMock.mockImplementation(async () => json(404, { error: 'not_found', message: 'introuvable' }))
+    expect(await sablierApi.virage('month', '2026-11-18')).toEqual({ access: false })
+    fetchMock.mockImplementation(async () => json(503, { error: 'aegis_unavailable', message: 'panne' }))
+    await expect(sablierApi.virage('month', '2026-11-18')).rejects.toThrow()
   })
 
   it('C6 : le réglage de partage part en PUT /sharing, le marquage en POST /seen', async () => {

@@ -25,6 +25,7 @@ mod peage;
 mod recherche;
 pub mod reglages;
 pub mod routes;
+mod statistiques;
 mod trafic;
 mod valhalla;
 mod voyages;

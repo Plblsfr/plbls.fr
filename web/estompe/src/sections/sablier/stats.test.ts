@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AUJOURDHUI, entracte, messagerie, series, statsPleines, statsVides, trophees, usage } from './essais'
-import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteUsage, cartes, cartesSeries, collection, estVide, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
+import { AUJOURDHUI, entracte, messagerie, series, statsPleines, statsVides, trophees, usage, virage, virageRempli } from './essais'
+import { aucuneActivite, barresParJour, carteEntracte, carteMessagerie, carteUsage, carteVirage, cartes, cartesSeries, collection, estVide, grilleActivite, matiereDe, quatreSemaines, SALON_SUPPRIME, vueTrophees, type NomSalon } from './stats'
 
 const nom: NomSalon = (_s, salon) => ({ c1: 'général', v1: 'Canapé' })[salon] ?? null
 const labels = (c: { lignes: { label: string }[] }) => c.lignes.map((l) => l.label)
@@ -16,6 +16,21 @@ describe('choix des stats à afficher', () => {
     expect(maigre.tuiles).toEqual([{ label: 'Film vu', valeur: '1' }])
     expect(maigre.lignes).toEqual([])
     expect(maigre.chiffre).toEqual({ valeur: '1 h', unite: 'regardées' })
+  })
+
+  it('Virage : vitesses, conduites sans destination et mesures non nulles seulement ; rien sans accès', () => {
+    const c = carteVirage(virageRempli())
+    expect(c.chiffre).toEqual({ valeur: '842 km', unite: 'parcourus' })
+    expect(c.tuiles).toEqual([{ label: 'Conduites', valeur: '14' }, { label: 'Vitesse moyenne', valeur: '73 km/h' }, { label: 'Vitesse maximale', valeur: '131 km/h' }])
+    expect(labels(c)).toEqual(['Temps à rouler', 'Temps à l’arrêt', 'Dans les bouchons', 'Sans destination', 'Plus longue conduite', 'Plus long moment sans pause', 'Plus grosse journée', 'Détours acceptés', 'Recalculs', 'Carburant estimé', 'Péages estimés'])
+    expect(c.lignes).toContainEqual({ label: 'Détours acceptés', valeur: '2 · 21 min de gagné' })
+    expect(c.lignes).toContainEqual({ label: 'Péages estimés', valeur: '23 €' })
+    expect(carteVirage(virage()).etat).toBe('vide')
+    const domaines = (v: ReturnType<typeof virage> | { access: false }) => cartes({ ...statsPleines(), virage: v }, nom, AUJOURDHUI).map((x) => `${x.domaine}:${x.etat}`)
+    expect(domaines({ access: false })).not.toContain('virage:sans-acces')
+    expect(domaines(virageRempli())).toContain('virage:pleine')
+    expect(estVide({ ...statsPleines(), virage: virage() }, 'virage')).toBe(true)
+    expect(estVide(statsPleines(), 'virage')).toBe(false)
   })
 
   it('C2 : un domaine sans accès donne la carte courte, un domaine sans donnée une carte vide', () => {

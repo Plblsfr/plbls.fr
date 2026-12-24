@@ -186,13 +186,14 @@ services:
     environment:
       - RUST_LOG
       - DATABASE_PASSWORD
+      - SABLIER_REDIS_PASSWORD
       - AEGIS_TOKEN_ESCALE
       - AEGIS_TOKEN_VIRAGE
       - ESCALE_ESTOMPE_TOKEN
       - ESCALE_TOMTOM_CLE
     volumes: [valhalla-data:/valhalla:ro]
     expose: ["8080"]
-    networks: [default, postgres-net]
+    networks: [default, postgres-net, redis]
 
   regie-api:
     image: ghcr.io/plblsfr/regie:${REGIE_TAG:-latest}
