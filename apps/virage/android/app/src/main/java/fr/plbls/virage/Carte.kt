@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -47,8 +48,11 @@ import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.stop
 import org.maplibre.android.style.expressions.Expression.switchCase
 import org.maplibre.android.style.expressions.Expression.zoom
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.Layer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory.fillColor
 import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconAnchor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
@@ -88,6 +92,12 @@ private const val QUEUE = "queue"
 private const val POSEE_M = 1.0
 private const val PALIER_M = 5_000.0
 private const val BORD_DP = 4f
+private const val FINE = 0.5f
+private const val ROUTES = "routier"
+private const val ATTENUATION = 0.5f
+private const val BORD_ALERTE_DP = 2f
+private const val BORD_NUIT = 0xFF1D1A2E.toInt()
+private const val BORD_JOUR = 0xFFFFFDFB.toInt()
 private const val PALEUR_PERDU = 0.45f
 private val LARGEURS = listOf(12 to 6f, 14 to 8f, 15 to 10f, 16 to 14f, 17 to 20f)
 private const val ALERTES = "alertes"
@@ -103,6 +113,19 @@ private class Dessin(val fleche: Fleche, val cap: Int, val inclinaison: Int, val
 
 private fun largeur(facteur: Float = 1f, ajout: Float = 0f) =
   lineWidth(interpolate(linear(), zoom(), *LARGEURS.map { (zoom, dp) -> stop(zoom, dp * facteur + ajout) }.toTypedArray()))
+
+private fun largeurSelonLeChoix(ajout: Float) = lineWidth(
+  interpolate(
+    linear(), zoom(),
+    *LARGEURS.map { (zoom, dp) -> stop(zoom, switchCase(get(CHOISI), literal(dp + ajout), literal(dp * FINE + ajout))) }.toTypedArray(),
+  ),
+)
+
+private fun couleurDeRoute(couche: Layer) = when {
+  couche is LineLayer && couche.sourceLayer.startsWith(ROUTES) -> couche.lineColorAsInt
+  couche is FillLayer && couche.sourceLayer.startsWith(ROUTES) -> couche.fillColorAsInt
+  else -> null
+}
 
 private fun pas(angle: Float) = (angle / PAS_DEGRES).roundToInt() * PAS_DEGRES % 360
 
@@ -131,7 +154,10 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     isVisible = false
   }
   private var grandsNoms = false
+  private val bord get() = if (sombre) BORD_NUIT else BORD_JOUR
   private var moteur: MapLibreMap? = null
+  private var routes: List<Pair<Layer, Int>> = emptyList()
+  private var attenuees = false
   private var trajets: List<Trajet> = emptyList()
   private var choisi = 0
   private var guide = false
@@ -199,6 +225,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     attribution.setBackgroundColor(if (sombre) 0xB31E1B19.toInt() else 0xB3FFFDFB.toInt())
     moteur?.setStyle(Style.Builder().fromUri(adresseStyle(sombre))) { style ->
       if (grandsNoms) agrandirLesNoms(style)
+      routes = if (sombre) style.layers.mapNotNull { couche -> couleurDeRoute(couche)?.takeIf { it != BORD_NUIT }?.let { couche to it } } else emptyList()
+      attenuees = false
       dessinerTrajets(style)
       dessinerAlertes(style)
       dessinerArrivee(style)
@@ -296,7 +324,18 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     return nouveaux
   }
 
+  private fun attenuerLesRoutes() {
+    if (attenuees == trajets.isNotEmpty()) return
+    attenuees = !attenuees
+    val fond = contexte.getColor(R.color.violet_nuit)
+    routes.forEach { (couche, couleur) ->
+      val voulue = if (attenuees) ColorUtils.blendARGB(couleur, fond, ATTENUATION) else couleur
+      couche.setProperties(if (couche is LineLayer) lineColor(voulue) else fillColor(voulue))
+    }
+  }
+
   private fun dessinerTrajets(style: Style) {
+    attenuerLesRoutes()
     val lignes = FeatureCollection.fromFeatures(
       trajets.withIndex().sortedBy { it.index == choisi }.flatMap { (indice, trajet) ->
         val ligne = suivie.takeIf { indice == choisi && palier > 0 }
@@ -310,21 +349,23 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       return
     }
     style.addSource(GeoJsonSource(TRAJETS, lignes))
-    val couleurs = if (sombre) listOf(0xFF1D1A2E, 0xFFE9849F, 0xFFA9A097) else listOf(0xFFFFFDFB, 0xFFD0688A, 0xFF8C837B)
-    val (bord, rose, gris) = couleurs.map { it.toInt() }
+    val (rose, gris) = (if (sombre) listOf(0xFFF6C6D6, 0xFFA9A097) else listOf(0xFFB5446B, 0xFF8C837B)).map { it.toInt() }
     val textes = style.layers.first { it is SymbolLayer }.id
     listOf("$TRAJETS-bord" to BORD_DP, TRAJETS to 0f).forEach { (nom, ajout) ->
       val couleur = if (nom == TRAJETS) switchCase(get(CHOISI), color(rose), color(gris)) else color(bord)
       style.addLayerBelow(
         LineLayer(nom, TRAJETS).withProperties(
-          lineColor(couleur), largeur(ajout = ajout), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+          lineColor(couleur), largeurSelonLeChoix(ajout), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         ),
         textes,
       )
     }
-    listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) ->
-      style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points)))
-      style.addLayerBelow(LineLayer(nom, nom).withProperties(lineColor(gris), largeur(), lineJoin(Property.LINE_JOIN_ROUND)), textes)
+    listOf(FAIT to fait, QUEUE to queue).forEach { (nom, points) -> style.addSource(GeoJsonSource(nom, LineString.fromLngLats(points))) }
+    listOf(bord to 1f, gris to FINE).forEach { (couleur, facteur) ->
+      listOf(FAIT, QUEUE).forEach { source ->
+        val nom = if (couleur == bord) "$source-bord" else source
+        style.addLayerBelow(LineLayer(nom, source).withProperties(lineColor(couleur), largeur(facteur), lineJoin(Property.LINE_JOIN_ROUND)), textes)
+      }
     }
   }
 
@@ -441,12 +482,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     val zone = eq(get(NATURE), literal(Nature.ZONE_DANGER.name))
     val couleur = switchCase(zone, color(contexte.getColor(R.color.zone)), color(contexte.getColor(R.color.signal)))
     val textes = style.layers.first { it is SymbolLayer }.id
-    style.addLayerBelow(
-      LineLayer(ALERTES, ALERTES).withProperties(
-        lineColor(couleur), largeur(0.7f), lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
-      ),
-      textes,
-    )
+    listOf(LineLayer("$ALERTES-bord", ALERTES).withProperties(lineColor(bord), largeur(0.7f, BORD_ALERTE_DP)), LineLayer(ALERTES, ALERTES).withProperties(lineColor(couleur), largeur(0.7f)))
+      .forEach { style.addLayerBelow(it.withProperties(lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND)), textes) }
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 

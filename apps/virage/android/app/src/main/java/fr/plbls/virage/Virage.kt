@@ -52,6 +52,7 @@ class Virage : Application() {
   val vitesse = MutableStateFlow<Vitesse?>(null)
   val rue = MutableStateFlow("")
   val gpsPerdu = MutableStateFlow(false)
+  val nuit = MutableStateFlow(false)
   val proche = MutableStateFlow<Proche?>(null)
   val circulation = Circulation()
   val proposition = MutableStateFlow<Proposition?>(null)
@@ -103,6 +104,7 @@ class Virage : Application() {
       precedente = it.apply { precedente?.let(::garderLeCap) }
       recue = SystemClock.elapsedRealtime()
       gpsPerdu.value = false
+      nuit.value = soleilCouche(it.latitude, it.longitude, System.currentTimeMillis()) && (nuit.value || ServiceTrajet.enCours.value)
       trySend(it)
     }
     launch {

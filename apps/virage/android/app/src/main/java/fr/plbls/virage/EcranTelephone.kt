@@ -25,7 +25,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -48,7 +47,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-class EcranTelephone : ComponentActivity() {
+class EcranTelephone : Ecran() {
   private lateinit var carte: Carte
   private val depart: Depart by viewModels()
   private lateinit var retourSysteme: OnBackPressedCallback
@@ -542,10 +541,7 @@ class EcranTelephone : ComponentActivity() {
     layoutInflater.inflate(R.layout.trajet, liste, false).apply {
       findViewById<TextView>(R.id.genre).apply {
         setText(titreTrajet(trajet))
-        if (choisi) {
-          setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
-          compoundDrawableTintList = getColorStateList(R.color.encre)
-        }
+        if (choisi) cocher()
       }
       findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
       findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)

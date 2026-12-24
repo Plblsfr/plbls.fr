@@ -143,6 +143,10 @@
   <string name="parametres">Paramètres</string>
   <string name="ta_fleche">Ta flèche</string>
   <string name="pendant_conduite">Pendant la conduite</string>
+  <string name="apparence_auto">Automatique</string>
+  <string name="apparence_jour">Jour</string>
+  <string name="apparence_nuit">Nuit</string>
+  <string name="apparence_detail">Automatique suit le thème du téléphone, et passe en sombre au coucher du soleil pendant un trajet. Dans la voiture, Android Auto décide.</string>
   <string name="preferences_trajet">Préférences de trajet</string>
   <string name="preferences_detail">Elles comptent à partir du prochain trajet.</string>
   <string name="carburant_detail">Celui de ta voiture, pour les stations et le coût du trajet.</string>

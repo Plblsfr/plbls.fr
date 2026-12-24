@@ -76,7 +76,7 @@ class Cadran(contexte: Context, attributs: AttributeSet? = null) : LinearLayout(
     }
     val exces = etat?.exces == true
     vitesse.setBackgroundResource(if (exces) R.drawable.cadran_exces else R.drawable.cadran)
-    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_inverse else R.color.encre))
+    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_exces else R.color.encre))
     limite.text = etat?.limite?.toString()
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
     val perdu = context.virage.gpsPerdu.value

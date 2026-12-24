@@ -59,7 +59,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Cadrage** (`Cadrage.kt`), sur le téléphone et dans la voiture : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre, hors du panneau, et se resserre à son approche. Elle montre 22 s de route au plus, entre 500 m et 900 m : 800 m à 130 km/h. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage.
 - **Téléphone à l'horizontale** : la consigne et le panneau sont dans une colonne à gauche, la carte à droite.
-- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient grise. Le gris avance avec la flèche, image par image : seul le dernier bout de route (quelques dizaines de mètres)
+- **Tracé** : il s'élargit avec le zoom pour couvrir la route, et la partie déjà faite devient un trait gris deux fois plus fin, comme les trajets non choisis. La nuit, les routes s'assombrissent de moitié dès qu'un trajet est
+  affiché (`attenuerLesRoutes` dans `Carte.kt`), pour qu'il ressorte sur les autoroutes. Le gris avance avec la flèche, image par image : seul le dernier bout de route (quelques dizaines de mètres)
   est alors redessiné, et rien à l'arrêt. `CadenceTest` mesure l'écart entre les deux.
 - **Flèche** : tant que la voiture suit le trajet, la flèche est posée sur le tracé et avancée d'une seconde, le temps que la carte s'anime. Hors du trajet, elle montre la position du GPS.
 - **Chauffe** : en suivant la voiture, la carte est redessinée environ 30 fois par seconde, quelle que soit la fréquence de l'écran, et pas du tout tant que la voiture est à l'arrêt. L'écran du téléphone reste allumé pendant un
@@ -91,6 +92,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 - **Paramètres** (`EcranParametres.kt`, valeurs dans `Reglages.kt`) : ouverts par l'icône de la barre de recherche, ou par un appui long sur Maison, Travail ou Favoris. Ils règlent la flèche, le compteur,
   le panneau de limitation, leur affichage sans destination, la voix, la taille des noms de rues, le nom de la rue où tu roules, le carburant et la consommation (qui servent au coût du trajet ; 6,5 L/100 km sans réglage), les lieux gardés et les préférences de trajet. La voiture les suit en une seconde. Les péages sont exclus ; les
   autoroutes et les ferries sont évités quand un autre chemin existe. Un trajet en cours garde les préférences de son départ.
+- **Jour et nuit** (`Ecran.kt`) : réglage Automatique, Jour ou Nuit. Automatique suit le thème du téléphone et passe en sombre au coucher du soleil pendant un trajet, avec ou sans destination ; l'appli reste ensuite en sombre
+  jusqu'au lever du soleil, même trajet fini. Le téléphone calcule l'heure du coucher à partir de sa position, sans réseau. Dans la voiture, Android Auto décide.
 - **Télécharger en Wi-Fi seulement** : réglage éteint par défaut. Allumé, la carte du trajet et les tuiles routières gardées pour rouler sans réseau ne se téléchargent que sur un réseau qu'Android ne tient pas pour limité :
   le partage de connexion d'un autre téléphone compte en général comme limité. Un téléchargement commencé s'arrête en quittant le Wi-Fi et reprend au suivant. La carte affichée, les trajets et les alertes passent toujours par le réseau mobile.
 - **Journal des trajets** (`Journal.kt`) : un fichier par conduite, avec ou sans destination, sur le téléphone seulement. Les 20 derniers sont gardés, 5 Mo au plus chacun. Les paramètres permettent de l'enregistrer dans un fichier ou de
