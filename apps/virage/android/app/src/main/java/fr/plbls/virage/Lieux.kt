@@ -97,8 +97,8 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
 }
 
 @Throws(IOException::class, Refus::class, NonConnecte::class)
-fun demanderStations(session: Session, essence: Essence, reste: List<Point>): List<Lieu> = lireStations(
-  envoyerEscale(session, "trajets/carburant", JSONObject().put("geometrie", PolylineUtils.encode(reste, 6)).put("carburant", essence.code)),
+fun demanderStations(session: Session, essence: Essence, reste: List<Point>, route: EnRoute): List<Lieu> = lireStations(
+  envoyerEscale(session, "trajets/carburant", JSONObject().put("geometrie", PolylineUtils.encode(reste, 6)).put("carburant", essence.code).eviter(route)),
 )
 
 fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux").objets().map {

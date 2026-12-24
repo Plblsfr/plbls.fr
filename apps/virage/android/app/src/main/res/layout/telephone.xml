@@ -453,6 +453,16 @@
         </LinearLayout>
       </LinearLayout>
   
+      <ImageView
+        android:id="@+id/voies"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="12dp"
+        android:scaleType="fitStart"
+        android:tint="@color/encre"
+        android:visibility="gone" />
+  
       <LinearLayout
         android:id="@+id/ensuite"
         android:layout_width="match_parent"

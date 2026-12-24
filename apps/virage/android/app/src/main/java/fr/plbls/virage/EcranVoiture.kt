@@ -244,7 +244,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     val trajet = Trip.Builder().addDestination(Destination.Builder().setName(nom).build(), estimation(guidage))
     if (guidage.horsRoute) return trajet.setLoading(true).build()
     val etape = TravelEstimate.Builder(distance(guidage.distanceM), heure(guidage)).build()
-    return trajet.addStep(pas(guidage.prochaine), etape).build()
+    return trajet.addStep(pas(guidage.prochaine, guidage.voies), etape).build()
   }
 
   private fun estimation(guidage: Guidage) =
@@ -256,14 +256,18 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     if (metres < 1000) Distance.create(metres.toDouble(), Distance.UNIT_METERS)
     else Distance.create(metres / 1000.0, if (metres < 10_000) Distance.UNIT_KILOMETERS_P1 else Distance.UNIT_KILOMETERS)
 
-  private fun pas(manoeuvre: Manoeuvre): Step {
+  private fun pas(manoeuvre: Manoeuvre, voies: List<Voie> = emptyList()): Step {
     val texte = CarText.Builder(carContext.texteManoeuvre(manoeuvre))
-    if (manoeuvre.sortie > 0 && manoeuvre.nom.isNotEmpty()) texte.addVariant(carContext.texteSortie(manoeuvre.sortie))
+    if (manoeuvre.nom.isNotEmpty()) carContext.texteSortie(manoeuvre)?.let(texte::addVariant)
     val signe = manoeuvre.angle?.let {
       Maneuver.Builder(Maneuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW_WITH_ANGLE).setRoundaboutExitNumber(manoeuvre.sortie).setRoundaboutExitAngle(it)
     } ?: Maneuver.Builder(signe(manoeuvre.type).voiture)
     return Step.Builder(texte.build())
       .setManeuver(signe.setIcon(CarIcon.Builder(carContext.image(manoeuvre)).build()).build())
+      .apply {
+        voies.forEach { addLane(voie(it)) }
+        if (voies.isNotEmpty()) setLanesImage(CarIcon.Builder(IconCompat.createWithBitmap(carContext.dessinerVoies(voies))).build())
+      }
       .build()
   }
 
@@ -271,7 +275,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     guidage.arrive -> MessageInfo.Builder(carContext.getString(R.string.arrive)).setText(carContext.texteConsigne(guidage)).build()
     guidage.horsRoute -> RoutingInfo.Builder().setLoading(true).build()
     else -> RoutingInfo.Builder()
-      .setCurrentStep(pas(guidage.prochaine), distance(guidage.distanceM))
+      .setCurrentStep(pas(guidage.prochaine, guidage.voies), distance(guidage.distanceM))
       .apply { guidage.suivante?.let { setNextStep(pas(it)) } }
       .build()
   }

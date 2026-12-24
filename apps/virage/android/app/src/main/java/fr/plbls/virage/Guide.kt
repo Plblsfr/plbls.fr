@@ -31,6 +31,10 @@ private const val ENTREE_ROND = 26
 private const val SORTIE_ROND = 27
 private const val ABORDS_M = 30.0
 private const val ANGLE_MIN = 45
+private const val VOIES_M = 400
+private const val VOIES_BRETELLE_M = 2000
+
+data class Voie(val directions: Int, val prise: Int)
 
 data class Manoeuvre(
   val type: Int,
@@ -44,6 +48,8 @@ data class Manoeuvre(
   val apres: String,
   val rue: String = "",
   val angle: Int? = null,
+  val numero: String = "",
+  val voies: List<Voie> = emptyList(),
 )
 
 data class Guidage(
@@ -59,7 +65,11 @@ data class Guidage(
   val rue: String = "",
   val bretelle: Boolean = false,
   val rejoindre: Boolean = false,
-)
+) {
+  val voies get() = prochaine.voies.takeIf {
+    !horsRoute && !arrive && distanceM <= if (prochaine.type in BRETELLES) VOIES_BRETELLE_M else VOIES_M
+  }.orEmpty()
+}
 
 data class Consigne(val texte: String, val urgente: Boolean, val redire: () -> String?)
 

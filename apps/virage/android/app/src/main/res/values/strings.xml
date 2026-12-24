@@ -68,6 +68,8 @@
   <string name="recalcul">Recalcul en cours…</string>
   <string name="rejoindre">Rejoins la route tracée</string>
   <string name="sortie">%1$s sortie</string>
+  <string name="sortie_numero">Sortie %1$s</string>
+  <string name="voies">Voies à prendre en partant de la gauche : %1$s sur %2$d</string>
   <string name="puis">Puis</string>
   <string name="kmh">km/h</string>
   <string name="couper_voix">Couper la voix</string>
@@ -104,6 +106,7 @@
   <string name="bouchons">%s de bouchons</string>
   <string name="bouchons_inconnus">Bouchons inconnus</string>
   <string name="bouchons_partiels">Bouchons inconnus par endroits</string>
+  <string name="bouchons_jusqua">Bouchons inconnus après %s</string>
   <string name="route_fermee">Route fermée en chemin</string>
   <string name="autre_trajet">Autre trajet</string>
   <string name="detour_ferme">Évite une route fermée</string>

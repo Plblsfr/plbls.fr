@@ -84,6 +84,37 @@ class TrajetsTest {
   }
 
   @Test
+  fun signaleLesBouchonsVerifiesEnPartie() {
+    fun jusqua(trafic: String, distance: Int = 600_000) = ressource("trajets.json").let { reponse ->
+      reponse.getJSONArray("trajets").getJSONObject(0).put("distance_m", distance).put("trafic", JSONObject(trafic))
+      lireTrajets(reponse).first().bouchonsJusquaM
+    }
+    assertEquals(200_000, jusqua("""{"etat":"fraiche","active":true,"verifie_m":200000}"""))
+    assertEquals(200_000, jusqua("""{"etat":"ancienne","active":true,"verifie_m":200000}"""))
+    assertNull(jusqua("""{"etat":"fraiche","active":true,"verifie_m":149000}""", 150_000))
+    assertNull(jusqua("""{"etat":"fraiche","active":true}"""))
+    assertNull(jusqua("""{"etat":"absente","active":true,"verifie_m":0}"""))
+    assertNull(jusqua("""{"etat":"absente","active":false,"verifie_m":0}"""))
+  }
+
+  @Test
+  fun litLeNumeroDeSortieEtLesVoies() {
+    fun lire(type: Int, suite: String) = lireManoeuvre(JSONObject("""{"type":$type,"debut":0,"duree_s":1,"texte":"Prenez la sortie 12.",$suite}"""), 1)
+    val sortie = lire(20, """"numero":"12","panneau":"Lyon","voies":[[2,0],[32,32]]""")
+    assertEquals(listOf("12", "Lyon", listOf(Voie(2, 0), Voie(32, 32))), listOf(sortie.numero, sortie.nom, sortie.voies))
+    assertEquals("12" to "", lire(20, """"numero":"12"""").run { numero to nom })
+    assertEquals("" to "Prenez la sortie 12.", lire(27, """"numero":"12"""").run { numero to nom })
+    assertEquals(emptyList<Voie>(), lire(10, """"voies":[[2,0],[64,0]]""").voies)
+    assertEquals("" to emptyList<Voie>(), lire(20, """"rue":"A 75"""").run { numero to voies })
+  }
+
+  @Test
+  fun transmetLesPreferencesAuxStations() {
+    val corps = JSONObject().eviter(EnRoute(Lieu("Lyon", "", 45.76, 4.84), eviterPeages = true, eviterFerries = true))
+    assertEquals(listOf(true, false, true), listOf("eviter_peages", "eviter_autoroutes", "eviter_ferries").map(corps::getBoolean))
+  }
+
+  @Test
   fun litEtEcritLaConsommation() {
     assertEquals(listOf(6.5, 7.0, 40.0), listOf(" 6,5", "7", "40.0").map(::lireConso))
     listOf("", "0", "40,1", "-3", "1,2,3", "abc").forEach { assertNull(lireConso(it)) }

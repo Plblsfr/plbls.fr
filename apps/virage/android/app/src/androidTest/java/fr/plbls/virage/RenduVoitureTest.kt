@@ -108,6 +108,7 @@ class RenduVoitureTest {
     instrumentation.uiAutomation.grantRuntimePermission(contexte.packageName, Manifest.permission.ACCESS_FINE_LOCATION)
     val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
     val finir = virer.copy(type = 4, nom = "Arrivée")
+    val sortir = virer.copy(type = 20, nom = "Lyon", numero = "12", voies = listOf(Voie(2, 0), Voie(34, 32), Voie(32, 32)))
     val etape = Guidage(virer, finir, 250, 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = false)
     instrumentation.runOnMainSync {
       contexte.virage.session.connecte.value = true
@@ -134,6 +135,11 @@ class RenduVoitureTest {
       assertEquals(listOf("Maison", "Travail"), destinations.itemList!!.items.take(2).map { (it as Row).title.toString() })
       val stations = EcranStations(voiture).onGetTemplate() as ListTemplate
       assertEquals(contexte.getString(R.string.trajet_fini), stations.singleList!!.noItemsMessage.toString())
+      contexte.virage.guidage.value = etape.copy(prochaine = sortir)
+      ecran.annoncer(contexte.virage.guidage.value)
+      val sortie = (consigne() as RoutingInfo).currentStep!!
+      assertEquals("Sortie 12, Lyon", sortie.cue.toString())
+      assertEquals(listOf(listOf(false), listOf(false, true), listOf(true)), sortie.lanes.map { voie -> voie.directions.map { it.isRecommended } })
       contexte.virage.guidage.value = etape.copy(horsRoute = true)
       assertTrue((consigne() as RoutingInfo).isLoading)
       contexte.virage.guidage.value = null

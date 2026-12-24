@@ -4,7 +4,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
+import androidx.car.app.navigation.model.Lane
+import androidx.car.app.navigation.model.LaneDirection
 import androidx.car.app.navigation.model.Maneuver
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.IconCompat
@@ -19,11 +23,28 @@ private const val POINTE = 1.8f
 private const val PALE = 110
 private const val ECART_BRANCHES = 60
 
+private const val VOIE_DP = 44
+private const val COUDE = 13f
+private const val DEMI_TOUR = 180f
+
 private const val PASTILLE_DP = 34f
 private const val BORD_PASTILLE_DP = 2f
 private const val PART_MARGE = 0.2f
 
 class Signe(val icone: Int, val voiture: Int)
+
+class Branche(val bit: Int, val angle: Float, val voiture: Int)
+
+private val BRANCHES = listOf(
+  Branche(2, 0f, LaneDirection.SHAPE_STRAIGHT),
+  Branche(4, -135f, LaneDirection.SHAPE_SHARP_LEFT),
+  Branche(8, -90f, LaneDirection.SHAPE_NORMAL_LEFT),
+  Branche(16, -45f, LaneDirection.SHAPE_SLIGHT_LEFT),
+  Branche(32, 45f, LaneDirection.SHAPE_SLIGHT_RIGHT),
+  Branche(64, 90f, LaneDirection.SHAPE_NORMAL_RIGHT),
+  Branche(128, 135f, LaneDirection.SHAPE_SHARP_RIGHT),
+  Branche(256, DEMI_TOUR, LaneDirection.SHAPE_U_TURN_LEFT),
+)
 
 enum class Nature(val icone: Int, val fond: Int = R.color.signal, val encre: Int = R.color.encre_signal) {
   ZONE_DANGER(R.drawable.ic_gendarme, R.color.zone, R.color.encre_zone),
@@ -98,26 +119,83 @@ fun Context.texteConsigne(guidage: Guidage) = when {
 }
 
 fun Context.texteManoeuvre(manoeuvre: Manoeuvre): String {
-  if (manoeuvre.sortie == 0) return manoeuvre.nom
-  val sortie = texteSortie(manoeuvre.sortie)
+  val sortie = texteSortie(manoeuvre) ?: return manoeuvre.nom
   return if (manoeuvre.nom.isEmpty()) sortie else "$sortie, ${manoeuvre.nom}"
 }
 
-fun Context.texteSortie(numero: Int) = getString(R.string.sortie, if (numero == 1) "1re" else "${numero}e")
+fun Context.texteSortie(manoeuvre: Manoeuvre) = when {
+  manoeuvre.sortie > 0 -> getString(R.string.sortie, if (manoeuvre.sortie == 1) "1re" else "${manoeuvre.sortie}e")
+  manoeuvre.numero.isNotEmpty() -> getString(R.string.sortie_numero, manoeuvre.numero)
+  else -> null
+}
+
+fun Context.texteVoies(voies: List<Voie>): String {
+  val prises = voies.indices.filter { voies[it].prise != 0 }.joinToString(", ") { "${it + 1}" }
+  return getString(R.string.voies, prises, voies.size)
+}
+
+fun branches(masque: Int) = BRANCHES.filter { masque and it.bit != 0 }.ifEmpty { BRANCHES.take(1) }
+
+fun voie(voie: Voie): Lane = Lane.Builder().apply {
+  branches(voie.directions).forEach { addDirection(LaneDirection.create(it.voiture, it.bit and voie.prise != 0)) }
+}.build()
+
+fun Context.dessinerVoies(voies: List<Voie>): Bitmap {
+  val cote = (VOIE_DP * resources.displayMetrics.density).roundToInt()
+  val dessin = createBitmap(cote * voies.size, cote)
+  val pinceau = trait()
+  Canvas(dessin).apply {
+    scale(cote / COTE_SIGNE, cote / COTE_SIGNE)
+    voies.forEach { voie ->
+      branches(voie.directions).sortedBy { it.bit and voie.prise }.forEach {
+        pinceau.alpha = if (it.bit and voie.prise != 0) 255 else PALE
+        dessinerBranche(it.angle, pinceau)
+      }
+      translate(COTE_SIGNE, 0f)
+    }
+  }
+  return dessin
+}
 
 fun Context.image(manoeuvre: Manoeuvre): IconCompat =
   manoeuvre.angle?.let { IconCompat.createWithBitmap(dessinerRond(it)) } ?: IconCompat.createWithResource(this, signe(manoeuvre.type).icone)
 
+private fun trait() = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+  color = Color.WHITE
+  style = Paint.Style.STROKE
+  strokeWidth = 2.4f
+  strokeCap = Paint.Cap.ROUND
+  strokeJoin = Paint.Join.ROUND
+}
+
+private fun Canvas.dessinerBranche(angle: Float, pinceau: Paint) {
+  val trait = Path()
+  if (angle == DEMI_TOUR) {
+    trait.moveTo(16f, 21f)
+    trait.lineTo(16f, 9f)
+    trait.arcTo(8f, 5f, 16f, 13f, 0f, -180f, false)
+    trait.lineTo(8f, 17f)
+    trait.moveTo(5f, 14f)
+    trait.lineTo(8f, 17f)
+    trait.lineTo(11f, 14f)
+  } else {
+    val sens = Matrix().apply { setRotate(angle, CENTRE, COUDE) }
+    trait.moveTo(CENTRE, 5f)
+    trait.lineTo(CENTRE, COUDE)
+    trait.moveTo(CENTRE - 3f, 8f)
+    trait.lineTo(CENTRE, 5f)
+    trait.lineTo(CENTRE + 3f, 8f)
+    trait.transform(sens)
+    trait.moveTo(CENTRE, 21f)
+    trait.lineTo(CENTRE, COUDE)
+  }
+  drawPath(trait, pinceau)
+}
+
 private fun Context.dessinerRond(angle: Int): Bitmap {
   val cote = (SIGNE_DP * resources.displayMetrics.density).roundToInt()
   val dessin = createBitmap(cote, cote)
-  val pinceau = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = Color.WHITE
-    style = Paint.Style.STROKE
-    strokeWidth = 2.4f
-    strokeCap = Paint.Cap.ROUND
-    strokeJoin = Paint.Join.ROUND
-  }
+  val pinceau = trait()
   val tourne = angle.coerceIn(ECART_BRANCHES, 360 - ECART_BRANCHES).toFloat()
   Canvas(dessin).apply {
     scale(cote / COTE_SIGNE, cote / COTE_SIGNE)

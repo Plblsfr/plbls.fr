@@ -364,6 +364,12 @@ class EcranTelephone : ComponentActivity() {
     }
     findViewById<TextView>(R.id.dans).text = titreConsigne(guidage)
     findViewById<TextView>(R.id.rue).text = texteConsigne(guidage)
+    findViewById<ImageView>(R.id.voies).run {
+      val voies = guidage.voies
+      isVisible = voies.isNotEmpty()
+      setImageBitmap(if (voies.isEmpty()) null else dessinerVoies(voies))
+      contentDescription = if (voies.isEmpty()) null else texteVoies(voies)
+    }
     val suivante = guidage.suivante.takeUnless { guidage.horsRoute || guidage.arrive }
     findViewById<View>(R.id.ensuite).isVisible = suivante != null
     suivante?.let {

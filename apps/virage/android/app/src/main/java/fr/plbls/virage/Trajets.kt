@@ -17,6 +17,8 @@ import org.maplibre.geojson.utils.PolylineUtils
 
 private const val VITESSE_AVEC_CAP = 2f
 private const val CONSO_MAX_L_100 = 40.0
+private const val PART_VERIFIEE = 0.95
+private val SORTIES = 20..24
 
 data class Trajet(
   val genre: String,
@@ -31,6 +33,7 @@ data class Trajet(
   val retardS: Int = 0,
   val fermeture: Boolean = false,
   val bouchonsInconnus: Boolean = false,
+  val bouchonsJusquaM: Int? = null,
   val limites: List<Pair<Int, Limite>> = emptyList(),
   val secouru: Boolean = false,
 ) {
@@ -50,6 +53,9 @@ data class EnRoute(
 
 fun retrouver(trajets: List<Trajet>, ancien: Trajet?) = trajets.firstOrNull { it.genre == ancien?.genre } ?: trajets.first()
 
+fun JSONObject.eviter(route: EnRoute): JSONObject =
+  put("eviter_peages", route.eviterPeages).put("eviter_autoroutes", route.eviterAutoroutes).put("eviter_ferries", route.eviterFerries)
+
 class Refus(val raison: Int) : Exception()
 
 class NonConnecte : Exception()
@@ -62,9 +68,7 @@ fun Virage.demanderTrajets(position: Location, route: EnRoute, attenteMs: Int = 
   val corps = JSONObject()
     .put("depart", lieu(position.latitude, position.longitude).putOpt("cap", position.capUtile()))
     .put("arrivee", lieu(route.arrivee.latitude, route.arrivee.longitude))
-    .put("eviter_peages", route.eviterPeages)
-    .put("eviter_autoroutes", route.eviterAutoroutes)
-    .put("eviter_ferries", route.eviterFerries)
+    .eviter(route)
     .put("recalcul", recalcul)
     .put("carburant", reglages.essence.code)
     .putOpt("conso_l_100", reglages.consommation)
@@ -124,10 +128,13 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
   val peage = it.getJSONObject("peage")
   val routes = it.getJSONArray("routes")
   val trace = PolylineUtils.decode(it.getString("geometrie"), 6)
+  val distance = it.getInt("distance_m")
+  val trafic = it.optJSONObject("trafic")?.takeIf { t -> t.optBoolean("active") }
+  val absent = trafic?.optString("etat") == "absente"
   Trajet(
     genre = it.getString("type"),
     trace = trace,
-    distanceM = it.getInt("distance_m"),
+    distanceM = distance,
     dureeS = it.getInt("duree_s"),
     routes = (0 until routes.length()).map(routes::getString),
     peageCents = peage.getInt("montant_cents"),
@@ -136,24 +143,29 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
     manoeuvres = it.optJSONArray("manoeuvres").objets().map { manoeuvre -> lireManoeuvre(manoeuvre, trace.lastIndex) }.let { liste -> decrire(liste, trace) },
     retardS = it.optInt("retard_s"),
     fermeture = it.optBoolean("fermeture"),
-    bouchonsInconnus = it.optJSONObject("trafic")?.run { optBoolean("active") && optString("etat") == "absente" } == true,
+    bouchonsInconnus = absent,
+    bouchonsJusquaM = trafic?.optInt("verifie_m", distance)?.takeIf { m -> !absent && m < PART_VERIFIEE * distance },
     limites = it.optJSONArray("limites").tableaux().map { l -> l.getInt(0).coerceIn(0, trace.lastIndex) to Limite(if (l.isNull(1)) null else l.getInt(1), l.optBoolean(2)) },
   )
 }
 
 fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
   fun texte(cle: String) = if (manoeuvre.isNull(cle)) "" else manoeuvre.getString(cle)
+  val type = manoeuvre.getInt("type")
+  val numero = if (type in SORTIES) texte("numero") else ""
   return Manoeuvre(
-    type = manoeuvre.getInt("type"),
+    type = type,
     debut = manoeuvre.getInt("debut").coerceIn(0, fin),
     dureeS = manoeuvre.getDouble("duree_s"),
     sortie = manoeuvre.optInt("sortie"),
-    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { texte("texte") },
+    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { if (numero.isEmpty()) texte("texte") else "" },
     texte = texte("texte"),
     alerte = texte("alerte"),
     avant = texte("avant"),
     apres = texte("apres"),
     rue = texte("rue"),
+    numero = numero,
+    voies = manoeuvre.optJSONArray("voies").tableaux().map { Voie(it.optInt(0), it.optInt(1)) }.takeIf { voies -> voies.any { it.prise != 0 } }.orEmpty(),
   )
 }
 

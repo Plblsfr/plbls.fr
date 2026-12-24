@@ -139,6 +139,22 @@ class GuideTest {
     assertEquals("", sansNom[1].nom)
   }
 
+  @Test
+  fun montreLesVoiesAuBonMoment() {
+    fun voies(type: Int, distance: Int, horsRoute: Boolean = false) =
+      Guidage(manoeuvre(type, 1, 10.0, "A").copy(voies = listOf(Voie(2, 0), Voie(32, 32))), null, distance, 9000, 600, 0, horsRoute, false).voies.size
+    assertEquals(listOf(2, 0), listOf(voies(20, 2000), voies(20, 2100)))
+    assertEquals(listOf(2, 0), listOf(voies(10, 400), voies(10, 450)))
+    assertEquals(0, voies(20, 300, horsRoute = true))
+  }
+
+  @Test
+  fun dessineAuMoinsUneBrancheParVoie() {
+    assertEquals(listOf(0f), branches(0).map(Branche::angle))
+    assertEquals(listOf(0f), branches(512).map(Branche::angle))
+    assertEquals(listOf(0f, 45f), branches(34).map(Branche::angle))
+  }
+
   private fun Guide.rouler(positions: IntProgression, vitesse: Double, cap: Int? = null, est: Double = 0.0) =
     positions.mapIndexed { i, m -> avancer(nord(m.toDouble()), 3.0 + est / (DEGRE_M * 0.6947), 5.0, vitesse, i * 1000L, cap) }
 
