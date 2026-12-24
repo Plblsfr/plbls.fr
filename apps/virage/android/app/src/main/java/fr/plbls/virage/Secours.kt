@@ -188,7 +188,7 @@ private fun demandeItineraire(position: Location, route: EnRoute): JSONObject {
   val options = JSONObject().put("use_tolls", if (route.eviterPeages) 0.0 else 0.5).put("exclude_tolls", route.eviterPeages)
     .put("use_highways", if (route.eviterAutoroutes) 0.0 else 1.0).put("use_ferry", if (route.eviterFerries) 0.0 else 0.5)
   return JSONObject().put("locations", JSONArray(lieux)).put("costing", "auto")
-    .put("costing_options", JSONObject().put("auto", options)).put("units", "kilometers").put("language", "fr-FR")
+    .put("costing_options", JSONObject().put("auto", options)).put("units", "kilometers").put("language", "fr-FR").put("turn_lanes", true)
 }
 
 fun lireItineraire(reponse: JSONObject): Trajet? {
@@ -213,7 +213,9 @@ private fun traduire(manoeuvre: JSONObject, decalage: Int) = JSONObject()
   .put("duree_s", manoeuvre.optDouble("time", 0.0))
   .put("sortie", manoeuvre.optInt("roundabout_exit_count"))
   .putOpt("rue", manoeuvre.optJSONArray("street_names")?.optString(0))
+  .put("numero", manoeuvre.optJSONObject("sign")?.optJSONArray("exit_number_elements").objets().joinToString("/") { it.optString("text") })
   .put("panneau", manoeuvre.optJSONObject("sign")?.optJSONArray("exit_toward_elements").objets().take(2).joinToString { it.optString("text") })
+  .put("voies", JSONArray(manoeuvre.optJSONArray("lanes").objets().map { JSONArray(listOf(it.optInt("directions"), it.optInt("active"))) }))
   .put("texte", manoeuvre.optString("instruction"))
   .put("alerte", manoeuvre.optString("verbal_transition_alert_instruction"))
   .put("avant", manoeuvre.optString("verbal_pre_transition_instruction"))

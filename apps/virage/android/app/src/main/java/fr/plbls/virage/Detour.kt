@@ -143,8 +143,9 @@ suspend fun Virage.passerPar(etape: Lieu?): Int? {
 }
 
 suspend fun Virage.stationsDuTrajet(essence: Essence): Essai<List<Lieu>> {
-  val ligne = enRoute.value?.trajet?.trace?.takeIf { it.size > 1 }?.let(::Ligne) ?: return Essai(raison = R.string.trajet_fini)
+  val route = enRoute.value
+  val ligne = route?.trajet?.trace?.takeIf { it.size > 1 }?.let(::Ligne) ?: return Essai(raison = R.string.trajet_fini)
   val depuis = parcouru
   val reste: List<Point> = listOf(ligne.point(depuis)) + ligne.points.filterIndexed { i, _ -> ligne.cumul[i] > depuis }
-  return tenter(R.string.connexion_lieux) { demanderStations(session, essence, reste) }
+  return tenter(R.string.connexion_lieux) { demanderStations(session, essence, reste, route) }
 }

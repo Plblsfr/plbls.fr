@@ -2341,6 +2341,7 @@ mod tests {
         let r = ok(&e, "alice", "POST", "/trajets", avec_cap).await;
         for envoye in e.routes_valhalla().split_off(avant) {
             assert_eq!(envoye["directions_type"], "instructions");
+            assert_eq!(envoye["turn_lanes"], true);
             assert_eq!(envoye["locations"][0]["heading"], 359);
             assert_eq!(envoye["locations"][1]["heading"], Value::Null);
         }
@@ -2364,6 +2365,10 @@ mod tests {
         assert_eq!(manoeuvres.len(), 25);
         assert_eq!(manoeuvres[1]["debut"], 1);
         assert_eq!(manoeuvres[1]["rue"], "A75");
+        assert_eq!(
+            (&manoeuvres[1]["numero"], &manoeuvres[1]["voies"]),
+            (&json!(""), &json!([]))
+        );
         for x in t {
             assert_eq!(
                 x["total_cents"].as_i64().unwrap(),

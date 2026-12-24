@@ -176,6 +176,7 @@ fun Context.coutsTrajet(trajet: Trajet): List<String> = if (trajet.genre == HORS
   getString(R.string.route_fermee).takeIf { trajet.fermeture },
   texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
   getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
+  trajet.bouchonsJusquaM?.let { getString(R.string.bouchons_jusqua, texteDistance(it)) },
   when {
     trajet.peageCents == 0 -> getString(R.string.peage_aucun)
     trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))

@@ -101,7 +101,7 @@ class SecoursTest {
           {"type":1,"begin_shape_index":0,"time":100,"instruction":"Conduisez vers le nord.","verbal_pre_transition_instruction":"Partez."},
           {"type":4,"begin_shape_index":2,"time":0,"instruction":"Étape."}]},
         {"shape":"${forme(46.02, 46.03)}","maneuvers":[
-          {"type":20,"begin_shape_index":0,"time":145,"street_names":["A 75"],"sign":{"exit_toward_elements":[{"text":"Lyon"},{"text":"Vichy"},{"text":"Riom"}]}},
+          {"type":20,"begin_shape_index":0,"time":145,"street_names":["A 75"],"lanes":[{"directions":2},{"directions":34,"valid":32},{"directions":32,"active":32}],"sign":{"exit_number_elements":[{"text":"12"},{"text":"12a"}],"exit_toward_elements":[{"text":"Lyon"},{"text":"Vichy"},{"text":"Riom"}]}},
           {"type":4,"begin_shape_index":1,"time":0,"instruction":"Arrivée."}]}]}}""".replace("\\", "\\\\"),
     )
     val trajet = lireItineraire(reponse)!!
@@ -109,6 +109,7 @@ class SecoursTest {
     assertEquals(listOf(4, 3200, 245), listOf(trajet.trace.size, trajet.distanceM, trajet.dureeS))
     assertEquals(listOf(0, 2, 2, 3), trajet.manoeuvres.map(Manoeuvre::debut))
     assertEquals(listOf("Conduisez vers le nord.", "Étape", "Lyon, Vichy", "Arrivée"), trajet.manoeuvres.map(Manoeuvre::nom))
+    assertEquals("12/12a" to listOf(Voie(2, 0), Voie(34, 0), Voie(32, 32)), trajet.manoeuvres[2].run { numero to voies })
     assertNull(lireItineraire(JSONObject("{}")))
   }
 

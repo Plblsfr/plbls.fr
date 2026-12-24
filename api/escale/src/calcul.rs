@@ -215,7 +215,7 @@ fn manoeuvre_json(m: &Manoeuvre) -> Value {
     let c = &m.consigne;
     json!({
         "type": c.genre, "debut": m.debut, "duree_s": arrondi1(m.temps_s), "sortie": c.sortie,
-        "rue": m.rues.first(), "panneau": c.panneau, "texte": c.texte,
+        "rue": m.rues.first(), "numero": c.numero, "panneau": c.panneau, "voies": c.voies, "texte": c.texte,
         "alerte": c.alerte, "avant": c.avant, "apres": c.apres,
     })
 }

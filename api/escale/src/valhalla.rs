@@ -40,7 +40,9 @@ pub struct Manoeuvre {
 pub struct Consigne {
     pub genre: u64,
     pub sortie: u64,
+    pub numero: String,
     pub panneau: String,
+    pub voies: Vec<(u64, u64)>,
     pub texte: String,
     pub alerte: String,
     pub avant: String,
@@ -49,19 +51,32 @@ pub struct Consigne {
 
 fn lire_consigne(m: &Value) -> Consigne {
     let texte = |cle: &str| m[cle].as_str().unwrap_or_default().to_string();
+    let signe = |cle: &str, limite: usize, separateur: &str| {
+        m["sign"][cle]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e["text"].as_str())
+            .take(limite)
+            .collect::<Vec<_>>()
+            .join(separateur)
+    };
     Consigne {
         genre: m["type"].as_u64().unwrap_or(0),
         sortie: m["roundabout_exit_count"].as_u64().unwrap_or(0),
-        panneau: m["sign"]["exit_toward_elements"]
+        numero: signe("exit_number_elements", usize::MAX, "/"),
+        panneau: signe("exit_toward_elements", 2, ", "),
+        voies: m["lanes"]
             .as_array()
-            .map(|l| {
-                l.iter()
-                    .filter_map(|e| e["text"].as_str())
-                    .take(2)
-                    .collect::<Vec<_>>()
-                    .join(", ")
+            .into_iter()
+            .flatten()
+            .map(|v| {
+                (
+                    v["directions"].as_u64().unwrap_or(0),
+                    v["active"].as_u64().unwrap_or(0),
+                )
             })
-            .unwrap_or_default(),
+            .collect(),
         texte: texte("instruction"),
         alerte: texte("verbal_transition_alert_instruction"),
         avant: texte("verbal_pre_transition_instruction"),
@@ -418,6 +433,7 @@ impl Client {
             "units": "kilometers",
             "language": "fr-FR",
             "directions_type": if o.guidage { "instructions" } else { "maneuvers" },
+            "turn_lanes": o.guidage,
         });
         if !o.exclusions.is_empty() {
             corps["exclude_locations"] = o
@@ -538,7 +554,9 @@ mod tests {
                            {"time": 200, "length": 7.7, "begin_shape_index": 1, "end_shape_index": 2, "toll": true,
                             "type": 26, "roundabout_exit_count": 2, "instruction": "Entrez dans le rond-point.",
                             "verbal_pre_transition_instruction": "Prenez la 2e sortie.",
-                            "sign": {"exit_toward_elements": [{"text": "Lyon"}, {"text": "Moulins"}, {"text": "Nevers"}]}}]},
+                            "lanes": [{"directions": 2}, {"directions": 34, "valid": 32}, {"directions": 32, "active": 32}],
+                            "sign": {"exit_number_elements": [{"text": "12"}, {"text": "12a"}],
+                                     "exit_toward_elements": [{"text": "Lyon"}, {"text": "Moulins"}, {"text": "Nevers"}]}}]},
             {"shape": encoder_polyline6(&b), "summary": {"length": 7.7},
              "maneuvers": [{"time": 300, "length": 7.7, "begin_shape_index": 0, "end_shape_index": 1}]}
         ]}});
@@ -556,7 +574,9 @@ mod tests {
             Consigne {
                 genre: 26,
                 sortie: 2,
+                numero: "12/12a".into(),
                 panneau: "Lyon, Moulins".into(),
+                voies: vec![(2, 0), (34, 0), (32, 32)],
                 texte: "Entrez dans le rond-point.".into(),
                 avant: "Prenez la 2e sortie.".into(),
                 ..Consigne::default()

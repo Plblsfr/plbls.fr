@@ -37,7 +37,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
   péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture. Dans la voiture, l'écran de choix donne
-  la durée, le péage et le carburant de chaque trajet, le conseillé en premier. En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
+  la durée, le péage et le carburant de chaque trajet, le conseillé en premier. Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
 - **Départ sur un réseau faible** : le serveur a 8 s pour répondre, car lui seul donne les prix et les bouchons. Ensuite, le téléphone calcule aussi, s'il a gardé les routes, et la première réponse est prise. Un refus du serveur
   (accès, hors de France, aucun trajet) reste un refus.
 - **Reprendre un trajet** : débrancher la voiture arrête le guidage, mais la destination, l'étape qui reste et les préférences du trajet sont gardées sur le téléphone seul (`Carnet.kt`), pour la durée du trajet plus 4 h. Le
@@ -54,6 +54,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Arrivée** : à moins de 30 m du bout, à moins de 100 m après 2 min à l'arrêt, ou à moins de 300 m après 5 min (voiture garée un peu plus loin). Une étape est oubliée à moins de 150 m, ou 1 km après l'avoir dépassée sur le trajet.
 - **Ronds-points** : le panneau donne le numéro de la sortie et la rue qu'elle prend, avec un dessin où la branche à prendre est à sa vraie place, calculée sur le tracé. Le numéro vient de Valhalla, qui compte les
   sorties selon le sens de circulation du pays : ses tuiles doivent être construites avec les frontières (`build_admins`), sinon il est faux. « Quittez le rond-point » est dit 25 m avant la sortie, et pas du tout si l'entrée est à moins de 50 m.
+- **Sorties d'autoroute et voies** : le panneau écrit « Sortie 12, Lyon » quand OpenStreetMap connaît le numéro. À moins de 2 km d'une bretelle ou d'une fourche, 400 m ailleurs, une rangée de flèches montre les voies,
+  celles à prendre en clair et les autres pâles. Elle vient de `turn:lanes` d'OpenStreetMap et n'apparaît que si Valhalla sait quelle voie prendre. Le serveur et le téléphone donnent la même chose. La voix dit le numéro de sortie, pas la voie.
 - **Cadrage** (`Cadrage.kt`), sur le téléphone et dans la voiture : la voiture est en bas de la partie libre de l'écran et s'écarte du côté opposé au virage ; la vue recule si besoin, pour que la route reste visible jusqu'à la prochaine
   manœuvre, hors du panneau, et se resserre à son approche. Elle montre 22 s de route au plus, entre 500 m et 900 m : 800 m à 130 km/h. Zoomer à la main suspend ce cadrage jusqu'au bouton de recentrage.
 - **Téléphone à l'horizontale** : la consigne et le panneau sont dans une colonne à gauche, la carte à droite.
@@ -95,7 +97,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Modèle 3D importé** : un fichier `.glb` de 20 Mo et 150 000 triangles au plus, gardé sur le téléphone. Ses couleurs et ses textures de base sont reprises ; un bouton le tourne d'un quart de tour s'il est de travers. Les
     fichiers compressés (Draco, Meshopt), `.gltf`, `.obj` et `.stl` sont refusés, et les animations ignorées.
   - **Image importée** : choisie avec le sélecteur de photos d'Android, sans autorisation, elle reste à plat sur la carte. Elle est réduite à 256 px, arrondie si elle n'a pas de transparence. Son haut pointe vers l'avant.
-- **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour. En choisir une l'ajoute comme étape,
+- **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour, mesuré en évitant ce que le trajet évite (péages, autoroutes, bateaux). En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination. L'étape se retire par un bouton sur le téléphone, et en haut de cette liste dans la voiture.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Quand le serveur connaît leur sens, celles de l'autre sens sont ignorées. Elles sont en bleu, avec un gendarme, et un rond gendarme s'affiche au-dessus du compteur, à côté de la limitation, de 1500 m avant la zone jusqu'à sa fin, sans étiquette ni alerte Android Auto ;
   les autres alertes sont ambre, avec un signe par type (`Nature`, dans `Signes.kt`) : accident, bouchon, travaux, obstacle ou véhicule arrêté, route ou voie fermée, météo, limitation. Aucun contrôle routier n'est signalé.
