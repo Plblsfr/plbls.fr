@@ -328,13 +328,14 @@ class GuideTest {
   @Test
   fun espaceLesRecalculsInutiles() {
     val relances = Relances()
-    val lances = (0..120).filter { s -> relances.demander(s * 1000L).also { if (it) relances.aboutir() } }
+    fun ici(secondes: Int) = Point.fromLngLat(3.0, nord(10.0 * secondes))
+    val lances = (0..120).filter { s -> ici(s).let { ici -> relances.demander(s * 1000L, ici).also { if (it) relances.aboutir(ici) } } }
     assertEquals(listOf(0, 17, 48, 79, 110), lances)
     assertTrue(relances.loin)
     relances.revenir()
     assertFalse(relances.loin)
-    assertTrue(relances.demander(121_000))
-    assertFalse(relances.demander(125_000))
+    assertTrue(relances.demander(121_000, ici(0)))
+    assertFalse(relances.demander(125_000, ici(0)))
   }
 
   @Test

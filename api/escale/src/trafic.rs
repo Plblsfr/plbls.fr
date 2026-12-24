@@ -275,8 +275,12 @@ impl Trafic {
         }
     }
 
-    pub fn json(&self, etat: Etat) -> Value {
-        json!({"etat": etat.code(), "active": self.actif()})
+    pub fn json(&self, etat: Etat, longueur_m: f64) -> Value {
+        let verifie_m = match etat {
+            Etat::Absent => 0.0,
+            _ => longueur_m.min(PORTEE_M),
+        };
+        json!({"etat": etat.code(), "active": self.actif(), "verifie_m": verifie_m.round() as i64})
     }
 
     fn verrou(&self) -> MutexGuard<'_, HashMap<(i32, i32), Carreau>> {

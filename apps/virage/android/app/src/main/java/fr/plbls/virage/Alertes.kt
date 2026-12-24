@@ -38,7 +38,7 @@ data class Alerte(
   val source: String = "",
 )
 
-data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false)
+data class Bulletin(val alertes: List<Alerte>, val manquantes: Set<String>, val recu: Long, val echec: Boolean = false, val horizonM: Double = 0.0)
 
 data class Reperee(val alerte: Alerte, val debut: Double, val fin: Double, val ecart: Double = 0.0) {
   private val longueur by lazy { Ligne(alerte.points).longueur }

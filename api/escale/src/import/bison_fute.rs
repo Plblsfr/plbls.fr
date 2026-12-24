@@ -1,4 +1,4 @@
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Days, TimeDelta, Utc};
 use quick_xml::{Reader, events::Event};
 use sqlx::PgPool;
 
@@ -12,6 +12,7 @@ use crate::{
 const EPHEMERE_H: i64 = 24;
 const LIMITES_KMH: std::ops::RangeInclusive<f64> = 10.0..=130.0;
 const DETOUR_MAX: f64 = 1.5;
+const JOURS_CHERCHES: u64 = 8;
 
 #[derive(Debug, PartialEq)]
 pub struct Incident {
@@ -47,9 +48,79 @@ struct Brut {
     longueur: Option<i32>,
     kmh: Option<i16>,
     deux_sens: bool,
+    bretelle: bool,
+    periode: Option<Periode>,
+    hors_repos: bool,
+    incomprise: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Periode {
+    Jour,
+    Nuit,
+}
+
+impl Periode {
+    fn heures(self, debut: u32, fin: u32) -> (u32, u32) {
+        match self {
+            Periode::Jour => (
+                if (300..=720).contains(&debut) {
+                    debut
+                } else {
+                    420
+                },
+                if (721..=1320).contains(&fin) {
+                    fin
+                } else {
+                    1200
+                },
+            ),
+            Periode::Nuit => {
+                let fin = if fin <= 600 { fin } else { 360 };
+                let tenable = debut >= 1080 || debut < fin;
+                (if tenable { debut } else { 1260 }, fin)
+            }
+        }
+    }
+}
+
+fn creneau(
+    b: &Brut,
+    debut: DateTime<Utc>,
+    maintenant: DateTime<Utc>,
+) -> Option<(DateTime<Utc>, Option<DateTime<Utc>>)> {
+    let Some(periode) = b.periode.filter(|_| !b.incomprise) else {
+        return Some((debut, b.fin));
+    };
+    let borne = |t: Option<DateTime<Utc>>| t.map_or(u32::MAX, heure::minutes_locales);
+    let (ouvre, ferme) = periode.heures(borne(Some(debut)), borne(b.fin));
+    let veille = heure::date_locale(debut.max(maintenant)) - Days::new(1);
+    (0..=JOURS_CHERCHES)
+        .map(|i| veille + Days::new(i))
+        .filter(|jour| !(b.hors_repos && heure::jour_de_repos(*jour)))
+        .map(|jour| {
+            let lendemain = Days::new(u64::from(ferme <= ouvre));
+            let fin = heure::instant_local(jour + lendemain, ferme);
+            (
+                heure::instant_local(jour, ouvre).max(debut),
+                b.fin.map_or(fin, |f| f.min(fin)),
+            )
+        })
+        .find(|(d, f)| d < f && *f > maintenant)
+        .map(|(d, f)| (d, Some(f)))
 }
 
 fn nature(b: &Brut) -> Option<(&'static str, &'static str)> {
+    let lue = nature_ecrite(b)?;
+    match lue.0 {
+        "fermeture" | "limitation" if b.incomprise => None,
+        "fermeture" if b.bretelle => Some(("voie_fermee", "Bretelle fermée")),
+        "limitation" if b.bretelle => None,
+        _ => Some(lue),
+    }
+}
+
+fn nature_ecrite(b: &Brut) -> Option<(&'static str, &'static str)> {
     Some(match (b.nature.as_str(), b.precision.as_str()) {
         ("Accident", _) => ("accident", "Accident"),
         ("AbnormalTraffic", "slowTraffic") => ("bouchon", "Ralentissement"),
@@ -95,6 +166,7 @@ fn nettoyer(b: Brut, maintenant: DateTime<Utc>) -> Option<Incident> {
     if ephemere && b.version.unwrap_or(debut) < maintenant - TimeDelta::hours(EPHEMERE_H) {
         return None;
     }
+    let (debut, fin) = creneau(&b, debut, maintenant)?;
     let point = b.de.or(b.seul).or(b.vers).filter(|p| en_france(*p))?;
     let suite = b.vers.filter(|v| distance_m(point, *v) > 50.0);
     Some(Incident {
@@ -116,7 +188,7 @@ fn nettoyer(b: Brut, maintenant: DateTime<Utc>) -> Option<Incident> {
         kmh: b.kmh,
         geometrie: None,
         debut,
-        fin: b.fin,
+        fin,
     })
 }
 
@@ -177,7 +249,34 @@ pub fn lire(octets: &[u8], maintenant: DateTime<Utc>) -> Result<Vec<Incident>, S
 
 fn ranger(b: &mut Brut, pile: &[String], nom: &str, texte: &str) {
     let parent = pile.last().map(String::as_str).unwrap_or_default();
+    let dans = |balise: &str| pile.iter().any(|p| p == balise);
+    if dans("validPeriod") {
+        let lue = match (nom, texte.to_lowercase().as_str()) {
+            (_, "") => return,
+            ("value", "uniquement de jour") => Periode::Jour,
+            ("value", "uniquement de nuit") => Periode::Nuit,
+            _ => {
+                b.incomprise = true;
+                return;
+            }
+        };
+        b.incomprise |= b.periode.is_some_and(|p| p != lue);
+        b.periode = Some(lue);
+        return;
+    }
+    if dans("exceptionPeriod") {
+        if nom == "value" && texte.to_lowercase() == "week-end et jours fériés" {
+            b.hors_repos = true;
+        } else if !texte.is_empty() {
+            b.incomprise = true;
+        }
+        return;
+    }
     match nom {
+        "validPeriod" | "exceptionPeriod" => {
+            b.incomprise |= b.periode.is_none();
+        }
+        "carriageway" => b.bretelle = texte.to_lowercase().contains("sliproad"),
         "validityStatus" => b.statut = texte.to_string(),
         "overallStartTime" => b.debut = instant(texte),
         "overallEndTime" => b.fin = instant(texte),
@@ -349,6 +448,146 @@ pub mod tests {
         assert_eq!(
             restants.iter().map(|i| i.genre).collect::<Vec<_>>(),
             ["limitation"]
+        );
+    }
+
+    fn t(s: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc)
+    }
+
+    fn periodique(precision: &str, bornes: [&str; 2], periode: &str) -> String {
+        let nature = if precision.contains("Speed") {
+            "SpeedManagement"
+        } else {
+            "RoadOrCarriagewayOrLaneManagement"
+        };
+        let point = sommet("point", 44.8, 3.2);
+        evenement(
+            "p",
+            nature,
+            &format!(
+                "<ns2:overallEndTime>{}</ns2:overallEndTime>{periode}",
+                bornes[1]
+            ),
+            &point,
+            precision,
+        )
+        .replace("2026-12-22T13:49:00.479+01:00", bornes[0])
+    }
+
+    fn nommee(balise: &str, nom: &str) -> String {
+        format!(
+            r#"<ns2:{balise}><ns2:periodName><ns2:values><ns2:value lang="FR">{nom}</ns2:value></ns2:values></ns2:periodName></ns2:{balise}>"#
+        )
+    }
+
+    const FERMEE: &str = "<ns2:roadOrCarriagewayOrLaneManagementType>roadClosed</ns2:roadOrCarriagewayOrLaneManagementType>";
+    const VITESSE: &str = "<ns2:speedManagementType>speedRestrictionInOperation</ns2:speedManagementType><ns2:temporarySpeedLimit>50</ns2:temporarySpeedLimit>";
+    const ALTERNAT: &str = "<ns2:roadOrCarriagewayOrLaneManagementType>singleAlternateLineTraffic</ns2:roadOrCarriagewayOrLaneManagementType>";
+
+    fn en_cours(xml: &str, quand: &str) -> bool {
+        lire(xml.as_bytes(), t(quand))
+            .unwrap()
+            .iter()
+            .any(|i| i.debut <= t(quand) && i.fin.is_none_or(|f| f > t(quand)))
+    }
+
+    #[test]
+    fn fermee_uniquement_de_nuit() {
+        let bornes = ["2027-01-13T20:30:00+01:00", "2027-01-15T06:00:00+01:00"];
+        let nuit = periodique(FERMEE, bornes, &nommee("validPeriod", "Uniquement de nuit"));
+        for (quand, fermee) in [
+            ("2027-01-13T20:00:00+01:00", false),
+            ("2027-01-13T23:00:00+01:00", true),
+            ("2027-01-14T05:59:00+01:00", true),
+            ("2027-01-14T06:00:00+01:00", false),
+            ("2027-01-14T12:00:00+01:00", false),
+            ("2027-01-14T20:30:00+01:00", true),
+            ("2027-01-15T06:30:00+01:00", false),
+        ] {
+            assert_eq!(en_cours(&nuit, quand), fermee, "{quand}");
+        }
+        let l = lire(nuit.as_bytes(), t("2027-01-14T01:00:00+01:00")).unwrap();
+        assert_eq!(l[0].fin, Some(t("2027-01-14T06:00:00+01:00")));
+        assert_eq!(l[0].route, "A43");
+        let large = periodique(
+            FERMEE,
+            ["2027-01-13T14:00:00+01:00", "2027-01-20T12:00:00+01:00"],
+            &nommee("validPeriod", "Uniquement de nuit"),
+        );
+        assert!(!en_cours(&large, "2027-01-14T15:00:00+01:00"));
+        assert!(en_cours(&large, "2027-01-14T22:00:00+01:00"));
+    }
+
+    #[test]
+    fn de_jour_hors_week_end_et_feries() {
+        let bornes = ["2027-04-26T08:00:00+02:00", "2027-07-02T17:00:00+02:00"];
+        let jour = nommee("validPeriod", "Uniquement de jour");
+        let repos = nommee("exceptionPeriod", "week-end et jours fériés");
+        let xml = periodique(VITESSE, bornes, &format!("{jour}{repos}"));
+        for (quand, active) in [
+            ("2027-04-30T12:00:00+02:00", true),
+            ("2027-04-30T23:00:00+02:00", false),
+            ("2027-05-01T12:00:00+02:00", false),
+            ("2027-05-02T12:00:00+02:00", false),
+            ("2027-05-03T12:00:00+02:00", true),
+            ("2027-05-06T12:00:00+02:00", false),
+            ("2027-05-17T12:00:00+02:00", false),
+        ] {
+            assert_eq!(en_cours(&xml, quand), active, "{quand}");
+        }
+        assert!(en_cours(
+            &periodique(VITESSE, bornes, &jour),
+            "2027-05-01T12:00:00+02:00"
+        ));
+    }
+
+    #[test]
+    fn periode_non_comprise_ne_ferme_jamais() {
+        let bornes = ["2027-01-13T20:30:00+01:00", "2027-01-15T06:00:00+01:00"];
+        let midi = "2027-01-14T12:00:00+01:00";
+        let nuit = nommee("validPeriod", "Uniquement de nuit");
+        for periode in [
+            nommee("validPeriod", "Une semaine sur deux"),
+            nommee("exceptionPeriod", "week-end et jours fériés"),
+            format!("{nuit}{}", nommee("exceptionPeriod", "sauf riverains")),
+            format!("{nuit}{}", nommee("validPeriod", "Uniquement de jour")),
+            "<ns2:validPeriod></ns2:validPeriod>".into(),
+            "<ns2:validPeriod><ns2:recurringTimePeriodOfDay><ns2:startTimeOfPeriod>21:00:00</ns2:startTimeOfPeriod></ns2:recurringTimePeriodOfDay></ns2:validPeriod>".into(),
+        ] {
+            for precision in [FERMEE, VITESSE] {
+                let xml = periodique(precision, bornes, &periode);
+                for quand in [midi, "2027-01-14T01:00:00+01:00"] {
+                    assert!(!en_cours(&xml, quand), "{periode}");
+                }
+            }
+            assert!(en_cours(&periodique(ALTERNAT, bornes, &periode), midi));
+        }
+        assert!(en_cours(&periodique(FERMEE, bornes, ""), midi));
+    }
+
+    #[test]
+    fn bretelle_fermee_n_est_pas_la_route() {
+        let bornes = ["2027-01-13T20:30:00+01:00", "2027-01-15T06:00:00+01:00"];
+        let midi = t("2027-01-14T12:00:00+01:00");
+        let lire_sur = |precision: &str, voie: &str| {
+            let xml = periodique(precision, bornes, "").replace(
+                "<ns2:groupOfLocations>",
+                &format!("<ns2:groupOfLocations><ns2:carriageway>{voie}</ns2:carriageway>"),
+            );
+            let l = lire(xml.as_bytes(), midi).unwrap();
+            l.first().map(|i| (i.genre, i.titre.clone()))
+        };
+        for voie in ["slipRoads", "exitSlipRoad", "entrySlipRoad"] {
+            assert_eq!(
+                lire_sur(FERMEE, voie),
+                Some(("voie_fermee", "Bretelle fermée".into()))
+            );
+            assert_eq!(lire_sur(VITESSE, voie), None);
+        }
+        assert_eq!(
+            lire_sur(FERMEE, "mainCarriageway").map(|x| x.0),
+            Some("fermeture")
         );
     }
 }

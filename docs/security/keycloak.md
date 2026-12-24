@@ -14,10 +14,17 @@ Un client par type d'application, tous dans le même realm, et un scope commun q
 ## À faire
 
 - [ ] Créer le client scope `plbls-api` avec un mapper *Audience* (included custom audience `plbls-api`, ajouté à l'access token), et l'ajouter en *Default* à tous ces clients.
-- [ ] Activer *Revoke Refresh Token* (rotation) dans les réglages du realm.
-- [ ] Access token à 5 min ; SSO Session Idle selon le confort voulu (le gateway cale le TTL Redis sur `refresh_expires_in`).
+- [ ] Activer *Revoke Refresh Token* (rotation) dans les réglages du realm, avec *Refresh Token Max Reuse* à 1 ([pourquoi](#réponse-perdue)).
+- [ ] Access token à 5 min ; SSO Session Idle selon le confort voulu (le gateway cale le TTL Redis sur `refresh_expires_in`). *SSO Session Max* coupe la session même utilisée tous les jours : 10 h par défaut, trop court pour une appli de téléphone.
 - [ ] Pour chaque client public : *Proof Key for Code Exchange Code Challenge Method* = `S256`, *Direct access grants* désactivé.
 - [ ] Thème de login Keycloak aux couleurs de plbls.fr (optionnel, indépendant du gateway).
+
+## Réponse perdue
+
+Chaque renouvellement remplace le refresh token. Si la réponse se perd (tunnel, zone sans réseau), l'appli n'a que l'ancien, déjà utilisé : à *Refresh Token Max Reuse* 0, Keycloak refuse et la session est perdue.
+À 1, l'appli peut réessayer une fois avec le même token. Deux réponses perdues de suite sur le même token déconnectent encore.
+
+Le réglage vaut pour toutes les applis du realm. En échange, un refresh token volé juste après son usage peut encore servir une fois, tant que le suivant n'a pas servi. Un token plus ancien reste refusé.
 
 ## Inscription
 
