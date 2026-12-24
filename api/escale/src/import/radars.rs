@@ -9,20 +9,22 @@ use crate::{
     valhalla::{Arete, Client, ErreurRoutage},
 };
 
-const RAYON_M: u32 = 60;
+const RAYONS_M: [u32; 2] = [60, 150];
+const PLACE_SURE_M: f64 = 30.0;
+const DECIMALES_SURES: usize = 4;
 const DEVIATIONS: [f64; 5] = [0.0, 25.0, -25.0, 50.0, -50.0];
 const QUITTER: std::ops::RangeInclusive<u64> = 9..=21;
 const COUVERTURE_M: f64 = 30.0;
 const SENS: &str = include_str!("sens_radars.csv");
 const MEME_SENS: f64 = 60.0;
 const SENS_OPPOSE: f64 = 120.0;
-const MARGE_CHAUSSEE_M: f64 = 3.0;
 const MEME_CHAUSSEE_M: f64 = 1.0;
 
 #[derive(Debug, PartialEq)]
 pub struct Radar {
     pub numero: String,
     pub point: Point,
+    pub precis: bool,
     pub vitesse: Option<u32>,
 }
 
@@ -52,10 +54,15 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
         .iter()
         .filter_map(|l| {
             let nombre = |i| csv::nombre(csv::champ(l, Some(i)));
+            let decimales = |i| {
+                let texte = csv::champ(l, Some(i));
+                texte.split_once('.').map_or(0, |(_, d)| d.trim().len())
+            };
             let point = Point::new(nombre(lat)?, nombre(lon)?);
             en_france(point).then(|| Radar {
                 numero: csv::champ(l, Some(numero)).to_string(),
                 point,
+                precis: decimales(lat).min(decimales(lon)) >= DECIMALES_SURES,
                 vitesse: nombre(vitesse).map(|v| v as u32),
             })
         })
@@ -103,7 +110,7 @@ pub fn dans_le_sens(aretes: &[Arete], choisie: &Arete, radar: Point, sens: f64) 
             .min_by(|a, b| a.ecart_m.total_cmp(&b.ecart_m))
     };
     let bonne = voisines(0.0..=MEME_SENS)?;
-    if bonne.ecart_m > choisie.ecart_m + MARGE_CHAUSSEE_M {
+    if bonne.ecart_m > choisie.ecart_m || choisie.ecart_m > PLACE_SURE_M {
         return None;
     }
     let double_sens = voisines(SENS_OPPOSE..=180.0)
@@ -124,7 +131,6 @@ pub fn choisir(aretes: &[Arete]) -> Option<Arete> {
     };
     aretes
         .iter()
-        .filter(|a| a.ecart_m <= f64::from(RAYON_M))
         .min_by(|a, b| cout(a).total_cmp(&cout(b)))
         .cloned()
 }
@@ -226,16 +232,24 @@ pub async fn zones(valhalla: &Client, secret: &str, radars: &[Radar]) -> Result<
         if deja_couvert(&traces, r.point, None) {
             continue;
         }
-        let aretes = match valhalla.aretes(r.point, RAYON_M).await {
-            Err(ErreurRoutage::SansItineraire) => Vec::new(),
-            a => a.map_err(injoignable)?,
-        };
+        let mut aretes = Vec::new();
+        for rayon in RAYONS_M {
+            aretes = match valhalla.aretes(r.point, rayon).await {
+                Err(ErreurRoutage::SansItineraire) => Vec::new(),
+                a => a.map_err(injoignable)?,
+            };
+            aretes.retain(|a| a.ecart_m <= f64::from(rayon));
+            if !aretes.is_empty() {
+                break;
+            }
+        }
         let Some(choisie) = choisir(&aretes) else {
             sans_route += 1;
             continue;
         };
         let sens = publies
             .get(r.numero.as_str())
+            .filter(|_| r.precis)
             .and_then(|s| dans_le_sens(&aretes, &choisie, r.point, *s));
         let mut cap_zone = sens.as_ref().map(|a| a.cap);
         if cap_zone.is_some() && deja_couvert(&traces, r.point, cap_zone) {
@@ -331,6 +345,7 @@ mod tests {
         assert_eq!(l.len(), 2);
         assert_eq!((l[0].numero.as_str(), l[0].vitesse), ("12001", None));
         assert_eq!((l[1].point.lon, l[1].vitesse), (4.436502, Some(80)));
+        assert_eq!((l[0].precis, l[1].precis), (false, true));
         assert!(lire(b"autre;chose\n1;2\n").is_err());
     }
 
@@ -371,6 +386,9 @@ mod tests {
         let chaussees = [vers(0.0, -1.0, 6.0), vers(180.0, -1.0, 20.0)];
         assert_eq!(sens(&chaussees, 10.0), Some(0.0));
         assert_eq!(sens(&chaussees, 190.0), None);
+        let entre_deux = [vers(0.0, -1.0, 8.0), vers(180.0, 1.0, 6.0)];
+        assert_eq!(sens(&entre_deux, 10.0), None);
+        assert_eq!(sens(&[vers(0.0, -1.0, 61.0)], 10.0), None);
     }
 
     #[test]

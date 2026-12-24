@@ -1633,7 +1633,7 @@ mod tests {
         );
         let tarifs = "Entrée;Sortie;Classe 1;Classe 2\nA;B;20,00;30,00\n".to_string();
         let radars = format!(
-            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n4248;ETF;14/01/2006 00:00;130;+{};+3.0\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
+            "Num\u{e9}ro de radar;Type de radar;Date de mise en service;VMA ;Latitude; Longitude\n4248;ETF;14/01/2006 00:00;130;+{};+3.0000\n9002;ETF;14/01/2006 00:00;130;+40.1;+3.0\n",
             nord(200.0)
         );
         let radars: Vec<u8> = radars.chars().map(|c| c as u8).collect();

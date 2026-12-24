@@ -141,10 +141,10 @@ chaque source (`fraiche`, `ancienne`, `absente`) : une source en panne ne bloque
   (`/locate`, puis un `/route` qui y passe), et seul un tronçon de 4 km (autoroute), 2 km (hors agglomération) ou 300 m (agglomération : 50 km/h ou moins)
   est enregistré. L'appareil est entre 15 et 40 % ou entre 60 et 85 % du tronçon, à une place tirée d'un secret créé par la migration :
   stable d'un import à l'autre, jamais au centre. Position, numéro et type ne sont ni enregistrés, ni renvoyés, ni écrits dans les logs ; un
-  appareil déjà couvert par une zone n'en crée pas de seconde.
+  appareil déjà couvert par une zone n'en crée pas de seconde. La route est cherchée à 60 m, puis à 150 m : le fichier arrondit certaines positions à une centaine de mètres.
   Le fichier officiel ne donne pas le sens contrôlé. Il vient de `api/escale/src/import/sens_radars.csv` (numéro et cap), tiré des directions que le ministère publiait en 2018
   (« Rennes vers Lorient ») par `node scripts/virage/sens-radars.mjs <radars officiels> <radars 2018>`, pour les seuls appareils restés en place (même date de mise en service) ou remplacés exactement au même endroit, hors tourelles.
-  Le sens n'est retenu que si la place de l'appareil le confirme : au bord de la chaussée de ce sens, ou à droite d'une route à double sens. La zone porte alors `cap` et Virage l'ignore dans l'autre sens.
+  Le sens n'est retenu que si la place de l'appareil le confirme : au bord de la chaussée de ce sens, ou à droite d'une route à double sens. Une position donnée à moins de quatre décimales ne confirme rien. La zone porte alors `cap` et Virage l'ignore dans l'autre sens.
   Sinon (toutes les tourelles, les radars à double sens et les cas douteux), la zone vaut pour les deux sens : une alerte en trop plutôt qu'une alerte manquée.
 - **Incidents** : Bison Futé (routes nationales non concédées). Seuls les évènements en cours d'une liste fermée de types sont gardés ; les
   commentaires libres et tout ce qui touche à un contrôle routier ne sont pas lus. Un accident, un bouchon ou un véhicule arrêté sans mise à jour depuis

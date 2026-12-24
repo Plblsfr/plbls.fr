@@ -45,7 +45,7 @@ fun Context.pastille(nature: Nature): Bitmap {
   val cote = (PASTILLE_DP * densite).roundToInt()
   val marge = (MARGE_PASTILLE_DP * densite).roundToInt()
   val pinceau = Paint(Paint.ANTI_ALIAS_FLAG)
-  val dessin = createBitmap(cote, cote)
+  val dessin = createBitmap(cote, cote).also { it.density = resources.displayMetrics.densityDpi }
   Canvas(dessin).apply {
     pinceau.color = getColor(nature.encre)
     drawCircle(cote / 2f, cote / 2f, cote / 2f, pinceau)
