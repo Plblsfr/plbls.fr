@@ -7,6 +7,56 @@
     <item name="android:colorAccent">@color/rose_fonce</item>
     <item name="android:fontFamily">@font/instrument</item>
     <item name="android:textColor">@color/encre</item>
+    <item name="android:alertDialogTheme">@style/Fenetre</item>
+    <item name="android:datePickerDialogTheme">@style/Fenetre.Date</item>
+  </style>
+
+  <style name="Fenetre.Fond" parent="android:Theme.Material.Light.Dialog.Alert" />
+
+  <style name="Fenetre" parent="Fenetre.Fond">
+    <item name="android:buttonBarNegativeButtonStyle">@style/Fenetre.Refuser</item>
+    <item name="android:buttonBarNeutralButtonStyle">@style/Fenetre.Retirer</item>
+    <item name="android:buttonBarPositiveButtonStyle">@style/Fenetre.Accepter</item>
+    <item name="android:colorAccent">@color/rose_fonce</item>
+    <item name="android:colorBackground">@color/papier</item>
+    <item name="android:dialogCornerRadius">28dp</item>
+    <item name="android:fontFamily">@font/instrument</item>
+    <item name="android:textColorPrimary">@color/encre</item>
+    <item name="android:windowTitleStyle">@style/Fenetre.Titre</item>
+  </style>
+
+  <style name="Fenetre.Date">
+    <item name="android:datePickerStyle">@style/Fenetre.Calendrier</item>
+    <item name="android:windowMinWidthMajor">0dp</item>
+    <item name="android:windowMinWidthMinor">0dp</item>
+  </style>
+
+  <style name="Fenetre.Calendrier" parent="android:Widget.Material.DatePicker">
+    <item name="android:headerBackground">@color/papier_2</item>
+  </style>
+
+  <style name="Fenetre.Titre" parent="">
+    <item name="android:fontFamily">@font/bricolage</item>
+    <item name="android:textColor">@color/encre</item>
+    <item name="android:textFontWeight">600</item>
+    <item name="android:textSize">20sp</item>
+  </style>
+
+  <style name="Fenetre.Refuser" parent="Puce">
+    <item name="android:background">@drawable/pilule_fenetre</item>
+    <item name="android:backgroundTint">@color/papier_3</item>
+    <item name="android:minHeight">64dp</item>
+  </style>
+
+  <style name="Fenetre.Accepter" parent="Fenetre.Refuser">
+    <item name="android:backgroundTint">@color/encre</item>
+    <item name="android:layout_marginStart">8dp</item>
+    <item name="android:textColor">@color/encre_inverse</item>
+  </style>
+
+  <style name="Fenetre.Retirer" parent="Fenetre.Refuser">
+    <item name="android:backgroundTint">@android:color/transparent</item>
+    <item name="android:textColor">@color/danger</item>
   </style>
 
   <style name="Theme.Virage.Voiture" parent="">

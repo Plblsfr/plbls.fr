@@ -458,7 +458,7 @@ class EcranTelephone : ComponentActivity() {
 
   private fun montrerSources() {
     val texte = AlertDialog.Builder(this).setTitle(R.string.sources).setMessage(getText(R.string.sources_detail))
-      .setPositiveButton(R.string.fermer, null).show().findViewById<TextView>(android.R.id.message)
+      .setPositiveButton(R.string.fermer, null).ouvrir().findViewById<TextView>(android.R.id.message)
     texte?.movementMethod = LinkMovementMethod.getInstance()
   }
 

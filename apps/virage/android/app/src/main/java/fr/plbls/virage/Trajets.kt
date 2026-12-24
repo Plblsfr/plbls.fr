@@ -19,6 +19,27 @@ private const val VITESSE_AVEC_CAP = 2f
 private const val CONSO_MAX_L_100 = 40.0
 private const val PART_VERIFIEE = 0.95
 private val SORTIES = 20..24
+private val TUTOIEMENT = mapOf(
+  "vous êtes arrivé à votre destination" to "tu es à destination",
+  "vous êtes arrivé à" to "tu es à",
+  "vous arriverez à votre destination" to "tu arriveras à destination",
+  "vous arriverez" to "tu arriveras",
+  "votre destination" to "ta destination",
+  "prenez" to "prends",
+  "continuez" to "continue",
+  "entrez" to "entre",
+  "tournez" to "tourne",
+  "gardez" to "garde",
+  "serrez" to "serre",
+  "quittez" to "quitte",
+  "restez" to "reste",
+  "sortez" to "sors",
+  "faites" to "fais",
+  "conduisez" to "conduis",
+  "allez" to "va",
+  "insérez-vous" to "insère-toi",
+)
+private val VOUVOIEMENT = Regex("(?<=^|[.,] | et )(${TUTOIEMENT.keys.joinToString("|")})(?= |\\.|$)", RegexOption.IGNORE_CASE)
 
 data class Trajet(
   val genre: String,
@@ -151,8 +172,14 @@ fun lireTrajets(reponse: JSONObject): List<Trajet> = reponse.optJSONArray("traje
   )
 }
 
+fun tutoyer(phrase: String) = VOUVOIEMENT.replace(phrase) {
+  val tu = TUTOIEMENT.getValue(it.value.lowercase())
+  if (it.value.first().isUpperCase()) tu.replaceFirstChar(Char::uppercase) else tu
+}
+
 fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
   fun texte(cle: String) = if (manoeuvre.isNull(cle)) "" else manoeuvre.getString(cle)
+  fun phrase(cle: String) = tutoyer(texte(cle))
   val type = manoeuvre.getInt("type")
   val numero = if (type in SORTIES) texte("numero") else ""
   return Manoeuvre(
@@ -160,11 +187,11 @@ fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
     debut = manoeuvre.getInt("debut").coerceIn(0, fin),
     dureeS = manoeuvre.getDouble("duree_s"),
     sortie = manoeuvre.optInt("sortie"),
-    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { if (numero.isEmpty()) texte("texte") else "" },
-    texte = texte("texte"),
-    alerte = texte("alerte"),
-    avant = texte("avant"),
-    apres = texte("apres"),
+    nom = texte("panneau").ifEmpty { texte("rue") }.ifEmpty { if (numero.isEmpty()) phrase("texte") else "" },
+    texte = phrase("texte"),
+    alerte = phrase("alerte"),
+    avant = phrase("avant"),
+    apres = phrase("apres"),
     rue = texte("rue"),
     numero = numero,
     voies = manoeuvre.optJSONArray("voies").tableaux().map { Voie(it.optInt(0), it.optInt(1)) }.takeIf { voies -> voies.any { it.prise != 0 } }.orEmpty(),

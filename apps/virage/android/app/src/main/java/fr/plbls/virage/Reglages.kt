@@ -30,9 +30,7 @@ enum class Reglage(val titre: Int, val detail: Int, val defaut: Boolean) {
   STATISTIQUES(R.string.stats_accord, R.string.stats_accord_detail, false),
 }
 
-val CONDUITE = listOf(
-  Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.DIRE_EXCES, Reglage.GRANDS_NOMS, Reglage.NOM_RUE, Reglage.WIFI_SEUL,
-)
+val CONDUITE = listOf(Reglage.VITESSE, Reglage.LIMITATION, Reglage.SANS_DESTINATION, Reglage.GRANDS_NOMS, Reglage.NOM_RUE, Reglage.WIFI_SEUL)
 val PREFERENCES = listOf(Reglage.EVITER_PEAGES, Reglage.EVITER_AUTOROUTES, Reglage.EVITER_FERRIES)
 
 class Reglages(private val contexte: Context) {

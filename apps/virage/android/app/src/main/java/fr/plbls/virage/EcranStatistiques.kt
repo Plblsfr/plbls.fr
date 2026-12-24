@@ -54,11 +54,11 @@ class EcranStatistiques : ComponentActivity() {
       isChecked = virage.statistiques.accord
       setOnClickListener { if (isChecked) demanderAccord() else retirerAccord() }
     }
-    findViewById<View>(R.id.effacer).setOnClickListener {
+    findViewById<View>(R.id.effacer).ligne(R.drawable.ic_supprimer, getString(R.string.effacer_stats), couleur = R.color.danger) {
       AlertDialog.Builder(this).setTitle(R.string.effacer_stats).setMessage(R.string.effacer_stats_detail)
         .setPositiveButton(R.string.effacer) { _, _ -> effacer() }
         .setNegativeButton(R.string.annuler, null)
-        .show()
+        .ouvrir()
     }
     afficherPeriode()
   }
@@ -93,39 +93,41 @@ class EcranStatistiques : ComponentActivity() {
 
   private fun lire() {
     lecture?.cancel()
-    montrer(null, getString(R.string.chargement))
+    montrer(emptyList(), getString(R.string.chargement))
     lecture = lifecycleScope.launch {
       virage.statistiques.envoyer()
-      val essai = tenter(R.string.stats_connexion) { listOfNotNull(lireBilan(lireSablier(virage.session, cheminStats(periode, du, au)))) }
-      val bilan = essai.valeur?.firstOrNull()
-      montrer(bilan, essai.raison?.let(::getString) ?: getString(R.string.stats_vides).takeIf { bilan == null })
+      val essai = tenter(R.string.stats_connexion) { lireBilan(lireSablier(virage.session, cheminStats(periode, du, au))) }
+      val groupes = essai.valeur.orEmpty()
+      montrer(groupes, essai.raison?.let(::getString) ?: getString(R.string.stats_vides).takeIf { groupes.isEmpty() })
       findViewById<View>(R.id.reessayer).isVisible = essai.raison != null
     }
   }
 
-  fun montrer(bilan: Bilan?, message: String?) {
+  fun montrer(groupes: List<Groupe>, message: String?) {
     findViewById<View>(R.id.reessayer).isVisible = false
     findViewById<TextView>(R.id.message).run {
       isVisible = message != null
       text = message
     }
-    findViewById<TextView>(R.id.distance).run {
-      isVisible = bilan != null
-      text = bilan?.distance
-    }
-    findViewById<LinearLayout>(R.id.mesures).run {
+    findViewById<LinearLayout>(R.id.groupes).run {
       removeAllViews()
-      bilan?.mesures?.forEach { (titre, valeur) ->
-        val ligne = layoutInflater.inflate(R.layout.mesure, this, false)
-        ligne.findViewById<TextView>(R.id.titre).setText(titre)
-        ligne.findViewById<TextView>(R.id.valeur).text = valeur
-        addView(ligne)
-      }
+      groupes.forEach { addView(carte(it)) }
     }
     val attente = virage.statistiques.enAttente
     findViewById<TextView>(R.id.attente).run {
       isVisible = attente > 0
       text = resources.getQuantityString(R.plurals.stats_en_attente, attente, attente)
+    }
+  }
+
+  private fun LinearLayout.carte(groupe: Groupe) = (layoutInflater.inflate(R.layout.groupe, this, false) as LinearLayout).apply {
+    findViewById<TextView>(R.id.titre).setText(groupe.titre)
+    findViewById<TextView>(R.id.chiffre).text = groupe.chiffre
+    groupe.mesures.forEach { (titre, valeur) ->
+      val ligne = layoutInflater.inflate(R.layout.mesure, this, false)
+      ligne.findViewById<TextView>(R.id.titre).setText(titre)
+      ligne.findViewById<TextView>(R.id.valeur).text = valeur
+      addView(ligne)
     }
   }
 
@@ -137,7 +139,7 @@ class EcranStatistiques : ComponentActivity() {
       .setPositiveButton(R.string.stats_accepter) { _, _ -> virage.statistiques.accord = true }
       .setNegativeButton(R.string.annuler) { _, _ -> refuser() }
       .setOnCancelListener { refuser() }
-      .show()
+      .ouvrir()
   }
 
   private fun retirerAccord() {
@@ -145,7 +147,7 @@ class EcranStatistiques : ComponentActivity() {
     AlertDialog.Builder(this).setTitle(R.string.stats_arretees).setMessage(R.string.stats_arretees_detail)
       .setPositiveButton(R.string.effacer) { _, _ -> effacer() }
       .setNegativeButton(R.string.stats_garder, null)
-      .show()
+      .ouvrir()
   }
 
   private fun effacer() {
@@ -153,7 +155,7 @@ class EcranStatistiques : ComponentActivity() {
       val efface = virage.statistiques.effacer()
       if (efface) {
         lecture?.cancel()
-        montrer(null, getString(R.string.stats_vides))
+        montrer(emptyList(), getString(R.string.stats_vides))
       }
       Toast.makeText(this@EcranStatistiques, if (efface) R.string.stats_effacees else R.string.stats_non_effacees, Toast.LENGTH_LONG).show()
     }

@@ -16,9 +16,9 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
 import android.view.LayoutInflater
 import android.view.View
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -35,17 +35,23 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 const val AJOUTER = "ajouter"
+private const val ANNULATION_MS = 8000
 
 class EcranParametres : ComponentActivity() {
   private val choixImage = registerForActivityResult(PickVisualMedia()) { importer(it, Forme.IMAGE) }
   private val choixModele = registerForActivityResult(OpenDocument()) { importer(it, Forme.MODELE) }
+
+  private var annulation: Job? = null
 
   private val choixJournal = registerForActivityResult(CreateDocument("text/plain"), ::enregistrerJournal)
 
@@ -64,13 +70,15 @@ class EcranParametres : ComponentActivity() {
     afficherEssences()
     afficherConsommation()
     afficherLieux()
-    findViewById<View>(R.id.statistiques).setOnClickListener { startActivity(Intent(this, EcranStatistiques::class.java)) }
-    findViewById<View>(R.id.enregistrer_journal).setOnClickListener {
+    findViewById<View>(R.id.statistiques).ligne(R.drawable.ic_statistiques, getString(R.string.voir_statistiques), page = true) {
+      startActivity(Intent(this, EcranStatistiques::class.java))
+    }
+    findViewById<View>(R.id.enregistrer_journal).ligne(R.drawable.ic_enregistrer, getString(R.string.journal_enregistrer)) {
       if (virage.journal.vide()) prevenir(R.string.journal_vide) else choixJournal.launch(getString(R.string.journal_fichier))
     }
-    findViewById<View>(R.id.effacer_journal).setOnClickListener { effacerJournal() }
+    findViewById<View>(R.id.effacer_journal).ligne(R.drawable.ic_supprimer, getString(R.string.journal_effacer), couleur = R.color.danger) { effacerJournal() }
     findViewById<View>(R.id.compte).isVisible = virage.session.connecte.value
-    findViewById<View>(R.id.deconnexion).setOnClickListener { deconnecter() }
+    findViewById<View>(R.id.deconnexion).ligne(R.drawable.ic_deconnexion, getString(R.string.se_deconnecter)) { deconnecter() }
   }
 
   private fun prevenir(texte: Int) = Toast.makeText(this, texte, Toast.LENGTH_LONG).show()
@@ -90,11 +98,12 @@ class EcranParametres : ComponentActivity() {
         prevenir(R.string.journal_efface)
       }
       .setNegativeButton(R.string.annuler, null)
-      .show()
+      .ouvrir()
   }
 
   private fun deconnecter() {
-    AlertDialog.Builder(this).setTitle(R.string.deconnexion_titre).setMessage(R.string.deconnexion_detail)
+    AlertDialog.Builder(this).setTitle(R.string.deconnexion_titre)
+      .setMessage(if (virage.statistiques.accord) R.string.deconnexion_detail_stats else R.string.deconnexion_detail)
       .setPositiveButton(R.string.se_deconnecter) { _, _ ->
         virage.statistiques.accord = false
         virage.session.deconnecter(virage.portee)
@@ -102,7 +111,7 @@ class EcranParametres : ComponentActivity() {
         finish()
       }
       .setNegativeButton(R.string.annuler, null)
-      .show()
+      .ouvrir()
   }
 
   override fun onResume() {
@@ -147,7 +156,7 @@ class EcranParametres : ComponentActivity() {
     )
     findViewById<View>(R.id.tourner).run {
       isVisible = fleche.forme == Forme.MODELE
-      setOnClickListener { changer(fleche.copy(quarts = (fleche.quarts + 1) % 4)) }
+      ligne(R.drawable.ic_demi_tour, getString(R.string.tourner_modele)) { changer(fleche.copy(quarts = (fleche.quarts + 1) % 4)) }
     }
     findViewById<LinearLayout>(R.id.tailles).puces(Taille.entries, fleche.taille, { getString(it.titre) }) { changer(fleche.copy(taille = it)) }
     findViewById<LinearLayout>(R.id.contours).puces(Contour.entries, fleche.contour, { getString(it.titre) }) { changer(fleche.copy(contour = it)) }
@@ -194,13 +203,19 @@ class EcranParametres : ComponentActivity() {
   }
 
   private fun afficherReglages() {
+    afficherDiction()
+    remplir(R.id.voix) { addView(interrupteur(Reglage.DIRE_EXCES)) }
     remplir(R.id.conduite) {
-      addView(interrupteur(R.string.consignes_voix, R.string.consignes_voix_detail, !virage.voix.muette.value) { virage.voix.basculer() })
       CONDUITE.forEach { addView(interrupteur(it)) }
       addView(interrupteur(Reglage.MUSIQUE.titre, Reglage.MUSIQUE.detail, virage.musiqueVisible(), ::reglerMusique))
     }
     remplir(R.id.journal) { addView(interrupteur(Reglage.JOURNAL_POSITIONS)) }
     remplir(R.id.preferences) { PREFERENCES.forEach { addView(interrupteur(it)) } }
+  }
+
+  private fun afficherDiction(): Unit = findViewById<LinearLayout>(R.id.dictions).puces(Diction.entries, virage.voix.diction, { getString(it.titre) }) {
+    virage.voix.choisir(it)
+    afficherDiction()
   }
 
   private fun reglerMusique(active: Boolean) {
@@ -213,7 +228,7 @@ class EcranParametres : ComponentActivity() {
         virage.reglages[Reglage.MUSIQUE] = false
         afficherReglages()
       }
-      .show()
+      .ouvrir()
   }
 
   private fun demanderMusique() = startActivity(
@@ -246,87 +261,125 @@ class EcranParametres : ComponentActivity() {
     afficherEssences()
   }
 
-  private fun afficherConsommation() = findViewById<Button>(R.id.consommation).run {
-    text = virage.reglages.consommation?.let { getString(R.string.consommation, texteConso(it)) } ?: getString(R.string.consommation_absente)
-    setOnClickListener { modifierConsommation() }
+  private fun afficherConsommation() {
+    val litres = virage.reglages.consommation
+    findViewById<View>(R.id.consommation).ligne(
+      R.drawable.ic_carburant,
+      getString(if (litres == null) R.string.consommation_absente else R.string.ta_consommation),
+      litres?.let { getString(R.string.consommation, texteConso(it)) }.orEmpty(),
+    ) { modifierConsommation() }
   }
 
-  private fun modifierConsommation() {
-    val champ = EditText(this).apply {
-      setText(virage.reglages.consommation?.let(::texteConso))
-      setSelection(length())
-      hint = getString(R.string.consommation_titre)
+  private fun modifierConsommation() = saisir(
+    R.string.consommation_titre, getString(R.string.consommation_detail), virage.reglages.consommation?.let(::texteConso).orEmpty(), R.string.consommation_refusee,
+    if (virage.reglages.consommation == null) null else R.string.effacer,
+    {
+      virage.reglages.consommation = null
+      afficherConsommation()
+    },
+    {
       inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
       keyListener = DigitsKeyListener.getInstance("0123456789,.")
-    }
-    AlertDialog.Builder(this).setTitle(R.string.consommation_titre).setMessage(R.string.consommation_detail)
-      .setView(encadrer(champ))
-      .setPositiveButton(R.string.enregistrer) { _, _ ->
-        val litres = lireConso(champ.text.toString())
-        if (litres == null) Toast.makeText(this, R.string.consommation_refusee, Toast.LENGTH_LONG).show()
-        else virage.reglages.consommation = litres
-        afficherConsommation()
-      }
-      .setNeutralButton(R.string.effacer) { _, _ ->
-        virage.reglages.consommation = null
-        afficherConsommation()
-      }
-      .setNegativeButton(R.string.annuler, null)
-      .show()
+    },
+  ) { texte ->
+    val litres = lireConso(texte)
+    if (litres != null) virage.reglages.consommation = litres
+    afficherConsommation()
+    litres != null
   }
 
-  private fun encadrer(champ: EditText) = FrameLayout(this).apply {
-    val marge = resources.getDimensionPixelSize(R.dimen.marge_panneau)
-    setPadding(marge, 0, marge, 0)
-    addView(champ)
+  private fun saisir(
+    titre: Int, detail: String, valeur: String, refus: Int, retrait: Int?, retirer: () -> Unit, regler: EditText.() -> Unit = {}, enregistrer: (String) -> Boolean,
+  ) {
+    val vue = layoutInflater.inflate(R.layout.saisie, null)
+    val erreur = vue.findViewById<TextView>(R.id.erreur)
+    val champ = vue.findViewById<EditText>(R.id.champ).apply {
+      regler()
+      hint = getString(titre)
+      setText(valeur)
+      setSelection(length())
+      doAfterTextChanged { erreur.isVisible = false }
+    }
+    val fenetre = AlertDialog.Builder(this).setTitle(titre).setMessage(detail).setView(vue)
+      .setPositiveButton(R.string.enregistrer, null)
+      .setNegativeButton(R.string.annuler, null)
+      .apply { if (retrait != null) setNeutralButton(retrait) { _, _ -> retirer() } }
+      .ouvrir()
+    fenetre.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+      if (enregistrer(champ.text.toString().trim())) return@setOnClickListener fenetre.dismiss()
+      erreur.setText(refus)
+      erreur.isVisible = true
+    }
   }
 
   private fun afficherLieux(): Unit = remplir(R.id.lieux) {
     Repere.entries.forEach { repere ->
-      virage.carnet.lieux(repere).forEach { lieu ->
-        val ligne = layoutInflater.inflate(R.layout.lieu, this, false)
-        ligne.findViewById<ImageView>(R.id.image).setImageResource(repere.icone)
-        ligne.findViewById<TextView>(R.id.nom).text = lieu.nom
-        ligne.findViewById<TextView>(R.id.precision).text = lieu.detail
-        ligne.setOnClickListener { modifier(repere, lieu) }
-        addView(ligne)
+      virage.carnet.lieux(repere).forEachIndexed { rang, lieu ->
+        ajouterLigne().ligne(repere.icone, lieu.nom, lieu.detail) { modifier(repere, lieu, rang) }
       }
-      val ajouter = layoutInflater.inflate(R.layout.ajouter, this, false) as Button
-      ajouter.setText(repere.ajouter)
-      ajouter.setOnClickListener {
+      ajouterLigne().ligne(R.drawable.ic_plus, getString(repere.ajouter)) {
         setResult(RESULT_OK, Intent().putExtra(AJOUTER, repere.name))
         finish()
       }
-      addView(ajouter)
     }
   }
 
-  private fun modifier(repere: Repere, lieu: Lieu) {
-    val champ = EditText(this).apply {
-      setText(lieu.nom)
-      setSelection(length())
-      hint = getString(R.string.nom_lieu)
-      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+  private fun LinearLayout.ajouterLigne() = layoutInflater.inflate(R.layout.lieu, this, false).also(::addView)
+
+  private fun modifier(repere: Repere, lieu: Lieu, rang: Int) = saisir(
+    R.string.nom_lieu, lieu.detail, lieu.nom, R.string.nom_lieu_vide, R.string.supprimer,
+    {
+      virage.carnet.retirer(repere, lieu)
+      afficherLieux()
+      proposerAnnulation(getString(R.string.lieu_supprime, lieu.nom)) {
+        virage.carnet.remettre(repere, lieu, rang)
+        afficherLieux()
+      }
+    },
+  ) { nom ->
+    if (nom.isNotEmpty()) virage.carnet.renommer(repere, lieu, nom)
+    afficherLieux()
+    nom.isNotEmpty()
+  }
+
+  private fun proposerAnnulation(texte: String, annuler: () -> Unit) {
+    val barre = findViewById<View>(R.id.annulation)
+    barre.isVisible = true
+    findViewById<TextView>(R.id.supprime).text = texte
+    findViewById<View>(R.id.annuler).setOnClickListener {
+      annulation?.cancel()
+      barre.isVisible = false
+      annuler()
     }
-    AlertDialog.Builder(this).setTitle(R.string.nom_lieu).setMessage(lieu.detail)
-      .setView(encadrer(champ))
-      .setPositiveButton(R.string.enregistrer) { _, _ ->
-        val nom = champ.text.toString().trim()
-        if (nom.isNotEmpty()) virage.carnet.renommer(repere, lieu, nom)
-        afficherLieux()
-      }
-      .setNeutralButton(R.string.supprimer) { _, _ ->
-        virage.carnet.retirer(repere, lieu)
-        afficherLieux()
-      }
-      .setNegativeButton(R.string.annuler, null)
-      .show()
+    annulation?.cancel()
+    annulation = lifecycleScope.launch {
+      delay(getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(ANNULATION_MS, AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_TEXT).toLong())
+      barre.isVisible = false
+    }
   }
 
   private fun remplir(liste: Int, contenu: LinearLayout.() -> Unit) = findViewById<LinearLayout>(liste).run {
     removeAllViews()
     contenu()
   }
+}
+
+fun View.ligne(icone: Int, nom: String, detail: String = "", page: Boolean = false, couleur: Int = R.color.encre, faire: () -> Unit) {
+  findViewById<ImageView>(R.id.image).run {
+    setImageResource(icone)
+    imageTintList = context.getColorStateList(couleur)
+  }
+  findViewById<TextView>(R.id.nom).run {
+    text = nom
+    setTextColor(context.getColor(couleur))
+  }
+  findViewById<TextView>(R.id.precision).run {
+    text = detail
+    isVisible = detail.isNotEmpty()
+  }
+  findViewById<View>(R.id.eloignement).isVisible = false
+  if (page) findViewById<TextView>(R.id.valeur).setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_ouvrir, 0)
+  setOnClickListener { faire() }
 }
 
 fun <T> LinearLayout.puces(choix: List<T>, choisi: T, nom: (T) -> String, choisir: (T) -> Unit) {

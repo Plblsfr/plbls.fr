@@ -73,4 +73,12 @@ class FileVocaleTest {
     passee = true
     assertNull(file.suivant(40_000))
   }
+
+  @Test
+  fun alertesSeulementGardeLesAlertesSansLesVirages() {
+    fun dites(diction: Diction) = Parole.entries.filter(diction::dit)
+    assertEquals(Parole.entries, dites(Diction.TOUT))
+    assertEquals(listOf(Parole.ALERTE), dites(Diction.ALERTES))
+    assertEquals(emptyList<Parole>(), dites(Diction.RIEN))
+  }
 }
