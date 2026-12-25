@@ -110,8 +110,10 @@
         {#each partages as p (p.id)}
           <li>
             <span class="partager-qui"><PersonneCompte sub={p.account} nom={p.name || p.email} /></span>
-            <select class="plbls-select" aria-label="Droit de {nomDe(p)}" value={p.role} onchange={(e) => void changer(p, e.currentTarget.value as R)}>{#each droits as d (d.valeur)}<option value={d.valeur}>{d.label}</option>{/each}</select>
-            <BoutonIcone icone="x" label="Retirer l’accès de {nomDe(p)}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void enlever(p)} />
+            <span class="partager-droit">
+              <select class="plbls-select" aria-label="Droit de {nomDe(p)}" value={p.role} onchange={(e) => void changer(p, e.currentTarget.value as R)}>{#each droits as d (d.valeur)}<option value={d.valeur}>{d.label}</option>{/each}</select>
+              <BoutonIcone icone="x" label="Retirer l’accès de {nomDe(p)}" titre="Retirer l’accès" tailleIcone={16} onclick={() => void enlever(p)} />
+            </span>
           </li>
         {/each}
       </ul>
@@ -130,7 +132,8 @@
   .partager-pied :global(.plbls-button) { max-width: 100%; }
   .partager-gens { display: flex; flex-direction: column; margin: 0; padding: 0; border-top: 1px solid var(--trait); list-style: none; }
   .partager-gens li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid var(--trait); }
-  .partager-qui { flex: 1 1 100px; min-width: 0; }
-  .partager-gens .plbls-select { flex: none; width: auto; }
+  .partager-qui { flex: 1 1 80px; min-width: 0; }
+  .partager-droit { display: flex; flex: none; align-items: center; gap: 8px; }
+  .partager-gens .plbls-select { width: auto; }
   @media (pointer: coarse) { .partager-autre { min-height: 44px; } }
 </style>
