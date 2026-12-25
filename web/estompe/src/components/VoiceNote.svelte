@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, BoutonIcone } from '@plbls/ui-svelte'
+  import VoiceMessage from './VoiceMessage.svelte'
   import { onDestroy, onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
@@ -149,7 +150,7 @@
 
 <svelte:window onpointermove={move} onpointerup={release} onpointercancel={interrupted} />
 
-<div class="composer-in voice-note" class:cancel={gesture === 'cancel'} class:lock={gesture === 'lock'} class:review={rec.state === 'review'} role="group" aria-label="Message vocal">
+<div class="composer-in voice-note" class:cancel={gesture === 'cancel'} class:lock={gesture === 'lock'} class:tenu={holding} class:review={rec.state === 'review'} role="group" aria-label="Message vocal">
   {#if starting}
     <span class="vn-note grow">Ouverture du micro…</span>
   {:else if rec.state === 'recording' && holding}
@@ -168,10 +169,10 @@
   {:else if rec.state === 'review'}
     <div class="vn-row">
       <button class="v-ib vn-dgr" onclick={() => discard()} aria-label="Supprimer le message vocal" title="Supprimer" disabled={sending}><Icon name="corbeille" /></button>
-      <audio class="listen" controls src={preview} preload="metadata"></audio>
-      {#if failed}<span class="vn-err" role="alert">Envoi impossible.</span>{/if}
+      {#if rec.take}<VoiceMessage apercu={preview} attachment={{ id: '', name: rec.take.name, mime: rec.take.blob.type, size: rec.take.blob.size, expired: false, kind: 'voice', duration_ms: rec.take.duration, waveform: rec.take.waveform }} />{/if}
       <button class="composer-send" class:is-busy={sending} onclick={submit} disabled={sending} aria-label={failed ? 'Réessayer' : 'Envoyer le message vocal'} title={failed ? 'Réessayer' : 'Envoyer'}><Icon name="envoi" size={18} /></button>
     </div>
+    {#if failed}<span class="vn-err" role="alert">Le message n’est pas parti. Il est gardé ici : réessaie.</span>{/if}
     {#if !transcriptionOn()}{:else if transcribing}<span class="vn-note"><Icon name="onde" size={14} /> Transcription…</span>
     {:else if known !== null}
       <label class="vn-tr">
@@ -183,7 +184,7 @@
 </div>
 
 <style>
-  .voice-note { align-items: center; flex-wrap: wrap; }
+  .voice-note { align-items: center; flex-wrap: nowrap; }
   .voice-note.review { flex-direction: column; align-items: stretch; gap: 10px; }
   .voice-note.cancel { box-shadow: inset 0 0 0 2px var(--danger); border-radius: var(--r-l); }
   .voice-note.lock { box-shadow: inset 0 0 0 2px var(--encre); border-radius: var(--r-l); }
@@ -192,16 +193,16 @@
   .rec i { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: pulse 1.2s ease-in-out infinite; }
   .wave { display: flex; align-items: center; gap: 2px; height: 32px; min-width: 60px; color: var(--rose-fonce); }
   .wave span { flex: 1; max-width: 3px; min-height: 3px; border-radius: 2px; background: currentColor; }
-  .hint { color: var(--gris); font-size: 13px; white-space: nowrap; }
+  .hint { color: var(--gris); font-size: 13px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .vn-hold { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--rose); color: var(--encre); flex: none; }
   .vn-note { display: inline-flex; align-items: center; gap: 6px; color: var(--gris); font-size: 14px; }
   .vn-err { color: var(--danger); font-size: 14px; }
   .vn-dgr { color: var(--danger); }
-  .listen { flex: 1; min-width: 0; height: 36px; }
   .vn-tr { display: grid; gap: 6px; }
   .vn-tr-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--gris); }
   .transcript { resize: vertical; }
   .vn-transcribe { align-self: flex-start; cursor: pointer; }
+  @media (max-width: 400px) { .tenu .wave { display: none; } .tenu .hint { flex: 1; text-align: right; } }
   @keyframes pulse { 50% { opacity: 0.3; } }
   @media (prefers-reduced-motion: reduce) { .rec i { animation: none; } }
   :global(:root[data-motion='reduit']) .rec i { animation: none; }

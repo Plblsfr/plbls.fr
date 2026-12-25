@@ -11,7 +11,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 - **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
-- **Utilitaires** : [confirmer · saisir](#confirmer--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
+- **Utilitaires** : [confirmer · garder · saisir](#confirmer--garder--saisir), [ctx · menuFrom](#ctx--menufrom), [relancer](#relancer), [pieger · bouclerTab · surcoucheOuverte](#pieger--bouclertab--surcoucheouverte), [fermableParRetour · fermerDerniere · fermerOuvertes · nombreOuvertes · surOuvertes](#fermableparretour--fermerderniere--fermerouvertes--nombreouvertes--surouvertes), [octets · duree · pluriel](#octets--duree--pluriel)
 
 ## Actions
 
@@ -482,12 +482,13 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 
 ## Utilitaires
 
-### confirmer · saisir
+### confirmer · garder · saisir
 
-`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `Demande` : `{ titre, message?, action?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.
 
 ```svelte
 await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
+if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', enregistrer))) return
 ```
 
 ### ctx · menuFrom

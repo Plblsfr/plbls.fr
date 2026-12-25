@@ -41,7 +41,7 @@
   let bot = $state({ to: '', content: '' })
   let installers = $state({ windows: '…', android: '…' })
 
-  const fail = (e: unknown) => notify.error(e, 'Action impossible')
+  const fail = (e: unknown) => notify.error(e, 'L’action n’a pas abouti. Réessaie.')
   const act = async (f: () => Promise<unknown>, reload: () => Promise<unknown>) => { try { await f(); await reload() } catch (e) { fail(e) } }
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const yes = (b: boolean) => (b ? 'configuré' : 'non configuré')
@@ -62,7 +62,7 @@
       const r = await api.botMessage(bot.content.trim(), bot.to.trim())
       info = `${r.sent} message(s) envoyé(s)`
       bot.content = ''
-    } catch (e) { fail(e) }
+    } catch (e) { notify.error(e, 'Le message n’est pas parti. Il est gardé, réessaie.') }
   }
 
   $effect(() => { if (current) app.adminVue = current })
@@ -141,13 +141,13 @@
     <AdminReports {fail} />
 
   {:else if current === 'nouveautes'}
-    <NouveautesAdmin {fail} />
+    <NouveautesAdmin />
 
   {:else if current === 'evenements'}
-    <EvenementsAdmin {fail} />
+    <EvenementsAdmin />
 
   {:else if current === 'limites'}
-    <LimitesAdmin {fail} />
+    <LimitesAdmin />
 
   {:else if current === 'bot'}
     <section class="v-card adm-card adm-narrow">
@@ -252,7 +252,7 @@
     <AccesAdmin />
 
   {:else if current === 'composants'}
-    <EspaceDiffere charger={() => import('@plbls/ui-svelte/vitrine')} />
+    <EspaceDiffere dedans charger={() => import('@plbls/ui-svelte/vitrine')} />
   {/if}
 </div>
 

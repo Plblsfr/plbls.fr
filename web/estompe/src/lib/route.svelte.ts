@@ -1,4 +1,4 @@
-/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/films · #/regie/<section>[/<id>[/<détail>]] · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
+/** Routeur minimal sur le hash : #/ · #/s/<serveur>/<salon>[/<message>][?onglet=<onglet>] · #/s/<serveur>/parametres[/<section>] · #/dm/<id>[/<message>] · #/join/<code> · #/parametres[/<page>] · #/admin/<section>[/<id>] · #/films · #/regie/<section>[/<id>[/<détail>]] · #/stats[/<sous-section>[/<id>[/<détail>]]] · #/tirelire[/<onglet>[/<id>]] · #/griffon[/<vue>[/<id>]] · #/pellicule[/<vue>[/<id>]] · #/voyages[/v|partage|vehicules[/<id>[/feuille]]] · #/<espace de la plateforme>/<section> ; partout, `?<requête>` porte le filtre, l'onglet, la période et le mot cherché (`router.parametre`, `router.regler`) */
 import { fermerOuvertes } from '@plbls/ui-svelte'
 import { tick, untrack } from 'svelte'
 import { cheminDe, Historique, normaliser } from './historique'
@@ -49,7 +49,7 @@ const suiteDe = (...parts: Array<string | number | undefined>) => parts.filter((
 
 export const hrefs = {
   home: () => '#/',
-  channel: (serverId: string, channelId?: string) => `#/s/${serverId}${channelId ? '/' + channelId : ''}`,
+  channel: (serverId: string, channelId?: string, onglet = '') => `#/s/${serverId}${channelId ? '/' + channelId : ''}${onglet ? '?onglet=' + onglet : ''}`,
   dm: (id: string) => `#/dm/${id}`,
   reglagesServeur: (serverId: string, section?: string) => `#/s/${serverId}/parametres${suiteDe(section)}`,
   parametres: (section?: string) => `#/parametres${suiteDe(section)}`,

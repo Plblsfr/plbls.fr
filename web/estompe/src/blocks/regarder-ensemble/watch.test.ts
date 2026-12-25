@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from '../../vendor/plbls-ui/plbls-ui.esm.min.js'
 import { notify } from '../../lib/ui'
 import { averageColor, clock, coverCrop } from '../musique/music'
-import { autoRoom, clockOffset, correction, expectedPosition, lastAction, playerError, roomKind, stale } from './watch'
+import { clockOffset, correction, expectedPosition, lastAction, peutPiloter, playerError, presents, roomKind, salonDuFilm, situation, stale } from './watch'
 import { SyncEngine, type Io } from './watchsync'
 import { providers, type Adapter, type PState } from './providers'
 import { ApiError, filmsApi } from '../../lib/api'
@@ -47,12 +47,30 @@ describe('salon cinéma', () => {
     expect(roomKind('watch')).toBe('voice')
     expect(roomKind('music')).toBe('voice')
   })
-  it('ne choisit seul un salon que si l\'on y est déjà, ou s\'il est le seul et que l\'on n\'est dans aucun autre', () => {
-    const rooms = [{ id: 'c1' }]
-    expect(autoRoom(rooms, 'c1')).toEqual({ id: 'c1' })
-    expect(autoRoom(rooms, null)).toEqual({ id: 'c1' })
-    expect(autoRoom(rooms, 'v1')).toBeNull()
-    expect(autoRoom([{ id: 'c1' }, { id: 'c2' }], null)).toBeNull()
+  const film = (video: string) => ({ provider: 'film', video })
+  it('reconnaît le film déjà en cours dans un salon', () => {
+    expect(situation(undefined, ['film:f1'])).toBe('libre')
+    expect(situation(film('f1'), ['film:f1'])).toBe('meme')
+    expect(situation(film('f2'), ['film:f1'])).toBe('autre')
+    expect(situation({ provider: 'youtube', video: 'f1' }, ['film:f1'])).toBe('autre')
+  })
+  it('retrouve la séance d’un ami, sauf dans un salon fermé pour moi', () => {
+    const etats = { ferme: { state: film('f1') }, cine: { state: film('f1') }, autre: { state: film('f2') } }
+    expect(salonDuFilm(etats, ['f1'], (id) => id !== 'ferme')).toBe('cine')
+    expect(salonDuFilm(etats, ['f3'], () => true)).toBeUndefined()
+  })
+  it('laisse l’hôte seul changer de film', () => {
+    expect(peutPiloter(undefined, 'moi')).toBe(true)
+    expect(peutPiloter({ host: 'lea', host_only: true }, 'moi')).toBe(false)
+    expect(peutPiloter({ host: 'moi', host_only: true }, 'moi')).toBe(true)
+    expect(peutPiloter({ host: 'lea', host_only: false }, 'moi')).toBe(true)
+  })
+  it('annonce les présents', () => {
+    expect(presents([])).toBe('Personne pour l’instant')
+    expect(presents(['Léa'])).toBe('Léa y est')
+    expect(presents(['Léa', 'Mia'])).toBe('Léa et Mia y sont')
+    expect(presents(['Léa', 'Mia', 'Tom'])).toBe('Léa, Mia et Tom y sont')
+    expect(presents(['Léa', 'Mia', 'Tom', 'Zoé'])).toBe('Léa, Mia et 2 autres y sont')
   })
 })
 

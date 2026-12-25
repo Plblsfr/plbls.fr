@@ -1,17 +1,37 @@
-import { api } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { hrefs, router } from '../../lib/route.svelte'
+import { app } from '../../lib/store.svelte'
 import type { SessionKind } from '../../lib/types'
+import { salonDuFilm } from '../regarder-ensemble/watch'
 import { voice } from '../vocal/voice.svelte'
 
-/** « Regarder ensemble » (ou Music2gether, `kind` music) dans un salon vocal : on le rejoint au besoin, puis la première vidéo est lue et les suivantes forment la file. */
-export async function startWatching(serverId: string, voiceChannelId: string, links: string[], kind: SessionKind = 'watch') {
-  if (voice.channelId !== voiceChannelId || voice.state === 'idle') await voice.join(voiceChannelId)
-  await api.watchStart(voiceChannelId, links[0], links.slice(1, 50), kind)
-  router.go(hrefs.channel(serverId, voiceChannelId))
+async function entrer(serverId: string, salon: string, kind: SessionKind) {
+  if (voice.channelId !== salon || voice.state === 'idle') await voice.join(salon, { muet: true })
+  if (voice.channelId !== salon || voice.state === 'idle') throw new ApiError(409, 'voice_failed', voice.error || 'Connexion au vocal impossible.')
+  if (kind !== 'music') voice.grand = salon
+  router.go(hrefs.channel(serverId, salon))
 }
 
-/** « Rejoindre » une séance en cours : le salon vocal s'ouvre, la session s'y affiche. */
-export async function joinSession(serverId: string, voiceChannelId: string) {
-  router.go(hrefs.channel(serverId, voiceChannelId))
-  if (voice.channelId !== voiceChannelId || voice.state === 'idle') await voice.join(voiceChannelId)
+/** « Regarder ensemble » (ou Music2gether, `kind` music) dans un salon vocal : on le rejoint au besoin, micro coupé, puis la première vidéo est lue et les suivantes forment la file. */
+export async function startWatching(serverId: string, salon: string, links: string[], kind: SessionKind = 'watch') {
+  await entrer(serverId, salon, kind)
+  await api.watchStart(salon, links[0], links.slice(1, 50), kind)
 }
+
+/** « Rejoindre » une séance en cours : on entre micro coupé, la session s'affiche en grand. */
+export const joinSession = entrer
+
+export async function ajouterALaSuite(serverId: string, salon: string, links: string[], kind: SessionKind) {
+  await entrer(serverId, salon, kind)
+  for (const l of links) await api.watchEnqueue(salon, l, kind)
+}
+
+export function seanceDuFilm(ids: string[]): { film: string; libelle: string } {
+  const salon = salonDuFilm(app.cinema, ids, (id) => app.can(app.channel(id)?.server.id, 'connect', id))
+  if (!salon) return { film: ids[0], libelle: 'Regarder ensemble' }
+  const { video, host } = app.cinema[salon].state
+  const nom = host === app.meId ? '' : app.voice[salon]?.find((p) => p.user_id === host)?.pseudo
+  return { film: video, libelle: `Rejoindre la séance${nom ? ` ${de(nom)}` : ''}` }
+}
+
+const de = (nom: string) => (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(nom) ? `d’${nom}` : `de ${nom}`)

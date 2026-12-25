@@ -5,6 +5,10 @@
 .stage-grid { display: grid; gap: 12px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); }
 .stage-grid.solo { width: min(100%, 960px); justify-self: center; }
 .stage.focus { grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; }
+@media (min-width: 901px) {
+  .stage.focus.dessin { grid-template-columns: minmax(0, 1fr) 124px; }
+  .dessin > .stage-strip { grid-auto-rows: 104px; }
+}
 .stage-main { display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .stage-strip { display: grid; gap: 10px; grid-auto-rows: 140px; align-content: start; overflow-y: auto; }
 .stage-hint { position: absolute; left: 24px; right: 24px; bottom: 96px; margin: 0; text-align: center; }
@@ -18,6 +22,10 @@
 .theater-exit:hover { background: var(--papier-3); }
 .theater-exit:focus-visible { outline: none; box-shadow: var(--anneau); }
 
+.vc-alerte { flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; padding: 10px 12px; font-size: 14px; }
+.vc-alerte .alerte-corps { flex: 1 1 160px; }
+.vc-alerte .alerte-action { gap: 6px; }
+.stage > .vc-alerte { position: absolute; left: 50%; bottom: 96px; z-index: 4; width: min(600px, calc(100% - 16px)); transform: translateX(-50%); box-shadow: var(--o2); }
 .share-banner { position: absolute; left: 50%; top: 12px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 16px); padding: 6px 8px 6px 12px; overflow-x: auto; transform: translateX(-50%); border: 1px solid var(--rose-fonce); border-radius: var(--r-p); background: color-mix(in srgb, var(--rose-fonce) 16%, var(--surface)); color: var(--encre); box-shadow: var(--o2); font-size: 13px; white-space: nowrap; }
 .share-banner-ic { display: inline-flex; color: var(--rose-texte); }
 .share-banner-n { color: var(--encre-2); }
@@ -184,6 +192,8 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vseen { right: 8px; }
 .vplay { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .vplay-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--rose); color: var(--encre); box-shadow: var(--o2); opacity: 0; transform: scale(0.9); transition: opacity var(--d) var(--sortie), transform var(--d-l) var(--ressort); }
+.vlecteur { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+.vcard.compact.lit { grid-template-columns: minmax(0, 1fr); }
 .vplay:hover .vplay-ic, .vplay:focus-visible .vplay-ic { opacity: 1; transform: none; }
 .vplay:focus-visible { outline: none; box-shadow: inset var(--anneau); }
 @media (hover: none) { .vplay-ic { opacity: 1; transform: none; } }

@@ -377,11 +377,12 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
     accessibilite: 'Flèches haut et bas (entre entrées et curseurs), gauche et droite sur un curseur, Échap rend le focus à l’élément qui a ouvert le menu.',
   },
   {
-    nom: 'confirmer · saisir',
+    nom: 'confirmer · garder · saisir',
     famille: 'Utilitaires',
-    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `Demande` : `{ titre, message?, action?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.',
+    resume: '`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger? }, case? }`.',
     props: [],
-    exemple: `await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })`,
+    exemple: `await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
+if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', enregistrer))) return`,
   },
   {
     nom: 'ctx · menuFrom',

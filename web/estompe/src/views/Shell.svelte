@@ -20,6 +20,7 @@
   import VoiceChannelView from '../blocks/vocal/VoiceChannelView.svelte'
   import ScreenMini from '../blocks/vocal/ScreenMini.svelte'
   import VideosView from '../blocks/videos/VideosView.svelte'
+  import { videos } from '../blocks/videos/videos.svelte'
   import HomeView from './HomeView.svelte'
   import JoinView from './JoinView.svelte'
   import EspaceDiffere from '../components/EspaceDiffere.svelte'
@@ -94,7 +95,8 @@
     searchNav.serverId = serverId
   })
 
-  const convOuverte = $derived(convKey ?? (channel && !isVoiceKind(channel.kind) ? channelKey(channel.id) : null))
+  const discussion = $derived(channel && !isVoiceKind(channel.kind) && route.name === 'channel' && videos.onglet(channel.id, { messageId: route.messageId, onglet: router.parametre('onglet') }) === 'chat')
+  const convOuverte = $derived(convKey ?? (channel && discussion ? channelKey(channel.id) : null))
 
   $effect(() => {
     const key = convOuverte

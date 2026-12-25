@@ -14,6 +14,7 @@ button { font: inherit; }
   *:hover::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--gris) 45%, transparent); }
 }
 a { color: inherit; }
+a.plbls-button:not(.plbls-button--lien) { text-decoration: none; }
 .small { font-size: 14px; }
 .row { display: flex; align-items: center; gap: var(--espace-2); }
 .grow { flex: 1; min-width: 0; }

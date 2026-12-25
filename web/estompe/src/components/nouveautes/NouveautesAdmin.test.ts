@@ -36,7 +36,7 @@ const tuiles = () => [...screen.getByRole('complementary', { name: 'Aperçu' }).
 
 async function nouvelle() {
   render(Entete)
-  render(NouveautesAdmin, { fail: (e: unknown) => { throw e } })
+  render(NouveautesAdmin)
   await screen.findByText('Plbls 0.150.0')
   await fireEvent.click(screen.getByRole('button', { name: /Nouvelle note/ }))
 }

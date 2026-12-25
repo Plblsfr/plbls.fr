@@ -6,18 +6,17 @@
   import { messageOf } from '../../lib/ui'
   import type { AdminLimit } from '../../lib/types'
 
-  let { fail }: { fail: (e: unknown) => void } = $props()
-
   let limites = $state<AdminLimit[]>([])
   let occupe = $state<number | null>(null)
   let saisies = $state<Record<string, { valeur: string; unite: Unite }>>({})
   let busy = $state('')
   let info = $state('')
-  let echec = $state('')
+  let erreurLecture = $state('')
+  let echec = $state({ cle: '', texte: '' })
 
   const remplir = (l: AdminLimit) => (saisies[l.key] = decomposer(l.bytes))
   const charger = () =>
-    api.adminLimits().then((r) => { limites = r.limits; occupe = r.storage_bytes; r.limits.forEach(remplir); echec = '' }).catch((e) => { echec = messageOf(e, 'Impossible de lire les limites pour le moment.') })
+    api.adminLimits().then((r) => { limites = r.limits; occupe = r.storage_bytes; r.limits.forEach(remplir); erreurLecture = '' }).catch((e) => { erreurLecture = messageOf(e, 'Impossible de lire les limites pour le moment.') })
   void charger()
 
   const octets = (l: AdminLimit) => (saisies[l.key] ? enOctets(saisies[l.key].valeur, saisies[l.key].unite) : null)
@@ -37,22 +36,22 @@
     if (n === null || erreur(l) || busy) return
     if (l.key === 'storage' && occupe !== null && n < occupe && !(await confirmer({ titre: 'Réduire le stockage', message: `Les fichiers occupent déjà ${sizeLabel(occupe)} : plus aucun envoi ne sera accepté tant que de la place n'aura pas été libérée. Continuer ?`, action: 'Réduire', destructif: true }))) return
     busy = l.key
-    info = ''
+    info = echec.cle = ''
     try {
       remplacer(await api.setAdminLimit(l.key, n))
       info = `${l.label} : ${sizeLabel(n)}`
-    } catch (e) { fail(e) } finally { busy = '' }
+    } catch (e) { echec = { cle: l.key, texte: messageOf(e, 'La limite n’a pas été enregistrée. Ta valeur est gardée, réessaie.') } } finally { busy = '' }
   }
 
   async function reinitialiser(l: AdminLimit) {
     if (busy) return
     busy = l.key
-    info = ''
+    info = echec.cle = ''
     try {
       const r = await api.resetAdminLimit(l.key)
       remplacer(r)
       info = `${l.label} : valeur par défaut (${sizeLabel(r.bytes)})`
-    } catch (e) { fail(e) } finally { busy = '' }
+    } catch (e) { echec = { cle: l.key, texte: messageOf(e, 'La valeur par défaut n’a pas été remise. Réessaie.') } } finally { busy = '' }
   }
 </script>
 
@@ -77,6 +76,7 @@
             <span class="v-note">{l.description}</span>
             <span class="v-note v-mono">par défaut {sizeLabel(l.default)}{l.updated_at ? ` · modifiée le ${new Date(l.updated_at).toLocaleString('fr-FR')}` : ''}</span>
           </div>
+          {#if echec.cle === l.key}<div class="lim-echec"><Alerte ton="danger">{echec.texte}</Alerte></div>{/if}
           {#if saisies[l.key]}
             <div class="lim-champ">
               <input id="lim-{l.key}" class="plbls-input v-mono" inputmode="decimal" aria-invalid={!!err} aria-describedby={err ? `lim-err-${l.key}` : undefined} bind:value={saisies[l.key].valeur} />
@@ -92,7 +92,7 @@
           {#if err}<span id="lim-err-{l.key}" class="lim-err">{err}</span>{/if}
         </form>
       </li>
-    {:else}<li><Attente texte="Lecture des limites…" erreur={echec} reessayer={charger} /></li>{/each}
+    {:else}<li><Attente texte="Lecture des limites…" erreur={erreurLecture} reessayer={charger} /></li>{/each}
   </ul>
 </section>
 
@@ -112,10 +112,12 @@
   .lim-champ input { width: 7rem; height: 36px; text-align: right; }
   .lim-champ select { width: 4.5rem; height: 36px; }
   .lim-act { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+  .lim-echec { grid-column: 1 / -1; order: 1; }
   .lim-err { grid-column: 2 / -1; color: var(--danger); font-size: 14px; }
   @media (max-width: 720px) {
     .lim-ligne { grid-template-columns: minmax(0, 1fr) auto; }
     .lim-t { grid-column: 1 / -1; }
     .lim-err { grid-column: 1 / -1; }
+    .lim-echec { order: 0; }
   }
 </style>
