@@ -57,10 +57,10 @@ describe('administration des stats', () => {
     expect(onglets.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Personnes', '#/stats/admin/personnes', 'page'], ['Totaux', '#/stats/admin/totaux', null], ['Journal', '#/stats/admin/journal', null], ['Trophées', '#/stats/admin/trophees', null]])
     const liste = within(await vue.findByRole('region', { name: 'Personnes' }))
     expect(liste.getByText(/est noté au journal/)).toBeInTheDocument()
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille', 'moitoi'])
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Voir ses stats, Camille', 'Voir ses stats, moitoi'])
     expect(liste.getByRole('link', { name: 'Voir ses stats, Camille' })).toHaveAttribute('href', '#/stats/admin/personnes/kc-camille')
     await fireEvent.input(vue.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
-    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille'])
+    expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Voir ses stats, Camille'])
   })
 
   it('d’un onglet à l’autre, l’en-tête garde la recherche et l’action de la page ouverte', async () => {

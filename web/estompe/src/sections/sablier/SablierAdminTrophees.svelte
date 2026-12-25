@@ -51,7 +51,7 @@
           {#each trophees as t (t.id)}
             {@const l = ligneTrophee(t, catalogue)}
             <tr data-trophee={t.key}>
-              <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'trophees', t.id)} aria-label="Modifier {t.name}"><Icon name={icone(t.icon)} size={18} /><span>{t.name}</span>{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</a></th>
+              <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'trophees', t.id)}><span class="v-sr">Modifier</span> <Icon name={icone(t.icon)} size={18} /><span>{t.name}</span>{#if t.hidden}<span class="sab-etiquette sab-etiquette--rose">caché</span>{/if}</a></th>
               <td>{l.code ? `Exploit particulier : ${l.stat}` : `${l.stat} : ${l.seuils.replaceAll(' · ', ', ')}`}{l.code && l.seuils !== '—' ? ` (${l.seuils})` : ''}{l.periode !== '—' ? ` · ${l.periode.toLowerCase()}` : ''}</td>
               <td>{t.unlocked_by ? `par ${pluriel(t.unlocked_by, 'personne', 'personnes')}` : 'par personne'}</td>
               <td class="sab-table-actif"><Interrupteur role="switch" aria-label="{t.name} actif" checked={t.active} disabled={envoi === t.id} onchange={(coche, champ) => void activer(t, coche, champ)} /></td>

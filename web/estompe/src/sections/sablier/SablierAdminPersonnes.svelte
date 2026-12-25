@@ -50,7 +50,7 @@
           <tbody>
             {#each connus as p (p.sub)}
               <tr>
-                <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'personnes', p.sub)} aria-label="Voir ses stats, {nomPersonne(p)}"><PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail />{#if p.sub === moi}<span class="sab-etiquette">toi</span>{/if}</a></th>
+                <th scope="row"><a class="sab-lien" href={hrefs.stats('admin', 'personnes', p.sub)}><span class="v-sr">Voir ses stats,</span> <PersonneCompte sub={p.sub} nom={nomPersonne(p)} detail />{#if p.sub === moi}<span class="sab-etiquette">toi</span>{/if}</a></th>
                 <td>{ilYA(p.last_day, aujourdhui)}</td>
                 <td>{p.active_seconds_total > 0 ? duree(p.active_seconds_total) : '—'}</td>
                 <td>{p.first_day ? `depuis le ${jourLong(p.first_day)}` : '—'}</td>
