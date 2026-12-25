@@ -2,6 +2,7 @@ import type { IconName } from '@plbls/ui-svelte'
 import { hrefs, type Route } from './route.svelte'
 import { app } from './store.svelte'
 import { adminSection, titreSection } from './admin'
+import { aTraiter } from './atraiter.svelte'
 import { films } from '../sections/entracte/films.svelte'
 import { rubriqueActive, rubriques } from '../sections/entracte/entracte'
 import { sablier } from '../sections/sablier/sablier.svelte'
@@ -41,7 +42,7 @@ export function ongletsService(r: Route): OngletsService | undefined {
     return { titre: 'Régie', icon: 'regie', liens: LIENS_REGIE.map((l) => ({ href: hrefs.regie(l.id), label: l.label, actif: r.section === l.id })) }
   }
   if (r.name === 'admin') {
-    const ici = adminSection(r.section, app.adminSections)
+    const ici = adminSection(r.section, app.adminSections, aTraiter.lignes.length > 0)
     const liens = app.adminSections.map((s): LienService => ({ href: hrefs.admin(s.id), label: titreSection(s.label), actif: ici === s.id, groupe: s.groupe }))
     return { titre: 'Administration', icon: 'administration', liens: [...liens, ...ailleurs()] }
   }

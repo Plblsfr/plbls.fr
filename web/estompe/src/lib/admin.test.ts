@@ -15,10 +15,12 @@ describe("sections d'administration", () => {
   })
   it('retombent sur la première section permise', () => {
     const seules = adminSections(['acces'])
-    expect(adminSection('users', seules)).toBe('atraiter')
-    expect(adminSection(undefined, adminSections(['admin', 'acces']))).toBe('atraiter')
+    expect(adminSection('users', seules)).toBe(seules[1].id)
+    expect(adminSection('users', seules, true)).toBe('atraiter')
+    expect(adminSection(undefined, adminSections(['admin', 'acces']))).toBe('reports')
+    expect(adminSection(undefined, adminSections(['admin', 'acces']), true)).toBe('atraiter')
     expect(adminSection('acces', adminSections(['admin', 'acces']))).toBe('acces')
-    expect(adminSection('permissions', adminSections(['admin', 'acces']))).toBe('atraiter')
+    expect(adminSection('permissions', adminSections(['admin', 'acces']))).toBe('reports')
     expect(adminSection('users', [])).toBeUndefined()
   })
   it('se déduisent des anciens champs de /me', () => {

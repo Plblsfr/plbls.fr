@@ -3,6 +3,7 @@
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
   import { adminSection, titreSection } from '../lib/admin'
+  import { aTraiter } from '../lib/atraiter.svelte'
   import { logout } from '../lib/auth'
   import { poserEntete } from '../lib/entete.svelte'
   import { router, hrefs } from '../lib/route.svelte'
@@ -16,7 +17,7 @@
   $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
   const route = $derived(router.current)
   const section = $derived(route.name === 'admin' ? route.section : undefined)
-  const actif = $derived(adminSection(section, app.adminSections))
+  const actif = $derived(adminSection(section, app.adminSections, aTraiter.lignes.length > 0))
   $effect(() => { if (route.name !== 'admin') router.remplacer(hrefs.admin(actif)) })
 </script>
 

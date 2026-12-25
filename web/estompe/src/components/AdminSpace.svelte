@@ -12,6 +12,7 @@
   import { api } from '../lib/api'
   import { adresseMisesAJour } from '../lib/config'
   import { adminSection, titreSection } from '../lib/admin'
+  import { aTraiter } from '../lib/atraiter.svelte'
   import { app } from '../lib/store.svelte'
   import EspaceDiffere from './EspaceDiffere.svelte'
   import AccesAdmin from './acces/AccesAdmin.svelte'
@@ -23,7 +24,7 @@
   import { garderPlace } from '../lib/place.svelte'
 
   let { section }: { section?: string } = $props()
-  const current = $derived(adminSection(section, app.adminSections))
+  const current = $derived(adminSection(section, app.adminSections, aTraiter.lignes.length > 0))
   const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
   const title = $derived(titreSection(label))
 

@@ -38,5 +38,5 @@ export const adminSections = (rights: readonly Right[], caps: Capacites | null =
 
 export const titreSection = (label: string) => label.charAt(0).toUpperCase() + label.slice(1)
 
-export const adminSection = (id: string | undefined, sections: readonly Section[]): AdminSection | undefined =>
-  (sections.find((s) => s.id === id) ?? sections[0])?.id
+export const adminSection = (id: string | undefined, sections: readonly Section[], attend = false): AdminSection | undefined =>
+  (sections.find((s) => s.id === id) ?? sections[attend ? 0 : 1])?.id

@@ -331,7 +331,7 @@
   .ed-l > :global(.ed-type > button:nth-child(1)[aria-checked='true']) { background: var(--rose-doux); color: var(--rose-texte); }
   .ed-l > :global(.ed-type > button:nth-child(2)[aria-checked='true']) { background: var(--info-fond); color: var(--info); }
   .ed-l > :global(.ed-type > button:nth-child(3)[aria-checked='true']) { background: var(--ok-fond); color: var(--ok); }
-  .ed-texte { min-width: 0; min-height: 36px; field-sizing: content; resize: none; }
+  .ed-texte { width: 100%; min-width: 0; min-height: 36px; field-sizing: content; resize: none; }
   @supports not (field-sizing: content) { .ed-texte { min-height: 4.5em; } }
   .ed-texte.alerte { border-color: var(--attention); }
   .ed-outils { display: flex; gap: 2px; }
@@ -361,7 +361,8 @@
   }
   @container (max-width: 520px) {
     .ed-l { grid-template-columns: minmax(0, 1fr) auto; }
-    .ed-l > :global(.ed-type) { grid-column: 1 / -1; justify-self: start; }
+    .ed-l > :global(.ed-type) { grid-column: 1; grid-row: 1; justify-self: start; }
+    .ed-outils { grid-column: 2; }
     .ed-l > .ed-sujet { grid-column: 1; grid-row: 2; }
     .ed-texte { grid-row: 3; }
     .ed-menu { grid-column: 2; grid-row: 2; }

@@ -111,7 +111,14 @@
   })
 
   $effect(() => marge.demarrer())
-  $effect(() => { void router.current; nav = false })
+  let versAdmin = false
+  $effect(() => { void router.current; nav = versAdmin; versAdmin = false })
+  const suivreLien = (cible: HTMLElement) => {
+    const lien = cible.closest('a')
+    if (!lien) return
+    versAdmin = etroit && router.current.name !== 'admin' && !!lien.getAttribute('href')?.startsWith('#/admin')
+    nav = versAdmin
+  }
   const page = $derived(reglages || (reglagesServeur !== undefined && !!detail))
   let etroit = $state(false)
   $effect(() => {
@@ -174,7 +181,7 @@
 {#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
 <div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
   {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
-  <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
+  <div class="nav-drawer" role="presentation" onclick={(e) => suivreLien(e.target as HTMLElement)}>
     <ServerRail onadd={() => (modal = 'create')} onserver={ouvrirReglagesServeur} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
     {#if !arbre}{@render panneau(false)}{/if}
   </div>

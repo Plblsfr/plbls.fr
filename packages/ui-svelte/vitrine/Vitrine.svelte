@@ -276,13 +276,14 @@
   .sommaire a { min-height: var(--cible); padding: 4px 8px; align-content: center; border-radius: var(--r-xs); color: var(--encre-2); font-size: 14px; text-decoration: none; }
   .sommaire a:hover { background: var(--papier-2); color: var(--encre); }
   .famille { margin: 14px 0 4px; color: var(--gris); font-size: 12px; font-weight: 700; }
-  main { display: grid; gap: 20px; max-width: 980px; min-width: 0; padding: 24px 32px 64px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 980px; min-width: 0; padding: 24px 32px 64px; }
+  .tete :global(.v-seg) { max-width: 100%; flex-wrap: wrap; border-radius: var(--r-l); }
   .vitrine:not(.autonome) main { padding: 0 0 32px 24px; }
   .tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-  .fiche { display: grid; gap: 12px; scroll-margin-top: 16px; }
+  .fiche { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; scroll-margin-top: 16px; }
   .fiche h2 { margin: 0; font-family: var(--f-titre); }
   .fiche p { margin: 0; }
-  .demo { display: grid; gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
+  .demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px; border-radius: var(--r); background: var(--papier); }
   .ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th { padding: 6px 8px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: var(--t-min); font-weight: 400; text-align: left; text-transform: uppercase; }
@@ -295,7 +296,11 @@
   .piege { display: grid; gap: 10px; }
   @media (max-width: 760px) {
     .vitrine, .vitrine.autonome { grid-template-columns: minmax(0, 1fr); }
-    table { display: block; overflow-x: auto; }
+    thead { display: none; }
+    table, tbody, tr, td { display: block; }
+    tr { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+    td { padding: 0; border: 0; overflow-wrap: anywhere; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
     .fiche { overflow-wrap: anywhere; }
     .sommaire, .autonome .sommaire { position: static; height: auto; max-height: none; border-right: 0; border-bottom: 1px solid var(--trait); }
     .vitrine:not(.autonome) main { padding: 16px 0 32px; }
