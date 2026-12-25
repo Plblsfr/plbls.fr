@@ -9,6 +9,7 @@ import androidx.core.view.doOnPreDraw
 const val COULEUR_MS = 160L
 const val PANNEAU_MS = 280L
 const val TRACE_MS = 700L
+const val OPAQUE = 255
 
 val TRACER = PathInterpolator(0.65f, 0f, 0.35f, 1f)
 val POSER = PathInterpolator(0.2f, 0f, 0f, 1f)

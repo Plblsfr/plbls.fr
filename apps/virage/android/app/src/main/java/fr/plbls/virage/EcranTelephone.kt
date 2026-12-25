@@ -79,7 +79,6 @@ private const val DISTANCE_SP = 42f
 private const val PHRASE_SP = 28f
 private const val UNITE_SP = 20f
 private const val SURLIGNE = 10_000
-private const val OPAQUE = 255
 private val BANDES = listOf(R.id.alerte, R.id.perdu, R.id.offre, R.id.ensuite)
 private val LETTRES = Regex("[^\\d,]+")
 
