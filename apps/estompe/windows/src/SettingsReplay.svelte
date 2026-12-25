@@ -28,6 +28,7 @@
   let choixJeu = $state<'ajout' | 'ecart' | null>(null)
   let fenetres = $state.raw<Fenetre[] | null>(null)
   const proposes = $derived(jeuxProposes(fenetres ?? [], replay.clips, choixJeu === 'ajout' ? r.jeuxAjoutes : r.jeuxExclus, choixJeu === 'ajout'))
+  const viserPremier = (n: HTMLElement) => n.querySelector('button')?.focus()
   async function ouvrirChoix(genre: 'ajout' | 'ecart') {
     choixJeu = genre
     fenetres = null
@@ -89,7 +90,7 @@
         <label class="p-grow" for="rp-duree">Durée gardée : <span class="v-mono">{dureeTampon(duree)}</span></label>
         <input id="rp-duree" type="range" min={DUREE_MIN_S} max={dureeMax} step="15" value={duree} aria-valuetext={dureeTampon(duree)} oninput={(e) => (dureeTiree = Number(e.currentTarget.value))} onchange={(e) => { regler({ dureeS: Number(e.currentTarget.value) }); dureeTiree = null }} />
       </div>
-      {#if dureeMax < DUREE_MAX_S}<p class="v-note rp-note" role="status">Avec ces réglages, {dureeTampon(dureeMax)} au plus{o?.raisonDuree ? ` : ${o.raisonDuree}` : ''}.</p>{/if}
+      {#if dureeMax < DUREE_MAX_S}<p class="v-note rp-note" role="status">Avec ces réglages, {dureeTampon(dureeMax)} au plus.{o?.raisonDuree ? ` ${o.raisonDuree}` : ''}</p>{/if}
       <Interrupteur checked={r.curseur} onchange={(coche) => regler({ curseur: coche })}>Montrer la flèche de la souris dans le clip</Interrupteur>
       <details bind:open={details}>
         <summary>Détails</summary>
@@ -151,7 +152,7 @@
   <Modal title={choixJeu === 'ajout' ? 'Ajouter un jeu' : 'Écarter un jeu'} onclose={() => (choixJeu = null)}>
     <p class="v-note rp-aide">{choixJeu === 'ajout' ? 'Lance ton jeu, puis choisis-le ici.' : 'Plbls n’enregistrera plus jamais ce jeu.'}</p>
     {#if proposes.length}
-      <ul class="rp-choix">
+      <ul class="rp-choix" use:viserPremier>
         {#each proposes as j (j.valeur)}
           <li><button onclick={() => retenir(j.valeur)}><Icon name={j.ouvert ? 'ecran' : 'cible'} size={18} /><span class="p-grow v-ell">{j.nom}</span><span class="v-note">{j.ouvert ? 'ouvert' : 'dans tes clips'}</span></button></li>
         {/each}

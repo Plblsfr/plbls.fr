@@ -84,6 +84,7 @@
     { label: 'Renommer', sep: true, run: () => void renommer(c) }, { label: 'Supprimer', danger: true, run: () => void supprimer([c]) },
   ]
   const lire = (c: Clip) => { illisible = false; lu = c }
+  const viserLecture = (n: HTMLElement) => n.querySelector<HTMLElement>('.lecteur-barre button, .rg-illisible > button')?.focus({ preventScroll: true })
   const quitterPour = (faire: (c: Clip) => void) => { const c = lu; lu = null; if (c) faire(c) }
   $effect(() => {
     const demande = replay.clips.find((c) => c.chemin === replay.aLire)
@@ -185,12 +186,12 @@
 {#if lu}
   <Modal title={nomComplet(lu)} wide onclose={() => (lu = null)}>
     {#if illisible}
-      <div class="rg-illisible">
+      <div class="rg-illisible" use:viserLecture>
         <Alerte ton="danger" titre="Plbls ne sait pas lire ce clip">{lu.codec === 'hevc' ? 'Ouvre le dossier pour le regarder avec un autre lecteur. Si tu l’envoies, une copie lisible par tout le monde part à sa place.' : 'Ouvre le dossier pour le regarder avec un autre lecteur.'}</Alerte>
         <Bouton variante="contour" icone="external" onclick={ouvrirDossier}>Ouvrir le dossier</Bouton>
       </div>
     {:else}
-      {#key lu.chemin}<VideoPlayer src={urlFichier(lu.chemin)} autoplay onerror={() => (illisible = true)} />{/key}
+      {#key lu.chemin}<div class="rg-lu" use:viserLecture><VideoPlayer src={urlFichier(lu.chemin)} autoplay onerror={() => (illisible = true)} /></div>{/key}
     {/if}
     {#snippet pied()}
       <Bouton variante="contour" icone="ciseaux" onclick={() => quitterPour(raccourcir)}>Raccourcir</Bouton>
@@ -226,6 +227,8 @@
   .rg-actions { display: flex; gap: 6px; margin-top: auto; padding: 6px 14px 14px; }
   .rg-actions :global(.plbls-button) { flex: 1; }
   .rg-vide { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 16px; width: 100%; max-width: 560px; margin: 0 auto; }
+  :global(plbls-modal[data-wide]:has(.rg-lu, .rg-illisible) .plbls-modal__corps) { height: auto; }
+  .rg-lu :global(video) { max-height: calc(100dvh - 240px); }
   .rg-illisible { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
   .rg-illisible :global(.v-alert) { margin: 0; align-self: stretch; }
 </style>

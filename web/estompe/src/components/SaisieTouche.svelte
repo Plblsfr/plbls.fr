@@ -47,7 +47,7 @@
     {#if refus}<p class="v-note st-refus" role="alert">{refus}</p>{:else if note}<p class="v-note">{note}</p>{/if}
   </div>
   {#if saisie}
-    <input class="plbls-input st-champ" readonly aria-label="{label} : nouvelle touche" placeholder="Appuie sur les touches (Échap pour annuler)" onkeydown={capter} onblur={() => (saisie = false)} {@attach (n) => n.focus()} />
+    <input class="plbls-input st-champ" readonly aria-label="{label} : nouvelle touche" placeholder="Nouvelle touche (Échap annule)" onkeydown={capter} onblur={() => (saisie = false)} {@attach (n) => n.focus()} />
   {:else}
     <Bouton variante="contour" compact bind:element={bouton} aria-label="Changer" title="{label} : changer" onclick={() => { refus = ''; saisie = true }}>Changer</Bouton>
   {/if}

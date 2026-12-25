@@ -72,7 +72,7 @@
     {#if mode === 'refus'}
       <Alerte ton="danger" titre="Ce clip est trop long pour être envoyé">{TROP_LONG} Raccourcis-le pour n’en garder que le meilleur.</Alerte>
     {:else}
-      {#if voix}<Alerte icone="mic">Ta voix et le son du jeu sont dans ce clip. Pour l’enlever, {clip ? 'ouvre « Raccourcir »' : 'annule l’export'} et coupe le micro.</Alerte>{/if}
+      {#if voix}<Alerte icone="mic">Ta voix et le son du jeu sont dans ce clip. Pour l’enlever, {clip ? 'ouvre « Raccourcir »' : 'annule l’export'} et coupe le micro.</Alerte>{/if}
       {#if mode === 'leger'}<Alerte titre="Ce clip dépasse la limite d’envoi ({taille(app.limits.video)})">Une copie plus légère part à sa place, un peu moins nette. Ton clip ne change pas.</Alerte>{/if}
       <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" {gens} bind:choix desactive={!!etape} vide="Personne ni salon où envoyer un fichier." introuvable="Personne ni salon à ce nom." />
       {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
