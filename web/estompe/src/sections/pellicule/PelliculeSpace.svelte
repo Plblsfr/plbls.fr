@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Alerte, Bouton, BoutonIcone, EtatVide, Segments, Squelette, confirmer, menuFrom, pluriel, saisir, type MenuItem, Attente, Progression } from '@plbls/ui-svelte'
   import { untrack, tick } from 'svelte'
-  import { SvelteSet } from 'svelte/reactivity'
+  import { MediaQuery, SvelteSet } from 'svelte/reactivity'
   import Entete from '../../components/Entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
   import { fermableParRetour } from '../../lib/retour'
@@ -10,9 +10,11 @@
   import { message, pelliculeApi, type Album, type Media, type Recherche } from './api'
   import { analyseur } from './analyseur.svelte'
   import PelliculeAlbums from './PelliculeAlbums.svelte'
+  import PelliculeAlbumsCartes from './PelliculeAlbumsCartes.svelte'
   import PelliculeAnalyse from './PelliculeAnalyse.svelte'
   import PelliculeCarte from './PelliculeCarte.svelte'
   import PelliculeFrise from './PelliculeFrise.svelte'
+  import PelliculeGestes, { type Geste } from './PelliculeGestes.svelte'
   import PelliculePersonnes from './PelliculePersonnes.svelte'
   import PelliculeSouvenirs from './PelliculeSouvenirs.svelte'
   import PelliculeGrille from './PelliculeGrille.svelte'
@@ -21,7 +23,7 @@
   import PelliculeVersAlbum from './PelliculeVersAlbum.svelte'
   import PelliculeVisionneuse from './PelliculeVisionneuse.svelte'
   import { pellicule } from './pellicule.svelte'
-  import { FILTRE, joursRestants, restant, vueDe } from './vues'
+  import { FILTRE, aPreparer, albumsNommes, dansZone, joursRestants, vueDe } from './vues'
 
   let { section, id }: { section?: string; id?: string } = $props()
 
@@ -29,12 +31,15 @@
   const filtre = $derived(vue in FILTRE ? FILTRE[vue as keyof typeof FILTRE] : null)
   const visages = $derived(router.parametre('visages') as '' | 'solo' | 'group')
   const ensemble = $derived(vue === 'personne' && !!id?.includes(','))
-  const recherche = $derived<Recherche | null>(vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id, ...(visages && !ensemble ? { faces: visages } : {}) } : null)
+  const zone = $derived(vue === 'carte' ? router.parametre('zone') : '')
+  const recherche = $derived<Recherche | null>(zone ? { zone } : vue === 'recherche' && id ? { q: id } : vue === 'personne' && id ? { person: id, ...(visages && !ensemble ? { faces: visages } : {}) } : null)
   const liste = $derived(filtre ? pellicule.listes[filtre] : recherche ? pellicule.resultats : null)
   const personne = $derived(vue === 'personne' ? pellicule.personnes?.find((p) => p.id === id) : undefined)
   const nomsEnsemble = $derived(ensemble ? (id ?? '').split(',').map((x) => pellicule.personnes?.find((p) => p.id === x)?.name ?? 'Sans nom') : [])
   const detail = $derived(vue === 'album' && pellicule.album?.album.id === id ? pellicule.album : null)
-  const medias = $derived(liste ? liste.media : (detail?.media ?? []))
+  const medias = $derived(liste ? (zone ? liste.media.filter((m) => dansZone(m, zone)) : liste.media) : (detail?.media ?? []))
+  const albumsTrouves = $derived(vue === 'recherche' && id ? albumsNommes(pellicule.albums ?? [], id) : [])
+  const telephone = new MediaQuery('max-width: 720px')
   const choisis = new SvelteSet<string>()
   const selection = $derived(medias.filter((m) => choisis.has(m.id)))
   const peutAjouter = $derived(!detail || detail.album.role !== 'read')
@@ -49,7 +54,7 @@
   let occupe = $state(false)
 
   $effect(() => {
-    const ici = `${vue}/${id ?? ''}`
+    const ici = `${vue}/${id ?? ''}/${zone}`
     untrack(() => { choisis.clear(); ouvert = null; ouvertDans = null; partage = false; if (vue !== 'photos') pourAlbum = null; void ici })
   })
 
@@ -63,6 +68,7 @@
   $effect(() => { const r = recherche; if (r) untrack(() => void pellicule.chercher(r)) })
   $effect(() => { if (vue === 'photos' && !pellicule.frise) untrack(() => void pellicule.chargerAccueil()) })
   $effect(() => { if (vue === 'carte' && !pellicule.lieux) untrack(() => void pellicule.chargerLieux()) })
+  $effect(() => { if (vue === 'recherche' && !pellicule.albums) untrack(() => void pellicule.chargerAlbums()) })
   $effect(() => { if (vue === 'personne' && !pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
   $effect(() => untrack(() => void pellicule.verifierImportInterrompu()))
   $effect(() => () => pellicule.arreterSuivi())
@@ -77,9 +83,6 @@
   }
 
   const ouvrir = (m: Media, dans: Media[] | null = null) => { ouvertDans = dans; ouvert = m.id }
-  async function ouvrirLieu(lieu: string) {
-    try { const m = await pelliculeApi.lire(lieu); ouvrir(m, [m]) } catch (e) { notify.fail(message(e, 'Photo introuvable.')) }
-  }
 
   $effect(() => { const f = filtre; if (f && !pellicule.listes[f].charge) untrack(() => void pellicule.charger(f)) })
   $effect(() => { const a = vue === 'album' ? id : undefined; if (a) untrack(() => void pellicule.chargerAlbum(a)) })
@@ -90,20 +93,23 @@
 
   async function agir(travail: () => Promise<unknown>, vider = true) {
     occupe = true
-    try { await travail(); if (vider) choisis.clear() } catch (e) { notify.fail(e instanceof Error ? e.message : 'Action impossible.') } finally { occupe = false }
+    try { await travail(); if (vider) choisis.clear() } catch (e) { notify.fail(message(e, e instanceof Error ? e.message : 'Action impossible.')) } finally { occupe = false }
   }
 
   async function corbeille(liste: Media[]) {
     if (!liste.length) return
     const n = liste.length
-    if (liste.some((m) => m.device) && !(await confirmer({ titre: n > 1 ? `Mettre ${n} éléments à la corbeille ?` : 'Mettre à la corbeille ?', message: 'La corbeille les garde 30 jours. Ce qui vient de ton téléphone y sera aussi supprimé.', action: 'Mettre à la corbeille', destructif: true }))) return
+    if (liste.some((m) => m.device) && !(await confirmer({ titre: n > 1 ? `Mettre ${n} éléments à la corbeille ?` : 'Mettre à la corbeille ?', message: n > 1 ? 'La corbeille les garde 30 jours. Ce qui vient de ton téléphone y sera aussi supprimé.' : 'La corbeille la garde 30 jours. Elle sera aussi supprimée de ton téléphone.', action: 'Mettre à la corbeille', destructif: true }))) return
     await agir(() => pellicule.jeter(liste))
   }
 
   const ALBUMS_AU_MENU = 10
   let aRanger = $state<Media[] | null>(null)
 
-  const ajouter = (liste: Media[], a: Album) => agir(async () => { const n = await pellicule.ajouterAuAlbum(a, liste); notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`) })
+  const ajouter = (liste: Media[], a: Album) => agir(async () => {
+    const n = await pellicule.ajouterAuAlbum(a, liste)
+    notify.ok(`${pluriel(n, 'élément ajouté', 'éléments ajoutés')} à « ${a.name} »`, { label: 'Ouvrir', run: () => router.go(hrefs.pellicule('album', a.id)) })
+  })
 
   async function dansUnNouvelAlbum(liste: Media[]) {
     const nom = (await saisir({ titre: 'Créer un album', action: 'Créer', saisie: { label: 'Nom de l’album' } }))?.trim()
@@ -143,7 +149,7 @@
   async function effacer(liste: Media[]) {
     const n = liste.length
     if (n === medias.length && !pellicule.listes.trash.next) return viderCorbeille()
-    if (!(await confirmer({ titre: n > 1 ? `Supprimer ${n} éléments pour de bon ?` : 'Supprimer pour de bon ?', message: 'Ils sont effacés définitivement, originaux compris.', action: 'Supprimer', destructif: true }))) return
+    if (!(await confirmer({ titre: n > 1 ? `Supprimer ${n} éléments pour de bon ?` : 'Supprimer pour de bon ?', message: n > 1 ? 'Ils sont effacés définitivement, originaux compris.' : 'L’élément est effacé définitivement, original compris.', action: 'Supprimer', destructif: true }))) return
     await agir(() => pellicule.effacer(liste))
   }
 
@@ -199,17 +205,38 @@
     ]
   }
 
-  let boutonAlbum = $state<HTMLButtonElement>()
   let boutonMenu = $state<HTMLButtonElement>()
   let boutonPersonne = $state<HTMLButtonElement>()
-  const titre = $derived(vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
-  const retour = $derived(vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
+  const ici = $derived(zone ? (pellicule.lieux?.filter((l) => dansZone(l, zone)).length ?? medias.length) : 0)
+  const titre = $derived(zone ? `${pluriel(ici, 'photo')} ici` : vue === 'album' ? (detail?.album.name ?? 'Album') : vue === 'personne' ? (ensemble ? nomsEnsemble.join(' et ') : (personne?.name ?? 'Sans nom')) : TITRES[vue])
+  const retour = $derived(zone ? { label: 'Carte', href: hrefs.pellicule('carte') } : vue === 'album' ? { label: 'Albums', href: hrefs.pellicule('albums') } : vue === 'personne' ? { label: 'Personnes', href: hrefs.pellicule('personnes') } : undefined)
   const importable = $derived((vue === 'photos' && !(liste?.charge && !medias.length)) || vue === 'favoris' || vue === 'archive' || (vue === 'album' && peutAjouter && !!medias.length))
   const selectionAMoi = $derived(selection.every((m) => pellicule.aMoi(m)))
   const enRoute = $derived(pellicule.imports.filter((i) => i.suivi.etat !== 'fini' && i.suivi.etat !== 'present').length)
   const rates = $derived(pellicule.imports.filter((i) => i.suivi.etat === 'erreur').length)
   const tousFavoris = $derived(selection.length > 0 && selection.every((m) => m.favorite))
   const tousArchives = $derived(selection.length > 0 && selection.every((m) => m.archived))
+
+  const gestes = $derived.by((): Geste[] => {
+    if (!selection.length) return []
+    if (vue === 'corbeille') return [
+      { icone: 'retablis', nom: 'Restaurer', texte: 'plein', off: occupe, run: () => void agir(() => pellicule.recuperer(selection)) },
+      { icone: 'corbeille', nom: 'Supprimer', texte: 'plein', danger: true, off: occupe, run: () => void effacer(selection) },
+    ]
+    const a = pourAlbum
+    const liste: Geste[] = a ? [{ icone: 'ok', nom: 'Ajouter', label: `Ajouter à « ${a.name} »`, texte: 'plein', off: occupe, run: () => void ajouterPour(a) }] : []
+    if (selectionAMoi) {
+      liste.push({ icone: tousFavoris ? 'coeurplein' : 'coeur', nom: 'Favori', label: tousFavoris ? 'Retirer des favoris' : 'Ajouter aux favoris', off: occupe, run: () => void agir(async () => { for (const m of selection) await pellicule.modifier(m, { favorite: !tousFavoris }) }, false) })
+      liste.push({ icone: 'plus', nom: 'Album', label: 'Ajouter à un album', off: occupe, run: (el) => void versAlbum(selection, el) })
+      if (pellicule.retoucheCopiee) liste.push({ icone: 'pinceau', nom: 'Coller', label: 'Coller la retouche', off: occupe, run: () => void agir(async () => { const n = await pellicule.collerRetouche(selection); notify.ok(`Retouche collée sur ${pluriel(n, 'photo')}.`) }) })
+    }
+    if (!detail) liste.push(
+      { icone: 'boite', nom: tousArchives ? 'Désarchiver' : 'Archiver', off: occupe, run: () => void agir(() => pellicule.archiver(selection, !tousArchives)) },
+      { icone: 'corbeille', nom: 'Corbeille', label: 'Mettre à la corbeille', off: occupe, run: () => void corbeille(selection) },
+    )
+    else if (detail.album.role === 'owner' || (detail.album.role === 'add' && selectionAMoi)) liste.push({ icone: 'x', nom: 'Retirer', label: 'Retirer de l’album', texte: 'contour', off: occupe, run: () => void retirerDeAlbum(selection) })
+    return liste
+  })
 </script>
 
 {#snippet outils()}
@@ -224,35 +251,25 @@
   {#if selection.length}
     <header class="pel-barre">
       <BoutonIcone icone="x" label="Annuler la sélection" onclick={() => choisis.clear()} />
-      <span class="grow pel-barre-titre">{pluriel(selection.length, 'sélectionné', 'sélectionnés')}</span>
-      {#if selection.length < medias.length}<Bouton compact variante="contour" onclick={() => choisir(medias.map((m) => m.id), true)}>Tout sélectionner</Bouton>{/if}
-      {#if vue === 'corbeille'}
-        <Bouton compact icone="retablis" occupe={occupe} onclick={() => agir(() => pellicule.recuperer(selection))}>Restaurer</Bouton>
-        <Bouton compact danger icone="corbeille" occupe={occupe} onclick={() => effacer(selection)}>Supprimer</Bouton>
-      {:else}
-        {#if pourAlbum}{@const a = pourAlbum}<Bouton compact occupe={occupe} onclick={() => ajouterPour(a)}>Ajouter à « {a.name} »</Bouton>{/if}
-        {#if selectionAMoi}
-          <BoutonIcone icone={tousFavoris ? 'coeurplein' : 'coeur'} label={tousFavoris ? 'Retirer des favoris' : 'Ajouter aux favoris'} disabled={occupe} onclick={() => agir(async () => { for (const m of selection) await pellicule.modifier(m, { favorite: !tousFavoris }) }, false)} />
-          <BoutonIcone icone="plus" label="Ajouter à un album" bind:element={boutonAlbum} disabled={occupe} onclick={() => versAlbum(selection, boutonAlbum!)} />
-        {/if}
-        {#if pellicule.retoucheCopiee && selectionAMoi}<BoutonIcone icone="pinceau" label="Coller la retouche" disabled={occupe} onclick={() => agir(async () => { const n = await pellicule.collerRetouche(selection); notify.ok(`Retouche collée sur ${pluriel(n, 'photo')}.`) })} />{/if}
-        {#if !detail}
-          <BoutonIcone icone="boite" label={tousArchives ? 'Désarchiver' : 'Archiver'} disabled={occupe} onclick={() => agir(() => pellicule.archiver(selection, !tousArchives))} />
-          <BoutonIcone icone="corbeille" label="Mettre à la corbeille" disabled={occupe} onclick={() => corbeille(selection)} />
-        {:else if detail.album.role === 'owner' || (detail.album.role === 'add' && selectionAMoi)}
-          <Bouton compact variante="contour" occupe={occupe} onclick={() => retirerDeAlbum(selection)}>Retirer de l’album</Bouton>
-        {/if}
+      <span class="grow pel-barre-titre">{pluriel(selection.length, 'photo choisie', 'photos choisies')}</span>
+      {#if selection.length < medias.length}<Bouton compact variante="contour" aria-label="Tout sélectionner" onclick={() => choisir(medias.map((m) => m.id), true)}>{telephone.current ? 'Tout' : 'Tout sélectionner'}</Bouton>{/if}
+      {#if !telephone.current}
+        {#each gestes as g (g.icone)}
+          {#if g.texte}<Bouton compact variante={g.texte} danger={g.danger} icone={g.icone === 'retablis' || g.icone === 'corbeille' ? g.icone : undefined} disabled={g.off} onclick={(e) => g.run(e.currentTarget as HTMLButtonElement)}>{g.label ?? g.nom}</Bouton>
+          {:else}<BoutonIcone icone={g.icone} label={g.label ?? g.nom} disabled={g.off} onclick={(e) => g.run(e.currentTarget as HTMLButtonElement)} />{/if}
+        {/each}
       {/if}
       {#if menuAlbum().length}<BoutonIcone icone="more" label="Options de l’album" bind:element={boutonMenu} onclick={() => menuFrom(boutonMenu!, menuAlbum())} />{/if}
     </header>
   {:else}
     <Entete {titre} {retour} {outils} detail={vue === 'album' && detail ? pluriel(detail.album.count, 'élément') : undefined} action={importable ? importation : undefined}
-      recherche={{ label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.pellicule()) } }} />
+      recherche={vue === 'album' ? undefined : { label: 'Rechercher dans tes photos', valeur: q, delai: 400, oninput: (v) => (q = v), onrecherche: chercher, onfermer: () => { if (vue === 'recherche') router.remonter(hrefs.pellicule()) } }} />
   {/if}
   {#if pellicule.imports.length && !importer}
     {@const total = pellicule.imports.length}
     <div class="pel-analyse pel-bandeau" role="group" aria-label="Import en cours">
       <span>{pellicule.importEnCours ? `Import : ${pluriel(total - enRoute, 'photo')} sur ${total}` : `Import terminé : ${rates > 1 ? `${rates} photos ne sont pas arrivées` : '1 photo n’est pas arrivée'}`}</span>
+      {#if !pellicule.importEnCours}<Bouton compact onclick={() => pellicule.reessayer()}>Réessayer</Bouton>{/if}
       <Bouton compact variante="contour" onclick={() => (importer = true)}>Voir</Bouton>
       {#if pellicule.importEnCours}<Progression label="Avancement de l’import" valeur={total - enRoute} max={total} />{/if}
     </div>
@@ -271,13 +288,13 @@
       <PelliculeAlbums />
     {:else if vue === 'personnes'}
       <PelliculePersonnes />
-    {:else if vue === 'carte'}
+    {:else if vue === 'carte' && !zone}
       {#if !pellicule.lieux}
         <Attente titre="La carte ne s’affiche pas" texte="Lecture des lieux…" erreur={pellicule.erreurLieux} reessayer={() => pellicule.chargerLieux()} />
       {:else if !pellicule.lieux.length}
         <section class="pel-page"><EtatVide icone="image" titre="Aucune photo localisée" texte="Les photos prises avec la localisation activée apparaissent ici." /></section>
       {:else}
-        <PelliculeCarte lieux={pellicule.lieux} onouvrir={ouvrirLieu} />
+        <PelliculeCarte lieux={pellicule.lieux} onzone={(z) => router.ouvrirFiche('zone', z)} />
       {/if}
     {:else if vue === 'recherche' && !id}
       <section class="pel-page">
@@ -287,18 +304,23 @@
     {:else}
       <section class="pel-page">
         {#if vue === 'corbeille'}
-          <Alerte ton="info" titre="Corbeille">
+          <Alerte ton="info">
             Les éléments sont effacés pour de bon après 30 jours. Ce que tu supprimes sur le téléphone qui a sauvegardé une photo arrive ici aussi, et inversement.
           </Alerte>
         {/if}
         {#if pellicule.traitement?.remaining && vue !== 'corbeille'}
-          <div class="pel-analyse" role="status"><span>Préparation sur le serveur : {pluriel(pellicule.traitement.remaining, 'élément restant', 'éléments restants')}, {restant(pellicule.traitement.eta_seconds)}.</span></div>
+          <div class="pel-analyse" role="status"><span>{aPreparer(pellicule.traitement.remaining, pellicule.traitement.eta_seconds)}</span></div>
         {/if}
         {#if vue === 'personne' && !ensemble}<Segments label="Photos de la personne" options={[{ valeur: '', label: 'Toutes' }, { valeur: 'solo', label: 'Seule' }, { valeur: 'group', label: 'Avec d’autres' }]} valeur={visages} onchange={(v) => router.regler({ visages: v })} />{/if}
         {#if vue === 'photos' && pourAlbum && !selection.length}
           <Alerte ton="info">Choisis des photos à ranger dans « {pourAlbum.name} ».{#snippet action()}<Bouton variante="lien" compact onclick={() => (pourAlbum = null)}>Annuler</Bouton>{/snippet}</Alerte>
         {/if}
         {#if vue === 'photos'}<PelliculeSouvenirs medias={pellicule.souvenirs} onouvrir={ouvrir} />{/if}
+        {#if albumsTrouves.length}
+          <h2 class="pel-sous-titre">Albums</h2>
+          <PelliculeAlbumsCartes albums={albumsTrouves} />
+          {#if medias.length}<h2 class="pel-sous-titre">Photos</h2>{/if}
+        {/if}
         {#if vue === 'album' && pellicule.albumAbsent}
           <EtatVide icone="image" titre="Album introuvable" texte="Il a été supprimé, ou n’est plus partagé avec toi.">
             {#snippet action()}<Bouton variante="contour" onclick={() => router.go(hrefs.pellicule('albums'))}>Voir mes albums</Bouton>{/snippet}
@@ -312,8 +334,10 @@
             <EtatVide icone="image" titre="Ta pellicule est vide" texte="Importe des photos et des vidéos depuis cet appareil, ou active la sauvegarde sur ton téléphone Android.">
               {#snippet action()}<Bouton icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/snippet}
             </EtatVide>
+          {:else if albumsTrouves.length}
+            <PelliculeAnalyse />
           {:else if recherche}
-            <EtatVide icone="cherche" texte={vue === 'recherche' ? `Rien ne correspond à « ${id} ».` : (ensemble ? 'Aucune photo où elles sont toutes.' : visages === 'solo' ? 'Aucune photo où elle est seule.' : visages === 'group' ? 'Aucune photo où elle est avec d’autres.' : 'Aucune photo de cette personne.')} />
+            <EtatVide icone="cherche" texte={zone ? 'Aucune photo ici.' : vue === 'recherche' ? `Rien ne correspond à « ${id} ».` : (ensemble ? 'Aucune photo où elles sont toutes.' : visages === 'solo' ? 'Aucune photo où elle est seule.' : visages === 'group' ? 'Aucune photo où elle est avec d’autres.' : 'Aucune photo de cette personne.')} />
             {#if vue === 'recherche'}<PelliculeAnalyse />{/if}
           {:else if detail && peutAjouter}
             {@const a = detail.album}
@@ -321,7 +345,7 @@
               {#snippet action()}<Bouton icone="image" onclick={() => choisirPour(a)}>Choisir des photos</Bouton><Bouton variante="contour" icone="envoie" onclick={() => (importer = true)}>Importer</Bouton>{/snippet}
             </EtatVide>
           {:else}
-            <EtatVide icone={vue === 'corbeille' ? 'corbeille' : vue === 'favoris' ? 'coeur' : vue === 'archive' ? 'boite' : 'image'} texte={vue === 'corbeille' ? 'La corbeille est vide.' : vue === 'favoris' ? 'Aucun favori pour l’instant.' : vue === 'archive' ? 'Les photos archivées sortent de la vue Photos et restent ici.' : 'Cet album est vide.'} />
+            <EtatVide icone={vue === 'corbeille' ? 'corbeille' : vue === 'favoris' ? 'coeur' : vue === 'archive' ? 'boite' : 'image'} texte={vue === 'corbeille' ? 'La corbeille est vide.' : vue === 'favoris' ? 'Touche le cœur d’une photo pour la retrouver ici.' : vue === 'archive' ? 'Les photos archivées sortent de la vue Photos et restent ici.' : 'Cet album est vide.'} />
           {/if}
         {:else}
           {#if vue === 'corbeille'}<p class="v-note">Prochain effacement dans {pluriel(Math.min(...medias.map((m) => joursRestants(m.deleted_at ?? ''))), 'jour')}.</p>{/if}
@@ -332,6 +356,7 @@
     {/if}
   </div>
   {#if vue === 'photos' && pellicule.frise}<PelliculeFrise mois={pellicule.frise} />{/if}
+  {#if telephone.current && gestes.length}<PelliculeGestes {gestes} label="Actions sur les photos choisies" />{/if}
 </div>
 
 {#if ouvert}

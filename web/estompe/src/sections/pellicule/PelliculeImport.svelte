@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Bouton, Icon, Modal, Progression, octets, pluriel } from '@plbls/ui-svelte'
+  import { Alerte, Bouton, Icon, Modal, Progression, octets, pluriel } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import type { Album } from './api'
   import { pellicule } from './pellicule.svelte'
@@ -44,45 +44,50 @@
   const finis = $derived(pellicule.imports.filter((i) => i.suivi.etat === 'fini').length)
   const erreurs = $derived(pellicule.imports.filter((i) => i.suivi.etat === 'erreur'))
   const total = $derived(pellicule.imports.reduce((n, i) => n + i.taille, 0))
-  const fait = $derived(pellicule.imports.reduce((n, i) => n + (i.suivi.etat === 'erreur' ? i.taille : i.suivi.etat === 'empreinte' ? 0 : i.suivi.fait), 0))
+  const fait = $derived(pellicule.imports.reduce((n, i) => n + (i.suivi.etat === 'erreur' || i.suivi.etat === 'empreinte' ? 0 : i.suivi.fait), 0))
   const actuel = $derived(pellicule.imports.find((i) => i.suivi.etat === 'empreinte' || i.suivi.etat === 'envoi'))
 
-  const fermer = () => { if (!pellicule.importEnCours) pellicule.nettoyerImports(); onclose() }
+  const fermer = () => { if (!pellicule.importEnCours) pellicule.oublierImports(); onclose() }
 </script>
 
 <Modal title={album ? `Importer dans « ${album.name} »` : depot ? 'Importer des photos et des vidéos' : 'Ajouter à Pellicule'} onclose={fermer}>
-  {#if depot}<div
-    class="pel-depot"
-    class:survol
-    role="region"
-    aria-label="Zone de dépôt"
-    ondragover={(e) => { e.preventDefault(); survol = true }}
-    ondragleave={() => (survol = false)}
-    ondrop={deposer}
-  >
-    <Icon name="envoie" size={28} />
-    <p>Glisse ici des photos, des vidéos ou un dossier entier.</p>
-    <p class="v-note">Les originaux sont gardés tels quels (HEIC, RAW, vidéos). Ce qui est déjà dans Pellicule n’est pas renvoyé.</p>
-    <div class="pel-depot-actions">
-      <Bouton compact onclick={() => fichiers?.click()}>Choisir des fichiers</Bouton>
-      <Bouton variante="contour" compact onclick={() => dossier?.click()}>Choisir un dossier</Bouton>
-    </div>
+  {#if depot}
     <input bind:this={fichiers} type="file" multiple accept={ACCEPTE} hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
     <input bind:this={dossier} type="file" webkitdirectory hidden onchange={(e) => { ajouter(e.currentTarget.files); e.currentTarget.value = '' }} />
-  </div>{/if}
+    <div
+      class="pel-depot"
+      class:survol
+      role="region"
+      aria-label="Zone de dépôt"
+      ondragover={(e) => { e.preventDefault(); survol = true }}
+      ondragleave={() => (survol = false)}
+      ondrop={deposer}
+    >
+      <span class="pel-bureau"><Icon name="envoie" size={28} /></span>
+      <p class="pel-bureau">Glisse ici des photos, des vidéos ou un dossier entier.</p>
+      <p class="v-note"><span class="pel-bureau">Les originaux sont gardés tels quels. </span>Les photos déjà dans Pellicule ne sont pas envoyées deux fois.</p>
+      <div class="pel-depot-actions">
+        <Bouton icone="image" onclick={() => fichiers?.click()}>Choisir des photos</Bouton>
+        <Bouton variante="contour" class="pel-bureau" onclick={() => dossier?.click()}>Choisir un dossier</Bouton>
+      </div>
+    </div>
+  {/if}
 
   {#if pellicule.imports.length}
     <div class="pel-import-etat" role="status">
       <Progression label="Avancement de l’import" valeur={fait} max={total || 1} texte={`${octets(fait)} sur ${octets(total)}`} />
       <p>
-        {pluriel(finis, 'ajouté')} sur {pellicule.imports.length}{presents ? ` · ${presents} déjà présent${presents > 1 ? 's' : ''}` : ''}{erreurs.length ? ` · ${pluriel(erreurs.length, 'échec')}` : ''}
+        {pluriel(finis, 'ajouté')} sur {pellicule.imports.length}{presents ? ` · ${presents} déjà présent${presents > 1 ? 's' : ''}` : ''}
       </p>
       {#if actuel}<p class="v-note v-ell">{actuel.suivi.etat === 'empreinte' ? 'Vérification' : 'Envoi'} de {actuel.nom}</p>{/if}
     </div>
     {#if erreurs.length}
-      <ul class="pel-import-erreurs">
-        {#each erreurs as x (x.cle)}<li><strong class="v-ell">{x.nom}</strong><span>{x.suivi.erreur}</span></li>{/each}
-      </ul>
+      <Alerte ton="danger" titre={erreurs.length > 1 ? `${erreurs.length} photos ne sont pas parties` : '1 photo n’est pas partie'}>
+        <ul class="pel-import-erreurs">
+          {#each erreurs as x (x.cle)}<li><strong class="v-ell">{x.nom}</strong><span>{x.suivi.erreur}</span></li>{/each}
+        </ul>
+        {#snippet action()}<Bouton compact onclick={() => pellicule.reessayer()}>Réessayer</Bouton>{/snippet}
+      </Alerte>
     {/if}
   {/if}
   {#if ignores}<p class="v-note">{pluriel(ignores, 'fichier ignoré', 'fichiers ignorés')} : ni photo ni vidéo.</p>{/if}

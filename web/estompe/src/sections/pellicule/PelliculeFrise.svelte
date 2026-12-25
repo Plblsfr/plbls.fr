@@ -15,8 +15,19 @@
   let haut = $state(76)
   let survol = $state<number | null>(null)
   let occupe = $state(false)
+  let montre = $state(false)
+  let tire = $state(false)
   let glisse = false
   let bouge = false
+  let tactile = false
+  let depart = 0
+  let minuterie: ReturnType<typeof setTimeout> | undefined
+
+  function montrer() {
+    montre = true
+    clearTimeout(minuterie)
+    minuterie = setTimeout(() => (montre = false), 2000)
+  }
   const MARGE = 12
   const place = (p: number) => `calc(${MARGE}px + ${p} * (100% - ${2 * MARGE}px))`
 
@@ -41,7 +52,12 @@
     }
     suivre()
     defile.addEventListener('scroll', suivre, { passive: true })
-    return () => defile.removeEventListener('scroll', suivre)
+    defile.addEventListener('scroll', montrer, { passive: true })
+    return () => {
+      clearTimeout(minuterie)
+      defile.removeEventListener('scroll', suivre)
+      defile.removeEventListener('scroll', montrer)
+    }
   })
 
   const fraction = (e: MouseEvent) => {
@@ -63,19 +79,34 @@
   function appuyer(e: PointerEvent) {
     glisse = true
     bouge = false
-    if (e.pointerType !== 'mouse') rail!.setPointerCapture(e.pointerId)
+    tactile = e.pointerType !== 'mouse'
+    depart = e.clientY
+    if (tactile) {
+      tire = true
+      ;(e.target as Element).setPointerCapture(e.pointerId)
+    }
     survol = fraction(e)
   }
-  const bouger = (e: PointerEvent) => { survol = fraction(e); if (glisse) bouge = true }
+  const bouger = (e: PointerEvent) => { survol = fraction(e); if (glisse && (!tactile || Math.abs(e.clientY - depart) > 6)) bouge = true }
   function lacher(e: PointerEvent) {
     if (!glisse) return
     glisse = false
-    if (!bouge && e.pointerType === 'mouse') return
+    tire = false
+    if (tactile) montrer()
+    if (!bouge) {
+      if (tactile) survol = null
+      return
+    }
     survol = null
     void aller(fraction(e))
   }
+  function annuler() {
+    glisse = false
+    tire = false
+    survol = null
+  }
   function cliquer(e: MouseEvent) {
-    if (bouge) { bouge = false; return }
+    if (bouge || tactile) { bouge = false; return }
     survol = null
     void aller(fraction(e))
   }
@@ -95,6 +126,8 @@
   <div
     class="pel-frise"
     class:occupe
+    class:montre={montre || tire}
+    class:tire
     bind:this={rail}
     bind:clientHeight={hauteur}
     style:top="{haut}px"
@@ -108,6 +141,7 @@
     onpointerdown={appuyer}
     onpointermove={bouger}
     onpointerup={lacher}
+    onpointercancel={annuler}
     onclick={cliquer}
     onpointerleave={sortir}
     onkeydown={touche}
@@ -115,7 +149,7 @@
     {#each visibles as a (a.annee)}
       <span class="pel-frise-annee" class:point={!a.visible} style:top={place(a.position)}>{a.visible ? a.annee : ''}</span>
     {/each}
-    <span class="pel-frise-repere" style:top={place(actuel)} aria-hidden="true"></span>
+    <span class="pel-frise-repere" style:top={place(tire && survol !== null ? survol : actuel)} aria-hidden="true"></span>
     {#if survol !== null}<span class="pel-frise-bulle" style:top={place(survol)} aria-hidden="true">{titre(moisA(survol, mois) ?? '')}</span>{/if}
   </div>
 {/if}

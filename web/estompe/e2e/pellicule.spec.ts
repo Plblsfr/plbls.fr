@@ -53,7 +53,7 @@ test('sélection, nouvel album, partage et corbeille', async ({ page }) => {
   await page.goto('/#/pellicule')
   await page.getByRole('button', { name: 'Choisir IMG_1000.jpg' }).click()
   await photo(page, 'IMG_1004.jpg').click()
-  await expect(page.getByText('2 sélectionnés')).toBeVisible()
+  await expect(page.getByText('2 photos choisies')).toBeVisible()
   await page.getByRole('button', { name: 'Ajouter à un album' }).click()
   await page.getByRole('menuitem', { name: 'Créer un album' }).click()
   await page.getByLabel('Nom de l’album').fill('Noël')
@@ -152,7 +152,7 @@ test('personnes : seule ou avec d’autres, photos ensemble, réunir et ignorer'
   await page.goto('/#/pellicule/personnes')
   await page.getByRole('button', { name: 'Choisir Tom' }).click()
   await page.getByRole('button', { name: 'Choisir Sans nom' }).first().click()
-  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Photos ensemble' }).click()
+  await page.getByRole('toolbar', { name: 'Personnes choisies' }).getByRole('button', { name: 'Voir ensemble' }).click()
   await expect(page).toHaveURL(/#\/pellicule\/personnes\/p1%2Cp2$/)
   await expect(page.getByRole('heading', { name: 'Sans nom et Tom' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Photo / })).toHaveCount(1)
@@ -181,19 +181,19 @@ test('le temps restant de préparation sur le serveur est annoncé', async ({ pa
   for (const m of srv.medias.slice(0, 3)) m.state = 'processing'
   await simulerPellicule(page, srv)
   await page.goto('/#/pellicule')
-  await expect(page.getByRole('status').filter({ hasText: 'Préparation' })).toHaveText('Préparation sur le serveur : 3 éléments restants, environ 2 min.')
+  await expect(page.getByRole('status').filter({ hasText: 'à préparer' })).toHaveText('Encore 3 photos à préparer, environ 2 minutes.')
 })
 
 test('sélection par mois et par plage, suppression définitive et vidage de la corbeille', async ({ page }) => {
   const srv = await simulerPellicule(page)
   await page.goto('/#/pellicule')
   await page.getByRole('button', { name: 'Choisir tout Novembre 2026' }).click()
-  await expect(page.getByText('1 sélectionné')).toBeVisible()
+  await expect(page.getByText('1 photo choisie')).toBeVisible()
   await page.getByRole('button', { name: 'Annuler la sélection' }).click()
 
   await page.getByRole('button', { name: 'Choisir IMG_1001.jpg' }).click()
   await photo(page, 'IMG_1006.jpg').click({ modifiers: ['Shift'] })
-  await expect(page.getByText('6 sélectionnés')).toBeVisible()
+  await expect(page.getByText('6 photos choisies')).toBeVisible()
   await page.getByRole('button', { name: 'Mettre à la corbeille' }).click()
   await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible()
 
@@ -207,7 +207,7 @@ test('sélection par mois et par plage, suppression définitive et vidage de la 
 
   await page.getByRole('button', { name: 'Choisir IMG_1002.jpg' }).click()
   await page.getByRole('button', { name: 'Tout sélectionner' }).click()
-  await expect(page.getByText('5 sélectionnés')).toBeVisible()
+  await expect(page.getByText('5 photos choisies')).toBeVisible()
   await page.getByRole('button', { name: 'Annuler la sélection' }).click()
   await page.getByRole('button', { name: 'Vider la corbeille' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Vider' }).click()
@@ -223,7 +223,7 @@ test('appui long puis glisser au doigt pour choisir plusieurs photos', async ({ 
   await page.waitForTimeout(600)
   await page.locator('.pel-grille').dispatchEvent('pointermove', { pointerType: 'touch', pointerId: 3, clientX: arrivee!.x + arrivee!.width / 2, clientY: arrivee!.y + arrivee!.height / 2 })
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', pointerId: 3 })))
-  await expect(page.getByText('3 sélectionnés')).toBeVisible()
+  await expect(page.getByText('3 photos choisies')).toBeVisible()
 })
 
 test('frise des années : placée au prorata, elle suit le défilement et y amène', async ({ page }) => {

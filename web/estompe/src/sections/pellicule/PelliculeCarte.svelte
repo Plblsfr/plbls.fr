@@ -1,3 +1,7 @@
+<script lang="ts" module>
+  let camera: { center: [number, number]; zoom: number } | null = null
+</script>
+
 <script lang="ts">
   import { Attente } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
@@ -5,8 +9,9 @@
   import { bornes, FRANCE } from '../escale/geo'
   import { lireStyle, styleIgn, varianteDeTheme } from '../escale/style-ign'
   import type { Lieu } from './api'
+  import { zoneDe } from './vues'
 
-  let { lieux, onouvrir }: { lieux: Lieu[]; onouvrir: (id: string) => void } = $props()
+  let { lieux, onzone }: { lieux: Lieu[]; onzone: (zone: string) => void } = $props()
 
   let conteneur = $state<HTMLDivElement>()
   let carte = $state.raw<CarteML | null>(null)
@@ -15,6 +20,12 @@
   let fini = false
 
   const donnees = () => ({ type: 'FeatureCollection' as const, features: lieux.map((l) => ({ type: 'Feature' as const, properties: { id: l.id }, geometry: { type: 'Point' as const, coordinates: [l.longitude, l.latitude] } })) })
+
+  function montrer(proprietes: { id?: unknown }[]) {
+    const ids = new Set(proprietes.map((p) => p.id))
+    const points = lieux.filter((l) => ids.has(l.id))
+    if (points.length) onzone(zoneDe(points))
+  }
 
   $effect(() => {
     const d = donnees()
@@ -29,9 +40,10 @@
       m.setWorkerUrl(worker.default)
       const sombre = varianteDeTheme(document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches)
       const cadre = bornes(lieux.map((l) => ({ lat: l.latitude, lon: l.longitude }))) ?? FRANCE
-      const c = new m.Map({ container: conteneur, style: styleIgn(base, sombre), bounds: cadre, fitBoundsOptions: { padding: 60, maxZoom: 13 }, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
+      const c = new m.Map({ container: conteneur, style: styleIgn(base, sombre), ...(camera ?? { bounds: cadre, fitBoundsOptions: { padding: 60, maxZoom: 13 } }), attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false })
       c.touchZoomRotate.disableRotation()
       c.addControl(new m.AttributionControl({ compact: true }), 'bottom-right')
+      c.on('moveend', () => (camera = { center: c.getCenter().toArray(), zoom: c.getZoom() }))
       c.on('style.load', () => {
         const style = getComputedStyle(document.documentElement)
         const [rose, encre, papier] = ['--rose', '--encre', '--papier'].map((v) => style.getPropertyValue(v).trim())
@@ -41,12 +53,11 @@
         c.addLayer({ id: 'pel-points', type: 'circle', source: 'pel-lieux', filter: ['!', ['has', 'point_count']], paint: { 'circle-color': rose, 'circle-radius': 8, 'circle-stroke-width': 2, 'circle-stroke-color': papier } })
       })
       c.on('click', 'pel-groupes', async (e) => {
-        const f = e.features?.[0]
-        if (!f) return
-        const z = await (c.getSource('pel-lieux') as GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id)
-        c.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom: z })
+        const p = e.features?.[0]?.properties
+        if (!p) return
+        montrer((await (c.getSource('pel-lieux') as GeoJSONSource).getClusterLeaves(p.cluster_id, p.point_count, 0)).map((f) => f.properties ?? {}))
       })
-      c.on('click', 'pel-points', (e) => { const id = e.features?.[0]?.properties.id; if (id) onouvrir(id) })
+      c.on('click', 'pel-points', (e) => montrer((e.features ?? []).map((f) => f.properties)))
       for (const couche of ['pel-groupes', 'pel-points']) {
         c.on('mouseenter', couche, () => (c.getCanvas().style.cursor = 'pointer'))
         c.on('mouseleave', couche, () => (c.getCanvas().style.cursor = ''))
