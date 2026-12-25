@@ -136,6 +136,12 @@
   <string name="bouchons_inconnus">Bouchons inconnus</string>
   <string name="bouchons_partiels">Bouchons inconnus par endroits</string>
   <string name="bouchons_jusqua">Bouchons inconnus après %s</string>
+  <string name="radars_aucun">Aucune zone radar</string>
+  <plurals name="radars">
+    <item quantity="one">%d zone radar</item>
+    <item quantity="many">%d zones radar</item>
+    <item quantity="other">%d zones radar</item>
+  </plurals>
   <string name="route_fermee">Route fermée en chemin</string>
   <string name="autre_trajet">Autre trajet</string>
   <string name="detour_ferme">Évite une route fermée</string>

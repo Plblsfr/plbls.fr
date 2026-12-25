@@ -129,6 +129,8 @@ trajet, ne rend que le meilleur trajet, sans variante sans péage ni tarif de p�
   `verifie_m` premiers mètres du trajet (200 km au plus, 0 si l'état est `absente`).
 - **Fermetures** : celles de Bison Futé comptent comme celles de TomTom, sur tout le trajet et même sans clé TomTom. Une fermeture connue par un seul point ne compte que si
   le tracé y passe à moins de 15 m, pour ne pas prendre l'autre chaussée d'une route à deux fois deux voies.
+- **Radars** : `radars` compte les [zones de danger](#alertes-routières) que le tracé traverse dans leur sens, avec les règles des alertes de Virage. C'est un nombre de zones, sans leur place : deux appareils
+  voisins n'en font qu'une, et une zone sans sens connu compte dans les deux. `null` tant que le fichier des radars n'a pas été importé, et sur un `recalcul`.
 - **Sans péage** : si ce second calcul échoue, seul `sans_peage` manque.
 - **Carburant** : `carburant` et `conso_l_100` passent avant ceux du véhicule ; sans eux, E10 et 6,5 L/100 km. `par_defaut` dit que la consommation n'est pas connue.
 
