@@ -912,10 +912,16 @@ mod tests {
                 .await
                 .unwrap()
         };
-        let (p, c) = patch(&id, json!({ "status": "rejected", "message": "" }).to_string());
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "rejected", "message": "" }).to_string(),
+        );
         let (_, v) = appel(&e, "root", "PATCH", &p, &c).await;
         assert!(v.get("notified").is_none());
-        let (p, c) = patch(&id, json!({ "status": "resolved", "message": "" }).to_string());
+        let (p, c) = patch(
+            &id,
+            json!({ "status": "resolved", "message": "" }).to_string(),
+        );
         appel(&e, "root", "PATCH", &p, &c).await;
         let n: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM messages WHERE content LIKE '%Le vocal coupe%est résolu%'",

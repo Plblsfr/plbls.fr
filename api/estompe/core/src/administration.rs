@@ -387,19 +387,21 @@ async fn utilisateurs(
     let l: Vec<Value> = lignes
         .iter()
         .zip(administrateurs)
-        .map(|((id, pseudo, cree, suspendu, sub, serveurs, messages), admin)| {
-            json!({
-                "id": id,
-                "pseudo": pseudo,
-                "created_at": rfc3339(cree),
-                "suspended": suspendu,
-                "admin": admin,
-                "sub": sub,
-                "name": nom(sub),
-                "servers": serveurs,
-                "messages": messages,
-            })
-        })
+        .map(
+            |((id, pseudo, cree, suspendu, sub, serveurs, messages), admin)| {
+                json!({
+                    "id": id,
+                    "pseudo": pseudo,
+                    "created_at": rfc3339(cree),
+                    "suspended": suspendu,
+                    "admin": admin,
+                    "sub": sub,
+                    "name": nom(sub),
+                    "servers": serveurs,
+                    "messages": messages,
+                })
+            },
+        )
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(l)))
 }
