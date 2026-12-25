@@ -115,8 +115,8 @@
   <string name="detour_plus_tot">%s plus tôt</string>
   <string name="detour_plus_tard">%s plus tard</string>
   <string name="detour_meme_heure">même heure</string>
-  <string name="detour_peage">péage %1$s %2$s</string>
-  <string name="detour_peage_estime">péage %1$s %2$s environ</string>
+  <string name="detour_peage">péage %s</string>
+  <string name="detour_peage_estime">péage %s environ</string>
   <string name="detour_meme_peage">même péage</string>
   <string name="detour_voix">Un autre trajet est possible. %s.</string>
   <string name="detour_peage_en_plus">%s de péage en plus</string>

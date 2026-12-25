@@ -134,7 +134,8 @@ private fun Context.peageOffre(offre: Proposition): String? {
   if (ecart == null || trajet.peageCents == 0 && ecart == 0) return textePeage(trajet).replaceFirstChar(Char::lowercase)
   if (ecart == 0) return getString(R.string.detour_meme_peage)
   val estime = trajet.peageEstime || offre.actuel?.peageEstime == true
-  return getString(if (estime) R.string.detour_peage_estime else R.string.detour_peage, if (ecart > 0) "+" else "−", textePrix(ecart.absoluteValue))
+  val difference = "${if (ecart > 0) "+" else "−"} ${textePrix(ecart.absoluteValue)}".replace(' ', '\u00a0')
+  return getString(if (estime) R.string.detour_peage_estime else R.string.detour_peage, difference)
 }
 
 private fun Context.direOffre(offre: Proposition): String {
