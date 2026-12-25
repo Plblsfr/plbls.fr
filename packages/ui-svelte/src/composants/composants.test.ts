@@ -90,7 +90,7 @@ describe('Annonce', () => {
 describe('BarreActions', () => {
   it('annonce ce qui attend et s’assombrit seulement quand elle est active', async () => {
     const { container, rerender } = render(BarreActions, { message: '2 modifications', children: texte('Enregistrer') })
-    const barre = container.querySelector('.v-barre')!
+    const barre = container.querySelector('.v-barre-carte')!
     expect(barre).toHaveClass('active')
     expect(barre.querySelector('[aria-live]')).toHaveTextContent('2 modifications')
     await rerender({ active: false, message: '' })

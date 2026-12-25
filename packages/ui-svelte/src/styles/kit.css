@@ -29,6 +29,7 @@
 .plbls-field__aide { font-size: 14px; color: var(--gris); }
 .plbls-field__message { font-size: 14px; color: var(--danger); }
 .plbls-input, .plbls-textarea { min-height: 42px; padding: 10px 14px; border: 1px solid var(--trait-fort); border-radius: var(--r); background: var(--surface); box-shadow: none; color: var(--encre); font-family: var(--f-texte); font-size: 15px; line-height: 20px; transition: border-color var(--d) var(--sortie), box-shadow var(--d) var(--sortie); }
+.plbls-input, .plbls-select { text-overflow: ellipsis; }
 .plbls-input::placeholder, .plbls-textarea::placeholder { color: var(--gris-2); }
 .plbls-input:focus-visible, .plbls-textarea:focus-visible { outline: none; border-color: var(--encre); box-shadow: var(--halo); }
 .plbls-input--error, .plbls-input[aria-invalid='true'], .plbls-textarea--error, .plbls-textarea[aria-invalid='true'] { border-color: var(--danger); }
@@ -307,13 +308,14 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
 .confirm-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 16px 28px; border-top: 1px solid var(--trait); background: var(--surface-2); }
 @media (max-width: 480px) { .confirm-actions:has(> :nth-child(3)) { flex-direction: column-reverse; align-items: stretch; } }
 
-.v-barre { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; margin-top: auto; padding: 12px 16px; border-radius: var(--r-xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--trait), var(--o2); }
+.v-barre { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding-top: 24px; background: linear-gradient(transparent, var(--papier) 24px); box-shadow: 0 64px 0 var(--papier); }
+.v-barre-carte { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 12px; padding: 12px 16px; border-radius: var(--r-xl); background: var(--surface); box-shadow: inset 0 0 0 1px var(--trait), var(--o2); }
 .v-barre-message { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 14px; }
 .v-barre-message:empty { display: none; }
 .v-barre-boutons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.v-barre.active { background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset 0 0 0 1px var(--dock-trait), var(--o2); }
-.v-barre.active .plbls-button--contour { border-color: color-mix(in srgb, var(--dock-texte) 55%, transparent); background: transparent; color: var(--dock-texte); }
-.v-barre.active .plbls-button:not(.plbls-button--contour, .plbls-button--discret, .plbls-button--lien, .plbls-button--danger) { border-color: var(--rose); background: var(--rose); color: var(--encre); }
+.v-barre-carte.active { background: var(--dock-fond); color: var(--dock-texte); box-shadow: inset 0 0 0 1px var(--dock-trait), var(--o2); }
+.v-barre-carte.active .plbls-button--contour { border-color: color-mix(in srgb, var(--dock-texte) 55%, transparent); background: transparent; color: var(--dock-texte); }
+.v-barre-carte.active .plbls-button:not(.plbls-button--contour, .plbls-button--discret, .plbls-button--lien, .plbls-button--danger) { border-color: var(--rose); background: var(--rose); color: var(--encre); }
 
 @media (hover: hover) {
   .v-survol:not(:focus-visible, [aria-expanded='true']) { opacity: 0; transition: opacity var(--d) var(--sortie); }
