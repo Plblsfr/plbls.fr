@@ -19,7 +19,7 @@
 .side-head { display: flex; align-items: center; gap: var(--espace-2); flex: none; min-height: 60px; padding: 0 var(--espace-2) 0 18px; box-shadow: 0 1px 0 var(--trait); }
 .side-head h2 { flex: 1; min-width: 0; margin: 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; letter-spacing: -0.03em; }
 .side-head .sv-icon { width: 28px; height: 28px; border-radius: var(--r-s); font-size: 11px; }
-.side-name { all: unset; display: inline-flex; align-items: center; gap: var(--espace-1); max-width: 100%; cursor: pointer; border-radius: var(--r-xs); }
+.side-name { all: unset; display: inline-flex; align-items: center; gap: var(--espace-1); max-width: 100%; min-height: var(--cible); cursor: pointer; border-radius: var(--r-xs); }
 .side-name:focus-visible { box-shadow: var(--anneau); }
 .side-name .icon { color: var(--gris); }
 .side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; padding: var(--espace-2) 10px; }

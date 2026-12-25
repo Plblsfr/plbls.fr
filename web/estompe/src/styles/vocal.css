@@ -168,7 +168,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vpublish .plbls-input { padding-left: 38px; }
 .vfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vfilters-ic { display: inline-flex; color: var(--gris); }
-.vfilters .plbls-select { width: auto; max-width: 100%; min-height: 32px; padding-left: 12px; border-radius: var(--r-p); font-size: 13px; }
+.vfilters .plbls-select { width: auto; max-width: 100%; min-height: max(32px, var(--cible)); padding-left: 12px; border-radius: var(--r-p); font-size: 13px; }
 .vlayout > button { padding: 0 10px; }
 .vempty { grid-column: 1 / -1; margin: 0; }
 .vgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
@@ -194,7 +194,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vbtns .plbls-button { white-space: nowrap; }
 .vwatch { justify-self: start; white-space: nowrap; }
 .vacts { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; }
-.vacts .v-ib { width: auto; min-width: 30px; gap: 4px; padding: 0 8px; }
+.vacts .v-ib { width: auto; min-width: max(30px, var(--cible)); gap: 4px; padding: 0 8px; }
 .vreplies { display: inline-flex; align-items: center; gap: 3px; }
 .vdanger { color: var(--danger); }
 .vdanger:hover:not(:disabled) { background: var(--danger-fond); color: var(--danger); }
@@ -343,7 +343,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .adm-tete-corps { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: var(--espace-2); }
 .adm-tete-corps h2 { font-size: 26px; }
 .adm-info { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2) var(--espace-4); padding: var(--espace-3) var(--espace-4); border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
-.adm-petit.plbls-button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.adm-petit.plbls-button { min-height: max(32px, var(--cible)); padding: 0 12px; font-size: 13px; }
 .film-section h2 { font-size: 22px; }
 .film-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
 .film-card { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: inherit; text-decoration: none; }

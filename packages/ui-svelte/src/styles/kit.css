@@ -303,6 +303,7 @@ button.v-chip:focus-visible, a.v-chip:focus-visible { outline: none; box-shadow:
   .v-ib:not(.lg) { width: 44px; height: 44px; }
   :is(.v-chip, .v-tag):has(> button) { min-height: 44px; padding-right: 2px; }
   :is(.v-chip, .v-tag) > button { min-width: 44px; min-height: 44px; margin: 0; place-content: center; place-items: center; }
+  .v-seg > * { min-width: 44px; }
   .v-tabs > * { display: inline-flex; align-items: center; }
   .plbls-modal__fermer { width: 44px; height: 44px; margin: -8px -12px -4px 0; }
   .plbls-toast__fermer { min-width: 44px; min-height: 44px; margin: -10px -12px -10px 0; }
