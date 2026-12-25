@@ -268,7 +268,7 @@ body:has(.sab .v-barre) .plbls-toast-pile { bottom: calc(100px + env(safe-area-i
   .sab-table--liste tbody th, .sab-table--liste td { padding: 0; border: 0; white-space: normal; }
   .sab-table--liste tbody th { flex: 1 0 100%; }
   .sab-table--liste td { font-size: 14px; color: var(--gris); }
-  .sab-table--liste:not(.sab-table--trophees) td:not(.sab-table-action, .sab-table-actif) + td:not(.sab-table-action, .sab-table-actif)::before { content: '· '; }
+  .sab-table--liste:not(.sab-table--trophees) td:not(.sab-table-action, .sab-table-actif):has(+ td:not(.sab-table-action, .sab-table-actif))::after { content: ' ·'; }
   .sab-table--liste td.sab-table-action { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); }
   .sab-table--trophees tbody tr { padding-right: 100px; }
   .sab-table--trophees td.sab-table-actif { position: absolute; top: 50%; right: 34px; transform: translateY(-50%); }

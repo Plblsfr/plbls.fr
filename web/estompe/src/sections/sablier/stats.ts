@@ -321,7 +321,7 @@ export type FiltrePieces = 'debloques' | 'cours' | 'tous'
 export function filtrerPieces(pieces: Piece[], voir: FiltrePieces, mot: string, plat: (s: string) => string): Piece[] {
   return pieces
     .filter((p) => (voir === 'debloques' ? !!p.debloque : voir === 'cours' ? p.pct !== null : true) && plat(`${p.nom} ${p.description}`).includes(mot))
-    .sort((a, b) => (voir === 'cours' ? 0 : (b.debloque ?? '').localeCompare(a.debloque ?? '')) || (b.pct ?? -1) - (a.pct ?? -1))
+    .sort((a, b) => (voir === 'debloques' ? Number(a.pct !== null) - Number(b.pct !== null) : 0) || (voir === 'cours' ? 0 : (b.debloque ?? '').localeCompare(a.debloque ?? '')) || (b.pct ?? -1) - (a.pct ?? -1))
 }
 
 export function collection(t: Trophees): Collection {

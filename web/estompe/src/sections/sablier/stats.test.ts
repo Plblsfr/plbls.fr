@@ -170,10 +170,10 @@ describe('choix des stats à afficher', () => {
     expect(ecartSemaine(cette, undefined, AUJOURDHUI)).toBeUndefined()
   })
 
-  it('trophées filtrés : débloqués du plus récent au plus ancien, en cours du plus proche, cherchés par leur nom', () => {
+  it('trophées filtrés : débloqués terminés d’abord puis du plus récent au plus ancien, en cours du plus proche, cherchés par leur nom', () => {
     const { pieces } = collection(trophees())
     const cles = (voir: 'debloques' | 'cours' | 'tous', mot = '') => filtrerPieces(pieces, voir, mot, (s) => s.toLowerCase()).map((p) => p.key)
-    expect(cles('debloques')).toEqual(['encore_un_episode', 'signature', 'premier_jour'])
+    expect(cles('debloques')).toEqual(['signature', 'premier_jour', 'encore_un_episode'])
     expect(cles('cours')).toEqual(['cinephile', 'encore_un_episode'])
     expect(cles('tous', 'ciné')).toEqual(['cinephile'])
   })
