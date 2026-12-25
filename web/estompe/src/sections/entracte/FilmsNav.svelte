@@ -3,18 +3,14 @@
   import { films } from './films.svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
-  import { notify } from '../../lib/ui'
   import { entracte } from './entracte.svelte'
-  import { rubriqueActive, rubriques, TMDB_ATTRIBUTION } from './entracte'
+  import { rubriqueActive, rubriques, TMDB_COURT } from './entracte'
+  import BoutonPrevenir from './BoutonPrevenir.svelte'
 
   const route = $derived(router.page)
   const section = $derived(route.name === 'films' ? route.section : undefined)
   const droits = $derived(app.entracteMe?.permissions)
   const links = $derived(rubriques(droits, films))
-  const notifier = async () => {
-    if (await entracte.enablePush().catch(() => false)) notify.ok('Tu seras prévenu de l’avancée des demandes.')
-    else notify.fail('Les notifications ne sont pas disponibles sur cet appareil ou ont été refusées.')
-  }
 </script>
 
 <div class="side-head"><h2>Entracte</h2></div>
@@ -31,15 +27,15 @@
     </a>
   {/each}
   {#if (droits?.request || droits?.admin) && entracte.push === 'off'}
-    <button class="plbls-button plbls-button--compact plbls-button--contour film-notif" onclick={() => void notifier()}><Icon name="cloche" size={16} /> Être prévenu des demandes</button>
+    <BoutonPrevenir class="film-notif" />
   {/if}
   {#if app.phase !== 'sections'}<p class="v-well v-note film-hint">Rejoins un salon cinéma pour lancer une séance à plusieurs.</p>{/if}
-  <p class="v-note film-tmdb">{TMDB_ATTRIBUTION}</p>
+  <p class="v-note film-tmdb">{TMDB_COURT}</p>
 </div>
 
 <style>
   .film-sub { margin: 0 0 var(--espace-2) var(--espace-2); }
-  .film-notif { margin: var(--espace-3) var(--espace-2) 0; }
+  :global(.film-notif) { margin: var(--espace-3) var(--espace-2) 0; }
   .film-tmdb { margin: var(--espace-4) var(--espace-2) 0; }
   .film-nav-sep { height: 1px; margin: var(--espace-2); border: 0; background: var(--trait-fort); }
   .film-nav-alerte { min-width: 20px; padding: 1px 6px; border-radius: var(--r-p); background: var(--rose-texte); color: var(--surface); font-size: 12px; font-weight: 600; text-align: center; }

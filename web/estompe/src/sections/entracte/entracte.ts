@@ -136,7 +136,8 @@ export const introAnalysed = (s: IntroSeries) => s.seasons.some((x) => x.state !
 
 export interface EntracteNotification { id: number; kind: string; request_id: string | null; title: string; body: string; created_at: string }
 
-export const TMDB_ATTRIBUTION = 'Métadonnées et affiches fournies par TMDB. Entracte utilise l’API de TMDB sans être approuvé ni certifié par TMDB.'
+export const TMDB_COURT = 'Affiches et résumés : TMDB'
+export const TMDB_ATTRIBUTION = 'Affiches et résumés fournis par TMDB. Entracte utilise l’API de TMDB sans être approuvé ni certifié par TMDB.'
 
 const STATE_LABEL: Record<RequestState, string> = {
   en_attente: 'En attente',
@@ -153,7 +154,7 @@ export function seasonsLabel(r: Pick<EntracteRequest, 'kind' | 'seasons'>): stri
   return r.seasons.length === 1 ? `Saison ${r.seasons[0]}` : `Saisons ${r.seasons.join(', ')}`
 }
 
-export type RubriqueIcon = 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge'
+export type RubriqueIcon = 'maison' | 'film' | 'tele' | 'ok' | 'bulle' | 'bouclier' | 'medaille' | 'telecharge' | 'reglages'
 export interface Rubrique { id: string | undefined; label: string; icon: RubriqueIcon; count: number; alerte: boolean }
 
 /** Rubriques d'Entracte selon les permissions : « Reprendre » vit dans l'accueil, la recherche dans l'en-tête. */
@@ -166,15 +167,15 @@ export function rubriques(droits: EntracteMe['permissions'] | undefined, n: { mo
     { id: 'badges', label: 'Badges', icon: 'medaille', count: 0, alerte: false },
   ]
   if (droits?.request) liste.push({ id: 'requests', label: 'Mes demandes', icon: 'bulle', count: 0, alerte: false })
+  liste.push({ id: 'reglages', label: 'Réglages', icon: 'reglages', count: 0, alerte: false })
   if (droits?.admin) liste.push({ id: 'admin', label: 'Administration', icon: 'bouclier', count: n.pending, alerte: n.pending > 0 })
   return liste
 }
 
-/** La recherche appartient à « Mes demandes », « Reprendre » à l'accueil. */
+/** « Reprendre » appartient à l'accueil ; pendant une recherche, aucune rubrique n'est en avant. */
 export const hrefRecherche = (q: string) => `${hrefs.films('search')}?${new URLSearchParams({ q })}`
 
 export function rubriqueActive(id: string | undefined, section: string | undefined): boolean {
-  if (id === 'requests') return section === 'requests' || section === 'search'
   if (id === undefined) return !section || section === 'continue'
   return section === id
 }
