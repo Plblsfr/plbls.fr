@@ -379,8 +379,8 @@ test.describe('vocal (vrai LiveKit, micro et caméra factices)', () => {
     }
     await alice.getByRole('button', { name: 'Paramètres', exact: true }).click()
     await alice.getByRole('dialog').getByRole('button', { name: 'Voix et vidéo' }).click()
-    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Regarder automatiquement les streams/ })
-    await alice.getByRole('dialog').getByText(/Regarder automatiquement les streams/).click() // la case est recouverte par l'interrupteur dessiné
+    const auto = alice.getByRole('dialog').getByRole('checkbox', { name: /Ouvrir tout seul les partages d’écran/ })
+    await alice.getByRole('dialog').getByText(/Ouvrir tout seul les partages d’écran/).click() // la case est recouverte par l'interrupteur dessiné
     await expect(auto).not.toBeChecked()
     await alice.keyboard.press('Escape')
     await vc(bob).getByRole('button', { name: "Partager l'écran" }).click()
