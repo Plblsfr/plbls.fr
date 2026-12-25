@@ -226,8 +226,8 @@
   .ia-accueil h2 { margin: 0; font-size: 20px; }
   .ia-accueil { align-items: flex-start; display: flex; flex-direction: column; gap: var(--espace-3); max-width: 640px; width: 100%; box-sizing: border-box; margin: var(--espace-6) auto; padding: 0 var(--espace-4); overflow-y: auto; }
   .ia-familles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .ia-familles li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
-  .ia-infos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ia-familles li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--trait); }
+  .ia-infos { flex-basis: 200px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .ia-galerie-zone { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-4); }
   .ia-galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
   .ia-vignette { position: relative; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-s); overflow: hidden; background: var(--papier-2); cursor: pointer; }

@@ -263,9 +263,10 @@
   .ia-titre { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
   .ia-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .ia-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--trait); min-width: 0; }
-  .ia-liste li > .ia-technique { flex-basis: 100%; }
+  .ia-liste li > .ia-technique { flex-basis: 100%; margin: -6px 0 -6px 24px; color: var(--gris); }
+  .ia-liste li > .ia-technique summary { font-weight: 500; }
   .ia-infos, .ia-depot { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-basis: 200px; overflow-wrap: anywhere; }
-  .ia-nom-depot { min-width: 0; overflow-wrap: anywhere; }
+  .ia-nom-depot { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
   .ia-gestes { display: flex; align-items: center; gap: 8px; margin-left: auto; }
   .ia-technique-liste { margin: 8px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
   .ia-page > :global(*) { flex: none; }

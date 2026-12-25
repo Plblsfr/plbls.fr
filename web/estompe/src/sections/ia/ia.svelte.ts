@@ -30,7 +30,7 @@ const pilote = () => {
 
 export const appeler = <T = void>(cmd: string, args?: Record<string, unknown>) => pilote().invoke<T>(cmd, args)
 
-const REPRISE_RESEAU_MS = 15_000
+const REPRISE_RESEAU_MS = 10_000
 
 export const texteErreur = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -356,7 +356,7 @@ class EspaceIa {
   }
 
   async installerMoteur(genre: Genre) {
-    await this.suivre(`moteur-${genre}`, genre === 'texte' ? 'Moteur des discussions' : 'Moteur des images et des vidéos', 'ia_moteur_installer', { genre })
+    await this.suivre(genre === 'texte' ? 'moteur-texte' : 'moteur-images', genre === 'texte' ? 'Moteur des discussions' : 'Moteur des images et des vidéos', 'ia_moteur_installer', { genre })
     await this.actualiser()
   }
 

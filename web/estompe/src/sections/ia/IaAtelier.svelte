@@ -4,7 +4,7 @@
   import { renderDocument } from '../../lib/markdown'
   import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
-  import { AIDE_ATELIER, ESPACE_IA } from './ia'
+  import { AIDE_ATELIER, ESPACE_IA, nomLisible } from './ia'
   import { ia, texteErreur } from './ia.svelte'
   import { HARNAIS, LOCAL, MODELES_CLAUDE, cleModele, groupesModeles, nomProjet, problemeRoles, resumeOutil, texteDuree, vitesse, type Harnais } from './atelier'
   import { atelier, type Vive } from './atelier.svelte'
@@ -41,7 +41,7 @@
   const modeleActif = $derived(vive ? vive.session.modele : modele)
   const groupesPi = $derived(groupesModeles(atelier.locaux, [...atelier.modelesPi, ...(vive?.modeles ?? [])].filter((m, i, t) => t.findIndex((x) => cleModele(x) === cleModele(m)) === i)))
   const optionsModele = $derived(harnaisActif === 'claude' ? MODELES_CLAUDE : atelier.locaux)
-  const libelleModele = $derived((harnaisActif === 'claude' ? MODELES_CLAUDE : groupesPi.flatMap((g) => g.options)).find((o) => o.valeur === modeleActif)?.label ?? (modeleActif ? modeleActif.slice(modeleActif.indexOf('/') + 1) : 'Modèle par défaut'))
+  const libelleModele = $derived((harnaisActif === 'claude' ? MODELES_CLAUDE : groupesPi.flatMap((g) => g.options)).find((o) => o.valeur === modeleActif)?.label ?? (modeleActif ? nomLisible(`${modeleActif.slice(modeleActif.indexOf('/') + 1)}.gguf`) : 'Modèle par défaut'))
   const enLigne = $derived(harnaisActif === 'pi' && !!modeleActif && !modeleActif.startsWith(`${LOCAL}/`))
   const probleme = $derived(problemeRoles(atelier.index.roles, atelier.locaux.map((l) => l.valeur)))
   const pret = $derived(harnais === 'pi' ? !!atelier.etat?.pi : harnais === 'claude' ? !!atelier.etat?.claude : !!atelier.etat?.claude && !!atelier.etat.pi && !probleme)

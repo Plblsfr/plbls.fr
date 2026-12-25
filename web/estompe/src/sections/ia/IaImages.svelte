@@ -87,7 +87,7 @@
   async function modifier(i: ImageGeneree) {
     ia.pannes.images = ''
     try {
-      ia.ecrire(CLE, { texte: '', pieces: [...saisie.pieces, { nom: `${i.nom}.png`, genre: 'image' as const, contenu: await ia.dataUrlImage(i.nom) }].slice(-4) })
+      ia.ecrire(CLE, { texte: '', pieces: [...saisie.pieces, { nom: i.invite, genre: 'image' as const, contenu: await ia.dataUrlImage(i.nom) }].slice(-4) })
     } catch (e) {
       ia.pannes.images = texteErreur(e)
     }

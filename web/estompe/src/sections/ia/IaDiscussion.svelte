@@ -257,7 +257,7 @@
   <div class="ia-fil" bind:this={fil}>
     <div class="ia-colonne">
       {#if !conv.messages.length}
-        <EtatVide icone={svgMode ? 'image' : 'etincelle'} texte={svgMode ? 'Joins une image : l’IA la redessine en dessin vectoriel, que tu peux agrandir et modifier. Une image chargée peut demander plusieurs minutes.' : 'Pose une question ou joins des fichiers : photos, PDF, Word, texte ou code. Tout reste sur cet appareil.'} />
+        <EtatVide icone={svgMode ? 'image' : 'etincelle'} texte={svgMode ? 'Joins une image : l’IA la redessine en dessin vectoriel, que tu peux agrandir et modifier. Une image chargée peut demander plusieurs minutes.' : 'Pose une question ou joins des fichiers\u00a0: photos, PDF, Word, texte ou code. Tout reste sur cet appareil.'} />
       {/if}
       {#each conv.messages as m, i (i)}
         {#if i === conv.resume?.jusque && conv.socle !== false && !svgMode}<p class="v-note">L’IA ne garde qu’un résumé des messages au-dessus.</p>{/if}

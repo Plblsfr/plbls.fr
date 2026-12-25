@@ -2,7 +2,6 @@
   import { Alerte, Segments } from '@plbls/ui-svelte'
   import { completerEntete } from '../../lib/entete.svelte'
   import { garderPlace } from '../../lib/place.svelte'
-  import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
   import { AIDE_ATELIER, ESPACE_IA, SANS_IMAGES, projecteurPar, productions, trierPieces, type GenreProduction, type Mode } from './ia'
   import { ia, texteErreur } from './ia.svelte'
@@ -77,7 +76,7 @@
   </IaChamp>
   {#if photoNonLue}<IaPhotoNonLue onchoisir={choisirModele} />{/if}
   {#if mode === 'atelier'}<p class="ia-note-etroite v-note">{AIDE_ATELIER}</p>{/if}
-  {#if ia.etat?.images.disponible === false && platform.id() === 'android'}<p class="v-note">{SANS_IMAGES}</p>{/if}
+  {#if ia.etat?.images.disponible === false}<p class="v-note">{SANS_IMAGES}</p>{/if}
   <IaTravaux prefixe="hf-" />
 
   {#if recents.length}

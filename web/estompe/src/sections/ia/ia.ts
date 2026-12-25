@@ -3,9 +3,9 @@ import { sansAccents } from '@plbls/ui-svelte'
 export const ESPACE_IA = 'ia'
 export type DelaiVerrou = 'dix' | 'heure' | 'fermeture'
 export const DELAIS_VERROU: readonly { valeur: DelaiVerrou; label: string; ms: number | null }[] = [
-  { valeur: 'dix', label: 'Dix minutes', ms: 10 * 60_000 },
-  { valeur: 'heure', label: 'Une heure', ms: 60 * 60_000 },
-  { valeur: 'fermeture', label: 'À la fermeture de Plbls', ms: null },
+  { valeur: 'dix', label: '10 min', ms: 10 * 60_000 },
+  { valeur: 'heure', label: '1 heure', ms: 60 * 60_000 },
+  { valeur: 'fermeture', label: 'En fermant Plbls', ms: null },
 ]
 export const PREAVIS_VERROU_MS = 60_000
 export const TAILLE_MAX_FICHIER = 20 * 1024 * 1024
@@ -778,7 +778,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'FastWan 2.2 TI2V 5B (rapide)',
     motif: /fastwan/i,
     depart: 'option',
-    note: 'Version distillée du TI2V 5B : 3 étapes sans guidage au lieu de 20 avec, donc une dizaine de fois plus rapide, pour un rendu un peu moins fin. Mêmes composants que le TI2V 5B.',
+    note: 'Le plus rapide : environ dix fois plus que les autres, pour un rendu un peu moins fin.',
     reglages: { format: 0, ips: 16, etapes: 3, guidage: 1, decalage: 5 },
     rapide: { methode: 'lcm', sigmas: [1, 0.757, 0.522, 0] },
     modele: { libelle: 'FastWan 2.2 TI2V 5B (Q8_0)', depot: 'Green-Sky/FastWan2.2-TI2V-5B-FullAttn-GGUF', fichier: fichierHf('FastWan2.2-TI2V-5B-q8_0.gguf', 5_412_844_128) },
@@ -788,7 +788,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 TI2V 5B',
     motif: /ti2v[-_ ]?5b/i,
     depart: 'option',
-    note: 'Le plus léger (environ 8 Go de mémoire graphique) : texte vers vidéo, ou image de départ vers vidéo. Conçu pour le 720p à 24 images/s.',
+    note: 'Une description suffit, ou une photo à animer. Il lui faut une carte graphique de 8 Go.',
     reglages: { format: 2, ips: 24, etapes: 20, guidage: 5, decalage: 5 },
     modele: { libelle: 'Wan 2.2 TI2V 5B (Q8_0)', depot: 'QuantStack/Wan2.2-TI2V-5B-GGUF', fichier: fichierHf('Wan2.2-TI2V-5B-Q8_0.gguf', 5_400_179_040) },
     composants: [VAE_WAN22, encodeurWan],
@@ -797,7 +797,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 T2V A14B',
     motif: /t2v[-_ ]?a14b/i,
     depart: 'aucune',
-    note: 'Rendu plus propre, beaucoup plus lent : deux modèles de 14 milliards de paramètres (bruit fort puis bruit faible), gardés en mémoire vive et chargés à tour de rôle sur la carte graphique.',
+    note: 'Rendu plus propre, beaucoup plus lent. Il lui faut beaucoup de mémoire.',
     reglages: REGLAGES_A14B,
     modele: { libelle: 'Wan 2.2 T2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf', 8_746_512_896) },
     composants: [{ role: 'bruit', motif: /t2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 T2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-T2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf', 8_746_512_896) } }, vaeWan21, encodeurWan],
@@ -806,7 +806,7 @@ export const FAMILLES_VIDEO: readonly FamilleVideo[] = [
     nom: 'Wan 2.2 I2V A14B',
     motif: /i2v[-_ ]?a14b/i,
     depart: 'requise',
-    note: 'Anime une image de départ, avec la qualité du 14B. Mêmes besoins que le T2V A14B.',
+    note: 'Anime une photo, avec un rendu plus propre. Lent, il lui faut beaucoup de mémoire.',
     reglages: REGLAGES_A14B,
     modele: { libelle: 'Wan 2.2 I2V A14B, bruit faible (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf', 8_748_151_296) },
     composants: [{ role: 'bruit', motif: /i2v[-_ ]?a14b[-_ ]?high[-_ ]?noise/i, telechargement: { libelle: 'Wan 2.2 I2V A14B, bruit fort (Q4_K_S)', depot: 'QuantStack/Wan2.2-I2V-A14B-GGUF', fichier: fichierHf('HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_S.gguf', 8_748_151_296) } }, vaeWan21, encodeurWan],

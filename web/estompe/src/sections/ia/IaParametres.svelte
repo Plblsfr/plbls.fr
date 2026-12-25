@@ -116,7 +116,7 @@
       <li>Télécharger d’autres modèles{android ? '' : ', ou importer un fichier de l’ordinateur'}, avec une étiquette qui dit si l’appareil peut les faire tourner.</li>
       {#if ia.etat?.outils}<li>Écrire ou modifier du code dans un dossier de cet ordinateur, avec l’Atelier.</li>{/if}
       <li>Rien n’est envoyé au serveur de Plbls. Une image ou une vidéo ne part que si tu l’envoies toi-même à quelqu’un.</li>
-      {#if android}<li>{SANS_IMAGES}</li>{/if}
+      {#if !ia.etat?.images.disponible}<li>{SANS_IMAGES}</li>{/if}
     </ul>
   </section>
 </div>

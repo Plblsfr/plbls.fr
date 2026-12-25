@@ -116,6 +116,9 @@
       .ia-panneau { position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(320px, calc(100% - 40px)); box-shadow: var(--o3); }
     }
   }
+  @media (max-width: 620px) {
+    .ia-espace :global(.ia-saisie-ligne :is(.ia-choix, .ia-regler) > .icon:first-child) { display: none; }
+  }
   @media (max-height: 420px) {
     .ia-espace :global(.ia-saisie textarea) { max-height: 104px; }
   }
