@@ -17,7 +17,7 @@
     coche = false
     precedent = document.activeElement
     void tick().then(() => {
-      const cible = d.destructif ? boite?.querySelector<HTMLElement>('[data-annuler]') : (boite?.querySelector<HTMLElement>('input') ?? boite?.querySelector<HTMLElement>('[data-ok]'))
+      const cible = boite?.querySelector<HTMLElement>('input:not([type=checkbox])') ?? boite?.querySelector<HTMLElement>(d.destructif ? '[data-annuler]' : '[data-ok]')
       cible?.focus()
     })
     return () => (precedent as HTMLElement | null)?.focus?.()

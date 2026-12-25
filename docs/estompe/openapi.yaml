@@ -1784,7 +1784,7 @@ paths:
     parameters: [{$ref: "#/components/parameters/ServerId"}]
     get:
       tags: [vocal]
-      summary: Temps passé en vocal (secondes) par membre dans ce serveur, session en cours comprise
+      summary: Son propre temps passé en vocal (secondes) dans ce serveur, session en cours comprise ; celui des autres n'est jamais renvoyé
       responses:
         "200": {description: "ok — {user_id: secondes}", content: {application/json: {schema: {type: object, additionalProperties: {type: integer}}}}}
         "404": {description: serveur introuvable ou non membre}

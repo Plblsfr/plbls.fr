@@ -6,8 +6,14 @@ import { define, emit, focusables, h, uid } from '../util.js';
  * Attributs : `open` (affiche), `title`.
  * Événement  : `plbls-close` (Échap, fond, bouton ✕). Si personne n'appelle
  *              preventDefault(), la modale retire elle-même `open`.
- * Clavier    : Échap ferme, Tab reste piégé, le focus revient à la fermeture.
+ * Clavier    : à l'ouverture, le curseur va sur `[autofocus]`, sinon dans le premier champ (sauf au doigt, pour ne
+ *              pas lever le clavier du téléphone), sinon sur le bouton principal, sinon sur « Fermer ». Échap ferme
+ *              la dernière modale ouverte, Tab reste piégé, le focus revient à la fermeture.
  */
+const CHAMP = 'input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [readonly]), textarea:not([readonly]), select';
+const PRINCIPAL = '.plbls-button:not(.plbls-button--contour, .plbls-button--discret, .plbls-button--lien, .plbls-button--danger)';
+const ouvertes = [];
+
 export class PlblsModal extends HTMLElement {
   static observedAttributes = ['open', 'title'];
 
@@ -51,7 +57,9 @@ export class PlblsModal extends HTMLElement {
     this.#previous = document.activeElement;
     this.#overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    queueMicrotask(() => focusables(this.#fond)[0]?.focus());
+    ouvertes.push(this);
+    document.addEventListener('keydown', this.#surPage);
+    queueMicrotask(() => this.#placerCurseur());
   }
 
   // Le contenu reste dans le DOM (masqué) quand la modale est fermée : les
@@ -74,8 +82,25 @@ export class PlblsModal extends HTMLElement {
     this.replaceChildren(this.#fond);
   }
 
+  #placerCurseur() {
+    if (this.#fond.contains(document.activeElement)) return;
+    const cibles = focusables(this.#fond);
+    const trouver = (selecteur) => cibles.find((el) => el.matches(selecteur));
+    const doigt = globalThis.matchMedia?.('(pointer: coarse)').matches;
+    (trouver('[autofocus]') ?? (doigt ? null : trouver(CHAMP)) ?? trouver(PRINCIPAL) ?? cibles[0])?.focus({ preventScroll: true });
+  }
+
+  #surPage = (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || ouvertes.at(-1) !== this) return;
+    if (event.target.closest?.('[aria-modal="true"], [role="menu"]')) return;
+    event.stopPropagation();
+    this.#requestClose();
+  };
+
   #release() {
     if (this.#previous === null) return;
+    ouvertes.splice(ouvertes.indexOf(this), 1);
+    document.removeEventListener('keydown', this.#surPage);
     document.body.style.overflow = this.#overflow;
     this.#previous?.focus?.();
     this.#previous = null;

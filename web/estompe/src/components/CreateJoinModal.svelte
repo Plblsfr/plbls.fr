@@ -88,7 +88,4 @@
   .cj-code { font-family: var(--f-mono); letter-spacing: 0.02em; }
   .cj-apercu { display: flex; align-items: center; gap: 8px; }
   .cj-pave { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--encre); color: var(--papier); font-family: var(--f-titre); font-size: 11px; font-weight: 700; }
-  @media (pointer: coarse) {
-    .cj-bloc .plbls-button { min-height: 44px; }
-  }
 </style>
