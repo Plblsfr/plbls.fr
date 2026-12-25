@@ -727,13 +727,13 @@ class EcranTelephone : Ecran() {
   }
 
   private fun afficherOffre() {
-    afficherBande()
     val offre = virage.proposition.value
-    if (offre != null && !findViewById<View>(R.id.offre).isVisible) return
-    listOf(R.id.offre_arrivee to offre?.let(this::arriveeOffre), R.id.offre_gain to offre?.let(this::texteOffre)).forEach { (vue, texte) ->
-      findViewById<TextView>(vue).run { if (text.toString() != texte.orEmpty()) text = texte }
-    }
+    offre?.let { changer(R.id.offre_arrivee, arriveeOffre(it)) }
+    afficherBande()
+    if (offre == null || findViewById<View>(R.id.offre).isVisible) changer(R.id.offre_gain, offre?.let(this::texteOffre).orEmpty())
   }
+
+  private fun changer(vue: Int, texte: String) = findViewById<TextView>(vue).run { if (text.toString() != texte) text = texte }
 
   private suspend fun proposer(offre: Proposition?) {
     afficherOffre()
