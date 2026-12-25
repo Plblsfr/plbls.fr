@@ -2,49 +2,76 @@ import { toast } from '../vendor/plbls-ui/plbls-ui.esm.min.js'
 import { ApiError } from './api'
 import { debug } from './debuglog.svelte'
 
-const TOAST_MAX = 3
-const TOAST_MS = 5000
-type Toast = { kind: 'info' | 'succes' | 'erreur'; message: string; count: number; until: number }
-let live: Toast[] = []
-const waiting: Toast[] = []
-let pumpTimer: ReturnType<typeof setTimeout> | undefined
+const VISIBLES = 2
+const DUREE = 5000
+const DUREE_ACTION = 10_000
 
-function render() {
-  toast.clear()
-  for (const t of live) toast.show(t.count > 1 ? `${t.message} (×${t.count})` : t.message, t.kind, TOAST_MS)
+export interface ActionMessage { label: string; run: () => unknown }
+type Genre = 'info' | 'succes' | 'erreur'
+type Message = { genre: Genre; texte: string; nombre: number; panne: boolean; action?: ActionMessage; fin?: () => void; id: number | null }
+let messages: Message[] = []
+
+const erreurs = () => messages.filter((m) => m.genre === 'erreur')
+const annonces = () => messages.filter((m) => m.genre !== 'erreur')
+
+function cacher(m: Message) {
+  const id = m.id
+  m.id = null
+  if (id !== null) toast.remove(id)
 }
 
-function pump() {
-  const now = Date.now()
-  live = live.filter((t) => t.until > now)
-  while (live.length < TOAST_MAX && waiting.length) live.push({ ...waiting.shift()!, until: now + TOAST_MS })
-  render()
-  clearTimeout(pumpTimer)
-  if (live.length) pumpTimer = setTimeout(pump, Math.min(...live.map((t) => t.until)) - now + 50)
+function finir(m: Message) {
+  const { fin } = m
+  m.fin = undefined
+  fin?.()
 }
 
-/** Une notification identique à une notification visible ou en attente n'en crée pas de nouvelle : son compteur augmente. Trois au plus sont visibles, les autres attendent. */
-function show(kind: Toast['kind'], message: string) {
-  const now = Date.now()
-  live = live.filter((t) => t.until > now)
-  const same = [...live, ...waiting].find((t) => t.kind === kind && t.message === message)
-  if (same) {
-    same.count++
-    if (live.includes(same)) same.until = now + TOAST_MS
-  } else if (live.length < TOAST_MAX) live.push({ kind, message, count: 1, until: now + TOAST_MS })
-  else waiting.push({ kind, message, count: 1, until: 0 })
-  pump()
+function oublier(m: Message) {
+  messages = messages.filter((x) => x !== m)
+  cacher(m)
+  finir(m)
 }
+
+function afficher() {
+  for (const m of annonces().slice(0, -VISIBLES)) oublier(m)
+  const vues = new Set([...annonces(), ...erreurs().slice(-VISIBLES)])
+  for (const m of messages) if (!vues.has(m)) cacher(m)
+  for (const m of vues) {
+    if (m.id !== null) continue
+    const { action } = m
+    m.id = toast.show(m.nombre > 1 ? `${m.texte} (×${m.nombre})` : m.texte, m.genre, m.genre === 'erreur' ? 0 : action ? DUREE_ACTION : DUREE, {
+      action: action && { label: action.label, run: () => { m.fin = undefined; void Promise.resolve().then(action.run).catch((e) => notify.error(e, `« ${action.label} » n’a pas marché`)) } },
+      onclose: () => {
+        if (m.id === null) return
+        m.id = null
+        messages = messages.filter((x) => x !== m)
+        finir(m)
+        afficher()
+      },
+    })
+  }
+}
+
+function montrer(genre: Genre, texte: string, { panne = false, action, fin }: { panne?: boolean; action?: ActionMessage; fin?: () => void } = {}) {
+  const pareil = messages.find((m) => (panne ? m.panne : m.genre === genre && m.texte === texte && !m.action && !action))
+  if (pareil) oublier(pareil)
+  messages.push({ genre, texte, nombre: pareil && !panne ? pareil.nombre + 1 : 1, panne, action, fin, id: null })
+  afficher()
+}
+
+export const estPanne = (e: unknown) => (e instanceof ApiError ? e.status === 0 || e.status >= 500 : e instanceof TypeError)
 
 export const notify = {
-  ok: (m: string) => show('succes', m),
-  info: (m: string) => show('info', m),
+  ok: (m: string, action?: ActionMessage) => montrer('succes', m, { action }),
+  info: (m: string, action?: ActionMessage) => montrer('info', m, { action }),
+  annulable: (m: string, annuler: () => unknown, fin?: () => void) => montrer('succes', m, { action: { label: 'Annuler', run: annuler }, fin }),
   error: (e: unknown, fallback = 'Une erreur est survenue') => {
     debug.log('error', 'interface', `${fallback} — ${e instanceof ApiError ? `${e.status} ${e.code} : ${e.message}` : String(e)}`)
-    show('erreur', messageOf(e, fallback))
+    const panne = estPanne(e)
+    montrer('erreur', panne ? `${fallback.replace(/[.\s]+$/, '')}. Réessaie dans un moment.` : messageOf(e, fallback), { panne })
   },
   /** Message d'erreur déjà rédigé. */
-  fail: (message: string) => show('erreur', message),
+  fail: (message: string) => montrer('erreur', message),
 }
 
 /** Message lisible pour l'utilisateur à partir d'une erreur de l'API. */

@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, ChampRecherche, Segments, Alerte, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
   let { deposit, onclose, ondone }: { deposit: Deposit; onclose: () => void; ondone: () => void } = $props()
@@ -18,15 +18,22 @@
   const recognized = $derived(proposal?.items.filter((i) => i.recognized) ?? [])
   const count = $derived(chosen ? (proposal?.items.length ?? 0) : recognized.length)
 
-  $effect(() => {
-    const s = service
+  async function lire() {
     const t = ++tour
+    try {
+      const p = await regieApi.importProposal(deposit.id, service)
+      if (t === tour) { proposal = p; failed = '' }
+    } catch (e) { if (t === tour) failed = messageOf(e, `${serviceName(service)} ne répond pas pour le moment.`) }
+  }
+
+  $effect(() => {
+    void service
     proposal = null
     failed = ''
     chosen = null
     vive.vider()
     query = ''
-    regieApi.importProposal(deposit.id, s).then((p) => { if (t === tour) proposal = p }).catch((e) => { if (t === tour) failed = e instanceof Error ? e.message : String(e) })
+    void lire()
   })
 
   async function lancer() {
@@ -44,10 +51,8 @@
   <div class="rg-import">
     <Segments label="Bibliothèque" bind:valeur={service} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
 
-    {#if failed}
-      <p class="v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {failed}</p>
-    {:else if !proposal}
-      <Loader />
+    {#if !proposal}
+      <Attente erreur={failed} reessayer={lire} texte="Recherche des titres…" />
     {:else if !proposal.items.length}
       <p class="v-note">{serviceName(service)} ne voit aucun fichier dans ce dépôt. Vérifie que le dossier des dépôts est monté chez lui.</p>
     {:else}
@@ -74,8 +79,8 @@
           <ChampRecherche class="film-search grow" label="Chercher un film de la bibliothèque" placeholder="Corriger : chercher un film de Radarr" maxlength={80} delai={DELAI_RECHERCHE} onrecherche={(q) => void vive.lancer(q)} bind:valeur={query} />
           {#if chosen}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour" onclick={() => (chosen = null)}>Revenir à la proposition</button>{/if}
         </form>
-        {#if vive.erreur}
-          <Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(query)}>Réessayer</Bouton>{/snippet}</Alerte>
+        {#if vive.erreur || (vive.enCours && !vive.resultats)}
+          <Attente erreur={vive.erreur} reessayer={() => vive.lancer(query)} texte="Recherche…" />
         {:else if vive.resultats}
           {#if !vive.resultats.length}
             <p class="v-note">Aucun film de ce nom dans Radarr. Un titre absent se demande d’abord dans Entracte.</p>
@@ -107,6 +112,5 @@
   .rg-cherche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
   .rg-choix { display: flex; flex-wrap: wrap; gap: var(--espace-1); }
   .rg-choix button { border: 0; cursor: pointer; font: inherit; font-size: 12px; height: 26px; }
-  .rg-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
   .rg-warn { color: var(--attention); }
 </style>

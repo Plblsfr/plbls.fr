@@ -86,6 +86,6 @@ describe('administration des évènements', () => {
     confirmation.en!.resoudre({ ok: true, valeur: '' })
     await screen.findByText('« Noël 2026 » supprimé')
     expect(api.deleteEvenement).toHaveBeenCalledWith('e1')
-    expect(screen.getByText('Aucun évènement.')).toBeTruthy()
+    expect(await screen.findByText('Aucun évènement.')).toBeTruthy()
   })
 })

@@ -4,6 +4,11 @@ export type Variante = 'clair' | 'sombre'
 export type Fond = 'plan' | 'topo' | 'photo'
 
 export const STYLE_URL = `${import.meta.env.BASE_URL ?? '/'}voyages/plan-ign.json`
+export const lireStyle = async (): Promise<StyleSpecification> => {
+  const r = await fetch(STYLE_URL, { signal: AbortSignal.timeout(15_000) })
+  if (!r.ok) throw new Error(`style ${r.status}`)
+  return r.json()
+}
 export const GEOPF = 'https://data.geopf.fr/'
 export const ATTRIBUTION = '© IGN – Plan IGN · itinéraire Valhalla, données © contributeurs OpenStreetMap'
 

@@ -17,7 +17,7 @@ describe('administration de Vigie', () => {
     const modale = render(ConfirmModal)
 
     await fireEvent.click(await vue.findByRole('button', { name: 'Mettre en pause Site' }))
-    expect(await vue.findByText('refusé')).toBeInTheDocument()
+    expect(await vue.findByText('Action impossible')).toBeInTheDocument()
     expect(modifier).toHaveBeenCalledWith(1, expect.objectContaining({ active: false }))
 
     await fireEvent.click(vue.getByRole('button', { name: 'Supprimer Site' }))
@@ -30,9 +30,9 @@ describe('administration de Vigie', () => {
     vi.spyOn(vigieApi, 'lister').mockRejectedValueOnce(new Error('injoignable')).mockResolvedValue([s])
     const vue = render(VigieAdmin)
     await vi.advanceTimersByTimeAsync(0)
-    expect(vue.getByText('injoignable')).toBeInTheDocument()
+    expect(vue.getByText('Impossible de lire les surveillances pour le moment.')).toBeInTheDocument()
     await vi.advanceTimersByTimeAsync(10_000)
-    expect(vue.queryByText('injoignable')).toBeNull()
+    expect(vue.queryByText('Impossible de lire les surveillances pour le moment.')).toBeNull()
     expect(vue.getByText('Site')).toBeInTheDocument()
   })
 })

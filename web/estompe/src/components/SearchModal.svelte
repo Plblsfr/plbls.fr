@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Alerte, Bouton, ChampDate, EtatVide, Icon, Loader, Modal, Puce, type IconName } from '@plbls/ui-svelte'
+  import { Attente, Bouton, ChampDate, EtatVide, Icon, Modal, Puce, type IconName } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
   import Avatar from './Avatar.svelte'
   import CreateJoinModal from './CreateJoinModal.svelte'
@@ -59,9 +59,9 @@
   let results = $state<Message[]>([])
   let more = $state(false)
   let busy = $state(false)
+  let erreur = $state('')
   let searched = $state('')
   let ailleurs = $state(false)
-  let erreur = $state('')
   let recents = $state(recentSearches())
   let actif = $state('')
   let sentinel = $state<HTMLElement>()
@@ -303,9 +303,8 @@
       searched = q
     } catch (e) {
       if (mine !== seq) return
-      if (!older) { results = []; more = false }
-      searched = q
-      if (demande || !(e instanceof ApiError && e.status === 400)) erreur = messageOf(e, 'Les messages ne répondent pas.')
+      if (!older) { results = []; more = false; searched = q }
+      if (older || demande || !(e instanceof ApiError && e.status === 400)) erreur = messageOf(e, 'Les messages ne répondent pas.')
     } finally {
       if (mine === seq) busy = false
     }
@@ -453,14 +452,12 @@
               {/if}
             </div>
             {#if ailleurs}<p class="v-note ailleurs" role="status">Rien dans {scope === 'conv' ? convNom : serverName}. Ailleurs :</p>{/if}
-            {#if erreur}
-              <Alerte ton="danger">{erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void run(false, true)}>Réessayer</Bouton>{/snippet}</Alerte>
+            {#if !results.length && (busy || erreur)}
+              <Attente texte="Recherche dans les messages…" {erreur} reessayer={() => run(false, true)} />
             {:else if vide}
               <EtatVide icone="cherche" titre={query.trim() ? `Aucun résultat pour « ${query.trim()} ».` : 'Aucun message ne correspond.'} />
             {:else if frais && !busy && !results.length}
               <EtatVide discret>Aucun message ne correspond.</EtatVide>
-            {:else if busy && !results.length}
-              <div class="suite"><Loader /></div>
             {/if}
             <div id="palette-messages" role="listbox" aria-label="Messages trouvés">
               {#each groups as g (g.group)}
@@ -480,7 +477,7 @@
                 </div>
               {/each}
             </div>
-            {#if more}<div bind:this={sentinel} class="suite"><Loader /></div>{/if}
+            {#if more}<div bind:this={sentinel} class="suite">{#if busy || erreur}<Attente texte="Suite des résultats…" {erreur} reessayer={() => run(true)} />{/if}</div>{/if}
           </section>
         {/if}
       </div>

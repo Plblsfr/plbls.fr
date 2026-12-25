@@ -1,26 +1,31 @@
 <script lang="ts">
-  import { Icon, Segments, Bouton } from '@plbls/ui-svelte'
-  import Attente from './Attente.svelte'
+  import { Attente, Icon, Segments, Bouton } from '@plbls/ui-svelte'
   import { charger, ecrire, executer, lire, type Catalogue, type Effet, type RoleDetail, type RoleResume } from '../../lib/acces.svelte'
+  import { messageOf } from '../../lib/ui'
   import RoleEditeur from './RoleEditeur.svelte'
 
   let { catalogue }: { catalogue: Catalogue } = $props()
   const roles = charger<RoleResume[]>(() => '/roles')
-  let details = $state.raw<Record<string, RoleDetail>>({})
+  let details = $state.raw<Record<string, RoleDetail> | null>(null)
+  let erreurDetails = $state('')
   let choisi = $state<string | null>(null)
   let cible = $state<string | null>(null)
   let app = $state('')
   let nom = $state('')
 
-  $effect(() => {
+  async function lireDetails() {
     const liste = roles.data
     if (!liste) return
-    let perime = false
-    void Promise.all(liste.map((r) => lire<RoleDetail>(`/roles/${r.id}`).catch(() => null))).then((ds) => {
-      if (!perime) details = Object.fromEntries(ds.filter((x): x is RoleDetail => !!x).map((x) => [x.id, x]))
-    })
-    return () => { perime = true }
-  })
+    try {
+      const lus = await Promise.all(liste.map((r) => lire<RoleDetail>(`/roles/${r.id}`)))
+      if (liste !== roles.data) return
+      details = Object.fromEntries(lus.map((r) => [r.id, r]))
+      erreurDetails = ''
+    } catch (e) {
+      if (liste === roles.data) erreurDetails = messageOf(e, 'Impossible de lire ce que permet chaque rôle.')
+    }
+  }
+  $effect(() => { if (roles.data) void lireDetails() })
 
   const courante = $derived(catalogue.apps.find((a) => a.key === app) ?? catalogue.apps[0])
   const categories = $derived.by(() => {
@@ -29,7 +34,7 @@
   })
   const ETAT: Record<Effet | '', { mot: string; icone: 'ok' | 'x' | 'minus' }> = { allow: { mot: 'autorise', icone: 'ok' }, deny: { mot: 'refuse', icone: 'x' }, '': { mot: 'ne dit rien', icone: 'minus' } }
   const cellule = (role: string, permission: string) => {
-    const regles = details[role]?.rules.filter((x) => x.permission === permission) ?? []
+    const regles = details?.[role]?.rules.filter((x) => x.permission === permission) ?? []
     return { effet: (regles.find((x) => x.resource === '*')?.effect ?? '') as Effet | '', exceptions: regles.filter((x) => x.resource !== '*').length }
   }
   const qui = (r: RoleResume) => (r.system === 'tout-le-monde' ? 'tous les comptes' : `${r.accounts_count} compte${r.accounts_count > 1 ? 's' : ''}`)
@@ -44,7 +49,9 @@
 {#if choisi}
   {#key choisi}<RoleEditeur id={choisi} {catalogue} {cible} appInitiale={courante?.key} onChange={roles.reload} onBack={() => { choisi = null; roles.reload() }} onDelete={() => { choisi = null; roles.reload() }} />{/key}
 {:else if roles.data === null}
-  <Attente error={roles.error} retry={roles.reload} />
+  <Attente erreur={roles.error} reessayer={roles.reload} />
+{:else if details === null}
+  <Attente texte="Lecture des rôles…" erreur={erreurDetails} reessayer={lireDetails} />
 {:else}
   <div class="acc-outils">
     <Segments label="Application" valeur={courante?.key} onchange={(v) => (app = v)} options={catalogue.apps.map((a) => ({ valeur: a.key, label: a.name }))} />

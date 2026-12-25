@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Icon, BoutonIcone, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
@@ -93,7 +93,9 @@
     await soundboard.load()
   }, 'Son ajouté')
   const rename = (id: string) => run(async () => { await api.renameSound(sid, id, renaming[id].trim()); delete renaming[id]; await soundboard.load() })
-  const remove = (id: string) => run(async () => { await api.deleteSound(sid, id); await soundboard.load() })
+  const remove = async (id: string, nom: string) => {
+    if (await confirmer({ titre: `Supprimer le son « ${nom} » ?`, message: 'Plus personne ne pourra le jouer sur ce serveur. On ne peut pas revenir en arrière.', action: 'Supprimer', destructif: true })) void run(async () => { await api.deleteSound(sid, id); await soundboard.load() }, 'Son supprimé.')
+  }
 </script>
 
 <section class="v-card sb">
@@ -155,11 +157,11 @@
       </div>
       {#if canEdit(s)}
         <button class="v-ib sm" onclick={() => (s.id in renaming ? void rename(s.id) : (renaming[s.id] = s.name))} aria-label={s.id in renaming ? 'Valider le nom' : `Renommer ${s.name}`} title={s.id in renaming ? 'Valider' : 'Renommer'}><Icon name={s.id in renaming ? 'ok' : 'crayon'} size={14} /></button>
-        <BoutonIcone icone="corbeille" label="Supprimer {s.name}" titre="Supprimer" taille="sm" tailleIcone={14} class="dgr" onclick={() => remove(s.id)} />
+        <BoutonIcone icone="corbeille" label="Supprimer {s.name}" titre="Supprimer" taille="sm" tailleIcone={14} class="dgr" onclick={() => remove(s.id, s.name)} />
       {/if}
     </div>
   {:else}
-    <p class="v-note">Aucun son pour l'instant : ajoute le premier !</p>
+    {#if soundboard.lue}<p class="v-note">Aucun son pour l'instant : ajoute le premier !</p>{:else}<Attente texte="Lecture des sons…" erreur={soundboard.erreur} reessayer={() => soundboard.load()} />{/if}
   {/each}
 </section>
 

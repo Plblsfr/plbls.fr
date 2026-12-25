@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, menuFrom, type MenuItem, surcoucheOuverte, BoutonIcone, Etiquette, Bouton, BoutonFichier, BarreActions } from '@plbls/ui-svelte'
   import type { IconName } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
@@ -9,8 +9,9 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { lienPublic } from '../lib/config'
   import { notify } from '../lib/ui'
+  import { Lecture } from '../lib/lecture.svelte'
+  import { isVoiceKind, type ChannelKind, type ServerDetail } from '../lib/types'
   import { quitterServeur } from '../lib/serveurs'
-  import { isVoiceKind, type AuditEntry, type Ban, type ChannelKind, type ServerDetail, type ServerInvite } from '../lib/types'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import { soundboard } from '../blocks/soundboard/soundboard.svelte'
   import SoundboardSettings from '../blocks/soundboard/SoundboardSettings.svelte'
@@ -57,12 +58,12 @@
     if (t?.closest?.('input:not([readonly]), textarea, select')) return
     onclose()
   }
-  let bans = $state<Ban[]>([])
+  const bans = new Lecture(() => api.bans(sid), 'Impossible de lire les membres bannis pour le moment.')
   let auditFilter = $state('')
   let inviteUses = $state(0)
   let inviteExpiry = $state(0)
   let transferTo = $state('')
-  let audit = $state<AuditEntry[]>([])
+  const audit = new Lecture(() => api.auditLog(sid, { action: auditFilter }), 'Impossible de lire le journal pour le moment.')
   let permsFor = $state<string | null>(null)
   const AUDIT_LABEL: Record<string, string> = {
     'role.create': 'a créé le rôle', 'role.update': 'a modifié le rôle', 'role.delete': 'a supprimé le rôle', 'role.reorder': 'a réordonné les rôles',
@@ -73,10 +74,9 @@
     'server.transfer': 'a transféré le serveur à',
   }
   const AUDIT_FILTERS: [string, string][] = [['', 'Toutes les actions'], ['member', 'Modération des membres'], ['role', 'Rôles'], ['channel', 'Salons'], ['voice', 'Vocal'], ['message', 'Messages'], ['server', 'Serveur']]
-  $effect(() => { if (tab === 'audit') api.auditLog(sid, { action: auditFilter }).then((l) => (audit = l), (e) => notify.error(e)) })
-  $effect(() => { if (tab === 'bans') void refreshBans() })
-  const refreshBans = () => api.bans(sid).then((l) => (bans = l), (e) => notify.error(e))
-  const unban = (uid: string) => run(async () => { await api.unban(sid, uid); await refreshBans() }, 'Bannissement levé')
+  $effect(() => { if (tab === 'audit') void audit.recommencer() })
+  $effect(() => { if (tab === 'bans') void bans.lire() })
+  const unban = (uid: string) => run(async () => { await api.unban(sid, uid); await bans.lire() }, 'Bannissement levé')
   const EXPIRY: [string, number][] = [['Sans expiration', 0], ['30 minutes', 1800], ['1 heure', 3600], ['24 heures', 86400], ['7 jours', 604800]]
   const USES: [string, number][] = [['Illimitées', 0], ['1 utilisation', 1], ['5 utilisations', 5], ['10 utilisations', 10], ['100 utilisations', 100]]
   async function transfer() {
@@ -97,17 +97,13 @@
     const u = iconPreview
     return () => { if (u) URL.revokeObjectURL(u) }
   })
-  let invites = $state<ServerInvite[]>([])
+  const invites = new Lecture(() => api.serverInvites(sid), 'Impossible de lire les liens d’invitation pour le moment.')
   let confirmName = $state('')
   let renaming = $state<Record<string, string>>({})
 
   const link = (code: string) => lienPublic(hrefs.join(code))
 
-  onMount(() => { if (canInvites) void refresh() })
-
-  async function refresh() {
-    invites = await api.serverInvites(detail.server.id).catch(() => [])
-  }
+  onMount(() => { if (canInvites) void invites.lire() })
 
   async function run(fn: () => Promise<unknown>, ok?: string) {
     try {
@@ -145,7 +141,9 @@
     await emojis.load()
   }, 'Emoji ajouté')
   const renameEmoji = (id: string) => run(async () => { await api.renameEmoji(detail.server.id, id, emojiRename[id].trim().toLowerCase()); delete emojiRename[id]; await emojis.load() })
-  const removeEmoji = (id: string) => run(async () => { await api.deleteEmoji(detail.server.id, id); await emojis.load() })
+  const removeEmoji = async (id: string, nom: string) => {
+    if (await confirmer({ titre: `Supprimer l’emoji :${nom}: ?`, message: 'Il disparaîtra aussi des anciens messages, où son nom s’affichera à la place. On ne peut pas revenir en arrière.', action: 'Supprimer', destructif: true })) void run(async () => { await api.deleteEmoji(detail.server.id, id); await emojis.load() }, 'Emoji supprimé.')
+  }
 
   const cancelChanges = () => { name = detail.server.name; iconFile = null; iconRemoved = false }
   const save = () => run(async () => {
@@ -188,8 +186,10 @@
 
   const renameChannel = (id: string) => run(async () => { await api.renameChannel(detail.server.id, id, renaming[id].trim()); delete renaming[id] })
   const deleteChannel = async (id: string, n: string) => { if (await confirmer({ titre: 'Supprimer le salon', message: `Supprimer le salon « ${n} » et tous ses messages ?`, action: 'Supprimer le salon', destructif: true })) void run(() => api.deleteChannel(detail.server.id, id)) }
-  const newInvite = () => run(async () => { await api.createServerInvite(detail.server.id, { max_uses: inviteUses || undefined, expires_in: inviteExpiry || undefined }); await refresh() })
-  const revoke = (code: string) => run(async () => { await api.revokeServerInvite(detail.server.id, code); await refresh() })
+  const newInvite = () => run(async () => { await api.createServerInvite(detail.server.id, { max_uses: inviteUses || undefined, expires_in: inviteExpiry || undefined }); await invites.lire() })
+  const revoke = async (code: string) => {
+    if (await confirmer({ titre: 'Supprimer ce lien d’invitation ?', message: 'Les personnes à qui tu l’as envoyé ne pourront plus entrer avec. Celles déjà venues restent.', action: 'Supprimer le lien', destructif: true })) void run(async () => { await api.revokeServerInvite(detail.server.id, code); await invites.lire() }, 'Lien supprimé.')
+  }
 
   async function leave() {
     await run(async () => {
@@ -246,8 +246,8 @@
           <h2 class="ssp-sec-t grow">Journal d'administration</h2>
           <select class="plbls-select ssp-filter" bind:value={auditFilter} aria-label="Filtrer par type d'action">{#each AUDIT_FILTERS as [v, label]}<option value={v}>{label}</option>{/each}</select>
         </div>
-        <ul class="ssp-log">
-          {#each audit as e}
+        {#if audit.data}<ul class="ssp-log">
+          {#each audit.data as e}
             <li>
               <time class="v-mono v-mute" datetime={e.at} title={new Date(e.at).toLocaleString('fr-FR')}>{short(e.at)}</time>
               <span class="ssp-log-i {auditTone(e.action)}"><Icon name={auditIcon(e.action)} size={16} /></span>
@@ -256,12 +256,12 @@
           {:else}
             <li class="ssp-vide v-note">Aucune action enregistrée.</li>
           {/each}
-        </ul>
+        </ul>{:else}<Attente texte="Lecture du journal…" erreur={audit.erreur} reessayer={audit.lire} />{/if}
       </section>
     {:else if tab === 'bans' && canBan}
       <section class="v-card ssp-card">
-        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Membres bannis</h2><span class="v-mono v-mute">{bans.length}</span></div>
-        {#each bans as b (b.user_id)}
+        <div class="ssp-sec-h"><h2 class="ssp-sec-t grow">Membres bannis</h2>{#if bans.data}<span class="v-mono v-mute">{bans.data.length}</span>{/if}</div>
+        {#if bans.data}{#each bans.data as b (b.user_id)}
           <div class="ssp-srow">
             <Avatar pseudo={b.pseudo} userId={b.user_id} size="sm" />
             <div class="grow ssp-col">
@@ -273,7 +273,7 @@
           </div>
         {:else}
           <p class="v-note">Aucun membre banni.</p>
-        {/each}
+        {/each}{:else}<Attente texte="Lecture des membres bannis…" erreur={bans.erreur} reessayer={bans.lire} />{/if}
       </section>
     {:else if tab === 'emojis'}
       <section class="v-card ssp-card">
@@ -312,12 +312,12 @@
               {#if canEditEmoji(e)}
                 <span class="acts">
                   <button class="v-ib sm" onclick={() => (e.id in emojiRename ? void renameEmoji(e.id) : (emojiRename[e.id] = e.name))} aria-label={e.id in emojiRename ? 'Valider le nom' : `Renommer :${e.name}:`} title={e.id in emojiRename ? 'Valider' : 'Renommer'}><Icon name={e.id in emojiRename ? 'ok' : 'crayon'} size={14} /></button>
-                  <button class="v-ib sm dgr" onclick={() => removeEmoji(e.id)} aria-label="Supprimer :{e.name}:" title="Supprimer"><Icon name="corbeille" size={14} /></button>
+                  <button class="v-ib sm dgr" onclick={() => removeEmoji(e.id, e.name)} aria-label="Supprimer :{e.name}:" title="Supprimer"><Icon name="corbeille" size={14} /></button>
                 </span>
               {/if}
             </div>
           {:else}
-            <p class="v-note" style="grid-column: 1 / -1">Aucun emoji pour l'instant : ajoute le premier !</p>
+            <div style="grid-column: 1 / -1">{#if emojis.lue}<p class="v-note">Aucun emoji pour l'instant : ajoute le premier !</p>{:else}<Attente texte="Lecture des emojis…" erreur={emojis.erreur} reessayer={() => emojis.load()} />{/if}</div>
           {/each}
         </div>
       </section>
@@ -397,17 +397,17 @@
           <div class="plbls-field"><label class="plbls-field__label" for="s-uses">Nombre d'utilisations</label><select id="s-uses" class="plbls-select" bind:value={inviteUses}>{#each USES as [label, v]}<option value={v}>{label}</option>{/each}</select></div>
           <Bouton onclick={newInvite}>Créer un lien</Bouton>
         </div>
-        {#each invites as i (i.code)}
+        {#if invites.data}{#each invites.data as i (i.code)}
           <div class="v-card ssp-invite">
             <div class="ssp-inv-row">
               <plbls-copy-field class="grow" label="Lien d'invitation" value={link(i.code)}></plbls-copy-field>
-              <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Révoquer</button>
+              <button class="plbls-button plbls-button--compact plbls-button--discret ssp-dgr" onclick={() => revoke(i.code)}>Supprimer le lien</button>
             </div>
             <span class="v-mono v-mute">Par {i.created_by} · {i.uses ?? 0}{i.max_uses ? ` / ${i.max_uses}` : ''} utilisation(s) · {i.expires_at ? `expire le ${new Date(i.expires_at).toLocaleString('fr-FR')}` : 'sans expiration'}</span>
           </div>
         {:else}
           <p class="v-note">Aucun lien actif.</p>
-        {/each}
+        {/each}{:else}<Attente texte="Lecture des liens d’invitation…" erreur={invites.erreur} reessayer={invites.lire} />{/if}
       </section>
       <hr class="v-hr" />
     {/if}

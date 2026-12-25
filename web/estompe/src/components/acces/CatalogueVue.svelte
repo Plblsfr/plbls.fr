@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { confirmer, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, confirmer, Etiquette, Bouton, Alerte } from '@plbls/ui-svelte'
   import { charger, ecrire, enc, executer, libellesPermissions, quand, typeDe, type Catalogue, type Detenteur } from '../../lib/acces.svelte'
   import NomRessource from './NomRessource.svelte'
 
@@ -39,7 +39,7 @@
               </tr>
               {#if ouverte === p.name}
                 <tr><td colspan="5">
-                  {#if detenteurs.data === null}<span class="v-note">Chargement…</span>
+                  {#if detenteurs.data === null}<Attente erreur={detenteurs.error} reessayer={detenteurs.reload} />
                   {:else if detenteurs.data.length === 0}<span class="v-note">Aucune règle ne mentionne cette permission : refusée à tous.</span>
                   {:else}<ul class="acc-sources">{#each detenteurs.data as d (d.rule.id)}<li><span class="v-tag {d.rule.effect === 'allow' ? 'ok' : 'dgr'}">{d.rule.effect === 'allow' ? 'accorde' : 'refuse'}</span> {sujet(d)} <b>{d.subject_label ?? d.rule.subject_id}</b>{#if d.rule.resource !== '*'} · <NomRessource type={typeDe(noms, d.rule.permission)} id={d.rule.resource} />{/if}{d.rule.expires_at ? ` · jusqu'au ${quand(d.rule.expires_at)}` : ''}</li>{/each}</ul>{/if}
                 </td></tr>

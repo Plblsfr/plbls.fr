@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChampDate, Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { fermableParRetour } from '../../lib/retour'
   import type { Etape, EtapeEntree, TypeEtape } from './api'
   import { insertion, NUIT_DEFAUT, nouvelleEtape, TYPES, typeParDefaut, typesPossibles, versEntree } from './etapes'
   import { enFrance } from './geo'
@@ -42,6 +43,11 @@
   })
   $effect(() => { const l = lieu; if (l) untrack(() => { if (!nom || !edition) nom = l.nom }) })
 
+  $effect(() => fermableParRetour(() => onannuler()))
+  function touche(e: KeyboardEvent) {
+    if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"], dialog[open], plbls-modal[open], :popover-open')) onannuler()
+  }
+
   const types = $derived(typesPossibles(etapes, edition?.type))
   const position = $derived(lieu ?? (edition && edition.lat != null && edition.lon != null ? { lat: edition.lat, lon: edition.lon, nom: edition.nom } : null))
 
@@ -68,6 +74,8 @@
     onvalider(liste)
   }
 </script>
+
+<svelte:window onkeydown={touche} />
 
 <form class="voy-form" onsubmit={valider} aria-labelledby="voy-form-titre">
   <div class="voy-form-tete">

@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, Segments, ChampRecherche, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, Segments, ChampRecherche, Bouton } from '@plbls/ui-svelte'
   import { entracteApi } from '../../lib/api'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
   import ArrAdd from './ArrAdd.svelte'
   import { bytes, filterTitles, serviceName, serviceOf, titleLabel, titleState, type ArrError, type ArrQueueItem, type ArrService, type ArrTitle, type CatalogFilter } from './arr'
   import type { RequestKind, SearchResult } from './entracte'
 
-  let { titles, errors, queue, onsheet, onreload }: { titles: ArrTitle[] | null; errors: ArrError[]; queue: ArrQueueItem[]; onsheet: (service: ArrService, id: number) => void; onreload: () => void } = $props()
+  let { titles, errors, panne = '', queue, onsheet, onreload }: { titles: ArrTitle[] | null; errors: ArrError[]; panne?: string; queue: ArrQueueItem[]; onsheet: (service: ArrService, id: number) => void; onreload: () => unknown } = $props()
 
   const PAS = 60
   let q = $state('')
@@ -32,10 +32,8 @@
   <form class="film-filters" onsubmit={(e) => { e.preventDefault(); void vive.premier(q, ouvrir) }}>
     <ChampRecherche class="film-search cat-cherche" label="Film ou série à ajouter" placeholder="Un film ou une série à ajouter à Radarr ou Sonarr" maxlength={100} delai={DELAI_RECHERCHE} onrecherche={(t) => void vive.lancer(t)} bind:valeur={q} />
   </form>
-  {#if vive.erreur}
-    <Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(q)}>Réessayer</Bouton>{/snippet}</Alerte>
-  {:else if vive.enCours && !vive.resultats}
-    <Loader />
+  {#if vive.erreur || (vive.enCours && !vive.resultats)}
+    <Attente erreur={vive.erreur} reessayer={() => vive.lancer(q)} texte="Recherche…" />
   {:else if vive.resultats}
     {#if !vive.resultats.length}
       <p class="v-note">Aucun film ni série de ce nom.</p>
@@ -66,7 +64,7 @@
   </div>
   {#each errors as e (e.service)}<p class="v-note adm-err" role="alert"><Icon name="alerte" size={14} /> {serviceName(e.service)} ne répond pas : {e.message}</p>{/each}
   {#if !titles}
-    <Loader />
+    <Attente erreur={panne} reessayer={onreload} texte="Lecture du catalogue…" />
   {:else if !visibles.length}
     <EtatVide icone="film">Aucun titre.</EtatVide>
   {:else}

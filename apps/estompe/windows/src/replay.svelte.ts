@@ -18,10 +18,10 @@ export interface Travail { id: string; libelle: string; pct?: number; source?: s
 
 export const replay = $state<{
   present: boolean; reglages: ReglagesReplay; dispo: Disponibilite | null; options: Options | null; erreurOptions: string; etat: Etat
-  clips: Clip[]; aLire: string; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
+  clips: Clip[]; clipsLus: boolean; erreurClips: string; aLire: string; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
 }>({
   present: false, reglages: { ...DEFAUTS }, dispo: null, options: null, erreurOptions: '', etat: ETAT_INITIAL,
-  clips: [], aLire: '', stockage: null, microLibelle: null, messages: [], travaux: [],
+  clips: [], clipsLus: false, erreurClips: '', aLire: '', stockage: null, microLibelle: null, messages: [], travaux: [],
 })
 
 export const texteErreur = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
@@ -58,8 +58,15 @@ export async function chargerMateriel() {
 export async function chargerClips() {
   try {
     replay.clips = await invoke<Clip[]>('replay_clips')
+    replay.clipsLus = true
+    replay.erreurClips = ''
     replay.stockage = await invoke<Stockage>('replay_stockage')
-  } catch (e) { notify.fail(texteErreur(e)) }
+  } catch (e) {
+    console.error('[clips] lecture du dossier', e)
+    replay.clipsLus = false
+    replay.stockage = null
+    replay.erreurClips = 'Tes clips ne sont pas effacés. Si tu les ranges sur un disque externe, rebranche-le.'
+  }
 }
 
 let file: Promise<unknown> = Promise.resolve()
@@ -88,6 +95,10 @@ function annoncer(m: Omit<MessageOverlay, 'id'>) {
 }
 
 export const sauvegarderClip = () => invoke('replay_sauvegarder').catch((e) => notify.fail(texteErreur(e)))
+export async function choisirDossier() {
+  const dossier = await invoke<string | null>('replay_choisir_dossier').catch((e) => { notify.fail(texteErreur(e)); return null })
+  if (dossier) regler({ dossier })
+}
 export const ouvrirDossier = () => invoke('replay_ouvrir_dossier').catch((e) => notify.fail(texteErreur(e)))
 
 export async function renommerClip(clip: Clip, nom: string) {

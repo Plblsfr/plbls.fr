@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
   import { DELAI_RECHERCHE, RechercheVive } from '../../lib/recherche.svelte'
-  import { notify } from '../../lib/ui'
+  import { messageOf, notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
   let service = $state<LibraryKey>('radarr')
@@ -9,6 +9,8 @@
   let sheet = $state<Sheet | null>(null)
   let loading = $state(false)
   let group = $state('')
+  let erreur = $state('')
+  let demandee: LibraryTitle
   const vive = new RechercheVive(async (q) => (await regieApi.library(service, q)).items)
 
   const groups = $derived(sheet ? sheetGroups(sheet) : [])
@@ -20,21 +22,25 @@
     vive.vider()
     sheet = null
     query = ''
+    erreur = ''
   }
 
   function chercher(q: string) {
     sheet = null
+    erreur = ''
     void vive.lancer(q)
   }
 
   async function open(t: LibraryTitle) {
     loading = true
     group = ''
+    demandee = t
     try {
       sheet = await regieApi.sheet(service, t.id)
       const g = sheetGroups(sheet)
       if (g.length > 1) group = g[0]
-    } catch (err) { notify.error(err, 'La fiche est indisponible') } finally { loading = false }
+      erreur = ''
+    } catch (err) { erreur = messageOf(err, 'Impossible de lire cette fiche pour le moment.') } finally { loading = false }
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
@@ -51,8 +57,8 @@
     <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} delai={DELAI_RECHERCHE} onrecherche={chercher} bind:valeur={query} />
   </form>
 
-  {#if loading || (vive.enCours && !vive.resultats)}
-    <Loader />
+  {#if loading || erreur}
+    <Attente {erreur} reessayer={() => open(demandee)} texte="Lecture de la fiche…">{#snippet action()}<Bouton variante="contour" compact onclick={() => (erreur = '')}>Retour aux résultats</Bouton>{/snippet}</Attente>
   {:else if sheet}
     <section class="film-section">
       <div class="film-section-head">
@@ -70,8 +76,8 @@
       {/if}
       <pre class="v-well rg-fiche" aria-label="Fiche technique">{text}</pre>
     </section>
-  {:else if vive.erreur}
-    <Alerte ton="danger">{vive.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void vive.lancer(query)}>Réessayer</Bouton>{/snippet}</Alerte>
+  {:else if vive.erreur || (vive.enCours && !vive.resultats)}
+    <Attente erreur={vive.erreur} reessayer={() => vive.lancer(query)} texte="Recherche…" />
   {:else if vive.resultats}
     {#if !vive.resultats.length}
       <EtatVide icone="cherche">Aucun titre de ce nom dans la bibliothèque.</EtatVide>

@@ -12,6 +12,7 @@
   } = $props()
 
   let ouverte = $state<number | null>(null)
+  let essayee = $state<number | null>(null)
   let portee = $state<Portee>('operation')
   const jours = $derived(parJour(detail.operations))
   const sous = $derived([part !== null ? `${pourcent(part)} des dépenses` : '', moyenne !== null ? `moyenne habituelle ${eurosRonds(moyenne)}` : ''].filter(Boolean).join(' · '))
@@ -23,6 +24,7 @@
   }
 
   async function choisir(o: Operation, cle: CleCategorie) {
+    essayee = o.id
     if (await onreclasser(o, cle, o.merchant_id === null ? 'operation' : portee)) ouverte = null
   }
 </script>
@@ -40,7 +42,6 @@
   </section>
 
   <section class="tir-feuille" aria-label="Opérations">
-    {#if erreur}<p class="tir-alerte" role="alert" style:padding="12px 8px"><Icon name="alerte" size={18} />{erreur}</p>{/if}
     {#each jours as j (j.jour)}
       <h2 class="tir-jour">{jourDeSemaine(j.jour)}</h2>
       {#each j.operations as o (o.id)}
@@ -60,6 +61,7 @@
               </div>
             {/if}
             <TirelireChoix {categories} choisi={o.category} {occupe} libelle="Nouvelle catégorie" onchoisir={(cle) => void choisir(o, cle)} />
+            {#if erreur && essayee === o.id}<p class="tir-alerte" role="alert" {@attach (n) => n.scrollIntoView({ block: 'nearest' })}><Icon name="alerte" size={18} />{erreur}</p>{/if}
           </div>
         {/if}
       {/each}
