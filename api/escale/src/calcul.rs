@@ -68,7 +68,8 @@ pub async fn stations(
         return Ok(Vec::new());
     }
     let lignes = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "SELECT id, adresse, ville, lat, lon, {carburant} FROM voyage_stations
+        "SELECT id, adresse, ville, lat, lon, {carburant}, coalesce(e.nom, ''), majs ->> '{carburant}'
+         FROM voyage_stations LEFT JOIN station_enseignes e USING (id)
          WHERE lat BETWEEN $1 AND $2 AND lon BETWEEN $3 AND $4 AND {}",
         frais(carburant)
     )))
@@ -87,6 +88,8 @@ pub async fn stations(
                 ville: r.try_get(2)?,
                 point: Point::new(r.try_get(3)?, r.try_get(4)?),
                 prix_mil: r.try_get::<i32, _>(5)?.max(0) as u32,
+                nom: r.try_get(6)?,
+                maj: r.try_get(7)?,
             })
         })
         .collect()
@@ -430,8 +433,8 @@ pub async fn stations_du_trajet(
             continue;
         }
         let station = json!({
-            "id": s.id.to_string(), "adresse": s.adresse, "ville": s.ville,
-            "lat": s.point.lat, "lon": s.point.lon, "prix_mil": s.prix_mil,
+            "id": s.id.to_string(), "nom": s.nom, "adresse": s.adresse, "ville": s.ville,
+            "lat": s.point.lat, "lon": s.point.lon, "prix_mil": s.prix_mil, "prix_maj_at": s.maj,
             "distance_m": m.round() as i64, "detour_s": detour.round() as i64,
         });
         sortie.push((s.prix_mil, station));

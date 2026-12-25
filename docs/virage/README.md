@@ -49,8 +49,9 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   haut de « Où aller » jusqu'à « Ignorer », au recentrage ou au départ d'un trajet. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,
   alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
-  péage ou sans bouchon. Le trajet choisi est tracé sur le téléphone et dans la voiture. Dans la voiture, l'écran de choix donne
-  l'heure d'arrivée, la durée, le péage et le carburant de chaque trajet, le conseillé en premier, et montre les tracés sur la carte à côté de la liste (Android Auto récent, API 7). Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
+  péage ou sans bouchon. Chaque trajet donne d'abord son heure d'arrivée et un seul total, péage et carburant, puis le détail. Sur le téléphone,
+  les deux tracés portent sur la carte ce qui les sépare (« + 1 h 21, − 8 € ») et se choisissent au doigt (`Etiquettes.kt`) ; pendant le calcul, la carte montre déjà la destination. Dans la voiture, l'écran de choix donne
+  aussi l'heure, le total et le détail de chaque trajet, le conseillé en premier, et montre les tracés et leur écart sur la carte à côté de la liste (Android Auto récent, API 7). Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
 - **Chercher en roulant** : sur le téléphone, la recherche, les stations et le choix du trajet laissent en haut une consigne réduite (flèche, distance, rue), le compteur, les alertes et la proposition de détour. La recherche s'ouvre alors en demi-page, avec les raccourcis,
   et le clavier attend un appui dans le champ tant que la voiture avance. Quand le clavier laisse moins de 400 dp, sur un petit écran ou à l'horizontale, l'alerte s'efface pendant la saisie, et le compteur aussi en hauteur.
 - **Départ sur un réseau faible** : le serveur a 8 s pour répondre, car lui seul donne les prix et les bouchons. Ensuite, le téléphone calcule aussi, s'il a gardé les routes, et la première réponse est prise. Un refus du serveur
@@ -101,7 +102,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
 
   Le panneau de la route fait foi.
 - **Éviter les bouchons** : au départ, le trajet sans bouchon est proposé s'il fait gagner au moins 2 min. En route, si le retard atteint 3 min ou qu'une route est
-  fermée devant, l'appli cherche mieux toutes les 5 min, et aussitôt quand une nouvelle fermeture apparaît (après la première minute du trajet), puis propose l'autre trajet pendant 45 s, à l'écran et à la voix. Le gain compare des durées calculées en même temps par le serveur, sur la même distance ; si le trajet suivi n'est
+  fermée devant, l'appli cherche mieux toutes les 5 min, et aussitôt quand une nouvelle fermeture apparaît (après la première minute du trajet), puis propose l'autre trajet pendant 45 s, à l'écran et à la voix.
+  La proposition attend un moment calme : aucune alerte à l'écran et aucune manœuvre avant 40 s. S'il ne vient pas en 2 min, 20 s sans manœuvre suffisent. Elle donne l'heure d'arrivée, l'avance et l'écart de péage ; l'autre trajet est tracé sur la carte, qui le montre en entier 10 s puis revient à la voiture, sauf si tu l'as déplacée. Le gain compare des durées calculées en même temps par le serveur, sur la même distance ; si le trajet suivi n'est
   pas dans sa réponse, il ne compte que les bouchons des 50 prochains kilomètres. Pour éviter une fermeture, le temps en plus est affiché et dit. Un trajet qui passe par une fermeture connue n'est jamais proposé ;
   une fermeture en un seul point compte à moins de 15 m du tracé. Rien ne change sans accord.
   Sans clé TomTom sur le serveur, seules les fermetures de Bison Futé sont évitées.
@@ -143,7 +145,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   - **Modèle 3D importé** : un fichier `.glb` de 20 Mo et 150 000 triangles au plus, gardé sur le téléphone. Ses couleurs et ses textures de base sont reprises ; un bouton le tourne d'un quart de tour s'il est de travers. Les
     fichiers compressés (Draco, Meshopt), `.gltf`, `.obj` et `.stl` sont refusés, et les animations ignorées.
   - **Image importée** : choisie avec le sélecteur de photos d'Android, sans autorisation, elle reste à plat sur la carte. Elle est réduite à 256 px, arrondie si elle n'a pas de transparence. Son haut pointe vers l'avant.
-- **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour, mesuré en évitant ce que le trajet évite (péages, autoroutes, bateaux). En choisir une l'ajoute comme étape,
+- **Carburant sur le trajet** : le bouton pompe liste jusqu'à six stations de la moins chère à la plus chère, à moins de 8 min de détour, mesuré en évitant ce que le trajet évite (péages, autoroutes, bateaux). Chaque station donne sa marque et l'âge de son prix. Sur le téléphone tenu droit, la carte montre le prix de chacune au-dessus de la liste, et un appui sur un prix vaut un appui sur la ligne. En choisir une l'ajoute comme étape,
   puis le guidage reprend vers la destination. L'étape se retire par un bouton sur le téléphone, et en haut de cette liste dans la voiture.
 - **Zones de danger** : l'appli ne connaît que des tronçons, jamais une position précise ([Escale](../escale/README.md#alertes-routières)). Quand le serveur connaît leur sens, celles de l'autre sens sont ignorées. Elles sont en bleu, avec un gendarme, et un rond gendarme s'affiche au-dessus du compteur, à côté de la limitation, de 1500 m avant la zone jusqu'à sa fin, sans étiquette ni alerte Android Auto ;
   les autres alertes sont ambre, avec un signe par type (`Nature`, dans `Signes.kt`) : accident, bouchon, travaux, obstacle ou véhicule arrêté, route ou voie fermée, météo, limitation. Aucun contrôle routier n'est signalé.
@@ -159,7 +161,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   s'appelle « Sans réseau ». Les tuiles viennent de `GET /carte-routiere` d'Escale, 1 Go au plus, les plus anciennes effacées d'abord. Quand le serveur reconstruit sa carte, l'ancienne
   reste utilisée jusqu'à ce que toutes les tuiles voulues de la nouvelle soient sur le téléphone, puis elle est effacée.
   Une tuile urbaine dense (Utrecht, 25 km de côté) pèse 6 Mo sur le téléphone et 2 Mo à télécharger ; le total pour un long trajet en France reste à mesurer.
-- **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. En toucher un calcule le trajet.
+- **Lieux proches** : stations (par prix, pour le carburant choisi), parkings et bornes à moins de 15 km. Les stations sont aussi sur la carte, comme pour le carburant sur le trajet. En toucher un calcule le trajet.
 - **Voix** : une consigne immédiate coupe la parole au reste ; une alerte coupée est redite ensuite. Une annonce qui a dû attendre est dite avec la distance du moment, et jetée seulement si la suivante ou la manœuvre l'a rendue inutile ; une alerte est jetée au bout de 10 s (`FileVocale.kt`). Quand Android refuse ou reprend le son (appel téléphonique), la voix se tait ; elle redit au retour du son la consigne encore valable. Deux alertes de même nom à plus de 300 m l'une de l'autre sont dites toutes les deux. Synthèse vocale du téléphone, en français. GrapheneOS n'en fournit pas : installer un moteur de synthèse, sinon l'appli prévient et
   guide sans parler.
 - **Connexion** : compte plbls.fr dans le navigateur (code et PKCE, client Keycloak `plbls-virage`), jamais dans la voiture. Elle est obligatoire : sans elle, le téléphone
@@ -299,5 +301,7 @@ adb shell pm list packages -i fr.plbls.virage
 
 - Le Plan IGN couvre la France : hors des frontières, la carte est peu ou pas détaillée.
 - Sans réseau, la carte est moins détaillée et le trajet recalculé ignore bouchons, fermetures et péages. Loin du trajet prévu, là où rien n'a été gardé, le recalcul échoue.
+- L'écart de péage d'un détour n'est donné que si le trajet suivi est dans la réponse du serveur ; sinon, la proposition donne le péage de l'autre trajet.
+- Une station absente du référentiel des marques garde son adresse pour nom.
 - Dans une voiture dont Android Auto est antérieur à l'API 5, le détour est signalé par un message et s'accepte dans « Où aller » ou sur le téléphone, et les alertes n'ont que la voix et l'étiquette.
 - Le Desktop Head Unit ne prouve pas que l'appli apparaît dans une voiture : il accepte aussi les sources inconnues.

@@ -97,6 +97,8 @@ private const val QUEUE = "queue"
 private const val POSEE_M = 1.0
 private const val PALIER_M = 5_000.0
 private const val BORD_DP = 4f
+private const val APERCU_MS = 10_000L
+private const val ZOOM_ARRIVEE = 12.0
 private const val FINE = 0.5f
 private const val ROUTES = "routier"
 private const val ATTENUATION = 0.5f
@@ -188,6 +190,8 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   private var dessin: Dessin? = null
   private var enDessin = false
   private var posee: Location? = null
+  private var apercu: Runnable? = null
+  private val etiquettes = Etiquettes(contexte, tailles.etiquette)
   private val deplacee = MutableStateFlow(false)
   val ecartee = deplacee.asStateFlow()
   var derniere: Location? = null
@@ -205,6 +209,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       moteur = it
       it.uiSettings.isCompassEnabled = false
       it.addOnCameraMoveListener(::redessiner)
+      it.addOnCameraMoveStartedListener { raison -> if (raison == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) garderLaVue() }
       it.addOnScaleListener(
         object : MapLibreMap.OnScaleListener {
           override fun onScaleBegin(geste: StandardScaleGestureDetector) {
@@ -245,6 +250,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
       dessinerTrajets(style)
       dessinerAlertes(style)
       dessinerArrivee(style)
+      etiquettes.dessiner(style)
       activerPosition(style)
     }
   }
@@ -342,8 +348,13 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   fun tracer(trajets: List<Trajet>, choisi: Int = 0): Boolean {
     val nouveaux = trajets != this.trajets
     if (!nouveaux && choisi == this.choisi) return false
+    val memeTrace = suivie != null && trajets.getOrNull(choisi)?.trace === suivie?.points
     this.trajets = trajets
     this.choisi = choisi
+    if (memeTrace) {
+      moteur?.style?.let(::dessinerTrajets)
+      return nouveaux
+    }
     glissement?.cancel()
     suivie = null
     palier = 0.0
@@ -456,6 +467,38 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     moteur?.style?.let(::dessinerArrivee)
   }
 
+  fun viser(lieu: Lieu): Boolean = (lieu != arrivee).also { arriver(lieu) }
+
+  fun etiqueter(liste: List<Etiquette?>): Boolean = etiquettes.changer(liste, moteur?.style)
+
+  fun comparer(offre: Proposition?) {
+    if (offre == null || offre.quitte.isEmpty() || !suit()) return rendreLaVue()
+    garderLaVue()
+    cadrer(autour(offre.quitte))
+    apercu = vue.postDelayed(APERCU_MS, action = ::rendreLaVue)
+  }
+
+  fun autour(points: List<Point>) = points + listOfNotNull(derniere?.let { Point.fromLngLat(it.longitude, it.latitude) })
+
+  private fun garderLaVue() {
+    apercu?.let(vue::removeCallbacks)
+    apercu = null
+  }
+
+  private fun rendreLaVue() {
+    if (apercu != null) recentrer()
+  }
+
+  fun auToucher(faire: (Int) -> Unit) = carte.getMapAsync {
+    it.addOnMapClickListener { point ->
+      val tolerance = it.projection.getMetersPerPixelAtLatitude(point.latitude) * DOIGT_DP * contexte.resources.displayMetrics.density
+      val touche = etiquettes.touchee(it, it.projection.toScreenLocation(point))
+        ?: if (guide) null else trajetTouche(trajets, choisi, point.latitude, point.longitude, tolerance)
+      touche?.let(faire)
+      touche != null
+    }
+  }
+
   private fun dessinerArrivee(style: Style) {
     val points = FeatureCollection.fromFeatures(listOfNotNull(arrivee).map { Feature.fromGeometry(Point.fromLngLat(it.longitude, it.latitude)) })
     style.getSourceAs<GeoJsonSource>(ARRIVEE)?.let {
@@ -514,11 +557,13 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
     style.addLayer(SymbolLayer(DEBUTS, DEBUTS).withProperties(iconImage(get(NATURE))).apply { minZoom = 9f })
   }
 
-  fun cadrer() = carte.getMapAsync { moteur ->
-    val points = trajets.flatMap(Trajet::trace).map { LatLng(it.latitude(), it.longitude()) }
-    if (points.size < 2) return@getMapAsync
+  fun cadrer(points: List<Point> = trajets.flatMap(Trajet::trace)) = carte.getMapAsync { moteur ->
+    val but = arrivee?.let { LatLng(it.latitude, it.longitude) }
+    val lieux = points.map { LatLng(it.latitude(), it.longitude()) }.ifEmpty { listOfNotNull(derniere?.let { LatLng(it.latitude, it.longitude) }, but) }.distinct()
+    if (lieux.isEmpty()) return@getMapAsync
     if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
-    val zone = LatLngBounds.Builder().includes(points).build()
+    if (lieux.size == 1) return@getMapAsync moteur.animateCamera(CameraUpdateFactory.newLatLngZoom(lieux.first(), ZOOM_ARRIVEE))
+    val zone = LatLngBounds.Builder().includes(lieux).build()
     val marge = (MARGE_CADRAGE_DP * contexte.resources.displayMetrics.density).toInt()
     moteur.animateCamera(CameraUpdateFactory.newLatLngBounds(zone, 0.0, 0.0, marges.left + marge, marges.top + marge, marges.right + marge, marges.bottom + marge))
   }
@@ -567,6 +612,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   fun recentrer() {
+    garderLaVue()
     val composant = moteur?.locationComponent?.takeIf { it.isLocationComponentActivated } ?: return
     zoomChoisi = false
     cadrage = calculerVue()
@@ -577,6 +623,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   fun zoomer(pas: Double) {
+    garderLaVue()
     val moteur = moteur ?: return
     val composant = moteur.locationComponent
     if (suit()) {
@@ -588,6 +635,7 @@ class Carte(private val contexte: Context, cycle: Lifecycle, private var sombre:
   }
 
   fun glisser(x: Float, y: Float) {
+    garderLaVue()
     val moteur = moteur ?: return
     if (moteur.locationComponent.isLocationComponentActivated) moteur.locationComponent.cameraMode = CameraMode.NONE
     moteur.scrollBy(-x, -y)

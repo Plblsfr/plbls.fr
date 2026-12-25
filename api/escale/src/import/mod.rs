@@ -141,9 +141,10 @@ pub enum Source {
     Parkings,
     Bornes,
     Radars,
+    Enseignes,
 }
 
-pub const SOURCES: [Source; 8] = [
+pub const SOURCES: [Source; 9] = [
     Source::BisonFute,
     Source::Carburants,
     Source::Datatourisme,
@@ -152,6 +153,7 @@ pub const SOURCES: [Source; 8] = [
     Source::Parkings,
     Source::Bornes,
     Source::Radars,
+    Source::Enseignes,
 ];
 
 impl Source {
@@ -165,6 +167,7 @@ impl Source {
             Source::Parkings => "parkings",
             Source::Bornes => "bornes",
             Source::Radars => "radars",
+            Source::Enseignes => "enseignes",
         }
     }
 
@@ -178,6 +181,7 @@ impl Source {
             Source::Parkings => &r.parkings_url,
             Source::Bornes => &r.bornes_url,
             Source::Radars => &r.radars_url,
+            Source::Enseignes => &r.enseignes_url,
         }
     }
 
@@ -188,7 +192,9 @@ impl Source {
             Source::PeagesGares | Source::PeagesTarifs => r.peages_periode,
             Source::BisonFute => PERIODE.mul_f64(0.8),
             Source::Bornes => Duration::from_secs(24 * 3600),
-            Source::Parkings | Source::Radars => Duration::from_secs(7 * 24 * 3600),
+            Source::Parkings | Source::Radars | Source::Enseignes => {
+                Duration::from_secs(7 * 24 * 3600)
+            }
         }
     }
 
@@ -201,7 +207,8 @@ impl Source {
             | Source::PeagesTarifs
             | Source::BisonFute
             | Source::Parkings
-            | Source::Radars => 32 << 20,
+            | Source::Radars
+            | Source::Enseignes => 32 << 20,
         }
     }
 }
@@ -386,6 +393,12 @@ impl Planificateur {
             Source::Carburants => {
                 let octets = self.telecharger(source).await?;
                 carburants::enregistrer(pool, carburants::lire(&octets)?)
+                    .await
+                    .map_err(base)?
+            }
+            Source::Enseignes => {
+                let octets = self.telecharger(source).await?;
+                carburants::enregistrer_enseignes(pool, carburants::lire_enseignes(&octets)?)
                     .await
                     .map_err(base)?
             }

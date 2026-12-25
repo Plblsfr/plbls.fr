@@ -289,7 +289,7 @@ paths:
         "503": {description: road_map_unavailable (archive de tuiles absente)}
   /lieux:
     get:
-      summary: "Stations, bornes ou parkings autour d'un point, triés par distance, 60 au plus : {genre, maj_at, lieux: [{id, nom, adresse, lat, lon, distance_m, details}]}. details : carburant {prix_mil: {gazole?, sp95?, sp98?, e10?, e85?, gplc?}, prix_maj_at} ; recharge {prises, puissance_kw, types: [type_2|ccs|chademo|ef], gratuit} ; parking {places, hauteur_cm, gratuit, tarif_1h_cents}. 60 requêtes par minute, partagées avec /alertes"
+      summary: "Stations, bornes ou parkings autour d'un point, triés par distance, 60 au plus : {genre, maj_at, lieux: [{id, nom, adresse, lat, lon, distance_m, details}]}. details : carburant {prix_mil: {gazole?, sp95?, sp98?, e10?, e85?, gplc?}, prix_majs: {gazole?, …} (date de chaque prix), prix_maj_at (la plus récente)}, et nom est la marque, vide si inconnue ; recharge {prises, puissance_kw, types: [type_2|ccs|chademo|ef], gratuit} ; parking {places, hauteur_cm, gratuit, tarif_1h_cents}. 60 requêtes par minute, partagées avec /alertes"
       parameters:
         - {name: genre, in: query, required: true, schema: {type: string, enum: [carburant, recharge, parking]}}
         - {name: lat, in: query, required: true, schema: {type: number}}
@@ -303,7 +303,7 @@ paths:
         "429": {description: too_many_requests (en-tête Retry-After)}
   /trajets/carburant:
     post:
-      summary: "Six stations au plus, réparties le long d'un trajet, de la moins chère à la plus chère, à moins de 3 km du tracé et de 8 min de détour, sans rien enregistrer : {geometrie (polyline6 du trajet restant), carburant: gazole|sp95|sp98|e10|e85|gplc, eviter_peages?: bool, eviter_autoroutes?: bool, eviter_ferries?: bool (pour mesurer le détour)}. Réponse {lieux: [{id, adresse, ville, lat, lon, prix_mil, distance_m (depuis le début du tracé), detour_s}]}. Partage la limite du calcul d'un voyage : 10 par minute"
+      summary: "Six stations au plus, réparties le long d'un trajet, de la moins chère à la plus chère, à moins de 3 km du tracé et de 8 min de détour, sans rien enregistrer : {geometrie (polyline6 du trajet restant), carburant: gazole|sp95|sp98|e10|e85|gplc, eviter_peages?: bool, eviter_autoroutes?: bool, eviter_ferries?: bool (pour mesurer le détour)}. Réponse {lieux: [{id, nom (marque, vide si inconnue), adresse, ville, lat, lon, prix_mil, prix_maj_at (date de ce prix), distance_m (depuis le début du tracé), detour_s}]}. Partage la limite du calcul d'un voyage : 10 par minute"
       responses:
         "200": {description: ok}
         "400": {description: "invalid_geometry / invalid_fuel", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}

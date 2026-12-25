@@ -63,7 +63,7 @@ abstract class EcranListe(contexte: CarContext) : Screen(contexte) {
 
   protected fun ligne(lieu: Lieu, icone: Int, faire: () -> Unit = { screenManager.push(EcranTrajets(carContext, lieu)) }) = ligne(
     listOf(lieu.valeur, lieu.nom).filter(String::isNotEmpty).joinToString(", "),
-    listOf(listOfNotNull(lieu.distanceM?.let(::texteDistance), lieu.detail.takeIf(String::isNotEmpty)).joinToString(", ")),
+    listOf(listOfNotNull(lieu.distanceM?.let(::texteDistance), lieu.detail.takeIf(String::isNotEmpty)).joinToString(", "), lieu.note),
     icone, faire = faire,
   )
 
@@ -143,7 +143,7 @@ class EcranDestinations(contexte: CarContext, private val vise: Lieu? = null, pr
   }
 
   private fun detour(): Row? = virage.proposition.value?.let {
-    ligne(carContext.getString(R.string.autre_trajet), listOf(virage.texteOffre(it)), R.drawable.ic_trajet) {
+    ligne(carContext.getString(R.string.autre_trajet), listOf(virage.arriveeOffre(it), virage.texteOffre(it)), R.drawable.ic_trajet) {
       virage.accepterDetour()
       screenManager.popToRoot()
     }
@@ -239,10 +239,10 @@ class EcranTrajets(contexte: CarContext, lieu: Lieu) : EcranListe(contexte), Def
     val maintenant = System.currentTimeMillis()
     return trajets.sortedByDescending { it === conseille }.map { trajet ->
       ligne(
-        carContext.getString(R.string.heure_arrivee, texteHeure(maintenant + trajet.totalS * 1000L)),
+        listOfNotNull(carContext.arriveeTrajet(trajet, maintenant), totalTrajet(trajet)).joinToString(", "),
         listOf(
           listOf(texteDuree(trajet.totalS), texteDistance(trajet.distanceM), carContext.getString(titreTrajet(trajet))).joinToString(", "),
-          carContext.coutsTrajet(trajet).joinToString(", "),
+          carContext.coutsTrajet(trajet).reduce { debut, suite -> "$debut, ${suite.replaceFirstChar(Char::lowercase)}" },
         ),
         R.drawable.ic_trajet,
         teinte = carContext.getColor(R.color.rose_fonce).takeIf { trajet === conseille },
@@ -261,18 +261,27 @@ fun titreTrajet(trajet: Trajet) = when (trajet.genre) {
   else -> R.string.rapide
 }
 
-fun Context.coutsTrajet(trajet: Trajet): List<String> = if (trajet.genre == HORS_RESEAU) listOf(getString(R.string.couts_inconnus)) else listOfNotNull(
+fun Context.arriveeTrajet(trajet: Trajet, depuis: Long = System.currentTimeMillis()): String =
+  getString(R.string.heure_arrivee, texteHeure(depuis + trajet.totalS * 1000L))
+
+fun Context.coutsTrajet(trajet: Trajet): List<String> =
+  if (trajet.genre == HORS_RESEAU) listOf(getString(R.string.couts_inconnus)) else etatTrajet(trajet) + detailCouts(trajet)
+
+private fun Context.etatTrajet(trajet: Trajet): List<String> = listOfNotNull(
   getString(R.string.route_fermee).takeIf { trajet.fermeture },
   texteDuree(trajet.retardS).takeIf { trajet.retardS >= 60 }?.let { getString(R.string.bouchons, it) },
   getString(if (trajet.retardS >= 60) R.string.bouchons_partiels else R.string.bouchons_inconnus).takeIf { trajet.bouchonsInconnus },
   trajet.bouchonsJusquaM?.let { getString(R.string.bouchons_jusqua, texteDistance(it)) },
-  when {
-    trajet.peageCents == 0 -> getString(R.string.peage_aucun)
-    trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))
-    else -> getString(R.string.peage, textePrix(trajet.peageCents))
-  },
-  getString(R.string.carburant, textePrix(trajet.carburantCents)),
 )
+
+private fun Context.detailCouts(trajet: Trajet): String =
+  "${textePeage(trajet)}, ${getString(R.string.carburant, textePrix(trajet.carburantCents)).replaceFirstChar(Char::lowercase)}"
+
+fun Context.textePeage(trajet: Trajet): String = when {
+  trajet.peageCents == 0 -> getString(R.string.peage_aucun)
+  trajet.peageEstime -> getString(R.string.peage_estime, textePrix(trajet.peageCents))
+  else -> getString(R.string.peage, textePrix(trajet.peageCents))
+}
 
 class EcranStations(contexte: CarContext) : EcranListe(contexte) {
   private var stations: Essai<List<Lieu>>? = null

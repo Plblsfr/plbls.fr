@@ -2,6 +2,10 @@ package fr.plbls.virage
 
 import android.location.Location
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 import org.json.JSONArray
@@ -31,6 +35,7 @@ data class Lieu(
   val valeur: String = "",
   val distanceM: Int? = null,
   val sorte: Sorte = Sorte.LIEU,
+  val note: String = "",
 )
 
 enum class Genre(val code: String, val titre: Int, val sorte: Sorte) {
@@ -111,7 +116,10 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
     val prix = d.optJSONObject("prix_mil")?.optInt(essence.code)?.takeIf { it > 0 }
     val adresse = lieu.getString("adresse")
     val (nom, detail, valeur) = when (genre) {
-      Genre.CARBURANT -> Triple(adresse.substringBeforeLast(", "), adresse.substringAfterLast(", ", ""), prix?.let(::texteLitre) ?: return@mapNotNull null)
+      Genre.CARBURANT -> {
+        val (titre, suite) = nommerStation(lieu.optString("nom"), adresse.substringBeforeLast(", "), adresse.substringAfterLast(", ", ""))
+        Triple(titre, suite, prix?.let(::texteLitre) ?: return@mapNotNull null)
+      }
       Genre.PARKING -> Triple(
         lieu.getString("nom"),
         listOfNotNull(nombre("places")?.let { "$it places" }, nombre("hauteur_cm")?.let { String.format(Locale.FRANCE, "%.2f m max", it / 100.0) }).joinToString(", "),
@@ -123,7 +131,8 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
         nombre("puissance_kw")?.takeIf { it > 0 }?.let { "$it kW" }.orEmpty(),
       )
     }
-    Lieu(nom, detail, lieu.getDouble("lat"), lieu.getDouble("lon"), valeur, lieu.getInt("distance_m"), genre.sorte) to prix
+    val note = agePrix(d.optJSONObject("prix_majs")?.optString(essence.code).orEmpty())
+    Lieu(nom, detail, lieu.getDouble("lat"), lieu.getDouble("lon"), valeur, lieu.getInt("distance_m"), genre.sorte, note) to prix
   }
   return (if (genre == Genre.CARBURANT) lieux.sortedBy { it.second } else lieux).map { it.first }
 }
@@ -135,10 +144,24 @@ fun demanderStations(session: Session, essence: Essence, reste: List<Point>, rou
 
 fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux").objets().map {
   val minutes = (it.getInt("detour_s") / 60.0).roundToInt()
+  val (nom, detail) = nommerStation(it.optString("nom"), it.getString("adresse"), it.getString("ville"))
   Lieu(
-    it.getString("adresse"), "${it.getString("ville")}, ${if (minutes < 1) "sans détour" else "détour de $minutes min"}",
+    nom, "${if (minutes < 1) "Sans détour" else "Détour de $minutes min"}, $detail",
     it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"), Sorte.CARBURANT,
+    if (it.isNull("prix_maj_at")) "" else agePrix(it.getString("prix_maj_at")),
   )
+}
+
+private fun nommerStation(marque: String, adresse: String, ville: String) =
+  if (marque.isEmpty()) adresse to ville else marque to listOf(adresse, ville).filter(String::isNotEmpty).joinToString(", ")
+
+fun agePrix(instant: String, aujourdhui: LocalDate = LocalDate.now()): String {
+  if (instant.isEmpty()) return ""
+  return when (val jours = ChronoUnit.DAYS.between(Instant.parse(instant).atZone(ZoneId.systemDefault()).toLocalDate(), aujourdhui)) {
+    in Long.MIN_VALUE..0 -> "Prix d'aujourd'hui"
+    1L -> "Prix d'hier"
+    else -> "Prix d'il y a $jours jours"
+  }
 }
 
 private fun texteLitre(prixMil: Int) = String.format(Locale.FRANCE, "%.3f €", prixMil / 1000.0)

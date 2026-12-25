@@ -1662,6 +1662,10 @@ mod tests {
             "/radars" => (200, radars.clone()),
             "/bornes" => (200, bornes.clone().into_bytes()),
             "/parkings" => (200, parkings.clone().into_bytes()),
+            "/enseignes" => (
+                200,
+                b"id_station_officiel,nom_normalise\n1,Avia\n99,Esso\n".to_vec(),
+            ),
             "/bison" => (200, crate::import::bison_factice().into_bytes()),
             "/carburants" => (200, carburants.clone()),
             "/hebergements" => (200, hebergements.clone()),
@@ -1684,6 +1688,7 @@ mod tests {
                 "ESCALE_RADARS_URL" => format!("{base}/radars"),
                 "ESCALE_BORNES_URL" => format!("{base}/bornes"),
                 "ESCALE_PARKINGS_URL" => format!("{base}/parkings"),
+                "ESCALE_ENSEIGNES_URL" => format!("{base}/enseignes"),
                 _ => return None,
             })
         });
@@ -1717,6 +1722,7 @@ mod tests {
                 ("bornes".to_string(), 1, String::new(), true),
                 ("carburants".to_string(), 3, String::new(), true),
                 ("datatourisme".to_string(), 3, String::new(), true),
+                ("enseignes".to_string(), 2, String::new(), true),
                 ("parkings".to_string(), 1, String::new(), true),
                 ("peages_gares".to_string(), 3, String::new(), true),
                 ("peages_tarifs".to_string(), 2, String::new(), true),
@@ -1963,6 +1969,11 @@ mod tests {
         assert_eq!(
             v["lieux"][0]["details"]["prix_mil"],
             json!({"gazole": 1800})
+        );
+        assert_eq!(v["lieux"][0]["nom"], "Avia");
+        assert_eq!(
+            v["lieux"][0]["details"]["prix_majs"]["gazole"],
+            v["lieux"][0]["details"]["prix_maj_at"]
         );
         assert!(
             v["lieux"][0]["details"]["prix_maj_at"]
@@ -2646,8 +2657,8 @@ mod tests {
             (3, 130.0, 3.2, 1000),
         ] {
             sqlx::query(
-                "INSERT INTO voyage_stations (id, adresse, cp, ville, lat, lon, e10, prix_maj_at)
-                 VALUES ($1, 'Rue', '03000', 'Moulins', $2, $3, $4, now())",
+                "INSERT INTO voyage_stations (id, adresse, cp, ville, lat, lon, e10, prix_maj_at, majs)
+                 VALUES ($1, 'Rue', '03000', 'Moulins', $2, $3, $4, now(), jsonb_build_object('e10', '2026-12-2' || $1))",
             )
             .bind(id)
             .bind(nord(km))
@@ -2657,6 +2668,10 @@ mod tests {
             .await
             .unwrap();
         }
+        sqlx::query("INSERT INTO station_enseignes (id, nom) VALUES (2, 'Avia')")
+            .execute(&e.pool)
+            .await
+            .unwrap();
         let trace: Vec<Point> = (0..=250)
             .map(|k| Point::new(nord(f64::from(k)), 3.0))
             .collect();
@@ -2668,6 +2683,15 @@ mod tests {
                 .map(|x| (x["id"].as_str().unwrap(), x["prix_mil"].as_i64().unwrap()))
                 .collect::<Vec<_>>(),
             [("2", 1700), ("1", 1800)]
+        );
+        assert_eq!(
+            l.iter()
+                .map(|x| (
+                    x["nom"].as_str().unwrap(),
+                    x["prix_maj_at"].as_str().unwrap()
+                ))
+                .collect::<Vec<_>>(),
+            [("Avia", "2026-12-22"), ("", "2026-12-21")]
         );
         assert!(proche(
             l[0]["distance_m"].as_f64().unwrap(),

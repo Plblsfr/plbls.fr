@@ -144,9 +144,12 @@ class AlertesTest {
     val stations = JSONObject(
       """{"lieux":[
         {"id":"1","nom":"","adresse":"1 rue A","lat":46.0,"lon":3.0,"distance_m":900,"details":{"prix_mil":{"e10":1789,"gazole":1700}}},
-        {"id":"2","nom":"","adresse":"2 rue B","lat":46.0,"lon":3.0,"distance_m":2900,"details":{"prix_mil":{"e10":1689}}}]}""",
+        {"id":"2","nom":"Avia","adresse":"2 rue B, Moulins","lat":46.0,"lon":3.0,"distance_m":2900,"details":{"prix_mil":{"e10":1689},"prix_majs":{"e10":"2020-01-01T08:00:00Z"}}}]}""",
     )
     assertEquals(listOf("1,689 €", "1,789 €"), lireProches(stations, Genre.CARBURANT, Essence.E10).map(Lieu::valeur))
+    val (avia, sansMarque) = lireProches(stations, Genre.CARBURANT, Essence.E10)
+    assertEquals(listOf("Avia" to "2 rue B, Moulins", "1 rue A" to ""), listOf(avia, sansMarque).map { it.nom to it.detail })
+    assertEquals(listOf(true, false), listOf(avia, sansMarque).map { it.note.isNotEmpty() })
     assertEquals(listOf("1 rue A"), lireProches(stations, Genre.CARBURANT, Essence.GAZOLE).map(Lieu::nom))
     val parking = JSONObject(
       """{"lieux":[{"id":"1","nom":"Gare","adresse":"","lat":46.0,"lon":3.0,"distance_m":900,
