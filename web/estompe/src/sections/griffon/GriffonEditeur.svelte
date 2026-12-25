@@ -53,6 +53,7 @@
   let hote = $state<HTMLDivElement>()
   let cadre = $state<HTMLDivElement>()
   let bulle = $state<HTMLDivElement>()
+  let barre = $state<HTMLDivElement>()
   let popup = $state<HTMLDivElement>()
   let choixFichier = $state<HTMLInputElement>()
   let editor = $state<Editor | null>(null)
@@ -173,7 +174,7 @@
     for (const f of fichiers) {
       const src = await joindre(f)
       if (!src) continue
-      const n = { type: 'imageGriffon', attrs: { src, alt: f.type === 'application/pdf' ? f.name : f.name.replace(/\.[^.]+$/, '') } }
+      const n = { type: 'imageGriffon', attrs: { src, alt: f.type === 'application/pdf' ? f.name : '' } }
       if (p === undefined) e.chain().focus().insertContent(n).run()
       else { e.chain().insertContentAt(p, n).run(); p += 1 }
     }
@@ -247,7 +248,7 @@
       onFocus: () => { focus = true },
       onBlur: ({ event }) => {
         const vers = event.relatedTarget as Node | null
-        if (vers && (cadre?.contains(vers) || bulle?.contains(vers))) return
+        if (vers && (cadre?.contains(vers) || bulle?.contains(vers) || barre?.contains(vers))) return
         focus = false
         lien = null
       },
@@ -422,7 +423,7 @@
     if (!e) return
     if (lien) { lien = null; return }
     lien = { href: e.getAttributes('link').href ?? '' }
-    void tick().then(() => bulle?.querySelector<HTMLInputElement>('.grf-bulle-lien input')?.focus())
+    void tick().then(() => (tactile ? barre : bulle)?.querySelector<HTMLInputElement>('.grf-bulle-lien input')?.focus())
   }
 
   function validerLien(href: string) {
@@ -453,7 +454,15 @@
     e.chain().focus().insertContent(avant && !/\s/.test(avant) ? ' /' : '/').run()
   }
 
-  const outils: { label: string; icone: IconName; run: (e: Editor) => void; on?: () => boolean; ok?: () => boolean }[] = [
+  type Outil = { label: string; icone: IconName; run: (e: Editor) => void; on?: () => boolean; ok?: () => boolean }
+  const marques: Outil[] = [
+    { label: 'Gras', icone: 'gras', run: (e) => e.chain().focus().toggleBold().run(), on: () => actif('bold') },
+    { label: 'Italique', icone: 'italique', run: (e) => e.chain().focus().toggleItalic().run(), on: () => actif('italic') },
+    { label: 'Surligné', icone: 'surligne', run: (e) => e.chain().focus().toggleMark('surligne').run(), on: () => actif('surligne') },
+    { label: 'Barré', icone: 'barre', run: (e) => e.chain().focus().toggleStrike().run(), on: () => actif('strike') },
+    { label: 'Lien', icone: 'lien', run: () => basculerLien(), on: () => actif('link') },
+  ]
+  const outils: Outil[] = [
     { label: 'Insérer un bloc', icone: 'plus', run: slashMobile },
     { label: 'Tâches', icone: 'tache', run: (e) => e.chain().focus().toggleTaskList().run(), on: () => actif('taskList') },
     { label: 'Liste à puces', icone: 'list', run: (e) => e.chain().focus().toggleBulletList().run(), on: () => actif('bulletList') },
@@ -467,6 +476,8 @@
     { label: 'Rétablir', icone: 'retablis', run: (e) => e.chain().focus().redo().run(), ok: () => peut((e) => e.can().redo()) },
     { label: 'Fermer le clavier', icone: 'clavier', run: (e) => e.commands.blur() },
   ]
+  const choisi = $derived.by(() => { version; return !!editor && !editor.state.selection.empty })
+  const barreOutils = $derived(choisi ? [...marques, ...outils.slice(-3)] : outils)
 </script>
 
 <input bind:this={choixFichier} type="file" accept={TYPES_FICHIER.join(',')} multiple hidden onchange={fichiersChoisis} />
@@ -482,17 +493,21 @@
   {/if}
 </div>
 
+{#snippet champLien()}
+  <form class="grf-bulle-lien" onsubmit={(e) => { e.preventDefault(); validerLien(new FormData(e.currentTarget).get('href')?.toString() ?? '') }}>
+    <input name="href" type="text" inputmode="url" autocapitalize="off" value={lien?.href ?? hrefActif} placeholder="https://…" aria-label="Adresse du lien" onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); lien = null; editor?.commands.focus() } }} />
+    <button type="submit" class="grf-bulle-btn" aria-label="Valider le lien"><Icon name="ok" size={16} /></button>
+    {#if lien?.href || hrefActif}
+      <button type="button" class="grf-bulle-btn" aria-label="Ouvrir le lien" onclick={() => ouvrir(lien?.href || hrefActif)}><Icon name="external" size={16} /></button>
+      <button type="button" class="grf-bulle-btn" aria-label="Retirer le lien" onclick={() => validerLien('')}><Icon name="x" size={16} /></button>
+    {/if}
+  </form>
+{/snippet}
+
 <div bind:this={bulle} class="grf-bulle" role="toolbar" aria-label="Mise en forme">
-  {#if lien || surLien}
-    <form class="grf-bulle-lien" onsubmit={(e) => { e.preventDefault(); validerLien(new FormData(e.currentTarget).get('href')?.toString() ?? '') }}>
-      <input name="href" type="url" value={lien?.href ?? hrefActif} placeholder="https://…" aria-label="Adresse du lien" onkeydown={(e) => { if (e.key === 'Escape') { e.preventDefault(); lien = null; editor?.commands.focus() } }} />
-      <button type="submit" class="grf-bulle-btn" aria-label="Valider le lien"><Icon name="ok" size={16} /></button>
-      {#if lien?.href || hrefActif}
-        <button type="button" class="grf-bulle-btn" aria-label="Ouvrir le lien" onclick={() => ouvrir(lien?.href || hrefActif)}><Icon name="external" size={16} /></button>
-        <button type="button" class="grf-bulle-btn" aria-label="Retirer le lien" onclick={() => validerLien('')}><Icon name="x" size={16} /></button>
-      {/if}
-    </form>
-  {:else}
+  {#if (lien || surLien) && !tactile}
+    {@render champLien()}
+  {:else if !tactile || surLien}
     <button type="button" class="grf-bulle-btn" class:on={actif('bold')} aria-pressed={actif('bold')} aria-label="Gras" title="Gras (Ctrl+B)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleBold().run()}><Icon name="gras" size={16} /></button>
     <button type="button" class="grf-bulle-btn" class:on={actif('italic')} aria-pressed={actif('italic')} aria-label="Italique" title="Italique (Ctrl+I)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleItalic().run()}><Icon name="italique" size={16} /></button>
     <button type="button" class="grf-bulle-btn" class:on={actif('strike')} aria-pressed={actif('strike')} aria-label="Barré" title="Barré (Ctrl+Maj+S)" onmousedown={(e) => e.preventDefault()} onclick={() => editor?.chain().focus().toggleStrike().run()}><Icon name="barre" size={16} /></button>
@@ -505,7 +520,7 @@
 </div>
 
 {#if menu && menu.items.length}
-  <div bind:this={popup} class="grf-suggestions" role="listbox" aria-label={menu.nom === 'commandes' ? 'Insérer un bloc' : menu.nom === 'tag' ? 'Tags' : 'Notes'}>
+  <div bind:this={popup} class="grf-suggestions" role="listbox" aria-label={menu.nom === 'commandes' ? 'Insérer un bloc' : menu.nom === 'tag' ? 'Mots-clés' : 'Notes'}>
     {#each menu.items as it, k (it.id)}
       <button type="button" role="option" tabindex="-1" aria-selected={k === menu.index} class:grf-choisi={k === menu.index} onmousedown={(e) => e.preventDefault()} onmouseenter={() => { if (menu) menu.index = k }} onclick={() => menu?.choisir(it)}>
         {#if it.icone}<span class="grf-suggestion-ico"><Icon name={it.icone as IconName} size={16} /></span>{/if}
@@ -516,10 +531,14 @@
 {/if}
 
 {#if tactile && focus && !lectureSeule}
-  <div class="grf-outils" role="toolbar" aria-label="Outils d’écriture" style:bottom="{clavier}px">
-    {#each outils as o (o.label)}
-      <button type="button" class="grf-outil" class:on={o.on?.()} aria-label={o.label} aria-pressed={o.on ? o.on() : undefined} disabled={o.ok ? !o.ok() : false} onpointerdown={commandeMobile(o.run)} onclick={(e) => e.preventDefault()}><Icon name={o.icone} size={20} /></button>
-    {/each}
+  <div bind:this={barre} class="grf-outils" role="toolbar" aria-label="Outils d’écriture" style:bottom="{clavier}px">
+    {#if lien}
+      {@render champLien()}
+    {:else}
+      {#each barreOutils as o (o.label)}
+        <button type="button" class="grf-outil" class:on={o.on?.()} aria-label={o.label} aria-pressed={o.on ? o.on() : undefined} disabled={o.ok ? !o.ok() : false} onpointerdown={commandeMobile(o.run)} onclick={(e) => e.preventDefault()}><Icon name={o.icone} size={20} /></button>
+      {/each}
+    {/if}
   </div>
 {/if}
 

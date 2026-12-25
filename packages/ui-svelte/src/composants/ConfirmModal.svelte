@@ -19,6 +19,7 @@
     void tick().then(() => {
       const cible = boite?.querySelector<HTMLElement>('input:not([type=checkbox])') ?? boite?.querySelector<HTMLElement>(d.destructif ? '[data-annuler]' : '[data-ok]')
       cible?.focus()
+      if (d.saisie?.valeur) (cible as HTMLInputElement | undefined)?.select()
     })
     return () => (precedent as HTMLElement | null)?.focus?.()
   })

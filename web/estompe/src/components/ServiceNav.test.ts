@@ -31,10 +31,10 @@ describe('ServiceNav', () => {
     expect(onglets(reglages, 'Tirelire').filter(([, , courant]) => courant === 'page')).toEqual([['Mois', '#/tirelire', 'page']])
   })
 
-  it('donne à Griffon ses trois liens et garde Notes actif sur une note', () => {
+  it('donne à Griffon ses trois liens et garde Mes notes actif sur une note', () => {
     aller('#/griffon/note/abc')
     const vue = afficher()
-    expect(onglets(vue, 'Griffon')).toEqual([['Notes', '#/griffon', 'page'], ['Partagées', '#/griffon/partages', null], ['Corbeille', '#/griffon/corbeille', null]])
+    expect(onglets(vue, 'Griffon')).toEqual([['Mes notes', '#/griffon', 'page'], ['Partagées', '#/griffon/partages', null], ['Corbeille', '#/griffon/corbeille', null]])
   })
 
   it('active la page Santé de Régie par défaut', () => {

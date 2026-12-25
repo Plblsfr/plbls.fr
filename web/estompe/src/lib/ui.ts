@@ -77,7 +77,7 @@ export const notify = {
     montrer('erreur', panne ? `${fallback.replace(/[.\s]+$/, '')}. Réessaie dans un moment.` : messageOf(e, fallback), { panne })
   },
   /** Message d'erreur déjà rédigé. */
-  fail: (message: string) => montrer('erreur', message),
+  fail: (message: string, action?: ActionMessage) => montrer('erreur', message, { action }),
 }
 
 /** Message lisible pour l'utilisateur à partir d'une erreur de l'API. */

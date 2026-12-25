@@ -128,7 +128,7 @@ async fn note_creee_lue_modifiee_avec_tags_et_liens() {
         "Idée #Projet, voir [[Courses|liste]]\n```\n#code\n```",
     )
     .await;
-    assert_eq!(n["title"], "Sans titre");
+    assert_eq!(n["title"], "");
     assert_eq!(n["tags"], json!(["projet"]));
     assert_eq!(n["links"], json!(["courses"]));
     assert_eq!(n["version"], 1);
@@ -146,7 +146,7 @@ async fn note_creee_lue_modifiee_avec_tags_et_liens() {
         StatusCode::OK,
         "création rejouée : même note"
     );
-    assert_eq!(encore.json()["title"], "Sans titre");
+    assert_eq!(encore.json()["title"], "");
     let r = e
         .envoyer(
             "bruno",
@@ -234,6 +234,18 @@ async fn version_perimee_donne_une_copie_de_conflit_sans_rien_perdre() {
         e.get("alice", &format!("/notes/{N1}")).await.json()["version"],
         2
     );
+    let r = ecrire(
+        &e,
+        "alice",
+        N1,
+        json!({"title": "Courses", "content": "pain, riz", "folder_id": D1, "version": 1, "merge": true}),
+    )
+    .await;
+    assert_eq!(r.statut, StatusCode::CONFLICT, "{}", r.texte());
+    assert_eq!(r.json()["note"]["content"], "pain, lait");
+    assert_eq!(r.json().get("copy"), None);
+    let s = e.get("alice", "/sync").await.json();
+    assert_eq!(s["notes"].as_array().unwrap().len(), 2);
 }
 
 #[tokio::test]

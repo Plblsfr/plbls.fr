@@ -9,7 +9,7 @@ const html = lire('../../index.html')
 
 describe('champs de saisie tactiles', () => {
   it('forcent 16 px sur écran tactile seulement', () => {
-    expect(css).toMatch(/@media \(pointer: coarse\) \{ input, textarea, select \{ font-size: 16px !important; \} \}/)
+    expect(css).toMatch(/@media \(pointer: coarse\) \{ input, textarea:not\(\.grf-note-titre\), select \{ font-size: 16px !important; \} \}/)
   })
 
   it('ne bloquent pas le zoom de l’utilisateur', () => {
