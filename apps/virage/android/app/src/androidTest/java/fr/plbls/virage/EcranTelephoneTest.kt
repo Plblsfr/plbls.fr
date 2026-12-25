@@ -66,7 +66,7 @@ class EcranTelephoneTest {
     attendre { vue(R.id.resultats).isShown }
     surLEcran {
       assertEquals(listOf(true, true, true, false), listOf(R.id.consigne, R.id.vide, R.id.raccourcis_recherche, R.id.ensuite).map { vue(it).isShown })
-      assertEquals("250 m", texte(R.id.dans))
+      assertEquals("250\u00a0m", texte(R.id.dans))
     }
   }
 

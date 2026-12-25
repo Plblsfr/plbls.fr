@@ -136,12 +136,12 @@ fun lireBilan(stats: JSONObject): List<Groupe> {
   return listOfNotNull(
     groupe(
       R.string.stats_distance, n("meters"), ::texteDistance,
-      mesure(R.string.stats_trajets, "trips", Int::toString),
-      mesure(R.string.stats_sans_destination, "trips_without_destination", Int::toString),
+      mesure(R.string.stats_trajets, "trips", ::texteNombre),
+      mesure(R.string.stats_sans_destination, "trips_without_destination", ::texteNombre),
       if (n("trips") > 1) mesure(R.string.stats_plus_long, "longest_trip_meters", ::texteDistance) else null,
       journee?.let { R.string.stats_plus_grosse_journee to "${texteDistance(it.getInt("meters"))}\n${texteJour(LocalDate.parse(it.getString("day")))}" },
-      mesure(R.string.stats_vitesse_moyenne, "average_speed_kmh") { "$it km/h" },
-      mesure(R.string.stats_vitesse_max, "top_speed_kmh") { "$it km/h" },
+      mesure(R.string.stats_vitesse_moyenne, "average_speed_kmh") { "$it\u00a0km/h" },
+      mesure(R.string.stats_vitesse_max, "top_speed_kmh") { "$it\u00a0km/h" },
     ),
     groupe(
       R.string.stats_temps, n("driving_seconds"), ::texteDuree,
@@ -150,8 +150,8 @@ fun lireBilan(stats: JSONObject): List<Groupe> {
       mesure(R.string.stats_nuit, "night_seconds", ::texteDuree),
       mesure(R.string.stats_sans_pause, "longest_drive_seconds", ::texteDuree),
       mesure(R.string.stats_gagne, "saved_seconds", ::texteDuree),
-      mesure(R.string.stats_detours, "detours", Int::toString),
-      mesure(R.string.stats_recalculs, "reroutes", Int::toString),
+      mesure(R.string.stats_detours, "detours", ::texteNombre),
+      mesure(R.string.stats_recalculs, "reroutes", ::texteNombre),
     ),
     groupe(
       R.string.stats_cout, n("fuel_cents") + n("toll_cents"), ::textePrix,

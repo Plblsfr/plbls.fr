@@ -11,7 +11,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import org.json.JSONObject
 import org.maplibre.geojson.Point
 import org.maplibre.geojson.utils.PolylineUtils
@@ -201,33 +200,35 @@ fun lireManoeuvre(manoeuvre: JSONObject, fin: Int): Manoeuvre {
 }
 
 fun texteHeure(heure: Long, fuseau: ZoneId = ZoneId.systemDefault()): String =
-  DateTimeFormatter.ofPattern("H 'h' mm").format(Instant.ofEpochMilli(heure).atZone(fuseau))
+  DateTimeFormatter.ofPattern("H\u00a0'h'\u00a0mm").format(Instant.ofEpochMilli(heure).atZone(fuseau))
 
 fun texteDuree(secondes: Int): String {
   val minutes = (secondes / 60.0).roundToInt().coerceAtLeast(1)
-  return if (minutes < 60) "$minutes min" else String.format(Locale.ROOT, "%d h %02d", minutes / 60, minutes % 60)
+  return if (minutes < 60) "$minutes\u00a0min" else String.format(Locale.ROOT, "%d\u00a0h\u00a0%02d", minutes / 60, minutes % 60)
 }
 
 fun texteEcart(trajet: Trajet, choisi: Trajet): String {
   fun signe(ecart: Int) = if (ecart > 0) "+" else "−"
   val minutes = (trajet.totalS / 60.0).roundToInt() - (choisi.totalS / 60.0).roundToInt()
   val euros = (trajet.totalCents / 100.0).roundToInt() - (choisi.totalCents / 100.0).roundToInt()
-  val duree = if (minutes == 0) "même durée" else "${signe(minutes)} ${texteDuree(minutes.absoluteValue * 60)}"
-  return if (euros == 0) duree else "$duree, ${signe(euros)} ${euros.absoluteValue} €"
+  val duree = if (minutes == 0) "même durée" else "${signe(minutes)}\u00a0${texteDuree(minutes.absoluteValue * 60)}"
+  return if (euros == 0) duree else "$duree, ${signe(euros)}\u00a0${euros.absoluteValue}\u00a0€"
 }
 
 fun totalTrajet(trajet: Trajet): String? = if (trajet.genre == HORS_RESEAU) null else texteTotal(trajet.totalCents)
 
-fun texteTotal(cents: Int): String = if (cents < 100) "moins de 1 €" else "environ ${(cents / 100.0).roundToInt()} €"
+fun texteTotal(cents: Int): String = if (cents < 100) "moins de 1\u00a0€" else "environ ${(cents / 100.0).roundToInt()}\u00a0€"
 
 fun texteDistance(metres: Int): String = when {
-  metres < 1000 -> "${(metres / 10.0).roundToInt() * 10} m"
-  metres < 9950 -> String.format(Locale.FRANCE, "%.1f km", metres / 1000.0)
-  else -> "${(metres / 1000.0).roundToLong()} km"
+  metres < 1000 -> "${(metres / 10.0).roundToInt() * 10}\u00a0m"
+  metres < 9950 -> String.format(Locale.FRANCE, "%.1f\u00a0km", metres / 1000.0)
+  else -> "${texteNombre((metres / 1000.0).roundToInt())}\u00a0km"
 }
+
+fun texteNombre(nombre: Int): String = String.format(Locale.FRANCE, "%,d", nombre)
 
 fun lireConso(texte: String): Double? = texte.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= CONSO_MAX_L_100 }
 
 fun texteConso(litres: Double): String = DecimalFormat("0.##", DecimalFormatSymbols(Locale.FRANCE)).format(litres)
 
-fun textePrix(cents: Int): String = String.format(Locale.FRANCE, "%.2f €", cents / 100.0)
+fun textePrix(cents: Int): String = String.format(Locale.FRANCE, "%,.2f\u00a0€", cents / 100.0)
