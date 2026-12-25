@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, Loader, EtatVide, ChampRecherche, Segments, Bouton } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
+  import { Icon, Loader, EtatVide, Segments, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import { LIBRARIES, regieApi, sheetGroups, sheetText, sheetTitle, type LibraryKey, type LibraryTitle, type Sheet } from './regie'
 
@@ -20,14 +21,23 @@
     found = null
     sheet = null
     query = ''
+    searching = false
   }
 
-  async function search(e: SubmitEvent) {
-    e.preventDefault()
-    if (!query.trim()) return
-    searching = true
+  async function search() {
+    const titre = query.trim()
+    searching = !!titre
+    if (!titre) return void (found = null)
+    const perime = () => titre !== query.trim()
     sheet = null
-    try { found = (await regieApi.library(service, query.trim())).items } catch (err) { found = null; notify.error(err, 'La recherche a échoué') } finally { searching = false }
+    try {
+      const { items } = await regieApi.library(service, titre)
+      if (!perime()) found = items
+    } catch (err) {
+      if (!perime()) { found = null; notify.error(err, 'La recherche a échoué') }
+    } finally {
+      if (!perime()) searching = false
+    }
   }
 
   async function open(t: LibraryTitle) {
@@ -41,19 +51,15 @@
   }
 
   const copy = () => navigator.clipboard.writeText(text).then(() => notify.ok('Fiche copiée.')).catch((e) => notify.error(e, 'Copie impossible'))
+
+  completerEntete(() => ({ recherche: { label: 'Chercher dans la bibliothèque', placeholder, maxlength: 80, valeur: query, delai: 400, oninput: (v) => (query = v), onrecherche: () => void search() } }))
 </script>
 
 <div class="film-page">
   <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Fiche technique</h2>
     <Segments label="Bibliothèque" valeur={service} onchange={(v) => choose(v)} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
   </div>
   <p class="v-note rg-aide">Cherche un titre de la bibliothèque : sa fiche (fichier, vidéo, audio, sous-titres, liens) se copie telle quelle dans le formulaire d’un tracker.</p>
-
-  <form class="film-filters" onsubmit={search}>
-    <ChampRecherche class="film-search" label="Chercher dans la bibliothèque" {placeholder} maxlength={80} bind:valeur={query} />
-    <Bouton type="submit" compact disabled={searching || !query.trim()}>Chercher</Bouton>
-  </form>
 
   {#if searching || loading}
     <Loader />

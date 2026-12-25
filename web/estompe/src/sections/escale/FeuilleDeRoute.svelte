@@ -20,10 +20,10 @@
     {#if gardeAt}<span class="voy-badge voy-ecran">Hors ligne · enregistré le {new Date(gardeAt).toLocaleString('fr-FR', { day: 'numeric', month: 'long' })} à {new Date(gardeAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>{/if}
     <div class="voy-feuille-titres">
       <p class="voy-lab">Feuille de route · Plbls</p>
-      <h1 class="voy-titre">{f.titre}</h1>
+      <h2 class="voy-titre">{f.titre}</h2>
     </div>
     <p class="voy-feuille-meta">{f.periode}{#if f.vehicule}<br />{f.vehicule}{/if}</p>
-    <Bouton variante="contour" compact class="voy-ecran" onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>
+    {#if retour}<Bouton variante="contour" compact class="voy-ecran" onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/if}
   </header>
   {#if !jours.length}
     <p class="v-note">Ce voyage n’a pas encore d’itinéraire calculé.</p>
@@ -36,7 +36,7 @@
     {/if}
     {#each f.jours as j, i (j.index)}
       <section class="voy-feuille-jour" class:voy-masque={i !== actif} aria-label={j.titre}>
-        <h2 class="voy-titre voy-feuille-h2">{j.titre}</h2>
+        <h3 class="voy-titre voy-feuille-h2">{j.titre}</h3>
         <ol class="voy-feuille-lignes">
           {#each j.lignes as l, k (k)}
             <li class="voy-feuille-ligne voy-feuille-ligne--{l.genre}"><span class="voy-heure">{l.heure}</span><div><strong>{l.titre}</strong><div class="voy-lab">{l.detail}</div></div></li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Alerte, Bouton, ChampDate, EtatVide, Etiquette, Icon, Interrupteur, Segments, confirmer } from '@plbls/ui-svelte'
   import Accessoire from './Accessoire.svelte'
   import ScenePage from './ScenePage.svelte'
@@ -69,7 +70,11 @@
       await charger()
     } catch (e) { fail(e) } finally { occupe = false }
   }
+
+  completerEntete(() => (edition ? {} : { action }))
 </script>
+
+{#snippet action()}<Bouton onclick={nouveau}><Icon name="plus" size={16} />Nouvel évènement</Bouton>{/snippet}
 
 {#if edition}
   <section class="v-card adm-card evt-editeur" aria-labelledby="evt-titre">
@@ -129,10 +134,6 @@
   </section>
 {:else}
   <section class="v-card adm-card">
-    <div class="evt-h">
-      <h2 class="adm-t grow">Évènements</h2>
-      <Bouton compact onclick={nouveau}><Icon name="plus" size={16} />Nouvel évènement</Bouton>
-    </div>
     <p class="v-note">Un évènement actif habille la page de connexion entre ses dates (heure locale de chacun), et fait tomber les particules de son thème (flocons, cœurs, fleurs, feuilles) sur tous les écrans. Hors évènement, aucun décor.</p>
     {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
     {#if chargee && !liste.length}
@@ -157,7 +158,6 @@
 <style>
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .adm-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .evt-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .adm-card > p { margin: 0; }
   .evt-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .evt-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--trait); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

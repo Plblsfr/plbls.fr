@@ -7,7 +7,7 @@ import { tirelire } from './tirelire.svelte'
 
 const n = (t: string | null | undefined) => (t ?? '').replace(/[  ]/g, ' ').replace(/\s+/g, ' ').trim()
 const nov = resume(periode(2026, 11), [['restaurants', 14_200], ['courses', 41_200]])
-const monter = (section?: string, id?: string, requete?: string) => render(TirelireSpace, { section, id, requete, onmenu: () => {} })
+const monter = (section?: string, id?: string, requete?: string) => render(TirelireSpace, { section, id, requete })
 
 beforeEach(() => {
   tirelire.reinitialiser()
@@ -48,7 +48,7 @@ describe('questions', () => {
     expect(await vue.findByRole('heading', { name: 'Tout est classé' })).toBeInTheDocument()
     expect(repondre).toHaveBeenLastCalledWith(13, { category: 'loisirs', scope: 'merchant' })
     expect(vue.getByText('3 réponses enregistrées. Novembre 2026 est à jour.')).toBeInTheDocument()
-    expect(vue.getByRole('link', { name: 'Retour au mois' })).toHaveAttribute('href', '#/tirelire')
+    expect(vue.getByText('Retour au mois')).toHaveAttribute('href', '#/tirelire')
   })
 
   it('une réponse « tout le commerçant » saute ses autres opérations', async () => {

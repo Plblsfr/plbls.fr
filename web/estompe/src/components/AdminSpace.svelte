@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, BoutonIcone, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
-  import { onMount } from 'svelte'
+  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Loader } from '@plbls/ui-svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
   import LimitesAdmin from './limites/LimitesAdmin.svelte'
   import EvenementsAdmin from './evenements/EvenementsAdmin.svelte'
+  import Entete from './Entete.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import { api } from '../lib/api'
   import { adresseMisesAJour } from '../lib/config'
@@ -16,7 +16,7 @@
   import { hrefs } from '../lib/route.svelte'
   import type { AdminBadge, AdminError, AdminLive, AdminLogEntry, AdminOverview, AdminStats, AdminUser } from '../lib/types'
 
-  let { section, onmenu }: { section?: string; onmenu: () => void } = $props()
+  let { section }: { section?: string } = $props()
   const current = $derived(adminSection(section, app.adminSections))
   const label = $derived(app.adminSections.find((s) => s.id === current)?.label ?? '')
   const title = $derived(label.charAt(0).toUpperCase() + label.slice(1))
@@ -79,24 +79,16 @@
   })
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <h1 class="grow"><span class="v-mute adm-fil">Estompe ›</span> {title}</h1>
-  {#if current === 'stats'}<span class="v-note adm-live"><span class="adm-pt" aria-hidden="true"></span>actualisé toutes les 5 s</span>{/if}
-</header>
+{#snippet direct()}<span class="adm-pt" aria-hidden="true"></span>Actualisé toutes les 5 secondes{/snippet}
+
+<Entete titre={title} detail={current === 'stats' ? direct : undefined}
+  recherche={current === 'users' ? { label: 'Rechercher un pseudo', valeur: query, delai: 300, oninput: (v) => (query = v), onrecherche: () => void load(loadUsers) } : undefined} />
 <div class="adm-page">
   {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if current === 'users'}
     <section class="v-card adm-card">
-      <div class="adm-h">
-        <h2 class="adm-t grow">Utilisateurs</h2>
-        <form class="adm-search" role="search" onsubmit={(e) => { e.preventDefault(); void load(loadUsers) }}>
-          <input class="plbls-input" type="search" placeholder="Rechercher un pseudo" aria-label="Rechercher un pseudo" bind:value={query} />
-          <Bouton type="submit" compact>Rechercher</Bouton>
-        </form>
-      </div>
       <div class="adm-scroll">
         <table class="adm-tb">
           <thead><tr><th scope="col">Pseudo</th><th scope="col">Inscrit</th><th scope="col">Activité</th><th scope="col"><span class="v-ell adm-sr">Actions</span></th></tr></thead>
@@ -116,7 +108,6 @@
 
   {:else if current === 'servers'}
     <section class="v-card adm-card">
-      <h2 class="adm-t">Serveurs</h2>
       <div class="adm-scroll">
         <table class="adm-tb">
           <thead><tr><th scope="col">Serveur</th><th scope="col">Membres</th><th scope="col">Messages</th><th scope="col">Dernier message</th><th scope="col"><span class="adm-sr">Actions</span></th></tr></thead>
@@ -255,18 +246,13 @@
 </div>
 
 <style>
-  .main-head h1 { font-family: var(--f-titre); font-size: 20px; letter-spacing: -0.02em; }
-  .adm-fil { font-family: var(--f-texte); font-size: 14px; font-weight: 500; }
-  .adm-live { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; }
-  .adm-pt { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .adm-pt { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--ok); }
   .adm-page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px; background: var(--papier); scrollbar-width: thin; }
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .adm-narrow { max-width: 720px; }
   .adm-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .adm-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .adm-t2 { margin: 10px 0 0; font-family: var(--f-titre); font-size: 17px; font-weight: 700; }
-  .adm-search { display: flex; gap: 8px; flex-wrap: wrap; }
-  .adm-search input { width: 240px; max-width: 100%; height: 36px; }
   .adm-scroll { overflow-x: auto; }
   .adm-tb { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   .adm-tb th { padding: 8px 10px; border-bottom: 1px solid var(--trait); color: var(--gris); font-family: var(--f-mono); font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; white-space: nowrap; }
@@ -302,5 +288,5 @@
   .adm-pre { margin: 0; padding: 12px; overflow: auto; max-height: 24rem; border-radius: var(--r); background: var(--encre); color: var(--papier); font-family: var(--f-mono); font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .adm-pre .v-mute { color: color-mix(in srgb, var(--papier) 65%, transparent); }
   @media (max-width: 960px) { .adm-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 720px) { .adm-page { padding: 16px; } .adm-search input { width: 100%; } .adm-search { flex: 1 1 100%; } }
+  @media (max-width: 720px) { .adm-page { padding: 16px; } }
 </style>

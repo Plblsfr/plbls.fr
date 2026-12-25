@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Alerte, Bouton, BoutonIcone, confirmer, EtatVide, Etiquette, Icon, Squelette } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import VigieFormulaire from './VigieFormulaire.svelte'
@@ -54,11 +55,12 @@
     const s = Math.max(0, Math.floor((Date.now() - Date.parse(date)) / 1000))
     return s < 60 ? `${s} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`
   }
+
+  completerEntete(() => ({ action }))
 </script>
 
-<div class="titre">
-  <Bouton icone="plus" onclick={() => (edition = 'nouvelle')}>Ajouter</Bouton>
-</div>
+{#snippet action()}<Bouton icone="plus" onclick={() => (edition = 'nouvelle')}>Ajouter un site</Bouton>{/snippet}
+
 {#if erreurAction}<Alerte ton="danger">{erreurAction}</Alerte>{/if}
 {#if erreurListe}<Alerte ton="danger">{erreurListe}</Alerte>{/if}
 {#if !liste}
@@ -94,7 +96,6 @@
 {/if}
 
 <style>
-  .titre { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
   h3 { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   h3 { margin-bottom: 12px; font-size: 17px; }
   ul { margin: 0; padding: 0 20px; list-style: none; }

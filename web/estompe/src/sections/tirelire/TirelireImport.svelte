@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader, confirmer } from '@plbls/ui-svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { Releve } from './api'
   import { retourDe } from './banque'
@@ -9,7 +9,7 @@
   import TirelireFichier from './TirelireFichier.svelte'
   import { tirelire } from './tirelire.svelte'
 
-  let { onmenu, requete }: { onmenu?: () => void; requete?: string } = $props()
+  let { requete }: { requete?: string } = $props()
   const retour = $derived(retourDe(requete))
 
   let champ = $state<HTMLInputElement>()
@@ -44,11 +44,7 @@
   }
 </script>
 
-<header class="tir-tete-bloc">
-  <div class="tir-tete-ligne">
-    {#if onmenu}<BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />{/if}
-    <h1 class="tir-titre">Importer</h1>
-  </div>
+<header class="tir-intro">
   <p class="tir-note" style:font-size="14px">Ta banque par Enable Banking, ou tes relevés de compte PDF du Crédit Mutuel de Bretagne</p>
 </header>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, menuFrom, EtatVide, ChampRecherche } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
+  import { Icon, Loader, confirmer, menuFrom, EtatVide } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieLimits from './RegieLimits.svelte'
   import RegieTorrent from './RegieTorrent.svelte'
@@ -49,10 +50,11 @@
     if (t.progress < 1 || g === 'error' || g === 'checking') return { valeur: Math.min(t.progress, 1), partage: false }
     return { valeur: avancementPartage(t), partage: true }
   }
+
+  completerEntete(() => ({ recherche: { label: 'Filtrer les téléchargements', placeholder: 'Titre, tracker, catégorie', maxlength: 80, valeur: query, oninput: (v) => (query = v) } }))
 </script>
 
 <div class="film-page">
-  <h2 class="v-sr">Téléchargements</h2>
   {#if transfer}
     <dl class="rg-bandeau" aria-label="Session qBittorrent">
       <div><dt>Réception</dt><dd>{speed(transfer.download_speed)} <small>{limite(transfer.download_limit)}</small></dd></div>
@@ -78,7 +80,6 @@
           <button aria-pressed={group === g.id} onclick={() => (group = g.id)}>{g.label} <span>{counts[g.id]}</span></button>
         {/each}
       </div>
-      <ChampRecherche class="film-search" label="Filtrer les téléchargements" placeholder="Titre, tracker, catégorie" maxlength={80} bind:valeur={query} />
     </div>
 
     {#if !shown.length}

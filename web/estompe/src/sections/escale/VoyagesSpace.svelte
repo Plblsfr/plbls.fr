@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon } from '@plbls/ui-svelte'
+  import { Bouton, Icon } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import Entete from '../../components/Entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
   import FeuilleDeRoute from './FeuilleDeRoute.svelte'
@@ -10,7 +11,7 @@
   import Vehicules from './Vehicules.svelte'
   import { voyages } from './voyages.svelte'
 
-  let { section, id, detail, requete = '' }: { section?: string; id?: string; detail?: string; requete?: string; onmenu?: () => void } = $props()
+  let { section, id, detail, requete = '' }: { section?: string; id?: string; detail?: string; requete?: string } = $props()
 
   $effect(() => { const moi = app.meId; if (moi) untrack(() => void voyages.demarrer(moi)) })
 
@@ -24,7 +25,13 @@
   })
 </script>
 
+{#snippet imprimer()}<Bouton onclick={() => window.print()}><Icon name="telecharge" size={16} />Imprimer</Bouton>{/snippet}
+
 <div class="voy-espace">
+  {#if section === 'vehicules'}<Entete titre="Mes véhicules" />
+  {:else if section === 'v' && id && detail === 'feuille'}<Entete titre="Feuille de route" retour={{ label: 'Retour au voyage', href: hrefs.voyages('v', id) }} action={voyages.ouvert?.id === id && !erreur ? imprimer : undefined} />
+  {:else if (section === 'v' || section === 'partage') && id}<Entete titre="Voyage" retour={{ label: 'Mes voyages', href: hrefs.voyages() }} />
+  {:else}<Entete titre="Mes voyages" />{/if}
   {#if section === 'vehicules'}
     <Vehicules />
   {:else if section === 'partage' && id}
@@ -32,9 +39,9 @@
   {:else if section === 'v' && id && detail === 'feuille'}
     <div class="voy-page"><div class="voy-page-col voy-page-col--large">
       {#if erreur}
-        <a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p>
+        <p class="v-note" role="alert">{erreur}</p>
       {:else if voyages.ouvert?.id === id}
-        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} retour={hrefs.voyages('v', id)} />
+        <FeuilleDeRoute voyage={voyages.ouvert} gardeAt={voyages.horsLigne ? voyages.gardeAt : ''} />
       {:else}
         <p class="voy-lab" role="status">Chargement…</p>
       {/if}

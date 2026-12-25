@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Modal, Alerte, BoutonIcone, Bouton } from '@plbls/ui-svelte'
   import { onDestroy, untrack } from 'svelte'
+  import { completerEntete } from '../../../../web/estompe/src/lib/entete.svelte'
   import {
     actionClavier, ajouterTexte, axe, bloc, bornerCadre, bornerTexte, bornes, cadencesPossibles, cadreAu, CADRE_PLEIN, clipsDe, couper, deplacer, deplacerClip, duree, dureeFinale, formatDe, formaterTemps, gain, HABILLAGES,
     hauteursPossibles, imageDe, lieu, lireTemps, pas, pics, POLICES, position, RACCOURCIS, RAPPORTS, recadrer, regler, reglerSegment, reglerSortie, reglerTexte, retirerClip, retirerTexte, rogner, saccade, sourceDe, sourcesDe,
@@ -9,8 +10,6 @@
   import { ajouterAuMontage, defaire, editeur, exporter, fermerEditeur, modifier, policePrete, refaire, tracerTexte } from './montage.svelte'
   import { dureeClip } from './replay'
   import { replay, urlFichier } from './replay.svelte'
-
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const POINTS = 600
   const parImage = 'requestVideoFrameCallback' in HTMLVideoElement.prototype
@@ -378,20 +377,18 @@
     sortie = false
     void exporter()
   }
+
+  completerEntete(() => ({ titre: m.nom, detail: 'Montage', retour: { label: 'Retour aux clips', onclick: fermerEditeur }, outils, action }))
 </script>
+
+{#snippet outils()}
+  <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
+  <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
+{/snippet}
+{#snippet action()}<Bouton onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</Bouton>{/snippet}
 
 <svelte:window onkeydown={clavier} />
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <BoutonIcone icone="gauche" label="Retour aux clips" onclick={fermerEditeur} />
-  <div class="main-head-t"><h1 class="v-ell" title={m.nom}>{m.nom}</h1><span class="plbls-badge">Montage</span></div>
-  <div class="main-head-actions">
-    <BoutonIcone icone="annule" label="Annuler" raccourci="Ctrl + Z" onclick={ACTIONS.annuler} disabled={!editeur.historique?.passe.length} />
-    <BoutonIcone icone="retablis" label="Rétablir" raccourci="Ctrl + Y" onclick={ACTIONS.retablir} disabled={!editeur.historique?.futur.length} />
-    <Bouton compact onclick={() => (sortie = true)} disabled={!!travail || finale <= 0}><Icon name="telecharge" size={16} />Exporter</Bouton>
-  </div>
-</header>
 <div class="ed-page" bind:this={racine}>
   {#if travail}
     <div class="v-alert ed-export" role="status">

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, Loader } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import type { CleCategorie, Periode } from './api'
   import { titreDe } from './calculs'
@@ -13,15 +14,11 @@
   const courante = $derived(tirelire.aFaire[0] ?? null)
   const faites = $derived(total - tirelire.aFaire.length)
   const detaille = $derived(total <= 12)
+
+  completerEntete(() => (courante ? { detail: `${faites + 1} sur ${total}` } : {}))
 </script>
 
 <div class="tir-questions">
-  <header class="tir-tete">
-    <a class="tir-ib" href={hrefs.tirelire()} aria-label="Fermer"><Icon name="x" size={20} /></a>
-    <h1 class="tir-tete-texte">À confirmer</h1>
-    {#if courante}<span class="tir-note" style:padding-right="12px">{faites + 1} sur {total}</span>{/if}
-  </header>
-
   {#if tirelire.questions === null && tirelire.erreurQuestions}
     <section class="tir-etat" role="alert">
       <span class="tir-rond"><Icon name="alerte" size={22} /></span>

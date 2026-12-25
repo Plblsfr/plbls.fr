@@ -252,7 +252,7 @@ describe('EntracteAdmin : état et demandes', () => {
     await vue.findByText('Envoyée')
     expect(file.mock.calls.length).toBeGreaterThan(avant)
     await fireEvent.click(vue.getByRole('button', { name: 'Retour' }))
-    expect(await vue.findByRole('heading', { name: 'Administration d’Entracte' })).toBeTruthy()
+    expect(await vue.findByRole('heading', { name: 'Demandes' })).toBeTruthy()
   })
 
   it('la file se retire, avec ou sans autre version', async () => {

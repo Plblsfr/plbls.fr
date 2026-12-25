@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Alerte, Bouton, BoutonIcone, ChampRecherche, EtatVide, Etiquette, Icon, Loader, Segments, confirmer } from '@plbls/ui-svelte'
   import { ARCHITECTURES_STRATA, AVIS, CONTEXTES, estimerModele, etalonnage, kilo, memoireContexte, nomLisible, taille, usageModele, type Depot, type FichierHf, type Genre, type Memoire, type Modele } from './ia'
   import { appeler, ia, texteErreur } from './ia.svelte'
   import IaTravaux from './IaTravaux.svelte'
   import IaStrata from './IaStrata.svelte'
 
-  let { onmenu, importable }: { onmenu: () => void; importable: boolean } = $props()
+  let { importable }: { importable: boolean } = $props()
 
   let genre = $state<Genre>('texte')
   let recherche = $state('')
@@ -18,6 +19,8 @@
   const strata = $derived(genre === 'texte' && !!ia.etat?.strata?.installe)
   const locaux = $derived(ia.modeles.filter((m) => m.genre === genre))
   const options = $derived([{ valeur: 'texte' as Genre, label: 'Texte et fichiers' }, ...(ia.etat?.images.disponible ? [{ valeur: 'images' as Genre, label: 'Images' }, { valeur: 'loras' as Genre, label: 'LoRAs' }, { valeur: 'videos' as Genre, label: 'Vidéos' }] : [])])
+
+  const exemple = $derived(genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl')
 
   async function tenter(f: () => Promise<unknown>) {
     erreur = ''
@@ -94,20 +97,20 @@
   }
 
   const present = (f: FichierHf) => !!depot && ia.modeles.some((m) => m.fichier === `${depot?.replace('/', '__')}--${f.chemin.split('/').pop()}` && !m.manquantes)
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un modèle sur Hugging Face', placeholder: exemple, valeur: recherche, delai: 400, oninput: (v) => (recherche = v), onrecherche: (v) => void chercher(v) }, action: importable ? action : undefined }))
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Modèles</h1></div>
-</header>
+{#snippet action()}<Bouton icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier</Bouton>{/snippet}
 
 <div class="ia-page">
   {#if options.length > 1}<Segments {options} bind:valeur={genre} label="Type de modèle" onchange={changerGenre} />{/if}
   {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
   <IaTravaux prefixe="hf-" />
 
+  {#if !recherche.trim()}
   <section>
-    <div class="ia-titre"><h2 class="side-title">Sur cet appareil</h2>{#if importable}<Bouton variante="contour" compact icone="dossier" onclick={() => tenter(() => ia.importer(genre))}>Importer un fichier…</Bouton>{/if}</div>
+    <h2 class="side-title">Sur cet appareil</h2>
     {#if locaux.length}
       <ul class="ia-liste">
         {#each locaux as m (m.fichier)}
@@ -125,10 +128,10 @@
   </section>
 
   {#if strata}<IaStrata {tenter} />{/if}
+  {/if}
 
   <section>
     <h2 class="side-title">Hugging Face</h2>
-    <ChampRecherche label="Rechercher un modèle sur Hugging Face" placeholder={genre === 'texte' ? 'Par exemple : gemma 3, qwen3, mistral' : genre === 'loras' ? 'Par exemple : z-image lora, sdxl style' : genre === 'videos' ? 'Par exemple : wan2.2 gguf' : 'Par exemple : z-image, qwen image edit, sdxl'} bind:valeur={recherche} delai={400} onrecherche={chercher} />
     {#if cherche}<Loader />{/if}
     {#if depot}
       <div class="ia-titre"><Bouton variante="discret" compact icone="gauche" onclick={() => { depot = null; fichiers = null }}>Résultats</Bouton><strong class="v-ell">{depot}</strong></div>
@@ -166,7 +169,7 @@
         <EtatVide discret>Aucun dépôt trouvé.</EtatVide>
       {/if}
     {:else}
-      <p class="v-note">La recherche interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
+      <p class="v-note">Cherche un modèle à télécharger avec la recherche en haut de la page. Elle interroge Hugging Face : seuls les mots cherchés et les fichiers téléchargés transitent. Tes discussions ne quittent jamais cet appareil.</p>
     {/if}
   </section>
 </div>

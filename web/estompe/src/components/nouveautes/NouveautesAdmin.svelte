@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import EditeurNote from './EditeurNote.svelte'
   import { api } from '../../lib/api'
@@ -17,7 +18,11 @@
 
   const charger = () => api.adminChangelog().then((l) => { notes = l; chargees = true }).catch(fail)
   void charger()
+
+  completerEntete(() => (edition ? {} : { action }))
 </script>
+
+{#snippet action()}<Bouton onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</Bouton>{/snippet}
 
 {#if edition}
   {#key edition}
@@ -25,10 +30,6 @@
   {/key}
 {:else}
   <section class="v-card adm-card">
-    <div class="nva-h">
-      <h2 class="adm-t grow">Notes de version</h2>
-      <Bouton compact onclick={() => (edition = { note: null })}><Icon name="plus" size={16} />Nouvelle note</Bouton>
-    </div>
     <p class="v-note">Publiées, elles apparaissent dans Paramètres › Nouveautés, avec une pastille et un encart chez chaque utilisateur jusqu'à ce qu'il les lise. Un brouillon n'est visible qu'ici.</p>
     <ul class="nva-liste">
       {#each notes as n (n.id)}
@@ -46,8 +47,6 @@
 
 <style>
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .adm-t { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .nva-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .nva-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .nva-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; width: 100%; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--trait); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
   .nva-liste li:last-child .nva-item { border-bottom: 0; }

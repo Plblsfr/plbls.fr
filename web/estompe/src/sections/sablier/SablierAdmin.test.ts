@@ -6,6 +6,7 @@ import { router } from '../../lib/route.svelte'
 import { app } from '../../lib/store.svelte'
 import { admin } from './admin.svelte'
 import { AUJOURDHUI, catalogue, fauxClient, journal, personnes, statsPleines, tropheesAdmin, trophees } from './essais'
+import Entete from '../../components/Entete.svelte'
 import SablierAdmin from './SablierAdmin.svelte'
 import SablierSpace from './SablierSpace.svelte'
 import { adminApi, sablierApi, type ClientSablier, type SablierMe } from './sablier'
@@ -41,7 +42,7 @@ describe('administration des stats', () => {
   it('C1 : sans sablier:admin, la route d’administration retombe sur le jeu et les trophées', async () => {
     app.sablierMe = moi(false)
     const lister = vi.mocked(adminApi.personnes)
-    const vue = render(SablierSpace, { section: 'admin', id: 'personnes', detail: 'kc-camille', onmenu: () => {} })
+    const vue = render(SablierSpace, { section: 'admin', id: 'personnes', detail: 'kc-camille' })
     expect(await vue.findByRole('region', { name: 'Stats par domaine' })).toBeInTheDocument()
     expect(vue.queryByRole('heading', { name: 'Administration des stats' })).toBeNull()
     expect(vue.queryByRole('navigation', { name: 'Administration' })).toBeNull()
@@ -50,7 +51,7 @@ describe('administration des stats', () => {
   })
 
   it('C1 : avec sablier:admin, les onglets et la liste des personnes', async () => {
-    const vue = render(SablierSpace, { section: 'admin', onmenu: () => {} })
+    const vue = render(SablierSpace, { section: 'admin' })
     expect(vue.getByRole('heading', { level: 1, name: 'Administration des stats' })).toBeInTheDocument()
     const onglets = within(vue.getByRole('navigation', { name: 'Administration' })).getAllByRole('link')
     expect(onglets.map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([['Personnes', '#/stats/admin/personnes', 'page'], ['Totaux', '#/stats/admin/totaux', null], ['Journal', '#/stats/admin/journal', null], ['Trophées', '#/stats/admin/trophees', null]])
@@ -58,7 +59,7 @@ describe('administration des stats', () => {
     expect(liste.getByText(/est noté au journal/)).toBeInTheDocument()
     expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille', 'moitoi'])
     expect(liste.getByRole('link', { name: 'Voir ses stats, Camille' })).toHaveAttribute('href', '#/stats/admin/personnes/kc-camille')
-    await fireEvent.input(liste.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
+    await fireEvent.input(vue.getByLabelText('Chercher une personne'), { target: { value: 'cam' } })
     expect(liste.getAllByRole('rowheader').map((th) => th.textContent)).toEqual(['Camille'])
   })
 
@@ -184,9 +185,10 @@ describe('administration des stats', () => {
 
   it('modifier un trophée n’envoie que les champs changés, et affiche le refus du serveur', async () => {
     const modifier = vi.spyOn(adminApi, 'modifier').mockRejectedValueOnce(new ApiError(400, 'invalid', 'thresholds : strictement croissants')).mockImplementation(async (_id, t) => ({ ...tropheesAdmin()[0], ...t }) as never)
+    render(Entete)
     const vue = render(SablierAdmin, { onglet: 'trophees', detail: '6' })
     const page = within(await vue.findByRole('region', { name: 'Modifier un trophée' }))
-    expect(await page.findByRole('heading', { name: 'Modifier « Platine »' })).toBeInTheDocument()
+    expect(await vue.findByRole('heading', { name: 'Modifier « Platine »' })).toBeInTheDocument()
     expect(page.queryByLabelText('Clé')).toBeNull()
     expect(page.queryByRole('button', { name: 'Exploit codé' })).toBeNull()
     expect((page.getByLabelText('Palier 2') as HTMLInputElement).value).toBe('100')

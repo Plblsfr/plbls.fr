@@ -2,6 +2,7 @@
   import { tick } from 'svelte'
   import { Alerte, Bouton, BoutonIcone, EtatVide, Icon, Interrupteur, Loader, Segments, menuFrom } from '@plbls/ui-svelte'
   import { renderDocument } from '../../lib/markdown'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { ESPACE_IA } from './ia'
   import { ia, texteErreur } from './ia.svelte'
@@ -11,7 +12,7 @@
   import IaAtelierReglages from './IaAtelierReglages.svelte'
   import IaAtelierSuivi from './IaAtelierSuivi.svelte'
 
-  let { id, onmenu }: { id?: string; onmenu: () => void } = $props()
+  let { id }: { id?: string } = $props()
 
   let vive = $state<Vive | null>(null)
   let chargement = $state(true)
@@ -157,19 +158,14 @@
       void envoyer()
     }
   }
+
+  completerEntete(() => (vive ? { titre: vive.session.titre, detail: `${nomProjet(vive.session.dossier)} · ${HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}`, outils } : { outils }))
 </script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t at-titre">
-    <h1 class="v-ell">{vive?.session.titre ?? 'Atelier'}</h1>
-    {#if vive}<span class="v-note v-ell" title={vive.session.dossier}><Icon name="dossier" size={12} /> {nomProjet(vive.session.dossier)} · {HARNAIS.find((h) => h.valeur === vive?.session.harnais)?.libelle}</span>{/if}
-  </div>
-  <div class="main-head-actions">
-    {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="stats" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
-    <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
-  </div>
-</header>
+{#snippet outils()}
+  {#if vive && vive.session.harnais !== 'pi'}<BoutonIcone icone="stats" label="Suivi de la session" actif={suivi && !reglages} onclick={() => { suivi = reglages || !suivi; reglages = false }} />{/if}
+  <BoutonIcone icone="reglages" label="Réglages de l’Atelier" actif={reglages} onclick={() => (reglages = !reglages)} />
+{/snippet}
 
 <div class="ia-atelier">
   <section class="ia-centre at-centre">
@@ -257,8 +253,6 @@
 {#if choixModeles}<IaAtelierModeles groupes={groupesPi} valeur={modeleActif} sondage={atelier.sondage.en} onchoisir={choisirModele} onactualiser={() => atelier.sonder()} onclose={() => (choixModeles = false)} />{/if}
 
 <style>
-  .at-titre { display: flex; flex-direction: column; min-width: 0; }
-  .at-titre .v-note { display: inline-flex; align-items: center; gap: 4px; }
   .at-centre { position: relative; min-height: 0; }
   .at-attente { flex: 1; display: grid; place-items: center; padding: var(--espace-6); }
   .at-fil { flex: 1; min-height: 0; overflow-y: auto; padding: var(--espace-6) var(--espace-4) var(--espace-4); }

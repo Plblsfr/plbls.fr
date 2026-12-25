@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Icon, confirmer, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { hrefs } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Carburant, Vehicule } from './api'
   import { CARBURANTS } from './feuille'
@@ -70,8 +69,6 @@
 
 <div class="voy-page">
   <div class="voy-page-col">
-    <a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a>
-    <h1 class="voy-titre voy-titre--grand">Mes véhicules</h1>
     <p class="voy-intro">La consommation et le carburant servent au coût d’essence ; l’autonomie, aux pleins conseillés ; la classe, au tarif du péage.</p>
     <div class="voy-vehicules">
       <div class="voy-vehicules-liste">

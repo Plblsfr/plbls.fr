@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon, Modal, confirmer, saisir, Bouton } from '@plbls/ui-svelte'
+  import { Icon, Modal, confirmer, saisir, Bouton, BoutonIcone } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { Etape, EtapeEntree, Hebergement, Hotel, Jour, Options, Position, ReglesNuit, TypeEtape } from './api'
@@ -172,10 +173,15 @@
   const contexteForm = $derived(j ? `${jourDeDate(j.date)}${formulaire?.edition ? '' : ` · après ${etapesDuJour.filter((e) => e.type !== 'nuit' || e === etapesDuJour[0]).at(-1)?.nom || 'le départ'}`}` : '')
 
   const ecartGauche = $derived(etroit || replie ? 0 : 400)
+
+  const retour = { label: 'Mes voyages', href: hrefs.voyages() }
+  completerEntete(() => (v ? { titre: v.titre, retour, detail: entete || undefined, outils: lecture ? undefined : outils } : { retour }))
 </script>
 
+{#snippet outils()}<BoutonIcone icone="crayon" label="Renommer le voyage" onclick={renommer} />{/snippet}
+
 {#if erreur}
-  <div class="voy-page"><div class="voy-page-col"><a class="voy-retour" href={hrefs.voyages()}><Icon name="gauche" size={18} />Mes voyages</a><p class="v-note" role="alert">{erreur}</p></div></div>
+  <div class="voy-page"><div class="voy-page-col"><p class="v-note" role="alert">{erreur}</p></div></div>
 {:else}
   <div class="voy-editeur" class:voy-editeur--replie={replie}>
     <Carte bind:this={carte} traces={tracesCarte} {marqueurs} hotels={hotelsCarte} hotelChoisi={nuitDuJour?.hebergement?.id ?? ''} {cercle} {fond} pose={!!formulaire || !!posePoint} {ecartGauche} ecartBas={etroit ? 280 : 150} onclic={clic} onhotel={(hid) => { const h = listeHotels.find((x) => x.id === hid); if (h && nuitDuJour && !lecture) void choisirHotel(nuitDuJour, h) }} onmarqueur={(eid) => { const e = v?.etapes.find((x) => x.id === eid); if (e && !lecture) { replie = false; formulaire = { edition: e, lieu: null } } }} label="Carte du voyage {v?.titre ?? ''}" />
@@ -190,10 +196,7 @@
           <EtapeForm etapes={v.etapes} edition={formulaire.edition} typeInitial={formulaire.type ?? null} {jour} lieu={formulaire.lieu} contexte={contexteForm} enCours={voyages.enCours} onlieu={(l) => { if (formulaire) formulaire = { ...formulaire, lieu: l } }} onannuler={() => (formulaire = null)} onvalider={remplacer} onsupprimer={formulaire.edition ? () => void supprimerEtape(formulaire!.edition!) : undefined} />
         {:else}
           <div class="voy-panneau-tete">
-            <div class="grow">
-              {#if entete}<p class="voy-surtitre">{entete}</p>{/if}
-              <h1 class="voy-titre voy-titre--panneau"><button type="button" class="voy-titre-bouton" disabled={lecture} onclick={renommer} aria-label="Renommer le voyage {v.titre}">{v.titre}</button></h1>
-            </div>
+            <h2 class="voy-titre grow">Étapes</h2>
             <button type="button" class="voy-icone" aria-label="Replier le panneau" aria-expanded="true" onclick={() => (replie = true)}><Icon name="gauche" size={18} /></button>
           </div>
 

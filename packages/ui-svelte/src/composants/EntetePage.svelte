@@ -51,6 +51,10 @@
   }
 
   $effect(() => (ouverte ? fermableParRetour(fermer) : undefined))
+  $effect(() => {
+    void titre
+    return () => (ouverte = false)
+  })
 </script>
 
 <header class="entete" class:entete--cherche={montree}>
@@ -74,7 +78,7 @@
         <Icon name="cherche" size={16} /><span class="v-ell">{lanceur.label}</span>{#if lanceur.raccourci}<kbd class="v-kbd">{lanceur.raccourci}</kbd>{/if}
       </button>
     {/if}
-    {#if recherche}<BoutonIcone icone="cherche" label={recherche.label} class="entete-loupe" bind:element={loupe} onclick={ouvrir} />{/if}
+    {#if recherche}<BoutonIcone icone="cherche" label="Ouvrir la recherche" class="entete-loupe" bind:element={loupe} onclick={ouvrir} />{/if}
   </div>
   {#if action}<div class="entete-action">{@render action()}</div>{/if}
 </header>

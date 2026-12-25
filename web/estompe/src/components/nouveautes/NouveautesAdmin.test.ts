@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { ChangelogEntry, ChangelogInput } from '../../lib/types'
+import Entete from '../Entete.svelte'
 import NouveautesAdmin from './NouveautesAdmin.svelte'
 
 const publiee: ChangelogEntry = {
@@ -33,6 +34,7 @@ const texte = (n: number) => screen.getByLabelText(`Texte de la ligne ${n}`) as 
 const tuiles = () => [...screen.getByRole('complementary', { name: 'Aperçu' }).querySelectorAll('.nv-tuile')].map((t) => [t.querySelector('h5')?.textContent, [...t.querySelectorAll('li')].map((l) => l.textContent)])
 
 async function nouvelle() {
+  render(Entete)
   render(NouveautesAdmin, { fail: (e: unknown) => { throw e } })
   await screen.findByText('Plbls 0.150.0')
   await fireEvent.click(screen.getByRole('button', { name: /Nouvelle note/ }))

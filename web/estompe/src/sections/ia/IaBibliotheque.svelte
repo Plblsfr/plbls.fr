@@ -1,11 +1,11 @@
 <script lang="ts">
   import { BoutonIcone, ChampRecherche, EtatVide, Etiquette, Segments } from '@plbls/ui-svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { ESPACE_IA, productions, type GenreProduction } from './ia'
   import { ia } from './ia.svelte'
   import { atelier } from './atelier.svelte'
 
-  let { onmenu }: { onmenu: () => void } = $props()
 
   const GENRES: Record<GenreProduction, string> = { discussion: 'Discussion', image: 'Image', video: 'Vidéo', atelier: 'Atelier' }
   let filtre = $state<GenreProduction | 'tout'>('tout')
@@ -15,17 +15,13 @@
   const options = $derived([{ valeur: 'tout' as const, label: 'Tout', compte: toutes.length }, ...(Object.keys(GENRES) as GenreProduction[]).map((g) => ({ valeur: g, label: g === 'discussion' ? 'Discussions' : g === 'image' ? 'Images' : g === 'video' ? 'Vidéos' : 'Atelier', compte: toutes.filter((p) => p.genre === g).length })).filter((o) => o.compte)])
   const visibles = $derived(toutes.filter((p) => (filtre === 'tout' || p.genre === filtre) && p.titre.toLowerCase().includes(recherche.trim().toLowerCase())))
   const date = new Intl.DateTimeFormat('fr', { dateStyle: 'medium' })
-</script>
 
-<header class="main-head">
-  <BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} />
-  <div class="main-head-t"><h1 class="v-ell">Bibliothèque</h1></div>
-</header>
+  completerEntete(() => ({ recherche: { label: 'Chercher dans la bibliothèque', valeur: recherche, oninput: (v) => (recherche = v) } }))
+</script>
 
 <div class="ia-biblio">
   <div class="ia-biblio-outils">
     <Segments label="Filtrer" mode="onglets" apparence="onglets" bind:valeur={filtre} {options} />
-    <ChampRecherche label="Chercher dans les titres et les descriptions" bind:valeur={recherche} />
   </div>
   {#if visibles.length}
     <ul>

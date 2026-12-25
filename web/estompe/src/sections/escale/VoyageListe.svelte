@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
+  import { completerEntete } from '../../lib/entete.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
   import type { VoyageResume } from './api'
@@ -10,6 +11,7 @@
   import { horsReseau, voyages } from './voyages.svelte'
 
   let filtre = $state<'avenir' | 'passes'>('avenir')
+  let recherche = $state('')
   let creation = $state(false)
   let erreur = $state('')
 
@@ -23,8 +25,10 @@
   const JOUR = 86_400_000
   const fin = (v: VoyageResume) => (v.depart_at ? Date.parse(v.depart_at) + Math.max(0, (v.resume?.jours ?? 1) - 1) * JOUR : null)
   const passe = (v: VoyageResume) => { const f = fin(v); return f !== null && f < Date.now() - JOUR }
-  const avenir = $derived(voyages.liste.filter((v) => !passe(v)))
-  const passes = $derived(voyages.liste.filter(passe))
+  const cherche = $derived(recherche.trim().toLowerCase())
+  const trouves = $derived(voyages.liste.filter((v) => v.titre.toLowerCase().includes(cherche)))
+  const avenir = $derived(trouves.filter((v) => !passe(v)))
+  const passes = $derived(trouves.filter(passe))
   const affiches = $derived(filtre === 'avenir' ? avenir : passes)
   const horsLigne = $derived(new Set(voyages.gardes.map((g) => g.id)))
 
@@ -47,15 +51,14 @@
       creation = false
     }
   }
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un voyage', valeur: recherche, oninput: (v) => (recherche = v) }, action }))
 </script>
+
+{#snippet action()}<Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>{/snippet}
 
 <div class="voy-page">
   <div class="voy-page-col voy-page-col--large">
-    <header class="voy-entete">
-      <div class="grow"><p class="voy-lab">Plbls · Voyages</p><h1 class="voy-titre voy-titre--grand">Mes voyages</h1></div>
-      <a class="plbls-button plbls-button--contour" href={hrefs.voyages('vehicules')}>Mes véhicules</a>
-      <Bouton disabled={creation} onclick={nouveau}><Icon name="plus" size={16} />Nouveau voyage</Bouton>
-    </header>
     <div class="voy-jours" role="group" aria-label="Filtrer les voyages">
       <button type="button" class="voy-chip" aria-pressed={filtre === 'avenir'} onclick={() => (filtre = 'avenir')}>À venir · {avenir.length}</button>
       <button type="button" class="voy-chip" aria-pressed={filtre === 'passes'} onclick={() => (filtre = 'passes')}>Passés · {passes.length}</button>
@@ -83,7 +86,9 @@
           </div>
         </a>
       {/each}
-      {#if filtre === 'avenir'}
+      {#if cherche}
+        {#if !affiches.length}<p class="v-note">Aucun voyage ne porte ce nom ici.</p>{/if}
+      {:else if filtre === 'avenir'}
         <button type="button" class="voy-tuile voy-tuile--nouveau" disabled={creation} onclick={nouveau}>
           <Icon name="plus" size={28} /><span class="voy-tuile-titre">Préparer un voyage</span><span class="voy-lab">Départ, étapes, nuits : on calcule le reste</span>
         </button>

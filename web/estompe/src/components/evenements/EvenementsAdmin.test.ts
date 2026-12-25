@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { EvenementAdmin, EvenementSaisie } from '../../lib/evenement'
 import { evenements } from '../../lib/evenement.svelte'
+import Entete from '../Entete.svelte'
 import EvenementsAdmin from './EvenementsAdmin.svelte'
 
 const noel: EvenementAdmin = { id: 'e1', decor: 'noel', name: 'Noël 2026', starts_on: '2026-12-01', ends_on: '2027-01-06', active: false, subtitle: '', message: '', updated_at: '2026-12-01T10:00:00Z' }
@@ -29,6 +30,7 @@ beforeEach(() => {
 afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
 
 const ouvrir = async () => {
+  render(Entete)
   render(EvenementsAdmin, { fail: (e: unknown) => { throw e } })
   return screen.findByRole('button', { name: /Noël 2026/ })
 }

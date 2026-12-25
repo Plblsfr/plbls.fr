@@ -1,5 +1,6 @@
 import { fireEvent, render, within } from '@testing-library/svelte'
 import { describe, expect, it } from 'vitest'
+import Entete from '../../components/Entete.svelte'
 import type { Periode } from './api'
 import { CATEGORIES, periode, resume } from './essais'
 import TirelireAccueil from './TirelireAccueil.svelte'
@@ -11,7 +12,10 @@ const nov = resume(periode(2026, 11, { current: true, complete: false }), [['log
   known_through: '2026-11-26', questions: 3, previous: { period: oct.period!, total: oct.total, difference: 1_200 - 1_800 + 1_400 + 9_400, change_bp: 100 },
   average: { periods: ['2026-10-01'], total: 179_400, difference: 0, change_bp: 0 }, to_confirm: { key: 'a_confirmer', name: 'À confirmer', amount: 9_400, share_bp: 600, operations: 3 }, income: 264_000,
 })
-const monter = (p: Partial<{ periodes: Periode[] }> = {}) => render(TirelireAccueil, { resume: { ...nov, period: nov.period! }, precedent: oct, periodes: p.periodes ?? [nov.period!, oct.period!, sep], categories: CATEGORIES, reglage: { period: 'calendaire', start_day: null } })
+const monter = (p: Partial<{ periodes: Periode[] }> = {}) => {
+  render(Entete)
+  return render(TirelireAccueil, { resume: { ...nov, period: nov.period! }, precedent: oct, periodes: p.periodes ?? [nov.period!, oct.period!, sep], categories: CATEGORIES, reglage: { period: 'calendaire', start_day: null } })
+}
 
 describe('accueil', () => {
   it('période, navigation, total au centre et écart avec la précédente', () => {
@@ -60,6 +64,7 @@ describe('accueil', () => {
   })
 
   it('période la plus ancienne : la suivante mène à la plus récente par l’adresse courte', () => {
+    render(Entete)
     const vue = render(TirelireAccueil, { resume: { ...oct, period: oct.period! }, periodes: [nov.period!, oct.period!] })
     expect(vue.getByRole('link', { name: 'Période suivante : Novembre 2026' })).toHaveAttribute('href', '#/tirelire')
     expect(vue.queryByText('vs', { exact: false })).toBeNull()

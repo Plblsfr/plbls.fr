@@ -27,11 +27,6 @@
   }
 </script>
 
-<header class="tir-tete">
-  <a class="tir-ib" href={hrefs.tirelire('import')} aria-label="Retour à l’import"><Icon name="gauche" size={20} /></a>
-  <h1 class="tir-tete-texte">Périodes</h1>
-</header>
-
 <div class="tir-corps tir-etroit">
   <p class="tir-texte">Une période regroupe les dépenses comptées ensemble sur l’accueil et dans l’évolution.</p>
   {#if !reglage && tirelire.erreurReglage}

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Icon, Loader, BoutonIcone } from '@plbls/ui-svelte'
+  import { Icon, Loader } from '@plbls/ui-svelte'
   import { onMount, untrack } from 'svelte'
+  import Entete from '../../components/Entete.svelte'
   import { hrefs } from '../../lib/route.svelte'
   import { moyenneAvant } from './calculs'
   import TirelireAbonnements from './TirelireAbonnements.svelte'
@@ -12,13 +13,15 @@
   import TirelireQuestions from './TirelireQuestions.svelte'
   import TirelireReglages from './TirelireReglages.svelte'
   import { tirelire } from './tirelire.svelte'
-  import { avecBarre, cleDetail, ongletActif, periodeDe, periodeValide, vueDe } from './vues'
+  import { avecBarre, cleDetail, hrefMois, ongletActif, periodeDe, periodeValide, vueDe } from './vues'
 
-  let { section, id, requete, onmenu }: { section?: string; id?: string; requete?: string; onmenu: () => void } = $props()
+  let { section, id, requete }: { section?: string; id?: string; requete?: string } = $props()
 
   const vue = $derived(vueDe(section, id))
   const cle = $derived(vue === 'categorie' ? cleDetail(id) : undefined)
   const periode = $derived(vue === 'categorie' ? periodeDe(requete) : section === 'mois' ? periodeValide(id) : undefined)
+  const titre = $derived(vue === 'reglages' ? 'Périodes' : vue === 'questions' ? 'À confirmer' : vue === 'categorie' ? 'Catégorie' : undefined)
+  const retour = $derived(vue === 'reglages' ? { label: 'Retour à l’import', href: hrefs.tirelire('import') } : titre ? { label: 'Retour au mois', href: hrefMois(periode) } : undefined)
   const pret = $derived(tirelire.donnees)
   const vide = $derived(tirelire.charge && !tirelire.donnees)
   const resume = $derived(tirelire.resume(periode))
@@ -76,18 +79,17 @@
 {/snippet}
 
 <div class="tir" data-vue={vue}>
+  <Entete {titre} {retour} />
   <div class="tir-defile">
     {#if vue === 'import'}
-      <TirelireImport {onmenu} {requete} />
+      <TirelireImport {requete} />
     {:else if vue === 'reglages'}
       <TirelireReglages reglage={tirelire.reglage} />
     {:else if !tirelire.releves && tirelire.erreur}
-      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Tirelire</h1></header>
       {@render erreur('Tirelire ne répond pas', `${tirelire.erreur} Le reste de l’app fonctionne normalement.`, () => void tirelire.chargerReleves())}
     {:else if !tirelire.charge}
       {@render attente('Chargement de Tirelire…')}
     {:else if vide}
-      <header class="tir-tete"><BoutonIcone icone="menu" label="Menu" class="burger" onclick={onmenu} /><h1 class="tir-tete-texte">Bienvenue</h1></header>
       <section class="tir-etat" aria-label="Premier lancement">
         <span class="tir-rond"><Icon name="tirelire" size={26} /></span>
         <h2>Aucune opération pour l’instant</h2>
@@ -97,11 +99,11 @@
     {:else if vue === 'questions'}
       <TirelireQuestions periode={tirelire.derniere} frequentes={tirelire.frequentes} />
     {:else if vue === 'evolution'}
-      {#if tirelire.historique}<TirelireEvolution historique={tirelire.historique} categories={tirelire.categories} {onmenu} />
+      {#if tirelire.historique}<TirelireEvolution historique={tirelire.historique} categories={tirelire.categories} />
       {:else if tirelire.erreurHistorique}{@render erreur('Évolution indisponible', tirelire.erreurHistorique, charger)}
       {:else}{@render attente('Calcul de l’évolution…')}{/if}
     {:else if vue === 'abonnements'}
-      {#if tirelire.abonnements}<TirelireAbonnements abonnements={tirelire.abonnements} categories={tirelire.categories} {onmenu} />
+      {#if tirelire.abonnements}<TirelireAbonnements abonnements={tirelire.abonnements} categories={tirelire.categories} />
       {:else if tirelire.erreurAbonnements}{@render erreur('Abonnements indisponibles', tirelire.erreurAbonnements, charger)}
       {:else}{@render attente('Recherche des paiements réguliers…')}{/if}
     {:else if vue === 'categorie'}
@@ -117,7 +119,7 @@
       {:else}{@render attente('Chargement des opérations…')}{/if}
     {:else if resume?.period}
       {#key resume.period.id}
-        <TirelireAccueil resume={{ ...resume, period: resume.period }} precedent={tirelire.precedent(resume)} periodes={tirelire.periodes} categories={tirelire.categories} reglage={tirelire.reglage} {onmenu} />
+        <TirelireAccueil resume={{ ...resume, period: resume.period }} precedent={tirelire.precedent(resume)} periodes={tirelire.periodes} categories={tirelire.categories} reglage={tirelire.reglage} />
       {/key}
     {:else if tirelire.resumeAbsent}
       <section class="tir-etat" aria-label="Introuvable">

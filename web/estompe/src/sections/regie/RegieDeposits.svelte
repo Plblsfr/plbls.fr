@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Icon, Loader, EtatVide, Bouton } from '@plbls/ui-svelte'
   import { notify } from '../../lib/ui'
   import RegieDeposit from './RegieDeposit.svelte'
@@ -32,15 +33,14 @@
     data = { ...data, items: d ? data.items.map((x) => (x.id === id ? d : x)) : data.items.filter((x) => x.id !== id) }
     if (!d) { opened = ''; void load() }
   }
+
+  completerEntete(() => ({ detail: data ? `${bytes(data.used) || '0 o'} sur ${bytes(data.limit)}` : undefined, action }))
 </script>
 
+{#snippet action()}<Bouton disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={16} />Déposer un .torrent</Bouton>{/snippet}
+
 <div class="film-page">
-  <div class="film-filters">
-    <h2 class="v-titre film-filters-title">Dépôts</h2>
-    {#if data}<span class="v-note">{bytes(data.used) || '0 o'} sur {bytes(data.limit)}</span>{/if}
-    <input class="v-sr" type="file" accept=".torrent,application/x-bittorrent" aria-label="Fichier .torrent" bind:this={picker} onchange={create} />
-    <Bouton compact disabled={busy || !data} onclick={() => picker?.click()}><Icon name="plus" size={14} /> Déposer un .torrent</Bouton>
-  </div>
+  <input class="v-sr" type="file" accept=".torrent,application/x-bittorrent" aria-label="Fichier .torrent" bind:this={picker} onchange={create} />
   <p class="v-note rg-aide">Dépose le .torrent donné par le tracker, puis ses fichiers : ils sont vérifiés, mis en partage dans qBittorrent, et peuvent rejoindre la bibliothèque.</p>
 
   {#if !data}

@@ -83,7 +83,7 @@ export interface Space {
   icon: IconName
   visible(): boolean
   nav: Component
-  page: Component<{ section?: string; onmenu: () => void }>
+  page: Component<{ section?: string }>
 }
 
 export interface SettingsPage {

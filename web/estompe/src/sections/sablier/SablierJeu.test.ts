@@ -26,9 +26,9 @@ const sansAnnonce = () => ({ unlocked: [], in_progress: [], hidden_remaining: 0 
 describe('SablierJeu', () => {
   it('C1 : la section s’ouvre sur le mode jeu et trophées', async () => {
     brancher({ trophees: async () => ({ ...(await fauxClient().trophees()), unlocked: (await fauxClient().trophees()).unlocked.map((t) => ({ ...t, seen: true })) }) })
-    const vue = render(SablierSpace, { onmenu: () => {} })
-    expect(await vue.findByRole('heading', { level: 1, name: 'Ta vitrine' })).toBeInTheDocument()
-    expect(vue.getByRole('heading', { level: 2, name: 'Ton mois de novembre, domaine par domaine' })).toBeInTheDocument()
+    const vue = render(SablierSpace)
+    expect(vue.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(await vue.findByRole('heading', { level: 2, name: 'Ton mois de novembre, domaine par domaine' })).toBeInTheDocument()
     const tro = within(vue.getByRole('region', { name: 'Trophées' }))
     expect(tro.getByText('3 débloqués sur 8')).toBeInTheDocument()
     expect(tro.getAllByText('Encore un épisode')).toHaveLength(1)

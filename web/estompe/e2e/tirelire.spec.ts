@@ -127,7 +127,7 @@ test('questions : une carte à la fois, case « toujours me demander », autre c
   await page.getByRole('button', { name: 'Logement' }).click()
   await expect(page.getByRole('heading', { name: 'Tout est classé' })).toBeVisible()
   await expect(page.getByText('Novembre 2026 est à jour.', { exact: false })).toBeVisible()
-  await page.getByRole('link', { name: 'Retour au mois' }).click()
+  await page.locator('.tir-fini').getByRole('link', { name: 'Retour au mois' }).click()
   await expect(page.getByRole('link', { name: /à confirmer/ })).toHaveCount(0)
   expect(srv.questions()).toBe(0)
 })
@@ -153,7 +153,7 @@ test('évolution et abonnements', async ({ page }) => {
 
   await page.getByRole('navigation', { name: 'Navigation de Tirelire' }).getByRole('link', { name: 'Abonnements' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Abonnements' })).toBeVisible()
-  await expect(page.locator('.tir-tete-bloc')).toContainText('7 paiements réguliers, soit')
+  await expect(page.locator('.tir-intro')).toContainText('7 paiements réguliers, soit')
   const mensuels = page.getByRole('list', { name: 'Chaque mois' }).getByRole('listitem')
   await expect(mensuels).toHaveCount(5)
   await expect(mensuels.first()).toContainText('Logis Breton')

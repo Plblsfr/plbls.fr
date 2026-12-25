@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { completerEntete } from '../../lib/entete.svelte'
   import { Icon, confirmer, EtatVide, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { REPORT_CATEGORIES, REPORT_PLATFORMS, REPORT_STATUS, formatReport, label } from './report'
@@ -11,6 +12,7 @@
   const when = (d: string) => new Date(d).toLocaleString('fr-FR')
   const TONE: Record<ReportStatus, string> = { new: 'info', in_progress: 'att', resolved: 'ok', rejected: 'dgr', duplicate: '' }
   let filters = $state({ status: '', category: '', platform: '', author: '', q: '' })
+  let q = $state('')
   let list = $state<Report[]>([])
   let open = $state<Report | null>(null)
   let shots = $state<{ id: string; url: string }[]>([])
@@ -51,16 +53,16 @@
   function downloadLogs() {
     void telecharger({ blob: new Blob([open?.logs ?? ''], { type: 'text/plain' }), nom: `signalement-${open?.id}.log` })
   }
+
+  completerEntete(() => ({ recherche: { label: 'Rechercher un signalement', valeur: q, delai: 300, oninput: (v) => (q = v), onrecherche: (v) => (filters.q = v) } }))
 </script>
 
 <section class="v-card rp-card">
   <form class="rp-filtres" onsubmit={(e) => { e.preventDefault(); void load() }}>
-    <h2 class="rp-t">Signalements</h2>
     <select class="plbls-select" aria-label="Statut" bind:value={filters.status}><option value="">Tous statuts</option>{#each Object.entries(REPORT_STATUS) as [id, l] (id)}<option value={id}>{l}</option>{/each}</select>
     <select class="plbls-select" aria-label="Catégorie" bind:value={filters.category}><option value="">Toutes catégories</option>{#each REPORT_CATEGORIES.slice(1) as c (c.id)}<option value={c.id}>{c.label}</option>{/each}</select>
     <select class="plbls-select" aria-label="Plateforme" bind:value={filters.platform}><option value="">Toutes plateformes</option>{#each REPORT_PLATFORMS as p (p.id)}<option value={p.id}>{p.label}</option>{/each}</select>
     <input class="plbls-input" type="search" placeholder="Auteur" aria-label="Auteur" bind:value={filters.author} />
-    <input class="plbls-input" type="search" placeholder="Rechercher" aria-label="Rechercher" bind:value={filters.q} />
     <Bouton type="submit" compact><Icon name="filtre" size={16} />Filtrer</Bouton>
   </form>
 
@@ -141,7 +143,6 @@
   .rp-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
   .rp-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 20px; border-bottom: 1px solid var(--trait); }
   .rp-filtres .plbls-select, .rp-filtres .plbls-input { width: auto; flex: 1 1 140px; height: 36px; min-width: 0; }
-  .rp-t { margin: 0 8px 0 0; flex: 1 0 100%; font-family: var(--f-titre); font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
   .rp-panes { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); min-height: 420px; }
   .rp-list { list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--trait); max-height: 70vh; overflow-y: auto; }
   .rp-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--trait); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
