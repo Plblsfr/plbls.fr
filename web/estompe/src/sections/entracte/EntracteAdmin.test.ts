@@ -137,7 +137,7 @@ describe('EntracteAdmin : intros', () => {
     vi.spyOn(entracteApi, 'intros').mockResolvedValue({ mode: 'automatique', available: false, items: [] })
     const vue = render(EntracteAdmin)
     await fireEvent.click(vue.getByRole('button', { name: 'Intros' }))
-    expect((await vue.findByRole('alert')).textContent).toContain('Chromaprint est indisponible')
+    expect((await vue.findByText(/Chromaprint est indisponible/)).closest('[role=alert]')).toBeTruthy()
     expect(vue.getByText('Aucune série dans la bibliothèque.')).toBeTruthy()
     expect((vue.getByRole('switch', { name: /Détection automatique/ }) as HTMLInputElement).checked).toBe(true)
   })
