@@ -233,7 +233,7 @@
           {@render plus(nom, () => dmMenu(d))}
         </div>
       {:else}
-        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. {integre ? '« Nouveau message »' : 'Le bouton « + »'} sert à écrire à quelqu'un.{/if}</p>
+        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. {integre ? '« Nouveau message »' : 'Le bouton «\u00a0+\u00a0»'} sert à écrire à quelqu'un.{/if}</p>
       {/each}
     </div>
   {/if}

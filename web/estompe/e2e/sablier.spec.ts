@@ -199,7 +199,7 @@ test.describe('au téléphone', () => {
     await expect(page.getByRole('heading', { name: 'Ton mois de novembre, domaine par domaine', level: 2 })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     expect(await page.locator('.film-page.sab').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
-    await page.getByRole('button', { name: 'Menu' }).tap()
+    await page.getByRole('navigation', { name: 'Onglets' }).getByRole('button', { name: 'Menu' }).tap()
     await expect(page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Stats, temps de jeu', exact: true })).toBeInViewport()
     await page.getByRole('navigation', { name: 'Stats', exact: true }).getByRole('link', { name: 'Administration', exact: true }).tap()
     await expect(page).toHaveURL(/#\/stats\/admin$/)

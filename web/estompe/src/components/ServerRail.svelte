@@ -227,7 +227,7 @@
   .tiroir .rail-titre { margin-top: 10px; }
   .espaces .rail-logo, .espaces .rail-nom, .espaces .rail-cherche { display: none; }
   .espaces .rail-tete { justify-content: flex-end; }
-  .rail-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(66px, 22%), 1fr)); gap: 4px; flex: none; }
+  .rail-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(70px, 22%), 1fr)); gap: 4px; flex: none; }
   .rail-tuile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; min-height: 56px; padding: 6px 2px 5px; box-sizing: border-box; border-radius: var(--r-s); background: color-mix(in srgb, var(--dock-texte) 5%, transparent); color: var(--dock-texte); font-size: var(--t-min); line-height: 1.3; text-decoration: none; transition: background var(--d) var(--sortie), color var(--d) var(--sortie); }
   .rail-tuile > .v-ell { max-width: 100%; }
   .rail-tuile-quoi { color: var(--rail-doux); }

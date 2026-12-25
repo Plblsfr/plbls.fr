@@ -109,6 +109,7 @@
 
   @media (max-width: 1100px) {
     .entete { --champ: 180px; }
+    .entete-lanceur :global(:is(kbd, .v-kbd)) { display: none; }
     .entete-outils > :global(.plbls-button:has(svg):not(:only-child)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
   }
   @media (max-width: 900px) {

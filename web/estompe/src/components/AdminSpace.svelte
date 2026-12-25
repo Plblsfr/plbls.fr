@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Attente, Segments } from '@plbls/ui-svelte'
+  import { Icon, confirmer, Alerte, Progression, Etiquette, Bouton, Attente, Segments, pluriel } from '@plbls/ui-svelte'
   import BadgeAdmin from '../blocks/badges/BadgeAdmin.svelte'
   import AdminReports from '../blocks/signalements/AdminReports.svelte'
   import NouveautesAdmin from './nouveautes/NouveautesAdmin.svelte'
@@ -105,8 +105,8 @@
             {#each users.data as u (u.id)}
               <tr class:off={u.suspended}>
                 <td><b>{u.pseudo}</b>{#if u.name}<br /><span class="v-note">{u.name}</span>{/if}{#if u.suspended} <span class="v-tag dgr"><Icon name="interdit" size={12} />suspendu</span>{/if}</td>
-                <td class="v-mono">inscrit le {new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
-                <td class="v-note">{u.servers} serveur(s) · {num(u.messages)} message(s)</td>
+                <td class="v-mono">{new Date(u.created_at).toLocaleDateString('fr-FR')}</td>
+                <td class="v-note">{pluriel(u.servers, 'serveur')} · {pluriel(u.messages, 'message')}</td>
                 <td class="adm-act">{#if u.sub && app.adminSections.some((s) => s.id === 'acces')}<a class="plbls-button plbls-button--compact plbls-button--discret" href={hrefs.admin('acces', '', `compte=${encodeURIComponent(u.sub)}`)}>Voir ses droits</a>{/if}<button class="plbls-button plbls-button--compact" class:plbls-button--contour={!u.suspended} onclick={() => suspend(u)}>{u.suspended ? 'Rétablir' : 'Suspendre'}</button></td>
               </tr>
             {:else}<tr><td colspan="4" class="v-note">Aucun résultat</td></tr>{/each}
@@ -276,6 +276,7 @@
   .adm-tb tbody tr:last-child td { border-bottom: 0; }
   .adm-tb tr.off td { background: var(--danger-fond); }
   .adm-act { text-align: right; white-space: nowrap; }
+  @media (max-width: 1200px) { .adm-act { white-space: normal; } .adm-act .plbls-button { white-space: nowrap; } }
   .adm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .adm-dgr { color: var(--danger); }
   .adm-srv { display: inline-flex; align-items: center; gap: 8px; }

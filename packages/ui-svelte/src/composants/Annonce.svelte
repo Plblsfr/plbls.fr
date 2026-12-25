@@ -32,5 +32,5 @@
   .annonce-lien:focus-visible { outline: none; box-shadow: var(--anneau-in); }
   .annonce-action { flex: none; margin-left: 8px; }
   .annonce-action:last-child { margin-right: 6px; }
-  .annonce :global(.annonce-ecarter) { width: 40px; height: 44px; }
+  .annonce :global(.annonce-ecarter) { width: 44px; height: 44px; }
 </style>

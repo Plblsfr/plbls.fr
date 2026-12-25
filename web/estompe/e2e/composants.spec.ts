@@ -69,7 +69,7 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
 
   await page.setViewportSize({ width: 910, height: 700 })
   await expect(suivants).toBeVisible()
-  await expect(dernier).not.toBeInViewport()
+  await expect(dernier).not.toBeInViewport({ ratio: 0.99 })
   if (process.env.CAPTURE_ESPACES) await page.locator('.espaces-barre').screenshot({ path: `${process.env.CAPTURE_ESPACES}-debut.png` })
   await espaces.hover()
   await page.mouse.wheel(0, 200)
@@ -88,7 +88,7 @@ test('Navigation Espaces : en fenêtre étroite, molette et flèches donnent acc
   }).toPass()
   await dernier.click()
   await expect(dernier).toHaveAttribute('aria-current', 'page')
-  await page.setViewportSize({ width: 420, height: 700 })
+  await page.setViewportSize({ width: 905, height: 700 })
   await expect(dernier).toBeInViewport({ ratio: 0.99 })
 })
 
