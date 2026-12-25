@@ -138,7 +138,7 @@
                   <button class="ligne mention" onclick={() => router.go(`${l.href}/${m.message_id}`)}>
                     <Avatar pseudo={m.author.pseudo} userId={m.author.id} serverId={m.server_id ?? ''} size="sm" />
                     <span class="ligne-corps">
-                      <span class="ligne-meta"><span class="v-ell"><b>{m.author.pseudo}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono v-mute2">{quand(m.created_at)}</span></span>
+                      <span class="ligne-meta"><span class="v-ell"><b>{m.author.pseudo}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
                       <span class="v-ell">{m.content || 'Pièce jointe'}</span>
                     </span>
                   </button>

@@ -68,7 +68,7 @@ button.tir-anneau { cursor: pointer; }
 .tir-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 18%; text-align: center; pointer-events: none; }
 .tir-centre-titre { font-size: 13px; color: var(--gris); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tir-centre-montant { font-family: var(--f-titre); font-weight: 700; font-size: clamp(24px, 8cqi, 34px); letter-spacing: -0.02em; white-space: nowrap; }
-.tir-centre-sous { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tir-centre-sous { font-size: 13px; font-weight: 600; }
 .tir-sous-anneau { display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .tir .tir-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; background: transparent; color: var(--rose-texte); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .tir .tir-lien:hover { color: var(--encre); }
