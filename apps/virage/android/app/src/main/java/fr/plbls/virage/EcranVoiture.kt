@@ -98,6 +98,7 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
   }
 
   init {
+    carte.vue.clipChildren = false
     carte.vue.addView(coin, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
     carte.vue.addView(bandeau, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
     lifecycle.addObserver(this)
@@ -215,7 +216,10 @@ class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(con
     etiquette.compoundDrawableTintList = carContext.getColorStateList(nature.encre)
     val cote = (SIGNE_DP * carContext.resources.displayMetrics.density).roundToInt()
     etiquette.setCompoundDrawables(carContext.getDrawable(nature.icone)?.apply { setBounds(0, 0, cote, cote) }, null, null, null)
-    etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche).replace(' ', '\u00A0')).filter(String::isNotEmpty).joinToString("\u2002")
+    val textes = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty)
+    val ligne = textes.joinToString("\u2002")
+    val place = etiquette.maxWidth - etiquette.compoundPaddingLeft - etiquette.compoundPaddingRight
+    etiquette.text = if (etiquette.paint.measureText(ligne) <= place) ligne else textes.joinToString("\n")
     if (carContext.virage.proposition.value != null) return
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
     val nouvelle = signalees.put(proche.alerte.id, maintenant) == null
