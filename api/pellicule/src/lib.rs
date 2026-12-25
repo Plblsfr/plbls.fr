@@ -13,6 +13,7 @@ pub mod http;
 pub mod identite;
 pub mod interne;
 pub mod lecture;
+pub mod lieux;
 pub mod medias;
 pub mod objets;
 pub mod recherche;

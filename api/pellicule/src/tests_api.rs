@@ -1273,6 +1273,27 @@ async fn recherche_frise_souvenirs_analyse_personnes_et_billet_video() {
         [m[3].clone()]
     );
 
+    sqlx::query("UPDATE medias SET latitude = 38.7077, longitude = -9.1365 WHERE id = $1::uuid")
+        .bind(&m[0])
+        .execute(e.state.pool())
+        .await
+        .unwrap();
+    assert_eq!(crate::lieux::completer(e.state.pool()).await.unwrap(), 1);
+    for chemin in [
+        q("lisbonne"),
+        q("Portugal"),
+        q("15 août"),
+        "/media?zone=38,-10,39,-9".to_string(),
+    ] {
+        let r = e.get("alice", &chemin).await.json();
+        assert_eq!(ids(&r["media"]), [m[0].clone()], "{chemin}");
+        assert_eq!(r["media"][0]["place"], "Lisbonne, Portugal");
+    }
+    assert_eq!(
+        e.get("alice", "/media?zone=38,-10").await.statut,
+        StatusCode::BAD_REQUEST
+    );
+
     let r = e
         .envoyer(
             "alice",

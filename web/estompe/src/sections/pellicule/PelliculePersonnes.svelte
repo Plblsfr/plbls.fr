@@ -1,12 +1,14 @@
 <script lang="ts">
   import { Attente, Bouton, BoutonIcone, EtatVide, Icon, confirmer, pluriel } from '@plbls/ui-svelte'
   import { untrack } from 'svelte'
-  import { SvelteSet } from 'svelte/reactivity'
+  import { MediaQuery, SvelteSet } from 'svelte/reactivity'
+  import { platform } from '../../lib/platform'
   import { hrefs, router } from '../../lib/route.svelte'
   import { notify } from '../../lib/ui'
-  import type { PersonneVue } from './api'
+  import { message, type PersonneVue } from './api'
   import { analyseur } from './analyseur.svelte'
   import PelliculeAnalyse from './PelliculeAnalyse.svelte'
+  import PelliculeGestes, { type Geste } from './PelliculeGestes.svelte'
   import PelliculeVisage from './PelliculeVisage.svelte'
   import { pellicule } from './pellicule.svelte'
 
@@ -14,6 +16,8 @@
   const selection = $derived((pellicule.personnes ?? []).filter((p) => choisis.has(p.id)))
   let occupe = $state(false)
   let cachees = $state(false)
+  const telephone = new MediaQuery('max-width: 720px')
+  const Telechargements = /Android|Windows/.test(navigator.userAgent) ? platform.slots.login : undefined
 
   $effect(() => { if (!pellicule.personnes) untrack(() => void pellicule.chargerPersonnes()) })
   $effect(() => { if (!analyseur.enCours && analyseur.restants === 0) void pellicule.chargerPersonnes() })
@@ -22,9 +26,19 @@
   const nom = (p: PersonneVue) => p.name ?? 'Sans nom'
   const basculer = (p: PersonneVue) => { if (choisis.has(p.id)) choisis.delete(p.id); else choisis.add(p.id) }
 
+  const gestes = $derived.by((): Geste[] => {
+    if (!selection.length) return []
+    const r: Geste[] = selection.length > 1 ? [
+      { icone: 'gens', nom: 'Réunir', texte: 'plein', off: occupe, run: () => void reunir() },
+      { icone: 'image', nom: 'Voir ensemble', texte: 'contour', run: () => router.go(hrefs.pellicule('personnes', selection.map((p) => p.id).join(','))) },
+    ] : []
+    r.push({ icone: 'interdit', nom: 'Ignorer', texte: 'contour', off: occupe, run: () => void ignorer() })
+    return r
+  })
+
   async function agir(travail: () => Promise<unknown>) {
     occupe = true
-    try { await travail(); choisis.clear() } catch (e) { notify.fail(e instanceof Error ? e.message : 'Action impossible.') } finally { occupe = false }
+    try { await travail(); choisis.clear() } catch (e) { notify.fail(message(e, e instanceof Error ? e.message : 'Action impossible.')) } finally { occupe = false }
   }
 
   async function reunir() {
@@ -43,24 +57,26 @@
   }
 </script>
 
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) choisis.clear() }} />
+
 {#if selection.length}
   <div class="pel-personnes-barre" role="toolbar" aria-label="Personnes choisies">
     <BoutonIcone icone="x" label="Annuler la sélection" onclick={() => choisis.clear()} />
     <span class="grow">{pluriel(selection.length, 'personne choisie', 'personnes choisies')}</span>
-    {#if selection.length > 1}
-      <Bouton compact variante="contour" onclick={() => router.go(hrefs.pellicule('personnes', selection.map((p) => p.id).join(',')))}>Photos ensemble</Bouton>
-      <Bouton compact occupe={occupe} onclick={reunir}>Réunir</Bouton>
+    {#if !telephone.current}
+      {#each gestes as g (g.icone)}<Bouton compact variante={g.texte} disabled={g.off} onclick={(e) => g.run(e.currentTarget as HTMLButtonElement)}>{g.nom}</Bouton>{/each}
     {/if}
-    <Bouton compact variante="contour" occupe={occupe} onclick={ignorer}>Ignorer</Bouton>
   </div>
 {/if}
 
 <section class="pel-page">
-  <PelliculeAnalyse />
+  {#if analyseur.disponible || pellicule.personnes?.length}<PelliculeAnalyse />{/if}
   {#if !pellicule.personnes}
     <Attente titre="Les personnes ne s’affichent pas" texte="Lecture des personnes…" erreur={pellicule.erreurPersonnes} reessayer={() => pellicule.chargerPersonnes()} />
   {:else if !pellicule.personnes.length}
-    <EtatVide icone="gens" titre="Aucun visage regroupé pour l’instant" texte="Les visages sont reconnus sur ton appareil, dans l’app Plbls pour Windows ou Android. Une personne apparaît dès qu’elle est sur deux photos." />
+    <EtatVide icone="gens" titre="Aucun visage regroupé pour l’instant" texte={`Les visages sont reconnus sur ton appareil${analyseur.disponible ? '' : ', par l’application Plbls pour Windows ou Android'}. Une personne apparaît dès qu’elle est sur deux photos.`}>
+      {#snippet action()}{#if !analyseur.disponible && Telechargements}<Telechargements />{/if}{/snippet}
+    </EtatVide>
   {:else}
     {#if !selection.length}<p class="v-note">Coche plusieurs personnes pour les réunir, voir leurs photos ensemble ou les ignorer.</p>{/if}
     <ul class="pel-personnes">
@@ -96,3 +112,4 @@
     {/if}
   {/if}
 </section>
+{#if telephone.current && gestes.length}<PelliculeGestes {gestes} label="Actions sur les personnes choisies" />{/if}

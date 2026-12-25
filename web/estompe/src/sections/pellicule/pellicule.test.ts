@@ -75,6 +75,16 @@ describe('magasin de Pellicule', () => {
     expect(localStorage.getItem('estompe.pellicule.import.moi')).toBeNull()
   })
 
+  it('garde les fichiers qui ne sont pas partis et ne renvoie qu’eux', async () => {
+    vi.mocked(pelliculeApi.annoncer).mockReset().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ upload: null, media: m('a', '2026-01-01') })
+    pellicule.importer(['a.jpg', 'b.jpg'].map((n) => new File([n], n, { type: 'image/jpeg' })))
+    await vi.waitFor(() => expect(pellicule.imports.map((i) => [i.nom, i.suivi.etat])).toEqual([['a.jpg', 'erreur']]))
+    expect(pellicule.imports[0].suivi.erreur).toBe('Le serveur de Pellicule ne répond pas. Réessaie dans un instant.')
+    pellicule.reessayer()
+    await vi.waitFor(() => expect(pelliculeApi.annoncer).toHaveBeenCalledTimes(3))
+    await vi.waitFor(() => expect(pellicule.imports).toEqual([]))
+  })
+
   it('annonce un import coupé, puis l’oublie', async () => {
     pellicule.moi = 'moi'
     localStorage.setItem('estompe.pellicule.import.moi', '9')

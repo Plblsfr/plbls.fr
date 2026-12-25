@@ -6,19 +6,27 @@
 .pel-barre { display: flex; align-items: center; gap: var(--espace-2); min-height: 60px; padding: env(safe-area-inset-top) var(--espace-6) 0; background: var(--rose-doux); box-shadow: 0 1px 0 var(--trait); }
 .pel-barre-titre { min-width: 0; font-size: 15px; font-weight: 600; }
 
+.pel-gestes { display: flex; flex: none; justify-content: center; gap: 4px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
+.pel-gestes > .plbls-button { flex: 1; flex-direction: column; gap: 4px; min-width: 0; max-width: 120px; min-height: 56px; padding: 6px 2px; font-size: var(--t-min); }
+.pel-vis .pel-gestes { background: #0b0b0c; box-shadow: 0 -1px 0 rgb(255 255 255 / 0.12); }
+.pel-vis .pel-gestes > .plbls-button, .pel-vis .pel-gestes > .plbls-button:hover:not(:disabled) { color: #f2f2f2; }
+
 .pel-defile { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .pel-page { display: flex; flex-direction: column; gap: 12px; padding: 16px 24px 48px; }
 .pel-sous-titre { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--gris); text-transform: uppercase; letter-spacing: 0.04em; }
 
 .pel-grille { display: flex; flex-direction: column; gap: 20px; }
-.pel-jour-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pel-jour-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; scroll-margin-top: 8px; }
 .pel-jour-tete h3 { font-size: 14px; font-weight: 600; }
-.pel-mois { display: flex; flex-direction: column; gap: 20px; }
+.pel-mois { display: flex; flex-direction: column; gap: 16px; }
 .pel-mois-tete { display: flex; align-items: center; gap: 8px; }
 .pel-mois-tete h2 { font-family: var(--f-titre); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .pel-tuile-ouvrir { -webkit-touch-callout: none; user-select: none; }
 .pel-tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px; }
 .pel-tuile { position: relative; aspect-ratio: 1; }
+.pel-courts { row-gap: 8px; }
+.pel-date { display: flex; align-items: center; gap: 6px; height: 24px; white-space: nowrap; }
+.pel-date h3 { overflow: hidden; font-size: 13px; font-weight: 600; text-overflow: ellipsis; }
 .pel-tuile-ouvrir { position: absolute; inset: 0; display: block; padding: 0; border: 0; background: var(--papier-2); cursor: pointer; overflow: hidden; }
 .pel-tuile.on .pel-tuile-ouvrir { inset: 8px; border-radius: var(--r-s); }
 .pel-badge { position: absolute; right: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: var(--r-p); background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--t-min); font-variant-numeric: tabular-nums; }
@@ -27,9 +35,10 @@
 .pel-coche { position: relative; display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; padding: 0; border: 2px solid var(--gris); border-radius: 50%; background: transparent; color: transparent; cursor: pointer; }
 .pel-coche::after { content: ''; position: absolute; inset: min(0px, (18px - var(--cible)) / 2); }
 .pel-coche.on { border-color: var(--rose); background: var(--rose); color: var(--encre); }
-.pel-tuile-coche { position: absolute; top: max(6px, var(--cible) / 4); left: max(6px, var(--cible) / 4); border-color: #fff; background: rgb(0 0 0 / 0.2); opacity: 0; transition: opacity 0.12s; }
-.pel-tuile:hover .pel-tuile-coche, .pel-tuile-coche:focus-visible, .pel-tuile-coche.on, .pel-grille:has(.pel-tuile.on) .pel-tuile-coche { opacity: 1; }
-@media (hover: none) { .pel-tuile-coche { opacity: 1; } }
+.pel-grille .pel-coche { opacity: 0; transition: opacity 0.12s; }
+.pel-tuile-coche { position: absolute; top: max(6px, var(--cible) / 4); left: max(6px, var(--cible) / 4); border-color: #fff; background: rgb(0 0 0 / 0.2); }
+.pel-grille :is(.pel-mois-tete:hover, .pel-jour-tete:hover, .pel-date:hover, .pel-tuile:hover) .pel-coche, .pel-grille .pel-coche:is(:focus-visible, .on), .pel-grille:has(.pel-tuile.on) .pel-coche { opacity: 1; }
+@media (hover: none) { .pel-grille:not(:has(.pel-tuile.on)) .pel-coche { opacity: 0; pointer-events: none; } }
 .pel-suite { display: grid; place-items: center; min-height: 48px; }
 
 .pel-img { display: block; width: 100%; height: 100%; overflow: hidden; }
@@ -40,6 +49,8 @@
 .pel-album { display: flex; flex-direction: column; gap: 2px; color: inherit; text-decoration: none; }
 .pel-album-couv { display: block; aspect-ratio: 1; margin-bottom: 6px; border-radius: var(--r-m); overflow: hidden; background: var(--papier-2); }
 .pel-album:hover strong { text-decoration: underline; }
+.pel-album-vide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: var(--gris); }
+.pel-album .pel-album-vide small { font-size: 14px; }
 .pel-album small { color: var(--gris); font-size: 13px; }
 
 .pel-ligne-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); margin-top: 12px; }
@@ -47,15 +58,20 @@
 .pel-depot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border: 2px dashed var(--trait); border-radius: var(--r-m); text-align: center; color: var(--encre-2); }
 .pel-depot.survol { border-color: var(--rose); background: var(--rose-doux); }
 .pel-depot-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--espace-2); margin-top: 6px; }
+@media (max-width: 720px) {
+  .pel-depot { flex-direction: column-reverse; align-items: stretch; gap: 10px; padding: 0; border: 0; }
+  .pel-depot .pel-bureau { display: none; }
+  .pel-depot-actions { margin: 0; }
+  .pel-depot-actions .plbls-button { flex: 1; min-height: 48px; }
+}
 .pel-import-etat { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
-.pel-import-erreurs { display: flex; flex-direction: column; gap: 4px; max-height: 160px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; font-size: 14px; }
-.pel-import-erreurs li { display: flex; flex-direction: column; }
-.pel-import-erreurs span { color: var(--danger); }
+.pel-import-erreurs { max-height: 100px; margin: 8px 0 10px; padding: 0; overflow-y: auto; list-style: none; font-size: 14px; }
+.pel-import-erreurs li { font-weight: 600; }
 
 .pel-vis { outline: none; position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); background: #0b0b0c; color: #f2f2f2; }
 .pel-vis-barre { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
-.pel-vis-barre .v-ib { color: inherit; }
-.pel-vis-titre { font-size: 14px; color: #c8c8c8; }
+.pel-vis-barre .v-ib, .pel-vis-infos .v-ib { color: inherit; }
+.pel-vis-titre { min-width: 0; font-size: 14px; line-height: 1.3; color: #c8c8c8; }
 .pel-vis-scene { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; }
 .pel-vis-photo { width: 100cqw; height: 100cqh; }
 .pel-vis-photo :is(img, canvas) { object-fit: contain; }
@@ -69,7 +85,8 @@
 .pel-vis-prec { left: 12px; }
 .pel-vis-suiv { right: 12px; }
 .pel-vis-infos { width: 300px; padding: 16px; border-left: 1px solid rgb(255 255 255 / 0.12); overflow-y: auto; }
-.pel-vis-infos h2 { margin-bottom: 12px; font-size: 16px; font-weight: 600; }
+.pel-vis-infos-tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.pel-vis-infos h2 { font-size: 16px; font-weight: 600; }
 .pel-vis-infos dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: 14px; }
 .pel-vis-infos dt { color: #9a9a9a; }
 
@@ -77,9 +94,12 @@
   .pel-page { padding: 8px 0 48px; }
   .pel-page > :not(.pel-grille) { margin-inline: 12px; }
   .pel-jour-tete, .pel-mois-tete { padding-inline: 12px; }
+  .pel-date { padding-left: 4px; gap: 4px; }
+  .pel-date h3 { font-size: var(--t-min); }
+  .pel-date .pel-coche { display: none; }
   .pel-tuiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 2px; }
-  .pel-vis { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-  .pel-vis-barre { flex-wrap: wrap; }
+  .pel-vis { display: flex; flex-direction: column; }
+  .pel-vis-scene { flex: 1; }
   .pel-vis-infos { width: auto; max-height: 40vh; border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
   .pel-vis-nav { display: none; }
 }
@@ -110,6 +130,18 @@
 .pel-frise-repere { position: absolute; right: 0; width: 10px; height: 3px; translate: 0 -50%; border-radius: 2px; background: var(--rose); pointer-events: none; transition: top 0.15s; }
 .pel-frise.occupe .pel-frise-repere { opacity: 0.5; }
 .pel-frise-bulle { position: absolute; right: 52px; translate: 0 -50%; padding: 4px 10px; border-radius: var(--r-p); background: var(--encre); color: var(--papier); font-size: 13px; white-space: nowrap; pointer-events: none; }
+@media (hover: none) {
+  .pel-frise { pointer-events: none; }
+  .pel-frise-repere { width: 44px; height: 44px; border-radius: 22px 0 0 22px; box-shadow: var(--o2); opacity: 0; touch-action: none; transition: opacity 0.2s; }
+  .pel-frise-repere::after { content: ''; position: absolute; inset: 15px 14px; border-block: 2px solid var(--encre); }
+  .pel-frise-repere::before { content: ''; position: absolute; inset: 21px 14px auto; border-top: 2px solid var(--encre); }
+  .pel-frise.montre .pel-frise-repere, .pel-frise:focus-visible .pel-frise-repere { opacity: 1; pointer-events: auto; }
+  .pel-frise.tire .pel-frise-repere { transition: none; }
+  .pel-frise-annee { padding: 2px 6px; border-radius: var(--r-p); background: var(--papier); opacity: 0; }
+  .pel-frise-annee.point { display: none; }
+  .pel-frise.tire .pel-frise-annee { opacity: 1; }
+  .pel-frise-bulle { right: 56px; }
+}
 .pel-souvenirs ul { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: thin; }
 .pel-souvenir { position: relative; display: block; width: 140px; aspect-ratio: 3 / 4; padding: 0; border: 0; border-radius: var(--r-m); overflow: hidden; background: var(--papier-2); cursor: pointer; }
 .pel-souvenir > span:last-child { position: absolute; inset: auto 0 0; padding: 24px 10px 8px; background: linear-gradient(transparent, rgb(0 0 0 / 0.6)); color: #fff; font-size: 14px; font-weight: 600; text-align: left; }
@@ -128,6 +160,12 @@
   .pel-frise { width: 44px; }
 }
 .pel-personnes-barre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); padding: 8px 16px; background: var(--rose-doux); border-bottom: 1px solid var(--trait); }
+@media (max-width: 720px) {
+  .pel-personnes-barre { position: sticky; top: 0; z-index: 3; }
+  .pel-defile:has(> .pel-gestes) { display: flex; flex-direction: column; }
+  .pel-defile:has(> .pel-gestes) > .pel-page { flex: 1 0 auto; }
+  .pel-defile > .pel-gestes { position: sticky; bottom: 0; z-index: 3; }
+}
 .pel-personne-case { position: relative; }
 .pel-personne-coche { position: absolute; top: max(4px, var(--cible) / 4); left: max(4px, var(--cible) / 4); border-color: var(--papier); background: rgb(0 0 0 / 0.2); opacity: 0; transition: opacity 0.12s; }
 .pel-personne-case:hover .pel-personne-coche, .pel-personne-coche:focus-visible, .pel-personne-coche.on, .pel-personnes:has(.on) .pel-personne-coche { opacity: 1; }
@@ -241,4 +279,10 @@
 @media (max-width: 350px) {
   .pel-barre .plbls-button svg { display: none; }
   .pel-barre-titre { min-width: 25%; }
+}
+@media (hover: none) {
+  .pel:has(.pel-frise) .pel-page { padding-right: 0; }
+}
+@media (hover: none) and (min-width: 721px) {
+  .pel:has(.pel-frise) .pel-page { padding-right: 24px; }
 }
