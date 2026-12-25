@@ -253,6 +253,7 @@ export const api = {
   watchStart: (cid: string, video: string, queue?: string[], kind: SessionKind = 'watch') => send<void>('PUT', `/voice/${cid}/${kind}`, { video, queue }),
   draw: (cid: string) => get<DrawView>(`/voice/${cid}/draw`),
   drawJoin: (cid: string) => send<void>('PUT', `/voice/${cid}/draw`),
+  drawLeave: (cid: string) => send<void>('DELETE', `/voice/${cid}/draw/me`),
   drawStop: (cid: string) => send<void>('DELETE', `/voice/${cid}/draw`),
   drawSettings: (cid: string, b: Record<string, unknown>) => send<void>('PUT', `/voice/${cid}/draw/settings`, b),
   drawStart: (cid: string) => post<void>(`/voice/${cid}/draw/start`),

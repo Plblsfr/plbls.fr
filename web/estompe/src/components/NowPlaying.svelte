@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Alerte, BoutonIcone, Bouton, Interrupteur } from '@plbls/ui-svelte'
+  import { Icon, Alerte, BoutonIcone, Bouton, Interrupteur, menuFrom, type MenuItem } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { app } from '../lib/store.svelte'
@@ -9,7 +9,7 @@
   import { clock, coverUrl } from '../blocks/musique/music'
   import { expectedPosition, lastAction } from '../blocks/regarder-ensemble/watch'
   import type { Cmd } from '../blocks/regarder-ensemble/watchsync'
-  import type { MusicTrack } from '../lib/types'
+  import RechercheMorceau from '../blocks/musique/RechercheMorceau.svelte'
   import Avatar from './Avatar.svelte'
 
   let { channelId, serverId, people }: { channelId: string; serverId?: string; people: { user_id: string; pseudo: string }[] } = $props()
@@ -30,28 +30,15 @@
   // pendant le glisser, la position visée est affichée sans être appliquée ; un clic ou la fin du glisser envoie un seul « se déplacer »
   let drag = $state<number | null>(null)
 
-  // Le champ « Ajouter » prend un lien YouTube Music ou une recherche (résultats proposés après une courte pause de frappe).
-  let link = $state('')
-  let found = $state<MusicTrack[]>([])
-  let searchError = $state('')
-  const isLink = (v: string) => /^(https?:\/\/|music\.youtube\.com)/i.test(v)
-  $effect(() => {
-    const q = link.trim()
-    searchError = ''
-    if (q.length < 2 || isLink(q)) { found = []; return }
-    let gone = false
-    const t = setTimeout(() => {
-      api.musicSearch(q).then((r) => { if (!gone) found = r }).catch((e) => { if (!gone) { found = []; searchError = e instanceof Error ? e.message : 'Recherche indisponible' } })
-    }, 400)
-    return () => { gone = true; clearTimeout(t) }
-  })
-  async function enqueue(v: string) {
-    try { await api.watchEnqueue(channelId, v, 'music'); link = ''; found = [] } catch (err) { fail(err) }
-  }
-  function add(e: Event) {
-    e.preventDefault()
-    const v = link.trim()
-    if (v && isLink(v)) void enqueue(v)
+  async function ajouter(lien: string): Promise<boolean> {
+    try {
+      await api.watchEnqueue(channelId, lien, 'music')
+      if (!queueOpen) notify.ok('Ajouté à la file d’attente.')
+      return true
+    } catch (err) {
+      fail(err)
+      return false
+    }
   }
 
   // glisser-déposer de la file (les boutons monter/descendre restent pour le clavier)
@@ -82,6 +69,20 @@
     lastHist = n
     return lastDir
   })
+  let largeur = $state(0)
+  const etroit = $derived(largeur > 0 && largeur < 620)
+  const REPETE = { '': 'Répéter : non', one: 'Répéter : le morceau', all: 'Répéter : toute la file' } as const
+  const repeter = () => void api.watchRepeat(channelId, cycle[s!.repeat], 'music').catch(fail)
+  const arreter = () => void api.watchStop(channelId, 'music').catch(fail)
+  function options(e: MouseEvent) {
+    if (!s) return
+    const menu: MenuItem[] = [{ label: 'Volume, pour toi seul', curseur: { valeur: prefs.musicVolume, min: 0, max: 100, pas: 5, unite: ' %', onchange: volume } }]
+    if (canDrive) menu.push({ label: REPETE[s.repeat], icone: 'repeat', run: repeter })
+    if (canDrive && s.queue.length > 1) menu.push({ label: 'Mélanger la file', icone: 'shuffle', run: () => act('shuffle') })
+    if (isHost) menu.push({ label: "Seul l'hôte pilote", icone: 'couronne', checked: s.host_only, run: () => void api.watchHostOnly(channelId, !s.host_only, 'music').catch(fail) })
+    if (canDrive) menu.push({ label: 'Arrêter la musique', icone: 'x', danger: true, sep: true, run: arreter })
+    menuFrom(e.currentTarget as Element, menu, true)
+  }
   function volume(v: number) {
     prefs.musicVolume = v
     prefs.save()
@@ -90,34 +91,7 @@
 </script>
 
 {#if s && meta}
-  <section class="np" aria-label="En cours de lecture">
-    <div class="np-top row">
-      <ul class="np-people small" aria-label="Auditeurs">
-        {#each people as p (p.user_id)}
-          {@const st = s.ready[p.user_id]}
-          <li title="{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}">
-            <span class="np-face"><Avatar pseudo={p.pseudo} userId={p.user_id} {serverId} /><span class="np-state" class:ready={st} class:loading={st === false} aria-hidden="true"></span></span>
-            <span class="v-sr">{p.pseudo} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}</span>
-          </li>
-        {/each}
-      </ul>
-      <div class="np-bar row">
-        <button class="v-ib" class:on={!!s.repeat} aria-pressed={!!s.repeat} disabled={!canDrive} onclick={() => void api.watchRepeat(channelId, cycle[s.repeat], 'music').catch(fail)}
-          aria-label={s.repeat === 'one' ? 'Répéter le morceau' : s.repeat === 'all' ? 'Répéter la file' : 'Répétition désactivée'} title="Répétition : {s.repeat === 'one' ? 'le morceau' : s.repeat === 'all' ? 'la file' : 'non'}">
-          <Icon name="repeat" size={20} />{#if s.repeat === 'one'}<span class="np-badge">1</span>{/if}
-        </button>
-        <BoutonIcone icone="shuffle" label="Mélanger la file" tailleIcone={20} disabled={!canDrive || s.queue.length < 2} onclick={() => act('shuffle')} />
-        <label class="np-vol row small" title="Volume de la musique (propre à toi)"><Icon name="volume" size={16} />
-          <input type="range" min="0" max="100" value={prefs.musicVolume} oninput={(e) => volume(Number(e.currentTarget.value))} aria-label="Volume de la musique (propre à toi)" />
-        </label>
-        {#if isHost}
-          <Interrupteur checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, 'music').catch(fail)}>Seul l'hôte pilote</Interrupteur>
-        {:else if s.host_only}<span class="small">Seul l'hôte pilote</span>{/if}
-        {#if canDrive}<Bouton variante="contour" compact onclick={() => void api.watchStop(channelId, 'music').catch(fail)}>Arrêter la session</Bouton>{/if}
-      </div>
-      <Bouton variante="contour" compact aria-expanded={queueOpen} onclick={() => (queueOpen = !queueOpen)}>File d'attente ({s.queue.length})</Bouton>
-    </div>
-
+  <section class="np" class:etroit aria-label="En cours de lecture" bind:clientWidth={largeur}>
     <div class="np-rail" style="--dir: {dir}">
         <div class="np-side">
         {#key s.video}{#if prevItem}
@@ -159,7 +133,34 @@
       <button class="v-ib np-play" disabled={!canDrive} onclick={() => command({ action: s.playing ? 'pause' : 'play', position: pos })} aria-label={s.playing ? 'Pause' : 'Lecture'}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
       <BoutonIcone icone="next" label="Suivant" tailleIcone={22} disabled={!canDrive || (!s.queue.length && s.repeat !== 'all')} onclick={() => act('ended', { rev: s.rev })} />
     </div>
-    <p class="small np-act" aria-live="polite">{music.player?.suspended ? 'Synchronisation suspendue quelques secondes : trop d’évènements.' : lastAction({ ...s, by: app.nomDuPseudo(`c:${channelId}`, s.by) })}</p>
+    <p class="small np-act" aria-live="polite">{music.player?.suspended ? 'Trop de changements d’un coup : la musique se recale dans quelques secondes.' : lastAction({ ...s, by: app.nomDuPseudo(`c:${channelId}`, s.by) }, true)}</p>
+
+    <div class="np-top row">
+      <ul class="np-people small" aria-label="Auditeurs">
+        {#each people as p (p.user_id)}
+          {@const st = s.ready[p.user_id]}
+          <li title="{p.pseudo}{s.host === p.user_id ? ' (hôte)' : ''} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}">
+            <span class="np-face"><Avatar pseudo={p.pseudo} userId={p.user_id} {serverId} /><span class="np-state" class:ready={st} class:loading={st === false} aria-hidden="true"></span></span>
+            <span class="v-sr">{p.pseudo} : {st === false ? 'en chargement' : st ? 'prêt' : 'en attente'}</span>
+          </li>
+        {/each}
+      </ul>
+      {#if etroit}<BoutonIcone icone="more" label="Options de la musique" tailleIcone={20} aria-haspopup="menu" onclick={options} />{:else}<div class="np-bar row">
+        <button class="v-ib" class:on={!!s.repeat} aria-pressed={!!s.repeat} disabled={!canDrive} onclick={repeter}
+          aria-label={s.repeat === 'one' ? 'Répéter le morceau' : s.repeat === 'all' ? 'Répéter la file' : 'Répétition désactivée'} title="Répétition : {s.repeat === 'one' ? 'le morceau' : s.repeat === 'all' ? 'la file' : 'non'}">
+          <Icon name="repeat" size={20} />{#if s.repeat === 'one'}<span class="np-badge">1</span>{/if}
+        </button>
+        <BoutonIcone icone="shuffle" label="Mélanger la file" tailleIcone={20} disabled={!canDrive || s.queue.length < 2} onclick={() => act('shuffle')} />
+        <label class="np-vol row small" title="Volume de la musique (propre à toi)"><Icon name="volume" size={16} />
+          <input type="range" min="0" max="100" value={prefs.musicVolume} oninput={(e) => volume(Number(e.currentTarget.value))} aria-label="Volume de la musique (propre à toi)" />
+        </label>
+        {#if isHost}
+          <Interrupteur checked={s.host_only} onchange={(v) => void api.watchHostOnly(channelId, v, 'music').catch(fail)}>Seul l'hôte pilote</Interrupteur>
+        {:else if s.host_only}<span class="small">Seul l'hôte pilote</span>{/if}
+        {#if canDrive}<Bouton variante="contour" compact onclick={arreter}>Arrêter la musique</Bouton>{/if}
+      </div>{/if}
+      <Bouton variante="contour" compact aria-expanded={queueOpen} onclick={() => (queueOpen = !queueOpen)}>File d'attente ({s.queue.length})</Bouton>
+    </div>
 
     {#if queueOpen}
       {#if s.queue.length}
@@ -179,28 +180,12 @@
           {/each}
         </ol>
       {:else}
-        <p class="small np-act">La file est vide : ajoute un morceau, un album ou une playlist.</p>
+        <p class="small np-act">La file est vide : cherche un morceau ci-dessous, ou colle le lien d'un album.</p>
       {/if}
     {/if}
 
     <div class="np-add">
-      <form class="np-pill row" onsubmit={add}>
-        <input class="plbls-input grow" bind:value={link} placeholder="https://… ou rechercher un morceau" aria-label="Rechercher un morceau ou coller un lien YouTube Music à ajouter à la file" maxlength="2000" />
-        <Bouton type="submit" compact disabled={!isLink(link.trim())}>Ajouter</Bouton>
-      </form>
-      {#if searchError}<p class="small np-act" role="alert">{searchError}</p>{/if}
-      {#if found.length}
-        <ul class="np-queue np-found" aria-label="Résultats de la recherche">
-          {#each found as t (t.id)}
-            <li><button class="row np-result" onclick={() => void enqueue(`https://music.youtube.com/watch?v=${t.id}`)} title="Ajouter à la file">
-              <span class="np-qc"><img src={coverUrl(t)} alt="" loading="lazy" /></span>
-              <span class="grow np-q"><span class="v-ell">{t.title}</span><span class="small v-ell">{t.artist}</span></span>
-              {#if t.duration}<span class="small np-time">{clock(t.duration)}</span>{/if}
-              <Icon name="plus" size={14} />
-            </button></li>
-          {/each}
-        </ul>
-      {/if}
+      <RechercheMorceau action="Ajouter" onchoisir={ajouter} />
     </div>
   </section>
 {/if}
