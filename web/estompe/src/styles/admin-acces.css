@@ -146,6 +146,7 @@ button.acc-case:hover { filter: brightness(0.94); }
 }
 @media (min-width: 801px) {
   .acc-cols > .acc-fiche, .acc-cols > .perm-vide { position: sticky; top: 0; max-height: calc(100dvh - 120px); overflow-y: auto; }
+  .acc-cols > .acc-fiche > * { flex-shrink: 0; }
 }
 @media (max-width: 720px) {
   .acc .acc-roles-l { display: grid; }

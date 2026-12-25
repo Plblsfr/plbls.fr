@@ -143,7 +143,7 @@
           <input id="evt-message" class="plbls-input" maxlength={MESSAGE_MAX} placeholder="Facultatif : phrase sous le titre" bind:value={edition.saisie.message} />
         </div>
         {#if erreur}<Alerte ton="danger">{erreur}</Alerte>{/if}
-        {#if echec}<Alerte ton="danger">{echec}</Alerte>{/if}
+        {#if echec}<div {@attach (n: HTMLElement) => n.scrollIntoView?.({ block: 'center' })}><Alerte ton="danger">{echec}</Alerte></div>{/if}
       </form>
       <aside class="evt-apercu" aria-label="Aperçu">
         <span class="v-eyebrow">Aperçu · page de connexion le {new Date(`${jourApercu}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>

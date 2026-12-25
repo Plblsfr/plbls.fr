@@ -67,7 +67,7 @@
   let modal = $state<'' | 'create' | 'dm'>('')
   $effect(() => tiroirParRetour({ ouvert: () => nav, ouvrir: () => (nav = true) }))
 
-  $effect(() => { if (nav) return tiroirOuvert(() => (nav = false)) })
+  $effect(() => { void router.current; if (nav) return tiroirOuvert(() => (nav = false)) })
 
   $effect(() => {
     if (!channelCreate.done) return

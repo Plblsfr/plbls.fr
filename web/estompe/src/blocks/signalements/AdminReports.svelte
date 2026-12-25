@@ -86,8 +86,8 @@
 
 <style>
   .rp-card { display: flex; flex-direction: column; padding: 0; overflow: clip; }
-  .rp-filtres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 560px; padding: 16px 20px; }
-  .rp-filtres .plbls-select { width: 100%; min-width: 0; height: 36px; min-height: max(36px, var(--cible)); }
+  .rp-filtres { display: flex; flex-wrap: wrap; gap: 8px; max-width: 560px; padding: 16px 20px; }
+  .rp-filtres .plbls-select { flex: 1 1 9rem; min-width: 0; height: 36px; min-height: max(36px, var(--cible)); }
   .rp-panes { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); min-height: 420px; border-top: 1px solid var(--trait); }
   .rp-list { list-style: none; margin: 0; padding: 0; border-right: 1px solid var(--trait); max-height: 70vh; overflow-y: auto; }
   .rp-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--trait); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
