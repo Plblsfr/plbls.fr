@@ -16,14 +16,14 @@
   const typeRessource = $derived(choisie?.resource_type ? `${choisie.app}:${choisie.resource_type}` : null)
 
   const envoyer = async () => {
-    const r = await executer(ecrire('POST', '/rules', { subject_kind: sujet, subject_id: id, permission, resource: ressource, effect: effet, expires_at: versIso(expire), note }), effet === 'allow' ? 'Permission accordée' : 'Permission refusée')
+    const r = await executer(ecrire('POST', '/rules', { subject_kind: sujet, subject_id: id, permission, resource: ressource, effect: effet, expires_at: versIso(expire), note }), effet === 'allow' ? 'Droit donné' : 'Droit refusé')
     if (r !== null) { permission = ''; ressource = '*'; ressourceNom = ''; expire = ''; note = ''; onDone() }
   }
 </script>
 
 <form class="perm-form perm-form--haut" onsubmit={(e) => { e.preventDefault(); void envoyer() }}>
   <div class="plbls-field">
-    <label class="plbls-field__label" for="{uid}-p">Permission</label>
+    <label class="plbls-field__label" for="{uid}-p">Droit</label>
     <select class="plbls-select" id="{uid}-p" bind:value={permission} onchange={() => { ressource = '*'; ressourceNom = '' }} required>
       <option value="">Choisir…</option>
       {#each catalogue.apps as a (a.key)}
@@ -34,12 +34,12 @@
     </select>
   </div>
   <div class="plbls-field">
-    <label class="plbls-field__label" for="{uid}-e">Effet</label>
-    <select class="plbls-select" id="{uid}-e" bind:value={effet}><option value="allow">Accorder</option><option value="deny">Refuser</option></select>
+    <label class="plbls-field__label" for="{uid}-e">Choix</label>
+    <select class="plbls-select" id="{uid}-e" bind:value={effet}><option value="allow">Donner</option><option value="deny">Refuser</option></select>
   </div>
   {#if typeRessource}
     <div class="plbls-field perm-compte">
-      <label class="plbls-field__label" for="{uid}-r">Portée</label>
+      <label class="plbls-field__label" for="{uid}-r">Où</label>
       {#if ressource === '*'}
         <p class="perm-en-ligne"><b>Partout</b></p>
         <ChoixRessource id="{uid}-r" type={typeRessource} onPick={(r) => { ressource = r.id; ressourceNom = r.name }} />
@@ -54,8 +54,8 @@
   </div>
   <div class="plbls-field">
     <label class="plbls-field__label" for="{uid}-n">Note</label>
-    <input class="plbls-input" id="{uid}-n" bind:value={note} maxlength="200" placeholder="raison, ticket…" />
+    <input class="plbls-input" id="{uid}-n" bind:value={note} maxlength="200" placeholder="pourquoi" />
   </div>
-  <Bouton type="submit" disabled={!permission}>{effet === 'allow' ? 'Accorder' : 'Refuser'}</Bouton>
+  <Bouton type="submit" disabled={!permission}>{effet === 'allow' ? 'Donner' : 'Refuser'}</Bouton>
 </form>
-{#if choisie}<p class="v-note">{choisie.description}{choisie.resource_type ? ' · se restreint à une ressource' : ''}</p>{/if}
+{#if choisie}<p class="v-note">{choisie.description}{choisie.resource_type ? ' · peut se limiter à un endroit' : ''}</p>{/if}

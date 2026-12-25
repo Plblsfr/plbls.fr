@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, confirmer, menuFrom, Alerte, ChampDate, ChampRecherche, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
+  import { Attente, confirmer, menuFrom, pluriel, Alerte, ChampDate, ChampRecherche, Icon, BoutonIcone, Etiquette, Segments, Bouton } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { aTraiter, phraseDemande } from '../../lib/atraiter.svelte'
   import type { DemandeAcces } from '../../lib/types'
@@ -107,16 +107,16 @@
     if (!source) return
     const essai = await executer(ecrire<{ bindings: number; groups: number; rules: number; removed: number }>('POST', `/accounts/${enc(sub)}/copy`, { from: source.sub, mode, dry_run: true }))
     if (!essai) return
-    const msg = `${essai.bindings} rôle(s), ${essai.groups} groupe(s) et ${essai.rules} règle(s) de ${nomCompte(source)} seront copiés${mode === 'remplacer' ? `, après retrait des ${essai.removed} droit(s) actuels` : ''}.`
+    const msg = `Ce qui sera copié depuis ${nomCompte(source)} : ${pluriel(essai.bindings, 'rôle')}, ${pluriel(essai.groups, 'groupe')} et ${pluriel(essai.rules, 'droit à part', 'droits à part')}.${mode === 'remplacer' ? ` Ce qu’il a aujourd’hui sera d’abord retiré (${pluriel(essai.removed, 'élément')}).` : ''}`
     if (!(await confirmer({ titre: 'Copier les droits', message: msg, action: 'Copier', destructif: mode === 'remplacer' }))) return
     if ((await executer(ecrire('POST', `/accounts/${enc(sub)}/copy`, { from: source.sub, mode }), 'Droits copiés')) !== null) { source = null; ajout = null; recharger() }
   }
   const purger = async () => {
-    if (!(await confirmer({ titre: 'Retirer tous les droits', message: `Retirer à ${nomCompte(detail.data?.account, sub)} tous ses rôles, groupes et règles directes ? Il gardera ce que donne « Tout le monde ».`, action: 'Tout retirer', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Retirer tous les droits', message: `Retirer à ${nomCompte(detail.data?.account, sub)} tous ses rôles, ses groupes et ses droits à part ? Il gardera ce que donne « Tout le monde ».`, action: 'Tout retirer', destructif: true }))) return
     if ((await executer(ecrire('DELETE', `/accounts/${enc(sub)}/grants`), 'Droits retirés')) !== null) recharger()
   }
   const quitterGroupe = async (gid: string, nom: string) => {
-    if (!(await confirmer({ titre: 'Retirer du groupe', message: `Retirer ce compte du groupe « ${nom} » ?`, action: 'Retirer', destructif: true }))) return
+    if (!(await confirmer({ titre: 'Retirer du groupe', message: `Retirer cette personne du groupe « ${nom} » ?`, action: 'Retirer', destructif: true }))) return
     if ((await executer(ecrire('DELETE', `/groups/${gid}/members/${enc(sub)}`), 'Retiré du groupe')) !== null) recharger()
   }
   const retirerRole = async (l: LiaisonVue) => {
@@ -125,13 +125,18 @@
   }
   const supprimerRegle = async (r: RegleVue) => {
     const nom = noms.get(r.permission)?.label ?? r.permission
-    if (!(await confirmer({ titre: 'Supprimer la règle', message: `${r.effect === 'allow' ? 'Retirer' : 'Lever le refus de'} « ${nom} » ?`, action: 'Supprimer', destructif: true }))) return
-    if ((await executer(ecrire('DELETE', `/rules/${r.id}`), 'Règle supprimée')) !== null) recharger()
+    const accord = r.effect === 'allow'
+    if (!(await confirmer({ titre: accord ? 'Retirer ce droit à part' : 'Lever ce refus', message: `${accord ? 'Retirer' : 'Lever le refus de'} « ${nom} » ?`, action: accord ? 'Retirer' : 'Lever', destructif: true }))) return
+    if ((await executer(ecrire('DELETE', `/rules/${r.id}`), 'Droit à part retiré')) !== null) recharger()
   }
   let groupeChoisi = $state('')
   let groupeExpire = $state('')
   const rejoindre = async () => {
     if ((await executer(ecrire('PUT', `/groups/${groupeChoisi}/members/${enc(sub)}`, { expires_at: versIso(groupeExpire) }), 'Ajouté au groupe')) !== null) { groupeChoisi = ''; groupeExpire = ''; ajout = null; recharger() }
+  }
+  const amener = (el: HTMLElement) => {
+    el.querySelector<HTMLElement>('select, input')?.focus({ preventScroll: true })
+    el.scrollIntoView?.({ block: 'nearest' })
   }
   const copierIdentifiant = () => navigator.clipboard.writeText(sub).then(() => notify.ok('Identifiant copié.'), () => notify.fail('Copie impossible.'))
   const menu = (e: MouseEvent) => menuFrom(e.currentTarget as Element, [
@@ -147,14 +152,14 @@
     {@const c = detail.data.account}
     {@const d = detail.data}
     <header class="acc-tete">
-      {#if onBack}<BoutonIcone icone="gauche" label="Retour aux comptes" class="acc-retour" onclick={onBack} />{/if}
+      {#if onBack}<BoutonIcone icone="gauche" label="Retour aux utilisateurs" class="acc-retour" onclick={onBack} />{/if}
       <span class="acc-av acc-av--grand acc-av--{teinte(c.sub)}" aria-hidden="true">{initiales(c)}</span>
       <div class="acc-tete-t">
         <h2 class="perm-t">{nom}</h2>
-        <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">supprimé de Keycloak</Etiquette>{/if}</p>
+        <p class="v-note">{c.display_name && c.email ? `${c.email} · ` : ''}vu {quand(c.last_seen_at)}{#if !c.in_keycloak} · <Etiquette ton="danger">n’a plus de compte plbls.fr</Etiquette>{/if}</p>
       </div>
       <div class="acc-tete-a">
-        <Bouton variante="contour" compact aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d'un autre compte</Bouton>
+        <Bouton variante="contour" compact aria-expanded={ajout === 'copie'} onclick={() => basculer('copie')}>Copier les droits d’une autre personne</Bouton>
         <Bouton variante="lien" compact aria-pressed={vue === 'historique'} onclick={() => (vue = vue === 'historique' ? 'droits' : 'historique')}>{vue === 'historique' ? 'Revenir aux droits' : 'Historique'}</Bouton>
         <BoutonIcone icone="more" label="Autres actions" aria-haspopup="menu" onclick={menu} />
       </div>
@@ -183,8 +188,8 @@
     {/each}
 
     {#if ajout === 'copie'}
-      <div class="v-well acc-ajout-zone">
-        <h3 class="acc-sur">Copier les droits d'un autre compte</h3>
+      <div class="v-well acc-ajout-zone" {@attach amener}>
+        <h3 class="acc-sur">Copier les droits d’une autre personne</h3>
         {#if source}
           <form class="perm-form" onsubmit={(e) => { e.preventDefault(); void copier() }}>
             <p class="perm-en-ligne">Depuis <b>{nomCompte(source)}</b><Bouton variante="lien" compact onclick={() => (source = null)}>Changer</Bouton></p>
@@ -195,7 +200,7 @@
             <Bouton type="submit">Copier…</Bouton>
           </form>
         {:else}
-          <ChoixCompte id="acc-copie" label="Compte à copier" onPick={(x) => (source = x.sub === sub ? null : x)} />
+          <ChoixCompte id="acc-copie" label="Personne à copier" onPick={(x) => (source = x.sub === sub ? null : x)} />
         {/if}
       </div>
     {/if}
@@ -220,21 +225,21 @@
             <li class="acc-puce acc-puce--herite" title="Hérité du groupe : se règle dans l'onglet Groupes"><span class="acc-puce-k">rôle</span><b>{l.role}</b><span class="acc-puce-k">via {l.subject_label ?? 'un groupe'}</span></li>
           {/each}
           {#each d.rules as r (r.id)}
-            <li class="acc-puce" class:acc-puce--refus={r.effect === 'deny'} class:acc-puce--accord={r.effect === 'allow'} class:acc-obsolete={r.obsolete} title={r.note || undefined}><span class="acc-puce-k">{r.effect === 'allow' ? 'accord direct' : 'refus direct'}</span><b>{noms.get(r.permission)?.label ?? r.permission}</b>{#if r.resource !== '*'}<span class="acc-puce-k">sur <NomRessource type={typeDe(noms, r.permission)} id={r.resource} /></span>{/if}{#if r.expires_at}<span class="acc-puce-k">jusqu'au {quand(r.expires_at)}</span>{/if}<button class="acc-puce-x" aria-label="Supprimer la règle directe {noms.get(r.permission)?.label ?? r.permission}" onclick={() => supprimerRegle(r)}><Icon name="x" size={12} /></button></li>
+            <li class="acc-puce" class:acc-puce--refus={r.effect === 'deny'} class:acc-puce--accord={r.effect === 'allow'} class:acc-obsolete={r.obsolete} title={r.note || undefined}><span class="acc-puce-k">{r.effect === 'allow' ? 'donné à part' : 'refusé à part'}</span><b>{noms.get(r.permission)?.label ?? r.permission}</b>{#if r.resource !== '*'}<span class="acc-puce-k">sur <NomRessource type={typeDe(noms, r.permission)} id={r.resource} /></span>{/if}{#if r.expires_at}<span class="acc-puce-k">jusqu'au {quand(r.expires_at)}</span>{/if}<button class="acc-puce-x" aria-label="Retirer le droit à part {noms.get(r.permission)?.label ?? r.permission}" onclick={() => supprimerRegle(r)}><Icon name="x" size={12} /></button></li>
           {/each}
           <li><button class="acc-plus" aria-expanded={ajout === 'role'} onclick={() => basculer('role')}>+ Rôle</button></li>
           <li><button class="acc-plus" aria-expanded={ajout === 'groupe'} onclick={() => basculer('groupe')}>+ Groupe</button></li>
-          <li><button class="acc-plus" aria-expanded={ajout === 'regle'} onclick={() => basculer('regle')}>+ Règle directe</button></li>
+          <li><button class="acc-plus" aria-expanded={ajout === 'regle'} onclick={() => basculer('regle')}>+ Un droit à part</button></li>
         </ul>
         {#if ajout === 'role'}
-          <FormLiaison {catalogue} sujet="account" id={sub} onDone={() => { ajout = null; recharger() }} />
+          <div {@attach amener}><FormLiaison {catalogue} sujet="account" id={sub} onDone={() => { ajout = null; recharger() }} /></div>
         {:else if ajout === 'groupe'}
           {#if groupes.data === null}<Attente erreur={groupes.error} reessayer={groupes.reload} />
           {:else}
             {@const libres = groupes.data.filter((g) => !d.groups.some((x) => x.group_id === g.id))}
             {#if libres.length === 0}<p class="v-note">Aucun autre groupe : ils se créent dans l'onglet Groupes.</p>
             {:else}
-              <form class="perm-form" onsubmit={(e) => { e.preventDefault(); void rejoindre() }}>
+              <form class="perm-form" {@attach amener} onsubmit={(e) => { e.preventDefault(); void rejoindre() }}>
                 <div class="plbls-field"><label class="plbls-field__label" for="acc-gr">Groupe</label><select class="plbls-select" id="acc-gr" bind:value={groupeChoisi} required><option value="">Choisir…</option>{#each libres as g (g.id)}<option value={g.id}>{g.name}</option>{/each}</select></div>
                 <div class="plbls-field"><label class="plbls-field__label" for="acc-gr-x">Jusqu'au (facultatif)</label><ChampDate id="acc-gr-x" type="datetime-local" bind:value={groupeExpire} /></div>
                 <Bouton type="submit" disabled={!groupeChoisi}>Ajouter au groupe</Bouton>
@@ -242,15 +247,15 @@
             {/if}
           {/if}
         {:else if ajout === 'regle'}
-          <FormRegle {catalogue} sujet="account" id={sub} onDone={() => { ajout = null; recharger() }} />
+          <div {@attach amener}><FormRegle {catalogue} sujet="account" id={sub} onDone={() => { ajout = null; recharger() }} /></div>
         {/if}
       </section>
 
       <div class="acc-barre-f">
-        <h3 class="perm-t2">Ce qu'il peut faire</h3>
+        <h3 class="perm-t2">Ses droits</h3>
         {#if effectifs.data}
           <ChampRecherche class="acc-verifier" label="Que veux-tu vérifier ?" placeholder="Que veux-tu vérifier ?" bind:valeur={verifier} />
-          <Segments class="acc-filtres" label="Filtrer les permissions" bind:valeur={filtre} options={(Object.keys(FILTRES_EFFECTIFS) as FiltreEffectifs[]).map((v) => ({ valeur: v, label: FILTRES_EFFECTIFS[v].label, compte: compteurs[v] }))} />
+          <Segments class="acc-filtres" label="Filtrer les droits" bind:valeur={filtre} options={(Object.keys(FILTRES_EFFECTIFS) as FiltreEffectifs[]).map((v) => ({ valeur: v, label: FILTRES_EFFECTIFS[v].label, compte: compteurs[v] }))} />
         {/if}
       </div>
       {#if effectifs.data === null}
@@ -264,7 +269,7 @@
               {@const type = typeDe(noms, e.permission)}
               <li class="acc-droit" class:ouvert={ouverte === e.permission}>
                 <div class="acc-droit-l">
-                  <span class="acc-droit-n"><b>{p?.label ?? e.permission}</b><span class="v-mono v-mute">{e.permission}</span></span>
+                  <span class="acc-droit-n"><b>{p?.label ?? e.permission}</b></span>
                   <span class="acc-etat v-tag {ETATS[e.state].ton}"><Icon name={ICONES_ETAT[e.state]} size={12} />{ETATS[e.state].label}</span>
                   <span class="acc-droit-p">
                     {#if e.state === 'partiel'}
@@ -287,8 +292,9 @@
                           {#each donneurs as r (r.id)}<Bouton variante="contour" compact onclick={() => donnerRole(r)}>Donner le rôle {r.nom}</Bouton>{/each}
                         </li>
                       {:else}
-                        <li class="v-note">Un refus l'emporte toujours, d'où qu'il vienne. Pour le lever, supprime-le.</li>
+                        <li class="v-note">Un refus l'emporte toujours, d'où qu'il vienne. Pour le lever, retire-le.</li>
                       {/if}
+                      <li class="v-note">Nom technique : <span class="v-mono">{e.permission}</span></li>
                     </ol>
                     {#if type || e.rules.length}<div class="acc-essai">
                       {#if type}
@@ -309,7 +315,7 @@
             {/each}
           </ul>
         {:else}
-          <p class="v-note">{verifier.trim() ? 'Aucun droit ne correspond.' : filtre === 'distingue' ? 'Rien ne distingue ce compte : il a exactement ce que donne « Tout le monde ».' : 'Aucun droit ici.'}</p>
+          <p class="v-note">{verifier.trim() ? 'Aucun droit ne correspond.' : filtre === 'distingue' ? 'Rien ne le distingue : il a exactement ce que donne « Tout le monde ».' : 'Aucun droit ici.'}</p>
         {/each}
         {#if filtre === 'distingue' && !verifier.trim() && heritees > 0}
           <Bouton variante="discret" compact class="acc-heritees" onclick={() => (filtre = 'tout')}>Afficher les {heritees} autres droits</Bouton>

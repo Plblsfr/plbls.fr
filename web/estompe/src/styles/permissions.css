@@ -35,6 +35,15 @@
 .perm-act { text-align: right; white-space: nowrap; }
 .perm-vide { padding: 32px 16px; text-align: center; }
 @media (max-width: 800px) { .perm-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .perm-tb thead { display: none; }
+  .perm-tb, .perm-tb tbody, .perm-tb tr, .perm-tb td { display: block; }
+  .perm-tb tr { padding: 10px 0; border-bottom: 1px solid var(--trait); }
+  .perm-tb tbody tr:last-child { border-bottom: 0; }
+  .perm-tb td { padding: 2px 0; border: 0; }
+  .perm-tb td[data-c]::before { content: attr(data-c) ' : '; color: var(--gris); }
+  .perm-tb .perm-act { text-align: left; white-space: normal; }
+}
 .perm-suppr { padding: 4px 2px; border: 0; background: none; color: var(--danger); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .perm-suppr:hover { color: color-mix(in srgb, var(--danger) 80%, var(--encre)); }
 .perm-suppr:focus-visible { outline: none; border-radius: var(--r-xs); box-shadow: var(--anneau); }
