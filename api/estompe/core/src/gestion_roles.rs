@@ -1637,8 +1637,7 @@ mod tests {
         );
         assert!(!voit("ami").await);
         assert_eq!(
-            code(&e, "alice", "PUT", &chemin, &acces(true, &[&tous], &[&sid]))
-                .await,
+            code(&e, "alice", "PUT", &chemin, &acces(true, &[&tous], &[&sid])).await,
             (404, "not_found".into())
         );
         assert_eq!(
