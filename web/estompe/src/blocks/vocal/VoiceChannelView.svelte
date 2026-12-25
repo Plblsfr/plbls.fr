@@ -269,7 +269,7 @@
 <style>
   .vc-sujet { max-width: 100%; font-size: 14px; color: var(--gris); }
   @media (max-width: 400px) {
-    .vc-head h1 { display: -webkit-box; overflow: hidden; font-size: 16px; line-height: 1.1; white-space: normal; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .vc-head h1 { display: -webkit-box; overflow: hidden; font-size: 16px; line-height: 1.1; white-space: normal; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
     .vc-acts :global(.plbls-button) { padding-inline: 12px; }
     .vc-acts :global(.plbls-button .icon) { display: none; }
   }
