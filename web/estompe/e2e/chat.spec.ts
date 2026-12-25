@@ -182,7 +182,7 @@ test('un utilisateur extérieur ne voit ni le serveur ni les messages', async ({
   await activate(carol, 'carol')
   await expect(carol.getByRole('link', { name: 'Amis' })).toHaveCount(0)
   await carol.goto(E2E.app + '/#/s/00000000-0000-0000-0000-000000000000')
-  await expect(carol.getByText("Tu n'es dans aucun serveur")).toBeVisible()
+  await expect(carol.getByRole('heading', { name: "Ce salon n'existe plus, ou tu n'y as pas accès" })).toBeVisible()
 })
 
 test('le serveur est utilisable au téléphone', async ({ browser }) => {
