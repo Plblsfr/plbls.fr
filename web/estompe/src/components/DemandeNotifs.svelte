@@ -12,7 +12,7 @@
 </script>
 
 {#if aProposer()}
-  <Alerte icone="cloche" class="demande-notifs" titre="Recevoir une notification quand on t'écrit ?">
+  <Alerte icone="cloche" class="demande-notifs" titre="Recevoir une notification quand on t'écrit&nbsp;?">
     {aide || 'Pour ne pas rater un message quand Plbls est fermé.'}
     {#snippet action()}
       {#if !aide}<Bouton compact onclick={activer}>Activer</Bouton>{/if}

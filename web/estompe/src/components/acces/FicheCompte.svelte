@@ -82,9 +82,9 @@
     if ((await executer(ecrire('POST', '/bindings', { role_id: r.id, subject_kind: 'account', subject_id: sub }), 'Rôle donné')) !== null) recharger()
   }
 
-  const nom = $derived(detail.data?.account.display_name || demandes[0]?.name || (detail.data ? nomPersonne(detail.data.account) : ''))
   const entre = $derived(!effectifs.data || ['autorise', 'partiel'].includes(permissions.find((e) => e.permission === ENTRER)?.state ?? ''))
   const demandes = $derived(aTraiter.attentes.demandes.filter((x) => x.sub === sub))
+  const nom = $derived(detail.data?.account.display_name || demandes[0]?.name || (detail.data ? nomPersonne(detail.data.account) : ''))
   const demandeEntree = $derived(demandes.find((x) => x.permission === ENTRER))
   let accesDonne = $state(false)
   let occupe = $state(false)
