@@ -14,6 +14,7 @@ pub const MB_S_HEVC: u64 = 16_711_680;
 const DEBITS_KBPS: [[u32; 4]; 4] = [[5000, 8000, 12000, 14000], [8000, 12000, 18000, 20000], [12000, 25000, 35000, 40000], [25000, 45000, 70000, 80000]];
 const PIXELS: [u64; 4] = [1280 * 720, 1920 * 1080, 2560 * 1440, 3840 * 2160];
 const NON_PRIS_EN_CHARGE: &str = "non pris en charge par la carte graphique";
+const CARTE_DEPASSEE: &str = "Ta carte graphique ne va pas jusque-là.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Encodeur {
@@ -56,7 +57,7 @@ impl Reglages {
             return Err("niveau de réduction de bruit inconnu".into());
         }
         if self.quota_octets < QUOTA_MIN {
-            return Err("quota trop petit (1 Go au moins)".into());
+            return Err("place maximale trop petite (1 Go au moins)".into());
         }
         if self.micro_libelle.as_ref().is_some_and(|l| l.chars().count() > 256) {
             return Err("libellé du micro trop long".into());
@@ -161,17 +162,17 @@ pub fn duree_max_s(debit_total_kbps: u32, ram_libre: u64) -> u32 {
 
 fn raison_resolution(r: Resolution, ips: u32, m: &Materiel) -> Option<String> {
     if hauteur_cible(r).is_some_and(|h| h > m.source.1) {
-        return Some(format!("plus grand que l'image du jeu ({} × {})", m.source.0, m.source.1));
+        return Some(format!("C'est plus grand que l'image du jeu ({} × {}).", m.source.0, m.source.1));
     }
     let dim = dimensions(r, m.source);
-    (codec(dim, ips, m).is_none() && codec(dim, CADENCES[0], m).is_none()).then(|| NON_PRIS_EN_CHARGE.to_string())
+    (codec(dim, ips, m).is_none() && codec(dim, CADENCES[0], m).is_none()).then(|| CARTE_DEPASSEE.to_string())
 }
 
 fn raison_cadence(ips: u32, dim: (u32, u32), m: &Materiel) -> Option<String> {
     if ips > m.ecran_hz + 1 {
-        return Some(format!("écran en {} Hz", m.ecran_hz));
+        return Some(format!("Ton écran s'arrête à {} images par seconde.", m.ecran_hz));
     }
-    codec(dim, ips, m).is_none().then(|| NON_PRIS_EN_CHARGE.to_string())
+    codec(dim, ips, m).is_none().then(|| CARTE_DEPASSEE.to_string())
 }
 
 pub fn effectifs(r: &Reglages, m: &Materiel) -> Result<((u32, u32), u32, Codec), String> {
@@ -203,7 +204,7 @@ pub fn options(r: &Reglages, m: &Materiel) -> Options {
         resolutions: resolutions.collect(),
         cadences: cadences.collect(),
         duree_max_s: duree_max,
-        raison_duree: (duree_max < DUREE_MAX_S).then(|| format!("mémoire libre insuffisante ({libre:.1} Go libres)")),
+        raison_duree: (duree_max < DUREE_MAX_S).then(|| format!("Il reste {libre:.0} Go de mémoire libre sur ton PC.")),
         codec,
         debit_kbps: debit,
         memoire_octets: memoire_octets(total, r.duree_s.min(duree_max.max(DUREE_MIN_S))),
@@ -293,18 +294,18 @@ mod tests {
         let o = options(&Reglages::default(), &m);
         let resolution = |id| o.resolutions.iter().find(|r| r.id == id).unwrap();
         assert!(resolution(Resolution::R1440).disponible && resolution(Resolution::Native).disponible);
-        assert_eq!(resolution(Resolution::R4k).raison.as_deref(), Some("plus grand que l'image du jeu (2560 × 1440)"));
+        assert_eq!(resolution(Resolution::R4k).raison.as_deref(), Some("C'est plus grand que l'image du jeu (2560 × 1440)."));
         let cadence = |ips| o.cadences.iter().find(|c| c.ips == ips).unwrap();
         assert!(cadence(60).disponible);
-        assert_eq!(cadence(120).raison.as_deref(), Some("écran en 60 Hz"));
+        assert_eq!(cadence(120).raison.as_deref(), Some("Ton écran s'arrête à 60 images par seconde."));
         assert_eq!((o.codec, o.debit_kbps), (Codec::H264, 12000));
 
         let m = Materiel { hevc: None, ..materiel(144, (3840, 2160)) };
         let o = options(&Reglages { resolution: Resolution::R4k, ..Default::default() }, &m);
-        assert_eq!(o.cadences[2].raison.as_deref(), Some(NON_PRIS_EN_CHARGE));
+        assert_eq!(o.cadences[2].raison.as_deref(), Some(CARTE_DEPASSEE));
         assert!(o.cadences[1].disponible);
         let m = Materiel { h264: encodeur(MB_S_H264, 1920), hevc: None, ..materiel(144, (3840, 2160)) };
-        assert_eq!(options(&Reglages::default(), &m).resolutions[3].raison.as_deref(), Some(NON_PRIS_EN_CHARGE));
+        assert_eq!(options(&Reglages::default(), &m).resolutions[3].raison.as_deref(), Some(CARTE_DEPASSEE));
         assert!(options(&Reglages::default(), &materiel(59, (1920, 1080))).cadences[1].disponible);
     }
 
@@ -327,7 +328,7 @@ mod tests {
         let m = Materiel { ram_libre: 4 << 30, ..materiel(144, (3840, 2160)) };
         let o = options(&Reglages { resolution: Resolution::R4k, ips: 144, micro: true, ..Default::default() }, &m);
         assert_eq!(o.duree_max_s, limite);
-        assert_eq!(o.raison_duree.as_deref(), Some("mémoire libre insuffisante (4.0 Go libres)"));
+        assert_eq!(o.raison_duree.as_deref(), Some("Il reste 4 Go de mémoire libre sur ton PC."));
         let o = options(&Reglages::default(), &Materiel { ram_libre: 64 << 20, ..m });
         assert_eq!(o.duree_max_s, 0);
         assert!(options(&Reglages::default(), &materiel(60, (1920, 1080))).raison_duree.is_none());

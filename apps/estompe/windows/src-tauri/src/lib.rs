@@ -113,7 +113,7 @@ pub fn run() {
             mesures::mesures_demarrer, mesures::mesures_arreter, mesures::mesures_systeme, webview2_options::webview2_options_get, webview2_options::webview2_options_set,
             replay::replay_disponible, replay::replay_options, replay::replay_configurer, replay::replay_etat, replay::replay_sauvegarder, replay::replay_partage,
             replay::replay_clips, replay::replay_renommer, replay::replay_supprimer, replay::replay_ouvrir_dossier, replay::replay_stockage, replay::replay_vers_h264,
-            replay::replay_choisir_executable, replay::replay_choisir_dossier,
+            replay::replay_choisir_executable, replay::replay_choisir_dossier, replay::replay_fenetres,
             replay::montage_ouvrir, replay::montage_clip, replay::montage_projets, replay::montage_renommer, replay::montage_supprimer,
             replay::montage_enregistrer, replay::montage_exporter, replay::montage_annuler, replay::montage_exports,
             overlay_natif::overlay_natif_disponible, overlay_natif::overlay_natif_afficher, overlay_natif::overlay_natif_fermer,

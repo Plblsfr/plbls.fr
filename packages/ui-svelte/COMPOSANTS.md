@@ -169,7 +169,7 @@ Choisir une ou plusieurs personnes (ou un salon) : photo, nom affiché, pseudo e
 | `photo` | `Snippet<[personne]>` |  | Photo de la ligne, fournie par l’app. |
 | `label` | `string` |  | Nom accessible du champ et de la liste. |
 | `placeholder` | `string` | `'Nom ou pseudo'` | Texte indicatif. |
-| `choix` | `string[]` | `[]` | Clés choisies, liable (`bind:choix`). |
+| `choix` | `string[]` | `[]` | Clés choisies, liable (`bind:choix`). Sans `multiple`, le choix est oublié dès que le texte tapé le fait sortir de la liste : on n’agit jamais sur une ligne qu’on ne voit plus. |
 | `multiple` | `boolean` | `false` | Plusieurs personnes : toucher ajoute ou retire, les noms choisis se lisent sous le champ. |
 | `onchoix` | `(personne) => void` |  | Appelé à chaque choix, pour agir tout de suite. |
 | `action` | `string` |  | Mot affiché au bout de chaque ligne quand la toucher agit (« Envoyer », « Ajouter »). |
@@ -574,7 +574,7 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, app
 
 ### confirmer · garder · saisir
 
-`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide.
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis?, verifier? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide. `saisie.verifier(valeur)` fait le travail avant de fermer et rend un texte vide quand c’est bon ; sinon la boîte reste ouverte avec le texte tapé et ce refus sous le champ.
 
 ```svelte
 await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })

@@ -1,14 +1,21 @@
 /** Raccourci global du push-to-talk (app Windows) : la touche reste active quand une autre fenêtre a le focus. */
 import type { GlobalPttDriver } from '../../../../web/estompe/src/lib/platform'
-const failure = (code: string) => `La touche ${code.replace(/^(Key|Digit)/, '')} ne peut pas servir de raccourci global : elle est déjà prise par une autre application, ou non prise en charge. Choisis-en une autre.`
+import { touchesLisibles } from '../../../../web/estompe/src/lib/touches'
+
+const refus = $state<Record<string, string>>({})
+export const refusDe = (code: string) => refus[code] ?? ''
+
+const failure = (code: string) => `${touchesLisibles(code)} est déjà pris par un autre logiciel. Choisis une autre touche.`
 
 /** Enregistre `code` (KeyboardEvent.code) ; `onChange(true)` à l'appui, `onChange(false)` au relâchement. Renvoie la fonction qui le libère. */
 export async function registerGlobalPtt(code: string, onChange: (on: boolean) => void): Promise<() => Promise<void>> {
   const { register, unregister } = await import('@tauri-apps/plugin-global-shortcut')
   try {
     await register(code, (e) => onChange(e.state === 'Pressed'))
+    delete refus[code]
   } catch {
-    throw new Error(failure(code))
+    refus[code] = failure(code)
+    throw new Error(refus[code])
   }
   return () => unregister(code).catch(() => {})
 }
@@ -23,4 +30,4 @@ export async function checkGlobalPtt(code: string): Promise<string> {
   }
 }
 
-export const globalPtt: GlobalPttDriver = { register: registerGlobalPtt, check: checkGlobalPtt }
+export const globalPtt: GlobalPttDriver = { register: registerGlobalPtt, check: checkGlobalPtt, refus: refusDe }

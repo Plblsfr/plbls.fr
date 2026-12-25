@@ -112,6 +112,10 @@
     .entete-lanceur :global(:is(kbd, .v-kbd)) { display: none; }
     .entete-outils > :global(.plbls-button:has(svg):not(:only-child)) { width: 44px; min-width: 44px; height: 44px; padding: 0; gap: 0; font-size: 0; }
   }
+  @media (min-width: 721px) and (max-width: 1100px) {
+    .entete:has(:global(.entete-retour)):has(.entete-outils):has(.entete-action) .entete-lanceur { display: none; }
+    .entete:has(:global(.entete-retour)):has(.entete-outils):has(.entete-action):has(.entete-lanceur) :global(.entete-loupe) { display: inline-grid; }
+  }
   @media (max-width: 900px) {
     .entete { padding-left: var(--espace-2); }
     .entete-bande { gap: 6px; }

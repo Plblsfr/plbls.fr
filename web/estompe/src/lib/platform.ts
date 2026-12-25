@@ -68,6 +68,7 @@ export interface NotificationDriver {
 export interface GlobalPttDriver {
   register(code: string, onChange: (on: boolean) => void): Promise<() => Promise<void>>
   check(code: string): Promise<string>
+  refus(code: string): string
 }
 
 export interface DebugStore {
