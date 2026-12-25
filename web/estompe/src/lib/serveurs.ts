@@ -1,10 +1,7 @@
 import { confirmer } from '@plbls/ui-svelte'
 import { api } from './api'
-import { lienPublic } from './config'
 import { hrefs, router } from './route.svelte'
 import { app } from './store.svelte'
-
-export const creerLienInvitation = async (id: string) => lienPublic(hrefs.join((await api.createServerInvite(id)).code))
 
 export async function copier(texte: Promise<string>): Promise<boolean> {
   try {

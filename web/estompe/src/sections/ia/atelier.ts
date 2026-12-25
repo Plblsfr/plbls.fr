@@ -26,8 +26,8 @@ type Ev = Record<string, any>
 
 export const LOCAL = 'llama.cpp'
 export const INDEX_ATELIER_VIDE: IndexAtelier = { projets: [], sessions: [], contexte: 32768, modelePi: '', modeleClaude: '', roles: { dev: [], review: [], controle: [] }, tours: 2 }
-export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }, { valeur: 'orchestre', libelle: 'Orchestré' }]
-export const ROLES: { valeur: Role; libelle: string }[] = [{ valeur: 'dev', libelle: 'Dev' }, { valeur: 'review', libelle: 'Review' }, { valeur: 'controle', libelle: 'Contrôle' }]
+export const HARNAIS: { valeur: Harnais; libelle: string }[] = [{ valeur: 'pi', libelle: 'Pi' }, { valeur: 'claude', libelle: 'Claude Code' }, { valeur: 'orchestre', libelle: 'En équipe' }]
+export const ROLES: { valeur: Role; libelle: string }[] = [{ valeur: 'dev', libelle: 'Écriture' }, { valeur: 'review', libelle: 'Relecture' }, { valeur: 'controle', libelle: 'Vérification' }]
 export const TOURS_ATELIER = [1, 2, 3, 4]
 
 const EDITEURS: [RegExp, string][] = [
@@ -67,11 +67,11 @@ export function changerEditeur(roles: RolesAtelier, modele: string, editeur: str
 export function problemeRoles(roles: RolesAtelier, locaux: string[]): string {
   const connus = (l: RoleModele[]) => l.filter((m) => locaux.includes(m.modele))
   const r = { dev: connus(roles.dev), review: connus(roles.review), controle: connus(roles.controle) }
-  for (const { valeur, libelle } of ROLES) if (!r[valeur].length) return `Aucun modèle local pour le rôle ${libelle}.`
+  for (const { valeur, libelle } of ROLES) if (!r[valeur].length) return `Aucune IA de cet ordinateur pour le rôle ${libelle}.`
   const sansEditeur = [...r.dev, ...r.review, ...r.controle].find((m) => !m.editeur.trim())
   if (sansEditeur) return `Indique l’éditeur de ${sansEditeur.modele.slice(sansEditeur.modele.indexOf('/') + 1)}.`
   const seul = r.dev.find((d) => !r.review.some((x) => x.editeur.trim().toLowerCase() !== d.editeur.trim().toLowerCase()))
-  return seul ? `Il faut un modèle de review d’un autre éditeur que ${seul.editeur.trim()}.` : ''
+  return seul ? `Il faut une IA de relecture d’un autre éditeur que ${seul.editeur.trim()}.` : ''
 }
 
 export function rolesConnus(roles: RolesAtelier, locaux: string[]): RolesAtelier {
@@ -366,12 +366,12 @@ export function nomModele(modele: string): string {
 
 export const STATUTS: Record<StatutTache, { libelle: string; ton: 'neutre' | 'ok' | 'attention' | 'danger' | 'info' | 'rose' }> = {
   attente: { libelle: 'En attente', ton: 'neutre' },
-  dev: { libelle: 'En dev', ton: 'rose' },
+  dev: { libelle: 'En écriture', ton: 'rose' },
   a_relire: { libelle: 'À relire', ton: 'info' },
-  review: { libelle: 'En review', ton: 'rose' },
+  review: { libelle: 'En relecture', ton: 'rose' },
   ok: { libelle: 'Validée', ton: 'ok' },
   a_corriger: { libelle: 'À corriger', ton: 'attention' },
-  illisible: { libelle: 'Review illisible', ton: 'attention' },
+  illisible: { libelle: 'Relecture illisible', ton: 'attention' },
   correction: { libelle: 'En correction', ton: 'rose' },
   echec: { libelle: 'Échec', ton: 'danger' },
   fusionnee: { libelle: 'Fusionnée', ton: 'ok' },

@@ -224,12 +224,17 @@ pub async fn resume(
     let bilans = depenses::bilans(ps, &mvts);
     let b = &bilans[i];
     let total = b.total();
+    let en_cours = ctx.arrete.filter(|a| ps[i].fin > *a);
     let precedente = i.checked_sub(1).map(|j| {
         let (difference, rapport) = depenses::ecart(total, bilans[j].total());
-        json!({
+        let mut v = json!({
             "period": ctx.json(&ps[j]), "total": bilans[j].total(),
             "difference": difference, "change_bp": rapport,
-        })
+        });
+        if let Some(arrete) = en_cours {
+            v["same_day"] = au_meme_jour(ps[j], ps[i], arrete, &mvts, total);
+        }
+        v
     });
     let completes: Vec<usize> = (0..i)
         .rev()
@@ -255,6 +260,30 @@ pub async fn resume(
         "income": b.revenus,
         "savings": b.epargne,
     })))
+}
+
+fn au_meme_jour(
+    avant: Periode,
+    courante: Periode,
+    arrete: NaiveDate,
+    mvts: &[Mouvement],
+    total: i64,
+) -> Value {
+    let ecoules = u64::try_from((arrete - courante.debut).num_days()).unwrap_or(0);
+    let date = avant
+        .debut
+        .checked_add_days(Days::new(ecoules))
+        .map_or(avant.fin, |d| d.min(avant.fin));
+    let bilan = depenses::bilan(
+        mvts.iter()
+            .filter(|m| m.date >= avant.debut && m.date <= date),
+    );
+    let (difference, rapport) = depenses::ecart(total, bilan.total());
+    let (categories, a_confirmer) = bilan.repartition().json();
+    json!({
+        "date": date, "total": bilan.total(), "difference": difference, "change_bp": rapport,
+        "categories": categories, "to_confirm": a_confirmer,
+    })
 }
 
 pub async fn chercher(
@@ -297,7 +326,7 @@ pub async fn detail_categorie(
 ) -> Result<Response, Response> {
     let (categorie, genre) = if cle == A_CONFIRMER {
         (
-            json!({"key": A_CONFIRMER, "name": "À confirmer", "kind": null}),
+            json!({"key": A_CONFIRMER, "name": "À classer", "kind": null}),
             None,
         )
     } else {
@@ -392,8 +421,8 @@ pub async fn lister_abonnements(
     let depuis = arrete
         .checked_sub_days(Days::new(FENETRE_ABONNEMENTS))
         .unwrap_or(NaiveDate::MIN);
-    let lignes: Vec<(i64, String, Option<String>, NaiveDate, i64)> = sqlx::query_as(
-        "SELECT o.commercant_id, m.nom, o.categorie, o.date_comptee, o.montant
+    let lignes: Vec<(i64, String, Option<String>, NaiveDate, i64, String)> = sqlx::query_as(
+        "SELECT o.commercant_id, m.nom, o.categorie, o.date_comptee, o.montant, o.type
          FROM operations o JOIN commercants m ON m.id = o.commercant_id AND m.sub = o.sub
          WHERE o.sub = $1 AND o.sens = 'debit' AND o.categorie IS DISTINCT FROM 'epargne'
            AND o.date_comptee BETWEEN $2 AND $3",
@@ -406,13 +435,16 @@ pub async fn lister_abonnements(
     .map_err(bd)?;
     let paiements: Vec<Paiement> = lignes
         .into_iter()
-        .map(|(commercant, nom, categorie, date, montant)| Paiement {
-            commercant,
-            nom,
-            categorie,
-            date,
-            montant,
-        })
+        .map(
+            |(commercant, nom, categorie, date, montant, genre)| Paiement {
+                commercant,
+                nom,
+                categorie,
+                date,
+                montant,
+                carte: genre == "carte",
+            },
+        )
         .collect();
     let trouves = abonnements::detecter(&paiements, arrete);
     Ok(ok(&json!({

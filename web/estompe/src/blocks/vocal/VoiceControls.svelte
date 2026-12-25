@@ -4,6 +4,7 @@
   import { app } from '../../lib/store.svelte'
   import { prefs } from '../../lib/prefs.svelte'
   import { platform } from '../../lib/platform'
+  import { touchesLisibles } from '../../lib/touches'
   import { openSettings } from '../../lib/settings.svelte'
   import { hrefs, router } from '../../lib/route.svelte'
   import Quality from '../../components/Quality.svelte'
@@ -121,5 +122,6 @@
 {#if mutedTalking}<p class="small vwarn" role="status">Ton micro est coupé</p>{/if}
 
 {#if panel && prefs.ptt}
-  <p class="small v-mute vptt">Parler en appuyant : maintiens <kbd>{prefs.pttKey.replace(/^Key/, '')}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  <p class="small v-mute vptt">Parler en appuyant : maintiens <kbd>{touchesLisibles(prefs.pttKey)}</kbd>{voice.talking ? ' · tu parles' : ''}</p>
+  {#if platform.globalPtt?.refus(prefs.pttKey)}<p class="small vwarn" role="status">{platform.globalPtt.refus(prefs.pttKey)}</p>{/if}
 {/if}

@@ -200,7 +200,9 @@ pub async fn lister_voyages(State(state): State<AppState>, p: Personne) -> Repon
                     'jours', jsonb_array_length(coalesce(v.calcul->'jours', '[]'::jsonb)),
                     'distance_m', coalesce(v.calcul->'totaux'->'distance_m', '0'::jsonb),
                     'duree_conduite_s', coalesce(v.calcul->'totaux'->'duree_conduite_s', '0'::jsonb),
-                    'total_cents', coalesce(v.calcul->'totaux'->'total_cents', '0'::jsonb)) END,
+                    'total_cents', coalesce(v.calcul->'totaux'->'total_cents', '0'::jsonb),
+                    'fin_at', v.calcul->'jours'->-1->'arrivee'->'heure',
+                    'apercu', v.calcul->'apercu') END,
                 ARRAY(SELECT e.nom FROM voyage_etapes e WHERE e.voyage_id=v.id AND e.nom<>'' ORDER BY e.position)
              FROM voyages v WHERE v.user_sub=$1 ORDER BY v.updated_at DESC, v.id LIMIT $2",
             servers::horodatage("e.depart_at"),
@@ -1524,6 +1526,11 @@ mod tests {
         );
         let liste = ok(&e, "alice", "GET", "/voyages", Value::Null).await;
         assert_eq!(liste[0]["resume"]["jours"], 1);
+        assert_eq!(liste[0]["resume"]["apercu"], v["calcul"]["apercu"]);
+        assert_eq!(
+            liste[0]["resume"]["fin_at"],
+            v["calcul"]["jours"][0]["arrivee"]["heure"]
+        );
         let v = ok(
             &e,
             "alice",

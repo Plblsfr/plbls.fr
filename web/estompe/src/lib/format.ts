@@ -51,11 +51,16 @@ export function oldestSince(ps: { since?: string }[] | undefined): number | null
   return t.length ? Math.min(...t) : null
 }
 
-/** Jeu d'après le nom d'un replay (`{jeu}_AAAA-MM-JJ_HH-MM-SS.mp4`, même règle que `game_of` côté Rust) ; vide pour un autre nom. */
-export function gameOfName(name: string): string {
-  const m = /^(.+)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$/i.exec(name)
-  return m ? m[1].replace(/_/g, ' ') : ''
+const NOM_CLIP = /^(.+?)[ _](\d{4})-(\d\d)-(\d\d)[ _](\d\d)-(\d\d)-(\d\d)(.*?)(\.mp4)?$/i
+
+export function lireNomClip(nom: string): { jeu: string; date: Date; suite: string } | null {
+  const m = NOM_CLIP.exec(nom)
+  if (!m) return null
+  const [annee, mois, jour, heure, minute, seconde] = m.slice(2, 8).map(Number)
+  return { jeu: m[1].replace(/_/g, ' '), date: new Date(annee, mois - 1, jour, heure, minute, seconde), suite: m[8] }
 }
+
+export const gameOfName = (name: string) => (/\.mp4$/i.test(name) && lireNomClip(name)?.jeu) || ''
 
 export function phraseVocal(occupes: { nom: string; pseudos: string[] }[]): string {
   const salons = occupes.filter((o) => o.pseudos.length)

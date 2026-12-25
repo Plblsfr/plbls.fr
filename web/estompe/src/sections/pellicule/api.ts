@@ -1,6 +1,7 @@
 import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
 import type { Cible } from '../../components/Partager.svelte'
 import { config } from '../../lib/config'
+import { estPanne } from '../../lib/ui'
 import type { Retouche as RetoucheComplete } from './editeur/modele'
 import type { Retouche } from './retouche'
 
@@ -23,6 +24,7 @@ export interface Media {
   taken_at: string
   latitude: number | null
   longitude: number | null
+  place?: string | null
   camera: string | null
   device: string | null
   source_id: string | null
@@ -51,7 +53,7 @@ export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
 export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string; edits?: Retouche | null }
 export type Variante = 'thumbnail' | 'preview' | 'original' | 'video' | 'edited' | 'edited/thumbnail'
 export interface Avancement { remaining: number; queue: number; eta_seconds: number | null }
-export interface Recherche { q?: string; person?: string; faces?: 'solo' | 'group' }
+export interface Recherche { q?: string; person?: string; faces?: 'solo' | 'group'; zone?: string }
 export interface Mois { month: string; count: number }
 export interface Lieu { id: string; latitude: number; longitude: number; taken_at: string; thumbnail: boolean }
 export interface PersonneVue { id: string; name: string | null; hidden?: boolean; count: number; cover_id: string | null; cover_box: [number | null, number | null, number | null, number | null] }
@@ -68,7 +70,7 @@ export const urlFichier = (id: string, v: Variante) => `${PELLICULE_URL}/media/$
 export const pelliculeApi = {
   me: () => requestAt<PelliculeMe>(PELLICULE_URL, 'GET', '/me', undefined, { discret: true }),
   lister: (filtre: Filtre, curseur?: string | null, limite = 200, r: Recherche = {}) =>
-    appel<Page>('GET', `/media?${new URLSearchParams({ filter: filtre, limit: String(limite), ...(curseur ? { cursor: curseur } : {}), ...(r.q ? { q: r.q } : {}), ...(r.person ? { person: r.person } : {}), ...(r.faces ? { faces: r.faces } : {}) })}`),
+    appel<Page>('GET', `/media?${new URLSearchParams({ filter: filtre, limit: String(limite), ...(curseur ? { cursor: curseur } : {}), ...(r.q ? { q: r.q } : {}), ...(r.person ? { person: r.person } : {}), ...(r.faces ? { faces: r.faces } : {}), ...(r.zone ? { zone: r.zone } : {}) })}`),
   avancement: () => appel<Avancement>('GET', '/processing'),
   frise: () => appel<{ months: Mois[] }>('GET', '/timeline'),
   lieux: () => appel<{ places: Lieu[] }>('GET', '/places'),
@@ -140,10 +142,10 @@ export function precharger(m: Media | undefined): void {
 }
 
 export function message(e: unknown, defaut: string): string {
+  if (estPanne(e)) return 'Le serveur de Pellicule ne répond pas. Réessaie dans un instant.'
   if (!(e instanceof ApiError)) return defaut
   if (e.status === 403) return 'Action réservée au propriétaire.'
   if (e.status === 404) return 'Introuvable : supprimé ou plus partagé.'
   if (e.status === 409 && e.code === 'processing') return 'Encore en cours de traitement.'
-  if (e.status === 0) return 'Le serveur de Pellicule ne répond pas.'
   return e.message || defaut
 }

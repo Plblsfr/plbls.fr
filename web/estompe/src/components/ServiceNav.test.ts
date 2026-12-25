@@ -17,7 +17,7 @@ describe('ServiceNav', () => {
     const vue = afficher()
     expect(vue.getByRole('heading', { name: 'Tirelire' })).toBeInTheDocument()
     expect(onglets(vue, 'Tirelire')).toEqual([
-      ['Mois', '#/tirelire', 'page'], ['Évolution', '#/tirelire/evolution', null], ['Abonnements', '#/tirelire/abonnements', null], ['Importer', '#/tirelire/import', null],
+      ['Mois', '#/tirelire', 'page'], ['Évolution', '#/tirelire/evolution', null], ['Réguliers', '#/tirelire/abonnements', null], ['Importer', '#/tirelire/import', null],
     ])
   })
 

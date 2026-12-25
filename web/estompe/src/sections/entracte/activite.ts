@@ -55,7 +55,7 @@ export type ActivitySystem = {
 
 export type Gauge = { label: string; percent: number | null; detail: string; tone: '' | 'att' | 'dgr' }
 
-const DISQUES: Record<ActivityDisk['name'], string> = { medias: 'Médias', transcoding: 'Transcodage' }
+const DISQUES: Record<ActivityDisk['name'], string> = { medias: 'Médias', transcoding: 'Conversion' }
 
 export const octets = (n: number | null | undefined) => (n === 0 ? '0 o' : bytes(n) || '—')
 
@@ -69,12 +69,11 @@ export function cpuLabel(cpu: number | null | undefined): string {
 
 export function gauges(s: ActivitySystem): Gauge[] {
   const cpu = s.cpu.percent == null ? null : Math.round(s.cpu.percent)
-  const charge = s.cpu.load ? ` · charge ${s.cpu.load.map((l) => l.toLocaleString('fr-FR', { maximumFractionDigits: 2 })).join(' / ')}` : ''
-  const coeurs = `${s.cpu.cores} cœur${s.cpu.cores > 1 ? 's' : ''}${s.container.cpus ? ` (conteneur limité à ${s.container.cpus.toLocaleString('fr-FR', { maximumFractionDigits: 1 })})` : ''}`
+  const coeurs = `${s.cpu.cores} cœur${s.cpu.cores > 1 ? 's' : ''}${s.container.cpus ? ` (limité à ${s.container.cpus.toLocaleString('fr-FR', { maximumFractionDigits: 1 })})` : ''}`
   const utilisee = s.memory.total != null && s.memory.available != null ? s.memory.total - s.memory.available : null
-  const conteneur = s.container.memory_used != null ? ` · conteneur ${octets(s.container.memory_used)}${s.container.memory_limit ? ` sur ${octets(s.container.memory_limit)}` : ''}` : ''
+  const conteneur = s.container.memory_used != null ? ` · dont ${octets(s.container.memory_used)}${s.container.memory_limit ? ` sur ${octets(s.container.memory_limit)}` : ''} pour les films` : ''
   const liste: Gauge[] = [
-    { label: 'Processeur', percent: cpu, detail: `${coeurs}${charge}`, tone: tone(cpu) },
+    { label: 'Processeur', percent: cpu, detail: coeurs, tone: tone(cpu) },
     { label: 'Mémoire', percent: part(utilisee, s.memory.total), detail: `${octets(utilisee)} sur ${octets(s.memory.total)}${conteneur}`, tone: tone(part(utilisee, s.memory.total)) },
   ]
   for (const d of s.disks) {

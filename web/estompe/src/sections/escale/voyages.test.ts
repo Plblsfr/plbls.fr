@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte'
 import { render } from '@testing-library/svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ServerRail from '../../components/ServerRail.svelte'
@@ -6,6 +7,10 @@ import { app } from '../../lib/store.svelte'
 import type { voyagesApi } from './api'
 import { depotMemoire, ecrireIndex, lireIndex } from './depot'
 import { calculEssai, ID_VOYAGE, partageEssai, voyageEssai } from './essais'
+import { cranSuivant } from './feuillebas'
+import { heureNuit } from './etapes'
+import { nommerNuits, rangerLieux, lireLieux } from './geocodage'
+import { ordonner } from './ordre'
 import { EtatVoyages, horsReseau, messageCalcul, voyagesActifs } from './voyages.svelte'
 
 type Api = typeof voyagesApi
@@ -27,11 +32,11 @@ describe('section Voyages (Escale)', () => {
   it('retire l’entrée Voyages du rail sans accès à Escale', () => {
     Element.prototype.scrollIntoView ??= () => {}
     app.escale = true
-    const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
+    const avec = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(avec.container.querySelector('a[href="#/voyages"]')).not.toBeNull()
     avec.unmount()
     app.escale = false
-    const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {} })
+    const sans = render(ServerRail, { onadd: () => {}, onserver: () => {}, replie: false, onbascule: () => {}, deplie: createRawSnippet(() => ({ render: () => '<span></span>' })) })
     expect(sans.container.querySelector('a[href^="#/voyages"]')).toBeNull()
   })
 })
@@ -105,5 +110,44 @@ describe('état des voyages hors ligne (C11)', () => {
     const enLigne = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     expect(messageCalcul(new TypeError('x'))).toBe('Pas de réseau : réessaie une fois reconnecté.')
     enLigne.mockRestore()
+  })
+})
+
+describe('finitions de la surface', () => {
+  it('range les voyages : le plus proche d’abord, sans date à la fin, les passés du plus récent au plus ancien', () => {
+    const v = (titre: string, depart_at: string | null) => ({ id: titre, titre, depart_at, updated_at: '', calcule_at: null, resume: null })
+    const liste = [v('sans date', null), v('loin', '2027-04-01T08:00:00Z'), v('proche', '2027-01-02T08:00:00Z')]
+    expect(ordonner(liste, 'avenir').map((x) => x.titre)).toEqual(['proche', 'loin', 'sans date'])
+    expect(ordonner(liste.slice(1), 'passes').map((x) => x.titre)).toEqual(['loin', 'proche'])
+  })
+
+  it('propose la nuit à mi-parcours quand l’arrivée est avant 19 h', () => {
+    expect(heureNuit('2026-06-13T06:00:00Z', '2026-06-13T15:00:00Z')).toBe('12:30')
+    expect(heureNuit('2026-06-13T06:00:00Z', '2026-06-13T20:00:00Z')).toBe('19:00')
+    expect(heureNuit('2026-06-13T06:00:00Z', '2026-06-14T06:00:00Z')).toBe('19:00')
+  })
+
+  it('suit la feuille au doigt : la position la plus proche, ou la suivante après un petit geste', () => {
+    const h = [168, 330, 600]
+    expect(cranSuivant(h, 1, 340)).toBe(1)
+    expect(cranSuivant(h, 1, 420)).toBe(2)
+    expect(cranSuivant(h, 1, 260)).toBe(0)
+    expect(cranSuivant(h, 1, 120)).toBe(0)
+    expect(cranSuivant(h, 2, 700)).toBe(2)
+  })
+
+  it('range les communes, puis les lieux connus, puis les adresses', () => {
+    const f = (p: object, lon = -1) => ({ geometry: { coordinates: [lon, 47] as [number, number] }, properties: p })
+    const adresses = lireLieux({ features: [f({ type: 'street', name: 'Route de Nantes', city: 'Vertou' }), f({ type: 'municipality', city: 'Nantes', name: 'Nantes' }, -1.5)] })
+    const connus = lireLieux({ features: [f({ name: ['Aéroport de Nantes-Atlantique'], city: ['Bouguenais'], category: ['aérodrome'], score: 0.85 }, -1.6), f({ name: ['Camping'], category: ['camping'], score: 0.3 }), f({ name: ['La Rochelle'], category: ['lieu-dit habité'], score: 0.9 })] })
+    expect(rangerLieux('nantes', adresses, connus).map((l) => l.nom)).toEqual(['Nantes', 'Aéroport de Nantes-Atlantique', 'Route de Nantes'])
+    expect(rangerLieux('12 route de Nantes', adresses, connus)[0].nom).toBe('Route de Nantes')
+  })
+
+  it('nomme la ville d’une nuit placée par le calcul, et le départ du lendemain', async () => {
+    const jours = calculEssai.jours.map((j, i) => ({ ...j, arrivee: i ? j.arrivee : { ...j.arrivee, nom: '' }, depart: i ? { ...j.depart, nom: '' } : j.depart }))
+    const c = await nommerNuits({ ...calculEssai, jours }, async () => 'Nevers')
+    expect([c.jours[0].arrivee.nom, c.jours[1].depart.nom]).toEqual(['Nevers', 'Nevers'])
+    expect(await nommerNuits(calculEssai, async () => 'Nevers')).toBe(calculEssai)
   })
 })

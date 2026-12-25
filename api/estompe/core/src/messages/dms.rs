@@ -1,5 +1,16 @@
 use super::*;
 
+type LigneDm = (
+    String,
+    String,
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
 pub(super) fn vue_dm(id: &str, autre: &(String, String, String), en_ligne: bool) -> Value {
     let (autre_id, pseudo, sub) = autre;
     json!({ "id": id, "other": { "id": autre_id, "pseudo": pseudo, "sub": sub }, "online": en_ligne })
@@ -10,21 +21,29 @@ pub(super) async fn lister_dms(
     ActiveUser(u): ActiveUser,
 ) -> Result<Response, Response> {
     let pool = pool(&state)?;
-    let lignes = sqlx::query_as::<_, (String, String, String, String)>(
-        "SELECT d.id::text, o.id::text, o.pseudo, o.keycloak_sub FROM dm_conversations d
+    let lignes = sqlx::query_as::<_, LigneDm>(sqlx::AssertSqlSafe(format!(
+        "SELECT d.id::text, o.id::text, o.pseudo, o.keycloak_sub, m.id::text, m.author_id::text, m.content, {}
+         FROM dm_conversations d
          JOIN users o ON o.id = CASE WHEN d.user_a=$1::uuid THEN d.user_b ELSE d.user_a END
+         LEFT JOIN LATERAL (SELECT id, author_id, content, created_at FROM messages WHERE dm_id = d.id ORDER BY id DESC LIMIT 1) m ON true
          WHERE d.user_a=$1::uuid OR d.user_b=$1::uuid
-         ORDER BY COALESCE((SELECT max(id) FROM messages WHERE dm_id = d.id), 0) DESC, d.created_at DESC",
-    )
+         ORDER BY COALESCE(m.id, 0) DESC, d.created_at DESC",
+        horodatage("m.created_at"),
+    )))
     .bind(&u.id)
     .fetch_all(pool)
     .await
     .map_err(bd)?;
     let sortie: Vec<Value> = lignes
         .into_iter()
-        .map(|(id, oid, pseudo, sub)| {
+        .map(|(id, oid, pseudo, sub, message, auteur, texte, date)| {
             let en_ligne = state.hub().online(&oid);
-            vue_dm(&id, &(oid, pseudo, sub), en_ligne)
+            let mut vue = vue_dm(&id, &(oid, pseudo, sub), en_ligne);
+            vue["last_message"] = match (message, date) {
+                (Some(message), Some(date)) => json!({ "id": message, "author_id": auteur, "content": texte, "created_at": rfc3339(&date) }),
+                _ => Value::Null,
+            };
+            vue
         })
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(sortie)))

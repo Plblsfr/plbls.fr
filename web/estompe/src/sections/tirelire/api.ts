@@ -92,7 +92,8 @@ export interface Periodes { periods: Periode[]; known_through: string | null }
 
 export interface LigneResume { key: CleCategorie; name: string; amount: number; share_bp: number | null; operations: number }
 export interface LigneAConfirmer { key: 'a_confirmer'; name: string; amount: number; share_bp: number | null; operations: number }
-export interface Reference { period: Periode; total: number; difference: number; change_bp: number | null }
+export interface MemeJour { date: string; total: number; difference: number; change_bp: number | null; categories: LigneResume[]; to_confirm: LigneAConfirmer }
+export interface Reference { period: Periode; total: number; difference: number; change_bp: number | null; same_day?: MemeJour }
 export interface Moyenne { periods: string[]; total: number; difference: number; change_bp: number | null }
 
 export interface Resume {
@@ -173,9 +174,9 @@ export function messageErreur(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 401) return 'Ta session a expiré. Reconnecte-toi pour continuer.'
     if (e.code === 'bad_origin') return 'Cette adresse de l’app n’est pas autorisée par Tirelire.'
-    if (e.code === 'too_soon') return 'Déjà synchronisé il y a moins d’un quart d’heure.'
+    if (e.code === 'too_soon') return 'Déjà mis à jour il y a moins d’un quart d’heure.'
     if (e.code === 'bank_rate_limited') return 'Ta banque limite le nombre de lectures par jour. Réessaie dans quelques heures.'
-    if (e.code === 'link_inactive') return 'L’accès à ta banque a expiré. Reconnecte-la pour reprendre la synchronisation.'
+    if (e.code === 'link_inactive') return 'L’accès à ta banque a expiré. Reconnecte-la pour reprendre les mises à jour.'
     if (e.code === 'bank_unavailable') return 'La connexion bancaire n’est pas configurée sur le serveur.'
     if (e.code === 'bank_error') return 'Ta banque ou Enable Banking n’a pas répondu. Réessaie plus tard.'
     if (e.code === 'unknown_bank') return 'Cette banque n’est plus proposée.'

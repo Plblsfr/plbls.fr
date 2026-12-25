@@ -2,7 +2,7 @@
   import { Icon, Loader, duree } from '@plbls/ui-svelte'
   import type { Media } from './api'
   import PelliculeImage from './PelliculeImage.svelte'
-  import { parJour, parMois, plage, titreJour } from './vues'
+  import { enBlocs, jourCourt, parJour, parMois, plage, titreJour } from './vues'
 
   let { medias, choisis, suite = false, enCours = false, onouvrir, onchoisir, onplus }: {
     medias: Media[]
@@ -37,8 +37,14 @@
     ancre = m.id
   }
 
+  const finDAppuiLong = () => {
+    const oui = appuiLong
+    appuiLong = false
+    return oui
+  }
+
   const cliquer = (e: MouseEvent, m: Media) => {
-    if (appuiLong) { appuiLong = false; return }
+    if (finDAppuiLong()) return
     if (selection || e.ctrlKey || e.metaKey || e.shiftKey) basculer(m, e)
     else onouvrir(m)
   }
@@ -78,38 +84,59 @@
   }
 </script>
 
-<svelte:window onpointerup={lacher} onpointercancel={lacher} />
+<svelte:window onpointerdowncapture={finDAppuiLong} onpointerup={lacher} onpointercancel={lacher} />
+
+{#snippet coche(medias: Media[], label: string)}
+  {@const tout = tous(medias)}
+  <button type="button" class="pel-coche" class:on={tout} aria-pressed={tout} aria-label={label} onclick={() => onchoisir(medias.map((m) => m.id), !tout)}><Icon name="ok" size={12} /></button>
+{/snippet}
+
+{#snippet tuile(m: Media)}
+  {@const on = choisis.has(m.id)}
+  <div class="pel-tuile" class:on data-id={m.id}>
+    <button type="button" class="pel-tuile-ouvrir" aria-label={`${m.kind === 'video' ? 'Vidéo' : 'Photo'} ${m.name}`} onclick={(e) => cliquer(e, m)} onpointerdown={(e) => appuyer(e, m)} oncontextmenu={(e) => e.preventDefault()}>
+      <PelliculeImage media={m} />
+      {#if m.kind === 'video'}<span class="pel-badge"><Icon name="lecture" size={10} />{m.duration_ms ? duree(m.duration_ms / 1000) : ''}</span>{/if}
+      {#if m.favorite}<span class="pel-fav" aria-label="Favori"><Icon name="coeurplein" size={14} /></span>{/if}
+      {#if m.state === 'processing'}<span class="pel-traitement">Traitement…</span>{/if}
+    </button>
+    <button type="button" class="pel-coche pel-tuile-coche" class:on aria-pressed={on} aria-label={`Choisir ${m.name}`} onclick={(e) => { if (!finDAppuiLong()) basculer(m, e) }}><Icon name="ok" size={12} /></button>
+  </div>
+{/snippet}
 
 <div class="pel-grille" use:bloquerDefilement onpointermove={bouger} role="presentation">
   {#each mois as g (g.cle)}
-    {@const tout = tous(deMois(g))}
     <section class="pel-mois" aria-label={g.titre}>
       <header class="pel-mois-tete">
-        <button type="button" class="pel-coche" class:on={tout} aria-pressed={tout} aria-label={`Choisir tout ${g.titre}`} onclick={() => onchoisir(deMois(g).map((m) => m.id), !tout)}><Icon name="ok" size={12} /></button>
         <h2>{g.titre}</h2>
+        {@render coche(deMois(g), `Choisir tout ${g.titre}`)}
       </header>
-      {#each g.jours as j (j.cle)}
-        {@const toutJour = tous(j.medias)}
-        <section class="pel-jour" data-cle={j.cle} aria-label={titreJour(j.cle)}>
-          <header class="pel-jour-tete">
-            <button type="button" class="pel-coche" class:on={toutJour} aria-pressed={toutJour} aria-label="Choisir tout ce jour" onclick={() => onchoisir(j.medias.map((m) => m.id), !toutJour)}><Icon name="ok" size={12} /></button>
-            <h3>{titreJour(j.cle)}</h3>
-          </header>
-          <ul class="pel-tuiles">
-            {#each j.medias as m (m.id)}
-              {@const on = choisis.has(m.id)}
-              <li class="pel-tuile" class:on data-id={m.id}>
-                <button type="button" class="pel-tuile-ouvrir" aria-label={`${m.kind === 'video' ? 'Vidéo' : 'Photo'} ${m.name}`} onclick={(e) => cliquer(e, m)} onpointerdown={(e) => appuyer(e, m)} oncontextmenu={(e) => e.preventDefault()}>
-                  <PelliculeImage media={m} />
-                  {#if m.kind === 'video'}<span class="pel-badge"><Icon name="lecture" size={10} />{m.duration_ms ? duree(m.duration_ms / 1000) : ''}</span>{/if}
-                  {#if m.favorite}<span class="pel-fav" aria-label="Favori"><Icon name="coeurplein" size={14} /></span>{/if}
-                  {#if m.state === 'processing'}<span class="pel-traitement">Traitement…</span>{/if}
-                </button>
-                <button type="button" class="pel-coche pel-tuile-coche" class:on aria-pressed={on} aria-label={`Choisir ${m.name}`} onclick={(e) => basculer(m, e)}><Icon name="ok" size={12} /></button>
-              </li>
+      {#each enBlocs(g.jours) as b (b.jours[0].cle)}
+        {#if b.court}
+          <ul class="pel-tuiles pel-courts">
+            {#each b.jours as j (j.cle)}
+              {#each j.medias as m, k (m.id)}
+                <li class:pel-jour={k === 0} data-cle={k === 0 ? j.cle : undefined}>
+                  <div class="pel-date">
+                    {#if k === 0}<h3 title={titreJour(j.cle)}>{jourCourt(j.cle)}</h3>{@render coche(j.medias, 'Choisir tout ce jour')}{/if}
+                  </div>
+                  {@render tuile(m)}
+                </li>
+              {/each}
             {/each}
           </ul>
-        </section>
+        {:else}
+          {@const j = b.jours[0]}
+          <section class="pel-jour" data-cle={j.cle} aria-label={titreJour(j.cle)}>
+            <header class="pel-jour-tete">
+              <h3>{titreJour(j.cle)}</h3>
+              {@render coche(j.medias, 'Choisir tout ce jour')}
+            </header>
+            <ul class="pel-tuiles">
+              {#each j.medias as m (m.id)}<li>{@render tuile(m)}</li>{/each}
+            </ul>
+          </section>
+        {/if}
       {/each}
     </section>
   {/each}

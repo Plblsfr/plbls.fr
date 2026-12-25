@@ -10,6 +10,7 @@ const MOTS: Record<string, string> = {
   [hrefs.films('movies')]: 'cinéma',
   [hrefs.films('seen')]: 'déjà vus regardés',
   [hrefs.films('requests')]: 'demander un film une série',
+  [hrefs.films('reglages')]: 'langue audio sous-titres français épisodes notifications',
   [hrefs.stats()]: 'temps actif cette semaine chiffres',
   [hrefs.stats('trophees')]: 'médailles collection',
   [hrefs.stats('recaps')]: 'bilan mois année',
@@ -29,7 +30,7 @@ const MOTS: Record<string, string> = {
   [hrefs.admin('vigie')]: 'pannes alertes',
   [hrefs.admin('reports')]: 'bugs',
 }
-const REGLAGES = [hrefs.stats('partage'), hrefs.voyages('vehicules')]
+const REGLAGES = [hrefs.films('reglages'), hrefs.stats('partage'), hrefs.voyages('vehicules')]
 
 export function lieux(): Lieu[] {
   const ici: Route = { name: 'home' }

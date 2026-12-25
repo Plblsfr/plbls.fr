@@ -476,11 +476,15 @@ async fn traiter(
         .pris_le
         .filter(|(_, exacte)| *exacte || !date_fiable)
         .map(|(d, _)| d);
+    let lieu = infos
+        .latitude
+        .zip(infos.longitude)
+        .map(|(la, lo)| crate::lieux::trouver(la, lo));
     sqlx::query(
         "UPDATE medias SET etat = 'pret', sel = $2, mime = $3, largeur = $4, hauteur = $5, duree_ms = $6,
              pris_le = COALESCE($7, pris_le), latitude = $8, longitude = $9, appareil_photo = $10,
              taille_miniature = $11, taille_apercu = $12, taille_video = $13, video_directe = $14,
-             revision = nextval('revision')
+             lieu = $15, lieu_cle = $16, revision = nextval('revision')
          WHERE id = $1",
     )
     .bind(id)
@@ -497,6 +501,8 @@ async fn traiter(
     .bind(tailles[1])
     .bind(tailles[2])
     .bind(derives.directe)
+    .bind(lieu.as_ref().map(|l| &l.nom))
+    .bind(lieu.as_ref().map(|l| &l.cle))
     .execute(state.pool())
     .await
     .map_err(|e| e.to_string())?;

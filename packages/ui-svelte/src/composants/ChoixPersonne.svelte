@@ -43,6 +43,13 @@
     onchoix?.(p)
   }
 
+  function saisie(texte: string) {
+    active = texte.trim() ? 0 : -1
+    if (multiple || !filtrer || !choix.length) return
+    const restent = filtrerPersonnes(gens, texte).slice(0, MAX).map((p) => p.cle)
+    choix = choix.filter((c) => restent.includes(c))
+  }
+
   function aller(i: number) {
     active = i
     liste?.querySelector(`#${CSS.escape(`${uid}-${i}`)}`)?.scrollIntoView?.({ block: 'nearest' })
@@ -66,7 +73,7 @@
 </script>
 
 <div class="choix-personne">
-  <ChampRecherche {...reste} {label} {placeholder} bind:valeur={recherche} bind:element aria-controls="{uid}-liste" aria-autocomplete="list" aria-activedescendant={courant >= 0 ? `${uid}-${courant}` : undefined} oninput={(v) => (active = v.trim() ? 0 : -1)} {onkeydown} />
+  <ChampRecherche {...reste} {label} {placeholder} bind:valeur={recherche} bind:element aria-controls="{uid}-liste" aria-autocomplete="list" aria-activedescendant={courant >= 0 ? `${uid}-${courant}` : undefined} oninput={saisie} {onkeydown} />
   {#if choisis.length}<p class="cp-note">{choisis.length > 1 ? `${choisis.length} personnes : ` : ''}{choisis.map((p) => p.nom).join(', ')}</p>{/if}
   {#if proposes.length}
     <ul bind:this={liste} class="cp-liste" id="{uid}-liste" role="listbox" aria-label={label} aria-multiselectable={multiple || undefined}>

@@ -50,6 +50,11 @@ export class RechercheVive<T> {
     return this.#promesse
   }
 
+  relancer(saisie: string): Promise<T[]> {
+    this.#promesse = undefined
+    return this.lancer(saisie)
+  }
+
   async premier(saisie: string, ouvrir: (r: T) => void) {
     const [r] = await this.lancer(saisie)
     if (r) ouvrir(r)

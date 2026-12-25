@@ -2,15 +2,15 @@
   import type { CleCategorie } from './api'
   import { arcs, couleur, RAYON, type Segment } from './calculs'
 
-  let { segments, choisi = null, description, titre, montant, sous = '', sens = 'egal', onretour }: {
-    segments: Segment[]; choisi?: CleCategorie | null; description: string; titre: string; montant: string; sous?: string; sens?: 'hausse' | 'baisse' | 'egal'; onretour: () => void
+  let { segments, choisi = null, description, titre, montant }: {
+    segments: Segment[]; choisi?: CleCategorie | null; description: string; titre: string; montant: string
   } = $props()
 
   const id = $props.id()
   const liste = $derived(arcs(segments))
 </script>
 
-{#snippet dessin()}
+<div class="tir-anneau">
   <svg viewBox="0 0 200 200" role="img" aria-label={description}>
     <defs>
       <pattern id="{id}-h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -30,12 +30,5 @@
   <span class="tir-centre">
     <span class="tir-centre-titre">{titre}</span>
     <span class="tir-centre-montant">{montant}</span>
-    {#if sous}<span class="tir-centre-sous tir-{sens}">{sous}</span>{/if}
   </span>
-{/snippet}
-
-{#if choisi}
-  <button class="tir-anneau" onclick={onretour} aria-label="Afficher le total">{@render dessin()}</button>
-{:else}
-  <div class="tir-anneau">{@render dessin()}</div>
-{/if}
+</div>

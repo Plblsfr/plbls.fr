@@ -23,9 +23,10 @@ Déclarée à aegis par manifeste (application `tirelire`, renvoyé toutes les 1
 
 | Permission | Ouvre |
 |---|---|
-| `tirelire:access` | importer ses relevés, relier sa banque et la synchroniser, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories, répondre aux questions et corriger une catégorie, marquer un commerçant ambigu, régler sa période, voir l'accueil, le détail d'une catégorie, l'évolution et les abonnements |
+| `tirelire:access` | importer ses relevés, relier sa banque et la synchroniser, voir ses comptes, ses relevés et ses opérations, supprimer un relevé, lire les catégories, répondre aux questions et corriger une catégorie, marquer un commerçant ambigu, régler sa période, voir l'accueil, le détail d'une catégorie, l'évolution et les paiements réguliers |
+| `tirelire:bank` | commencer la liaison d'une banque (`POST /bank/links`). À ne donner qu'au responsable tant que le contrat avec Enable Banking n'est pas signé : lui seul peut être lu. Une personne qui a déjà une liaison peut la renouveler sans cette permission |
 
-Chaque route relève de cette permission ou d'une exception motivée (santé, `GET /me`, pages `/privacy` et `/terms`, retour de la
+Chaque route relève de `tirelire:access` ou d'une exception motivée (santé, `GET /me`, pages `/privacy` et `/terms`, retour de la
 banque `GET /bank/callback`) : la table des routes l'impose
 (`api/tirelire/src/routes.rs`) et un test parcourt toutes les routes (401 sans session ou avec une session invalide, 403 sans la permission).
 aegis injoignable : 503 `aegis_unavailable` sur les routes soumises à la permission ; `GET /me` répond quand même, `access` faux.
@@ -57,7 +58,7 @@ chemin, 400 dans un corps. Seule la table `sirene_cache` est commune : elle ne c
 
 `POST /statements/import` reçoit un ou plusieurs PDF (`multipart/form-data`, champ `file` répété ; 24 fichiers, 8 Mo par fichier et 32 Mo
 par envoi au plus). Chaque fichier est traité indépendamment et reçoit son résultat : `imported`, `already_imported` ou `rejected`. La réponse donne
-aussi `questions`, le nombre d'opérations de la personne encore à confirmer après l'envoi.
+aussi `questions`, le nombre d'opérations de la personne encore à classer après l'envoi.
 
 L'import se fait en deux couches :
 
@@ -206,11 +207,11 @@ Liste fixe, dans le code (`categories.rs`), non modifiable, lue par `GET /catego
 
 | Genre (`kind`) | Catégories (clé, nom), dans l'ordre d'affichage |
 |---|---|
-| `depense` | `logement` Logement, `courses` Courses, `restaurants` Restaurants, `transport` Transport, `sante` Santé, `abonnements` Abonnements et télécom, `loisirs` Loisirs, `shopping` Shopping, `impots_banque` Impôts et banque, `divers` Divers |
+| `depense` | `logement` Logement, `courses` Courses, `restaurants` Restaurants, `transport` Transport, `sante` Santé, `abonnements` Abonnements, `loisirs` Loisirs, `shopping` Shopping, `impots_banque` Impôts et banque, `divers` Divers |
 | `revenus` | `revenus` Revenus |
 | `epargne` | `epargne` Épargne (virement vers un livret) |
 
-Une opération sans catégorie est « à confirmer ». Une opération classée garde l'origine de sa catégorie (`category_source`) :
+Une opération sans catégorie est « à classer ». Une opération classée garde l'origine de sa catégorie (`category_source`) :
 `manuelle`, `commercant`, `type` ou `sirene`.
 
 ### Commerçants
@@ -235,7 +236,7 @@ classement ne modifie jamais. Il est appelé à la fin de chaque import, après 
 correction, et quand la recherche SIRENE a trouvé un commerçant. Il est idempotent : relancé sans changement, il n'écrit rien.
 Pour chaque opération, la première règle qui s'applique décide :
 
-1. **Commerçant marqué ambigu** par la personne : l'opération garde ce qu'elle a. Une nouvelle opération reste donc à confirmer
+1. **Commerçant marqué ambigu** par la personne : l'opération garde ce qu'elle a. Une nouvelle opération reste donc à classer
    (une question) ; les opérations déjà classées ne bougent pas.
 2. **Correction de la personne** : la catégorie du commerçant (origine `commercant`).
 3. **Type d'opération et mots génériques** (`classement::regle_de_type`, origine `type`), cherchés en mots entiers dans le libellé et
@@ -249,7 +250,7 @@ Pour chaque opération, la première règle qui s'applique décide :
    - cotisation (type `cotisation`) et, hors carte et hors virement, une opération de la section des frais bancaires ou dont le libellé
      contient `FRAIS`, `COMMISSION`, `AGIOS`, `INTERETS DEBITEURS` ou `COM INTERVENTION` → `impots_banque`.
 4. **SIRENE** (origine `sirene`) : le code NAF trouvé pour le commerçant donne la catégorie par la table de `naf.rs`, sauf code ambigu.
-5. Sinon l'opération reste à confirmer : c'est une question.
+5. Sinon l'opération reste à classer : c'est une question.
 
 ### Codes NAF
 
@@ -282,7 +283,7 @@ absent de la table (commerce de gros, agriculture…) est traité comme ambigu, 
 `sirene.rs` interroge l'API publique Recherche d'entreprises (`GET <TIRELIRE_SIRENE_URL>?q=<nom commune>&page=1&per_page=10`, sans
 clé), en tâche de fond, hors de la transaction d'import :
 
-- **Commerçants cherchés** : sans catégorie, sans code NAF, non marqués ambigus, avec au moins une opération à confirmer payée par
+- **Commerçants cherchés** : sans catégorie, sans code NAF, non marqués ambigus, avec au moins une opération à classer payée par
   carte ou prélevée. Jamais le tiers d'un virement (souvent une personne), ni un retrait.
 - **Nom et commune** (`sirene::requete`) : tirés de la clé du commerçant. Pour une carte, le dernier mot est la commune, avec les
   mots qui la précèdent quand ils en font partie (`LA ROCHE SUR YON`, `LE MANS`, `ST MALO` écrit `SAINT MALO`) ; `CEDEX`, `FRANCE`
@@ -321,7 +322,7 @@ qui, quand ni combien. Les journaux de Tirelire n'en gardent que des nombres (re
 
 ### Questions et corrections
 
-`GET /questions` rend les opérations à confirmer, groupées par commerçant, avec la raison (`ambigu` ; `naf_ambigu` ; `introuvable` :
+`GET /questions` rend les opérations à classer, groupées par commerçant, avec la raison (`ambigu` ; `naf_ambigu` ; `introuvable` :
 rien trouvé, pas encore cherché, ou tiers d'un virement ; `sans_commercant`) et une suggestion éventuelle. `questions::nombre` en
 donne le nombre (opérations sans catégorie), rendu aussi par l'import et après chaque réponse.
 
@@ -376,8 +377,8 @@ Grandeurs d'une période (`depenses.rs`, sans accès à la base ; montants en ce
 | Grandeur | Définition |
 |---|---|
 | ligne d'une catégorie de dépense | débits moins crédits de la catégorie : un remboursement est déduit de la catégorie de son achat |
-| à confirmer (`a_confirmer`) | débits sans catégorie ; un crédit sans catégorie (remboursement ou revenu, on ne sait pas) n'est compté nulle part tant qu'il n'est pas classé |
-| dépenses (`total`) | somme des lignes des catégories de dépense et de la ligne « à confirmer » |
+| à classer (`a_confirmer`) | débits sans catégorie ; un crédit sans catégorie (remboursement ou revenu, on ne sait pas) n'est compté nulle part tant qu'il n'est pas classé |
+| dépenses (`total`) | somme des lignes des catégories de dépense et de la ligne « à classer » |
 | revenus (`income`) | crédits moins débits classés `revenus`, hors dépenses |
 | épargne (`savings`) | débits moins crédits classés `epargne` (un virement vers un livret ajoute, un retrait retire), hors dépenses |
 | part (`share_bp`) | part d'une ligne dans les dépenses, en points de base ; arrondie par la méthode du plus fort reste pour que la somme des parts fasse exactement 10 000 ; `null` si les dépenses ne sont pas positives |
@@ -387,23 +388,27 @@ dépenses telles qu'elles sont définies, et la ligne vient en dernier dans la r
 aucune opération sur la période n'est pas listée ; une catégorie dont les crédits annulent exactement les débits l'est, à 0.
 
 - **Accueil** (`GET /summary?period=`, par défaut la période la plus récente) : dépenses de la période, comparées à la période qui
-  précède (quel que soit son état) et à la moyenne des 3 dernières périodes **complètes** qui la précèdent (moins s'il n'y en a pas 3,
+  précède (quel que soit son état ; tant que la période est en cours, `same_day` l'arrête au même jour) et à la moyenne des 3 dernières périodes **complètes** qui la précèdent (moins s'il n'y en a pas 3,
   absente s'il n'y en a aucune), avec l'écart en centimes et en points de base ; répartition par catégorie de dépense triée par montant
-  décroissant ; ligne « à confirmer » à part ; revenus et épargne ; nombre de questions en attente (opérations sans catégorie de la
+  décroissant ; ligne « à classer » à part ; revenus et épargne ; nombre de questions en attente (opérations sans catégorie de la
   personne, toutes périodes confondues) et `known_through`.
 - **Détail d'une catégorie** (`GET /summary/categories/{key}?period=`) : les opérations de la catégorie sur la période, de la plus récente
   à la plus ancienne, et leur total, égal à la ligne de l'accueil ; `a_confirmer` donne les débits sans catégorie.
 - **Évolution** (`GET /history`) : les 12 dernières périodes, de la plus ancienne à la plus récente, chacune avec ses dépenses, le
-  montant de chacune des 10 catégories de dépense (à 0 si besoin), « à confirmer », revenus et épargne, et ses états `current` et
+  montant de chacune des 10 catégories de dépense (à 0 si besoin), « à classer », revenus et épargne, et ses états `current` et
   `complete` : données brutes, le graphique est choisi par le front.
 
-## Abonnements
+## Paiements réguliers
 
 `GET /subscriptions` rend les paiements récurrents détectés à la volée (`abonnements.rs`, sans accès à la base ni état enregistré, sans
 alerte), sur les débits des 800 jours qui précèdent `known_through`, hors épargne :
 
 - les débits d'un même commerçant sont regroupés par montants proches : un écart d'au plus 2 € ou 10 % du plus grand des deux montants ;
   deux abonnements de montants différents chez un même commerçant sont deux séries ;
+- pour un commerçant jamais payé par carte (facture prélevée), une série est d'abord cherchée sur tous ses débits, sans regarder le
+  montant : une électricité qui change chaque mois reste mensuelle ;
+- les séries d'un commerçant ne sont gardées que si elles couvrent ensemble au moins 8 de ses débits sur 10 depuis leur début :
+  supermarché, boulangerie ou restaurant habituel sortent de la liste ;
 - dans chaque groupe, une série est cherchée en remontant depuis l'occurrence la plus récente, chaque fois vers l'occurrence précédente
   la plus proche de la cadence : **mensuelle** (au moins 3 occurrences espacées de 25 à 35 jours), sinon **annuelle** (au moins 2,
   espacées de 350 à 380 jours) ; un achat isolé de même montant chez le même commerçant ne rompt pas la série ;
@@ -427,7 +432,7 @@ production, à ne pas modifier) puis `0004_v2.sql`, qui supprime toutes ces tabl
 | `comptes` | un compte par personne et empreinte d'IBAN (`iban_empreinte`), IBAN chiffré dans `iban_chiffre` (la colonne `iban` en clair est supprimée au démarrage, voir « Mise en service ») : banque du premier relevé ou de la liaison (`cmb`, `enablebanking`), BIC, numéro de compte, référence courte, titulaire, nom donné par la banque, compte d'épargne (`epargne`), liaison et identifiant Enable Banking du compte (`uid`), plage synchronisée (`synchro_debut`, `synchro_fin`) |
 | `releves` | numéro, année, période (`debut`, `date_arrete`), soldes, totaux, nombre de pages, empreinte SHA-256 du PDF, rapport de contrôle |
 | `commercants` | par personne et par clé normalisée (unique) : nom affiché, catégorie, marqué ambigu, catégorie suggérée, code NAF |
-| `operations` | relevé, rang et page (absents pour une opération synchronisée, qui a à la place son identifiant `reference`, unique par compte), dates d'opération, de valeur et d'achat, date comptée (calculée), type, section, libellé brut, détails, commerçant brut, montant en centimes (positif) et sens, commerçant, catégorie et origine (`manuelle`, `commercant`, `type`, `sirene`) ; index des opérations à confirmer |
+| `operations` | relevé, rang et page (absents pour une opération synchronisée, qui a à la place son identifiant `reference`, unique par compte), dates d'opération, de valeur et d'achat, date comptée (calculée), type, section, libellé brut, détails, commerçant brut, montant en centimes (positif) et sens, commerçant, catégorie et origine (`manuelle`, `commercant`, `type`, `sirene`) ; index des opérations à classer |
 | `sirene_cache` | commune à toutes les personnes : requête normalisée, trouvé ou non, SIRET, nom, code NAF, commune, date de la recherche |
 | `liaisons` | une session Enable Banking par liaison : identifiant de session, banque et pays, fin de validité, état (`active`, `expiree`, `revoquee`), dernière synchronisation et dernier code d'erreur |
 | `autorisations` | liaisons commencées : `state` aléatoire, personne, banque, expiration (30 minutes) ; supprimée au retour de la banque |

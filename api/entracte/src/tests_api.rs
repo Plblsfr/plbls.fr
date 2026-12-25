@@ -867,7 +867,7 @@ async fn catalogue_synchronise_filtre_et_garde_les_titres_absents() {
     let dj = d.json();
     assert_eq!(dj["duration"].as_f64().map(|x| x.round()), Some(8.0));
     assert_eq!(dj["qualities"], json!(["original", "480p"]));
-    assert_eq!(dj["subtitles"][0]["label"], "fr (externe)");
+    assert_eq!(dj["subtitles"][0]["label"], "Français");
     sans_fuite(&e, &d.texte(), "/titles/{id}");
     let saisons = get(&e, "alice", &format!("/titles/{serie}/seasons")).await;
     let sj = saisons.json();

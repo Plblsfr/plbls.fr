@@ -26,8 +26,8 @@ Dépendances ajoutées par la feature : `windows` 0.62 (déjà dans l'arbre par 
 Aucune image ne passe par le processeur. Fichiers dans `apps/estompe/windows/src-tauri/src/replay/` (`win/` : code Windows seulement).
 
 1. **Détection** (`jeux/`, `win/mod.rs`) : un crochet `SetWinEventHook` (premier plan, réduction, déplacement de la fenêtre au premier plan) prévient le moteur,
-   qui classe la fenêtre avec `jeux::cible` : liste des jeux connus, plein écran sans bordure, jeux ajoutés à la main (chemin de l'exécutable), jeux exclus
-   (nom de l'exécutable). Le crochet n'existe que si la fonction est activée. La fermeture du jeu est vue par une attente sur son processus.
+   qui classe la fenêtre avec `jeux::cible` : liste des jeux connus, plein écran sans bordure, jeux ajoutés (chemin de l'exécutable), jeux exclus
+   (nom de l'exécutable ou nom du jeu). Le crochet n'existe que si la fonction est activée. La fermeture du jeu est vue par une attente sur son processus.
 2. **Capture** (`win/capture.rs`) : Windows Graphics Capture de la **fenêtre** du jeu, en texture D3D11, sur un appareil D3D11 propre au moteur. Rien d'autre
    n'est capturé : ni le bureau, ni l'overlay d'Estompe, ni une fenêtre posée par-dessus. Curseur selon le réglage, bordure jaune retirée quand Windows le permet.
 3. **Conversion** (`win/gpu.rs`) : mise à l'échelle et BGRA vers NV12 (BT.709, 16-235) par le Video Processor D3D11. Écran en HDR : capture en 16 bits flottants,
@@ -114,10 +114,10 @@ Windows attribue aux jeux sur un portable à deux cartes. La capture et l'encoda
 
 ## Fichiers
 
-- Dossier des clips : `Vidéos/Estompe` par défaut. Rien n'y est créé avant la première sauvegarde.
+- Dossier des clips : `Vidéos/Plbls` par défaut, ou `Vidéos/Estompe` s'il existe déjà. Rien n'y est créé avant la première sauvegarde.
 - Clip : `<Jeu> AAAA-MM-JJ HH-MM-SS.mp4` (heure locale, caractères interdits par Windows retirés, ` (2)` en cas de collision).
   Vidéo H.264 ou HEVC, une piste AAC « Jeu », et une piste AAC « Micro » si le micro est actif.
-- Sous-dossier caché `.estompe/` : `<clip>.mp4.json` (jeu, date, durée, codec, dimensions, cadence, pistes audio, et `origine` pour un montage exporté),
+- Sous-dossier caché `.estompe/` : `<clip>.mp4.json` (jeu, date, durée, codec, dimensions, cadence, pistes audio, `voix`, et `origine` pour un montage exporté),
   `<clip>.mp4.jpg` (vignette, produite par le ffmpeg embarqué), `envoi/` (fichiers réencodés pour l'envoi, purgés à chaque `replay_configurer`), fichiers
   `.part` pendant une écriture, et les fichiers de l'éditeur ([`editeur-clips.md`](editeur-clips.md) : aperçu, pistes audio extraites, projets dans `projets/`). Renommer ou
   supprimer un clip renomme ou supprime tous ses fichiers de `.estompe/`.
@@ -138,13 +138,14 @@ Commandes Tauri. Les objets sont en `camelCase`. Toute commande peut échouer av
 | `replay_etat` | | `{ etat, jeu, raison, codec, largeur, hauteur, ips, microParDefaut }` |
 | `replay_sauvegarder` | | rien (le résultat arrive par évènement) |
 | `replay_partage` | `actif`, `suspendre` (optionnel) | rien |
-| `replay_clips` | | `[{ chemin, nom, jeu, date, dureeS, tailleOctets, vignette, codec, largeur, hauteur, ips, pistesAudio, origine }]`, du plus récent au plus ancien |
+| `replay_clips` | | `[{ chemin, nom, jeu, date, dureeS, tailleOctets, vignette, codec, largeur, hauteur, ips, pistesAudio, voix, origine }]`, du plus récent au plus ancien |
 | `replay_renommer` | `chemin`, `nom` | nouveau chemin |
 | `replay_supprimer` | `chemins` | rien |
 | `replay_ouvrir_dossier` | | rien |
 | `replay_stockage` | | `{ utiliseOctets, quotaOctets, depasse, plusAnciens }` |
 | `replay_vers_h264` | `chemin`, `tailleMaxOctets` (ou `null`) | chemin d'un fichier H.264 + AAC |
 | `replay_choisir_executable`, `replay_choisir_dossier` | | chemin, ou `null` si annulé |
+| `replay_fenetres` | | `[{ nom, chemin }]`, les programmes qui ont une fenêtre ouverte |
 
 `reglages` (validés côté Rust, une valeur hors bornes fait échouer la commande) :
 
@@ -160,10 +161,10 @@ Commandes Tauri. Les objets sont en `camelCase`. Toute commande peut échouer av
 | `microReduction` | `"off"`, `"standard"`, `"strong"` (valeurs de `prefs.noise`) ; hors `"off"`, RNNoise est appliqué | `"strong"` |
 | `microGain` | multiplicateur de 0 à 3 (`prefs.micGain / 100`) | 1 |
 | `curseur` | booléen | `false` |
-| `dossier` | chemin absolu, `null` pour `Vidéos/Estompe` | `null` |
+| `dossier` | chemin absolu, `null` pour le dossier par défaut | `null` |
 | `quotaOctets` | 1 Go au moins | 20 Go |
 | `jeuxAjoutes` | chemins complets d'exécutables (200 au plus) | `[]` |
-| `jeuxExclus` | noms d'exécutables, sans dossier (200 au plus) | `[]` |
+| `jeuxExclus` | noms d'exécutables sans dossier, ou noms de jeux (200 au plus) | `[]` |
 
 Précisions :
 
@@ -178,7 +179,8 @@ Précisions :
   tout de suite (i/s du partage en chute). `actif: false` relance le tampon.
 - Galerie : `chemin` doit désigner un `.mp4` placé directement dans le dossier des clips (chemin canonisé, liens suivis) ; tout autre chemin est refusé.
   `date` est une date ISO locale sans fuseau pour un clip d'Estompe, en UTC avec `Z` pour un fichier sans annexe. Sans annexe : `jeu`, `codec` et `vignette`
-  valent `null`, les nombres valent 0. `origine` est le nom du clip source d'un montage exporté, `null` sinon.
+  valent `null`, les nombres valent 0. `origine` est le nom du clip source d'un montage exporté, `null` sinon. `voix` dit si le micro est dans
+  le fichier ; un clip enregistré avant ce champ est dit avec voix quand il a plus d'une piste audio.
 - `replay_vers_h264` : renvoie le clip lui-même s'il est déjà en H.264, à une seule piste audio et sous `tailleMaxOctets`. Sinon produit un fichier dans
   `.estompe/envoi/` (lisible par `asset:`) avec le ffmpeg embarqué : les deux pistes audio sont mélangées en une, la vidéo est copiée si elle convient, ou
   réencodée par un encodeur matériel au débit qui tient dans la taille (`galerie::debit_pour_taille`, hauteur réduite sous 6 Mbit/s). Échoue si le clip est
@@ -215,32 +217,39 @@ l'espace est masqué et aucune autre commande `replay_*` n'est appelée.
 | `replay.ts` | types du contrat et logique pure : défauts, lecture des réglages enregistrés, réglages envoyés au moteur, décision d'envoi, tri de la galerie, messages de l'overlay |
 | `replay.svelte.ts` | état (`replay`), enregistrement des réglages, `replay_configurer`, écoute des évènements, raccourci global, signal de partage d'écran, actions de la galerie, envoi |
 | `SettingsReplay.svelte` | réglages, affichés dans l'espace « Clips » (section `:reglages`) |
-| `ReplayNav.svelte`, `ReplayGalerie.svelte`, `ReplayEnvoi.svelte` | espace « Clips » : menu latéral, galerie, envoi dans un salon |
+| `ReplayNav.svelte`, `ReplayGalerie.svelte`, `ReplayMontages.svelte`, `ReplayEnvoi.svelte` | espace « Clips » : menu latéral, galerie, page « Montages en cours », envoi |
+| `ReplayTravaux.svelte` | préparation, envois et exports en cours, en bas de l'espace « Clips » |
 | `montage.ts`, `montage.svelte.ts`, `ReplayEditeur.svelte` | éditeur de clips ([`editeur-clips.md`](editeur-clips.md)) |
 | `replay-overlay.svelte.ts`, `ReplayOverlay.svelte` | fenêtre d'overlay `replay-overlay` (capacité `src-tauri/capabilities/replay-overlay.json`) |
 
-- **Réglages** : espace « Clips » › Réglages de l'instant replay (pas dans les paramètres du compte). Ils sont enregistrés sur l'appareil (`localStorage`,
+- **Réglages** : espace « Clips » › Réglages (la recherche des paramètres du compte y mène). Ils sont enregistrés sur l'appareil (`localStorage`,
   clé `estompe.replay`) et relus au lancement, activation comprise : activée, la fonction le reste d'un lancement et d'une mise à jour à l'autre.
   Le micro, la réduction de bruit et le volume viennent de Paramètres › Voix et vidéo (`prefs.micId`, `prefs.noise`, `prefs.micGain`) et ne sont lus que si
   « Enregistrer mon micro » est allumé ; le libellé du micro est celui de `enumerateDevices()`. Chaque changement renvoie `replay_configurer` (un envoi
   identique au précédent est ignoré).
 - **Choix hors de portée** : résolutions et cadences refusées par `replay_options` sont grisées, la raison au survol et rappelée sous les choix ; la durée est
-  plafonnée à `dureeMaxS` avec `raisonDuree` ; le codec, le débit et la mémoire du tampon annoncés sont affichés. Sans encodeur matériel
+  plafonnée à `dureeMaxS` avec `raisonDuree` ; le codec, le débit et la mémoire annoncés sont sous « Détails », replié. Sans encodeur matériel
   (`replay_disponible`), la page affiche la raison et l'interrupteur d'activation est bloqué.
-- **Raccourci** : `Alt+F10` par défaut, modifiable dans la page (vérifié comme les autres raccourcis globaux). Il n'est enregistré auprès de Windows que si
-  la fonction est activée, et appelle `replay_sauvegarder`.
-- **Galerie** : espace « Clips » de la barre des serveurs, toujours visible sur un build qui a la fonction ; un filtre par jeu dans le menu latéral.
-  Lire (lecteur intégré, message si la webview ne lit pas le fichier, HEVC notamment), renommer, supprimer et « supprimer les plus anciens » quand le quota est
-  atteint (toujours avec confirmation), ouvrir le dossier, espace utilisé. Elle se recharge sur `replay://clip`. Les actions d'un clip sont la liste `ACTIONS`
-  de `ReplayGalerie.svelte`, les travaux en cours la liste `replay.travaux` (envois, et exports de l'éditeur avec leur progression et leur annulation).
-  « Modifier » ouvre l'éditeur de clips dans le même espace : voir [`editeur-clips.md`](editeur-clips.md).
-- **Envoyer à quelqu'un** : choix d'une personne de ses serveurs (la conversation se crée à l'envoi) ou d'un salon texte où l'on peut joindre un fichier
-  (`ChoixDestinataire`), puis envoi par `uploadAttachment` et `app.send`. `decisionEnvoi` choisit : tel quel (H.264, une piste audio, sous la limite), `replay_vers_h264` (HEVC, deux pistes ou codec inconnu), réencodage
+- **Raccourci** : `Alt+F10` par défaut, modifiable dans la page (`SaisieTouche`, composant commun à tous les raccourcis : Échap garde l'ancien, une lettre seule
+  est refusée). Il n'est enregistré auprès de Windows que si la fonction est activée, et appelle `replay_sauvegarder`. Pris par un autre programme : la galerie
+  et les réglages le disent tant que c'est vrai (`replay.raccourciRefuse`), et il est redemandé à Windows à chaque début de partie.
+- **Dossier** : avant d'en changer, une confirmation dit combien de clips restent dans l'ancien (rien n'est déplacé). L'ancien dossier est gardé dans les réglages
+  (`dossierPrecedent`) et « Revenir à ce dossier » le reprend. Un export en cours est attendu.
+- **Jeux** : la page propose les jeux des clips et les fenêtres ouvertes (`replay_fenetres`), « Parcourir… » en dernier recours.
+- **Galerie** : espace « Clips » de la barre des serveurs, toujours visible sur un build qui a la fonction ; un filtre par jeu dans le menu latéral, une recherche
+  par nom, jeu ou date dans l'en-tête (`?q=`), une sélection de plusieurs clips (case de la vignette, `Maj` pour une suite).
+  Lire (lecteur intégré, message si la webview ne lit pas le fichier, HEVC notamment), renommer, supprimer (toujours avec confirmation, qui nomme les montages touchés), « Faire de la place » quand la place manque
+  ou à 90 % (choisit les plus anciens dans la grille, sans rien supprimer), ouvrir le dossier, espace utilisé. Elle se recharge sur `replay://clip`. « Envoyer » et « Raccourcir » sont
+  sur la carte, le reste dans « … » et le clic droit. Les travaux en cours sont la liste `replay.travaux` (envois et exports, avec progression et arrêt).
+  « Raccourcir » ouvre l'éditeur de clips dans le même espace : voir [`editeur-clips.md`](editeur-clips.md).
+- **Envoyer** : depuis une carte, la lecture, ou l'éditeur (« Exporter et envoyer » : la fenêtre s'ouvre pendant l'export, l'envoi part quand il est fini). Choix d'une personne de ses serveurs (la conversation se crée à l'envoi) ou d'un salon texte où l'on peut joindre un fichier
+  (`ChoixDestinataire`), puis envoi par `uploadVideoFile` (pourcentage,
+  « Arrêter ») et `app.send`. Une fois parti, « Ouvrir » mène à la conversation. `decisionEnvoi` choisit : tel quel (H.264, une piste audio, sous la limite), `replay_vers_h264` (HEVC, deux pistes ou codec inconnu), réencodage
   plus léger proposé au-delà de la limite (`max_video_size` de `GET /me`, passé en `tailleMaxOctets`), refus quand le débit qui tiendrait est sous 300 kbit/s.
 - **Partage d'écran** : `replay_partage` suit `voice.screen` (partage natif ou de la webview) tant que la fonction est activée. `suspendre` n'est pas utilisé :
   le front ne mesure pas les i/s du partage.
 - **En jeu** : la fenêtre `replay-overlay` (transparente, traversée par les clics, dans le coin haut droit de l'écran du jeu, haut gauche si l'overlay des
-  participants occupe le haut droit) montre une pastille « Replay » tant que l'état est `arme`, puis « Clip enregistré », les pauses, les indisponibilités
+  participants occupe le haut droit) montre une pastille « Clips » (« Clips · micro » si ta voix est enregistrée) tant que l'état est `arme`, puis « Clip enregistré », les pauses, les indisponibilités
   (`raison` de `replay://etat`) et les messages de `replay://erreur`. Un message disparaît après la durée d'affichage des messages de l'overlay
   (`prefs.msgSeconds`, même minuterie que l'overlay des messages). La fenêtre n'existe pas tant qu'il n'y a rien à montrer. Une erreur est aussi affichée
   dans la fenêtre principale.

@@ -39,9 +39,10 @@ components:
   schemas:
     Media:
       description: |
-        `{id, owner, sha256, name, type, kind, size, width, height, duration_ms, taken_at, latitude, longitude, camera, device,
+        `{id, owner, sha256, name, type, kind, size, width, height, duration_ms, taken_at, latitude, longitude, place, camera, device,
         source_id, favorite, archived, rotation, edits, rendered, state, thumbnail, preview, playable, revision, created_at, deleted_at}`.
-        `kind` : `photo` ou `video` ; `rotation` : 0, 90, 180 ou 270, appliquée à l'affichage ;
+        `place` : commune la plus proche des coordonnées (« Angers », « Lisbonne, Portugal »), vide si aucune à moins de 50 km,
+        `null` sans coordonnées. `kind` : `photo` ou `video` ; `rotation` : 0, 90, 180 ou 270, appliquée à l'affichage ;
         `edits` : retouche appliquée à l'affichage, l'original n'est jamais modifié (`null` sans retouche ; sans les traits ni les
         annotations, lus par `GET /media/{id}/edits`) ; `rendered` : version du rendu retouché servi par `/media/{id}/edited`, ou `null` ; `state` : `processing` ou
         `ready` ; `thumbnail`, `preview`, `playable` : fichiers dérivés disponibles ; `owner` : `sub` du propriétaire.
@@ -143,9 +144,10 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 200, maximum: 1000}}
         - {name: from, in: query, schema: {type: string, format: date-time}, description: "prises à partir de"}
         - {name: to, in: query, schema: {type: string, format: date-time}, description: "prises avant"}
-        - {name: q, in: query, schema: {type: string}, description: "recherche : années (2024), mois (août) et mots cherchés dans le nom du fichier, l'appareil, les étiquettes et les noms des personnes, sans accents ; 8 termes au plus, tous requis"}
+        - {name: q, in: query, schema: {type: string}, description: "recherche : années (2024), mois (août), jour accompagnant un mois (15 août, le nom du fichier est alors ignoré) et mots cherchés dans le nom du fichier, l'appareil, la commune et le pays, les étiquettes et les noms des personnes, sans accents ; 8 termes au plus, tous requis"}
         - {name: person, in: query, schema: {type: string}, description: "identifiants de personnes séparés par des virgules (10 au plus) : médias où elles apparaissent toutes"}
         - {name: faces, in: query, schema: {type: string, enum: [solo, group]}, description: "solo : un seul visage sur le média ; group : deux visages ou plus"}
+        - {name: zone, in: query, schema: {type: string}, description: "`latitudeMin,longitudeMin,latitudeMax,longitudeMax` : médias pris dans ce rectangle (un groupe de la carte)"}
       responses:
         "200": {description: "`{media: [Media], next: cursor | null}`"}
         "400": {$ref: "#/components/responses/400"}

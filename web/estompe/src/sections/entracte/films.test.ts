@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, filmsApi } from '../../lib/api'
 import { films, RELECTURE_MS, SUIVI_ADMIN_MS } from './films.svelte'
-import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, yearOptions, type FilmItem } from './films'
+import { imageSubtitles, absolute, atCredits, bufferedAhead, clock, inIntro, mergeRanges, seekTrack, isForced, pickAudio, pickSubtitle, playPrefs, savePlayPrefs, effectiveBuffer, refuseCodec, refusedCodecs, shortcut, needsReopen, shiftCues, savedQuality, saveQuality, support, episodeAfter, episodeLabel, episodesLabel, dayLabel, historyDays, fullTitle, nearEnd, seasonAfter, percent, pickEpisode, playError, retryMessage, transientFailure, reasonLabel, remaining, resumeAt, saveDue, shortDuration, tint, trackName, trackNames, spokenTracks, yearOptions, type FilmItem } from './films'
 
 const item = (over: Partial<FilmItem> = {}): FilmItem => ({
   id: 'a', kind: 'episode', title: 'La Combe', year: 2024, overview: null, duration: 3000, genres: [], season: 2, episode: 4,
@@ -30,15 +30,19 @@ describe('formatage', () => {
     expect(percent({ position: 9, duration: 0, seen: false })).toBe('0%')
   })
   it('titres', () => {
-    expect(episodeLabel(item())).toBe('S2 · E4')
-    expect(fullTitle(item())).toBe('Les Veilleurs · S2 · E4, La Combe')
+    expect(episodeLabel(item())).toBe('S2 É4')
+    expect(fullTitle(item())).toBe('Les Veilleurs · S2 É4, La Combe')
     expect(fullTitle(item({ series_title: null, season: null, episode: null }))).toBe('La Combe')
   })
   it('noms de pistes et raisons', () => {
     expect(trackName({ n: 0, label: 'Français', language: 'fra' })).toBe('Français')
     expect(trackName({ n: 0, label: null, language: 'fra' })).toBe('fra')
     expect(trackName({ n: 1, label: null, language: null })).toBe('Piste 2')
-    expect(reasonLabel('double_extension')).toBe('Double extension')
+    const pistes = [{ n: 0, label: 'Français', language: 'fre', format: 'AAC, 5.1' }, { n: 1, label: 'Français', language: 'fre', format: 'AAC, stéréo' }, { n: 2, label: 'Anglais', language: 'eng', format: 'AAC, mono' }]
+    expect(trackNames(pistes)).toEqual(['Français · AAC, 5.1', 'Français · AAC, stéréo', 'Anglais'])
+    expect(trackNames([{ n: 0, label: 'Français', language: 'fr' }, { n: 1, label: 'Français', language: 'fr' }])).toEqual(['Français', 'Français · 2'])
+    expect(spokenTracks(pistes)).toBe('français, anglais')
+    expect(reasonLabel('double_extension')).toBe('Deux extensions à la suite')
     expect(reasonLabel('inconnue')).toBe('inconnue')
     expect(reasonLabel('serie_sans_tmdb')).toBe('Série ignorée : aucun identifiant TMDB dans Sonarr')
     expect(imageSubtitles(1)).toBe('1 piste de sous-titres image non prise en charge')
@@ -76,7 +80,7 @@ describe('progression', () => {
     expect(pickEpisode([e1])?.id).toBe('1')
     expect(pickEpisode([])).toBeUndefined()
   })
-  it('ne propose jamais un épisode absent du serveur', () => {
+  it('ne propose jamais un épisode indisponible', () => {
     const absent = (over: Partial<FilmItem>) => item({ available: false, ...over })
     const vu = item({ id: 'vu', progress: seen })
     const libre = item({ id: 'libre' })
@@ -339,10 +343,10 @@ describe('historique', () => {
 
   it('épisodes en plages', () => {
     const ep = (season: number, episode: number) => ({ season, episode })
-    expect(episodesLabel([ep(1, 8), ep(1, 7), ep(1, 6), ep(1, 5)])).toBe('S1 · E5 à E8')
-    expect(episodesLabel([ep(1, 10), ep(1, 9)])).toBe('S1 · E9, E10')
-    expect(episodesLabel([ep(1, 3), ep(1, 5), ep(1, 6), ep(1, 7), ep(1, 3)])).toBe('S1 · E3, E5 à E7')
-    expect(episodesLabel([ep(2, 1), ep(1, 13)])).toBe('S1 · E13 ; S2 · E1')
+    expect(episodesLabel([ep(1, 8), ep(1, 7), ep(1, 6), ep(1, 5)])).toBe('S1 É5 à É8')
+    expect(episodesLabel([ep(1, 10), ep(1, 9)])).toBe('S1 É9, É10')
+    expect(episodesLabel([ep(1, 3), ep(1, 5), ep(1, 6), ep(1, 7), ep(1, 3)])).toBe('S1 É3, É5 à É7')
+    expect(episodesLabel([ep(2, 1), ep(1, 13)])).toBe('S1 É13 ; S2 É1')
     expect(episodesLabel([{ season: null, episode: null }])).toBe('')
   })
 

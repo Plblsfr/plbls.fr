@@ -4,7 +4,7 @@
   import Lightbox from './Lightbox.svelte'
   import VideoPlayer from '../blocks/videos/VideoPlayer.svelte'
   import { api, usesBearer } from '../lib/api'
-    import { gameOfName } from '../lib/format'
+  import { gameOfName } from '../lib/format'
   import type { Attachment } from '../lib/types'
 
   let { attachment: a }: { attachment: Attachment } = $props()
@@ -12,6 +12,7 @@
   const isImage = $derived(['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(a.mime))
   const isVideo = $derived(['video/mp4', 'video/webm'].includes(a.mime) && a.kind !== 'video')
   const isVideoEnvoyee = $derived(a.kind === 'video' && !a.expired)
+  const nomClip = $derived(gameOfName(a.name) || a.name.replace(/\.mp4$/i, ''))
   const direct = $derived(api.fileUrl(a.id))
   let open = $state(false)
 
@@ -58,14 +59,14 @@
       <VideoPlayer src={videoSrc} poster={thumbSrc || undefined} autoplay onerror={onVideoError} />
       {#if unplayable}<p class="ra-error">Cette vidéo ne se lit pas ici. Télécharge-la pour la regarder.</p>{/if}
     {:else}
-      <button class="ra-poster" onclick={() => (playing = true)} aria-label="Lire {a.name}" disabled={!videoSrc}>
+      <button class="ra-poster" onclick={() => (playing = true)} aria-label="Lire {nomClip}" disabled={!videoSrc}>
         {#if thumbSrc}<img src={thumbSrc} alt="" loading="lazy" />{/if}
         <span class="ra-play"><Icon name="lecture" size={24} /></span>
         {#if a.duration_ms}<span class="ra-badge">{duree(a.duration_ms / 1000)}</span>{/if}
       </button>
     {/if}
     <div class="ra-meta">
-      <span class="v-ell" title={a.name}>{gameOfName(a.name) || a.name}</span>
+      <span class="v-ell" title={nomClip}>{nomClip}</span>
       <span class="ra-size">{octets(a.size)}</span>
       <BoutonIcone icone="agrandir" label="Agrandir la vidéo" titre="Agrandir" taille="sm" tailleIcone={16} onclick={() => (open = true)} disabled={!videoSrc} />
       <a class="v-ib sm" href={downloadSrc || undefined} download={a.name} aria-label="Télécharger" title="Télécharger" onclick={enregistrer}><Icon name="telecharge" size={16} /></a>
