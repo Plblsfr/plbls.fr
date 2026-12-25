@@ -7,5 +7,6 @@
 - [x] Écrire à l'ordinateur : le curseur est dans le champ dès qu'on ouvre un salon, Échap ferme la dernière chose ouverte, Tab atteint les actions d'un message, et « Modifier » place le curseur à la fin du texte.
 - [x] « @tous » appelle tout le monde et « @présents » les personnes en ligne. « @everyone » et « @here » marchent encore, y compris avec une ancienne version de l'app.
 - [x] Salons de vidéos et de musique : au téléphone, les onglets, les listes et les séances tiennent dans l'écran, le lien se colle dans une barre en bas, et les filtres n'apparaissent qu'à partir de six vidéos. Les actions d'une vidéo et d'une liste sont dans « … », avec leur nom.
+- [x] La fin d'un film cachée dans un message l'est aussi dans la citation et dans la réponse que tu prépares.
 - [x] Chaque action répond : « Message copié. », le nombre de secondes à attendre en mode lent, ce qui manque pour planifier une séance. Un message privé envoyé remonte la conversation en haut de la liste.
 - [x] « Tout marquer lu » est enregistré tout de suite si tu quittes ou caches l'app avant la fin du message « Annuler ». Sur un second appareil, les pastilles s'effacent au plus tard dix secondes après.

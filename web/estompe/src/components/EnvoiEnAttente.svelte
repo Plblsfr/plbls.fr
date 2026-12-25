@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Icon, Loader, pluriel } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
-  import { renderMarkdown } from '../lib/markdown'
+  import { apercuCitation, renderMarkdown } from '../lib/markdown'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import { avancees } from '../blocks/videos/video'
   import type { Envoi } from '../lib/envois.svelte'
@@ -24,7 +24,7 @@
   <div class="msg-gutter"></div>
   <div class="msg-col">
     {#if e.reponse}
-      <span class="reply-ref"><Icon name="repondre" size={14} /><span class="reply-author">{app.nomDe(e.reponse.author.id, e.reponse.author.pseudo, serveurId)}</span><span class="reply-text">{e.reponse.content}</span></span>
+      <span class="reply-ref"><Icon name="repondre" size={14} /><span class="reply-author">{app.nomDe(e.reponse.author.id, e.reponse.author.pseudo, serveurId)}</span><span class="reply-text">{apercuCitation(e.reponse.content)}</span></span>
     {/if}
     {#if e.content}<div class="msg-body">{@html html}</div>{/if}
     {#if e.fichiers.length}

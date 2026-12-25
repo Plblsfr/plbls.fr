@@ -2,7 +2,7 @@
   import { Icon, ctx, menuFrom, selectionIn, selectAll, type MenuItem, confirmer, BoutonIcone, BoutonFichier } from '@plbls/ui-svelte'
   import { app } from '../lib/store.svelte'
   import { api } from '../lib/api'
-  import { renderMarkdown, firstLink } from '../lib/markdown'
+  import { apercuCitation, renderMarkdown, firstLink } from '../lib/markdown'
   import RoleBadge from './RoleBadge.svelte'
   import BadgeInline from '../blocks/badges/BadgeInline.svelte'
   import { timeOf, isBot } from '../lib/format'
@@ -269,7 +269,7 @@
   <div class="msg-col">
     {#if m.reply_to}
       <button class="reply-ref" onclick={() => jumpTo(m.reply_to!.id)} title="Aller au message">
-        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{m.reply_to.content}</span>
+        <Icon name="repondre" size={14} /><span class="reply-author">{nom(m.reply_to.author.id, m.reply_to.author.pseudo)}</span><span class="reply-text">{apercuCitation(m.reply_to.content)}</span>
       </button>
     {/if}
     {#if !cont && !m.system}

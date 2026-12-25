@@ -12,6 +12,7 @@
   import { marge } from '../lib/marge.svelte'
   import { positionCaractere } from '../lib/curseur'
   import { ajouterMention, GROUPES, groupesCites, insertMention, mentionAt, SEUIL_CONFIRMATION, suggest } from '../lib/mention'
+  import { apercuCitation } from '../lib/markdown'
   import { codeAt, completeCode, emojiByCode, loadEmojiRows, searchEmojis, type EmojiRow } from '../blocks/emojis/emoji'
   import { emojis } from '../blocks/emojis/emojis.svelte'
   import GifPicker from '../blocks/gifs/GifPicker.svelte'
@@ -401,7 +402,7 @@
       {/if}
       {#if reply}
         <div class="reply-bar">
-          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{app.nomDe(reply.author.id, reply.author.pseudo, serveurId)}</span> : {reply.content.slice(0, 80)}</span>
+          <Icon name="repondre" size={15} /><span class="reply-bar-text">Réponse à <span class="reply-bar-who">{app.nomDe(reply.author.id, reply.author.pseudo, serveurId)}</span> : {apercuCitation(reply.content).slice(0, 80)}</span>
           <BoutonIcone icone="x" label="Annuler la réponse" taille="sm" onclick={() => (app.reply = null)} />
         </div>
       {/if}

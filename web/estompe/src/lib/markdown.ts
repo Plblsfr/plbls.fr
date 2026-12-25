@@ -125,6 +125,13 @@ function texteDe(jetons: readonly Token[] = []): string {
 
 export const apercuMessage = (src: string): string => texteDe(marked.lexer(src)).replace(/\n{2,}/g, '\n').trim()
 
+const COUPE_CITATION = 120
+
+export function apercuCitation(src: string): string {
+  const coupee = [...src].length >= COUPE_CITATION && src.split('||').length % 2 === 0
+  return apercuMessage(coupee ? `${src.trimEnd().replace(/\|+$/, '')}||` : src)
+}
+
 const documents = new Marked({
   gfm: true,
   renderer: {
