@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 
 const val AJOUTER = "ajouter"
 private const val ANNULATION_MS = 8000
+private const val PART_DETAIL = 15f / 17
 
 class EcranParametres : Ecran() {
   private val choixImage = registerForActivityResult(PickVisualMedia()) { importer(it, Forme.IMAGE) }
@@ -215,6 +216,7 @@ class EcranParametres : Ecran() {
       CONDUITE.forEach { addView(interrupteur(it)) }
       addView(interrupteur(Reglage.MUSIQUE.titre, Reglage.MUSIQUE.detail, virage.musiqueVisible(), ::reglerMusique))
     }
+    remplir(R.id.carte) { CARTE.forEach { addView(interrupteur(it)) } }
     remplir(R.id.journal) { addView(interrupteur(Reglage.JOURNAL_POSITIONS)) }
     remplir(R.id.preferences) { PREFERENCES.forEach { addView(interrupteur(it)) } }
   }
@@ -251,13 +253,7 @@ class EcranParametres : Ecran() {
 
   private fun LinearLayout.interrupteur(titre: Int, detail: Int, actif: Boolean, changer: (Boolean) -> Unit) =
     (layoutInflater.inflate(R.layout.interrupteur, this, false) as Switch).apply {
-      text = SpannableStringBuilder(getString(titre)).append("\n").apply {
-        val debut = length
-        append(getString(detail))
-        setSpan(RelativeSizeSpan(0.85f), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        setSpan(TypefaceSpan(resources.getFont(R.font.instrument)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        setSpan(ForegroundColorSpan(getColor(R.color.gris)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      }
+      decrire(titre, detail)
       isChecked = actif
       setOnCheckedChangeListener { _, valeur -> changer(valeur) }
     }
@@ -392,6 +388,18 @@ fun View.ligne(icone: Int, nom: String, detail: String = "", page: Boolean = fal
   findViewById<View>(R.id.eloignement).isVisible = false
   if (page) findViewById<TextView>(R.id.valeur).setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_ouvrir, 0)
   setOnClickListener { faire() }
+  val marge = resources.getDimensionPixelSize(R.dimen.marge_groupe)
+  updatePadding(left = marge, right = marge)
+}
+
+fun Switch.decrire(titre: Int, detail: Int) {
+  text = SpannableStringBuilder(context.getString(titre)).append("\n").apply {
+    val debut = length
+    append(context.getString(detail))
+    setSpan(RelativeSizeSpan(PART_DETAIL), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    setSpan(TypefaceSpan(resources.getFont(R.font.instrument)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    setSpan(ForegroundColorSpan(context.getColor(R.color.gris)), debut, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+  }
 }
 
 fun TextView.cocher() {

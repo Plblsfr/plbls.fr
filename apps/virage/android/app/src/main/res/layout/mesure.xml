@@ -3,8 +3,9 @@
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
   android:gravity="center_vertical"
-  android:minHeight="44dp"
+  android:minHeight="48dp"
   android:orientation="horizontal"
+  android:paddingHorizontal="@dimen/marge_groupe"
   android:paddingVertical="8dp"
   android:screenReaderFocusable="true">
 
@@ -14,7 +15,7 @@
     android:layout_height="wrap_content"
     android:layout_weight="1"
     android:textColor="@color/gris"
-    android:textSize="16sp" />
+    android:textSize="17sp" />
 
   <TextView
     android:id="@+id/valeur"
@@ -24,5 +25,5 @@
     android:gravity="end"
     android:textColor="@color/encre"
     android:textFontWeight="600"
-    android:textSize="16sp" />
+    android:textSize="17sp" />
 </LinearLayout>

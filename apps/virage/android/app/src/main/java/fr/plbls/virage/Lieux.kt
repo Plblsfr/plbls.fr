@@ -93,7 +93,7 @@ fun lireTrouves(reponse: JSONObject, numero: String? = null): List<Trouve> =
       p.optString("_type") == "poi" -> listOf(p.premier("category").replaceFirstChar(Char::uppercase), ville)
       commune -> listOf(p.premier("postcode"), p.optString("context").split(", ").drop(1).firstOrNull().orEmpty())
       else -> listOf(p.premier("postcode"), ville)
-    }.plus(if (p.optString("type") == "street" && numero != null && numero !in nom) "n° $numero introuvable, milieu de la rue" else "")
+    }.plus(if (p.optString("type") == "street" && numero != null && numero !in nom) "n°\u00a0$numero introuvable, milieu de la rue" else "")
       .filter(String::isNotEmpty).joinToString(", ")
     val (longitude, latitude) = point.optDouble(0) to point.optDouble(1)
     if (nom.isEmpty() || latitude.isNaN() || longitude.isNaN()) null
@@ -122,13 +122,13 @@ fun lireProches(reponse: JSONObject, genre: Genre, essence: Essence): List<Lieu>
       }
       Genre.PARKING -> Triple(
         lieu.getString("nom"),
-        listOfNotNull(nombre("places")?.let { "$it places" }, nombre("hauteur_cm")?.let { String.format(Locale.FRANCE, "%.2f m max", it / 100.0) }).joinToString(", "),
+        listOfNotNull(nombre("places")?.let { "$it places" }, nombre("hauteur_cm")?.let { String.format(Locale.FRANCE, "%.2f\u00a0m max", it / 100.0) }).joinToString(", "),
         if (d.optBoolean("gratuit")) "Gratuit" else nombre("tarif_1h_cents")?.let { "${textePrix(it)}/h" }.orEmpty(),
       )
       Genre.RECHARGE -> Triple(
         lieu.getString("nom").ifEmpty { adresse },
         listOfNotNull(nombre("prises")?.let { "$it prise${if (it > 1) "s" else ""}" }, "gratuit".takeIf { d.optBoolean("gratuit") }).joinToString(", "),
-        nombre("puissance_kw")?.takeIf { it > 0 }?.let { "$it kW" }.orEmpty(),
+        nombre("puissance_kw")?.takeIf { it > 0 }?.let { "$it\u00a0kW" }.orEmpty(),
       )
     }
     val note = agePrix(d.optJSONObject("prix_majs")?.optString(essence.code).orEmpty())
@@ -146,7 +146,7 @@ fun lireStations(reponse: JSONObject): List<Lieu> = reponse.optJSONArray("lieux"
   val minutes = (it.getInt("detour_s") / 60.0).roundToInt()
   val (nom, detail) = nommerStation(it.optString("nom"), it.getString("adresse"), it.getString("ville"))
   Lieu(
-    nom, "${if (minutes < 1) "Sans détour" else "Détour de $minutes min"}, $detail",
+    nom, "${if (minutes < 1) "Sans détour" else "Détour de $minutes\u00a0min"}, $detail",
     it.getDouble("lat"), it.getDouble("lon"), texteLitre(it.getInt("prix_mil")), it.getInt("distance_m"), Sorte.CARBURANT,
     if (it.isNull("prix_maj_at")) "" else agePrix(it.getString("prix_maj_at")),
   )
@@ -158,13 +158,13 @@ private fun nommerStation(marque: String, adresse: String, ville: String) =
 fun agePrix(instant: String, aujourdhui: LocalDate = LocalDate.now()): String {
   if (instant.isEmpty()) return ""
   return when (val jours = ChronoUnit.DAYS.between(Instant.parse(instant).atZone(ZoneId.systemDefault()).toLocalDate(), aujourdhui)) {
-    in Long.MIN_VALUE..0 -> "Prix d'aujourd'hui"
-    1L -> "Prix d'hier"
-    else -> "Prix d'il y a $jours jours"
+    in Long.MIN_VALUE..0 -> "Prix d’aujourd’hui"
+    1L -> "Prix d’hier"
+    else -> "Prix d’il y a $jours\u00a0jours"
   }
 }
 
-private fun texteLitre(prixMil: Int) = String.format(Locale.FRANCE, "%.3f €", prixMil / 1000.0)
+private fun texteLitre(prixMil: Int) = String.format(Locale.FRANCE, "%.3f\u00a0€", prixMil / 1000.0)
 
 private fun JSONObject.premier(cle: String): String =
   optJSONArray(cle)?.optString(0) ?: optString(cle)

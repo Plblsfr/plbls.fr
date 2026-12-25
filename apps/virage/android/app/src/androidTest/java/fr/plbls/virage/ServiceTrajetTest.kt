@@ -46,9 +46,9 @@ class ServiceTrajetTest {
   @Test
   fun laNotificationMontreLaManoeuvreEtLArrivee() {
     rouler()
-    attendre { notifications.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE) == "250 m, Rue de Rivoli" }
+    attendre { notifications.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE) == "250\u00a0m, Rue de Rivoli" }
     val notification = notifications.activeNotifications.single().notification
-    assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8 min · 3,2 km", notification.extras.getString(Notification.EXTRA_TEXT))
+    assertEquals("Arrivée ${texteHeure(1_798_000_000_000)} · 8\u00a0min · 3,2\u00a0km", notification.extras.getString(Notification.EXTRA_TEXT))
     val dessin = (notification.getLargeIcon().loadDrawable(contexte) as BitmapDrawable).bitmap
     val rose = contexte.getColor(R.color.rose_signe)
     assertTrue((0 until dessin.width).any { x -> (0 until dessin.height).any { y -> dessin.getPixel(x, y) == rose } })

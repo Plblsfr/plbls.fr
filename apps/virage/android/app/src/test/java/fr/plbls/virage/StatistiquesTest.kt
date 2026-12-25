@@ -121,13 +121,13 @@ class StatistiquesTest {
     )
     val groupes = lireBilan(stats)
     assertEquals(
-      listOf(R.string.stats_distance to "192 km", R.string.stats_temps to "2 h 30", R.string.stats_cout to "14,50 €"),
+      listOf(R.string.stats_distance to "192\u00a0km", R.string.stats_temps to "2\u00a0h\u00a030", R.string.stats_cout to "14,50\u00a0€"),
       groupes.map { it.titre to it.chiffre },
     )
     val mesures = groupes.flatMap { it.mesures }.toMap()
-    assertEquals("77 km/h", mesures[R.string.stats_vitesse_moyenne])
-    assertEquals("131 km/h", mesures[R.string.stats_vitesse_max])
-    assertEquals("180 km\n10 déc. 2026", mesures[R.string.stats_plus_grosse_journee])
+    assertEquals("77\u00a0km/h", mesures[R.string.stats_vitesse_moyenne])
+    assertEquals("131\u00a0km/h", mesures[R.string.stats_vitesse_max])
+    assertEquals("180\u00a0km\n10 déc. 2026", mesures[R.string.stats_plus_grosse_journee])
     assertFalse(R.string.stats_peages in mesures)
     assertEquals(emptyList<Groupe>(), lireBilan(JSONObject("""{"access":true,"trips":0,"average_speed_kmh":null}""")))
     assertThrows(Refus::class.java) { lireBilan(JSONObject("""{"access":false}""")) }

@@ -68,7 +68,7 @@ enum class Nature(val icone: Int, val fond: Int = R.color.signal, val encre: Int
   BOUCHON(R.drawable.ic_bouchon),
   TRAVAUX(R.drawable.ic_travaux),
   OBSTACLE(R.drawable.ic_obstacle),
-  VEHICULE(R.drawable.ic_obstacle),
+  VEHICULE(R.drawable.ic_vehicule),
   FERMETURE(R.drawable.ic_ferme),
   VOIE_FERMEE(R.drawable.ic_ferme),
   METEO(R.drawable.ic_meteo),

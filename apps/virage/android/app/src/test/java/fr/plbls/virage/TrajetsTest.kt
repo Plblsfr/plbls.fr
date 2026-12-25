@@ -27,7 +27,7 @@ class TrajetsTest {
   @Test
   fun previentQuandLeNumeroManque() {
     fun detail(numero: String?) = lireLieux(ressource("geocodage.json"), numero).first().detail
-    assertEquals("74000, Annecy, n° 12 introuvable, milieu de la rue", detail("12"))
+    assertEquals("74000, Annecy, n°\u00a012 introuvable, milieu de la rue", detail("12"))
     assertEquals("74000, Annecy", detail(null))
   }
 
@@ -184,9 +184,9 @@ class TrajetsTest {
         {"nom":"Avia","adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"prix_maj_at":"2020-01-01T08:00:00Z","distance_m":900,"detour_s":0}]}""",
       ),
     )
-    assertEquals(Lieu("Rue A", "Détour de 3 min, Moulins", 46.5, 3.3, "1,689 €", 84000, Sorte.CARBURANT), loin)
+    assertEquals(Lieu("Rue A", "Détour de 3\u00a0min, Moulins", 46.5, 3.3, "1,689\u00a0€", 84000, Sorte.CARBURANT), loin)
     assertEquals("Avia" to "Sans détour, Aire B, Nevers", pres.nom to pres.detail)
-    assertTrue(pres.note.startsWith("Prix d'il y a "))
+    assertTrue(pres.note.startsWith("Prix d’il y a "))
   }
 
   @Test
@@ -199,9 +199,10 @@ class TrajetsTest {
 
   @Test
   fun ecritDureesDistancesEtPrix() {
-    assertEquals(listOf("1 min", "41 min", "1 h 04", "2 h 00"), listOf(10, 2460, 3840, 7190).map(::texteDuree))
-    assertEquals(listOf("850 m", "1,2 km", "49 km"), listOf(852, 1234, 49_200).map(::texteDistance))
-    assertEquals("5,90 €", textePrix(590))
+    assertEquals(listOf("1\u00a0min", "41\u00a0min", "1\u00a0h\u00a004", "2\u00a0h\u00a000"), listOf(10, 2460, 3840, 7190).map(::texteDuree))
+    assertEquals(listOf("850\u00a0m", "1,2\u00a0km", "49\u00a0km", "1\u202f284\u00a0km"), listOf(852, 1234, 49_200, 1_284_300).map(::texteDistance))
+    assertEquals("5,90\u00a0€", textePrix(590))
+    assertEquals("1 h 04, 1268,40 €", prononcer("${texteDuree(3840)}, ${textePrix(126_840)}"))
   }
 
   @Test
