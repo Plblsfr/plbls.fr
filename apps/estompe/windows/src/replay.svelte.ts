@@ -1,6 +1,8 @@
 import { voice } from '../../../../web/estompe/src/blocks/vocal/voice.svelte'
 import { uploadAttachment } from '../../../../web/estompe/src/blocks/videos/video'
+import type { ContenuEspace, PageEspace } from '../../../../web/estompe/src/lib/platform'
 import { prefs } from '../../../../web/estompe/src/lib/prefs.svelte'
+import { hrefs, router } from '../../../../web/estompe/src/lib/route.svelte'
 import { app } from '../../../../web/estompe/src/lib/store.svelte'
 import type { ConvKey } from '../../../../web/estompe/src/lib/types'
 import { notify } from '../../../../web/estompe/src/lib/ui'
@@ -8,7 +10,7 @@ import { invoke } from '../../crates/core/ts/tauri'
 import { expirer } from './msg-overlay.svelte'
 import { registerGlobalPtt } from './ptt-global'
 import {
-  ABSENT, ajouterMessage, CLE, DEFAUTS, ecrireReglages, ETAT_INITIAL, libelleMicro, lireReglages, messageClip, messageErreur, messageEtat, reglagesMoteur,
+  ABSENT, ajouterMessage, CLE, dateClip, DEFAUTS, ecrireReglages, ESPACE, ETAT_INITIAL, jeuDe, jeuxDe, libelleMicro, lireReglages, messageClip, messageErreur, messageEtat, PAGE_REGLAGES, reglagesMoteur, trierClips,
   type Clip, type ClipEnregistre, type Disponibilite, type ErreurReplay, type Etat, type MessageOverlay, type Options, type ReglagesMoteur, type ReglagesReplay, type Stockage,
 } from './replay'
 
@@ -16,10 +18,10 @@ export interface Travail { id: string; libelle: string; pct?: number; source?: s
 
 export const replay = $state<{
   present: boolean; reglages: ReglagesReplay; dispo: Disponibilite | null; options: Options | null; erreurOptions: string; etat: Etat
-  clips: Clip[]; clipsLus: boolean; erreurClips: string; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
+  clips: Clip[]; clipsLus: boolean; erreurClips: string; aLire: string; stockage: Stockage | null; microLibelle: string | null; messages: MessageOverlay[]; travaux: Travail[]
 }>({
   present: false, reglages: { ...DEFAUTS }, dispo: null, options: null, erreurOptions: '', etat: ETAT_INITIAL,
-  clips: [], clipsLus: false, erreurClips: '', stockage: null, microLibelle: null, messages: [], travaux: [],
+  clips: [], clipsLus: false, erreurClips: '', aLire: '', stockage: null, microLibelle: null, messages: [], travaux: [],
 })
 
 export const texteErreur = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ? e.message : String(e))
@@ -180,4 +182,17 @@ export async function demarrerReplay() {
     })
   })
   if (replay.reglages.actif) void chargerMateriel()
+}
+
+export const pagesClips = (): PageEspace[] => [
+  ...jeuxDe(replay.clips).map((j) => ({ label: j.jeu, section: encodeURIComponent(j.jeu) })),
+  { label: 'Réglages', section: PAGE_REGLAGES, mots: 'Activer l’instant replay, Durée gardée, Qualité, Raccourci, Afficher le curseur dans le clip, Enregistrer mon micro, Jeux, Clips et stockage, Quota du dossier', reglage: true },
+]
+
+export async function contenusClips(): Promise<ContenuEspace[]> {
+  if (!replay.clips.length) replay.clips = await invoke<Clip[]>('replay_clips')
+  return trierClips(replay.clips).map((c) => ({
+    id: c.chemin, titre: c.nom, detail: `${jeuDe(c)} · ${dateClip(c.date)}`, mots: jeuDe(c),
+    ouvrir: () => { replay.aLire = c.chemin; router.go(hrefs.space(ESPACE)) },
+  }))
 }

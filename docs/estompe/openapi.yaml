@@ -316,7 +316,7 @@ paths:
         (valeur avec espaces entre guillemets : `serveur:"Mon serveur"`). Les filtres se combinent ; le texte seul demande 2 caractères, une saisie composée de filtres seuls est permise.
         Les droits sont recalculés à chaque recherche (permissions et exceptions par salon) ; un message supprimé n'apparaît plus, un message modifié suit son nouveau texte.
         Portée : `server_id`, `channel_id` ou `dm_id` (un seul ; rien : partout) ; une portée inaccessible ne donne aucun résultat.
-        Tri `date` (défaut, du plus récent au plus ancien) ou `relevance` (parmi les 2000 correspondances les plus récentes). 30 recherches par minute, comptées dans `estompe_search_duration_seconds` (`GET /metrics`).
+        Tri `date` (défaut, du plus récent au plus ancien) ou `relevance` (parmi les 2000 correspondances les plus récentes). 120 recherches par minute, comptées dans `estompe_search_duration_seconds` (`GET /metrics`).
       parameters:
         - {name: q, in: query, required: true, schema: {type: string, maxLength: 200}}
         - {name: server_id, in: query, schema: {type: string}}
