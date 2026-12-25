@@ -61,7 +61,6 @@
   .adm-card { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .adm-narrow { max-width: 720px; }
   .adm-card > p { margin: 0; }
-  .adm-narrow { max-width: 720px; }
   .adm-form { display: flex; flex-direction: column; gap: 12px; }
   textarea { resize: vertical; }
 </style>

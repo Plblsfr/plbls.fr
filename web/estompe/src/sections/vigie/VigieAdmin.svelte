@@ -18,10 +18,12 @@
   let erreurAction = $state('')
   const groupes = $derived([...new Set((liste ?? []).map((m) => m.group))])
   const pannes = $derived((liste ?? []).filter((m) => m.state === 'down'))
+  const mot = $derived(router.parametre('q').trim().toLowerCase())
+  const vues = $derived((liste ?? []).filter((m) => `${m.name} ${m.target} ${m.group}`.toLowerCase().includes(mot)))
   const blocs = $derived([
-    ...(pannes.length ? [{ cle: 'panne', titre: 'En panne', lignes: pannes }] : []),
-    ...groupes.map((g) => ({ cle: `g:${g}`, titre: g, lignes: (liste ?? []).filter((m) => m.group === g && m.state !== 'down') })).filter((b) => b.lignes.length),
-  ])
+    { cle: 'panne', titre: 'En panne', lignes: vues.filter((m) => m.state === 'down') },
+    ...groupes.map((g) => ({ cle: `g:${g}`, titre: g, lignes: vues.filter((m) => m.group === g && m.state !== 'down') })),
+  ].filter((b) => b.lignes.length))
 
   async function charger() {
     try {
@@ -82,7 +84,7 @@
   ])
   const commencee = $derived(!edition && lireSaisie('surveillance:nouvelle') !== null)
 
-  completerEntete(() => ({ action }))
+  completerEntete(() => ({ action, recherche: { label: 'Rechercher une surveillance', placeholder: 'Nom ou adresse', valeur: router.parametre('q'), oninput: (v: string) => router.regler({ q: v }) } }))
 </script>
 
 {#snippet action()}<Bouton icone="plus" onclick={() => (edition = 'nouvelle')}>Ajouter un site</Bouton>{/snippet}
@@ -101,6 +103,7 @@
 {:else if liste.some((m) => m.state === 'up') && liste.every((m) => m.state === 'up' || m.state === 'paused')}
   <Alerte ton="ok">Tout répond.</Alerte>
 {/if}
+{#if liste?.length && !vues.length}<p class="v-note">Aucune surveillance ne correspond.</p>{/if}
 {#each blocs as b (b.cle)}
   <section>
     {#if b.titre}<h3>{b.titre}</h3>{/if}
