@@ -20,7 +20,7 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Les cartouches des numéros de routes sont dessinés par `Carte.kt`.
 - **Textes** : dans `strings.xml`, apostrophe courbe (’), espace insécable (`\u00a0`) avant `:`, `;`, `!`, `?`, `»`, après `«` et entre un nombre et son unité, espace fine (`\u202f`) dans les milliers, pas de point après une phrase seule,
   sauf dans les textes lus par la voix (`…_voix`). `MotsTest.kt` le vérifie. `prononcer` (`Voix.kt`) remet des espaces ordinaires avant de lire un texte à voix haute.
-- **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Ses couleurs sont recopiées dans `res/values/colors.xml`
+- **Design** : celui de plbls.fr ([direction artistique](../estompe/direction-artistique.md)). Virage n'en utilise que deux thèmes, « Papier » le jour et « Nuit » la nuit. Ses couleurs sont recopiées dans `res/values/colors.xml`
   et `res/values-night/colors.xml`, ses polices sont dans `res/font`, avec leurs licences dans `assets/licences`.
   Android, contrairement à un navigateur, ne choisit pas la coupe de Bricolage Grotesque selon la taille du texte : `bricolage.xml` fixe `opsz` à 20, sans quoi tout prend la coupe d'affiche, plus serrée.
   `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),

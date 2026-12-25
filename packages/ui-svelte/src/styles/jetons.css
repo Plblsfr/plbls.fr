@@ -30,7 +30,8 @@
   color-scheme: light;
 }
 :root[data-theme='dark'],
-:root[data-theme='oled'] {
+:root[data-theme='oled'],
+:root[data-theme='nuit'] {
   --papier: #131110; --papier-2: #1b1816; --papier-3: #252220; --surface: #1e1b19; --surface-2: #24211e;
   --dock-fond: #2c2724; --dock-texte: #f1ece6; --dock-trait: rgb(255 255 255 / 9%);
   --logo-encre: #9d8fd1;
@@ -74,6 +75,14 @@
   --o1: 0 0 0 1px rgb(255 255 255 / 9%);
   --o2: 0 0 0 1px rgb(255 255 255 / 11%);
   --o3: 0 0 0 1px rgb(255 255 255 / 13%);
+}
+:root[data-theme='nuit'] {
+  --papier: #191728; --papier-2: #221f35; --papier-3: #36324f; --surface: #221f35; --surface-2: #2a2740;
+  --dock-fond: #2b2840; --dock-texte: #f4f0fa;
+  --encre: #f4f0fa; --encre-2: #d9d5ea; --gris: #aba8bd; --gris-2: #a09db4; --trait: #3b3756; --trait-fort: #514c70;
+  --rose: #7c3d57; --rose-doux: #442a42; --rose-texte: #f6c6d6;
+  --ok-fond: #1f3a3a; --attention-fond: #3b323a; --danger: #ff8a7f; --danger-fond: #45283a; --info-fond: #233354;
+  --sur-danger: #191728;
 }
 
 :root {

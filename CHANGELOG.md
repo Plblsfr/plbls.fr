@@ -4,7 +4,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 
 ## Non publié
 
-## api 1.2.2 / applis 1.16.0 - 2026-12-25
+## api 1.2.2 / applis 1.17.0 - 2026-12-25
 
 - [x] Virage : la carte montre de nouveau les deux tracés d'un détour. Depuis la nouvelle bande sous la consigne, le cadrage était annulé dès que la proposition apparaissait. L'écart écrit sur un tracé se calcule maintenant sur les totaux et les durées affichés. Non vérifié : vrai téléphone, vraie voiture.
 - [x] Virage : une seule famille de couleurs et une seule matière sur le téléphone. La nuit, les panneaux bruns deviennent violets comme la carte ; le jour, ceux posés sur la carte sont tous du même blanc, avec un contour fin et une ombre douce. Le rose ne montre plus que ce qui est choisi : le trajet, sa consigne, une option ; « Arrêter le trajet », le cœur, l'étape et le signe de la musique le quittent. Un seul rouge pour la limitation, l'excès de vitesse, les effacements et les autoroutes. Deux rayons d'angle, 28 et 20 dp. Le compteur perd son anneau noir, ses chiffres gardent la même largeur et ne tremblent plus, et la limitation ou le gendarme y laissent 3 dp de carte visible. Non fait : ombres et tailles des autres écrans, couleurs de la voiture, interrupteurs. Non vérifié : vrai téléphone, vraie voiture, plein soleil.
@@ -17,6 +17,7 @@ Suivi de l'avancement. Les décisions de fond sont dans `docs/init-idea.md`.
 - [x] Virage : l'écran du téléphone ne se recalcule plus sans arrêt quand rien ne bouge. Depuis la version 0.2.0, chaque mise en page redonnait sa largeur à l'étiquette de la rue, ce qui relançait aussitôt une mise en page. Non vérifié : effet sur la chauffe d'un vrai téléphone.
 - [x] Virage : flèche mal cadrée. En guidage, la flèche pouvait rester au milieu de l'écran quand le cadrage changeait pendant un mouvement de la carte, par exemple au départ : MapLibre refuse alors le changement, et l'appli le croyait fait. Un cadrage refusé ou interrompu est maintenant redemandé à la position suivante, sur le téléphone comme dans la voiture. Vérifié dans un émulateur, avant et après. Non vérifié : vraie voiture.
 - [x] Virage : liste qui débordait au défilement. Sur le téléphone, la liste des stations se dessinait sur la carte, au-dessus du panneau, quand on la faisait défiler ; les autres listes (recherche, favoris, parkings) dépassaient au-dessus de la barre de recherche. La liste s'arrête maintenant sous la barre. Non fait : rien d'autre ne change. Non vérifié : vrai téléphone.
+- [x] Estompe et @plbls/ui-svelte : nouveau thème « Nuit », le violet que Virage affiche la nuit, à choisir dans les paramètres à côté de Système, Clair, Sépia, Sombre et Noir pur. Les autres thèmes ne changent pas, « Système » passe toujours du clair au Fusain. Un test refuse, dans les cinq thèmes, un texte dont le contraste passe sous 4,5. Virage n'utilise donc plus que deux thèmes de plbls.fr, Papier le jour et Nuit la nuit ; ses couleurs ne changent pas. Non fait : @plbls/ui, qui n'a que clair et sombre. Non vérifié : vrai téléphone, app Windows.
 
 ## api 1.2.2 / applis 1.16.0 - 2026-12-25
 

@@ -17,7 +17,7 @@
   })
 
   const theme = $derived(evenements.decor ? THEMES[evenements.decor] : null)
-  const nuit = $derived(prefs.theme === 'dark' || prefs.theme === 'oled' || (prefs.theme === 'auto' && sombreSysteme))
+  const nuit = $derived(prefs.theme === 'dark' || prefs.theme === 'nuit' || prefs.theme === 'oled' || (prefs.theme === 'auto' && sombreSysteme))
   const ambiance = $derived(theme ? 'fete' : nuit ? 'nuit' : 'jour')
   const surtitre = $derived(evenements.decor ? surtitreDu(new Date(`${evenements.jour}T12:00`), evenements.actif) || 'plbls.fr · connexion' : 'plbls.fr · connexion')
   const message = $derived(evenements.decor ? evenements.actif?.message ?? '' : '')

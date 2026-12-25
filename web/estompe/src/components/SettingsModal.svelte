@@ -164,7 +164,7 @@
     pttChanged()
   }
 
-  const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['sepia', 'Sépia', 'Liseuse'], ['dark', 'Sombre', 'Fusain'], ['oled', 'Noir pur', 'Écrans OLED']] as const satisfies readonly (readonly [Theme, string, string])[]
+  const THEMES = [['auto', 'Système', 'suit l’appareil'], ['light', 'Clair', 'Papier'], ['sepia', 'Sépia', 'Liseuse'], ['dark', 'Sombre', 'Fusain'], ['nuit', 'Nuit', 'Violet de Virage'], ['oled', 'Noir pur', 'Écrans OLED']] as const satisfies readonly (readonly [Theme, string, string])[]
   const DENSITIES = [['confortable', 'Confortable'], ['compacte', 'Compacte']] as const satisfies readonly (readonly [Density, string])[]
   const NAVIGATIONS = [
     ['classique', 'Classique', 'Services et serveurs dans la même liste, salons à côté.'],

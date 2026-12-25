@@ -7,6 +7,7 @@
   --tir-barre: #e3c2cb; --tir-barre-encours: #f0d6de;
 }
 :root[data-theme='dark'],
+:root[data-theme='nuit'],
 :root[data-theme='oled'] {
   --tir-logement: #e07a93; --tir-courses: #f0a868; --tir-restaurants: #a98bd6; --tir-transport: #6f9fd0; --tir-sante: #8ad8cc;
   --tir-abonnements: #4fa77c; --tir-loisirs: #f0cd6a; --tir-shopping: #e08cc0; --tir-impots_banque: #a89c92; --tir-divers: #6f665e;

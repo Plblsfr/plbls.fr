@@ -28,7 +28,7 @@ export const SOURCES_RASTER: Record<'ombrage' | 'ortho', SourceSpecification> = 
 }
 
 export function varianteDeTheme(theme: string | null | undefined, sombreSysteme: boolean): Variante {
-  if (theme === 'dark' || theme === 'oled') return 'sombre'
+  if (theme === 'dark' || theme === 'nuit' || theme === 'oled') return 'sombre'
   if (theme === 'light' || theme === 'sepia') return 'clair'
   return sombreSysteme ? 'sombre' : 'clair'
 }

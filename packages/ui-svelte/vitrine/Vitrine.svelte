@@ -5,7 +5,7 @@
   import { type Fiche, FICHES } from '../doc/fiches'
 
   const FAMILLES: Fiche['famille'][] = ['Actions', 'Saisie', 'Navigation', 'Retour', 'Affichage', 'Surcouches', 'Utilitaires']
-  const THEMES = [{ valeur: 'light', label: 'Papier' }, { valeur: 'sepia', label: 'Sépia' }, { valeur: 'dark', label: 'Fusain' }, { valeur: 'oled', label: 'OLED' }]
+  const THEMES = [{ valeur: 'light', label: 'Papier' }, { valeur: 'sepia', label: 'Sépia' }, { valeur: 'dark', label: 'Fusain' }, { valeur: 'nuit', label: 'Nuit' }, { valeur: 'oled', label: 'OLED' }]
 
   let { autonome = false }: { autonome?: boolean } = $props()
 
