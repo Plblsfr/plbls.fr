@@ -51,30 +51,35 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-private const val SIGNAL_MS = 8_000L
+private const val SIGNAL_MS = 5_000L
 private const val SIGNAL_OUBLI_MS = 5 * 60_000L
 private const val OFFRE = 1
 private const val VISEE = 2
 private const val REPRISE = 3
-private const val OFFRE_MS = 30_000L
+private const val OFFRE_MS = 10_000L
 private const val MARGE_DP = 12
 
-class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
-  private val carte = Carte(contexte, lifecycle, contexte.isDarkMode, VOITURE)
+class EcranVoiture(contexte: CarContext, seance: Lifecycle? = null) : Screen(contexte), SurfaceCallback, DefaultLifecycleObserver {
+  private val carte = Carte(contexte, seance ?: lifecycle, contexte.isDarkMode, VOITURE)
   private var affichage: VirtualDisplay? = null
   private var fenetre: Presentation? = null
   private var largeur = 0
   private var hauteur = 0
   private var suivi: Job? = null
   private var localise = false
+  private var deplacee = false
   private var visee: Job? = null
+  private var vise: Lieu? = null
+  private var apercu: Apercu? = null
   private var acces: Job? = null
   private var navigue = false
   private var ecarte = false
   private var offerte: EnRoute? = null
   private val signalees = mutableMapOf<String, Long>()
+  private var finSignal = 0L
   private val cadran = Cadran(contexte, tailles = VOITURE).apply { gravity = Gravity.END }
   private val etiquette = contexte.pilule(VOITURE.etiquette)
   private val bandeau = Bandeau(contexte)
@@ -99,10 +104,12 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         }
       },
     )
+    lifecycleScope.launch { carContext.virage.run { combine(enRoute, apercu, ::Pair) }.collect { (route, vu) -> tracer(route, vu) } }
   }
 
   override fun onStart(owner: LifecycleOwner) {
     ecarte = false
+    deplacee = false
     if (suivi != null) veiller()
     suivre()
     if (acces != null) return
@@ -127,16 +134,9 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       launch { ServiceTrajet.refus.collect { invalidate() } }
       launch { carContext.virage.voix.absente.collect { if (it) CarToast.makeText(carContext, R.string.voix_absente, CarToast.LENGTH_LONG).show() } }
       launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.aReprendre().collect(::offrirReprise) } }
-      launch {
-        carContext.virage.enRoute.collect {
-          if (it != null) ecarte = false
-          carte.tracer(listOfNotNull(it?.trajet))
-          carte.arriver(carContext.virage.drapeau)
-          carte.guider(it != null)
-        }
-      }
+      launch { carContext.virage.gpsPerdu.collect { invalidate() } }
       launch { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { carContext.virage.suivreMusique(bandeau::montrer) } }
-      launch { carContext.virage.atteinte.collect { carte.arriver(carContext.virage.drapeau) } }
+      launch { carContext.virage.atteinte.collect { planter() } }
       launch { carContext.virage.guidage.collect(::annoncer) }
       launch { carContext.virage.proche.collect(::alerter) }
       launch { carContext.virage.proposition.collect { if (it != null) proposer(it) } }
@@ -144,6 +144,28 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
       carContext.virage.positions.collect(::placer)
     }
   }
+
+  private fun tracer(route: EnRoute?, vu: Apercu?) {
+    val choix = vu?.takeIf { it.trajets.isNotEmpty() }
+    val choisissait = apercu != null
+    apercu = choix
+    if (route != null) {
+      ecarte = false
+      visee?.cancel()
+      vise = null
+    }
+    carte.tracer(choix?.trajets ?: listOfNotNull(route?.trajet), choix?.choisi ?: 0)
+    planter()
+    carte.guider(route != null && choix == null)
+    if (choix != null) carte.cadrer() else if (choisissait && route == null) carte.recentrer()
+  }
+
+  private fun viser(lieu: Lieu?) {
+    vise = lieu
+    planter()
+  }
+
+  private fun planter() = carte.arriver(carContext.virage.run { apercu.value?.arrivee ?: vise ?: drapeau })
 
   fun placer(position: Location) {
     carte.placer(carContext.virage.surLaRoute(position))
@@ -175,22 +197,39 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     etiquette.isVisible = proche != null && proche.signalee && !proche.zone
     bandeau.alleger(etiquette.isVisible)
     if (proche == null || !etiquette.isVisible) return
+    val maintenant = SystemClock.elapsedRealtime()
     val nature = nature(proche.alerte.genre)
     etiquette.backgroundTintList = carContext.getColorStateList(nature.fond)
     etiquette.setTextColor(carContext.getColor(nature.encre))
     etiquette.text = listOf(proche.alerte.titre, carContext.texteProche(proche)).filter(String::isNotEmpty).joinToString(", ")
     if (carContext.virage.proposition.value != null) return
-    val maintenant = SystemClock.elapsedRealtime()
     signalees.values.removeAll { maintenant - it > SIGNAL_OUBLI_MS }
-    if (signalees.put(proche.alerte.id, maintenant) != null) return
-    if (carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) {
-      CarToast.makeText(carContext, "${proche.alerte.titre}, ${carContext.texteProche(proche)}", CarToast.LENGTH_LONG).show()
-      return
+    val nouvelle = signalees.put(proche.alerte.id, maintenant) == null
+    if (nouvelle && carContext.carAppApiLevel >= CarAppApiLevels.LEVEL_5) {
+      finSignal = maintenant + SIGNAL_MS
+      signaler(proche, nature)
+    }
+    etiquette.isVisible = maintenant >= finSignal
+  }
+
+  private fun signaler(proche: Proche, nature: Nature) {
+    val fin = finSignal
+    fun rendre() {
+      if (finSignal != fin) return
+      finSignal = 0
+      alerter(carContext.virage.proche.value)
     }
     carContext.getCarService(AppManager::class.java).showAlert(
       Alert.Builder(proche.alerte.id.hashCode(), CarText.create(proche.alerte.titre), SIGNAL_MS)
         .setSubtitle(CarText.create(carContext.texteProche(proche)))
         .setIcon(CarIcon.Builder(IconCompat.createWithBitmap(carContext.pastille(nature))).build())
+        .setCallback(
+          object : AlertCallback {
+            override fun onCancel(raison: Int) = rendre()
+
+            override fun onDismiss() = rendre()
+          },
+        )
         .build(),
     )
   }
@@ -275,10 +314,20 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
 
   private fun consigne(guidage: Guidage): NavigationInfo = when {
     guidage.arrive -> MessageInfo.Builder(carContext.getString(R.string.arrive)).setText(carContext.texteConsigne(guidage)).build()
+    carContext.virage.gpsPerdu.value -> estimee(guidage)
     guidage.horsRoute -> RoutingInfo.Builder().setLoading(true).build()
     else -> RoutingInfo.Builder()
       .setCurrentStep(pas(guidage.prochaine, guidage.voies), distance(guidage.distanceM))
       .apply { guidage.suivante?.let { setNextStep(pas(it)) } }
+      .build()
+  }
+
+  private fun estimee(guidage: Guidage): MessageInfo {
+    if (guidage.horsRoute) return MessageInfo.Builder(carContext.getString(R.string.gps_perdu)).setText(carContext.getString(R.string.hors_route)).build()
+    val suite = listOf(carContext.getString(R.string.dans_environ, texteDistance(guidage.distanceM)), carContext.texteManoeuvre(guidage.prochaine))
+    return MessageInfo.Builder(carContext.getString(R.string.gps_estime))
+      .setText(suite.filter(String::isNotEmpty).joinToString(", "))
+      .setImage(CarIcon.Builder(carContext.image(guidage.prochaine)).build())
       .build()
   }
 
@@ -326,6 +375,7 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     etiquette.maxWidth = (libre.width() - 2 * MARGE_DP * carContext.resources.displayMetrics.density).roundToInt()
     if (coin.translationX == 0f) collerADroite(libre)
     coin.translationY = libre.bottom - hauteur - 2 * MARGE_DP * carContext.resources.displayMetrics.density
+    carte.vue.post { if (apercu != null) carte.cadrer() }
   }
 
   override fun onVisibleAreaChanged(visible: Rect) {
@@ -341,18 +391,19 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
   override fun onClick(x: Float, y: Float) {
     val virage = carContext.virage
     if (virage.enRoute.value != null || carContext.carAppApiLevel < CarAppApiLevels.LEVEL_5) return
+    if (!localise || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !deplacee && carte.suit()) return
     val touche = carte.lieuEn(x, y) ?: return
     val point = virage.pointSurLaCarte(touche.latitude, touche.longitude)
-    carte.arriver(point)
+    viser(point)
     visee?.cancel()
     visee = lifecycleScope.launch { confirmer(virage.nommer(point)) }
   }
 
   fun confirmer(lieu: Lieu) {
-    val virage = carContext.virage
-    val aller = Action.Builder().setTitle(carContext.getString(R.string.y_aller)).setFlags(Action.FLAG_PRIMARY)
+    viser(lieu)
+    val aller = Action.Builder().setTitle(carContext.getString(R.string.partir)).setFlags(Action.FLAG_PRIMARY)
       .setOnClickListener { screenManager.push(EcranTrajets(carContext, lieu)) }.build()
-    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer)).setOnClickListener {}.build()
+    val ignorer = Action.Builder().setTitle(carContext.getString(R.string.ignorer)).setOnClickListener { viser(null) }.build()
     carContext.getCarService(AppManager::class.java).showAlert(
       Alert.Builder(VISEE, CarText.create(carContext.getString(R.string.aller_ici)), OFFRE_MS)
         .setSubtitle(CarText.create(lieu.nom))
@@ -361,9 +412,11 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
         .addAction(ignorer)
         .setCallback(
           object : AlertCallback {
-            override fun onCancel(raison: Int) = Unit
+            override fun onCancel(raison: Int) {
+              if (raison == AlertCallback.REASON_USER_ACTION && vise == lieu) viser(null)
+            }
 
-            override fun onDismiss() = carte.arriver(virage.drapeau)
+            override fun onDismiss() = Unit
           },
         )
         .build(),
@@ -379,12 +432,13 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     val modele = NavigationTemplate.Builder()
       .setBackgroundColor(CarColor.PRIMARY)
       .setActionStrip(actions(guidage))
+      .setPanModeListener { deplacee = it }
       .setMapActionStrip(
         ActionStrip.Builder()
           .addAction(Action.PAN)
           .addAction(action(R.drawable.ic_plus) { carte.zoomer(1.0) })
           .addAction(action(R.drawable.ic_moins) { carte.zoomer(-1.0) })
-          .addAction(action(R.drawable.ic_recentrer) { carte.recentrer() })
+          .addAction(action(R.drawable.ic_recentrer, ::recentrer))
           .build(),
       )
     if (!localise) {
@@ -406,17 +460,21 @@ class EcranVoiture(contexte: CarContext) : Screen(contexte), SurfaceCallback, De
     return modele.build()
   }
 
+  private fun recentrer() {
+    visee?.cancel()
+    viser(null)
+    carte.recentrer()
+  }
+
   private fun actions(guidage: Guidage?): ActionStrip {
-    if (guidage == null) {
-      val aller = Action.Builder().setTitle(carContext.getString(R.string.aller)).setIcon(icone(R.drawable.ic_aller))
-        .setOnClickListener { screenManager.push(EcranDestinations(carContext)) }.build()
-      return ActionStrip.Builder().addAction(aller).build()
-    }
+    val aller = Action.Builder().setTitle(carContext.getString(R.string.aller)).setIcon(icone(R.drawable.ic_aller))
+      .setOnClickListener { screenManager.push(EcranDestinations(carContext, vise)) }.build()
+    if (guidage == null) return ActionStrip.Builder().addAction(aller).build()
     val voix = carContext.virage.voix
     return ActionStrip.Builder()
-      .addAction(action(R.drawable.ic_aller) { screenManager.push(EcranDestinations(carContext)) })
-      .addAction(action(R.drawable.ic_carburant) { screenManager.push(EcranStations(carContext)) })
+      .addAction(aller)
       .addAction(action(if (voix.muette.value) R.drawable.ic_muet else R.drawable.ic_son, voix::basculer))
+      .addAction(action(R.drawable.ic_carburant) { screenManager.push(EcranStations(carContext)) })
       .addAction(action(R.drawable.ic_effacer) { carContext.virage.arreterLeTrajet() })
       .build()
   }

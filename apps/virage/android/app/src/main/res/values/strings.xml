@@ -36,16 +36,17 @@
   <string name="ouvrir_reglages">Ouvrir les réglages</string>
   <string name="gps_perdu">GPS perdu</string>
   <string name="gps_estime">GPS perdu, position estimée</string>
+  <string name="dans_environ">Dans environ %s</string>
   <string name="environ">Environ %s</string>
   <string name="position_attendue">Position en attente</string>
   <string name="position_attendue_detail">Si rien ne vient, touche « Rouler sans destination » sur le téléphone, à l\'arrêt.</string>
   <string name="point_carte">Point sur la carte</string>
   <string name="aller_ici">Aller ici ?</string>
-  <string name="y_aller">Y aller</string>
   <string name="ou_aller">Où va-t-on ?</string>
   <string name="effacer">Effacer</string>
   <string name="retour">Retour</string>
   <string name="aucun_lieu">Aucun lieu trouvé. Ajoute la ville ou vérifie l\'orthographe.</string>
+  <string name="lieu_illisible">Ce lien ne donne aucun lieu. Cherche-le dans Virage.</string>
   <string name="recherche_impossible">Recherche impossible pour le moment. Réessaie, ou choisis un lieu gardé.</string>
   <string name="recherche_attente">Recherche en cours</string>
   <string name="recherche_muette">La recherche ne répond pas</string>
@@ -55,6 +56,7 @@
   <string name="recherche_refusee">Recherche impossible</string>
   <string name="connexion_recherche">Reconnecte-toi à plbls.fr pour chercher un lieu.</string>
   <string name="calcul">Calcul du trajet…</string>
+  <string name="heure_arrivee">Arrivée %s</string>
   <string name="deux_trajets">Choisis ton trajet.</string>
   <string name="un_trajet">Aucun péage sur ce trajet.</string>
   <string name="un_trajet_peage">Un seul trajet possible, avec péage.</string>
@@ -121,7 +123,6 @@
   <string name="oublier">Tout effacer</string>
   <string name="oublier_lieu">Retirer de la liste</string>
   <string name="derniers_effaces">Derniers trajets effacés.</string>
-  <string name="repere_absent">Règle d\'abord cette adresse sur le téléphone, à l\'arrêt.</string>
   <string name="changer_destination">Changer de destination</string>
   <string name="aller">Où aller</string>
   <string name="stations_trajet">Carburant sur le trajet</string>
@@ -171,6 +172,10 @@
   <string name="parametres">Paramètres</string>
   <string name="ta_fleche">Ta flèche</string>
   <string name="pendant_conduite">Pendant la conduite</string>
+  <string name="apparence_auto">Automatique</string>
+  <string name="apparence_jour">Jour</string>
+  <string name="apparence_nuit">Nuit</string>
+  <string name="apparence_detail">Automatique suit le thème du téléphone, et passe en sombre au coucher du soleil pendant un trajet. Dans la voiture, Android Auto décide.</string>
   <string name="preferences_trajet">Préférences de trajet</string>
   <string name="preferences_detail">Elles comptent à partir du prochain trajet.</string>
   <string name="carburant_detail">Celui de ta voiture, pour les stations et le coût du trajet.</string>

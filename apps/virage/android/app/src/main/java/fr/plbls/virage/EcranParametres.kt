@@ -14,6 +14,7 @@ import android.text.method.DigitsKeyListener
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.TypefaceSpan
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
@@ -25,7 +26,6 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 
 const val AJOUTER = "ajouter"
 
-class EcranParametres : ComponentActivity() {
+class EcranParametres : Ecran() {
   private val choixImage = registerForActivityResult(PickVisualMedia()) { importer(it, Forme.IMAGE) }
   private val choixModele = registerForActivityResult(OpenDocument()) { importer(it, Forme.MODELE) }
 
@@ -61,6 +61,7 @@ class EcranParametres : ComponentActivity() {
     }
     findViewById<View>(R.id.retour).setOnClickListener { finish() }
     afficherFleche()
+    afficherApparence()
     afficherEssences()
     afficherConsommation()
     afficherLieux()
@@ -127,6 +128,11 @@ class EcranParametres : ComponentActivity() {
               forme == Forme.MODELE -> choixModele.launch(arrayOf("*/*"))
             }
           }.apply {
+            if (isSelected) {
+              foreground = context.getDrawable(R.drawable.ic_coche)
+              foregroundTintList = getColorStateList(R.color.encre)
+              foregroundGravity = Gravity.TOP or Gravity.END
+            }
             if (absente) {
               setImageResource(R.drawable.ic_plus)
               imageTintList = getColorStateList(R.color.encre)
@@ -241,6 +247,12 @@ class EcranParametres : ComponentActivity() {
       setOnCheckedChangeListener { _, valeur -> changer(valeur) }
     }
 
+  private fun afficherApparence(): Unit = findViewById<LinearLayout>(R.id.apparences).puces(Apparence.entries, virage.reglages.apparence, { getString(it.titre) }) {
+    virage.reglages.apparence = it
+    afficherApparence()
+    suivreApparence()
+  }
+
   private fun afficherEssences(): Unit = findViewById<LinearLayout>(R.id.essences).puces(Essence.entries, virage.reglages.essence, Essence::nom) {
     virage.reglages.essence = it
     afficherEssences()
@@ -329,12 +341,18 @@ class EcranParametres : ComponentActivity() {
   }
 }
 
+fun TextView.cocher() {
+  setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
+  compoundDrawableTintList = context.getColorStateList(R.color.encre)
+}
+
 fun <T> LinearLayout.puces(choix: List<T>, choisi: T, nom: (T) -> String, choisir: (T) -> Unit) {
   removeAllViews()
   choix.forEach { valeur ->
     val puce = LayoutInflater.from(context).inflate(R.layout.puce, this, false) as Button
     puce.text = nom(valeur)
     puce.isSelected = valeur == choisi
+    if (puce.isSelected) puce.cocher()
     puce.backgroundTintList = context.getColorStateList(if (puce.isSelected) R.color.choix else R.color.papier_3)
     puce.setOnClickListener { choisir(valeur) }
     addView(puce)
