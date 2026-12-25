@@ -34,7 +34,7 @@
         {/each}
       </div>
       <div class="adm-seule-pied">
-        <p class="v-note">Ton compte n'a pas accès à la messagerie d'Estompe : seule l'administration est ouverte.</p>
+        <p class="v-note">Ton compte n'a pas accès aux discussions : seule l'administration est ouverte.</p>
         <Bouton variante="lien" onclick={() => logout()}>Se déconnecter</Bouton>
       </div>
     </aside>

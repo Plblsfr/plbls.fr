@@ -60,7 +60,7 @@
   {#if !pellicule.personnes}
     <Attente titre="Les personnes ne s’affichent pas" texte="Lecture des personnes…" erreur={pellicule.erreurPersonnes} reessayer={() => pellicule.chargerPersonnes()} />
   {:else if !pellicule.personnes.length}
-    <EtatVide icone="gens" titre="Aucun visage regroupé pour l’instant" texte="Les visages sont reconnus sur ton appareil, dans l’app Estompe pour Windows ou Android. Une personne apparaît dès qu’elle est sur deux photos." />
+    <EtatVide icone="gens" titre="Aucun visage regroupé pour l’instant" texte="Les visages sont reconnus sur ton appareil, dans l’app Plbls pour Windows ou Android. Une personne apparaît dès qu’elle est sur deux photos." />
   {:else}
     {#if !selection.length}<p class="v-note">Coche plusieurs personnes pour les réunir, voir leurs photos ensemble ou les ignorer.</p>{/if}
     <ul class="pel-personnes">

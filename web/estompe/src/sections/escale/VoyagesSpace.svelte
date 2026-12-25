@@ -15,7 +15,7 @@
 
   let { section, id, detail, requete = '' }: { section?: string; id?: string; detail?: string; requete?: string } = $props()
 
-  $effect(() => { const moi = app.meId; if (moi) untrack(() => void voyages.demarrer(moi)) })
+  $effect(() => { const moi = app.meId || app.compte.sub; if (moi) untrack(() => void voyages.demarrer(moi)) })
 
   const message = $derived(new URLSearchParams(requete).get('m') ?? '')
   let erreur = $state('')

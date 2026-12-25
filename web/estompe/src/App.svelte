@@ -14,7 +14,6 @@
   import DeniedView from './views/DeniedView.svelte'
   import AdminView from './views/AdminView.svelte'
   import Shell from './views/Shell.svelte'
-  import SectionsShell from './views/SectionsShell.svelte'
   import IaHorsSession from './sections/ia/IaHorsSession.svelte'
   import { ESPACE_IA } from './sections/ia/ia'
   import OfflineView from './views/OfflineView.svelte'
@@ -75,8 +74,6 @@
   <AdminView />
 {:else if app.phase === 'activate'}
   <ActivateView />
-{:else if app.phase === 'sections'}
-  <SectionsShell />
 {:else if app.phase === 'offline'}
   <OfflineView />
 {:else}

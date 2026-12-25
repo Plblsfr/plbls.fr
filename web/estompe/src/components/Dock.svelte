@@ -15,7 +15,10 @@
   import { STATUS_LABEL } from '../lib/format'
   import { menuMoi } from './SidePanel.svelte'
 
-  let { serverId, onsettings, compact = false }: { serverId: string; onsettings: () => void; compact?: boolean } = $props()
+  let { serverId, onsettings, compact = false, sansCompte = false }: { serverId: string; onsettings: () => void; compact?: boolean; sansCompte?: boolean } = $props()
+
+  const discussions = $derived(app.phase !== 'sections')
+  const nom = $derived(discussions ? app.pseudo : app.compte.nom)
 
   const voiceChannel = $derived(voice.channelId ? app.channel(voice.channelId) : null)
   let meBtn = $state<HTMLElement>()
@@ -36,8 +39,8 @@
       <button class="v-ib sm" class:off={voice.muted} onclick={() => voice.toggleMute()} aria-label={mic} title={mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
       <button class="v-ib sm" class:off={voice.deafened} onclick={() => voice.toggleDeafen()} aria-label={ear} title={ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
     {/if}
-    <button class="dock-moi" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} aria-label={app.pseudo} title={app.pseudo}>
-      <Avatar pseudo={app.pseudo} userId={app.meId} size="sm" status={app.presenceOf(app.meId)} speaking={!!voice.speaking[app.meId] && !voice.muted} />
+    <button class="dock-moi" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} aria-label={nom} title={nom}>
+      <Avatar pseudo={nom} userId={app.meId} size="sm" status={discussions ? app.presenceOf(app.meId) : undefined} speaking={!!voice.speaking[app.meId] && !voice.muted} />
     </button>
     <BoutonIcone icone="reglages" label="Paramètres" taille="sm" tailleIcone={18} onclick={onsettings} />
   </div>
@@ -65,22 +68,23 @@
   {/if}
 
   <UpdateNotice />
-  <NouveautesNotice />
-
-  <div class="me-bar">
-    <button class="me-id" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} title={app.pseudo}>
-      <Avatar pseudo={app.pseudo} userId={app.meId} size="sm" status={app.presenceOf(app.meId)} speaking={!!voice.speaking[app.meId] && !voice.muted} />
-      <span class="me-text">
-        <strong>{app.pseudo}</strong>
-        <span>{sousTitre}</span>
-      </span>
-    </button>
-    {#if voice.state === 'idle'}
-    <button class="v-ib sm" class:off={voice.muted} disabled={voice.state === 'idle'} onclick={() => voice.toggleMute()} aria-label={mic} title={voice.state === 'idle' ? 'Micro (hors vocal)' : mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
-    <button class="v-ib sm" class:off={voice.deafened} disabled={voice.state === 'idle'} onclick={() => voice.toggleDeafen()} aria-label={ear} title={voice.state === 'idle' ? 'Casque (hors vocal)' : ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
-    {/if}
-    <BoutonIcone icone="reglages" label="Paramètres" taille="sm" tailleIcone={18} onclick={onsettings} />
-  </div>
+  {#if !sansCompte}
+    <NouveautesNotice />
+    <div class="me-bar">
+      <button class="me-id" bind:this={meBtn} onclick={openMeMenu} aria-haspopup="menu" aria-expanded={ctxmenu.at?.up === true} title={nom}>
+        <Avatar pseudo={nom} userId={app.meId} size="sm" status={discussions ? app.presenceOf(app.meId) : undefined} speaking={!!voice.speaking[app.meId] && !voice.muted} />
+        <span class="me-text">
+          <strong>{nom}</strong>
+          {#if discussions}<span>{sousTitre}</span>{/if}
+        </span>
+      </button>
+      {#if discussions && voice.state === 'idle'}
+      <button class="v-ib sm" class:off={voice.muted} disabled={voice.state === 'idle'} onclick={() => voice.toggleMute()} aria-label={mic} title={voice.state === 'idle' ? 'Micro (hors vocal)' : mic}><Icon name={voice.muted ? 'mic-off' : 'mic'} size={16} /></button>
+      <button class="v-ib sm" class:off={voice.deafened} disabled={voice.state === 'idle'} onclick={() => voice.toggleDeafen()} aria-label={ear} title={voice.state === 'idle' ? 'Casque (hors vocal)' : ear}><Icon name={voice.deafened ? 'headphones-off' : 'headphones'} size={16} /></button>
+      {/if}
+      <BoutonIcone icone="reglages" label="Paramètres" taille="sm" tailleIcone={18} onclick={onsettings} />
+    </div>
+  {/if}
 </div>
 {/if}
 

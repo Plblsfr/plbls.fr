@@ -1,13 +1,3 @@
-export type ContexteNav = 'service' | 'messagerie'
-
-export type EtatRail = Record<ContexteNav, boolean>
-
-export const RAIL_DEFAUT: EtatRail = { service: false, messagerie: true }
-
-export const basculerRail = (etat: EtatRail, contexte: ContexteNav): EtatRail => ({ ...etat, [contexte]: !etat[contexte] })
-
-export const railReplie = (etat: EtatRail, contexte: ContexteNav, etroit: boolean, mode: ModeNav = 'classique') => (etroit ? contexte === 'messagerie' && mode !== 'arbre' : etat[contexte])
-
 export interface DocTransition {
   documentElement: { dataset: DOMStringMap }
   startViewTransition?: (maj: () => Promise<void>) => { finished: Promise<unknown> }
@@ -20,12 +10,8 @@ export function animerRail(doc: DocTransition, reduit: boolean, maj: () => Promi
   return transition.finished.then(() => {}, () => {}).finally(() => { delete doc.documentElement.dataset.railAnim })
 }
 
-export type ModeNav = 'classique' | 'lanceur' | 'espaces' | 'arbre'
+export type ModeNav = 'classique' | 'espaces'
 
-export const MODES_NAV: readonly ModeNav[] = ['classique', 'lanceur', 'espaces', 'arbre']
+export const MODES_NAV: readonly ModeNav[] = ['classique', 'espaces']
 
 export const modeNav = (valeur: unknown): ModeNav => (MODES_NAV.includes(valeur as ModeNav) ? (valeur as ModeNav) : 'classique')
-
-export const basculerEpingle = (epingles: readonly string[], id: string): string[] => (epingles.includes(id) ? epingles.filter((e) => e !== id) : [...epingles, id])
-
-export const servicesDuRail = <T extends { id: string; actif: boolean }>(services: readonly T[], epingles: readonly string[]): T[] => services.filter((s) => s.actif || epingles.includes(s.id))

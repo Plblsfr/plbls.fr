@@ -35,7 +35,7 @@
       <span class="v-note">{atelier.installation.total && atelier.installation.recu < atelier.installation.total ? `Node.js : ${octets(atelier.installation.recu)} sur ${octets(atelier.installation.total)}` : 'Installation de Pi…'}</span>
     {:else if !atelier.etat?.pi}
       <Bouton compact icone="telecharge" onclick={() => agir(() => atelier.installer())}>Installer Pi</Bouton>
-      <span class="v-note">Node.js et Pi sont téléchargés dans les dossiers d’Estompe, rien d’autre n’est modifié sur l’ordinateur.</span>
+      <span class="v-note">Node.js et Pi sont téléchargés dans les dossiers de l’app, rien d’autre n’est modifié sur l’ordinateur.</span>
     {/if}
     <div class="ia-ligne"><span>Claude Code</span><span>{atelier.etat?.claude ?? 'introuvable'}</span></div>
     {#if !atelier.etat?.claude}<span class="v-note">Installe Claude Code, puis lance une fois <code>claude</code> dans un terminal pour te connecter avec ton abonnement.</span>{/if}
