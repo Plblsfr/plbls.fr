@@ -18,7 +18,7 @@ describe('reprendre', () => {
   it('dit quand une note a été modifiée, et oublie celles de plus d’un mois', () => {
     expect([0, -1, -2].map((n) => quandModifie(jours(n), MAINTENANT))).toEqual(['aujourd’hui', 'hier', 'le 23 décembre'])
     const note = (n: number) => ({ id: 'n1', title: ' ', updated_at: jours(n) }) as Note
-    expect(repriseNote(note(-1), MAINTENANT)).toMatchObject({ titre: 'Sans titre', detail: 'Note modifiée hier' })
+    expect(repriseNote(note(-1), MAINTENANT)).toMatchObject({ titre: 'Sans titre', detail: 'Modifiée hier' })
     expect(repriseNote(note(-40), MAINTENANT)).toBeUndefined()
   })
 

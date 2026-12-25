@@ -231,7 +231,7 @@
             <li>
               <a class="personne" href={r.href}>
                 <span class="pastille" aria-hidden="true"><Icon name={r.icone} size={26} /></span>
-                <span class="ligne-corps"><b class="v-ell">{r.titre}</b><span class="v-note v-ell">{r.detail}</span></span>
+                <span class="ligne-corps"><b class="v-ell">{r.titre}</b><span class="v-note">{r.detail}</span></span>
               </a>
             </li>
           {/each}

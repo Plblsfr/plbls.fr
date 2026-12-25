@@ -30,7 +30,7 @@ export const repriseFilm = (f: FilmItem | undefined): Reprise | undefined =>
   f && { id: 'film', icone: 'entracte', titre: f.series_title ?? f.title, detail: [episodeLabel(f), f.progress ? remaining(f.progress) : ''].filter(Boolean).join(' · ') || 'À reprendre', href: hrefs.films('watch', f.id) }
 
 export const repriseNote = (n: Note | undefined, maintenant: number): Reprise | undefined =>
-  n && recent(n.updated_at, maintenant) ? { id: 'note', icone: 'notes', titre: n.title.trim() || 'Sans titre', detail: `Note modifiée ${quandModifie(n.updated_at, maintenant)}`, href: hrefNote(n.id) } : undefined
+  n && recent(n.updated_at, maintenant) ? { id: 'note', icone: 'notes', titre: n.title.trim() || 'Sans titre', detail: `Modifiée ${quandModifie(n.updated_at, maintenant)}`, href: hrefNote(n.id) } : undefined
 
 export function repriseVoyage(voyages: VoyageResume[], maintenant: number): Reprise | undefined {
   const prochain = voyages.filter((v) => v.depart_at && Date.parse(v.depart_at) >= minuit(maintenant)).sort((a, b) => Date.parse(a.depart_at!) - Date.parse(b.depart_at!))[0]
