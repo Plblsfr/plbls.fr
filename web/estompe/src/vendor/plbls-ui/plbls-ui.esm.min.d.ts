@@ -2,8 +2,13 @@
 export type PlblsTheme = 'light' | 'dark' | 'auto'
 export type PlblsToastType = 'info' | 'succes' | 'erreur'
 
+export interface PlblsToastOptions {
+  action?: { label: string; run: () => void }
+  onclose?: () => void
+}
+
 export const toast: {
-  show(text: string, type?: PlblsToastType, durationMs?: number): number
+  show(text: string, type?: PlblsToastType, durationMs?: number, options?: PlblsToastOptions): number
   success(text: string): number
   error(text: string): number
   info(text: string): number
@@ -23,7 +28,7 @@ export class PlblsModal extends HTMLElement {
 export class PlblsDropdownMenu extends HTMLElement {}
 export class PlblsTabs extends HTMLElement {}
 export class PlblsToastContainer extends HTMLElement {
-  show(text: string, type?: PlblsToastType, durationMs?: number): number
+  show(text: string, type?: PlblsToastType, durationMs?: number, options?: PlblsToastOptions): number
   dismiss(id: number): void
   clear(): void
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Icon, Loader, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
-  import { notify } from '../../lib/ui'
+  import { Attente, Modal, ChampRecherche, Segments } from '@plbls/ui-svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import { LIBRARIES, bytes, regieApi, serviceName, type Deposit, type ImportProposal, type LibraryKey, type LibraryTitle } from './regie'
 
   let { deposit, onclose, ondone }: { deposit: Deposit; onclose: () => void; ondone: () => void } = $props()
@@ -17,15 +17,22 @@
   const recognized = $derived(proposal?.items.filter((i) => i.recognized) ?? [])
   const count = $derived(chosen ? (proposal?.items.length ?? 0) : recognized.length)
 
-  $effect(() => {
-    const s = service
+  async function lire() {
     const t = ++tour
+    try {
+      const p = await regieApi.importProposal(deposit.id, service)
+      if (t === tour) { proposal = p; failed = '' }
+    } catch (e) { if (t === tour) failed = messageOf(e, `${serviceName(service)} ne répond pas pour le moment.`) }
+  }
+
+  $effect(() => {
+    void service
     proposal = null
     failed = ''
     chosen = null
     found = null
     query = ''
-    regieApi.importProposal(deposit.id, s).then((p) => { if (t === tour) proposal = p }).catch((e) => { if (t === tour) failed = e instanceof Error ? e.message : String(e) })
+    void lire()
   })
 
   async function search(e: SubmitEvent) {
@@ -49,10 +56,8 @@
   <div class="rg-import">
     <Segments label="Bibliothèque" bind:valeur={service} options={LIBRARIES.map((l) => ({ valeur: l.key, label: l.label }))} />
 
-    {#if failed}
-      <p class="v-note rg-err" role="alert"><Icon name="alerte" size={14} /> {failed}</p>
-    {:else if !proposal}
-      <Loader />
+    {#if !proposal}
+      <Attente erreur={failed} reessayer={lire} texte="Recherche des titres…" />
     {:else if !proposal.items.length}
       <p class="v-note">{serviceName(service)} ne voit aucun fichier dans ce dépôt. Vérifie que le dossier des dépôts est monté chez lui.</p>
     {:else}
@@ -111,6 +116,5 @@
   .rg-cherche { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); }
   .rg-choix { display: flex; flex-wrap: wrap; gap: var(--espace-1); }
   .rg-choix button { border: 0; cursor: pointer; font: inherit; font-size: 12px; height: 26px; }
-  .rg-err { display: flex; align-items: center; gap: 4px; color: var(--danger); }
   .rg-warn { color: var(--attention); }
 </style>

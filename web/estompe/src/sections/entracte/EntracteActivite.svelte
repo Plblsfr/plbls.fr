@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { Icon, Loader, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, Icon, confirmer, EtatVide, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import { entracteApi } from '../../lib/api'
-  import { notify } from '../../lib/ui'
+  import { Lecture } from '../../lib/lecture.svelte'
+  import { messageOf, notify } from '../../lib/ui'
   import { ago, coverage, cpuLabel, gauges, octets, personName, runningEncodes, transcodeQuality, type ActivityHistoryItem, type ActivitySystem, type ActivityTasks, type ActivityTranscode, type ActivityUsers } from './activite'
   import { clock } from './films'
 
@@ -10,10 +12,11 @@
   let tasks = $state<ActivityTasks | null>(null)
   let system = $state<ActivitySystem | null>(null)
   let users = $state<ActivityUsers | null>(null)
-  let history = $state<ActivityHistoryItem[] | null>(null)
+  let pannes = $state({ tasks: '', system: '', users: '' })
   let person = $state('')
   let busy = $state('')
   let now = $state(Date.now())
+  const history = new Lecture<ActivityHistoryItem[]>(async () => (await entracteApi.activityHistory(person)).items, 'Impossible de lire l’historique pour le moment.')
 
   const jauges = $derived(system ? gauges(system) : [])
   const directes = $derived((tasks?.streams ?? []).filter((s) => s.transcode == null))
@@ -26,17 +29,15 @@
     if (s.status === 'fulfilled') system = s.value
     if (u.status === 'fulfilled') users = u.value
     now = Date.now()
-    if (t.status === 'rejected' && !tasks) notify.error(t.reason, 'L’activité est indisponible')
-  }
-  async function loadHistory() {
-    try { history = (await entracteApi.activityHistory(person)).items } catch (e) { history = []; notify.error(e, 'L’historique est indisponible') }
+    const dire = (x: PromiseSettledResult<unknown>, phrase: string) => (x.status === 'rejected' ? messageOf(x.reason, phrase) : '')
+    pannes = { tasks: dire(t, 'Impossible de lire ce qui tourne pour le moment.'), system: dire(s, 'Impossible de lire la charge du serveur pour le moment.'), users: dire(u, 'Impossible de lire les personnes pour le moment.') }
   }
   $effect(() => {
     void load()
     const minuteur = setInterval(() => { if (!document.hidden) void load() }, RAFRAICHIR)
     return () => clearInterval(minuteur)
   })
-  $effect(() => { person; void loadHistory() })
+  $effect(() => { person; untrack(() => void history.recommencer()) })
 
   async function stop(t: ActivityTranscode) {
     const quoi = t.title?.name ?? 'ce transcodage'
@@ -49,7 +50,7 @@
 
 <section class="adm-etat" aria-label="Charge du serveur">
   {#if !system}
-    <Loader />
+    <Attente erreur={pannes.system} reessayer={load} />
   {:else}
     {#each jauges as g (g.label)}
       <div class="adm-carte" class:erreur={g.tone === 'dgr'}>
@@ -68,7 +69,7 @@
     {#if tasks}<span class="v-note">Réencodages en cours : {runningEncodes(tasks.transcodes)}/{tasks.limits.transcodes} · threads : {tasks.limits.threads || 'tous'}</span>{/if}
   </div>
   {#if !tasks}
-    <Loader />
+    <Attente erreur={pannes.tasks} reessayer={load} />
   {:else if !tasks.transcodes.length && !directes.length}
     <EtatVide icone="ok">Rien ne tourne en ce moment.</EtatVide>
   {:else}
@@ -105,7 +106,7 @@
     {#if users}<span class="v-note">{actifs} actif{actifs > 1 ? 's' : ''} dans les {users.active_minutes} dernières minutes · gardé {users.retention_days} jours</span>{/if}
   </div>
   {#if !users}
-    <Loader />
+    <Attente erreur={pannes.users} reessayer={load} />
   {:else if !users.items.length}
     <EtatVide icone="perso">Personne n’est encore passé par Entracte.</EtatVide>
   {:else}
@@ -136,13 +137,13 @@
       </select>
     </label>
   </div>
-  {#if !history}
-    <Loader />
-  {:else if !history.length}
+  {#if !history.data}
+    <Attente erreur={history.erreur} reessayer={history.lire} />
+  {:else if !history.data.length}
     <EtatVide icone="ok">Aucun téléchargement.</EtatVide>
   {:else}
     <ul class="adm-list" aria-label="Historique des téléchargements">
-      {#each history as h (h.id)}
+      {#each history.data as h (h.id)}
         <li class="adm-item">
           <span class="grow adm-body">
             <strong class="v-ell">{h.title.name}</strong>

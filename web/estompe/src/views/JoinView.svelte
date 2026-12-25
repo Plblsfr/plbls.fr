@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { Icon, Loader, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon, Alerte } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api, ApiError } from '../lib/api'
   import { app } from '../lib/store.svelte'
   import { router, hrefs } from '../lib/route.svelte'
-  import { messageOf } from '../lib/ui'
+  import { estPanne, messageOf } from '../lib/ui'
 
   let { code }: { code: string } = $props()
   let error = $state('')
+  let panne = $state('')
+  // svelte-ignore state_referenced_locally
+  let voulu = $state(code)
   let busy = $state(true)
   let autre = $state('')
 
@@ -18,12 +21,19 @@
 
   async function rejoindre(c: string) {
     busy = true
-    error = ''
+    voulu = c
     try {
       const s = await api.joinServer(c)
+      error = panne = ''
       await app.refreshServers()
       router.go(hrefs.channel(s.id))
     } catch (e) {
+      if (estPanne(e)) {
+        error = ''
+        panne = 'Ton invitation est gardée. Tu rejoins le serveur dès que Plbls répond.'
+        return
+      }
+      panne = ''
       error = e instanceof ApiError && e.status === 404 ? 'Cette invitation est invalide ou a été révoquée.' : messageOf(e)
     } finally {
       busy = false
@@ -48,7 +58,7 @@
     </div>
   {:else}
     <div class="acces-attente">
-      <Loader size="lg" text="Tu rejoins le serveur…" />
+      <Attente titre="Plbls ne répond pas" erreur={panne} reessayer={() => rejoindre(voulu)} texte="Tu rejoins le serveur…" />
     </div>
   {/if}
 </div>

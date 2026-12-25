@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Icon, Loader, Bouton, Alerte } from '@plbls/ui-svelte'
+  import { Attente, Icon, Bouton } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { router, hrefs } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -11,7 +11,6 @@
   import { intitule, libelleRecap } from './periodes'
   import { lecturesDe, sablierApi } from './sablier'
   import SablierCarte from './SablierCarte.svelte'
-  import SablierErreur from './SablierErreur.svelte'
   import SablierPeriode from './SablierPeriode.svelte'
   import SablierRecap from './SablierRecap.svelte'
   import SablierSeries from './SablierSeries.svelte'
@@ -63,10 +62,8 @@
     <h2 class="sab-h2">{nom}</h2>
     {#if etat.premierJour}<p class="sab-note">Premier jour d’activité : {jourLong(etat.premierJour)}</p>{/if}
   </div>
-  {#if !pret && etat.erreur}
-    <SablierErreur message={etat.erreur} onretry={() => void ouvrir()} />
-  {:else if !pret}
-    <div class="sab-attente"><Loader text="Ouverture des stats…" /></div>
+  {#if !pret}
+    <Attente titre="Les stats ne s’affichent pas" erreur={etat.erreur} reessayer={() => ouvrir()} texte="Lecture des stats…" />
   {:else if etat.stats && etat.trophees && etat.series}
     {#if moi}
       <div class="sab-alerte" role="note"><Icon name="oeil" size={18} /><p>Ce sont tes propres stats : cette consultation n’est pas notée au journal.</p></div>
@@ -75,7 +72,7 @@
     {/if}
     <SablierPeriode {etat} />
     {#if etat.erreur}
-      <Alerte ton="danger">{etat.erreur}{#snippet action()}<Bouton variante="contour" compact onclick={() => void etat.chargerStats()}>Réessayer</Bouton>{/snippet}</Alerte>
+      <Attente erreur={etat.erreur} reessayer={() => etat.chargerStats()} />
     {/if}
     <p class="sab-note">{intitule(etat.periode, etat.date, etat.aujourdhui)} · mêmes stats que celles que {nom} voit</p>
     <div class="sab-g sab-g2">

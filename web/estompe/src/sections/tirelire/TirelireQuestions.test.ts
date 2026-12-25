@@ -15,7 +15,7 @@ beforeEach(() => {
   vi.spyOn(tirelireApi, 'categories').mockResolvedValue(CATEGORIES)
   vi.spyOn(tirelireApi, 'resume').mockResolvedValue(nov)
   vi.spyOn(tirelireApi, 'questions').mockResolvedValue({ questions: [question(4, [11, 12], { merchant_name: 'Relais Plerneuf', reason: 'naf_ambigu', suggestion: 'transport' }), question(5, [13], { merchant_name: 'Sarl Kerjean' })], total: 3 })
-  vi.spyOn(tirelireApi, 'marquerAmbigu').mockResolvedValue({ merchant: { id: 4, name: 'Relais Plerneuf', category: null, ambiguous: true, suggestion: 'transport', naf: '47.30Z', operations: 2 }, questions: 3 })
+  vi.spyOn(tirelireApi, 'reglerCommercant').mockResolvedValue({ merchant: { id: 4, name: 'Relais Plerneuf', category: null, ambiguous: true, suggestion: 'transport', naf: '47.30Z', operations: 2 }, questions: 3 })
 })
 afterEach(() => { vi.restoreAllMocks(); tirelire.reinitialiser() })
 
@@ -33,7 +33,7 @@ describe('questions', () => {
     expect(caseDemander).toBeChecked()
     await fireEvent.click(vue.getByRole('button', { name: 'Transport' }))
     await waitFor(() => expect(vue.getByText('2 sur 3')).toBeInTheDocument())
-    expect(tirelireApi.marquerAmbigu).toHaveBeenCalledWith(4, true)
+    expect(tirelireApi.reglerCommercant).toHaveBeenCalledWith(4, { ambiguous: true })
     expect(repondre).toHaveBeenLastCalledWith(11, { category: 'transport', scope: 'operation' })
 
     await fireEvent.click(vue.getByRole('checkbox', { name: /Toujours me demander/ }))

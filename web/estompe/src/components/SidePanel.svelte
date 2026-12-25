@@ -9,12 +9,11 @@
   import type { Status } from '../lib/types'
 
   const STATUSES: [Status, string][] = [['online', 'En ligne'], ['idle', 'Absent'], ['dnd', 'Ne pas déranger']]
-  export const menuMoi = (serverId: string, extra: MenuItem[] = []): MenuItem[] => [
+  export const menuMoi = (serverId: string): MenuItem[] => [
     ...STATUSES.map(([st, label]) => ({ label, checked: (app.statuses[app.meId] ?? 'online') === st, run: () => void app.setStatus(st).catch((err) => notify.error(err, 'Changement de statut impossible')) })),
     { label: 'Voir mon profil', sep: true, run: () => openProfile(app.meId, serverId) },
-    { label: 'Paramètres du compte', run: () => openSettings('account') },
+    { label: 'Paramètres', run: () => openSettings('account') },
     { label: 'Signaler un bug', run: () => void openReport() },
-    ...extra,
   ]
 </script>
 
@@ -218,7 +217,7 @@
           {@render plus(d.other.pseudo, () => dmMenu(d))}
         </div>
       {:else}
-        <p class="side-vide">Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.</p>
+        <p class="side-vide">{#if app.phase === 'panne'}Tes conversations reviennent dès que la messagerie répond.{:else}Aucune conversation. Utilise le bouton « + » pour écrire à quelqu'un.{/if}</p>
       {/each}
     </div>
   {/if}
