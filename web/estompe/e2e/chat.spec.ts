@@ -126,9 +126,9 @@ test('les messages, mentions et réactions arrivent en temps réel', async () =>
   // Alice regarde l'accueil : un message de Bob qui la mentionne fait apparaître une pastille sur le serveur
   await alice.getByRole('link', { name: 'Messages privés' }).click()
   await say(bob, 'Salut @alice, ça va ?')
-  await expect(alice.getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveText('1')
+  await expect(alice.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Amis' }).locator('.pip')).toHaveText('1')
 
-  await alice.getByRole('link', { name: 'Amis' }).click()
+  await alice.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Amis' }).click()
   const hello = alice.locator('.msg').filter({ hasText: 'Salut' })
   await expect(hello).toBeVisible()
   await expect(hello.locator('.mention')).toHaveText('@alice')
