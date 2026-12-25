@@ -246,7 +246,7 @@ test('C6 : rien de public par défaut ; une stat partagée paraît sur le profil
   await expect(page.getByRole('heading', { name: 'général', level: 1 })).toBeVisible()
   if (!(await page.getByTitle('Actions pour Camille').isVisible())) await page.getByRole('button', { name: 'Afficher le panneau' }).click()
   await page.getByTitle('Actions pour Camille').click()
-  await page.getByRole('button', { name: 'Profil de Camille' }).click()
+  await page.getByRole('menuitem', { name: 'Voir la fiche' }).click()
   const camille = page.getByRole('dialog', { name: 'Profil de Camille' })
   await expect(camille.locator('[data-bloc="stats-profil"]')).toContainText('Messages envoyés')
   await expect(camille.locator('[data-bloc="stats-profil"]')).toContainText('77')

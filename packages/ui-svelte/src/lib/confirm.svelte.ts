@@ -3,6 +3,7 @@ export type Demande = {
   message?: string
   action?: string
   refus?: string
+  annuler?: string
   destructif?: boolean
   saisie?: { label: string; valeur?: string; exiger?: string; requis?: string }
   case?: string

@@ -50,7 +50,7 @@ Chaque trame texte est un JSON `{"type": "...", "data": ...}`. Pour garder la co
 | `poll.voted` | idem | `{message_id, user_id, options, counts}` — `options` : choix actuels de `user_id` ; `counts` : votes par option |
 | `poll.closed` | idem | `{message_id, closes_at}` — clôture manuelle (lanceur, propriétaire du serveur, admin ou modérateur « Gérer les messages ») ; la même carte affiche alors les résultats, sans second message |
 | `reaction.updated` | idem | `{message_id, emoji, user_id, pseudo, added}` — le drapeau `me` se déduit de `user_id` |
-| `mention` | l'utilisateur mentionné | objet `Message` (en plus de `message.created`/`updated` ; sert aux notifications), avec `group_mention: true` si la personne n'est mentionnée que par @everyone ou @here |
+| `mention` | l'utilisateur mentionné | objet `Message` (en plus de `message.created`/`updated` ; sert aux notifications), avec `group_mention: true` si la personne n'est mentionnée que par @tous ou @présents |
 | `channel.created` | membres du serveur ; pour un salon privé, ceux qui le voient | `{server_id, channel, after}` — `after` : salon du même type après lequel il est placé (vide : à la fin) (EST-159) |
 | `channel.updated` | membres qui voient le salon | `{server_id, id, name}` |
 | `channel.reordered` | membres du serveur | `{server_id, kind, ids}` — nouvel ordre des salons du type `kind` (EST-125) |

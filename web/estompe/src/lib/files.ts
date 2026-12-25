@@ -50,10 +50,12 @@ export async function prepareUpload(file: File): Promise<{ blob: Blob; name: str
   }
 }
 
-/** Contrôle côté client avant l'envoi ; renvoie un message d'erreur ou null. */
-export function checkSize(size: number, max: number): string | null {
-  return size > max ? `Fichier trop gros (${sizeLabel(max)} maximum)` : null
-}
+export const estVideo = (f: { type: string; name: string }) => f.type === 'video/mp4' || f.type === 'video/quicktime' || /\.mov$/i.test(f.name)
+
+export const tropLourd = (l: Limites) => `Trop lourd : ${sizeLabel(l.video)} au plus pour une vidéo, ${sizeLabel(l.file)} pour un autre fichier.`
+
+export const SIGNES_MAX = 4000
+export const tropLong = (texte: string) => [...texte.trim()].length > SIGNES_MAX
 
 /** Durée maximale d'un message vocal (le serveur refuse au-delà). */
 export const VOICE_MAX_MS = 5 * 60 * 1000

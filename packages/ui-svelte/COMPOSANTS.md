@@ -7,7 +7,7 @@ Chaque composant a une démonstration dans la vitrine (`npm run vitrine --worksp
 
 - **Actions** : [Bouton](#bouton), [BoutonIcone](#boutonicone), [BoutonFichier](#boutonfichier), [BarreActions](#barreactions)
 - **Saisie** : [Interrupteur](#interrupteur), [ChampRecherche](#champrecherche), [ChoixPersonne](#choixpersonne), [ChampDate](#champdate)
-- **Navigation** : [EntetePage](#entetepage), [Segments](#segments)
+- **Navigation** : [EntetePage](#entetepage), [PanneauReglages](#panneaureglages), [Segments](#segments)
 - **Retour** : [Alerte](#alerte), [Attente](#attente), [EtatVide](#etatvide), [Loader](#loader), [Squelette](#squelette), [Progression](#progression)
 - **Affichage** : [Etiquette](#etiquette), [Puce](#puce), [Icon](#icon), [LogoChargement](#logochargement)
 - **Surcouches** : [Modal](#modal), [ConfirmModal](#confirmmodal), [ContextMenu](#contextmenu)
@@ -234,6 +234,41 @@ Bande du haut d’une page : menu, retour, nom de la page, puis la recherche et 
 ```
 
 **Accessibilité** : Un seul `h1` par page. Sous 720 px, la loupe ouvre le champ dans la bande et lui donne le focus ; Échap, Retour et la flèche le ferment et rendent le focus. Son parent doit être une colonne flex dont la zone du milieu défile : la barre du bas prend sa place dans la page et ne recouvre rien.
+
+### PanneauReglages
+
+Coquille des réglages : la liste des pages à gauche, la page à droite ; sous 700 px, la liste puis une page en plein écran.
+
+**Remplace** : Les menus latéraux et les en-têtes écrits à la main des réglages personnels et de ceux d’un serveur.
+
+| Prop | Type | Défaut | Rôle |
+|---|---|---|---|
+| `titre` | `string` |  | Nom des réglages, au-dessus de la liste et sur le retour du téléphone. |
+| `role` | `'dialog' \| 'region'` | `'dialog'` | Rôle de l’ensemble, nommé par `titre`. |
+| `pages` | `PageReglages[]` |  | `{ id, label, icone, badge?, detail? }`. |
+| `courante` | `string` |  | Page montrée. |
+| `enPage` | `boolean` |  | Sous 700 px : la page plutôt que la liste. |
+| `titrePage` | `string` |  | Titre de la page, dans le seul `h1`. |
+| `onchoisir` | `(id: string) => void` |  | Une page est choisie. |
+| `onliste` | `() => void` |  | Retour à la liste (téléphone). |
+| `onfermer` | `() => void` |  | Croix, « Fermer » et Échap. |
+| `labelFermer` | `string` | `'Fermer les paramètres'` | Nom de la croix de la liste. |
+| `plein` | `boolean` | `false` | La page occupe toute la zone et gère elle-même son défilement. |
+| `defile` | `Action` |  | Action posée sur la zone qui défile. |
+| `avant` | `Snippet` |  | Au-dessus de la liste : recherche, nom du serveur. |
+| `suite` | `Snippet` |  | À la suite des pages : résultats d’ailleurs. |
+| `pied` | `Snippet` |  | En bas de la liste. |
+| `note` | `Snippet` |  | Une ligne à droite du titre, sur ordinateur. |
+| `barre` | `Snippet` |  | Sous la page, sans la recouvrir : « Modifications non enregistrées ». |
+| `children` | `Snippet` |  | La page. |
+
+```svelte
+<PanneauReglages titre="Paramètres" {pages} {courante} enPage={!!section} titrePage="Compte" onchoisir={aller} onliste={retour} onfermer={fermer}>
+  <Interrupteur bind:checked={actif}>Aperçu des liens</Interrupteur>
+</PanneauReglages>
+```
+
+**Accessibilité** : Prend le focus à l’ouverture. Échap ferme, sauf depuis une recherche remplie ou sous une fenêtre ouverte. Sous 480 px, le retour et « Fermer » ne montrent que leur dessin et gardent leur nom.
 
 ### Segments
 
@@ -501,7 +536,7 @@ const nom = await saisir({ titre: 'Renommer', saisie: { label: 'Nom', valeur: an
 
 ### ContextMenu
 
-Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et `menuFrom` (menu ancré à un bouton). À monter une fois, à la racine.
+Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit, appui long) et `menuFrom` (menu ancré à un bouton). Un appui long sur un écran de 900 px ou moins l’ouvre en panneau, en bas de l’écran. À monter une fois, à la racine.
 
 **Remplace** : Les menus `v-menu` locaux (`.composer-plus`) et leur gestion d’Échap, du clic extérieur et des flèches.
 
@@ -516,7 +551,7 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 
 ### confirmer · garder · saisir
 
-`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, destructif?, saisie?: { label, valeur?, exiger?, requis? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide.
+`confirmer(demande)` renvoie `true` si la personne valide ; `saisir(demande)` renvoie le texte saisi ou `null`, et sélectionne une `saisie.valeur` de départ : la frappe la remplace. `garder(message, enregistrer)` demande « Garder tes changements ? » avant de quitter un brouillon et dit si l’on peut partir : `enregistrer` renvoie `true` quand c’est fait ; Échap laisse sur place. `Demande` : `{ titre, message?, action?, refus?, annuler?, destructif?, saisie?: { label, valeur?, exiger?, requis? }, case? }`. `requis` rend le champ obligatoire : c’est la phrase affichée tant qu’il est vide.
 
 ```svelte
 await confirmer({ titre: 'Supprimer le serveur ?', destructif: true, saisie: { label: 'Nom du serveur', exiger: nom } })
@@ -525,7 +560,7 @@ if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', e
 
 ### ctx · menuFrom
 
-`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
+`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert, `{ label, suite: () => MenuItem[] }` pour d’autres entrées à la même place, ou `{ label, rapides: [{ label, texte, run }] }` pour une rangée de boutons. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
 
 ```svelte
 menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)

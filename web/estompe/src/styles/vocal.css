@@ -185,9 +185,8 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vnext-item { max-width: 100%; height: 32px; }
 .vtabs { padding: 0 24px; overflow-x: auto; }
 .vbody-wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 24px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; overscroll-behavior: contain; }
-.vno-send { padding: 12px 16px; margin: 0; }
-.vpublish { position: relative; display: flex; align-items: center; gap: 8px; }
-.vpublish-ic { position: absolute; left: 14px; display: inline-flex; color: var(--gris-2); pointer-events: none; }
+.vpublish { position: relative; flex: none; display: flex; align-items: center; gap: 8px; padding: 18px 24px 0; }
+.vpublish-ic { position: absolute; left: 38px; display: inline-flex; color: var(--gris-2); pointer-events: none; }
 .vpublish .plbls-input { padding-left: 38px; }
 .vfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vfilters-ic { display: inline-flex; color: var(--gris); }
@@ -220,24 +219,25 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vwatch { justify-self: start; white-space: nowrap; }
 .vacts { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; }
 .vacts .v-ib { width: auto; min-width: max(30px, var(--cible)); gap: 4px; padding: 0 8px; }
-.vreplies { display: inline-flex; align-items: center; gap: 3px; }
+.vreplies { display: inline-flex; align-items: center; min-height: var(--cible); padding: 0 6px; color: var(--encre-2); font-size: 14px; }
 .vdanger { color: var(--danger); }
 .vdanger:hover:not(:disabled) { background: var(--danger-fond); color: var(--danger); }
 
-.vlists, .vsessions { display: grid; gap: 14px; }
+.vlists, .vsessions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .vlist-new { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
 .vlist-new .plbls-input { flex: 1 1 220px; }
-.vlist, .vsession, .vform { display: grid; gap: 10px; padding: 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
+.vlist, .vsession, .vform { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: var(--o1); }
 .vlist-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .vlist-head .plbls-input { flex: 1 1 200px; }
 .vlist-title { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.vlist-title strong, .vsess-title strong { overflow-wrap: anywhere; }
 .vlist-title strong { font-family: var(--f-titre); font-size: 20px; letter-spacing: -0.02em; }
 .vlist-meta { display: inline-flex; align-items: center; gap: 6px; }
 .vlist-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vlist-items { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .vlist-item { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-s); }
 .vlist-item:hover { background: var(--papier-2); }
-.vlist-item a { min-width: 0; overflow: hidden; color: var(--encre); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.vlist-item a { min-width: 0; color: var(--encre); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; text-decoration: none; }
 .vlist-item a:hover { text-decoration: underline; text-decoration-color: var(--rose-fonce); }
 .vlist-n { flex: none; width: 16px; text-align: right; }
 .vsrc-tag { flex: none; min-width: 64px; }
@@ -245,8 +245,9 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vsess-head h2 { margin: 0; }
 .vform { box-shadow: 0 0 0 2px var(--encre); }
 .vform-title { font-family: var(--f-titre); font-size: 18px; letter-spacing: -0.02em; }
-.vform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-.vform-actions { display: flex; justify-content: flex-end; }
+.vform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+.vform-actions { position: sticky; bottom: -18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin: 0 -16px -16px; padding: 12px 16px; border-radius: 0 0 var(--r-l) var(--r-l); background: var(--surface); }
+.vform-manque { flex: 1; min-width: 0; margin: 0; color: var(--danger); font-size: 14px; }
 .vpick { display: grid; gap: 2px; max-height: 180px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 .vpick label { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: var(--r-s); font-size: 14px; cursor: pointer; }
 .vpick label:hover { background: var(--papier-2); }
@@ -260,8 +261,25 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
 .vsess-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 .vq { display: grid; gap: 2px; margin: 0; padding: 0; list-style: decimal inside; font-size: 13px; color: var(--encre-2); }
 .vsess-rsvp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+@media (max-width: 900px) {
+  .vpublish { order: 1; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--papier); box-shadow: 0 -1px 0 var(--trait); }
+  .vpublish-ic { left: 26px; }
+}
+@media (max-width: 700px) {
+  .vtabs { overflow-x: visible; }
+  .vtabs > button { flex: 1 1 auto; justify-content: center; min-width: 0; padding-inline: 4px; }
+  .vtabs > button > .icon { display: none; }
+  .vsess-head, .vsess-top { flex-wrap: wrap; }
+  .vsess-title { flex-basis: calc(100% - 70px); }
+  .vlist-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; }
+  .vlist-item a, .vlist-item .vsrc-tag { grid-column: 1; }
+  .vlist-item a { grid-row: 1; padding-top: 10px; }
+  .vlist-item .v-ib { grid-area: 1 / 2 / span 2; }
+  .vlist-n { display: none; }
+}
 @media (max-width: 640px) {
   .vbody-wrap { padding: 12px; }
+  .vform-actions { bottom: -12px; }
   .vtabs, .vnext { padding-inline: 12px; }
   .vcard.compact { grid-template-columns: 110px minmax(0, 1fr); }
   .vgrid { grid-template-columns: minmax(0, 1fr); }

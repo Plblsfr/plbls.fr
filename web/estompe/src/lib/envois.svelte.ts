@@ -1,4 +1,4 @@
-import type { DraftFile } from './drafts.svelte'
+import { ENVOI, persistFiles, type DraftFile } from './drafts.svelte'
 import type { ConvKey, Message } from './types'
 
 export interface Envoi {
@@ -10,6 +10,8 @@ export interface Envoi {
   created_at: string
   erreur?: string
   reseau?: boolean
+  definitif?: boolean
+  attendre?: number
 }
 
 const CLE = 'estompe.envois.'
@@ -19,13 +21,15 @@ export class Envois {
   private files = new Map<ConvKey, Promise<void>>()
   private compte = ''
 
-  constructor(private poster: (e: Envoi) => Promise<unknown>, private echec: (e: Envoi, erreur: unknown) => void) {}
+  constructor(private poster: (e: Envoi) => Promise<unknown>, private echec: (e: Envoi, erreur: unknown) => void, private preparer: (e: Envoi) => Promise<unknown> = async () => {}) {}
 
   de(key: ConvKey): Envoi[] {
     return this.liste.filter((e) => e.key === key)
   }
 
   ajouter(e: Envoi) {
+    const attendus = e.fichiers.filter((f) => !f.id && f.file).map((f) => f.file!)
+    if (attendus.length) void persistFiles(ENVOI + e.id, attendus)
     this.liste.push(e)
     this.garder()
     return this.lancer(e.id)
@@ -36,6 +40,8 @@ export class Envois {
     if (!e?.erreur) return
     e.erreur = undefined
     e.reseau = undefined
+    e.definitif = undefined
+    e.attendre = undefined
     return this.lancer(id)
   }
 
@@ -47,6 +53,7 @@ export class Envois {
     const e = this.liste.find((x) => x.id === id)
     if (!e) return
     for (const f of e.fichiers) if (f.preview) URL.revokeObjectURL(f.preview)
+    if (e.fichiers.length) void persistFiles(ENVOI + id, [])
     this.liste = this.liste.filter((x) => x.id !== id)
     this.garder()
   }
@@ -63,8 +70,25 @@ export class Envois {
     } catch { this.liste = [] }
   }
 
-  private lancer(id: string): Promise<void> {
-    const key = this.liste.find((x) => x.id === id)!.key
+  private async lancer(id: string): Promise<void> {
+    const e = this.liste.find((x) => x.id === id)!
+    if (e.fichiers.some((f) => !f.id)) {
+      try {
+        await this.preparer(e)
+        this.garder()
+      } catch (err) { return this.rater(id, err) }
+    }
+    return this.enfiler(id, e.key)
+  }
+
+  private rater(id: string, err: unknown) {
+    const e = this.liste.find((x) => x.id === id)
+    if (!e) return
+    this.echec(e, err)
+    this.garder()
+  }
+
+  private enfiler(id: string, key: ConvKey): Promise<void> {
     const suite = (this.files.get(key) ?? Promise.resolve()).then(async () => {
       const e = this.liste.find((x) => x.id === id)
       if (!e) return
@@ -72,9 +96,7 @@ export class Envois {
         await this.poster(e)
         this.retirer(id)
       } catch (err) {
-        if (!this.liste.some((x) => x.id === id)) return
-        this.echec(e, err)
-        this.garder()
+        this.rater(id, err)
       }
     })
     this.files.set(key, suite)

@@ -70,7 +70,7 @@ pub(super) fn echec(e: Echec, fichiers_msg: &str) -> Response {
         Echec::Debit => write_err(
             StatusCode::TOO_MANY_REQUESTS,
             "rate_limited",
-            "une mention @everyone ou @here par salon toutes les 2 minutes",
+            "Tu viens d’appeler tout le salon. Attends deux minutes avant de recommencer.",
         ),
         Echec::DejaEnvoye => write_err(
             StatusCode::CONFLICT,
@@ -214,13 +214,17 @@ pub(super) async fn envoyer(
         if let Some(reste) = attente
             && reste > 0.0
         {
+            let secondes = reste as u64 + 1;
             return Ok(avec_reessai(
-                write_err(
+                write_json(
                     StatusCode::TOO_MANY_REQUESTS,
-                    "slowmode",
-                    "mode lent : patiente avant d'écrire à nouveau",
+                    &json!({
+                        "error": "slowmode",
+                        "message": format!("Mode lent : encore {secondes} s avant le prochain message."),
+                        "retry_after": secondes,
+                    }),
                 ),
-                reste as u64 + 1,
+                secondes,
             ));
         }
     }
