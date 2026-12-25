@@ -202,11 +202,17 @@
     .word strong { font-size: 20px; letter-spacing: 0.2em; }
     .chat input { height: 48px; }
   }
+  @container dessin (max-width: 399px) {
+    .bar { flex-wrap: wrap; row-gap: 2px; }
+    .word { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 8px; }
+    .clock { margin-left: auto; }
+  }
   @media (min-width: 761px) and (min-height: 800px) { .play .log { height: auto; min-height: 96px; } }
   @container dessin (max-width: 619px) {
     @media (max-width: 760px), (max-height: 799px) { .play.dessine .chat { display: none; } }
   }
   @media (max-width: 760px) {
-    .play:has(.chat input:focus) :is(.players, .log, .tools) { display: none; }
+    .play:has(.chat input:focus) :is(.players, .log, .tools, .round) { display: none; }
+    .play:has(.chat input:focus) .word { order: 0; flex: 1; justify-content: flex-start; }
   }
 </style>

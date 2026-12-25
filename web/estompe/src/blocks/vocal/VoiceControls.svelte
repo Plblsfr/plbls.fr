@@ -41,9 +41,10 @@
   const ov = $derived(overlay?.hidden() ? 'Afficher les voix par-dessus les jeux' : 'Masquer les voix par-dessus les jeux')
   const scr = $derived(voice.screen ? 'Arrêter le partage' : "Partager l'écran")
   const showOverlay = !!overlay?.available()
-  const doigt = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  const tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   let w = $state(0)
   let fenetre = $state(0)
+  const doigt = $derived(tactile || (!panel && fenetre > 0 && fenetre <= 480))
   const PAS = 48
   const places = $derived.by(() => {
     if (!doigt) return !panel || !w || w >= 304 ? 3 : w >= 264 ? 2 : w >= 224 ? 1 : 0

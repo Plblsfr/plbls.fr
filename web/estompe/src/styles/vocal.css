@@ -27,6 +27,7 @@
 .share-banner { position: absolute; left: 50%; top: 12px; z-index: 3; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 16px); padding: 6px 8px 6px 12px; overflow-x: auto; transform: translateX(-50%); border: 1px solid var(--rose-fonce); border-radius: var(--r-p); background: color-mix(in srgb, var(--rose-fonce) 16%, var(--surface)); color: var(--encre); box-shadow: var(--o2); font-size: 13px; white-space: nowrap; }
 .share-banner-ic { display: inline-flex; color: var(--rose-texte); }
 .share-banner-n { color: var(--encre-2); }
+@media (max-width: 480px) { .share-banner { flex-wrap: wrap; justify-content: center; width: max-content; padding: 8px 12px; border-radius: var(--r-l); } }
 
 html[data-theater] .stage { padding: 12px 12px 92px; }
 html[data-theater] .stage:has(.watch-player .lecteur-haut) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding-bottom: 12px; }
