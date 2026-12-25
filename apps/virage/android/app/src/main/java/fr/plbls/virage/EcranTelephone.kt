@@ -30,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.activity.enableEdgeToEdge
@@ -59,7 +58,7 @@ private const val OUVERTURE_MS = 200L
 private const val DOUBLE_APPUI_MS = 800L
 private const val GRAND_TEXTE = 1.15f
 
-class EcranTelephone : ComponentActivity() {
+class EcranTelephone : Ecran() {
   private lateinit var carte: Carte
   private val depart: Depart by viewModels()
   private lateinit var retourSysteme: OnBackPressedCallback
@@ -749,10 +748,7 @@ class EcranTelephone : ComponentActivity() {
     layoutInflater.inflate(R.layout.trajet, liste, false).apply {
       findViewById<TextView>(R.id.genre).apply {
         setText(titreTrajet(trajet))
-        if (choisi) {
-          setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_coche, 0, 0, 0)
-          compoundDrawableTintList = getColorStateList(R.color.encre)
-        }
+        if (choisi) cocher()
       }
       findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
       findViewById<TextView>(R.id.duree).text = texteDuree(trajet.totalS)

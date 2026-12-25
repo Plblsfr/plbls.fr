@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import java.io.File
 import java.io.IOException
 
+private const val APPARENCE = "apparence"
 private const val ESSENCE = "essence"
 private const val CONSOMMATION = "consommation"
 private const val FORME = "fleche_forme"
@@ -43,6 +44,10 @@ class Reglages(private val contexte: Context) {
   operator fun get(reglage: Reglage) = memoire.getBoolean(reglage.name, reglage.defaut)
 
   operator fun set(reglage: Reglage, valeur: Boolean) = memoire.edit { putBoolean(reglage.name, valeur) }
+
+  var apparence: Apparence
+    get() = choix(APPARENCE, Apparence.AUTOMATIQUE)
+    set(valeur) = memoire.edit { putString(APPARENCE, valeur.name) }
 
   var essence: Essence
     get() = Essence.entries.find { it.name == memoire.getString(ESSENCE, null) } ?: Essence.E10
