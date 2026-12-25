@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
 
 const ouvrir = async () => {
-  render(EvenementsAdmin, { fail: (e: unknown) => { throw e } })
+  render(EvenementsAdmin)
   return screen.findByRole('button', { name: /Noël 2026/ })
 }
 

@@ -54,6 +54,14 @@ describe('entrer et parler', () => {
     expect(voice.muted).toBe(false)
     expect(salle().setMicrophoneEnabled).toHaveBeenCalledTimes(1)
   })
+  it('micro coupé : le reste quand le vocal ne répond qu’au deuxième essai', async () => {
+    vi.mocked(api.voiceToken).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await voice.join('vocal', { muet: true })
+    await voice.revenir()
+    expect(voice.state).toBe('connected')
+    expect(voice.muted).toBe(true)
+    expect(salle().setMicrophoneEnabled).not.toHaveBeenCalled()
+  })
   it('micro refusé : le dit, et le bouton n’annonce jamais un micro ouvert', async () => {
     await voice.join('vocal')
     expect(voice.micManque).toBe('refus')

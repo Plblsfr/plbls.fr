@@ -307,7 +307,7 @@ class VoiceController {
           this.reset()
           const nom = reason === undefined ? '' : DisconnectReason[reason]
           if (SORTIES_VOULUES.has(nom)) return
-          if (!etabli) return this.manquer(channelId)
+          if (!etabli) return this.manquer(channelId, !!opts.muet)
           const ailleurs = nom === 'DUPLICATE_IDENTITY'
           this.perdu = { channelId, muted, deafened, avantSourdine, motif: ailleurs ? 'Tu as rejoint le vocal depuis un autre appareil.' : 'Vocal coupé : la connexion est perdue.' }
           if (!ailleurs) this.programmerRetour(0)
@@ -353,15 +353,15 @@ class VoiceController {
       debug.log('error', 'vocal', `connexion impossible : ${errText(e)}`)
       await this.quitter()
       this.refuse = e instanceof ApiError && e.status >= 400 && e.status < 500
-      if (!this.refuse) return this.manquer(channelId)
+      if (!this.refuse) return this.manquer(channelId, !!opts.muet)
       this.error = e instanceof ApiError && e.code === 'voice_full' ? 'Salon vocal complet (10 participants maximum).' : messageOf(e, 'Connexion au vocal impossible.')
     }
   }
 
-  private manquer(channelId: string) {
+  private manquer(channelId: string, muted: boolean) {
     this.error = 'Le vocal ne répond pas.'
     if (this.perdu) return
-    this.perdu = { channelId, muted: false, deafened: false, motif: 'Le vocal ne répond pas.' }
+    this.perdu = { channelId, muted, deafened: false, avantSourdine: false, motif: 'Le vocal ne répond pas.' }
     this.programmerRetour(1)
   }
 
