@@ -3,8 +3,7 @@ use std::time::Duration;
 pub const VALHALLA_DEFAUT: &str = "http://valhalla:8002";
 pub const CARBURANTS_DEFAUT: &str = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/exports/json";
 pub const BISON_FUTE_DEFAUT: &str = "https://tipi.bison-fute.gouv.fr/bison-fute-ouvert/publicationsDIR/Evenementiel-DIR/grt/RRN/content.xml";
-pub const RADARS_DEFAUT: &str =
-    "https://www.data.gouv.fr/api/1/datasets/r/17f7cfd9-a5fe-4b6a-9f5d-3625feaa396e";
+pub const RADARS_DEFAUT: &str = "https://www.data.gouv.fr/api/1/datasets/6712583387af110196942793/";
 pub const BORNES_DEFAUT: &str =
     "https://www.data.gouv.fr/api/1/datasets/r/eb76d20a-8501-400e-b336-d85724de5435";
 pub const PARKINGS_DEFAUT: &str =

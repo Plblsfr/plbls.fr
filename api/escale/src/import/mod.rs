@@ -282,9 +282,14 @@ impl Planificateur {
     }
 
     async fn telecharger(&self, source: Source) -> Result<Vec<u8>, String> {
+        self.telecharger_url(source, source.url(&self.reglages))
+            .await
+    }
+
+    async fn telecharger_url(&self, source: Source, url: &str) -> Result<Vec<u8>, String> {
         let reponse = self
             .client
-            .get(source.url(&self.reglages))
+            .get(url)
             .send()
             .await
             .map_err(|e| format!("téléchargement : {}", commun::http::cause(&e)))?;
@@ -384,10 +389,11 @@ impl Planificateur {
                 bison_fute::enregistrer(pool, liste).await.map_err(base)?
             }
             Source::Radars => {
-                let octets = self.telecharger(source).await?;
+                let url = radars::derniere_liste(&self.telecharger(source).await?)?;
+                let liste = radars::lire(&self.telecharger_url(source, &url).await?)?;
+                radars::verifier_nombre(pool, liste.len()).await?;
                 let secret = radars::secret(pool).await.map_err(base)?;
-                let zones =
-                    radars::zones(&self.state.valhalla, &secret, &radars::lire(&octets)?).await?;
+                let zones = radars::zones(&self.state.valhalla, &secret, &liste).await?;
                 radars::enregistrer(pool, zones).await.map_err(base)?
             }
             Source::Carburants => {

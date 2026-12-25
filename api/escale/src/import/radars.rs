@@ -5,7 +5,7 @@ use sqlx::PgPool;
 
 use super::{LOT, csv};
 use crate::{
-    geo::{Point, Trace, cap, decaler, en_france, encoder_polyline6, simplifier},
+    geo::{Point, Trace, cap, decaler, distance_m, en_france, encoder_polyline6, simplifier},
     valhalla::{Arete, Client, ErreurRoutage},
 };
 
@@ -19,6 +19,8 @@ const SENS: &str = include_str!("sens_radars.csv");
 const MEME_SENS: f64 = 60.0;
 const SENS_OPPOSE: f64 = 120.0;
 const MEME_CHAUSSEE_M: f64 = 1.0;
+const MEME_PLACE_M: f64 = 5.0;
+const PART_MIN: f64 = 0.75;
 
 #[derive(Debug, PartialEq)]
 pub struct Radar {
@@ -36,8 +38,38 @@ pub struct Zone {
     pub points: Vec<Point>,
 }
 
+pub fn derniere_liste(jeu: &[u8]) -> Result<String, String> {
+    let jeu: serde_json::Value =
+        serde_json::from_slice(jeu).map_err(|e| format!("jeu de données illisible : {e}"))?;
+    jeu["resources"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| r["type"] == "main" && r["format"] == "csv")
+        .filter_map(|r| Some((r["created_at"].as_str()?, r["url"].as_str()?)))
+        .max()
+        .map(|(_, url)| url.to_string())
+        .ok_or_else(|| "aucun CSV dans le jeu de données des radars".into())
+}
+
+pub async fn verifier_nombre(pool: &PgPool, radars: usize) -> Result<(), String> {
+    let zones: i64 = sqlx::query_scalar("SELECT count(*) FROM alerte_zones")
+        .fetch_one(pool)
+        .await
+        .map_err(|e| format!("base : {e}"))?;
+    if (radars as f64) < zones as f64 * PART_MIN {
+        return Err(format!(
+            "{radars} radars dans la nouvelle liste pour {zones} zones en place"
+        ));
+    }
+    Ok(())
+}
+
 pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
-    let texte: String = octets.iter().map(|b| char::from(*b)).collect();
+    let texte = std::str::from_utf8(octets).map_or_else(
+        |_| octets.iter().map(|b| char::from(*b)).collect(),
+        str::to_string,
+    );
     let t = csv::lire(texte.as_bytes())?;
     let colonne = |nom: &str| {
         t.colonne(&[nom])
@@ -56,7 +88,9 @@ pub fn lire(octets: &[u8]) -> Result<Vec<Radar>, String> {
             let nombre = |i| csv::nombre(csv::champ(l, Some(i)));
             let decimales = |i| {
                 let texte = csv::champ(l, Some(i));
-                texte.split_once('.').map_or(0, |(_, d)| d.trim().len())
+                texte
+                    .split_once(['.', ','])
+                    .map_or(0, |(_, d)| d.trim().len())
             };
             let point = Point::new(nombre(lat)?, nombre(lon)?);
             en_france(point).then(|| Radar {
@@ -90,11 +124,22 @@ pub fn part_avant(secret: &str, numero: &str) -> f64 {
     }
 }
 
-fn sens_publies() -> HashMap<&'static str, f64> {
+fn sens_publies() -> HashMap<&'static str, (f64, Point)> {
     SENS.lines()
-        .filter_map(|l| l.split_once(';'))
-        .filter_map(|(numero, cap)| Some((numero, cap.parse().ok()?)))
+        .filter_map(|l| {
+            let mut c = l.split(';');
+            let numero = c.next()?;
+            let mut nombre = || c.next()?.parse().ok();
+            Some((numero, (nombre()?, Point::new(nombre()?, nombre()?))))
+        })
         .collect()
+}
+
+fn sens_publie(publies: &HashMap<&str, (f64, Point)>, r: &Radar) -> Option<f64> {
+    publies
+        .get(r.numero.as_str())
+        .filter(|(_, place)| r.precis && distance_m(*place, r.point) <= MEME_PLACE_M)
+        .map(|(cap, _)| *cap)
 }
 
 fn ecart_de_cap(a: f64, b: f64) -> f64 {
@@ -212,7 +257,7 @@ fn deja_couvert(zones: &[(Trace, f64, Option<f64>)], p: Point, sens: Option<f64>
         cap.is_none_or(|c| sens.is_some_and(|s| ecart_de_cap(c, s) <= MEME_SENS))
             && t.points
                 .first()
-                .is_some_and(|d| crate::geo::distance_m(*d, p) <= l + 100.0)
+                .is_some_and(|d| distance_m(*d, p) <= l + 100.0)
             && {
                 let (m, ecart) = t.projeter(p);
                 let part = m / l;
@@ -247,10 +292,8 @@ pub async fn zones(valhalla: &Client, secret: &str, radars: &[Radar]) -> Result<
             sans_route += 1;
             continue;
         };
-        let sens = publies
-            .get(r.numero.as_str())
-            .filter(|_| r.precis)
-            .and_then(|s| dans_le_sens(&aretes, &choisie, r.point, *s));
+        let sens =
+            sens_publie(&publies, r).and_then(|s| dans_le_sens(&aretes, &choisie, r.point, s));
         let mut cap_zone = sens.as_ref().map(|a| a.cap);
         if cap_zone.is_some() && deja_couvert(&traces, r.point, cap_zone) {
             continue;
@@ -350,6 +393,48 @@ mod tests {
     }
 
     #[test]
+    fn fichier_en_utf_8_colonnes_deplacees() {
+        let flux = "Numéro de radar ;Type de radar ;Date de mise-en-service;Latitude;Longitude;VMA\n\
+            00101;ETF;2003-11-05;49,95842;2,85479;130\n";
+        let l = lire(flux.as_bytes()).unwrap();
+        assert_eq!((l[0].point.lat, l[0].vitesse), (49.95842, Some(130)));
+        assert!(l[0].precis);
+    }
+
+    #[test]
+    fn derniere_liste_du_jeu() {
+        let jeu = br#"{"resources":[
+            {"type":"main","format":"csv","created_at":"2025-12-30T13:42:47","url":"https://x/2025.csv"},
+            {"type":"documentation","format":"csv","created_at":"2027-01-02T00:00:00","url":"https://x/notice.csv"},
+            {"type":"main","format":"pdf","created_at":"2027-01-02T00:00:00","url":"https://x/notice.pdf"},
+            {"type":"main","format":"csv","created_at":"2026-12-29T09:00:00","url":"https://x/2026.csv"},
+            {"type":"main","format":"csv","created_at":"2024-10-18T12:45:52","url":"https://x/2024.csv"}]}"#;
+        assert_eq!(derniere_liste(jeu).unwrap(), "https://x/2026.csv");
+        assert!(derniere_liste(br#"{"resources":[]}"#).is_err());
+        assert!(derniere_liste(b"<html>").is_err());
+    }
+
+    #[test]
+    fn un_radar_deplace_perd_le_sens_publie() {
+        let place = Point::new(47.08204, 2.38935);
+        let publies = HashMap::from([("FE118000", (90.0, place))]);
+        let radar = |numero: &str, point, precis| Radar {
+            numero: numero.into(),
+            point,
+            precis,
+            vitesse: None,
+        };
+        let sens = |r: Radar| sens_publie(&publies, &r);
+        assert_eq!(sens(radar("FE118000", place, true)), Some(90.0));
+        assert_eq!(sens(radar("FE118000", place, false)), None);
+        assert_eq!(
+            sens(radar("FE118000", Point::new(47.08232, 2.38926), true)),
+            None
+        );
+        assert_eq!(sens(radar("FE118999", place, true)), None);
+    }
+
+    #[test]
     fn route_et_longueur_reglementaire() {
         let r = choisir(&[
             arete("residential", 4.0, false, 50),
@@ -408,7 +493,7 @@ mod tests {
     fn sens_publies_lisibles() {
         let sens = sens_publies();
         assert_eq!(sens.len(), SENS.lines().count());
-        assert!(sens.len() > 800 && sens.values().all(|c| (0.0..360.0).contains(c)));
+        assert!(sens.len() > 800 && sens.values().all(|(c, _)| (0.0..360.0).contains(c)));
     }
 
     #[test]
@@ -436,7 +521,7 @@ mod tests {
             Point::new(46.05, 3.0),
         ];
         let s = segment(points, radar, 2000.0, 0.2);
-        assert!(s.iter().all(|p| crate::geo::distance_m(*p, radar) > 100.0));
+        assert!(s.iter().all(|p| distance_m(*p, radar) > 100.0));
         let l = Trace::new(s).longueur_m();
         assert!((l - 2000.0).abs() < 5.0, "{l}");
     }
