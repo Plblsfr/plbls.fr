@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Attente, Bouton, BoutonFichier, ChampRecherche, Icon, confirmer } from '@plbls/ui-svelte'
-  import { tick, untrack, type Snippet } from 'svelte'
+  import { onMount, tick, untrack, type Snippet } from 'svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { hrefs, router } from '../../lib/route.svelte'
   import { TIRELIRE_URL, type Liaison } from './api'
@@ -55,6 +55,10 @@
     suppression = l.id
     try { await tirelire.delier(l.id) } finally { suppression = null }
   }
+
+  onMount(() => {
+    if (retour !== 'liee') void tirelire.chargerLiaisons()
+  })
 
   $effect(() => {
     if (!retour) return
