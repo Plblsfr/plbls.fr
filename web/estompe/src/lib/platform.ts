@@ -193,6 +193,7 @@ export interface Platform {
   foregroundApp?(): Promise<string | null>
   dictee?: DicteeDriver
   enregistrement?: EnregistrementDriver
+  ouvrirFichier?(url: () => Promise<string | null>): Promise<boolean>
   cast?: CastDriver
   ia?: IaDriver
   photosRecues?(recevoir: (photos: PhotosRecues) => void): () => void
