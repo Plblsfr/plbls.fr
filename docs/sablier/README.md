@@ -484,7 +484,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 ## Section web
 
 La section « Stats » de l'app d'Estompe (`web/estompe/src/sections/sablier`, route `#/stats`) lit ces routes : elle s'affiche avec
-`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Jeu et trophées, périodes, récap en histoire,
+`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Chiffres par période, page des trophées, récap en histoire,
 pastille (`GET /unseen`, `POST /seen`), partage (`GET`/`PUT /sharing`) et bloc du profil (`GET /profiles/{user}`) : voir
 [`web/estompe/README.md`](../../web/estompe/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
 `highlights`, et lit le nom des salons dans ce que la personne peut voir.
