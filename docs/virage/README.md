@@ -23,7 +23,10 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   Android, contrairement à un navigateur, ne choisit pas la coupe de Bricolage Grotesque selon la taille du texte : `bricolage.xml` fixe `opsz` à 20, sans quoi tout prend la coupe d'affiche, plus serrée.
   `papier` est le fond des pages, `panneau` celui du panneau du bas, `surface` celui de tout ce qui flotte sur la carte, avec un contour (`filet.xml`). Le rose est réservé à ce qui est choisi (trajet, consigne, option),
   `rouge` est le seul rouge. Deux rayons : 28 dp pour ce qui flotte, 20 dp pour les cartes. `CouleursTest.kt` refuse un texte dont le contraste passe sous 4,5.
+  Sur le téléphone, six tailles de texte (13, 15, 17, 20, 28 et 42 sp), des chiffres de même largeur partout où ils changent, et 12 dp autour de ce qui flotte sur la carte ; le loup ne se montre qu'à l'accueil et à l'arrivée.
   Dans la voiture, Android Auto dessine lui-même les boutons et les panneaux : seuls la carte, le marqueur et la couleur principale sont à nous.
+- **Mouvement** (`Mouvement.kt`) : 160 ms pour une couleur, 280 ms pour un panneau, une alerte ou une consigne, 700 ms pour le tracé du trajet, qui se dessine en même temps que le surligneur, une fois à l'ouverture du choix et une fois par changement.
+  Rien ne bouge en continu, rien n'anime une taille, et tout s'affiche d'un coup quand Android a les animations éteintes.
 - **Voiture** : Android for Cars App Library, catégorie `NAVIGATION`, `NavigationTemplate`. La carte est une `MapView` posée dans une `Presentation`,
   sur un écran virtuel branché sur la `Surface` que fournit Android Auto.
 - **Position** : service de localisation d'Android, sans Google Play Services. Elle n'est ni enregistrée ni écrite dans les logs, sauf dans le journal des trajets avec le réglage « Garder les positions ». Un trajet, une étape ou une recherche de lieux proches partent d'une position de moins de 30 s ;
@@ -51,8 +54,8 @@ voiture n'est validé qu'après un essai sur l'écran d'une vraie voiture.
   haut de « Où aller » jusqu'à « Ignorer », au recentrage ou au départ d'un trajet. Le point touché est gardé tel quel ; la Géoplateforme le reçoit pour donner l'adresse voisine, à 100 m au plus. Un drapeau marque la destination exacte,
   alors que le tracé s'arrête à la route la plus proche.
 - **Trajets** : `POST /trajets` d'[Escale](../escale/README.md) (Valhalla, péages, carburant) donne le plus rapide et, s'il a un péage, le même sans
-  péage ou sans bouchon. Chaque trajet donne d'abord son heure d'arrivée et un seul total, péage et carburant, puis le détail. Sur le téléphone,
-  les deux tracés portent sur la carte ce qui les sépare (« + 1 h 21, − 8 € ») et se choisissent au doigt (`Etiquettes.kt`) ; pendant le calcul, la carte montre déjà la destination. Dans la voiture, l'écran de choix donne
+  péage ou sans bouchon. Chaque trajet donne sa durée, son heure d'arrivée et un seul total, péage et carburant, puis le détail. Sur le téléphone, la durée vient d'abord,
+  un trait à gauche reprend la couleur du tracé sur la carte et un coup de surligneur rose marque le trajet choisi ; les deux tracés portent sur la carte ce qui les sépare (« + 1 h 21, − 8 € ») et se choisissent au doigt (`Etiquettes.kt`) ; pendant le calcul, la carte montre déjà la destination. Dans la voiture, l'écran de choix donne
   aussi l'heure, le total et le détail de chaque trajet, le conseillé en premier, et montre les tracés et leur écart sur la carte à côté de la liste (Android Auto récent, API 7). Escale ne vérifie les bouchons que sur 200 km : au-delà, le trajet dit « Bouchons inconnus après 200 km ». En route, le bouton de recherche du téléphone et « Où aller » dans la voiture changent de destination ; le trajet en cours continue jusqu'au choix.
 - **Chercher en roulant** : sur le téléphone, la recherche, les stations et le choix du trajet laissent en haut une consigne réduite (flèche, distance, rue), le compteur, les alertes et la proposition de détour. La recherche s'ouvre alors en demi-page, avec les raccourcis,
   et le clavier attend un appui dans le champ tant que la voiture avance. Quand le clavier laisse moins de 400 dp, sur un petit écran ou à l'horizontale, l'alerte s'efface pendant la saisie, et le compteur aussi en hauteur.

@@ -62,7 +62,6 @@
   <string name="un_trajet_peage">Un seul trajet possible, avec péage.</string>
   <string name="rapide">Le plus rapide</string>
   <string name="sans_peage">Sans péage</string>
-  <string name="genre_duree_distance">%1$s, %2$s, %3$s</string>
   <string name="peage">Péage %s</string>
   <string name="peage_aucun">Aucun péage</string>
   <string name="peage_estime">Péage environ %s</string>

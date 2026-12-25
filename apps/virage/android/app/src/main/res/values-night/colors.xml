@@ -14,5 +14,6 @@
   <color name="panneau">#191728</color>
   <color name="filet">#17F4F0FA</color>
   <color name="choix">#7C3D57</color>
+  <color name="autre_trace">#A9A097</color>
   <color name="rose_signe">#F6C6D6</color>
 </resources>

@@ -1,6 +1,7 @@
 package fr.plbls.virage
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -12,7 +13,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.method.LinkMovementMethod
+import android.text.style.RelativeSizeSpan
 import android.transition.AutoTransition
 import android.transition.TransitionManager
 import android.transition.TransitionSet
@@ -49,6 +53,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.children
 import androidx.core.view.doOnNextLayout
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -67,9 +72,16 @@ import kotlinx.coroutines.launch
 private const val COMPTE_MS = 500L
 private const val RECENTS = 2
 private const val REPLI_MS = 10_000
-private const val OUVERTURE_MS = 200L
 private const val DOUBLE_APPUI_MS = 800L
 private const val GRAND_TEXTE = 1.15f
+private const val ATTENTE_TRACE_MS = 380L
+private const val DISTANCE_SP = 42f
+private const val PHRASE_SP = 28f
+private const val UNITE_SP = 20f
+private const val SURLIGNE = 10_000
+private const val OPAQUE = 255
+private val BANDES = listOf(R.id.alerte, R.id.perdu, R.id.offre, R.id.ensuite)
+private val LETTRES = Regex("[^\\d,]+")
 
 class EcranTelephone : Ecran() {
   private lateinit var carte: Carte
@@ -87,6 +99,9 @@ class EcranTelephone : Ecran() {
   private var cote: Int? = null
   private var auClavier = false
   private var serre = false
+  private var page: Any? = null
+  private var bande: Int? = null
+  private var consigne: List<Any?> = emptyList()
   private val enConduite get() = ServiceTrajet.enCours.value
   private val informe get() = enConduite || depart.etat.value == Etat.Accueil
   private val cadrans get() = listOf(R.id.cadran, R.id.cadran_haut).map { findViewById<Cadran>(it) }
@@ -234,6 +249,10 @@ class EcranTelephone : Ecran() {
       resultats.updatePadding(bottom = maxOf(barres.bottom, clavier.bottom))
       ouvrirLaFeuille()
       marges
+    }
+    panneau.addOnLayoutChangeListener { _, _, dessus, _, dessous, _, ancienDessus, _, ancienDessous ->
+      val gain = dessous - dessus - (ancienDessous - ancienDessus)
+      if (gain > 0 && ancienDessous > ancienDessus) panneau.entrer(panneau.translationY + gain, 1f)
     }
     racine.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
       val plancher = when {
@@ -573,8 +592,8 @@ class EcranTelephone : Ecran() {
       width = signe
       height = signe
     }
-    findViewById<View>(R.id.manoeuvre).run { updatePadding(top = signe / 4, bottom = signe / 4) }
-    findViewById<TextView>(R.id.dans).textSize = if (reduite) 24f else 34f
+    val marge = resources.getDimensionPixelSize(R.dimen.marge_consigne) / if (reduite) 2 else 1
+    findViewById<View>(R.id.manoeuvre).updatePadding(top = marge, bottom = marge)
     findViewById<TextView>(R.id.rue).maxLines = if (reduite) 1 else 2
   }
 
@@ -594,6 +613,8 @@ class EcranTelephone : Ecran() {
     findViewById<View>(R.id.panneau).run {
       isInvisible = !enConduite && (etat is Etat.Recherche || etat is Etat.Proches)
       if (visible) isVisible = false
+      val marge = resources.getDimensionPixelSize(if (etat is Etat.Choix) R.dimen.marge_signe else R.dimen.marge_panneau)
+      updatePadding(left = marge, right = marge)
     }
     findViewById<View>(R.id.arrivee).isVisible = visible && !deplie
     findViewById<View>(R.id.ouvert).isVisible = visible && deplie
@@ -601,22 +622,18 @@ class EcranTelephone : Ecran() {
     findViewById<View>(R.id.parametres).isVisible = !visible && etat == Etat.Accueil
     afficherAlerte()
     afficherOffre()
+    changerDePage(etat, guidage != null)
     if (guidage != null && !virage.enVoiture) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     ecrireAccueil()
     if (guidage == null) return
+    dessinerConsigne(guidage, reduite = etat != Etat.Accueil)
     findViewById<ImageView>(R.id.signe).run {
-      val angle = guidage.versLaRoute
-      rotation = if (guidage.horsRoute && angle != null) angle.toFloat() else 0f
-      when {
-        !guidage.horsRoute -> setImageIcon(image(guidage.prochaine).toIcon(context))
-        angle == null -> setImageResource(R.drawable.ic_trajet)
-        else -> setImageResource(R.drawable.ic_tout_droit)
-      }
+      rotation = guidage.versLaRoute?.takeIf { guidage.horsRoute }?.toFloat() ?: 0f
       if (guidage.suit) annoncer(guidage.prochaine, guidage.prochaine.texte) else titreConsigne(guidage).let { annoncer(it, it) }
     }
     findViewById<TextView>(R.id.dans).run {
-      text = titreConsigne(guidage)
+      ecrireDistance(titreConsigne(guidage), reduite = etat != Etat.Accueil)
       setTextColor(getColor(if (virage.gpsPerdu.value) R.color.gris else R.color.encre))
     }
     findViewById<TextView>(R.id.rue).text = texteConsigne(guidage)
@@ -626,11 +643,63 @@ class EcranTelephone : Ecran() {
       setImageBitmap(if (voies.isEmpty()) null else dessinerVoies(voies))
       contentDescription = if (voies.isEmpty()) null else texteVoies(voies)
     }
-    guidage.suivante?.let {
-      findViewById<ImageView>(R.id.signe_ensuite).setImageIcon(image(it).toIcon(this))
-      findViewById<TextView>(R.id.rue_ensuite).text = texteManoeuvre(it)
-    }
+    guidage.suivante?.let { findViewById<TextView>(R.id.rue_ensuite).text = texteManoeuvre(it) }
     afficherArrivee(guidage)
+  }
+
+  private fun dessinerConsigne(guidage: Guidage, reduite: Boolean) {
+    val perdu = guidage.horsRoute && guidage.versLaRoute == null
+    val nouvelle = listOf(if (guidage.suit) guidage.prochaine else titreConsigne(guidage), guidage.suivante, perdu, reduite)
+    val ancienne = consigne
+    if (nouvelle == ancienne) return
+    consigne = nouvelle
+    if (ancienne.isNotEmpty() && nouvelle.first() != ancienne.first()) {
+      findViewById<View>(R.id.manoeuvre).entrer(resources.getDimension(R.dimen.glissement_court))
+    }
+    findViewById<ImageView>(R.id.signe).run {
+      when {
+        !guidage.horsRoute -> setImageIcon(image(guidage.prochaine).toIcon(context))
+        perdu -> setImageResource(R.drawable.ic_trajet)
+        else -> setImageResource(R.drawable.ic_tout_droit)
+      }
+      translationX = if (guidage.horsRoute) 0f else -drawable.retrait(layoutParams.width).toFloat()
+    }
+    guidage.suivante?.let { suivante ->
+      findViewById<ImageView>(R.id.signe_ensuite).run {
+        setImageIcon(image(suivante).toIcon(context))
+        translationX = -drawable.retrait(layoutParams.width).toFloat()
+      }
+    }
+  }
+
+  private fun TextView.ecrireDistance(titre: String, reduite: Boolean) {
+    val taille = if (titre.first().isDigit() && !reduite) DISTANCE_SP else PHRASE_SP
+    textSize = taille
+    text = SpannableString(titre).apply {
+      if (titre.any(Char::isDigit)) LETTRES.findAll(titre).forEach { setSpan(RelativeSizeSpan(UNITE_SP / taille), it.range.first, it.range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+    }
+  }
+
+  private fun changerDePage(etat: Etat, enGuidage: Boolean) {
+    val feuille = when {
+      cote != null -> R.id.resultats
+      enConduite || (etat as? Etat.Proches)?.genre == Genre.CARBURANT -> R.id.feuille
+      else -> R.id.tete
+    }
+    val (nouvelle, vue) = when {
+      etat is Etat.Recherche || etat is Etat.Proches -> Etat.Recherche::class to feuille
+      etat is Etat.Choix -> Etat.Choix::class to R.id.panneau
+      enGuidage -> Guidage::class to R.id.cote
+      else -> Etat.Accueil::class to R.id.panneau
+    }
+    val ancienne = page
+    page = nouvelle
+    if (ancienne == null || ancienne == nouvelle) return
+    val racine = findViewById<ViewGroup>(R.id.racine)
+    findViewById<View>(vue).run {
+      if (nouvelle == Etat.Recherche::class) entrer(resources.getDimension(R.dimen.glissement))
+      else doOnPreDraw { entrer((racine.height - hautDans(racine)).toFloat(), 1f) }
+    }
   }
 
   private fun ecrireAccueil() {
@@ -641,6 +710,7 @@ class EcranTelephone : Ecran() {
     val atteinte = virage.atteinte.value.takeIf { autorisee && guidage == null }
     val repos = autorisee && !enConduite && route == null
     findViewById<View>(R.id.entete).isVisible = !repos || atteinte != null
+    findViewById<View>(R.id.loup_arrivee).isVisible = atteinte != null
     listOf(R.id.loup, R.id.lieux_accueil).forEach { findViewById<View>(it).isVisible = repos && atteinte == null }
     val (titre, detail) = when {
       positionApproximative() -> getString(R.string.position_approximative) to getString(R.string.position_approximative_detail)
@@ -676,7 +746,7 @@ class EcranTelephone : Ecran() {
     if (oui == deplie) return
     deplie = oui
     val ouvert = findViewById<View>(R.id.ouvert)
-    TransitionManager.beginDelayedTransition(ouvert.parent as ViewGroup, AutoTransition().setOrdering(TransitionSet.ORDERING_TOGETHER).setDuration(OUVERTURE_MS))
+    TransitionManager.beginDelayedTransition(ouvert.parent as ViewGroup, AutoTransition().setOrdering(TransitionSet.ORDERING_TOGETHER).setDuration(PANNEAU_MS).setInterpolator(POSER))
     ouvert.removeCallbacks(replier)
     findViewById<View>(R.id.arreter_trajet).run {
       isEnabled = false
@@ -691,7 +761,7 @@ class EcranTelephone : Ecran() {
 
   private fun afficherBande() {
     val guidage = virage.guidage.value
-    val bande = when {
+    val voulue = when {
       !informe || serre -> null
       virage.proche.value?.zone == false -> R.id.alerte
       guidage != null && virage.gpsPerdu.value -> R.id.perdu
@@ -699,9 +769,26 @@ class EcranTelephone : Ecran() {
       depart.etat.value == Etat.Accueil && guidage?.suit == true && guidage.suivante != null -> R.id.ensuite
       else -> null
     }
-    listOf(R.id.alerte, R.id.perdu, R.id.offre, R.id.ensuite).forEach { findViewById<View>(it).isVisible = it == bande }
-    findViewById<View>(R.id.consigne).isVisible = guidage != null || bande != null
-    cadrans.forEach { it.direGpsPerdu = bande != R.id.perdu }
+    changerDeBande(voulue)
+    findViewById<View>(R.id.consigne).run {
+      val visible = guidage != null || voulue != null
+      if (visible && !isVisible) doOnPreDraw { entrer(-bottom.toFloat(), 1f) }
+      isVisible = visible
+    }
+    cadrans.forEach { it.direGpsPerdu = voulue != R.id.perdu }
+  }
+
+  private fun changerDeBande(voulue: Int?) {
+    val ancienne = bande
+    if (voulue == ancienne) return
+    bande = voulue
+    val dessous = ancienne.takeIf { voulue != null && it != R.id.offre && findViewById<View>(R.id.consigne).isVisible }
+    val vues = BANDES.map { findViewById<View>(it) }
+    vues.forEach { it.isVisible = it.id == voulue || it.id == dessous }
+    vues.find { it.id == voulue }?.run {
+      bringToFront()
+      recouvrir { vues.filter { it.id != bande }.forEach { it.isVisible = false } }
+    }
   }
 
   private fun afficherAlerte() {
@@ -900,6 +987,7 @@ class EcranTelephone : Ecran() {
     afficherFavori(choix.arrivee)
     listOf(R.id.refus, R.id.garer, R.id.accueil).forEach { findViewById<View>(it).isVisible = false }
     findViewById<View>(R.id.entete).isVisible = true
+    findViewById<View>(R.id.loup_arrivee).isVisible = false
     findViewById<View>(R.id.attente).isVisible = calcul
     bouton(
       when {
@@ -909,32 +997,55 @@ class EcranTelephone : Ecran() {
       },
       !calcul,
     )
-    findViewById<LinearLayout>(R.id.trajets).apply {
-      isVisible = choix.trajets.isNotEmpty()
-      removeAllViews()
-      choix.trajets.forEachIndexed { indice, trajet -> addView(ligneTrajet(this, trajet, indice, indice == choix.choisi)) }
-    }
+    val retard = afficherTrajets(choix)
     carte.etiqueter(etiqueter(choix.trajets, choix.choisi))
     if (choix.trajets.isEmpty() && virage.guidage.value != null) return
     carte.guider(false)
     val vise = carte.viser(choix.arrivee)
-    val nouveaux = carte.tracer(choix.trajets, choix.choisi)
+    val nouveaux = carte.tracer(choix.trajets, choix.choisi, retard)
     if (vise || nouveaux && choix.trajets.isNotEmpty()) findViewById<View>(R.id.racine).doOnNextLayout { it.post { carte.cadrer() } }
   }
 
-  private fun ligneTrajet(liste: ViewGroup, trajet: Trajet, indice: Int, choisi: Boolean) =
-    layoutInflater.inflate(R.layout.trajet, liste, false).apply {
-      findViewById<TextView>(R.id.heure_arrivee).apply {
-        text = arriveeTrajet(trajet)
-        if (choisi) cocher()
+  private fun afficherTrajets(choix: Etat.Choix): Long = findViewById<LinearLayout>(R.id.trajets).run {
+    isVisible = choix.trajets.isNotEmpty()
+    val nouveaux = tag != choix.trajets
+    if (nouveaux) {
+      tag = choix.trajets
+      removeAllViews()
+      choix.trajets.indices.forEach { indice ->
+        layoutInflater.inflate(R.layout.trajet, this)
+        getChildAt(indice).setOnClickListener { depart.choisir(indice) }
       }
-      findViewById<TextView>(R.id.total).text = totalTrajet(trajet)
-      findViewById<TextView>(R.id.genre).text = getString(R.string.genre_duree_distance, getString(titreTrajet(trajet)), texteDuree(trajet.totalS), texteDistance(trajet.distanceM))
-      findViewById<TextView>(R.id.couts).text = coutsTrajet(trajet).joinToString("\n")
-      backgroundTintList = getColorStateList(if (choisi) R.color.choix else R.color.papier_2)
-      isSelected = choisi
-      setOnClickListener { depart.choisir(indice) }
     }
+    val retard = if (nouveaux) ATTENTE_TRACE_MS else 0
+    children.zip(choix.trajets.asSequence()).forEachIndexed { indice, (ligne, trajet) ->
+      ecrireTrajet(ligne, trajet)
+      surligner(ligne, indice == choix.choisi, retard)
+    }
+    retard
+  }
+
+  private fun ecrireTrajet(ligne: View, trajet: Trajet) = listOf(
+    R.id.duree to texteDuree(trajet.totalS),
+    R.id.total to totalTrajet(trajet),
+    R.id.genre to getString(titreTrajet(trajet)),
+    R.id.distance to texteDistance(trajet.distanceM),
+    R.id.couts to (listOf(arriveeTrajet(trajet)) + coutsTrajet(trajet)).joinToString("\n"),
+  ).forEach { (vue, texte) -> ligne.findViewById<TextView>(vue).text = texte }
+
+  private fun surligner(ligne: View, choisi: Boolean, retard: Long) {
+    if (ligne.isSelected == choisi) return
+    ligne.isSelected = choisi
+    ligne.findViewById<View>(R.id.trace_choisie).animate().alpha(if (choisi) 1f else 0f).setDuration(COULEUR_MS).setInterpolator(POSER).setStartDelay(retard)
+    val trait = ligne.findViewById<View>(R.id.duree).background
+    (ligne.tag as? ValueAnimator)?.cancel()
+    ligne.tag = if (choisi) {
+      trait.alpha = OPAQUE
+      animer(TRACE_MS, TRACER, retard) { trait.level = (it * SURLIGNE).toInt() }
+    } else {
+      animer(COULEUR_MS, POSER) { trait.alpha = ((1 - it) * OPAQUE).toInt() }
+    }
+  }
 
   private fun ecrire(titre: String, detail: String) {
     findViewById<TextView>(R.id.titre).text = titre

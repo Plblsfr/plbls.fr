@@ -32,14 +32,14 @@
       android:layout_height="wrap_content"
       android:textColor="@color/encre"
       android:textFontWeight="600"
-      android:textSize="16sp" />
+      android:textSize="17sp" />
 
     <TextView
       android:id="@+id/precision"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:textColor="@color/gris"
-      android:textSize="14sp" />
+      android:textSize="15sp" />
   </LinearLayout>
 
   <LinearLayout
@@ -53,15 +53,16 @@
       android:id="@+id/valeur"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
+      android:fontFeatureSettings="tnum"
       android:textColor="@color/encre"
       android:textFontWeight="600"
-      android:textSize="18sp" />
+      android:textSize="20sp" />
 
     <TextView
       android:id="@+id/eloignement"
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:textColor="@color/gris"
-      android:textSize="14sp" />
+      android:textSize="15sp" />
   </LinearLayout>
 </LinearLayout>
