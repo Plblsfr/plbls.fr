@@ -106,7 +106,7 @@
 {#if enMontage}
   {#key editeur.id}<ReplayEditeur />{/key}
 {:else if section === PAGE_REGLAGES}
-  <div class="p-corps" use:garderPlace><SettingsReplay /></div>
+  <div class="p-corps rg-reglages" use:garderPlace><SettingsReplay /></div>
 {:else if section === PAGE_MONTAGES}
   <ReplayMontages />
 {:else}
@@ -205,6 +205,7 @@
 
 <style>
   .rg-page { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding: 24px; scrollbar-width: thin; }
+  .rg-reglages { flex: 1; min-height: 0; overflow: hidden auto; display: flex; flex-direction: column; gap: 28px; padding: 24px 40px 48px; scrollbar-width: thin; }
   .rg-page > :global(.v-alert) { flex: none; align-items: center; margin: 0; }
   .rg-lecture-clips { display: flex; flex-direction: column; gap: 16px; width: 100%; }
   .rg-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
