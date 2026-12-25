@@ -232,7 +232,7 @@
 
   const nombre = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 
-  completerEntete(() => ({ titre: conv?.titre ?? 'Discussion', detail: !colonne.large ? undefined : aCherche ? 'Sur cet appareil : l’IA a cherché sur internet' : 'Sur cet appareil : rien n’en sort', outils }))
+  completerEntete(() => ({ titre: conv?.titre ?? 'Discussion', detail: !colonne.large ? undefined : aCherche ? 'L’IA a cherché sur internet' : 'Sur cet appareil : rien n’en sort', outils }))
 </script>
 
 {#snippet outils()}
