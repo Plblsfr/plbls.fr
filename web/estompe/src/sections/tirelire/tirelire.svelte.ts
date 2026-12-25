@@ -1,6 +1,7 @@
 import { introuvable, messageErreur, tirelireApi, type Abonnements, type Banque, type Categorie, type Compte, type Liaisons, type CleCategorie, type ClientTirelire, type DetailCategorie, type Historique, type Operation, type Periode, type Portee, type Question, type Reglage, type Releve, type Resume } from './api'
 import { notify } from '../../lib/ui'
-import { apresReponse, cartesDe, frequentesDe, nomDe, portees, restantes, titreOperation, type Carte } from './calculs'
+import { dansApp, ouvrirLien } from './banque'
+import { apresReponse, cartesDe, nomDe, portees, restantes, titreOperation, type Carte } from './calculs'
 import { pluriel } from './formats'
 import { lots, type Issue } from './envoi'
 import type { CleDetail } from './vues'
@@ -32,7 +33,6 @@ export class EtatTirelire {
   occupe = $state(false)
   erreurReponse = $state('')
   compteQuestions = $state(0)
-  frequentes = $state.raw<CleCategorie[]>([])
   derniere = $state.raw<Periode | null>(null)
   envoi = $state(false)
   issues = $state.raw<Issue[]>([])
@@ -46,6 +46,8 @@ export class EtatTirelire {
   banques = $state.raw<Banque[] | null>(null)
   erreurBanques = $state('')
   liaison = $state(false)
+  ouverture = $state<string | null>(null)
+  private surveillance = false
   synchro = $state<number | null>(null)
   ajoutees = $state<number | null>(null)
   private sources = new Map<Issue, File>()
@@ -56,7 +58,7 @@ export class EtatTirelire {
   cartes = $derived<Carte[]>(cartesDe(this.questions ?? []))
   aFaire = $derived<Carte[]>(restantes(this.cartes, this.faites))
   donnees = $derived(!!this.releves?.length || !!this.comptes?.some((c) => c.synced_through))
-  charge = $derived(this.releves !== null && this.comptes !== null)
+  charge = $derived(this.releves !== null && this.comptes !== null && (this.liaisons !== null || !!this.erreurBanque))
 
   reinitialiser() {
     for (const k of Object.keys(this.tours) as (keyof typeof this.tours)[]) this.tours[k]++
@@ -74,7 +76,6 @@ export class EtatTirelire {
     this.occupe = false
     this.erreurReponse = ''
     this.compteQuestions = 0
-    this.frequentes = []
     this.derniere = null
     this.envoi = false
     this.issues = []
@@ -87,6 +88,8 @@ export class EtatTirelire {
     this.banques = null
     this.erreurBanques = ''
     this.liaison = false
+    this.ouverture = null
+    this.surveillance = false
     this.synchro = null
     this.ajoutees = null
     this.sources.clear()
@@ -112,6 +115,7 @@ export class EtatTirelire {
     await Promise.all([
       this.releves ? null : this.chargerReleves(),
       this.comptes ? null : this.chargerComptes(),
+      this.chargerLiaisons(),
       this.chargerCategories(),
     ])
   }
@@ -159,6 +163,20 @@ export class EtatTirelire {
     }
   }
 
+  async ouvrirBanque(banque: string) {
+    if (this.liaison) return
+    this.ouverture = banque
+    const url = await this.lier(banque)
+    if (url) ouvrirLien(url)
+    if (!url || dansApp()) this.ouverture = null
+  }
+
+  async surveiller() {
+    if (this.surveillance) return
+    this.surveillance = true
+    try { await this.attendrePremiereSynchro() } finally { this.surveillance = false }
+  }
+
   private async apresDonnees() {
     this.periodes = null
     this.questions = null
@@ -195,6 +213,7 @@ export class EtatTirelire {
       await new Promise((r) => setTimeout(r, pause))
     }
     await this.apresDonnees()
+    await this.chargerResume()
   }
 
   async delier(id: number): Promise<boolean> {
@@ -259,7 +278,7 @@ export class EtatTirelire {
       if (avant && p) this.retenir(avant, p)
       this.retenir(periode ?? DEFAUT, r)
       this.compteQuestions = r.questions
-      if (!periode) { this.frequentes = frequentesDe(r); this.derniere = r.period }
+      if (!periode) this.derniere = r.period
     } catch (e) {
       if (tour !== this.tours.resume) return
       if (introuvable(e)) this.resumeAbsent = true

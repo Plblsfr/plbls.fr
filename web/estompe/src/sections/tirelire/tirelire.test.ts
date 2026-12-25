@@ -31,7 +31,7 @@ describe('état de Tirelire', () => {
     expect(etat.resume('2026-11-01')).toBe(etat.resume())
     expect(etat.precedent(etat.resume())).toEqual(oct)
     expect(etat.compteQuestions).toBe(3)
-    expect(etat.frequentes).toEqual(['courses'])
+    expect(etat.derniere?.id).toBe('2026-11-01')
     await etat.chargerResume('2026-10-01')
     expect(api.resume).toHaveBeenCalledTimes(2)
   })

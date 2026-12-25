@@ -1,15 +1,15 @@
 import type { Abonnement, Categorie, CleCategorie, Operation, OperationQuestion, Periode, PointHistorique, Question, Resume } from './api'
-import { euros, eurosRonds, iso, leJour, lire, majuscule, moisCourt, moisLong, moisSeul } from './formats'
+import { ecartRond, euros, eurosRonds, iso, jourMois, leJour, lire, majuscule, moisCourt, moisLong, moisSeul } from './formats'
 
 export const NOMS: Record<CleCategorie, string> = {
-  logement: 'Logement', courses: 'Courses', restaurants: 'Restaurants', transport: 'Transport', sante: 'Santé', abonnements: 'Abonnements et télécom',
+  logement: 'Logement', courses: 'Courses', restaurants: 'Restaurants', transport: 'Transport', sante: 'Santé', abonnements: 'Abonnements',
   loisirs: 'Loisirs', shopping: 'Shopping', impots_banque: 'Impôts et banque', divers: 'Divers', revenus: 'Revenus', epargne: 'Épargne',
 }
 export const CLES = Object.keys(NOMS) as CleCategorie[]
 export const DEPENSES = CLES.filter((c) => c !== 'revenus' && c !== 'epargne')
 
 export const estCle = (cle: string | undefined): cle is CleCategorie => !!cle && Object.hasOwn(NOMS, cle)
-export const nomDe = (cle: CleCategorie | null, categories?: Categorie[] | null) => (cle ? (categories?.find((c) => c.key === cle)?.name ?? NOMS[cle] ?? cle) : 'À confirmer')
+export const nomDe = (cle: CleCategorie | null, categories?: Categorie[] | null) => (cle ? (categories?.find((c) => c.key === cle)?.name ?? NOMS[cle] ?? cle) : 'À classer')
 export const couleur = (cle: CleCategorie | 'a_confirmer') => (cle === 'a_confirmer' ? 'var(--rose-fonce)' : `var(--tir-${estCle(cle) ? cle : 'divers'})`)
 export const rangDe = (cle: CleCategorie, categories?: Categorie[] | null) => categories?.find((c) => c.key === cle)?.position ?? CLES.indexOf(cle)
 
@@ -34,7 +34,8 @@ export const moisDe = (p: Periode) => moisSeul(milieu(p))
 
 export interface Ligne { key: CleCategorie; nom: string; montant: number; part: number | null; precedent: number | null; ecart: number | null }
 
-export function lignes(resume: Resume, precedent: Resume | null, categories?: Categorie[] | null): Ligne[] {
+export function lignes(resume: Resume, periodePrecedente: Resume | null, categories?: Categorie[] | null): Ligne[] {
+  const precedent = resume.previous?.same_day ?? periodePrecedente
   const avant = new Map(precedent?.categories.map((c) => [c.key, c.amount]) ?? [])
   const connu = resume.previous !== null && precedent !== null
   const res: Ligne[] = resume.categories.map((c) => {
@@ -47,7 +48,22 @@ export function lignes(resume: Resume, precedent: Resume | null, categories?: Ca
   return res.sort((a, b) => b.montant - a.montant || rangDe(a.key, categories) - rangDe(b.key, categories))
 }
 
-export const ecartTotal = (r: Resume) => r.previous?.difference ?? null
+export const ecartTotal = (r: Resume) => r.previous?.same_day?.difference ?? r.previous?.difference ?? null
+
+export function repere(r: Resume): { colonne: string; phrase: string } | null {
+  const avant = r.previous
+  if (!avant) return null
+  if (avant.same_day) return { colonne: `au ${leJour(avant.same_day.date)}`, phrase: `au ${jourMois(avant.same_day.date)}` }
+  return { colonne: `écart ${moisCourt(milieu(avant.period))}`, phrase: moisDe(avant.period) }
+}
+
+export function comparaison(ecart: number, phrase: string): string {
+  const aDate = phrase.startsWith('au ')
+  if (ecartRond(ecart) === '=') return aDate ? `Comme ${phrase}` : `Comme en ${phrase}`
+  return `${ecartRond(ecart)} par rapport ${aDate ? phrase : `à ${phrase}`}`
+}
+
+export const texteMoyenne = (mois: number) => (mois > 1 ? `moyenne des ${mois} derniers mois` : 'le mois précédent')
 
 export const RAYON = 76
 export const CIRCONFERENCE = 2 * Math.PI * RAYON
@@ -74,7 +90,7 @@ export const segmentsDe = (liste: Ligne[], resume: Resume): Segment[] => [...lis
 
 export function descriptionAnneau(liste: Ligne[], resume: Resume): string {
   const parts = liste.filter((l) => l.montant > 0).map((l) => `${l.nom} ${eurosRonds(l.montant)}`)
-  if (resume.to_confirm.amount > 0) parts.push(`à confirmer ${eurosRonds(resume.to_confirm.amount)}`)
+  if (resume.to_confirm.amount > 0) parts.push(`à classer ${eurosRonds(resume.to_confirm.amount)}`)
   return `Répartition des dépenses${resume.period ? ` de ${resume.period.label}` : ''} : ${parts.length ? parts.join(', ') : 'aucune dépense'}`
 }
 
@@ -93,19 +109,21 @@ export function parJour(operations: Operation[]): Jour[] {
 export const titreOperation = (o: Pick<Operation, 'merchant_name' | 'merchant' | 'label'>) => o.merchant_name?.trim() || o.merchant?.trim() || o.label
 export const initiale = (texte: string) => (texte.trim().match(/[\p{L}\p{N}]/u)?.[0] ?? '?').toUpperCase()
 
-export function moyenneHistorique(points: PointHistorique[]): number | null {
+export interface Moyennee { montant: number; mois: number }
+
+export function moyenneHistorique(points: PointHistorique[]): Moyennee | null {
   const completes = points.filter((p) => p.complete)
   const base = completes.length ? completes : points
   if (!base.length) return null
-  return Math.round(base.reduce((n, p) => n + p.total, 0) / base.length)
+  return { montant: Math.round(base.reduce((n, p) => n + p.total, 0) / base.length), mois: base.length }
 }
 
 export const montantDans = (p: PointHistorique, cle: CleCategorie | 'a_confirmer') => (cle === 'a_confirmer' ? p.to_confirm : (p.categories.find((c) => c.key === cle)?.amount ?? 0))
 
-export function moyenneAvant(points: PointHistorique[], cle: CleCategorie | 'a_confirmer', debut: string, nombre = 3): number | null {
+export function moyenneAvant(points: PointHistorique[], cle: CleCategorie | 'a_confirmer', debut: string, nombre = 3): Moyennee | null {
   const avant = points.filter((p) => p.complete && p.start < debut).slice(-nombre)
   if (!avant.length) return null
-  return Math.round(avant.reduce((n, p) => n + montantDans(p, cle), 0) / avant.length)
+  return { montant: Math.round(avant.reduce((n, p) => n + montantDans(p, cle), 0) / avant.length), mois: avant.length }
 }
 
 export const hauteur = (montant: number, max: number) => (max > 0 && montant > 0 ? Math.max(2, Math.round((montant / max) * 1000) / 10) : 0)
@@ -145,28 +163,30 @@ export interface Carte { operation: OperationQuestion; question: Question }
 
 export const cartesDe = (questions: Question[]): Carte[] => questions.flatMap((question) => question.operations.map((operation) => ({ operation, question })))
 
-const REPLI: CleCategorie[] = ['courses', 'transport', 'restaurants', 'shopping', 'loisirs', 'divers']
+export const demanderParDefaut = (q: Question) => q.reason === 'ambigu'
 
-export function choixDe(q: Question, frequentes: CleCategorie[] = []): CleCategorie[] {
-  const res: CleCategorie[] = []
-  for (const c of [q.suggestion, ...frequentes, ...REPLI]) if (c && estCle(c) && !res.includes(c)) res.push(c)
-  return res.slice(0, 2)
-}
-
-export const frequentesDe = (r: Resume | null) => (r?.categories ?? []).filter((c) => c.amount > 0).toSorted((a, b) => b.amount - a.amount).map((c) => c.key)
-
-export const demanderParDefaut = (q: Question) => q.reason === 'ambigu' || q.reason === 'naf_ambigu'
-
-export function raisonDe(q: Question, choix: CleCategorie[], categories?: Categorie[] | null): string {
-  if (q.reason === 'naf_ambigu') {
-    const [a, b] = choix
-    return `Ce commerce a plusieurs activités : ${nomDe(a, categories).toLowerCase()} ou ${nomDe(b, categories).toLowerCase()} ?`
-  }
-  if (q.reason === 'ambigu') return 'Tu as demandé à confirmer chaque opération de ce commerçant.'
-  if (q.reason === 'introuvable') return 'Commerçant introuvable dans la base des entreprises.'
-  if (q.reason === 'sans_commercant') return 'Aucun commerçant n’a pu être lu dans le libellé.'
+export function raisonDe(q: Question): string {
+  if (q.reason === 'naf_ambigu') return 'Ce commerce vend plusieurs choses.'
+  if (q.reason === 'ambigu') return 'Tu as demandé à classer chaque dépense de ce commerçant.'
+  if (q.reason === 'introuvable') return 'Tirelire ne connaît pas ce commerçant.'
+  if (q.reason === 'sans_commercant') return 'La banque ne dit pas à qui tu as payé.'
   return 'Tirelire n’a pas pu deviner la catégorie.'
 }
+
+export function porteeReponse(demander: boolean, nombre: number): string {
+  if (demander) return 'Tirelire te redemandera à chaque fois.'
+  return nombre > 1 ? `Ta réponse vaudra pour ses ${nombre} dépenses, et pour les prochaines.` : 'Ta réponse vaudra aussi pour les prochaines.'
+}
+
+const simple = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+
+export function precision(o: Pick<Operation, 'merchant_name' | 'merchant' | 'label' | 'category_source'>): string {
+  if (o.category_source === 'manuelle') return 'classée par toi'
+  const brut = o.merchant?.trim() || o.label
+  return simple(brut) === simple(titreOperation(o)) ? '' : brut
+}
+
+export const abonnementsSeuls = (liste: Abonnement[]) => liste.filter((a) => a.category === 'abonnements').reduce((n, a) => n + a.monthly, 0)
 
 export function apresReponse(cartes: Carte[], faites: ReadonlySet<number>, carte: Carte, portee: 'operation' | 'merchant'): Set<number> {
   const res = new Set(faites)
