@@ -2,12 +2,14 @@
   import { Icon, Modal, confirmer, ChampRecherche, Bouton, BoutonFichier } from '@plbls/ui-svelte'
   import Avatar from '../../components/Avatar.svelte'
   import BadgeIcon from './BadgeIcon.svelte'
+  import ChoixCompteEstompe, { type CompteChoisi } from '../../components/ChoixCompteEstompe.svelte'
   import { api } from '../../lib/api'
+  import { app } from '../../lib/store.svelte'
   import { notify } from '../../lib/ui'
   import { router } from '../../lib/route.svelte'
   import { squareAvatar } from '../avatars/avatars.svelte'
   import { BADGE_ICON_ACCEPT, BADGE_SORTS, badgeIconProblem, filterBadges, type BadgeSort } from './badges'
-  import type { AdminBadge, AdminUser } from '../../lib/types'
+  import type { AdminBadge } from '../../lib/types'
 
   let { badges, reload, fail }: { badges: AdminBadge[]; reload: () => Promise<unknown>; fail: (e: unknown) => void } = $props()
 
@@ -30,7 +32,6 @@
     clearIcon()
     message = ''
     picked = []
-    q = ''
   }
   function close() { open = null; clearIcon() }
   function clearIcon() {
@@ -87,18 +88,7 @@
     } catch (e) { fail(e) } finally { busy = false }
   }
 
-  // Attribution : recherche de pseudos avec autocomplétion, plusieurs comptes à la fois
-  let q = $state('')
-  let found = $state<AdminUser[]>([])
-  let picked = $state<AdminUser[]>([])
-  $effect(() => {
-    const text = q.trim()
-    if (!text || !current) { found = []; return }
-    const t = setTimeout(() => api.adminUsers(text).then((l) => (found = l)).catch(() => (found = [])), 200)
-    return () => clearTimeout(t)
-  })
-  const choices = $derived(found.filter((u) => !picked.some((p) => p.id === u.id) && !current?.holders.some((h) => h.id === u.id)))
-  const pick = (u: AdminUser) => { picked = [...picked, u]; q = '' }
+  let picked = $state<CompteChoisi[]>([])
 
   async function grant() {
     if (!current || !picked.length) return
@@ -189,24 +179,17 @@
             {#each current.holders as h (h.id)}
               <li class="v-chip">
                 <Avatar pseudo={h.pseudo} userId={h.id} size="sm" />
-                <span class="v-ell">{h.pseudo}</span>
-                <button class="chip-x" onclick={() => revoke(h.pseudo)} aria-label="Retirer à {h.pseudo}" title="Retirer"><Icon name="x" size={12} /></button>
+                <span class="v-ell">{app.nomDe(h.id, h.pseudo)}</span>
+                <button class="chip-x" onclick={() => revoke(h.pseudo)} aria-label="Retirer à {app.nomDe(h.id, h.pseudo)}" title="Retirer"><Icon name="x" size={12} /></button>
               </li>
             {/each}
           </ul>
           <div class="stk tight">
-            <input class="plbls-input" type="search" placeholder="Ajouter des détenteurs : chercher un pseudo" aria-label="Chercher un pseudo à ajouter" role="combobox" aria-expanded={choices.length > 0} aria-controls="holder-choices" autocomplete="off" bind:value={q} />
-            {#if choices.length}
-              <ul class="choices v-menu" id="holder-choices" role="listbox">
-                {#each choices as u (u.id)}
-                  <li role="option" aria-selected="false"><button type="button" class="v-mi" onclick={() => pick(u)}><Avatar pseudo={u.pseudo} userId={u.id} size="sm" /> {u.pseudo}</button></li>
-                {/each}
-              </ul>
-            {/if}
+            <ChoixCompteEstompe label="Ajouter des détenteurs" exclus={[...current.holders, ...picked].map((h) => h.id)} action="Ajouter" onchoix={(c) => (picked = [...picked, c])} />
             {#if picked.length}
               <div class="row-w">
                 {#each picked as u (u.id)}
-                  <span class="v-chip on">{u.pseudo} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.pseudo}"><Icon name="x" size={12} /></button></span>
+                  <span class="v-chip on">{u.nom} <button type="button" class="chip-x" onclick={() => (picked = picked.filter((p) => p.id !== u.id))} aria-label="Ne pas ajouter {u.nom}"><Icon name="x" size={12} /></button></span>
                 {/each}
                 <Bouton compact onclick={grant}>Attribuer à {picked.length} compte{picked.length > 1 ? 's' : ''}</Bouton>
               </div>
@@ -253,6 +236,5 @@
   .chip-x { display: inline-flex; padding: 2px; margin-right: -4px; border: 0; border-radius: var(--r-p); background: none; color: inherit; opacity: 0.7; cursor: pointer; }
   .chip-x:hover { opacity: 1; background: var(--papier-3); }
   .chip-x:focus-visible { outline: none; opacity: 1; box-shadow: var(--anneau); }
-  .choices { list-style: none; margin: 0; max-height: 12rem; overflow-y: auto; min-width: 0; }
-  .choices :global(.av) { width: 22px; height: 22px; font-size: var(--t-min); }
+  @media (pointer: coarse) { .chip-x { padding: 8px; margin: -6px -8px -6px 0; } }
 </style>

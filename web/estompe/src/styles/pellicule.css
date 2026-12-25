@@ -47,9 +47,6 @@
 .pel-album small { color: var(--gris); font-size: 13px; }
 
 .pel-ligne-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espace-2); margin-top: 12px; }
-.pel-partages { display: flex; flex-direction: column; margin-top: 16px; border-top: 1px solid var(--trait); }
-.pel-partages li { display: flex; align-items: center; gap: var(--espace-2); min-height: 44px; border-bottom: 1px solid var(--trait); }
-.pel-partages small { color: var(--gris); }
 
 .pel-depot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px; border: 2px dashed var(--trait); border-radius: var(--r-m); text-align: center; color: var(--encre-2); }
 .pel-depot.survol { border-color: var(--rose); background: var(--rose-doux); }
@@ -243,6 +240,7 @@
 .pel-ed[data-large] .pel-ed-defile, .pel-ed[data-large] .pel-ed-filtres { flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; padding: 0; }
 .pel-ed[data-large] .pel-ed-pastille { width: 54px; }
 .pel-ed .plbls-button.v-rose, .pel-ed .plbls-button.v-rose:hover:not(:disabled, [aria-disabled='true']) { background: var(--pel-rose); color: #2a1018; }
+.pel-album-gens { display: flex; align-items: center; gap: 6px; min-width: 0; }
 
 @media (max-width: 350px) {
   .pel-barre .plbls-button svg { display: none; }

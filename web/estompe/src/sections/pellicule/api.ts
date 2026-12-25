@@ -1,4 +1,5 @@
 import { ApiError, fichierAt, requestAt, usesBearer } from '../../lib/api'
+import type { Cible } from '../../components/Partager.svelte'
 import { config } from '../../lib/config'
 import type { Retouche as RetoucheComplete } from './editeur/modele'
 import type { Retouche } from './retouche'
@@ -44,8 +45,8 @@ export interface Page { media: Media[]; next: string | null }
 export interface Envoi { id: string; size: number; offset: number }
 export interface Annonce { upload: Envoi | null; media: Media | null }
 export type Role = 'owner' | 'add' | 'read'
-export interface Album { id: string; owner: string; name: string; cover_id: string | null; count: number; role: Role; created_at: string; updated_at: string }
-export interface Partage { id: string; email: string; role: 'read' | 'add'; created_at: string }
+export interface Album { id: string; owner: string; owner_name?: string; shared_with?: { account: string | null; name: string }[]; name: string; cover_id: string | null; count: number; role: Role; created_at: string; updated_at: string }
+export interface Partage { id: string; account?: string | null; name?: string; email: string; role: 'read' | 'add'; created_at: string }
 export interface AlbumDetail { album: Album; media: Media[]; shares: Partage[] }
 export interface Modification { favorite?: boolean; archived?: boolean; rotation?: number; taken_at?: string; edits?: Retouche | null }
 export type Variante = 'thumbnail' | 'preview' | 'original' | 'video' | 'edited' | 'edited/thumbnail'
@@ -98,7 +99,7 @@ export const pelliculeApi = {
   supprimerAlbum: (id: string) => appel<void>('DELETE', `/albums/${enc(id)}`),
   ajouterAuAlbum: (id: string, ids: string[]) => appel<{ added: number }>('POST', `/albums/${enc(id)}/media`, { ids }),
   retirerDeAlbum: (id: string, media: string) => appel<void>('DELETE', `/albums/${enc(id)}/media/${enc(media)}`),
-  partager: (id: string, email: string, role: 'read' | 'add') => appel<Partage>('POST', `/albums/${enc(id)}/shares`, { email, role }),
+  partager: (id: string, qui: Cible, role: 'read' | 'add') => appel<Partage>('POST', `/albums/${enc(id)}/shares`, { ...qui, role }),
   retirerPartage: (id: string, partage: string) => appel<void>('DELETE', `/albums/${enc(id)}/shares/${enc(partage)}`),
   original: (m: Media) => fichierAt(PELLICULE_URL, `/media/${enc(m.id)}/original`, m.name),
 }

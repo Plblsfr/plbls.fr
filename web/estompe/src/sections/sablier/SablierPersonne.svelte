@@ -37,7 +37,8 @@
 
   const nomSalon: NomSalon = (serveur, salon) => app.details[serveur]?.channels.find((c) => c.id === salon)?.name ?? null
   const personne = $derived(admin.trouver(sub))
-  const nom = $derived(personne ? nomPersonne(personne) : nomPersonne({ sub, name: null, known: true }))
+  const nomCompte = $derived(personne ? nomPersonne(personne) : nomPersonne({ sub, name: null, known: true }))
+  const nom = $derived(app.nomDuCompte(sub, nomCompte))
   const moi = $derived(sub === app.sablierMe?.sub)
   const pret = $derived(etat.charge && !!etat.stats && !!etat.trophees && !!etat.series)
   const liste = $derived(etat.stats ? cartes(etat.stats, nomSalon, etat.aujourdhui, SALON_INACCESSIBLE) : [])

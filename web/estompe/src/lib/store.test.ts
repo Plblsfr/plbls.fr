@@ -1338,3 +1338,43 @@ describe('démarrage sans réseau avec des feuilles de route gardées (Voyages, 
     expect(s.phase).toBe('panne')
   })
 })
+
+describe('noms et personnes', () => {
+  const autour = () => {
+    s.meId = 'me'
+    s.servers = [{ id: 's1', name: 'Amis', owner_id: 'me', icon_version: 0 }, { id: 's2', name: 'Travail', owner_id: 'me', icon_version: 0 }]
+    s.details = {
+      s1: { server: s.servers[0], channels: [], members: [{ id: 'me', pseudo: 'moi', online: true }, { id: 'zoe', pseudo: 'zoe', nickname: 'Zoé Martin', sub: 'kc-zoe', online: false }, { id: 'bob', pseudo: 'bob', online: false }, { id: BOT_ID, pseudo: 'Plbls', online: true }] },
+      s2: { server: s.servers[1], channels: [], members: [{ id: 'me', pseudo: 'moi', online: true }, { id: 'zoe', pseudo: 'zoe', nickname: 'Z. Martin', sub: 'kc-zoe', online: false }] },
+    } as unknown as typeof s.details
+    s.dms = [{ id: 'd1', other: { id: 'bob', pseudo: 'bob' } }] as unknown as typeof s.dms
+  }
+  it('donne le surnom du serveur affiché, et un surnom connu ailleurs', () => {
+    autour()
+    expect(s.nomDe('zoe', 'zoe', 's2')).toBe('Z. Martin')
+    expect(s.nomDe('zoe', 'zoe')).toBe('Zoé Martin')
+    expect(s.nomDe('bob', 'bob', 's2')).toBe('bob')
+    expect(s.nomDe('inconnu', 'pseudo')).toBe('pseudo')
+    expect(s.nomDuPseudo('d:d1', 'BOB')).toBe('bob')
+  })
+  it('retrouve la personne derrière un compte des autres services', () => {
+    autour()
+    expect(s.nomDuCompte('kc-zoe', 'Zoé M. (compte)')).toBe('Zoé Martin')
+    expect(s.nomDuCompte('kc-autre', 'Quelqu’un')).toBe('Quelqu’un')
+    expect(s.nomDuCompte(null, 'Quelqu’un')).toBe('Quelqu’un')
+  })
+  it('propose les contacts d’abord, une seule fois chacun, sans moi ni le bot', () => {
+    autour()
+    expect(s.gens.map((g) => [g.id, g.nom, g.ecrit])).toEqual([['bob', 'bob', true], ['zoe', 'Zoé Martin', false]])
+  })
+  it('crée la conversation seulement si elle n’existe pas', async () => {
+    autour()
+    const ouvrir = vi.fn(async () => ({ id: 'd2', other: { id: 'zoe', pseudo: 'zoe' } }))
+    Object.assign(api, { openDM: ouvrir })
+    expect((await s.ouvrirDm('bob')).id).toBe('d1')
+    expect(ouvrir).not.toHaveBeenCalled()
+    expect((await s.ouvrirDm('zoe')).id).toBe('d2')
+    expect(ouvrir).toHaveBeenCalledWith('zoe')
+    expect(s.dms.map((d) => d.id)).toEqual(['d2', 'd1'])
+  })
+})

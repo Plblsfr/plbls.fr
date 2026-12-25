@@ -1,7 +1,8 @@
 use super::*;
 
-pub(super) fn vue_dm(id: &str, autre_id: &str, pseudo: &str, en_ligne: bool) -> Value {
-    json!({ "id": id, "other": { "id": autre_id, "pseudo": pseudo }, "online": en_ligne })
+pub(super) fn vue_dm(id: &str, autre: &(String, String, String), en_ligne: bool) -> Value {
+    let (autre_id, pseudo, sub) = autre;
+    json!({ "id": id, "other": { "id": autre_id, "pseudo": pseudo, "sub": sub }, "online": en_ligne })
 }
 
 pub(super) async fn lister_dms(
@@ -9,8 +10,8 @@ pub(super) async fn lister_dms(
     ActiveUser(u): ActiveUser,
 ) -> Result<Response, Response> {
     let pool = pool(&state)?;
-    let lignes = sqlx::query_as::<_, (String, String, String)>(
-        "SELECT d.id::text, o.id::text, o.pseudo FROM dm_conversations d
+    let lignes = sqlx::query_as::<_, (String, String, String, String)>(
+        "SELECT d.id::text, o.id::text, o.pseudo, o.keycloak_sub FROM dm_conversations d
          JOIN users o ON o.id = CASE WHEN d.user_a=$1::uuid THEN d.user_b ELSE d.user_a END
          WHERE d.user_a=$1::uuid OR d.user_b=$1::uuid
          ORDER BY COALESCE((SELECT max(id) FROM messages WHERE dm_id = d.id), 0) DESC, d.created_at DESC",
@@ -20,8 +21,11 @@ pub(super) async fn lister_dms(
     .await
     .map_err(bd)?;
     let sortie: Vec<Value> = lignes
-        .iter()
-        .map(|(id, oid, pseudo)| vue_dm(id, oid, pseudo, state.hub().online(oid)))
+        .into_iter()
+        .map(|(id, oid, pseudo, sub)| {
+            let en_ligne = state.hub().online(&oid);
+            vue_dm(&id, &(oid, pseudo, sub), en_ligne)
+        })
         .collect();
     Ok(write_json(StatusCode::OK, &Value::Array(sortie)))
 }
@@ -41,20 +45,21 @@ pub(super) async fn ouvrir_dm(
     }
     let e = decode(body).await?;
     let pseudo = texte_strict(&e, "pseudo").ok_or_else(mauvais)?;
-    let autre = sqlx::query_as::<_, (String, String)>(
-        "SELECT id::text, pseudo FROM users WHERE lower(pseudo)=lower($1)",
+    let autre = sqlx::query_as::<_, (String, String, String)>(
+        "SELECT id::text, pseudo, keycloak_sub FROM users WHERE lower(pseudo)=lower($1)",
     )
     .bind(pseudo.trim())
     .fetch_optional(pool)
     .await
     .map_err(bd)?;
-    let Some((autre_id, autre_pseudo)) = autre else {
+    let Some(autre) = autre else {
         return Ok(write_err(
             StatusCode::NOT_FOUND,
             "user_not_found",
             "utilisateur introuvable",
         ));
     };
+    let autre_id = autre.0.clone();
     if autre_id == u.id {
         return Ok(write_err(
             StatusCode::BAD_REQUEST,
@@ -78,6 +83,6 @@ pub(super) async fn ouvrir_dm(
     .map_err(bd)?;
     Ok(write_json(
         StatusCode::OK,
-        &vue_dm(&id, &autre_id, &autre_pseudo, state.hub().online(&autre_id)),
+        &vue_dm(&id, &autre, state.hub().online(&autre_id)),
     ))
 }

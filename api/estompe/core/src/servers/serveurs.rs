@@ -112,6 +112,7 @@ pub(super) type LigneMembre = (
     String,
     String,
     String,
+    String,
     Option<String>,
     String,
     String,
@@ -123,7 +124,7 @@ pub(super) async fn membres(
     server_id: &str,
 ) -> Result<Vec<LigneMembre>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT u.id::text, u.pseudo, m.nickname, {}, {}, {}, u.banner_color FROM server_members m JOIN users u ON u.id = m.user_id
+        "SELECT u.id::text, u.pseudo, u.keycloak_sub, m.nickname, {}, {}, {}, u.banner_color FROM server_members m JOIN users u ON u.id = m.user_id
          WHERE m.server_id=$1::uuid ORDER BY lower(u.pseudo)",
         horodatage("m.timeout_until"),
         horodatage("m.joined_at"),
@@ -161,19 +162,22 @@ pub(super) async fn voir(
         .collect();
     let membres: Vec<Value> = membres
         .into_iter()
-        .map(|(id, pseudo, nickname, timeout, joined, created, banner)| {
-            json!({
-                "id": id,
-                "pseudo": pseudo,
-                "nickname": nickname,
-                "timeout_until": timeout.map(|t| rfc3339(&t)),
-                "joined_at": rfc3339(&joined),
-                "created_at": rfc3339(&created),
-                "banner_color": banner,
-                "online": state.hub().online(&id),
-                "roles": roles_membres.get(&id).cloned().unwrap_or_default(),
-            })
-        })
+        .map(
+            |(id, pseudo, sub, nickname, timeout, joined, created, banner)| {
+                json!({
+                    "id": id,
+                    "pseudo": pseudo,
+                    "sub": sub,
+                    "nickname": nickname,
+                    "timeout_until": timeout.map(|t| rfc3339(&t)),
+                    "joined_at": rfc3339(&joined),
+                    "created_at": rfc3339(&created),
+                    "banner_color": banner,
+                    "online": state.hub().online(&id),
+                    "roles": roles_membres.get(&id).cloned().unwrap_or_default(),
+                })
+            },
+        )
         .collect();
     Ok(write_json(
         StatusCode::OK,

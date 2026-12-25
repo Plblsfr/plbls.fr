@@ -853,6 +853,7 @@ async fn messages_prives() {
         .await;
     assert_eq!((s, v["id"].as_str().unwrap()), (200, dm.as_str()));
     assert_eq!(v["other"]["pseudo"], "bob");
+    assert_eq!(v["other"]["sub"], "sub-bob");
     assert_eq!(v["online"], false);
     assert_eq!(c.ouvrir_dm("bob", "alice").await, dm);
     let (s, v) = c
@@ -891,6 +892,7 @@ async fn messages_prives() {
     assert_eq!(l[0]["online"], false);
     let (_, l) = c.api("alice", "GET", "/dms", Value::Null).await;
     assert_eq!(l[0]["other"]["pseudo"], "bob");
+    assert_eq!(l[0]["other"]["sub"], "sub-bob");
     assert_eq!(l[0]["online"], true);
     let (s, p) = c
         .api("bob", "GET", &format!("/dms/{dm}/messages"), Value::Null)

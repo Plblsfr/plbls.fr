@@ -5,6 +5,7 @@ use axum::{
     response::Response,
 };
 use chrono::{DateTime, Utc};
+use commun::comptes;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -23,6 +24,8 @@ const AJOUT_MAX: usize = 5000;
 pub struct Album {
     id: Uuid,
     owner: String,
+    owner_name: String,
+    shared_with: serde_json::Value,
     name: String,
     cover_id: Option<Uuid>,
     count: i64,
@@ -34,20 +37,60 @@ pub struct Album {
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Partage {
     id: Uuid,
+    account: Option<String>,
+    name: String,
     email: String,
     role: String,
     created_at: DateTime<Utc>,
 }
 
-const ALBUM: &str = "SELECT a.id, a.proprietaire AS owner, a.nom AS name, \
+const ALBUM: &str = "SELECT a.id, a.proprietaire AS owner, COALESCE(s.proprietaire_nom, '') AS owner_name, a.nom AS name, \
+     CASE WHEN a.proprietaire = $1 THEN COALESCE((SELECT jsonb_agg(jsonb_build_object('account', p.compte, 'name', \
+        CASE WHEN p.nom = '' AND p.email NOT LIKE 'compte:%' THEN p.email ELSE p.nom END) ORDER BY p.cree_le) \
+        FROM album_partages p WHERE p.album_id = a.id), '[]') ELSE '[]' END AS shared_with, \
      COALESCE(a.couverture, (SELECT am.media_id FROM album_medias am JOIN medias m ON m.id = am.media_id \
         WHERE am.album_id = a.id AND m.supprime_le IS NULL ORDER BY m.pris_le DESC LIMIT 1)) AS cover_id, \
      (SELECT count(*) FROM album_medias am JOIN medias m ON m.id = am.media_id \
         WHERE am.album_id = a.id AND m.supprime_le IS NULL) AS count, \
      CASE WHEN a.proprietaire = $1 THEN 'owner' ELSE s.role END AS role, \
      a.cree_le AS created_at, a.modifie_le AS updated_at \
-     FROM albums a LEFT JOIN album_partages s ON s.album_id = a.id AND s.email = $2 \
+     FROM albums a LEFT JOIN album_partages s ON s.album_id = a.id \
+        AND (s.compte = $1 OR (s.compte IS NULL AND s.email = $2)) \
      WHERE (a.proprietaire = $1 OR s.id IS NOT NULL)";
+
+const PARTAGE: &str = "p.id, p.compte AS account, p.nom AS name, \
+     CASE WHEN p.email = 'compte:' || p.compte THEN p.nom ELSE p.email END AS email, p.role, p.cree_le AS created_at";
+
+async fn rattacher(state: &AppState, p: &Personne) -> Result<(), Response> {
+    let adresses: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT s.email FROM album_partages s JOIN albums a ON a.id = s.album_id
+         WHERE a.proprietaire = $1 AND s.compte IS NULL LIMIT 500",
+    )
+    .bind(p.sub())
+    .fetch_all(state.pool())
+    .await
+    .map_err(bd)?;
+    let Some(annuaire) = state.annuaire().filter(|_| !adresses.is_empty()) else {
+        return Ok(());
+    };
+    let Ok(comptes) = annuaire.par_courriel(&adresses).await else {
+        return Ok(());
+    };
+    for (adresse, sub) in comptes {
+        sqlx::query(
+            "UPDATE album_partages s SET compte = $3 FROM albums a
+             WHERE a.id = s.album_id AND a.proprietaire = $1 AND s.email = $2 AND s.compte IS NULL
+             AND NOT EXISTS (SELECT 1 FROM album_partages x WHERE x.album_id = s.album_id AND x.compte = $3)",
+        )
+        .bind(p.sub())
+        .bind(adresse)
+        .bind(sub)
+        .execute(state.pool())
+        .await
+        .map_err(bd)?;
+    }
+    Ok(())
+}
 
 fn nom_valide(nom: &str) -> Result<String, Response> {
     let n = nom.trim();
@@ -78,6 +121,9 @@ async fn album(state: &AppState, p: &Personne, id: &str) -> Result<Album, Respon
 }
 
 pub async fn lister(State(state): State<AppState>, p: Personne) -> Response {
+    if let Err(r) = rattacher(&state, &p).await {
+        return r;
+    }
     match sqlx::query_as::<_, Album>(sqlx::AssertSqlSafe(format!(
         "{ALBUM} ORDER BY a.modifie_le DESC"
     )))
@@ -144,10 +190,12 @@ pub async fn lire(State(state): State<AppState>, p: Personne, Path(id): Path<Str
         Err(e) => return bd(e),
     };
     let partages = if a.role == "owner" {
-        match sqlx::query_as::<_, Partage>(
-            "SELECT id, email, role, cree_le AS created_at FROM album_partages
-             WHERE album_id = $1 ORDER BY cree_le",
-        )
+        if let Err(r) = rattacher(&state, &p).await {
+            return r;
+        }
+        match sqlx::query_as::<_, Partage>(sqlx::AssertSqlSafe(format!(
+            "SELECT {PARTAGE} FROM album_partages p WHERE p.album_id = $1 ORDER BY p.cree_le"
+        )))
         .bind(a.id)
         .fetch_all(state.pool())
         .await
@@ -333,7 +381,12 @@ pub async fn retirer(
 
 #[derive(Deserialize)]
 struct NouveauPartage {
-    email: String,
+    #[serde(default)]
+    account: Option<String>,
+    #[serde(default)]
+    email: Option<String>,
+    #[serde(default)]
+    name: String,
     role: String,
 }
 
@@ -343,47 +396,70 @@ pub async fn partager(
     Path(id): Path<String>,
     octets: Bytes,
 ) -> Response {
-    let c: NouveauPartage = match corps(&octets, "corps JSON attendu : {email, role}") {
-        Ok(c) => c,
-        Err(r) => return r,
-    };
-    let adresse = c.email.trim().to_lowercase();
-    let valide = adresse.len() <= 254
-        && adresse
-            .split_once('@')
-            .is_some_and(|(u, d)| !u.is_empty() && d.contains('.') && !d.starts_with('.'))
-        && !adresse.chars().any(|c| c.is_whitespace() || c.is_control());
-    if !valide {
-        return invalide("email invalide");
+    match partager_(&state, &p, &id, &octets).await {
+        Ok(s) => cree(&s),
+        Err(r) => r,
     }
+}
+
+async fn partager_(
+    state: &AppState,
+    p: &Personne,
+    id: &str,
+    octets: &[u8],
+) -> Result<Partage, Response> {
+    let c: NouveauPartage = corps(
+        octets,
+        "corps JSON attendu : {account ou email, name, role}",
+    )?;
     if !matches!(c.role.as_str(), "read" | "add") {
-        return invalide("role : read ou add");
+        return Err(invalide("role : read ou add"));
     }
-    let a = match album(&state, &p, &id).await {
-        Ok(a) => a,
-        Err(r) => return r,
-    };
+    let nom =
+        comptes::nom_valide(&c.name).ok_or_else(|| invalide("name : 100 caractères au plus"))?;
+    let a = album(state, p, id).await?;
     if a.role != "owner" {
-        return reserve_au_proprietaire();
+        return Err(reserve_au_proprietaire());
     }
-    if adresse == email(&p) {
-        return invalide("l'album vous appartient déjà");
+    let compte = state
+        .destinataire(p.sub(), c.account.as_deref(), c.email.as_deref())
+        .await?;
+    rattacher(state, p).await?;
+    let adresse = c.email.as_deref().and_then(comptes::courriel_valide);
+    if let Some(adresse) = &adresse {
+        sqlx::query(
+            "UPDATE album_partages s SET compte = $3 WHERE s.album_id = $1 AND s.email = $2 AND s.compte IS NULL
+             AND NOT EXISTS (SELECT 1 FROM album_partages x WHERE x.album_id = $1 AND x.compte = $3)",
+        )
+            .bind(a.id)
+            .bind(adresse)
+            .bind(&compte)
+            .execute(state.pool())
+            .await
+            .map_err(bd)?;
     }
-    match sqlx::query_as::<_, Partage>(
-        "INSERT INTO album_partages (id, album_id, email, role) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (album_id, email) DO UPDATE SET role = EXCLUDED.role
-         RETURNING id, email, role, cree_le AS created_at",
-    )
+    let etiquette = match (nom, &adresse) {
+        ("", Some(adresse)) => adresse.as_str(),
+        _ => nom,
+    };
+    sqlx::query_as::<_, Partage>(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO album_partages AS p (id, album_id, email, role, compte, nom, proprietaire_nom)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (album_id, compte) WHERE compte IS NOT NULL
+         DO UPDATE SET role = EXCLUDED.role, nom = COALESCE(NULLIF($8, ''), p.nom), proprietaire_nom = EXCLUDED.proprietaire_nom
+         RETURNING {PARTAGE}"
+    )))
     .bind(Uuid::new_v4())
     .bind(a.id)
-    .bind(adresse)
+    .bind(format!("compte:{compte}"))
     .bind(c.role)
+    .bind(&compte)
+    .bind(etiquette)
+    .bind(&p.identite.nom)
+    .bind(nom)
     .fetch_one(state.pool())
     .await
-    {
-        Ok(s) => cree(&s),
-        Err(e) => bd(e),
-    }
+    .map_err(bd)
 }
 
 pub async fn departager(
@@ -400,12 +476,14 @@ pub async fn departager(
         Err(r) => return r,
     };
     match sqlx::query(
-        "DELETE FROM album_partages WHERE id = $1 AND album_id = $2 AND ($3 OR email = $4)",
+        "DELETE FROM album_partages WHERE id = $1 AND album_id = $2
+         AND ($3 OR compte = $5 OR (compte IS NULL AND email = $4))",
     )
     .bind(partage)
     .bind(a.id)
     .bind(a.role == "owner")
     .bind(email(&p))
+    .bind(p.sub())
     .execute(state.pool())
     .await
     {

@@ -19,6 +19,9 @@
   import IconCrop from './IconCrop.svelte'
   import ServerIcon from './ServerIcon.svelte'
   import Avatar from './Avatar.svelte'
+  import ChoixDestinataire from './ChoixDestinataire.svelte'
+  import { membresProposes } from '../lib/destinataires'
+  import { isBot } from '../lib/format'
   import RolesSettings from './RolesSettings.svelte'
   import ChannelPerms from './ChannelPerms.svelte'
   import { openNewChannel } from '../lib/channel-create.svelte'
@@ -63,7 +66,7 @@
   let auditFilter = $state('')
   let inviteUses = $state(0)
   let inviteExpiry = $state(0)
-  let transferTo = $state('')
+  let transferTo = $state<string[]>([])
   const audit = new Lecture(() => api.auditLog(sid, { action: auditFilter }), 'Impossible de lire le journal pour le moment.')
   let permsFor = $state<string | null>(null)
   const AUDIT_LABEL: Record<string, string> = {
@@ -81,9 +84,10 @@
   const EXPIRY: [string, number][] = [['Sans expiration', 0], ['30 minutes', 1800], ['1 heure', 3600], ['24 heures', 86400], ['7 jours', 604800]]
   const USES: [string, number][] = [['Illimitées', 0], ['1 utilisation', 1], ['5 utilisations', 5], ['10 utilisations', 10], ['100 utilisations', 100]]
   async function transfer() {
-    const pseudo = detail?.members.find((m) => m.id === transferTo)?.pseudo ?? ''
-    if (!(await confirmer({ titre: 'Transférer le serveur ?', message: `« ${detail?.server.name ?? ''} » appartiendra à ${pseudo}. Tu perdras tous tes droits de créateur et seul le nouveau propriétaire pourra te les rendre.`, action: 'Transférer définitivement', destructif: true }))) return
-    await run(async () => { await api.transferServer(sid, transferTo); transferTo = ''; await app.reloadServer(sid) }, 'Serveur transféré')
+    const [cible] = transferTo
+    if (!cible) return
+    if (!(await confirmer({ titre: 'Transférer le serveur ?', message: `« ${detail?.server.name ?? ''} » appartiendra à ${app.nomDe(cible, 'cette personne', sid)}. Tu perdras tous tes droits de propriétaire et seul le nouveau propriétaire pourra te les rendre.`, action: 'Transférer définitivement', destructif: true }))) return
+    await run(async () => { await api.transferServer(sid, cible); transferTo = []; await app.reloadServer(sid) }, 'Serveur transféré')
   }
   // Valeur initiale volontaire : le champ est ensuite libre jusqu'à l'enregistrement.
   // svelte-ignore state_referenced_locally
@@ -131,7 +135,7 @@
 
   const mine = $derived(emojis.list.filter((e) => e.server_id === detail.server.id))
   const MAX_EMOJIS = 50
-  const author = (id: string) => detail.members.find((m) => m.id === id)?.pseudo ?? 'ancien membre'
+  const author = (id: string) => app.nomDe(id, 'ancien membre', sid)
   const canEditEmoji = (e: { created_by: string }) => owner || e.created_by === app.meId
   let pending = $state<{ file: File; url: string; name: string } | null>(null)
   let over = $state(false)
@@ -429,10 +433,8 @@
     {#if owner}
       <section class="ssp-sec">
         <h2 class="ssp-sec-t">Transférer la propriété</h2>
-        <div class="ssp-inv-row">
-          <select class="plbls-select grow" bind:value={transferTo} aria-label="Nouveau propriétaire"><option value="">Choisir un membre…</option>{#each detail.members.filter((m) => m.id !== app.meId) as m (m.id)}<option value={m.id}>{m.pseudo}</option>{/each}</select>
-          <Bouton variante="contour" disabled={!transferTo} onclick={transfer}>Transférer</Bouton>
-        </div>
+        <ChoixDestinataire label="Nouveau propriétaire" gens={membresProposes(sid, (m) => m.id !== app.meId && !isBot(m.id))} bind:choix={transferTo} vide="Personne d’autre sur ce serveur." introuvable="Personne de ce nom sur ce serveur." />
+        <div class="v-actions"><Bouton variante="contour" disabled={!transferTo.length} onclick={transfer}>Transférer</Bouton></div>
         <p class="v-note">Tu deviendras un membre ordinaire du serveur.</p>
       </section>
       <section class="ssp-sec ssp-danger">
@@ -447,7 +449,7 @@
       </section>
     {:else}
       <section class="ssp-sec">
-        {#if !manager}<p class="v-note">Créé par {detail.members.find((m) => m.id === detail.server.owner_id)?.pseudo ?? 'un membre'}. Seuls les rôles autorisés peuvent modifier le serveur.</p>{/if}
+        {#if !manager}<p class="v-note">Créé par {app.nomDe(detail.server.owner_id, 'un membre', sid)}. Seuls les rôles autorisés peuvent modifier le serveur.</p>{/if}
         <button class="plbls-button plbls-button--danger plbls-button--contour ssp-fit" onclick={leave}><Icon name="sortie" size={16} />Quitter le serveur</button>
       </section>
     {/if}

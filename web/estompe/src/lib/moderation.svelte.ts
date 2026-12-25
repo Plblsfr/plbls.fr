@@ -1,7 +1,7 @@
 import { api } from './api'
 import { app } from './store.svelte'
 import { notify } from './ui'
-import { isTimedOut, outranks } from './roles'
+import { isTimedOut, outranks, shownName } from './roles'
 import type { ServerDetail } from './types'
 
 export type ModKind = 'kick' | 'ban' | 'timeout' | 'warn' | 'nickname'
@@ -18,7 +18,7 @@ export function moderationActions(detail: ServerDetail | undefined, userId: stri
   if (!detail || !outranks(detail, app.meId, userId)) return []
   const sid = detail.server.id
   const m = detail.members.find((m) => m.id === userId)
-  const pseudo = m?.pseudo ?? '?'
+  const pseudo = m ? shownName(m) : '?'
   const out: ModAction[] = []
   if (app.can(sid, 'timeout_members')) {
     if (isTimedOut(m)) {

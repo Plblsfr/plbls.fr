@@ -355,8 +355,8 @@ paths:
         "403": { $ref: "#/components/responses/403" }
   /admin/requests:
     get:
-      summary: "Toutes les demandes (`entracte:admin`), filtres `state`, `requester`, `since`"
-      description: "Chaque demande porte aussi `sent`, `send_error` et `requesters`."
+      summary: "Toutes les demandes (`entracte:admin`), filtres `state`, `requester` (morceau de nom), `since`"
+      description: "Chaque demande porte aussi `sent`, `send_error` et `requesters` (`[{sub, name, joined_at}]`)."
       responses:
         "200": { description: "`{items: [Demande]}`" }
         "403": { $ref: "#/components/responses/403" }

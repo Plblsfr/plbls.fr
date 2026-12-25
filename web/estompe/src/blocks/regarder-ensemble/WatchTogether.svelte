@@ -21,7 +21,8 @@
   const s = $derived(cur?.state)
   const canDrive = $derived(!!s && (!s.host_only || s.host === app.meId))
   const isHost = $derived(s?.host === app.meId)
-  const action = $derived(s ? lastAction(s) : '')
+  const action = $derived(s ? lastAction({ ...s, by: app.nomDuPseudo(`c:${channelId}`, s.by) }) : '')
+  const nomDe = (pseudo: string) => app.nomDuPseudo(`c:${channelId}`, pseudo)
   const waiting = $derived(waitingText(s?.waiting, app.meId ?? '', people))
   const fail = (e: unknown) => notify.error(e, 'Action impossible')
 
@@ -80,7 +81,7 @@
   <span class="watch-chip">File {s?.queue.length ?? 0} / 10</span>
 {/snippet}
 {#snippet titreCinema()}
-  <strong class="v-ell">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s?.by}</span>
+  <strong class="v-ell">{s?.meta?.title ?? (s && PROVIDER_LABEL[s.provider]) ?? 'Vidéo'}</strong><span class="watch-by">ajouté par {s && nomDe(s.by)}</span>
 {/snippet}
 {#snippet vocal()}<VoiceControls />{/snippet}
 {#snippet calques()}
@@ -169,7 +170,7 @@
       <div class="watch-title row">
         <div class="grow">
           <h2>{s.meta?.title ?? PROVIDER_LABEL[s.provider] ?? 'Vidéo'}</h2>
-          <p class="v-note">{s.meta?.title ? `${PROVIDER_LABEL[s.provider] ?? 'Vidéo'} · ` : ''}ajouté par {s.by}</p>
+          <p class="v-note">{s.meta?.title ? `${PROVIDER_LABEL[s.provider] ?? 'Vidéo'} · ` : ''}ajouté par {nomDe(s.by)}</p>
         </div>
         {#if ontheater}<Bouton variante="contour" onclick={ontheater}><Icon name="film" size={18} /> Mode cinéma</Bouton>{/if}
       </div>
@@ -201,7 +202,7 @@
         {#each s.queue as q, i (q.id)}
           <li class="row">
             {#if q.provider === 'youtube'}<img src="https://img.youtube.com/vi/{q.video}/default.jpg" alt="" loading="lazy" referrerpolicy="no-referrer" />{/if}
-            <span class="grow v-ell small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {q.by}{/if}</span>
+            <span class="grow v-ell small">{#if q.provider === 'film'}{q.meta?.title ?? 'Épisode'}{:else}{PROVIDER_LABEL[q.provider] ?? 'Vidéo'} · {q.provider === 'file' ? q.video.replace(/^https?:\/\//, '') : q.video} · {nomDe(q.by)}{/if}</span>
             {#if canDrive}
               <BoutonIcone icone="envoi" label="Monter" taille="sm" tailleIcone={14} disabled={i === 0} onclick={() => move(i, -1)} />
               <BoutonIcone icone="bas" label="Descendre" taille="sm" tailleIcone={14} disabled={i === s.queue.length - 1} onclick={() => move(i, 1)} />

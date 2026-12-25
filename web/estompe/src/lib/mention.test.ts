@@ -31,7 +31,16 @@ describe('suggest', () => {
     expect(suggest('zzz', all, 'moi')).toEqual([])
   })
   it('limite le nombre de propositions', () => {
-    expect(suggest('', Array.from({ length: 20 }, (_, i) => `user${i}`), 'moi', 3)).toHaveLength(3)
+    expect(suggest('', Array.from({ length: 20 }, (_, i) => `user${i}`), 'moi', undefined, 3)).toHaveLength(3)
+  })
+})
+
+describe('suggest par nom affiché', () => {
+  it('trouve par le surnom, sans se soucier des accents', () => {
+    const nom = (p: string) => ({ zm42: 'Zoé Martin' })[p] ?? p
+    expect(suggest('zoe', ['zm42', 'bob'], 'moi', nom)).toEqual(['zm42'])
+    expect(suggest('ZÓ', ['zm42', 'bob'], 'moi', nom)).toEqual(['zm42'])
+    expect(suggest('mart', ['zm42', 'bob'], 'moi', nom)).toEqual(['zm42'])
   })
 })
 

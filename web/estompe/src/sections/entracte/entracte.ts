@@ -30,7 +30,7 @@ export interface EntracteRequest {
   sent?: boolean
   send_error?: string | null
   folder_kept?: boolean
-  requesters?: { name: string; joined_at: string }[]
+  requesters?: { sub?: string; name: string; joined_at: string }[]
 }
 
 /** Réglages d'envoi proposés par Radarr ou Sonarr, et ceux qu'ils utilisent déjà le plus (`defaults`). */

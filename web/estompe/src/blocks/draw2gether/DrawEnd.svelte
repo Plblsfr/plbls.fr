@@ -9,6 +9,7 @@
   let { channelId }: { channelId: string } = $props()
 
   const g = $derived(draw.games[channelId])
+  const nom = (id: string, pseudo: string) => app.nomDe(id, pseudo, app.channel(channelId)?.server.id)
   const rank = $derived(ranking(g.state.players))
   const steps = $derived([1, 0, 2].filter((i) => rank[i]).map((i) => ({ p: rank[i], place: i + 1 })))
   const rest = $derived(rank.slice(3))
@@ -21,13 +22,13 @@
   <div class="podium">
     {#each steps as { p, place } (p.id)}
       <div class="step" class:first={place === 1} style="--h: {place === 1 ? 200 : place === 2 ? 150 : 110}px">
-        <span class="who"><span class="name">{p.pseudo}</span><small class="v-mono">{p.points} pts</small></span>
+        <span class="who"><span class="name">{nom(p.id, p.pseudo)}</span><small class="v-mono">{p.points} pts</small></span>
         <strong>{place}</strong>
       </div>
     {/each}
   </div>
   <ol class="rest" start="4">
-    {#each rest as p (p.id)}<li><span>{p.pseudo}</span><span class="v-mono">{p.points} pts</span></li>{/each}
+    {#each rest as p (p.id)}<li><span>{nom(p.id, p.pseudo)}</span><span class="v-mono">{p.points} pts</span></li>{/each}
   </ol>
   <div class="actions">
     {#if isHost}

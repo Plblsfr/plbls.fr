@@ -42,7 +42,7 @@
   function lieu(key: ConvKey): { nom: string; href: string; dm: boolean } | null {
     if (key.startsWith('d:')) {
       const d = app.dms.find((x) => x.id === key.slice(2))
-      return d ? { nom: d.other.pseudo, href: hrefs.dm(d.id), dm: true } : null
+      return d ? { nom: app.nomDe(d.other.id, d.other.pseudo), href: hrefs.dm(d.id), dm: true } : null
     }
     const c = app.channel(key.slice(2))
     return c ? { nom: `${c.server.name} › # ${c.channel.name}`, href: hrefs.channel(c.server.id, c.channel.id), dm: false } : null
@@ -155,7 +155,7 @@
                   <button class="ligne mention" onclick={() => router.go(`${l.href}/${m.message_id}`)}>
                     <Avatar pseudo={m.author.pseudo} userId={m.author.id} serverId={m.server_id ?? ''} size="sm" />
                     <span class="ligne-corps">
-                      <span class="ligne-meta"><span class="v-ell"><b>{m.author.pseudo}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
+                      <span class="ligne-meta"><span class="v-ell"><b>{app.nomDe(m.author.id, m.author.pseudo, m.server_id)}</b> {l.dm ? 'en message privé' : 'dans'} {#if !l.dm}<b>{l.nom}</b>{/if}</span><span class="v-mono">{quand(m.created_at)}</span></span>
                       <span class="v-ell">{m.content || 'Pièce jointe'}</span>
                     </span>
                   </button>
@@ -221,7 +221,7 @@
             <li>
               <button class="personne" onclick={() => router.go(hrefs.dm(d.id))}>
                 <Avatar pseudo={d.other.pseudo} userId={d.other.id} status={app.presenceOf(d.other.id)} />
-                <span class="ligne-corps"><b class="v-ell">{d.other.pseudo}</b><span class="v-note v-ell">{occupation(d.other.id)}</span></span>
+                <span class="ligne-corps"><b class="v-ell">{app.nomDe(d.other.id, d.other.pseudo)}</b><span class="v-note v-ell">{occupation(d.other.id)}</span></span>
               </button>
             </li>
           {/each}
