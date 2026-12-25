@@ -175,4 +175,7 @@ fun fournisseur(disponibles: List<String>, api: Int = Build.VERSION.SDK_INT): St
 fun Context.positionAutorisee() =
   checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+fun Context.positionApproximative() =
+  !positionAutorisee() && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
 val Context.virage get() = applicationContext as Virage

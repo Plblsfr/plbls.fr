@@ -63,14 +63,14 @@ class EcranTelephoneTest {
     surLEcran { vue(R.id.chercher).performClick() }
     attendre { vue(R.id.resultats).isShown }
     surLEcran {
-      assertEquals(listOf(true, true, true, false), listOf(R.id.consigne, R.id.vide, R.id.puces, R.id.ensuite).map { vue(it).isShown })
+      assertEquals(listOf(true, true, true, false), listOf(R.id.consigne, R.id.vide, R.id.raccourcis_recherche, R.id.ensuite).map { vue(it).isShown })
       assertEquals("250 m", texte(R.id.dans))
     }
   }
 
   @Test
   fun choisirUnLieuFermeLaSaisie() {
-    surLEcran { vue(R.id.recherche).requestFocus() }
+    surLEcran { vue(R.id.chercher).performClick() }
     attendre { vue(R.id.lieux).isShown }
     surLEcran { (vue(R.id.lieux) as ViewGroup).getChildAt(0).performClick() }
     attendre { vue(R.id.retour).isShown }
@@ -84,7 +84,7 @@ class EcranTelephoneTest {
     attendre { !ServiceTrajet.enCours.value && virage.guidage.value == null }
     surLEcran {
       assertEquals(contexte.getString(R.string.arrive) to "Lyon", texte(R.id.titre) to texte(R.id.detail))
-      assertEquals(listOf(true, true, false, false), listOf(R.id.garer, R.id.trajet, R.id.arreter, R.id.reprendre).map { vue(it).isVisible })
+      assertEquals(listOf(true, true, false, false), listOf(R.id.garer, R.id.libre, R.id.arreter, R.id.reprendre).map { vue(it).isVisible })
     }
   }
 
@@ -94,8 +94,7 @@ class EcranTelephoneTest {
     surLEcran { vue(R.id.arreter_trajet).performClick() }
     attendre { !ServiceTrajet.enCours.value && vue(R.id.reprendre).isVisible }
     surLEcran {
-      assertEquals(contexte.getString(R.string.pret), texte(R.id.titre))
-      assertEquals(listOf(false, false), listOf(R.id.garer, R.id.arreter).map { vue(it).isVisible })
+      assertEquals(listOf(true, false, false, false), listOf(R.id.aller, R.id.entete, R.id.garer, R.id.arreter).map { vue(it).isShown })
     }
   }
 

@@ -19,6 +19,7 @@ class TrajetsTest {
       listOf("Rue de la Gare" to "74000, Annecy", "Gare d'Annecy" to "Gare voyageurs et fret, Annecy", "Annecy" to "74000, Haute-Savoie"),
       lieux.map { it.nom to it.detail },
     )
+    assertEquals(listOf(Sorte.RUE, Sorte.GARE, Sorte.VILLE), lieux.map { it.sorte })
     assertEquals(45.901929, lieux[1].latitude, 1e-9)
     assertEquals(6.121243, lieux[1].longitude, 1e-9)
   }
@@ -183,7 +184,7 @@ class TrajetsTest {
         {"adresse":"Aire B","ville":"Nevers","lat":47,"lon":3.1,"prix_mil":1899,"distance_m":900,"detour_s":0}]}""",
       ),
     )
-    assertEquals(Lieu("Rue A", "Moulins, détour de 3 min", 46.5, 3.3, "1,689 €", 84000), loin)
+    assertEquals(Lieu("Rue A", "Moulins, détour de 3 min", 46.5, 3.3, "1,689 €", 84000, Sorte.CARBURANT), loin)
     assertEquals("Nevers, sans détour", pres.detail)
   }
 
