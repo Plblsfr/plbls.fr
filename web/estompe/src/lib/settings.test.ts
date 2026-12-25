@@ -40,7 +40,7 @@ describe('recherche dans les paramètres', () => {
   })
   it('trouve un réglage par un mot proche, titres exacts d’abord', () => {
     expect(searchSettings('sourdine').find((t) => t.id === 'sons')?.hits).toEqual(['Micro coupé', 'Casque coupé'])
-    expect(searchSettings('photo').find((t) => t.id === 'account')?.hits).toEqual(['Photo de profil par serveur', 'Avatar'])
+    expect(searchSettings('photo').find((t) => t.id === 'account')?.hits).toEqual(['Photo', 'Ta photo sur chaque serveur'])
   })
   it('ajoute les réglages de l’appareil', () => {
     expect(searchSettings('overlay')).toEqual([])

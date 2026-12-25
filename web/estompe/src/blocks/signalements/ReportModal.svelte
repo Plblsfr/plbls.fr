@@ -1,24 +1,22 @@
 <script lang="ts">
-  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte, Interrupteur, BoutonFichier } from '@plbls/ui-svelte'
+  import { Modal, Icon, BoutonIcone, Segments, Bouton, Alerte, BoutonFichier } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { api } from '../../lib/api'
   import { platform } from '../../lib/platform'
-  import { debug } from '../../lib/debuglog.svelte'
   import { MAX_SHOTS, REPORT_CATEGORIES, loadDraft, recentLogs, reportPlatform, saveDraft, techInfo } from './report'
-  import { reportNav } from './report.svelte'
+  import { images, reportNav } from './report.svelte'
   import { messageOf, notify } from '../../lib/ui'
 
   let { onclose }: { onclose: () => void } = $props()
 
-  interface Shot { blob: Blob; name: string; url: string; id?: string }
   const draft = loadDraft()
   let title = $state(draft.title)
   let description = $state(draft.description)
   let category = $state(draft.category)
-  let shots = $state<Shot[]>([])
+  const shots = images.liste
   const tech = techInfo()
   let included = $state<Record<string, boolean>>(Object.fromEntries(Object.keys(tech).map((k) => [k, true])))
-  let withLogs = $state(false)
+  const logs = recentLogs()
   let error = $state('')
   let busy = $state(false)
   let hidden = $state(false)
@@ -33,9 +31,12 @@
   const remove = (i: number) => { URL.revokeObjectURL(shots[i].url); shots.splice(i, 1) }
 
   onMount(() => {
-    if (reportNav.shot) add(reportNav.shot, 'capture.jpg')
+    if (reportNav.shot) {
+      const i = shots.findIndex((s) => s.name === 'ecran.jpg')
+      if (i >= 0) remove(i)
+      add(reportNav.shot, 'ecran.jpg')
+    }
     reportNav.shot = null
-    return () => shots.forEach((s) => URL.revokeObjectURL(s.url))
   })
 
   // Navigateur : le formulaire disparaît le temps de la capture pour ne pas y figurer.
@@ -63,9 +64,11 @@
       const info = Object.fromEntries(Object.entries(tech).filter(([k]) => included[k]))
       await api.sendReport({
         title: title.trim(), description: description.trim(), category,
-        platform: included.Plateforme ? reportPlatform() : '', tech: info, logs: withLogs ? recentLogs() : '', file_ids: shots.map((s) => s.id!),
+        platform: included.Plateforme ? reportPlatform() : '', tech: info, logs, file_ids: shots.map((s) => s.id!),
       })
       saveDraft({ title: '', description: '', category: '' })
+      for (const s of shots.splice(0)) URL.revokeObjectURL(s.url)
+      reportNav.envois++
       notify.ok('Signalement envoyé, merci !')
       onclose()
     } catch (err) {
@@ -104,7 +107,7 @@
           {#if platform.screenshot && !platform.screenshot.auto}<button type="button" class="plbls-button plbls-button--compact plbls-button--contour rp-add" onclick={capture}><Icon name="ecran" size={16} />Capturer la fenêtre</button>{/if}
           <BoutonFichier variante="discret" compact icone="plus" class="rp-add" accept="image/*" multiple onfichiers={addFiles}>Ajouter des images</BoutonFichier>
         </div>
-        <p class="v-note">Tu peux aussi glisser-déposer ou coller des images.</p>
+        <p class="v-note rp-glisser">Tu peux aussi glisser-déposer ou coller des images.</p>
       </fieldset>
 
       <details class="rp-det">
@@ -113,11 +116,9 @@
           {#each Object.entries(tech) as [k, v] (k)}
             <label class="plbls-checkbox rp-tech"><input class="plbls-checkbox__input" type="checkbox" bind:checked={included[k]} /><span class="plbls-checkbox__case" aria-hidden="true"></span><span class="plbls-checkbox__texte"><strong>{k}</strong> : <span class="v-mono">{v}</span></span></label>
           {/each}
+          {#if logs}<p class="v-note">Le journal technique est joint aussi : il ne contient aucun message.</p>{/if}
         </div>
       </details>
-      <Interrupteur class="rp-tech" bind:checked={withLogs} disabled={!debug.enabled || !debug.entries.length}>
-        <span class="v-note"><b>Joindre les logs</b> (dernières lignes du mode debug, sans jeton ni contenu de message){#if !debug.enabled} — active le mode debug dans les paramètres, reproduis le bug, puis signale-le.{/if}</span>
-      </Interrupteur>
 
       <div class="v-actions">
         <Bouton variante="contour" onclick={onclose}>Annuler</Bouton>
@@ -140,6 +141,7 @@
   .rp-shot :global(button) { position: absolute; top: -8px; right: -8px; background: var(--surface); color: var(--encre); box-shadow: var(--o2); border-radius: 50%; }
   @media (pointer: coarse) { .rp-shot :global(button) { top: -16px; right: -16px; box-shadow: none; border: 9px solid transparent; background-clip: padding-box; } }
   .rp-shots :global(.rp-add) { height: 54px; }
+  @media (hover: none) { .rp-glisser { display: none; } }
   .rp-det { border-top: 1px solid var(--trait); padding-top: 10px; }
   .rp-det > summary { cursor: pointer; }
   .rp-det > summary:focus-visible { outline: none; box-shadow: var(--anneau); border-radius: var(--r-xs); }

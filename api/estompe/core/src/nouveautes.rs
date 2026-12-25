@@ -400,7 +400,7 @@ async fn toutes(State(state): State<AppState>, _: Admin) -> Reponse {
     let pool = pool(&state)?;
     let l = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT {} FROM changelog_entries
-         ORDER BY published_at DESC NULLS FIRST, created_at DESC",
+         ORDER BY coalesce(published_at, updated_at) DESC, created_at DESC",
         colonnes()
     )))
     .fetch_all(pool)

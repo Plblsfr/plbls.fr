@@ -31,6 +31,8 @@
   import { ESPACES } from '../lib/espaces'
   import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
+  import InviterModal from '../components/InviterModal.svelte'
+  import { invitation } from '../lib/invitation.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
   import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
@@ -269,6 +271,7 @@
 <PhotosRecues />
 {#if modal === 'create'}<CreateJoinModal onclose={() => (modal = '')} />{/if}
 {#if modal === 'dm'}<NewDMModal onclose={() => (modal = '')} />{/if}
+{#if invitation.sid}<InviterModal sid={invitation.sid} onclose={() => (invitation.sid = '')} />{/if}
 {#if reportNav.open}<ReportModal onclose={() => (reportNav.open = false)} />{/if}
 {#if profileNav.open}<ProfileModal {...profileNav.open} onclose={() => (profileNav.open = null)} />{/if}
 {#if channelCreate.at}<CreateChannelModal {...channelCreate.at} onclose={() => (channelCreate.at = null)} />{/if}
