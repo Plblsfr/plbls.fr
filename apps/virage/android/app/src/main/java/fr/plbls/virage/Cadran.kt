@@ -1,11 +1,13 @@
 package fr.plbls.virage
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.DrawableWrapper
+import android.graphics.drawable.LayerDrawable
 import android.location.Location
 import android.util.AttributeSet
 import android.util.TypedValue
@@ -15,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -38,7 +41,7 @@ class Tailles(
 
 val TELEPHONE = Tailles(
   rond = 68, panneau = 46, debord = 24, hausse = 16, hausseRadar = 38, vitesse = 28f, vitesseLongue = 23f, unite = 13f, limite = 20f, limiteLongue = 16.5f,
-  etiquette = 14f, rue = 18f, lignesRue = 1, largeurRue = 120, cotesRue = 108, hausseRue = 28,
+  etiquette = 15f, rue = 17f, lignesRue = 1, largeurRue = 120, cotesRue = 108, hausseRue = 28,
   habit = Habit(
     etiquette = R.drawable.etiquette, fond = R.color.encre, encre = R.color.encre_inverse, cadran = R.drawable.cadran, vitesse = R.color.encre, unite = R.color.gris,
     graisse = 400, relief = 0,
@@ -79,7 +82,10 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     addView(vitesse)
     addView(unite, LayoutParams(-2, -2).apply { topMargin = -(SERRE_UNITE * tailles.vitesse.roundToInt().dp).roundToInt() })
   }
-  private var fond: Pair<Int, List<View>>? = null
+  private val fonds = LayerDrawable(arrayOf(contexte.getDrawable(tailles.habit.cadran), contexte.getDrawable(R.drawable.cadran_exces)))
+  private var mordus: List<View>? = null
+  private var rouge = false
+  private var fondu: ValueAnimator? = null
   private val limite = chiffres(700).apply {
     elevation = 6.dp.toFloat()
     setBackgroundResource(R.drawable.limite)
@@ -105,6 +111,7 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
       }
     }
     addView(ronds, LayoutParams(-2, -2))
+    rougir(0f)
     limiter(null)
   }
 
@@ -129,10 +136,8 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
       limite.placer(0, 0)
       radar.placer(if (limite.isVisible) tailles.panneau + ECART_DP else 0, 0)
     }
-    val exces = etat?.exces == true
-    colorer(if (exces) R.drawable.cadran_exces else tailles.habit.cadran)
-    vitesse.setTextColor(context.getColor(if (exces) R.color.encre_rouge else tailles.habit.vitesse))
-    unite.setTextColor(context.getColor(if (exces) R.color.encre_rouge else tailles.habit.unite))
+    mordre()
+    colorer(etat?.exces == true)
     limite.text = etat?.limite?.toString()
     limite.calibrer(etat?.limite ?: 0, tailles.limite, tailles.limiteLongue)
     limite.contentDescription = etat?.limite?.let { context.getString(R.string.limite, it) }
@@ -143,18 +148,31 @@ class Cadran @JvmOverloads constructor(contexte: Context, attributs: AttributeSe
     motif.text = texte
   }
 
-  private fun colorer(dessin: Int) {
+  private fun colorer(exces: Boolean) {
+    if (exces == rouge) return
+    rouge = exces
+    fondu?.cancel()
+    fondu = animer(COULEUR_MS, POSER) { rougir(if (exces) it else 1 - it) }
+  }
+
+  private fun rougir(part: Float) {
+    fonds.getDrawable(1).alpha = (part * OPAQUE).roundToInt()
+    listOf(vitesse to tailles.habit.vitesse, unite to tailles.habit.unite).forEach { (texte, encre) ->
+      texte.setTextColor(ColorUtils.blendARGB(context.getColor(encre), context.getColor(R.color.encre_rouge), part))
+    }
+  }
+
+  private fun mordre() {
     val panneaux = listOf(limite, radar).filter { it.isVisible }
-    val voulu = dessin to panneaux
-    if (voulu == fond) return
-    fond = voulu
+    if (panneaux == mordus) return
+    mordus = panneaux
     rond.gravity = Gravity.CENTER_HORIZONTAL or if (panneaux.isEmpty()) Gravity.CENTER_VERTICAL else Gravity.BOTTOM
     val morsure = Path()
     panneaux.map { it.layoutParams as FrameLayout.LayoutParams }.forEach {
       val rayon = it.width / 2f
       morsure.addCircle(it.leftMargin + rayon, tailles.rond.dp - it.bottomMargin - rayon, rayon + AIR_DP.dp, Path.Direction.CW)
     }
-    rond.background = Mordu(context.getDrawable(dessin)!!, morsure)
+    rond.background = Mordu(fonds, morsure)
   }
 
   private fun View.placer(gauche: Int, bas: Int) {
