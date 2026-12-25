@@ -510,8 +510,6 @@ Menu contextuel unique de l’app, piloté par l’action `ctx` (clic droit) et 
 <BoutonIcone icone="plus" label="Plus" bind:element={bouton} onclick={() => menuFrom(bouton, entrees)} />
 ```
 
-Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
-
 **Accessibilité** : Flèches haut et bas (entre entrées et curseurs), gauche et droite sur un curseur, Échap rend le focus à l’élément qui a ouvert le menu.
 
 ## Utilitaires
@@ -527,7 +525,7 @@ if (modifie && !(await garder('Le rôle « Organisation » a été modifié.', e
 
 ### ctx · menuFrom
 
-`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert.
+`use:ctx={() => MenuItem[]}` ouvre le menu au clic droit (liste vide : menu natif ; le menu natif reste sur les champs et les liens). `menuFrom(el, items, up?)` l’ancre sous (ou au-dessus de) un élément. `MenuItem` : `{ label, run, danger?, sep?, checked? }`, ou `{ label, curseur: { valeur, min, max, pas?, unite?, onchange }, sep? }` pour un réglage qui laisse le menu ouvert. Une entrée peut porter une icône (`icone`), une ligne grise sous son libellé (`aide`), et rester affichée sans effet (`inactif`) quand il faut dire pourquoi l’action manque : `{ label: 'Partager ton écran', icone: 'ecran', aide: 'Se fait depuis un ordinateur', inactif: true, run: () => {} }`.
 
 ```svelte
 menuFrom(bouton, [{ label: 'Paramètres', run: ouvrir }], true)

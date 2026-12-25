@@ -235,7 +235,7 @@ describe('push-to-talk dans un champ de texte', () => {
 
   it('le raccourci du micro marche aussi en écrivant, une seule fois après un déplacement', async () => {
     await voice.move('autre')
-    const couper = vi.spyOn(voice, 'toggleMute').mockResolvedValue()
+    const couper = vi.spyOn(voice, 'toggleMute').mockResolvedValue(undefined as never)
     const appui = new KeyboardEvent('keydown', { code: 'KeyM', key: 'M', altKey: true, shiftKey: true, bubbles: true, cancelable: true })
     champ.dispatchEvent(appui)
     expect(couper).toHaveBeenCalledOnce()
