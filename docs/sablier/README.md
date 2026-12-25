@@ -411,7 +411,7 @@ Le journal n'est pas une donnée de la personne consultée : il n'est ni purgé 
 
 ## Export
 
-`GET /export` (`sablier:access`) rend un fichier JSON (`Content-Disposition: attachment; filename="sablier-export-AAAA-MM-JJ.json"`)
+`GET /export` (`sablier:access`) rend un fichier JSON (`Content-Disposition: attachment; filename="mes-stats-AAAA-MM-JJ.json"`)
 avec tout ce que Sablier garde de la personne de la session : agrégats par jour (`aggregates`, sous leurs noms de stockage), trophées
 débloqués (`trophies`, un par palier), récaps figés (`recaps`), réglages de partage (`sharing`), badges d'Entracte avec leur partage
 (`badges`), évènements bruts encore conservés
@@ -484,7 +484,7 @@ Valeurs non secrètes dans [`plbls.env`](../../plbls.env), secrets dans Vault ([
 ## Section web
 
 La section « Stats » de l'app d'Estompe (`web/estompe/src/sections/sablier`, route `#/stats`) lit ces routes : elle s'affiche avec
-`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Jeu et trophées, périodes, récap en histoire,
+`sablier:access` d'après `GET /me`, et l'entrée « Administration » avec `sablier:admin`. Chiffres par période, page des trophées, récap en histoire,
 pastille (`GET /unseen`, `POST /seen`), partage (`GET`/`PUT /sharing`) et bloc du profil (`GET /profiles/{user}`) : voir
 [`web/estompe/README.md`](../../web/estompe/README.md), « Section Stats ». Le front rédige tous les textes à partir des totaux et des
 `highlights`, et lit le nom des salons dans ce que la personne peut voir.

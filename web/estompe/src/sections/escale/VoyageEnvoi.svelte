@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Alerte, Bouton } from '@plbls/ui-svelte'
+  import { untrack } from 'svelte'
   import ChoixDestinataire from '../../components/ChoixDestinataire.svelte'
   import { envoyerA, personnesProposees, salonsProposes } from '../../lib/destinataires'
   import { router } from '../../lib/route.svelte'
@@ -7,11 +8,14 @@
   import type { Voyage } from './api'
   import CarteVoyage from './CarteVoyage.svelte'
   import { contenuPartage } from './lien'
+  import { voyages } from './voyages.svelte'
 
   let { voyage }: { voyage: Voyage } = $props()
 
-  let choix = $state<string[]>([])
-  let message = $state('')
+  const brouillon = voyages.brouillons[untrack(() => voyage.id)] ?? { choix: [], message: '' }
+  let choix = $state<string[]>([...brouillon.choix])
+  let message = $state(brouillon.message)
+  $effect(() => { voyages.brouillons[voyage.id] = { choix: [...choix], message } })
   let envoi = $state(false)
   let envoye = $state.raw<{ nom: string; href: string } | null>(null)
 
@@ -47,7 +51,7 @@
       <p class="v-note">La personne voit le voyage sans pouvoir le changer, tel qu’il est au moment où elle l’ouvre.</p>
       <ChoixDestinataire label="Envoyer à" placeholder="Une personne, un salon…" maxlength={60} {gens} bind:choix introuvable="Personne ni salon à ce nom." />
       <label class="voy-champ">Message<input class="plbls-input" maxlength="500" placeholder="Voilà le plan pour samedi" bind:value={message} /></label>
-      <Bouton type="submit" disabled={!choix.length || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton>
+      <div class="v-actions"><Bouton type="submit" disabled={!choix.length || envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</Bouton></div>
     </form>
     <div class="voy-envoi-apercu">
       <span class="voy-lab">Aperçu</span>

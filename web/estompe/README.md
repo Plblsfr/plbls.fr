@@ -93,20 +93,24 @@ système de Chromium doivent être présentes).
   **Section Stats** (`#/stats[/<sous-section>[/<id>[/<détail>]]]`, route `stats`) : affichée selon `GET /me` de Sablier (`permissions.access`, lu au démarrage
   par `app.loadSablier` : `app.sablierMe`, `app.stats`) ; `/me` en échec ou Sablier absent : pas de section, rien d'autre ne change. Entrée dans le
   rail (`ServerRail`), onglets dans `ServiceNav`, coque `SablierSpace` :
-  - `#/stats` : `SablierJeu`, jeu et trophées, de haut en bas : `SablierSerieJours` (série en cours, record, calendrier des quatre
-    dernières semaines), `SablierActivite` (grille des douze derniers mois, une case par jour, teinte selon le temps actif),
-    `SablierVitrine` (« Presque là » : les trois trophées les plus proches ; « Collection » : une carte par trophée, médaille à la matière
-    du palier atteint, bronze, argent, or ou exploit, anneau d'avancement vers le palier suivant), puis les stats par domaine :
-    `SablierPeriode` (semaine, mois, année, tout, périodes précédentes) et une `SablierCarte` par domaine. `SablierAnnonce` (trophée
-    débloqué ou récap disponible à l'ouverture, dans `Modal`). `SablierSeries` et `SablierTrophees` ne servent plus qu'à `SablierPersonne`.
+  - `#/stats` : `SablierJeu`, « Mes stats », de haut en bas : les stats par domaine (`SablierPeriode` : semaine par défaut, mois, année,
+    tout, périodes précédentes ; une `SablierCarte` par domaine, `SablierAttente` tant que les chiffres de la période choisie ne sont pas
+    lus ; en semaine, l'écart avec la semaine d'avant et des barres `SablierBarres` à toucher), `SablierSerieJours` (jours d'affilée,
+    record, calendrier des quatre dernières semaines et sa légende), `SablierActivite` (douze derniers mois en deux demi-années, un jour
+    touché donne sa durée), « Presque là » (les trois trophées les plus proches). `SablierAnnonce` : une seule fenêtre à la fois, un
+    trophée, ou tous les trophées à annoncer ensemble, ou le récap disponible (proposé une fois par appareil).
+  - `#/stats/trophees` : `SablierCollection` : « Débloqués » (les terminés d'abord), « En cours », « Tous », recherche dans l'en-tête, une
+    carte par trophée (médaille à la matière du palier atteint, anneau d'avancement vers le suivant). L'ouvrir marque les trophées vus.
   - `#/stats/recaps` : `SablierRecaps`, liste des récaps ; `#/stats/recaps/<id>` : `SablierRecap`, le récap en histoire, plein écran
     (flèches, Début, Fin, Échap ; moitiés gauche et droite ; balayage).
-  - `#/stats/partage` : `SablierPartage`, réglage de partage stat par stat, trophée par trophée et badge d'Entracte par badge (`PUT /sharing` à chaque bascule), puis
+  - `#/stats/partage` : `SablierPartage` : l'aperçu de sa fiche (`SablierProfil`), et « Ajouter une stat » qui ouvre une fenêtre de
+    choix : stats en `Puce` groupées par service, trophées sur leur médaille, badges d'Entracte en interrupteurs (`PUT /sharing` à chaque
+    choix, l'aperçu est relu), puis
     `SablierDonnees` : export (`GET /export` lu en blob par `fichierAt` de `lib/api.ts`, enregistré sous le nom de `Content-Disposition`
     par un lien `download`, comme les autres exports de l'app), effacement (`DELETE /data`, après la confirmation partagée `ConfirmModal`
     où il faut écrire EFFACER ; l'état de la section est ensuite remis à zéro et la section rouverte), journal « qui a consulté mes
     stats » (`GET /views`, absent s'il est vide).
-  - `#/stats/admin[/<onglet>[/<id>]]` : `SablierAdmin`, seulement avec `permissions.admin` (sinon la route rend le jeu et les trophées).
+  - `#/stats/admin[/<onglet>[/<id>]]` : `SablierAdmin`, seulement avec `permissions.admin` (sinon la route rend « Mes stats »).
     Onglets `personnes` (`SablierAdminPersonnes` : liste, recherche locale, personnes sans compte, avertissement quand l'annuaire est
     `local`), `personnes/<sub>` (`SablierPersonne` : les mêmes cartes, séries, trophées et récaps que la section, lus par les routes
     `/admin/people/{sub}/…` ; bandeau « consultation notée au journal », absent pour ses propres stats ; salon que l'admin ne voit pas :
@@ -130,7 +134,7 @@ système de Chromium doivent être présentes).
     client et horloge injectables ; troisième argument `consultation` pour la vue d'administration : ni annonce, ni `/unseen`, ni
     `POST /seen`). `admin.svelte.ts` : liste des personnes de l'administration (`admin`). `ouvrir` charge trophées, séries, activité par jour
     (`GET /usage?period=year` de l'année en cours, et de la précédente si le premier jour d'activité la précède ; pas en consultation ;
-    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines ; `tropheeVu` et `lireRecap` envoient `POST /seen`
+    un échec masque les calendriers sans bloquer la section), stats et non vus ; `choisir`, `reculer`, `avancer`, `aller` rechargent tous les domaines (la semaine lit aussi la précédente, pour l’écart) ; `tropheesVus` et `lireRecap` envoient `POST /seen`
     puis relisent `/unseen` (pastille du rail et de la navigation : `sablier.pastille`, `sablier.nonVus`) ; `chargerRecaps`,
     `chargerPartage`, `partager`. Sablier injoignable : `erreur` et l'écran `SablierErreur` avec « Réessayer », le reste de l'app continue.
   - Styles : `src/styles/sablier.css` (classes `sab-*`, jetons de l'app, requêtes de conteneur). Icônes des trophées : noms d'`Icon.svelte`,

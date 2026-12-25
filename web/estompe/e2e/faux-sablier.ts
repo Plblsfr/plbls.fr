@@ -311,7 +311,7 @@ export async function simuler(page: Page, p: Profil, srv: Sablier = serveurSabli
         return json(route, reglages())
       case '/views': return json(route, srv.vues)
       case '/export':
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(exportDe(srv)), headers: { ...cors, 'content-disposition': 'attachment; filename="sablier-export-2026-11-18.json"', 'access-control-expose-headers': 'Content-Disposition' } })
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(exportDe(srv)), headers: { ...cors, 'content-disposition': 'attachment; filename="mes-stats-2026-11-18.json"', 'access-control-expose-headers': 'Content-Disposition' } })
       case '/data':
         if (m !== 'DELETE' || corps.confirm !== 'EFFACER') return json(route, { error: 'invalid', message: 'confirm : EFFACER attendu' }, 400)
         srv.efface = true

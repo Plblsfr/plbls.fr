@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import { majuscule, nomMois, versDate } from './formats'
+  import SablierBarres from './SablierBarres.svelte'
   import { enCours, enPeriode } from './periodes'
   import type { Periode } from './sablier'
   import type { Ailleurs } from './sablier.svelte'
@@ -38,10 +39,9 @@
   <div class="sab-card" data-domaine={carte.domaine} data-etat="pleine">
     <div class="sab-card-tete"><Icon name={ICONE_DOMAINE[carte.domaine]} size={18} />{nom}</div>
     {#if carte.chiffre}<p class="sab-num">{carte.chiffre.valeur} <small>{carte.chiffre.unite}</small></p>{/if}
+    {#if carte.ecart}<p class="sab-ecart">{carte.ecart}</p>{/if}
     {#if carte.barres}
-      <div class="sab-barres" role="img" aria-label={carte.barres.description}>
-        {#each carte.barres.liste as b, i (i)}<i class:off={!b.actif} style:height="{b.hauteur}%"></i>{/each}
-      </div>
+      {#key carte.barres.liste[0]?.jour}<SablierBarres liste={carte.barres.liste} description={carte.barres.description} />{/key}
     {/if}
     {#if carte.tuiles.length}
       <div class="sab-g sab-g--serre sab-g{Math.min(3, Math.max(2, carte.tuiles.length))}">

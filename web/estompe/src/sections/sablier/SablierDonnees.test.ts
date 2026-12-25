@@ -28,25 +28,25 @@ const monter = (vues: Vue[] = []) => {
 
 describe('SablierDonnees', () => {
   it('export : enregistre le fichier servi sous le nom annoncé', async () => {
-    const exporter = vi.spyOn(sablierApi, 'exporter').mockResolvedValue({ blob: new Blob(['{"sub":"kc-moi"}'], { type: 'application/json' }), nom: 'sablier-export-2026-11-18.json' })
+    const exporter = vi.spyOn(sablierApi, 'exporter').mockResolvedValue({ blob: new Blob(['{"sub":"kc-moi"}'], { type: 'application/json' }), nom: 'mes-stats-2026-11-18.json' })
     const vue = monter()
-    await fireEvent.click(vue.getByRole('button', { name: 'Télécharger mes données' }))
+    await fireEvent.click(vue.getByRole('button', { name: 'Télécharger' }))
     await waitFor(() => expect(enregistres).toHaveLength(1))
     expect(exporter).toHaveBeenCalledTimes(1)
-    expect(enregistres[0].nom).toBe('sablier-export-2026-11-18.json')
+    expect(enregistres[0].nom).toBe('mes-stats-2026-11-18.json')
     expect(await enregistres[0].blob.text()).toBe('{"sub":"kc-moi"}')
-    expect(vue.getByRole('button', { name: 'Télécharger mes données' })).toBeEnabled()
+    expect(vue.getByRole('button', { name: 'Télécharger' })).toBeEnabled()
   })
 
   it('export : indique l’attente, puis un échec lisible et une relance', async () => {
     let finir!: (e: Error) => void
     vi.spyOn(sablierApi, 'exporter').mockImplementation(() => new Promise((_ok, non) => { finir = non }))
     const vue = monter()
-    await fireEvent.click(vue.getByRole('button', { name: 'Télécharger mes données' }))
+    await fireEvent.click(vue.getByRole('button', { name: 'Télécharger' }))
     expect(vue.getByRole('button', { name: 'Préparation du fichier…' })).toBeDisabled()
     finir(new TypeError('Failed to fetch'))
-    expect(await vue.findByRole('alert')).toHaveTextContent('L’export a échoué. Les stats ne répondent pas. Rien n’est perdu.')
-    expect(vue.getByRole('button', { name: 'Réessayer l’export' })).toBeEnabled()
+    expect(await vue.findByRole('alert')).toHaveTextContent('Le téléchargement a échoué. Les stats ne répondent pas. Rien n’est perdu.')
+    expect(vue.getByRole('button', { name: 'Réessayer' })).toBeEnabled()
     expect(enregistres).toEqual([])
   })
 
@@ -72,7 +72,7 @@ describe('SablierDonnees', () => {
     const vue = monter()
     await fireEvent.click(vue.getByRole('button', { name: 'Effacer mes stats…' }))
     const boite = within(await waitFor(() => { const d = document.querySelector<HTMLElement>('[role="alertdialog"]'); expect(d).not.toBeNull(); return d! }))
-    expect(boite.getByText(/le journal des consultations est conservé/)).toBeInTheDocument()
+    expect(boite.getByText(/La liste de qui a consulté tes stats est gardée/)).toBeInTheDocument()
     const valider = boite.getByRole('button', { name: 'Effacer définitivement' })
     const champ = boite.getByLabelText('Écris EFFACER pour confirmer')
     expect(valider).toBeDisabled()

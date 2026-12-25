@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Segments } from '@plbls/ui-svelte'
   import type { Voyage, VoyagePartage } from './api'
   import { jourDeDate, km } from './formats'
   import { gpx, lienApple, liensGoogle, lienWaze, nomFichier, pointsDuJour } from './gps'
@@ -26,9 +27,7 @@
 {:else}
   <div class="voy-gps">
     {#if jours.length > 1}
-      <div class="voy-jours" role="group" aria-label="Jour">
-        {#each jours as x, i (x.index)}<button type="button" class="voy-chip" aria-pressed={i === actif} onclick={() => (actif = i)}>{jourDeDate(x.date)}</button>{/each}
-      </div>
+      <Segments apparence="puces" label="Jour" options={jours.map((x, i) => ({ valeur: i, label: jourDeDate(x.date) }))} bind:valeur={actif} />
     {/if}
     <div class="voy-gps-trajet">
       {points.map((p) => p.nom).join(' → ')}
