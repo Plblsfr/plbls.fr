@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bytes, episodeCode, filterReleases, filterTitles, releaseQuery, since, splitMissing, titleState, trackRequest, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrTitle } from './arr'
+import { bytes, episodeCode, filterReleases, filterTitles, nomsLangues, phraseArr, releaseQuery, since, splitMissing, titleState, trackRequest, type ArrMissing, type ArrQueueItem, type ArrRelease, type ArrTitle } from './arr'
 
 const film = (over: Partial<ArrTitle> = {}): ArrTitle => ({ service: 'radarr', id: 4, tmdb_id: 101, title: 'Film A', year: 2020, monitored: true, profile: 7, folder: '/films', status: 'released', size: 0, has_file: false, ...over })
 const serie = (over: Partial<ArrTitle> = {}): ArrTitle => ({ service: 'sonarr', id: 3, tmdb_id: 201, title: 'La Série', year: 2019, monitored: true, profile: 3, folder: '/tv', status: 'ended', size: 10, episodes: 12, episode_files: 8, seasons: [], ...over })
@@ -11,11 +11,22 @@ describe('arr', () => {
     expect(bytes(0)).toBe('')
     expect(bytes(850 * 1024 ** 2)).toBe('850 Mo')
     expect(bytes(11.4 * 1024 ** 3)).toBe('11,4 Go')
-    expect(episodeCode({ season: 1, number: 4 })).toBe('S01E04')
+    expect(episodeCode({ season: 1, number: 4 })).toBe('S1 É4')
     expect(episodeCode(null)).toBe('')
     const maintenant = Date.parse('2026-11-19T12:00:00Z')
     expect(since('2026-11-19T10:00:00Z', maintenant)).toBe('il y a 2 heures')
     expect(since(null, maintenant)).toBe('jamais')
+  })
+
+  it('dit en français ce que Radarr, Sonarr et Prowlarr disent en anglais', () => {
+    expect(phraseArr('Not an upgrade for existing movie file. New Quality is HDTV-720p')).toBe('Tu as déjà ce film en meilleure qualité.')
+    expect(phraseArr('Not enough seeders: 0. Minimum seeders: 1', 'sonarr')).toBe('Personne ne partage ce fichier en ce moment.')
+    expect(phraseArr('Indexers unavailable due to failures for more than 6 hours: Bêta', 'prowlarr')).toBe('Des indexeurs ne répondent plus depuis plus de 6 heures : Bêta.')
+    expect(phraseArr('importBlocked')).toBe('Import bloqué')
+    expect(phraseArr('injoignable (Connection refused (os error 111))', 'sonarr')).toBe('Sonarr ne répond pas.')
+    expect(phraseArr('Something never seen before')).toBe('Radarr a refusé ce fichier.')
+    expect(nomsLangues('fre/eng')).toBe('français, anglais')
+    expect(nomsLangues(['French', 'English', 'eng', 'Klingon'])).toBe('français, anglais, Klingon')
   })
 
   it('adresse la recherche interactive au film, à la saison ou à l’épisode', () => {
@@ -28,7 +39,7 @@ describe('arr', () => {
     const demande = { kind: 'movie' as const, tmdb_id: 101, seasons: null, state: 'acceptee' as const, sent: true }
     expect(trackRequest({ ...demande, sent: false }, [film()], [enFile()])).toEqual({ kind: 'none' })
     expect(trackRequest(demande, [film()], [enFile()])).toEqual({ kind: 'downloading', progress: 60, note: 'Bluray-1080p · 1 Go · téléchargement' })
-    expect(trackRequest(demande, [film()], [enFile({ state: 'blocked', messages: ['Aucun fichier vidéo'] })])).toEqual({ kind: 'blocked', note: 'Aucun fichier vidéo' })
+    expect(trackRequest(demande, [film()], [enFile({ state: 'blocked', messages: ['No files found are eligible for import'] })])).toEqual({ kind: 'blocked', note: 'Aucun fichier à importer dans ce téléchargement.' })
     expect(trackRequest(demande, [film()], [])).toEqual({ kind: 'missing', note: 'Aucun téléchargement en cours.' })
     expect(trackRequest(demande, [film({ has_file: true })], [])).toEqual({ kind: 'none' })
     expect(trackRequest(demande, [], [])).toEqual({ kind: 'none' })

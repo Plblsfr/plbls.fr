@@ -452,7 +452,7 @@ describe('FilmPlayer : épisode suivant', () => {
     expect(compte(vue)).toBeNull()
     await avancer(2600)
     expect(compte(vue)).toBe('Épisode suivant dans 10 s')
-    expect(vue.getByRole('status').textContent).toBe('Épisode suivant dans 10 secondes : Les Veilleurs · S1 · E2, Épisode 2')
+    expect(vue.getByRole('status').textContent).toBe('Épisode suivant dans 10 secondes : Les Veilleurs · S1 É2, Épisode 2')
     await vi.advanceTimersByTimeAsync(3000)
     expect(compte(vue)).toBe('Épisode suivant dans 7 s')
     expect(vue.getByRole('status').textContent).toContain('dans 10 secondes')
