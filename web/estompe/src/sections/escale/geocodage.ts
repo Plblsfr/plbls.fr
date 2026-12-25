@@ -17,7 +17,7 @@ export function lireLieux(r: Reponse): (Lieu & { genre: Genre })[] {
     if (p.category && ((p.score ?? 1) < 0.5 || p.category.includes('lieu-dit habité'))) return []
     const genre: Genre = p.type === 'municipality' || p.category?.includes('commune') ? 'commune' : p.category ? 'lieu' : 'adresse'
     const ville = [p.city].flat().at(-1) ?? ''
-    const nom = (genre === 'commune' && ville) || [p.name].flat()[0] || p.label || ''
+    const nom = (genre === 'commune' && ville) || [p.name].flat()[0] || p.label || ville
     const departement = p.context?.split(',').slice(0, 2).join(',').trim() || p.depcode?.[0] || ''
     const detail = [genre === 'commune' ? '' : ville, departement].filter(Boolean).join(' · ')
     return nom ? [{ genre, nom, detail, ville: ville || nom, lat, lon }] : []
@@ -45,7 +45,8 @@ export async function chercherLieux(texte: string, signal?: AbortSignal): Promis
 }
 
 export const nommerPoint = async (p: Position): Promise<string> => {
-  try { return (await appel(`/reverse?${new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), limit: '1' })}`))[0]?.ville ?? '' } catch { return '' }
+  const chez = async (index: string) => (await appel(`/reverse?${new URLSearchParams({ lat: String(p.lat), lon: String(p.lon), limit: '1', index })}`))[0]?.ville ?? ''
+  try { return (await chez('address')) || (await chez('parcel')) } catch { return '' }
 }
 
 export async function nommerNuits(c: Calcul, nommer = nommerPoint): Promise<Calcul> {

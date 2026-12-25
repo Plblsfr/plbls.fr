@@ -279,6 +279,7 @@ button.voy-pin::after { content: ''; position: absolute; inset: -10px; }
   .voy-poignee { align-content: start; }
   .voy-poignee::before { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: var(--rayon-pilule); background: var(--trait-fort); }
   .voy-panneau-tete { display: none; }
+  .voy-panneau .voy-recherche { scroll-margin-top: 40px; }
   .voy-calcul { position: sticky; top: 36px; z-index: 2; border-radius: var(--rayon); background: var(--creme-creux); }
   .voy-editeur--lecture .voy-panneau { bottom: 0; }
   .voy-pilule { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
