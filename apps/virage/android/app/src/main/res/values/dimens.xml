@@ -3,4 +3,9 @@
   <dimen name="marge_panneau">20dp</dimen>
   <dimen name="hauteur_barre">80dp</dimen>
   <dimen name="colonne">340dp</dimen>
+  <dimen name="bande_compteur">128dp</dimen>
+  <dimen name="hauteur_compteur">140dp</dimen>
+  <dimen name="place_saisie">400dp</dimen>
+  <dimen name="signe">60dp</dimen>
+  <dimen name="signe_reduit">40dp</dimen>
 </resources>
