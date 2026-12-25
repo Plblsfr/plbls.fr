@@ -11,7 +11,7 @@
   import { films } from './films.svelte'
   import { fermableParRetour } from '../../lib/retour'
   import { garderPlace } from '../../lib/place.svelte'
-  import { splitSearch, stateLabel, stateTone, TMDB_ATTRIBUTION, type SearchResult } from './entracte'
+  import { splitSearch, stateLabel, stateTone, TMDB_COURT, type SearchResult } from './entracte'
 
   let items = $state<SearchResult[]>([])
   let tmdbError = $state(false)
@@ -113,7 +113,7 @@
           </ul>
         </section>
       {/if}
-      <p class="v-note film-tmdb-note">{TMDB_ATTRIBUTION}</p>
+      <p class="v-note film-tmdb-note">{TMDB_COURT}</p>
     </div>
     {#if canRequest}<EntracteRequests {version} bind:miennes />{/if}
   </div>

@@ -513,7 +513,7 @@ html[data-theater] .watch-player .lecteur-fin :is(.vbtn.off, .vsplit:has(.off)) 
   .film-page--flush { padding: 0; }
   .film-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .film-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .film-filters-title, .film-search, .film-filter:last-child, .film-filters > :is(.v-seg, .v-tabs) { grid-column: 1 / -1; }
+  .film-filters-title, .film-search, .film-filter:last-child, .film-filters > .champ-recherche, .film-filters > :is(.v-seg, .v-tabs) { grid-column: 1 / -1; }
   .film-filters > :is(.v-seg, .v-tabs) { flex-wrap: nowrap; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .film-filters > :is(.v-seg, .v-tabs) > * { flex: none; }
   .adm-item > .adm-choix { flex: 1 1 100%; display: flex; gap: 8px; }
