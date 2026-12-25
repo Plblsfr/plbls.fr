@@ -435,6 +435,7 @@ class EcranTelephone : ComponentActivity() {
     if (guidage == null) return
     findViewById<ImageView>(R.id.signe).run {
       if (guidage.horsRoute) setImageResource(R.drawable.ic_recentrer) else setImageIcon(image(guidage.prochaine).toIcon(context))
+      contentDescription = if (guidage.arrive || guidage.horsRoute) titreConsigne(guidage) else guidage.prochaine.texte
     }
     findViewById<TextView>(R.id.dans).text = titreConsigne(guidage)
     findViewById<TextView>(R.id.rue).text = texteConsigne(guidage)
@@ -477,27 +478,32 @@ class EcranTelephone : ComponentActivity() {
   }
 
   private fun afficherAlerte(proche: Proche?) {
-    findViewById<View>(R.id.alerte).isVisible = proche != null && !proche.zone && informe && !serre
+    val visible = proche != null && !proche.zone && informe && !serre
+    findViewById<View>(R.id.alerte).isVisible = visible
     afficherLimite(virage.vitesse.value)
     afficherCadran()
-    if (proche == null || proche.zone) return
+    if (proche == null || !visible) return
     val nature = nature(proche.alerte.genre)
     findViewById<View>(R.id.alerte).backgroundTintList = getColorStateList(nature.fond)
     findViewById<ImageView>(R.id.alerte_signe).run {
       setImageResource(nature.icone)
       imageTintList = getColorStateList(nature.encre)
     }
-    listOf(R.id.alerte_titre to proche.alerte.titre, R.id.alerte_distance to texteProche(proche)).forEach { (vue, texte) ->
-      findViewById<TextView>(vue).run {
-        text = texte
-        setTextColor(getColor(nature.encre))
-      }
+    findViewById<TextView>(R.id.alerte_titre).run {
+      if (tag != proche.alerte.id) text = proche.alerte.titre
+      tag = proche.alerte.id
+      setTextColor(getColor(nature.encre))
+    }
+    findViewById<TextView>(R.id.alerte_distance).run {
+      text = texteProche(proche)
+      setTextColor(getColor(nature.encre))
     }
   }
 
   private fun afficherOffre(offre: Proposition?) {
     findViewById<View>(R.id.offre).isVisible = offre != null && informe && !serre
-    offre?.let { findViewById<TextView>(R.id.offre_gain).text = virage.texteOffre(it) }
+    val gain = offre?.let(virage::texteOffre) ?: return
+    findViewById<TextView>(R.id.offre_gain).run { if (text.toString() != gain) text = gain }
   }
 
   private fun afficherLimite(etat: Vitesse?) = cadrans.forEach { it.limiter(etat) }

@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 private const val DELAI_MS = 60_000L
+private const val PAUSE_MS = 2_000L
 
 @RunWith(AndroidJUnit4::class)
 class EcranTelephoneTest {
@@ -97,9 +99,26 @@ class EcranTelephoneTest {
     }
   }
 
-  private fun guider(arrive: Boolean) = surLEcran {
-    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "", "", "", "")
-    virage.guidage.value = Guidage(virer, virer, 250, if (arrive) 10 else 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = arrive)
+  @Test
+  fun leLecteurDEcranAnnonceChaqueManoeuvreEtChaqueAlerteUneFois() {
+    val annonces = CopyOnWriteArrayList<String>()
+    instrumentation.uiAutomation.setOnAccessibilityEventListener { evenement ->
+      evenement.source?.takeIf { it.liveRegion != View.ACCESSIBILITY_LIVE_REGION_NONE }?.let { annonces += "${it.contentDescription ?: it.text}" }
+    }
+    fun signaler(id: String, distanceM: Int) = surLEcran { virage.proche.value = Proche(Alerte(id, "accident", "Accident", emptyList()), distanceM, 500) }
+    listOf(250, 240, 230).forEach { guider(arrive = false, distanceM = it).also { SystemClock.sleep(PAUSE_MS) } }
+    listOf(800, 700).forEach { signaler("a", it).also { SystemClock.sleep(PAUSE_MS) } }
+    signaler("b", 900)
+    attendre { annonces.count { it == "Accident" } >= 2 }
+    guider(arrive = true)
+    attendre { contexte.getString(R.string.arrive) in annonces }
+    instrumentation.uiAutomation.setOnAccessibilityEventListener(null)
+    assertEquals(listOf("Tourne à droite.", "Accident", "Accident", contexte.getString(R.string.arrive)), annonces)
+  }
+
+  private fun guider(arrive: Boolean, distanceM: Int = 250) = surLEcran {
+    val virer = Manoeuvre(10, 1, 60.0, 0, "Rue de Rivoli", "Tourne à droite.", "", "", "")
+    virage.guidage.value = Guidage(virer, virer, distanceM, if (arrive) 10 else 3200, 480, 1_798_000_000_000, horsRoute = false, arrive = arrive)
   }
 
   private fun surLEcran(faire: () -> Unit) = instrumentation.runOnMainSync(faire)
