@@ -283,7 +283,7 @@
     {/if}
 
     {#if editing}
-      <div class="edit-box" role="group" aria-label="Modifier le message"
+      <div class="edit-box" role="group" aria-label="Correction du message"
         ondragover={(e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); glisse = true } }}
         ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) glisse = false }}
         ondrop={(e) => { glisse = false; if (!e.dataTransfer?.files.length) return; e.preventDefault(); void attach?.add(e.dataTransfer.files) }}>
