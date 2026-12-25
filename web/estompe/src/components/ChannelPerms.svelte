@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { Attente, Icon } from '@plbls/ui-svelte'
+  import { Attente, Segments, confirmer } from '@plbls/ui-svelte'
   import { onMount } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { api } from '../lib/api'
+  import { ApiError, api } from '../lib/api'
   import { Lecture } from '../lib/lecture.svelte'
   import { notify } from '../lib/ui'
   import { PERM_GROUPS } from '../lib/roles'
-  import type { Override, PermKey, ServerDetail } from '../lib/types'
+  import type { Acces, Override, PermKey, ServerDetail } from '../lib/types'
+  import SalonPrive from './SalonPrive.svelte'
 
   let { detail, channelId }: { detail: ServerDetail; channelId: string } = $props()
 
@@ -20,18 +21,42 @@
   const groups = $derived(PERM_GROUPS.filter((g) => TITLES[channel?.kind ?? 'text'].includes(g.title)))
 
   const lecture = new Lecture<Override[]>(() => api.channelOverrides(sid, channelId), 'Impossible de lire les permissions de ce salon pour le moment.')
+  const prive = new Lecture<Acces | null>(
+    () => api.channelAccess(sid, channelId).catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e }),
+    'Impossible de lire qui voit ce salon pour le moment.',
+  )
   const overrides = $derived(lecture.data ?? [])
   // svelte-ignore state_referenced_locally
   let roleId = $state(roles.find((r) => r.is_default)?.id ?? roles[0]?.id ?? '')
 
-  onMount(() => { void lecture.lire() })
+  onMount(() => { void lecture.lire(); void prive.lire() })
 
   const current = $derived(overrides.find((o) => o.role_id === roleId) ?? { role_id: roleId, allow: [], deny: [] })
-  const stateOf = (key: PermKey): 'allow' | 'deny' | 'inherit' => (current.allow.includes(key) ? 'allow' : current.deny.includes(key) ? 'deny' : 'inherit')
+  type Choix = 'inherit' | 'allow' | 'deny'
+  const stateOf = (key: PermKey): Choix => (current.allow.includes(key) ? 'allow' : current.deny.includes(key) ? 'deny' : 'inherit')
   const canSet = (key: PermKey) => owner || mine.includes(key)
+  const choix = (key: PermKey) => ([['inherit', 'Comme le serveur'], ['allow', 'Oui'], ['deny', 'Non']] as [Choix, string][]).map(([valeur, label]) => ({ valeur, label, desactive: !canSet(key) }))
 
-  const STATES: ['inherit' | 'allow' | 'deny', string][] = [['inherit', 'Hériter'], ['allow', 'Autoriser'], ['deny', 'Refuser']]
-  async function set(key: PermKey, value: string) {
+  let envoi = Promise.resolve()
+  async function reserver(a: Acces) {
+    const avant = prive.data
+    prive.data = a
+    if (avant?.private && !a.private && !(await confirmer({ titre: 'Ouvrir ce salon à tout le monde ?', message: `Tous les membres du serveur pourront voir « ${channel?.name ?? ''} » et ce qui s’y est dit.`, action: 'Ouvrir à tous', destructif: true }))) {
+      prive.data = avant
+      return
+    }
+    envoi = envoi.then(async () => {
+      try {
+        await api.setChannelAccess(sid, channelId, a)
+      } catch (e) {
+        notify.error(e, 'Accès au salon non modifié')
+        await prive.lire()
+      }
+      await lecture.lire()
+    })
+  }
+
+  async function set(key: PermKey, value: Choix) {
     if (!lecture.data || value === stateOf(key)) return
     const allow = current.allow.filter((k) => k !== key)
     const deny = current.deny.filter((k) => k !== key)
@@ -43,63 +68,49 @@
       notify.error(e, 'Permission non modifiée')
     }
     await lecture.lire()
+    await prive.lire()
   }
 </script>
 
 <div class="channel-perms">
-  <div class="cp-h">
-    <label class="v-lbl" for="cp-role-{channelId}">Rôle</label>
-    <select id="cp-role-{channelId}" class="plbls-select cp-role" bind:value={roleId}>
-      {#each roles as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
-    </select>
-    <span class="grow"></span>
-    <span class="cp-legend v-note" aria-hidden="true">
-      <span class="tri"><span class="h"><i class="pt"></i></span></span>hériter
-      <span class="tri"><span class="a"><Icon name="ok" size={14} /></span></span>autoriser
-      <span class="tri"><span class="r"><Icon name="x" size={14} /></span></span>refuser
-    </span>
-  </div>
-  {#if !lecture.data || lecture.erreur}
-    <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture des permissions…" />
-  {:else}
-  {#each groups as g (g.title)}
-    {#each g.perms as p (p.key)}
-      <div class="cp-row">
-        <span class="grow">{p.label}</span>
-        <span class="tri" role="radiogroup" aria-label="{p.label} pour ce rôle">
-          {#each STATES as [v, label] (v)}
-            <button type="button" role="radio" aria-checked={stateOf(p.key) === v} aria-label={label} title={label} disabled={!canSet(p.key)}
-              class:h={v === 'inherit' && stateOf(p.key) === v} class:a={v === 'allow' && stateOf(p.key) === v} class:r={v === 'deny' && stateOf(p.key) === v}
-              onclick={() => set(p.key, v)}>
-              {#if v === 'inherit'}<i class="pt"></i>{:else}<Icon name={v === 'allow' ? 'ok' : 'x'} size={14} />{/if}
-            </button>
-          {/each}
-        </span>
-      </div>
-    {/each}
-  {/each}
+  {#if prive.data}
+    <SalonPrive serverId={sid} acces={prive.data} onchange={reserver} />
+  {:else if prive.erreur}
+    <Attente erreur={prive.erreur} reessayer={prive.lire} />
   {/if}
-  <p class="v-note cp-help">« Hériter » applique les permissions du rôle sur le serveur. Pour réserver un salon : refuse « Voir le salon » à « @tout le monde », puis autorise-le au rôle voulu.</p>
+  <details class="cp-plus">
+    <summary>Réglages avancés</summary>
+    <p class="v-note">« Comme le serveur » garde ce que le rôle peut faire partout. « Oui » et « Non » changent cela pour ce salon seulement.</p>
+    <div class="cp-h">
+      <label class="v-lbl" for="cp-role-{channelId}">Rôle</label>
+      <select id="cp-role-{channelId}" class="plbls-select cp-role" bind:value={roleId}>
+        {#each roles as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+      </select>
+    </div>
+    {#if !lecture.data || lecture.erreur}
+      <Attente erreur={lecture.erreur} reessayer={lecture.lire} texte="Lecture des permissions…" />
+    {:else}
+    {#each groups as g (g.title)}
+      {#each g.perms as p (p.key)}
+        <div class="cp-row">
+          <span class="cp-nom">{p.label}</span>
+          <Segments mode="radios" label="{p.label} pour ce rôle" options={choix(p.key)} bind:valeur={() => stateOf(p.key), (v) => void set(p.key, v as Choix)} />
+        </div>
+      {/each}
+    {/each}
+    {/if}
+  </details>
 </div>
 
 <style>
-  .channel-perms { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 8px 34px; padding: 14px; border-radius: var(--r); background: var(--papier-2); }
-  .cp-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 6px; }
-  .cp-role { width: 220px; max-width: 100%; height: 36px; }
-  .cp-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
-  .cp-legend .tri { margin-left: 6px; }
-  .cp-row { display: flex; align-items: center; gap: 10px; min-height: 44px; box-shadow: 0 1px 0 var(--trait); font-size: 14px; }
-  .tri { display: inline-flex; flex: none; padding: 2px; border-radius: var(--r-p); background: var(--papier-3); }
-  .tri > span, .tri button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: var(--r-p); background: transparent; color: var(--gris); }
-  .tri button { cursor: pointer; }
-  .tri button:hover:not(:disabled) { color: var(--encre); }
-  .tri button:focus-visible { outline: none; box-shadow: var(--anneau); }
-  .tri button:disabled { cursor: not-allowed; opacity: 0.5; }
-  .tri .a { background: var(--ok-fond); color: var(--ok); }
-  .tri .r { background: var(--danger-fond); color: var(--danger); }
-  .tri .h { background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
-  .pt { display: block; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
-  .cp-help { font-size: 14px; padding-top: 8px; }
-  @media (pointer: coarse) { .tri button { width: 44px; height: 44px; } }
-  @media (max-width: 560px) { .channel-perms { margin-left: 0; } .cp-legend { display: none; } }
+  .channel-perms { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 8px 34px; padding: 14px; border-radius: var(--r); background: var(--papier-2); }
+  .cp-plus summary { cursor: pointer; min-height: var(--cible); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .cp-plus summary::before { content: '›'; font-size: 18px; transition: transform 0.15s; }
+  .cp-plus[open] summary::before { transform: rotate(90deg); }
+  .cp-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0 6px; }
+  .cp-role { width: 220px; max-width: 100%; }
+  .cp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 44px; padding: 6px 0; box-shadow: 0 1px 0 var(--trait); font-size: 14px; }
+  .cp-nom { flex: 1 1 180px; }
+  .cp-row :global(.v-seg) { background: var(--papier-3); }
+  @media (max-width: 560px) { .channel-perms { margin-left: 0; padding: 10px; } }
 </style>

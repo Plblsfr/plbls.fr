@@ -163,7 +163,9 @@
         </div>
       </Attente>
     {:else if !affiches.length}
-      <EtatVide icone="film">{fromList ? 'Rien à reprendre. Un film commencé et pas fini s’affiche ici, à la bonne minute.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre sur le serveur pour l’instant.'}</EtatVide>
+      <EtatVide icone="film" texte={fromList ? 'Les films que tu commences t’attendent ici, à l’endroit où tu t’es arrêté.' : filtering ? 'Aucun titre ne correspond.' : 'Aucun titre disponible pour l’instant.'}>
+        {#snippet action()}{#if fromList}<a class="plbls-button plbls-button--contour" href={hrefs.films()}>Voir les films</a>{/if}{/snippet}
+      </EtatVide>
     {:else}
       <div class="film-grid">
         {#each affiches as i (i.id)}
@@ -203,6 +205,8 @@
   .film-retirable { position: relative; min-width: 0; }
   .film-retirable > .film-reprise { padding-right: 64px; }
   .film-retirable > .film-reprise ~ :global(.film-retirer) { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); }
-  .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: 6px; left: 6px; border-radius: 50%; background: var(--surface); color: var(--encre); box-shadow: var(--o1); }
+  .film-retirable:has(> .film-card) { container-type: inline-size; }
+  .film-retirable > .film-card:not(:only-child) > .v-ell { padding-right: max(36px, var(--cible)); }
+  .film-retirable > .film-card ~ :global(.film-retirer) { position: absolute; top: calc(150cqi + 4px); right: 0; }
   .film-card-absent { background: var(--papier); color: var(--encre-douce, inherit); }
 </style>

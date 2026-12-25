@@ -79,6 +79,17 @@ describe('formulaire de demande', () => {
     expect(onclose).not.toHaveBeenCalled()
     vi.restoreAllMocks()
   })
+  it('notifications coupées : après l’envoi, propose de les activer sur place, et dit quoi faire si l’appareil refuse', async () => {
+    vi.spyOn(entracteApi, 'request').mockResolvedValue({ joined_existing: false } as Awaited<ReturnType<typeof entracteApi.request>>)
+    vi.spyOn(entracte, 'enablePush').mockResolvedValue(false)
+    const onclose = vi.fn()
+    const vue = render(RequestForm, { kind: 'movie', tmdbId: 1, title: 'Film', onclose, ondone: vi.fn() })
+    await fireEvent.click(vue.getByRole('button', { name: 'Envoyer la demande' }))
+    await fireEvent.click(await vue.findByRole('button', { name: 'Oui, préviens-moi' }))
+    expect(await vue.findByText('Tu suivras ta demande dans Mes demandes.')).toBeTruthy()
+    expect(onclose).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
 })
 
 describe('relevé des notifications', () => {
@@ -175,17 +186,17 @@ describe('états de la détection des intros', () => {
 describe('rubriques', () => {
   const n = { movies: 12, series: 3, pending: 2 }
   it('quatre rubriques sans permission, « Mes demandes » et « Administration » selon les droits', () => {
-    expect(rubriques(undefined, n).map((r) => r.label)).toEqual(['Accueil', 'Films', 'Séries', 'Historique', 'Badges'])
-    expect(rubriques({ access: true, request: true, admin: false }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests'])
+    expect(rubriques(undefined, n).map((r) => r.label)).toEqual(['Accueil', 'Films', 'Séries', 'Historique', 'Badges', 'Réglages'])
+    expect(rubriques({ access: true, request: true, admin: false }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
     const admin = rubriques({ access: true, request: false, admin: true }, n).at(-1)!
     expect(admin).toMatchObject({ id: 'admin', count: 2, alerte: true })
     expect(rubriques({ access: true, request: false, admin: true }, { ...n, pending: 0 }).at(-1)!.alerte).toBe(false)
   })
   it('plus de rubrique « Téléchargements », même avec la permission', () => {
-    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests'])
+    expect(rubriques({ access: true, request: true, admin: false, download: true }, n).map((r) => r.id)).toEqual([undefined, 'movies', 'series', 'seen', 'badges', 'requests', 'reglages'])
   })
-  it('la recherche éclaire « Mes demandes », « Reprendre » éclaire l’accueil', () => {
-    expect(rubriqueActive('requests', 'search')).toBe(true)
+  it('aucune rubrique pendant une recherche, « Reprendre » éclaire l’accueil', () => {
+    expect(rubriqueActive('requests', 'search')).toBe(false)
     expect(rubriqueActive('requests', 'requests')).toBe(true)
     expect(rubriqueActive(undefined, undefined)).toBe(true)
     expect(rubriqueActive(undefined, 'continue')).toBe(true)
@@ -229,10 +240,10 @@ describe('activité', () => {
 
   it('jauges du serveur, avec seuils', () => {
     const [cpu, ram, medias, transcodage] = gauges(systeme())
-    expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (conteneur limité à 3) · charge 1,5 / 0,75 / 0,2', tone: '' })
-    expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · conteneur 512 Mo'])
+    expect(cpu).toEqual({ label: 'Processeur', percent: 42, detail: '8 cœurs (limité à 3)', tone: '' })
+    expect([ram.percent, ram.tone, ram.detail]).toEqual([88, 'att', '14 Go sur 16 Go · dont 512 Mo pour les films'])
     expect([medias.label, medias.percent, medias.tone]).toEqual(['Disque · Médias', 95, 'dgr'])
-    expect([transcodage.label, transcodage.percent, transcodage.detail]).toEqual(['Disque · Transcodage', null, 'Illisible'])
+    expect([transcodage.label, transcodage.percent, transcodage.detail]).toEqual(['Disque · Conversion', null, 'Illisible'])
     expect(gauges(systeme({ cpu: { percent: null, cores: 1, load: null }, container: { cpus: null, memory_limit: null, memory_used: null } }))[0]).toMatchObject({ percent: null, detail: '1 cœur', tone: '' })
   })
 

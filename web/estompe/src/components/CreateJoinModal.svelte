@@ -6,6 +6,7 @@
   import { router, hrefs } from '../lib/route.svelte'
   import { messageOf, notify } from '../lib/ui'
   import { initials } from '../lib/format'
+  import InviterModal from './InviterModal.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -13,6 +14,7 @@
   let invite = $state('')
   let busy = $state(false)
   let error = $state('')
+  let cree = $state('')
 
   async function create(e: Event) {
     e.preventDefault()
@@ -21,8 +23,8 @@
     try {
       const s = await api.createServer(name.trim())
       await app.refreshServers()
-      onclose()
       router.go(hrefs.channel(s.id))
+      cree = s.id
     } catch (err) {
       error = messageOf(err)
     } finally {
@@ -48,6 +50,9 @@
   }
 </script>
 
+{#if cree}
+<InviterModal sid={cree} {onclose} />
+{:else}
 <Modal title="Créer ou rejoindre un serveur" {onclose}>
   <div class="cj">
     {#if error}<Alerte ton="danger">{error}</Alerte>{/if}
@@ -75,6 +80,7 @@
     </div>
   </div>
 </Modal>
+{/if}
 
 <style>
   .cj { display: flex; flex-direction: column; gap: 16px; }

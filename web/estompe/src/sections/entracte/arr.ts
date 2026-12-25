@@ -1,4 +1,5 @@
 import { octets } from '@plbls/ui-svelte'
+import { episodeLabel } from './films'
 import type { EntracteRequest } from './entracte'
 
 export type ArrService = 'radarr' | 'sonarr'
@@ -78,7 +79,8 @@ export type ReleaseTarget =
   | { service: 'sonarr'; title: number; season: number; label: string }
   | { service: 'sonarr'; episode: number; label: string }
 
-export const serviceName = (s: ArrService) => (s === 'radarr' ? 'Radarr' : 'Sonarr')
+const NOMS: Record<string, string> = { radarr: 'Radarr', sonarr: 'Sonarr', lidarr: 'Lidarr', prowlarr: 'Prowlarr', qbittorrent: 'qBittorrent' }
+export const serviceName = (s: string) => NOMS[s] ?? s
 export const serviceOf = (kind: 'movie' | 'series'): ArrService => (kind === 'movie' ? 'radarr' : 'sonarr')
 
 export function releaseQuery(t: ReleaseTarget): string {
@@ -88,10 +90,55 @@ export function releaseQuery(t: ReleaseTarget): string {
 
 export const bytes = (n: number | null | undefined) => (n ? octets(n) : '')
 
-const deux = (n: number) => String(n).padStart(2, '0')
-export function episodeCode(e: Pick<ArrEpisodeRef, 'season' | 'number'> | null | undefined): string {
-  if (!e || e.season === null || e.number === null) return ''
-  return `S${deux(e.season)}E${deux(e.number)}`
+export const episodeCode = (e: Pick<ArrEpisodeRef, 'season' | 'number'> | null | undefined) => (e ? episodeLabel({ season: e.season, episode: e.number }) : '')
+
+const LANGUES: [string, string][] = [
+  ['français', 'fr fre fra french'], ['anglais', 'en eng english'], ['espagnol', 'es spa spanish'], ['allemand', 'de ger deu german'],
+  ['italien', 'it ita italian'], ['portugais', 'pt por portuguese'], ['japonais', 'ja jpn japanese'], ['coréen', 'ko kor korean'],
+  ['chinois', 'zh chi zho chinese'], ['russe', 'ru rus russian'], ['arabe', 'ar ara arabic'], ['néerlandais', 'nl dut nld dutch flemish'],
+  ['suédois', 'sv swe swedish'], ['norvégien', 'no nor nob norwegian'], ['danois', 'da dan danish'], ['finnois', 'fi fin finnish'],
+  ['polonais', 'pl pol polish'], ['turc', 'tr tur turkish'], ['hindi', 'hi hin'], ['grec', 'el gre ell greek'], ['hébreu', 'he heb hebrew'],
+  ['tchèque', 'cs cze ces czech'], ['hongrois', 'hu hun hungarian'], ['thaï', 'th tha thai'], ['vietnamien', 'vi vie vietnamese'],
+  ['ukrainien', 'uk ukr ukrainian'], ['roumain', 'ro rum ron romanian'], ['version originale', 'original'], ['langue inconnue', 'und unknown'],
+]
+export function nomLangue(langue: string): string {
+  const cle = langue.trim().toLowerCase()
+  return LANGUES.find(([, codes]) => codes.split(' ').includes(cle.split('-')[0]))?.[0] ?? langue.trim()
+}
+export const nomsLangues = (liste: string | string[]) => [...new Set((Array.isArray(liste) ? liste : liste.split(/[/,]/)).filter((l) => l.trim()).map(nomLangue))].join(', ')
+
+type Phrase = string | ((m: RegExpMatchArray, source: string) => string)
+const PHRASES: [RegExp, Phrase][] = [
+  [/not (an? )?(custom format )?upgrade|meets cutoff|existing file.*(better|equal)/i, (_, s) => `Tu as déjà ${s === 'sonarr' ? 'cet épisode' : s === 'lidarr' ? 'cet album' : 'ce film'} en meilleure qualité.`],
+  [/not enough seeders|stalled with no connections/i, 'Personne ne partage ce fichier en ce moment.'],
+  [/(\w+) is wanted, but found|wanted language|language.*not wanted/i, 'Ce fichier n’est pas dans la langue voulue.'],
+  [/not wanted in profile|quality.*not wanted|not in (the )?(wanted )?profile/i, 'Qualité trop basse pour ce profil.'],
+  [/larger than (the )?maximum/i, 'Fichier trop gros pour ce profil.'],
+  [/smaller than (the )?minimum/i, 'Fichier trop petit pour ce profil.'],
+  [/unknown movie/i, 'Ce fichier ne correspond à aucun film connu.'],
+  [/unknown (series|episode)/i, 'Ce fichier ne correspond à aucune série connue.'],
+  [/unknown (artist|album)/i, 'Ce fichier ne correspond à aucun album connu.'],
+  [/no files found are eligible|no video files/i, 'Aucun fichier à importer dans ce téléchargement.'],
+  [/\bsample\b/i, 'Le fichier ressemble à un simple extrait.'],
+  [/not enough (free )?(disk )?space/i, 'Il n’y a pas assez de place sur le disque.'],
+  [/missing files/i, 'Des fichiers du téléchargement manquent.'],
+  [/indexers? (are |is )?unavailable due to (recent indexer )?(failures|errors) for more than (\d+) hours?: *(.+)/i, (m) => `Des indexeurs ne répondent plus depuis plus de ${m[4]} heures : ${m[5]}.`],
+  [/indexers? (are |is )?unavailable due to (recent indexer )?(failures|errors): *(.+)/i, (m) => `Des indexeurs ne répondent plus : ${m[4]}.`],
+  [/all (\w+[- ])*indexers are unavailable/i, 'Aucun indexeur ne répond.'],
+  [/^importblocked$/i, 'Import bloqué'],
+  [/^importfailed$/i, 'Import raté'],
+  [/^importpending$/i, 'Import en attente'],
+  [/^(downloadfailed|failed|failedpending)$/i, 'Téléchargement raté'],
+  [/^(warning|error)$/i, 'Téléchargement en difficulté'],
+  [/^injoignable|unavailable|timed? ?out/i, (_, s) => `${serviceName(s)} ne répond pas.`],
+  [/clé d.api/i, (_, s) => `${serviceName(s)} refuse la clé d’accès.`],
+]
+export function phraseArr(message: string, source = 'radarr', defaut = `${serviceName(source)} a refusé ce fichier.`): string {
+  for (const [motif, phrase] of PHRASES) {
+    const m = message.trim().match(motif)
+    if (m) return typeof phrase === 'string' ? phrase : phrase(m, source)
+  }
+  return defaut
 }
 
 export function titleLabel(o: Pick<ArrOwner, 'title' | 'year'> & { episode?: ArrEpisodeRef | null }): string {
@@ -165,7 +212,7 @@ export function trackRequest(r: Pick<EntracteRequest, 'kind' | 'tmdb_id' | 'seas
   const service = serviceOf(r.kind)
   const miens = queue.filter((q) => q.service === service && q.tmdb_id === r.tmdb_id && (!r.seasons?.length || q.episode?.season == null || r.seasons.includes(q.episode.season)))
   const bloque = miens.find((q) => q.state === 'blocked')
-  if (bloque) return { kind: 'blocked', note: `${episodeCode(bloque.episode) ? `${episodeCode(bloque.episode)} : ` : ''}${bloque.messages[0] ?? 'téléchargement bloqué'}` }
+  if (bloque) return { kind: 'blocked', note: `${episodeCode(bloque.episode) ? `${episodeCode(bloque.episode)} : ` : ''}${bloque.messages[0] ? phraseArr(bloque.messages[0], service) : 'Téléchargement bloqué.'}` }
   if (miens.length) {
     const progress = Math.round(miens.reduce((n, q) => n + q.progress, 0) / miens.length)
     const premier = miens[0]

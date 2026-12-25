@@ -1,9 +1,9 @@
 <script lang="ts">
   import Particules from '../components/evenements/Particules.svelte'
-  import { Attente, Icon, menuFrom } from '@plbls/ui-svelte'
+  import { Attente, Icon, menuFrom, pluriel } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import { app } from '../lib/store.svelte'
-  import { notify } from '../lib/ui'
+  import { badge } from '../lib/format'
   import { router, hrefs, type Route } from '../lib/route.svelte'
   import type { Service } from '../lib/services'
   import { channelKey, dmKey, isVoiceKind } from '../lib/types'
@@ -14,7 +14,7 @@
   import EspacesBarre from '../components/EspacesBarre.svelte'
   import { aTraiter } from '../lib/atraiter.svelte'
   import { prefs } from '../lib/prefs.svelte'
-  import { animerRail, basculerRail, railReplie } from '../lib/rail'
+  import { animerRail } from '../lib/rail'
   import MusicDock from '../blocks/musique/MusicDock.svelte'
   import SoloDock from '../blocks/videos/SoloDock.svelte'
   import ChatView from '../components/ChatView.svelte'
@@ -31,6 +31,8 @@
   import { ESPACES } from '../lib/espaces'
   import { voyages } from '../sections/escale/voyages.svelte'
   import CreateJoinModal from '../components/CreateJoinModal.svelte'
+  import InviterModal from '../components/InviterModal.svelte'
+  import { invitation } from '../lib/invitation.svelte'
   import NewDMModal from '../components/NewDMModal.svelte'
   import SettingsModal from '../components/SettingsModal.svelte'
   import Bienvenue from '../components/nouveautes/Bienvenue.svelte'
@@ -122,14 +124,16 @@
     mq.addEventListener('change', suivre)
     return () => mq.removeEventListener('change', suivre)
   })
-  const replie = $derived(railReplie(prefs.railReplie, 'messagerie', etroit, prefs.navigation))
-  const arbre = $derived(prefs.navigation === 'arbre' && !replie)
+  const discussions = $derived(app.phase !== 'sections')
+  const mode = $derived(etroit ? 'tiroir' : discussions ? prefs.navigation : 'classique')
+  const replie = $derived(!etroit && prefs.menuReplie)
+  const sansPanneau = $derived(etroit || (!discussions && route.name === 'home'))
   const reduit = () => prefs.reduceMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const basculer = () => void animerRail(document, reduit(), async () => { prefs.railReplie = basculerRail(prefs.railReplie, 'messagerie'); prefs.save(); await tick() })
+  const basculer = () => void animerRail(document, reduit(), async () => { prefs.menuReplie = !prefs.menuReplie; prefs.save(); await tick() })
   const onglet = $derived(ongletEffectif(marge.onglet, !!detail && route.name === 'channel', !!convMarge))
   const avecMarge = $derived(marge.visible && !!onglet && !page)
   $effect(() => { if (avecMarge && !marge.large) nav = false })
-  const onglets = $derived(route.name === 'home' || nav)
+  const onglets = $derived(nav || page || (!convKey && !channel))
   const ouvrirReglages = () => { nav = false; openSettings() }
   const ouvrirReglagesServeur = (id = serverId) => { nav = false; router.go(hrefs.reglagesServeur(id)) }
   let moiBtn = $state<HTMLElement>()
@@ -137,12 +141,12 @@
 
   $effect(() => saveLastView(app.meId, router.adresse))
 
-  $effect(() => { if (app.meId) void voyages.demarrer(app.meId) })
+  $effect(() => { const moi = app.meId || app.compte.sub; if (moi) void voyages.demarrer(moi) })
   $effect(() => aTraiter.suivre())
   $effect(() => { if (app.meId && app.servers.length && app.servers.every((s) => app.details[s.id])) untrack(() => voice.rappeler((id) => app.channel(id)?.channel.name)) })
   const demarrage = $derived((Object.keys(app.attentes) as Service[]).some((s) => !app.pannes[s]))
   $effect(() => {
-    if (demarrage || !app.meId) return
+    if (demarrage) return
     if (route.name === 'home' || route.name === 'admin') untrack(() => void aTraiter.relire())
   })
   const SERVICES: Partial<Record<Route['name'], Service>> = { films: 'movies', regie: 'regie', stats: 'stats', tirelire: 'tirelire', griffon: 'griffon', pellicule: 'pellicule', voyages: 'escale' }
@@ -160,23 +164,23 @@
   if (e.key === 'Escape' && nav && !e.defaultPrevented) nav = false
 }} />
 <a class="skip-link" href="#main" onclick={(e) => { e.preventDefault(); document.getElementById("main")?.focus() }}>Aller au contenu</a>
-{#snippet dock()}<Dock {serverId} onsettings={ouvrirReglages} compact={replie} />{/snippet}
-{#snippet panneau(integre: boolean)}
+{#snippet dock()}<Dock {serverId} onsettings={ouvrirReglages} compact={replie} sansCompte={etroit} />{/snippet}
+{#snippet panneau(id: string, integre?: 'service' | 'discussions')}
   <SidePanel
-    {serverId}
+    serverId={id}
     {integre}
     activeChannel={channel?.id}
     onnewdm={() => (modal = 'dm')}
     onsettings={ouvrirReglages}
-    onserver={() => ouvrirReglagesServeur()}
+    onserver={() => ouvrirReglagesServeur(id)}
   />
 {/snippet}
-{#snippet panneauIntegre()}{@render panneau(true)}{/snippet}
-<div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-arbre={arbre ? '' : undefined} data-espaces={prefs.navigation === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
-  {#if prefs.navigation === 'espaces'}<EspacesBarre />{/if}
+{#snippet deplie(id: string | undefined)}{@render panneau(id ?? '', id === undefined ? 'service' : 'discussions')}{/snippet}
+<div class="app" use:tiroirTactile={{ ouvert: () => nav, regler: (v) => (nav = v) }} data-nav={nav ? 'open' : 'closed'} data-marge={avecMarge ? 'ouverte' : 'fermee'} data-onglets={onglets ? '' : undefined} data-sans-panneau={sansPanneau ? '' : undefined} data-espaces={mode === 'espaces' ? '' : undefined} style:--marge-l="{marge.largeur}px">
+  {#if mode === 'espaces'}<EspacesBarre />{/if}
   <div class="nav-drawer" role="presentation" onclick={(e) => { if ((e.target as HTMLElement).closest('a')) nav = false }}>
-    <ServerRail onadd={() => (modal = 'create')} onserver={ouvrirReglagesServeur} {replie} onbascule={basculer} mode={prefs.navigation} dock={arbre ? dock : undefined} deplie={arbre ? panneauIntegre : undefined} />
-    {#if !arbre}{@render panneau(false)}{/if}
+    <ServerRail onadd={() => (modal = 'create')} onserver={ouvrirReglagesServeur} {replie} onbascule={basculer} {mode} dock={sansPanneau ? dock : undefined} {deplie} />
+    {#if !sansPanneau}{@render panneau(serverId)}{/if}
   </div>
   {#if app.on('musique')}<MusicDock />{/if}
   <SoloDock />
@@ -251,8 +255,8 @@
   {#if avecMarge && onglet}<Marge detail={route.name === 'channel' ? detail : undefined} convKey={convMarge} {onglet} />{/if}
 
   <nav class="tabbar" aria-label="Onglets">
-    <a class="tab" href={hrefs.home()} aria-current={route.name === 'home' && !nav ? 'page' : undefined} onclick={() => (nav = false)}><Icon name="maison" size={22} /><span>Accueil</span></a>
-    <button class="tab" aria-expanded={nav} onclick={() => (nav = !nav)}><Icon name="calque" size={22} /><span>Serveurs</span></button>
+    <a class="tab" href={hrefs.home()} aria-label={app.totalNotifs ? `Accueil, ${pluriel(app.totalNotifs, 'message')} non lu${app.totalNotifs > 1 ? 's' : ''}` : undefined} aria-current={route.name === 'home' && !reglages && !nav ? 'page' : undefined} onclick={() => (nav = false)}><Icon name="maison" size={22} /><span>Accueil</span>{#if app.totalNotifs}<span class="pip" aria-hidden="true">{badge(app.totalNotifs)}</span>{/if}</a>
+    <button class="tab" aria-expanded={nav} onclick={() => (nav = !nav)}><Icon name="menu" size={22} /><span>Menu</span></button>
     <button class="tab" onclick={() => { nav = false; openSearch() }}><Icon name="cherche" size={22} /><span>Recherche</span></button>
     <button class="tab" bind:this={moiBtn} aria-haspopup="menu" onclick={ouvrirMoi}><Icon name="perso" size={22} /><span>Moi</span></button>
   </nav>
@@ -262,6 +266,7 @@
 <PhotosRecues />
 {#if modal === 'create'}<CreateJoinModal onclose={() => (modal = '')} />{/if}
 {#if modal === 'dm'}<NewDMModal onclose={() => (modal = '')} />{/if}
+{#if invitation.sid}<InviterModal sid={invitation.sid} onclose={() => (invitation.sid = '')} />{/if}
 {#if reportNav.open}<ReportModal onclose={() => (reportNav.open = false)} />{/if}
 {#if profileNav.open}<ProfileModal {...profileNav.open} onclose={() => (profileNav.open = null)} />{/if}
 {#if channelCreate.at}<CreateChannelModal {...channelCreate.at} onclose={() => (channelCreate.at = null)} />{/if}

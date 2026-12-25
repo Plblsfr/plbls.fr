@@ -6,7 +6,7 @@
   import { Lecture } from '../../lib/lecture.svelte'
   import { requestSteps, seasonsLabel, stateLabel, stateTone, type EntracteRequest } from './entracte'
 
-  let { version = 0 }: { version?: number } = $props()
+  let { version = 0, miennes = $bindable([]) }: { version?: number; miennes?: string[] } = $props()
 
   const demandes = new Lecture<EntracteRequest[]>(async () => (await entracteApi.mine()).items, 'Impossible de lire tes demandes pour le moment.')
   const items = $derived(demandes.data)
@@ -15,6 +15,7 @@
     void version
     untrack(() => void demandes.lire())
   })
+  $effect(() => { miennes = items?.map((r) => r.id) ?? [] })
   const date = (s: string) => new Date(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })
 </script>
 
@@ -23,7 +24,7 @@
   {#if !items}
     <Attente erreur={demandes.erreur} reessayer={demandes.lire} texte="Lecture de tes demandes…" />
   {:else if !items.length}
-    <p class="v-note">Aucune demande pour l’instant. Cherche un titre absent du serveur pour le demander.</p>
+    <p class="v-note">Aucune demande pour l’instant. Cherche un titre qui manque pour le demander.</p>
   {:else}
     <ul class="mes-liste">
       {#each items as r (r.id)}

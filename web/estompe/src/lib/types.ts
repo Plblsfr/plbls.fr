@@ -61,6 +61,8 @@ export type PermKey =
 export interface Role { id: string; name: string; color: string; icon: string; position: number; hoist: boolean; permissions: PermKey[]; is_default: boolean }
 export interface RoleInput { name: string; color: string; icon: string; hoist: boolean; permissions: PermKey[] }
 /** Exception d'un rôle sur un salon : permissions autorisées ou refusées (les autres sont héritées). */
+export type Acces = { private: boolean; roles: string[]; members: string[] }
+
 export interface Override { role_id: string; allow: PermKey[]; deny: PermKey[] }
 /** `actor_id`, `target_id` et `reason` : renseignés pour les actions de modération. */
 export interface AuditEntry { at: string; actor: string; actor_id?: string; action: string; target: string; target_id?: string; reason?: string }
@@ -120,7 +122,7 @@ export interface CustomEmoji { id: string; server_id: string; name: string; crea
 export interface SoundboardSound { id: string; server_id: string; name: string; created_by: string }
 export interface GifResult { id: string; title: string; preview: string; url: string; width: number; height: number }
 export interface MessagePage { messages: Message[]; has_more: boolean }
-export interface DM { id: string; other: Person; online: boolean }
+export interface DM { id: string; other: Person; online: boolean; last_message?: { id: string; author_id: string; content: string; created_at: string } | null }
 export interface Mention {
   message_id: string
   channel_id?: string

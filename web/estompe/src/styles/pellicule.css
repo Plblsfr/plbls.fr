@@ -152,7 +152,7 @@
 .pel-vis-etiquettes a:hover, .pel-vis-gens a:hover { background: rgb(255 255 255 / 0.2); }
 .pel-vis-gens { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 720px) {
-  .pel:has(.entete-action) .pel-frise { bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .pel:has(.entete-action) .pel-frise { bottom: calc(74px + var(--bas, env(safe-area-inset-bottom))); }
   .entete-outils .pel-partager { display: none; }
   .pel-barre { flex-wrap: wrap; }
   .pel-barre-titre { min-width: 28%; }

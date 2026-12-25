@@ -1401,7 +1401,7 @@ paths:
               type: object
               required: [name, kind]
               properties:
-                name: {type: string, minLength: 1, maxLength: 30}
+                name: {type: string, minLength: 1, maxLength: 60}
                 kind: {type: string, enum: [text, voice, videos, music, cinema]}
                 topic: {type: string, maxLength: 200, description: Sujet du salon}
                 slowmode: {type: integer, description: "Mode lent en secondes, salon texte : 0 ou de 5 à 21600"}
@@ -1538,6 +1538,24 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: "`override_changed` : l'appel lèverait l'interdiction de voir le salon en même temps qu'il change une autre permission, donc à partir d'une liste périmée ; relire les exceptions, puis lever `view_channel` seul"}
+  /servers/{id}/channels/{cid}/private:
+    parameters: [{$ref: "#/components/parameters/ServerId"}, {$ref: "#/components/parameters/ChannelId"}]
+    get:
+      tags: [serveurs]
+      summary: "Qui voit le salon : privé ou non, rôles et membres qui y ont accès (permission `manage_channels`)"
+      responses:
+        "200": {description: ok, content: {application/json: {schema: {$ref: "#/components/schemas/ChannelAccess"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+    put:
+      tags: [serveurs]
+      summary: Rendre un salon privé ou le rouvrir à tous, et choisir qui y entre (permission `manage_channels` et « Voir le salon » ; on ne change que les rôles sous son rôle le plus élevé ; l'auteur garde l'accès)
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ChannelAccess"}}}}
+      responses:
+        "204": {description: ok}
+        "400": {description: Corps invalide}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {description: "Salon, rôle ou membre introuvable"}
   /servers/{id}/audit-log:
     parameters: [{$ref: "#/components/parameters/ServerId"}]
     get:
@@ -2538,6 +2556,12 @@ components:
               messages: {type: array, items: {$ref: "#/components/schemas/Message"}}
               has_more: {type: boolean}
   schemas:
+    ChannelAccess:
+      type: object
+      properties:
+        private: {type: boolean}
+        roles: {type: array, items: {type: string, format: uuid}}
+        members: {type: array, items: {type: string, format: uuid}}
     NotifySettings:
       type: object
       properties:
@@ -2678,6 +2702,16 @@ components:
             - type: object
               properties: {sub: {type: string, description: "identifiant du compte plbls.fr (`sub`), pour désigner la personne aux autres services"}}
         online: {type: boolean, description: L'interlocuteur a une connexion temps réel ouverte}
+        last_message:
+          description: "Dernier message de la conversation, null s'il n'y en a pas. Rendu par `GET /dms` seulement ; `content` est vide pour une pièce jointe seule"
+          oneOf:
+            - {type: "null"}
+            - type: object
+              properties:
+                id: {type: string}
+                author_id: {type: string, format: uuid}
+                content: {type: string}
+                created_at: {type: string, format: date-time}
     Mention:
       type: object
       properties:

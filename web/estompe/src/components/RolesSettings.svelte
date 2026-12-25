@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Icon, confirmer, garder, Interrupteur, EtatVide, BoutonIcone, ChampRecherche, Etiquette, Bouton, Alerte, BarreActions } from '@plbls/ui-svelte'
+  import { tick } from 'svelte'
   import { app } from '../lib/store.svelte'
   import { fermableParRetour } from '../lib/retour'
   import { api } from '../lib/api'
@@ -66,7 +67,11 @@
   const create = async () => (await quitter()) && run(async () => {
     const r = await api.createRole(sid, { name: 'Nouveau rôle', color: '', icon: '', hoist: false, permissions: [] })
     select(r)
+    await tick()
+    champNom?.focus()
+    champNom?.select()
   })
+  let champNom = $state<HTMLInputElement>()
 
   const save = () => run(async () => {
     if (!selected || !draft) return
@@ -103,9 +108,11 @@
   const setMember = (uid: string, on: boolean) => run(async () => { await api.setMemberRole(sid, uid, selected!.id, on); query = '' })
 </script>
 
-<div class="roles">
+<div class="roles-cadre">
+<div class="roles" class:ouvert={!!selected && !!draft}>
   <div class="role-list">
-    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><Bouton compact onclick={create}><Icon name="plus" size={16} />Nouveau rôle</Bouton></div>
+    <div class="role-list-h"><span class="v-eyebrow grow">Rôles · {list.length + (everyone ? 1 : 0)}</span><Bouton variante="contour" compact onclick={create}><Icon name="plus" size={16} />Créer un rôle</Bouton></div>
+    <div class="role-rows" role="list">
     {#each list as r, i (r.id)}
       <div
         class="role-row"
@@ -130,22 +137,24 @@
       </div>
     {/each}
     {#if everyone}
-      <div class="role-row" class:active={everyone.id === selectedId}>
+      <div class="role-row" role="listitem" class:active={everyone.id === selectedId}>
         <button class="role-name" aria-current={everyone.id === selectedId ? 'true' : undefined} onclick={() => changer(everyone)}><span class="swatch none" aria-hidden="true"></span><span class="grow v-ell v-mute">{everyone.name}</span></button>
       </div>
     {/if}
-    <p class="v-note role-help">Les rôles du haut l'emportent. On ne gère que les rôles situés sous le sien. Glisser-déposer ou flèches pour réordonner.</p>
+    </div>
+    <p class="v-note role-help">Les rôles du haut l'emportent. On ne gère que les rôles situés sous le sien. Réordonne avec les flèches<span class="role-glisser">&nbsp;ou en les faisant glisser</span>.</p>
   </div>
 
   {#if selected && draft}
     <form class="role-edit" onsubmit={(e) => { e.preventDefault(); void save() }}>
+      <Bouton variante="discret" compact class="role-retour" onclick={refermer}>‹ Tous les rôles</Bouton>
       {#if !editable}<Alerte ton="attention" icone="cadenas" class="role-ro">Ce rôle est au niveau du tien ou au-dessus : lecture seule.</Alerte>{/if}
       <fieldset class="role-fs" disabled={!editable}>
         {#if !selected.is_default}
           <div class="role-id">
             <div class="plbls-field">
               <label class="plbls-field__label" for="r-name">Nom</label>
-              <input id="r-name" class="plbls-input" bind:value={draft.name} maxlength="30" required />
+              <input id="r-name" class="plbls-input" bind:this={champNom} bind:value={draft.name} maxlength="30" required />
             </div>
             <div class="plbls-field">
               <label class="plbls-field__label" for="r-color">Couleur</label>
@@ -173,7 +182,7 @@
             <b class="perm-title">{g.title}</b>
             <div class="perm-grid">
               {#each g.perms as p (p.key)}
-                <Interrupteur class="perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
+                <Interrupteur class="role-perm" checked={draft.permissions.includes(p.key)} disabled={!canChange(p.key)} onchange={(coche) => toggle(p.key, coche)}>{p.label}<span class="v-note perm-desc">{p.desc}</span></Interrupteur>
               {/each}
             </div>
           </div>
@@ -213,9 +222,13 @@
     <div class="role-edit"><EtatVide icone="couronne">Choisis un rôle pour le modifier, ou crées-en un.</EtatVide></div>
   {/if}
 </div>
+</div>
 
 <style>
-  .roles { flex: 1; display: grid; min-height: 0; overflow-y: auto; }
+  .roles-cadre { flex: 1; display: flex; flex-direction: column; min-height: 0; container-type: inline-size; }
+  .roles { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; overflow-y: auto; }
+  .role-rows { display: flex; flex-direction: column; gap: 2px; }
+  :global(.role-retour) { display: none; align-self: flex-start; }
   .role-list { display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; }
   .role-list-h { display: flex; align-items: center; gap: 8px; padding: 0 4px 10px 6px; }
   .role-row { display: flex; align-items: center; gap: 2px; border-radius: var(--r-s); }
@@ -234,7 +247,7 @@
   .role-edit { display: flex; flex-direction: column; gap: 20px; padding: 22px 32px; min-width: 0; }
   :global(.v-alert.role-ro) { align-items: center; }
   .role-fs { display: flex; flex-direction: column; gap: 16px; min-width: 0; border: 0; padding: 0; margin: 0; }
-  .role-id { display: grid; grid-template-columns: minmax(0, 1fr) auto 160px; gap: 12px; align-items: end; }
+  .role-id { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; align-items: end; }
   .role-colors { display: flex; align-items: center; gap: 6px; height: 42px; }
   .role-color { width: 42px; height: 42px; padding: 0; border: 0; border-radius: var(--r-s); background: none; cursor: pointer; }
   .role-color::-webkit-color-swatch-wrapper { padding: 0; }
@@ -243,10 +256,11 @@
   .role-color:focus-visible { outline: none; box-shadow: var(--anneau); }
   .perms-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
   :global(.perm-filter) { width: min(240px, 100%); }
+  .perms-h .v-eyebrow { flex: 1 0 auto; }
   .perm-group { display: flex; flex-direction: column; gap: 4px; }
   .perm-title { font-family: var(--f-titre); font-size: 15px; margin-top: 4px; }
-  .perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
-  .perm-grid :global(.perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
+  .perm-grid { display: flex; flex-direction: column; }
+  .perm-grid :global(.role-perm) { padding: 10px 0; align-items: flex-start; box-shadow: 0 1px 0 var(--trait); }
   .perm-desc { display: block; font-size: 14px; }
   .role-info { display: flex; align-items: center; gap: 6px; font-size: 14px; }
   .role-members { display: flex; flex-direction: column; gap: 8px; }
@@ -258,11 +272,15 @@
   .danger { color: var(--danger); }
   @media (hover: none) { .role-move { opacity: 1; } }
   @media (pointer: coarse) { .role-name { height: 44px; } }
-  @media (min-width: 760px) {
-    .roles { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
+  @media (hover: none) { .role-glisser { display: none; } }
+  @container (min-width: 661px) {
+    .roles { grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
     .role-list { min-height: 0; overflow-y: auto; box-shadow: inset -1px 0 0 var(--trait); }
     .role-edit { min-height: 0; overflow-y: auto; }
   }
-  @media (max-width: 1100px) { .perm-grid { grid-template-columns: minmax(0, 1fr); } }
-  @media (max-width: 560px) { .role-id { grid-template-columns: minmax(0, 1fr); } .role-edit { padding: 16px; } }
+  @container (max-width: 660px) {
+    .roles.ouvert .role-list, .roles:not(.ouvert) .role-edit { display: none; }
+    :global(.role-retour) { display: inline-flex; }
+    .role-edit { padding: 16px; }
+  }
 </style>

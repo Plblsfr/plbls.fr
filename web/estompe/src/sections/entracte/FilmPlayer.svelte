@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Icon, Bouton, Interrupteur } from '@plbls/ui-svelte'
-  import { onMount, untrack } from 'svelte'
+  import { Icon, Bouton } from '@plbls/ui-svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { filmsApi, requestAt } from '../../lib/api'
   import { hrefs, router } from '../../lib/route.svelte'
   import { app } from '../../lib/store.svelte'
@@ -12,7 +12,8 @@
   import { seanceDuFilm } from '../../blocks/videos/seance'
   import WatchPicker from '../../blocks/regarder-ensemble/WatchPicker.svelte'
   import { providers, type Adapter, type PState } from '../../blocks/regarder-ensemble/providers'
-  import { atCredits, AUDIO_PREFS, BUFFER_PREFS, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, pickAudio, pickSubtitle, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, SUBTITLE_PREFS, trackName, transientFailure, type AudioPref, type BufferPref, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
+  import { cleBadge, etiquetteBadge, type FilmBadge } from './badges'
+  import { atCredits, episodeAfter, fullTitle, inIntro, NEXT_COUNTDOWN, playError, playPrefs, QUALITY_LABEL, resumeAt, RETRY_DELAYS, retryMessage, savePlayPrefs, seasonAfter, trackNames, transientFailure, type CastState, type FilmDetail, type FilmItem, type FilmTracks, type Range, type SubtitlePref } from './films'
 
   let { id }: { id: string } = $props()
 
@@ -27,15 +28,25 @@
   const saved = playPrefs(store())
   let volume = $state(saved.volume)
   let muted = $state(saved.muted)
-  let audioPref = $state<AudioPref>(saved.audio)
-  let subtitlePref = $state<SubtitlePref>(saved.subtitles)
-  let bufferPref = $state<BufferPref>(saved.buffer)
-  let wifiOnly = $state(saved.wifiOnly)
-  const reseauConnu = (platform.network?.kind() ?? 'unknown') !== 'unknown'
   let tracks = $state<FilmTracks | null>(null)
-  let audioVoulu: number | null = null
   let panel = $state(false)
-  $effect(() => { if (panel) return fermableParRetour(() => (panel = false)) })
+  let panneau = $state<HTMLElement>()
+  let ouvrePistes = $state<HTMLButtonElement>()
+  const fermerPistes = () => { panel = false; ouvrePistes?.focus() }
+  $effect(() => {
+    if (!panel) return
+    void tick().then(() => panneau?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus())
+    return fermableParRetour(() => (panel = false))
+  })
+  const echap = (e: KeyboardEvent) => {
+    if (!panel || e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    fermerPistes()
+  }
+  const choisirSousTitre = (n: number | null) => { player?.setSubtitle?.(n); if (tracks) tracks = { ...tracks, subN: n } }
+  const nomsAudio = $derived(tracks ? trackNames(tracks.audio) : [])
+  const nomsSousTitres = $derived(tracks ? trackNames(tracks.subtitles) : [])
   let picker = $state(false)
   const seance = $derived(seanceDuFilm([id]))
   let error = $state('')
@@ -43,7 +54,7 @@
   let rechargement = $state(0)
   let cast = $state<CastState | null>(null)
   let next = $state<FilmItem | null>(null)
-  let autoNext = $state(saved.autoNext)
+  const autoNext = saved.autoNext
   let enchainementAnnule = $state(false)
   let compte = $state<number | null>(null)
 
@@ -56,6 +67,7 @@
     else rechargement++
   }
   const toggle = () => (error ? reessayer() : playing ? player?.pause() : player?.play())
+  const cliquerImage = (e: MouseEvent) => { if ((e as PointerEvent).pointerType === 'mouse' && item) toggle() }
   const seek = (s: number) => { player?.seek(s); position = s }
   const intro = $derived(tracks?.intro ?? null)
   const skippable = $derived(!error && !reprise && inIntro(position, intro))
@@ -95,47 +107,24 @@
     const season = seasonAfter(seasons, it.season)
     return (season && (await filmsApi.episodes(season.id)).items.find((e) => e.available !== false)) || null
   }
+  const fini = $derived(st === 'ended' && !!item && !next && !error && !reprise)
+  let badge = $state<FilmBadge | null>(null)
+  $effect(() => {
+    badge = null
+    const titre = item
+    if (!fini || !titre) return
+    let parti = false
+    const delai = setTimeout(async () => {
+      const liste = await filmsApi.badges().then((r) => r.items).catch(() => [])
+      const recent = Date.now() - 600_000
+      if (!parti) badge = liste.find((b) => (b.title_id === titre.id || b.title_id === titre.series_id) && new Date(b.obtained_at).getTime() > recent) ?? null
+    }, 1500)
+    return () => { parti = true; clearTimeout(delai) }
+  })
+  const revoir = () => { seek(0); player?.play() }
   const diffuser = async () => { const m = await player?.cast?.(); if (m) notify.fail(m) }
 
   const setSound = (v: number, m: boolean) => savePlayPrefs(store(), { volume: v, muted: m })
-
-  const applySubtitle = (audioN: number) => {
-    if (!tracks) return
-    const subN = pickSubtitle(tracks.subtitles, subtitlePref, tracks.audio.find((a) => a.n === audioN))
-    player?.setSubtitle?.(subN)
-    tracks = { ...tracks, subN }
-  }
-  const preferAudio = (pref: AudioPref) => {
-    audioPref = pref
-    savePlayPrefs(store(), { audio: pref })
-    if (!tracks) return
-    const n = pickAudio(tracks.audio, pref)
-    if (n === tracks.audioN) return
-    if (subtitlePref === 'forced') applySubtitle(n)
-    audioVoulu = n
-    player?.setAudio?.(n)
-  }
-  const preferSubtitle = (pref: SubtitlePref) => {
-    subtitlePref = pref
-    savePlayPrefs(store(), { subtitles: pref })
-    if (tracks) applySubtitle(audioVoulu ?? tracks.audioN)
-  }
-
-  const preferBuffer = (pref: BufferPref) => {
-    bufferPref = pref
-    savePlayPrefs(store(), { buffer: pref })
-    player?.setBuffer?.(pref)
-  }
-  const preferWifi = (on: boolean) => {
-    wifiOnly = on
-    savePlayPrefs(store(), { wifiOnly: on })
-    player?.setWifiOnly?.(on)
-  }
-
-  const preferNext = (on: boolean) => {
-    autoNext = on
-    savePlayPrefs(store(), { autoNext: on })
-  }
 
   $effect(() => { const v = muted ? 0 : volume; player?.setVolume?.(v) })
 
@@ -147,7 +136,7 @@
         onState: (s) => { st = s; if (s === 'playing') error = '' },
         onError: (m) => { error = m; reprise = ''; player?.pause() },
         onRetry: (m) => { error = ''; reprise = m },
-        onTracks: (t) => { tracks = t; audioVoulu = null; error = ''; reprise = '' },
+        onTracks: (t) => { tracks = t; error = ''; reprise = '' },
         onCast: (s) => { cast = s },
       })
       if (gone) { a.destroy(); return }
@@ -201,6 +190,8 @@
   <div class="grow film-player-title"><strong class="v-ell">{item ? fullTitle(item) : ''}</strong><span class="film-player-sub">Regarder seul</span></div>
   {#if item && app.phase === 'ready' && app.cinemaOn}<Bouton variante="contour" class="film-to-voice" onclick={() => (picker = true)}><Icon name="film" size={18} /> {seance.libelle}</Bouton>{/if}
 {/snippet}
+<svelte:window onkeydowncapture={echap} />
+
 {#snippet calques()}
   {#if error}
     <div class="lecteur-msg plbls-alert plbls-alert--erreur" role="alert">
@@ -216,7 +207,15 @@
   {#if cast === 'connected' && !error}
     <div class="lecteur-msg film-cast" role="status"><Icon name="diffuser" size={18} /> Diffusion sur un autre appareil</div>
   {/if}
-  {#if skippable && !panel}
+  {#if fini}
+    <div class="lecteur-saut film-suite film-fin" role="group" aria-label="Fin">
+      <p role="status"><strong>Terminé.</strong>{#if badge}<a class="film-fin-badge" href={hrefs.films('badge', cleBadge(badge))}><Icon name="medaille" size={16} /> Nouveau badge : {etiquetteBadge(badge)}</a>{/if}</p>
+      <div class="film-suite-actions">
+        <a class="plbls-button plbls-button--rose" href={hrefs.films()}>Retour aux films</a>
+        <button class="lecteur-pastille" onclick={revoir}>Revoir</button>
+      </div>
+    </div>
+  {:else if skippable && !panel}
     <Bouton class="lecteur-saut" onclick={skip} title="S" aria-keyshortcuts="S"><Icon name="suivant" size={16} /> Passer l’intro</Bouton>
   {:else if compte !== null && next}
     <div class="lecteur-saut film-suite" role="group" aria-label="Épisode suivant">
@@ -231,58 +230,52 @@
     <Bouton class="lecteur-saut" onclick={playNext} title={fullTitle(next)}><Icon name="suivant" size={16} /> Épisode suivant</Bouton>
   {/if}
   {#if panel && tracks}
-    <section class="film-tracks-panel" aria-label="Pistes">
-      <div class="film-mh">Audio</div>
-      {#each tracks.audio as a (a.n)}
-        <button class="film-track" aria-pressed={a.n === tracks.audioN} onclick={() => player?.setAudio?.(a.n)}>{trackName(a)}</button>
-      {/each}
-      <div class="film-mh">Sous-titres</div>
-      <button class="film-track" aria-pressed={tracks.subN === null} onclick={() => { player?.setSubtitle?.(null); tracks = { ...tracks!, subN: null } }}>Aucun</button>
-      {#each tracks.subtitles as t (t.n)}
-        <button class="film-track" aria-pressed={t.n === tracks.subN} onclick={() => { player?.setSubtitle?.(t.n); tracks = { ...tracks!, subN: t.n } }}>{trackName(t)}</button>
-      {/each}
-      {#if tracks.qualities && tracks.qualities.length > 1}
-        <div class="film-mh">Qualité</div>
-        {#each tracks.qualities as q (q)}
-          <button class="film-track" aria-pressed={q === tracks.quality} onclick={() => player?.setQuality?.(q)}>{QUALITY_LABEL[q]}</button>
-        {/each}
-      {/if}
-      <div class="film-mh">Par défaut, pour tous les titres</div>
-      <div class="film-pref">
-        <label for="film-pref-audio">Audio</label>
-        <select id="film-pref-audio" value={audioPref} onchange={(e) => preferAudio(e.currentTarget.value as AudioPref)}>
-          {#each AUDIO_PREFS as [v, nom] (v)}<option value={v}>{nom}</option>{/each}
-        </select>
+    <button class="film-tracks-voile" tabindex="-1" aria-label="Fermer les pistes" onclick={fermerPistes}></button>
+    <section class="film-tracks-panel" aria-label="Pistes" bind:this={panneau}>
+      <div class="film-tracks-tete">
+        <strong>{tracks.qualities && tracks.qualities.length > 1 ? 'Audio, sous-titres, qualité' : 'Audio et sous-titres'}</strong>
+        <button class="lecteur-btn" aria-label="Fermer" onclick={fermerPistes}><Icon name="x" size={20} /></button>
       </div>
-      <div class="film-pref">
-        <label for="film-pref-sous-titres">Sous-titres</label>
-        <select id="film-pref-sous-titres" value={subtitlePref} onchange={(e) => preferSubtitle(e.currentTarget.value as SubtitlePref)}>
-          {#each SUBTITLE_PREFS as [v, nom] (v)}<option value={v}>{nom}</option>{/each}
-        </select>
+      <div class="film-tracks-corps">
+        <div class="film-tracks-cols">
+          <div class="film-tracks-col" role="group" aria-label="Audio">
+            <div class="film-mh" aria-hidden="true">Audio</div>
+            {#each tracks.audio as a, i (a.n)}
+              <button class="film-track" aria-pressed={a.n === tracks.audioN} onclick={() => player?.setAudio?.(a.n)}>{nomsAudio[i]}</button>
+            {/each}
+          </div>
+          <div class="film-tracks-col" role="group" aria-label="Sous-titres">
+            <div class="film-mh" aria-hidden="true">Sous-titres</div>
+            <button class="film-track" aria-pressed={tracks.subN === null} onclick={() => choisirSousTitre(null)}>Aucun</button>
+            {#each tracks.subtitles as t, i (t.n)}
+              <button class="film-track" aria-pressed={t.n === tracks.subN} onclick={() => choisirSousTitre(t.n)}>{nomsSousTitres[i]}</button>
+            {/each}
+          </div>
+        </div>
+        {#if tracks.qualities && tracks.qualities.length > 1}
+          <div role="group" aria-label="Qualité">
+            <div class="film-mh" aria-hidden="true">Qualité</div>
+            <div class="film-tracks-qualites">
+              {#each tracks.qualities as q (q)}
+                <button class="film-track" aria-pressed={q === tracks.quality} onclick={() => player?.setQuality?.(q)}>{QUALITY_LABEL[q]}</button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+        <a class="film-tracks-reglages" href={hrefs.films('reglages')}><Icon name="reglages" size={14} /> Choisir mes réglages par défaut</a>
       </div>
-      <div class="film-pref">
-        <label for="film-pref-prechargement">Préchargement</label>
-        <select id="film-pref-prechargement" value={bufferPref} onchange={(e) => preferBuffer(e.currentTarget.value as BufferPref)}>
-          {#each BUFFER_PREFS as [v, nom] (v)}<option value={v}>{nom}</option>{/each}
-        </select>
-      </div>
-      {#if reseauConnu}
-        <Interrupteur class="film-pref-check" checked={wifiOnly} onchange={preferWifi}>Préchargement long en Wi-Fi seulement</Interrupteur>
-      {/if}
-      <p class="film-pref-note">Garde la suite du film sur cet appareil jusqu'à la fermeture du titre. Sans effet quand le fichier est lu tel quel : le navigateur décide alors seul.</p>
-      <Interrupteur class="film-pref-check" checked={autoNext} onchange={preferNext}>Enchaîner les épisodes</Interrupteur>
     </section>
   {/if}
 {/snippet}
 {#snippet options()}
-  {#if tracks}<button class="lecteur-pastille" aria-expanded={panel} onclick={() => (panel = !panel)}><Icon name="bulle" size={16} /> {tracks.qualities && tracks.qualities.length > 1 ? 'Audio, sous-titres, qualité' : 'Audio et sous-titres'}</button>{/if}
+  {#if tracks}<button class="lecteur-pastille" bind:this={ouvrePistes} aria-expanded={panel} onclick={() => (panel = !panel)}><Icon name="bulle" size={16} /> {tracks.qualities && tracks.qualities.length > 1 ? 'Audio, sous-titres, qualité' : 'Audio et sous-titres'}</button>{/if}
   {#if cast && player?.cast}<button class="lecteur-btn" onclick={diffuser} aria-label={cast === 'disconnected' ? 'Diffuser sur une télé' : 'Diffusion en cours, changer d’appareil'} aria-pressed={cast !== 'disconnected'}><Icon name="diffuser" size={20} /></button>{/if}
 {/snippet}
 <Lecteur classe="film-player" label="Lecteur" lecture={playing} {position} duree={duration} tampon={buffered} bind:volume bind:muet={muted} onson={setSound}
-  ontoggle={toggle} onseek={seek} onsaut={skip} sautable={skippable} sauts avance raccourcis={!!player && !picker} globaux={RACCOURCIS}
-  garder={cast === 'connected' || panel || picker} centre={error || reprise ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
+  ontoggle={toggle} onseek={seek} onsaut={skip} sautable={skippable} sauts raccourcis={!!player && !picker} globaux={RACCOURCIS}
+  garder={cast === 'connected' || panel || picker} centre={error || reprise || fini ? null : !playing && item ? 'lecture' : st === 'buffering' ? 'chargement' : null}
   {haut} {calques} {options}>
-  <div class="watch-video" bind:this={host}></div>
+  <div class="watch-video" role="presentation" bind:this={host} onclick={cliquerImage}></div>
 </Lecteur>
 {#if picker}
   <WatchPicker links={[`film:${id}`]} kind="cinema" position={position} onclose={() => (picker = false)} />

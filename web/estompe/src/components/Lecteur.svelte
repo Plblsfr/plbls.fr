@@ -1,14 +1,14 @@
 <script lang="ts">
   import { Icon, surcoucheOuverte } from '@plbls/ui-svelte'
   import type { Snippet } from 'svelte'
-  import { basculeSon, borne, bufferedAhead, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
+  import { basculeSon, borne, clock, IDLE_MS, pas, SEEK_STEP, seekTrack, shortcut, VOLUME_STEP, type Range, type Shortcut } from '../lib/lecteur'
 
   type Centre = 'lecture' | 'chargement' | null
 
   let {
     lecture, position, duree, tampon = [], volume = $bindable(100), muet = $bindable(false),
     ontoggle, onseek, onson, onsaut, sautable = false,
-    pilotable = true, commandes = true, compact = false, sauts = false, avance = false, pleinEcran = true,
+    pilotable = true, commandes = true, compact = false, sauts = false, pleinEcran = true,
     raccourcis = true, globaux = [], garder = false, centre, label = 'Lecteur vidéo', classe = '',
     children, haut, calques, titre, options, fin,
   }: {
@@ -27,7 +27,6 @@
     commandes?: boolean
     compact?: boolean
     sauts?: boolean
-    avance?: boolean
     pleinEcran?: boolean
     raccourcis?: boolean
     globaux?: readonly Shortcut[]
@@ -52,7 +51,6 @@
 
   const d = $derived(Number.isFinite(duree) && duree > 0 ? duree : 0)
   const affiche = $derived(drag ?? position)
-  const enAvance = $derived(avance ? Math.floor(bufferedAhead(position, tampon)) : 0)
   const milieu = $derived<Centre>(centre !== undefined ? centre : !lecture && pilotable && commandes ? 'lecture' : null)
   const pct = (v: number, max: number) => `${max ? Math.min(100, (v / max) * 100) : 0}%`
 
@@ -152,7 +150,6 @@
       {/if}
       <span class="lecteur-temps v-mono">{clock(affiche)}{d ? ` / ${clock(d)}` : ''}</span>
       {#if compact}{@render piste()}{/if}
-      {#if enAvance > 0}<span class="lecteur-avance v-mono" title="Durée déjà chargée après la position en cours">{clock(enAvance)} en avance</span>{/if}
       {#if titre}<div class="lecteur-titre">{@render titre()}</div>{:else if !compact}<span class="lecteur-espace"></span>{/if}
       <button class="lecteur-btn" onclick={() => regler(basculeSon(volume, muet))} aria-label={muet ? 'Rétablir le son' : 'Couper le son'} aria-pressed={muet} title={raccourcis ? 'M' : undefined} aria-keyshortcuts={raccourcis ? 'M' : undefined}><Icon name={muet ? 'volcoupe' : 'volmax'} size={20} /></button>
       <input class="lecteur-range lecteur-volume" style="--p:{muet ? 0 : volume}%" type="range" min="0" max="100" value={muet ? 0 : volume} aria-label="Volume" title={raccourcis ? 'Flèches haut et bas' : undefined}
