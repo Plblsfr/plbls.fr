@@ -268,6 +268,7 @@
   .adm-tb tbody tr:last-child td { border-bottom: 0; }
   .adm-tb tr.off td { background: var(--danger-fond); }
   .adm-act { text-align: right; white-space: nowrap; }
+  .adm-act .plbls-button, .adm-tb td :global(.v-tag), .adm-kv .v-mono, :global(.entete-detail:has(.adm-pt)) { font-size: 14px; }
   .adm-doux { color: var(--gris); }
   .adm-seul { display: none; }
   .adm-voir { display: inline-flex; align-items: center; align-self: flex-start; min-height: max(24px, var(--cible)); color: var(--encre); font-size: 14px; }

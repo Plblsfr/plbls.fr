@@ -152,6 +152,7 @@
   .actions { display: flex; flex: none; }
   .menu { display: none; align-self: flex-end; }
   .quand { color: var(--gris); font-size: 14px; }
+  .nom :global(.v-tag) { font-size: 14px; }
   .cible { font-size: 14px; }
   summary { display: list-item; width: fit-content; min-height: max(24px, var(--cible)); align-content: center; color: var(--gris); font-size: 14px; cursor: pointer; }
   details p { font-size: 14px; overflow-wrap: anywhere; }
