@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import type { EvenementAdmin, EvenementSaisie } from '../../lib/evenement'
+import { router } from '../../lib/route.svelte'
 import { evenements } from '../../lib/evenement.svelte'
 import Entete from '../Entete.svelte'
 import EvenementsAdmin from './EvenementsAdmin.svelte'
@@ -27,7 +28,7 @@ beforeEach(() => {
   })
   vi.spyOn(api, 'deleteEvenement').mockImplementation(async (id: string) => { liste = liste.filter((x) => x.id !== id) })
 })
-afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks() })
+afterEach(() => { confirmation.en?.resoudre({ ok: false, valeur: '' }); vi.restoreAllMocks(); router.remplacer('#/'); localStorage.clear() })
 
 const ouvrir = async () => {
   render(Entete)
@@ -54,7 +55,7 @@ describe('administration des évènements', () => {
 
   it('propose un nouvel évènement de Noël et bloque un nom vide', async () => {
     await ouvrir()
-    await fireEvent.click(screen.getByRole('button', { name: /Nouvel évènement/ }))
+    await fireEvent.click(screen.getByRole('button', { name: /Créer un évènement/ }))
     const nom = screen.getByLabelText('Nom') as HTMLInputElement
     expect(nom.value).toBe('Noël 2026')
     await fireEvent.input(nom, { target: { value: ' ' } })
@@ -69,7 +70,7 @@ describe('administration des évènements', () => {
 
   it('change de thème : dates proposées, aperçu et accessoire du thème choisi', async () => {
     await ouvrir()
-    await fireEvent.click(screen.getByRole('button', { name: /Nouvel évènement/ }))
+    await fireEvent.click(screen.getByRole('button', { name: /Créer un évènement/ }))
     await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Décor' })).getByRole('radio', { name: 'Halloween' }))
     expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('Halloween 2027')
     const apercu = screen.getByRole('complementary', { name: 'Aperçu' })

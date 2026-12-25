@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Attente, confirmer, Alerte, Progression, Etiquette, Bouton } from '@plbls/ui-svelte'
+  import { Attente, BarreActions, confirmer, Alerte, Progression, Etiquette, Bouton, pluriel } from '@plbls/ui-svelte'
   import { api } from '../../lib/api'
   import { sizeLabel } from '../../lib/files'
   import { UNITES, decomposer, enOctets, type Unite } from '../../lib/limites'
@@ -12,7 +12,7 @@
   let busy = $state('')
   let info = $state('')
   let erreurLecture = $state('')
-  let echec = $state({ cle: '', texte: '' })
+  let echecs = $state<Record<string, string>>({})
 
   const remplir = (l: AdminLimit) => (saisies[l.key] = decomposer(l.bytes))
   const charger = () =>
@@ -25,33 +25,46 @@
     if (n === null) return 'Nombre positif attendu'
     return n < l.min || n > l.max ? `Entre ${sizeLabel(l.min)} et ${sizeLabel(l.max)}` : ''
   }
-  const modifiee = (l: AdminLimit) => octets(l) !== l.bytes
+  const modifiee = (l: AdminLimit) => !!saisies[l.key] && octets(l) !== l.bytes
+  const modifiees = $derived(limites.filter(modifiee))
+  const fautive = $derived(modifiees.some((l) => erreur(l)))
+  const annuler = () => { limites.forEach(remplir); echecs = {} }
   const stockage = $derived(limites.find((l) => l.key === 'storage'))
   const usage = $derived(stockage && occupe !== null ? Math.min(100, (occupe / stockage.bytes) * 100) : null)
 
   const remplacer = (l: AdminLimit) => { limites = limites.map((x) => (x.key === l.key ? l : x)); remplir(l) }
 
-  async function enregistrer(l: AdminLimit) {
-    const n = octets(l)
-    if (n === null || erreur(l) || busy) return
-    if (l.key === 'storage' && occupe !== null && n < occupe && !(await confirmer({ titre: 'Réduire le stockage', message: `Les fichiers occupent déjà ${sizeLabel(occupe)} : plus aucun envoi ne sera accepté tant que de la place n'aura pas été libérée. Continuer ?`, action: 'Réduire', destructif: true }))) return
-    busy = l.key
-    info = echec.cle = ''
-    try {
-      remplacer(await api.setAdminLimit(l.key, n))
-      info = `${l.label} : ${sizeLabel(n)}`
-    } catch (e) { echec = { cle: l.key, texte: messageOf(e, 'La limite n’a pas été enregistrée. Ta valeur est gardée, réessaie.') } } finally { busy = '' }
+  async function enregistrer(e: SubmitEvent) {
+    e.preventDefault()
+    if (busy || fautive || !modifiees.length) return
+    const aEcrire = modifiees
+    const reduit = aEcrire.find((l) => l.key === 'storage' && occupe !== null && octets(l)! < occupe)
+    if (reduit && !(await confirmer({ titre: 'Réduire le stockage', message: `Les fichiers occupent déjà ${sizeLabel(occupe!)} : plus aucun envoi ne sera accepté tant que de la place n'aura pas été libérée. Continuer ?`, action: 'Réduire', destructif: true }))) return
+    busy = 'tout'
+    info = ''
+    echecs = {}
+    const faites: string[] = []
+    for (const l of aEcrire) {
+      const n = octets(l)!
+      try {
+        remplacer(await api.setAdminLimit(l.key, n))
+        faites.push(`${l.label} : ${sizeLabel(n)}`)
+      } catch (err) { echecs[l.key] = messageOf(err, 'La limite n’a pas été enregistrée. Ta valeur est gardée, réessaie.') }
+    }
+    info = faites.join(' · ')
+    busy = ''
   }
 
   async function reinitialiser(l: AdminLimit) {
     if (busy) return
     busy = l.key
-    info = echec.cle = ''
+    info = ''
+    delete echecs[l.key]
     try {
       const r = await api.resetAdminLimit(l.key)
       remplacer(r)
       info = `${l.label} : valeur par défaut (${sizeLabel(r.bytes)})`
-    } catch (e) { echec = { cle: l.key, texte: messageOf(e, 'La valeur par défaut n’a pas été remise. Réessaie.') } } finally { busy = '' }
+    } catch (e) { echecs[l.key] = messageOf(e, 'La valeur par défaut n’a pas été remise. Réessaie.') } finally { busy = '' }
   }
 </script>
 
@@ -65,18 +78,19 @@
     </div>
   {/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
+  <form class="lim-form" onsubmit={enregistrer}>
   <ul class="lim-liste">
     {#each limites as l (l.key)}
       {@const err = erreur(l)}
       <li>
-        <form class="lim-ligne" onsubmit={(e) => { e.preventDefault(); void enregistrer(l) }}>
+        <div class="lim-ligne">
           <div class="lim-t">
             <label for="lim-{l.key}"><b>{l.label}</b></label>
             {#if l.custom}<Etiquette ton="ok">modifiée</Etiquette>{/if}
             <span class="v-note">{l.description}</span>
-            <span class="v-note v-mono">par défaut {sizeLabel(l.default)}{l.updated_at ? ` · modifiée le ${new Date(l.updated_at).toLocaleString('fr-FR')}` : ''}</span>
+            <span class="v-note">par défaut {sizeLabel(l.default)}{l.updated_at ? ` · modifiée le ${new Date(l.updated_at).toLocaleDateString('fr-FR')}` : ''}</span>
           </div>
-          {#if echec.cle === l.key}<div class="lim-echec"><Alerte ton="danger">{echec.texte}</Alerte></div>{/if}
+          {#if echecs[l.key]}<div class="lim-echec"><Alerte ton="danger">{echecs[l.key]}</Alerte></div>{/if}
           {#if saisies[l.key]}
             <div class="lim-champ">
               <input id="lim-{l.key}" class="plbls-input v-mono" inputmode="decimal" aria-invalid={!!err} aria-describedby={err ? `lim-err-${l.key}` : undefined} bind:value={saisies[l.key].valeur} />
@@ -87,13 +101,19 @@
           {/if}
           <div class="lim-act">
             {#if l.custom}<Bouton variante="discret" compact disabled={!!busy} onclick={() => reinitialiser(l)}>Valeur par défaut</Bouton>{/if}
-            <Bouton type="submit" compact disabled={!!busy || !!err || !modifiee(l)}>Enregistrer</Bouton>
           </div>
           {#if err}<span id="lim-err-{l.key}" class="lim-err">{err}</span>{/if}
-        </form>
+        </div>
       </li>
     {:else}<li><Attente texte="Lecture des limites…" erreur={erreurLecture} reessayer={charger} /></li>{/each}
   </ul>
+  {#if modifiees.length}
+    <BarreActions active message={pluriel(modifiees.length, 'limite modifiée', 'limites modifiées')}>
+      <Bouton variante="contour" disabled={!!busy} onclick={annuler}>Annuler</Bouton>
+      <Bouton type="submit" occupe={busy === 'tout'} disabled={!!busy || fautive}>Enregistrer</Bouton>
+    </BarreActions>
+  {/if}
+  </form>
 </section>
 
 <style>

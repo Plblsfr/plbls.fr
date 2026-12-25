@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { confirmer, Icon, Alerte, Interrupteur, Segments } from '@plbls/ui-svelte'
+  import { BarreActions, confirmer, Icon, Alerte, Interrupteur, Segments, Bouton, menuFrom } from '@plbls/ui-svelte'
   import { tick, untrack } from 'svelte'
   import NoteVersion from './NoteVersion.svelte'
   import Bienvenue from './Bienvenue.svelte'
+  import BrouillonRepris from '../BrouillonRepris.svelte'
+  import { Saisie } from '../../lib/saisies.svelte'
+  import { curseurAuDepart } from '../../lib/curseur-depart'
   import { api } from '../../lib/api'
   import {
     ETAPES_MAX, ETIQUETTES, ILLUSTRATION_DEFAUT, RUBRIQUES, UNE_MAX, etapeVide, illustrationValide, type Brouillon, type LigneEdition, type Rubrique,
@@ -16,7 +19,9 @@
   } = $props()
 
   const initial = (): Brouillon => (note ? versBrouillon(note) : versBrouillon({ version: __APP_VERSION__ }))
-  let b = $state<Brouillon>(initial())
+  const saisie = new Saisie<Brouillon>(untrack(() => `note:${note?.id ?? 'nouvelle'}`), untrack(initial))
+  $effect(() => saisie.garder())
+  const b = $derived(saisie.valeur)
   let id = $state<string | null>(untrack(() => note?.id ?? null))
   let publiee = $state<string | null>(untrack(() => note?.published_at ?? null))
   let busy = $state(false)
@@ -68,13 +73,12 @@
     b.une.push(u)
     void focaliser(`ed-une-titre-${u.id}`)
   }
-  function changerType(l: LigneEdition, r: Rubrique) { l.rubrique = r }
 
   function importer() {
     erreurImport = ''
     try {
       const n = importerNote(aImporter)
-      b = { ...n, version: n.version || b.version }
+      saisie.valeur = { ...n, version: n.version || b.version }
       importOuvert = false
       aImporter = ''
       info = 'Texte importé : relis puis enregistre.'
@@ -84,6 +88,7 @@
   async function enregistrer(published: boolean) {
     if (busy) return
     if (published && !publiee && !(await confirmer({ titre: 'Publier la note', message: `Publier « ${titreNote(apercu)} » ? Elle s'affichera aussitôt chez tous les utilisateurs.`, action: 'Publier' }))) return
+    if (!published && publiee && !(await confirmer({ titre: 'Repasser en brouillon', message: 'Cette note disparaîtra chez tout le monde.', action: 'Repasser en brouillon', destructif: true }))) return
     busy = true
     echec = ''
     const avant = publiee
@@ -92,6 +97,7 @@
       const n = id ? await api.updateChangelog(id, corps) : await api.createChangelog(corps)
       id = n.id
       publiee = n.published_at
+      saisie.enregistree(`note:${n.id}`)
       info = n.published_at ? (avant ? 'Note enregistrée' : 'Note publiée') : 'Brouillon enregistré'
       await onchange()
     } catch (e) { info = ''; echec = messageOf(e, 'La note n’a pas été enregistrée. Ton texte est gardé, réessaie.') } finally { busy = false }
@@ -103,29 +109,33 @@
     busy = true
     try {
       await api.deleteChangelog(id)
+      saisie.abandonner()
       await onchange()
       onfermer()
     } catch (e) { info = ''; echec = messageOf(e, 'La note n’a pas été supprimée. Réessaie.') } finally { busy = false }
   }
+
+  const basculerImport = () => { importOuvert = !importOuvert; erreurImport = '' }
+  const menuNote = (e: MouseEvent) => menuFrom(e.currentTarget as Element, [{ label: 'Importer un texte', run: basculerImport }])
+  const menuLigne = (e: MouseEvent, l: LigneEdition, i: number) => menuFrom(e.currentTarget as Element, [
+    ...(b.une.length < UNE_MAX && l.texte.trim() ? [{ label: 'Mettre à la une', run: () => mettreALaUne(i) }] : []),
+    ...(i > 0 ? [{ label: 'Monter', run: () => deplacer(i, -1) }] : []),
+    ...(i < b.lignes.length - 1 ? [{ label: 'Descendre', run: () => deplacer(i, 1) }] : []),
+    { label: 'Supprimer la ligne', run: () => retirer(i), danger: true, sep: true },
+  ])
 </script>
 
 <div class="ed">
   <header class="ed-barre">
     <button class="plbls-button plbls-button--compact plbls-button--discret" onclick={onfermer}>‹ Toutes les notes</button>
     <h2 class="ed-nom">{titreNote(contenu)}</h2>
-    <span class="v-tag" class:ok={!!publiee}>{publiee ? `publiée le ${dateNote(publiee)}` : 'brouillon'}</span>
+    <span class="v-tag ed-etat" class:ok={!!publiee}>{publiee ? `publiée le ${dateNote(publiee)}` : 'brouillon'}</span>
     <span class="grow"></span>
-    <button class="plbls-button plbls-button--compact plbls-button--contour" aria-expanded={importOuvert} onclick={() => { importOuvert = !importOuvert; erreurImport = '' }}>Importer un texte</button>
-    {#if publiee}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy || !complete} onclick={() => enregistrer(false)}>Repasser en brouillon</button>
-      <button class="plbls-button plbls-button--compact" disabled={busy || !complete} onclick={() => enregistrer(true)}>Enregistrer</button>
-    {:else}
-      <button class="plbls-button plbls-button--compact plbls-button--contour" disabled={busy || !complete} onclick={() => enregistrer(false)}>Enregistrer le brouillon</button>
-      <button class="plbls-button plbls-button--compact" disabled={busy || !complete} onclick={() => enregistrer(true)}><Icon name="etincelle" size={16} />Publier</button>
-    {/if}
-    {#if echec}<div class="ed-echec"><Alerte ton="danger">{echec}</Alerte></div>{/if}
+    <button class="plbls-button plbls-button--compact plbls-button--contour ed-large" aria-expanded={importOuvert} onclick={basculerImport}>Importer un texte</button>
+    <button class="plbls-button plbls-button--compact plbls-button--contour ed-etroit" aria-haspopup="menu" onclick={menuNote}>Actions</button>
   </header>
 
+  {#if saisie.repris}<BrouillonRepris onabandonner={() => saisie.abandonner()} />{/if}
   {#if info}<Alerte ton="ok">{info}</Alerte>{/if}
 
   {#if importOuvert}
@@ -134,7 +144,7 @@
         <label class="plbls-field__label" for="ed-import">Texte à importer</label>
         <textarea id="ed-import" class="plbls-input plbls-textarea v-mono" rows="10" bind:value={aImporter} placeholder={'# Plbls 1.1.0 — Titre\nIntroduction en une ou deux phrases.\nAttention : avertissement éventuel.\n\n## À la une\n- Titre : description\n\n## Nouveautés\n- Entracte : …\n\n## Améliorations\n- …\n\n## Corrections\n- Voyages : …'}></textarea>
       </div>
-      <p class="v-note">Le texte proposé par <code>/estompe-release</code>, au format ci-dessus, ou le JSON d'une note. Il remplace le contenu de l'éditeur, rien n'est enregistré avant que tu le demandes.</p>
+      <p class="v-note">Colle ici le texte préparé pour cette version. Il remplace le contenu de l’éditeur, rien n’est enregistré avant que tu le demandes.</p>
       {#if erreurImport}<Alerte ton="danger">{erreurImport}</Alerte>{/if}
       <div class="ed-actions">
         <span class="grow"></span>
@@ -149,7 +159,7 @@
       <section class="v-card ed-carte" aria-label="En-tête">
         <div class="ed-ligne-champs">
           <div class="plbls-field ed-version"><label class="plbls-field__label" for="ed-version">Version</label><input id="ed-version" class="plbls-input v-mono" bind:value={b.version} maxlength="32" placeholder="0.166.0" /></div>
-          <div class="plbls-field grow"><label class="plbls-field__label" for="ed-titre">Titre (facultatif)</label><input id="ed-titre" class="plbls-input" bind:value={b.title} maxlength="120" placeholder="Plbls {b.version || '…'}" /></div>
+          <div class="plbls-field grow"><label class="plbls-field__label" for="ed-titre">Titre (facultatif)</label><input id="ed-titre" class="plbls-input" bind:value={b.title} maxlength="120" placeholder="Plbls {b.version || '…'}" {@attach curseurAuDepart} /></div>
         </div>
         <div class="plbls-field"><label class="plbls-field__label" for="ed-intro">Introduction <span class="v-note">· {b.intro.length} / 1000</span></label><textarea id="ed-intro" class="plbls-input plbls-textarea" rows="2" bind:value={b.intro} maxlength="1000"></textarea></div>
         <div class="plbls-field"><label class="plbls-field__label" for="ed-avert">Avertissement (facultatif)</label><input id="ed-avert" class="plbls-input ed-avert" class:rempli={!!b.warning.trim()} bind:value={b.warning} maxlength="300" placeholder="Ce que l'utilisateur doit savoir avant tout, par exemple une donnée perdue." /></div>
@@ -171,27 +181,25 @@
         </div>
       </section>
 
-      <section class="v-card ed-carte" aria-labelledby="ed-lignes-t">
+      <section class="v-card ed-carte ed-carte-lignes" aria-labelledby="ed-lignes-t">
         <h3 class="ed-t" id="ed-lignes-t">Lignes <span class="v-note">{nbLignes} · {nbTuiles} tuile{nbTuiles > 1 ? 's' : ''}</span></h3>
         <datalist id="ed-sujets">{#each sujets as s (s)}<option value={s}></option>{/each}</datalist>
         <ol class="ed-lignes">
           {#each b.lignes as l, i (l.id)}
             {@const a = alertes.get(l.id) ?? []}
             <li class="ed-l">
-              <div class="ed-type" role="radiogroup" aria-label="Type de la ligne {i + 1}">
-                {#each RUBRIQUES as r (r.cle)}
-                  <button type="button" role="radio" class="nv-{r.cle}" aria-checked={l.rubrique === r.cle} onclick={() => changerType(l, r.cle)}>{ETIQUETTES[r.cle]}</button>
-                {/each}
-              </div>
+              <Segments class="ed-type" mode="radios" label="Type de la ligne {i + 1}" valeur={l.rubrique} onchange={(r) => (l.rubrique = r)} options={RUBRIQUES.map((r) => ({ valeur: r.cle as Rubrique, label: ETIQUETTES[r.cle] }))} />
               <input class="plbls-input ed-sujet" list="ed-sujets" aria-label="Sujet de la ligne {i + 1}" bind:value={l.sujet} maxlength="24" placeholder="Général" />
-              <input id="ed-texte-{l.id}" class="plbls-input ed-texte" class:alerte={a.length > 0} aria-label="Texte de la ligne {i + 1}" bind:value={l.texte} placeholder="Ce qui change pour l'utilisateur"
-                onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ajouterLigne(l) } }} />
+              <textarea id="ed-texte-{l.id}" class="plbls-input plbls-textarea ed-texte" rows="1" class:alerte={a.length > 0} aria-label="Texte de la ligne {i + 1}" value={l.texte} placeholder="Ce qui change pour l’utilisateur"
+                oninput={(e) => (l.texte = e.currentTarget.value.replace(/\s*\n\s*/g, ' '))}
+                onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ajouterLigne(l) } }}></textarea>
               <div class="ed-outils">
                 <button class="ed-ib" aria-label="Mettre la ligne {i + 1} à la une" title="Mettre à la une" disabled={b.une.length >= UNE_MAX || !l.texte.trim()} onclick={() => mettreALaUne(i)}><Icon name="etincelle" size={16} /></button>
-                <button class="ed-ib" aria-label="Monter la ligne {i + 1}" disabled={i === 0} onclick={() => deplacer(i, -1)}><Icon name="up" size={16} /></button>
-                <button class="ed-ib" aria-label="Descendre la ligne {i + 1}" disabled={i === b.lignes.length - 1} onclick={() => deplacer(i, 1)}><Icon name="bas" size={16} /></button>
-                <button class="ed-ib" aria-label="Supprimer la ligne {i + 1}" onclick={() => retirer(i)}><Icon name="x" size={16} /></button>
+                <button class="ed-ib" aria-label="Monter la ligne {i + 1}" title="Monter" disabled={i === 0} onclick={() => deplacer(i, -1)}><Icon name="up" size={16} /></button>
+                <button class="ed-ib" aria-label="Descendre la ligne {i + 1}" title="Descendre" disabled={i === b.lignes.length - 1} onclick={() => deplacer(i, 1)}><Icon name="bas" size={16} /></button>
+                <button class="ed-ib" aria-label="Supprimer la ligne {i + 1}" title="Supprimer la ligne" onclick={() => retirer(i)}><Icon name="x" size={16} /></button>
               </div>
+              <div class="ed-menu"><Bouton variante="contour" compact aria-haspopup="menu" aria-label="Actions sur la ligne {i + 1}" onclick={(e: MouseEvent) => menuLigne(e, l, i)}>Actions</Bouton></div>
               {#if a.length}<p class="ed-alerte">{a.join(' · ')}</p>{/if}
             </li>
           {/each}
@@ -250,10 +258,7 @@
     <aside class="ed-cote" aria-label="Aperçu">
       <div class="ed-cote-t">
         <h3 class="v-eyebrow">Aperçu en direct</h3>
-        <div class="ed-type ed-format" role="radiogroup" aria-label="Format de l'aperçu">
-          <button type="button" role="radio" aria-checked={format === 'telephone'} onclick={() => (format = 'telephone')}>Téléphone</button>
-          <button type="button" role="radio" aria-checked={format === 'bureau'} onclick={() => (format = 'bureau')}>Bureau</button>
-        </div>
+        <Segments mode="radios" label="Format de l'aperçu" bind:valeur={format} options={[{ valeur: 'telephone', label: 'Téléphone' }, { valeur: 'bureau', label: 'Ordinateur' }]} />
       </div>
       {#if avecBienvenue}<Segments label="Aperçu affiché" mode="onglets" apparence="onglets" bind:valeur={vue} options={[{ valeur: 'note', label: 'Note' }, { valeur: 'bienvenue', label: 'Écran de bienvenue' }]} />{/if}
       <div class="ed-ecran" class:telephone={format === 'telephone'}>
@@ -272,12 +277,24 @@
       </section>
     </aside>
   </div>
+
+  <BarreActions message={complete ? '' : 'Il faut une version ou un titre, et une introduction ou une ligne.'}>
+    {#if echec}<div class="ed-echec"><Alerte ton="danger">{echec}</Alerte></div>{/if}
+    {#if publiee}
+      <Bouton variante="contour" disabled={busy || !complete} onclick={() => enregistrer(false)}>Repasser en brouillon</Bouton>
+      <Bouton disabled={busy || !complete} onclick={() => enregistrer(true)}>Enregistrer</Bouton>
+    {:else}
+      <Bouton variante="contour" disabled={busy || !complete} onclick={() => enregistrer(false)}>Enregistrer le brouillon</Bouton>
+      <Bouton disabled={busy || !complete} onclick={() => enregistrer(true)}><Icon name="etincelle" size={16} />Publier</Bouton>
+    {/if}
+  </BarreActions>
 </div>
 
 <style>
   .ed { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
   .ed-echec { flex: 1 1 100%; }
-  .ed-barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; background: var(--papier); }
+  .ed-barre { position: sticky; top: -24px; z-index: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: -24px; padding: 24px 0 10px; background: var(--papier); }
+  .ed-etroit, .ed-menu { display: none; }
   .ed-nom { margin: 0; font-family: var(--f-titre); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; overflow-wrap: anywhere; }
   .ed-grille { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
   .ed-colonne { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -308,19 +325,20 @@
   .ed-une-ajout:hover { background: var(--surface-2); color: var(--encre); }
 
   .ed-lignes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ed-carte-lignes { container-type: inline-size; }
   .ed-l { display: grid; grid-template-columns: auto 8.5rem minmax(0, 1fr) auto; gap: 8px; align-items: center; }
-  .ed-type { display: flex; gap: 2px; padding: 3px; border-radius: var(--r-s); background: var(--papier-2); }
-  .ed-type button { min-height: 34px; padding: 0 9px; border: 0; border-radius: calc(var(--r-s) - 3px); background: none; color: var(--gris); font: inherit; font-size: var(--t-min); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
-  .ed-type button[aria-checked='true'] { background: var(--e-fond, var(--surface)); color: var(--e, var(--encre)); box-shadow: var(--o1); }
+  .ed-l > :global(.ed-type > button) { min-height: max(30px, var(--cible)); padding-inline: 10px; }
+  .ed-l > :global(.ed-type > button:nth-child(1)[aria-checked='true']) { background: var(--rose-doux); color: var(--rose-texte); }
+  .ed-l > :global(.ed-type > button:nth-child(2)[aria-checked='true']) { background: var(--info-fond); color: var(--info); }
+  .ed-l > :global(.ed-type > button:nth-child(3)[aria-checked='true']) { background: var(--ok-fond); color: var(--ok); }
+  .ed-texte { min-width: 0; min-height: 36px; field-sizing: content; resize: none; }
+  @supports not (field-sizing: content) { .ed-texte { min-height: 4.5em; } }
   .ed-texte.alerte { border-color: var(--attention); }
   .ed-outils { display: flex; gap: 2px; }
   .ed-ib { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--r-s); background: none; color: var(--gris); cursor: pointer; }
   .ed-ib:hover:not(:disabled) { background: var(--papier-2); color: var(--encre); }
   .ed-ib:disabled { opacity: 0.35; cursor: default; }
   .ed-alerte { grid-column: 3 / -1; margin: -2px 0 0; color: var(--attention); font-size: 14px; }
-  .nv-new { --e: var(--rose-texte); --e-fond: var(--rose-doux); }
-  .nv-improvements { --e: var(--info); --e-fond: var(--info-fond); }
-  .nv-fixes { --e: var(--ok); --e-fond: var(--ok-fond); }
 
   .ed-cote { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 12px; min-width: 0; max-height: calc(100vh - 80px); }
   .ed-cote-t { display: flex; align-items: center; gap: 8px; }
@@ -335,10 +353,24 @@
     .ed-grille { grid-template-columns: minmax(0, 1fr); }
     .ed-cote { position: static; max-height: none; }
   }
-  @media (max-width: 640px) {
-    .ed-l { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; border-bottom: 1px solid var(--trait); }
-    .ed-type button { flex: 1; }
-    .ed-outils { justify-content: flex-end; }
-    .ed-alerte { grid-column: 1; grid-row: 4; }
+  @container (max-width: 800px) {
+    .ed-l { grid-template-columns: auto minmax(0, 1fr) auto; padding-bottom: 10px; border-bottom: 1px solid var(--trait); }
+    .ed-texte { grid-column: 1 / -1; grid-row: 2; }
+    .ed-outils { grid-column: 3; grid-row: 1; }
+    .ed-alerte { grid-column: 1 / -1; }
+  }
+  @container (max-width: 520px) {
+    .ed-l { grid-template-columns: minmax(0, 1fr) auto; }
+    .ed-l > :global(.ed-type) { grid-column: 1 / -1; justify-self: start; }
+    .ed-l > .ed-sujet { grid-column: 1; grid-row: 2; }
+    .ed-texte { grid-row: 3; }
+    .ed-menu { grid-column: 2; grid-row: 2; }
+  }
+  @media (max-width: 720px) {
+    .ed-barre { position: static; margin-top: 0; padding: 0; }
+    .ed-etat, .ed-large, .ed-outils { display: none; }
+    .ed-etroit { display: inline-flex; }
+    .ed-menu { display: block; }
+    .ed-nom { flex: 1 1 100%; order: 3; }
   }
 </style>

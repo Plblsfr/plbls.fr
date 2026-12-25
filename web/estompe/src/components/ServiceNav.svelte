@@ -6,7 +6,8 @@
 
 <div class="side-head"><h2 class="v-ell">{service.titre}</h2></div>
 <nav class="side-list" aria-label={service.titre}>
-  {#each service.liens as l (l.href)}
+  {#each service.liens as l, i (l.href)}
+    {#if l.groupe && l.groupe !== service.liens[i - 1]?.groupe}<div class="side-title">{l.groupe}</div>{/if}
     <a class="nav-item" class:active={l.actif} href={l.href} aria-current={l.actif ? 'page' : undefined}>
       <span class="grow v-ell">{l.label}</span>
       {#if l.alerte && l.compte}<span class="pip" aria-label="{l.compte} en attente">{l.compte > 99 ? '99+' : l.compte}</span>

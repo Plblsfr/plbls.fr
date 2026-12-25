@@ -94,7 +94,7 @@ describe('droits annoncés par /me', () => {
   it("ouvre l'administration seule à un administrateur d'aegis sans accès à Estompe", async () => {
     await boot({ activated: false, allowed: false, admin: false, rights: ['acces'] })
     expect(s.phase).toBe('admin')
-    expect(s.adminSections.map((x) => x.id)).toEqual(['acces'])
+    expect(s.adminSections.map((x) => x.id)).toEqual(['atraiter', 'acces'])
     expect(s.isAdmin).toBe(false)
   })
   it("refuse l'accès sans aucun droit d'administration", async () => {

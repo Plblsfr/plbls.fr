@@ -2,7 +2,7 @@
   import Particules from '../components/evenements/Particules.svelte'
   import { Icon, Bouton } from '@plbls/ui-svelte'
   import AdminSpace from '../components/AdminSpace.svelte'
-  import { adminSection } from '../lib/admin'
+  import { adminSection, titreSection } from '../lib/admin'
   import { logout } from '../lib/auth'
   import { poserEntete } from '../lib/entete.svelte'
   import { router, hrefs } from '../lib/route.svelte'
@@ -26,10 +26,10 @@
     <aside class="side">
       <div class="side-head"><h2>Administration</h2></div>
       <div class="side-list">
-        <div class="side-title">Sections</div>
-        {#each app.adminSections as s (s.id)}
+        {#each app.adminSections as s, i (s.id)}
+          {#if s.groupe !== app.adminSections[i - 1]?.groupe}<div class="side-title">{s.groupe}</div>{/if}
           <a class="nav-item" class:active={actif === s.id} href={hrefs.admin(s.id)} aria-current={actif === s.id ? 'page' : undefined}>
-            <Icon name={s.icon} size={16} /><span class="v-ell">{s.label}</span>
+            <Icon name={s.icon} size={16} /><span class="v-ell">{titreSection(s.label)}</span>
           </a>
         {/each}
       </div>

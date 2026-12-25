@@ -18,7 +18,7 @@ export interface AdminOverview {
 export interface Badge { id: string; name: string; icon: string; color: string; description: string; icon_version: number; sort_order: number; created_at: string }
 export type BadgeInput = Pick<Badge, 'name' | 'color' | 'description' | 'sort_order'>
 export interface AdminBadge extends Badge { holders: { id: string; pseudo: string }[] }
-export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; servers: number; messages: number }
+export interface AdminUser { id: string; pseudo: string; sub?: string; name?: string | null; created_at: string; suspended: boolean; admin?: boolean; servers: number; messages: number }
 /** Tailles maximales en octets (`limits` de `GET /me`, évènement `limits.updated`), réglées dans l'administration. */
 export interface Limites { file: number; video: number; voice: number; avatar: number; camera_background: number; emoji: number }
 export interface AdminLimit { key: string; label: string; description: string; bytes: number; default: number; min: number; max: number; custom: boolean; updated_at: string | null }
@@ -38,7 +38,7 @@ export interface AdminLogEntry { at: string; actor: string; action: string; targ
 export type ReportStatus = 'new' | 'in_progress' | 'resolved' | 'rejected' | 'duplicate'
 export interface Report {
   id: string; created_at: string; title: string; category: string; platform: string; status: ReportStatus; duplicate_of: string | null
-  author?: string; author_sub?: string; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
+  author?: string; author_id?: string; author_sub?: string; replies?: { text: string; at: string }[]; notified?: boolean; seen?: boolean; description?: string; tech?: Record<string, string>; logs?: string; notes?: string; attachments?: Attachment[]
 }
 export interface ReportInput { title: string; description: string; category: string; platform: string; tech: Record<string, string>; logs: string; file_ids: string[] }
 export interface AdminError { at: string; method: string; path: string; status: number }
